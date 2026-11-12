@@ -1,5 +1,5 @@
 **A second running copy of an app on the virtual display (2026-11-12, mvanhorn's PR #350 with the review's
-changes on `pr350-review` from main at 936d627, main at a4bad80 merged in; issue #331).** A user's mail: two
+changes on `pr350-review` from main at 936d627, main at 919e05a merged in; issue #331).** A user's mail: two
 copies of Claude (one bundle identifier, each with its own Application Support folder) ran at once; with Virtual
 Display on the second copy's thumbnail streamed blank while the first streamed, and with it off both streamed.
 Host only, no wire change.
@@ -47,11 +47,18 @@ Host only, no wire change.
   covered click), where the app's filter hid it; a system process outside the list (a new one in a later macOS)
   would show if it drew on Sill's display; the window's sound still goes through its app's filter on the main
   display (unchanged: replayd's audio taps take process lists, so it is likely the right copy's, unmeasured).
-- Verified (2026-11-12; sill-handoff's `triage/2026-11-12/pr350/REVIEW.md` has every number): before Noah's test, on
-  #350's window list, the PR's check 13 of 13 and CI green on it, the review's 18 cases and 14 mutants, `run-all.sh`
-  all 69, the CLI's output against main's identical but the `[1s]` lines, the lock-check gates (poll 42, start 4,
-  paired 6, view 26 of as many), 0.6.1 (1443) built; Noah's test of 1443 (both copies stream, the Save sheet shows, the
-  menus' restarts). For the display's capture: the numbers in REVIEW.md's "After Noah's test" section.
-- **Untested, for Noah:** sill-handoff's `triage/2026-11-12/pr350/test.md`: with two copies of TextEdit (the second
-  with or without a window), a context menu, the Fonts or a sheet, a tooltip of the streamed copy at once and with no
-  freeze, the Save sheet, one copy quit while the other streams (one short restart), one copy alone as before.
+- Verified (2026-11-12; sill-handoff's `triage/2026-11-12/pr350/REVIEW.md` has every number). Before Noah's test, on
+  #350's window list: the PR's check 13 of 13 and CI green on it, the review's 18 cases and 14 mutants, `run-all.sh`
+  all 69, the lock-check gates, 0.6.1 (1443) built; Noah's test of 1443 (both copies stream, the Save sheet shows, the
+  menus' restarts). The display's capture, on the head with main 919e05a merged (a3b79574): the check 34 cases and
+  20,000 random looks, 17 of 17 mutants; `swift build -c release`; `run-all.sh` all 72 (stage-release 847,
+  desktop-displays 140, repo-rules 10 of 10); the CLI's output against main's (919e05a, `git archive`), idle 35 s and
+  with a test client, masked and sorted: identical but the `[1s]` lines and the idle heartbeat's timing (the idle path
+  runs nothing of this branch: the catalog polls only with a device); `Scripts/lock-check/live.py` on loopback test
+  hosts: poll 42, start 4, paired 6, view 26 of as many; 0.6.1 (1484) built release-signed, never launched. Not run:
+  anything that captures this Mac's windows or makes a display (the stage's capture with two copies is Noah's test);
+  the scratch probe of `updateContentFilter` (probe/ in the review's folder), which waits for no device on Sill.app.
+- **Untested, for Noah:** sill-handoff's `triage/2026-11-12/pr350/test.md` with 0.6.1 (1484): with two copies of
+  TextEdit (the second with or without a window), a context menu and its Font submenu, a sheet, a tooltip of the
+  streamed copy at once and with no freeze, the Save sheet, the window's corners black, one copy quit while the other
+  streams (one short restart), one copy alone as before.
