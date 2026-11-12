@@ -200,8 +200,9 @@ repainting whatever covers its old spot on the Mac.
 It captures the window's app on that display, so the app's menus, popovers and
 sheets (windows of their own) show too. With another copy of the same app
 running (the same bundle identifier: `open -n`, a second profile or data
-folder), ScreenCaptureKit's app filter left that copy's windows out and its
-window streamed blank (issue #331), so a window of an app with two copies is
+folder), ScreenCaptureKit's app filter, which by every sign goes by the bundle
+identifier, left that copy's windows out and its window streamed blank (issue
+#331, a user's two copies of Claude), so a window of an app with two copies is
 captured with its own process's on-screen windows named one by one ("Virtual
 display N: another copy of ‹app› is running, so window W is captured with pid
 P's windows […], not by its app"); a menu or sheet it opens later shows at the
