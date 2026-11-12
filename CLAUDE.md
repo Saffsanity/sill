@@ -8,6 +8,53 @@ Formerly winstream; the folder still carries the old name.
 
 ## Current step
 
+**A second running copy of an app on the virtual display (2026-11-12, mvanhorn's PR #350 with the review's
+changes on `pr350-review` from main at 936d627; issue #331).** A user's mail: two copies of Claude (one bundle
+identifier, each with its own Application Support folder) ran at once; with Virtual Display on the second copy's
+thumbnail streamed blank while the first streamed, and with it off both streamed. Host only, no wire change.
+- The cause (strong evidence, not yet proven on a Mac): the stage captured its display with
+  `SCContentFilter(display:including:[app])`, and ScreenCaptureKit's app filter goes by the bundle identifier
+  (replayd turns it into `includedBundleIdsSet` in `+[SCScreenCaptureSession createContentFilterFromDictionary:…]`
+  and has `-[SCContentFilter(Internal) deserializeApplications:bundleIDs:]`; SkyLight's `SLContentFilter` takes
+  `includedApplications` and `includedPIDS` apart; the SDK header says only "all windows owned by the passed in
+  SCRunningApplications"), so one process stands for the identifier and the other copy's windows are left out. Off
+  the virtual display a window is captured by itself (`desktopIndependentWindow`), which never had the problem.
+- The rule (`StageCaptureWindows`, pure, `Tests/checks/stage-capture-windows`): the selected window's process the
+  only copy of its app (no other process of its bundle identifier, compared in any case, among LaunchServices'
+  copies or owning a window on screen; an empty identifier never groups): its app's filter, as before; else this
+  process's on-screen windows by ID, the selected window always among them; a window with no owner, itself alone.
+- Staging (`VirtualStage.captureFilter`, normal and full screen alike): one copy (the usual case) takes exactly the
+  path the stage took before #350 (the catalog's window, `resolveWindow`, and its app's filter; no ScreenCaptureKit
+  call of its own); another copy, a bounded look at every window after the move (failed: `captureContentUnavailable`,
+  and the real window streams, as after any staging failure) and the window list, with one line, "Virtual display N:
+  another copy of ‹app› is running, so window W is captured with pid P's windows […], not by its app".
+- Kept current (#350's glue): each catalog poll (2 s) while a window is staged judges the look again
+  (`captureMembershipChanged`, only a look begun after the staging's), and a change restarts the source through
+  `select`, never a running SCStream's filter changed (an `updateConfiguration` wedged one on macOS 27);
+  `captureGeneration` (bumped by `prepare`, `releaseWindow`, `destroyDisplay`) and `pendingStageCaptureRefresh` drop
+  a poll's restart once the stage is released or replaced or the host quits, and judge a poll that landed mid-switch
+  after it; never while locked or off console (`lockAllowed.virtualDisplay`). With one copy the judgement never
+  changes, so nothing restarts.
+- The review's changes (2026-11-12, each a commit of its own on `pr350-review`, the PR's own commit untouched):
+  one copy back on today's path (#350 read every window at every staging: one more ScreenCaptureKit call per pick,
+  rotation, Aa step or restart, and a read that failed sent the window home); the copies from LaunchServices
+  (`WindowCatalog.CaptureSnapshot.copies`, `NSRunningApplication.runningApplications(withBundleIdentifier:)`) at
+  staging and at every poll, not the look's `applications`, which follow its windows (an on-screen look can miss an
+  app with nothing on screen, as `resolveOwnApplication` found for Sill itself), so a hidden or minimized other copy
+  no longer makes the staging's look and every poll's disagree, a restart every 2 s; the check's five cases (a copy
+  with nothing on screen, identifiers in any case, a window with no owner, a copy seen only by its window, 20,000
+  random looks) and 14 mutants, its README row, CI's mutants matrix, docs/DEVELOPMENT.md.
+- Known, for Noah's call (docs/DEVELOPMENT.md, Known limitations): with two copies, the streamed copy's menus,
+  popovers and tooltips show up to 2 s after they open, each opening and closing restarts its stream (a short
+  frozen picture and a keyframe), and its windows elsewhere on the Mac count too; a sandboxed copy's Open and Save
+  panels are another process's windows and may not show; the window's sound still goes through its app's filter
+  on the main display (unchanged), so with two copies it may be the other copy's.
+- Verified: see the review (sill-handoff's `triage/2026-11-12/pr350/REVIEW.md`) for every number.
+- **Untested, for Noah:** sill-handoff's `triage/2026-11-12/pr350/test.md` (two copies of TextEdit, the current
+  build first, then this one): which copy streams blank before; both stream after, a context menu and a sheet of
+  the second copy, its Save panel, one copy quit while the other streams, the other copy hidden for 30 s (no
+  restart every 2 s), one copy alone as before; the reporter's own case (two copies of Claude) if at hand.
+
 **A saved Mac keeps its VPN addresses (2026-11-11, branch `keep-vpn-addresses` from main at 9ea2e41, PR
 #349; the rule, its why and the results are in docs/remote-access-plan.md §7.2 ("Remembered VPN
 addresses"), §7.5, §9 and its Results' last section).** Noah's night: Tailscale was off on his Mac for about
@@ -7329,7 +7376,9 @@ Milestone 3, scaling and the virtual display. Two paths exist; adopt the second.
   `SCContentFilter(display:including:[app])` cropped by `sourceRect` to the
   window's rectangle, so the device sees the window plus the app's own menus,
   popovers and sheets (separate windows, invisible to window capture) and
-  nothing else. Deselect,
+  nothing else (with another copy of the app running, its own process's
+  windows by ID instead: the app's filter goes by the bundle identifier and
+  left the other copy blank, issue #331, Current step). Deselect,
   switch, last client leaving, display lost, Ctrl-C/kill/hangup
   (`HostShutdown`) and `atexit` put the window back at its original frame and
   destroy the display. Any failure logs "Virtual display fallback …" and
@@ -7865,7 +7914,12 @@ good.
   and the `applySettings:` call, through `methodProblem` and `applySettings(_:to:)`,
   on classes it makes at run time),
   `VirtualStage` (`--virtual-display`: owns the display and the moved window,
-  geometry, prepare/release, emergency restore), `HostShutdown` (signal
+  geometry, prepare/release, emergency restore; the capture's filter, by the
+  window's app or, with another copy of it running, by its process's windows),
+  `StageCaptureWindows` (which windows a staged window's capture may show, issue
+  #331: its app's filter while it is the only copy running, else its own
+  process's windows by ID; pure, `Tests/checks/stage-capture-windows`),
+  `HostShutdown` (signal
   sources + atexit, installed only with the flag in the CLI, always in the app;
   `releaseForQuit` for the app's Quit; `installKeyRelease` for the CLI's
   default path: a device's keys let go and a sized window goes back, then the

@@ -197,6 +197,17 @@ turns it off for the run.
 since 2026-10-27) moves the picked window onto a virtual HiDPI display created
 with a private CoreGraphics API and captures that display, so the window keeps
 repainting whatever covers its old spot on the Mac.
+It captures the window's app on that display, so the app's menus, popovers and
+sheets (windows of their own) show too. With another copy of the same app
+running (the same bundle identifier: `open -n`, a second profile or data
+folder), ScreenCaptureKit's app filter left that copy's windows out and its
+window streamed blank (issue #331), so a window of an app with two copies is
+captured with its own process's on-screen windows named one by one ("Virtual
+display N: another copy of ‹app› is running, so window W is captured with pid
+P's windows […], not by its app"); a menu or sheet it opens later shows at the
+catalog's next look, up to 2 s, with the stream restarted (`StageCaptureWindows`,
+checked in `Tests/checks/stage-capture-windows`). One copy is captured by its
+app as before, with no look of its own.
 It needs Screen Recording and Accessibility for the terminal that runs it. Every
 failure (API missing, display never listed, Accessibility refused, window would
 not move) falls back to today's real-window capture with a line in the log, and
@@ -1685,7 +1696,8 @@ pairing at home (the doors, the cable, the device's rows), whether screen
 sharing shows the pairing window, which keychain Sill.app keeps its identity
 in, the away quality and the link's judgement, the iPhone Duo's layouts, what
 of the clipboard goes between the Mac and a device, which type encodings the
-virtual display's private API may report, when the Mac's display is woken for a
+virtual display's private API may report, which windows a window staged on it
+may show, when the Mac's display is woken for a
 device, and the picture's pinch zoom with who two fingers belong to) on their own with a check each, and
 runs them: about five minutes, no device, permission or encoder. `--mutants`
 also checks that each check fails when its file is changed in one place (well
@@ -2566,6 +2578,13 @@ paired with the other. `swift Scripts/asc.swift groups --key-file … --key-id �
   (a brief black frame on the device).
 - A window Sill sized for a device goes back when it stops streaming, but not
   after a crash or `kill -9`: the frames are kept in memory only.
+- On the virtual display, a window of an app with a second copy running is
+  captured by its own process's windows, not by its app (issue #331): its
+  menus, popovers and tooltips show up to 2 s after they open, each opening and
+  closing restarts the stream, and a sandboxed copy's Open and Save panels,
+  another process's windows, may not show at all. The sound of a window streams
+  through the app's filter on the main display, unchanged, so with two copies it
+  may be the other copy's.
 - Single window at a time. Every connection runs over TLS 1.3 to paired
   devices only (with Require pairing off, to any device at home, still
   encrypted); only the command-line host without `--pairing` keeps a plain,
