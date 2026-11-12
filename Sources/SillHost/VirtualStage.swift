@@ -221,9 +221,11 @@ final class VirtualStage {
             filter = SCContentFilter(display: scDisplay, including: [app], exceptingWindows: [])
         case .windows(let ids):
             filter = SCContentFilter(display: scDisplay, including: content.windows.filter { ids.contains($0.windowID) })
-            let owner = selected.owningApplication
-            print("Virtual display \(d.displayID): another copy of \(owner?.applicationName ?? "?") is running, so window \(windowID) "
-                  + "is captured with pid \(owner?.processID ?? -1)'s windows \(ids.sorted()), not by its app")
+            // A window with no owner (never a tile) is captured alone, as before #350, without a line.
+            if let owner = selected.owningApplication {
+                print("Virtual display \(d.displayID): another copy of \(owner.applicationName) is running, so window \(windowID) "
+                      + "is captured with pid \(owner.processID)'s windows \(ids.sorted()), not by its app")
+            }
         }
         captureMembership = (policy, selected, startedAt)
         return filter
