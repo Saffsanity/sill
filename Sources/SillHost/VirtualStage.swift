@@ -183,11 +183,27 @@ final class VirtualStage {
         return snapshot.membership(for: selected) != current.policy
     }
 
-    /// Both normal and full-screen staging use the same owner policy. The bounded full read is
-    /// fresh after movement; resolveWindow can otherwise return the pre-move thumbnail snapshot.
-    private func captureFilter(windowID: CGWindowID) async throws -> SCContentFilter {
+    /// What ScreenCaptureKit may show of the staged window's app (StageCaptureWindows, issue #331), for normal and
+    /// full-screen staging alike, judged as each catalog poll judges it afterwards (`captureMembershipChanged`).
+    /// One copy of the app running, the usual case: the app's filter exactly as before #331, from the catalog's
+    /// window with no look of its own, so a staged switch costs no ScreenCaptureKit call and a menu, popover or
+    /// sheet shows the moment it opens. Another copy running (the same bundle identifier): the app's filter left
+    /// this copy's windows out (a blank picture), so the filter names this process's on-screen windows, from a
+    /// bounded look at every window made after the move (resolveWindow can return the pre-move snapshot).
+    private func captureFilter(window: SCWindow) async throws -> SCContentFilter {
+        let windowID = window.windowID
         guard let d = display, d.isAlive, placement?.windowID == windowID else { throw Failure.windowMissing }
         let epoch = captureGeneration
+        let last = catalog.captureSnapshot ?? WindowCatalog.CaptureSnapshot(windows: [], startedAt: ContinuousClock.now)
+        let judged = last.membership(for: window)
+        if case .application = judged.filter {
+            let fresh = await catalog.resolveWindow(id: windowID) ?? window
+            guard captureGeneration == epoch, display === d, d.isAlive, placement?.windowID == windowID,
+                  let scDisplay, scDisplay.displayID == d.displayID else { throw Failure.notListedBySCK }
+            captureMembership = (judged, fresh, last.startedAt)
+            return fresh.owningApplication.map { SCContentFilter(display: scDisplay, including: [$0], exceptingWindows: []) }
+                ?? SCContentFilter(display: scDisplay, including: [fresh])
+        }
         let startedAt = ContinuousClock.now
         let content = await WindowCatalog.shareableContent(excludingDesktopWindows: false, onScreenWindowsOnly: false, timeout: 3)
         guard captureGeneration == epoch, display === d, d.isAlive, placement?.windowID == windowID,
@@ -200,12 +216,14 @@ final class VirtualStage {
         let policy = snapshot.membership(for: selected)
         let filter: SCContentFilter
         switch policy.filter {
-        case .application:
+        case .application:      // the other copy quit meanwhile
             guard let app = selected.owningApplication else { throw Failure.windowMissing }
             filter = SCContentFilter(display: scDisplay, including: [app], exceptingWindows: [])
         case .windows(let ids):
             filter = SCContentFilter(display: scDisplay, including: content.windows.filter { ids.contains($0.windowID) })
-            print("Virtual display \(d.displayID): window \(windowID), pid \(selected.owningApplication?.processID ?? -1), capture windows \(ids.sorted())")
+            let owner = selected.owningApplication
+            print("Virtual display \(d.displayID): another copy of \(owner?.applicationName ?? "?") is running, so window \(windowID) "
+                  + "is captured with pid \(owner?.processID ?? -1)'s windows \(ids.sorted()), not by its app")
         }
         captureMembership = (policy, selected, startedAt)
         return filter
@@ -394,7 +412,7 @@ final class VirtualStage {
             askedSize = wanted
             fullScreen = true
             Stats.shared.bump("vd.fullScreen")
-            let filter = try await captureFilter(windowID: p.windowID)
+            let filter = try await captureFilter(window: window)
             // No releaseWindow here: a full-screen window cannot be put back mid-Space anyway.
             guard let alive = display, alive.isAlive else { throw Failure.notListedBySCK }
             print("\(p.appName) — \(p.title) is full screen on virtual display \(alive.displayID); capturing \(Self.fmt(crop)) of it")
@@ -528,7 +546,7 @@ final class VirtualStage {
         captureRect = crop
         Stats.shared.bump("vd.placed")
 
-        let filter = try await captureFilter(windowID: p.windowID)
+        let filter = try await captureFilter(window: window)
         // The grow path may have replaced the display, so read `display` again here rather than
         // the one step (4) produced (that one is destroyed by then).
         guard let d = display, d.isAlive else {
