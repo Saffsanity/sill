@@ -146,6 +146,11 @@ serves the root or `/docs`, never `/site`. So:
 - Open: `Version label` (support.html, under the lede: where each app shows its version, true from
   Sill for iPhone and iPad 0.6.2; PR #351, docs/version-label-plan.md): `grep -n "shows its version"
   ../sill-site/support.html` finds nothing after the cut.
+- Open: `Desktop displays` (the Desktop button steps through the Mac's screens: phase 1 of
+  docs/virtual-desktop-plan.md, PR #355, built on #173), support.html's "More than one screen on your
+  Mac": after the perl, `grep -n "More than one screen" ../sill-site/*.html` finds nothing. README's How
+  it works line waits inside an HTML comment after the iPhone Duo bullet (README is the public page on
+  main, never republished): the release's words commit takes the comment out and makes it a bullet.
 - Held back from the support page in 0.6.1, until a test shows it true: #228's tap sentence. The
   page says "To wake it again, move the pointer, scroll, or press the Command key on a keyboard
   attached to your iPhone or iPad; Shift alone doesn’t reach your Mac." With the sentence it would
@@ -1342,10 +1347,13 @@ GitHub's prices on 2026-09-25 ([runner pricing](https://docs.github.com/en/billi
   use a week's share; making the repository public ends the question. A verify-only release
   takes about the same (the disk image adds well under a minute). A signed release also waits for
   Apple's notary service twice (the zip, then the disk image), usually 15 to 30 minutes in all.
-  The mutants (CI started by hand with "mutants" ticked) run a job for each of the 32 checks with
-  mutants, about four hours of macOS time in all (their scripts took 205 minutes here on
-  2026-09-27, several at once; each job also checks out and selects Xcode, and is rounded up to
-  the minute): some 2,400 included minutes, more than Free's month, or about $15.
+  The mutants (CI started by hand with "mutants" ticked) run a job for each check with mutants,
+  read from the folders (32 checks on 2026-09-27, 66 on 2026-11-12), each job allowed 120 minutes
+  (Noah, 2026-11-12: remote-rules' 124 mutants took about 58 minutes here, and a job cut off at its
+  limit loses its results). On 2026-09-27 that was about four hours of macOS time in all (their
+  scripts took 205 minutes here, several at once; each job also checks out and selects Xcode, and
+  is rounded up to the minute): some 2,400 included minutes, more than Free's month, or about $15
+  then (not measured since).
 - Storage is small: the build cache stays within the 10 GB each repository gets for caches, and
   the artifacts (a zip and a disk image of about 3 MB each for 14 days, the notary logs for 30, a
   TestFlight .ipa of about 2 MB for 14 days) within the 500 MB of artifact storage on GitHub Free.

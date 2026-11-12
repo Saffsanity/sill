@@ -5,8 +5,9 @@ Sill, see the [Support](https://getsill.app/support) page on
 [getsill.app](https://getsill.app).
 
 Until 2026-09-25 this was the README, so where a plan in `docs/` mentions "the
-README", it means a section here. `CLAUDE.md` has the rest: the work in
-progress, the decisions already made, and every test hook.
+README", it means a section here. `CLAUDE.md` has the rest: the layout, the
+decisions already made and every test hook; `docs/steps/` has what each piece of
+work did, a file each.
 
 ## Overview
 
@@ -112,7 +113,16 @@ open it again) and shows as Custom; a device can pick only the presets.
 Virtual Display is on by default (2026-10-27): on a Mac whose `virtualDisplay`
 key was never set, a window a device picks moves onto Sill's virtual display
 while it streams (The command-line host, below, says how) and comes back where
-it was when it stops. The default is registered, never written
+it was when it stops. Sill's display goes only once the window server shows the
+window home, at most 1 s later: an app commits an Accessibility move a few to
+tens of milliseconds after the writes return, and a display removed before that
+took the window to the main display (Chrome filling a monitor came back filling
+the main one, 2026-11-12). The log says how long it took ("Removed virtual
+display 81 (Google Chrome home after 38 ms)"), and for 1.5 s after the removal
+a window macOS moved all the same is put back once ("Put Google Chrome — … back
+at (…): macOS had moved it to (…) as Sill's display went."). Quit and the
+signals still put the window back and remove the display at once: they cannot
+wait. The default is registered, never written
 (`HostConfig.app` in `HostSettings`), so a key set from the menu, Settings ›
 Virtual Display or a device always wins: a Mac that turned it off keeps it
 off. To go back to the default, quit Sill, run `defaults delete
@@ -364,6 +374,58 @@ not start is looked at again and tried once more, with one line ("Could not
 start streaming the whole desktop: ‹error›. Looked at the displays again: trying
 once more on display 53."); a second failure is the old line, and nothing
 streams.
+
+On a Mac with two displays or more, the Desktop button steps through them
+(issue #91; addhumal's PR #173, grown by phase 1 of
+`docs/virtual-desktop-plan.md`). "Desktop 1" is always the main display (the
+one with the menu bar), then each display to its right as they sit in System
+Settings › Displays › Arrange, wrapping to the leftmost and back to the main
+display. The display Sill makes for a picked window (Virtual Display's) is never
+a stop and never counted, nor is macOS's stand-in for a Mac with no screen or a
+display that has gone since the last look (each step takes a fresh look first);
+a mirror set is one stop. Sill's own Desktop display (#200's, the Virtual
+Desktop's) is no stop in this phase: phase 2 adds it as the last one. While the Desktop streams the
+button reads "Desktop 2" with a dot per stop under it, the shown one filled
+("3/7" from seven stops), and a tap moves the Desktop to the next stop; while a
+window streams it names the stop a tap brings the Desktop back to. VoiceOver
+reads "Desktop", the value "Display 2 of 3, DELL U2723QE" and the hint "Shows
+the next display.", and after this device's own tap says where it landed. The
+device sends kind 47 only to a Mac whose window list says `desktopDisplays` 2 or
+more (with `desktopDisplay` and `desktopDisplayNames`), so with one display or
+an older Mac the button is as before. The choice is the Mac's, by the display's
+UUID (a new ID after a sleep is still the same display), kept while a device is
+connected and for 30 s after the last one left: a reconnect or a move to the
+cable comes back to it, and a session that starts later begins on the main
+display, Virtual Display on or off (issue #345). A stop that is unplugged sends
+the Desktop to the main display and back when it returns; one that will not
+stream sends it back to the stop it was on. The host moves the Mac's pointer to
+the new stop's centre and logs "Desktop: display 2 of 3 (DELL U2723QE), asked
+by ‹device›."; input lands on the stop the capture runs on, never the one just
+chosen. The stream's rate is held to the shown stop's refresh rate when it
+reports one: a 60 Hz monitor streams at 60, at the 60 fps bitrate, to a 120 Hz
+iPad. The Desktop's sound is built on the main display whatever stop shows, so a
+step never restarts it, and kind 47 is a person at the device (it wakes a
+sleeping display; the "Woke the display" line reads the shown stop's). Every
+device watching the Desktop moves with it: the Mac streams one source. Locked,
+or with another user on the screen (the off-console view too), the Desktop is
+the main display, its lock screen, the list says no stops and kind 47 is refused
+as a window pick is (`LockPolicy`); the chosen stop comes back after the
+unlock. The rule is `Sources/StreamProtocol/DesktopDisplays.swift`, checked in
+`Tests/checks/desktop-displays`.
+
+To try it without monitors, a synthetic host takes stops of its own (TEST ONLY,
+honoured only with `--synthetic`; nothing of this Mac's displays is read, and
+nothing is posted or warped):
+`SILL_TEST_DISPLAYS='Built-in Retina Display:1512x982@2:120:0,0;DELL U2723QE:2560x1440@1:60:1512,0'`
+(a name, points@scale, Hz, the origin; the first the main display). The test
+pattern then shows the stop the Desktop is on at its size, with "display 2 of 2
+(DELL U2723QE)" drawn on it; `python3 Scripts/sillclient.py PORT 10 desktop
+--next-display@3 --expect=desktopDisplay=2` steps it (kind 47 goes only to a
+`--synthetic` host on this Mac), and with `SILL_TEST_INPUT_LOG=1` the dry run's
+log shows input landing in each stop's own space. On the device,
+`-SillDesktopDisplays 3,2` (with `-SillActive desktop` for the dots) draws the
+harness's mock on stop 2 of 3, and `-SillDesktopDisplayNames 'A|B|C'` names
+them.
 
 The gear at the end of the bar opens Settings: the Mac's streaming settings,
 changed from the device, and Disconnect at the bottom. After the Mac's settings
@@ -1723,29 +1785,18 @@ tests of Direct Wireless Connection and remote access.
 
 ### The pure checks
 
-`Tests/checks/run-all.sh` compiles the files that decide things (discovery and
-the session's path, the settings ledger, the wire format, pairing, who may use
-which door, how frames go into the video encoder and when a stream gets a new
-encoder session, the device floor, how a session ends, how the device reads the
-Mac's messages, the update check, the disk image's window, where everything goes
-on a phone held upright, who moves the Mac's pointer, the Mac's menus on both
-ends, which three-finger strokes are gestures and what the Mac does with one,
-which modifiers a device's keys leave set on the Mac, what an input method or
-dictation sends the Mac and whose Control-Space it is, when a held key repeats
-on the Mac, the first-run tour,
-pairing at home (the doors, the cable, the device's rows), whether screen
-sharing shows the pairing window, which keychain Sill.app keeps its identity
-in, the away quality and the link's judgement, the iPhone Duo's layouts, what
-of the clipboard goes between the Mac and a device, which type encodings the
-virtual display's private API may report, which windows a window staged on it
-may show, when the Mac's display is woken for a
-device, and the picture's pinch zoom with who two fingers belong to) on their own with a check each, and
-runs them: about five minutes, no device, permission or encoder. `--mutants`
-also checks that each check fails when its file is changed in one place (well
-over an hour).
-`Tests/checks/README.md` lists them. CI (`.github/workflows/ci.yml`) runs them
-on every pull request and push to `main`, with `swift build -c release` and the
-iOS app's build for the simulator.
+`Tests/checks/run-all.sh` compiles the files that decide things (the rules, not
+the views: discovery and the session's path, the wire format, pairing and the
+doors, what a host takes of a device's input, the encoder's bookkeeping, where
+the layouts put things, and so on) on their own with a check each, and runs
+them: about five minutes, no device, permission or encoder. `--mutants` also
+checks that each check fails when its file is changed in one place (well over
+an hour). Each check says what it checks in its own folder's `README.md`, and
+`Tests/checks/list.sh` prints them all: no list of them is kept by hand, here or
+anywhere (`Tests/checks/README.md` says how to add one). CI
+(`.github/workflows/ci.yml`) runs them on every pull request and push to
+`main`, with `swift build -c release` and the iOS app's build for the simulator;
+its mutants run, by hand, reads the checks with mutants from the folders.
 
 ### The test client and the relay
 
