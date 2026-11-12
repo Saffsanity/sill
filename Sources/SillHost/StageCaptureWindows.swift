@@ -1,7 +1,7 @@
 /// Which windows a staged capture may show (issue #331). An app filter keeps following new menus without a
-/// restart; when another PID has the same bundle identifier, use explicit window IDs instead: ScreenCaptureKit
-/// matches an app's filter by its bundle identifier, and a second running copy of an app streamed blank from
-/// Sill's virtual display. Pure: `applications` are the running copies as LaunchServices lists them and
+/// restart; when another PID has the same bundle identifier, use explicit window IDs instead: ScreenCaptureKit's
+/// app filter, by every sign, goes by the bundle identifier, and a second running copy of an app streamed blank
+/// from Sill's virtual display. Pure: `applications` are the running copies as LaunchServices lists them and
 /// `windows` the on-screen windows, the same kinds of input at staging and at every catalog poll
 /// (WindowCatalog.CaptureSnapshot), or the two judgements could disagree and restart the capture every poll.
 struct StageCaptureWindows: Equatable {
