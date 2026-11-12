@@ -20,10 +20,10 @@ final class WindowCatalog {
     private(set) var windows: [SCWindow] = []
     private(set) var infos: [WindowInfo] = []
     private(set) var display: SCDisplay?
-    /// The successful raw look, before the thumbnail policy drops menus, sheets and small windows.
+    /// The successful raw look, before the thumbnail policy drops menus, sheets and small windows: what a
+    /// window staged on the virtual display is judged by (StageCaptureWindows, issue #331).
     /// A failed read leaves the previous snapshot intact; it never means an empty allowlist.
     struct CaptureSnapshot {
-        let applications: [SCRunningApplication]
         let windows: [SCWindow]
         let startedAt: ContinuousClock.Instant
 
@@ -35,10 +35,22 @@ final class WindowCatalog {
             StageCaptureWindows.Application(pid: app.processID, bundleID: app.bundleIdentifier)
         }
 
+        /// Every running copy of `window`'s app, as LaunchServices lists them: the same answer at staging (a look
+        /// at every window) and at each poll (a look at the on-screen ones), whatever the copies show. Not the
+        /// look's own `applications`, which follow its windows: an app with nothing on screen can be missing from
+        /// an on-screen look (`resolveOwnApplication`), and with the other copy hidden or minimized the two
+        /// judgements would disagree at every poll, a restart of the capture every 2 s.
+        static func copies(of window: SCWindow) -> [StageCaptureWindows.Application] {
+            guard let id = window.owningApplication?.bundleIdentifier, !id.isEmpty else { return [] }
+            return NSRunningApplication.runningApplications(withBundleIdentifier: id).map {
+                StageCaptureWindows.Application(pid: $0.processIdentifier, bundleID: id)
+            }
+        }
+
         func membership(for selected: SCWindow) -> StageCaptureWindows {
             // Preparation reads the full list; polling usually reads only on-screen windows. Judge
             // both alike, or an off-screen auxiliary window would cause a restart every poll.
-            StageCaptureWindows(selected: Self.plain(selected), applications: applications.map(Self.plain),
+            StageCaptureWindows(selected: Self.plain(selected), applications: Self.copies(of: selected),
                                 windows: windows.filter { $0.isOnScreen }.map(Self.plain))
         }
     }
@@ -330,8 +342,7 @@ final class WindowCatalog {
         guard seq > appliedSeq else { return }      // a newer refresh already landed; don't go backwards
         appliedSeq = seq
         if captureReadSucceeded {
-            captureSnapshot = CaptureSnapshot(applications: captureContent.applications, windows: captureContent.windows,
-                                              startedAt: startedAt)
+            captureSnapshot = CaptureSnapshot(windows: captureContent.windows, startedAt: startedAt)
         }
         lookedAt = .now
         ownApplication = content.applications.first { $0.processID == Self.ownPID }

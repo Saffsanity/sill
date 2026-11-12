@@ -196,7 +196,7 @@ final class VirtualStage {
         guard let selected = content.windows.first(where: { $0.windowID == windowID && !WindowCatalog.isOwn($0) }) else {
             throw Failure.windowMissing
         }
-        let snapshot = WindowCatalog.CaptureSnapshot(applications: content.applications, windows: content.windows, startedAt: startedAt)
+        let snapshot = WindowCatalog.CaptureSnapshot(windows: content.windows, startedAt: startedAt)
         let policy = snapshot.membership(for: selected)
         let filter: SCContentFilter
         switch policy.filter {
