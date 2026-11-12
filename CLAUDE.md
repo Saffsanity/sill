@@ -42,19 +42,34 @@ Host only, no wire change.
   (`WindowCatalog.CaptureSnapshot.copies`, `NSRunningApplication.runningApplications(withBundleIdentifier:)`) at
   staging and at every poll, not the look's `applications`, which follow its windows (an on-screen look can miss an
   app with nothing on screen, as `resolveOwnApplication` found for Sill itself), so a hidden or minimized other copy
-  no longer makes the staging's look and every poll's disagree, a restart every 2 s; the check's five cases (a copy
+  no longer makes the staging's look and every poll's disagree, a restart every 2 s, and a copy with no window open
+  at all still counts (#350 gave the staged copy its app's filter again then); the check's five cases (a copy
   with nothing on screen, identifiers in any case, a window with no owner, a copy seen only by its window, 20,000
-  random looks) and 14 mutants, its README row, CI's mutants matrix, docs/DEVELOPMENT.md.
+  random looks) and 14 mutants, its README row, CI's mutants matrix, docs/DEVELOPMENT.md; the copy line only for a
+  window whose process has a copy (one with no owner printed "pid -1").
 - Known, for Noah's call (docs/DEVELOPMENT.md, Known limitations): with two copies, the streamed copy's menus,
   popovers and tooltips show up to 2 s after they open, each opening and closing restarts its stream (a short
   frozen picture and a keyframe), and its windows elsewhere on the Mac count too; a sandboxed copy's Open and Save
-  panels are another process's windows and may not show; the window's sound still goes through its app's filter
-  on the main display (unchanged), so with two copies it may be the other copy's.
-- Verified: see the review (sill-handoff's `triage/2026-11-12/pr350/REVIEW.md`) for every number.
+  panels are another process's windows and may not show; each restart runs the stage's eviction scan, which may
+  take a sheet that just opened for a stranger (a "could not be matched" line, or another process's panel moved to
+  the main display); the window's sound still goes through its app's filter on the main display (unchanged), so
+  with two copies it may be the other copy's.
+- Verified (2026-11-12; sill-handoff's `triage/2026-11-12/pr350/REVIEW.md` has every number): the PR's check 13 of 13
+  as submitted, and CI's Build and check green on it; with the review's cases 18 and 20,000 random looks, and 14 of 14
+  mutants (the PR's own 13 cases let two of them through: the app list unused, identifiers compared in their own
+  case); `swift build -c release` of the PR merged into main (only the CaptureProbe warning), of 2867844's VirtualStage
+  alone and of the head; `run-all.sh`, all 69; the CLI's output against main's (a4bad80, `git archive`), idle 35 s and
+  with a test client, masked and sorted: identical but for the `[1s]` lines (which counters a second lists; main's idle
+  run caught one more 30 s heartbeat); `Scripts/lock-check/live.py` on loopback test hosts: poll 42 of 42, start 4 of 4,
+  paired 6 of 6, view 26 of 26; LaunchServices' lookup probed read-only (fresh without a run loop, case-sensitive,
+  0.13 ms); replayd's strings and this Mac's unified log read for how an app filter crosses into SkyLight. Not run:
+  anything that captures this Mac's windows or makes a virtual display (the bug and the fix need a Mac with two
+  copies: the test below); the iOS builds (no iOS file changed; CI built the app on the PR).
 - **Untested, for Noah:** sill-handoff's `triage/2026-11-12/pr350/test.md` (two copies of TextEdit, the current
   build first, then this one): which copy streams blank before; both stream after, a context menu and a sheet of
   the second copy, its Save panel, one copy quit while the other streams, the other copy hidden for 30 s (no
-  restart every 2 s), one copy alone as before; the reporter's own case (two copies of Claude) if at hand.
+  restart every 2 s), one copy alone as before; a second Chrome with a throwaway profile, Chromium like the
+  reporter's Claude, if TextEdit does not show the bug.
 
 **Picture in Picture (2026-11-11, branch `picture-in-picture` from main at dd6ea6a; issue #291, Noah's: "I
 want to get PiP support in the next version"; the plan, what Apple documents and does not, the rule, what a
