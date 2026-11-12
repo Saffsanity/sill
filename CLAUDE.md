@@ -13,63 +13,58 @@ changes on `pr350-review` from main at 936d627, main at a4bad80 merged in; issue
 copies of Claude (one bundle identifier, each with its own Application Support folder) ran at once; with Virtual
 Display on the second copy's thumbnail streamed blank while the first streamed, and with it off both streamed.
 Host only, no wire change.
-- The cause (strong evidence, not yet proven on a Mac): the stage captured its display with
-  `SCContentFilter(display:including:[app])`, and ScreenCaptureKit's app filter goes by the bundle identifier
-  (replayd turns it into `includedBundleIdsSet` in `+[SCScreenCaptureSession createContentFilterFromDictionary:…]`
-  and has `-[SCContentFilter(Internal) deserializeApplications:bundleIDs:]`; SkyLight's `SLContentFilter` takes
-  `includedApplications` and `includedPIDS` apart; the SDK header says only "all windows owned by the passed in
-  SCRunningApplications"), so one process stands for the identifier and the other copy's windows are left out. Off
-  the virtual display a window is captured by itself (`desktopIndependentWindow`), which never had the problem.
+- The cause (strong evidence; Noah's test of 2026-11-12 saw both copies stream with the fix): the stage captured its
+  display with `SCContentFilter(display:including:[app])`, and ScreenCaptureKit's app filter goes by the bundle
+  identifier (replayd turns it into `includedBundleIdsSet` in `+[SCScreenCaptureSession
+  createContentFilterFromDictionary:…]` and has `-[SCContentFilter(Internal) deserializeApplications:bundleIDs:]`;
+  SkyLight's `SLContentFilter` takes `includedApplications` and `includedPIDS` apart; the SDK header says only "all
+  windows owned by the passed in SCRunningApplications"), so one process stands for the identifier and the other
+  copy's windows are left out. Off the virtual display a window is captured by itself (`desktopIndependentWindow`).
 - The rule (`StageCaptureWindows`, pure, `Tests/checks/stage-capture-windows`): the selected window's process the
   only copy of its app (no other process of its bundle identifier, compared in any case, among LaunchServices'
-  copies or owning a window on screen; an empty identifier never groups): its app's filter, as before; else this
-  process's on-screen windows by ID, the selected window always among them; a window with no owner, itself alone.
-- Staging (`VirtualStage.captureFilter`, normal and full screen alike): one copy (the usual case) takes exactly the
-  path the stage took before #350 (the catalog's window, `resolveWindow`, and its app's filter; no ScreenCaptureKit
-  call of its own); another copy, a bounded look at every window after the move (failed: `captureContentUnavailable`,
-  and the real window streams, as after any staging failure) and the window list, with one line, "Virtual display N:
-  another copy of ‹app› is running, so window W is captured with pid P's windows […], not by its app".
+  copies, `NSRunningApplication.runningApplications(withBundleIdentifier:)`, or owning a window on screen; an empty
+  identifier never groups): its app's filter, main's (`.application`); a window with no owner, itself alone, main's
+  (`.window`); another copy running: the whole of Sill's display but this process's own windows and macOS's own
+  interface (`.display`, `leavesOut`: Sill's process and CatalogWindows.systemInterface's bundle IDs: the wallpaper's
+  owner, so the window's corners stay the stream's black, the Dock, Stage Manager, Control Center, the menu bar's
+  extras, notifications, the screenshot tools), cropped to the window as ever.
+- Why the display (Noah's test of 0.6.1 (1443), 2026-11-12, #350's window list): a context menu of the second copy
+  waited for the catalog's next look and froze the stream at each restart, 27 in three minutes, "not acceptable,
+  needs to be fixed". The display's capture shows whatever the copy opens (menus, popovers, tooltips, sheets, a
+  sandboxed copy's Save panel, an input method's candidates) the moment macOS draws it, with no list to keep and
+  no restart; nothing else lives on Sill's display (the stage's eviction scan). Weighed (the review): a list changed
+  in place with `SCStream.updateContentFilter` (no restart, but a look first, and against the house's rule since
+  `updateConfiguration` wedged a running stream on macOS 27: measured in a scratch probe for Noah, not used).
+- Staging (`VirtualStage.captureFilter`, normal and full screen alike): one copy or no owner: exactly main's path
+  (the catalog's window, `resolveWindow`, and its filter; no ScreenCaptureKit call of its own); another copy: a
+  bounded look at every app (failed: `captureContentUnavailable`, and the real window streams, as after any staging
+  failure), with one line, "Virtual display N: another copy of ‹app› is running, so window W is captured with the
+  whole display but Sill's and macOS's own windows (K apps left out), not by its app".
 - Kept current (#350's glue): each catalog poll (2 s) while a window is staged judges the look again
-  (`captureMembershipChanged`, only a look begun after the staging's), and a change restarts the source through
-  `select`, never a running SCStream's filter changed (an `updateConfiguration` wedged one on macOS 27);
-  `captureGeneration` (bumped by `prepare`, `releaseWindow`, `destroyDisplay`) and `pendingStageCaptureRefresh` drop
-  a poll's restart once the stage is released or replaced or the host quits, and judge a poll that landed mid-switch
-  after it; never while locked or off console (`lockAllowed.virtualDisplay`). With one copy the judgement never
-  changes, so nothing restarts.
-- The review's changes (2026-11-12, each a commit of its own on `pr350-review`, the PR's own commit untouched):
-  one copy back on today's path (#350 read every window at every staging: one more ScreenCaptureKit call per pick,
-  rotation, Aa step or restart, and a read that failed sent the window home); the copies from LaunchServices
-  (`WindowCatalog.CaptureSnapshot.copies`, `NSRunningApplication.runningApplications(withBundleIdentifier:)`) at
-  staging and at every poll, not the look's `applications`, which follow its windows (an on-screen look can miss an
-  app with nothing on screen, as `resolveOwnApplication` found for Sill itself), so a hidden or minimized other copy
-  no longer makes the staging's look and every poll's disagree, a restart every 2 s, and a copy with no window open
-  at all still counts (#350 gave the staged copy its app's filter again then); the check's five cases (a copy
-  with nothing on screen, identifiers in any case, a window with no owner, a copy seen only by its window, 20,000
-  random looks) and 14 mutants, its README row, CI's mutants matrix, docs/DEVELOPMENT.md; the copy line only for a
-  window whose process has a copy (one with no owner printed "pid -1").
-- Known, for Noah's call (docs/DEVELOPMENT.md, Known limitations): with two copies, the streamed copy's menus,
-  popovers and tooltips show up to 2 s after they open, each opening and closing restarts its stream (a short
-  frozen picture and a keyframe), and its windows elsewhere on the Mac count too; a sandboxed copy's Open and Save
-  panels are another process's windows and may not show; each restart runs the stage's eviction scan, which may
-  take a sheet that just opened for a stranger (a "could not be matched" line, or another process's panel moved to
-  the main display); the window's sound still goes through its app's filter on the main display (unchanged), so
-  with two copies it may be the other copy's.
-- Verified (2026-11-12; sill-handoff's `triage/2026-11-12/pr350/REVIEW.md` has every number): the PR's check 13 of 13
-  as submitted, and CI's Build and check green on it; with the review's cases 18 and 20,000 random looks, and 14 of 14
-  mutants (the PR's own 13 cases let two of them through: the app list unused, identifiers compared in their own
-  case); `swift build -c release` of the PR merged into main (only the CaptureProbe warning), of 2867844's VirtualStage
-  alone and of the head; `run-all.sh`, all 69; the CLI's output against main's (a4bad80, `git archive`), idle 35 s and
-  with a test client, masked and sorted: identical but for the `[1s]` lines (which counters a second lists; main's idle
-  run caught one more 30 s heartbeat); `Scripts/lock-check/live.py` on loopback test hosts: poll 42 of 42, start 4 of 4,
-  paired 6 of 6, view 26 of 26; LaunchServices' lookup probed read-only (fresh without a run loop, case-sensitive,
-  0.13 ms); replayd's strings and this Mac's unified log read for how an app filter crosses into SkyLight. Not run:
-  anything that captures this Mac's windows or makes a virtual display (the bug and the fix need a Mac with two
-  copies: the test below); the iOS builds (no iOS file changed; CI built the app on the PR).
-- **Untested, for Noah:** sill-handoff's `triage/2026-11-12/pr350/test.md` (two copies of TextEdit, the current
-  build first, then this one): which copy streams blank before; both stream after, a context menu and a sheet of
-  the second copy, its Save panel, one copy quit while the other streams, the other copy hidden for 30 s (no
-  restart every 2 s), one copy alone as before; a second Chrome with a throwaway profile, Chromium like the
-  reporter's Claude, if TextEdit does not show the bug.
+  (`captureMembershipChanged`, only a look begun after the staging's); only a second copy starting or quitting
+  changes the judgement, and that restarts the source through `select` once, never a running SCStream's filter;
+  `captureGeneration` (bumped by `prepare`, `releaseWindow`, `destroyDisplay`) and `pendingStageCaptureRefresh` drop a
+  poll's restart once the stage is released or replaced or the host quits, and judge a poll that landed mid-switch
+  after it; never while locked or off console (`lockAllowed.virtualDisplay`).
+- The review's changes (2026-11-12, commits of their own on `pr350-review`, the PR's own commit untouched): one copy
+  back on main's path (#350 read every window at every staging, and a failed read sent the window home); the copies
+  from LaunchServices at staging and at every poll, not the look's `applications`, which follow its windows (with the
+  other copy hidden, minimized or with no window open the two judgements disagreed, and a copy with no window was
+  missed); after Noah's test the display's capture for two copies in place of #350's window list; the check (34 cases,
+  20,000 random looks) and its mutants, its README row, CI's mutants matrix, docs/DEVELOPMENT.md.
+- Known, for Noah's call (docs/DEVELOPMENT.md, Known limitations): with two copies, another app's window that lands
+  on Sill's display shows in the stream until the stage's eviction scan sends it home (at staging and at a device's
+  covered click), where the app's filter hid it; a system process outside the list (a new one in a later macOS)
+  would show if it drew on Sill's display; the window's sound still goes through its app's filter on the main
+  display (unchanged: replayd's audio taps take process lists, so it is likely the right copy's, unmeasured).
+- Verified (2026-11-12; sill-handoff's `triage/2026-11-12/pr350/REVIEW.md` has every number): before Noah's test, on
+  #350's window list, the PR's check 13 of 13 and CI green on it, the review's 18 cases and 14 mutants, `run-all.sh`
+  all 69, the CLI's output against main's identical but the `[1s]` lines, the lock-check gates (poll 42, start 4,
+  paired 6, view 26 of as many), 0.6.1 (1443) built; Noah's test of 1443 (both copies stream, the Save sheet shows, the
+  menus' restarts). For the display's capture: the numbers in REVIEW.md's "After Noah's test" section.
+- **Untested, for Noah:** sill-handoff's `triage/2026-11-12/pr350/test.md`: with two copies of TextEdit (the second
+  with or without a window), a context menu, the Fonts or a sheet, a tooltip of the streamed copy at once and with no
+  freeze, the Save sheet, one copy quit while the other streams (one short restart), one copy alone as before.
 
 **Picture in Picture (2026-11-11, branch `picture-in-picture` from main at dd6ea6a; issue #291, Noah's: "I
 want to get PiP support in the next version"; the plan, what Apple documents and does not, the rule, what a
@@ -7536,9 +7531,9 @@ Milestone 3, scaling and the virtual display. Two paths exist; adopt the second.
   `SCContentFilter(display:including:[app])` cropped by `sourceRect` to the
   window's rectangle, so the device sees the window plus the app's own menus,
   popovers and sheets (separate windows, invisible to window capture) and
-  nothing else (with another copy of the app running, its own process's
-  windows by ID instead: the app's filter goes by the bundle identifier and
-  left the other copy blank, issue #331, Current step). Deselect,
+  nothing else (with another copy of the app running, the whole display but
+  Sill's and macOS's own instead: the app's filter goes by the bundle
+  identifier and left the other copy blank, issue #331, Current step). Deselect,
   switch, last client leaving, display lost, Ctrl-C/kill/hangup
   (`HostShutdown`) and `atexit` put the window back at its original frame and
   destroy the display. Any failure logs "Virtual display fallback …" and
@@ -8075,10 +8070,11 @@ good.
   on classes it makes at run time),
   `VirtualStage` (`--virtual-display`: owns the display and the moved window,
   geometry, prepare/release, emergency restore; the capture's filter, by the
-  window's app or, with another copy of it running, by its process's windows),
-  `StageCaptureWindows` (which windows a staged window's capture may show, issue
-  #331: its app's filter while it is the only copy running, else its own
-  process's windows by ID; pure, `Tests/checks/stage-capture-windows`),
+  window's app or, with another copy of it running, the whole display but
+  Sill's and macOS's own), `StageCaptureWindows` (what a staged window is
+  captured with, issue #331: its app's filter while it is the only copy
+  running, else Sill's whole display but Sill's own windows and macOS's own
+  interface, `leavesOut`; pure, `Tests/checks/stage-capture-windows`),
   `HostShutdown` (signal
   sources + atexit, installed only with the flag in the CLI, always in the app;
   `releaseForQuit` for the app's Quit; `installKeyRelease` for the CLI's
