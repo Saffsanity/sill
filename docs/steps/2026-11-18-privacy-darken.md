@@ -1,4 +1,4 @@
-**Privacy, part 2: this Mac's screens dark while a device uses it, built for real in Sill.app from Noah's probe G0 of 2026-11-23 (2026-11-18, branch `privacy-darken` from `privacy-lock` at 4d6a470, which is main at 8dbbb50 with #184 and part 1; main merged in since, last at 5d062a3c with #402, #389 and #418).**
+**Privacy, part 2: this Mac's screens dark while a device uses it, built for real in Sill.app from Noah's probe G0 of 2026-11-23 (2026-11-18, branch `privacy-darken` from `privacy-lock` at 4d6a470, which is main at 8dbbb50 with #184 and part 1; main merged in since, last at 981d6491 with the Virtual Desktop (#395, #408), #439 and #451).**
 
 docs/privacy-mode-plan.md (part 2: rules 2–5, 7–9, 11–14; G0) and docs/privacy-mode-assessment.md. Part 1, the lock when
 the last device leaves, is the branch `privacy-lock` underneath this one; this branch's pull request is based on it, so
@@ -612,3 +612,85 @@ used)"; #323: "as a toggle".
     for a frame; which cause it was; the stage's warp home as a cause (a test host stages and warps nothing); the pointer
     moved by hand onto another display while dark (not a cause Sill hears: only the look can catch it, if the read sees
     it); the previews and H2 (this round's code prints nothing unless the pointer is hidden, and changes no window).
+- **Run 8 (2026-11-29): main with the Virtual Desktop merged in, one watcher of display changes, and run 7 verified by
+  Noah.** Head at the start 6a38008a; main dbd9ec65 (#395 virtual-desktop-2a, #408 virtual-desktop-2b, merged by Noah
+  that day).
+  - *What Noah's trials showed.* On 2026-11-26 his iPad showed the pointer too after a step to the Virtual Desktop and
+    back, so it was never the iPhone. On 2026-11-29 he tried a test build holding this branch's run 7 together with the
+    Virtual Desktop (build E, the local branch build-e at ec3f2548: this branch at 6a38008a, virtual-desktop-2b at
+    7fd9f0c9, the contributor's home pacing #443 and the keyboard draft pr263-ready): "Both tests pass.", the pointer
+    staying hidden after a step to the Virtual Desktop and back. Sill.log named all three causes at work, each found
+    showing and hidden again: "Privacy: this Mac’s pointer was showing again after a device stepped to another display;
+    hidden again." (13:07:38), "… was showing again after the displays changed; hidden again." (13:10:54) and "… was
+    showing again on the black; hidden again." (13:09:01); the renewals that session counted after display changes 11,
+    after steps 11, after Sill's own move 1, at a look 5. So both causes are real (a display change lets macOS show the
+    pointer, and so does a step), the look catches what else lets it go, and the renewal answers them all: verified by
+    Noah.
+  - *Main merged in* (58c3cf22, `git merge` of dbd9ec65): ten files conflicted (HostConfig.swift,
+    StreamCoordinator.swift, the CLI's main.swift, DebugHooks.swift, HostSettings.swift, the away-quality check's
+    README, main.swift and mutants.py, docs/BUILD-AND-RUN.md and docs/LAYOUT.md), each settled with both sides' lines as
+    build E settled it (the merge commit says how, file by file); HostConfig's initializer takes `...,
+    lockOnlyAfterAway, darkenScreen, darkenKeysLock, headlessDisplay, virtualDesktop, virtualDesktopSize,
+    virtualDesktopHz, darkenWait, darkenHidesPointer`. Every file both features touch equals build E's but for what
+    build E holds that is not this branch's: #443's home pacing (HomePacing.swift, its StreamServer.swift change, its
+    check, two build scripts' lines, its LAYOUT entry and step file) and pr263-ready's keyboard work (its iOS files,
+    checks, plan, step file, and its lines in docs/LAYOUT.md, docs/BUILD-AND-RUN.md and docs/DEVELOPMENT.md). The darken
+    check compiles VirtualDesktopSize.swift too now, as in build E (HostConfig names its choices). After the merge
+    (b54f0d25), two things build E has too: away-quality's AQ-VS1 and AQ-VS2 (main's mutants of `standard`'s Virtual
+    Desktop size and rate) looked for "virtualDesktopHz: 0)", which no longer ends `standard`'s line (the darkening's
+    knobs follow it), so neither was applied; they look for "virtualDesktopHz: 0," now. And docs: the darken check's
+    module in its README and run.sh, Sill.app's saved keys darkenWait and darkenHidesPointer in BUILD-AND-RUN.
+  - *One watcher of display changes* (25a7b0ac). In the combined tree Tests/checks/sill-displays failed "the
+    reconfiguration callback is registered in SillDisplays alone": DisplayChanges (Sill.app's display watch while
+    darkening is on) registered a CGDisplayRegisterReconfigurationCallback of its own. Now it takes macOS's changes from
+    SillDisplays' one callback (#408's `watchReconfiguration`, a change's beginning left out there, as DisplayChanges'
+    own left it out): the coordinator's handler hands each change to `PrivacyScreen.displaysReconfigured` first, before
+    any look or wait of its own (so the black follows the screens at once, as when the darkening's own callback ran
+    first), and PrivacyScreen hands it to DisplayChanges, which passes it on to `displaysChanged` while its watch is on.
+    Everything the darkening does with a change stays: rule 13 (the black laid again, a new screen's window in before an
+    old one's out, the rule its count) and run 7's renewal of the pointer's hide once the displays have been still for a
+    quarter of a second (`displaysSettle`). AppKit's screen parameters notification stays DisplayChanges' own. Every
+    other host has no DisplayChanges and hears nothing, as before (a test host's displays are its
+    SILL_TEST_PRIVACY_DISPLAYS and its input file's `displays N`). The sill-displays check reads the new wiring as text:
+    two rules (the coordinator hands each change to the darkening first; PrivacyScreen hands it to Sill.app's watch) and
+    four mutants (W46 the darkening's watch registers its own callback again, which the rule that reads every host file
+    catches; W47 the darkening never hears the changes; W48 it hears them after the coordinator's look and wait; W49
+    PrivacyScreen drops the change). Nothing on the wire; no new switch.
+  - *Main again* (057c60ad, `git merge` of 981d6491): main moved meanwhile (#439, a contributor's CR and CRLF typed as
+    Return, in InputInjector beside the darkening's event tag; #451, #420 made ready: Send Audio after an update, in
+    HostConfig and HostSettings) and GitHub read #400 as conflicting. One conflict, the away-quality README's Checks
+    line: both insertions kept. The rest merged without one; every pattern of the away-quality (108), darken (211),
+    privacy (87), sill-displays (60), virtual-desktop (337) and typed-text (11) mutants is found exactly once after it.
+  - *Verified in run 8* (sill-handoff's next/darken/logs). CI at 25a7b0ac (run 46298440104, Build and check 25 m 24 s)
+    built the pull request merged with main as it then stood (2b2efe0a: dbd9ec65 and #439, a contributor's CR and CRLF
+    as Return, merged meanwhile; GitHub reads it MERGEABLE and CLEAN) and ran `Tests/checks/run-all.sh`: all 84 pure
+    checks passed, among them sill-displays 65 checks, 0 failed (the rule that failed in the combined tree, and the two
+    new ones), darken 542, privacy 217, virtual-desktop 109,257, away-quality all, repo-rules 11 of 11. Hold 1
+    (heavy.sh's slot A, 15:27 to 16:04) at 25a7b0ac: the release build 76 s (the two warning lines CaptureProbe's, as on
+    main); `darken.py OUT all` 72 of 72 (284 s; `renew` as in run 7: hidden again 0.26 s after the displays changed,
+    0.00 s after the first step, the look's within its beat at 0.96 s and "still shows" 2.02 s after, counted by cause
+    displays 2, step 3, look 2, warp 0; `switch`'s changes at 8.00, 13.00 and 19.00 s from its first line, 0.52 s after
+    the spawn); #402's `live.py OUT all` 48 of 48 (184 s); the Virtual Desktop's `Scripts/desktop-check/live.py OUT` 106
+    of 106 (293 s); `Scripts/headless-check/live.py OUT all` 65 of 66 (346 s): its `waiting` case found no "looking
+    again" line, its host having streamed the Desktop 0.35 s after the connect, after the case's first write of a real
+    screen at 1.2 s, while another agent's 144 mutants ran beside it (the case's own race with its first write; on a
+    test host the darkening hears no display change); hold 3 (slot B, 16:30 to 16:50) at 057c60ad, after main came in
+    again: the build in 97 s, no warning; `darken.py OUT all` 72 of 72 (285 s; `renew` the same, the look's renewal
+    within its beat at 0.2 s; `switch` at 8.0, 13.0 and 19.0 s, its first line 0.41 s after the spawn; lit 5.13 s and
+    30.5 s after the last device left); `live.py OUT all` 48 of 48 (184 s); `desktop-check/live.py OUT` 106 of 106 (293
+    s); `headless-check/live.py OUT all` 66 of 66 (346 s; `waiting`'s client connected at 1.05 s and the host looked
+    again at 1.10 s, before the case's write at 1.2 s, where hold 1's had connected at 1.12 s); the sill-displays
+    mutants 60 of 60 (351 s; W46 to W49 each caught by the rule meant for it), the away-quality mutants 102 of 102 (732
+    s). Parse-only counts, nothing compiled: every pattern of the darken (211), privacy (87), virtual-desktop (337),
+    sill-displays (60) and away-quality (102) mutants found exactly once in the merged sources; the darken, privacy and
+    virtual-desktop checks' rules and patterns are unchanged, so their mutants were not run again (211, 87 and 337 of
+    them, all caught in their own last runs).
+  - *Not verified in run 8*, and why: the darkening's display watch on its new source in Sill.app (no agent may run
+    Sill.app or darken a screen: Noah's build E had the darkening's own callback; the check reads the wiring as text,
+    and the gates drive `displays N` on test hosts, which never had a DisplayChanges: Noah's step 1 is its first run);
+    whether CGCursorIsVisible always sees Sill's own hide (still not read directly: the look's lines say only that it
+    read showing at times while Sill had it hidden); whether a show and a hide back to back can flash the pointer for a
+    frame (Noah saw no pointer; a single frame was not measured); the stage's warp home as a cause on a real Mac (it
+    renewed once in Noah's session; whether the pointer showed then is not in the lines he sent); the pointer moved by
+    hand onto another display while dark (not a cause Sill hears: only the look can catch it, if the read sees it); the
+    previews and H2 (this round changes no window and no output of the CLI: the merged CLI is build E's).
