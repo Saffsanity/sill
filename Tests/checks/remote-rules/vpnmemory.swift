@@ -81,8 +81,8 @@ func vpnMemory() {
           m.addresses == [wifi] && hosts(m) == [tsName.host, ts4.host, ts6.host] && times(m) == [t1, t1, t1] && m.addressesListedAt == t2)
     check("night 2: typed addresses and the address that last worked kept", m.typedAddresses == nil && m.lastWorked == before.lastWorked)
     let t3 = t2 + 600
-    check("night 3: away (a hotspot), 10 minutes later: the Mac's list first, then the remembered Tailscale name, IPv4, IPv6, marked",
-          keys(dial(m, at: t3, local: hotspot)) == ["192.168.1.20|7455", "mac-mini.tail1234.ts.net|7455 r", "100.101.102.103|7455 r",
+    check("night 3: away (a hotspot), 10 minutes later: the address that last worked first (a remembered one here, still marked), the Mac's list after it, then the rest",
+          keys(dial(m, at: t3, local: hotspot)) == ["mac-mini.tail1234.ts.net|7455 r", "192.168.1.20|7455", "100.101.102.103|7455 r",
                                                     "fd7a:115c:a1e0::1234|7455 r"])
     // Before this change the iPad had the Wi‑Fi address alone, and said only that the Mac may be asleep.
     let old = R.order(m.allAddresses, remotePort: m.remotePort, lastWorked: m.lastWorked, localIPv4: hotspot)
@@ -99,8 +99,8 @@ func vpnMemory() {
           offHere.failure == .vpnOff && offHere.candidate?.host == ts4.host
           && words(offHere, m, at: t3) == "Tailscale looks off on this iPad or on Mac mini. Turn it on for both, then tap Mac mini.")
     // Tailscale on again on the Mac: the remembered name answers and wins (RemoteConnector: the first .ready).
-    let winner = dial(m, at: t3 + 60, local: hotspot).dropFirst().first
-    check("night 3, Tailscale on again on the Mac: the first remembered address is the one dialed next, pinned to the Mac's key alone",
+    let winner = dial(m, at: t3 + 60, local: hotspot).first
+    check("night 3, Tailscale on again on the Mac: the remembered address that last worked is the one dialed first, pinned to the Mac's key alone",
           winner?.host == tsName.host && winner?.remembered == true
           && winner.map { R.successors(of: m, at: $0, in: [m], allowLoopback: false).isEmpty } == true)
     m.lastWorked = winner?.key                                               // remoteSessionReady
@@ -112,9 +112,9 @@ func vpnMemory() {
     m = refresh(m, [wifi], at: t5)
     check("night 5, a month on, Tailscale off on the Mac again at home: remembered as last listed at night 4 (a list that has one refreshes it)",
           hosts(m) == [tsName.host, ts4.host, ts6.host] && times(m) == [t4, t4, t4])
-    check("night 5: the address that last worked first among the remembered, never before the Mac's list",
+    check("night 5: the address that last worked first wherever it came from, a remembered one still marked",
           keys(dial({ var x = m; x.lastWorked = ts4.host + "|7455"; return x }(), at: t5, local: hotspot))
-          == ["192.168.1.20|7455", "100.101.102.103|7455 r", "mac-mini.tail1234.ts.net|7455 r", "fd7a:115c:a1e0::1234|7455 r"])
+          == ["100.101.102.103|7455 r", "192.168.1.20|7455", "mac-mini.tail1234.ts.net|7455 r", "fd7a:115c:a1e0::1234|7455 r"])
     check("night 5: dialed until 90 days after the Mac last listed them, then not",
           SavedMacs.remembered(m, now: t4 + 90 * day).count == 3 && SavedMacs.remembered(m, now: t4 + 90 * day + 1).isEmpty
           && SavedMacs.remembered(m, now: t4 + 60 * day).count == 3)
