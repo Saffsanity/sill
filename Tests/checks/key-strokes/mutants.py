@@ -1,10 +1,12 @@
-"""Mutants of KeyStrokes.swift (Sources/SillHost) and KeyChords.swift (iOSClient): each changes one
-file in one place, is compiled with the check by build.sh and must make the check fail.
+"""Mutants of KeyStrokes.swift (Sources/SillHost), KeyChords.swift (iOSClient) and ISOKeys.swift
+(Sources/StreamProtocol): each changes one file in one place, is compiled with the check by build.sh and
+must make the check fail.
 usage: mutants.py WORKTREE"""
 import os, subprocess, sys, tempfile
 WT = sys.argv[1]; HERE = os.path.dirname(os.path.abspath(__file__))
 STROKES = "Sources/SillHost/KeyStrokes.swift"
 CHORDS = "iOSClient/KeyChords.swift"
+ISO = "Sources/StreamProtocol/ISOKeys.swift"
 UP = "        } else {\n            down[usage] = nil\n            flags = heldFlags\n        }\n"
 MOD = "            down[usage] = isDown ? device : nil\n            flags = heldFlags\n"
 MUTANTS = [
@@ -185,7 +187,8 @@ MUTANTS = [
      "\n            || (typing == .keys && characterUsages.contains(usage))", ""),
     ("the character keys go as keys whoever types (an input method never gets its letters)", CHORDS,
      "(typing == .keys && characterUsages.contains(usage))", "characterUsages.contains(usage)"),
-    ("a key pressed is judged as if iPadOS typed", CHORDS, "return began(usage, modifiers: modifiers, typing: typing).map", "return began(usage, modifiers: modifiers, typing: .text).map"),
+    ("a key pressed is judged as if iPadOS typed", CHORDS, "return began(usage, modifiers: modifiers, typing: typing, macHasISOKeys: macHasISOKeys).map",
+     "return began(usage, modifiers: modifiers, typing: .text, macHasISOKeys: macHasISOKeys).map"),
     ("Shift's keys stay the text system's", CHORDS, ".union(0x33...0x38).union([0xE1, 0xE5])", ".union(0x33...0x38)"),
     ("the right Shift stays the text system's", CHORDS, ".union([0xE1, 0xE5])", ".union([0xE1])"),
     ("the letters stay the text system's", CHORDS, "Set(0x04...0x28)", "Set(0x1E...0x28)"),
@@ -265,6 +268,42 @@ MUTANTS = [
      "static let paste: [InputEvent] = press(ClipboardPolicy.pasteKey, with: [])"),
     ("Paste right away's ⌘ never let go", CHORDS, "static let paste: [InputEvent] = press(ClipboardPolicy.pasteKey, with: .command)",
      "static let paste: [InputEvent] = Array(press(ClipboardPolicy.pasteKey, with: .command).dropLast())"),
+    # The ISO keyboards' two extra keys (ISOKeys; asked for by mail, 2026-11-29): the Mac's keys for them
+    ("Non-US \\ dropped, as by a Mac before (the Spanish backslash lost)", STROKES,
+     "        0x64: 10,   // Non-US", "        // 0x64: 10,   // Non-US"),
+    ("Non-US \\ swapped with the grave accent, as macOS swaps them for the generic ISO type (º types <)", STROKES,
+     "        0x64: 10,   // Non-US", "        0x64: 50,   // Non-US"),
+    ("the grave accent's key swapped with Non-US \\", STROKES, "        0x35: 50,   // `", "        0x35: 10,   // `"),
+    ("Non-US # dropped", STROKES, "        0x32: 42,   // Non-US #", "        // 0x32: 42,   // Non-US #"),
+    ("Non-US # as the grave accent's key", STROKES, "        0x32: 42,   // Non-US #", "        0x32: 50,   // Non-US #"),
+    # The device's rule for them
+    ("⌥ with an ISO key a key to a Mac without them (the reported backslash dropped)", CHORDS,
+     "(modifiers & KeyModifiers.shortcutMakers.rawValue != 0 && !isoTyped(usage, modifiers: modifiers, macHasISOKeys: macHasISOKeys))",
+     "modifiers & KeyModifiers.shortcutMakers.rawValue != 0"),
+    ("⌥ with an ISO key the text system's whatever the Mac has", CHORDS,
+     "        !macHasISOKeys && ISOKeys.usages.contains(usage) && modifiers & KeyModifiers.option.rawValue != 0",
+     "        ISOKeys.usages.contains(usage) && modifiers & KeyModifiers.option.rawValue != 0"),
+    ("⌘ and ⌃ with an ISO key to the text system too (their shortcuts lost)", CHORDS,
+     "\n            && modifiers & (KeyModifiers.command.rawValue | KeyModifiers.control.rawValue) == 0\n", "\n"),
+    ("⌘ with an ISO key to the text system (⌃ still a key)", CHORDS,
+     "modifiers & (KeyModifiers.command.rawValue | KeyModifiers.control.rawValue) == 0", "modifiers & KeyModifiers.control.rawValue == 0"),
+    ("every key's ⌥ chord to the text system for a Mac without the ISO keys (⌥E, ⌥←)", CHORDS,
+     "        !macHasISOKeys && ISOKeys.usages.contains(usage) && modifiers", "        !macHasISOKeys && modifiers"),
+    ("Non-US \\ alone typed by iPadOS (Non-US # still dropped)", CHORDS,
+     "        !macHasISOKeys && ISOKeys.usages.contains(usage) && modifiers", "        !macHasISOKeys && usage == ISOKeys.nonUSBackslash && modifiers"),
+    ("a press ignores what the Mac has", CHORDS, "typing: typing, macHasISOKeys: macHasISOKeys).map { .send($0) } ?? .text",
+     "typing: typing, macHasISOKeys: false).map { .send($0) } ?? .text"),
+    ("a key's down ignores what the Mac has", CHORDS,
+     "guard Self.goesAsKey(usage, modifiers: modifiers, typing: typing, macHasISOKeys: macHasISOKeys) else { return nil }",
+     "guard Self.goesAsKey(usage, modifiers: modifiers, typing: typing) else { return nil }"),
+    # Which Mac has them (the window list's keyRepeat), and which usages they are
+    ("a Mac of key repeat alone has them (keyRepeat 1: the keys it drops sent to it)", ISO,
+     "    public static let generation = 2", "    public static let generation = 1"),
+    ("a Mac that says nothing has them", ISO, "{ (keyRepeat ?? 0) >= generation }", "{ (keyRepeat ?? generation) >= generation }"),
+    ("only keyRepeat 2 counts (a later generation's Mac gets text)", ISO, "{ (keyRepeat ?? 0) >= generation }", "{ (keyRepeat ?? 0) == generation }"),
+    ("Non-US # not one of them", ISO, "public static let usages: Set<UInt16> = [nonUSHash, nonUSBackslash]",
+     "public static let usages: Set<UInt16> = [nonUSBackslash]"),
+    ("the grave accent's usage taken for Non-US \\", ISO, "public static let nonUSBackslash: UInt16 = 0x64", "public static let nonUSBackslash: UInt16 = 0x35"),
 ]
 caught = 0
 for name, rel, old, new in MUTANTS:

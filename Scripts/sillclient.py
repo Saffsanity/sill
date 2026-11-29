@@ -89,7 +89,8 @@ The Mac's pointer (kind 26; docs/pointer-visibility-plan.md):
   --key=USAGE@T      a key down and up (a USB HID usage, no modifiers): two kind 8 messages
   --key=USAGE,HOLD@T the down T seconds in and the up HOLD seconds later (a held key, which the Mac
                      repeats: KeyRepeat); meanwhile pings go four a second, as a device sends them (a
-                     host repeats a key only while its device is heard from)
+                     host repeats a key only while its device is heard from). Each window list prints
+                     keyRepeat= when the host says it (2: also the ISO keyboards' two extra keys, ISOKeys)
   --input=JSON@T     this literal kind 8 payload T seconds in (split on the last @), as written: an
                      input the flags above do not make, such as a scroll or a scroll gesture's phase
                      ({"scrollGesture":{"_0":"began","x":0.5,"y":0.5}}); one kind 8 message
@@ -929,6 +930,7 @@ while time.time() - t0 < dur:
             last_list = d
             print(f"  windowList: {len(d.get('windows', []))} windows, active={d.get('active')}"
                   + (f" clipboard={d['clipboard']}" if "clipboard" in d else "")
+                  + (f" keyRepeat={d['keyRepeat']}" if "keyRepeat" in d else "")
                   + (f" desktopDisplays={d['desktopDisplays']}" if "desktopDisplays" in d else "")
                   + (f" desktopDisplay={d['desktopDisplay']}" if "desktopDisplay" in d else "")
                   + (f" names={json.dumps(d['desktopDisplayNames'], ensure_ascii=False)}" if "desktopDisplayNames" in d else "")

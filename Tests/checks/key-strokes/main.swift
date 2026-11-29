@@ -62,6 +62,11 @@ let uLCtrl: UInt16 = 0xE0, uLShift: UInt16 = 0xE1, uLOpt: UInt16 = 0xE2, uLCmd: 
 let uRCtrl: UInt16 = 0xE4, uRShift: UInt16 = 0xE5, uROpt: UInt16 = 0xE6, uRCmd: UInt16 = 0xE7
 let kSpace: UInt16 = 49, kEsc: UInt16 = 53, kS: UInt16 = 1, kC: UInt16 = 8, kLeft: UInt16 = 123, kRight: UInt16 = 124
 let kCmd: UInt16 = 55, kRCmd: UInt16 = 54, kShift: UInt16 = 56, kOpt: UInt16 = 58, kCtrl: UInt16 = 59
+/// The ISO keyboards' two extra keys (ISOKeys): Non-US \ (Apple's ISO keyboards' key left of 1: º on a Spanish one,
+/// ⌥º its backslash) and Non-US #.
+let uNonUSBackslash: UInt16 = 0x64, uNonUSHash: UInt16 = 0x32, uBackslash: UInt16 = 0x31, uGrave: UInt16 = 0x35
+/// The keys of every Sill for Mac before the ISO keyboards' two (2026-11-29): KeyStrokes' table without them.
+let keysBefore = KeyStrokes.virtualKeys.filter { !ISOKeys.usages.contains($0.key) }
 
 func key(_ usage: UInt16, _ down: Bool, _ modifiers: UInt64 = 0) -> InputEvent {
     .key(hidUsage: usage, down: down, modifiers: modifiers)
@@ -101,6 +106,11 @@ struct Mac {
         }
     }
     var keys = KeyStrokes()
+    /// Whether this Mac has the ISO keyboards' two extra keys (ISOKeys, from 2026-11-29): one before has no key
+    /// for them (`keysBefore`), so it posts nothing for them and nothing changes, as for any key it lacks.
+    var isoKeys = true
+    /// The key events this Mac dropped: a usage it has no key for.
+    var dropped: [InputEvent] = []
     /// The HID state table's flags: the last keyboard event's.
     var table: UInt64 = 0
     /// Keycodes whose down was posted and whose up has not been, with the flags the down carried.
@@ -165,7 +175,9 @@ struct Mac {
         let d = ObjectIdentifier(c)
         switch e {
         case .key(let usage, let isDown, let modifiers):
-            for s in keys.key(usage: usage, down: isDown, modifiers: modifiers, from: d) ?? [] { post(s) }
+            guard isoKeys || !ISOKeys.usages.contains(usage),
+                  let strokes = keys.key(usage: usage, down: isDown, modifiers: modifiers, from: d) else { dropped.append(e); return }
+            for s in strokes { post(s) }
         case .text(let string):
             for s in keys.text(from: d) { post(s) }
             for _ in string { log.append(.text); table = 0; real = 0 }   // a character's down, with no flags
@@ -207,19 +219,32 @@ check(KeyStrokes.flags(fromDevice: (1 << 21) | (1 << 24) | 0xFFFF | (1 << 23)) =
 check(KeyStrokes.flags(fromDevice: 0x1F_0000 | (1 << 21)) == capsLock | modifierBits, "all five, nothing else")
 check(command == 0x10_0000 && shift == 0x02_0000 && control == 0x04_0000 && option == 0x08_0000 && capsLock == 0x01_0000,
       "CGEventFlags' masks")
-check(KeyStrokes.virtualKeys.count == 82, "82 keys a device can send, as before (got \(KeyStrokes.virtualKeys.count))")
+check(KeyStrokes.virtualKeys.count == 84 && keysBefore.count == 82,
+      "84 keys a device can send: the 82 every Sill for Mac has and the ISO keyboards' two (got \(KeyStrokes.virtualKeys.count))")
 let modifierKeycodes: [(UInt16, UInt16)] = [(uLCtrl, 59), (uLShift, 56), (uLOpt, 58), (uLCmd, 55), (uRCtrl, 62), (uRShift, 60), (uROpt, 61), (uRCmd, 54)]
 check(modifierKeycodes.allSatisfy { KeyStrokes.virtualKeys[$0.0] == $0.1 }, "the eight modifier keys' keycodes")
 check(KeyStrokes.virtualKeys[uSpace] == kSpace && KeyStrokes.virtualKeys[uEsc] == kEsc && KeyStrokes.virtualKeys[0x04] == 0
       && KeyStrokes.virtualKeys[uS] == kS && KeyStrokes.virtualKeys[uC] == kC && KeyStrokes.virtualKeys[uLeft] == kLeft
       && KeyStrokes.virtualKeys[uRight] == kRight && KeyStrokes.virtualKeys[0x27] == 29 && KeyStrokes.virtualKeys[0x45] == 111,
       "space, escape, letters, arrows, digits and F12 as before")
-check(KeyStrokes.virtualKeys[0x32] == nil && KeyStrokes.virtualKeys[0x68] == nil, "0x32 (non-US #) and F13 are not keys a device sends")
+check(KeyStrokes.virtualKeys[0x68] == nil, "F13 is not a key a device sends")
+// The ISO keyboards' two extra keys (ISOKeys, asked for by mail: a Spanish keyboard's backslash is ⌥ with the key left
+// of 1, which a Mac before dropped): each the Mac key macOS makes of its usage from one of Apple's keyboards
+// (IOHIDFamily's table): Non-US \ is kVK_ISO_Section, 10, where Spanish – ISO types º ª, ⌥ \ and ⌥⇧ °, and Non-US #
+// is \'s key, 42. The grave accent's 0x35 stays kVK_ANSI_Grave, 50 (< > on Spanish – ISO): the two are not swapped,
+// as macOS swaps them only for a few old Apple ISO keyboards and the generic ISO type.
+check(KeyStrokes.virtualKeys[uNonUSBackslash] == 10, "Non-US \\ is the Mac's key 10, kVK_ISO_Section (º, and ⌥ \\, on Spanish – ISO)")
+check(KeyStrokes.virtualKeys[uNonUSHash] == 42 && KeyStrokes.virtualKeys[uBackslash] == 42, "Non-US # is \\'s key, 42, as on every Mac")
+check(KeyStrokes.virtualKeys[uGrave] == 50, "the grave accent's key stays 50 (kVK_ANSI_Grave), not swapped with Non-US \\")
+check(ISOKeys.usages == [0x32, 0x64] && ISOKeys.nonUSHash == 0x32 && ISOKeys.nonUSBackslash == 0x64, "the ISO keyboards' two usages")
+check(ISOKeys.usages.allSatisfy { keysBefore[$0] == nil && KeyStrokes.virtualKeys[$0] != nil },
+      "the ISO keys: keys of this Mac, of none before it")
 let modifierFlags: [(UInt16, UInt64)] = [(uLCtrl, control), (uLShift, shift), (uLOpt, option), (uLCmd, command),
                                          (uRCtrl, control), (uRShift, shift), (uROpt, option), (uRCmd, command)]
 check(KeyStrokes.modifierKeys.count == 8 && modifierFlags.allSatisfy { KeyStrokes.modifierKeys[$0.0] == $0.1 },
       "the eight modifier keys and the flag each holds")
-check(Set(KeyStrokes.virtualKeys.values).count == KeyStrokes.virtualKeys.count, "no two keys share a keycode")
+check(Set(KeyStrokes.virtualKeys.filter { $0.key != uNonUSHash }.values).count == KeyStrokes.virtualKeys.count - 1,
+      "no two keys share a keycode but \\ and Non-US # (42), one Mac key, as on every Mac")
 check(KeyStrokes.names(0) == "none" && KeyStrokes.names(command) == "command"
       && KeyStrokes.names(command | shift | control) == "control + shift + command"
       && KeyStrokes.names(capsLock | option) == "caps lock + option", "the flags' names, in the Mac's order")
@@ -1683,7 +1708,7 @@ struct OldMac {
     mutating func input(_ e: InputEvent) {
         switch e {
         case .key(let usage, let isDown, let modifiers):
-            guard let k = KeyStrokes.virtualKeys[usage] else { return }
+            guard let k = keysBefore[usage] else { return }
             let f = KeyStrokes.flags(fromDevice: modifiers)
             log.append(.key(k, isDown, f)); table = f
             if isDown { down[k] = f } else { down[k] = nil }
@@ -1983,6 +2008,9 @@ struct Keyboard {
     /// Who types the characters as each key goes down (KeyTyping: the overlay asks it at each press):
     /// iPadOS's text system, as before, unless a test says the Mac.
     var typing = KeyTyping.text
+    /// Whether the session's Mac has the ISO keyboards' two extra keys (ISOKeys.macHasThem of its window
+    /// list's `keyRepeat`; the overlay asks at each press): not, as every Mac before, unless a test says so.
+    var macHasISOKeys = false
     /// Caps Lock on: the iPad's own state, which its key toggles (that key is the text system's whoever
     /// types, and types nothing), carried in UIKit's flags as alphaShift.
     var capsLockOn = false
@@ -2010,7 +2038,7 @@ struct Keyboard {
         if u == uEsc { escSeen = seen }
         if u == uCapsLock { capsLockOn.toggle() }
         guard seen else { return [] }
-        return outcome(forwarded.pressed(u, modifiers: before ? was : flags, at: time, typing: typing), u, down: true)
+        return outcome(forwarded.pressed(u, modifiers: before ? was : flags, at: time, typing: typing, macHasISOKeys: macHasISOKeys), u, down: true)
     }
     mutating func release(_ u: UInt16, seen: Bool = true) -> [InputEvent] {
         guard let i = physical.firstIndex(of: u) else { return [] }
@@ -2251,7 +2279,7 @@ let characterKeys = Set(0x04...0x1D).union(0x1E...0x27).union([uReturn, uDelete,
 check(ForwardedKeys.characterUsages == characterKeys,
       "the character keys: the letters, the digits, Return, Delete, Tab, Space, - = [ ] \\ ; ' ` , . / and Shift's two: "
         + "\(ForwardedKeys.characterUsages.sorted().map { String($0, radix: 16) })")
-check(characterKeys.allSatisfy { KeyStrokes.virtualKeys[$0] != nil },
+check(characterKeys.allSatisfy { keysBefore[$0] != nil },
       "every character key is a key every Sill for Mac answers to (none is dropped by a Mac from before)")
 check(characterKeys.allSatisfy { ForwardedKeys.goesAsKey($0, modifiers: 0, typing: .keys)
                                  && ForwardedKeys.goesAsKey($0, modifiers: shift | capsLock, typing: .keys) },
@@ -2270,8 +2298,46 @@ check(characterKeys.allSatisfy { u in [KeyTyping.keys, .text].allSatisfy { Forwa
 let textAlways: [UInt16] = [uCapsLock, 0x32, 0x64, 0x53, 0x54, 0x58, 0x59, 0x62, 0x63, 0x67, 0x85, 0x87, 0x89]
 check(!textAlways.contains { ForwardedKeys.goesAsKey($0, modifiers: 0, typing: .keys) || ForwardedKeys.goesAsKey($0, modifiers: shift, typing: .keys) },
       "Caps Lock, the keypad, Non-US # and \\, the international keys: the text system's whoever types")
-check(textAlways.filter { $0 != uCapsLock }.allSatisfy { KeyStrokes.virtualKeys[$0] == nil },
+check(textAlways.filter { $0 != uCapsLock }.allSatisfy { keysBefore[$0] == nil },
       "the keys left to the text system are ones a Mac from before has no key for (but Caps Lock)")
+check(textAlways.allSatisfy { u in [false, true].allSatisfy { !ForwardedKeys.goesAsKey(u, modifiers: 0, typing: .keys, macHasISOKeys: $0) } },
+      "and they stay the text system's alone on a Mac with the ISO keys too")
+
+// The ISO keyboards' two extra keys with ⌥ (asked for by mail: on a Spanish keyboard the backslash is ⌥ with the key
+// left of 1, Apple's Non-US \, and a Mac before them dropped it as a key, as every ⌥ chord went). To a Mac without them
+// iPadOS's text system types the character, ⇧ or caps lock or not, whoever types the rest; with ⌘ or ⌃ it is a key, a
+// shortcut; to a Mac with them (`keyRepeat` 2 or more) ⌥ with them is a key too, so its own layout types it. Alone or
+// with ⇧ they stay the text system's, as before. Every other key's ⌥ chord is a key, as before.
+for u in ISOKeys.usages.sorted() {
+    for typing in [KeyTyping.keys, .text] {
+        check([option, option | shift, option | capsLock, option | shift | capsLock].allSatisfy { !ForwardedKeys.goesAsKey(u, modifiers: $0, typing: typing) },
+              "usage \(u) with ⌥, ⇧ or caps lock or not, to a Mac without the ISO keys: the text system's (\(typing))")
+        check([command, control, command | option, control | option, command | shift, command | control | option | shift, control | capsLock]
+                .allSatisfy { m in [false, true].allSatisfy { ForwardedKeys.goesAsKey(u, modifiers: m, typing: typing, macHasISOKeys: $0) } },
+              "usage \(u) with ⌘ or ⌃: a key, a shortcut, whoever has them (\(typing))")
+        check([option, option | shift, option | capsLock].allSatisfy { ForwardedKeys.goesAsKey(u, modifiers: $0, typing: typing, macHasISOKeys: true) },
+              "usage \(u) with ⌥ to a Mac with the ISO keys: a key (\(typing))")
+        check([0, shift, capsLock].allSatisfy { m in [false, true].allSatisfy { !ForwardedKeys.goesAsKey(u, modifiers: m, typing: typing, macHasISOKeys: $0) } },
+              "usage \(u) alone, with ⇧ or caps lock: the text system's whoever has them (\(typing))")
+    }
+}
+check(Set<UInt16>(0x04...0xE7).subtracting(ISOKeys.usages).allSatisfy { u in
+          [false, true].allSatisfy { ForwardedKeys.goesAsKey(u, modifiers: option, typing: .text, macHasISOKeys: $0)
+                                     && ForwardedKeys.goesAsKey(u, modifiers: option | shift, typing: .keys, macHasISOKeys: $0) } },
+      "every other key with ⌥: a key, as before, whatever the Mac has")
+check(ForwardedKeys.isoTyped(uNonUSBackslash, modifiers: option, macHasISOKeys: false)
+      && ForwardedKeys.isoTyped(uNonUSHash, modifiers: option | shift, macHasISOKeys: false)
+      && !ForwardedKeys.isoTyped(uNonUSBackslash, modifiers: option, macHasISOKeys: true)
+      && !ForwardedKeys.isoTyped(uNonUSBackslash, modifiers: shift, macHasISOKeys: false)
+      && !ForwardedKeys.isoTyped(uNonUSBackslash, modifiers: option | command, macHasISOKeys: false)
+      && !ForwardedKeys.isoTyped(uGrave, modifiers: option, macHasISOKeys: false),
+      "isoTyped: the ISO keys with ⌥ and neither ⌘ nor ⌃, to a Mac without them; nothing else")
+// Who has them: a Mac whose window list says `keyRepeat` 2 or more (ISOKeys.generation); 1 (key repeat, 2026-10-29) and
+// nil (before it) do not. A device from before reads 2 as 1: the Mac repeats keys (KeyTyping.macRepeats).
+check(ISOKeys.generation == 2 && !ISOKeys.macHasThem(keyRepeat: nil) && !ISOKeys.macHasThem(keyRepeat: 0)
+      && !ISOKeys.macHasThem(keyRepeat: 1) && ISOKeys.macHasThem(keyRepeat: 2) && ISOKeys.macHasThem(keyRepeat: 3),
+      "a Mac has the ISO keys from keyRepeat 2 on, a later generation too; nil, 0 and 1 never")
+check(KeyTyping.macRepeats(keyRepeat: 2) && KeyTyping.macRepeats(keyRepeat: 1), "keyRepeat 2 still says the Mac repeats keys")
 
 /// A key's events on this Mac and on one from before (each left nothing held, the tap after plain): what
 /// the Mac posted.
@@ -2518,6 +2584,124 @@ do {
           "⇧A with UIKit's flags from before each change: \(events)")
 }
 
+// MARK: The ISO keyboards' two extra keys (ISOKeys; asked for by mail, 2026-11-29)
+
+// The reported key: on a Spanish keyboard the backslash is ⌥ with the key left of 1, Non-US \ on Apple's ISO keyboards.
+// A device from before sent it as a key with option, and every Sill for Mac before this one dropped it: only ⌥'s own key
+// reached the Mac, and a password with a backslash typed at its lock screen was rejected. This Mac has the key: the same
+// events are its key 10 with option, which Spanish – ISO makes \, so an iPad of 0.6.2 types it.
+do {
+    let sent = [key(uLOpt, true, option), key(uNonUSBackslash, true, option), key(uNonUSBackslash, false, option), key(uLOpt, false, 0)]
+    var was = Mac(); was.isoKeys = false; let a = Conn()
+    was.send(sent + tap, from: a)
+    expect(was.log, [.key(kOpt, true, option), .key(kOpt, false, 0), .pointer(0), .pointer(0), .pointer(0)],
+           "⌥º from a device before, on a Mac before: only ⌥'s own key (the reported backslash lost)")
+    check(was.dropped == [key(uNonUSBackslash, true, option), key(uNonUSBackslash, false, option)], "º's down and up dropped: \(was.dropped)")
+    var mac = Mac(); mac.send(sent + tap, from: a)
+    expect(mac.log, [.key(kOpt, true, option), .key(10, true, option), .key(10, false, option), .key(kOpt, false, 0),
+                     .pointer(0), .pointer(0), .pointer(0)], "⌥º from a device before, on this Mac: ⌥ and its key 10")
+    check(mac.dropped.isEmpty && mac.broken.isEmpty && mac.table == 0 && mac.keys.down.isEmpty, "nothing dropped or left on this Mac")
+}
+// This device, to a Mac without the ISO keys (its window list says `keyRepeat` 1, or nothing): ⌥º is iPadOS's text system's,
+// which types \ and sends it as text, the Mac typing the letters or not. The Mac lets ⌥'s own key go before the text,
+// which carries no flags; ⌥'s up later changes nothing.
+do {
+    var kb = Keyboard(); kb.typing = .keys
+    let events = kb.press(uLOpt) + kb.press(uNonUSBackslash) + kb.release(uNonUSBackslash) + kb.release(uLOpt)
+    check(events == [key(uLOpt, true, option), .text("x"), key(uLOpt, false, 0)],
+          "⌥º to a Mac without the ISO keys: ⌥'s own key, then iPadOS's \\ as text: \(events)")
+    var mac = Mac(); mac.isoKeys = false; let a = Conn()
+    mac.send(events + tap, from: a)
+    expect(mac.log, [.key(kOpt, true, option), .key(kOpt, false, 0), .text, .key(kOpt, false, 0), .pointer(0), .pointer(0), .pointer(0)],
+           "⌥º on a Mac before: ⌥ let go before the text, the text, ⌥'s own up, a plain tap")
+    check(mac.dropped.isEmpty && mac.broken.isEmpty && mac.table == 0 && mac.keys.down.isEmpty, "nothing dropped or left held")
+    var old = OldMac(); old.send(events + tap)
+    check(old.log == [.key(kOpt, true, option), .text, .key(kOpt, false, 0), .pointer(0), .pointer(0), .pointer(0)] && old.table == 0,
+          "⌥º on a Mac from before the stuck-command fix: \(old.log)")
+    var text = Keyboard()
+    check(text.press(uLOpt) + text.press(uNonUSBackslash) + text.release(uNonUSBackslash) + text.release(uLOpt) == events,
+          "⌥º while iPadOS types the letters: the same")
+    var hash = Keyboard(); hash.typing = .keys
+    check(hash.press(uLOpt) + hash.press(uLShift) + hash.press(uNonUSHash) + hash.release(uNonUSHash) + hash.release(uLShift) + hash.release(uLOpt)
+          == [key(uLOpt, true, option), key(uLShift, true, option | shift), .text("x"), key(uLShift, false, option), key(uLOpt, false, 0)],
+          "⌥⇧ with Non-US # to a Mac without them: the text system's too")
+}
+// To a Mac with them (`keyRepeat` 2): keys, so its own layout types them, as every ⌥ chord: ⌥º its key 10 (\ on Spanish –
+// ISO), ⌥⇧º 10 with shift too (°), ⌥ with Non-US # its key 42 (} on Spanish – ISO, the ç key's).
+do {
+    var kb = Keyboard(); kb.typing = .keys; kb.macHasISOKeys = true
+    let events = kb.press(uLOpt) + kb.press(uNonUSBackslash) + kb.release(uNonUSBackslash) + kb.release(uLOpt)
+    check(events == [key(uLOpt, true, option), key(uNonUSBackslash, true, option), key(uNonUSBackslash, false, option), key(uLOpt, false, 0)],
+          "⌥º to a Mac with the ISO keys: keys: \(events)")
+    var mac = Mac(); let a = Conn()
+    mac.send(events + tap, from: a)
+    expect(mac.log, [.key(kOpt, true, option), .key(10, true, option), .key(10, false, option), .key(kOpt, false, 0),
+                     .pointer(0), .pointer(0), .pointer(0)], "⌥º on this Mac: its key 10 with option")
+    check(mac.dropped.isEmpty && mac.broken.isEmpty && mac.keys.down.isEmpty, "nothing dropped or left down")
+    let more = kb.press(uLOpt) + kb.press(uLShift) + kb.press(uNonUSBackslash) + kb.release(uNonUSBackslash) + kb.release(uLShift)
+        + kb.press(uNonUSHash) + kb.release(uNonUSHash) + kb.release(uLOpt)
+    mac.send(more, from: a)
+    check(Array(mac.log.suffix(8)) == [.key(kOpt, true, option), .key(kShift, true, option | shift), .key(10, true, option | shift),
+                                       .key(10, false, option | shift), .key(kShift, false, option), .key(42, true, option),
+                                       .key(42, false, option), .key(kOpt, false, 0)],
+          "⌥⇧º and ⌥# on this Mac: its keys 10 and 42: \(mac.log.suffix(8))")
+    check(mac.broken.isEmpty && mac.table == 0 && mac.keys.down.isEmpty, "then nothing held")
+}
+// ⌘ or ⌃ with them: a shortcut, a key to every Mac; one before drops it, as it always did, and holds nothing.
+do {
+    var kb = Keyboard()
+    let events = kb.press(uLCmd) + kb.press(uNonUSBackslash) + kb.release(uNonUSBackslash) + kb.release(uLCmd)
+    check(events == [key(uLCmd, true, command), key(uNonUSBackslash, true, command), key(uNonUSBackslash, false, command), key(uLCmd, false, 0)],
+          "⌘ with Non-US \\: keys, to a Mac without the ISO keys too: \(events)")
+    var was = Mac(); was.isoKeys = false; let a = Conn()
+    was.send(events + tap, from: a)
+    check(was.log == [.key(kCmd, true, command), .key(kCmd, false, 0), .pointer(0), .pointer(0), .pointer(0)] && was.dropped.count == 2,
+          "⌘ with Non-US \\ on a Mac before: dropped, nothing held: \(was.log)")
+    var mac = Mac(); mac.send(events + tap, from: a)
+    expect(mac.log, [.key(kCmd, true, command), .key(10, true, command), .key(10, false, command), .key(kCmd, false, 0),
+                     .pointer(0), .pointer(0), .pointer(0)], "⌘ with Non-US \\ on this Mac: its key 10 with command")
+    var ctrl = Keyboard(); ctrl.macHasISOKeys = true
+    check(ctrl.press(uLCtrl) + ctrl.press(uNonUSHash) + ctrl.release(uNonUSHash) + ctrl.release(uLCtrl)
+          == [key(uLCtrl, true, control), key(uNonUSHash, true, control), key(uNonUSHash, false, control), key(uLCtrl, false, 0)],
+          "⌃ with Non-US # to a Mac with them: keys")
+}
+// Alone or with ⇧ they stay the text system's while the Mac types the letters, whether it has them or not (º, ⇧#).
+for has in [false, true] {
+    var kb = Keyboard(); kb.typing = .keys; kb.macHasISOKeys = has
+    let events = kb.press(uNonUSBackslash) + kb.release(uNonUSBackslash) + kb.press(uLShift) + kb.press(uNonUSHash) + kb.release(uNonUSHash)
+        + kb.release(uLShift)
+    check(events == [.text("x"), key(uLShift, true, shift), .text("x"), key(uLShift, false, 0)],
+          "º and ⇧# while the Mac types (it has the ISO keys: \(has)): the text system's, as before: \(events)")
+}
+// ⌥ held through two backslashes, then a click before ⌥ comes up, on a Mac without them: ⌥ was let go at the first text,
+// so the click is a plain one there (known: ⌥ is held on the Mac again only when pressed again); ⌥'s up changes nothing.
+do {
+    var kb = Keyboard()
+    let events = kb.press(uLOpt) + kb.press(uNonUSBackslash) + kb.release(uNonUSBackslash) + kb.press(uNonUSBackslash)
+        + kb.release(uNonUSBackslash)
+    check(events == [key(uLOpt, true, option), .text("x"), .text("x")], "⌥ held, º twice: \(events)")
+    var mac = Mac(); mac.isoKeys = false; let a = Conn()
+    mac.send(events + tap, from: a)
+    check(Array(mac.log.suffix(3)) == [.pointer(0), .pointer(0), .pointer(0)] && mac.table == 0 && mac.keys.down.isEmpty,
+          "a click with ⌥ still held after \\ typed as text: plain on a Mac without the ISO keys: \(mac.log)")
+    mac.send(kb.release(uLOpt), from: a)
+    check(mac.log.last == .key(kOpt, false, 0) && mac.broken.isEmpty, "⌥'s own up after it: nothing held")
+}
+// \ and Non-US # at once (⌘ with each), the one Mac key two usages share (42): down twice, up twice, nothing left down,
+// and the checks after the ups report nothing on a Mac as the model says.
+do {
+    var kb = Keyboard(); kb.macHasISOKeys = true
+    let events = kb.press(uLCmd) + kb.press(uBackslash) + kb.press(uNonUSHash) + kb.release(uBackslash) + kb.release(uNonUSHash) + kb.release(uLCmd)
+    var mac = Mac(); let a = Conn()
+    mac.send(events + tap, from: a)
+    expect(mac.log, [.key(kCmd, true, command), .key(42, true, command), .key(42, true, command), .key(42, false, command),
+                     .key(42, false, command), .key(kCmd, false, 0), .pointer(0), .pointer(0), .pointer(0)],
+           "⌘ with \\ and Non-US # at once: the one Mac key, down twice and up twice")
+    check(mac.broken.isEmpty && mac.table == 0 && mac.keys.down.isEmpty && mac.down.isEmpty, "nothing left down or held")
+    let reports = mac.read()
+    check(reports.isEmpty, "the checks after their ups report nothing: \(reports)")
+}
+
 // Random sessions on this device alone: its shortcuts (latched or Spotlight), the trackpad's modified
 // clicks and drags, a hardware keyboard (with presses cancelled and the overlay letting go, Return
 // and Tab among its keys (⇧Return and ⇧Tab go as keys), Esc through its key command in each
@@ -2528,6 +2712,7 @@ do {
 do {
     var rng = Rng(state: 0xDE71_CE5E)
     var sessions = 0, oldBroken = 0, newBroken = 0, missed = 0, falseReports = 0, leftDown = 0, macTyped = 0, switched = 0, ctrlSpaceSwitches = 0, switchLeftDown = 0
+    var isoLost = 0, isoTexted = 0, isoKeyed = 0
     var reported: [Mac.Ignore: Int] = [:]
     for (ignore, count) in [(Mac.Ignore.nothing, 2000), (.modifierUps, 500), (.keyUps, 500)] {
     for run in 0..<count {
@@ -2535,6 +2720,9 @@ do {
         mac.ignore = ignore
         var tripwire = Tripwire()
         var kb = Keyboard(); kb.before = rng.chance(40); kb.typing = rng.chance(50) ? .keys : .text
+        // Half the sessions with a Mac that has the ISO keyboards' two extra keys (its window list says so), half
+        // with one before them, which drops them.
+        kb.macHasISOKeys = rng.chance(50); mac.isoKeys = kb.macHasISOKeys
         if kb.typing == .keys { macTyped += 1 }
         var drag: KeyModifiers? = nil
         var overlay = true
@@ -2554,12 +2742,18 @@ do {
                 else { let m = latched(); send(KeyChord.modifiersDown(m) + [.pointer(.leftDown, x: 0.2, y: 0.2)]); drag = m }
             case 4, 5, 6:
                 let u = rng.pick([uLCmd, uRCmd, uLCtrl, uLOpt, uLShift, uRShift, uC, uS, uP, uA, u1, uDelete, uCapsLock, uLeft,
-                                  uEsc, uSpace, uReturn, 0x2B])
+                                  uEsc, uSpace, uReturn, 0x2B, uNonUSBackslash, uNonUSHash])
                 // Esc, half the time through its key command, in one of the three orders.
                 if u == uEsc, overlay, rng.chance(50) {
                     send(kb.esc(rng.pick([.commandOnly, .pressFirst, .commandFirst])))
                 } else {
-                    send(kb.press(u, seen: overlay))
+                    // An ISO key with ⌥ and neither ⌘ nor ⌃: typed by iPadOS for a Mac without them, a key for one with them.
+                    let isoChord = ISOKeys.usages.contains(u) && overlay && !kb.physical.contains(u)
+                        && kb.flags & option != 0 && kb.flags & (command | control) == 0
+                    let out = kb.press(u, seen: overlay)
+                    if isoChord, out == [.text("x")] { isoTexted += 1 }
+                    if isoChord, case .key(u, true, _)? = out.last { isoKeyed += 1 }
+                    send(out)
                 }
             case 7, 8:
                 if !kb.physical.isEmpty {
@@ -2613,6 +2807,14 @@ do {
         if let oldHeld, ignore == .nothing {
             oldBroken += 1; if oldBroken <= 3 { print("FAIL: device run \(run): \(oldHeld)") }
         }
+        // No ISO key's ⌥ chord lost: every one the Mac dropped carried ⌘ or ⌃ (a shortcut a Mac before has no key for).
+        let lost = mac.dropped.filter { e in
+            if case .key(let u, true, let m) = e { return ISOKeys.usages.contains(u) && m & option != 0 && m & (command | control) == 0 }
+            return false
+        }
+        if !lost.isEmpty || (kb.macHasISOKeys && !mac.dropped.isEmpty) {
+            isoLost += 1; if isoLost <= 3 { print("FAIL: device run \(run): the Mac (ISO keys: \(kb.macHasISOKeys)) dropped \(mac.dropped)") }
+        }
         mac.leave(a)
         tripwire.step(&mac, "at the end")
         if ignore == .nothing {
@@ -2628,6 +2830,8 @@ do {
     }
     }
     check(leftDown == 0, "device sessions: \(leftDown) of \(sessions) left a key down on the Mac once every key was let go")
+    check(isoLost == 0 && isoTexted > 50 && isoKeyed > 50,
+          "the ISO keys' ⌥ chords: \(isoLost) sessions lost one; \(isoTexted) typed by iPadOS for a Mac without them, \(isoKeyed) keys to one with them")
     check(macTyped > 1000 && switched > 1000, "the Mac typed in \(macTyped) sessions, and keyboards switched \(switched) times")
     check(switchLeftDown == 0 && ctrlSpaceSwitches > 500,
           "iPadOS's ⌃Space: \(switchLeftDown) of \(ctrlSpaceSwitches) left a key but a modifier down on the Mac")
@@ -2636,7 +2840,7 @@ do {
     check(missed == 0, "device sessions on a Mac keeping its table through some ups: \(missed) of 1000 left a modifier set that no check reported")
     check(falseReports == 0 && reported[.nothing] == nil, "device sessions on a Mac as the model says: \(falseReports) reported a modifier")
     check((reported[.modifierUps] ?? 0) > 250, "this device's modifier keys' ups are checked: \(reported)")
-    print("device: \(sessions) sessions (the Mac typing in \(macTyped), \(switched) keyboard switches); checks reported in \(reported[.modifierUps] ?? 0) of 500 on a Mac ignoring modifier keys' ups and \(reported[.keyUps] ?? 0) of 500 ignoring other keys' ups")
+    print("device: \(sessions) sessions (the Mac typing in \(macTyped), \(switched) keyboard switches); checks reported in \(reported[.modifierUps] ?? 0) of 500 on a Mac ignoring modifier keys' ups and \(reported[.keyUps] ?? 0) of 500 ignoring other keys' ups; an ISO key's ⌥ chord typed by iPadOS for a Mac without them \(isoTexted) times, a key to one with them \(isoKeyed) times")
 }
 
 print(failures == 0 ? "ok: \(checks) checks" : "FAILED: \(failures) of \(checks) checks")

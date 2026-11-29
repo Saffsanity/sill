@@ -74,11 +74,14 @@ package struct KeyRepeat: Sendable {
     /// How soon a held key that is waiting (its device quiet, or input held for an activation) is
     /// looked at again, at most.
     package static let lookAgain = 0.05
-    /// What this host says of it in every window list (`WindowList.keyRepeat`): 1, a held key repeated as
-    /// above. A device sends a hardware keyboard's characters as keys (letters, digits, Space, Delete…)
-    /// only to a host that says so, since a Mac that repeats none would type each of them once, where
-    /// iPadOS's text system repeats Delete and Space itself.
-    package static let generation = 1
+    /// What this host says of it in every window list (`WindowList.keyRepeat`): 2, a held key repeated as
+    /// above (1, from 2026-10-29), and the ISO keyboards' two extra keys among this host's keys
+    /// (KeyStrokes.virtualKeys, from 2026-11-29: ISOKeys.generation). A device sends a hardware keyboard's
+    /// characters as keys (letters, digits, Space, Delete…) only to a host that says 1 or more, since a
+    /// Mac that repeats none would type each of them once, where iPadOS's text system repeats Delete and
+    /// Space itself, and ⌥ with one of those two keys only to a host that says 2 or more, since one
+    /// before drops them.
+    package static let generation = 2
 
     /// The Mac's settings (NSEvent.keyRepeatDelay and keyRepeatInterval) as the repeat takes them, or
     /// nil for no repeat: Off, or nonsense (zero or less, not a number, infinite: each fails these).
