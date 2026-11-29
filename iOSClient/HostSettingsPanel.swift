@@ -574,6 +574,7 @@ struct HostSettingsPanel: View {
                             .disabled(!paired || !vdesk)
                             .accessibilityHint(!paired ? VirtualDesktopWords.unpaired(mac: mac)
                                                : !vdesk ? VirtualDesktopWords.appsPanelFootnote(virtualDesktopOn: false) : "")
+                            .padding(.vertical, 6)          // two lines on the Duo's cover, a Slide Over and larger text
                             .rowFrame()
                         }
                     }
