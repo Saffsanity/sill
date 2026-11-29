@@ -76,8 +76,20 @@ device connected again or picked).
 
 ## Verified
 
-(filled in as it runs)
+- CI on the pull request (#453), from its head 081aebd1: `swift build -c release` of the whole package (Sill.app's
+  code too), every pure check (`capture-restart` 265 ok, 0 FAIL; `display-wake` 277, the new activity's cases among
+  them), the iOS build and the CLI run. Its earlier runs found two compile errors in the new check (a mutating call on
+  a temporary; a helper named like Darwin's `clock()`), a random model that gave up once in 20,000 runs (a stop came
+  without a start before it, which began a new count every time: a stop now comes after a start, as on a host, and
+  the runs give up 288 times, 178 of them with the quit-and-reopen words) and one wrong expectation (a domain ending
+  in a dot); all fixed.
+- The cause, by reading main at 22ab5a3 against both logs (above).
 
 ## Not verified
 
-(filled in as it runs)
+- On this Mac, blocked by the disk (under the 25 GB floor from 14:57 on): the gate's seven cases
+  (`Scripts/capture-check/live.py`, which needs a local SillHost), the mutants of `capture-restart` (59) and of
+  `display-wake` (81, 3 new), `run-all.sh`. CI runs no mutant unless asked by hand.
+- The real ScreenCaptureKit path: compiled and read, never run (no agent captures this Mac's screen). Which codes macOS
+  gives for a display turned off or asleep, and whether a new stream works in the same process after −3805: the steps
+  for Noah find out.
