@@ -338,6 +338,15 @@ for rd in readings { for paired in [false, true] {
     let want = rd == .unlocked || (rd == .screenLocked && paired)
     check(P.takesInput(rd, paired: paired) == want, "takesInput(\(rd), paired: \(paired)) is \(want)")
 } }
+// The one display Sill makes while locked (PR #200, #298, written down 2026-11-18): Sill's own Desktop display for a Mac
+// with no working screen, at a locked screen too; never off console, the off-console view included. The stage's (a
+// picked window's, `virtualDisplay`) stays off while locked.
+check(P.makesDesktopDisplay(.unlocked) && P.makesDesktopDisplay(.screenLocked) && !P.makesDesktopDisplay(.offConsole),
+      "Sill's Desktop display: unlocked and at a locked screen, never off console")
+check(!screen.virtualDisplay && P.makesDesktopDisplay(.screenLocked),
+      "at a locked screen: no stage display, Sill's Desktop display the written exception")
+check(!P.allowed(.offConsole, offConsoleView: true).virtualDisplay && !P.makesDesktopDisplay(.offConsole),
+      "the off-console view: neither display")
 
 // MARK: - The server's gate
 
@@ -426,6 +435,7 @@ full.keyRepeat = 1
 full.desktopDisplays = 2
 full.desktopDisplay = 1
 full.desktopDisplayNames = ["Built-in Retina Display", "DELL U2723QE"]
+full.desktopVirtual = 2          // phase 2b: the second stop the Virtual Desktop
 full.microphone = 1
 let unlockedList = P.list(full, reading: .unlocked)
 check(sortedJSON(unlockedList) == sortedJSON(full) && Wire.encode(unlockedList).count == Wire.encode(full).count,
@@ -437,6 +447,7 @@ for rd in [Reading.screenLocked, .offConsole] {
     check(l.microphone == nil && !json(l).contains("microphone"), "\(rd): no microphone (a device sends no kind 48, and stops recording)")
     check(l.desktopDisplays == nil && l.desktopDisplay == nil && l.desktopDisplayNames == nil && !json(l).contains("desktopDisplay")
           && !json(l).contains("DELL"), "\(rd): no displays or their names either (one stop: a device sends no kind 47, and learns nothing of the Mac's screens)")
+    check(l.desktopVirtual == nil && !json(l).contains("desktopVirtual"), "\(rd): no Virtual Desktop's stop either (phase 2b)")
     check(l.locked == true && json(l).contains(#""locked":true"#), "\(rd): `locked` true")
     check(rd == .offConsole ? (l.offConsole == true && json(l).contains(#""offConsole":true"#)) : (l.offConsole == nil && !json(l).contains("offConsole")),
           "\(rd): `offConsole` \(rd == .offConsole ? "true" : "left out")")
@@ -555,6 +566,14 @@ check(P.line(P.Change(from: .screenLocked, to: .offConsole)) == "Locked: another
 check(P.line(P.Change(from: .offConsole, to: .unlocked)) == P.unlockedLine
       && P.unlockedLine == "Unlocked: this Mac's screen is unlocked; devices see its windows again.", "the unlock's line")
 check(P.menuNote == "The Mac is locked.", "the menus' note")
+// The displays as a lock or an unlock finds them (#298: a Mac with no active display turns its password away).
+check(P.displaysLine(online: 2, active: 0, asleep: 2, sills: 0, standIn: 0) == "Displays: 2 online, 0 active, 2 asleep, 0 Sill's, 0 macOS's stand-in.",
+      "the displays' line: a closed lid, its two monitors asleep")
+check(P.displaysLine(online: 1, active: 1, asleep: 0, sills: 1, standIn: 0) == "Displays: 1 online, 1 active, 0 asleep, 1 Sill's, 0 macOS's stand-in.",
+      "the displays' line: Sill's own display alone")
+check(P.displaysLine(online: 0, active: 0, asleep: 0, sills: 0, standIn: 0) == "Displays: 0 online, 0 active, 0 asleep, 0 Sill's, 0 macOS's stand-in.",
+      "the displays' line: none")
+check(P.displaysLine(online: 1, active: 1, asleep: 0, sills: 0, standIn: 1).hasSuffix("1 macOS's stand-in."), "the displays' line: macOS's stand-in counted")
 let words: [(P.Refusal, String, String)] = [
     (.pick, "Locked: refused a window pick; devices see none of this Mac until it is unlocked.",
      "Locked: refused 3 window picks; devices see none of this Mac until it is unlocked."),
@@ -720,8 +739,9 @@ check(P.stricter(.take, .letGo) == .letGo && P.stricter(.letGo, .refuse(.input))
 let viewList = P.list(full, reading: .offConsole, offConsoleView: true)
 check(viewList.windows == full.windows && viewList.locked == true && viewList.offConsole == true && viewList.offConsoleView == true
       && viewList.clipboard == nil && json(viewList).contains(#""offConsoleView":true"#), "the view's list: the windows, `locked`, `offConsole` and `offConsoleView`, no clipboard")
-check(viewList.desktopDisplays == nil && viewList.desktopDisplay == nil && viewList.desktopDisplayNames == nil && !json(viewList).contains("desktopDisplay"),
-      "the view's list: no displays (one stop, this session's main display: no kind 47)")
+check(viewList.desktopDisplays == nil && viewList.desktopDisplay == nil && viewList.desktopDisplayNames == nil && !json(viewList).contains("desktopDisplay")
+      && viewList.desktopVirtual == nil && !json(viewList).contains("desktopVirtual"),
+      "the view's list: no displays, nor the Virtual Desktop's stop (one stop, this session's main display: no kind 47)")
 check(sortedJSON(P.list(full, reading: .offConsole)) == sortedJSON(P.list(full, reading: .offConsole, offConsoleView: false))
       && !json(P.list(full, reading: .offConsole)).contains("offConsoleView"), "the plain list off console: 0.6.0's, no `offConsoleView`")
 check(sortedJSON(P.list(full, reading: .screenLocked, offConsoleView: true)) == sortedJSON(P.list(full, reading: .screenLocked))

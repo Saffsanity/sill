@@ -94,6 +94,39 @@ package struct HostConfig: Equatable, Sendable {
     /// away from home (AwayPolicy.isAway), so an iPad used beside the Mac never locks it. Off in both `standard` and
     /// `app`: every session counts (#283's words). The Mac's alone, applied at once, like `lockAfterSession`.
     package var lockOnlyAfterAway: Bool
+    /// A Mac with no screen (PR #200, issues #61 and #298): when no real screen works (a MacBook with its lid closed and
+    /// nothing attached, a Mac mini with no monitor), Sill makes a display of its own for a device's Desktop, the size of
+    /// that device, so its login screen streams and takes the password (HeadlessDesktopPolicy, the coordinator's
+    /// `ensureHeadlessDisplayIfNeeded`). On in both `standard` and `app` (Noah on #61: "a Mac with its lid closed or no
+    /// monitor gets a display of its own"); the gate also needs the AppKit loop, so the CLI makes one only with
+    /// --virtual-display, as #200 did, and `--no-headless-display` turns it off there. Sill.app's switch is in Settings ›
+    /// Virtual Display (Noah, 2026-11-18: "Anything that it would make sense to add a toggle to you should add a
+    /// toggle"): the display changes the Mac's screens through a private interface, and #380's stops, #333's monitors and
+    /// #357 are its known risks. The Mac's alone, like Share clipboard: absent from StreamSettings, HostSettingsChange,
+    /// DeviceSettings.accepted, `applying` and `restartNeeded`, so no device turns it on or off. Applied at once
+    /// (`StreamCoordinator.adopt`): off removes Sill's display now, on asks again for a Desktop that streams with no
+    /// screen.
+    package var headlessDisplay: Bool
+    /// The Virtual Desktop (phase 2b of docs/virtual-desktop-plan.md as revised 2026-11-18; #281, #91): a display of Sill's
+    /// own after the Mac's screens, the Desktop's last stop, by default the size and refresh rate of the device that shows
+    /// it (Noah, 2026-11-18: "should default to resolution and refresh of client device"), there only while a device shows
+    /// it and 30 s after (VirtualDesktopLife). Off in both `standard` and `app` (Noah, 2026-11-11: off by default; the
+    /// overview of 2026-11-18: a switch that changes the Mac's screens starts off). Set from the Mac (Sill.app's key
+    /// `virtualDesktop`) and from a paired device's Settings panel, home or away (`DeviceSettings.accepted`, then `applying`
+    /// or `applyingAway`: open decision 11); never from an unpaired session. Applied at once, never by a restart of the
+    /// pipeline (absent from `restartNeeded`).
+    package var virtualDesktop: Bool
+    /// The Virtual Desktop's size, the person's choice (Noah, 2026-11-18: "allow the user to select resolution"):
+    /// "device" (This device, the default: the size of the device that shows it, VirtualDesktopSize.device), "main" (Same
+    /// as main display), one of VirtualDesktopSize.offered as "WxH@S", or since 2026-11-25 a size the person typed in the
+    /// same form (VirtualDesktopSize.custom: Noah, 2026-11-24, custom sizes up to a device's budget, VirtualDesktopBudget);
+    /// anything else is This device (`validated`), and a Sill for Mac before custom sizes reads a typed one so too. Set on
+    /// the Mac (Sill.app's Settings › Displays, its key `virtualDesktopSize`; the CLI's --virtual-desktop=…); a device's
+    /// pickers and their wire fields are phase 3's. Taken the next time the Virtual Desktop is made.
+    package var virtualDesktopSize: String
+    /// Its refresh rate: 0 (the device's, the default), or 24 to 120 Hz (VirtualDesktopSize.rateAllowed: the picker's
+    /// 30, 60 and 120, or one typed), held to the Frame Rate limit; anything else is the device's (`validated`).
+    package var virtualDesktopHz: Int
     /// Use iPhone and iPad microphones (docs/microphone-plan.md §3.3): a paired device whose Share Microphone
     /// is on may be Sill Microphone, the microphone other apps on this Mac choose (MicrophoneReceiver, kind 48).
     /// Off in both `standard` and `app`: a switch that installs something into macOS starts off (the 2026-11-18
@@ -108,7 +141,8 @@ package struct HostConfig: Equatable, Sendable {
     package init(maxFPS: Int, captureScale: CGFloat, bitrate: Int, awayBitrate: Int, awayCaptureScale: CGFloat,
                  prioritizeSpeed: Bool, virtualDisplay: Bool, directWireless: Bool, remoteAccess: Bool, remotePort: Int,
                  internetAccess: Bool, requirePairing: Bool, shareClipboard: Bool, sendAudio: Bool, offConsoleView: Bool,
-                 lockAfterSession: Bool, lockSleepsDisplay: Bool, lockOnlyAfterAway: Bool, deviceMicrophone: Bool) {
+                 lockAfterSession: Bool, lockSleepsDisplay: Bool, lockOnlyAfterAway: Bool, headlessDisplay: Bool,
+                 virtualDesktop: Bool, virtualDesktopSize: String, virtualDesktopHz: Int, deviceMicrophone: Bool) {
         self.maxFPS = maxFPS
         self.captureScale = captureScale
         self.bitrate = bitrate
@@ -127,6 +161,10 @@ package struct HostConfig: Equatable, Sendable {
         self.lockAfterSession = lockAfterSession
         self.lockSleepsDisplay = lockSleepsDisplay
         self.lockOnlyAfterAway = lockOnlyAfterAway
+        self.headlessDisplay = headlessDisplay
+        self.virtualDesktop = virtualDesktop
+        self.virtualDesktopSize = virtualDesktopSize
+        self.virtualDesktopHz = virtualDesktopHz
         self.deviceMicrophone = deviceMicrophone
     }
 
@@ -142,6 +180,8 @@ package struct HostConfig: Equatable, Sendable {
     /// Send Audio off here; Sill.app's is on since 2026-10-27
     /// (`app`). Lock this Mac when the last device leaves off in both: a Mac locks by itself only once its user says so;
     /// under it, Turn off its display too on and Only after a device away from home off (the plan's recommendations).
+    /// A Mac with no screen's display on in both (Noah on #61); without the AppKit loop none is made. The
+    /// Virtual Desktop off in both (Noah, 2026-11-11).
     package static let standard = HostConfig(maxFPS: 120, captureScale: 2, bitrate: 15_000_000,
                                              awayBitrate: 4_000_000, awayCaptureScale: 1,
                                              prioritizeSpeed: false, virtualDisplay: false, directWireless: false,
@@ -149,7 +189,8 @@ package struct HostConfig: Equatable, Sendable {
                                              requirePairing: true, shareClipboard: true, sendAudio: false,
                                              offConsoleView: false, lockAfterSession: false,
                                              lockSleepsDisplay: true, lockOnlyAfterAway: false,
-                                             deviceMicrophone: false)
+                                             headlessDisplay: true, virtualDesktop: false,
+                                             virtualDesktopSize: VirtualDesktopSize.deviceChoice, virtualDesktopHz: 0, deviceMicrophone: false)
 
     /// Sill.app's defaults: `standard` with the virtual display on (Noah, 2026-10-27: "have Virtual
     /// Desktop on by default. Of course, if a user changes a setting remember their choice for future
@@ -164,6 +205,29 @@ package struct HostConfig: Equatable, Sendable {
         c.sendAudio = true
         return c
     }()
+
+    /// What Sill.app saves for Send Audio at launch, before it registers its defaults (issue #419),
+    /// or nil to save nothing. An update keeps what its user had, and a fresh install starts with
+    /// Send Audio on, as since 2026-10-27 (#236). Sill.app before 0.6.0 had no Send Audio, so a Mac
+    /// coming from 0.5.x heard nothing on its devices; registering the default on would start sending
+    /// its sound with no one choosing it, so that Mac gets it saved off. One on 0.6.x keeps the
+    /// default it had (on), and a fresh install too.
+    /// No key tells 0.5.x from 0.6.x, so the update check's last release seen (`lastReleaseSeen`,
+    /// updateLatestTag, on by default and daily) does: one named before 0.6.0 means this Mac never ran
+    /// 0.6.x since. A Mac with no such tag (a fresh install, or update checks off) keeps the default.
+    /// Once only (`settled`), and a saved choice (`saved`) always wins.
+    package static func sendAudioToSave(saved: Bool?, settled: Bool, lastReleaseSeen: String?) -> Bool? {
+        guard saved == nil, !settled, let tag = lastReleaseSeen, releaseBeforeSendAudio(tag) else { return nil }
+        return false
+    }
+
+    /// Whether a release tag ("v0.5.1", "0.4.0") names a Sill.app from before Send Audio (0.6.0).
+    /// Anything else, "nightly" included, is not.
+    package static func releaseBeforeSendAudio(_ tag: String) -> Bool {
+        let parts = (tag.hasPrefix("v") ? String(tag.dropFirst()) : tag).split(separator: ".")
+        guard parts.count >= 2, let major = Int(parts[0]), let minor = Int(parts[1]) else { return false }
+        return (major, minor) < (0, 6)
+    }
 
     /// The remote door's port when none is set.
     package static let defaultRemotePort = 7455
@@ -180,6 +244,8 @@ package struct HostConfig: Equatable, Sendable {
         c.awayCaptureScale = awayCaptureScale >= 1.5 ? 2 : 1
         c.awayBitrate = min(max(awayBitrate, 1_000_000), 200_000_000)
         if remotePort != 0 && !(1024...65535).contains(remotePort) { c.remotePort = Self.defaultRemotePort }
+        if VirtualDesktopSize.choice(virtualDesktopSize) == nil { c.virtualDesktopSize = VirtualDesktopSize.deviceChoice }
+        if !VirtualDesktopSize.rateAllowed(virtualDesktopHz) { c.virtualDesktopHz = 0 }
         return c
     }
 
@@ -188,7 +254,8 @@ package struct HostConfig: Equatable, Sendable {
     /// off → on, virtual display off → on, direct wireless off → on, remote access off → on, remote
     /// port 7455 → 7460, internet access off → on, require pairing on → off, share clipboard on → off,
     /// send audio off → on, lock when the last device leaves off → on, its display off with the lock on → off, lock
-    /// only after a device away from home off → on".
+    /// only after a device away from home off → on, headless display on → off, virtual desktop off → on, virtual
+    /// desktop size Match the device → 1920 × 1080 (Retina), virtual desktop rate Match the device → 60 Hz".
     package func changes(to new: HostConfig) -> String {
         func onOff(_ b: Bool) -> String { b ? "on" : "off" }
         func scaleName(_ s: CGFloat) -> String { s >= 1.5 ? "Retina" : "points" }
@@ -216,6 +283,14 @@ package struct HostConfig: Equatable, Sendable {
         }
         if lockOnlyAfterAway != new.lockOnlyAfterAway {
             parts.append("lock only after a device away from home \(onOff(lockOnlyAfterAway)) → \(onOff(new.lockOnlyAfterAway))")
+        }
+        if headlessDisplay != new.headlessDisplay { parts.append("headless display \(onOff(headlessDisplay)) → \(onOff(new.headlessDisplay))") }
+        if virtualDesktop != new.virtualDesktop { parts.append("virtual desktop \(onOff(virtualDesktop)) → \(onOff(new.virtualDesktop))") }
+        if virtualDesktopSize != new.virtualDesktopSize {
+            parts.append("virtual desktop size \(VirtualDesktopSize.words(virtualDesktopSize)) → \(VirtualDesktopSize.words(new.virtualDesktopSize))")
+        }
+        if virtualDesktopHz != new.virtualDesktopHz {
+            parts.append("virtual desktop rate \(VirtualDesktopSize.rateWords(virtualDesktopHz)) → \(VirtualDesktopSize.rateWords(new.virtualDesktopHz))")
         }
         if deviceMicrophone != new.deviceMicrophone { parts.append("device microphones \(onOff(deviceMicrophone)) → \(onOff(new.deviceMicrophone))") }
         return parts.isEmpty ? "no change" : parts.joined(separator: ", ")
