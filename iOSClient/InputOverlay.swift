@@ -1148,7 +1148,8 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     //     on the host) and its own layout and dead keys make the characters. Always: what the text path
     //     never delivers, the arrows, escape, the function keys, home/end/page up/down, forward delete, ⌘,
     //     ⌃ and ⌥ themselves, *any* key while command, control or option is held, because those
-    //     combinations are shortcuts (⌘S, ⌃A, ⌥←) and never reach `insertText`, and return and tab with
+    //     combinations are shortcuts (⌘S, ⌃A, ⌥←) and never reach `insertText` (but for ⌥ with an ISO
+    //     keyboard's extra key to a Mac without them, below: ForwardedKeys.isoTyped), and return and tab with
     //     shift, which the text path would hand over as a bare "\n" and "\t" (⇧Return a plain Return on
     //     the Mac). And while the Mac types the characters (`KeyTyping.keys`: it says it repeats held keys,
     //     the keyboard selected on the iPad types the Latin alphabet directly, nothing is composed and no
@@ -1162,7 +1163,9 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     //     iPadOS's text system types them (`KeyTyping.text`: a Mac from before key repeat, a keyboard in
     //     another script, an input method's, while the key row has a modifier latched), with or without
     //     shift, and return and tab without it, and the few character keys no Sill for Mac has (the
-    //     keypad, the ISO keyboards' extra keys) and Caps Lock whoever types. Those arrive already
+    //     keypad, the ISO keyboards' extra keys) and Caps Lock whoever types, and ⌥ with those ISO keys for
+    //     a Mac that has not said it has them (`macHasISOKeys`: a Spanish keyboard's ⌥º, the backslash,
+    //     which a Mac before them dropped as a key). Those arrive already
     //     composed — shifted, dead-keyed, chosen from an input method's candidates, dictated — which is
     //     exactly what we want to send as `.text`, as iPadOS types it: the Mac never repeats a key the
     //     text system takes (iPadOS types a held letter once, and repeats Delete and Space itself). While
