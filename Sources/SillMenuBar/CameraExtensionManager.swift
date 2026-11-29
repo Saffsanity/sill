@@ -17,6 +17,9 @@ final class CameraExtensionManager {
     private(set) var model: CameraExtensionPolicy.Model
     @ObservationIgnored private let system: CameraExtensionSystem
     @ObservationIgnored private let defaults: UserDefaults
+    /// macOS says Sill Camera is active (an activation completed): Sill's feed starts its wait for the device from now
+    /// (CameraSink.activated), so an approval that took minutes is not read as a Sill Camera that never showed up.
+    @ObservationIgnored var onActivated: (() -> Void)?
     /// Where the build of Sill Camera this Mac's Sill last activated is remembered (`defaults read me.saffer.sill.mac`).
     static let installedKey = "cameraExtensionBuild"
 
@@ -43,6 +46,7 @@ final class CameraExtensionManager {
             case .line(let line): print(line)
             }
         }
+        if event == .completed { onActivated?() }
     }
 
     // MARK: What this Sill is
@@ -145,7 +149,7 @@ final class SystemCameraExtension: NSObject, CameraExtensionSystem, OSSystemExte
     nonisolated func request(_ request: OSSystemExtensionRequest, didFinishWithResult result: OSSystemExtensionRequest.Result) {
         let id = ObjectIdentifier(request)
         MainActor.assumeIsolated {
-            if removing.remove(id) != nil { answer?(.removeCompleted); return }
+            if removing.remove(id) != nil { answer?(.removeCompleted(afterRestart: result == .willCompleteAfterReboot)); return }
             answer?(result == .willCompleteAfterReboot ? .completesAfterReboot : .completed)
         }
     }

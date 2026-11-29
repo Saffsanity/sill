@@ -40,13 +40,20 @@ let sill2 = UUID(uuidString: "00000000-0000-0000-0000-00000000000B")!
 let other = UUID(uuidString: "00000000-0000-0000-0000-00000000000C")!
 let nv12 = P.pixelFormat
 func state(_ s: P.Show) -> String { P.encode(s) }
+/// What Sill Camera sees of Sill for Mac on macOS 27 (Noah's Mac, 2026-11-29): CoreMediaIO's "unknown", the running
+/// code's look refused by the sandbox (EPERM, as the Security framework returns it: 100001), its program in
+/// /Applications, and that app's file checked and Sill's.
+let team = "9B2KKVM937"
+let sillPath = "/Applications/Sill.app/Contents/MacOS/Sill"
+func sillSeen(_ pid: Int32 = 94956) -> P.Seen { P.Seen(signingID: "unknown", pid: pid, team: team, process: 100001, path: sillPath, file: 0) }
+func pid(_ client: UUID) -> Int32 { client == sill ? 94956 : client == sill2 ? 95000 : 666 }
 let liveIPad = state(.device(name: "iPad", paused: false))
 
 /// A policy driven step by step on a clock of its own.
 struct Run {
     var p = P()
     var t: Double = 1000
-    mutating func feed(_ client: UUID = sill) { _ = p.sinkStart(client: client, signingID: P.sillIdentifier, signatureValid: true) }
+    mutating func feed(_ client: UUID = sill) { _ = p.sinkStart(client: client, seen: sillSeen(pid(client))) }
     @discardableResult mutating func write(_ text: String) -> Bool { p.stateWritten(text) }
     @discardableResult mutating func frame(_ client: UUID = sill, w: Int = 1280, h: Int = 720, format: UInt32 = P.pixelFormat,
                                            more: Bool = false, after dt: Double = 0.001) -> P.FrameVerdict {
@@ -135,27 +142,113 @@ check(P.App(id: String(repeating: "a", count: 200), pid: 1).id?.count == 128 && 
 
 // MARK: - Who feeds Sill Camera
 
-check(P.sinkVerdict(signingID: "me.saffer.sill.mac", signatureValid: true, feeder: nil, client: sill) == .accept, "Sill, its team's signature: fed")
-check(P.sinkVerdict(signingID: "me.saffer.sill.mac", signatureValid: nil, feeder: nil, client: sill) == .accept,
-      "Sill where the sandbox would not say: fed (by its identifier alone, said in the extension's log)")
-check(P.sinkVerdict(signingID: "me.saffer.sill.mac", signatureValid: false, feeder: nil, client: sill) == .signature, "Sill's identifier, another signature: refused")
-check(P.sinkVerdict(signingID: "com.example.camera", signatureValid: true, feeder: nil, client: other) == .notSill, "another app: refused")
-check(P.sinkVerdict(signingID: "me.saffer.sill.mac.camera", signatureValid: true, feeder: nil, client: other) == .notSill, "a longer identifier: refused")
-check(P.sinkVerdict(signingID: nil, signatureValid: nil, feeder: nil, client: other) == .unsigned
-      && P.sinkVerdict(signingID: "", signatureValid: nil, feeder: nil, client: other) == .unsigned, "no identifier: refused")
-check(P.sinkVerdict(signingID: "me.saffer.sill.mac", signatureValid: true, feeder: sill, client: sill2) == .busy, "a second Sill while one feeds: refused")
-check(P.sinkVerdict(signingID: "me.saffer.sill.mac", signatureValid: true, feeder: sill, client: sill) == .accept, "the feeder again: fed")
+// Sill is known by its code alone (2026-11-29). CoreMediaIO's identifier is never proof: on macOS 27 it said "unknown"
+// for Sill itself, and its fallback is the last part of the program's path, which any program can name.
+check(P.readableFolder == "/Applications/" && P.demandVersion == 2, "the folder Sill Camera may read, and the demand's version")
+check(P.requirement(team: team) == #"identifier "me.saffer.sill.mac" and anchor apple generic and certificate leaf[subject.OU] = "9B2KKVM937""#,
+      "Sill's requirement: its identifier, Apple's anchor, this team (\(P.requirement(team: team) ?? "nil"))")
+for bad in ["", "9B2KKVM93", "9B2KKVM9377", "9b2kkvm937", "9B2KKVM93\"", "9B2KKVM9 7", "ABCDEFGHI\u{0130}"] {
+    check(P.requirement(team: bad) == nil, "not a team, so no requirement: \(bad.debugDescription)")
+}
+check(P.notSillStatuses == [-67062, -67061, -67057, -67056, -67055, -67054, -67050, -67045, -67030, -67010, -66998, -66997, -66996]
+      && !P.notSillStatuses.contains(0) && !P.notSillStatuses.contains(100001) && !P.notSillStatuses.contains(-67065) && !P.notSillStatuses.contains(-67068),
+      "the statuses that say the code is another's (unsigned, changed, another requirement, untrusted), not the ones that say it could not be looked at")
+check(P.bundlePath(of: sillPath) == "/Applications/Sill.app" && P.bundlePath(of: "/Applications/Tools/Sill 2.app/Contents/MacOS/Sill") == "/Applications/Tools/Sill 2.app",
+      "a program's app")
+for (path, want) in [("/Applications/Sill.app/Contents/MacOS/Sill/x", nil), ("/Applications/Sill.app/Contents/MacOS/", nil), ("/usr/bin/sill", nil),
+                     ("/Applications/Sill.app/Contents/Library/Helper.app/Contents/MacOS/Helper", "/Applications/Sill.app/Contents/Library/Helper.app")] as [(String, String?)] {
+    check(P.bundlePath(of: path) == want, "the app of \(path): \(String(describing: P.bundlePath(of: path)))")
+}
+check(P.fileLookable(sillPath) && P.fileLookable("/Applications/Sill 2.app/Contents/MacOS/Sill"), "Sill in /Applications: its file may be read")
+for path in ["/Users/x/Downloads/Sill.app/Contents/MacOS/Sill", "/Applications/../tmp/x.app/Contents/MacOS/x", "/Applications/sill", "/tmp/x/me.saffer.sill.mac",
+             "/applications/Sill.app/Contents/MacOS/Sill", "/Applications"] {
+    check(!P.fileLookable(path), "not readable here: \(path)")
+}
+// What each look proves.
+func seen(_ id: String? = "unknown", team t: String? = team, process: Int32? = 100001, path: String? = sillPath, file: Int32? = 0) -> P.Seen {
+    P.Seen(signingID: id, pid: 77, team: t, process: process, path: path, file: file)
+}
+let looks: [(P.Seen, P.Look, String)] = [
+    (seen(process: 0, path: sillPath, file: nil), .sillProcess, "its running code meets Sill's requirement"),
+    (seen(), .sillFile, "Noah's Mac: the running code's look refused, its program in /Applications Sill's"),
+    (seen(process: nil), .sillFile, "the running code not looked at, its program Sill's"),
+    (seen(process: -67050), .notSill, "its running code looked at: another's"),
+    (seen(process: -67062, file: 0), .notSill, "its running code unsigned: not Sill, whatever its file"),
+    (seen(file: -67050), .notSill, "its program another's"),
+    (seen(file: -67061), .notSill, "its program changed"),
+    (seen(file: -66996), .notSill, "its program signed by an untrusted signer"),
+    (seen(file: -67060), .unknown(.status(-67060)), "its program could not be read"),
+    (seen(file: 100001), .unknown(.status(100001)), "its program's read refused"),
+    (seen(file: nil), .unknown(.status(100001)), "its program not checked: the running code's status"),
+    (seen(process: nil, file: nil), .unknown(.status(0)), "nothing checked"),
+    (seen(path: nil), .unknown(.noPath), "its program could not be named (it quit)"),
+    (seen(path: ""), .unknown(.noPath), "an empty path"),
+    (seen(path: "/Users/x/Downloads/Sill.app/Contents/MacOS/Sill", file: nil), .unknown(.elsewhere), "Sill outside /Applications"),
+    (seen(id: "me.saffer.sill.mac", path: "/tmp/x/me.saffer.sill.mac", file: nil), .unknown(.elsewhere),
+     "a stranger whose program is named Sill's identifier (CoreMediaIO's fallback): never taken"),
+    (seen(team: nil), .unknown(.noTeam), "this Sill Camera signed by no team: nothing to check against"),
+    (seen(team: "bad team"), .unknown(.noTeam), "a team that is no team"),
+    (seen(team: nil, process: 0), .unknown(.noTeam), "no team: even a running code's answer is not taken"),
+]
+for (s, want, what) in looks {
+    check(P.look(s) == want, "\(what): \(P.look(s)), not \(want)")
+}
+// CoreMediaIO's identifier never decides.
+for s in looks.map({ $0.0 }) {
+    let answers = Set([nil, "", "unknown", "me.saffer.sill.mac", "com.example.camera", "Sill", "me.saffer.sill.mac.camera"].map { id -> String in
+        var c = s; c.signingID = id; return "\(P.look(c))"
+    })
+    check(answers.count == 1, "the look whatever CoreMediaIO named it (\(answers))")
+}
+check(P.sinkVerdict(.sillProcess, feeder: nil, client: sill) == .accept && P.sinkVerdict(.sillFile, feeder: nil, client: sill) == .accept, "Sill, by its code: fed")
+check(P.sinkVerdict(.notSill, feeder: nil, client: other) == .refuse(.notSill), "another's code: refused")
+check(P.sinkVerdict(.unknown(.elsewhere), feeder: nil, client: other) == .refuse(.elsewhere), "outside /Applications: refused, saying so")
+for u in [P.Unknown.noTeam, .noPath, .status(100001), .status(0)] {
+    check(P.sinkVerdict(.unknown(u), feeder: nil, client: sill) == .refuse(.unchecked), "could not be told (\(u)): refused, never anyone")
+}
+check(P.sinkVerdict(.sillFile, feeder: sill, client: sill2) == .refuse(.busy), "a second Sill while one feeds: refused")
+check(P.sinkVerdict(.notSill, feeder: sill, client: other) == .refuse(.notSill), "a stranger while Sill feeds: refused as a stranger")
+check(P.sinkVerdict(.sillProcess, feeder: sill, client: sill) == .accept, "the feeder again: fed")
+check(P.Refusal.allCases.map(\.rawValue) == ["notSill", "elsewhere", "unchecked", "busy"], "the reasons as the demand says them")
 do {
     var r = Run()
-    check(r.p.sinkStart(client: other, signingID: "com.example.camera", signatureValid: true) == .notSill && r.p.feeder == nil, "a refused client feeds nothing")
+    let stranger = P.Seen(signingID: "me.saffer.sill.mac", pid: 666, team: team, process: 100001, path: "/Applications/Evil.app/Contents/MacOS/Evil", file: -67050)
+    check(r.p.sinkStart(client: other, seen: stranger) == .refuse(.notSill) && r.p.feeder == nil && r.p.feederPid == nil,
+          "a stranger named Sill's identifier: refused, feeds nothing")
+    check(r.p.refused == P.Refused(pid: 666, reason: "notSill") && r.p.demand.refused == P.Refused(pid: 666, reason: "notSill") && r.p.demand.feeder == nil,
+          "the refusal in the demand: its pid, its reason")
     r.feed()
-    check(r.p.feeder == sill, "Sill feeds it")
-    check(r.p.sinkStart(client: sill2, signingID: P.sillIdentifier, signatureValid: true) == .busy && r.p.feeder == sill, "the first Sill keeps it")
+    check(r.p.feeder == sill && r.p.feederPid == 94956 && r.p.refused == nil && r.p.demand.feeder == 94956 && r.p.demand.refused == nil,
+          "Sill feeds it: its pid in the demand, the refusal gone")
+    check(r.p.sinkStart(client: sill2, seen: sillSeen(95000)) == .refuse(.busy) && r.p.feeder == sill && r.p.feederPid == 94956
+          && r.p.demand.refused == P.Refused(pid: 95000, reason: "busy"), "the first Sill keeps it; the second hears busy")
     r.p.sinkStop(client: sill2)
     check(r.p.feeder == sill, "another client's stop changes nothing")
     r.p.sinkStop(client: sill)
-    check(r.p.feeder == nil, "its own stop ends the feed")
-    check(r.p.sinkStart(client: sill2, signingID: P.sillIdentifier, signatureValid: true) == .accept && r.p.feeder == sill2, "then the second Sill feeds it")
+    check(r.p.feeder == nil && r.p.feederPid == nil && r.p.demand.feeder == nil, "its own stop ends the feed, and the demand says so")
+    check(r.p.sinkStart(client: sill2, seen: sillSeen(95000)) == .accept && r.p.feeder == sill2 && r.p.demand.feeder == 95000, "then the second Sill feeds it")
+    // The demand Sill for Mac reads: version 2, both fields, as JSON; an older reader skips them.
+    var fresh = P()
+    check(P.encode(fresh.demand) == #"{"apps":[],"fps":30,"height":720,"running":false,"v":2,"width":1280}"#, "the demand's JSON now: \(P.encode(fresh.demand))")
+    _ = fresh.sinkStart(client: other, seen: stranger)
+    check(P.encode(fresh.demand) == #"{"apps":[],"fps":30,"height":720,"refused":{"pid":666,"reason":"notSill"},"running":false,"v":2,"width":1280}"#,
+          "with a refusal: \(P.encode(fresh.demand))")
+    check(P.decodeDemand(P.encode(fresh.demand)) == fresh.demand, "it round trips")
+    struct Older: Codable { var running: Bool; var width: Int; var height: Int; var fps: Int; var apps: [P.App] }
+    check((try? JSONDecoder().decode(Older.self, from: Data(P.encode(fresh.demand).utf8))) != nil, "an older Sill for Mac's reader skips the new fields")
+    let long = P.Demand(running: false, width: 1280, height: 720, fps: 30, apps: [], feeder: nil, refused: P.Refused(pid: 1, reason: String(repeating: "x", count: 99)), v: 2)
+    check(P.decodeDemand(P.encode(long))?.refused?.reason.count == 32, "a refusal's reason read at most 32 characters")
+    // The log's line: what proved it, what CoreMediaIO named it; no program outside /Applications named.
+    let fedLine = P.line(sillSeen(), verdict: .accept)
+    check(fedLine == "Sill Camera: fed by Sill (pid 94956): its program, /Applications/Sill.app/Contents/MacOS/Sill, is Sill's, signed by team 9B2KKVM937; its running code could not be looked at here (status 100001). CoreMediaIO named it \"unknown\".",
+          "the fed line: \(fedLine)")
+    let outside = P.Seen(signingID: "me.saffer.sill.mac\"\n", pid: 5, team: team, process: 100001, path: "/Users/ann/Downloads/x.app/Contents/MacOS/x")
+    let outLine = P.line(outside, verdict: P.sinkVerdict(P.look(outside), feeder: nil, client: other))
+    check(outLine.hasPrefix("Sill Camera: refused a feed from pid 5 (elsewhere): ") && !outLine.contains("ann") && outLine.contains("a program outside /Applications/")
+          && outLine.hasSuffix("CoreMediaIO named it \"me.saffer.sill.mac\".") && !outLine.contains("\n"), "a program outside /Applications is not named; the identifier cleaned: \(outLine)")
+    let busyLine = P.line(sillSeen(95000), verdict: .refuse(.busy), feederPid: 94956)
+    check(busyLine.contains("(busy)") && busyLine.contains("another Sill (pid 94956) feeds it"), "the busy line names the feeder's pid: \(busyLine)")
+    check(P.line(P.Seen(signingID: nil, pid: 9, team: nil), verdict: .refuse(.unchecked)).contains("signed by no team") , "no team, said")
 }
 
 // MARK: - The words
@@ -304,14 +397,14 @@ do {
 do {
     var r = Run()
     let faceTime = P.App(id: "com.apple.FaceTime", pid: 412), booth = P.App(id: "com.apple.PhotoBooth", pid: 518)
-    check(r.p.demand == P.Demand(running: false, width: 1280, height: 720, fps: 30, apps: []), "nothing runs: the demand says so")
+    check(r.p.demand == P.Demand(running: false, width: 1280, height: 720, fps: 30, apps: [], v: 2), "nothing runs: the demand says so")
     check(r.p.appsNow([faceTime]) && r.p.demand.apps.isEmpty, "apps while nothing runs are not in the demand")
     r.p.sourceStarted()
     check(r.p.demand.running && r.p.demand.apps == [faceTime], "an app runs it: in the demand")
     check(!r.p.appsNow([faceTime]) && r.p.appsNow([faceTime, booth]), "appsNow says when they changed")
     r.p.formatChosen(1)
     r.p.frameDurationChosen(seconds: 1.0 / 24)
-    check(r.p.demand == P.Demand(running: true, width: 1920, height: 1080, fps: 24, apps: [faceTime, booth]), "its size and rate")
+    check(r.p.demand == P.Demand(running: true, width: 1920, height: 1080, fps: 24, apps: [faceTime, booth], v: 2), "its size and rate")
     r.p.clientLeft(other, pid: 412)
     check(r.p.demand.apps == [booth], "an app that left is not")
     r.p.sourceStopped()
@@ -366,13 +459,33 @@ outer: for life in 0..<20_000 {
         switch rng.int(0...99) {
         case 0..<8:
             let client = [sill, sill2, other][rng.int(0...2)]
-            let id = client == other ? ["com.example.camera", nil, "me.saffer.sill.mac.camera"][rng.int(0...2)] : P.sillIdentifier
-            let sig: Bool? = [true, nil, false][rng.int(0...2)]
-            let v = p.sinkStart(client: client, signingID: id, signatureValid: sig)
-            let want: P.SinkVerdict = id == nil ? .unsigned : id != P.sillIdentifier ? .notSill : sig == false ? .signature
-                : (feeding != nil && feeding != client) ? .busy : .accept
-            if v != want { check(false, "life \(life): a feed from \(id ?? "nil") (signature \(String(describing: sig))) was \(v), the rule \(want)"); break outer }
+            // What Sill Camera saw, and the reason the check's own table gives it (never by calling `look`): Sill by its
+            // running code or its file, Sill unprovable (no team, gone, outside /Applications, a refused read), or a
+            // stranger by any name, CoreMediaIO's identifier random every time.
+            let ids: [String?] = [nil, "", "unknown", P.sillIdentifier, "com.example.camera", "Sill"]
+            let id = ids[rng.int(0...ids.count - 1)]
+            let sillCases: [(P.Seen, P.Refusal?)] = [
+                (P.Seen(signingID: id, pid: pid(client), team: team, process: 0, path: sillPath), nil),
+                (P.Seen(signingID: id, pid: pid(client), team: team, process: 100001, path: sillPath, file: 0), nil),
+                (P.Seen(signingID: id, pid: pid(client), team: nil, process: nil, path: sillPath), .unchecked),
+                (P.Seen(signingID: id, pid: pid(client), team: team, process: 100001, path: nil), .unchecked),
+                (P.Seen(signingID: id, pid: pid(client), team: team, process: 100001, path: "/Users/x/Sill.app/Contents/MacOS/Sill"), .elsewhere),
+                (P.Seen(signingID: id, pid: pid(client), team: team, process: 100001, path: sillPath, file: -67060), .unchecked),
+            ]
+            let strangerCases: [(P.Seen, P.Refusal?)] = [
+                (P.Seen(signingID: id, pid: 666, team: team, process: -67050, path: "/Applications/Evil.app/Contents/MacOS/Evil"), .notSill),
+                (P.Seen(signingID: id, pid: 666, team: team, process: 100001, path: "/Applications/Evil.app/Contents/MacOS/Evil", file: -67050), .notSill),
+                (P.Seen(signingID: id, pid: 666, team: team, process: 100001, path: "/tmp/x/me.saffer.sill.mac"), .elsewhere),
+                (P.Seen(signingID: id, pid: 666, team: team, process: 100001, path: sillPath, file: -67061), .notSill),
+            ]
+            let (s, reason) = client == other ? strangerCases[rng.int(0...strangerCases.count - 1)] : sillCases[rng.int(0...sillCases.count - 1)]
+            let v = p.sinkStart(client: client, seen: s)
+            let want: P.SinkVerdict = reason.map { .refuse($0) } ?? ((feeding != nil && feeding != client) ? .refuse(.busy) : .accept)
+            if v != want { check(false, "life \(life): a feed from \(s) was \(v), the rule \(want)"); break outer }
             if v == .accept { feeding = client }
+            else if case .refuse(let r) = v, p.refused != P.Refused(pid: s.pid, reason: r.rawValue) {
+                check(false, "life \(life): refused, but the demand's refusal is \(String(describing: p.refused))"); break outer
+            }
         case 8..<12:
             let client = [sill, sill2, other][rng.int(0...2)]
             if rng.chance(0.5) { p.sinkStop(client: client) } else { p.clientLeft(client, pid: Int32(rng.int(1...4))) }
@@ -465,6 +578,9 @@ outer: for life in 0..<20_000 {
             break outer
         }
         if p.demand.running != running || (!running && !p.demand.apps.isEmpty) { check(false, "life \(life): the demand \(p.demand) while running \(running)"); break outer }
+        if p.demand.feeder != feeding.map(pid) || p.demand.v != 2 || (feeding != nil && p.feederPid != pid(feeding!)) {
+            check(false, "life \(life): the demand's feeder \(String(describing: p.demand.feeder)), the rule \(String(describing: feeding.map(pid)))"); break outer
+        }
     }
     lives += 1
 }

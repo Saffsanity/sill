@@ -509,23 +509,28 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   rules as one reducer: its formats (NV12 `420v`, 1280×720 then 1920×1080, 15 to 30 fps), the
   state Sill for Mac writes (`off`, `unavailable`, `waiting`, a device's name and pause; JSON, a
   name cleaned and at most 40 characters) and the demand it reads (running, size, rate, the apps
-  by signing identifier and pid), who may feed Sill Camera (Sill for Mac alone, by its signing
-  identifier and, where the sandbox lets the extension check, its team's signature; one at a
-  time), what goes out at each tick (a frame as it comes, again at the app's rate while under a
+  by CoreMediaIO's identifier and pid; since `v` 2 the feeding Sill's pid and the last refusal, a
+  pid and its reason), who may feed Sill Camera (Sill for Mac alone, one at a time, known by its
+  code: `Seen`, `look`, `sinkVerdict`: its running code checked against Sill's requirement, else,
+  where macOS 27's sandbox refuses that, its program's app in /Applications checked against it;
+  CoreMediaIO's identifier never proof; `line`, the log's words), what goes out at each tick (a frame as it comes, again at the app's rate while under a
   second old, else the placeholder) and the placeholder's words (only a device state names a
   device). Its own library target, no product (the iOS project never sees it), because Sill.app's
   sink shares its encodings; pure, `Tests/checks/camera-feed`. Beside it `CameraSinkPolicy`
   (step 8): what Sill.app's CameraSink writes into Sill Camera's state for what the receiver says,
   the app Sill Camera's demand names (by pid, else its identifier's last part; one, two or "and N
-  more", 40 characters at most) and the sink's two frames, the newest winning; pure,
-  `Tests/checks/camera-app`.
+  more", 40 characters at most), the sink's two frames, the newest winning, and the answer (`answer`:
+  taken, refused with its reason, an older Sill Camera never fed, or nothing yet; `answerWait` and
+  `deviceWait`; `refusalWords`); pure, `Tests/checks/camera-app`.
 - `Sources/SillCameraExtension/` — Sill Camera, the Core Media I/O camera extension
   (docs/camera-plan.md §6.4, §7, §9): `main.swift` (`CMIOExtensionProvider.startService`, the run
   loop), `SillCameraProvider.swift` (the provider; the device "Sill Camera" with fixed IDs, its
   source stream for apps and its sink stream for Sill for Mac; the custom properties
   `4cc_SilS_glob_0000`, the state Sill for Mac writes and never read back, and `4cc_SilD_glob_0000`,
-  the demand, read-only; the feeder's signature checked by pid where the sandbox allows; one serial
-  queue, `sill.camera.feed`, the provider's client queue, the timer's and the sink's) and
+  the demand, read-only; `seen`, what it can see of a sink client: its running code checked by pid
+  (refused by macOS 27's camera-extension sandbox), its program's path (proc_pidpath) and that app's
+  file checked; every answer logged with what was seen; one serial queue, `sill.camera.feed`, the
+  provider's client queue, the timer's and the sink's) and
   `Placeholder.swift` (the still, grey, drawn with CoreGraphics into the luma plane of an
   IOSurface-backed NV12 buffer, once per words and size). macOS only; CameraFeedPolicy decides.
   Embedded by make-app.sh with `SILL_CAMERA_EXTENSION=1`; never run by a test.
@@ -572,9 +577,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Sill.app's own code in /Applications with Sill Camera inside and the install entitlement, or with the
   bare binary's `DryRunCameraExtension`; nothing asked while Use iPhone and iPad cameras is off) and
   `CameraSink` (the host receiver's CameraOutput: Sill Camera's device by its UID through CoreMediaIO's C
-  API, its sink stream, the state written before any frame, the demand read back, each frame fitted into
-  the app's size with VTPixelTransferSession and queued, two at most; nothing of CoreMediaIO while the
-  switch is off, and a dry run in the bare binary). Update Now, the one-click update
+  API, its sink stream, the state written before any frame, the demand read back, the feed taken only once
+  Sill Camera's demand names Sill, a refusal, no answer within 5 s or no device within 10 s said, an older
+  Sill Camera never fed; each frame fitted into the app's size with VTPixelTransferSession and queued, two at
+  most; every CoreMediaIO call on `sill.camera.cmio`, never on the receiver's `sill.camera`; nothing of
+  CoreMediaIO while the switch is off, and a dry run in the bare binary). Update Now, the one-click update
   (docs/one-click-update-plan.md): `UpdateInstallPolicy` (the trust and endpoints
   Sill.app uses, `Trust.release` and `Endpoints.github`, immutable; the refusals and
   their words; the release; the order of versions and builds, `isNewer`: a release by its version, and over a
@@ -639,7 +646,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Sill Camera and embeds it at `Contents/Library/SystemExtensions/me.saffer.sill.mac.camera.systemextension`
   with `Packaging/CameraExtension-Info.plist` (SYSX, Core Media I/O's Mach service name
   `9B2KKVM937.me.saffer.sill.mac.camera`, the app's version and build) and
-  `Packaging/SillCameraExtension.entitlements` (the App Sandbox and that app group), signed
+  `Packaging/SillCameraExtension.entitlements` (the App Sandbox, that app group, and read-only access to
+  /Applications, `CameraFeedPolicy.readableFolder`, where it checks its feeder's program), signed
   before the app; the app asks for `com.apple.developer.system-extension.install` only when its
   profile grants it, and then `com.apple.security.device.camera` too (passed by name by the
   profile check, which no profile grants), with `NSCameraUsageDescription` in every camera build

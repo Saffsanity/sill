@@ -8,5 +8,9 @@
 	<array>
 		<string>9B2KKVM937.me.saffer.sill.mac.camera</string>
 	</array>
+	<key>com.apple.security.temporary-exception.files.absolute-path.read-only</key>
+	<array>
+		<string>/Applications/</string>
+	</array>
 </dict>
 </plist>

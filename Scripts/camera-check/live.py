@@ -450,7 +450,8 @@ def case_app(out):
         verdict(len(looks) == 1, f"on: the feed's dry run says once what it would look for ({len(looks)})")
         verdict(bool(h.all(r"^Camera extension: Use iPhone and iPad cameras off; Sill Camera is not installed\.$"))
                 and len(h.all(r"^Camera: Use iPhone and iPad cameras (on|off)\.$")) == 2, "off again: said, the receiver's switch followed")
-        verdict(not h.all(r"Sill no longer feeds|feeding Sill Camera|Sill Camera went away"), "the feed never started (no CoreMediaIO here)")
+        verdict(not h.all(r"Sill no longer feeds|feeding Sill Camera|Sill Camera went away|took Sill's feed|asks it to take its feed|hasn't taken Sill's feed|refused Sill's feed"),
+                "the feed never started, nor said anything of Sill Camera's answer (no CoreMediaIO here)")
         c = camera_line(text)
         verdict(c is not None and c[0] == 0, f"no frame sent: nothing asked for one ({c})")
     finally:

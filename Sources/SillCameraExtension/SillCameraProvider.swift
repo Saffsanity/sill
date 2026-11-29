@@ -86,10 +86,18 @@ final class SillCameraDevice: NSObject, CMIOExtensionDeviceSource {
     private var consuming = false
     private var lastDemand = ""
     private var appsCheckedAt: Double = 0
+    /// This Sill Camera's own team, read once: Sill must be signed by it.
+    private let team = SillCameraDevice.ownTeam()
 
     init(queue: DispatchQueue) {
         self.queue = queue
         super.init()
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"
+        if let team {
+            Log.feed.notice("Sill Camera \(build, privacy: .public) started: it takes a feed only from Sill signed by team \(team, privacy: .public), known by its code (its running code, or its program in \(CameraFeedPolicy.readableFolder, privacy: .public))")
+        } else {
+            Log.feed.error("Sill Camera \(build, privacy: .public) started, signed by no team: it can't check who feeds it, so it takes no feed")
+        }
         device = CMIOExtensionDevice(localizedName: CameraFeedPolicy.Copy.title, deviceID: Self.deviceID,
                                      legacyDeviceID: nil, source: self)
         source = SillCameraStream(name: CameraFeedPolicy.Copy.title, id: Self.sourceID, direction: .source, owner: self)
@@ -153,22 +161,23 @@ final class SillCameraDevice: NSObject, CMIOExtensionDeviceSource {
     }
 
     /// Whether a client may start a stream: any app the source (macOS asks the person for camera access as for any
-    /// camera), only Sill for Mac the sink.
+    /// camera), only Sill for Mac the sink, known by its code (CameraFeedPolicy.look). Every answer is logged with what
+    /// was seen, and goes into the demand, which Sill for Mac reads to say why its feed was not taken.
     func authorized(_ client: CMIOExtensionClient, for stream: SillCameraStream) -> Bool {
         guard stream === sink else { return true }
-        let valid = Self.signatureValid(pid: client.pid)
-        let verdict = policy.sinkStart(client: client.clientID, signingID: client.signingID, signatureValid: valid)
+        let seen = Self.seen(client, team: team)
+        let before = policy.feederPid
+        let verdict = policy.sinkStart(client: client.clientID, seen: seen)
+        // The line names no program outside /Applications (CameraFeedPolicy.line), so it is public: it is what tells why.
+        let line = CameraFeedPolicy.line(seen, verdict: verdict, feederPid: before)
+        publishDemand()
         switch verdict {
         case .accept:
             feederClient = client
-            if valid == nil {
-                Log.feed.notice("Sill Camera: fed by Sill (pid \(client.pid, privacy: .public)), its signature not checked here")
-            } else {
-                Log.feed.notice("Sill Camera: fed by Sill (pid \(client.pid, privacy: .public))")
-            }
+            Log.feed.notice("\(line, privacy: .public)")
             return true
-        default:
-            Log.feed.error("Sill Camera: refused a feed from \(client.signingID ?? "an unsigned process", privacy: .public) (pid \(client.pid, privacy: .public)): \(String(describing: verdict), privacy: .public)")
+        case .refuse:
+            Log.feed.error("\(line, privacy: .public)")
             return false
         }
     }
@@ -197,6 +206,7 @@ final class SillCameraDevice: NSObject, CMIOExtensionDeviceSource {
             policy.sinkStop(client: client.clientID)
             feederClient = nil
             newest = nil
+            publishDemand()
             Log.feed.notice("Sill Camera: Sill stopped feeding it")
         }
     }
@@ -321,23 +331,55 @@ final class SillCameraDevice: NSObject, CMIOExtensionDeviceSource {
         CMTimeGetSeconds(CMClockGetTime(CMClockGetHostTimeClock()))
     }
 
-    /// Whether the process `pid` is Sill for Mac signed by this extension's own team: nil when that cannot be
-    /// told here (this extension is not signed by a team, as a development build, or its sandbox refuses the look
-    /// at another process: docs/camera-plan.md §17, V6). A pid can be reused; CoreMediaIO gives no audit token.
-    static func signatureValid(pid: pid_t) -> Bool? {
-        guard let team = ownTeam() else { return nil }
-        var code: SecCode?
-        let attributes = [kSecGuestAttributePid: NSNumber(value: pid)] as CFDictionary
-        guard SecCodeCopyGuestWithAttributes(nil, attributes, [], &code) == errSecSuccess, let code else { return nil }
-        let text = "identifier \"\(CameraFeedPolicy.sillIdentifier)\" and anchor apple generic and certificate leaf[subject.OU] = \"\(team)\""
+    /// What Sill Camera can see of `client` (CameraFeedPolicy.Seen; the policy decides): its running code checked against
+    /// Sill's requirement by pid, its program's path, and, unless its running code answered, that program's app checked
+    /// against the same requirement, when it is in the Applications folder. Read only; on the provider's queue.
+    ///
+    /// What each look proves (docs/camera-plan.md §17, V6, as found on 2026-11-29): the running code's is the
+    /// kernel's own view of the process, but macOS 27's camera-extension sandbox (cmioextension.sb) allows the
+    /// code-signing calls only on Sill Camera itself, so it is refused here, and its status is logged. The file's
+    /// proves that the program the process was started from, still at that path, is Sill signed by this team (the
+    /// entitlement lets Sill Camera read the Applications folder, nothing else); it cannot tell a file swapped after
+    /// launch, which needs write access to Sill in /Applications (macOS's App Management protection). A pid can be reused,
+    /// but the feed is the CoreMediaIO client's own connection: a client that quits takes it with it, and one that
+    /// execs Sill keeps it only inside a process that now runs Sill's own code (hardened runtime, library validation).
+    static func seen(_ client: CMIOExtensionClient, team: String?) -> CameraFeedPolicy.Seen {
+        var s = CameraFeedPolicy.Seen(signingID: client.signingID, pid: client.pid, team: team)
+        s.path = executablePath(pid: client.pid)
+        guard let team, let text = CameraFeedPolicy.requirement(team: team) else { return s }
         var requirement: SecRequirement?
-        guard SecRequirementCreateWithString(text as CFString, [], &requirement) == errSecSuccess, let requirement else {
-            return nil
+        guard SecRequirementCreateWithString(text as CFString, [], &requirement) == errSecSuccess, let requirement else { return s }
+        var code: SecCode?
+        let attributes = [kSecGuestAttributePid: NSNumber(value: client.pid)] as CFDictionary
+        let copied = SecCodeCopyGuestWithAttributes(nil, attributes, [], &code)
+        if copied == errSecSuccess, let code {
+            s.process = SecCodeCheckValidity(code, [], requirement)
+        } else {
+            s.process = copied
         }
-        return SecCodeCheckValidity(code, [], requirement) == errSecSuccess
+        if s.process == errSecSuccess || CameraFeedPolicy.notSillStatuses.contains(s.process ?? 0) { return s }
+        guard let path = s.path, CameraFeedPolicy.fileLookable(path), let bundle = CameraFeedPolicy.bundlePath(of: path) else { return s }
+        var file: SecStaticCode?
+        let made = SecStaticCodeCreateWithPath(URL(fileURLWithPath: bundle) as CFURL, [], &file)
+        if made == errSecSuccess, let file {
+            s.file = SecStaticCodeCheckValidity(file, [], requirement)
+        } else {
+            s.file = made
+        }
+        return s
     }
 
-    private static func ownTeam() -> String? {
+    /// The path of the process's program, which the sandbox lets Sill Camera read for any process
+    /// (process-info-pidinfo); nil when there is none (it quit).
+    static func executablePath(pid: pid_t) -> String? {
+        var buffer = [UInt8](repeating: 0, count: 4 * Int(MAXPATHLEN))
+        let n = proc_pidpath(pid, &buffer, UInt32(buffer.count))
+        guard n > 0 else { return nil }
+        return String(decoding: buffer.prefix(Int(n)), as: UTF8.self)
+    }
+
+    /// This Sill Camera's own team (its own signature, which its sandbox lets it read), once.
+    static func ownTeam() -> String? {
         var me: SecCode?
         guard SecCodeCopySelf([], &me) == errSecSuccess, let me else { return nil }
         var staticCode: SecStaticCode?

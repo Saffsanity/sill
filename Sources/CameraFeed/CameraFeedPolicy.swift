@@ -11,15 +11,22 @@ import Foundation
 ///
 /// - The formats: NV12 (`420v`, what VideoToolbox's decoder makes on the Mac) at 1280×720, then 1920×1080, 15 to
 ///   30 frames a second.
-/// - The feeder: only Sill for Mac (signing identifier `me.saffer.sill.mac`, and its team's signature where the
-///   extension's sandbox lets it check one by pid: docs/camera-plan.md §17, V6), one at a time, the first keeping it
-///   until it stops or leaves. What it says to show and its frames count only while it feeds; when it goes, both go.
+/// - The feeder: only Sill for Mac, one at a time, the first keeping it until it stops or leaves; what it says to show
+///   and its frames count only while it feeds, and when it goes both go. Sill is known by its code alone (`look`): the
+///   client's running code checked against Sill's requirement (identifier `me.saffer.sill.mac`, Apple's anchor, this
+///   Sill Camera's own team), else, where the sandbox refuses that look (macOS 27 does), its program's file in the
+///   Applications folder checked against the same requirement. CoreMediaIO's signing identifier is never taken as proof:
+///   on macOS 27 it is the system's "preference domain" for the process, else the last part of its program's path, else
+///   "unknown" (Sill's own, on 2026-11-29), so any program could be given Sill's. Whom it takes and whom it refused, by
+///   pid, go into the demand Sill reads (`v` 2), so Sill for Mac never waits without a word (docs/camera-plan.md §17,
+///   V6; §20).
 /// - Each tick of the source stream, while an app runs it: a frame from the feeder goes out as it arrives, and is sent
 ///   again at the app's rate while it is under a second old, so apps see a steady stream; then the placeholder, whose
 ///   words come from what Sill.app said ("Open Sill on this Mac and turn on…" while nothing feeds). Only a device state names a
 ///   device; every other placeholder names nobody (another user on the Mac's screen sees "isn’t available").
 /// - The demand Sill.app reads: whether an app runs Sill Camera, the size and rate it chose, and the apps that run
-///   it (by signing identifier and pid; Sill.app names them).
+///   it (by CoreMediaIO's identifier and pid; Sill.app names them); since `v` 2 also the feeding Sill's pid and the last
+///   refusal (a pid and its reason).
 package struct CameraFeedPolicy {
     // MARK: The constants
 
@@ -44,8 +51,16 @@ package struct CameraFeedPolicy {
     /// What Sill.app writes: at most this many bytes, a device's name at most this many characters.
     package static let stateCap = 4096
     package static let nameCap = 40
-    /// The one feeder Sill Camera takes.
+    /// The one feeder Sill Camera takes: Sill for Mac's signing identifier, in the requirement its code must meet.
     package static let sillIdentifier = "me.saffer.sill.mac"
+    /// Where Sill Camera may read a client's program to check it (its entitlement
+    /// com.apple.security.temporary-exception.files.absolute-path.read-only says the same folder, and nothing else:
+    /// Scripts/camera-check/package.sh compares them). The camera extension's sandbox reads nothing of /Applications
+    /// without it.
+    package static let readableFolder = "/Applications/"
+    /// The demand's version since Sill Camera says whom it takes and whom it refused (2026-11-29); an older Sill Camera's
+    /// demand has no `v`, and refused every Sill (its CoreMediaIO identifier was "unknown").
+    package static let demandVersion = 2
     /// The apps that may stand in a demand, and the length of each one's identifier.
     package static let appsCap = 16
     package static let appIDCap = 128
@@ -146,13 +161,29 @@ package struct CameraFeedPolicy {
         }
     }
 
-    /// Whether an app runs Sill Camera now, the size and rate it chose, and the apps that run it.
+    /// Whether an app runs Sill Camera now, the size and rate it chose, and the apps that run it; and since `v` 2, which
+    /// Sill feeds it and the last client it refused. Every later field is optional: left out when nil, skipped by an
+    /// older Sill for Mac's reader, nil from an older Sill Camera.
     package struct Demand: Equatable, Codable {
         package var running: Bool
         package var width: Int
         package var height: Int
         package var fps: Int
         package var apps: [App]
+        /// The pid of the Sill that feeds Sill Camera now; nil while none does.
+        package var feeder: Int32?
+        /// The last client refused and why; nil again once a Sill feeds it.
+        package var refused: Refused?
+        /// `demandVersion` from a Sill Camera that says the two above; nil from an older one.
+        package var v: Int?
+    }
+
+    /// A refusal as the demand says it: the client's pid and the reason, a `Refusal`'s raw value (a string, so a later
+    /// reason never makes an older Sill for Mac's whole demand unreadable).
+    package struct Refused: Equatable, Codable {
+        package var pid: Int32
+        package var reason: String
+        package init(pid: Int32, reason: String) { self.pid = pid; self.reason = reason }
     }
 
     package static func encode(_ demand: Demand) -> String {
@@ -170,31 +201,166 @@ package struct CameraFeedPolicy {
               d.apps.count <= appsCap else { return nil }
         var clean = d
         clean.apps = d.apps.map { App(id: $0.id, pid: $0.pid) }
+        clean.refused = d.refused.map { Refused(pid: $0.pid, reason: String($0.reason.prefix(32))) }
         return clean
     }
 
     // MARK: The feeder
 
-    package enum SinkVerdict: Equatable {
-        case accept
-        /// No signing identifier: not Sill.
-        case unsigned
-        /// Another app's signing identifier.
+    /// What Sill Camera saw of a client asking to feed it (SillCameraProvider gathers it as the client asks to start
+    /// the sink stream; `look` decides). Statuses are the Security framework's OSStatus values.
+    package struct Seen: Equatable {
+        /// CoreMediaIO's signing identifier as it gave it, logged and never taken as proof (see the type's comment).
+        package var signingID: String?
+        package var pid: Int32
+        /// This Sill Camera's own team, from its own signature; nil for a build signed by no team.
+        package var team: String?
+        /// The client's running code (by pid) checked against Sill's requirement; nil when not tried.
+        package var process: Int32?
+        /// The client's program (proc_pidpath); nil when it could not be read.
+        package var path: String?
+        /// Its app, at `bundlePath(of: path)`, checked against Sill's requirement; nil when not tried.
+        package var file: Int32?
+        package init(signingID: String?, pid: Int32, team: String?, process: Int32? = nil, path: String? = nil, file: Int32? = nil) {
+            self.signingID = signingID; self.pid = pid; self.team = team; self.process = process; self.path = path; self.file = file
+        }
+    }
+
+    /// What `Seen` proves.
+    package enum Look: Equatable {
+        /// Its running code is Sill's: the strongest proof, which macOS 27's camera-extension sandbox does not allow.
+        case sillProcess
+        /// Its program in the Applications folder is Sill's (its running code could not be looked at).
+        case sillFile
+        /// Its code was looked at, running or on disk, and it is not Sill's: another app, another team, unsigned or
+        /// changed.
         case notSill
-        /// Sill's identifier, but its signature is not its team's.
-        case signature
-        /// Another Sill already feeds it.
+        /// It could not be told.
+        case unknown(Unknown)
+    }
+
+    package enum Unknown: Equatable {
+        /// This Sill Camera is signed by no team (a development build): there is nothing to check Sill against.
+        case noTeam
+        /// The client's program could not be named (it quit, or the system said nothing).
+        case noPath
+        /// Its program is not in the Applications folder, the only place Sill Camera may read.
+        case elsewhere
+        /// The system refused or failed the look: this status (the file's, else the running code's).
+        case status(Int32)
+    }
+
+    /// Why a client was refused, as the demand says it (`Refused.reason`) and Sill for Mac words it.
+    package enum Refusal: String, Equatable, CaseIterable {
+        /// Its code is not Sill's.
+        case notSill
+        /// Its program is not in the Applications folder, where Sill Camera looks for Sill.
+        case elsewhere
+        /// It could not be told whether this is Sill.
+        case unchecked
+        /// Another Sill feeds Sill Camera now.
         case busy
     }
 
-    /// Whether `client` may feed Sill Camera: Sill's signing identifier, its team's signature unless the sandbox
-    /// would not say (nil), and nobody else feeding.
-    package static func sinkVerdict(signingID: String?, signatureValid: Bool?, feeder: UUID?, client: UUID) -> SinkVerdict {
-        guard let id = signingID, !id.isEmpty else { return .unsigned }
-        guard id == sillIdentifier else { return .notSill }
-        if signatureValid == false { return .signature }
-        if let f = feeder, f != client { return .busy }
-        return .accept
+    package enum SinkVerdict: Equatable {
+        case accept
+        case refuse(Refusal)
+    }
+
+    /// Sill's requirement as Sill Camera checks a client against it: Sill for Mac's identifier, a certificate Apple
+    /// issued, and this Sill Camera's own team; nil when `team` is not a team (ten capital letters and digits), so
+    /// nothing else can ever be written into it.
+    package static func requirement(team: String) -> String? {
+        guard team.unicodeScalars.count == 10,
+              team.unicodeScalars.allSatisfy({ ("A"..."Z").contains($0) || ("0"..."9").contains($0) }) else { return nil }
+        return "identifier \"\(sillIdentifier)\" and anchor apple generic and certificate leaf[subject.OU] = \"\(team)\""
+    }
+
+    /// The statuses that say the code was looked at and is not Sill's (unsigned, its signature or resources changed,
+    /// its Info.plist changed, another identifier or team, an untrusted signer), as against those that say it could
+    /// not be looked at (refused by the sandbox, not found, gone). Either way the client is refused; this decides only
+    /// the reason. CSCommon.h's values.
+    package static let notSillStatuses: Set<Int32> = [
+        -67062,     // errSecCSUnsigned
+        -67061,     // errSecCSSignatureFailed
+        -67057,     // errSecCSResourcesNotSealed
+        -67056,     // errSecCSResourcesNotFound
+        -67055,     // errSecCSResourcesInvalid
+        -67054,     // errSecCSBadResource
+        -67050,     // errSecCSReqFailed
+        -67045,     // errSecCSSignatureInvalid
+        -67030,     // errSecCSInfoPlistFailed
+        -67010,     // errSecCSBadMainExecutable
+        -66998,     // errSecCSInvalidTeamIdentifier
+        -66997,     // errSecCSBadTeamIdentifier
+        -66996,     // errSecCSSignatureUntrusted
+    ]
+
+    /// The app a client's program belongs to, the one whose file Sill Camera checks: "/Applications/Sill.app" for
+    /// "/Applications/Sill.app/Contents/MacOS/Sill"; nil for a program that is not an app's main executable.
+    package static func bundlePath(of path: String) -> String? {
+        guard let r = path.range(of: ".app/Contents/MacOS/"), !path[r.upperBound...].isEmpty,
+              !path[r.upperBound...].contains("/") else { return nil }
+        return String(path[..<path.index(r.lowerBound, offsetBy: 4)])
+    }
+
+    /// Whether Sill Camera may read `path` to check it: an app's main executable in the Applications folder, no "..".
+    package static func fileLookable(_ path: String) -> Bool {
+        path.hasPrefix(readableFolder) && !path.split(separator: "/").contains("..") && bundlePath(of: path) != nil
+    }
+
+    /// What `s` proves: its running code first; where that could not be looked at, its program's file in the
+    /// Applications folder; never CoreMediaIO's identifier.
+    package static func look(_ s: Seen) -> Look {
+        guard let team = s.team, requirement(team: team) != nil else { return .unknown(.noTeam) }
+        if let p = s.process {
+            if p == 0 { return .sillProcess }
+            if notSillStatuses.contains(p) { return .notSill }
+        }
+        guard let path = s.path, !path.isEmpty else { return .unknown(.noPath) }
+        guard fileLookable(path) else { return .unknown(.elsewhere) }
+        guard let f = s.file else { return .unknown(.status(s.process ?? 0)) }
+        if f == 0 { return .sillFile }
+        if notSillStatuses.contains(f) { return .notSill }
+        return .unknown(.status(f))
+    }
+
+    /// Whether a client may feed Sill Camera: Sill by its code, and nobody else feeding.
+    package static func sinkVerdict(_ look: Look, feeder: UUID?, client: UUID) -> SinkVerdict {
+        switch look {
+        case .notSill: return .refuse(.notSill)
+        case .unknown(.elsewhere): return .refuse(.elsewhere)
+        case .unknown: return .refuse(.unchecked)
+        case .sillProcess, .sillFile:
+            if let f = feeder, f != client { return .refuse(.busy) }
+            return .accept
+        }
+    }
+
+    /// The log's line for a client that asked to feed Sill Camera: the verdict, what proved it, what CoreMediaIO named
+    /// it. A program outside the Applications folder is not named (its path may hold a person's name), and
+    /// CoreMediaIO's identifier is cleaned (it may be the last part of any program's path).
+    package static func line(_ s: Seen, verdict: SinkVerdict, feederPid: Int32? = nil) -> String {
+        func status(_ v: Int32?) -> String { v.map { "status \($0)" } ?? "not tried" }
+        let program = s.path.map { $0.hasPrefix(readableFolder) && !$0.split(separator: "/").contains("..") ? $0 : "a program outside \(readableFolder)" } ?? "a program it could not name"
+        let named = s.signingID.map { "\"" + String($0.unicodeScalars.filter { $0.isASCII && $0.value >= 0x20 && $0.value < 0x7F && $0 != "\"" }.prefix(appIDCap).map(Character.init)) + "\"" } ?? "nothing"
+        let what: String
+        switch look(s) {
+        case .sillProcess: what = "its running code is Sill's, signed by team \(s.team ?? "?")"
+        case .sillFile: what = "its program, \(program), is Sill's, signed by team \(s.team ?? "?"); its running code could not be looked at here (\(status(s.process)))"
+        case .notSill: what = "it isn't Sill: its running code \(status(s.process)), its program \(program) \(status(s.file))"
+        case .unknown(.noTeam): what = "this Sill Camera is signed by no team, so it can't check who this is"
+        case .unknown(.noPath): what = "it couldn't be told whether this is Sill: its program could not be named; its running code \(status(s.process))"
+        case .unknown(.elsewhere): what = "its program, \(program), is outside \(readableFolder), where Sill Camera looks for Sill; its running code \(status(s.process))"
+        case .unknown(.status(let v)): what = "it couldn't be told whether this is Sill: its running code \(status(s.process)), its program \(program) status \(v)"
+        }
+        switch verdict {
+        case .accept:
+            return "Sill Camera: fed by Sill (pid \(s.pid)): \(what). CoreMediaIO named it \(named)."
+        case .refuse(let r):
+            let busy = r == .busy ? "; another Sill\(feederPid.map { " (pid \($0))" } ?? "") feeds it" : ""
+            return "Sill Camera: refused a feed from pid \(s.pid) (\(r.rawValue)): \(what)\(busy). CoreMediaIO named it \(named)."
+        }
     }
 
     // MARK: The words
@@ -220,8 +386,11 @@ package struct CameraFeedPolicy {
 
     // MARK: The state
 
-    /// The sink client feeding Sill Camera (Sill.app), by its client ID.
+    /// The sink client feeding Sill Camera (Sill.app), by its client ID, and its pid (the demand's `feeder`).
     package private(set) var feeder: UUID?
+    package private(set) var feederPid: Int32?
+    /// The last client refused, for the demand; nil again once a Sill feeds Sill Camera.
+    package private(set) var refused: Refused?
     /// What the feeder last said to show; nil until it says something.
     package private(set) var show: Show?
     package private(set) var formatIndex = 0
@@ -244,7 +413,8 @@ package struct CameraFeedPolicy {
     package var running: Bool { starts > 0 }
 
     package var demand: Demand {
-        Demand(running: running, width: format.width, height: format.height, fps: fps, apps: running ? apps : [])
+        Demand(running: running, width: format.width, height: format.height, fps: fps, apps: running ? apps : [],
+               feeder: feederPid, refused: refused, v: Self.demandVersion)
     }
 
     /// What the placeholder says now.
@@ -265,11 +435,19 @@ package struct CameraFeedPolicy {
 
     // MARK: The events
 
-    /// Sill.app asks to start the sink stream (CoreMediaIO's authorizedToStartStream for the sink). A new feeder
-    /// starts from nothing: while nobody feeds, nothing is said and no frame is kept (`sinkStop`).
-    package mutating func sinkStart(client: UUID, signingID: String?, signatureValid: Bool?) -> SinkVerdict {
-        let v = Self.sinkVerdict(signingID: signingID, signatureValid: signatureValid, feeder: feeder, client: client)
-        if v == .accept { feeder = client }
+    /// A client asks to start the sink stream (CoreMediaIO's authorizedToStartStream for the sink), and `seen` is what
+    /// Sill Camera saw of it. A new feeder starts from nothing: while nobody feeds, nothing is said and no frame is kept
+    /// (`sinkStop`). Whom it takes and whom it refused go into the demand.
+    package mutating func sinkStart(client: UUID, seen: Seen) -> SinkVerdict {
+        let v = Self.sinkVerdict(Self.look(seen), feeder: feeder, client: client)
+        switch v {
+        case .accept:
+            feeder = client
+            feederPid = seen.pid
+            refused = nil
+        case .refuse(let r):
+            refused = Refused(pid: seen.pid, reason: r.rawValue)
+        }
         return v
     }
 
@@ -277,6 +455,7 @@ package struct CameraFeedPolicy {
     package mutating func sinkStop(client: UUID) {
         guard feeder == client else { return }
         feeder = nil
+        feederPid = nil
         show = nil
         frameAt = nil
         frameSent = true

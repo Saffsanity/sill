@@ -14,10 +14,15 @@ import Foundation
 /// - Only Sill.app's own code asks for real, and only from the Applications folder with Sill Camera inside and the
 ///   install entitlement in its signature; any other Sill.app says why without asking (`refusal`). The bare binary's
 ///   dry run says what it would ask.
-/// - Off again leaves Sill Camera installed and unused (§18 Q19: removing it asks an administrator each time, and an
-///   app keeps the camera it was set to): Sill stops feeding it, so it shows its own words. Remove Sill Camera… takes
-///   it away, the switch going off with it.
-/// - Once Sill's feed reaches Sill Camera, it works, whatever this launch's request says (`shown`).
+/// - Off again only stops Sill's feed, and never asks macOS anything: Sill Camera stays installed and unused (§18 Q19:
+///   removing it asks an administrator each time, and an app keeps the camera it was set to), showing its own words.
+///   Remove Sill Camera… is the one way Sill removes it: the feed stops, then Sill asks macOS, with one line in the log
+///   and no "stays installed" before it; macOS may finish only at the next restart, and then says so (the copy is
+///   listed as waiting to uninstall until then, and turning this on meanwhile installs a fresh one beside it).
+/// - Once Sill's feed reaches Sill Camera, it works, whatever this launch's request says (`shown`). Until then nothing
+///   waits in silence (2026-11-29): a feed Sill Camera refused, one it has not answered within
+///   CameraSinkPolicy.answerWait, a Sill Camera that has not shown up within deviceWait of its activation, and an older
+///   Sill Camera still running each have their line and what to do.
 enum CameraExtensionPolicy {
     /// Sill Camera's bundle identifier, the name of its folder in Contents/Library/SystemExtensions.
     static let identifier = "me.saffer.sill.mac.camera"
@@ -87,6 +92,8 @@ enum CameraExtensionPolicy {
         var request: Request = .none
         /// The person turned Sill Camera off in System Settings (macOS 15.1 and later say so).
         var disabledInSettings = false
+        /// A removal macOS finishes only at the next restart (it lists the copy as waiting to uninstall until then).
+        var removalAwaitsRestart = false
         init(facts: Facts) { self.facts = facts }
     }
 
@@ -103,8 +110,9 @@ enum CameraExtensionPolicy {
         case completed
         case completesAfterReboot
         case failed(Failure)
-        /// macOS's answers to a removal.
-        case removeCompleted
+        /// macOS's answers to a removal: done, or done once this Mac restarts (OSSystemExtensionRequest's
+        /// willCompleteAfterReboot).
+        case removeCompleted(afterRestart: Bool)
         case removeFailed(Failure)
         /// macOS 15.1 and later: the person turned Sill Camera on or off in System Settings.
         case enabledInSettings(Bool)
@@ -127,19 +135,23 @@ enum CameraExtensionPolicy {
             m.switchOn = on
             if on { return ask(&m) }
             // Nothing to cancel: an activation that waits for approval stays pending until Sill quits, and an approval
-            // given meanwhile still installs Sill Camera (`completed` remembers it); a removal under way goes on.
+            // given meanwhile still installs Sill Camera (`completed` remembers it); a removal under way goes on. Off
+            // never removes Sill Camera: Remove Sill Camera… does, and turns the switch off first itself (`remove`), so
+            // this line is never written for a removal.
             switch m.request {
             case .removing, .removed, .removeFailed: break
             default: m.request = .none
             }
-            return [.line("Camera extension: Use iPhone and iPad cameras off; Sill Camera \(m.facts.installedBuild == nil ? "is not installed" : "stays installed, unused").")]
+            return [.line(m.facts.installedBuild == nil
+                          ? "Camera extension: Use iPhone and iPad cameras off; Sill Camera is not installed."
+                          : "Camera extension: Use iPhone and iPad cameras off: Sill stops feeding Sill Camera, which stays installed (Remove Sill Camera… takes it off this Mac).")]
         case .tryAgain:
             guard m.switchOn else { return [] }
             return ask(&m)
         case .remove:
             m.switchOn = false
             m.request = .removing
-            return [.deactivate, .line("Camera extension: removal requested\(m.facts.real ? "" : " (dry run: nothing asked of macOS)").")]
+            return [.deactivate, .line("Camera extension: Remove Sill Camera…: Sill stops feeding it and asks macOS to remove it\(m.facts.real ? "" : " (dry run: nothing asked of macOS)").")]
         case .replacing(let from, let to):
             guard case .activating = m.request else { return [] }
             m.request = .activating(.update)
@@ -163,10 +175,13 @@ enum CameraExtensionPolicy {
             if f == .systemExtension(12) { return [] }
             if m.switchOn { m.request = .failed(f) }
             return [.line("Camera extension: failed: \(reason(f)).")]
-        case .removeCompleted:
+        case .removeCompleted(let afterRestart):
             m.request = .removed
             m.facts.installedBuild = nil
-            return [.remember(nil), .line("Camera extension: removed.")]
+            if afterRestart { m.removalAwaitsRestart = true }
+            return [.remember(nil), .line(afterRestart
+                                          ? "Camera extension: removed once this Mac restarts (until then macOS lists it as waiting to uninstall)."
+                                          : "Camera extension: removed.")]
         case .removeFailed(let f):
             // Not there to remove: as good as removed (an install this Mac's Sill no longer remembers right).
             if f == .systemExtension(4) {
@@ -191,7 +206,8 @@ enum CameraExtensionPolicy {
         }
         let kind: Activating = m.facts.installedBuild == nil ? .install : (m.facts.installedBuild == m.facts.build ? .start : .update)
         m.request = .activating(kind)
-        return [.activate, .line("Camera extension: activation requested\(m.facts.real ? "" : " (dry run: nothing asked of macOS)").")]
+        let pending = m.removalAwaitsRestart ? "; the copy removed earlier stays listed by macOS until this Mac restarts" : ""
+        return [.activate, .line("Camera extension: activation requested\(m.facts.real ? "" : " (dry run: nothing asked of macOS)")\(pending).")]
     }
 
     /// An error in a few words, for the section's failure line and the log.
@@ -223,12 +239,64 @@ enum CameraExtensionPolicy {
         case stopped
         /// Looking for Sill Camera's device, which is not there yet.
         case looking
-        /// Its sink stream runs: Sill Camera takes Sill's frames.
+        /// Still not there CameraSinkPolicy.deviceWait after looking began (or after macOS activated it).
+        case notFound
+        /// The device there is an older Sill Camera's (its demand has no `v`), which refuses every Sill: not fed.
+        case oldExtension
+        /// Sill asked Sill Camera's sink to start and waits for Sill Camera to name it as its feeder.
+        case connecting
+        /// Sill Camera names Sill as its feeder: it takes Sill's frames.
         case feeding
-        /// The device is there but its sink would not start (Sill Camera refused Sill's feed, or another error).
-        case refused
+        /// Sill Camera refused Sill's feed: its reason (a CameraFeedPolicy.Refusal's raw value), nil when the start
+        /// failed and Sill Camera said nothing.
+        case refused(String?)
+        /// No answer within CameraSinkPolicy.answerWait of asking.
+        case noAnswer
         /// macOS denied Sill access to cameras, which starting the sink may need (docs/camera-plan.md §17, V2).
         case cameraDenied
+    }
+
+    /// Why Sill Camera, installed, takes no pictures from Sill (the section's `.notFed`).
+    enum Why: Equatable {
+        /// Sill Camera says this copy of Sill isn't signed by Sill's developer.
+        case notSill
+        /// Sill Camera looks for Sill only in the Applications folder.
+        case elsewhere
+        /// Sill Camera couldn't check that this is Sill.
+        case unchecked
+        /// Another Sill feeds Sill Camera.
+        case busy
+        /// The start failed and Sill Camera gave no reason.
+        case unknown
+        /// Sill Camera hasn't answered.
+        case noAnswer
+        /// Sill Camera hasn't shown up as a camera since macOS activated it.
+        case notFound
+        /// An older Sill Camera is still the one running.
+        case old
+    }
+
+    /// A refusal's reason as Sill Camera says it (CameraFeedPolicy.Refusal's raw values), read as the section's.
+    static func why(_ reason: String?) -> Why {
+        switch reason {
+        case "notSill"?: return .notSill
+        case "elsewhere"?: return .elsewhere
+        case "unchecked"?: return .unchecked
+        case "busy"?: return .busy
+        default: return .unknown
+        }
+    }
+
+    /// What the sink says is wrong, when Sill Camera is active and should take Sill's pictures; nil while all is well or
+    /// it is too soon to say. Not found and old count only once macOS said it activated this Sill's Sill Camera.
+    static func failure(_ sink: Sink, activated: Bool) -> Why? {
+        switch sink {
+        case .refused(let reason): return why(reason)
+        case .noAnswer: return .noAnswer
+        case .notFound: return activated ? .notFound : nil
+        case .oldExtension: return activated ? .old : nil
+        case .stopped, .looking, .connecting, .feeding, .cameraDenied: return nil
+        }
     }
 
     /// An app on this Mac using Sill Camera with a device's camera: the app (nil when Sill Camera cannot tell) and the
@@ -242,7 +310,7 @@ enum CameraExtensionPolicy {
         guard m.switchOn else {
             switch m.request {
             case .removing: return .removing
-            case .removed: return .removed
+            case .removed: return .removed(afterRestart: m.removalAwaitsRestart)
             case .removeFailed(let f): return .removeFailed(reason(f))
             default: return .off(installed: m.facts.installedBuild != nil)
             }
@@ -253,11 +321,13 @@ enum CameraExtensionPolicy {
         if m.disabledInSettings { return .disabledInSettings }
         if let r = refusal(m.facts) { return r }
         switch m.request {
-        case .none, .activating(.start): return .starting
+        // Sill Camera installed and asked to start: what the feed says, never "Starting…" for ever.
+        case .none, .activating(.start), .activated:
+            if let why = failure(sink, activated: m.request == .activated) { return .notFed(why) }
+            return .starting
         case .activating(.install): return .installing
         case .activating(.update): return .updating
         case .needsApproval: return .awaitingApproval
-        case .activated: return sink == .refused ? .notFed : .starting
         case .rebootNeeded: return .needsRestart
         case .failed(let f):
             guard f.isSystemExtension else { return .failed(reason(f)) }
@@ -268,7 +338,7 @@ enum CameraExtensionPolicy {
             default: return .failed(reason(f))
             }
         case .removing: return .removing
-        case .removed: return .removed
+        case .removed: return .removed(afterRestart: m.removalAwaitsRestart)
         case .removeFailed(let f): return .removeFailed(reason(f))
         }
     }
@@ -340,8 +410,19 @@ enum CameraExtensionPolicy {
         case .cameraDenied:
             return Words(line: "Sill isn’t allowed to use cameras, which it needs to pass a device’s camera to apps here. In System Settings › Privacy & Security › Camera, turn on Sill.",
                          attention: true, button: .openSettings(.camera), remove: true)
-        case .notFed:
-            return Words(line: "Sill Camera is installed but didn’t take Sill’s pictures. Turn this off and on to try again.", attention: true, button: nil, remove: true)
+        case .notFed(let why):
+            let line: String
+            switch why {
+            case .notSill: line = "Sill Camera didn’t take Sill’s pictures: it doesn’t recognize this copy of Sill. Download Sill again from getsill.app."
+            case .elsewhere: line = "Sill Camera takes pictures only from Sill in the Applications folder. Move Sill there, open it from there, and turn this on again."
+            case .unchecked: line = "Sill Camera couldn’t check that this is Sill, so it didn’t take its pictures. Turn this off and on to try again."
+            case .busy: line = "Another Sill is feeding Sill Camera, perhaps another user’s on this Mac. Quit it, then turn this off and on."
+            case .unknown: line = "Sill Camera is installed but didn’t take Sill’s pictures. Turn this off and on to try again."
+            case .noAnswer: line = "Sill Camera isn’t answering. Quit Sill and open it again; if it still doesn’t answer, restart this Mac."
+            case .notFound: line = "Sill Camera is installed but hasn’t shown up as a camera. Restart this Mac to start it."
+            case .old: line = "An older Sill Camera is still running. Restart this Mac to finish updating it."
+            }
+            return Words(line: line, attention: true, button: nil, remove: true)
         case .ready:
             return Words(line: "Ready. Apps on this Mac can choose “Sill Camera”.", attention: false, button: nil, remove: true)
         case .inUse(let app, let device):
@@ -350,8 +431,9 @@ enum CameraExtensionPolicy {
             return Words(line: "Couldn’t install Sill Camera: \(reason).", attention: true, button: .tryAgain, remove: false)
         case .removing:
             return Words(line: "Removing Sill Camera…", attention: false, button: nil, remove: false)
-        case .removed:
-            return Words(line: "Sill Camera was removed.", attention: false, button: nil, remove: false)
+        case .removed(let afterRestart):
+            return Words(line: afterRestart ? "Sill Camera will be removed when this Mac restarts." : "Sill Camera was removed.",
+                         attention: false, button: nil, remove: false)
         case .removeFailed(let reason):
             return Words(line: "Couldn’t remove Sill Camera: \(reason).", attention: true, button: nil, remove: true)
         }
@@ -361,7 +443,7 @@ enum CameraExtensionPolicy {
 
     /// The bare binary's `-SillCameraDryRun '<s> <answer>[; …]'`: what macOS would answer, s seconds after the dry run's
     /// request (activation or removal), one of `approval`, `complete`, `reboot`, `replace:A>B`, `fail:N`, `disabled`,
-    /// `enabled`, `removed` and `removefail:N`. Nil when a step does not read (the whole is refused), or there are more
+    /// `enabled`, `removed`, `removedreboot` (removed once the Mac restarts) and `removefail:N`. Nil when a step does not read (the whole is refused), or there are more
     /// than 16. Without it the dry run answers an activation as macOS answers a build with no Sill Camera inside (code
     /// 4) and a removal as one with nothing to remove (code 4 again: removed).
     static func dryRunScript(_ raw: String) -> [(at: Double, event: Event)]? {
@@ -376,7 +458,8 @@ enum CameraExtensionPolicy {
             else if w == "reboot" { event = .completesAfterReboot }
             else if w == "disabled" { event = .enabledInSettings(false) }
             else if w == "enabled" { event = .enabledInSettings(true) }
-            else if w == "removed" { event = .removeCompleted }
+            else if w == "removed" { event = .removeCompleted(afterRestart: false) }
+            else if w == "removedreboot" { event = .removeCompleted(afterRestart: true) }
             else if w.hasPrefix("fail:"), let n = Int(w.dropFirst(5)), (1...99).contains(n) { event = .failed(.systemExtension(n)) }
             else if w.hasPrefix("removefail:"), let n = Int(w.dropFirst(11)), (1...99).contains(n) { event = .removeFailed(.systemExtension(n)) }
             else if w.hasPrefix("replace:") {
@@ -406,12 +489,13 @@ enum CameraExtensionState: Equatable {
     case unsupportedBuild
     case needsRestart
     case cameraDenied
-    /// Installed and active, but Sill's feed did not start.
-    case notFed
+    /// Installed and active, but Sill's feed is not taken, and why.
+    case notFed(CameraExtensionPolicy.Why)
     case ready
     case inUse(app: String?, device: String)
     case failed(String)
     case removing
-    case removed
+    /// Removed, or removed once this Mac restarts.
+    case removed(afterRestart: Bool)
     case removeFailed(String)
 }

@@ -3,11 +3,12 @@
 # SILL_CAMERA_EXTENSION=1, signed ad hoc into a folder of its own (SILL_APP_OUT), and checked: the extension's place and
 # name; its Info.plist (its identifier under the app's, SYSX, its executable, Core Media I/O's Mach service name, the
 # usage words, the app's version, build and macOS floor); the Mach service name inside the extension's app group; its
-# entitlements (the App Sandbox and that group, nothing else) and the app's (no system-extension.install in a build that
-# is not Developer ID, so it can't activate it); both signatures, strictly, the app's deep; the app's seal covering the
-# extension (a changed byte in a copy of it fails the app's check); the hardened runtime on both; the same slices in
-# both (arm64 and x86_64 with --universal); the app's camera words (NSCameraUsageDescription, docs/camera-plan.md §17
-# V2) and no camera entitlement in an ad hoc build. Then (step 8) the same make-app.sh without SILL_CAMERA_EXTENSION:
+# entitlements (the App Sandbox, that group and read-only access to /Applications, nothing else) and the app's (no
+# system-extension.install in a build that is not Developer ID, so it can't activate it); both signatures, strictly, the
+# app's deep; the app's seal covering the extension (a changed byte in a copy of it fails the app's check); the
+# hardened runtime on both; the same slices in both (arm64 and x86_64 with --universal); the app's camera words
+# (NSCameraUsageDescription, docs/camera-plan.md §17 V2) and no camera entitlement in an ad hoc build. Then (step 8)
+# the same make-app.sh without SILL_CAMERA_EXTENSION:
 # the bundle every release and nightly has been until now, nothing of Sill Camera in it (no Contents/Library, no camera
 # words, no camera or install entitlement), signed strictly. It never copies anything to /Applications, never activates
 # or runs what it built, and installs nothing: each bundle is removed after its checks (--keep keeps them in OUT).
@@ -72,8 +73,15 @@ group="$(plist "$ents" com.apple.security.application-groups:0)"
 judge "$(is "$group" "9B2KKVM937.$cam_id")" "its app group: $group"
 judge "$(is "$(plist "$ents" com.apple.security.application-groups:1)" "")" "one app group"
 judge "$( [ -n "$group" ] && [ "${mach#"$group"}" != "$mach" ]; echo $?)" "the Mach service name begins with that app group"
+# The one exception (2026-11-29): read-only access to the Applications folder, where Sill Camera checks its feeder's
+# program (macOS 27's camera-extension sandbox refuses the look at another process's code), the folder CameraFeedPolicy
+# names and nothing else.
+readable="$(sed -n 's/.*package static let readableFolder = "\(.*\)".*/\1/p' Sources/CameraFeed/CameraFeedPolicy.swift)"
+ro=com.apple.security.temporary-exception.files.absolute-path.read-only
+judge "$( [ -n "$readable" ] && [ "$(plist "$ents" "$ro:0")" = "$readable" ]; echo $?)" "it may read $readable, the folder CameraFeedPolicy.readableFolder names ($(plist "$ents" "$ro:0"))"
+judge "$(is "$(plist "$ents" "$ro:1")" "")" "and nothing else"
 keys="$(plutil -convert json -o - "$ents" 2>/dev/null | python3 -c 'import json,sys; print(" ".join(sorted(json.load(sys.stdin))))' 2>/dev/null || true)"
-judge "$(is "$keys" "com.apple.security.app-sandbox com.apple.security.application-groups")" "nothing else in its entitlements ($keys)"
+judge "$(is "$keys" "com.apple.security.app-sandbox com.apple.security.application-groups $ro")" "nothing else in its entitlements ($keys)"
 judge "$( ! grep -q 'system-extension.install' "$out/app-entitlements.plist"; echo $?)" "an ad hoc Sill.app does not ask for system-extension.install, so it can't activate Sill Camera"
 judge "$( ! grep -q 'security.device.camera' "$out/app-entitlements.plist"; echo $?)" "nor for the camera entitlement (only a build that can install Sill Camera does)"
 judge "$( [ -n "$(plist "$app/Contents/Info.plist" NSCameraUsageDescription)" ]; echo $?)" "the app's camera words, should feeding Sill Camera count as using a camera (NSCameraUsageDescription)"

@@ -114,6 +114,20 @@ Stage Manager on an extended display (or `voip`, which Sill must not declare); `
 Review 2.5.14 wants consent and "a clear visual and/or audible indication" for "any use of the device camera"; the
 privacy manifest's 35F9.1 lets only elapsed times between events in the app leave the device.
 
+**Who feeds a camera extension (found 2026-11-29, §20).** The SDK's header gives a sink client three things:
+`clientID` ("The client unique identifier", a UUID per connection), `signingID` ("The client's signing identifier",
+nullable, macOS 13) and `pid` ("The pid of the client application"); no audit token in the public API (the class keeps
+one), and Apple's page says nothing more. macOS 27.2.1's CoreMediaIO, read with `dyld_info` (its strings and its
+code): `signingID` is not a code-signing identifier at all; `+[CMIOExtensionProvider
+proprietaryDefaultsDomainForAuditToken:]` asks SystemStatus's executable identity resolver for the client's
+"preference domain", falls back to "the last part of the executable's path", and else logs `[pid] could not get
+preference domain, returning "unknown"`, which is what Sill for Mac got. So any program can be named Sill's identifier
+(name its executable so), and Sill itself was named "unknown". The camera extension's sandbox
+(/System/Library/Sandbox/Profiles/cmioextension.sb, through appsandbox-common.sb's `appsandbox-process-common`) has
+`(deny process-info*)`, `(allow process-info-pidinfo)` for any process and `(allow process-codesigning-status*
+(target self))` only, and reads nothing of /Applications; it honours
+`com.apple.security.temporary-exception.files.absolute-path.read-only`.
+
 ## 5. The wire: kind 46, both ways
 
 `StreamMessageKind.camera = 46` (#193's number, held by main's comment for the camera; #175's `cursorKind = 46` must
@@ -474,8 +488,11 @@ the three `SILL_TEST_CAMERA*` variables (§7).
   Sill Camera shows the placeholder within a second.
 - **Another user on the Mac**: Sill Camera is one device for every user of the Mac, so off console nothing of this
   user's device reaches it and its placeholder names nobody; the list drops `camera`.
-- **A local process feeding Sill Camera**: the extension takes a sink client only if it is Sill.app by signing
-  identifier and, where its sandbox allows, by signature (V6). **Reading Sill Camera**: every app needs the person's
+- **A local process feeding Sill Camera** (§20): the extension takes a sink client only when its code is Sill's:
+  its running code checked by pid against Sill's requirement (identifier `me.saffer.sill.mac`, anchor apple generic,
+  the extension's own team), else, where the sandbox refuses that look (macOS 27 does), its program's app in
+  /Applications checked against the same requirement (read-only access to /Applications, the extension's one
+  exception). CoreMediaIO's identifier is never proof. What cannot be told is refused, never "anyone". **Reading Sill Camera**: every app needs the person's
   camera permission, as for any camera; the extension publishes their signing identifiers so the card and the device
   can name the app.
 - **The device's person**: the camera runs only with the switch on, Sill in front and a Mac app using it; Sill's chip
@@ -672,6 +689,9 @@ Steps 1 to 9 need no profile and no device; step 10's first try needs the portal
 - V4: whether a newer extension (Update Now, a nightly) replaces an approved one without a second approval.
 - V5: whether macOS shows its camera-in-use indicator for a virtual camera.
 - V6: whether the extension's sandbox lets it check a sink client's signature by pid (`CMIOExtensionClient.pid`).
+  *Answered by reading, 2026-11-29 (§20): no. cmioextension.sb allows the code-signing calls only on the extension
+  itself and no read of /Applications, so the look by pid fails (its status is now logged); the program's file in
+  /Applications, read through a temporary exception, carries it, and Noah's next try proves it for real.*
 - V7: HEVC with low-latency rate control on iOS (`kVTVideoEncoderSpecification_EnableLowLatencyRateControl` speaks of
   "High profiles", H.264's word); if H.264's mode is much better for calls, generation 2.
 - V8: how long input waits behind camera bytes on a real uplink with the device's pacing.
@@ -721,7 +741,9 @@ Steps 1 to 9 need no profile and no device; step 10's first try needs the portal
     its packets' times from the same session start as `elapsedMs`, or hold both for one "use as webcam" release?
     *Recommend: alone, the time reference agreed now.*
 19. **Turning the Mac's switch off.** Leaves Sill Camera installed (its placeholder says to turn it on), removal
-    separate, or removes it at once (an administrator's prompt each time)? *Recommend: leave it installed.*
+    separate, or removes it at once (an administrator's prompt each time)? *Recommend: leave it installed.* *As
+    built, 2026-11-29 (§20.3): off only stops the feed and never asks macOS anything; Remove Sill Camera… is the one
+    way Sill removes it, says so in one line, and says when macOS finishes only at the next restart.*
 
 ## 19. Sill.app's side as built (step 8): every state a person can end in, and the way out
 
@@ -764,17 +786,33 @@ installed. The device reads only what the Mac's list and kind 16 say (CameraPoli
     to use cameras, which it needs to pass a device’s camera to apps here. In System Settings › Privacy & Security ›
     Camera, turn on Sill." with Open System Settings…. Every camera build carries NSCameraUsageDescription and, with
     the install entitlement, the camera entitlement, so macOS asks rather than refusing without a word.
-13. **Installed, but the feed did not start**: "Sill Camera is installed but didn’t take Sill’s pictures. Turn this off
-    and on to try again." (the log has the status).
-14. **The switch turned off**: Sill stops feeding at once and asks nothing; Sill Camera is left installed and unused
+13. **Installed, but the feed not taken** (since 2026-11-29 never "Starting Sill Camera…" in silence, §20): the feed
+    counts only once Sill Camera's demand names Sill; otherwise the line says why, with what to do, and Sill.log has
+    the line: Sill Camera's reason ("Sill Camera didn’t take Sill’s pictures: it doesn’t recognize this copy of Sill.
+    Download Sill again from getsill.app."; "Sill Camera takes pictures only from Sill in the Applications folder. Move
+    Sill there, open it from there, and turn this on again."; "Sill Camera couldn’t check that this is Sill, so it
+    didn’t take its pictures. Turn this off and on to try again."; "Another Sill is feeding Sill Camera, perhaps another
+    user’s on this Mac. Quit it, then turn this off and on."), a start that failed with no reason ("Sill Camera is
+    installed but didn’t take Sill’s pictures. Turn this off and on to try again."), no answer in 5 s ("Sill Camera
+    isn’t answering. Quit Sill and open it again; if it still doesn’t answer, restart this Mac."), no device 10 s after
+    macOS activated it ("Sill Camera is installed but hasn’t shown up as a camera. Restart this Mac to start it."), an
+    older Sill Camera still running after the activation ("An older Sill Camera is still running. Restart this Mac to
+    finish updating it."). Each with Remove Sill Camera….
+14. **The switch turned off** (one behaviour since 2026-11-29: off never removes; the log's line "Use iPhone and iPad
+    cameras off: Sill stops feeding Sill Camera, which stays installed (Remove Sill Camera… takes it off this Mac).")
+    : Sill stops feeding at once and asks nothing; Sill Camera is left installed and unused
     (Q19: removing it would ask an administrator each time, and an app set to Sill Camera would lose its camera; on
     again asks nothing new). Apps still list it, its still saying "Open Sill on this Mac and turn on Use iPhone and
     iPad cameras in its Settings." (the extension's one line for no feeder, which covers both Sill not running and
     this). The section: "Sill Camera stays installed while this is off, and apps still list it." with Remove Sill
     Camera…; the device: as 1.
-15. **Remove Sill Camera…**: the switch goes off and Sill asks macOS to remove it (an administrator may be asked):
-    "Removing Sill Camera…", then "Sill Camera was removed." (nothing to remove counts as removed), or "Couldn’t remove
-    Sill Camera: ‹reason›." with Remove again. Sill in the Trash takes it too (macOS).
+15. **Remove Sill Camera…**: the feed stops, Sill asks macOS to remove it (an administrator may be asked), and the
+    switch goes off, with one line ("Remove Sill Camera…: Sill stops feeding it and asks macOS to remove it."):
+    "Removing Sill Camera…", then "Sill Camera was removed." (nothing to remove counts as removed), or, when macOS
+    finishes only at the next restart (it lists the copy "terminated waiting to uninstall on reboot" until then), "Sill
+    Camera will be removed when this Mac restarts.", or "Couldn’t remove Sill Camera: ‹reason›." with Remove again.
+    Turned on again before that restart, Sill asks for a fresh activation (macOS lists both copies until the restart,
+    and the log says so). Sill in the Trash takes it too (macOS).
 16. **Two devices sharing**: the last one whose person turned Share Camera on is the camera; the other's footnote
     "‹iPhone› is ‹Mac›’s camera now. Turn Share Camera off and on to use this iPad instead."; the card names the one
     in use.
@@ -787,6 +825,44 @@ installed. The device reads only what the Mac's list and kind 16 say (CameraPoli
     available right now.", naming nobody; frames are dropped and the list says no `camera`. After the unlock (its 2 s
     settle) the demand comes back with a keyframe (H4) while the device's offer stands, else the device offers again.
 20. **Sill quits mid-call**: Sill Camera shows its no-feeder line; the device's session ends with it.
+
+## 20. The first real try (2026-11-29) and what changed
+
+Noah, trying the notarized 0.6.3 (1799) on his Mac: "Stuck on Starting Sill Camera...". The extension was fine at the
+system's level (activated, enabled, its process running, "Sill Camera" among the cameras). Sill.log said "Camera
+extension: activated (build 1799)." and nothing after it; Sill Camera's log said once "Sill Camera: refused a feed
+from unknown (pid 94956): notSill", pid 94956 being /Applications/Sill.app itself.
+
+**20.1 The cause.** CameraFeedPolicy took a client as Sill by CoreMediaIO's `signingID` first, and CoreMediaIO named
+Sill "unknown" (§4: a "preference domain", not a code-signing identifier; "unknown" when the system's resolver has
+none). The signature look by pid, which should have carried it, cannot run in the camera extension's sandbox (§4), and
+its answer was never logged. Sill for Mac's CMIODeviceStartStream did not return after the refusal, on the queue the
+receiver shares, so nothing more was said.
+
+**20.2 Who feeds Sill Camera now.** CameraFeedPolicy.`look`: the client's running code checked by pid against Sill's
+requirement (identifier `me.saffer.sill.mac`, anchor apple generic, Sill Camera's own team) proves the most; where the
+sandbox refuses it (macOS 27), its program's path (proc_pidpath, which the sandbox allows) must be an app's main
+executable in /Applications, and that app's file must meet the same requirement (SecStaticCodeCheckValidity, through
+the entitlement `com.apple.security.temporary-exception.files.absolute-path.read-only` = /Applications/). What that
+proves: the program the process was started from, still at that path, is Sill signed by Noah's team. What it cannot:
+a file swapped after launch (it needs write access to Sill in /Applications, which macOS's App Management protection
+gives only to apps the person allowed, or an administrator). A pid can be reused, but the feed is the client's own
+CoreMediaIO connection: a client that quits takes it with it, and one that execs Sill keeps it only inside a process
+that now runs Sill's code (hardened runtime, library validation); a process that handed its connection's ports to
+another before exec'ing Sill is the one gap the extension cannot see (CoreMediaIO gives it no audit token). When
+neither look can tell, the client is refused ("unchecked"), never taken: no stranger feeds Sill Camera, and
+CoreMediaIO's identifier never decides (a program named "me.saffer.sill.mac" outside /Applications is refused as
+"elsewhere"; the old rule would have taken it). Every answer is logged with what was seen (the identifier as given, the
+pid, the path when it is in /Applications, each look's status), and goes into the demand (`v` 2: `feeder`, `refused`).
+
+**20.3 Sill for Mac never waits in silence.** CameraSink makes every CoreMediaIO call on a queue of its own, so a call
+that hangs blocks neither the receiver nor the watchdogs; the feed counts as taken only once the demand names Sill's
+pid; a refusal is said with Sill Camera's reason; no answer within 5 s and no device within 10 s of macOS's activation
+are said; a Sill Camera from before this (no `v`: 1799, which refuses every Sill) is never fed, and Sill waits for
+macOS to put this build's in its place (an update asks to replace it at launch). §19's item 13 lists the words. Off
+and Remove: off only stops the feed (Q19); Remove Sill Camera… is the one way Sill removes it, one line in the log,
+and its words say when macOS finishes only at the next restart (Noah's second copy "[terminated waiting to uninstall
+on reboot]" was such a removal, from Remove Sill Camera…, followed by a fresh activation).
 
 ## Progress
 

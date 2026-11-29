@@ -16,7 +16,50 @@ import Foundation
 /// - The frames: Sill Camera's sink queue holds two (`CameraFeedPolicy.sinkQueueSize`). A frame goes in while there is
 ///   room; otherwise it waits as the one pending, in place of any older one (the newest wins: latency beats quality),
 ///   and goes in when the extension takes one, unless it is a second old by then (Sill Camera would not show it).
+/// - The answer (2026-11-29, after Noah's first try stayed on "Starting Sill Camera…" in silence): Sill's feed counts as
+///   taken only once Sill Camera's demand names Sill's pid as its feeder, and as refused when it names Sill's pid as
+///   refused, with the reason; a Sill Camera from before then (no `v`) refused every Sill, so Sill does not feed it at
+///   all (its start could hang) and waits for macOS to put this Sill's in its place. No answer within `answerWait`, or no
+///   Sill Camera within `deviceWait` of its activation, is said too.
 package enum CameraSinkPolicy {
+    // MARK: The answer
+
+    /// How long Sill waits for Sill Camera to take its feed once it asked, and for Sill Camera's device to show up once
+    /// macOS activated it, before Settings and the log say so.
+    package static let answerWait: Double = 5
+    package static let deviceWait: Double = 10
+
+    /// What Sill Camera's demand says of the feed of the Sill whose pid is `me`.
+    package enum Answer: Equatable {
+        /// A Sill Camera from before 2026-11-29 (its demand has no `v`): it refuses every Sill.
+        case old
+        /// It names `me` as its feeder.
+        case taken
+        /// It names `me` as the client it refused last, and why (a CameraFeedPolicy.Refusal's raw value).
+        case refused(String)
+        /// Nothing about `me` yet (or no demand that reads).
+        case nothing
+    }
+
+    package static func answer(_ demandText: String?, me: Int32) -> Answer {
+        guard let text = demandText, let d = CameraFeedPolicy.decodeDemand(text) else { return .nothing }
+        guard d.v != nil else { return .old }
+        if d.feeder == me { return .taken }
+        if let r = d.refused, r.pid == me { return .refused(r.reason) }
+        return .nothing
+    }
+
+    /// A refusal's reason in the log's words, for any reason Sill Camera may give (one this Sill does not know too).
+    package static func refusalWords(_ reason: String?) -> String {
+        switch reason.flatMap(CameraFeedPolicy.Refusal.init(rawValue:)) {
+        case .notSill?: return "it says this copy of Sill isn’t signed by Sill’s developer"
+        case .elsewhere?: return "it looks for Sill only in the Applications folder"
+        case .unchecked?: return "it couldn’t check that this is Sill"
+        case .busy?: return "another Sill feeds it"
+        case nil: return reason.map { "it said \"\(String($0.unicodeScalars.filter { $0.isASCII && $0.value >= 0x20 && $0.value < 0x7F }.prefix(32).map(Character.init)))\"" } ?? "it gave no reason"
+        }
+    }
+
     // MARK: The state
 
     /// What the receiver says Sill Camera shows while no frame is live, as it reaches the sink: nothing of anyone

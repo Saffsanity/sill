@@ -89,11 +89,15 @@ final class AppModel {
         self.settings = settings
         permissions = PermissionsModel(settings: settings)
         // Made here, asking nothing: the previews render from this model and exit before `start`.
-        cameraSink = CameraSink(dryRun: !Self.bundled)
+        let sink = CameraSink(dryRun: !Self.bundled)
+        cameraSink = sink
         let cameraSystem: CameraExtensionSystem = Self.bundled
             ? SystemCameraExtension() : DryRunCameraExtension(script: DebugHooks.cameraDryRunScript())
-        camera = CameraExtensionManager(facts: CameraExtensionManager.facts(real: Self.bundled, defaults: .standard),
-                                        system: cameraSystem, defaults: .standard)
+        let manager = CameraExtensionManager(facts: CameraExtensionManager.facts(real: Self.bundled, defaults: .standard),
+                                             system: cameraSystem, defaults: .standard)
+        // An activation macOS completed: the feed's wait for Sill Camera's device counts from now.
+        manager.onActivated = { [sink] in sink.activated() }
+        camera = manager
         let updates = UpdateChecker(configuration: DebugHooks.updateConfiguration(testPattern: CommandLine.arguments.contains("--synthetic")),
                                     automatic: settings.updateCheck)
         self.updates = updates
@@ -232,11 +236,13 @@ final class AppModel {
         camera.switchChanged(on)
     }
 
-    /// Remove Sill Camera… (Settings › Streaming): the switch goes off first, so nothing feeds Sill Camera while macOS
-    /// removes it (and may ask for an administrator).
+    /// Remove Sill Camera… (Settings › Streaming), the one way Sill removes it: the feed stops first, so nothing feeds
+    /// Sill Camera while macOS removes it (and may ask for an administrator); then the request, whose one line says so;
+    /// then the switch, which finds Sill Camera's side already off and writes no "stays installed" line.
     func removeSillCamera() {
-        settings.config.deviceCamera = false
+        cameraSink.setEnabled(false)
         camera.remove()
+        settings.config.deviceCamera = false
     }
 
     /// What Settings › Streaming's camera section says: the switch, Sill Camera's installation and feed, and the app

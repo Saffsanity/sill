@@ -22,8 +22,22 @@ M = [
     # Removal.
     ("Remove keeps the switch on", X, "        case .remove:\n            m.switchOn = false\n", "        case .remove:\n"),
     ("nothing to remove read as a failure", X, "            if f == .systemExtension(4) {\n                m.request = .removed", "            if false {\n                m.request = .removed"),
-    ("a removal forgets nothing", X, "            m.request = .removed\n            m.facts.installedBuild = nil\n            return [.remember(nil), .line(\"Camera extension: removed.\")]",
-     "            m.request = .removed\n            return [.line(\"Camera extension: removed.\")]"),
+    ("a removal forgets nothing", X, "        case .removeCompleted(let afterRestart):\n            m.request = .removed\n            m.facts.installedBuild = nil\n",
+     "        case .removeCompleted(let afterRestart):\n            m.request = .removed\n"),
+    # One behaviour for off and Remove (2026-11-29): off only stops the feed and says how to remove; Remove says so once;
+    # a removal macOS finishes at the next restart is said so, and an activation meanwhile says the old copy stays listed.
+    ("off's line silent on Remove", X, "which stays installed (Remove Sill Camera… takes it off this Mac).", "which stays installed."),
+    ("Remove's line the old one", X, "            return [.deactivate, .line(\"Camera extension: Remove Sill Camera…: Sill stops feeding it and asks macOS to remove it",
+     "            return [.deactivate, .line(\"Camera extension: removal requested"),
+    ("a removal at the restart taken as done", X, "            if afterRestart { m.removalAwaitsRestart = true }\n", ""),
+    ("the restart's removal line the plain one", X, '? "Camera extension: removed once this Mac restarts (until then macOS lists it as waiting to uninstall)."', '? "Camera extension: removed."'),
+    ("an activation beside a pending removal unsaid", X, 'let pending = m.removalAwaitsRestart ? "; the copy removed earlier stays listed by macOS until this Mac restarts" : ""',
+     'let pending = ""'),
+    ("the removed state forgets the restart", X, "            case .removed: return .removed(afterRestart: m.removalAwaitsRestart)\n",
+     "            case .removed: return .removed(afterRestart: false)\n"),
+    ("a restart's removal worded as done", X, 'afterRestart ? "Sill Camera will be removed when this Mac restarts." : "Sill Camera was removed."', '"Sill Camera was removed."'),
+    ("removedreboot read as removed", X, '            else if w == "removedreboot" { event = .removeCompleted(afterRestart: true) }',
+     '            else if w == "removedreboot" { event = .removeCompleted(afterRestart: false) }'),
     # macOS's answers.
     ("a replacement outside an activation", X, "        case .replacing(let from, let to):\n            guard case .activating = m.request else { return [] }\n",
      "        case .replacing(let from, let to):\n"),
@@ -40,7 +54,18 @@ M = [
     ("a refused Sill shows its request", X, "        if let r = refusal(m.facts) { return r }\n        switch m.request {", "        switch m.request {"),
     ("not in Applications read as a failure", X, "            case 3: return .needsApplications\n", ""),
     ("forbidden read as a failure", X, "            case 10: return .forbidden\n", ""),
-    ("an unfed Sill Camera starting for ever", X, "        case .activated: return sink == .refused ? .notFed : .starting", "        case .activated: return .starting"),
+    # Never "Starting…" in silence (2026-11-29).
+    ("an unfed Sill Camera starting for ever", X, "            if let why = failure(sink, activated: m.request == .activated) { return .notFed(why) }\n", ""),
+    ("no device said before macOS's activation", X, "        case .notFound: return activated ? .notFound : nil", "        case .notFound: return .notFound"),
+    ("an older Sill Camera said before macOS's activation", X, "        case .oldExtension: return activated ? .old : nil", "        case .oldExtension: return .old"),
+    ("no answer unsaid", X, "        case .noAnswer: return .noAnswer", "        case .noAnswer: return nil"),
+    ("a refusal's reason unread", X, "        case .refused(let reason): return why(reason)", "        case .refused: return .unknown"),
+    ("notSill read as unknown", X, '        case "notSill"?: return .notSill\n', ""),
+    ("busy read as unchecked", X, '        case "busy"?: return .busy', '        case "busy"?: return .unchecked'),
+    ("two reasons' lines the same", X, '            case .busy: line = "Another Sill is feeding Sill Camera, perhaps another user’s on this Mac. Quit it, then turn this off and on."',
+     '            case .busy: line = "Sill Camera couldn’t check that this is Sill, so it didn’t take its pictures. Turn this off and on to try again."'),
+    ("no answer without what to do", X, '            case .noAnswer: line = "Sill Camera isn’t answering. Quit Sill and open it again; if it still doesn’t answer, restart this Mac."',
+     '            case .noAnswer: line = "Sill Camera isn’t answering."'),
     ("the use never named", X, "use.map { .inUse(app: $0.app, device: $0.device) } ?? .ready", "use.map { .inUse(app: nil, device: $0.device) } ?? .ready"),
     # The words.
     ("macOS 14 told of Login Items", X, "        let loginItems = macOS >= 15\n", "        let loginItems = macOS >= 14\n"),
@@ -73,5 +98,15 @@ M = [
      ""),
     ("a stale frame goes in", S, "            return now - since < CameraFeedPolicy.frameLifetime", "            return true"),
     ("a full queue takes the frame waiting", S, "            guard count < max(1, capacity) else { return false }\n", ""),
+    # The answer (2026-11-29).
+    ("an older Sill Camera fed", S, "        guard d.v != nil else { return .old }\n", ""),
+    ("another Sill's feed taken for this one's", S, "        if d.feeder == me { return .taken }", "        if d.feeder != nil { return .taken }"),
+    ("another client's refusal taken for this one's", S, "        if let r = d.refused, r.pid == me { return .refused(r.reason) }", "        if let r = d.refused { return .refused(r.reason) }"),
+    ("refused before fed", S, "        if d.feeder == me { return .taken }\n        if let r = d.refused, r.pid == me { return .refused(r.reason) }\n",
+     "        if let r = d.refused, r.pid == me { return .refused(r.reason) }\n        if d.feeder == me { return .taken }\n"),
+    ("two reasons' words the same", S, '        case .busy?: return "another Sill feeds it"', '        case .busy?: return "it couldn’t check that this is Sill"'),
+    ("an unknown reason uncleaned", S, "it said \\\"\\(String($0.unicodeScalars.filter { $0.isASCII && $0.value >= 0x20 && $0.value < 0x7F }",
+     "it said \\\"\\(String($0.unicodeScalars.filter { _ in true }"),
+    ("a ten-second answer", S, "    package static let answerWait: Double = 5", "    package static let answerWait: Double = 10"),
 ]
 sys.exit(0 if module.mutate("camera-app", M, sys.argv[1]) else 1)
