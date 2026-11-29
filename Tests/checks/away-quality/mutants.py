@@ -29,6 +29,12 @@ MUTANTS = [
     ("AQ-O2 the off-console view's change unnamed", H + "HostConfig.swift",
      '        if offConsoleView != new.offConsoleView { parts.append("off-console view \\(onOff(offConsoleView)) → \\(onOff(new.offConsoleView))") }\n', ""),
     ("AQ-O3 the off-console view's switch never stored", H + "HostConfig.swift", "        self.offConsoleView = offConsoleView\n", "        self.offConsoleView = false\n"),
+    # Use iPhone and iPad microphones (docs/microphone-plan.md §3.3), the Mac's alone.
+    ("AQ-M1 standard takes devices' microphones", H + "HostConfig.swift", "virtualDesktopHz: 0, deviceMicrophone: false)",
+     "virtualDesktopHz: 0, deviceMicrophone: true)"),
+    ("AQ-M2 the device microphones' change unnamed", H + "HostConfig.swift",
+     '        if deviceMicrophone != new.deviceMicrophone { parts.append("device microphones \\(onOff(deviceMicrophone)) → \\(onOff(new.deviceMicrophone))") }\n', ""),
+    ("AQ-M3 the device microphones' switch never stored", H + "HostConfig.swift", "        self.deviceMicrophone = deviceMicrophone\n", "        self.deviceMicrophone = false\n"),
     # Lock this Mac when the last device leaves (docs/privacy-mode-plan.md, part 1; #283): the Mac's alone, off by default.
     ("AQ-L1 standard locks after the last device leaves", H + "HostConfig.swift", "offConsoleView: false, lockAfterSession: false,",
      "offConsoleView: false, lockAfterSession: true,"),
@@ -115,10 +121,10 @@ MUTANTS = [
     ("AQ-V2 the Virtual Desktop's change unnamed", H + "HostConfig.swift", "if virtualDesktop != new.virtualDesktop { parts.append(", "if false { parts.append("),
     ("AQ-V3 the Virtual Desktop never kept", H + "HostConfig.swift", "        self.virtualDesktop = virtualDesktop\n", "        self.virtualDesktop = false\n"),
     # Its size and rate, the person's choice on the Mac (phase 2b's commit 10)
-    ("AQ-VS1 standard's size the main display's", H + "HostConfig.swift", "virtualDesktopSize: VirtualDesktopSize.deviceChoice, virtualDesktopHz: 0)",
-     "virtualDesktopSize: VirtualDesktopSize.mainChoice, virtualDesktopHz: 0)"),
-    ("AQ-VS2 standard's rate 60", H + "HostConfig.swift", "virtualDesktopSize: VirtualDesktopSize.deviceChoice, virtualDesktopHz: 0)",
-     "virtualDesktopSize: VirtualDesktopSize.deviceChoice, virtualDesktopHz: 60)"),
+    ("AQ-VS1 standard's size the main display's", H + "HostConfig.swift", "virtualDesktopSize: VirtualDesktopSize.deviceChoice, virtualDesktopHz: 0, deviceMicrophone: false)",
+     "virtualDesktopSize: VirtualDesktopSize.mainChoice, virtualDesktopHz: 0, deviceMicrophone: false)"),
+    ("AQ-VS2 standard's rate 60", H + "HostConfig.swift", "virtualDesktopSize: VirtualDesktopSize.deviceChoice, virtualDesktopHz: 0, deviceMicrophone: false)",
+     "virtualDesktopSize: VirtualDesktopSize.deviceChoice, virtualDesktopHz: 60, deviceMicrophone: false)"),
     ("AQ-VS3 a size not offered kept", H + "HostConfig.swift", "        if VirtualDesktopSize.choice(virtualDesktopSize) == nil { c.virtualDesktopSize = VirtualDesktopSize.deviceChoice }\n", ""),
     ("AQ-VS4 a rate not allowed kept", H + "HostConfig.swift", "        if !VirtualDesktopSize.rateAllowed(virtualDesktopHz) { c.virtualDesktopHz = 0 }\n", ""),
     ("AQ-VS9 a typed rate taken as the device's", H + "HostConfig.swift", "        if !VirtualDesktopSize.rateAllowed(virtualDesktopHz) { c.virtualDesktopHz = 0 }\n",

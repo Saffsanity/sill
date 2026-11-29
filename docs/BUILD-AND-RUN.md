@@ -50,6 +50,8 @@ SILL_TEST_DISPLAYS='Built-in Retina Display:1512x982@2:120:0,0;DELL U2723QE:2560
 python3 Scripts/sillclient.py PORT 10 desktop --fps=120 --next-display@3 --expect=desktopDisplay=2   # step to the next stop (kind 47, only to a --synthetic host on this Mac); each list prints desktopDisplays=, desktopDisplay= and names=
 Scripts/harness-photos.sh CASES   # with a case's `-SillDesktopDisplays 3,2` (stop 2 of 3; `-SillActive desktop` for the dots) or `3,3,v` (the last stop the Virtual Desktop: the dashed screen over "Virtual"), `-SillDesktopDisplayNames 'A|B|C'` names them
 SILL_TEST_NO_SCREEN=1 SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 .build/release/SillHost --synthetic   # TEST ONLY: ScreenCaptureKit never asked (no window list, no thumbnails), so a host an agent runs asks macOS for no screen recording
+SILL_TEST_MIC_SINK=file:$T/mic.wav SILL_TEST_MIC_LOG=1 SILL_TEST_REMOTE_DIR=$T/remote SILL_TEST_NO_SCREEN=1 SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 .build/release/SillHost --synthetic --pairing   # TEST ONLY: a test host's Sill Microphone (docs/microphone-plan.md): it takes paired devices' microphones (kind 48) as if Sill Microphone were set up and Use iPhone and iPad microphones on, and writes exactly what Sill Microphone would hear to the WAV (48 kHz mono float; "Test microphone: the file's sample 0 is at …"), or with `dry` only counts it (mic.dry); SILL_TEST_MIC_APP=<file> (`0` or no file: no app reads Sill Microphone; else one does) and SILL_TEST_MIC_SETUP=<file> (`missing` or `notloaded`: not set up), each read four times a second; nothing played, no audio device opened
+Scripts/mic-check/build.sh $T/tools && python3 Scripts/mic-check/live.py $T all   # the microphone's gates against such hosts, each under a minute (a release SillHost first): paired test clients send the tone's packets (sillclient.py --mic=FILE@T, --mic-claim@T, --mic-end@T, --mic-flood@T, --mic-formats=N@T, --raw48=HEX@T, --expect-mic=STATE; only to a --synthetic host on this Mac) and analyze finds each click in the WAV
 SILL_TEST_FIREWALL=executable SILL_TEST_NO_SCREEN=1 SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 .build/release/SillHost --synthetic   # TEST ONLY: the macOS firewall's answers canned (executable|bundle|both|all|off|allowed|unreadable, or a file holding one, read at each check): "Firewall: the macOS firewall blocks Sill’s executable, …"
 /usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate; …/socketfilterfw --listapps; …/socketfilterfw --getappblocked PATH   # the firewall, read-only as any user; never --unblockapp, --add, --remove or --set* (they change it, with sudo)
 python3 Scripts/sillclient.py PORT 6 none --clipboard --copy=hello@2 --expect=clipboard=none   # subscribe, send text as a device's Paste does; each kind 32 printed
@@ -380,7 +382,16 @@ views outlined in orange: where a drag scrolls the rows, the whole screen in one
 to its edges, each page around the fold; none where the rows fit), `-SillSettingsSystemEdge 1`
 (Settings' scroll views keep iOS 26's own scroll edge effect, which the pane turns off on every
 edge: on the 13-inch iPad's sideways screen, drawn a quarter turn round, it blurs all but the
-last rows; for photos of what it does, never a device's look), `-SillSettingsScroll gestures` (the pane scrolled to its
+last rows; for photos of what it does, never a device's look),
+`-SillMicCase ready|waiting|inuse|another|anotheroff|off|setup|unpaired|refused|older|denied|interrupted|noinput|window`
+(the mock Mac a Sill.app that takes the microphone, Share Microphone's row in that state; without it the
+mock lists no microphone and shows no row), `-SillSettingsScroll mic` (the pane at Share Microphone's row),
+and in the normal app and under `-SillLive 1` `-SillMicOn 1` (Share Microphone on at launch),
+`-SillMicPermission granted|denied` (the permission as if iOS said it, no prompt) and `-SillMicSource tone`
+(a device records the test tone, never its microphone; the simulator always does, and never opens the
+Mac's microphone through it); the console's "mic: …" lines say what happened (the offer, its claim and
+pause, the Mac's word, the recording's epoch, the tap's buffers, a skipped message, a move's format again),
+`-SillSettingsScroll gestures` (the pane scrolled to its
 This iPad group; the mock Mac takes gestures in every case but `legacy`; `reverse`
 to its Reverse Scrolling switch; `hold` to its Hold to Show Window Controls stepper),
 `-Sill.trackpadGestures 0` (the device's Three-Finger Gestures off for one run,

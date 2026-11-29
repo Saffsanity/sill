@@ -45,6 +45,8 @@ import StreamProtocol
 /// (VersionLine).
 struct HostSettingsPanel: View {
     @ObservedObject var client: StreamClient
+    /// Share Microphone, the app's one switch (MicrophoneSwitch; docs/microphone-plan.md).
+    @ObservedObject private var microphoneSwitch = MicrophoneSwitch.shared
     /// Done, Esc or ⌘., and the VoiceOver escape gesture.
     let close: () -> Void
     /// Pair This iPad…: the stream screen puts the panel away and covers the stream with the
@@ -152,6 +154,7 @@ struct HostSettingsPanel: View {
     /// `keys`, to the Keys group's title, over Arrow Keys and its footnote (#287; an iPhone's alone).
     /// `fullscreen`, to Full Screen's row and its footnote (docs/full-screen-plan.md).
     /// `vdesk`, to the Virtual Desktop's switch and its footnotes (phase 2b of docs/virtual-desktop-plan.md).
+    /// `mic`, to Share Microphone's row and its footnote (docs/microphone-plan.md; `-SillMicCase` sets its state).
     private static var startsAt: String? {
         #if DEBUG
         switch UserDefaults.standard.string(forKey: "SillSettingsScroll") {
@@ -167,6 +170,7 @@ struct HostSettingsPanel: View {
         case "fullscreen"?: return fullScreenRowID
         case "vdesk"?: return virtualDesktopID
         case "keys"?: return keysGroupID
+        case "mic"?: return microphoneRowID
         default: return nil
         }
         #else
@@ -185,6 +189,7 @@ struct HostSettingsPanel: View {
     private static let fullScreenRowID = "fullScreen"
     private static let virtualDesktopID = "virtualDesktop"
     private static let hideThumbnailsRowID = "hideThumbnails"
+    private static let microphoneRowID = "microphone"
     /// `UIAccessibility.isVoiceOverRunning`; DEBUG `-SillVoiceOver 1` says it is, for the harness's
     /// photos of the group's VoiceOver footnote.
     static var voiceOverRunning: Bool {
@@ -889,6 +894,42 @@ struct HostSettingsPanel: View {
 
     // MARK: This device
 
+    /// Share Microphone (docs/microphone-plan.md §7, §8; #191's name): this device's microphone as Sill Microphone
+    /// on the Mac, a beta. After the clipboard's rows, with the other Share switch, in the whole-screen Settings
+    /// pane's device part (#393), This ‹device›. Shown as MicrophonePolicy.row says: none for a Mac
+    /// that cannot take it (the CLI) or a locked one (the header says why); off and dimmed with the Mac's word
+    /// while it cannot; "Update Sill" for an older Sill.app. Turning it on asks for the permission the first time;
+    /// refused, the switch goes back off and the footnote says so, with Open Settings.
+    @ViewBuilder private var microphoneRows: some View {
+        if case .shown(let enabled, let footnote) = client.microphoneRow {
+            Rows {
+                Toggle(isOn: Binding(get: { microphoneSwitch.on || microphoneSwitch.asking },
+                                     set: { on in client.noteAction(); microphoneSwitch.set(on) })) {
+                    HStack(spacing: 8) {
+                        Text(MicrophonePolicy.Copy.rowTitle).foregroundStyle(Palette.text)
+                        BetaTag()
+                    }
+                }
+                .disabled(!enabled)
+                .accessibilityLabel("\(MicrophonePolicy.Copy.rowTitle), beta")
+                .accessibilityInputLabels([MicrophonePolicy.Copy.rowTitle])
+                .accessibilityHint(MicrophonePolicy.Copy.rowSpoken(mac: mac, device: device))
+                .rowFrame()
+                if microphoneSwitch.permission == .denied {
+                    RowDivider()
+                    Button {
+                        if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                    } label: {
+                        Text(MicrophonePolicy.Copy.openSettings).foregroundStyle(Palette.accent)
+                    }
+                    .rowFrame()
+                }
+            }
+            .id(Self.microphoneRowID)
+            Footnote(text: footnote)
+        }
+    }
+
     /// This device's own group, after the Mac's: Picture in Picture where iOS has it (#291), then on an iPhone its switch for Larger Picture and Hide Thumbnails While Typing (PhoneKeyboardLift), then Share Clipboard while the Mac shares its clipboard,
     /// with Paste on ‹Mac› (the system's Paste control) under it while on, then Reverse Scrolling (for
     /// every Mac: it only turns this device's own deltas around), then how long a thumbnail is held for
@@ -985,6 +1026,9 @@ struct HostSettingsPanel: View {
             }
             Footnote(text: ClipboardPolicy.Copy.footnote(on: clipboardOn, rightAway: pasteRightAway, mac: mac, device: device))
         }
+        // Share Microphone (docs/microphone-plan.md), after the clipboard's rows as the 2026-11-18 overview's §2.2
+        // orders This ‹device›: in the whole-screen pane's device part (#393), with the rest of this group.
+        microphoneRows
         // Hold, Then Drag (issue #178, PR #292; TouchHold): on unless turned off (Noah, 2026-11-20), this device's
         // own, never sent.
         // The first of the rows about touch; under Touch Mode's Direct Touch once #222's row is here (in Trackpad

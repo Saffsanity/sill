@@ -127,13 +127,22 @@ package struct HostConfig: Equatable, Sendable {
     /// Its refresh rate: 0 (the device's, the default), or 24 to 120 Hz (VirtualDesktopSize.rateAllowed: the picker's
     /// 30, 60 and 120, or one typed), held to the Frame Rate limit; anything else is the device's (`validated`).
     package var virtualDesktopHz: Int
+    /// Use iPhone and iPad microphones (docs/microphone-plan.md §3.3): a paired device whose Share Microphone
+    /// is on may be Sill Microphone, the microphone other apps on this Mac choose (MicrophoneReceiver, kind 48).
+    /// Off in both `standard` and `app`: a switch that installs something into macOS starts off (the 2026-11-18
+    /// overview, §2.1). The Mac's alone, like Share clipboard: absent from StreamSettings, HostSettingsChange,
+    /// DeviceSettings.accepted, `applying` and `restartNeeded`, so no device turns it on; applied at once
+    /// (`StreamCoordinator.setTarget`). Counts only where a receiver runs: the CLI has none (it cannot feed
+    /// Sill Microphone, so it never says `microphone`), a test host has one under SILL_TEST_MIC_SINK, and
+    /// Sill.app gets its own with Sill Microphone, the plan's next part.
+    package var deviceMicrophone: Bool
 
     /// Every knob is required, so the compiler finds each place that builds one when a knob is added.
     package init(maxFPS: Int, captureScale: CGFloat, bitrate: Int, awayBitrate: Int, awayCaptureScale: CGFloat,
                  prioritizeSpeed: Bool, virtualDisplay: Bool, directWireless: Bool, remoteAccess: Bool, remotePort: Int,
                  internetAccess: Bool, requirePairing: Bool, shareClipboard: Bool, sendAudio: Bool, offConsoleView: Bool,
                  lockAfterSession: Bool, lockSleepsDisplay: Bool, lockOnlyAfterAway: Bool, headlessDisplay: Bool,
-                 virtualDesktop: Bool, virtualDesktopSize: String, virtualDesktopHz: Int) {
+                 virtualDesktop: Bool, virtualDesktopSize: String, virtualDesktopHz: Int, deviceMicrophone: Bool) {
         self.maxFPS = maxFPS
         self.captureScale = captureScale
         self.bitrate = bitrate
@@ -156,6 +165,7 @@ package struct HostConfig: Equatable, Sendable {
         self.virtualDesktop = virtualDesktop
         self.virtualDesktopSize = virtualDesktopSize
         self.virtualDesktopHz = virtualDesktopHz
+        self.deviceMicrophone = deviceMicrophone
     }
 
     /// The spike's knobs, formerly the `let`s at the top of the CLI's main.swift: the CLI's values, and
@@ -180,7 +190,7 @@ package struct HostConfig: Equatable, Sendable {
                                              offConsoleView: false, lockAfterSession: false,
                                              lockSleepsDisplay: true, lockOnlyAfterAway: false,
                                              headlessDisplay: true, virtualDesktop: false,
-                                             virtualDesktopSize: VirtualDesktopSize.deviceChoice, virtualDesktopHz: 0)
+                                             virtualDesktopSize: VirtualDesktopSize.deviceChoice, virtualDesktopHz: 0, deviceMicrophone: false)
 
     /// Sill.app's defaults: `standard` with the virtual display on (Noah, 2026-10-27: "have Virtual
     /// Desktop on by default. Of course, if a user changes a setting remember their choice for future
@@ -282,6 +292,7 @@ package struct HostConfig: Equatable, Sendable {
         if virtualDesktopHz != new.virtualDesktopHz {
             parts.append("virtual desktop rate \(VirtualDesktopSize.rateWords(virtualDesktopHz)) → \(VirtualDesktopSize.rateWords(new.virtualDesktopHz))")
         }
+        if deviceMicrophone != new.deviceMicrophone { parts.append("device microphones \(onOff(deviceMicrophone)) → \(onOff(new.deviceMicrophone))") }
         return parts.isEmpty ? "no change" : parts.joined(separator: ", ")
     }
 
