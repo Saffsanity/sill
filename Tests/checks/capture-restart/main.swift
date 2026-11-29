@@ -14,7 +14,7 @@
 // then 20,000 random runs against the rule's nine properties:
 //   R1 never more than six tries in a count; R2 each try's wait is the schedule's for its number (a change of the
 //   displays: at once); R3 a person's stop or a refused permission never plans a try, nor does the lock, no device or a
-//   quit, at a stop or at a try's time; R4 giving up comes only with six tries made; R5 the words in the menu are none
+//   quit, at a stop or at a try's time, nor a change of the displays but while one is waited for or after giving up; R4 giving up comes only with six tries made; R5 the words in the menu are none
 //   exactly while nothing is planned or waited for; R6 a try from an older plan is never made; R7 every give-up, wait for
 //   a display and person's stop says a line; R8 a stream that ran 10 s or more always begins a new count; R9 the
 //   quit-and-reopen words only after a capture service that did not answer or was interrupted.
@@ -286,6 +286,16 @@ eq(fr.phase, .gaveUp, "it fails: given up again at once")
 eq(d.tryIn, nil, "no further try")
 r = R()
 eq(r.displaysChanged(context: ctx(), at: 1), D(), "nothing waited for: a change of the displays does nothing")
+r = R()
+_ = r.stopped(.person, code: nil, wanted: .desktop, what: "the whole desktop", context: ctx(), at: 0)
+eq(r.displaysChanged(context: ctx(), at: 1), D(), "a person's stop: a change of the displays does nothing")
+eq(r.phase, .stoppedHere(.person), "and its wait stays")
+r = R()
+_ = r.stopped(.system, code: nil, wanted: .desktop, what: "the whole desktop", context: ctx(), at: 0)
+eq(r.displaysChanged(context: ctx(), at: 0.1), D(), "while a try is due: a change of the displays does nothing")
+_ = r.due(plan: r.plan, context: ctx(), at: 0.25)
+_ = r.tried(.started, context: ctx(), at: 0.5)
+eq(r.displaysChanged(context: ctx(), at: 1), D(), "streaming again: a change of the displays does nothing")
 (fr, _, _, _) = failing(.noAnswer)
 eq(fr.displaysChanged(context: ctx(0), at: 1), D(), "no device: nothing")
 eq(fr.displaysChanged(context: ctx(locked: true), at: 1), D(), "locked: nothing")
@@ -554,6 +564,9 @@ for run in 0..<20_000 {
             t += rng.unit() * 5
             d = r.displaysChanged(context: c, at: t)
             if d.tryIn != nil, d.tryIn != 0 { fail("run \(run): R2 a change of the displays waited \(d.tryIn!) s") }
+            if d.tryIn != nil, before.phase != .waitingForDisplay, before.phase != .gaveUp {
+                fail("run \(run): R3 a change of the displays planned a try in \(before.phase)")
+            }
         case 8:
             event = "started"
             t += rng.unit()
