@@ -250,6 +250,12 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   device's keys let go when it leaves (and a cut-off device's buttons) and every
   key and button at the host's end, the check after each key's up, a button's
   up with nowhere to land where the pointer is; the TEST ONLY input log),
+  `TypedText` (a device's text as InputInjector types it, one step a character,
+  #436: a line break, `"\n"`, `"\r"` (a third-party keyboard's Return) or `"\r\n"`
+  (one character to Swift), one Return, as `TextInputRules.endOfReturnOrTab`
+  ends one on the device; `"\t"` a Tab, `"\u{8}"` Delete, and any other
+  character whole as Unicode, an emoji with its skin tone, a letter with its
+  combining mark; pure, `Tests/checks/typed-text`),
   `KeyStrokes` (a device's key as the
   device's keys let go when it leaves and every key and button at the host's
   end, the check after each key's up, a button's up with nowhere to land where
