@@ -96,7 +96,8 @@ whatever launched it), Sill.app's to Sill itself.
 Sill.app: the log is `~/Library/Logs/Sill/Sill.log` (`tail -F`, not `-f`: at
 10 MB it moves to Sill.1.log; Show Log… in the menu); settings are `defaults
 read me.saffer.sill.mac` (maxFPS, captureScale, bitrate, prioritizeSpeed,
-virtualDisplay, directWireless, sendAudio, shareClipboard, lockAfterSession, lockSleepsDisplay, lockOnlyAfterAway, darkenScreen, darkenOnlyAway, darkenKeysLock, updateCheck,
+virtualDisplay, directWireless, sendAudio, shareClipboard, lockAfterSession, lockSleepsDisplay, lockOnlyAfterAway, darkenScreen, darkenOnlyAway, darkenKeysLock, darkenWait (5 or 30),
+darkenHidesPointer, updateCheck,
 showPairingWindowToScreenSharing, virtualDesktop, virtualDesktopSize (device, main or WxH@S),
 virtualDesktopHz (0, 30, 60, 120); the update check keeps
 updateLastCheck, updateETag, updateLatestTag and updateLatestURL), and a launch
