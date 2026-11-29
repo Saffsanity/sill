@@ -499,20 +499,23 @@ point it only at `--synthetic` hosts; `[::1]:P` works too: the argument domain
 drops a launch argument that starts with `[`, and StreamClient.init registers
 `-SillConnect`'s, `-SillWiredTest`'s and `-SillPairAddress`'s from the command
 line). The first-run tour, in the mock, under `-SillLive 1` and in
-the normal app: `-SillTourState fresh|landscape|done|skipped|saved` turns the
+the normal app: `-SillTourState fresh|landscape|done|skipped|upgrade|saved` turns the
 automatic tour on (a Debug build never shows it by itself otherwise; `saved`
 reads and writes `Sill.tourSeen`, `Sill.tourSkipped` and `Sill.tourVersion`,
-an older memory cleared once as a Release build does, the others last one run
-and `landscape` the sideways steps; without `saved` no Debug build writes the
-version), `-SillTour touch|bar|sharing|settings|laptop` starts it at that step, and the
+an older memory read once as this tour version has it, as a Release build does,
+the others last one run: `fresh` a fresh install, `landscape` the sideways basics
+seen, `upgrade` a device that saw 0.6's tour, What's New alone owed; without
+`saved` no Debug build writes the version), `-SillTour
+touch|bar|settings|laptop|whatsNew` starts it at that step (`whatsNew` What's
+New's card alone, as Settings › What's New shows it), and the
 stand-ins `-SillTourPress next@S|skip@S`, `-SillTourActivityAt S` (the app
 run's first session only), `-SillTakeTourAt S` (Settings, then its Take the
 Tour) and
 `-SillTourVoiceOver 1`; `-SillOrientation landscape|portrait` asks the normal
 app's scene for that orientation (a phone simulator sideways with its real
 safe areas); the console's "tour: …" lines say what happened, a card's
-line gives its frame and tail, and "tour: card …" its rows (how many New) and
-what they looked at (TourFeatures). `xcrun simctl launch --console-pty` streams the
+line gives its frame and tail, and "tour: card …" its rows and what they
+looked at (TourFeatures). `xcrun simctl launch --console-pty` streams the
 console; `--stdout=PATH` writes inside the simulated device's own file system.
 A fake screen wider than the
 simulator but fitting on its side (1133x744 on an upright iPad Pro 13") is
