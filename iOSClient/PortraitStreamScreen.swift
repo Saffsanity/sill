@@ -179,6 +179,8 @@ struct PortraitStreamScreen: View {
     /// switch on: `PhonePortraitLayout.largerPicture(switchOn:streaming:)`); nil for the phone's usual
     /// arrangement (the switch off, the Desktop or nothing streaming), and in the halves.
     var largerKeyboard: CGFloat? = nil
+    /// This device's touch mode on the stream picture (`TouchMode`, issue #178).
+    @AppStorage(TouchMode.defaultsKey) private var touchModeRaw = TouchMode.direct.rawValue
     /// The picture's pinch zoom (StreamScreen's; StreamZoom): not watched here, only by the picture's
     /// own view, so a pinch redraws nothing else.
     let zoom: StreamZoomModel
@@ -676,6 +678,24 @@ struct PortraitStreamScreen: View {
                          macRepeatsKeys: { KeyTyping.macRepeats(keyRepeat: client.hostKeyRepeat) },
                          readZoom: { [zoom] in zoom.zoom },
                          writeZoom: { [zoom] in zoom.set($0) })
+            // Trackpad mode (TouchMode, #178): the whole picture is the Mac's trackpad, as StreamScreen's is, over
+            // the one below it in the halves and on a phone upright. Its clicks carry the key row's latch and lock
+            // as the input view's touches do, only while the row shows them (`keys`, #268); and it takes this
+            // screen's Follow the Pointer link as the pad below does, with nothing to follow: no pinch reaches
+            // the picture in Trackpad mode, and the mode's change gave back the whole picture (#327).
+            if TouchMode.stored(touchModeRaw) == .trackpad {
+                TrackpadView(send: { client.sendInput($0) },
+                             setPointer: { client.setOwnPointer($0, from: .trackpad) },
+                             feed: { let f = client.pointerFeedState; return (f.anchor, f.reseeds) },
+                             onFingers: { client.trackpadFingers($0) },
+                             latched: ModifierLock.carried(latched, keyRowOnScreen: keys),
+                             onModifiersConsumed: { latched = ModifierLock.spent(locked: locked) },
+                             locked: ModifierLock.carried(locked, keyRowOnScreen: keys),
+                             verticalSpan: nil,
+                             sendGesture: { client.sendGesture($0, fingers: $1) },
+                             overPicture: true,
+                             pointerTouch: { [overlay] in overlay.view?.takePointerTouch($0, $1, with: $2) })
+            }
         }
         // Full screen's letterbox is black, as a film's; the panel's own grey otherwise.
         .background(hidden ? Color.black : Palette.panel)
