@@ -315,7 +315,11 @@ enum LockPolicy {
         /// The Mac's pointer (kind 26) and its cursor shape (kind 14), and reading either.
         var pointer: Bool
         var gestures: Bool
-        /// Sill's virtual display may be made.
+        /// Sill's virtual display for a picked window (the stage) may be made. One exception, written down here and in
+        /// docs/locked-mac-plan.md's table: Sill's own display for the Desktop of a Mac with no working screen (PR #200,
+        /// #298) is made at a locked screen too, since the lock screen streams there and takes the password; it carries
+        /// the lock screen through a display filter, never a window, and is never made off console
+        /// (`makesDesktopDisplay`).
         var virtualDisplay: Bool
         var input: Input
         /// A device's session connecting declares user activity (it wakes the display).
@@ -328,6 +332,13 @@ enum LockPolicy {
         /// buttons pressed (kind 15), its app's menus read and chosen. Never in the off-console view.
         var actsOnWindows: Bool { windows && !viewOnly }
     }
+
+    /// Whether Sill's own display for the Desktop of a Mac with no working screen (PR #200, #61, #298) may be made at
+    /// this reading: unlocked, and at a locked screen too, the one display Sill makes while locked (the lock screen
+    /// streams, and the password is typed there: "Expected: the Mac unlocks and stays unlocked", #298), carrying the lock
+    /// screen through a display filter, never a window. Never off console, the off-console view included: it would join
+    /// the displays of the user on the screen (db9cea5). `Allowed.virtualDisplay`, the stage's, stays false while locked.
+    static func makesDesktopDisplay(_ r: Reading) -> Bool { r != .offConsole }
 
     /// `offConsoleView`: the off-console view applies (the gate's `offConsoleView`); it changes only what off
     /// console allows.
@@ -488,7 +499,7 @@ enum LockPolicy {
     // MARK: What the devices are shown
 
     /// The window list a device is sent: locked, no windows, no `clipboard` (a device sends no kind 32
-    /// then, and offers no Paste), no `desktopDisplays`, `desktopDisplay` or `desktopDisplayNames` (one
+    /// then, and offers no Paste), no `desktopDisplays`, `desktopDisplay`, `desktopDisplayNames` or `desktopVirtual` (one
     /// stop, the main display: no kind 47, and nothing of the Mac's screens), `locked` true and, off
     /// console, `offConsole` true; unlocked, `list` as it is, both left out, so the bytes are what they
     /// were before this change.
@@ -503,6 +514,7 @@ enum LockPolicy {
         l.desktopDisplays = nil
         l.desktopDisplay = nil
         l.desktopDisplayNames = nil
+        l.desktopVirtual = nil
         l.locked = true
         l.offConsole = r == .offConsole ? true : nil
         if view, r == .offConsole { l.windows = list.windows; l.offConsoleView = true }
@@ -669,6 +681,12 @@ enum LockPolicy {
     /// off, or the console's witness came to say, or no longer says, that another session holds it.
     static func viewChangedLine(_ view: Bool) -> String {
         view ? offConsoleViewLine : (line(Change(from: .screenLocked, to: .offConsole)) ?? "")
+    }
+
+    /// The displays as a lock or an unlock finds them, the line after it (#298: a Mac with no active display
+    /// turns its password away, and one whose display changes may lock again).
+    static func displaysLine(online: Int, active: Int, asleep: Int, sills: Int, standIn: Int) -> String {
+        "Displays: \(online) online, \(active) active, \(asleep) asleep, \(sills) Sill's, \(standIn) macOS's stand-in."
     }
 
     /// The menus' note for a fetch or a choice refused while locked.

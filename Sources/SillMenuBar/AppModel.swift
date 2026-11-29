@@ -146,9 +146,12 @@ final class AppModel {
                 settings.config.requirePairing = launchRequirePairing(remote)
                 // The window lists carry this Sill's version, when it has one (the bare binary's
                 // "dev" does not parse): later devices can tell which Mac to update.
+                // Sill.app keeps the guard for #380 (DisplayMakeGuard: Application Support and its defaults); the bare
+                // binary, a test host, only under SILL_TEST_MAKE_GUARD.
                 let c = try StreamCoordinator(config: settings.config, synthetic: synthetic, appKitLoop: true, remote: remote,
                                               homePairing: true, testHooks: !Self.bundled,
-                                              hostVersion: SillVersion(Self.version) != nil ? Self.version : nil)
+                                              hostVersion: SillVersion(Self.version) != nil ? Self.version : nil,
+                                              displayGuard: Self.bundled)
                 c.keepRunningOnListenerFailure()
                 coordinator = c
                 // One path from the controls to the host, synchronous: the host's target equals
@@ -389,7 +392,8 @@ final class AppModel {
         StatusText.present(snapshot: coordinator?.status.snapshot ?? HostStatusSnapshot(),
                            permissions: PermissionState(screenRecording: permissions.screenRecording,
                                                         accessibility: permissions.accessibility),
-                           startupError: startupError, hasCoordinator: coordinator != nil, now: Date())
+                           startupError: startupError, hasCoordinator: coordinator != nil, now: Date(),
+                           virtualDesktopOn: settings.config.virtualDesktop)
     }
 
     /// The older-device item ends 10 minutes after the connection it tells of, when nothing else
@@ -423,13 +427,16 @@ final class AppModel {
             print("Status: \(line)")
         }
         let snapshot = coordinator?.status.snapshot
-        holdAppNapOff(devices: snapshot?.devices.count ?? 0, remote: snapshot?.remoteDeviceCount ?? 0)
+        // The devices that said their screen, kept for the Virtual Desktop's custom sizes (Settings › Displays, part B).
+        settings.rememberDevices(snapshot?.virtualDesktop.devices ?? [])
+        holdAppNapOff(devices: snapshot?.devices.count ?? 0, remote: snapshot?.remoteDeviceCount ?? 0,
+                      lockWait: snapshot?.privacyLock.pending ?? false)
         // A device restarts the automatic update's quiet wait (it installs only once none has been connected for a while).
         updater.devicesChanged(snapshot?.devices.count ?? 0)
         scheduleExpiry()
     }
 
-    private enum NapHold { case none, connected, remote }
+    private enum NapHold { case none, connected, remote, lockWait }
 
     /// App Nap would coalesce this windowless app's timers once it is in the background, among
     /// them the 30 ms link keepalive ticks that keep a device's Wi-Fi out of power save, and the
@@ -437,10 +444,12 @@ final class AppModel {
     /// latency-critical activity, which still lets the Mac sleep when idle: a device at home can
     /// wake it (Bonjour Sleep Proxy) or walk over. A device connected from away cannot, so while
     /// one is, the activity is `.userInitiated`, which also keeps the Mac from idle sleep (the
-    /// display may still sleep; docs/remote-access-plan.md §6.5). Switching ends one activity and
-    /// begins the other.
-    private func holdAppNapOff(devices: Int, remote: Int) {
-        let want: NapHold = remote > 0 ? .remote : (devices > 0 ? .connected : .none)
+    /// display may still sleep; docs/remote-access-plan.md §6.5). With no device left, while Lock
+    /// this Mac when the last device leaves waits (or confirms its lock: `lockWait`), an activity
+    /// that only keeps App Nap off, so the wait's half-second ticks are not coalesced into a late
+    /// lock; the Mac may still sleep when idle. Switching ends one activity and begins the other.
+    private func holdAppNapOff(devices: Int, remote: Int, lockWait: Bool) {
+        let want: NapHold = remote > 0 ? .remote : (devices > 0 ? .connected : (lockWait ? .lockWait : .none))
         guard want != napHold else { return }
         if let activity = napActivity {
             ProcessInfo.processInfo.endActivity(activity)
@@ -454,6 +463,9 @@ final class AppModel {
         case .connected:
             napActivity = ProcessInfo.processInfo.beginActivity(options: [.userInitiatedAllowingIdleSystemSleep, .latencyCritical],
                                                                 reason: "Sill is serving a connected device")
+        case .lockWait:
+            napActivity = ProcessInfo.processInfo.beginActivity(options: [.userInitiatedAllowingIdleSystemSleep],
+                                                                reason: "Sill locks this Mac shortly after the last device left")
         case .none:
             break
         }

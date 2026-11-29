@@ -12,11 +12,14 @@ import StreamProtocol
 /// presentation anywhere; sheets adapt by size class, which is unknown for the Duo; the layout harness
 /// draws a fake Duo screen inside the simulator's, which a presentation would escape; and a presentation
 /// knows nothing of the half-folded crease. Its two parts are the places for rows: the Mac's (`macPart`,
-/// under the pinned header with Done, then Disconnect, `withDisconnect`) and this device's (`devicePart`), in one
-/// column, two columns side by side, or the laptop pose's two pages, each part scrolling on its own and
-/// nothing on the fold (`SettingsPane.Layout`). A feature's rows go into the part whose they are: a group
-/// is a `Rows` with its `Footnote`, and a group that begins a topic carries a header as Away from home and
-/// This iPad do.
+/// under the pinned header with Done, then Disconnect, `withDisconnect`) and this device's (`devicePart`): one
+/// column on every screen without a fold to keep to (Noah, 2026-11-23), both parts in one scroll view with
+/// Disconnect under them; around the iPhone Duo's fold a column on each page in the book pose, or the laptop
+/// pose's two pages, each part scrolling on its own and nothing on the fold (`SettingsPane.Layout`). Each scroll
+/// view spans its page, the whole screen in one column, its column inside it, so a drag anywhere scrolls the
+/// rows (Noah, 2026-11-23). A
+/// feature's rows go into the part whose they are: a group is a `Rows` with its `Footnote`, and a group that
+/// begins a topic carries a header as Away from home and This iPad do.
 ///
 /// Every control shows `client.settings.displayed` (the Mac's value with this device's unanswered
 /// pick over it) and sends through `client.changeSettings`, one field per control, from its action
@@ -27,7 +30,8 @@ import StreamProtocol
 /// iPhone), whose switches are preferences here and send nothing to the Mac (Picture in Picture,
 /// `StreamClient.pictureInPictureKey`, where iOS has it, #291; Larger Picture,
 /// `StreamClient.largerPictureKey`,
-/// on an iPhone without a hinge whose picture it makes larger, `largerPictureOffered`; Share Clipboard,
+/// on an iPhone without a hinge whose picture it makes larger, `largerPictureOffered`; Hide Thumbnails While
+/// Typing, `PhoneKeyboardLift.switchKey`, on every iPhone; Share Clipboard,
 /// `StreamClient.clipboardKey`, while the Mac shares its clipboard, with the system's Paste for this
 /// device's text; Reverse Scrolling, `StreamClient.reverseScrollKey`; Hold to Show Window Controls, a
 /// stepper, `ThumbnailHold.key`; Three-Finger Gestures, `StreamClient.gesturesKey`), and whose gesture
@@ -36,8 +40,9 @@ import StreamProtocol
 /// `StreamClient.pasteRightAwayKey`, and the system's Paste for this device's text; Reverse
 /// Scrolling, `StreamClient.reverseScrollKey`; Three-Finger Gestures, `StreamClient.gesturesKey`),
 /// and whose gesture rows, as accessibility actions, do their gestures
-/// (`client.sendGesture`), since VoiceOver keeps three fingers for itself; then Take the Tour, App Icon (the
-/// Home Screen icon, AppIconPicker), and last this app's version, "Sill 0.6.2 (1400)" (VersionLine).
+/// (`client.sendGesture`), since VoiceOver keeps three fingers for itself; on an iPhone, Keys (Arrow Keys,
+/// `PhoneKeyRow.arrowKeysKey`, #287); then Take the Tour, App Icon (the Home
+/// Screen icon, AppIconPicker), and last this app's version, "Sill 0.6.2 (1400)" (VersionLine).
 struct HostSettingsPanel: View {
     @ObservedObject var client: StreamClient
     /// Done, Esc or ⌘., and the VoiceOver escape gesture.
@@ -82,11 +87,17 @@ struct HostSettingsPanel: View {
     /// This device's switch for Larger Picture (docs/larger-picture-plan.md): off unless turned on,
     /// read by the stream screen, never sent.
     @AppStorage(StreamClient.largerPictureKey) private var largerPicture = false
+    /// This iPhone's Arrow Keys (#287; PhoneKeyRow.arrowKeysKey): off unless turned on, read by the key row
+    /// (the four arrows after shift, in a row that scrolls), never sent; offered on an iPhone alone.
+    @AppStorage(PhoneKeyRow.arrowKeysKey) private var arrowKeys = PhoneKeyRow.arrowKeysDefault
     /// Shake to Show Controls (full screen, docs/full-screen-plan.md): on unless turned off, never sent.
     @AppStorage(FullScreenPolicy.shakeKey) private var shakeShowsControls = true
     /// Whether the switch is offered here, the stream screen's say (`largerPictureOffered`): only on an
     /// iPhone without a hinge whose picture it makes larger.
     @Environment(\.largerPictureOffered) private var offersLargerPicture
+    /// This device's switch for Hold, Then Drag (issue #178, PR #292; TouchHold): on unless turned off
+    /// (`TouchHold.defaultOn`, Noah 2026-11-20), read by the picture's input view as each hold begins, never sent.
+    @AppStorage(TouchHold.key) private var holdThenDrag = TouchHold.defaultOn
     /// This device's switch for the clipboard (docs/clipboard-plan.md): on unless turned off, read by
     /// StreamClient+Clipboard at each decision; a change subscribes or stops at once.
     @AppStorage(StreamClient.clipboardKey) private var clipboardOn = true
@@ -98,6 +109,9 @@ struct HostSettingsPanel: View {
         _ = storedThumbnailHold
         return ThumbnailHold.seconds(stored: UserDefaults.standard.object(forKey: ThumbnailHold.key))
     }
+    /// This iPhone's Hide Thumbnails While Typing (PhoneKeyboardLift.switchKey): off unless turned on, read by
+    /// the stream screen held upright while the keyboard is up, never sent; offered on an iPhone alone.
+    @AppStorage(PhoneKeyboardLift.switchKey) private var hideThumbnailsWhileTyping = PhoneKeyboardLift.defaultOn
     /// Paste on ‹Mac› Right Away (paste right away, ClipboardPolicy.pastesOnReceipt): on unless turned
     /// off, read by StreamClient+Clipboard at each receipt, never sent.
     @AppStorage(StreamClient.pasteRightAwayKey) private var pasteRightAway = true
@@ -113,7 +127,8 @@ struct HostSettingsPanel: View {
     private var mac: String { client.macName.isEmpty ? "the Mac" : client.macName }
     /// DEBUG `-SillSettingsEnd 1`: the rows start scrolled to their end, so a photo of a short
     /// screen shows the last groups (Direct Wireless, Away from home, This iPad, Take the Tour, the version);
-    /// in two columns or pages, each part at its end (the Mac's at Away from home, this device's at the version).
+    /// in the book pose's columns and the laptop pose's pages, each part at its end (the Mac's at Away from
+    /// home, this device's at the version).
     /// `-SillSettingsScroll` below goes to its row in whichever part holds it.
     private static var startsAtEnd: Bool {
         #if DEBUG
@@ -128,12 +143,15 @@ struct HostSettingsPanel: View {
     /// under it; `reverse`, to Reverse Scrolling's switch, so a photo of the panel in the lower half shows
     /// it and its footnote, which the clipboard's rows above it push out of `gestures`' view there;
     /// `hold`, to Hold to Show Window Controls, the same for its row and footnote.
+    /// `typing`, to Hide Thumbnails While Typing and its footnote (an iPhone's alone; PhoneKeyboardLift).
     /// `clipboard`, to the clipboard's Paste row, so that photo shows it and the group's footnote under
     /// it (the review of #242: `gestures` shows only the two switches above them there).
     /// `pip`, to the This iPad group's title, over its first row, the Picture in Picture switch (#291), so a
     /// photo shows the title, the switch and its footnote (with `-SillPiPSupported 1` on a simulator that
     /// says it has no Picture in Picture).
+    /// `keys`, to the Keys group's title, over Arrow Keys and its footnote (#287; an iPhone's alone).
     /// `fullscreen`, to Full Screen's row and its footnote (docs/full-screen-plan.md).
+    /// `vdesk`, to the Virtual Desktop's switch and its footnotes (phase 2b of docs/virtual-desktop-plan.md).
     /// `appicon`, to the App Icon group's title, so a photo shows its pictures, its footnote and the version under
     /// it (docs/app-icons-plan.md).
     private static var startsAt: String? {
@@ -144,9 +162,13 @@ struct HostSettingsPanel: View {
         case "mute"?: return muteID
         case "reverse"?: return reverseScrollRowID
         case "hold"?: return thumbnailHoldRowID
+        case "typing"?: return hideThumbnailsRowID
         case "clipboard"?: return clipboardRowsID
         case "pip"?: return gesturesGroupID
+        case "holddrag"?: return holdThenDragRowID
         case "fullscreen"?: return fullScreenRowID
+        case "vdesk"?: return virtualDesktopID
+        case "keys"?: return keysGroupID
         case "appicon"?: return appIconID
         default: return nil
         }
@@ -155,12 +177,17 @@ struct HostSettingsPanel: View {
         #endif
     }
     private static let gesturesGroupID = "thisDevice"
+    private static let keysGroupID = "keys"
     private static let sendAudioID = "sendAudio"
+    /// DEBUG `-SillSettingsScroll holddrag`: Hold, Then Drag's switch and its footnote (#292).
+    private static let holdThenDragRowID = "holdThenDrag"
     private static let muteID = "mute"
     private static let reverseScrollRowID = "reverseScroll"
     private static let thumbnailHoldRowID = "thumbnailHold"
     private static let clipboardRowsID = "clipboardPaste"
     private static let fullScreenRowID = "fullScreen"
+    private static let virtualDesktopID = "virtualDesktop"
+    private static let hideThumbnailsRowID = "hideThumbnails"
     private static let appIconID = "appIcon"
     /// `UIAccessibility.isVoiceOverRunning`; DEBUG `-SillVoiceOver 1` says it is, for the harness's
     /// photos of the group's VoiceOver footnote.
@@ -180,8 +207,13 @@ struct HostSettingsPanel: View {
 
     var body: some View {
         GeometryReader { geo in
-            let layout = SettingsPane.Layout(size: geo.size, bottomInset: bottomInset, fold: duoFold,
-                                             rightToLeft: layoutDirection == .rightToLeft)
+            // The safe area beside the stream screen, by the sensor housing of an iPhone on its side or the Duo's
+            // cover's camera: this reader's own, which follows a turn in the same layout as the scroll views that
+            // reach into it (`part`'s `ignoresSafeArea`); leading and trailing, as the layout counts from the
+            // leading edge.
+            let layout = SettingsPane.Layout(size: geo.size, bottomInset: bottomInset,
+                                             leadingInset: geo.safeAreaInsets.leading, trailingInset: geo.safeAreaInsets.trailing,
+                                             fold: duoFold, rightToLeft: layoutDirection == .rightToLeft)
             arranged(layout)
                 #if DEBUG
                 // The console's line for the photo gates: how the pane sits on this screen, at each change.
@@ -228,46 +260,57 @@ struct HostSettingsPanel: View {
     // MARK: The pane's arrangement (SettingsPane.Layout)
 
     /// The header, the two parts and Disconnect where the layout puts them, in the leading-edge space (so right
-    /// to left mirrors them): one column, the header pinned over both parts and Disconnect under them, as the
-    /// panel had them; two columns, the header over both (its words over the Mac's column, Done at the far
-    /// column's end), the Mac's part with Disconnect under it in the leading column and this device's in the
-    /// trailing one, a column on each page in the book pose; or the laptop pose's two pages, the header, the
-    /// Mac's part and Disconnect above the fold and this device's part below it. Nothing on the fold's band.
+    /// to left mirrors them): one column on every screen without a fold to keep to, the header pinned over both
+    /// parts and Disconnect under them, as the panel had them; the book pose's column on each page, the header
+    /// across both (its words over the leading page's column, Done at the trailing page's column's end), the
+    /// Mac's part with Disconnect under it on the leading page and this device's on the trailing one; or the
+    /// laptop pose's two pages, the header, the Mac's part and Disconnect above the fold and this device's part
+    /// below it. Nothing on the fold's band. Each part is laid out on its page (`page(macScroll)`, the whole
+    /// screen in one column) and its scroll view goes on into the safe area beside the screen, so it takes a drag
+    /// anywhere on the pane (`macScroll`, `deviceScroll`); the header, the rows and Disconnect keep to their
+    /// column inside it (`inColumn`, and the scroll view's content margins).
     @ViewBuilder private func arranged(_ l: SettingsPane.Layout) -> some View {
+        let macPage = l.page(l.macScroll), devicePage = l.page(l.deviceScroll)
+        let edges = l.systemEdgeEffectHidden
         switch l.arrangement {
         case .oneColumn:
             VStack(spacing: 0) {
-                header(words: nil)
-                withDisconnect(footBottom: l.footBottom) {
+                header(words: nil).inColumn(x: l.header.x - macPage.minX, width: l.header.width)
+                withDisconnect(footBottom: l.footBottom, column: l.mac, scroll: l.macScroll, page: macPage, systemEdges: edges) {
                     macPart
                     devicePart
                 }
             }
-            .frame(width: l.mac.width, height: l.size.height)
-            .paneAt(x: l.mac.minX, y: 0, in: l.size)
+            .frame(width: macPage.width, height: macPage.height)
+            .paneAt(x: macPage.minX, y: macPage.minY, in: l.size)
         case .twoColumns:
+            // The book pose: the header across both pages, each page's scroll view up to the fold's band.
             VStack(spacing: 0) {
-                header(words: l.headerWords)
-                HStack(alignment: .top, spacing: l.device.minX - l.mac.maxX) {
-                    withDisconnect(footBottom: l.footBottom) { macPart }
-                        .frame(width: l.mac.width)
-                    part(bottom: l.bottom) { devicePart }
-                        .frame(width: l.device.width)
+                header(words: l.headerWords).inColumn(x: l.header.x - macPage.minX, width: l.header.width)
+                HStack(alignment: .top, spacing: devicePage.minX - macPage.maxX) {
+                    withDisconnect(footBottom: l.footBottom, column: l.mac, scroll: l.macScroll, page: macPage, systemEdges: edges) {
+                        macPart
+                    }
+                    .frame(width: macPage.width)
+                    part(bottom: l.bottom, column: l.device, scroll: l.deviceScroll, systemEdges: edges) { devicePart }
+                        .frame(width: devicePage.width)
                 }
             }
-            .frame(width: l.header.width, height: l.size.height)
-            .paneAt(x: l.header.x, y: 0, in: l.size)
+            .frame(width: devicePage.maxX - macPage.minX, height: l.size.height)
+            .paneAt(x: macPage.minX, y: 0, in: l.size)
         case .twoPages:
             ZStack(alignment: .topLeading) {
                 VStack(spacing: 0) {
-                    header(words: nil)
-                    withDisconnect(footBottom: l.footBottom) { macPart }
+                    header(words: nil).inColumn(x: l.header.x - macPage.minX, width: l.header.width)
+                    withDisconnect(footBottom: l.footBottom, column: l.mac, scroll: l.macScroll, page: macPage, systemEdges: edges) {
+                        macPart
+                    }
                 }
-                .frame(width: l.mac.width, height: l.mac.height)
-                .paneAt(x: l.mac.minX, y: l.mac.minY, in: l.size)
-                part(bottom: l.bottom) { devicePart }
-                    .frame(width: l.device.width, height: l.device.height)
-                    .paneAt(x: l.device.minX, y: l.device.minY, in: l.size)
+                .frame(width: macPage.width, height: macPage.height)
+                .paneAt(x: macPage.minX, y: macPage.minY, in: l.size)
+                part(bottom: l.bottom, column: l.device, scroll: l.deviceScroll, systemEdges: edges) { devicePart }
+                    .frame(width: devicePage.width, height: devicePage.height)
+                    .paneAt(x: devicePage.minX, y: devicePage.minY, in: l.size)
             }
         }
     }
@@ -276,29 +319,53 @@ struct HostSettingsPanel: View {
     /// (an iPad's tall column), else pinned under the rows' scroll view; `footBottom` under it either way
     /// (SettingsPane.Layout's: the home indicator's room at the screen's foot, 12 pt over the laptop pose's
     /// fold), so it never sits in that room or on the fold: the rows fit only if it is left under Disconnect too.
-    private func withDisconnect<Content: View>(footBottom: CGFloat, @ViewBuilder _ content: () -> Content) -> some View {
+    /// The rows and Disconnect in `column`, on the part's `page`; the rows' scroll view, where they scroll, is
+    /// `scroll` (`part`).
+    private func withDisconnect<Content: View>(footBottom: CGFloat, column: CGRect, scroll: CGRect, page: CGRect,
+                                               systemEdges: SettingsPane.Edges,
+                                               @ViewBuilder _ content: () -> Content) -> some View {
         let rows = content()
+        let x = column.minX - page.minX
         return ViewThatFits(in: .vertical) {
             VStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 0) { rows }
                     .padding(.top, ScrollEdgeFade.height)
                     .dynamicTypeSize(...Self.largestRowType)
-                foot
+                    .inColumn(x: x, width: column.width)
+                foot.inColumn(x: x, width: column.width)
                 Spacer(minLength: footBottom)
             }
             VStack(spacing: 0) {
-                part(bottom: 0) { rows }
-                foot.padding(.bottom, footBottom)
+                part(bottom: 0, column: column, scroll: scroll, systemEdges: systemEdges) { rows }
+                foot.inColumn(x: x, width: column.width).padding(.bottom, footBottom)
             }
         }
     }
 
-    /// One part's rows in a scroll view of their own, which bounces only where they do not fit. `bottom`: the
-    /// room kept under the rows where the scroll view reaches the screen's bottom edge (the home indicator's),
-    /// so they scroll under it and their last line rests above it. Its edges fade (`ScrollEdgeFade`), so a row
-    /// cut by the header, Disconnect or the fold reads as scrolled away; the rows begin under the top's fade.
-    private func part<Content: View>(bottom: CGFloat, @ViewBuilder _ content: () -> Content) -> some View {
+    /// One part's rows in a scroll view of their own, which bounces only where they do not fit. The scroll view
+    /// spans `scroll` (SettingsPane.Layout's: the part's page, the whole screen in one column, out to the screen's
+    /// edges through the safe area beside it), and the rows keep to `column` inside it, so a drag beside them
+    /// scrolls them too (Noah, 2026-11-23: "on iPad in landscape, you have to touch the middle 3rd of the display
+    /// to scroll instead of anywhere on the screen"). The pane lays the scroll view out on its page and
+    /// `ignoresSafeArea` takes it on to the screen's edge wherever the page meets one: inside, no safe area is
+    /// left, so the column's place is measured from `scroll`'s leading edge, as the scroll view's content margins.
+    /// Its indicator is at its trailing edge, as in a system list whose rows keep a readable width. `bottom`: the
+    /// room kept under the rows where the scroll view reaches the screen's bottom edge (the home indicator's), so
+    /// they scroll under it and their last line rests above it. Its edges fade (`ScrollEdgeFade`), so a row cut by
+    /// the header, Disconnect or the fold reads as scrolled away; the rows begin under the top's fade. iOS's own
+    /// scroll edge effect stays off it at `systemEdges` (SettingsPane.Layout's `systemEdgeEffectHidden`: every
+    /// edge), so the fade is the only one it has (`SystemEdgeEffect`).
+    private func part<Content: View>(bottom: CGFloat, column: CGRect, scroll: CGRect, systemEdges: SettingsPane.Edges,
+                                     @ViewBuilder _ content: () -> Content) -> some View {
         let rows = content()
+        // The column as the scroll view's content margins at its sides, not as padding round the rows: the scroll
+        // view lays the rows out at the column's width and places them, pixel for pixel as when it was the column's
+        // width wherever the column falls on whole points (the book pose, an upright iPhone, the cover); padded,
+        // they were drawn a fraction of a pixel off there. Full Screen's footnote breaks "them back." onto a second
+        // line at 600 pt either way: its words need a little more than the 572 pt the column leaves them
+        // (docs/steps/2026-11-18-settings-pane.md, 2026-11-24).
+        let margins = EdgeInsets(top: 0, leading: max(0, column.minX - scroll.minX), bottom: bottom,
+                                 trailing: max(0, scroll.maxX - column.maxX))
         return ScrollViewReader { reader in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) { rows }
@@ -307,8 +374,11 @@ struct HostSettingsPanel: View {
             .scrollIndicatorsFlash(onAppear: true)
             .scrollBounceBehavior(.basedOnSize)
             .modifier(StartAnchor(atEnd: Self.startsAtEnd))
-            .contentMargins(.bottom, bottom, for: .scrollContent)
+            .contentMargins([.leading, .bottom, .trailing], margins, for: .scrollContent)
+            .modifier(SystemEdgeEffect(hidden: systemEdges))
             .modifier(ScrollEdgeFade())
+            .modifier(ScrollAreaOutline())
+            .ignoresSafeArea(edges: .horizontal)
             .dynamicTypeSize(...Self.largestRowType)
             .onAppear { if let id = Self.startsAt { reader.scrollTo(id, anchor: .top) } }
         }
@@ -316,8 +386,8 @@ struct HostSettingsPanel: View {
 
     // MARK: Header and foot (pinned)
 
-    /// `words`: how wide the Mac's name and lines may be (two columns: the Mac's column, so they keep off the
-    /// fold and the other column); nil: the row's room beside Done.
+    /// `words`: how wide the Mac's name and lines may be (the book pose: the leading page's column, so they keep
+    /// off the fold); nil: the row's room beside Done.
     private func header(words: CGFloat?) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
@@ -482,6 +552,32 @@ struct HostSettingsPanel: View {
                 } else {
                     Footnote(text: "The window you pick moves onto an invisible display on \(mac) while it streams, so it keeps updating when covered.")
                 }
+                // The Virtual Desktop (phase 2b of docs/virtual-desktop-plan.md): a desktop of the Mac's own after its screens, the
+                // Desktop button's last stop, for every device. Set from a paired device alone, home or away (the ledger's rule
+                // 11), off and disabled while the Mac says it cannot make it (its note under it); turning it on shows it to this
+                // device at once. No row for a Mac without it. #393's whole-screen pane moves this row into its Mac part.
+                if let vdesk = shown.virtualDesktop {
+                    let vstate = state.virtualDesktopState
+                    let unavailable = vstate?.available == false && !vdesk
+                    let paired = state.takesVirtualDesktop
+                    Rows {
+                        Toggle(isOn: binding(vdesk) { HostSettingsChange(virtualDesktop: $0) }) {
+                            RowTitle(title: VirtualDesktopWords.name, since: client.settings.pendingSince(.virtualDesktop))
+                        }
+                        .disabled(!paired || unavailable)
+                        .accessibilityHint(!paired ? VirtualDesktopWords.unpaired(mac: mac) : unavailable ? (vstate?.note ?? "") : "")
+                        .rowFrame()
+                    }
+                    .id(Self.virtualDesktopID)
+                    if !paired {
+                        Footnote(text: VirtualDesktopWords.unpaired(mac: mac), warning: true)
+                    } else if let note = vstate?.note {
+                        Footnote(text: note, warning: true)
+                    }
+                    Footnote(text: VirtualDesktopWords.panelFootnote(on: vdesk, mac: mac,
+                                                                     size: vstate?.size.flatMap(VirtualDesktopState.parse).map { ($0.widthPt, $0.heightPt) },
+                                                                     hz: vstate?.hz))
+                }
                 Footnote(text: "Applies to every device streaming from \(mac). The stream restarts for a moment.")
                 // Send Audio (docs/audio-plan.md §7.7): after the closing footer, whose "the stream restarts"
                 // is not true of it (the sound has a stream of its own), like Direct Wireless after it. Set
@@ -577,9 +673,10 @@ struct HostSettingsPanel: View {
 
     // MARK: This device's part (scrolls)
 
-    /// This device's own, after everything of the Mac's (in one column under it, in two its own column or
-    /// page), whatever state the Mac's settings are in: while they load, and for a Mac without them too. A
-    /// feature of this device's adds its group here, in This iPad's or after it.
+    /// This device's own, after everything of the Mac's (in one column under it; in the book pose its own
+    /// page's column, in the laptop pose the page below the fold), whatever state the Mac's settings are in:
+    /// while they load, and for a Mac without them too. A feature of this device's adds its group here, in This
+    /// iPad's or after it.
     @ViewBuilder private var devicePart: some View {
         VStack(alignment: .leading, spacing: 0) {
             // Both are this device's own: its gestures, then the tour.
@@ -815,7 +912,7 @@ struct HostSettingsPanel: View {
 
     // MARK: This device
 
-    /// This device's own group, after the Mac's: Picture in Picture where iOS has it (#291), then on an iPhone its switch for Larger Picture, then Share Clipboard while the Mac shares its clipboard,
+    /// This device's own group, after the Mac's: Picture in Picture where iOS has it (#291), then on an iPhone its switch for Larger Picture and Hide Thumbnails While Typing (PhoneKeyboardLift), then Share Clipboard while the Mac shares its clipboard,
     /// with Paste on ‹Mac› (the system's Paste control) under it while on, then Reverse Scrolling (for
     /// every Mac: it only turns this device's own deltas around), then how long a thumbnail is held for
     /// its window's lights (for every Mac: the thumbnails are this device's), then its switch for three-finger
@@ -824,6 +921,9 @@ struct HostSettingsPanel: View {
     /// every Mac: it only turns this device's own deltas around), then its switch for three-finger
     /// gestures, and what each does when the Mac takes them (Take the Tour follows it). After the Mac's
     /// rows because it is the least changed, and the compact halves' 259 pt show the Mac's rows first.
+    /// Hold, Then Drag (`TouchHold`, #292) comes right before Reverse Scrolling, the first of the rows about
+    /// touch, for every Mac: it changes only what a finger held on the picture sends, a drag being the
+    /// left button's down, moves and up, which every Sill for Mac takes.
     /// The switches reach nothing on the Mac but the clipboard's, which subscribes or stops; a gesture
     /// row, activated by VoiceOver, Voice Control or Switch Control, does its gesture on the Mac as three
     /// fingers would (`sendGesture`: the switch, the Mac's `gestures`, the Desktop first while a window
@@ -867,6 +967,19 @@ struct HostSettingsPanel: View {
             }
             Footnote(text: Self.largerPictureFooter)
         }
+        // Hide Thumbnails While Typing (PhoneKeyboardLift), beside Larger Picture: both are about the thumbnails'
+        // row of an iPhone held upright. On every iPhone, the iPhone Duo too (its cover), never on an iPad.
+        if PhoneKeyboardLift.offered(phoneArrangement: DuoLayout.phoneArrangement) {
+            Rows {
+                Toggle(isOn: $hideThumbnailsWhileTyping) {
+                    Text(PhoneKeyboardLift.Copy.title).foregroundStyle(Palette.text)
+                }
+                .padding(.vertical, 6)          // two lines on the Duo's cover and a narrow iPhone
+                .rowFrame()
+            }
+            .id(Self.hideThumbnailsRowID)
+            Footnote(text: PhoneKeyboardLift.Copy.footnote)
+        }
         // The clipboard (docs/clipboard-plan.md): only while the Mac says it shares it.
         if ClipboardPolicy.hostTakes(client.hostClipboard) {
             Rows {
@@ -895,6 +1008,19 @@ struct HostSettingsPanel: View {
             }
             Footnote(text: ClipboardPolicy.Copy.footnote(on: clipboardOn, rightAway: pasteRightAway, mac: mac, device: device))
         }
+        // Hold, Then Drag (issue #178, PR #292; TouchHold): on unless turned off (Noah, 2026-11-20), this device's
+        // own, never sent.
+        // The first of the rows about touch; under Touch Mode's Direct Touch once #222's row is here (in Trackpad
+        // mode the pad over the picture takes the fingers, and has its own hold, then drag), and in the
+        // whole-screen Settings pane's Touch and Zoom group once #393 is.
+        Rows {
+            Toggle(isOn: $holdThenDrag) {
+                Text(TouchHold.title).foregroundStyle(Palette.text)
+            }
+            .rowFrame()
+        }
+        .id(Self.holdThenDragRowID)
+        Footnote(text: TouchHold.footnote)
         Rows {
             Toggle(isOn: $reverseScroll) {
                 Text("Reverse Scrolling").foregroundStyle(Palette.text)
@@ -925,6 +1051,31 @@ struct HostSettingsPanel: View {
             }
         }
         Footnote(text: gesturesFooter)
+        keys
+    }
+
+    /// Keys, this device's key row: on an iPhone, Arrow Keys (#287, PhoneKeyRow), off unless turned on, with
+    /// what it does under it (PhoneKeyRow.Copy); nothing on an iPad, whose key row has the arrows. Its own
+    /// group under This iPhone, after the gestures and before Take the Tour, where the key row's other
+    /// switches are to join it. For every Mac: the row is this device's own, and the Mac sees only its keys.
+    @ViewBuilder private var keys: some View {
+        if PhoneKeyRow.offered(phoneArrangement: DuoLayout.phoneArrangement) {
+            Text(PhoneKeyRow.Copy.group)
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(Palette.muted)
+                .padding(.horizontal, 14)
+                .padding(.top, 6)
+                .padding(.bottom, 6)
+                .accessibilityAddTraits(.isHeader)
+                .id(Self.keysGroupID)
+            Rows {
+                Toggle(isOn: $arrowKeys) {
+                    Text(PhoneKeyRow.Copy.title).foregroundStyle(Palette.text)
+                }
+                .rowFrame()
+            }
+            Footnote(text: PhoneKeyRow.Copy.footnote)
+        }
     }
 
     /// Under Send Audio's switch and the Mute row below it (docs/audio-plan.md §7.7): on, that every
@@ -1440,6 +1591,16 @@ private extension View {
             .padding(.top, y)
             .frame(width: size.width, height: size.height, alignment: .topLeading)
     }
+
+    /// This view as wide as a column `x` from its container's leading edge, the container's whole width taken
+    /// (SettingsPane.Layout's column on its part's page): the header, Disconnect, and the rows where they fit
+    /// without scrolling keep to the column while the part spans its page (the rows that scroll keep to it by
+    /// their scroll view's content margins, `part`). From the leading edge, so right to left mirrors it.
+    func inColumn(x: CGFloat, width: CGFloat) -> some View {
+        frame(width: max(0, width))
+            .padding(.leading, max(0, x))
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
 }
 
 /// A part's top and bottom edges, where its rows scroll out of sight under the header, Disconnect or the fold:
@@ -1456,6 +1617,65 @@ private struct ScrollEdgeFade: ViewModifier {
                 LinearGradient(colors: [.black, .black.opacity(0)], startPoint: .top, endPoint: .bottom)
                     .frame(height: Self.height)
             }
+        }
+    }
+}
+
+/// iOS's own scroll edge effect (iOS 26 and later: a blur that deepens toward an edge the system judges something
+/// lies over) kept off a part's scroll view at `hidden` (SettingsPane.Layout's `systemEdgeEffectHidden`: every edge,
+/// on every screen), so `ScrollEdgeFade` is its only edge. Nothing of the system's lies over these scroll views; the
+/// pane's header and Disconnect sit beside them, not over them. Left on, the system's effect blurred all but the last
+/// rows of the 13-inch iPad's sideways harness photos (2026-11-24): turned a quarter round to fill the upright
+/// simulator, the scroll view lay along the simulator's own top and bottom edges, and the effect took its whole
+/// height for the top's (docs/steps/2026-11-18-settings-pane.md). DEBUG `-SillSettingsSystemEdge 1` leaves it on,
+/// as before, for photos of what it does. Before iOS 26 there is no such effect.
+private struct SystemEdgeEffect: ViewModifier {
+    let hidden: SettingsPane.Edges
+    private static var keptForPhotos: Bool {
+        #if DEBUG
+        return UserDefaults.standard.bool(forKey: "SillSettingsSystemEdge")
+        #else
+        return false
+        #endif
+    }
+    private var edges: Edge.Set {
+        var set: Edge.Set = []
+        if hidden.contains(.top) { set.insert(.top) }
+        if hidden.contains(.leading) { set.insert(.leading) }
+        if hidden.contains(.bottom) { set.insert(.bottom) }
+        if hidden.contains(.trailing) { set.insert(.trailing) }
+        return set
+    }
+    @ViewBuilder func body(content: Content) -> some View {
+        if Self.keptForPhotos || hidden.isEmpty {
+            content
+        } else if #available(iOS 26.0, *) {
+            content.scrollEdgeEffectHidden(true, for: edges)
+        } else {
+            content
+        }
+    }
+}
+
+/// DEBUG `-SillSettingsScrollArea 1`: each scroll view's frame drawn, an orange line just inside its edges, so a
+/// still photo shows where a drag scrolls the rows (Noah, 2026-11-23: "anywhere on the screen"): the whole screen
+/// in one column, out to its edges, and each page around the fold. Where the rows fit there is no scroll view,
+/// and no line. Never in a release build.
+private struct ScrollAreaOutline: ViewModifier {
+    private static var shown: Bool {
+        #if DEBUG
+        return UserDefaults.standard.bool(forKey: "SillSettingsScrollArea")
+        #else
+        return false
+        #endif
+    }
+    @ViewBuilder func body(content: Content) -> some View {
+        if Self.shown {
+            content.overlay {
+                Rectangle().strokeBorder(Color.orange, lineWidth: 2).allowsHitTesting(false).accessibilityHidden(true)
+            }
+        } else {
+            content
         }
     }
 }

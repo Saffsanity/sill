@@ -11,11 +11,7 @@ orig = open(SRC).read()
 MUTANTS = {
     # The numbers.
     "M1 margins of 8": ("static let margin: CGFloat = 16", "static let margin: CGFloat = 8"),
-    "M2 no gap between the columns": ("static let gap: CGFloat = 20", "static let gap: CGFloat = 0"),
-    "M3 columns of 280 sideways": ("static let minColumn: CGFloat = 300", "static let minColumn: CGFloat = 280"),
-    "M4 upright as sideways": ("let least = H > W ? SettingsPane.minUprightColumn : SettingsPane.minColumn",
-                               "let least = SettingsPane.minColumn"),
-    "M5 no widest column": ("let w = min(SettingsPane.maxColumn, pair)", "let w = pair"),
+    "M3 a book page's column from 280": ("static let minColumn: CGFloat = 300", "static let minColumn: CGFloat = 280"),
     "M6 one column at the full width": ("let column = min(SettingsPane.maxColumn, max(0, W - 2 * m))", "let column = max(0, W - 2 * m)"),
     "M7 pages of 150": ("static let minPage: CGFloat = 200", "static let minPage: CGFloat = 150"),
     # The laptop pose.
@@ -39,14 +35,41 @@ MUTANTS = {
                                                      "let first = min(SettingsPane.maxColumn, leadingPage)"),
     "M17 narrow pages kept to": ("if first >= SettingsPane.minColumn, second >= SettingsPane.minColumn {", "if first > 0, second > 0 {"),
     "M18 the trailing page as wide as the leading": ("let leadingPage = b.minX, trailingPage = W - b.maxX", "let leadingPage = b.minX, trailingPage = b.minX"),
-    # Two columns and one.
-    "M19 the pair at the leading edge": ("let x = (W - 2 * w - SettingsPane.gap) / 2", "let x = m"),
-    "M20 the device's column on the Mac's": ("device = CGRect(x: x + w + SettingsPane.gap, y: 0, width: w, height: H)",
-                                             "device = CGRect(x: x, y: 0, width: w, height: H)"),
-    "M21 one column at the leading edge": ("mac = CGRect(x: centred, y: 0, width: column, height: H)\n                device = mac",
-                                           "mac = CGRect(x: m, y: 0, width: column, height: H)\n                device = mac"),
-    "M22 the square as upright": ("let least = H > W ? SettingsPane.minUprightColumn : SettingsPane.minColumn",
-                                  "let least = H >= W ? SettingsPane.minUprightColumn : SettingsPane.minColumn"),
+    # One column wherever no fold is kept to (Noah, 2026-11-23: "Settings should not be 2 columns, please make
+    # it 1 column"): two columns brought back without a fold must fail the check.
+    "M21 one column at the leading edge": ("mac = CGRect(x: centred, y: 0, width: column, height: H)\n            device = mac",
+                                           "mac = CGRect(x: m, y: 0, width: column, height: H)\n            device = mac"),
+    "M35 two columns again on a screen held sideways": ("arrangement = .oneColumn", "arrangement = W > H ? .twoColumns : .oneColumn"),
+    "M36 a fold made up down the middle of every screen": ("if let down = fold.verticalBand {",
+                                                          "if let down = fold.verticalBand ?? Optional(CGRect(x: W / 2 - 10, y: 0, width: 20, height: H)) {"),
+    # Each scroll view across its page, the whole screen in one column, out to the screen's edges through the safe area
+    # beside it (Noah, 2026-11-23: "on iPad in landscape, you have to touch the middle 3rd of the display to scroll
+    # instead of anywhere on the screen"): a scroll view narrowed back to its column, short of the screen's edge, or on
+    # the fold, must fail the check.
+    "M37 one column's scroll view narrowed back to its column": ("macScroll = CGRect(x: -L, y: 0, width: W + L + T, height: H)",
+                                                                 "macScroll = mac"),
+    "M38 one column's device part in a scroll view of its own, at the column": ("deviceScroll = macScroll", "deviceScroll = device"),
+    "M39 the book pose's leading scroll view narrowed to its column": ("macScroll = CGRect(x: -L, y: 0, width: leadingPage + L, height: H)",
+                                                                       "macScroll = mac"),
+    "M40 the book pose's trailing scroll view narrowed to its column":
+        ("deviceScroll = CGRect(x: b.maxX, y: 0, width: trailingPage + T, height: H)", "deviceScroll = device"),
+    "M41 the book pose's leading scroll view across the fold's band": ("macScroll = CGRect(x: -L, y: 0, width: leadingPage + L, height: H)",
+                                                                       "macScroll = CGRect(x: -L, y: 0, width: b.maxX + L, height: H)"),
+    "M42 the laptop pose's upper scroll view narrowed to its column":
+        ("macScroll = CGRect(x: -L, y: 0, width: W + L + T, height: across.minY)", "macScroll = mac"),
+    "M43 the laptop pose's lower scroll view narrowed to its column":
+        ("deviceScroll = CGRect(x: -L, y: across.maxY, width: W + L + T, height: max(0, H - across.maxY))", "deviceScroll = device"),
+    "M44 the laptop pose's upper scroll view onto the fold": ("macScroll = CGRect(x: -L, y: 0, width: W + L + T, height: across.minY)",
+                                                              "macScroll = CGRect(x: -L, y: 0, width: W + L + T, height: across.maxY)"),
+    "M45 one column's scroll view short of the safe area beside the screen":
+        ("macScroll = CGRect(x: -L, y: 0, width: W + L + T, height: H)", "macScroll = CGRect(x: 0, y: 0, width: W, height: H)"),
+    "M46 the leading and trailing strips swapped": ("let L = max(0, leadingInset), T = max(0, trailingInset)",
+                                                    "let L = max(0, trailingInset), T = max(0, leadingInset)"),
+    "M47 the book pose's trailing page's scroll view short of its strip":
+        ("deviceScroll = CGRect(x: b.maxX, y: 0, width: trailingPage + T, height: H)",
+         "deviceScroll = CGRect(x: b.maxX, y: 0, width: trailingPage, height: H)"),
+    "M48 a page laid out in the safe area beside the screen": ("let from = max(0, scroll.minX), to = min(max(0, size.width), scroll.maxX)",
+                                                                "let from = scroll.minX, to = scroll.maxX"),
     # The header.
     "M23 the header over the Mac's column only": ("arrangement == .twoColumns ? (mac.minX, device.maxX - mac.minX) : (mac.minX, mac.width)",
                                                    "(mac.minX, mac.width)"),
@@ -61,8 +84,23 @@ MUTANTS = {
     "M33 the laptop page's Disconnect as at the screen's foot": ("arrangement == .twoPages ? SettingsPane.foldGap : max(bottom, SettingsPane.footGap)",
                                                                  "max(bottom, SettingsPane.footGap)"),
     "M34 Disconnect at the very foot without a home indicator": ("static let footGap: CGFloat = 16", "static let footGap: CGFloat = 0"),
+    # iOS's own scroll edge effect off every edge of both scroll views, on every screen (2026-11-24: left on, it blurred
+    # all but the last rows of the 13-inch iPad's sideways harness photos): left on, or off only where the photo showed
+    # it, must fail the check.
+    "M49 the system's edge effect left on": ("var systemEdgeEffectHidden: SettingsPane.Edges { .all }",
+                                             "var systemEdgeEffectHidden: SettingsPane.Edges { [] }"),
+    "M50 the system's edge effect off at the top alone": ("var systemEdgeEffectHidden: SettingsPane.Edges { .all }",
+                                                          "var systemEdgeEffectHidden: SettingsPane.Edges { .top }"),
+    "M51 the system's edge effect off on screens held sideways alone": (
+        "var systemEdgeEffectHidden: SettingsPane.Edges { .all }",
+        "var systemEdgeEffectHidden: SettingsPane.Edges { size.width > size.height ? .all : [] }"),
+    "M52 the system's edge effect off in one column alone, not around the fold": (
+        "var systemEdgeEffectHidden: SettingsPane.Edges { .all }",
+        "var systemEdgeEffectHidden: SettingsPane.Edges { arrangement == .oneColumn ? .all : [] }"),
+    "M53 every edge without the sides": ("static let all: Edges = [.top, .leading, .bottom, .trailing]",
+                                         "static let all: Edges = [.top, .bottom]"),
     # Closing.
-    "M27 the overlay puts the keyboard back": ("var backToStream: Bool { self == .done || self == .harness }",
+    "M27 the overlay puts the keyboard back":("var backToStream: Bool { self == .done || self == .harness }",
                                                "var backToStream: Bool { self == .done || self == .harness || self == .overlay }"),
     "M28 the harness's close keeps it down": ("var backToStream: Bool { self == .done || self == .harness }", "var backToStream: Bool { self == .done }"),
     "M29 the tour under the closing pane": ("var waitsForClose: Bool { self == .tour || self == .fullScreen }", "var waitsForClose: Bool { self == .fullScreen }"),

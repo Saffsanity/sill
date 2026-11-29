@@ -92,12 +92,14 @@ package struct HostStatusSnapshot: Equatable {
         /// Captured from the virtual display (the window was staged there).
         package var onVirtualDisplay: Bool
         package var softwareEncoder: Bool
+        /// The Desktop, on Sill's own display for a Mac with no working screen (`sillDisplay`).
+        package var onSillDisplay: Bool
 
         package init(kind: Kind, title: String, width: Int, height: Int, fps: Int, mbps: Int,
-                     onVirtualDisplay: Bool, softwareEncoder: Bool) {
+                     onVirtualDisplay: Bool, softwareEncoder: Bool, onSillDisplay: Bool = false) {
             self.kind = kind; self.title = title; self.width = width; self.height = height
             self.fps = fps; self.mbps = mbps; self.onVirtualDisplay = onVirtualDisplay
-            self.softwareEncoder = softwareEncoder
+            self.softwareEncoder = softwareEncoder; self.onSillDisplay = onSillDisplay
         }
     }
 
@@ -124,6 +126,16 @@ package struct HostStatusSnapshot: Equatable {
     /// Why the last pick streamed the real window instead of the virtual display; cleared by the
     /// next successful stage.
     package var lastStageFailure: String?
+    /// Sill's own display for a Mac with no working screen, while it exists (PR #200: made when a device shows the
+    /// Desktop, then kept with devices or none until a real screen has worked 2 s, its switch is turned off, the session
+    /// goes off console or Sill quits): its size as it came up, its rate, and whose screen it is sized to. The card's
+    /// source row and Settings › Virtual Display say so. Nil while there is none.
+    package var sillDisplay: SillDisplay?
+    /// The Virtual Desktop: whether this Mac can make it now and why not, and whether the Desktop shows it (phase 2b).
+    package var virtualDesktop = VirtualDesktop()
+    /// The guard for #380 holds (DisplayMakeGuard): Sill stopped while making a display two runs in a row, and makes none
+    /// by itself until the person chooses Try Again in Settings › Virtual Display.
+    package var displayMakeHeld = false
     /// --synthetic: the Desktop is a test pattern and the host is not advertised.
     package var synthetic = false
     /// Remote access, on a host with an identity (Sill.app, SillHost --remote); nil otherwise.
@@ -144,6 +156,49 @@ package struct HostStatusSnapshot: Equatable {
     /// Settings › General shows why with the Terminal command that unblocks Sill, and the menu says
     /// "Devices Can’t Connect".
     package var firewall: FirewallRule.Verdict?
+    /// Lock this Mac when the last device leaves (PrivacyLock; docs/privacy-mode-plan.md, part 1): Settings › Devices'
+    /// warning under the switch, and whether a wait runs, for Sill.app's App Nap hold.
+    package var privacyLock = PrivacyLockStatus()
+
+    /// Sill's own display for the Desktop, as the card and Settings show it: a Mac with no working screen's, or the Virtual
+    /// Desktop (one display in two roles, docs/virtual-desktop-plan.md §1; `virtualDesktop`).
+    package struct SillDisplay: Equatable {
+        package var widthPt: Int
+        package var heightPt: Int
+        package var scale: Int
+        package var hz: Int
+        /// The device it was sized to ("iPad mini"); nil when none had said its size (VirtualDesktopSize.fallback).
+        package var device: String?
+        /// It is the Virtual Desktop (phase 2b, VirtualDesktopLife's role), not the display of a Mac with no screen.
+        package var virtualDesktop: Bool
+
+        package init(widthPt: Int, heightPt: Int, scale: Int, hz: Int, device: String? = nil, virtualDesktop: Bool = false) {
+            self.widthPt = widthPt; self.heightPt = heightPt; self.scale = scale; self.hz = hz; self.device = device
+            self.virtualDesktop = virtualDesktop
+        }
+    }
+
+    /// The Virtual Desktop (phase 2b; HostConfig.virtualDesktop) as Sill.app's Settings, menu and card show it, and as kind
+    /// 16 tells each device: whether this Mac can make it now (`note` nil) and why not (VirtualDesktopWords.note), and
+    /// whether the Desktop shows it now. Its size and rate, while it exists, are `sillDisplay`'s.
+    package struct VirtualDesktop: Equatable {
+        package var available = false
+        package var note: String?
+        package var shown = false
+        /// The devices connected that say their screen, as its budget counts them (part B: VirtualDesktopBudget): Sill.app
+        /// keeps each, so Settings › Displays knows which get a chosen size as it is and which scaled.
+        package var devices: [VirtualDesktopBudget.Device] = []
+        /// What this Mac's encoder carries of the chosen size and rate (`encoderFor`, "2752x2064@2:120"), for the note beside
+        /// it (VirtualDesktopBudget.encoderNote); nil before it is known, and for This device and the main display's.
+        package var encoder: VirtualDesktopBudget.Encoder?
+        package var encoderFor: String?
+
+        package init(available: Bool = false, note: String? = nil, shown: Bool = false, devices: [VirtualDesktopBudget.Device] = [],
+                     encoder: VirtualDesktopBudget.Encoder? = nil, encoderFor: String? = nil) {
+            self.available = available; self.note = note; self.shown = shown
+            self.devices = devices; self.encoder = encoder; self.encoderFor = encoderFor
+        }
+    }
 
     /// The Mac's sound as the menu's card and Settings show it.
     package struct Audio: Equatable {
@@ -179,6 +234,25 @@ extension HostStatusSnapshot.Stream {
     var wire: RunningStream {
         RunningStream(width: width, height: height, fps: fps, mbps: mbps, onVirtualDisplay: onVirtualDisplay)
     }
+}
+
+/// Lock this Mac when the last device leaves (PrivacyLock, PrivacyPolicy; docs/privacy-mode-plan.md, part 1), as
+/// Settings › Devices shows it and Sill.app's App Nap hold reads it.
+package struct PrivacyLockStatus: Equatable {
+    /// The switch as the host runs it.
+    package var on = false
+    /// A wait after the last device left, or a lock's confirmation, runs: Sill.app holds App Nap off meanwhile, so
+    /// the wait's ticks keep their time.
+    package var pending = false
+    /// This Mac had no display to type its password at when Sill last looked (rule 10, issue #298).
+    package var noDisplay = false
+    /// Why the last lock Sill asked for did not happen, in Settings' words; nil once one did, and before any.
+    package var failure: String?
+
+    package init() {}
+
+    /// The warning under the switch while it is on (PrivacyPolicy.warning).
+    package var warning: String? { PrivacyPolicy.warning(on: on, noDisplay: noDisplay, failure: failure) }
 }
 
 /// Both doors' pairing and the remote door as the Mac's panes and menu show them. Never a pairing

@@ -58,6 +58,7 @@
   <h2 id="locked">Your Mac is locked</h2>
   <p>While your Mac is locked, Sill shows none of it on your iPhone or iPad: the picture is your Mac’s own lock screen, and the Apps list, your Mac’s menus, its sound and the clipboard wait. Unlock your Mac and its windows come back. While your Mac is at its login window or switched to another user, Sill shows “Another user started controlling this Mac. Log in to your account to reactivate screen sharing with Sill.” Nothing you tap or type on your iPhone or iPad reaches your Mac until you log in on it.</p>
   <p>If your Mac starts with another account on its screen, or you switch to another user and still want to see your own, turn on Show this account while another user is on the screen in Sill’s Settings › Devices on your Mac. Your iPhone or iPad then shows your account’s own desktop and windows, with a note that it isn’t what your Mac’s screen shows. Taps and keys reach it only once your account is back on the screen; its sound and the clipboard wait too.</p>
+  <p>Sill can’t bring your account back to the screen: macOS asks for your password at the login window to switch to your account, and Sill runs inside your account, so nothing it sends reaches that window. To get your account back without being at your Mac, connect to your Mac with Screen Sharing from another Mac, or with a VNC app, switch to your account there as you would at your Mac, and enter your password. Your iPhone or iPad then shows your Mac again. Screen Sharing has to be on for this: turn it on before you need it, in System Settings › General › Sharing on your Mac.</p>
 
   <h2 id="accessibility">Taps and typing don’t reach your Mac</h2>
   <p>Sill needs Accessibility to click, scroll and type for you. On your Mac, open System Settings › Privacy &amp; Security › Accessibility and turn on Sill. It works right away.</p>
@@ -74,6 +75,11 @@
   <h2 id="window-controls">Closing, minimizing or moving a window</h2>
   <p>Touch and hold a window’s thumbnail in Sill’s bar: after half a second, its close, minimize and full-screen buttons show beside it. Keep holding and drag to move the thumbnail to another place in the bar. To hold longer or shorter, from 0.2 to 2 seconds, use Hold to Show Window Controls under This iPad (This iPhone on iPhone) in the settings panel on your iPhone or iPad.</p>
 
+  <!-- Hold drag: Hold, Then Drag on the picture, on by default (PR #414); the release that ships it takes these marker lines out and keeps the words. -->
+  <h2 id="drag">Dragging with your finger on the picture</h2>
+  <p>To drag on your Mac with your finger, such as a window by its title bar, a slider or a selection of text, touch and hold the picture a moment, then move your finger: what’s under it moves with your finger until you lift it. To right-click, touch and hold, then lift your finger without moving it: the right-click happens as you lift. To have touching and holding right-click at once instead, while your finger is still down, turn off Hold, Then Drag under This iPad (This iPhone on iPhone) in the settings panel on your iPhone or iPad.</p>
+
+  <!-- /Hold drag -->
   <h2 id="tour">The tour of Sill’s controls</h2>
   <p>The first time your iPhone or iPad shows your Mac’s picture, if you leave it alone for a second, a short tour points out Sill’s controls one at a time. Skip ends it. Take the Tour, at the bottom of the settings panel, shows it again whenever you like.</p>
   <p>After an update that adds controls, the tour shows once more, with what’s new marked New, even if you skipped it before.</p>
