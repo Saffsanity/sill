@@ -111,6 +111,21 @@ eq(r.started(at: 0.6), D(line: "Capture: Safari — Apple streams again, 0.6 s a
 eq(r.tried(.started, context: ctx(), at: 0.61), D(), "then the try's end: nothing more")
 eq(R().stopped(.system, code: nil, wanted: .desktop, what: "the whole desktop", context: ctx(), at: 0).line,
    "Capture: macOS stopped it; starting the whole desktop again in 0.25 s (try 1 of 6).", "no code: no parentheses")
+// An interrupted connection to the capture service: nothing selected first, the devices told at once.
+r = R()
+d = r.stopped(.interrupted, code: "SCStreamErrorDomain -3805", wanted: .desktop, what: "the whole desktop", context: ctx(), at: 0)
+eq(d, D(deselect: true, tryIn: 0.25,
+        line: "Capture: its connection to macOS’s screen capture was interrupted (SCStreamErrorDomain -3805); starting the whole desktop again in 0.25 s (try 1 of 6)."),
+   "−3805: nothing selected first, a try in 0.25 s")
+for c in allCauses {
+    let want: Bool
+    switch c { case .interrupted, .noAnswer: want = false; default: want = true }
+    eq(R.restartsInPlace(c), want, "restarted in place after \(c)")
+}
+for c in [R.Cause.gone, .other(SCK, -3811)] {
+    var r = R()
+    eq(r.stopped(c, code: nil, wanted: .desktop, what: "the whole desktop", context: ctx(), at: 0).deselect, false, "\(c): restarted in place")
+}
 
 // MARK: Not started again
 

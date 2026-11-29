@@ -20,7 +20,9 @@ import Foundation
 /// - **When** (`delays`): the first try 0.25 s after the stop (a user switch's lock reading lands 0.12 s after its
 ///   displays go, 2026-11-01), each next one 1, 2, 4, 8 and 15 s after the one before failed: six tries in about half a
 ///   minute. Each reads the windows and the displays afresh first, and wakes a display that reads asleep (the host's
-///   part, through DisplayActivity).
+///   part, through DisplayActivity). The first restarts the source in place (`restartsInPlace`: the devices keep their
+///   last picture for that moment, as at any restart), but after an interrupted connection to the capture service,
+///   whose next start can take seconds, nothing is selected first and the devices are told at once.
 /// - **Counted** (`tries`): a try made, and a stop within `lasted` of a start, count on; a stream that ran `lasted` or
 ///   longer before it stopped begins a new count. So a capture that macOS stops every few minutes is started again
 ///   every time, and one that dies at once is not hammered.
@@ -198,8 +200,20 @@ struct CaptureRestart {
         guard tries < Self.maxTries else { return giveUp(at: now, deselect: true) }
         phase = .trying
         let delay = Self.delays[tries]
-        return Decision(tryIn: delay, line: "Capture: \(Self.words(cause))\(Self.inParens(code)); starting \(what) again in "
+        return Decision(deselect: !Self.restartsInPlace(cause), tryIn: delay,
+                        line: "Capture: \(Self.words(cause))\(Self.inParens(code)); starting \(what) again in "
                         + "\(AnswerWithin.words(delay)) (try \(tries + 1) of \(Self.maxTries)).")
+    }
+
+    /// Whether the try after a stop for this reason restarts the source in place: `active` still names it, so the devices
+    /// keep their last picture for that moment, as at any restart (a settings change, a rotation). Not when the
+    /// connection to the capture service was interrupted or did not answer: its next start can take seconds, so nothing
+    /// is selected first and the devices are told at once that nothing streams.
+    static func restartsInPlace(_ cause: Cause) -> Bool {
+        switch cause {
+        case .interrupted, .noAnswer: return false
+        default: return true
+        }
     }
 
     /// A try's time came, for the plan it was made for: whether to make it now (its number), and what to do otherwise.

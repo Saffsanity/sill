@@ -10,7 +10,8 @@ os.makedirs(OUT, exist_ok=True)
 RULE = "Sources/SillHost/CaptureRestart.swift"
 WAIT = "Sources/SillHost/AnswerWithin.swift"
 RETRIED = "        case .person, .permission: return false\n        case .system, .interrupted, .gone, .noAnswer, .other: return true\n"
-FIRST_TRY = "        return Decision(tryIn: delay, line: \"Capture: \\(Self.words(cause))\\(Self.inParens(code)); starting \\(what) again in \"\n"
+FIRST_TRY = "        return Decision(deselect: !Self.restartsInPlace(cause), tryIn: delay,\n"
+INPLACE = "        case .interrupted, .noAnswer: return false\n        default: return true\n"
 NEW_COUNT = "        if ran.map({ $0 >= Self.lasted }) ?? true {\n"
 DUE = "        guard p == plan, phase == .trying, wanted != nil else { return (nil, Decision()) }\n"
 REASON = "        case .noAnswer?, .interrupted?: return .noAnswer\n        default: return lastTryStarted ? .keepsStopping : .other\n"
@@ -35,9 +36,11 @@ MUTANTS = [
     (RULE, "C15 exactly 10 s keeps the count", NEW_COUNT, "        if ran.map({ $0 > Self.lasted }) ?? true {\n"),
     (RULE, "C16 no start seen keeps the count", NEW_COUNT, "        if ran.map({ $0 >= Self.lasted }) ?? false {\n"),
     (RULE, "C17 a try not counted", "        tries += 1\n        return (tries, Decision())\n", "        return (tries + 1, Decision())\n"),
-    (RULE, "C18 the restart in place selects nothing first", FIRST_TRY, FIRST_TRY.replace("Decision(tryIn:", "Decision(deselect: true, tryIn:")),
-    (RULE, "C19 the first try's number one too low", "(try \\(tries + 1) of \\(Self.maxTries)).\")\n    }\n\n    /// A try's time came",
-     "(try \\(tries) of \\(Self.maxTries)).\")\n    }\n\n    /// A try's time came"),
+    (RULE, "C18 the restart in place selects nothing first", FIRST_TRY, FIRST_TRY.replace("deselect: !Self.restartsInPlace(cause)", "deselect: true")),
+    (RULE, "C18b an interrupted connection: the devices not told at once", FIRST_TRY, FIRST_TRY.replace("deselect: !Self.restartsInPlace(cause)", "deselect: false")),
+    (RULE, "C18c no answer restarted in place", INPLACE, "        case .interrupted: return false\n        default: return true\n"),
+    (RULE, "C19 the first try's number one too low", "(try \\(tries + 1) of \\(Self.maxTries)).\")\n    }\n\n    /// Whether the try after a stop",
+     "(try \\(tries) of \\(Self.maxTries)).\")\n    }\n\n    /// Whether the try after a stop"),
     # Not while
     (RULE, "C20 the lock not read at a stop", "        guard !context.locked else { phase = .idle; return Decision(deselect: true, line: Self.lockedLine) }\n", ""),
     (RULE, "C21 no device not read at a stop", "        guard context.devices > 0 else { phase = .idle; return Decision(deselect: true) }\n", ""),
