@@ -1137,22 +1137,37 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     }
 
     /// Whether this view claims the `⌘` shortcuts with key commands (`shortcutCommands`): on a Mac running
-    /// the iPad app. On an iPad they reach `pressesBegan` as they are (docs/menu-bar-plan.md, "Why the
-    /// device never registers the Mac's shortcuts as key commands"), which keeps the key pressed and the
-    /// Mac's own repeat for a held one. DEBUG `-SillMacKeyCommands 0|1` says so for a run instead, so a Mac
-    /// can show which channel takes each shortcut with them and without them (the `hwkey:` lines).
-    private static let claimsShortcuts: Bool = {
+    /// the iPad app with Send ⌘ Shortcuts to ‹Mac› on (MacKeyCommands, Settings › This iPad › Keys, on unless
+    /// turned off), read at each ask, so the switch acts at once. On an iPad they reach `pressesBegan` as they
+    /// are (docs/menu-bar-plan.md, "Why the device never registers the Mac's shortcuts as key commands"), which
+    /// keeps the key pressed and the Mac's own repeat for a held one. DEBUG `-SillMacKeyCommands 0|1` says so
+    /// for a run instead, over the switch and on an iPad too, so a Mac can show which channel takes each
+    /// shortcut with them and without them (the `hwkey:` lines); the console says which at the first ask and
+    /// at each change.
+    private static var claimsShortcuts: Bool {
+        let claims = MacKeyCommands.claims(isiOSAppOnMac: ProcessInfo.processInfo.isiOSAppOnMac,
+                                           switchOn: MacKeyCommands.on(stored: UserDefaults.standard.object(forKey: MacKeyCommands.key)),
+                                           override: keyCommandsSaid)
         #if DEBUG
-        let said = UserDefaults.standard.string(forKey: "SillMacKeyCommands")
-        let claims = said.map { $0 == "1" } ?? ProcessInfo.processInfo.isiOSAppOnMac
-        print("keyboard: the ⌘ shortcuts' key commands " + (claims ? "on" : "off")
-              + (ProcessInfo.processInfo.isiOSAppOnMac ? " (a Mac running the iPad app)" : " (not a Mac)")
-              + (said != nil ? ", as -SillMacKeyCommands says" : ""))
-        return claims
-        #else
-        return ProcessInfo.processInfo.isiOSAppOnMac
+        if claims != claimsSaid {
+            claimsSaid = claims
+            print("keyboard: the ⌘ shortcuts' key commands " + (claims ? "on" : "off")
+                  + (ProcessInfo.processInfo.isiOSAppOnMac ? " (a Mac running the iPad app)" : " (not a Mac)")
+                  + (keyCommandsSaid != nil ? ", as -SillMacKeyCommands says" : ProcessInfo.processInfo.isiOSAppOnMac
+                     ? ", as Send ⌘ Shortcuts says" : ""))
+        }
         #endif
-    }()
+        return claims
+    }
+
+    #if DEBUG
+    /// DEBUG `-SillMacKeyCommands 0|1`, read at each ask: the commands off or on for a run, whatever the switch says.
+    private static var keyCommandsSaid: Bool? { UserDefaults.standard.string(forKey: "SillMacKeyCommands").map { $0 == "1" } }
+    /// What the console last said of `claimsShortcuts`, so it speaks at the first ask and at each change only.
+    private static var claimsSaid: Bool?
+    #else
+    private static var keyCommandsSaid: Bool? { nil }
+    #endif
 
     /// This view takes Esc and priority `⌘` shortcuts: it is first responder (it holds the keyboard), and
     /// no EscapeKey is on screen in its window (the tour, the pairing overlay, the Settings panel, whose
@@ -1167,10 +1182,10 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     }
 
     override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
-        if action == #selector(InputOverlayView.escapeKeyCommand(_:))
-            || action == #selector(InputOverlayView.shortcutKeyCommand(_:)) {
-            return takesEscape
-        }
+        if action == #selector(InputOverlayView.escapeKeyCommand(_:)) { return takesEscape }
+        // A ⌘ shortcut's command only while the commands are claimed: Send ⌘ Shortcuts turned off acts at once,
+        // even on a command UIKit still holds from before.
+        if action == #selector(InputOverlayView.shortcutKeyCommand(_:)) { return takesEscape && Self.claimsShortcuts }
         return super.canPerformAction(action, withSender: sender)
     }
 

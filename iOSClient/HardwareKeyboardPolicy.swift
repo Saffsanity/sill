@@ -189,6 +189,53 @@ struct HardwareKeyboardPolicy: Equatable {
     }
 }
 
+/// Send ⌘ Shortcuts to ‹Mac› (issue #129, PR #263 by addhumal, #404): on a Mac running the iPad app, whether the
+/// stream's input view claims ⌘W, ⌘C, ⌘V and the other ⌘ shortcuts with key commands while it holds the keyboard
+/// (InputOverlayView's `shortcutCommands`, `ForwardedKeys.shortcutCommandKeys`), so they go to the streamed Mac and
+/// not to Sill's own menus on this Mac. A switch of this device's own, Settings › This iPad › Keys, offered on a
+/// Mac alone (`offered`), on unless turned off (`defaultOn`: the pull request's behaviour, which claimed them on
+/// every Mac), never sent. Off, the commands are gone, as on an iPad and an iPhone, which never claim them: a key
+/// then goes as the key pressed if it reaches `pressesBegan`, and Sill's menu takes what it has first. The commands
+/// send the key a US keyboard types each character with, so another layout can get another shortcut (#404's known
+/// defect: with French on both Macs ⌘A arrives as ⌘Q), which the footnote says. DEBUG `-SillMacKeyCommands 0|1`
+/// overrides both for a run, on an iPad too (`claims`'s `override`).
+///
+/// Pure: Foundation only, checked in Tests/checks/hardware-keyboard.
+enum MacKeyCommands {
+    /// UserDefaults' key (`-Sill.macKeyCommands 0` turns it off for one run, in the normal app too).
+    static let key = "Sill.macKeyCommands"
+    static let defaultOn = true
+
+    /// The switch as UserDefaults holds it (`object(forKey: key)`): the pane's Bool, or a launch argument's string
+    /// ("0", "NO", "false"), read as UserDefaults reads a string as a Bool; nothing yet, or anything else,
+    /// `defaultOn`.
+    static func on(stored: Any?) -> Bool {
+        switch stored {
+        case let flag as Bool: return flag
+        case let text as String: return NSString(string: text).boolValue
+        default: return defaultOn
+        }
+    }
+
+    /// Whether Settings shows the switch: on a Mac running the iPad app alone, the only place the commands act.
+    static func offered(isiOSAppOnMac: Bool) -> Bool { isiOSAppOnMac }
+
+    /// Whether the input view claims the ⌘ shortcuts with key commands: on a Mac with the switch on, unless DEBUG
+    /// `-SillMacKeyCommands` says otherwise for a run (on an iPad too, so the channels can be compared anywhere).
+    static func claims(isiOSAppOnMac: Bool, switchOn: Bool, override: Bool?) -> Bool {
+        override ?? (isiOSAppOnMac && switchOn)
+    }
+
+    /// The words, in Settings › This iPad › Keys, for ‹Mac› (its name, or "the Mac").
+    enum Copy {
+        static func title(mac: String) -> String { "Send ⌘ Shortcuts to \(mac)" }
+        /// Under the switch: what goes where, ⌘Q's exception, and the layout it is made for.
+        static func footnote(mac: String) -> String {
+            "⌘W, ⌘C, ⌘V and the other ⌘ shortcuts you type go to \(mac) while its picture has the keyboard, not to Sill on this Mac. ⌘Q still quits Sill. Made for a US keyboard layout: with another, a shortcut can arrive as a different one, so turn this off."
+        }
+    }
+}
+
 /// A scroll from the iPad's own trackpad (two fingers), a Magic Mouse or a mouse's wheel over the picture
 /// (docs/hardware-keyboard-plan.md §3, issue #130, PR #217): how far it has gone, and where on the picture
 /// all of it goes. Its pan (InputOverlayView's `trackpadScroll` and `wheelScroll`) has no touch and the

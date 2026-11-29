@@ -84,6 +84,9 @@ struct HostSettingsPanel: View {
     /// This device's Hold to Lock Modifiers (#268; ModifierLock.switchKey): off unless turned on, read by the
     /// key row's modifier caps (a hold locks), never sent; turned off, the stream screen lets every lock go.
     @AppStorage(ModifierLock.switchKey) private var holdToLock = ModifierLock.defaultOn
+    /// Send ⌘ Shortcuts to ‹Mac› (#129, PR #263; MacKeyCommands): on unless turned off, offered on a Mac running the
+    /// iPad app alone, read by the stream's input view at each ask for its key commands, never sent.
+    @AppStorage(MacKeyCommands.key) private var macKeyCommands = MacKeyCommands.defaultOn
     /// This device's switch for Picture in Picture (#291, docs/picture-in-picture-plan.md): off unless turned
     /// on (`PictureInPicturePolicy.defaultOn`), read by PictureInPictureHub, never sent.
     @AppStorage(StreamClient.pictureInPictureKey) private var pictureInPicture = PictureInPicturePolicy.defaultOn
@@ -155,6 +158,7 @@ struct HostSettingsPanel: View {
     /// `typing`, to Hide Thumbnails While Typing and its footnote (an iPhone's alone; PhoneKeyboardLift).
     /// `follow`, to Follow the Pointer's switch and its footnote (PR #327).
     /// `touch`, to Touch Mode's row and its footnote (#178).
+    /// `commands`, to Send ⌘ Shortcuts to ‹Mac› and its footnote (#129; on a Mac running the iPad app alone).
     /// `clipboard`, to the clipboard's Paste row, so that photo shows it and the group's footnote under
     /// it (the review of #242: `gestures` shows only the two switches above them there).
     /// `pip`, to the This iPad group's title, over its first row, the Picture in Picture switch (#291), so a
@@ -173,6 +177,7 @@ struct HostSettingsPanel: View {
         case "reverse"?: return reverseScrollRowID
         case "follow"?: return followPointerRowID
         case "touch"?: return touchModeRowID
+        case "commands"?: return macKeyCommandsRowID
         case "hold"?: return thumbnailHoldRowID
         case "typing"?: return hideThumbnailsRowID
         case "clipboard"?: return clipboardRowsID
@@ -194,6 +199,7 @@ struct HostSettingsPanel: View {
     private static let holdThenDragRowID = "holdThenDrag"
     private static let muteID = "mute"
     private static let touchModeRowID = "touchMode"
+    private static let macKeyCommandsRowID = "macKeyCommands"
     private static let reverseScrollRowID = "reverseScroll"
     private static let followPointerRowID = "followPointer"
     private static let thumbnailHoldRowID = "thumbnailHold"
@@ -201,6 +207,14 @@ struct HostSettingsPanel: View {
     private static let fullScreenRowID = "fullScreen"
     private static let virtualDesktopID = "virtualDesktop"
     private static let hideThumbnailsRowID = "hideThumbnails"
+    /// A Mac running the iPad app, where Keys has Send ⌘ Shortcuts to ‹Mac› (MacKeyCommands.offered); DEBUG
+    /// `-SillSettingsMac 1` says it is, for a photo of that row on a simulator (nothing else acts as on a Mac).
+    private static var onAMac: Bool {
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "SillSettingsMac") { return true }
+        #endif
+        return ProcessInfo.processInfo.isiOSAppOnMac
+    }
     /// `UIAccessibility.isVoiceOverRunning`; DEBUG `-SillVoiceOver 1` says it is, for the harness's
     /// photos of the group's VoiceOver footnote.
     static var voiceOverRunning: Bool {
@@ -910,7 +924,7 @@ struct HostSettingsPanel: View {
     /// Typing (PhoneKeyboardLift); Share Clipboard while the Mac shares its clipboard, with Paste on ‹Mac› Right Away
     /// (whether a Paste also presses ⌘V there) and Paste on ‹Mac› (the system's Paste control) under it while on;
     /// then the rows about touch: Touch Mode (#178, TouchMode: Direct Touch, or the whole picture as the Mac's
-    /// trackpad), Hold, Then Drag (TouchHold, #292: Direct Touch's, dimmed in Trackpad mode), Reverse Scrolling,
+    /// trackpad), Hold, Then Drag (TouchHold, #292: Direct Touch's), Reverse Scrolling,
     /// Follow the Pointer (StreamZoom.FollowPointer, #327: the on-screen trackpad's pointer and the zoomed
     /// picture), how long a thumbnail is held for its window's lights, and the switch for three-finger gestures
     /// with what each does when the Mac takes them; then Keys (`keys`: the key row's switches); Take the Tour
@@ -1040,7 +1054,7 @@ struct HostSettingsPanel: View {
         // Follow the Pointer (PR #327, issue #311; StreamZoom.FollowPointer): off unless turned on, on every
         // device (the on-screen trackpad shows wherever a portrait layout does: a phone or the iPhone Duo
         // upright, an iPad's narrow window). Beside Reverse Scrolling, the other row about the trackpad and
-        // the picture; the review of 2026-11-18 puts both in the whole-screen pane's Touch and Zoom group.
+        // the picture.
         Rows {
             Toggle(isOn: $followPointer) {
                 Text(StreamZoom.FollowPointer.title).foregroundStyle(Palette.text)
@@ -1077,9 +1091,10 @@ struct HostSettingsPanel: View {
     /// Keys, this device's key row: on an iPhone, Arrow Keys (#287, PhoneKeyRow), off unless turned on, with
     /// what it does under it (PhoneKeyRow.Copy), nothing of it on an iPad, whose key row has the arrows; on every
     /// device, Hold to Lock Modifiers (#268, ModifierLock), off unless turned on, with what a hold does under it
-    /// (ModifierLock.Copy). Its own group under This ‹device›, after the gestures and before Take the Tour, where
-    /// the key row's switches join it. For every Mac: the row is this device's own, and the Mac sees only the keys
-    /// it sends.
+    /// (ModifierLock.Copy); on a Mac running the iPad app, Send ⌘ Shortcuts to ‹Mac› (#129, MacKeyCommands), on
+    /// unless turned off, which is about a hardware keyboard's ⌘ shortcuts there. Its own group under This ‹device›,
+    /// after the gestures and before Take the Tour, where the key row's switches join it. For every Mac: the row is
+    /// this device's own, and the Mac sees only the keys it sends.
     @ViewBuilder private var keys: some View {
         Text(ModifierLock.Copy.group)
             .font(.footnote.weight(.medium))
@@ -1105,6 +1120,19 @@ struct HostSettingsPanel: View {
             .rowFrame()
         }
         Footnote(text: ModifierLock.Copy.footnote)
+        // Send ⌘ Shortcuts to ‹Mac› (#129, PR #263; MacKeyCommands): on a Mac running the iPad app alone, on
+        // unless turned off; the input view reads it at each ask for its key commands.
+        if MacKeyCommands.offered(isiOSAppOnMac: Self.onAMac) {
+            Rows {
+                Toggle(isOn: $macKeyCommands) {
+                    Text(MacKeyCommands.Copy.title(mac: mac)).foregroundStyle(Palette.text)
+                }
+                .padding(.vertical, 6)          // a long Mac name takes two lines
+                .rowFrame()
+            }
+            .id(Self.macKeyCommandsRowID)
+            Footnote(text: MacKeyCommands.Copy.footnote(mac: mac))
+        }
     }
 
     /// Under Send Audio's switch and the Mute row below it (docs/audio-plan.md §7.7): on, that every
