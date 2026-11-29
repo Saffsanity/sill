@@ -232,14 +232,17 @@ def case_wake(out):
 def case_locked(out):
     """Tries that fail, then this Mac locks: the try at its time is not made, the lock decides (its placeholder)."""
     lock = os.path.join(out, "locked.lock"); open(lock, "w").write("0")
+    locked_at = []
     def during(host):
-        d = host.start + 3.6 - time.time()
-        if d > 0: time.sleep(d)
+        # Locked as soon as the second try has failed: the third is due 2 s later, the lock read within 1 s.
+        end = time.time() + 20
+        while time.time() < end and host.first(r"trying again in 2 s \(try 3 of 6\)\.$") is None: time.sleep(0.02)
         open(lock, "w").write("1")
+        locked_at.append(time.time() - host.start)
     host, client = run_case(out, "locked", "2:-3821,start:-3821*4", 12, extra_env={"SILL_TEST_LOCKED_FILE": lock}, during=during)
     verdict(host.first(r"trying again in 2 s \(try 3 of 6\)\.$") is not None, "locked: two tries failed before the lock")
     line = host.first(r"^Capture: not starting it again: this Mac is locked or another user is on its screen, and the lock decides what streams\.$")
-    verdict(line is not None and line > 3.6, f"locked: the try at its time not made, said (at {line})")
+    verdict(line is not None and bool(locked_at) and line > locked_at[0], f"locked: the try at its time not made, said (at {line}, locked at {locked_at[:1]})")
     verdict(not host.all(r"\(try 4 of 6\)"), "locked: no fourth try")
 
 
