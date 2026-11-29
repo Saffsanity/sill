@@ -200,6 +200,8 @@ final class DeviceIdleTimer {
 struct StreamScreen: View {
     @ObservedObject var client: StreamClient
     @State private var drawerOpen = false
+    /// The drawer just opened and its search field is to take the keyboard (AppDrawer's `searchPending`).
+    @State private var drawerSearchPending = false
     @State private var keyboardShown = false
     /// Modifiers held down by the portrait key row until the next key, character or click uses
     /// them. Lives up here so rotating the iPad does not drop a half-typed shortcut.
@@ -617,7 +619,10 @@ struct StreamScreen: View {
         .onChange(of: pictureReady, initial: true) { _, ready in if ready { pictureCame() } }
         // The bar's own controls used, by a tap or by VoiceOver, Switch Control, Voice Control or
         // Full Keyboard Access (none of which makes a touch): something happening, for its rule.
-        .onChange(of: drawerOpen) { _, _ in client.noteAction() }
+        .onChange(of: drawerOpen) { _, open in
+            client.noteAction()
+            drawerSearchPending = open && AppDrawer.searchesOnOpen(personsKeyboardUp: keyboardShown, client: client)
+        }
         .onChange(of: settingsOpen) { _, _ in client.noteAction() }
         .onChange(of: keyboardShown) { _, _ in client.noteAction() }
         .onChange(of: scaleOpen) { _, _ in client.noteAction() }
@@ -1807,6 +1812,7 @@ struct StreamScreen: View {
     private func portrait(metrics: PortraitMetrics, largerKeyboard: CGFloat? = nil, hidden: Bool = false,
                           room: CGRect = .zero, preview: Bool = false) -> some View {
         PortraitStreamScreen(client: client, metrics: metrics, drawerOpen: $drawerOpen,
+                             drawerSearchPending: $drawerSearchPending,
                              keyboardShown: $keyboardShown,
                              textScale: $textScale, scaleOpen: $scaleOpen, windowMenu: $windowMenu,
                              latched: $latched, overlay: overlay,
@@ -1888,7 +1894,7 @@ struct StreamScreen: View {
                     .accessibilityHidden(true)
                     .transition(.opacity)
 
-                AppDrawer(client: client, drawerOpen: $drawerOpen)
+                AppDrawer(client: client, drawerOpen: $drawerOpen, searchPending: $drawerSearchPending)
                     .frame(width: 380)
                     .frame(maxHeight: .infinity)
                     .padding(.leading, 22)
@@ -2862,10 +2868,28 @@ private struct OpenApp: Identifiable {
 struct AppDrawer: View {
     @ObservedObject var client: StreamClient
     @Binding var drawerOpen: Bool
+    /// The drawer just opened ready to type in (issue #447; StreamScreen sets it as `drawerOpen` turns true,
+    /// `searchesOnOpen`): the search field takes the keyboard once, a moment after it shows, and this is
+    /// spent, so the drawer built again while it stays open (a turn, the Mac unlocking) raises no keyboard.
+    @Binding var searchPending: Bool
     @State private var search = ""
-    /// The search field has the keyboard: a tap anywhere on its box, or DEBUG `-SillDrawerSearch`
-    /// (ContentView's contract).
+    /// The search field has the keyboard: as the drawer opens (`searchPending`), a tap anywhere on its box,
+    /// or DEBUG `-SillDrawerSearch` (ContentView's contract).
     @FocusState private var searchFocused: Bool
+
+    /// Whether a drawer opening now takes the keyboard for its search field. Not while the person's own
+    /// keyboard is up, which they raised to type to the Mac and the drawer leaves up (a tap on the box
+    /// still takes it); a hardware keyboard's hold is no one's, so its keys type to search and go back to the
+    /// Mac as the drawer closes (HardwareKeyboardPolicy's takers). Not for a locked Mac's drawer, which has
+    /// no search field (it would take the keyboard later, as the Mac unlocks). Never for the DEBUG harness's
+    /// `-SillDrawer`, whose photos show the drawer as it was (`-SillDrawerSearch` shows it with a keyboard).
+    static func searchesOnOpen(personsKeyboardUp: Bool, client: StreamClient) -> Bool {
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "SillDrawer") { return false }
+        #endif
+        let locked = client.lockWhy != nil && !client.lockView
+        return !personsKeyboardUp && !locked
+    }
 
     var body: some View {
         VStack(spacing: 6) {
@@ -2974,9 +2998,17 @@ struct AppDrawer: View {
         // so a tap on the magnifying glass, the padding or the box's height above and below it went nowhere.
         .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .onTapGesture { searchFocused = true }
-        #if DEBUG
-        .onAppear(perform: searchFromLaunchArguments)
-        #endif
+        .onAppear {
+            if searchPending {
+                searchPending = false
+                // The next turn of the run loop: set as the drawer is inserted, inside its fade, the focus can
+                // be dropped (the field is not yet in a window to take first responder).
+                DispatchQueue.main.async { searchFocused = true }
+            }
+            #if DEBUG
+            searchFromLaunchArguments()
+            #endif
+        }
     }
 
     #if DEBUG
