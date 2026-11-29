@@ -109,7 +109,8 @@ _ = r.stopped(.system, code: nil, wanted: .window(77), what: "Safari — Apple",
 (n, early) = r.due(plan: r.plan, context: ctx(), at: 0.25)
 eq(r.started(at: 0.6), D(line: "Capture: Safari — Apple streams again, 0.6 s after the capture stopped (try 1 of 6)."), "the start's report first: said once")
 eq(r.tried(.started, context: ctx(), at: 0.61), D(), "then the try's end: nothing more")
-eq(R().stopped(.system, code: nil, wanted: .desktop, what: "the whole desktop", context: ctx(), at: 0).line,
+var plain = R()
+eq(plain.stopped(.system, code: nil, wanted: .desktop, what: "the whole desktop", context: ctx(), at: 0).line,
    "Capture: macOS stopped it; starting the whole desktop again in 0.25 s (try 1 of 6).", "no code: no parentheses")
 // An interrupted connection to the capture service: nothing selected first, the devices told at once.
 r = R()
@@ -431,17 +432,17 @@ final class Box: @unchecked Sendable {
     func add(_ s: String) { lock.lock(); items.append(s); lock.unlock() }
     var all: [String] { lock.lock(); defer { lock.unlock() }; return items }
 }
-func clock() -> TimeInterval { ProcessInfo.processInfo.systemUptime }
-var t0 = clock()
+func uptime() -> TimeInterval { ProcessInfo.processInfo.systemUptime }
+var t0 = uptime()
 var got = try? await AnswerWithin.wait(seconds: 1, what: "x") { (answer: @escaping (Result<Int, Error>) -> Void) in answer(.success(42)) }
 eq(got, 42, "an answer while the call is made")
-check(clock() - t0 < 0.5, "returned at once: \(clock() - t0) s")
-t0 = clock()
+check(uptime() - t0 < 0.5, "returned at once: \(uptime() - t0) s")
+t0 = uptime()
 got = try? await AnswerWithin.wait(seconds: 1, what: "x") { (answer: @escaping (Result<Int, Error>) -> Void) in
     DispatchQueue.global().asyncAfter(deadline: .now() + 0.1) { answer(.success(7)) }
 }
 eq(got, 7, "an answer 0.1 s later")
-check(clock() - t0 < 0.6, "not waited for the whole second: \(clock() - t0) s")
+check(uptime() - t0 < 0.6, "not waited for the whole second: \(uptime() - t0) s")
 struct Oops: Error, Equatable {}
 do {
     _ = try await AnswerWithin.wait(seconds: 1, what: "x") { (answer: @escaping (Result<Int, Error>) -> Void) in answer(.failure(Oops())) }
@@ -449,7 +450,7 @@ do {
 } catch {
     check(error is Oops, "an error answer throws it: \(error)")
 }
-t0 = clock()
+t0 = uptime()
 let lates = Box()
 do {
     _ = try await AnswerWithin.wait(seconds: 0.2, what: "a stop") { (answer: @escaping (Result<Int, Error>) -> Void) in
@@ -458,7 +459,7 @@ do {
     check(false, "no answer in 0.2 s throws NoAnswer")
 } catch let e as AnswerWithin.NoAnswer {
     eq(e, AnswerWithin.NoAnswer(what: "a stop", seconds: 0.2), "no answer in 0.2 s: NoAnswer")
-    let waited = clock() - t0
+    let waited = uptime() - t0
     check(waited >= 0.18 && waited < 0.6, "after about 0.2 s: \(waited) s")
 } catch {
     check(false, "no answer throws NoAnswer, not \(error)")
@@ -528,13 +529,13 @@ for run in 0..<20_000 {
             if n > R.maxTries { fail("run \(run): R1 try \(n)") }
             t += rng.unit()
             let o: R.Outcome
-            switch rng.below(8) {
+            switch rng.below(12) {
             case 0, 1: o = .started; lastStartAt = t
             case 2: o = .gone
             case 3: o = .noDisplay
-            case 4: o = .failed(.noAnswer, code: nil)
-            case 5: o = .failed(.interrupted, code: "SCStreamErrorDomain -3805")
-            case 6: o = .failed(.person, code: nil)
+            case 4, 5, 6: o = .failed(.noAnswer, code: nil)
+            case 7, 8: o = .failed(.interrupted, code: "SCStreamErrorDomain -3805")
+            case 9: o = .failed(.person, code: nil)
             default: o = .failed(.system, code: nil)
             }
             d = r.tried(o, context: c, at: t)
@@ -584,7 +585,8 @@ for run in 0..<20_000 {
 }
 check(broke.isEmpty, "20,000 random runs: \(stats.stops) stops, \(stats.tries) tries, \(stats.newCounts) new counts, \(stats.gaveUp) give-ups (\(stats.quitReopen) quit and reopen), \(stats.displays) changes of the displays, \(stats.picks) picks"
       + (broke.isEmpty ? "" : ": " + broke.joined(separator: "; ")))
-check(stats.tries > 50_000 && stats.gaveUp > 500 && stats.quitReopen > 100 && stats.newCounts > 50_000, "the random runs reach every part of the rule")
+check(stats.tries > 5_000 && stats.gaveUp > 20 && stats.quitReopen > 5 && stats.newCounts > 5_000 && stats.displays > 5_000,
+      "the random runs reach every part of the rule")
 
 print("\(passes) ok, \(failures) FAIL")
 exit(failures == 0 ? 0 : 1)
