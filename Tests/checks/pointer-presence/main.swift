@@ -547,5 +547,26 @@ check(TouchMode.footnote(mac: "the Mac", device: "iPhone").contains("works as th
 check(TouchMode.footnote(mac: "Studio", device: "iPad").contains("as Studio’s trackpad") && !TouchMode.footnote(mac: "Studio", device: "iPad").contains("Mac mini"),
       "the Mac's own name")
 
+// Where Touch Mode meets Hold, Then Drag (TouchHold, #292) and Follow the Pointer (#327), settled 2026-11-30: both
+// are Direct Touch's. In Trackpad mode a finger is the pad's (above), with a trackpad's own touch and hold, then
+// drag, so the picture's hold never runs; and no pinch reaches the picture (a pinch is a finger's: the pad's), so
+// the picture stays whole and the pointer has nothing to follow or slow down for. Settings dims both switches
+// then, each keeping its value, its footnote saying why.
+check(TouchMode.directTouchRowsAct(.direct) && !TouchMode.directTouchRowsAct(.trackpad),
+      "Hold, Then Drag and Follow the Pointer act in Direct Touch alone")
+check(TouchMode.allCases.allSatisfy { TouchMode.directTouchRowsAct($0) == (TouchMode.taker(.finger) == .picture || $0 == .direct) },
+      "they act exactly where a finger on the picture is the picture's own")
+check(TouchMode.directTouchRowsAct(TouchMode.stored(nil)) && TouchMode.directTouchRowsAct(TouchMode.stored("Trackpad"))
+      && !TouchMode.directTouchRowsAct(TouchMode.stored("trackpad")),
+      "a device that never chose, or holds a stray value, has them acting: Direct Touch")
+check(TouchMode.holdThenDragInTrackpadMode == "In Trackpad mode, touch and hold, then drag, always drags, as on a trackpad.",
+      "Hold, Then Drag's line in Trackpad mode: \(TouchMode.holdThenDragInTrackpadMode)")
+check(TouchMode.followPointerInTrackpadMode == "In Trackpad mode, a pinch doesn’t zoom the picture, so it has nothing to follow.",
+      "Follow the Pointer's line in Trackpad mode: \(TouchMode.followPointerInTrackpadMode)")
+// The pinch's word is the same as in Touch Mode's own footnote, so the two never tell it two ways.
+check(TouchMode.footnote(mac: "Mac mini", device: "iPhone").contains("In Trackpad mode, a pinch doesn’t zoom the picture")
+      && TouchMode.followPointerInTrackpadMode.hasPrefix("In Trackpad mode, a pinch doesn’t zoom the picture"),
+      "Follow the Pointer's line says the pinch as Touch Mode's footnote does")
+
 print("\(checks) checks, \(failures) failed")
 exit(failures == 0 ? 0 : 1)

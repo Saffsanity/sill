@@ -419,4 +419,18 @@ enum TouchMode: String, CaseIterable, Equatable, Sendable {
             + " In Trackpad mode, a pinch doesn’t zoom the picture."
             + (device == "iPad" ? " The Apple Pencil and a connected trackpad still click where they point." : "")
     }
+
+    // MARK: The rows that are Direct Touch's
+
+    /// Whether Hold, Then Drag (TouchHold, #292) and Follow the Pointer (StreamZoom.FollowPointer, #327) act in `mode`,
+    /// and so whether Settings shows their switches enabled: in Direct Touch alone. In Trackpad mode the pad over the
+    /// picture takes every finger (`taker`), with a trackpad's own touch and hold, then drag, so the picture's hold
+    /// never runs; and no pinch reaches the picture, whose zoom the change of mode gave back whole, so the pointer
+    /// has no zoomed picture to move or to slow down for. Each switch keeps its value, and acts again in Direct Touch.
+    static func directTouchRowsAct(_ mode: TouchMode) -> Bool { mode == .direct }
+
+    /// After Hold, Then Drag's footnote, in Trackpad mode (`directTouchRowsAct`).
+    static let holdThenDragInTrackpadMode = "In Trackpad mode, touch and hold, then drag, always drags, as on a trackpad."
+    /// After Follow the Pointer's footnote, in Trackpad mode.
+    static let followPointerInTrackpadMode = "In Trackpad mode, a pinch doesn’t zoom the picture, so it has nothing to follow."
 }

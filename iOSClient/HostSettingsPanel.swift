@@ -110,6 +110,8 @@ struct HostSettingsPanel: View {
     /// This device's Touch Mode on the picture (`TouchMode`, issue #178): Direct Touch unless Trackpad is chosen,
     /// read by the stream screens at once, never sent.
     @AppStorage(TouchMode.defaultsKey) private var touchModeRaw = TouchMode.direct.rawValue
+    /// Hold, Then Drag and Follow the Pointer act in Direct Touch alone: dimmed in Trackpad mode (TouchMode).
+    private var directTouchRowsAct: Bool { TouchMode.directTouchRowsAct(TouchMode.stored(touchModeRaw)) }
     /// This device's hold before a thumbnail's lights (issue #113, ThumbnailHold): 0.5 s unless changed,
     /// read by every bar's thumbnails at once, never sent. Read for its changes; the length through
     /// `ThumbnailHold.seconds(stored:)`, which takes `-Sill.thumbnailHold 0.3`'s string too.
@@ -924,7 +926,7 @@ struct HostSettingsPanel: View {
     /// Typing (PhoneKeyboardLift); Share Clipboard while the Mac shares its clipboard, with Paste on ‹Mac› Right Away
     /// (whether a Paste also presses ⌘V there) and Paste on ‹Mac› (the system's Paste control) under it while on;
     /// then the rows about touch: Touch Mode (#178, TouchMode: Direct Touch, or the whole picture as the Mac's
-    /// trackpad), Hold, Then Drag (TouchHold, #292: Direct Touch's), Reverse Scrolling,
+    /// trackpad), Hold, Then Drag (TouchHold, #292: Direct Touch's, dimmed in Trackpad mode), Reverse Scrolling,
     /// Follow the Pointer (StreamZoom.FollowPointer, #327: the on-screen trackpad's pointer and the zoomed
     /// picture), how long a thumbnail is held for its window's lights, and the switch for three-finger gestures
     /// with what each does when the Mac takes them; then Keys (`keys`: the key row's switches); Take the Tour
@@ -1033,16 +1035,18 @@ struct HostSettingsPanel: View {
         .id(Self.touchModeRowID)
         Footnote(text: TouchMode.footnote(mac: mac, device: device))
         // Hold, Then Drag (issue #178, PR #292; TouchHold): on unless turned off (Noah, 2026-11-20), this device's
-        // own, never sent: Direct Touch's, under Touch Mode (in Trackpad mode the pad over the picture takes the
-        // fingers, and has its own touch and hold, then drag).
+        // own, never sent: Direct Touch's, under Touch Mode, and dimmed in Trackpad mode, its footnote saying why
+        // (the pad over the picture takes the fingers, with its own touch and hold, then drag:
+        // TouchMode.directTouchRowsAct).
         Rows {
             Toggle(isOn: $holdThenDrag) {
                 Text(TouchHold.title).foregroundStyle(Palette.text)
             }
+            .disabled(!directTouchRowsAct)
             .rowFrame()
         }
         .id(Self.holdThenDragRowID)
-        Footnote(text: TouchHold.footnote)
+        Footnote(text: TouchHold.footnote + (directTouchRowsAct ? "" : " " + TouchMode.holdThenDragInTrackpadMode))
         Rows {
             Toggle(isOn: $reverseScroll) {
                 Text("Reverse Scrolling").foregroundStyle(Palette.text)
@@ -1054,15 +1058,16 @@ struct HostSettingsPanel: View {
         // Follow the Pointer (PR #327, issue #311; StreamZoom.FollowPointer): off unless turned on, on every
         // device (the on-screen trackpad shows wherever a portrait layout does: a phone or the iPhone Duo
         // upright, an iPad's narrow window). Beside Reverse Scrolling, the other row about the trackpad and
-        // the picture.
+        // the picture. Dimmed in Trackpad mode, which zooms nothing (TouchMode.directTouchRowsAct).
         Rows {
             Toggle(isOn: $followPointer) {
                 Text(StreamZoom.FollowPointer.title).foregroundStyle(Palette.text)
             }
+            .disabled(!directTouchRowsAct)
             .rowFrame()
         }
         .id(Self.followPointerRowID)
-        Footnote(text: StreamZoom.FollowPointer.footnote)
+        Footnote(text: StreamZoom.FollowPointer.footnote + (directTouchRowsAct ? "" : " " + TouchMode.followPointerInTrackpadMode))
         // How long a thumbnail is held before its window's lights show and it can be dragged (issue #113;
         // Noah, 2026-10-29).
         Rows {
