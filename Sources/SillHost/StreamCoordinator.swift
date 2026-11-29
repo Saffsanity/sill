@@ -3619,14 +3619,17 @@ package final class StreamCoordinator {
         await select(.desktop)
     }
 
-    /// macOS's display changes (the lid opened, a monitor plugged in, back from a user switch), for the watch, for
-    /// `releaseHeadlessDisplayIfDone` and for the Desktop's display (`followDesktopDisplay`): SillDisplays' one
-    /// reconfiguration callback, never removed, its context unretained: safe only while one coordinator (and its
-    /// SillDisplays) lives as long as the process, which AppModel and the CLI each make once (the assessment of
-    /// 2026-11-18, note 11); a second coordinator would need it undone first.
+    /// macOS's display changes (the lid opened, a monitor plugged in, back from a user switch), for the darkening first
+    /// (rule 13: the black follows the screens before anything here looks; Sill.app's DisplayChanges, PrivacyScreen's
+    /// `displaysReconfigured`, nothing on any other host), then for the watch, for `releaseHeadlessDisplayIfDone` and for
+    /// the Desktop's display (`followDesktopDisplay`): SillDisplays' one reconfiguration callback, never removed, its
+    /// context unretained: safe only while one coordinator (and its SillDisplays) lives as long as the process, which
+    /// AppModel and the CLI each make once (the assessment of 2026-11-18, note 11); a second coordinator would need it
+    /// undone first.
     private func watchDisplayChanges() {
         displays.watchReconfiguration { [weak self] in
             guard let self else { return }
+            self.darken.displaysReconfigured()
             self.lookAtDisplays(changed: true)
             self.lookAtVirtualDesktop()             // its role, the never-main rule (VirtualDesktopLife)
             self.releaseHeadlessDisplayIfDone()

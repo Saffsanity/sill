@@ -53,7 +53,8 @@ protocol LocalInput: AnyObject {
 /// connect (before the coordinator's `deviceActive(.connect)`: rule 5) and departure (`sessions`); the switches at once
 /// (`switched`, from `setTarget`); a change of SessionLock's reading (`readingChanged`); a paired device's input taken
 /// at the locked screen (`deviceInputAtLockedScreen`); the displays (`displaysChanged`, Sill.app's DisplayChanges while
-/// darkening is on); a quit (`quit`). While the rule waits on the clock it ticks every `DarkenPolicy.tick` on a
+/// darkening is on, which hears macOS's changes from SillDisplays' one reconfiguration callback through the coordinator:
+/// `displaysReconfigured`); a quit (`quit`). While the rule waits on the clock it ticks every `DarkenPolicy.tick` on a
 /// main-actor Task (the CLI's dispatchMain drains the main queue on a worker thread, so nothing here assumes isolation),
 /// reading the lock's `pending` (HostStatus.privacyLock) for rule 6's hold. Its lock (rule 7) is ScreenLocker's (a dry
 /// run anywhere but in Sill.app itself), confirmed by SessionLock's reading like the lock's own. While the black is up
@@ -72,7 +73,7 @@ final class PrivacyScreen {
     private let locker: ScreenLocker
     private let watchdog: PrivacyWatchdog
     /// Sill.app's watch on display changes while darkening is on (nil on every other host, whose displays a test host
-    /// fixes with SILL_TEST_PRIVACY_DISPLAYS).
+    /// fixes with SILL_TEST_PRIVACY_DISPLAYS, so macOS's own changes reach no test host's rule).
     private let displays: DisplayChanges?
     private let status: HostStatus
     private let gate: LockGate
@@ -156,7 +157,15 @@ final class PrivacyScreen {
         followDisplays()
     }
 
-    /// The displays changed (rule 13; Sill.app's DisplayChanges, from the display reconfiguration callback and
+    /// macOS reported a display change: SillDisplays' one reconfiguration callback (its `watchReconfiguration`, the
+    /// change's beginning left out there), handed here by the coordinator's handler before its own look. Sill.app's
+    /// DisplayChanges passes it on to `displaysChanged` while darkening is on; every other host has no watch and hears
+    /// nothing, as before.
+    func displaysReconfigured() {
+        displays?.reconfigured()
+    }
+
+    /// The displays changed (rule 13; Sill.app's DisplayChanges, from SillDisplays' reconfiguration callback and
     /// AppKit's screen parameters notification): the black windows follow the screens now, a new one's in before an old
     /// one's out, and the rule its count. With darkening off nothing is read. While Sill has the pointer hidden, its hide
     /// is made again once the displays have been still `DarkenPolicy.displaysSettle` (rule 15, renewed): one renewal

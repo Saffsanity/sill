@@ -506,7 +506,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `PointerCalls`, the two private calls that allow it and CGCursorIsVisible, the
   look's read of the window server's shared state, each looked up by name;
   `MonitorInput`, NSEvent's monitors, kind and
-  ownership only; `DisplayChanges`) and `PrivacyWatchdog` (a hung Sill.app
+  ownership only; `DisplayChanges`, the display watch while darkening is on:
+  macOS's changes from SillDisplays' one reconfiguration callback, which the
+  coordinator hands to PrivacyScreen first, and AppKit's screen parameters) and
+  `PrivacyWatchdog` (a hung Sill.app
   ends itself after 10 s without a beat while dark and opens again once in 10
   minutes; elsewhere a dry run). InputInjector's event source carries
   `DarkenPolicy.eventTag`.

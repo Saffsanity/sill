@@ -5,10 +5,11 @@ import Darwin
 // Privacy mode, part 2 (docs/privacy-mode-plan.md; DarkenPolicy, PrivacyScreen): what Sill.app itself does to this Mac
 // while its screen is dark. Its black windows (WindowCurtain), the pointer hidden over them (PointerHider, through
 // PointerCalls' two private calls), its watch on this Mac's own keys, clicks and pointer (MonitorInput) and its watch on
-// the displays (DisplayChanges). Only PrivacyScreen makes them, and only with `real` (DarkenPolicy.darkensForReal: Sill.app's
-// own executable, never with --synthetic): the CLI, the bare SillMenuBar binary and every test host never make one, and
-// their dry run says what it would do. Made as the probe G0 measured on Noah's Mac on 2026-11-23
-// (docs/steps/2026-11-18-privacy-darken.md): #184's recipe at DarkenPolicy.windowLevel, opaque.
+// the displays (DisplayChanges, fed by SillDisplays' one reconfiguration callback). Only PrivacyScreen makes them, and
+// only with `real` (DarkenPolicy.darkensForReal: Sill.app's own executable, never with --synthetic): the CLI, the bare
+// SillMenuBar binary and every test host never make one, and their dry run says what it would do. Made as the probe G0
+// measured on Noah's Mac on 2026-11-23 (docs/steps/2026-11-18-privacy-darken.md): #184's recipe at
+// DarkenPolicy.windowLevel, opaque.
 
 /// The black windows (DarkenPolicy rules 4 and 13): one per screen to cover, borderless, black, opaque, no shadow,
 /// ignoring the mouse (clicks reach what is under them, where the observer sees them), on every Space and beside
@@ -394,16 +395,18 @@ final class MonitorInput: LocalInput {
     }
 }
 
-/// Sill.app's watch on this Mac's displays while darkening is on (rule 13): the display reconfiguration callback, as
-/// early as macOS tells (a display plugged in, removed, re-numbered at a wake or resized), and AppKit's screen parameters
-/// notification, each hopping to the main actor to call `onChange` (PrivacyScreen.displaysChanged). The callback is
-/// registered once for the process and calls the watch that is on (`current`); with none on it does nothing.
+/// Sill.app's watch on this Mac's displays while darkening is on (rule 13): macOS's display changes as early as macOS
+/// tells (a display plugged in, removed, re-numbered at a wake or resized), from SillDisplays' one reconfiguration
+/// callback (`watchReconfiguration`, a change's beginning left out there; the coordinator's handler hands each change
+/// to PrivacyScreen.displaysReconfigured first, which hands it here: `reconfigured`), and AppKit's screen parameters
+/// notification, each calling `onChange` on the main actor (PrivacyScreen.displaysChanged) while the watch is on
+/// (`current`); with none on a change does nothing. No callback of its own: SillDisplays registers the process's one
+/// (Tests/checks/sill-displays).
 @MainActor
 final class DisplayChanges {
     var onChange: (@MainActor () -> Void)?
     private var observer: NSObjectProtocol?
     private static weak var current: DisplayChanges?
-    private static var registered = false
 
     func watch(_ on: Bool) {
         guard on else {
@@ -413,19 +416,18 @@ final class DisplayChanges {
             return
         }
         Self.current = self
-        if !Self.registered {
-            Self.registered = true
-            _ = CGDisplayRegisterReconfigurationCallback({ _, flags, _ in
-                guard !flags.contains(.beginConfigurationFlag) else { return }
-                Task { @MainActor in DisplayChanges.current?.changed() }
-            }, nil)
-        }
         if observer == nil {
             observer = NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
                                                               object: nil, queue: .main) { _ in
                 Task { @MainActor in DisplayChanges.current?.changed() }
             }
         }
+    }
+
+    /// A change SillDisplays' reconfiguration callback reported, on the main actor already: passed on while the watch
+    /// is on.
+    func reconfigured() {
+        if Self.current === self { changed() }
     }
 
     private func changed() { onChange?() }
