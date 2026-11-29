@@ -773,12 +773,16 @@ enum TourPolicy {
         if on {
             return voiceOver
                 ? row("arrowkeys", [strong(name), plain(" is on: the arrow keys follow shift in \(place).")])
-                : row("arrowkeys", [strong(name), plain(" is on: swipe \(place) for ← ↓ ↑ →.")],
+                : row("arrowkeys", [strong(name), plain(" is on: swipe \(place) for \(arrows).")],
                       spoken: "\(name) is on: swipe \(place) for the arrow keys.")
         }
-        return row("arrowkeys", [strong(name), plain(", in Settings, adds ← ↓ ↑ → to \(place).")],
+        return row("arrowkeys", [strong(name), plain(", in Settings, adds \(arrows) to \(place).")],
                    spoken: "\(name), in Settings, adds the arrow keys to \(place).")
     }
+
+    /// The four arrows as one word that never breaks (no-break spaces between them): on Noah's iPhone 15 Pro
+    /// the card's line ended after the third and left the last arrow on a line of its own (2026-11-29).
+    static let arrows = "←\u{00A0}↓\u{00A0}↑\u{00A0}→"
 
     private static func strong(_ text: String) -> TourSpan { TourSpan(text: text, strong: true) }
     private static func plain(_ text: String) -> TourSpan { TourSpan(text: text, strong: false) }

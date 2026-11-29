@@ -1048,7 +1048,7 @@ func words(_ t: TourTopic, _ layout: TourLayout, mac: String = "Mac mini", devic
                     thumbnails: thumbnails, features: features)
 }
 func texts(_ c: TourCopy) -> [String] { c.rows.map(\.text) }
-func count(_ s: String) -> Int { s.split(whereSeparator: { $0 == " " }).count }
+func count(_ s: String) -> Int { s.split(whereSeparator: { $0 == " " || $0 == "\u{00A0}" }).count }   // a no-break space parts words too: four arrows are four
 
 // Every row of every card (docs/first-run-walkthrough-plan.md, "The tour, sleeker, for 0.7"), for Mac mini and
 // an iPad unless said.
@@ -1072,14 +1072,15 @@ let G4 = "Hold your iPad upright for a trackpad and keys."
 let K1 = "cmd, opt, ctrl and shift stay on for the next key or click: tap cmd, then C, to copy."
 let K1VO = "cmd, opt, ctrl and shift stay on for the next key: cmd, then C, copies."
 let K2 = "Tap with two fingers on the trackpad to right-click.", K3 = "Touch and hold the trackpad, then drag, to move a window or select text."
-let K4off = "Arrow Keys, in Settings, adds ← ↓ ↑ → to this row.", K4on = "Arrow Keys is on: swipe this row for ← ↓ ↑ →."
+let ARROWS = "←\u{00A0}↓\u{00A0}↑\u{00A0}→"   // one word that never breaks: no-break spaces, so the last arrow never wraps alone
+let K4off = "Arrow Keys, in Settings, adds \(ARROWS) to this row.", K4on = "Arrow Keys is on: swipe this row for \(ARROWS)."
 let W1on = "Virtual Desktop makes this iPad another screen for Mac mini. Tap Desktop to reach it."
 let W1onVO = "Virtual Desktop makes this iPad another screen for Mac mini: Desktop reaches it."
 let W1off = "Virtual Desktop, in Settings, makes this iPad another screen for Mac mini."
 let W1none = "Virtual Desktop: update Sill on Mac mini to make this iPad another screen for it."
 let W2on = "Hold, Then Drag: hold the picture a moment, then drag a window or select text."
 let W2off = "Hold, Then Drag, in Settings: hold the picture a moment, then drag a window or select text."
-let W3off = "Arrow Keys, in Settings, adds ← ↓ ↑ → to the key row.", W3on = "Arrow Keys is on: swipe the key row for ← ↓ ↑ →."
+let W3off = "Arrow Keys, in Settings, adds \(ARROWS) to the key row.", W3on = "Arrow Keys is on: swipe the key row for \(ARROWS)."
 let W3onVO = "Arrow Keys is on: the arrow keys follow shift in the key row."
 let W4off = "Hide Thumbnails While Typing, in Settings, puts the thumbnails away while you type."
 let W4on = "Hide Thumbnails While Typing is on: the thumbnails step aside while you type."
