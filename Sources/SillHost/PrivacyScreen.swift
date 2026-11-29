@@ -37,6 +37,24 @@ protocol Curtain: AnyObject {
     /// Sill's own hide is outstanding: PointerHider's in Sill.app; in the dry run, it would be (the calls found). A hide
     /// macOS never made (the calls missing or refused, said once) is never made again (rule 15, renewed).
     var pointerHeld: Bool { get }
+    /// Rule 7 (run 9): the black takes this Mac's own clicks (no device is connected, so none of a device's can land on
+    /// it) or lets every click through again. Sill.app's black windows are non-activating panels, so a click on one
+    /// never brings Sill to the front.
+    func clicks(taken: Bool)
+}
+
+/// The seam where Sill learns of input it cannot observe (run 9 of PR #400): secure input (a password field or Secure
+/// Keyboard Entry keeps keys from every observer), the window server's count of key downs, which still counts them
+/// (DarkenPolicy.hiddenKey), and VoiceOver turning on (DarkenPolicy's `voiceOver`). Sill.app's is SystemSigns
+/// (PrivacyCurtain.swift: IsSecureEventInputEnabled, CGEventSourceCounterForEventType, NSWorkspace.isVoiceOverEnabled), a
+/// test host's FileSigns (its input file's `secure on|off`, `hidden key [tagged]`, `voiceover on|off`). Read only: it
+/// never sees which key, and never touches VoiceOver.
+@MainActor
+protocol QuietSigns: AnyObject {
+    func secureInput() -> Bool
+    func keyCount() -> UInt32
+    /// While watching, `handler` hears VoiceOver turn on (true) or off; nil stops.
+    func watchVoiceOver(_ handler: (@MainActor (Bool) -> Void)?)
 }
 
 /// The seam where this Mac's own keys, clicks and pointer are observed, only while it is dark (DarkenPolicy rule 7):
@@ -70,6 +88,9 @@ final class PrivacyScreen {
     /// The two seams. The dry run has no input watch unless a test host reads one from a file.
     private let curtain: Curtain
     private let input: LocalInput?
+    /// Run 9: secure input, the key count and VoiceOver (SystemSigns in Sill.app; a test host's FileSigns with an input
+    /// file; nil otherwise: the CLI and the bare binary read none of them).
+    private let signs: QuietSigns?
     private let locker: ScreenLocker
     private let watchdog: PrivacyWatchdog
     /// Sill.app's watch on display changes while darkening is on (nil on every other host, whose displays a test host
@@ -90,7 +111,15 @@ final class PrivacyScreen {
     let startLines: [String]
     private var ticking: Task<Void, Never>?
     private var beating: Task<Void, Never>?
+    /// Rule 15, renewed (run 9): the look at the pointer every `DarkenPolicy.lookEvery` while Sill has it hidden.
+    private var looking: Task<Void, Never>?
+    /// Rule 7 (run 9): the key count read every `DarkenPolicy.keyCountEvery` while the black is up, and its last value.
+    private var counting: Task<Void, Never>?
+    private var lastKeyCount: UInt32?
+    private var watchingVoiceOver = false
     private var watching = false
+    /// The coordinator's: a settled unlock told to #402's lock (`unlockedHere`, run 9).
+    var onUnlockedHere: (@MainActor (Bool) -> Void)?
     /// TEST ONLY: SILL_TEST_PRIVACY_STALL has stopped the main thread once.
     private var stalled = false
     private let origin = ContinuousClock.now
@@ -107,9 +136,11 @@ final class PrivacyScreen {
         if real {
             curtain = WindowCurtain()
             input = MonitorInput()
+            signs = SystemSigns()
         } else {
             curtain = DryCurtain(stamped: hooks.log)
             input = hooks.inputFile.map { FileInput(path: $0) }
+            signs = hooks.inputFile.map { _ in FileSigns() }
         }
         locker = ScreenLocker(mode: real ? .real : .dry(noSymbol: lockHooks.noSymbol))
         watchdog = PrivacyWatchdog(mode: real ? .real(bundlePath: Bundle.main.bundleURL.path) : .dry)
@@ -121,12 +152,14 @@ final class PrivacyScreen {
         let scope = config.darkenScreen
         testWait = lockHooks.grace
         let wait = lockHooks.grace ?? config.darkenWait.seconds
+        let lockGrace = lockHooks.grace ?? DarkenPolicy.lockGrace
         state = DarkenPolicy.State(scope: scope, keysLock: config.darkenKeysLock, lockAfterSession: config.lockAfterSession,
-                                   wait: wait, hidesPointer: config.darkenHidesPointer,
-                                   lockGrace: lockHooks.grace ?? DarkenPolicy.lockGrace)
+                                   wait: wait, hidesPointer: config.darkenHidesPointer, coversDrops: config.darkenCoversDrops,
+                                   voiceOverLocks: config.darkenVoiceOverLocks, lockGrace: lockGrace)
         if scope != .off {
             lines.append(DarkenPolicy.Words.startLine(scope, keysLock: config.darkenKeysLock, wait: wait,
-                                                      hidesPointer: config.darkenHidesPointer, dry: !real))
+                                                      hidesPointer: config.darkenHidesPointer, drops: config.darkenCoversDrops,
+                                                      dropWait: lockGrace, voiceOver: config.darkenVoiceOverLocks, dry: !real))
         }
         startLines = lines
         self.status = status
@@ -136,16 +169,18 @@ final class PrivacyScreen {
         followDisplays()
         if scope != .off { run(state.screens(screenIDs().count, at: 0)) }
         run(state.reading(PrivacyPolicy.mac(gate.reading, established: gate.established), at: 0))
+        run(state.raw(unlocking: gate.unlocking, at: 0))
     }
 
     // MARK: Inputs
 
     /// The registered sessions now (cut off ones left out), away from home and at home. At a connect the coordinator
-    /// calls this before it declares the connect's user activity, so a sleeping panel lights up black (rule 5).
-    func sessions(away: Int, home: Int) {
+    /// calls this before it declares the connect's user activity, so a sleeping panel lights up black (rule 5). At a
+    /// departure, how it ended (StreamServer's `Departure`, run 9): a dropped connection keeps the old cover.
+    func sessions(away: Int, home: Int, departure: DarkenPolicy.Departure? = nil) {
         let now = now()
         if state.scope != .off { run(state.screens(screenIDs().count, at: now)) }
-        run(state.sessions(away: away, home: home, at: now))
+        run(state.sessions(away: away, home: home, dropped: departure.map(DarkenPolicy.dropped) ?? false, at: now))
     }
 
     /// The switches, at once (`setTarget`).
@@ -153,7 +188,8 @@ final class PrivacyScreen {
         let now = now()
         if config.darkenScreen != .off { run(state.screens(screenIDs().count, at: now)) }
         run(state.switched(scope: config.darkenScreen, keysLock: config.darkenKeysLock, lockAfterSession: config.lockAfterSession,
-                           wait: testWait ?? config.darkenWait.seconds, hidesPointer: config.darkenHidesPointer, at: now))
+                           wait: testWait ?? config.darkenWait.seconds, hidesPointer: config.darkenHidesPointer,
+                           coversDrops: config.darkenCoversDrops, voiceOverLocks: config.darkenVoiceOverLocks, at: now))
         followDisplays()
     }
 
@@ -199,7 +235,20 @@ final class PrivacyScreen {
 
     /// SessionLock's reading changed.
     func readingChanged() {
-        run(state.reading(PrivacyPolicy.mac(gate.reading, established: gate.established), at: now()))
+        lookAtLock()
+    }
+
+    /// SessionLock's witnesses began or stopped saying unlocked while its settled reading is still locked (LockGate's
+    /// `unlocking`, run 9): rule 8 decided at the raw unlock, the takeback undone if they say locked again first.
+    func unlockingChanged() {
+        lookAtLock()
+    }
+
+    /// Both of the gate's readings, in this order, whichever callback came first: the settled one, then the raw unlock.
+    private func lookAtLock() {
+        let now = now()
+        run(state.reading(PrivacyPolicy.mac(gate.reading, established: gate.established), at: now))
+        run(state.raw(unlocking: gate.unlocking, at: now))
     }
 
     /// A paired device's input was taken at the locked screen (rule 8's witness: the unlock that follows is its).
@@ -235,6 +284,10 @@ final class PrivacyScreen {
                 curtain.pointer(hidden: hidden)
             case .renewPointer(let cause):
                 curtain.renewPointer(cause)
+            case .clicks(let taken):
+                curtain.clicks(taken: taken)
+            case .unlockedHere(let here):
+                onUnlockedHere?(here)
             case .hint(let hint, let until):
                 curtain.hint(hint, for: max(0, until - now()))
             case .lock:
@@ -254,6 +307,8 @@ final class PrivacyScreen {
         status.update { $0.privacyDark = state.up }
         followPending()
         followDark()
+        followLook()
+        followQuietSigns()
     }
 
     /// Rule 15, renewed: `cause` may have let macOS show the pointer again; the rule decides with what it reads now.
@@ -262,7 +317,8 @@ final class PrivacyScreen {
     /// the calls missing or refused, which the log said once), so no line says it was hidden again.
     private func renew(_ cause: DarkenPolicy.PointerCause) {
         guard state.pointerHidden, curtain.pointerHeld else { return }
-        run(state.pointerCheck(cause, showing: curtain.pointerShowing()))
+        let actions = state.pointerCheck(cause, showing: curtain.pointerShowing())
+        if !actions.isEmpty { run(actions) }      // a look that reads hidden (ten a second) does nothing more
     }
 
     /// TEST ONLY (a test host's input file, SILL_TEST_PRIVACY_INPUT): `displays N` and `pointer showing|hidden`.
@@ -275,6 +331,14 @@ final class PrivacyScreen {
             displaysChanged()
         case .pointer(let showing):
             (curtain as? DryCurtain)?.testRead = showing
+        case .secure(let on):
+            (signs as? FileSigns)?.secure = on
+        case .hiddenKey(let tagged):
+            // As the window server counts a key: Sill's own post is counted too (InputInjector notes it first).
+            if tagged { OwnPosts.posted(keyDown: true) }
+            (signs as? FileSigns)?.count &+= 1
+        case .voiceOver(let on):
+            (signs as? FileSigns)?.voiceOver(on)
         }
     }
 
@@ -310,8 +374,7 @@ final class PrivacyScreen {
     }
 
     /// Rule 12: while the black is up, the main actor beats once a second (`DarkenPolicy.beat`) for the watchdog, which
-    /// watches the beats from a queue of its own; down, the watchdog rests. Rule 15, renewed: each beat looks at the
-    /// pointer while Sill has it hidden (one read of the window server's shared state, no message).
+    /// watches the beats from a queue of its own; down, the watchdog rests.
     private func followDark() {
         if state.up {
             guard beating == nil else { return }
@@ -319,7 +382,6 @@ final class PrivacyScreen {
             beating = Task { @MainActor [weak self] in
                 while !Task.isCancelled {
                     self?.watchdog.beat()
-                    self?.renew(.look)
                     try? await Task.sleep(for: .milliseconds(Int(DarkenPolicy.beat * 1000)))
                 }
             }
@@ -329,6 +391,70 @@ final class PrivacyScreen {
             beating = nil
             watchdog.disarm()
         }
+    }
+
+    /// Rule 15, renewed (run 9, known defect 13): while Sill has the pointer hidden, a look every `DarkenPolicy.lookEvery`
+    /// (one read of the window server's shared state, no message), not once a second as before.
+    private func followLook() {
+        if state.pointerHidden, curtain.pointerHeld {
+            guard looking == nil else { return }
+            looking = Task { @MainActor [weak self] in
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .milliseconds(Int(DarkenPolicy.lookEvery * 1000)))
+                    guard let self, !Task.isCancelled else { return }
+                    self.renew(.look)
+                }
+            }
+        } else {
+            looking?.cancel()
+            looking = nil
+        }
+    }
+
+    /// Rule 7 (run 9, known defects 5 and 12): while the black is up, the key count is read every
+    /// `DarkenPolicy.keyCountEvery` (a rise under secure input with no key of Sill's own just before is a person's key:
+    /// DarkenPolicy.hiddenKey), and VoiceOver is watched; down, neither.
+    private func followQuietSigns() {
+        guard let signs else { return }
+        if state.up {
+            if !watchingVoiceOver {
+                watchingVoiceOver = true
+                signs.watchVoiceOver { [weak self] on in
+                    guard let self else { return }
+                    self.run(self.state.voiceOver(on: on, ownInputAgo: OwnPosts.sinceAny(), at: self.now()))
+                }
+            }
+            guard counting == nil else { return }
+            lastKeyCount = signs.keyCount()
+            counting = Task { @MainActor [weak self] in
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .milliseconds(Int(DarkenPolicy.keyCountEvery * 1000)))
+                    guard let self, !Task.isCancelled else { return }
+                    self.lookAtKeyCount()
+                }
+            }
+        } else {
+            if watchingVoiceOver { watchingVoiceOver = false; signs.watchVoiceOver(nil) }
+            counting?.cancel()
+            counting = nil
+            lastKeyCount = nil
+        }
+    }
+
+    /// One read of the key count (run 9): a rise while secure input is on, with no key of Sill's own posted in the
+    /// `DarkenPolicy.ownKeyQuiet` before, is a person's key at the Mac, for the rule as any other (`local`).
+    private func lookAtKeyCount() {
+        guard let signs, state.up else { return }
+        let count = signs.keyCount()
+        let rose = lastKeyCount.map { count != $0 } ?? false
+        lastKeyCount = count
+        guard DarkenPolicy.hiddenKey(secure: signs.secureInput(), countRose: rose, sinceOwnKey: OwnPosts.sinceKey()) else { return }
+        // Said only when the rule acts on it (a lock at most once per confirmation, the hint at most once a second).
+        let actions = state.local(.key, tagged: false, at: now())
+        guard !actions.isEmpty else { return }
+        Stats.shared.bump("priv.hiddenKey")
+        print(DarkenPolicy.Words.hiddenKeyLine)
+        run(actions)
     }
 
     /// Sill.app watches the displays while darkening is on, and only then.
@@ -427,6 +553,12 @@ final class DryCurtain: Curtain {
 
     func pointerShowing() -> Bool? { testRead }
 
+    /// Rule 7 (run 9): says what Sill.app's black would do with this Mac's own clicks; counts `priv.clicks`.
+    func clicks(taken: Bool) {
+        Stats.shared.bump(taken ? "priv.clicksTaken" : "priv.clicksLet")
+        say(DarkenPolicy.Words.dryClicks(taken: taken))
+    }
+
     private func say(_ line: String) {
         guard stamped else { print(line); return }
         let d = ContinuousClock.now - origin
@@ -465,8 +597,17 @@ final class FileInput: LocalInput {
                     case .pointer(let showing):
                         print("Test privacy: this Mac’s pointer reads as \(showing ? "showing" : "hidden") from now on, from \(path).")
                         self?.onWord?(.pointer(showing: showing))
+                    case .secure(let on):
+                        print("Test privacy: secure input is \(on ? "on" : "off") from now on (a password field \(on ? "has" : "lost") the keyboard), from \(path).")
+                        self?.onWord?(.secure(on))
+                    case .hiddenKey(let tagged):
+                        print("Test privacy: the count of keys pressed rose by one\(tagged ? " (a key Sill posted)" : " (a key no observer saw)"), from \(path).")
+                        self?.onWord?(.hiddenKey(tagged: tagged))
+                    case .voiceOver(let on):
+                        print("Test privacy: VoiceOver turned \(on ? "on" : "off"), from \(path).")
+                        self?.onWord?(.voiceOver(on))
                     case nil:
-                        print("Test privacy: \(path) said nothing the probe of this Mac’s own input takes (key, click or move, then tagged; displays N; pointer showing or hidden).")
+                        print("Test privacy: \(path) said nothing the probe of this Mac’s own input takes (key, click or move, then tagged; displays N; pointer showing or hidden; secure on or off; hidden key, then tagged; voiceover on or off).")
                     }
                 }
                 try? await Task.sleep(for: .milliseconds(250))
@@ -478,4 +619,19 @@ final class FileInput: LocalInput {
         polling?.cancel()
         polling = nil
     }
+}
+
+/// A test host's QuietSigns (run 9; its input file's `secure on|off`, `hidden key [tagged]` and `voiceover on|off`,
+/// which PrivacyScreen hands here): never this Mac's secure input, key count or VoiceOver.
+@MainActor
+final class FileSigns: QuietSigns {
+    var secure = false
+    var count: UInt32 = 0
+    private var handler: (@MainActor (Bool) -> Void)?
+
+    func secureInput() -> Bool { secure }
+    func keyCount() -> UInt32 { count }
+    func watchVoiceOver(_ handler: (@MainActor (Bool) -> Void)?) { self.handler = handler }
+    /// VoiceOver turned on or off, as NSWorkspace would say: to the watch, if one is on.
+    func voiceOver(_ on: Bool) { handler?(on) }
 }

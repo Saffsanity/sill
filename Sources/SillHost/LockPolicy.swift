@@ -212,6 +212,10 @@ enum LockPolicy {
         var established: Bool { effective != nil }
         /// When a look would end the settle (SessionLock looks then, after a session read).
         var settleEndsAt: Double? { unlockedSince.map { $0 + Self.settle } }
+        /// Every witness says unlocked (the session dictionary included) while the effective reading is still a locked
+        /// one: the raw unlock, before the settle. For the darkening alone (run 9 of PR #400: an unlock at the Mac lights
+        /// its screens then, not 2 s later); the gate and everything the devices see keep the settle.
+        var unlocking: Bool { unlockedSince != nil }
 
         /// The console's user as just read. Back to this user after another or nobody: the switch back
         /// is seen, so a switch-away notification whose switch-back was lost no longer counts.
@@ -738,6 +742,8 @@ final class LockGate: @unchecked Sendable {
         var switchOn = false
         /// LockPolicy.consoleTaken, as SessionLock last read it.
         var consoleTaken = false
+        /// The reader's `unlocking` as SessionLock last read it (run 9 of PR #400: the darkening's raw unlock).
+        var unlocking = false
         var view: Bool { LockPolicy.offConsoleView(reading: reading, established: established, consoleTaken: consoleTaken, switchOn: switchOn) }
     }
     private let state: OSAllocatedUnfairLock<State>
@@ -751,6 +757,9 @@ final class LockGate: @unchecked Sendable {
     var locked: Bool { reading.locked }
     /// The off-console view applies now (LockPolicy.offConsoleView).
     var offConsoleView: Bool { state.withLock { $0.view } }
+    /// Every witness says unlocked while the reading is still a locked one (LockPolicy.Reader.unlocking): the darkening's
+    /// raw unlock (run 9 of PR #400). Nothing the devices see reads it.
+    var unlocking: Bool { state.withLock { $0.unlocking } }
     /// What the devices may see and do now: the reading, with the off-console view (LockPolicy.allowed).
     var allowed: LockPolicy.Allowed { state.withLock { LockPolicy.allowed($0.reading, offConsoleView: $0.view) } }
 
@@ -760,6 +769,12 @@ final class LockGate: @unchecked Sendable {
     @discardableResult
     func setOffConsoleView(_ on: Bool) -> (was: Bool, now: Bool) {
         state.withLock { s in let was = s.view; s.switchOn = on; return (was, s.view) }
+    }
+
+    /// The reader's raw unlock, as SessionLock just read it: whether it changed.
+    @discardableResult
+    func setUnlocking(_ on: Bool) -> Bool {
+        state.withLock { s in let changed = s.unlocking != on; s.unlocking = on; return changed }
     }
 
     /// The console's own witness (LockPolicy.consoleTaken): whether the view applied before and after.

@@ -84,9 +84,10 @@ func pointers(_ a: [A]) -> [Bool] { a.compactMap { if case .pointer(let h) = $0 
 /// A state with `screens` screens and the Mac read unlocked, nothing connected. The cases written before run 6 run with
 /// the long wait and the pointer's switch off (their actions as they were); `pointer` and `wait` choose.
 func make(_ scope: HostConfig.Darken = .away, keysLock: Bool = true, lock: Bool = false, under: Bool = true,
-          screens: Int = 1, wait: Double = G, pointer: Bool = false, lockGrace: Double = D.lockGrace) -> D.State {
-    var s = D.State(scope: scope, keysLock: keysLock, lockAfterSession: lock, wait: wait, hidesPointer: pointer, lockGrace: lockGrace,
-                    underLockScreen: under)
+          screens: Int = 1, wait: Double = G, pointer: Bool = false, lockGrace: Double = D.lockGrace,
+          coversDrops: Bool = true, voiceOverLocks: Bool = true) -> D.State {
+    var s = D.State(scope: scope, keysLock: keysLock, lockAfterSession: lock, wait: wait, hidesPointer: pointer, coversDrops: coversDrops,
+                    voiceOverLocks: voiceOverLocks, lockGrace: lockGrace, underLockScreen: under)
     _ = s.screens(screens, at: 0)
     _ = s.reading(.unlocked, at: 0)
     return s
@@ -278,11 +279,13 @@ do {
     _ = s.sessions(away: 1, home: 0, at: 1)
     same(s.sessions(away: 0, home: 0, at: 10),
          [.line("Privacy: the last device left; this Mac’s screen stays dark for 30 s in case it comes back, or until a key or click on it."),
-          .hint(.left(30), until: 20)],
-         "the last device leaves (Settings' long wait): its line, still up, and the hint says when it comes back")
+          .hint(.left(30), until: 20), .clicks(taken: true)],
+         "the last device leaves (Settings' long wait): its line, still up, the hint says when it comes back, and (run 9) no device "
+         + "left to click, the black takes the Mac's own clicks")
     check(s.up && s.pending && s.waitingSince == 10, "up and waiting")
     same(s.tick(at: 39.9, lockHolds: false), [], "29.9 s later: still dark")
-    same(s.tick(at: 40, lockHolds: false), [.line("Privacy: this Mac’s screen is lit again."), .lift], "30 s later: lit again")
+    same(s.tick(at: 40, lockHolds: false), [.line("Privacy: this Mac’s screen is lit again."), .clicks(taken: false), .lift],
+         "30 s later: lit again, the clicks let through first")
     check(!s.up && !s.pending, "down, nothing waits")
     same(s.tick(at: 41, lockHolds: false), [], "nothing after")
 }
@@ -290,8 +293,8 @@ do {
     var s = make(.away)
     _ = s.sessions(away: 1, home: 0, at: 1)
     _ = s.sessions(away: 0, home: 0, at: 10)
-    same(s.sessions(away: 1, home: 0, at: 25), [.line("Privacy: a device came back; this Mac’s screen stays dark.")],
-         "a device back within the wait (its hint gone by then): one line, no second raise")
+    same(s.sessions(away: 1, home: 0, at: 25), [.line("Privacy: a device came back; this Mac’s screen stays dark."), .clicks(taken: false)],
+         "a device back within the wait (its hint gone by then): one line, no second raise, and every click goes through again")
     check(s.up && !s.pending, "up, the wait over")
     same(s.tick(at: 41, lockHolds: false), [], "the old wait's end changes nothing")
 }
@@ -307,13 +310,13 @@ do {
     // The same departure started the lock's wait: the dark holds while the lock is under way.
     var s = make(.away, lock: true)
     _ = s.sessions(away: 1, home: 0, at: 1)
-    same(s.sessions(away: 0, home: 0, at: 10), [.line(W.lastLeft(G, keyLights: false))],
-         "with a lock to follow: the line says so, and no hint (a key locks, as before)")
+    same(s.sessions(away: 0, home: 0, at: 10), [.line(W.lastLeft(G, keyLights: false)), .clicks(taken: true)],
+         "with a lock to follow: the line says so, no hint (a key locks, as before), and the black takes the Mac's own clicks")
     check(s.lockFollows, "no session left with the lock on: the lock's wait started with this one")
     same(s.tick(at: 40, lockHolds: true), [.line(W.holding)], "the wait's end while the lock is under way: still dark, and the line says why")
     check(s.up && s.pending && s.holdingSince == 10, "held, since the departure")
     same(s.tick(at: 41.5, lockHolds: true), [], "the lock still being confirmed: dark")
-    same(s.tick(at: 42, lockHolds: false), [.line(W.lit), .lift], "the lock decided: lit (under the lock screen)")
+    same(s.tick(at: 42, lockHolds: false), [.line(W.lit), .clicks(taken: false), .lift], "the lock decided: lit (under the lock screen)")
 }
 do {
     var s = make(.away, lock: true)
@@ -359,7 +362,7 @@ do {
     _ = s.sessions(away: 1, home: 0, at: 1)
     _ = s.sessions(away: 0, home: 0, at: 10)
     _ = s.tick(at: 40, lockHolds: true)
-    same(s.sessions(away: 1, home: 0, at: 41), [.line(W.cameBack)], "a device back during the hold: dark goes on")
+    same(s.sessions(away: 1, home: 0, at: 41), [.line(W.cameBack), .clicks(taken: false)], "a device back during the hold: dark goes on")
     check(s.up && s.holdingSince == nil && !s.pending, "no hold, nothing waits")
 }
 
@@ -408,7 +411,8 @@ do {
     check(s.askedAt == nil && !s.pending && s.up, "nothing waits; still up under the lock screen")
     same(s.local(.key, tagged: false, at: 22.5), [], "a key at the locked Mac: the lock screen takes it")
     s.deviceInputAtLockedScreen("iPad", at: 24)
-    same(s.reading(.unlocked, at: 26), [.line(W.deviceUnlocked("iPad"))], "the device typed the password: dark stays")
+    same(s.reading(.unlocked, at: 26), [.line(W.deviceUnlocked("iPad")), .unlockedHere(false)],
+         "the device typed the password: dark stays, and the lock is told it was a device's (run 9)")
     same(s.local(.click, tagged: false, at: 26.5), [.line(W.locking), .lock, .hint(.lock, until: 36.5)],
          "a click 6.5 s after the last lock asked: locks again")
 }
@@ -919,6 +923,395 @@ do {
          "fallback: down for the lock screen and up again, a new raise: the line again")
 }
 
+// MARK: - Run 9 (2026-11-29): PR #400's known defects 1, 3, 5, 6, 7, 12 and 13
+
+func clickActions(_ a: [A]) -> [Bool] { a.compactMap { if case .clicks(let t) = $0 { return t } else { return nil } } }
+func toldHere(_ a: [A]) -> [Bool] { a.compactMap { if case .unlockedHere(let h) = $0 { return h } else { return nil } } }
+
+// The constants.
+same(D.lookEvery, 0.1, "the look reads the pointer ten times a second while Sill has it hidden (known defect 13)")
+check(D.lookEvery * 5 <= D.beat, "at least five looks a beat (it was one)")
+same(D.leftWithin, 2, "a departure is a leave only if the device was heard within 2 s and its link drained (known defect 1)")
+check(D.leftWithin >= 4 * 0.25, "more than four of a device's pings (it pings every 0.25 s)")
+check(D.leftWithin < 4 && D.leftWithin < 8, "and less than the Mac's own drops (4 s at home, 8 s away)")
+same(D.ownKeyQuiet, 2, "no key of Sill's own for 2 s before a key count's rise, or before VoiceOver starts, and it was a person's")
+same(D.keyCountEvery, 0.25, "the key count read four times a second while dark")
+
+// Rule 6, a dropped connection (known defect 1): StreamServer's Departure.
+check(D.dropped(D.Departure(byMac: .silent, heardAgo: 8.5, stuckFor: 0)), "the Mac's own drop for silence is a drop")
+check(D.dropped(D.Departure(byMac: .stalled, heardAgo: 0.2, stuckFor: 4)), "its drop for a stalled link is one, however recently it was heard")
+check(D.dropped(D.Departure(byMac: .stalled, heardAgo: 0.2, stuckFor: 0)), "always")
+check(!D.dropped(D.Departure(byMac: .cutOff, heardAgo: 30, stuckFor: 30)), "the Mac's own user's cut is a leave, whatever the link did")
+check(!D.dropped(D.Departure(heardAgo: 0.3, stuckFor: 0)), "the device ended it while it talked and its link drained: a leave")
+check(!D.dropped(D.Departure(heardAgo: 2, stuckFor: 2)), "2 s exactly: still a leave")
+check(D.dropped(D.Departure(heardAgo: 2.01, stuckFor: 0)), "heard 2.01 s before: a drop (a crash's reset, a timeout)")
+check(D.dropped(D.Departure(heardAgo: 0.3, stuckFor: 2.01)), "its sends stuck 2.01 s: a drop (it ended it because it no longer heard the Mac)")
+do {
+    var s = make(.away, wait: S)
+    _ = s.sessions(away: 1, home: 0, at: 1)
+    let a = s.sessions(away: 0, home: 0, dropped: true, at: 10)
+    same(lines(a), [W.lastDropped(G, keyLights: true)], "a drop: its own line, dark for 30 s")
+    check(W.lastDropped(G, keyLights: true).contains("connection dropped") && W.lastDropped(G, keyLights: true).contains(" 30 s "), "which says so")
+    same(hints(a), [.left(30)], "the hint says the screen comes back within 30 seconds")
+    check(s.waitDropped && s.runningWait == G, "the wait is the drop's")
+    same(s.tick(at: 15, lockHolds: false), [], "5 s later (Settings' wait): still dark")
+    same(s.tick(at: 39.9, lockHolds: false), [], "29.9 s later: still dark")
+    same(s.tick(at: 40, lockHolds: false).last, .lift, "30 s later: lit")
+    check(!s.waitDropped, "the drop's wait over")
+}
+do {
+    var s = make(.away, wait: S)
+    _ = s.sessions(away: 1, home: 0, at: 1)
+    same(lines(s.sessions(away: 0, home: 0, dropped: false, at: 10)), [W.lastLeft(S, keyLights: true)], "a leave: Settings' 5 s")
+    same(s.tick(at: 15, lockHolds: false).last, .lift, "lit 5 s later")
+}
+do {
+    var s = make(.away, wait: S, coversDrops: false)
+    _ = s.sessions(away: 1, home: 0, at: 1)
+    same(lines(s.sessions(away: 0, home: 0, dropped: true, at: 10)), [W.lastLeft(S, keyLights: true)],
+         "Stay dark 30 seconds if a connection drops off: a drop waits Settings' 5 s, said as a leave")
+    same(s.tick(at: 15, lockHolds: false).last, .lift, "lit 5 s later")
+}
+do {
+    var s = make(.away, wait: G)
+    _ = s.sessions(away: 1, home: 0, at: 1)
+    _ = s.sessions(away: 0, home: 0, dropped: true, at: 10)
+    check(s.runningWait == G, "Settings at 30 s: a drop waits 30 s too")
+    same(s.tick(at: 40, lockHolds: false).last, .lift, "lit at 30 s")
+}
+do {
+    var s = make(.away, wait: S)
+    _ = s.sessions(away: 1, home: 0, at: 1)
+    _ = s.sessions(away: 0, home: 0, dropped: true, at: 10)
+    same(lines(s.sessions(away: 1, home: 0, at: 20)), [W.cameBack], "back within the drop's wait: dark, as before")
+    check(!s.waitDropped && s.up, "the drop forgotten")
+    _ = s.sessions(away: 0, home: 0, dropped: false, at: 30)
+    same(s.tick(at: 35, lockHolds: false).last, .lift, "and its next departure, a leave, waits 5 s")
+}
+do {
+    var s = make(.away, wait: S)
+    _ = s.sessions(away: 1, home: 0, at: 1)
+    _ = s.sessions(away: 0, home: 0, dropped: true, at: 10)
+    _ = s.switched(scope: .away, keysLock: true, lockAfterSession: false, coversDrops: false, at: 12)
+    same(s.tick(at: 15, lockHolds: false).last, .lift, "the drop's switch turned off during its wait: it ends by Settings' 5 s")
+}
+do {
+    var s = make(.away, wait: S)
+    _ = s.sessions(away: 1, home: 0, at: 1)
+    _ = s.sessions(away: 0, home: 0, dropped: true, at: 10)
+    same(lines(s.local(.key, tagged: false, at: 11)), [W.litByKey], "a key during a drop's wait lights the screen at once, as in any wait")
+}
+do {
+    var s = make(.away, lock: true, wait: S)
+    _ = s.sessions(away: 1, home: 0, at: 1)
+    same(lines(s.sessions(away: 0, home: 0, dropped: true, at: 10)), [W.lastDropped(G, keyLights: false)], "a drop with a lock to follow: said so")
+    same(s.tick(at: 40, lockHolds: true), [.line(W.holding)], "and the hold for the lock as before")
+}
+do {
+    var s = make(.away, wait: S)
+    _ = s.sessions(away: 2, home: 0, at: 1)
+    same(s.sessions(away: 1, home: 0, dropped: true, at: 5), [], "one of two drops: nothing (no wait)")
+    _ = s.sessions(away: 0, home: 0, dropped: false, at: 6)
+    same(s.tick(at: 11, lockHolds: false).last, .lift, "only the departure that starts the wait decides it: a leave, 5 s")
+}
+
+// Rule 7, the Mac's own clicks while no device is connected (known defect 6).
+do {
+    var s = make(.away, wait: S)
+    same(clickActions(s.sessions(away: 1, home: 0, at: 1)), [], "a device connected: the black lets every click through")
+    check(!s.takesClicks, "it takes none")
+    same(clickActions(s.sessions(away: 0, home: 0, at: 10)), [true], "the last device leaves: the black takes the Mac's own clicks")
+    let a = s.local(.click, tagged: false, at: 11)
+    same(lines(a), [W.litByKey], "the click lights the screen (it reached no app)")
+    same(Array(a.suffix(2)), [.clicks(taken: false), .lift], "the clicks let through again before the black comes down")
+}
+do {
+    var s = make(.away, keysLock: false, wait: S)
+    _ = s.sessions(away: 1, home: 0, at: 1)
+    same(clickActions(s.sessions(away: 0, home: 0, at: 10)), [true],
+         "keys passing, the wait with no lock to follow: a click lights the screen, so the black takes it too")
+}
+do {
+    var s = make(.away, wait: S)
+    _ = s.sessions(away: 1, home: 1, at: 1)
+    let a = s.sessions(away: 0, home: 1, at: 10)
+    check(s.lightsAtKey && clickActions(a).isEmpty && !s.takesClicks,
+          "a device at home still connected (only away): the wait runs, and the black takes no click (that device's must reach its app)")
+}
+do {
+    var s = make(.away, lock: true, wait: S)
+    _ = s.sessions(away: 1, home: 0, at: 1)
+    same(clickActions(s.sessions(away: 0, home: 0, at: 10)), [true], "the hold for the lock with keys locking: the click that locks is taken")
+    let k = s.local(.click, tagged: false, at: 11)
+    check(k.contains(.lock), "and locks")
+    var q = make(.away, keysLock: false, lock: true, wait: S)
+    _ = q.sessions(away: 1, home: 0, at: 1)
+    check(clickActions(q.sessions(away: 0, home: 0, at: 10)).isEmpty && !q.takesClicks,
+          "keys passing in the hold: clicks go through, as that switch says")
+}
+do {
+    var s = make(.away, lock: true, wait: S)
+    _ = s.sessions(away: 1, home: 0, at: 1)
+    _ = s.sessions(away: 0, home: 0, at: 10)
+    _ = s.local(.click, tagged: false, at: 11)
+    same(clickActions(s.tick(at: 14, lockHolds: true)), [false], "a lock at a click that did not show (keys pass from then): clicks go through")
+}
+do {
+    var s = make(.away, wait: S)
+    _ = s.sessions(away: 1, home: 0, at: 1)
+    _ = s.sessions(away: 0, home: 0, at: 10)
+    same(clickActions(s.sessions(away: 1, home: 0, at: 12)), [false], "a device back: every click goes through again, before its input can come")
+    _ = s.sessions(away: 0, home: 0, at: 20)
+    let q = s.quit(at: 21)
+    same(Array(q.prefix(2)), [.clicks(taken: false), .lift], "a quit lets the clicks through, then the black down")
+}
+do {
+    var s = make(.away, lock: true, wait: S)
+    _ = s.sessions(away: 1, home: 0, at: 1)
+    _ = s.sessions(away: 0, home: 0, at: 10)
+    check(s.takesClicks, "taking clicks in the wait before the hold, a lock to follow")
+    same(clickActions(s.switched(scope: .away, keysLock: false, lockAfterSession: true, at: 11)), [false],
+         "keys passing turned on: the clicks go through again (a click would only show the hint)")
+}
+
+// Rule 8 at the raw unlock (known defect 7).
+do {
+    var s = make(.away, wait: S, pointer: true)
+    _ = s.sessions(away: 1, home: 0, at: 1)
+    _ = s.reading(.screenLocked, at: 2)
+    let a = s.raw(unlocking: true, at: 5)
+    same(lines(a), [W.takenBack], "every witness says unlocked (the settle not over): the Mac's own unlock takes it back now")
+    same(a.last, .lift, "lit at the raw unlock, not 2 s later")
+    same(pointers(a), [], "the pointer already shown for the lock screen")
+    check(s.takenBack && s.provisional && !s.up, "taken back, until the settled reading confirms it")
+    let b = s.reading(.unlocked, at: 7)
+    same(lines(b), [], "the settled unlock 2 s later: no second line")
+    same(toldHere(b), [true], "and the lock is told: unlocked here")
+    check(s.takenBack && !s.provisional, "confirmed")
+    same(s.raw(unlocking: false, at: 7.1), [], "the witnesses' flag going down after the settle: nothing")
+}
+do {
+    var s = make(.away, wait: S)
+    _ = s.sessions(away: 1, home: 0, at: 1)
+    _ = s.reading(.screenLocked, at: 2)
+    s.deviceInputAtLockedScreen("iPad", at: 4)
+    let a = s.raw(unlocking: true, at: 5)
+    same(lines(a), [W.deviceUnlocked("iPad")], "the device typed the password at the lock screen: its unlock, dark stays")
+    check(s.up && !s.takenBack && !s.provisional, "up")
+    let b = s.reading(.unlocked, at: 7)
+    same(lines(b), [], "the settled unlock: no second line")
+    same(toldHere(b), [false], "and the lock is told: a device's")
+}
+do {
+    var s = make(.away, wait: S)
+    _ = s.sessions(away: 1, home: 0, at: 1)
+    _ = s.reading(.screenLocked, at: 2)
+    s.deviceInputAtLockedScreen("iPad", at: 4)
+    same(lines(s.raw(unlocking: true, at: 14.01)), [W.takenBack], "the device's input 10.01 s before the raw unlock: the Mac's own")
+}
+do {
+    var s = make(.away, wait: S)
+    _ = s.sessions(away: 1, home: 0, at: 1)
+    _ = s.reading(.screenLocked, at: 2)
+    s.deviceInputAtLockedScreen("iPad", at: 4)
+    same(lines(s.raw(unlocking: true, at: 13)), [W.deviceUnlocked("iPad")], "the device's input 9 s before the raw unlock: the device's")
+    same(toldHere(s.reading(.unlocked, at: 15)), [false],
+         "and the settled unlock 11 s after its input goes by the raw moment's decision: the lock is told a device's")
+    check(s.up, "still dark")
+}
+do {
+    var s = make(.away, wait: S)
+    _ = s.sessions(away: 1, home: 0, at: 1)
+    _ = s.reading(.screenLocked, at: 2)
+    _ = s.raw(unlocking: true, at: 5)
+    check(!s.up, "lit at the raw unlock")
+    let a = s.raw(unlocking: false, at: 6)
+    same(lines(a), [W.lockedAgain], "locked again before the settle ended (macOS's own lock after a return to the console): said")
+    same(a.first(where: { $0 == .raise }), .raise, "and the black up again (under the lock screen that shows)")
+    check(s.up && !s.takenBack && !s.provisional, "the takeback undone")
+    same(toldHere(s.reading(.unlocked, at: 9)), [true], "a later unlock decided anew, at the settled reading (no raw this time)")
+    check(s.takenBack && !s.up, "the Mac's own: lit")
+}
+do {
+    var s = make(.away, wait: S)
+    _ = s.sessions(away: 1, home: 0, at: 1)
+    _ = s.reading(.offConsole, at: 2)
+    same(lines(s.raw(unlocking: true, at: 5)), [W.takenBack], "back to the console from another user: the Mac's own, at the raw unlock")
+}
+do {
+    var s = make(.away, wait: S)
+    _ = s.sessions(away: 1, home: 0, at: 1)
+    same(s.raw(unlocking: true, at: 3), [], "the witnesses' flag while the Mac reads unlocked: nothing")
+    var l = make(.away, wait: S)
+    _ = l.reading(.screenLocked, at: 2)
+    same(l.raw(unlocking: true, at: 3), [], "not dark: nothing to take back")
+    same(toldHere(l.reading(.unlocked, at: 5)), [true], "but the settled unlock is told (no device typed)")
+    var o = make(.off)
+    _ = o.reading(.screenLocked, at: 2)
+    _ = o.raw(unlocking: true, at: 3)
+    same(o.reading(.unlocked, at: 5), [], "darkening off: nothing said, nothing told")
+}
+do {
+    var s = make(.away, wait: S)
+    _ = s.sessions(away: 1, home: 0, at: 1)
+    _ = s.reading(.screenLocked, at: 2)
+    _ = s.raw(unlocking: true, at: 5)
+    _ = s.sessions(away: 0, home: 0, at: 6)
+    check(!s.takenBack && !s.provisional, "every device gone: the takeback ends, and the raw one with it")
+    same(s.raw(unlocking: false, at: 6.5), [], "so the witnesses saying locked again undo nothing")
+}
+
+// Rule 7, a key the observer could not see (known defect 5).
+check(!D.hiddenKey(secure: false, countRose: true, sinceOwnKey: nil), "no secure input: the observer saw the key; the count judges nothing")
+check(D.hiddenKey(secure: true, countRose: true, sinceOwnKey: nil), "secure input, the count rose, no key of Sill's ever: a person's")
+check(!D.hiddenKey(secure: true, countRose: false, sinceOwnKey: nil), "no rise: nothing")
+check(!D.hiddenKey(secure: true, countRose: true, sinceOwnKey: 0.1), "a key of Sill's own 0.1 s before: nothing judged (a device's key is never a person's)")
+check(!D.hiddenKey(secure: true, countRose: true, sinceOwnKey: 2), "2 s exactly: still nothing")
+check(D.hiddenKey(secure: true, countRose: true, sinceOwnKey: 2.01), "2.01 s: a person's")
+
+// Rule 7, VoiceOver (known defect 12).
+do {
+    var s = make(.away, wait: S)
+    _ = s.sessions(away: 1, home: 0, at: 1)
+    let a = s.voiceOver(on: true, ownInputAgo: nil, at: 10)
+    same(a, [.line(W.lockingVoiceOver), .lock, .hint(.lock, until: 20)], "VoiceOver starts on the dark Mac: it locks, with its line")
+    check(s.askedAt == 10, "confirmed as a key's lock is")
+    same(s.voiceOver(on: true, ownInputAgo: nil, at: 11), [], "once per confirmation")
+}
+do {
+    var s = make(.away, keysLock: false, wait: S)
+    _ = s.sessions(away: 1, home: 0, at: 1)
+    check(s.voiceOver(on: true, ownInputAgo: nil, at: 10).contains(.lock), "keys passing: VoiceOver still locks (it would read the covered windows aloud)")
+}
+do {
+    var s = make(.away, wait: S)
+    _ = s.sessions(away: 1, home: 0, at: 1)
+    same(s.voiceOver(on: true, ownInputAgo: 0.5, at: 10), [], "a device's input 0.5 s before: the device turned it on, nothing")
+    same(s.voiceOver(on: true, ownInputAgo: 2, at: 10), [], "2 s exactly: still the device's")
+    check(s.voiceOver(on: true, ownInputAgo: 2.5, at: 10).contains(.lock), "2.5 s: someone at the Mac")
+}
+do {
+    var s = make(.away, wait: S, voiceOverLocks: false)
+    _ = s.sessions(away: 1, home: 0, at: 1)
+    same(s.voiceOver(on: true, ownInputAgo: nil, at: 10), [], "Starting VoiceOver on this Mac locks it off: nothing")
+    var t = make(.away, wait: S)
+    _ = t.sessions(away: 1, home: 0, at: 1)
+    same(t.voiceOver(on: false, ownInputAgo: nil, at: 10), [], "VoiceOver turning off: nothing")
+    _ = t.reading(.screenLocked, at: 11)
+    same(t.voiceOver(on: true, ownInputAgo: nil, at: 12), [], "the Mac locked: nothing (the lock screen reads only itself)")
+    var u = make(.away, wait: S)
+    same(u.voiceOver(on: true, ownInputAgo: nil, at: 10), [], "not dark: nothing")
+    _ = u.sessions(away: 1, home: 0, at: 11)
+    _ = u.local(.key, tagged: false, at: 12)
+    _ = u.tick(at: 15, lockHolds: false)
+    check(u.keysPass, "a key's lock that did not show")
+    same(u.voiceOver(on: true, ownInputAgo: nil, at: 16), [], "after it no lock is asked at VoiceOver either (the hint says ⌃⌘Q)")
+}
+
+// Both rules together: #402's lock and an unlock here (known defect 3).
+do {
+    var b = Pair(.away, lock: true, wait: S, spares: true)
+    b.join(away: true, at: 1)
+    b.key(at: 5)
+    b.reading(.screenLocked, at: 6)
+    b.reading(.unlocked, at: 9)
+    same(b.at("told: unlocked here"), [9], "a key locked the dark Mac and it was unlocked at the Mac: the lock is told")
+    same(b.at("dark lift"), [9], "and the dark is lit (taken back)")
+    b.leave(away: true, at: 20)
+    b.run(to: 60)
+    same(b.at("lock: " + PW.notAfterUnlockHere), [20], "the last device leaves: no lock's wait, its line says why")
+    same(b.at("lock lock"), [], "and no lock comes")
+}
+do {
+    var b = Pair(.away, lock: true, wait: S, spares: false)
+    b.join(away: true, at: 1)
+    b.reading(.screenLocked, at: 6)
+    b.reading(.unlocked, at: 9)
+    b.leave(away: true, at: 20)
+    b.run(to: 60)
+    same(b.at("lock lock"), [50], "the switch off: the lock 30 s after the last device leaves, as main's")
+}
+do {
+    var b = Pair(.away, lock: true, wait: S, spares: true)
+    b.join(away: true, at: 1)
+    b.reading(.screenLocked, at: 6)
+    b.reading(.unlocked, at: 9)
+    b.reading(.screenLocked, at: 12)
+    b.reading(.unlocked, at: 14, typed: true)
+    same(b.at("told: unlocked by a device"), [14], "locked again and unlocked from the device")
+    b.leave(away: true, at: 20)
+    b.run(to: 60)
+    same(b.at("lock lock"), [50], "the visit's last unlock was the device's: the lock comes")
+}
+do {
+    var b = Pair(.away, lock: true, wait: S, spares: true)
+    b.join(away: true, at: 1)
+    b.leave(away: true, at: 10)
+    b.reading(.screenLocked, at: 12)
+    b.reading(.unlocked, at: 15)
+    same(b.at("lock: " + PW.unlockedHereInWait), [15], "unlocked at the Mac during the lock's wait: the wait ends with its line")
+    b.run(to: 60)
+    same(b.at("lock lock"), [], "no lock")
+}
+do {
+    var b = Pair(.away, lock: true, wait: S, spares: true)
+    b.reading(.screenLocked, at: 1)
+    b.reading(.unlocked, at: 2)
+    b.join(away: true, at: 5)
+    b.leave(away: true, at: 10)
+    b.run(to: 60)
+    same(b.at("lock lock"), [40], "an unlock at the Mac before the visit's first device: it does not count")
+}
+do {
+    var b = Pair(.off, lock: true, wait: S, spares: true)
+    b.join(away: true, at: 1)
+    b.reading(.screenLocked, at: 6)
+    b.reading(.unlocked, at: 9)
+    b.leave(away: true, at: 20)
+    b.run(to: 60)
+    same(b.at("told: unlocked here"), [], "darkening off: no unlock is told")
+    same(b.at("lock lock"), [50], "and the lock is main's")
+}
+
+// Every word (run 9).
+same(W.dropsToggle, "Stay dark 30 seconds if a connection drops", "the drop's switch")
+same(W.voiceOverToggle, "Starting VoiceOver on this Mac locks it", "VoiceOver's switch")
+same(PW.unlockHereToggle, "Not if you unlocked it here meanwhile", "the lock's new switch")
+same(W.lastDropped(30, keyLights: true),
+     "Privacy: the last device’s connection dropped; this Mac’s screen stays dark for 30 s in case it comes back, or until a key or click on it.",
+     "the drop's line")
+same(W.lastDropped(30, keyLights: false),
+     "Privacy: the last device’s connection dropped; this Mac’s screen stays dark for 30 s in case it comes back, and then while a lock is under way.",
+     "and with a lock to follow")
+same(W.lockedAgain, "Privacy: this Mac locked again right after it was unlocked; its screen is dark again.", "the undo's line")
+same(W.lockingVoiceOver, "Privacy: locking this Mac: VoiceOver started on it, and it would read the covered windows aloud.", "VoiceOver's lock")
+same(W.dryClicks(taken: true), "Privacy (dry run): would take this Mac’s own clicks on the black, so none reaches an app; nothing is drawn.", "the dry clicks")
+same(W.dryClicks(taken: false), "Privacy (dry run): would let clicks through the black again; nothing is drawn.", "and let through")
+check(W.hiddenKeyLine.contains("password field") && !W.hiddenKeyLine.contains("key code"), "the hidden key's line says what, never which key")
+check(W.footnoteOn(onlyAway: true, keysLock: true, wait: S, drops: true).contains(" They come back 5 seconds after the last one leaves (30 seconds if its connection drops), "),
+      "the footnote: 30 seconds after a drop")
+check(!W.footnoteOn(onlyAway: true, keysLock: true, wait: G, drops: true).contains("drops"), "with Settings at 30 seconds, no word of it")
+check(!W.footnoteOn(onlyAway: true, keysLock: true, wait: S, drops: false).contains("drops"), "nor with the switch off")
+same(W.startLine(.away, keysLock: true, wait: S, drops: true, voiceOver: true, dry: false),
+     "Privacy: Darken this Mac’s screen is on: while a device away from home is connected and for 5 s after the last one leaves (30 s after a dropped connection); a key or click on this Mac locks it, and so does starting VoiceOver; the pointer is hidden on the black.",
+     "the start line with run 9's two")
+check(W.startLine(.away, keysLock: false, wait: S, voiceOver: true, dry: false).contains("; keys and clicks on this Mac reach its apps, and starting VoiceOver locks it"),
+      "keys passing, VoiceOver locking")
+check(!W.startLine(.away, keysLock: true, wait: G, drops: true, dry: false).contains("dropped"), "Settings at 30 s: no word of drops")
+check(PW.footnoteOn(30, unlockHere: true).contains(" Not when you unlocked it here at the Mac while one was connected: you’re at it."),
+      "the lock's footnote with its new switch")
+check(!PW.footnoteOn(30).contains("unlocked it here"), "and without")
+
+// The test words (run 9).
+same(D.testWord("secure on"), .secure(true), "secure on")
+same(D.testWord("secure off"), .secure(false), "secure off")
+same(D.testWord("hidden key"), .hiddenKey(tagged: false), "hidden key")
+same(D.testWord("hidden key tagged"), .hiddenKey(tagged: true), "hidden key tagged")
+same(D.testWord("voiceover on"), .voiceOver(true), "voiceover on")
+same(D.testWord("voiceover off"), .voiceOver(false), "voiceover off")
+check(D.testWord("secure maybe") == nil && D.testWord("hidden") == nil && D.testWord("hidden key now") == nil && D.testWord("voiceover") == nil,
+      "nothing else")
+
 // MARK: - Rule 11: a quit
 
 do {
@@ -1150,9 +1543,11 @@ struct Pair {
 
     /// `wait`: Settings' long one for the cases written before run 6, which run 6's own cases set to the short one, with
     /// the pointer hidden (`pointer`).
-    init(_ scope: HostConfig.Darken, lock: Bool, sleeps: Bool = true, onlyAway: Bool = false, wait: Double = G, pointer: Bool = false) {
+    /// `spares` (run 9): Not if you unlocked it here meanwhile, as the glue gives it (while darkening is on).
+    init(_ scope: HostConfig.Darken, lock: Bool, sleeps: Bool = true, onlyAway: Bool = false, wait: Double = G, pointer: Bool = false,
+         spares: Bool = false) {
         d = D.State(scope: scope, keysLock: true, lockAfterSession: lock, wait: wait, hidesPointer: pointer)
-        p = PrivacyPolicy.State(on: lock, sleeps: sleeps, onlyAway: onlyAway)
+        p = PrivacyPolicy.State(on: lock, sleeps: sleeps, onlyAway: onlyAway, sparesUnlockHere: spares && scope != .off)
         _ = d.screens(1, at: 0)
         _ = d.reading(.unlocked, at: 0)
     }
@@ -1165,6 +1560,11 @@ struct Pair {
             case .lock: log.append((t, "dark lock"))
             case .pointer(let hidden): log.append((t, hidden ? "pointer hide" : "pointer show"))
             case .renewPointer(let cause): log.append((t, "pointer renew " + cause.rawValue))
+            case .clicks(let taken): log.append((t, taken ? "clicks taken" : "clicks let"))
+            case .unlockedHere(let here):
+                // Run 9: the glue tells the lock (PrivacyLock.unlocked(here:)).
+                log.append((t, here ? "told: unlocked here" : "told: unlocked by a device"))
+                lock(p.unlocked(here: here, at: t))
             case .line(let l): log.append((t, "dark: " + l))
             case .hint, .look: break
             }
@@ -1205,11 +1605,26 @@ struct Pair {
         dark(d.sessions(away: away, home: home, at: t))
     }
 
-    mutating func leave(away isAway: Bool, at time: Double) {
+    mutating func leave(away isAway: Bool, at time: Double, dropped: Bool = false) {
         run(to: time)
         if isAway { away -= 1 } else { home -= 1 }
-        dark(d.sessions(away: away, home: home, at: t))
+        dark(d.sessions(away: away, home: home, dropped: dropped, at: t))
         lock(p.sessions(away + home, at: t))
+    }
+
+    /// Run 9: a key or click on the Mac (the observer, a person's).
+    mutating func key(at time: Double) {
+        run(to: time)
+        dark(d.local(.key, tagged: false, at: t))
+    }
+
+    /// Run 9: the Mac's console as SessionLock reads it; `typed`: a paired device typed at the locked screen just before.
+    mutating func reading(_ new: PrivacyPolicy.Mac, at time: Double, typed: Bool = false) {
+        run(to: time)
+        if typed { d.deviceInputAtLockedScreen("iPad", at: t) }
+        mac = new
+        dark(d.reading(new, at: t))
+        lock(p.tick(at: t, mac: mac, display: true))
     }
 
     /// The switches as setTarget gives them: PrivacyLock.switched (its display, the lock, only away), then the dark's.
@@ -1397,6 +1812,8 @@ var holdsBegun = 0, onlyAwayHolds = 0, visitsAtHomeLetGo = 0, onlyAwayEndedWaits
 var pointerHides = 0, keyLights = 0
 /// Rule 15, renewed (run 7): the renewals made, those of the look, the lines that it still shows.
 var renewals = 0, lookRenewals = 0, stillShows = 0
+/// Run 9: clicks taken, drops covered, raw takebacks and their undoing, VoiceOver's locks, visits the lock spared.
+var clicksTakenCount = 0, dropsCovered = 0, rawTakebacks = 0, rawUndone = 0, voiceOverLocks = 0, visitsSpared = 0
 /// Every renewal's line, and its cause and read (`I13`: each once per raise).
 let renewalLines = Dictionary(uniqueKeysWithValues: DarkenPolicy.PointerCause.allCases.flatMap { c in
     [true, false].map { (W.pointerRenewed(c, showing: $0), "\(c.rawValue) \($0)") }
@@ -1419,9 +1836,15 @@ for run in 0..<runs {
     var wait = waits[rng.below(3)]
     var waitMax = wait
     var hides = rng.below(4) != 0
-    var d = D.State(scope: scope, keysLock: keysLock, lockAfterSession: lockOn, wait: wait, hidesPointer: hides, lockGrace: lockGrace,
-                    underLockScreen: under)
-    var p = PrivacyPolicy.State(on: lockOn, sleeps: lockSleeps, onlyAway: lockOnlyAway, grace: lockGrace)
+    // Run 9's three: the drop's cover, VoiceOver's lock, and the lock's Not if you unlocked it here meanwhile (which the
+    // glue gives the lock only while darkening is on, as the coordinator's `sparesUnlockHere` does).
+    var covers = rng.below(4) != 0
+    var voLocks = rng.below(4) != 0
+    var spares = rng.below(3) != 0
+    var d = D.State(scope: scope, keysLock: keysLock, lockAfterSession: lockOn, wait: wait, hidesPointer: hides, coversDrops: covers,
+                    voiceOverLocks: voLocks, lockGrace: lockGrace, underLockScreen: under)
+    var p = PrivacyPolicy.State(on: lockOn, sleeps: lockSleeps, onlyAway: lockOnlyAway, grace: lockGrace,
+                                sparesUnlockHere: spares && scope != .off)
     var t = 0.0
     var sessions: [Bool] = []           // each connected session's away flag
     var mac: PrivacyPolicy.Mac = .unlocked
@@ -1442,6 +1865,11 @@ for run in 0..<runs {
     var pendingCall: PrivacyPolicy.Call? = nil
     var callFor = 0                     // 1: the dark's lock, 2: the lock rule's
     var nextTick: Double? = nil
+    var clicksGlue = false              // run 9: what the glue did with the Mac's own clicks
+    var rawUp = false                   // run 9: the witnesses say unlocked before the settle
+    var provisional = false             // and that took the Mac back (undone if they say locked again first)
+    var rawOwn: Bool? = nil             // the unlock decided at the raw moment
+    var unlockedHereModel = false       // the visit's last unlock the darkening told the lock was at the Mac
 
     func counting() -> Int { sessions.filter { D.counts(scope, away: $0) }.count }
 
@@ -1458,6 +1886,7 @@ for run in 0..<runs {
             case .lift:
                 lifts += 1
                 if !windows { violated("I6", "run \(run): lift while down (\(event)) at \(t)") }
+                if clicksGlue { violated("I14", "run \(run): the black lifted still taking clicks (\(event)) at \(t)") }
                 if pointerGlue { violated("I11", "run \(run): the black lifted with the pointer still hidden (\(event)) at \(t)") }
                 windows = false
                 saidRenewals = []
@@ -1468,9 +1897,11 @@ for run in 0..<runs {
                 }
             case .lock:
                 keyLocks += 1
-                if event != "key" && event != "click" { violated("I4", "run \(run): a lock from \(event) at \(t)") }
-                if !keysLock || quit || takenBack || mac != .unlocked || !windows {
-                    violated("I4", "run \(run): a lock with keys \(keysLock), quit \(quit), taken back \(takenBack), \(mac), up \(windows)")
+                if event == "voiceover" { voiceOverLocks += 1 }
+                if event != "key" && event != "click" && event != "voiceover" { violated("I4", "run \(run): a lock from \(event) at \(t)") }
+                // VoiceOver's lock (run 9) follows its own switch, keys locking or passing.
+                if !(event == "voiceover" ? voLocks : keysLock) || quit || takenBack || mac != .unlocked || !windows {
+                    violated("I4", "run \(run): a lock (\(event)) with keys \(keysLock), VoiceOver \(voLocks), quit \(quit), taken back \(takenBack), \(mac), up \(windows)")
                 }
                 if let l = lastAsk, t - l < D.lockConfirm - eps { violated("I4", "run \(run): a lock \(t - l) s after the last") }
                 lastAsk = t
@@ -1486,6 +1917,18 @@ for run in 0..<runs {
                 if hidden == pointerGlue { violated("I11", "run \(run): the pointer told \(hidden) twice (\(event)) at \(t)") }
                 pointerGlue = hidden
                 if hidden { looksInRow = 0 }
+            case .clicks(let taken):
+                // I14 (run 9): the clicks taken only while the black is up and no session at all is connected.
+                if taken {
+                    clicksTakenCount += 1
+                    if !windows || !sessions.isEmpty { violated("I14", "run \(run): clicks taken with the black \(windows), \(sessions.count) sessions (\(event)) at \(t)") }
+                }
+                if taken == clicksGlue { violated("I14", "run \(run): clicks told \(taken) twice (\(event)) at \(t)") }
+                clicksGlue = taken
+            case .unlockedHere(let here):
+                // Run 9: the glue tells the lock (PrivacyLock.unlocked(here:)).
+                if p.sessions > 0 || p.waitingSince != nil { unlockedHereModel = here }
+                applyLock(p.unlocked(here: here, at: t))
             case .renewPointer:
                 renewals += 1
                 // I13: only while the glue has the pointer hidden, and only from a renewal's event.
@@ -1517,6 +1960,10 @@ for run in 0..<runs {
         for a in actions {
             switch a {
             case .lock:
+                // I15 (run 9): the lock never locks a visit whose last told unlock was at the Mac, with its switch on.
+                if p.sparesUnlockHere && unlockedHereModel {
+                    violated("I15", "run \(run): the lock locked although the visit's last unlock was here, at \(t)")
+                }
                 if rng.below(6) == 0 { pendingCall = .unavailable(PW.unavailableLog); callFor = 2 }
                 else { lockShowsAt = rng.below(4) != 0 ? t + rng.unit() * 4 : nil }
             case .line(let l):
@@ -1524,6 +1971,8 @@ for run in 0..<runs {
                 if l == PW.notAway { visitsAtHomeLetGo += 1 }
                 if l == PW.nowOnlyAway { onlyAwayEndedWaits += 1 }
                 if l == PW.locked { displayOnLocks += 1 }
+                if l == PW.notAfterUnlockHere || l == PW.unlockedHereInWait { visitsSpared += 1; unlockedHereModel = false }
+                if l == PW.unlockedHereInWait { lockWaitFor = nil }
             default: break
             }
         }
@@ -1546,25 +1995,33 @@ for run in 0..<runs {
             violated("I11", "run \(run): the pointer hidden \(pointerGlue) with the black \(windows), \(mac), its switch \(hides) after \(event) at \(t)")
         }
         if takenBack != d.takenBack { violated("I5", "run \(run): taken back \(d.takenBack), the model's \(takenBack) after \(event)") }
+        // I14 (run 9): taken exactly while up with no session at all and a click would act (light, or lock with keys locking).
+        let wantClicks = windows && sessions.isEmpty && (d.lightsAtKey || (keysLock && !d.keysPass))
+        if clicksGlue != wantClicks { violated("I14", "run \(run): clicks taken \(clicksGlue), want \(wantClicks) after \(event) at \(t)") }
     }
 
     /// A session registers (the last of `new`, its route with it) or leaves, in the server's order: at a registration
     /// the count first (the lock's `sessions`, then `joined(away:)`: onClientCountChanged comes before
     /// onClientConnected), then the dark's sessions and the wake; at a departure the dark's first (onClientDisconnected
     /// comes before onClientCountChanged), then the lock's count. Each callback is a main-actor Task of its own.
-    func setSessions(_ new: [Bool], _ event: String) {
+    func setSessions(_ new: [Bool], _ event: String, dropped: Bool = false) {
         let before = counting()
         let darkBefore = d.wantsDark
         let joining = new.count > sessions.count ? new.last : nil
+        if sessions.isEmpty, !new.isEmpty, p.waitingSince == nil { unlockedHereModel = false }    // a visit starts
         sessions = new
         if counting() == 0 { if before > 0 { lastCountingAt = t } } else { lastCountingAt = nil }
-        if sessions.isEmpty { takenBack = false }
+        if sessions.isEmpty { takenBack = false; provisional = false }
         var lockStarted = false
         if let away = joining {
             lockStarted = applyLock(p.sessions(sessions.count, at: t))
             p.joined(away: away)
         }
-        let a = d.sessions(away: sessions.filter { $0 }.count, home: sessions.filter { !$0 }.count, at: t)
+        let a = d.sessions(away: sessions.filter { $0 }.count, home: sessions.filter { !$0 }.count, dropped: dropped, at: t)
+        if a.contains(where: { if case .line(let l) = $0 { return l.hasPrefix("Privacy: the last device’s connection dropped") } else { return false } }) {
+            dropsCovered += 1
+            if !(dropped && covers) { violated("I16", "run \(run): a drop's line for a leave or with the cover off at \(t)") }
+        }
         apply(a, from: event)
         // I9 (rule 5): a session that darkens is up when the dark's call returns, before the wake is declared; and only
         // a session that darkens joining raises.
@@ -1627,11 +2084,11 @@ for run in 0..<runs {
             invariants("call")
         }
         guard !quit else { break }
-        switch rng.below(20) {
+        switch rng.below(23) {
         case 0, 1, 2:
             setSessions(sessions + [rng.below(2) == 0], "join")
         case 3, 4:
-            if !sessions.isEmpty { var s = sessions; s.remove(at: rng.below(s.count)); setSessions(s, "leave") }
+            if !sessions.isEmpty { var s = sessions; s.remove(at: rng.below(s.count)); setSessions(s, "leave", dropped: rng.below(3) == 0) }
         case 5:
             // A move: the new connection first, then the old one's departure.
             if !sessions.isEmpty {
@@ -1646,11 +2103,12 @@ for run in 0..<runs {
             if new != mac {
                 let was = mac
                 mac = new
-                if new == .unlocked, was != .unlocked, d.wantsDark {
+                if new == .unlocked, was != .unlocked, rawOwn == nil, d.wantsDark {
                     let devices = was == .screenLocked && (deviceTypedAt.map { t - $0 <= D.remoteUnlockWindow } ?? false)
                     if !devices { takenBack = true; lockWaitFor = nil; holdAllowed = false }
                 }
-                if new == .unlocked { deviceTypedAt = nil }
+                if new == .unlocked { deviceTypedAt = nil; rawOwn = nil; rawUp = false; provisional = false }
+                if new != .unlocked, was == .unlocked { rawUp = false }
                 apply(d.reading(new, at: t), from: "reading")
                 if lockShowsAt != nil, new != .unlocked { lockShowsAt = nil }
                 applyLock(p.tick(at: t, mac: mac, display: screens > 0))
@@ -1685,7 +2143,7 @@ for run in 0..<runs {
             let newSleeps = rng.below(3) != 0, newOnlyAway = rng.below(3) == 0
             let newWait = waits[rng.below(3)], newHides = rng.below(4) != 0
             wait = newWait; waitMax = max(waitMax, newWait); hides = newHides
-            if newScope != scope || newKeys != keysLock { takenBack = false }
+            if newScope != scope || newKeys != keysLock { takenBack = false; provisional = false }
             let wasCounting = counting()
             scope = newScope; keysLock = newKeys
             if newScope != d.scope { lockWaitFor = nil; holdAllowed = false }
@@ -1695,7 +2153,7 @@ for run in 0..<runs {
             lockOn = newLock; lockSleeps = newSleeps; lockOnlyAway = newOnlyAway
             // As setTarget gives them: the lock's (PrivacyLock.switched: its display, the switch, only away), then the dark's.
             p.setSleeps(lockSleeps)
-            let lockActions = p.switched(lockOn, at: t) + p.setOnlyAway(lockOnlyAway, at: t)
+            let lockActions = p.switched(lockOn, at: t) + p.setOnlyAway(lockOnlyAway, at: t) + p.setSparesUnlockHere(spares && newScope != .off, at: t)
             if lockActions.contains(.line(PW.nowOnlyAway)) { lockWaitFor = nil }
             applyLock(lockActions)
             apply(d.switched(scope: newScope, keysLock: newKeys, lockAfterSession: newLock, wait: newWait, hidesPointer: newHides, at: t), from: "switch")
@@ -1730,6 +2188,39 @@ for run in 0..<runs {
             }
             apply(a, from: "renew " + cause.rawValue)
             invariants("renew")
+        case 16:
+            // Run 9: the witnesses say unlocked before the gate's settle (rule 8 at the raw unlock), or locked again.
+            if mac != .unlocked, !rawUp {
+                let own = !(mac == .screenLocked && (deviceTypedAt.map { t - $0 <= D.remoteUnlockWindow } ?? false))
+                let takes = own && d.wantsDark
+                if takes { takenBack = true; lockWaitFor = nil; holdAllowed = false; rawTakebacks += 1 }
+                provisional = takes
+                rawOwn = own
+                rawUp = true
+                apply(d.raw(unlocking: true, at: t), from: "raw")
+                invariants("raw")
+            } else if mac != .unlocked, rawUp, rng.below(2) == 0 {
+                if provisional { takenBack = false; rawUndone += 1 }
+                provisional = false
+                rawOwn = nil
+                rawUp = false
+                apply(d.raw(unlocking: false, at: t), from: "raw")
+                invariants("raw")
+            }
+        case 17:
+            // Run 9: VoiceOver turns on, with or without input of Sill's own just before.
+            let ago: Double? = [nil, 0.5, 5.0][rng.below(3)]
+            let a = d.voiceOver(on: rng.below(4) != 0, ownInputAgo: ago, at: t)
+            apply(a, from: "voiceover")
+            if a.contains(.lock), let ago, ago <= D.ownKeyQuiet { violated("I7", "run \(run): VoiceOver Sill's own input started locked at \(t)") }
+            invariants("voiceover")
+        case 18:
+            // Run 9: the three new switches, as setTarget gives them (the lock's only while darkening is on).
+            covers = rng.below(4) != 0; voLocks = rng.below(4) != 0; spares = rng.below(3) != 0
+            applyLock(p.setSparesUnlockHere(spares && scope != .off, at: t))
+            apply(d.switched(scope: scope, keysLock: keysLock, lockAfterSession: lockOn, coversDrops: covers, voiceOverLocks: voLocks, at: t),
+                  from: "switch")
+            invariants("switch")
         case 13:
             if rng.below(30) == 0 {
                 quit = true
@@ -1744,7 +2235,7 @@ for run in 0..<runs {
         if nextTick == nil, d.pending || p.pending { nextTick = t + D.tick }
     }
 }
-for name in ["I1", "I2", "I3", "I4", "I5", "I6", "I7", "I8", "I9", "I10", "I11", "I12", "I13"] {
+for name in ["I1", "I2", "I3", "I4", "I5", "I6", "I7", "I8", "I9", "I10", "I11", "I12", "I13", "I14", "I15", "I16"] {
     check(violations[name] == nil, "\(runs) random sessions hold \(name)" + (violations[name].map { ": \($0) violations, e.g. \(firstViolation[name]!)" } ?? ""))
 }
 check(raises > 10_000 && lifts > 10_000 && keyLocks > 1_000 && holds > 100 && takenBacks > 500 && deviceUnlocks > 100 && waitsLit > 1_000 && fallbackRuns > 1_000,
@@ -1758,6 +2249,9 @@ check(pointerHides > 2_000 && keyLights > 100,
       "and run 6's: \(pointerHides) pointers hidden, \(keyLights) keys or clicks in a wait with no lock to follow, each lighting the screen")
 check(renewals > 2_000 && lookRenewals > 300 && stillShows > 5,
       "and run 7's: \(renewals) renewals of the pointer's hide, \(lookRenewals) of them at a look, \(stillShows) lines that it still shows")
+check(clicksTakenCount > 1_000 && dropsCovered > 300 && rawTakebacks > 100 && rawUndone > 20 && voiceOverLocks > 100 && visitsSpared > 50,
+      "and run 9's: \(clicksTakenCount) times the black took the clicks, \(dropsCovered) drops covered, \(rawTakebacks) takebacks at the raw "
+      + "unlock (\(rawUndone) undone), \(voiceOverLocks) locks at VoiceOver, \(visitsSpared) visits the lock spared")
 
 print("darken: \(checks) checks, \(failures) failed")
 exit(failures == 0 ? 0 : 1)

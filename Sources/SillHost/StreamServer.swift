@@ -83,6 +83,15 @@ final class StreamServer {
         var link: ClientLink.Route?
         /// The last header received from it (remote clients: silence eviction).
         var lastHeardAt = Date().timeIntervalSince1970
+        /// When its connection last took something the Mac sent, or something was queued with nothing waiting: how long
+        /// its sends have been stuck (run 9 of PR #400, DarkenPolicy.Departure.stuckFor). A send that failed (the end
+        /// itself) is no progress, and is remembered (`sendFailed`), so a link stuck before a reset still reads stuck
+        /// whichever the network queue hands on first.
+        var lastProgressAt = Date().timeIntervalSince1970
+        var sendFailed = false
+        /// The Mac itself closed it (run 9): for silence, a stalled link, or its own user's cut; nil for the device's
+        /// or the network's end.
+        var endedByMac: DarkenPolicy.Departure.ByMac?
         /// No keyframe has reached it since it was admitted or the stream changed: a remote client's
         /// next one goes out whatever its queue holds, and no client's skipped frames count against
         /// its link meanwhile (LinkJudge: that wait is the connect or a restart, not the link).
@@ -187,8 +196,9 @@ final class StreamServer {
     var onKeyframeNeeded: (() -> Void)?
     /// Number of connected clients changed. Called on the network queue. Zero means the host can idle.
     var onClientCountChanged: ((Int) -> Void)?
-    /// One connection ended (before `onClientCountChanged`), for per-client state such as its rate.
-    var onClientDisconnected: ((NWConnection) -> Void)?
+    /// One connection ended (before `onClientCountChanged`), for per-client state such as its rate, with how it ended
+    /// (run 9 of PR #400: who closed it, when it was last heard, how long its sends were stuck: DarkenPolicy.dropped).
+    var onClientDisconnected: ((NWConnection, DarkenPolicy.Departure) -> Void)?
     /// The listener failed. Called on the network queue after "Listener failed: …" is printed.
     /// Unset, the process exits(1) as it always has (the CLI); the menu bar app sets it and keeps
     /// running with the failure in its menu. Set it only before `start()`.
@@ -1120,6 +1130,7 @@ final class StreamServer {
             let list = clients.values.filter { matching($0.route) }
             for client in list {
                 client.revoked = true
+                client.endedByMac = .cutOff
                 onClientRevoked?(client.connection)
                 if let line { print(line(client.route.pairedName ?? client.device ?? "a device", "\(client.connection.endpoint)")) }
                 goodbye(Goodbye(reason: reason), to: client.connection)
@@ -1369,6 +1380,7 @@ final class StreamServer {
             let silent = now - client.lastHeardAt
             if now - client.connectedAt >= Self.remoteSilence, silent > Self.remoteSilence {
                 print("Client silent for \(Int(silent)) s, dropping: \(client.connection.endpoint)")
+                client.endedByMac = .silent
                 client.connection.cancel()   // its state handler forgets it
             } else if client.needsKeyframe, client.keyframeWanted, !client.awaitingFirstKeyframe,
                       client.pendingBytes <= Self.remoteIdleBytes, client.connection.state == .ready {
@@ -1414,7 +1426,9 @@ final class StreamServer {
         heardLock.lock(); heardAt[id] = nil; heardLock.unlock()
         pointerWatch?.clientLeft(id)
         print("Client left: \(client.connection.endpoint)")
-        onClientDisconnected?(client.connection)
+        let now = Date().timeIntervalSince1970
+        onClientDisconnected?(client.connection, DarkenPolicy.Departure(byMac: client.endedByMac, heardAgo: now - client.lastHeardAt,
+                                                                       stuckFor: client.pendingBytes > 0 || client.sendFailed ? now - client.lastProgressAt : 0))
         onClientCountChanged?(clients.count)
         updateTicking()
         updateSweep()
@@ -1525,6 +1539,7 @@ final class StreamServer {
             // client message comes near a megabyte, so a bigger one is a broken or hostile peer.
             if header.payloadLength > StreamMessage.maxClientPayload {
                 print("Closing \(c.endpoint): it announced a \(header.payloadLength)-byte message (the limit is 1 MB).")
+                client.endedByMac = .cutOff
                 c.cancel()
                 return
             }
@@ -1737,10 +1752,12 @@ final class StreamServer {
     private func sendAudio(_ data: Data, to client: Client) {
         client.audioUnsent += 1
         client.lastSentAt = Date().timeIntervalSince1970
+        if client.pendingBytes == 0 { client.lastProgressAt = client.lastSentAt }
         client.pendingBytes += data.count
-        client.connection.send(content: data, completion: .contentProcessed { [weak client] _ in
+        client.connection.send(content: data, completion: .contentProcessed { [weak client] error in
             guard let client else { return }
             client.audioUnsent -= 1
+            if error == nil { client.lastProgressAt = Date().timeIntervalSince1970 } else { client.sendFailed = true }
             client.pendingBytes -= data.count
             client.takenThisSecond += data.count
         })
@@ -1869,11 +1886,13 @@ final class StreamServer {
            now - oldest > (remote ? Self.remoteDeadAfter : Self.deadAfter),
            now - client.connectedAt > (remote ? Self.remoteGrace : Self.graceAfterConnect) {
             print("Client not draining for \(Int(now - oldest)) s, dropping: \(client.connection.endpoint)")
+            client.endedByMac = .stalled
             client.connection.cancel()   // its state handler removes it from `clients`
             return
         }
         client.inflight += 1
         client.lastSentAt = now
+        if client.pendingBytes == 0 { client.lastProgressAt = now }
         client.pendingBytes += data.count
         var keyframeSeq: Int?
         if remote {
@@ -1888,9 +1907,10 @@ final class StreamServer {
             client.inflightFrames += 1
             if client.oldestUnackedFrameAt == nil { client.oldestUnackedFrameAt = now }
         }
-        client.connection.send(content: data, completion: .contentProcessed { [weak client] _ in
+        client.connection.send(content: data, completion: .contentProcessed { [weak client] error in
             guard let client else { return }
             client.inflight -= 1
+            if error == nil { client.lastProgressAt = Date().timeIntervalSince1970 } else { client.sendFailed = true }
             client.pendingBytes -= data.count
             client.takenThisSecond += data.count
             if remote {

@@ -62,6 +62,8 @@ final class HostSettings {
         static let virtualDesktop = "virtualDesktop"
         static let virtualDesktopSize = "virtualDesktopSize", virtualDesktopHz = "virtualDesktopHz"
         static let darkenWait = "darkenWait", darkenHidesPointer = "darkenHidesPointer"
+        static let darkenCoversDrops = "darkenCoversDrops", darkenVoiceOverLocks = "darkenVoiceOverLocks"
+        static let lockNotAfterUnlockHere = "lockNotAfterUnlockHere"
         static let virtualDesktopDevices = "virtualDesktopDevices"
         static let showPairingWindowToScreenSharing = "showPairingWindowToScreenSharing"
     }
@@ -228,6 +230,11 @@ final class HostSettings {
             // 2026-11-24). Seconds, as saved: a value that is neither reads as 5.
             Key.darkenWait: base.darkenWait.rawValue,
             Key.darkenHidesPointer: base.darkenHidesPointer,
+            // Run 9 of PR #400, on like the CLI: 30 s after a dropped connection, VoiceOver starting locks the dark Mac,
+            // and the lock spares a visit unlocked here at the Mac (with darkening on).
+            Key.darkenCoversDrops: base.darkenCoversDrops,
+            Key.darkenVoiceOverLocks: base.darkenVoiceOverLocks,
+            Key.lockNotAfterUnlockHere: base.lockNotAfterUnlockHere,
             // Off: whoever can see this Mac's screen remotely could read a code (PairingWindowSharing).
             Key.showPairingWindowToScreenSharing: false,
         ])
@@ -260,7 +267,10 @@ final class HostSettings {
                             virtualDesktopSize: defaults.string(forKey: Key.virtualDesktopSize) ?? base.virtualDesktopSize,
                             virtualDesktopHz: defaults.integer(forKey: Key.virtualDesktopHz),
                             darkenWait: HostConfig.DarkenWait(rawValue: defaults.integer(forKey: Key.darkenWait)) ?? base.darkenWait,
-                            darkenHidesPointer: defaults.bool(forKey: Key.darkenHidesPointer)).validated()
+                            darkenHidesPointer: defaults.bool(forKey: Key.darkenHidesPointer),
+                            darkenCoversDrops: defaults.bool(forKey: Key.darkenCoversDrops),
+                            darkenVoiceOverLocks: defaults.bool(forKey: Key.darkenVoiceOverLocks),
+                            lockNotAfterUnlockHere: defaults.bool(forKey: Key.lockNotAfterUnlockHere)).validated()
         darkenOnlyAway = defaults.bool(forKey: Key.darkenOnlyAway)
         remoteAddressName = defaults.string(forKey: Key.remoteAddressName) ?? ""
         updateCheck = defaults.bool(forKey: Key.updateCheck)
@@ -307,6 +317,11 @@ final class HostSettings {
         if config.virtualDesktopHz != old.virtualDesktopHz { defaults.set(config.virtualDesktopHz, forKey: Key.virtualDesktopHz) }
         if config.darkenWait != old.darkenWait { defaults.set(config.darkenWait.rawValue, forKey: Key.darkenWait) }
         if config.darkenHidesPointer != old.darkenHidesPointer { defaults.set(config.darkenHidesPointer, forKey: Key.darkenHidesPointer) }
+        if config.darkenCoversDrops != old.darkenCoversDrops { defaults.set(config.darkenCoversDrops, forKey: Key.darkenCoversDrops) }
+        if config.darkenVoiceOverLocks != old.darkenVoiceOverLocks { defaults.set(config.darkenVoiceOverLocks, forKey: Key.darkenVoiceOverLocks) }
+        if config.lockNotAfterUnlockHere != old.lockNotAfterUnlockHere {
+            defaults.set(config.lockNotAfterUnlockHere, forKey: Key.lockNotAfterUnlockHere)
+        }
     }
 
     // MARK: Remote devices seen (display only)

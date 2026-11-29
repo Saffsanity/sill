@@ -27,6 +27,9 @@ struct LiveDevicesPane: View {
                     darkenKeysLock: $settings.config.darkenKeysLock,
                     darkenHidesPointer: $settings.config.darkenHidesPointer,
                     darkenWait: $settings.config.darkenWait,
+                    darkenCoversDrops: $settings.config.darkenCoversDrops,
+                    darkenVoiceOverLocks: $settings.config.darkenVoiceOverLocks,
+                    lockNotAfterUnlockHere: $settings.config.lockNotAfterUnlockHere,
                     requirePairingProblem: model.requirePairingProblem,
                     privacyLock: model.coordinator?.status.snapshot.privacyLock ?? PrivacyLockStatus(),
                     accessibility: model.permissions.accessibility,
@@ -73,6 +76,12 @@ struct DevicesPane: View {
     @Binding var darkenKeysLock: Bool
     @Binding var darkenHidesPointer: Bool
     @Binding var darkenWait: HostConfig.DarkenWait
+    /// Run 9 of PR #400: Stay dark 30 seconds if a connection drops (HostConfig.darkenCoversDrops, shown while the wait is
+    /// 5 seconds), Starting VoiceOver on this Mac locks it (HostConfig.darkenVoiceOverLocks), and under the lock, while
+    /// darkening is on, Not if you unlocked it here meanwhile (HostConfig.lockNotAfterUnlockHere).
+    @Binding var darkenCoversDrops: Bool
+    @Binding var darkenVoiceOverLocks: Bool
+    @Binding var lockNotAfterUnlockHere: Bool
     /// The last Require pairing change the identity store did not keep.
     var requirePairingProblem: AppModel.RequirePairingProblem?
     /// The lock's state as the host runs it: its warning (no display to type the password at, or the last lock
@@ -144,16 +153,21 @@ struct DevicesPane: View {
                     if darkenKeysLock, !accessibility {
                         Warning(DarkenPolicy.Words.accessibilityWarning)
                     }
+                    Toggle(DarkenPolicy.Words.voiceOverToggle, isOn: $darkenVoiceOverLocks)
                     Toggle(DarkenPolicy.Words.pointerToggle, isOn: $darkenHidesPointer)
                     Picker(DarkenPolicy.Words.waitPicker, selection: $darkenWait) {
                         ForEach(HostConfig.DarkenWait.allCases, id: \.self) { wait in
                             Text(DarkenPolicy.Words.waitChoice(wait)).tag(wait)
                         }
                     }
+                    if darkenWait == .short {
+                        Toggle(DarkenPolicy.Words.dropsToggle, isOn: $darkenCoversDrops)
+                    }
                 }
             } footer: {
                 Footnote(darkenScreen ? DarkenPolicy.Words.footnoteOn(onlyAway: darkenOnlyAway, keysLock: darkenKeysLock,
-                                                                      wait: darkenWait.seconds, lock: lockAfterSession)
+                                                                      wait: darkenWait.seconds, lock: lockAfterSession,
+                                                                      drops: darkenCoversDrops)
                                       : DarkenPolicy.Words.footnoteOff)
             }
             // Lock this Mac when the last device leaves (docs/privacy-mode-plan.md, part 1; #283, #275): at once, no
@@ -164,12 +178,17 @@ struct DevicesPane: View {
                 if lockAfterSession {
                     Toggle(PrivacyPolicy.Words.sleepToggle, isOn: $lockSleepsDisplay)
                     Toggle(PrivacyPolicy.Words.awayToggle, isOn: $lockOnlyAfterAway)
+                    // Run 9: only with darkening on, which tells the lock each unlock.
+                    if darkenScreen {
+                        Toggle(PrivacyPolicy.Words.unlockHereToggle, isOn: $lockNotAfterUnlockHere)
+                    }
                     if let warning = privacyLock.warning {
                         Warning(warning)
                     }
                 }
             } footer: {
-                Footnote(lockAfterSession ? PrivacyPolicy.Words.footnoteOn(PrivacyPolicy.grace, sleeps: lockSleepsDisplay, onlyAway: lockOnlyAfterAway)
+                Footnote(lockAfterSession ? PrivacyPolicy.Words.footnoteOn(PrivacyPolicy.grace, sleeps: lockSleepsDisplay, onlyAway: lockOnlyAfterAway,
+                                                                           unlockHere: darkenScreen && lockNotAfterUnlockHere)
                                           : PrivacyPolicy.Words.footnoteOff)
             }
             pairedDevices

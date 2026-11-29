@@ -59,19 +59,21 @@ config.offConsoleView = CommandLine.arguments.contains("--off-console-view")
 // `SillHost --lock-after-session[=away][,nosleep]`, with --synthetic only: Lock this Mac when the last device leaves for
 // this run, as a dry run (docs/privacy-mode-plan.md, part 1): 30 s after the last session ends the host says it would
 // lock this Mac and put its display to sleep, and does neither. `away`: only after a device away from home; `nosleep`:
-// Turn off its display too off. The switches are Sill.app's (Settings › Devices), whose lock is the only one that locks
+// Turn off its display too off; `afterunlock` (run 9 of PR #400): Not if you unlocked it here meanwhile off (it counts only
+// with --darken, which tells the lock each unlock). The switches are Sill.app's (Settings › Devices), whose lock is the only one that locks
 // a Mac (PrivacyPolicy.locksForReal: the CLI's never does); without --synthetic this run ignores the flag with one line,
 // and a value it doesn't know too. Without it the output is what it always was.
 if let lockFlag = CommandLine.arguments.first(where: { $0 == "--lock-after-session" || $0.hasPrefix("--lock-after-session=") }) {
     let values = lockFlag.split(separator: "=", maxSplits: 1).dropFirst().first.map { $0.split(separator: ",").map(String.init) } ?? []
     if !synthetic {
         print("--lock-after-session ignored: it is Sill.app's (Settings › Devices). SillHost takes it only with --synthetic, where it locks nothing and says what it would do.")
-    } else if values.allSatisfy({ $0 == "away" || $0 == "nosleep" }) {
+    } else if values.allSatisfy({ $0 == "away" || $0 == "nosleep" || $0 == "afterunlock" }) {
         config.lockAfterSession = true
         config.lockOnlyAfterAway = values.contains("away")
         config.lockSleepsDisplay = !values.contains("nosleep")
+        config.lockNotAfterUnlockHere = !values.contains("afterunlock")
     } else {
-        print("\(lockFlag) ignored: --lock-after-session takes away and nosleep (--lock-after-session=away,nosleep).")
+        print("\(lockFlag) ignored: --lock-after-session takes away, nosleep and afterunlock (--lock-after-session=away,nosleep,afterunlock).")
     }
 }
 
@@ -120,6 +122,28 @@ if let raw = CommandLine.arguments.first(where: { $0.hasPrefix("--darken-pointer
         config.darkenHidesPointer = raw == "--darken-pointer=hide"
     } else {
         print("\(raw) ignored: --darken-pointer=hide (the pointer hidden on the dark screen) or --darken-pointer=show.")
+    }
+}
+// Run 9 of PR #400, with --synthetic only, as those above: `--darken-drops=cover|wait` (Stay dark 30 seconds if a
+// connection drops: on, `cover`, by default; `wait`: every departure waits --darken-wait's) and
+// `--darken-voiceover=lock|pass` (Starting VoiceOver on this Mac locks it: on, `lock`, by default; a test host hears
+// VoiceOver only from its input file, `voiceover on`).
+if let raw = CommandLine.arguments.first(where: { $0.hasPrefix("--darken-drops") }) {
+    if !synthetic {
+        print("\(raw) ignored: SillHost takes it only with --synthetic, where it darkens nothing and says what it would do.")
+    } else if raw == "--darken-drops=cover" || raw == "--darken-drops=wait" {
+        config.darkenCoversDrops = raw == "--darken-drops=cover"
+    } else {
+        print("\(raw) ignored: --darken-drops=cover (dark 30 s after a dropped connection) or --darken-drops=wait.")
+    }
+}
+if let raw = CommandLine.arguments.first(where: { $0.hasPrefix("--darken-voiceover") }) {
+    if !synthetic {
+        print("\(raw) ignored: SillHost takes it only with --synthetic, where it darkens nothing and says what it would do.")
+    } else if raw == "--darken-voiceover=lock" || raw == "--darken-voiceover=pass" {
+        config.darkenVoiceOverLocks = raw == "--darken-voiceover=lock"
+    } else {
+        print("\(raw) ignored: --darken-voiceover=lock (VoiceOver starting on the dark Mac locks it) or --darken-voiceover=pass.")
     }
 }
 

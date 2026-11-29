@@ -594,6 +594,7 @@ package final class StreamCoordinator {
                          guardHook.line].compactMap { $0 } + vdHook.lines + [vdSteps.line, encoderHook.line].compactMap { $0 }
         status = HostStatus()
         privacy = PrivacyLock(on: config.lockAfterSession, sleeps: config.lockSleepsDisplay, onlyAway: config.lockOnlyAfterAway,
+                              spares: Self.sparesUnlockHere(config),
                               real: PrivacyPolicy.locksForReal(synthetic: synthetic, bundled: !testHooks),
                               testHost: DoorPolicy.isTestHost(advertises: !synthetic, bundled: !testHooks),
                               status: status, gate: SessionLock.shared.gate)
@@ -678,6 +679,11 @@ package final class StreamCoordinator {
         displays.makeGuard = self.displayGuard
         catalog.remembersBuiltIn = displayGuard        // Sill.app's preference alone (#200's defect 10)
         SessionLock.shared.onChange = { [weak self] in Task { @MainActor in await self?.lockChanged() } }
+        // Darken this Mac's screen (rule 8 at the raw unlock, run 9 of PR #400): the witnesses saying unlocked before the
+        // gate's settle, for the darkening alone (the devices' view keeps the settle).
+        SessionLock.shared.onUnlocking = { [weak self] in Task { @MainActor in self?.darken.unlockingChanged() } }
+        // And each settled unlock, at the Mac or from a device, told to the lock (Not if you unlocked it here meanwhile).
+        darken.onUnlockedHere = { [weak self] here in self?.privacy.unlocked(here: here) }
         SessionLock.shared.start(testHost: server.isTestHost)
         // The identity's TXT record (its tag, and `p` on a TLS home door) must be in the first
         // registration: set before `server.start()`.
@@ -786,7 +792,7 @@ package final class StreamCoordinator {
             // re-encoded once the window has been still for 50 ms (HEVCEncoder.requestKeyframe).
             self?.encoderBox.current?.requestKeyframe()
         }
-        server.onClientDisconnected = { [weak self] connection in
+        server.onClientDisconnected = { [weak self] connection, departure in
             Task { @MainActor in
                 guard let self else { return }
                 self.clientFPS[ObjectIdentifier(connection)] = nil
@@ -825,8 +831,9 @@ package final class StreamCoordinator {
                 self.status.update { $0.devices.removeAll { $0.id == id } }
                 // The last device at home left devices away behind: the away quality, at once.
                 let flipped = self.routesChanged(joined: nil, endpoint: nil)
-                // Darken this Mac's screen: the last session that darkens leaving starts its wait.
-                self.darkenSessions()
+                // Darken this Mac's screen: the last session that darkens leaving starts its wait (a dropped connection's
+                // the old cover, run 9).
+                self.darkenSessions(departure: departure)
                 // A 120 Hz device left a 60 Hz one behind: come down to its rate. The restart takes
                 // the flip too (select's commit), so a device that leaves costs one.
                 if self.active != .none, self.catalog.clientCount > 1, self.streamRate(for: self.active) != self.fps {
@@ -1186,7 +1193,8 @@ package final class StreamCoordinator {
             Task { @MainActor in await self.lockChanged() }
         }
         // Lock this Mac when the last device leaves and its two switches, at once too: off ends a wait under way now.
-        privacy.switched(on: new.lockAfterSession, sleeps: new.lockSleepsDisplay, onlyAway: new.lockOnlyAfterAway)
+        privacy.switched(on: new.lockAfterSession, sleeps: new.lockSleepsDisplay, onlyAway: new.lockOnlyAfterAway,
+                         spares: Self.sparesUnlockHere(new))
         // Darken this Mac's screen, at once too: off lifts the black now.
         darken.switched(new)
         guard new != target else { return false }
@@ -1233,10 +1241,16 @@ package final class StreamCoordinator {
     }
 
     /// Darken this Mac's screen (PrivacyScreen): the registered sessions now, away from home and at home, those the
-    /// Mac no longer serves (`revoked`) left out.
-    private func darkenSessions() {
+    /// Mac no longer serves (`revoked`) left out; at a departure, how it ended (StreamServer's, run 9).
+    private func darkenSessions(departure: DarkenPolicy.Departure? = nil) {
         let live = routes.filter { !revoked.contains($0.key) }.values
-        darken.sessions(away: live.filter(\.isAway).count, home: live.filter { !$0.isAway }.count)
+        darken.sessions(away: live.filter(\.isAway).count, home: live.filter { !$0.isAway }.count, departure: departure)
+    }
+
+    /// Not if you unlocked it here meanwhile counts only while Darken this Mac's screen is on: the darkening is what tells
+    /// the lock each unlock (run 9 of PR #400), and with it off the lock is main's.
+    private static func sparesUnlockHere(_ config: HostConfig) -> Bool {
+        config.lockNotAfterUnlockHere && config.darkenScreen != .off
     }
 
     /// The flip waits for `id`'s first viewport, which carries its rate, so the two go in one

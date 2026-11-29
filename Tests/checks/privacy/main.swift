@@ -471,6 +471,122 @@ do {
     check(!j.awaySeen, "sessions at home never count as away")
 }
 
+// MARK: - Not if you unlocked it here meanwhile (run 9 of PR #400, the darkening's known defect 3)
+
+do {
+    var s = P.State(on: true, sparesUnlockHere: true)
+    _ = s.sessions(1, at: 1)
+    same(s.unlocked(here: true, at: 5), [], "unlocked at the Mac during the visit: nothing yet")
+    check(s.unlockedHere, "but remembered")
+    let a = s.sessions(0, at: 10)
+    same(lines(a), [W.notAfterUnlockHere], "the last device leaves: no wait, its line says why")
+    check(!s.pending && !s.unlockedHere, "nothing waits, the visit over")
+    same(s.tick(at: 45, mac: .unlocked, display: true), [], "and no lock comes")
+}
+do {
+    var s = P.State(on: true, sparesUnlockHere: false)
+    _ = s.sessions(1, at: 1)
+    _ = s.unlocked(here: true, at: 5)
+    same(lines(s.sessions(0, at: 10)), [W.lastLeft(G)], "the switch off (or darkening off): the wait as before")
+    check(has(s.tick(at: 40, mac: .unlocked, display: true), .lock), "and the lock")
+}
+do {
+    var s = P.State(on: true, sparesUnlockHere: true)
+    _ = s.sessions(1, at: 1)
+    _ = s.unlocked(here: true, at: 5)
+    _ = s.unlocked(here: false, at: 8)
+    same(lines(s.sessions(0, at: 10)), [W.lastLeft(G)], "the visit's last unlock was a device's: the wait")
+    check(has(s.tick(at: 40, mac: .unlocked, display: true), .lock), "and the lock")
+}
+do {
+    var s = P.State(on: true, sparesUnlockHere: true)
+    _ = s.sessions(1, at: 1)
+    _ = s.sessions(0, at: 10)
+    check(s.pending, "the wait under way")
+    same(s.unlocked(here: false, at: 12), [], "a device's unlock during the wait: the wait goes on")
+    check(s.pending, "still waiting")
+    same(lines(s.unlocked(here: true, at: 15)), [W.unlockedHereInWait], "unlocked at the Mac during the wait: it ends, with its line")
+    check(!s.pending, "nothing waits")
+    same(s.tick(at: 45, mac: .unlocked, display: true), [], "no lock")
+}
+do {
+    var s = P.State(on: true, sparesUnlockHere: false)
+    _ = s.sessions(1, at: 1)
+    _ = s.sessions(0, at: 10)
+    same(s.unlocked(here: true, at: 15), [], "the switch off: an unlock here during the wait ends nothing")
+    check(has(s.tick(at: 40, mac: .unlocked, display: true), .lock), "the lock, as main's")
+}
+do {
+    var s = P.State(on: true, sparesUnlockHere: true)
+    same(s.unlocked(here: true, at: 1), [], "an unlock with no visit: nothing")
+    check(!s.unlockedHere, "and not counted")
+    _ = s.sessions(1, at: 2)
+    same(lines(s.sessions(0, at: 10)), [W.lastLeft(G)], "the visit after it: the wait")
+}
+do {
+    var s = P.State(on: true, sparesUnlockHere: true)
+    _ = s.sessions(1, at: 1)
+    _ = s.unlocked(here: true, at: 2)
+    _ = s.sessions(0, at: 3)
+    _ = s.sessions(1, at: 20)
+    check(!s.unlockedHere, "a new visit after a spared one starts with no unlock here")
+    same(lines(s.sessions(0, at: 30)), [W.lastLeft(G)], "so its departure waits")
+}
+do {
+    var s = P.State(on: true, sparesUnlockHere: false)
+    _ = s.sessions(1, at: 1)
+    _ = s.unlocked(here: true, at: 5)
+    _ = s.sessions(0, at: 10)
+    same(lines(s.setSparesUnlockHere(true, at: 12)), [W.unlockedHereInWait], "the switch turned on during the wait of a visit unlocked here: it ends")
+    check(!s.pending, "nothing waits")
+    var t = P.State(on: true, sparesUnlockHere: true)
+    _ = t.sessions(1, at: 1)
+    _ = t.sessions(0, at: 10)
+    same(t.setSparesUnlockHere(false, at: 12), [], "turned off: nothing")
+    same(t.setSparesUnlockHere(false, at: 13), [], "and again: nothing")
+    check(t.pending, "the wait goes on")
+}
+do {
+    var s = P.State(on: true, onlyAway: true, sparesUnlockHere: true)
+    _ = s.sessions(1, at: 1)
+    s.joined(away: true)
+    _ = s.unlocked(here: true, at: 2)
+    same(lines(s.sessions(0, at: 3)), [W.notAfterUnlockHere], "a visit away spared")
+    _ = s.sessions(1, at: 5)
+    s.joined(away: false)
+    same(lines(s.sessions(0, at: 8)), [W.notAway], "the next visit, at home only under only away: no wait (the spared visit's away session forgotten)")
+}
+do {
+    var s = P.State(on: true, sparesUnlockHere: true)
+    _ = s.sessions(1, at: 1)
+    _ = s.quit()
+    same(s.unlocked(here: true, at: 2), [], "quitting: nothing")
+}
+do {
+    var s = P.State(on: true, sparesUnlockHere: false)
+    _ = s.sessions(1, at: 1)
+    _ = s.unlocked(here: true, at: 2)
+    _ = s.sessions(0, at: 3)
+    _ = s.tick(at: 33, mac: .unlocked, display: true)
+    _ = s.setSparesUnlockHere(true, at: 40)
+    _ = s.sessions(1, at: 41)
+    check(!s.unlockedHere, "an unlock here in an earlier visit (the switch off then): a new visit starts with none")
+    same(lines(s.sessions(0, at: 50)), [W.lastLeft(G)], "so this visit waits, the switch on since")
+}
+do {
+    var s = P.State(on: true, onlyAway: true, sparesUnlockHere: true)
+    _ = s.sessions(1, at: 1)
+    s.joined(away: true)
+    same(lines(s.sessions(0, at: 3)), [W.lastLeft(G)], "only away: a visit away leaves, the wait")
+    same(lines(s.unlocked(here: true, at: 5)), [W.unlockedHereInWait], "unlocked here in it: it ends")
+    _ = s.sessions(1, at: 8)
+    s.joined(away: false)
+    same(lines(s.sessions(0, at: 9)), [W.notAway], "the next visit, at home only: no wait (the ended wait's visit and its away session over)")
+}
+same(W.notAfterUnlockHere, "Privacy: the last device left; this Mac was unlocked here at the Mac meanwhile, so it won’t be locked.", "the departure's line")
+same(W.unlockedHereInWait, "Privacy: this Mac was unlocked here at the Mac after the last device left; it won’t be locked.", "the wait's line")
+same(W.unlockHereToggle, "Not if you unlocked it here meanwhile", "its switch")
+
 // MARK: - Settings' warning
 
 same(P.warning(on: false, noDisplay: true, failure: "x"), nil, "the switch off: no warning")

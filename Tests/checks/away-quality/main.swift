@@ -98,7 +98,8 @@ do {
                           lockAfterSession: false, lockSleepsDisplay: true, lockOnlyAfterAway: false,
                           darkenScreen: .off, darkenKeysLock: true, headlessDisplay: true,
                           virtualDesktop: false, virtualDesktopSize: "device", virtualDesktopHz: 0,
-                          darkenWait: .short, darkenHidesPointer: true)
+                          darkenWait: .short, darkenHidesPointer: true,
+                          darkenCoversDrops: true, darkenVoiceOverLocks: true, lockNotAfterUnlockHere: true)
     check(!made.shareClipboard, "a HostConfig made with it off has it off (as Sill.app's settings make one)")
     let all = HostSettingsChange(token: 1, maxFPS: 60, bitrate: 25_000_000, captureScale: 1, prioritizeSpeed: true, virtualDisplay: true,
                                  directWireless: true)
@@ -122,7 +123,8 @@ do {
                           lockAfterSession: false, lockSleepsDisplay: true, lockOnlyAfterAway: false,
                           darkenScreen: .off, darkenKeysLock: true, headlessDisplay: true,
                           virtualDesktop: false, virtualDesktopSize: "device", virtualDesktopHz: 0,
-                          darkenWait: .short, darkenHidesPointer: true)
+                          darkenWait: .short, darkenHidesPointer: true,
+                          darkenCoversDrops: true, darkenVoiceOverLocks: true, lockNotAfterUnlockHere: true)
     check(made.offConsoleView, "a HostConfig made with it on has it on (as Sill.app's settings make one)")
     let all = HostSettingsChange(token: 1, maxFPS: 60, bitrate: 25_000_000, captureScale: 1, prioritizeSpeed: true, virtualDisplay: true,
                                  directWireless: true)
@@ -146,7 +148,8 @@ do {
                           requirePairing: true, shareClipboard: true, sendAudio: false, offConsoleView: false, lockAfterSession: true,
                           lockSleepsDisplay: true, lockOnlyAfterAway: false, darkenScreen: .off, darkenKeysLock: true,
                           headlessDisplay: true, virtualDesktop: false, virtualDesktopSize: "device", virtualDesktopHz: 0,
-                          darkenWait: .short, darkenHidesPointer: true)
+                          darkenWait: .short, darkenHidesPointer: true,
+                          darkenCoversDrops: true, darkenVoiceOverLocks: true, lockNotAfterUnlockHere: true)
     check(made.lockAfterSession && !made.offConsoleView, "a HostConfig made with it on has it on, and the off-console view as given")
     let all = HostSettingsChange(token: 1, maxFPS: 60, bitrate: 25_000_000, captureScale: 1, prioritizeSpeed: true, virtualDisplay: true,
                                  directWireless: true, sendAudio: true)
@@ -187,7 +190,8 @@ do {
                           requirePairing: true, shareClipboard: true, sendAudio: false, offConsoleView: false, lockAfterSession: true,
                           lockSleepsDisplay: false, lockOnlyAfterAway: true, darkenScreen: .off, darkenKeysLock: true,
                           headlessDisplay: true, virtualDesktop: false, virtualDesktopSize: "device", virtualDesktopHz: 0,
-                          darkenWait: .short, darkenHidesPointer: true)
+                          darkenWait: .short, darkenHidesPointer: true,
+                          darkenCoversDrops: true, darkenVoiceOverLocks: true, lockNotAfterUnlockHere: true)
     check(!made.lockSleepsDisplay && made.lockOnlyAfterAway && made.lockAfterSession, "a HostConfig made with them has them as given")
     let change = HostSettingsChange(token: 1, maxFPS: 60, bitrate: 25_000_000, captureScale: 1, prioritizeSpeed: true, virtualDisplay: true,
                                     directWireless: true, sendAudio: true)
@@ -229,7 +233,8 @@ do {
                           requirePairing: true, shareClipboard: true, sendAudio: false, offConsoleView: false, lockAfterSession: false,
                           lockSleepsDisplay: true, lockOnlyAfterAway: false, darkenScreen: .any, darkenKeysLock: false,
                           headlessDisplay: true, virtualDesktop: false, virtualDesktopSize: "device", virtualDesktopHz: 0,
-                          darkenWait: .short, darkenHidesPointer: true)
+                          darkenWait: .short, darkenHidesPointer: true,
+                          darkenCoversDrops: true, darkenVoiceOverLocks: true, lockNotAfterUnlockHere: true)
     check(made.darkenScreen == .any && !made.darkenKeysLock && !made.lockAfterSession, "a HostConfig made with them has them, and the lock as given")
     let all = HostSettingsChange(token: 1, maxFPS: 60, bitrate: 25_000_000, captureScale: 1, prioritizeSpeed: true, virtualDisplay: true,
                                  directWireless: true, sendAudio: true)
@@ -269,8 +274,10 @@ do {
                           requirePairing: true, shareClipboard: true, sendAudio: false, offConsoleView: false, lockAfterSession: false,
                           lockSleepsDisplay: true, lockOnlyAfterAway: false, darkenScreen: .away, darkenKeysLock: true,
                           headlessDisplay: true, virtualDesktop: false, virtualDesktopSize: "device", virtualDesktopHz: 0,
-                          darkenWait: .long, darkenHidesPointer: false)
+                          darkenWait: .long, darkenHidesPointer: false,
+                          darkenCoversDrops: false, darkenVoiceOverLocks: false, lockNotAfterUnlockHere: false)
     check(made.darkenWait == .long && !made.darkenHidesPointer && made.darkenKeysLock, "a HostConfig made with them has them as given")
+    check(!made.darkenCoversDrops && !made.darkenVoiceOverLocks && !made.lockNotAfterUnlockHere, "and run 9's three as given")
     let all = HostSettingsChange(token: 1, maxFPS: 60, bitrate: 25_000_000, captureScale: 1, prioritizeSpeed: true, virtualDisplay: true,
                                  directWireless: true, sendAudio: true)
     check(long.applying(all).darkenWait == .long && long.applyingAway(all).darkenWait == .long
@@ -286,6 +293,48 @@ do {
     var back = both
     back.darkenWait = .short
     back.darkenHidesPointer = true
+    check(back == standard, "they move no other knob")
+}
+
+// Run 9 of PR #400 (the darkening's known defects 1, 12 and 3): Stay dark 30 seconds if a connection drops, Starting
+// VoiceOver on this Mac locks it, and under the lock Not if you unlocked it here meanwhile, the Mac's alone like the
+// darkening's others: on in `standard` and `app`, each named in the log's line both ways, kept by `validated`, never moved
+// by a device's change at home or away, and moving no other knob.
+do {
+    check(standard.darkenCoversDrops && HostConfig.app.darkenCoversDrops, "standard and app: dark 30 s after a dropped connection")
+    check(standard.darkenVoiceOverLocks && HostConfig.app.darkenVoiceOverLocks, "standard and app: VoiceOver starting on the dark Mac locks it")
+    check(standard.lockNotAfterUnlockHere && HostConfig.app.lockNotAfterUnlockHere, "standard and app: the lock spares a visit unlocked here")
+    var drops = standard
+    drops.darkenCoversDrops = false
+    eq(standard.changes(to: drops), "dark 30 s after a dropped connection on → off", "changes: the drop's switch")
+    eq(drops.changes(to: standard), "dark 30 s after a dropped connection off → on", "changes: and back")
+    var voice = standard
+    voice.darkenVoiceOverLocks = false
+    eq(standard.changes(to: voice), "VoiceOver on the dark Mac locks it → passes", "changes: VoiceOver's switch")
+    eq(voice.changes(to: standard), "VoiceOver on the dark Mac passes → locks it", "changes: and back")
+    var here = standard
+    here.lockNotAfterUnlockHere = false
+    eq(standard.changes(to: here), "no lock after an unlock here on → off", "changes: the lock's new switch")
+    eq(here.changes(to: standard), "no lock after an unlock here off → on", "changes: and back")
+    check(!drops.validated().darkenCoversDrops && !voice.validated().darkenVoiceOverLocks && !here.validated().lockNotAfterUnlockHere
+          && standard.validated().darkenCoversDrops, "validated keeps all three either way")
+    let all = HostSettingsChange(token: 1, maxFPS: 60, bitrate: 25_000_000, captureScale: 1, prioritizeSpeed: true, virtualDisplay: true,
+                                 directWireless: true, sendAudio: true)
+    check(!drops.applying(all).darkenCoversDrops && !drops.applyingAway(all).darkenCoversDrops
+          && !voice.applying(all).darkenVoiceOverLocks && !voice.applyingAway(all).darkenVoiceOverLocks
+          && !here.applying(all).lockNotAfterUnlockHere && !here.applyingAway(all).lockNotAfterUnlockHere
+          && standard.applying(all).darkenCoversDrops && standard.applyingAway(all).lockNotAfterUnlockHere,
+          "a device's change never moves them, at home or away")
+    var three = drops
+    three.darkenVoiceOverLocks = false
+    three.lockNotAfterUnlockHere = false
+    eq(standard.changes(to: three),
+       "dark 30 s after a dropped connection on → off, VoiceOver on the dark Mac locks it → passes, no lock after an unlock here on → off",
+       "changes: all three in one line")
+    var back = three
+    back.darkenCoversDrops = true
+    back.darkenVoiceOverLocks = true
+    back.lockNotAfterUnlockHere = true
     check(back == standard, "they move no other knob")
 }
 
@@ -306,7 +355,8 @@ do {
                           lockAfterSession: false, lockSleepsDisplay: true, lockOnlyAfterAway: false,
                           darkenScreen: .off, darkenKeysLock: true, headlessDisplay: false,
                           virtualDesktop: false, virtualDesktopSize: "device", virtualDesktopHz: 0,
-                          darkenWait: .short, darkenHidesPointer: true)
+                          darkenWait: .short, darkenHidesPointer: true,
+                          darkenCoversDrops: true, darkenVoiceOverLocks: true, lockNotAfterUnlockHere: true)
     check(!made.headlessDisplay, "a HostConfig made with it off has it off (as Sill.app's settings make one)")
     let all = HostSettingsChange(token: 1, maxFPS: 60, bitrate: 25_000_000, captureScale: 1, prioritizeSpeed: true, virtualDisplay: true,
                                  directWireless: true, sendAudio: true)
@@ -332,7 +382,8 @@ do {
                           lockAfterSession: false, lockSleepsDisplay: true, lockOnlyAfterAway: false,
                           darkenScreen: .off, darkenKeysLock: true, headlessDisplay: true,
                           virtualDesktop: true, virtualDesktopSize: "1920x1080@2", virtualDesktopHz: 60,
-                          darkenWait: .short, darkenHidesPointer: true)
+                          darkenWait: .short, darkenHidesPointer: true,
+                          darkenCoversDrops: true, darkenVoiceOverLocks: true, lockNotAfterUnlockHere: true)
     check(made.virtualDesktop, "a HostConfig made with it on has it on (as Sill.app's settings make one)")
     // Its size and rate, the person's choice on the Mac (Noah, 2026-11-18: "allow the user to select resolution"): the
     // device's by default in both, kept by validated when offered, anything else the device's; named in the log's line.

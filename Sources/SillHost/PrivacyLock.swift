@@ -30,14 +30,15 @@ final class PrivacyLock {
     private var ticking: Task<Void, Never>?
     private let origin = ContinuousClock.now
 
-    /// The three switches (HostConfig.lockAfterSession, lockSleepsDisplay, lockOnlyAfterAway). `real`: Sill.app
-    /// itself (PrivacyPolicy.locksForReal), whose locker locks; anything else gets the dry run. `testHost`: whether
-    /// the TEST ONLY hooks count.
-    init(on: Bool, sleeps: Bool, onlyAway: Bool, real: Bool, testHost: Bool, status: HostStatus, gate: LockGate,
+    /// The three switches (HostConfig.lockAfterSession, lockSleepsDisplay, lockOnlyAfterAway), and since run 9 of PR #400
+    /// Not if you unlocked it here meanwhile (`spares`: HostConfig.lockNotAfterUnlockHere while darkening is on, the
+    /// coordinator's `sparesUnlockHere`). `real`: Sill.app itself (PrivacyPolicy.locksForReal), whose locker locks;
+    /// anything else gets the dry run. `testHost`: whether the TEST ONLY hooks count.
+    init(on: Bool, sleeps: Bool, onlyAway: Bool, spares: Bool = false, real: Bool, testHost: Bool, status: HostStatus, gate: LockGate,
          environment: [String: String] = ProcessInfo.processInfo.environment) {
         let hooks = PrivacyPolicy.testHooks(testHost: testHost, environment: environment)
         let grace = hooks.grace ?? PrivacyPolicy.grace
-        state = PrivacyPolicy.State(on: on, sleeps: sleeps, onlyAway: onlyAway, grace: grace)
+        state = PrivacyPolicy.State(on: on, sleeps: sleeps, onlyAway: onlyAway, grace: grace, sparesUnlockHere: spares)
         locker = ScreenLocker(mode: real ? .real : .dry(noSymbol: hooks.noSymbol))
         self.status = status
         self.gate = gate
@@ -60,16 +61,24 @@ final class PrivacyLock {
     }
 
     /// The switches as the coordinator's target has them now (at once): Lock this Mac when the last device leaves,
-    /// Turn off its display too, Only after a device away from home.
-    func switched(on: Bool, sleeps: Bool, onlyAway: Bool) {
+    /// Turn off its display too, Only after a device away from home, and Not if you unlocked it here meanwhile (`spares`,
+    /// with darkening on: run 9).
+    func switched(on: Bool, sleeps: Bool, onlyAway: Bool, spares: Bool = false) {
         state.setSleeps(sleeps)
         let wasOn = state.on
         // The switch first: turned off with the other change, the wait ends as the switch's.
         var actions = state.switched(on, at: now())
         actions += state.setOnlyAway(onlyAway, at: now())
+        actions += state.setSparesUnlockHere(spares, at: now())
         guard !actions.isEmpty || on != wasOn else { return }
         run(actions)
         if on != wasOn { publish(display: on ? hasDisplay() : nil) }
+    }
+
+    /// A settled unlock, as the darkening tells it (run 9; DarkenPolicy's `unlockedHere`): at the Mac itself, or from a
+    /// paired device.
+    func unlocked(here: Bool) {
+        run(state.unlocked(here: here, at: now()))
     }
 
     /// SessionLock's reading changed: a lock under confirmation is decided at once.

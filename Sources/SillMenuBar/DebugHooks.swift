@@ -19,7 +19,9 @@ import StreamProtocol
 ///                                              shareClipboard, offConsoleView, lockAfterSession,
 ///                                              lockSleepsDisplay, lockOnlyAfterAway,
 ///                                              darkenScreen=off|away|any, darkenKeysLock,
-///                                              darkenHidesPointer, darkenWait=5|30 (the bare
+///                                              darkenHidesPointer, darkenWait=5|30,
+///                                              darkenCoversDrops, darkenVoiceOverLocks,
+///                                              lockNotAfterUnlockHere (the bare
 ///                                              binary only ever says what it would darken),
 ///                                              headlessDisplay, virtualDesktop,
 ///                                              virtualDesktopSize=device|main|WxH@S, virtualDesktopHz=0|30|60|120,
@@ -388,6 +390,9 @@ enum DebugHooks {
         case "virtualDesktopSize": config.virtualDesktopSize = value
         case "virtualDesktopHz": if let v = Int(value) { config.virtualDesktopHz = v }
         case "darkenHidesPointer": config.darkenHidesPointer = flag
+        case "darkenCoversDrops": config.darkenCoversDrops = flag
+        case "darkenVoiceOverLocks": config.darkenVoiceOverLocks = flag
+        case "lockNotAfterUnlockHere": config.lockNotAfterUnlockHere = flag
         case "darkenWait":
             if let wait = Int(value).flatMap(HostConfig.DarkenWait.init(rawValue:)) { config.darkenWait = wait } else { print("SillSetAfter: darkenWait=5 or 30") }
         case "remoteAddressName": addressName = value
@@ -431,6 +436,9 @@ enum DebugHooks {
                                    darkenKeysLock: .constant(sample.darkenKeysLock),
                                    darkenHidesPointer: .constant(sample.darkenHidesPointer),
                                    darkenWait: .constant(sample.darkenWait),
+                                   darkenCoversDrops: .constant(sample.darkenCoversDrops),
+                                   darkenVoiceOverLocks: .constant(sample.darkenVoiceOverLocks),
+                                   lockNotAfterUnlockHere: .constant(sample.lockNotAfterUnlockHere),
                                    requirePairingProblem: nil, privacyLock: sample.privacyLock,
                                    accessibility: sample.accessibility,
                                    actions: DevicesPane.Actions(), now: previewNow)
@@ -1160,13 +1168,18 @@ extension DebugHooks {
         var darkenHidesPointer = true
         var darkenWait = HostConfig.DarkenWait.short
         var accessibility = true
+        var darkenCoversDrops = true
+        var darkenVoiceOverLocks = true
+        var lockNotAfterUnlockHere = true
     }
 
-    /// pane-devices-{darken,darkenany,darkenpass,darkennoaccessibility,darkenlong,darkenlock}: Darken this Mac's screen
-    /// on (docs/privacy-mode-plan.md, part 2) as it is (only while a device is away from home, a key or click locking the
-    /// Mac, the pointer hidden, dark 5 seconds after the last device leaves); whenever a device is connected; keys and
-    /// clicks passing; without Accessibility (its warning); dark 30 seconds after, the pointer shown; and with Lock this
-    /// Mac when the last device leaves on below it (the footnote's lock).
+    /// pane-devices-{darken,darkenany,darkenpass,darkennoaccessibility,darkenlong,darkenlock,darkendrops}: Darken this
+    /// Mac's screen on (docs/privacy-mode-plan.md, part 2) as it is (only while a device is away from home, a key or click
+    /// locking the Mac, VoiceOver locking it too, the pointer hidden, dark 5 seconds after the last device leaves and 30
+    /// after a dropped connection); whenever a device is connected; keys and clicks passing; without Accessibility (its
+    /// warning); dark 30 seconds after, the pointer shown; with Lock this Mac when the last device leaves on below it
+    /// (the footnote's lock, and Not if you unlocked it here meanwhile under it); and (run 9) the drop's switch, the
+    /// VoiceOver switch and the lock's off.
     static func darkenSamples() -> [DevicesPaneSample] {
         let status = RemoteStatus(homeDoor: .pairingRequired)
         var lockOn = PrivacyLockStatus()
@@ -1178,6 +1191,8 @@ extension DebugHooks {
             DevicesPaneSample(name: "darkennoaccessibility", status: status, darkenScreen: true, accessibility: false),
             DevicesPaneSample(name: "darkenlong", status: status, darkenScreen: true, darkenHidesPointer: false, darkenWait: .long),
             DevicesPaneSample(name: "darkenlock", status: status, lockAfterSession: true, privacyLock: lockOn, darkenScreen: true),
+            DevicesPaneSample(name: "darkendrops", status: status, lockAfterSession: true, privacyLock: lockOn, darkenScreen: true,
+                              darkenCoversDrops: false, darkenVoiceOverLocks: false, lockNotAfterUnlockHere: false),
         ]
     }
 

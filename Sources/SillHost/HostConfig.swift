@@ -117,6 +117,21 @@ package struct HostConfig: Equatable, Sendable {
     /// the pointer too; Noah, 2026-11-24: "The cursor is still shown when darkened"). On in both. The Mac's alone,
     /// applied at once, like `darkenScreen`.
     package var darkenHidesPointer: Bool
+    /// After a dropped connection (the Mac stopped hearing the device, or its link stalled: DarkenPolicy.dropped), this
+    /// Mac's screen stays dark 30 s, the old cover, whatever `darkenWait` says; a device that leaves on purpose still
+    /// gets `darkenWait` (DarkenPolicy rule 6, run 9; Settings › Devices' Stay dark 30 seconds if a connection drops; PR
+    /// #400's known defect 1). On in both. The Mac's alone, applied at once, like `darkenScreen`.
+    package var darkenCoversDrops: Bool
+    /// While this Mac's screen is dark, VoiceOver starting on it locks it, keys locking or passing, since it would read
+    /// the covered windows aloud (DarkenPolicy rule 7, run 9; Settings › Devices' Starting VoiceOver on this Mac locks
+    /// it; known defect 12). On in both. The Mac's alone, applied at once, like `darkenScreen`.
+    package var darkenVoiceOverLocks: Bool
+    /// Under Lock this Mac when the last device leaves, while Darken this Mac's screen is on: a visit whose last unlock was
+    /// at this Mac itself (DarkenPolicy rule 8's witness) is not locked at its end, and such an unlock during the lock's
+    /// wait ends it (PrivacyPolicy, run 9 of PR #400; Settings › Devices' Not if you unlocked it here meanwhile; known
+    /// defect 3). On in both; with darkening off it does nothing, so the lock alone is main's. The Mac's alone, applied
+    /// at once, like `lockAfterSession`.
+    package var lockNotAfterUnlockHere: Bool
     /// A Mac with no screen (PR #200, issues #61 and #298): when no real screen works (a MacBook with its lid closed and
     /// nothing attached, a Mac mini with no monitor), Sill makes a display of its own for a device's Desktop, the size of
     /// that device, so its login screen streams and takes the password (HeadlessDesktopPolicy, the coordinator's
@@ -171,7 +186,8 @@ package struct HostConfig: Equatable, Sendable {
                  lockAfterSession: Bool, lockSleepsDisplay: Bool, lockOnlyAfterAway: Bool,
                  darkenScreen: Darken, darkenKeysLock: Bool, headlessDisplay: Bool,
                  virtualDesktop: Bool, virtualDesktopSize: String, virtualDesktopHz: Int,
-                 darkenWait: DarkenWait, darkenHidesPointer: Bool) {
+                 darkenWait: DarkenWait, darkenHidesPointer: Bool,
+                 darkenCoversDrops: Bool, darkenVoiceOverLocks: Bool, lockNotAfterUnlockHere: Bool) {
         self.maxFPS = maxFPS
         self.captureScale = captureScale
         self.bitrate = bitrate
@@ -198,6 +214,9 @@ package struct HostConfig: Equatable, Sendable {
         self.virtualDesktopHz = virtualDesktopHz
         self.darkenWait = darkenWait
         self.darkenHidesPointer = darkenHidesPointer
+        self.darkenCoversDrops = darkenCoversDrops
+        self.darkenVoiceOverLocks = darkenVoiceOverLocks
+        self.lockNotAfterUnlockHere = lockNotAfterUnlockHere
     }
 
     /// The spike's knobs, formerly the `let`s at the top of the CLI's main.swift: the CLI's values, and
@@ -213,7 +232,8 @@ package struct HostConfig: Equatable, Sendable {
     /// (`app`). Lock this Mac when the last device leaves off in both: a Mac locks by itself only once its user says so;
     /// under it, Turn off its display too on and Only after a device away from home off (the plan's recommendations).
     /// Darken this Mac's screen off in both, its keys locking once it is on: a screen goes dark only by its user's choice;
-    /// once on, dark 5 s after the last device leaves and the pointer hidden on the black (Noah, 2026-11-24).
+    /// once on, dark 5 s after the last device leaves and the pointer hidden on the black (Noah, 2026-11-24); 30 s after a
+    /// dropped connection, VoiceOver starting locks the Mac, and the lock spares a visit unlocked at the Mac (run 9).
     /// A Mac with no screen's display on in both (Noah on #61); without the AppKit loop none is made. The
     /// Virtual Desktop off in both (Noah, 2026-11-11).
     package static let standard = HostConfig(maxFPS: 120, captureScale: 2, bitrate: 15_000_000,
@@ -226,7 +246,8 @@ package struct HostConfig: Equatable, Sendable {
                                              darkenScreen: .off, darkenKeysLock: true,
                                              headlessDisplay: true, virtualDesktop: false,
                                              virtualDesktopSize: VirtualDesktopSize.deviceChoice, virtualDesktopHz: 0,
-                                             darkenWait: .short, darkenHidesPointer: true)
+                                             darkenWait: .short, darkenHidesPointer: true,
+                                             darkenCoversDrops: true, darkenVoiceOverLocks: true, lockNotAfterUnlockHere: true)
 
     /// Sill.app's defaults: `standard` with the virtual display on (Noah, 2026-10-27: "have Virtual
     /// Desktop on by default. Of course, if a user changes a setting remember their choice for future
@@ -331,6 +352,15 @@ package struct HostConfig: Equatable, Sendable {
         }
         if darkenHidesPointer != new.darkenHidesPointer {
             parts.append("the pointer on the dark screen \(darkenHidesPointer ? "hidden" : "shown") → \(new.darkenHidesPointer ? "hidden" : "shown")")
+        }
+        if darkenCoversDrops != new.darkenCoversDrops {
+            parts.append("dark 30 s after a dropped connection \(onOff(darkenCoversDrops)) → \(onOff(new.darkenCoversDrops))")
+        }
+        if darkenVoiceOverLocks != new.darkenVoiceOverLocks {
+            parts.append("VoiceOver on the dark Mac \(darkenVoiceOverLocks ? "locks it" : "passes") → \(new.darkenVoiceOverLocks ? "locks it" : "passes")")
+        }
+        if lockNotAfterUnlockHere != new.lockNotAfterUnlockHere {
+            parts.append("no lock after an unlock here \(onOff(lockNotAfterUnlockHere)) → \(onOff(new.lockNotAfterUnlockHere))")
         }
         if headlessDisplay != new.headlessDisplay { parts.append("headless display \(onOff(headlessDisplay)) → \(onOff(new.headlessDisplay))") }
         if virtualDesktop != new.virtualDesktop { parts.append("virtual desktop \(onOff(virtualDesktop)) → \(onOff(new.virtualDesktop))") }

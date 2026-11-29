@@ -32,6 +32,13 @@ import StreamProtocol
 ///   sleep (#275) unless a session came back meanwhile; the call unavailable (no `SACLockScreenImmediate`) or the
 ///   reading still unlocked: the failure's line, and the displays sleep instead (whatever that switch says), which
 ///   locks a Mac that asks for its password at once after display sleep.
+/// - **Not after an unlock here** (`sparesUnlockHere`, HostConfig.lockNotAfterUnlockHere while Darken this Mac's screen
+///   is on; run 9 of PR #400, its known defect 3: a Mac unlocked at the desk during a session still locked 30 s after the
+///   last device left). The darkening tells every settled unlock (`unlocked(here:)`: at the Mac itself, or by a paired
+///   device's password, DarkenPolicy rule 8's witness). A visit whose last unlock was at the Mac starts no wait at its
+///   last departure, and such an unlock during the wait ends it, each with its line: the person who unlocked is at the
+///   Mac. An unlock before the visit's first session does not count. Off, or with darkening off (no unlock is told), the
+///   lock is main's.
 /// - **Quitting** (`quit`): nothing locks from then on (a quit is this Mac's own user, a logout or an update's
 ///   restart); a wait under way says so. A crash or a force quit leaves no wait behind: a new launch starts with none,
 ///   and locks only after a departure it saw itself (the person who opens Sill again is usually at the Mac).
@@ -157,12 +164,19 @@ package enum PrivacyPolicy {
         private(set) var last: Outcome?
         /// Why the last lock Sill asked for did not happen, in Settings' words; nil once one did, and before any.
         private(set) var failure: String?
+        /// Not if you unlocked it here meanwhile (HostConfig.lockNotAfterUnlockHere, while darkening is on): read at the
+        /// last departure and at an unlock during the wait (run 9).
+        private(set) var sparesUnlockHere: Bool
+        /// This visit's last settled unlock was at the Mac itself (the darkening's `unlocked(here:)`): cleared as a visit
+        /// starts and ends, and by an unlock from a device.
+        private(set) var unlockedHere = false
 
-        init(on: Bool, sleeps: Bool = true, onlyAway: Bool = false, grace: Double = PrivacyPolicy.grace) {
+        init(on: Bool, sleeps: Bool = true, onlyAway: Bool = false, grace: Double = PrivacyPolicy.grace, sparesUnlockHere: Bool = false) {
             self.on = on
             self.sleeps = sleeps
             self.onlyAway = onlyAway
             self.grace = grace
+            self.sparesUnlockHere = sparesUnlockHere
         }
 
         /// A wait or a lock's confirmation runs: the glue ticks (`PrivacyPolicy.tick`), and Sill.app holds App Nap
@@ -176,6 +190,8 @@ package enum PrivacyPolicy {
             let was = sessions
             sessions = max(0, count)
             guard !quitting else { return [] }
+            // A visit starts (no session before, no wait under way): an unlock here before it does not count (run 9).
+            if was == 0, sessions > 0, waitingSince == nil { unlockedHere = false }
             if sessions > 0 {
                 guard waitingSince != nil else { return [] }
                 waitingSince = nil
@@ -187,8 +203,39 @@ package enum PrivacyPolicy {
                 awaySeen = false
                 return on ? [.line(Words.notAway)] : []
             }
+            // Run 9: the visit's last unlock was at the Mac itself, so whoever unlocked it is there: no wait, the visit over.
+            guard !(sparesUnlockHere && unlockedHere) else {
+                awaySeen = false
+                unlockedHere = false
+                return [.line(Words.notAfterUnlockHere)]
+            }
             waitingSince = now
             return [.line(Words.lastLeft(grace))]
+        }
+
+        /// A settled unlock, as the darkening tells it (run 9; DarkenPolicy rule 8's witness): `here` at the Mac itself,
+        /// false from a paired device's password. Counted only during a visit or its wait. Here, with the switch on and the
+        /// wait under way, the wait ends with its line: whoever unlocked it is at the Mac.
+        mutating func unlocked(here: Bool, at now: Double) -> [Action] {
+            guard !quitting, sessions > 0 || waitingSince != nil else { return [] }
+            unlockedHere = here
+            guard here, sparesUnlockHere, waitingSince != nil else { return [] }
+            waitingSince = nil
+            awaySeen = false
+            unlockedHere = false
+            return [.line(Words.unlockedHereInWait)]
+        }
+
+        /// Not if you unlocked it here meanwhile changed (with darkening on; the glue passes it off while darkening is off).
+        /// On, with the wait under way for a visit whose last unlock was here: the wait ends, with its line.
+        mutating func setSparesUnlockHere(_ spares: Bool, at now: Double) -> [Action] {
+            guard spares != sparesUnlockHere else { return [] }
+            sparesUnlockHere = spares
+            guard spares, unlockedHere, waitingSince != nil, !quitting else { return [] }
+            waitingSince = nil
+            awaySeen = false
+            unlockedHere = false
+            return [.line(Words.unlockedHereInWait)]
         }
 
         /// A session registered (the glue calls it after the count that took it): whether it is away from home
@@ -350,11 +397,15 @@ package enum PrivacyPolicy {
         /// The two switches under it, shown while it is on.
         package static let sleepToggle = "Turn off its display too"
         package static let awayToggle = "Only after a device away from home"
+        /// Run 9 of PR #400: shown while Darken this Mac's screen is on too.
+        package static let unlockHereToggle = "Not if you unlocked it here meanwhile"
         package static let footnoteOff = "For a Mac you use from afar: once you’re done, it locks itself, so whoever walks up to it finds its lock screen."
-        package static func footnoteOn(_ grace: Double, sleeps: Bool = true, onlyAway: Bool = false) -> String {
+        /// `unlockHere`: Not if you unlocked it here meanwhile is on, with darkening on (run 9).
+        package static func footnoteOn(_ grace: Double, sleeps: Bool = true, onlyAway: Bool = false, unlockHere: Bool = false) -> String {
             "This Mac locks \(seconds(grace)) after the last iPhone or iPad leaves (a connection that drops and comes back within that time doesn’t lock it)"
                 + (sleeps ? ", and its display goes to sleep." : ".")
                 + (onlyAway ? " Only when one of them connected from away from home, through a VPN or over the internet: devices used only at home leave it as it is." : "")
+                + (unlockHere ? " Not when you unlocked it here at the Mac while one was connected: you’re at it." : "")
                 + " A paired device can unlock it again with your password."
         }
         package static let noDisplayWarning = "This Mac has no display to show its lock screen on, so Sill won’t lock it: you couldn’t type its password from a device."
@@ -374,6 +425,9 @@ package enum PrivacyPolicy {
             "Privacy: the last device left; this Mac locks in \(number(grace)) s unless one connects again."
         }
         package static let notAway = "Privacy: the last device left; none connected from away from home, so this Mac won’t be locked."
+        /// Run 9: the visit's last unlock was at the Mac itself.
+        package static let notAfterUnlockHere = "Privacy: the last device left; this Mac was unlocked here at the Mac meanwhile, so it won’t be locked."
+        package static let unlockedHereInWait = "Privacy: this Mac was unlocked here at the Mac after the last device left; it won’t be locked."
         package static let nowOnlyAway = "Privacy: Lock this Mac when the last device leaves is now only after a device away from home, and none was; this Mac won’t be locked."
         package static func cameBack(_ grace: Double) -> String {
             "Privacy: a device connected again within \(number(grace)) s; this Mac won’t be locked."
