@@ -144,6 +144,12 @@ MUTANTS = [
      "directWireless: directWireless, sendAudio: sendAudio, virtualDesktop: virtualDesktop,\n",
      "directWireless: directWireless, sendAudio: sendAudio, virtualDesktop: false,\n"),
     ("AQ-V10 a taken Virtual Desktop dropped", H + "DeviceSettings.swift", "                ok.virtualDesktop = v\n", ""),
+    ("AQ45 an update from 0.5.x leaves Send Audio on (#419)", H + "HostConfig.swift", "        return false\n    }\n\n    /// Whether a release tag", "        return nil\n    }\n\n    /// Whether a release tag"),
+    ("AQ46 0.6.x saved off too", H + "HostConfig.swift", "return (major, minor) < (0, 6)", "return (major, minor) < (0, 7)"),
+    ("AQ47 every launch saves it off", H + "HostConfig.swift", "guard saved == nil, !settled, let tag", "guard saved == nil, let tag"),
+    ("AQ48 a saved choice overwritten", H + "HostConfig.swift", "guard saved == nil, !settled, let tag", "guard !settled, let tag"),
+    ("AQ49 0.5.x read as 0.6", H + "HostConfig.swift", "return (major, minor) < (0, 6)", "return (major, minor) < (0, 5)"),
+    ("AQ50 a v-less tag misread", H + "HostConfig.swift", '(tag.hasPrefix("v") ? String(tag.dropFirst()) : tag)', 'String(tag.dropFirst())'),
     # Open Apps on the Virtual Desktop (2026-11-29; VirtualDesktopApps): on by default, a paired device's to set, home or away.
     ("AQ-VA1 standard's apps off", H + "HostConfig.swift", "                                             virtualDesktopApps: true)\n",
      "                                             virtualDesktopApps: false)\n"),
