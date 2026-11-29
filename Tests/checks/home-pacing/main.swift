@@ -914,5 +914,307 @@ do {
     check(ok, "5,000 frames handed and taken in order: the count and the oldest wait follow a plain list")
 }
 
+// MARK: A connection in virtual time (the draft #432's model, carried over for the home rule)
+
+/// One device's connection: Sill's own queue (messages handed over and not taken), the kernel's send buffer of `kernel`
+/// bytes and a link of `rate` bytes a second behind it. A message is taken (`.contentProcessed`) once its last byte is
+/// in the kernel's buffer; a frame is shown once its last byte has crossed the link. Sill's counts are kept as
+/// StreamServer keeps them for a home client (`inflight`, `inflightFrames`, `pendingBytes`, the drain clock,
+/// HomePacing's keyframes in flight and floor, Backlog.FrameTimes).
+final class SimDevice {
+    struct Message { let bytes: Int; var left: Int; let frame: Bool; let keyframe: Bool; let stamp: Double }
+    let kernel: Int
+    var rate: Double
+    var changes: [(t: Double, mbps: Double)]
+    var sill: [Message] = [], sillHead = 0
+    var chunks: [(left: Int, stamp: Double?)] = [], chunkHead = 0
+    var kernelBytes = 0, credit = 0.0
+    var pending = 0, inflight = 0, frames = 0
+    var needs = true, first = true
+    var pacing = HomePacing()
+    var times = Backlog.FrameTimes()
+    var oldestUnacked: Double?
+    var connectedAt = 0.0
+    var evicted: (t: Double, why: Backlog.Eviction)?
+    var shown: [(t: Double, age: Double)] = []
+    var maxPending = 0, sent = 0, dropped = 0, waited = 0
+    var decisions: [HomePacing.Decision] = []
+
+    init(mbps: Double, kernel: Int = 1 << 20, changes: [(t: Double, mbps: Double)] = []) {
+        rate = mbps * 1e6 / 8; self.kernel = kernel; self.changes = changes
+    }
+    func hand(_ bytes: Int, at t: Double, frame: Bool = false, keyframe: Bool = false) {
+        pending += bytes; inflight += 1
+        if frame {
+            frames += 1
+            if oldestUnacked == nil { oldestUnacked = t }
+            times.handed(at: t, keyframe: keyframe)
+            if keyframe { pacing.keyframeSent(bytes: bytes) }
+        }
+        sill.append(Message(bytes: bytes, left: bytes, frame: frame, keyframe: keyframe, stamp: t))
+    }
+    private func taken(_ m: Message, at t: Double) {
+        inflight -= 1; pending -= m.bytes
+        pacing.bytesTaken(pendingBytes: pending)
+        if m.keyframe { pacing.keyframeTaken(bytes: m.bytes, pendingBytes: pending) }
+        if m.frame {
+            times.taken(at: t)
+            frames -= 1
+            if frames <= 0 { frames = 0; oldestUnacked = (pending > 0 && needs) ? t : nil } else { oldestUnacked = t }
+        } else if oldestUnacked != nil {
+            oldestUnacked = (frames <= 0 && pending <= 0) ? nil : t
+        }
+    }
+    func step(_ t: Double, _ dt: Double) {
+        while let c = changes.first, t >= c.t { rate = c.mbps * 1e6 / 8; changes.removeFirst() }
+        credit += rate * dt
+        while credit >= 1, chunkHead < chunks.count {
+            let n = min(Int(credit), chunks[chunkHead].left)
+            chunks[chunkHead].left -= n; kernelBytes -= n; credit -= Double(n)
+            if chunks[chunkHead].left == 0 {
+                if let stamp = chunks[chunkHead].stamp { shown.append((t, t - stamp)) }
+                chunkHead += 1
+            }
+        }
+        if chunkHead == chunks.count { credit = min(credit, rate * dt) }   // an idle link banks nothing
+        var room = kernel - kernelBytes
+        while room > 0, sillHead < sill.count {
+            let n = min(room, sill[sillHead].left)
+            sill[sillHead].left -= n; kernelBytes += n; room -= n
+            let m = sill[sillHead]
+            chunks.append((n, m.left == 0 && m.frame ? m.stamp : nil))
+            if m.left == 0 { taken(m, at: t); sillHead += 1 }
+        }
+        if sillHead > 4096, sillHead * 2 > sill.count { sill.removeFirst(sillHead); sillHead = 0 }
+        if chunkHead > 4096, chunkHead * 2 > chunks.count { chunks.removeFirst(chunkHead); chunkHead = 0 }
+        maxPending = max(maxPending, pending)
+    }
+    func ages(_ a: Double, _ b: Double) -> [Double] { shown.filter { $0.t >= a && $0.t < b }.map { $0.age } }
+    func fps(_ a: Double, _ b: Double) -> Double { Double(ages(a, b).count) / (b - a) }
+    func medianAge(_ a: Double, _ b: Double) -> Double {
+        let x = ages(a, b).sorted(); return x.isEmpty ? .nan : x[x.count / 2]
+    }
+    func worstAge(_ a: Double, _ b: Double) -> Double { ages(a, b).max() ?? .nan }
+}
+
+/// The host: one encoder for every device (a keyframe the frame after a request, or after `gop` seconds), the catalog
+/// at connect (`icons` icons and 11 thumbnails) and a thumbnail pass every 6 s, a pong every 0.25 s, the sweep once a
+/// second. `oldRule`: main's home rule at 22ab5a3e (a delta dropped while more than two messages wait asks for a
+/// keyframe at once, and the keyframe is always sent, after parameter sets broadcast to every device); otherwise
+/// HomePacing, Requests and Backlog as StreamServer calls them.
+final class SimHost {
+    let devices: [SimDevice], fps: Double, kf: Int, delta: Int, gop: Double, icons: Int, oldRule: Bool
+    var requests = HomePacing.Requests()
+    var askPending = true, lastKey = -100.0
+    var keyframeTimes: [Double] = [], asks: [Double] = [], encoded: [Double] = []
+    var stills: [(t: Double, d: Double)] = []
+    init(_ devices: [SimDevice], fps: Double = 60, kf: Int, delta: Int, gop: Double = 4, icons: Int = 119, oldRule: Bool = false) {
+        self.devices = devices; self.fps = fps; self.kf = kf; self.delta = delta; self.gop = gop; self.icons = icons
+        self.oldRule = oldRule
+    }
+    var live: [SimDevice] { devices.filter { $0.evicted == nil } }
+    func evicts(_ d: SimDevice, _ t: Double) -> Bool {
+        if d.evicted != nil { return true }
+        if oldRule { return false }
+        guard let why = Backlog.eviction(away: false, connectedFor: t - d.connectedAt, noFrameTakenFor: d.oldestUnacked.map { t - $0 },
+                                         bytes: d.pending, oldestFrameWait: d.times.oldestWait(now: t)) else { return false }
+        d.evicted = (t, why)
+        return true
+    }
+    func frame(_ t: Double) {
+        let key = askPending || t - lastKey >= gop
+        askPending = false
+        encoded.append(t)
+        if key { lastKey = t; keyframeTimes.append(t); requests.recordKeyframe(now: t) }
+        var otherInFlight = false, calm = 0
+        for d in live {
+            if d.pacing.keyframesInFlight > 0 { otherInFlight = true }
+            if d.pacing.calm(now: t) { calm += 1 }
+        }
+        var ask = false
+        for d in live {
+            if evicts(d, t) { continue }
+            if oldRule {
+                if key { d.hand(100, at: t) }   // main broadcast the parameter sets to every device
+                if d.needs {
+                    guard key else { d.waited += 1; continue }
+                    d.needs = false; d.first = false
+                } else if d.inflight > 2 && !key {
+                    d.dropped += 1; d.needs = true; ask = true; continue
+                }
+                d.hand(key ? kf : delta, at: t, frame: true, keyframe: key); d.sent += 1
+                continue
+            }
+            let mayAsk = requests.due(now: t, otherHomeKeyframeInFlight: otherInFlight,
+                                      besideCalm: calm - (d.pacing.calm(now: t) ? 1 : 0) > 0, oneOff: d.pacing.oneOff)
+            let decision = d.pacing.decide(isKeyframe: key, hasParameterSets: true, needsKeyframe: &d.needs,
+                                           awaitingFirstKeyframe: &d.first, inflight: d.inflight, inflightFrames: d.frames,
+                                           pendingBytes: d.pending, mayAskKeyframe: mayAsk, now: t, lateWait: d.times.lateWait(now: t))
+            d.decisions.append(decision)
+            switch decision {
+            case .send(let ps):
+                if ps { d.hand(100, at: t) }
+                d.hand(key ? kf : delta, at: t, frame: true, keyframe: key); d.sent += 1
+            case .drop:
+                d.dropped += 1
+                if d.pending > 0, d.oldestUnacked == nil { d.oldestUnacked = t }
+            case .waitKey(let counted, let asked):
+                d.waited += 1
+                if counted, d.pending > 0, d.oldestUnacked == nil { d.oldestUnacked = t }
+                if asked { ask = true }
+            }
+        }
+        if ask { if !oldRule { requests.recordRequest(now: t) }; asks.append(t); askPending = true }
+    }
+    func sweep(_ t: Double) {
+        guard !oldRule else { return }
+        var waiting: [SimDevice] = [], otherInFlight = false, calm = 0
+        for d in live {
+            if evicts(d, t) { continue }
+            if d.needs, !d.first, d.pending > 0, d.oldestUnacked == nil { d.oldestUnacked = t }
+            if d.pacing.calm(now: t) { calm += 1 }
+            if d.pacing.keyframesInFlight > 0 { otherInFlight = true }
+            else if d.pacing.canAskOnSweep(needsKeyframe: d.needs, awaitingFirstKeyframe: d.first, inflightFrames: d.frames,
+                                           pendingBytes: d.pending) { waiting.append(d) }
+        }
+        if waiting.contains(where: { requests.due(now: t, otherHomeKeyframeInFlight: otherInFlight,
+                                                  besideCalm: calm - ($0.pacing.calm(now: t) ? 1 : 0) > 0, oneOff: $0.pacing.oneOff) }) {
+            requests.recordRequest(now: t); asks.append(t); askPending = true
+            for d in waiting { d.pacing.requested() }
+        }
+    }
+    @discardableResult
+    func run(_ seconds: Double) -> SimHost {
+        for d in devices {
+            for _ in 0..<icons { d.hand(6_000, at: 0) }
+            for _ in 0..<11 { d.hand(8_000, at: 0) }
+        }
+        var lastFrame = -1
+        for i in 0..<Int(seconds * 1000) {
+            let t = Double(i) / 1000
+            for d in live { d.step(t, 0.001) }
+            let f = Int(Double(i) * fps / 1000)
+            if f > lastFrame {
+                lastFrame = f
+                if let spell = stills.first(where: { t >= $0.t && t < $0.t + $0.d }) {
+                    if askPending, t - spell.t >= 0.05 { frame(t) }   // a still window's last frame again, as a keyframe
+                } else {
+                    frame(t)
+                }
+            }
+            if i % 250 == 0 { for d in live { d.hand(22, at: t) } }   // a pong
+            if i % 6000 == 0, i > 0 { for d in live { for _ in 0..<11 { d.hand(8_000, at: t) } } }   // a thumbnail pass
+            if i % 1000 == 0, i > 0 { sweep(t) }
+        }
+        return self
+    }
+    func keyframesPerSecond(_ a: Double, _ b: Double) -> Double { Double(keyframeTimes.filter { $0 >= a && $0 < b }.count) / (b - a) }
+    func asksPerSecond(_ a: Double, _ b: Double) -> Double { Double(asks.filter { $0 >= a && $0 < b }.count) / (b - a) }
+}
+
+func mb(_ n: Int) -> String { String(format: "%.2f MB", Double(n) / 1e6) }
+func sec(_ x: Double) -> String { String(format: "%.2f s", x) }
+
+do {
+    // Issue #359's stream (a 1710x1106 Desktop at 15 Mbit/s: 250 KB keyframes, 31 KB deltas) through 6 Mbit/s.
+    let old = SimHost([SimDevice(mbps: 6)], kf: 250_000, delta: 31_000, oldRule: true).run(40)
+    let new = SimHost([SimDevice(mbps: 6)], kf: 250_000, delta: 31_000).run(60)
+    let o = old.devices[0], n = new.devices[0]
+    print("   model, 6 Mbit/s, main's rule: \(mb(o.pending)) queued at 40 s, frame age \(sec(o.worstAge(30, 40))), "
+          + "\(String(format: "%.1f", old.keyframesPerSecond(10, 40))) keyframes a second")
+    print("   model, 6 Mbit/s, this rule: at most \(mb(n.maxPending)) queued, frame age \(sec(n.medianAge(10, 60)))/\(sec(n.worstAge(10, 60))), "
+          + "\(String(format: "%.1f", n.fps(10, 60))) fps, \(String(format: "%.2f", new.keyframesPerSecond(10, 60))) keyframes a second")
+    check(o.pending > 50_000_000 && o.worstAge(30, 40) > 10 && old.keyframesPerSecond(10, 40) > 20,
+          "model, main's home rule on 6 Mbit/s: the backlog grows without bound, keyframes every other frame (issue #359)")
+    check(n.maxPending < 1_000_000 && n.worstAge(10, 60) < 2.5 && abs(n.medianAge(40, 60) - n.medianAge(10, 30)) < 0.5,
+          "model, this rule on 6 Mbit/s: Sill's queue under 1 MB, the frame age bounded and settled")
+    check(new.keyframesPerSecond(10, 60) <= 0.6 && n.fps(10, 60) > 15 && n.evicted == nil,
+          "model, this rule on 6 Mbit/s: a keyframe every 2 s or so, over 15 frames a second, nobody dropped")
+}
+do {
+    // Five connections from one device (issue #359's), each on its own 4–9 Mbit/s.
+    let rates = [4.0, 5.0, 6.0, 7.0, 9.0]
+    let m = SimHost(rates.map { SimDevice(mbps: $0) }, kf: 250_000, delta: 31_000).run(60)
+    print("   model, five connections on 4–9 Mbit/s: at most \(mb(m.devices.map(\.maxPending).max()!)) on one, frame age at most "
+          + "\(sec(m.devices.map { $0.worstAge(10, 60) }.max()!)), \(String(format: "%.2f", m.keyframesPerSecond(10, 60))) keyframes a second")
+    check(m.devices.allSatisfy { $0.maxPending < 1_000_000 && $0.worstAge(10, 60) < 3.5 && $0.evicted == nil && $0.fps(10, 60) > 8 },
+          "model, five connections: each under 1 MB queued and 3.5 s behind, each with frames, none dropped")
+    check(m.keyframesPerSecond(10, 60) <= 0.75, "model, five connections: their requests share one clock, the stream stays deltas")
+}
+do {
+    // Links that carry the stream: a cable at Pro · Retina, Extreme at 120 fps behind a 4 MB buffer, Balanced on 50 Mbit/s Wi-Fi.
+    for (label, mbps, kernel, fps, kf, delta) in [("Pro Retina on a 400 Mbit/s cable", 400.0, 1 << 20, 60.0, 1_500_000, 83_000),
+                                                 ("Extreme at 120 fps on a 600 Mbit/s cable", 600.0, 4 << 20, 120.0, 2_000_000, 312_500),
+                                                 ("Balanced on 50 Mbit/s Wi-Fi", 50.0, 1 << 20, 60.0, 250_000, 31_000)] {
+        let m = SimHost([SimDevice(mbps: mbps, kernel: kernel)], fps: fps, kf: kf, delta: delta).run(40)
+        let d = m.devices[0]
+        let notSent = d.decisions.dropFirst(Int(fps) * 10).filter { if case .send = $0 { return false }; return true }.count
+        check(notSent == 0 && m.asksPerSecond(10, 40) == 0 && d.evicted == nil && d.fps(10, 40) >= fps - 1,
+              "model, \(label): after the connect every frame sent, nothing asked for, \(String(format: "%.1f", d.fps(10, 40))) fps")
+    }
+}
+do {
+    // Issue #442: a phone's hotspot at 20 Mbit/s, 2.5 MB keyframes, Low's 8 KB deltas, after a 190-icon catalog.
+    let m = SimHost([SimDevice(mbps: 20)], kf: 2_500_000, delta: 8_000, icons: 190).run(40)
+    let d = m.devices[0]
+    print("   model, a hotspot at 20 Mbit/s with 2.5 MB keyframes: \(String(format: "%.1f", d.fps(10, 40))) fps, worst frame age "
+          + "\(sec(d.worstAge(10, 40))), \(d.dropped) dropped")
+    check(d.fps(10, 40) >= 59 && m.asksPerSecond(10, 40) < 0.1,
+          "model, the hotspot's Retina keyframes: smooth (the time cap waits while a keyframe is taken)")
+}
+do {
+    // One 1.5 s stall on a 50 Mbit/s Wi-Fi at Balanced.
+    let m = SimHost([SimDevice(mbps: 50, changes: [(30, 0), (31.5, 50)])], kf: 250_000, delta: 31_000).run(60)
+    let d = m.devices[0]
+    print("   model, one 1.5 s stall on 50 Mbit/s: frame age from 35 s \(sec(d.worstAge(35, 60))), "
+          + "\(String(format: "%.0f", m.keyframesPerSecond(35, 60) * 60)) keyframes a minute")
+    check(d.worstAge(35, 60) < 0.1 && d.fps(35, 60) > 59 && m.keyframesPerSecond(35, 60) <= 0.3 && d.evicted == nil,
+          "model, one 1.5 s stall: current again within 3.5 s, at 60 fps, the encoder's own keyframes after")
+}
+do {
+    // A slow device beside a fast one: the fast one gets no more keyframes than the encoder's own interval.
+    let m = SimHost([SimDevice(mbps: 6), SimDevice(mbps: 300)], kf: 250_000, delta: 31_000).run(60)
+    let slow = m.devices[0], fast = m.devices[1]
+    print("   model, a 6 Mbit/s device beside a 300 Mbit/s one: \(String(format: "%.2f", m.keyframesPerSecond(10, 60))) keyframes a "
+          + "second; the fast one \(String(format: "%.1f", fast.fps(10, 60))) fps, the slow one \(String(format: "%.1f", slow.fps(10, 60))) fps, "
+          + "\(sec(slow.medianAge(10, 60))) behind")
+    check(m.keyframesPerSecond(10, 60) <= 0.3 && fast.dropped == 0 && fast.fps(10, 60) > 59,
+          "model, beside a device that keeps up: about the encoder's own 0.25 keyframes a second, nothing lost on the fast one")
+    check(slow.maxPending < 1_000_000 && slow.worstAge(10, 60) < 3 && slow.evicted == nil && slow.fps(10, 60) > 3,
+          "model, beside a device that keeps up: the slow one bounded, still shown")
+}
+do {
+    // A still window right after losses: the sweep asks, the last picture arrives.
+    let m = SimHost([SimDevice(mbps: 6)], kf: 250_000, delta: 31_000)
+    m.stills = [(20, 8), (35, 8)]
+    m.run(50)
+    let d = m.devices[0]
+    // Every still spell: within 5 s of its start the device shows the last frame before it, or a later one (that frame
+    // encoded again as a keyframe), as the pacing harness's stillend gate asks.
+    let caught = m.stills.allSatisfy { spell in
+        guard let last = m.encoded.last(where: { $0 < spell.t }) else { return true }
+        return d.shown.contains { $0.t <= spell.t + 5 && $0.t - $0.age >= last - 1e-9 }
+    }
+    check(caught, "model, the window still after losses: the last picture shown within 5 s of each still spell's start")
+}
+do {
+    // A link that dies at 20 s: dropped once, by the drain backstop; nothing queued for it after.
+    let m = SimHost([SimDevice(mbps: 6, changes: [(20, 0)])], kf: 250_000, delta: 31_000).run(40)
+    let d = m.devices[0]
+    if case .notDraining? = d.evicted?.why, let t = d.evicted?.t {
+        check(t > 20 && t < 27, "model, a dead link at 20 s: dropped as not draining at \(sec(t))")
+        check(d.sill.count == d.sill.filter { $0.stamp <= t }.count, "model, a dead link: nothing handed to it after it was dropped")
+    } else {
+        check(false, "model, a dead link at 20 s: not dropped as not draining (\(String(describing: d.evicted)))")
+    }
+    // A link far too slow (0.15 Mbit/s: a 250 KB keyframe takes 13 s) but live: main kept it for ever; the ceiling drops it.
+    let slow = SimHost([SimDevice(mbps: 0.15)], kf: 250_000, delta: 31_000).run(40)
+    if case .tooFarBehind(_, let wait)? = slow.devices[0].evicted?.why, let t = slow.devices[0].evicted?.t {
+        check(t > 8 && t < 25 && wait > 10, "model, a 0.15 Mbit/s link: dropped as too far behind at \(sec(t)), its oldest frame \(sec(wait))")
+    } else {
+        check(false, "model, a 0.15 Mbit/s link: not dropped as too far behind (\(String(describing: slow.devices[0].evicted)))")
+    }
+}
+
 print("\nhome-pacing: \(passed) passed, \(failures) failed")
 exit(failures == 0 ? 0 : 1)
