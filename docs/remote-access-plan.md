@@ -1391,7 +1391,10 @@ An `NSWindowController` hosting a SwiftUI `PairDeviceView`.
   loopback in Release). At most `typedCap` (8) typed addresses per Mac, so a list that can only grow
   never slows the dial. A typed address is spoken of as a remembered one is (§7.5): it is the
   person's word, not the Mac's, so another key or a name that no longer resolves there counts for
-  nothing, and no other saved Mac's key is taken there.
+  nothing, and no other saved Mac's key is taken there. The card lists the typed addresses under
+  the field ("Addresses you typed", each with a remove button, `SavedMacs.removingTyped`), so a
+  typo costs a tap rather than a Forget; a list left empty goes, and the record reads exactly as one
+  that never had a typed address (Noah, 2026-11-29).
 - **An unpaired device** decodes kind 18 without verifying it, for display only (the Away from home
   group). Nothing is saved.
 - **Never saved:** link-local, zone-scoped and (in Release) loopback addresses. DEBUG builds keep
@@ -1484,12 +1487,15 @@ and types, `isExpensive`). Then, at every browser change and at every due time:
   The port is `address.port ?? remotePort`. That is the first group: the Mac's own list. The
   addresses typed on this device (`typedAddresses`, Add an Address…; `Candidate.typed`) are a second
   group after it (2026-11-27), and the remembered VPN addresses (§7.2) a third, each in the same
-  order among themselves (the address that last worked first among them), never before the Mac's
-  own list, an address in more than one dialed once in the first (2026-11-11). What that order
-  costs: a typed or remembered address starts a stagger (1 s) after each address of the Mac's list
-  that neither answers nor fails at once (Noah's case: the Wi‑Fi address, then the Tailscale name
-  1 s later); when the Mac's list answers, none starts; when nothing answers (the Mac asleep), each
-  adds about a second before the dial gives up, never past `wholeDial`.
+  order among themselves, never before the Mac's own list, an address in more than one dialed once
+  in the first (2026-11-11). **The address that last worked goes first, whatever group it is
+  from** (Noah, 2026-11-29: someone who reaches their Mac through a port forward typed at pairing
+  must not wait behind the Mac's own addresses every time), its group's rules still applying there
+  (§7.5's typed and remembered rule). What that order costs: a typed or remembered address starts a
+  stagger (1 s) after each address of the Mac's list that neither answers nor fails at once (Noah's
+  case: the Wi‑Fi address, then the Tailscale name 1 s later); when the Mac's list answers, none
+  starts; when nothing answers (the Mac asleep), each adds about a second before the dial gives up,
+  never past `wholeDial`.
 - **At a typed or remembered address** (`Candidate.typed`, `Candidate.remembered`), which the Mac
   did not list and may be another machine's by now (a typed one is the person's word, not the
   Mac's), only the Mac's own answers (our key refused after the pin, a goodbye, a refusal by its
@@ -1625,6 +1631,7 @@ and types, `isExpensive`). Then, at every browser change and at every due time:
 | Title | "Add an Address" (a heading; VoiceOver focus moves to it) |
 | Intro | "Reach ‹Mac› without pairing again." · "An address your VPN or the internet reaches, like 100.101.102.103 or mac.example.net. No code needed: Sill still checks it’s ‹Mac›." |
 | Field | Address (the typed path's prompt, keyboard and Return; Return adds) |
+| Typed so far | "Addresses you typed", then each address ("host" or "host:port"; IPv6 in brackets), middle-truncated if long, with its remove button (spoken "Remove ‹address›") |
 | Buttons | [Add] · "Cancel", which reads "Done" once the line below shows |
 | Added | "Added ‹address as typed› to ‹Mac›. It’s tried after its own addresses." (a checkmark; the field is gone) |
 

@@ -98,6 +98,21 @@ func typedAdd() {
     check("typed add: at the Mac's own list it still is, as before",
           !R.successors(of: list[0], at: listedCandidate, in: [list[0], newer], allowLoopback: false).isEmpty)
 
+    // MARK: The address that last worked goes first wherever it came from (Noah, 2026-11-29)
+
+    var lastWorked = list[0]
+    lastWorked.lastWorked = key("mac.example.net", 7456)
+    check("typed add: a typed address that last worked goes first, before the Mac's own list",
+          dial(lastWorked, at: t0).first?.key == key("mac.example.net", 7456)
+              && dial(lastWorked, at: t0).first?.typed == true)
+    var rememberedLastWorked = list[0]
+    rememberedLastWorked.rememberedAddresses = [RememberedAddress(
+        address: MacAddress(host: "100.101.102.103", kind: MacAddress.vpn, via: "Tailscale"), listedAt: t0)]
+    rememberedLastWorked.lastWorked = key("100.101.102.103")
+    check("typed add: a remembered address that last worked goes first too, still marked",
+          dial(rememberedLastWorked, at: t0).first?.key == key("100.101.102.103")
+              && dial(rememberedLastWorked, at: t0).first?.remembered == true)
+
     // MARK: One destination once
 
     check("typed add: the same address again is refused",
@@ -189,4 +204,33 @@ func typedAdd() {
     let afterRefresh = keys(dial(refreshed, at: t0 + day))
     check("typed add: the dial after the refresh still has it, with the Mac's own list",
           afterRefresh.contains(key("192.168.1.20")) && afterRefresh.contains(key("mac.example.net", 7456)))
+
+    // MARK: Taken back out (Remove, on the card), so a typo costs a tap
+
+    let typedTwo = list[0]
+    let cleared = SavedMacs.removingTyped(forwarded, from: id, in: [typedTwo])
+    check("typed remove: the address goes, another typed one stays, the record in place",
+          { if case .added(let l) = SavedMacs.addingTyped(second, to: id, in: [typedTwo], allowLoopback: false, now: t0) {
+                return SavedMacs.removingTyped(forwarded, from: id, in: l)[0].typedAddresses == [second]
+            }; return false }())
+    check("typed remove: it is the destination that goes, the host's case folded",
+          SavedMacs.removingTyped(MacAddress(host: "MAC.example.net", port: 7456, kind: MacAddress.internet, via: ""),
+                                  from: id, in: [typedTwo])[0].typedAddresses == nil)
+    check("typed remove: a port-less address is not another port's destination",
+          SavedMacs.removingTyped(MacAddress(host: "mac.example.net", kind: MacAddress.internet, via: ""),
+                                  from: id, in: [typedTwo]) == [typedTwo])
+    var portlessOnly = typedTwo
+    portlessOnly.typedAddresses = [MacAddress(host: "mac.example.net", kind: MacAddress.internet, via: "")]
+    check("typed remove: a port-less typed address goes by the record's own port",
+          SavedMacs.removingTyped(MacAddress(host: "mac.example.net", kind: MacAddress.internet, via: ""),
+                                  from: id, in: [portlessOnly])[0].typedAddresses == nil)
+    check("typed remove: the last one leaves no list at all",
+          cleared[0].typedAddresses == nil)
+    check("typed remove: the record still decodes, as one that never had a typed address",
+          SavedMacs.decode(SavedMacs.encode(cleared)) == cleared)
+    check("typed remove: a Mac ID no record has, and a destination it does not have, change nothing",
+          SavedMacs.removingTyped(forwarded, from: MacID.make(fingerprint: Data(repeating: 1, count: 32)),
+                                  in: [typedTwo]) == [typedTwo]
+              && SavedMacs.removingTyped(MacAddress(host: "elsewhere.example.net", kind: MacAddress.internet, via: ""),
+                                         from: id, in: [typedTwo]) == [typedTwo])
 }

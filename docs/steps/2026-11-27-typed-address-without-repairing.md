@@ -25,6 +25,16 @@ fails to connect, never a wrong-Mac verdict.
   once (the Mac's list, the typed ones, the remembered in and past their season, the host's case and
   port), never one `keepable` refuses, the cap, another record untouched, the encoding, the refresh
   after it, the dial's order; 13 mutants in `mutants.py`.
+- **Noah's review (2026-11-29), both asks.** The address that last worked goes first wherever it
+  came from (`RemoteDialPolicy.order` lifts it after the groups are laid out; its group's rules
+  still apply there, so a typed address that last worked is still a typed one for `classify` and
+  `successors`), so a port-forward typed at pairing no longer waits behind the Mac's own list. And
+  the card lists the typed addresses ("Addresses you typed", each with a remove button,
+  `SavedMacs.removingTyped`, pure, by destination with the host folded; a list left empty goes, so
+  the record reads as one that never had one); a typo costs a tap. `StreamClient.removeTypedAddress`
+  keeps the harness's mock in memory, as adding does. Checks: the lift from a typed and from a
+  remembered address, removal's destination, port, case, last-one and no-record edges; mutants
+  "lastWorked ignored" retargeted to the lift, and RM's three.
 - **Copilot's review (2026-11-27), all four fixed.** Typed addresses are the person's word, not the
   Mac's: `RemoteDialPolicy.order` now takes them as `typed`, a group of its own after the Mac's own
   list and before the remembered ones (they used to be kind-sorted into the Mac's group, so a typed

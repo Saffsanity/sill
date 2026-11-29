@@ -291,6 +291,25 @@ enum SavedMacs {
         (mac.rememberedAddresses ?? []).filter { now - $0.listedAt <= rememberFor }.map(\.address)
     }
 
+    /// `address` taken out of `macID`'s typed addresses (Remove, on the Add an Address card): the
+    /// list without it, by destination (host folded, at `address.port ?? the record's port`), like
+    /// `addingTyped` compares them. A record that no longer has one goes as it was; so does a list
+    /// no record has. The typed list goes away with its last address, so a record someone cleaned
+    /// up reads exactly as one that never had a typed address, to an older build too.
+    static func removingTyped(_ address: MacAddress, from macID: String, in list: [SavedMac]) -> [SavedMac] {
+        guard let i = list.firstIndex(where: { $0.macID == macID }) else { return list }
+        let mac = list[i]
+        let key = "\(address.host.lowercased())|\(address.port ?? mac.remotePort)"
+        guard let typed = mac.typedAddresses,
+              typed.contains(where: { "\($0.host.lowercased())|\($0.port ?? mac.remotePort)" == key }) else { return list }
+        var next = mac
+        let kept = typed.filter { "\($0.host.lowercased())|\($0.port ?? mac.remotePort)" != key }
+        next.typedAddresses = kept.isEmpty ? nil : kept
+        var out = list
+        out[i] = next
+        return out
+    }
+
     /// What each row calls its Mac: the saved name, and "Mac mini (2)" for the second one of that
     /// name by pairing date.
     static func displayNames(_ list: [SavedMac]) -> [String: String] {

@@ -713,7 +713,9 @@ enum MockCatalog {
                                           recognitionKey: Base64URL.encode(Data(repeating: 9, count: 32)),
                                           remotePort: 7455,
                                           addresses: [MacAddress(host: "mac-studio.tail1234.ts.net", kind: MacAddress.vpn, via: "Tailscale")],
-                                          typedAddresses: nil, infoIssuedAt: 0, bonjourName: nil, lastWorked: nil,
+                                          typedAddresses: [MacAddress(host: "203.0.113.9", port: 7456, kind: MacAddress.internet, via: ""),
+                                                           MacAddress(host: "100.101.102.103", kind: MacAddress.vpn, via: "Tailscale")],
+                                          infoIssuedAt: 0, bonjourName: nil, lastWorked: nil,
                                           pairedAt: Date(timeIntervalSince1970: 1_794_000_000), method: "qr",
                                           lastConnectedAt: nil, lastRoute: "Tailscale")]
         case .homerows:

@@ -58,6 +58,7 @@ struct AddressCard: View {
             } else {
                 fields
             }
+            typedList
             Button(added == nil ? "Cancel" : "Done", action: close)
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(Palette.accent)
@@ -121,5 +122,50 @@ struct AddressCard: View {
             // The line below is a Label, which VoiceOver does not speak by itself (§7.8).
             AccessibilityNotification.Announcement("Added to \(mac.name).").post()
         }
+    }
+
+    // MARK: The addresses typed before (seen and taken back out, so a typo costs a tap)
+
+    /// The record's typed addresses as it is now (a removal, or a refresh that took one back into
+    /// the Mac's own list, shows at once).
+    private var typed: [MacAddress] { client.savedMac(mac.macID)?.typedAddresses ?? [] }
+
+    @ViewBuilder private var typedList: some View {
+        if !typed.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Addresses you typed")
+                    .font(.system(size: 13))
+                    .foregroundStyle(Palette.muted)
+                    .padding(.top, 4)
+                ForEach(typed, id: \.self) { a in
+                    HStack(spacing: 8) {
+                        Text(text(a))
+                            .font(.system(size: 15).monospacedDigit())
+                            .foregroundStyle(Palette.text)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Button {
+                            client.removeTypedAddress(a, for: mac.macID)
+                        } label: {
+                            Image(systemName: "minus.circle.fill")
+                                .font(.system(size: 17))
+                                .foregroundStyle(Color.orange)
+                                .frame(width: 44, height: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Remove \(text(a))")
+                    }
+                    .frame(minHeight: 44)
+                }
+            }
+        }
+    }
+
+    /// "host" or "host:port", an IPv6 address in brackets: as the record names the destination.
+    private func text(_ a: MacAddress) -> String {
+        let h = a.host.contains(":") ? "[\(a.host)]" : a.host
+        return a.port.map { "\(h):\($0)" } ?? h
     }
 }

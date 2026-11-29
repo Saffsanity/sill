@@ -171,6 +171,20 @@ extension StreamClient {
         }
     }
 
+    /// A typed address taken back out (Remove, on the Add an Address card), so a typo costs nothing
+    /// but the tap: SavedMacs.removingTyped drops it by destination, and a list left empty goes, so
+    /// the record reads as one that never had a typed address. The harness's mock keeps it in
+    /// memory, as with `addTypedAddress`.
+    func removeTypedAddress(_ address: MacAddress, for macID: String) {
+        let list = SavedMacs.removingTyped(address, from: macID, in: savedMacs)
+        guard list != savedMacs else { return }
+        savedMacs = list
+        if !mockDiscovery { persistSavedMacs() }
+        #if DEBUG
+        print("remote: typed address removed from \(savedMac(macID)?.name ?? macID) (\(macID)): \(address.host)\(address.port.map { ":\($0)" } ?? "")")
+        #endif
+    }
+
     /// "Mac mini", or "Mac mini (2)" for the second of that name.
     func displayName(_ macID: String) -> String {
         SavedMacs.displayNames(savedMacs)[macID] ?? savedMac(macID)?.name ?? "Mac"
