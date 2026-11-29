@@ -121,6 +121,12 @@ struct ContentView: View {
 ///   normal app too, and in the mock (where a real keyboard then upsets the fake screen, but where
 ///   the fake screen is the simulator's own: `-SillLayout 669x951 -SillHinge half` on the iPhone Duo
 ///   simulator folded into the laptop pose draws the key row above the real keyboard, #215).
+/// * `-SillTallKeyboard N` — a band N pt tall over the software keyboard (the stream's input view's input
+///   accessory view, labelled a stand-in), so UIKit's keyboard is N pt taller and says so, as a third-party
+///   keyboard with a bar of its own would be: a simulator installs none. With `-SillKeyboardToggle` on the
+///   iPhone Duo's cover (`-SillLayout 466x678 -SillHinge closed`, the cover's own size) or a phone, the rows
+///   stay above it (PhoneKeyboardLift; the console's `keys: …` lines). `-Sill.hideThumbnailsWhileTyping 1`
+///   turns Hide Thumbnails While Typing on for one run, in the normal app too.
 /// * `-SillKeyboardProbe 1` — every software keyboard notification on the console ("keyboard probe
 ///   12.345: UIKeyboardWillChangeFrameNotification: begin 0,555 669×396, end 0,455.5 669×495.5; a reading"),
 ///   and the keyboard's views when a look tells nothing: how the inner display's numbers were measured
@@ -209,10 +215,15 @@ struct ContentView: View {
 ///   -SillPathTest 'wifi=fe80::…%en0:PORT cable=fe80::…%en14:PORT 3:+cable'` moves the session to
 ///   the cable 2 s after the cable is listed, and the host logs "Client connected: …%en14" and
 ///   "Client left: …%en0". The console says what happened ("path: …").
-/// * `-SillSettings 1` — start with the Settings panel open (a real Mac's state under `-SillLive 1`).
+/// * `-SillSettings 1` — start with Settings open, the whole-screen pane (a real Mac's state under
+///   `-SillLive 1`; docs/settings-pane-plan.md). The console's `settings: …` line says how it sits
+///   ("two columns 423.5 pt wide, the Mac's at 16, this device's at 511.5, their scroll views
+///   0–455.5 and 495.5–951, the fold 455.5–495.5 between (951×669, 34 pt kept at the bottom)", the
+///   book pose; "one column 600 pt wide at 266.5, its scroll view 0–1133 (…)", an iPad mini on its
+///   side; the last the home indicator's room it was given).
 /// * `-SillSettingsEnd 1` — with `-SillSettings 1`: the panel's rows start scrolled to their end,
 ///   so a photo of a short screen shows the last groups (Direct Wireless, Away from home, This
-///   iPad, Take the Tour, the version). `-SillSettingsScroll gestures` starts them at the This iPad group
+///   iPad, Take the Tour, the version); in the book pose's columns or the laptop pose's pages, each part at its own end. `-SillSettingsScroll gestures` starts them at the This iPad group
 ///   instead (its switches and rows, which the footnotes under them push out of the end's view on a
 ///   short screen), `-SillSettingsScroll sound` at the Send Audio row, `-SillSettingsScroll mute` at
 ///   the Mute row under Send Audio, `-SillSettingsScroll reverse` at its Reverse Scrolling switch, and
@@ -221,6 +232,13 @@ struct ContentView: View {
 ///   a short screen's `gestures` leaves under the two switches above them).
 ///   `-SillSettingsScroll pip` at the This iPad group's title over its first row, the Picture in Picture
 ///   switch and its footnote (#291).
+/// * `-SillSettingsScrollArea 1` — with `-SillSettings 1`: each of Settings' scroll views outlined in
+///   orange, so a still photo shows where a drag scrolls the rows (the whole screen in one column, out to
+///   its edges; each page around the fold); none where the rows fit without scrolling.
+/// * `-SillSettingsSystemEdge 1` — with `-SillSettings 1`: Settings' scroll views keep iOS's own scroll
+///   edge effect (iOS 26 and later), which the pane otherwise turns off on every edge
+///   (`SettingsPane.Layout.systemEdgeEffectHidden`), so a photo shows what it does: on the 13-inch iPad's
+///   sideways screen, drawn a quarter turn round (below), a blur over all but the last rows.
 /// * `-SillSettingsCase <case>` — what the mock Mac's settings look like: `default` (Sill.app),
 ///   `cli`, `software`, `custom`, `vdproblem`, `vdstream`, `legacy`, `pending`, `timeout`,
 ///   `direct`, `directlink` (connected over it), `nodirect` (a host without it), `wired` or
@@ -250,6 +268,13 @@ struct ContentView: View {
 ///   iPad group, 0.2 to 3 s, 0.5 s unless changed) held at 0.3 s for one run, in the normal app too (the
 ///   stepper's changes are saved for the next run; this one keeps 0.3). The console says
 ///   "thumbnails: hold 0.3 s" when a bar's thumbnails first read it and at each change.
+/// * `-Sill.holdThenDrag 0` — not a harness argument either: this device's Hold, Then Drag (the Settings
+///   panel's This iPad group, TouchHold, PR #292) off for one run, in the normal app too: the hold on the
+///   picture right-clicks at once, as before, and the tour's picture card says only the right click.
+///   On unless turned off (Noah, 2026-11-20): a finger held on the picture and then moved drags with the
+///   left button, one lifted where it was pressed right-clicks at the lift, and the tour's picture card
+///   says so; `-Sill.holdThenDrag 1` turns it on for one run where it was turned off.
+///   `-SillSettingsScroll holddrag` starts the panel at its switch and footnote.
 /// * `-Sill.shareClipboard 0` — not a harness argument either: this device's Share Clipboard (the
 ///   Settings panel's This iPad group) off for one run, in the normal app too. The mock Mac shares its
 ///   clipboard (`WindowList.clipboard` 1) in every settings case but `legacy`, whose group then has no
@@ -562,10 +587,20 @@ struct ContentView: View {
 ///   plays (how far it trails the picture, the need, late packets, the error, frames added and
 ///   dropped, jumps, duplicates), and in manual rendering where each click of a synthetic host's test
 ///   tone was heard, against where it was placed and when it was due.
+/// * The Virtual Desktop (phase 2b of docs/virtual-desktop-plan.md): `-SillSettingsCase
+///   vdesk|vdeskon|vdeskunpaired|vdeskunavailable` its switch off, on and shown at 1218 × 800, 60 Hz, on a
+///   session the Mac does not say is paired (disabled), or where the Mac cannot make it (disabled, the
+///   Mac's note), with `-SillSettingsScroll vdesk` at its row; `-SillDesktopDisplays 3,3,v` the last
+///   stop the Virtual Desktop (the button's dashed screen over "Virtual").
 ///
 /// A fake screen too wide for the simulator but fitting on its side (1133×744 on an iPad Pro 13"
 /// held upright) is drawn a quarter turn clockwise: rotate the screenshot back
-/// (`sips -r 270 shot.png`). Touches follow the rotation. One that fits neither way (the Duo's
+/// (`sips -r 270 shot.png`). Touches follow the rotation. Turned so that it fills the simulator (the
+/// 13-inch iPad's own 1376×1032 on it), a scroll view as wide as the fake screen lies along the
+/// simulator's top and bottom edges, and iOS 26's scroll edge effect blurred Settings' from its top down
+/// over nearly its whole height (2026-11-24, docs/steps/2026-11-18-settings-pane.md): the harness's
+/// alone, not the mini's 1133×744 turned, nor right to left (turned the other way). Settings turns the
+/// system's effect off on its scroll views (`-SillSettingsSystemEdge 1` keeps it). One that fits neither way (the Duo's
 /// 710×1000 on an iPhone) is drawn scaled down to fit, upright or turned, whichever is larger
 /// (`Fit`); only the drawing shrinks, the stream screen still lays out at the fake size, and the
 /// console says so ("harness: 710x1000 drawn at 0.62"). A fake screen that reaches into the
@@ -744,16 +779,23 @@ struct LayoutHarness: View {
 
     /// `-SillDesktopDisplays 3,2`: the mock's Mac has three stops and the Desktop is on the second
     /// (DesktopDisplays: the Desktop button reads "Desktop 2"); `2` alone, the first. Named as a MacBook's
-    /// screens would be, or by `-SillDesktopDisplayNames 'A|B|C'`.
+    /// screens would be, or by `-SillDesktopDisplayNames 'A|B|C'`. A last part `v`: the last stop is the
+    /// Virtual Desktop (`WindowList.desktopVirtual`, phase 2b), named so: `3,3,v` shows the button on it.
     private static func withDisplays(_ client: StreamClient) -> StreamClient {
-        let parts = (UserDefaults.standard.string(forKey: "SillDesktopDisplays") ?? "").split(separator: ",").compactMap { Int($0) }
+        let raw = (UserDefaults.standard.string(forKey: "SillDesktopDisplays") ?? "").split(separator: ",").map(String.init)
+        let parts = raw.compactMap { Int($0) }
         if let count = parts.first {
             client.hostDesktopDisplays = count
             client.hostDesktopDisplay = parts.count > 1 ? parts[1] : 1
             let given = (UserDefaults.standard.string(forKey: "SillDesktopDisplayNames") ?? "").split(separator: "|").map(String.init)
             let mock = ["Built-in Retina Display", "DELL U2723QE", "LG HDR 4K", "Studio Display", "Sidecar Display (iPad)",
                         "BenQ PD2705U", "SAMSUNG", "PHL 346B1C", "ASUS PA279CV"]
-            client.hostDesktopDisplayNames = given.count == count ? given : (0..<max(0, count)).map { mock[$0 % mock.count] }
+            var names = given.count == count ? given : (0..<max(0, count)).map { mock[$0 % mock.count] }
+            if raw.last == "v", count > 1 {
+                client.hostDesktopVirtual = count
+                if given.count != count { names[count - 1] = DesktopDisplays.virtualDesktopName }
+            }
+            client.hostDesktopDisplayNames = names
         }
         return client
     }
