@@ -1,35 +1,41 @@
 import SwiftUI
 import UIKit
 
-/// Settings' App Icon group, its pictures (AppIconChoice; Noah, 2026-11-18; docs/app-icons-plan.md): each icon
-/// Sill ships, its picture (the document's Default look, Scripts/app-icon-previews.sh) over its word, the
-/// community's with its credit, the one the Home Screen shows marked with a ring and a check. A tap asks iOS for
-/// that icon (`UIApplication.setAlternateIconName`), and iOS confirms the change with its own alert; nothing else
-/// changes it. The original comes first, one tap away in any session (Settings is a session's, so only while a
-/// Mac is connected; the footnote says so). In this device's part of Settings, beside
-/// the version (HostSettingsPanel's `appIcon`, which gives it the group's title and footnote); its pictures wrap
-/// to more rows when more icons come.
+/// Settings' App Icon group, its categories and pictures (AppIconChoice; Noah, 2026-11-18: "let's have
+/// categories that you scroll through ideally"; docs/app-icons-plan.md): each category's word over a row of its
+/// icons, the categories one under another, a row scrolling sideways when its icons do not fit (larger text, a
+/// narrow screen). Each icon is its picture over its word, the community's with their credit, the one the Home
+/// Screen shows marked with a ring and a check; each picture is its document as the system draws it (rendered
+/// by Icon Composer's own tool, Scripts/app-icon-previews.sh), its Default look while this device is in Light
+/// Mode and its Dark look in Dark Mode, read from the screen, which Sill's own dark look leaves alone. A tap asks
+/// iOS for that icon (`UIApplication.setAlternateIconName`), and iOS confirms the change with its own alert;
+/// nothing else changes it. The original comes first, in the first category, one tap away in any session
+/// (Settings is a session's, so only while a Mac is connected; the footnote says so). In this device's part of
+/// Settings, beside the version (HostSettingsPanel's `appIcon`, which gives it the group's title and footnote).
 ///
-/// DEBUG `-SillAppIcon original|community|windowsill|<name>`: the harness's stand-in for iOS's alternate icon name (an
-/// unknown name too, as iOS could hand one back), so a photo shows each mark without a change; a tap then moves
-/// the stand-in alone. `-SillAppIconFailed 1`: the refusal's line, as though iOS had said no.
-/// `-SillAppIconSet original|community|windowsill`: a second after the group appears, the real call a tap makes, so a photo
-/// of the harness's own simulator shows iOS's alert, and a later launch the icon iOS kept; never with
-/// `-SillAppIcon`, whose stand-in it would move instead.
+/// DEBUG `-SillAppIcon <choice>|<name>` (a choice's raw value: original, community, windowsill, retroBlue, …):
+/// the harness's stand-in for iOS's alternate icon name (an unknown name too, as iOS could hand one back), so a
+/// photo shows each mark without a change; a tap then moves the stand-in alone. `-SillAppIconFailed 1`: the
+/// refusal's line, as though iOS had said no. `-SillAppIconSet <choice>`: a second after the group appears, the
+/// real call a tap makes, so a photo of the harness's own simulator shows iOS's alert, and a later launch the
+/// icon iOS kept; never with `-SillAppIcon`, whose stand-in it would move instead. Light or Dark Mode is the
+/// simulator's own (Scripts/harness-photos.sh's `--appearance=dark`).
 struct AppIconPicker: View {
     /// iOS's alternate icon name (nil: the primary icon), read when the group appears and when Sill comes back to
     /// the front (a change made while Settings was open elsewhere).
     @State private var name: String? = AppIconPicker.currentName()
+    /// Whether this device is in Dark Mode, read with the name: the pictures show each icon's Dark look then.
+    @State private var dark = AppIconPicker.systemDark()
     /// A change iOS has not answered yet: the pictures wait for it.
     @State private var changing = false
-    /// iOS did not change the icon: the orange line under the pictures, until the next tap.
+    /// iOS did not change the icon: the orange line under the categories, until the next tap.
     @State private var failed = AppIconPicker.startsFailed
     /// The picture's side: 60 pt at the standard text size, growing with it to 96 pt (the previews' 288 pixels
-    /// at 3x), so at the accessibility sizes the words grow and the pictures stay whole on a phone.
+    /// at 3x), so at the accessibility sizes the words grow and the pictures stay whole.
     @ScaledMetric(relativeTo: .body) private var scaledSide: CGFloat = 60
     private var side: CGFloat { min(scaledSide, 96) }
-    /// A picture's column: room for its word at the footnote's size ("Community"), and never narrower than the
-    /// picture and its ring. At the accessibility sizes two no longer fit side by side on a phone: they stack.
+    /// A picture's column: room for most words at the footnote's size on one line ("Mac in Hand"; "Point and
+    /// Touch" takes two), and never narrower than the picture and its ring.
     @ScaledMetric(relativeTo: .footnote) private var scaledColumn: CGFloat = 92
     private var column: CGFloat { max(scaledColumn, side + 20) }
 
@@ -40,15 +46,14 @@ struct AppIconPicker: View {
 
     var body: some View {
         let current = AppIconChoice.current(alternateIconName: name)
-        VStack(alignment: .leading, spacing: 12) {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: column, maximum: column), spacing: 8, alignment: .top)],
-                      alignment: .leading, spacing: 14) {
-                ForEach(AppIconChoice.allCases) { choice in
-                    tile(choice, selected: choice == current)
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(AppIconChoice.Category.allCases.enumerated()), id: \.element) { i, category in
+                if i > 0 {
+                    // The rows' own divider (HostSettingsPanel's RowDivider): a hairline from the words' inset.
+                    Rectangle().fill(Color.white.opacity(0.08)).frame(height: 0.5).padding(.leading, 14)
                 }
+                shelf(category, current: current)
             }
-            // The first ring's edge 14 pt in, where the rows' words start, while the column leaves room for it.
-            .padding(.horizontal, max(0, 14 - (column - side - 10) / 2))
             if failed {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Image(systemName: "exclamationmark.triangle.fill").accessibilityHidden(true)
@@ -58,15 +63,20 @@ struct AppIconPicker: View {
                 .foregroundStyle(Color.orange)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 14)
+                .padding(.bottom, 14)
             }
         }
-        .padding(.vertical, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
             name = Self.currentName()
+            dark = Self.systemDark()
         }
         #if DEBUG
-        .onAppear { print("app icon: \(current.rawValue) shown (\(name.map { "alternate \($0)" } ?? "the primary icon"))") }
+        .onAppear {
+            print("app icon: \(current.rawValue) shown (\(name.map { "alternate \($0)" } ?? "the primary icon")), "
+                  + "\(dark ? "Dark" : "Default") pictures, categories "
+                  + AppIconChoice.Category.allCases.map { "\($0.title) \($0.choices.count)" }.joined(separator: ", "))
+        }
         .task {
             guard let word = UserDefaults.standard.string(forKey: "SillAppIconSet"), let choice = AppIconChoice(rawValue: word) else { return }
             try? await Task.sleep(for: .seconds(1))
@@ -76,12 +86,44 @@ struct AppIconPicker: View {
         #endif
     }
 
+    /// One category: its word, a header for VoiceOver's rotor, over a row of its icons that scrolls sideways when
+    /// they do not fit, the one shown scrolled into view as it appears. The row runs to the group's edges, so a
+    /// picture scrolled away slides under them; its first ring's edge 14 pt in, where the words start.
+    private func shelf(_ category: AppIconChoice.Category, current: AppIconChoice) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(category.title)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Palette.muted)
+                .padding(.horizontal, 14)
+                .accessibilityAddTraits(.isHeader)
+            ScrollViewReader { reader in
+                ScrollView(.horizontal) {
+                    HStack(alignment: .top, spacing: 8) {
+                        ForEach(category.choices) { choice in
+                            tile(choice, selected: choice == current)
+                                .frame(width: column)
+                                .id(Self.tileID(choice))
+                        }
+                    }
+                    .padding(.horizontal, max(0, 14 - (column - side - 10) / 2))
+                }
+                .scrollIndicators(.hidden)
+                .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+                .onAppear { if current.category == category { reader.scrollTo(Self.tileID(current)) } }
+            }
+        }
+        .padding(.vertical, 12)
+    }
+
+    /// A tile's id in its row, apart from the ids the pane scrolls to.
+    private static func tileID(_ choice: AppIconChoice) -> String { "appIcon." + choice.rawValue }
+
     /// One icon: its picture, ringed and checked when it is Sill's icon now, over its word and credit; one
     /// VoiceOver button, selected when it is the one.
     private func tile(_ choice: AppIconChoice, selected: Bool) -> some View {
         Button { choose(choice) } label: {
             VStack(spacing: 7) {
-                Image(choice.previewImageName)
+                Image(choice.previewImageName(dark: dark))
                     .resizable()
                     .interpolation(.high)
                     .aspectRatio(contentMode: .fit)
@@ -166,9 +208,18 @@ struct AppIconPicker: View {
         return UIApplication.shared.alternateIconName
     }
 
+    /// Whether this device is in Dark Mode: its screen's appearance. Sill's windows are dark whatever the device's
+    /// (ContentView's preferredColorScheme), so their own traits cannot say; the screen's are the system's. That
+    /// is as near as an app comes to the Home Screen's own look: the look chosen in its Customize menu (Default,
+    /// Dark, Clear or Tinted) is not something an app can read.
+    private static func systemDark() -> Bool {
+        let screen = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.screen }.first
+        return screen?.traitCollection.userInterfaceStyle == .dark
+    }
+
     #if DEBUG
-    /// `-SillAppIcon`'s stand-in: none without it; `original` the primary icon (nil), `community` or `windowsill` an alternate,
-    /// any other word that name.
+    /// `-SillAppIcon`'s stand-in: none without it; `original` the primary icon (nil), another choice's raw value
+    /// its alternate, any other word that name.
     private static var standIn: String?? = {
         guard let word = UserDefaults.standard.string(forKey: "SillAppIcon") else { return nil }
         return .some(AppIconChoice(rawValue: word).map(\.alternateIconName) ?? word)

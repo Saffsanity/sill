@@ -21,17 +21,24 @@
   there. It is Sill for Mac's icon (`Scripts/make-app.sh` compiles it with
   `actool` into `Assets.car` and a masked `AppIcon.icns` for macOS 14–15; a
   plain `.icns` shows up on macOS 27 shrunk inside a grey tile) and the iOS
-  app's primary icon. `Packaging/AppIconCommunity.icon`, grub-basket's design
-  from pull request #386, is the iOS app's alternate icon (Settings, App
-  Icon), and `Packaging/AppIconWindowsill.icon`, joannou's (a Mac's window
-  lit green at night, a cat on its sill), a second one. Render any look of
+  app's primary icon. The iOS app has ten alternate icons beside it, each an
+  Icon Composer document in `Packaging/` (Settings › App Icon, in categories;
+  docs/app-icons-plan.md). The community's: `AppIconCommunity.icon` and
+  `AppIconCommunity2.icon`, grub-basket's two designs from pull request #386
+  (a window lifted out of a Mac into an iPhone; an iPhone held open with a Mac
+  on its screen), and `AppIconWindowsill.icon`, joannou's from #430 (a Mac's
+  window lit green at night, a cat on its sill). Sill's own:
+  `AppIconIPadDesktop.icon`, `AppIconLaptopFold.icon` and
+  `AppIconGlassPhone.icon` (devices), `AppIconRetroBlue.icon` and
+  `AppIconRetroSunshine.icon` (a late-1990s computer with a pocket player),
+  `AppIconHouseplant.icon` and `AppIconPointAndTouch.icon`. Render any look of
   any of them with Icon Composer's command-line tool:
 
   ```
   "/Applications/Xcode.app/Contents/Applications/Icon Composer.app/Contents/Executables/ictool" \
       Packaging/AppIcon.icon --export-image --output-file out.png --platform iOS \
       --rendition Default --width 1024 --height 1024 --scale 1   # Dark, ClearLight, ClearDark, TintedLight, TintedDark; macOS
-  Scripts/app-icon-previews.sh   # the Settings picker's previews of every icon, from the documents
+  Scripts/app-icon-previews.sh   # the Settings picker's previews of every icon (Default and Dark), from the documents
   ```
 - `DMGBackground.svg` — the window of Sill.dmg, the Mac download: 660 x 400
   points of white, an arrow from where Sill.app sits (170, 180) to

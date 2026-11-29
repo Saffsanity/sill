@@ -15,6 +15,14 @@
 		A1000001000000000000A1C0 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F1C0 /* AppIcon.icon */; };
 		A1000001000000000000A1C1 /* AppIconCommunity.icon in Resources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F1C1 /* AppIconCommunity.icon */; };
 		A1000001000000000000A1C4 /* AppIconWindowsill.icon in Resources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F1C4 /* AppIconWindowsill.icon */; };
+		A1000001000000000000A1C5 /* AppIconCommunity2.icon in Resources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F1C5 /* AppIconCommunity2.icon */; };
+		A1000001000000000000A1C6 /* AppIconIPadDesktop.icon in Resources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F1C6 /* AppIconIPadDesktop.icon */; };
+		A1000001000000000000A1C7 /* AppIconLaptopFold.icon in Resources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F1C7 /* AppIconLaptopFold.icon */; };
+		A1000001000000000000A1C8 /* AppIconGlassPhone.icon in Resources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F1C8 /* AppIconGlassPhone.icon */; };
+		A1000001000000000000A1C9 /* AppIconRetroBlue.icon in Resources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F1C9 /* AppIconRetroBlue.icon */; };
+		A1000001000000000000A1CA /* AppIconRetroSunshine.icon in Resources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F1CA /* AppIconRetroSunshine.icon */; };
+		A1000001000000000000A1CB /* AppIconHouseplant.icon in Resources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F1CB /* AppIconHouseplant.icon */; };
+		A1000001000000000000A1CC /* AppIconPointAndTouch.icon in Resources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F1CC /* AppIconPointAndTouch.icon */; };
 		A1000001000000000000A1C2 /* AppIconChoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F1C2 /* AppIconChoice.swift */; };
 		A1000001000000000000A1C3 /* AppIconPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F1C3 /* AppIconPicker.swift */; };
 		A1000001000000000000A101 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F101 /* PrivacyInfo.xcprivacy */; };
@@ -92,6 +100,14 @@
 		A1000001000000000000F1C0 /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; name = AppIcon.icon; path = ../Packaging/AppIcon.icon; sourceTree = SOURCE_ROOT; };
 		A1000001000000000000F1C1 /* AppIconCommunity.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; name = AppIconCommunity.icon; path = ../Packaging/AppIconCommunity.icon; sourceTree = SOURCE_ROOT; };
 		A1000001000000000000F1C4 /* AppIconWindowsill.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; name = AppIconWindowsill.icon; path = ../Packaging/AppIconWindowsill.icon; sourceTree = SOURCE_ROOT; };
+		A1000001000000000000F1C5 /* AppIconCommunity2.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; name = AppIconCommunity2.icon; path = ../Packaging/AppIconCommunity2.icon; sourceTree = SOURCE_ROOT; };
+		A1000001000000000000F1C6 /* AppIconIPadDesktop.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; name = AppIconIPadDesktop.icon; path = ../Packaging/AppIconIPadDesktop.icon; sourceTree = SOURCE_ROOT; };
+		A1000001000000000000F1C7 /* AppIconLaptopFold.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; name = AppIconLaptopFold.icon; path = ../Packaging/AppIconLaptopFold.icon; sourceTree = SOURCE_ROOT; };
+		A1000001000000000000F1C8 /* AppIconGlassPhone.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; name = AppIconGlassPhone.icon; path = ../Packaging/AppIconGlassPhone.icon; sourceTree = SOURCE_ROOT; };
+		A1000001000000000000F1C9 /* AppIconRetroBlue.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; name = AppIconRetroBlue.icon; path = ../Packaging/AppIconRetroBlue.icon; sourceTree = SOURCE_ROOT; };
+		A1000001000000000000F1CA /* AppIconRetroSunshine.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; name = AppIconRetroSunshine.icon; path = ../Packaging/AppIconRetroSunshine.icon; sourceTree = SOURCE_ROOT; };
+		A1000001000000000000F1CB /* AppIconHouseplant.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; name = AppIconHouseplant.icon; path = ../Packaging/AppIconHouseplant.icon; sourceTree = SOURCE_ROOT; };
+		A1000001000000000000F1CC /* AppIconPointAndTouch.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; name = AppIconPointAndTouch.icon; path = ../Packaging/AppIconPointAndTouch.icon; sourceTree = SOURCE_ROOT; };
 		A1000001000000000000F1C2 /* AppIconChoice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppIconChoice.swift; sourceTree = "<group>"; };
 		A1000001000000000000F1C3 /* AppIconPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppIconPicker.swift; sourceTree = "<group>"; };
 		A1000001000000000000F101 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
@@ -249,6 +265,14 @@
 				A1000001000000000000F1C0 /* AppIcon.icon */,
 				A1000001000000000000F1C1 /* AppIconCommunity.icon */,
 				A1000001000000000000F1C4 /* AppIconWindowsill.icon */,
+				A1000001000000000000F1C5 /* AppIconCommunity2.icon */,
+				A1000001000000000000F1C6 /* AppIconIPadDesktop.icon */,
+				A1000001000000000000F1C7 /* AppIconLaptopFold.icon */,
+				A1000001000000000000F1C8 /* AppIconGlassPhone.icon */,
+				A1000001000000000000F1C9 /* AppIconRetroBlue.icon */,
+				A1000001000000000000F1CA /* AppIconRetroSunshine.icon */,
+				A1000001000000000000F1CB /* AppIconHouseplant.icon */,
+				A1000001000000000000F1CC /* AppIconPointAndTouch.icon */,
 				A1000001000000000000F101 /* PrivacyInfo.xcprivacy */,
 				A1000001000000000000F006 /* Info.plist */,
 				A1000001000000000000F00D /* Info-Debug.plist */,
@@ -340,6 +364,14 @@
 				A1000001000000000000A1C0 /* AppIcon.icon in Resources */,
 				A1000001000000000000A1C1 /* AppIconCommunity.icon in Resources */,
 				A1000001000000000000A1C4 /* AppIconWindowsill.icon in Resources */,
+				A1000001000000000000A1C5 /* AppIconCommunity2.icon in Resources */,
+				A1000001000000000000A1C6 /* AppIconIPadDesktop.icon in Resources */,
+				A1000001000000000000A1C7 /* AppIconLaptopFold.icon in Resources */,
+				A1000001000000000000A1C8 /* AppIconGlassPhone.icon in Resources */,
+				A1000001000000000000A1C9 /* AppIconRetroBlue.icon in Resources */,
+				A1000001000000000000A1CA /* AppIconRetroSunshine.icon in Resources */,
+				A1000001000000000000A1CB /* AppIconHouseplant.icon in Resources */,
+				A1000001000000000000A1CC /* AppIconPointAndTouch.icon in Resources */,
 				A1000001000000000000A101 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -551,7 +583,7 @@
 		A10000010000000000009301 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIconCommunity AppIconWindowsill";
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIconCommunity AppIconCommunity2 AppIconWindowsill AppIconIPadDesktop AppIconLaptopFold AppIconGlassPhone AppIconRetroBlue AppIconRetroSunshine AppIconHouseplant AppIconPointAndTouch";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
@@ -584,7 +616,7 @@
 		A10000010000000000009302 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIconCommunity AppIconWindowsill";
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIconCommunity AppIconCommunity2 AppIconWindowsill AppIconIPadDesktop AppIconLaptopFold AppIconGlassPhone AppIconRetroBlue AppIconRetroSunshine AppIconHouseplant AppIconPointAndTouch";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;

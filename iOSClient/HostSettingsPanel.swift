@@ -152,8 +152,8 @@ struct HostSettingsPanel: View {
     /// `keys`, to the Keys group's title, over Arrow Keys and its footnote (#287; an iPhone's alone).
     /// `fullscreen`, to Full Screen's row and its footnote (docs/full-screen-plan.md).
     /// `vdesk`, to the Virtual Desktop's switch and its footnotes (phase 2b of docs/virtual-desktop-plan.md).
-    /// `appicon`, to the App Icon group's title, so a photo shows its pictures, its footnote and the version under
-    /// it (docs/app-icons-plan.md).
+    /// `appicon`, to the App Icon group's title, so a photo shows its categories, and on a tall screen its
+    /// footnote and the version under it (docs/app-icons-plan.md).
     private static var startsAt: String? {
         #if DEBUG
         switch UserDefaults.standard.string(forKey: "SillSettingsScroll") {
@@ -688,8 +688,8 @@ struct HostSettingsPanel: View {
     }
 
     /// Sill's Home Screen icon, chosen here beside the version (Noah, 2026-11-18; docs/app-icons-plan.md): the
-    /// group's title, the pictures (AppIconPicker), and under them what the choice changes and the way back
-    /// (AppIconChoice). Only where iOS can change the icon.
+    /// group's title, the categories of icons (AppIconPicker), and under them what the choice changes and the way
+    /// back (AppIconChoice). Only where iOS can change the icon.
     @ViewBuilder private var appIcon: some View {
         if AppIconPicker.offered {
             Text(AppIconChoice.Copy.title)
