@@ -205,6 +205,14 @@ final class WindowCatalog {
     /// Refreshes can overlap (startup call plus the first poll); only the newest result applies.
     private var refreshSeq = 0
     private var appliedSeq = 0
+    /// A look at the windows is waited for at most `lookAnswer` (AnswerWithin; CaptureRestart): a capture service that
+    /// stopped answering left every look, and the switch that awaited one, waiting for good. While one is unanswered past
+    /// its wait, no other is asked for `lookQuiet` (its late answer, if it comes, ends that sooner), so unanswered calls
+    /// do not pile up two seconds apart. `lookAnswered`: the last look answered (false while one is unanswered).
+    static let lookAnswer: TimeInterval = 5
+    static let lookQuiet: TimeInterval = 30
+    private var lookUnansweredSince: ContinuousClock.Instant?
+    private(set) var lookAnswered = true
 
     static let ownPID = ProcessInfo.processInfo.processIdentifier
 
@@ -342,7 +350,7 @@ final class WindowCatalog {
         refreshSeq += 1
         let seq = refreshSeq
         guard !Self.screenless else { return }      // TEST ONLY: ScreenCaptureKit never asked
-        guard let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true) else { return }
+        guard let content = await lookAtWindows() else { return }
         // An app's own windows only (CatalogWindows): no widgets, wallpaper or backstop, nothing of
         // Sill's, and no helper's window (LayerProbeParent, macOS's own interface, a tool's overlay).
         let plain = content.windows.map(Self.plain)
@@ -392,6 +400,38 @@ final class WindowCatalog {
         if newInfos != infos {
             infos = newInfos
             onWindowsChanged?(newInfos)
+        }
+    }
+
+    /// `refreshWindows`' one ScreenCaptureKit call, waited for at most `lookAnswer`, and not made while an unanswered
+    /// one is younger than `lookQuiet`; nil when it failed, did not answer, or was not made (`lookAnswered` says which).
+    private func lookAtWindows() async -> SCShareableContent? {
+        if let since = lookUnansweredSince, CatalogLook.seconds(ContinuousClock.now - since) < Self.lookQuiet {
+            lookAnswered = false
+            return nil
+        }
+        lookUnansweredSince = nil
+        do {
+            let content: SCShareableContent = try await AnswerWithin.wait(seconds: Self.lookAnswer, what: "a look at the windows") { answer in
+                SCShareableContent.getExcludingDesktopWindows(false, onScreenWindowsOnly: true) { content, error in
+                    if let content { answer(.success(content)) } else { answer(.failure(error ?? (CancellationError() as Error))) }
+                }
+            } late: { [weak self] _, behind in
+                Task { @MainActor in
+                    print("Catalog: ScreenCaptureKit answered a look at the windows \(AnswerWithin.words(CaptureRestart.tenths(behind))) late.")
+                    self?.lookUnansweredSince = nil
+                }
+            }
+            lookAnswered = true
+            return content
+        } catch let noAnswer as AnswerWithin.NoAnswer {
+            lookAnswered = false
+            lookUnansweredSince = .now
+            print("Catalog: \(noAnswer.description); no other look for \(AnswerWithin.words(Self.lookQuiet)) unless it answers.")
+            return nil
+        } catch {
+            lookAnswered = true      // it answered, with an error (as the plain call's `try?` took it)
+            return nil
         }
     }
 
