@@ -312,7 +312,7 @@ check(VirtualDesktopWords.appsMacFootnote.hasPrefix("While a device shows the Vi
 
 // MARK: 20,000 random windows placed
 
-var seeded = 0x5EED_0D0C_A7E5_u64
+var seeded: UInt64 = 0x5EED_0D0C_A7E5
 func next() -> Double {
     seeded = seeded &* 6364136223846793005 &+ 1442695040888963407
     return Double(seeded >> 11) / Double(1 << 53)
