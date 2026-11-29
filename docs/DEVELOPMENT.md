@@ -603,12 +603,16 @@ trials (it makes a display) are Noah's, in the step file of 2026-11-18
 The gear at the end of the bar opens Settings: the Mac's streaming settings,
 changed from the device, and Disconnect at the bottom. After the Mac's settings
 come the device's own: This iPad (or iPhone), with Larger Picture on an iPhone
-(below; off unless turned on), Touch Mode (below; Direct Touch unless Trackpad
-is chosen), Reverse Scrolling (below; off unless turned on),
-Hold to Show Window Controls (below, Holding a window's thumbnail; 0.5 s unless
-changed) and Three-Finger Gestures (below, Trackpad gestures; on unless turned
-off), then on an iPhone a Keys group with Arrow Keys (below; off unless turned
-on), none of them ever sent to the Mac, and last Take the Tour.
+(below; off unless turned on), then the rows about touch: Touch Mode (below;
+Direct Touch unless Trackpad is chosen), Hold, Then Drag (on unless turned off),
+Reverse Scrolling (below; off unless turned on), Follow the Pointer (below, Pinch
+zoom; off unless turned on), Hold to Show Window Controls (below, Holding a
+window's thumbnail; 0.5 s unless changed) and Three-Finger Gestures (below,
+Trackpad gestures; on unless turned off); then a Keys group: Arrow Keys on an
+iPhone (below; off unless turned on), Hold to Lock Modifiers (below; off unless
+turned on) and, on a Mac running the iPad app, Send ⌘ Shortcuts (below; on
+unless turned off). None of them is ever sent to the Mac, and last comes Take
+the Tour.
 
 On the iPhone Duo (docs/iphone-duo-plan.md) the layout follows the hinge,
 which iOS 27.1 reports with the fold's place. Open, Sill is on the inner
@@ -1076,9 +1080,9 @@ such a host a table of its own instead of this Mac's shortcuts.
 ## Touch Mode
 
 A finger on the picture is the pointer where it touches: a tap clicks there, a
-drag scrolls, a hold right-clicks (Direct Touch). Touch Mode, in the Settings
-panel's This iPad group (This iPhone on a phone; issue #178, contributed in
-#222), offers Trackpad instead: the whole picture works as the Mac's trackpad,
+drag scrolls, a hold right-clicks or drags (Direct Touch). Touch Mode, in Settings ›
+This iPad (This iPhone on a phone), the first of the rows about touch (issue
+#178, contributed in #222), offers Trackpad instead: the whole picture works as the Mac's trackpad,
 the portrait trackpad's own surface laid over it (`TrackpadView`'s
 `overPicture`). Drag to move the pointer, tap to click, tap with two fingers to
 right-click, touch and hold then drag to drag, drag two fingers to scroll; three
@@ -1095,6 +1099,15 @@ that the portrait trackpad does not already send, so it works with every Sill
 for Mac. `iOSClient/PointerPresence.swift`'s `TouchMode` is the rule, checked in
 `Tests/checks/pointer-presence`, and `Tests/touchrig` (`RIG_ONLY=pad`) drives
 the pad over the picture with full screen's swipe in listening.
+
+Hold, Then Drag and Follow the Pointer are Direct Touch's
+(`TouchMode.directTouchRowsAct`): in Trackpad mode the pad over the picture takes
+every finger, with a trackpad's own touch and hold, then drag, and no pinch
+reaches the picture, so neither switch has anything to do there. Settings dims
+both while Trackpad is chosen, each keeping its value and its footnote saying
+why. The pad over the picture carries what the key row latched and locked as the
+picture's input view does: upright, while the row shows them; on the device's
+side, nothing (`ModifierLock.carried`).
 
 ## Reverse Scrolling
 
@@ -1176,8 +1189,8 @@ the other layout, Split View or a fold keeps the zoom on the same point of the
 picture; another window or the Desktop gives the whole picture again.
 `iOSClient/StreamZoom.swift` is the rule, checked in `Tests/checks/stream-zoom`.
 
-Follow the Pointer, in the Settings panel's This iPad group (This iPhone on a
-phone; PR #327 by wedi-dev, for issue #311), is off unless turned on
+Follow the Pointer, in Settings › This iPad (This iPhone on a phone), after
+Reverse Scrolling (PR #327 by wedi-dev, for issue #311), is off unless turned on
 (`Sill.followPointer`, `StreamZoom.FollowPointer`), the device's own, never sent
 to the Mac. On, while the picture is zoomed, the portrait trackpad's pointer
 moves it: a pointer within 44 pt of the pane's edge (a quarter of a small pane)
@@ -1190,8 +1203,9 @@ frame at any zoom. Nothing else moves the picture by itself: a finger on it, the
 Pencil, the iPad's own pointer and the Mac's pointer (kind 26) never do. The
 portrait stream screen gives every trackpad on it the picture's zoom and follow
 (`TrackpadFollow`, in the environment), which `TrackpadSurface.moveCursor` reads
-at each move and follows only with the switch on: the upright pad today, and a
-pad laid over the picture the same way once that one can zoom.
+at each move and follows only with the switch on: the upright pad, and Trackpad
+mode's pad over the picture, which has nothing to follow (no pinch reaches the
+picture there), so Trackpad mode dims the switch.
 
 ## Picture in Picture
 
@@ -1263,7 +1277,12 @@ keyboard types that character with, and on a layout that types it with another
 key (AZERTY, QWERTZ) the Mac reads another shortcut. Which takes each shortcut
 on a Mac (the key commands, the menu bar or `pressesBegan`) is for a Debug build
 there to show: the `hwkey:` lines, with the key commands and without them
-(`-SillMacKeyCommands 0`); docs/steps/2026-11-18-pr263-ready.md has what to try.
+(`-SillMacKeyCommands 0`, or the switch below); docs/steps/2026-11-18-pr263-ready.md
+has what to try. The key commands are behind a switch of their own, Send ⌘
+Shortcuts to ‹Mac› (Settings › This iPad › Keys, shown on a Mac alone; on
+unless turned off, `MacKeyCommands`, `-Sill.macKeyCommands 0` for one run),
+read at each ask, so turning it off gives the shortcuts back to whatever takes
+them first on that Mac; its footnote says the layout it is made for.
 
 Esc reaches the Mac from `pressesBegan`, as every other key, and also through key
 commands for Esc with each combination of ⌃, ⌥, ⇧ and ⌘ that ask for priority
@@ -2576,6 +2595,10 @@ simulator:
   shift; `-SillKeyScroll end` starts it scrolled to them, and `-SillSettings 1
   -SillSettingsScroll keys` shows the switch in its Keys group. The pure rule,
   `PhoneKeyRow`, is checked by `Tests/checks/phone-key-row`.
+- Send ⌘ Shortcuts: `-SillSettingsMac 1` shows its row in the Keys group on a
+  simulator as on a Mac running the iPad app (nothing else acts as on a Mac),
+  `-SillSettingsScroll commands` opens Settings at it, and `-Sill.macKeyCommands 0`
+  turns it off for one run (in the normal app too).
 - Larger Picture: `-Sill.largerPicture 1` turns the device's switch on for
   one run (in the normal app too); it acts while a window streams, which the
   mock does unless `-SillActive desktop` (or `none`) says otherwise, and the

@@ -965,8 +965,12 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `Tests/checks/text-composition`; pbxproj AC0138/FC0138), `HardwareKeyboardPolicy` (when the stream's input
   view holds the keyboard for a hardware keyboard, a Mac running the iPad app
   counting as one attached (`isAttached`, #129), and when it is the person's
-  own; and `PointerScroll`, where a trackpad's or a wheel's scroll goes, the
-  pointer's place as it began, and its readings added up; pure,
+  own; `PointerScroll`, where a trackpad's or a wheel's scroll goes, the
+  pointer's place as it began, and its readings added up; and `MacKeyCommands`,
+  Send ⌘ Shortcuts to ‹Mac› (#129's key commands behind a switch: Settings ›
+  This iPad › Keys, a Mac running the iPad app alone, on unless turned off,
+  `Sill.macKeyCommands`, never sent; `claims`, the input view's key commands on a
+  Mac with it on, DEBUG `-SillMacKeyCommands` over both; its words); pure,
   `Tests/checks/hardware-keyboard`; pbxproj AC01/FC01), `DeviceIdlePolicy` (when Sill
   holds the device's own auto-lock off: while a window the person can see streams,
   until 10 minutes after the person last used it, and what counts as the person's
@@ -1030,7 +1034,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   fingers belong to; pure, `Tests/checks/stream-zoom`; `StreamZoomModel` and `ZoomedStreamView` in
   HEVCDisplayView.swift scale the picture inside the pane's clip; StrokeObserver's `onTouch` feeds it; every
   touch and scroll lands through it: PR #196, issue #65; `StreamZoom.FollowPointer`, Follow the Pointer, PR #327:
-  this device's switch in the Settings panel's This iPad or This iPhone, after Reverse Scrolling, off unless
+  this device's switch, Settings › This iPad (This iPhone), after Reverse Scrolling, dimmed in Trackpad mode, off unless
   turned on, `Sill.followPointer`, never sent, over the trackpad's pointer moving a
   zoomed picture near the pane's edges, `followTrackpadPointer`, and its step undone by the zoom, `padStep`; the
   portrait stream screen gives every trackpad on it the picture's zoom and follow, `TrackpadFollow` in
@@ -1160,7 +1164,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   the Mac's trackpad, `Sill.touchMode`, never sent; the pad's arrow in every layout
   in Trackpad mode, `showsPointer`; who takes what lands on the picture there,
   `taker`: a finger the pad, the Pencil, a connected trackpad's clicks, hover and
-  scrolls and a pinch the picture; the Settings panel's words); pure,
+  scrolls and a pinch the picture; Hold, Then Drag and Follow the Pointer
+  Direct Touch's, dimmed in Trackpad mode, `directTouchRowsAct`; Settings' words); pure,
   `Tests/checks/pointer-presence`; pbxproj A301/F301),
   `TrackpadGestures` (which stroke on the glass goes silent and which arms,
   the gesture decided as one of its three fingers lifts, and whether it goes
@@ -1172,7 +1177,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   button up; off, a right click at once, as before; the switch's words; pure,
   `Tests/checks/touch-hold`;
   InputOverlay's long press feeds it, `StreamClient.holdThenDragOn` as each hold
-  begins; the Settings panel's row before Reverse Scrolling; pbxproj A178/F178) and, in
+  begins; Settings' row after Touch Mode, dimmed in Trackpad mode; pbxproj A178/F178) and, in
   InputOverlay.swift, `StrokeObserver` (the recognizer on both surfaces that
   feeds it every direct touch and takes none). The clipboard:
   `StreamClient+Clipboard` (the subscription at the first window list that
@@ -1409,5 +1414,6 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   pixel for pixel (`pixeldiff.swift`: how many pixels, by how much, where; a picture of the
   differences) and shuts it down. It refuses another name than "Sill agents …", any other booted
   simulator, a case without `-SillLayout` or with `-SillLive` or anything that dials or sends input,
-  a Duo size or `-SillHinge` on the iPad, and building or a first boot under 25 GB free; it never
+  a Duo size or `-SillHinge` on the iPad, and building or a first boot under 25 GB free
+  (`SILL_DISK_FLOOR_GB`, the day's floor from DISK-FLOOR.txt, in its place); it never
   taps or types and needs no `no-device.sh` (no host, no encoder, stills only).
