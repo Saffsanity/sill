@@ -346,11 +346,13 @@ final class WindowCatalog {
 
     // MARK: Windows
 
-    func refreshWindows() async {
+    /// `evenUnanswered`: ask even while a look is unanswered (`lookQuiet`): CaptureRestart's tries, a few and spaced,
+    /// each look afresh, so a capture service that answers again is found at the next try.
+    func refreshWindows(evenUnanswered: Bool = false) async {
         refreshSeq += 1
         let seq = refreshSeq
         guard !Self.screenless else { return }      // TEST ONLY: ScreenCaptureKit never asked
-        guard let content = await lookAtWindows() else { return }
+        guard let content = await lookAtWindows(evenUnanswered: evenUnanswered) else { return }
         // An app's own windows only (CatalogWindows): no widgets, wallpaper or backstop, nothing of
         // Sill's, and no helper's window (LayerProbeParent, macOS's own interface, a tool's overlay).
         let plain = content.windows.map(Self.plain)
@@ -404,9 +406,10 @@ final class WindowCatalog {
     }
 
     /// `refreshWindows`' one ScreenCaptureKit call, waited for at most `lookAnswer`, and not made while an unanswered
-    /// one is younger than `lookQuiet`; nil when it failed, did not answer, or was not made (`lookAnswered` says which).
-    private func lookAtWindows() async -> SCShareableContent? {
-        if let since = lookUnansweredSince, CatalogLook.seconds(ContinuousClock.now - since) < Self.lookQuiet {
+    /// one is younger than `lookQuiet` (but `evenUnanswered`); nil when it failed, did not answer, or was not made
+    /// (`lookAnswered` says which).
+    private func lookAtWindows(evenUnanswered: Bool) async -> SCShareableContent? {
+        if !evenUnanswered, let since = lookUnansweredSince, CatalogLook.seconds(ContinuousClock.now - since) < Self.lookQuiet {
             lookAnswered = false
             return nil
         }

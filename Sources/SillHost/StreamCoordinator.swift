@@ -2951,10 +2951,10 @@ package final class StreamCoordinator {
             await applyCaptureDecision(captureRestart.tried(o, context: captureContext, at: restartClock))
         }
         guard free else { print("Capture: a switch under way has not ended in 30 s."); await outcome(.failed(.noAnswer, code: nil)); return }
-        // One look at the windows and the displays (never waited for past WindowCatalog.lookAnswer); a test host's
-        // test pattern needs none.
+        // One look at the windows and the displays (never waited for past WindowCatalog.lookAnswer, and made even while
+        // an earlier one is unanswered); a test host's test pattern needs none.
         if !synthetic {
-            await catalog.refreshWindows()
+            await catalog.refreshWindows(evenUnanswered: true)
             guard catalog.lookAnswered else { await outcome(.failed(.noAnswer, code: nil)); return }
         }
         let source: StreamSource

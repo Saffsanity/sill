@@ -45,8 +45,9 @@ device connected again or picked).
 - `AnswerWithin` (new, pure): a call that answers through a callback, waited for at most so long. `WindowCapture`'s
   start is waited for 5 s and its stop 3 s; a stop that comes while the start is waited for fails that start at once
   (so the switch learns of it); a stream given up on sends no frame on, and one that starts late is stopped.
-  `WindowCatalog`'s look at the windows is waited for 5 s, and while one is unanswered no other is asked for 30 s. So
-  no ScreenCaptureKit call can keep the coordinator's switch set for good any more.
+  `WindowCatalog`'s look at the windows is waited for 5 s, and while one is unanswered no other is asked for 30 s but
+  a try's own (so unanswered calls do not pile up two seconds apart). So no ScreenCaptureKit call can keep the
+  coordinator's switch set for good any more.
 - Words. Log, after the existing "Capture stopped: …": "Capture: macOS stopped it (SCStreamErrorDomain -3821);
   starting the whole desktop again in 0.25 s (try 1 of 6).", "Capture: the whole desktop streams again, 0.7 s after
   the capture stopped (try 1 of 6).", "Capture: … didn’t start again (…); trying again in 2 s (try 3 of 6).", and at

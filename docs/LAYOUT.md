@@ -184,8 +184,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   a report by mail and #318's comment of 2026-11-29; the coordinator's `captureStopped`
   and `makeCaptureTry` carry it out), `AnswerWithin` (a call that answers through a
   callback, waited for at most so long, a late answer said once; pure, the same
-  check; WindowCatalog's look at the windows is waited for 5 s, and none asked
-  for 30 s while one is unanswered),
+  check; WindowCatalog's look at the windows is waited for 5 s, and none but a
+  try's asked for 30 s while one is unanswered),
   `CaptureScale` (the pixel scale a capture runs at: the Resolution knob held to
   the display's own, ScreenCaptureKit's `pointPixelScale` for the filter, so a
   window on a 1x display fills its picture and nothing is upscaled; and
