@@ -206,6 +206,8 @@ struct PortraitStreamScreen: View {
     @ObservedObject private var keyboardFrame = KeyboardFrameMonitor.shared
     /// Hide Thumbnails While Typing (PhoneKeyboardLift.switchKey): off unless turned on, never sent.
     @AppStorage(PhoneKeyboardLift.switchKey) private var hideThumbnailsWhileTyping = PhoneKeyboardLift.defaultOn
+    /// The screen's pixels a point: Follow the Pointer finds the picture where PictureFit draws it (#408's one for one).
+    @Environment(\.displayScale) private var displayScale
 
     var body: some View {
         GeometryReader { geo in
@@ -220,7 +222,9 @@ struct PortraitStreamScreen: View {
         // switch on, the zoomed picture follows that pointer near the pane's edges.
         .environment(\.trackpadFollow, TrackpadFollow(
             zoom: { [zoom] in zoom.zoom },
-            follow: { [zoom, client] point in zoom.followTrackpadPointer(point, videoSize: client.videoSize) }))
+            follow: { [zoom, client, displayScale] point in
+                zoom.followTrackpadPointer(point, videoSize: client.videoSize, screenScale: displayScale)
+            }))
     }
 
     // MARK: Two halves: the inner display, an iPad window
