@@ -492,17 +492,20 @@ for run in 0..<20_000 {
     var pending: [(plan: Int, at: Double)] = []
     var lastStartAt: Double? = nil
     for _ in 0..<(10 + rng.below(40)) {
-        let c = R.Context(devices: rng.below(10) == 0 ? 0 : 1, locked: rng.below(12) == 0, quitting: rng.below(200) == 0)
+        let c = R.Context(devices: rng.below(30) == 0 ? 0 : 1, locked: rng.below(30) == 0, quitting: rng.below(200) == 0)
         let before = r
         var d = D()
         var event = ""
-        switch rng.below(10) {
+        // A stop comes after a start (nearly always: a few without, as a host's first stream); a try's time most often.
+        let roll = rng.below(20)
+        let kind = roll < 3 ? (lastStartAt != nil || rng.below(8) == 0 ? 0 : 3) : roll < 14 ? 3 : roll < 15 ? 6 : roll < 17 ? 7 : roll < 19 ? 8 : 9
+        switch kind {
         case 0, 1, 2:
             event = "stop"
             stats.stops += 1
             let cause = causes[rng.below(causes.count)]
             let wanted: R.Wanted? = rng.below(15) == 0 ? nil : (rng.below(2) == 0 ? .desktop : .window(UInt32(rng.below(3))))
-            t += rng.unit() * 30
+            t += rng.unit() * 15
             let ran = lastStartAt.map { t - $0 }
             d = r.stopped(cause, code: nil, wanted: wanted, what: "w", context: c, at: t)
             // R8: a stream that ran 10 s or more begins a new count.
@@ -585,7 +588,7 @@ for run in 0..<20_000 {
 }
 check(broke.isEmpty, "20,000 random runs: \(stats.stops) stops, \(stats.tries) tries, \(stats.newCounts) new counts, \(stats.gaveUp) give-ups (\(stats.quitReopen) quit and reopen), \(stats.displays) changes of the displays, \(stats.picks) picks"
       + (broke.isEmpty ? "" : ": " + broke.joined(separator: "; ")))
-check(stats.tries > 5_000 && stats.gaveUp > 20 && stats.quitReopen > 5 && stats.newCounts > 5_000 && stats.displays > 5_000,
+check(stats.tries > 20_000 && stats.gaveUp > 200 && stats.quitReopen > 50 && stats.newCounts > 10_000 && stats.displays > 5_000,
       "the random runs reach every part of the rule")
 
 print("\(passes) ok, \(failures) FAIL")
