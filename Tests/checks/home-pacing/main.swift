@@ -622,5 +622,108 @@ do {
     eq(invariantViolations, 0, "20,000 random runs uphold every state invariant")
 }
 
+// MARK: Backlog: the ceiling, the drain backstop and the one line (docs/steps/2026-11-29-home-pacing.md)
+
+eq(Backlog.ceilingBytes, 67_108_864, "the ceiling is 64 MiB (twice StreamMessage.maxFramePayload)")
+eq(Backlog.ceilingWait, 10, "at home the oldest frame may wait 10 s")
+eq(Backlog.remoteCeilingWait, 30, "away the oldest frame may wait 30 s")
+eq(Backlog.deadAfter, 4, "the drain backstop at home: 4 s")
+eq(Backlog.graceAfterConnect, 8, "after an 8 s grace")
+eq(Backlog.remoteDeadAfter, 15, "away: 15 s")
+eq(Backlog.remoteGrace, 15, "after a 15 s grace")
+
+do {
+    // The ceiling's bytes count at any time, the grace included, on either route.
+    eq(Backlog.eviction(away: false, connectedFor: 1, noFrameTakenFor: nil, bytes: 67_108_865, oldestFrameWait: 0.5),
+       .tooFarBehind(bytes: 67_108_865, wait: 0.5), "home: 64 MiB + 1 queued drops it, within its grace too")
+    eq(Backlog.eviction(away: false, connectedFor: 100, noFrameTakenFor: nil, bytes: 67_108_864, oldestFrameWait: 0),
+       nil, "home: exactly 64 MiB queued does not")
+    eq(Backlog.eviction(away: true, connectedFor: 0, noFrameTakenFor: nil, bytes: 67_108_865, oldestFrameWait: 2),
+       .tooFarBehind(bytes: 67_108_865, wait: 2), "away: 64 MiB + 1 queued drops it at once too")
+    // The oldest frame's wait: 10 s at home, 30 s away, each after its grace.
+    eq(Backlog.eviction(away: false, connectedFor: 8.000001, noFrameTakenFor: nil, bytes: 5_000, oldestFrameWait: 10.000001),
+       .tooFarBehind(bytes: 5_000, wait: 10.000001), "home: the oldest frame waiting just over 10 s drops it")
+    eq(Backlog.eviction(away: false, connectedFor: 100, noFrameTakenFor: nil, bytes: 5_000, oldestFrameWait: 10),
+       nil, "home: waiting exactly 10 s does not")
+    eq(Backlog.eviction(away: false, connectedFor: 8, noFrameTakenFor: nil, bytes: 5_000, oldestFrameWait: 60),
+       nil, "home: nothing but the bytes within the 8 s grace (exactly 8 s connected)")
+    eq(Backlog.eviction(away: true, connectedFor: 100, noFrameTakenFor: nil, bytes: 5_000, oldestFrameWait: 29.9),
+       nil, "away: a frame waiting 29.9 s is kept (remote pacing holds up to ~24 s on a 0.3 Mbit/s link)")
+    eq(Backlog.eviction(away: true, connectedFor: 100, noFrameTakenFor: nil, bytes: 5_000, oldestFrameWait: 30.000001),
+       .tooFarBehind(bytes: 5_000, wait: 30.000001), "away: just over 30 s drops it")
+    eq(Backlog.eviction(away: true, connectedFor: 15, noFrameTakenFor: 20, bytes: 5_000, oldestFrameWait: 40),
+       nil, "away: nothing but the bytes within the 15 s grace (exactly 15 s connected)")
+    // The drain backstop, as before: 4 s at home, 15 s away, after the grace.
+    eq(Backlog.eviction(away: false, connectedFor: 9, noFrameTakenFor: 4.000001, bytes: 5_000, oldestFrameWait: 4.000001),
+       .notDraining(seconds: 4), "home: no frame taken for just over 4 s: not draining")
+    eq(Backlog.eviction(away: false, connectedFor: 9, noFrameTakenFor: 4, bytes: 5_000, oldestFrameWait: 4),
+       nil, "home: exactly 4 s is kept")
+    eq(Backlog.eviction(away: true, connectedFor: 16, noFrameTakenFor: 15.000001, bytes: 5_000, oldestFrameWait: 15.000001),
+       .notDraining(seconds: 15), "away: just over 15 s: not draining")
+    eq(Backlog.eviction(away: true, connectedFor: 16, noFrameTakenFor: 15, bytes: 5_000, oldestFrameWait: 15),
+       nil, "away: exactly 15 s is kept")
+    eq(Backlog.eviction(away: false, connectedFor: 100, noFrameTakenFor: nil, bytes: 0, oldestFrameWait: 0),
+       nil, "nothing waiting: kept")
+    // A slow but live link: frames taken now and then (the drain clock restarts), the oldest still waiting long.
+    eq(Backlog.eviction(away: false, connectedFor: 100, noFrameTakenFor: 0.2, bytes: 900_000, oldestFrameWait: 11),
+       .tooFarBehind(bytes: 900_000, wait: 11), "home: a link that takes a frame now and then but holds one 11 s is dropped (main kept it for ever)")
+    eq(Backlog.eviction(away: false, connectedFor: 100, noFrameTakenFor: 5, bytes: 900_000, oldestFrameWait: 11),
+       .notDraining(seconds: 5), "both at once: the drain backstop's line, as before")
+
+    eq(Backlog.line(.notDraining(seconds: 4), endpoint: "192.168.1.20:52114"),
+       "Client not draining for 4 s, dropping: 192.168.1.20:52114", "the drain backstop's line, word for word as before")
+    eq(Backlog.line(.tooFarBehind(bytes: 67_200_000, wait: 3.7), endpoint: "[fe80::1%en0]:50000"),
+       "Client too far behind (67.2 MB queued for it, its oldest frame waiting 3 s), dropping: [fe80::1%en0]:50000",
+       "the ceiling's line: megabytes to a tenth, whole seconds")
+    eq(Backlog.megabytes(900_000), "0.9 MB", "megabytes below one")
+    eq(Backlog.megabytes(67_108_865), "67.1 MB", "megabytes of the ceiling")
+    eq(Backlog.megabytes(49_999), "0.0 MB", "under a twentieth of a megabyte rounds down")
+    eq(Backlog.megabytes(50_000), "0.1 MB", "a twentieth rounds up")
+}
+
+// MARK: Backlog.FrameTimes: the oldest frame's wait, and the time cap's clock behind a keyframe
+
+do {
+    var g = Backlog.FrameTimes()
+    eq(g.count, 0, "no frame handed over")
+    eq(g.oldestWait(now: 5), 0, "no frame: no wait")
+    eq(g.lateWait(now: 5), 0, "no frame: no late wait")
+    g.taken(at: 5)
+    eq(g.count, 0, "taking from none leaves none")
+    g.handed(at: 10, keyframe: true)
+    g.handed(at: 10.1, keyframe: false)
+    g.handed(at: 10.2, keyframe: false)
+    eq(g.count, 3, "three frames handed over")
+    eq(g.oldestWait(now: 11), 1, "the oldest (the keyframe) has waited 1 s")
+    eq(g.lateWait(now: 11), 1, "and so for the time cap, no keyframe taken before it")
+    g.taken(at: 11.5)
+    eq(g.count, 2, "the keyframe taken")
+    check(abs(g.oldestWait(now: 11.6) - 1.5) < 1e-9, "the follower handed at 10.1 has waited 1.5 s")
+    check(abs(g.lateWait(now: 11.6) - 0.1) < 1e-9, "but only 0.1 s since the keyframe ahead of it was taken")
+    g.taken(at: 11.7)
+    check(abs(g.lateWait(now: 11.8) - 0.3) < 1e-9, "the next follower too counts from the keyframe's taking")
+    g.handed(at: 12, keyframe: false)
+    g.taken(at: 12.1)
+    check(abs(g.lateWait(now: 13) - 1) < 1e-9, "a frame handed after the keyframe was taken counts from its own handing")
+    g.taken(at: 13)
+    eq(g.count, 0, "all taken")
+    g.handed(at: 20, keyframe: false)
+    g.taken(at: 20.5)
+    g.handed(at: 21, keyframe: false)
+    check(abs(g.lateWait(now: 22.5) - 1.5) < 1e-9, "a delta taken does not restart the clock of the frames behind it")
+    // Thousands of frames: the store compacts, the order holds.
+    var h = Backlog.FrameTimes()
+    var ref: [Double] = []
+    var t = 0.0
+    var ok = true
+    for i in 0..<5_000 {
+        t += 0.004
+        h.handed(at: t, keyframe: i % 7 == 0); ref.append(t)
+        if i % 3 != 0 { h.taken(at: t); ref.removeFirst() }
+        if h.count != ref.count || abs(h.oldestWait(now: t + 1) - (ref.first.map { t + 1 - $0 } ?? 0)) > 1e-9 { ok = false }
+    }
+    check(ok, "5,000 frames handed and taken in order: the count and the oldest wait follow a plain list")
+}
+
 print("\nhome-pacing: \(passed) passed, \(failures) failed")
 exit(failures == 0 ? 0 : 1)

@@ -61,6 +61,12 @@ final class StreamServer {
         var inflight = 0          // every message still unacknowledged (backpressure for delta drops)
         var inflightFrames = 0    // video frames only
         var oldestUnackedFrameAt: TimeInterval?   // last time a frame was drained, or queued from 0 (dead-peer detection)
+        /// When each frame it has not taken was handed to its connection (Backlog.FrameTimes, by the clock of system
+        /// uptime): the ceiling's oldest wait, and at home the time cap's (HomePacing.homeLate).
+        var frameTimes = Backlog.FrameTimes()
+        /// It was dropped (`evicts`, or away its silence): its one line printed, its connection cancelled, nothing more
+        /// queued for it, until its state handler forgets it.
+        var evicted = false
         /// When it was admitted (registered), which is when the dead-peer grace starts.
         var connectedAt = Date().timeIntervalSince1970
         var needsKeyframe = true
@@ -286,7 +292,7 @@ final class StreamServer {
         // The Mac's pointer, unless the frame-rate sampler has it while it moves.
         let reported = pointerSampler == nil ? samplePointer(now: now) : []
         let data = StreamMessage(kind: .tick, timestamp: now, isKeyframe: false, payload: Data()).serialized()
-        for (id, client) in clients where client.connection.state == .ready {
+        for (id, client) in clients where client.connection.state == .ready && !client.evicted {
             // A kind 26 just sent keeps its link awake this turn.
             if reported.contains(id) { continue }
             // Over TLS every record costs CPU (the remote plan's H20): skip a tick right after
@@ -330,7 +336,7 @@ final class StreamServer {
         }
         var sent = Set<ObjectIdentifier>()
         var watched = false
-        for (id, client) in clients where client.connection.state == .ready {
+        for (id, client) in clients where client.connection.state == .ready && !client.evicted {
             guard let report = reading.report(for: id, seen: client.inputsRead) else {
                 client.lastPointer = nil
                 continue
@@ -1321,24 +1327,24 @@ final class StreamServer {
         onClientHello?(c, hello)
     }
 
-    // MARK: The sweep: each device's link, and remote clients' silence and slow uplink
+    // MARK: The sweep: each device's link, who is gone, and the keyframe a still window owes
     //
     // Once a second while any client is registered, each client's second is closed into its link
-    // judge (LinkJudge; every client, at home too: the home branch only counts), and a change is
+    // judge (LinkJudge; every client, at home too: the pacing only counts for it), and a change is
     // reported (`onClientLinkChanged`).
     //
-    // A home client that stops draining for 4 s is gone (8 s grace after connecting). A remote one
-    // can legitimately take longer: on a 2 Mbps uplink a 1.5 MB keyframe needs 6 s to hand off. So a
-    // remote client is dropped when it has sent nothing for 8 s (it pings every 0.25 s and reports
-    // once a second, so silence means it is gone), once 8 s have passed since it was admitted, and
-    // the drain backstop gives it 15 s after a 15 s grace. The same sweep asks for the keyframe a
-    // remote client waits for once the window has gone still.
+    // A client too far behind is dropped here as before every frame (`evicts`: the ceiling and the
+    // drain backstop, Backlog), so a still window, which brings no frame, drops it too. A home client
+    // that stops draining for 4 s is gone (8 s grace after connecting). A remote one can legitimately
+    // take longer: on a 2 Mbps uplink a 1.5 MB keyframe needs 6 s to hand off. So a remote client is
+    // dropped when it has sent nothing for 8 s (it pings every 0.25 s and reports once a second, so
+    // silence means it is gone), once 8 s have passed since it was admitted, and the drain backstop
+    // gives it 15 s after a 15 s grace. The same sweep asks for the keyframe a client waits for once
+    // the window has gone still.
     private var sweepTimer: DispatchSourceTimer?
     /// When the sweep last closed the clients' seconds: a client heard since then was heard in it.
     private var lastSweepAt: TimeInterval = 0
     static let remoteSilence: TimeInterval = 8
-    static let remoteDeadAfter: TimeInterval = 15
-    static let remoteGrace: TimeInterval = 15
 
     /// On `queue`: a 1 s sweep while any client exists.
     private func updateSweep() {
@@ -1370,8 +1376,18 @@ final class StreamServer {
             client.withheldThisSecond = 0
             client.takenThisSecond = 0
             if let verdict = client.judge.close(second) { onClientLinkChanged?(client.connection, verdict) }
+            guard !client.evicted else { continue }
+            if client.route.isRemote {
+                let silent = now - client.lastHeardAt
+                if now - client.connectedAt >= Self.remoteSilence, silent > Self.remoteSilence {
+                    client.evicted = true
+                    print("Client silent for \(Int(silent)) s, dropping: \(client.connection.endpoint)")
+                    client.connection.cancel()   // its state handler forgets it
+                    continue
+                }
+            }
+            if evicts(client, now: now, uptime: uptime) { continue }
             guard client.route.isRemote else {
-                if evictIfNotDraining(client, now: now) { continue }
                 if client.needsKeyframe, !client.awaitingFirstKeyframe,
                    client.pendingBytes > 0, client.oldestUnackedFrameAt == nil {
                     client.oldestUnackedFrameAt = now
@@ -1390,12 +1406,8 @@ final class StreamServer {
                 }
                 continue
             }
-            let silent = now - client.lastHeardAt
-            if now - client.connectedAt >= Self.remoteSilence, silent > Self.remoteSilence {
-                print("Client silent for \(Int(silent)) s, dropping: \(client.connection.endpoint)")
-                client.connection.cancel()   // its state handler forgets it
-            } else if client.needsKeyframe, client.keyframeWanted, !client.awaitingFirstKeyframe,
-                      client.pendingBytes <= Self.remoteIdleBytes, client.connection.state == .ready {
+            if client.needsKeyframe, client.keyframeWanted, !client.awaitingFirstKeyframe,
+               client.pendingBytes <= Self.remoteIdleBytes, client.connection.state == .ready {
                 waiting.append(client)
             }
         }
@@ -1691,18 +1703,19 @@ final class StreamServer {
                 }
                 if wantKeyframe { onKeyframeNeeded?() }
             }
-            for client in clients.values where client.connection.state == .ready {
+            for client in clients.values where client.connection.state == .ready && !client.evicted {
                 if message.kind == .parameterSets, !client.route.isRemote {
                     // Every admitted home keyframe sends `lastParameterSets` right ahead of itself,
                     // so parameter sets never raise `inflight` before `decide` or go out alone.
                     continue
                 }
+                // Too far behind, or no longer reading: dropped once, before this frame is queued for it.
+                if message.kind == .frame, evicts(client, now: now, uptime: uptime) { continue }
                 if message.kind == .frame, client.route.isRemote {
                     if paceRemote(client, message: message, data: data) { wantKeyframe = true }
                     continue
                 }
                 if message.kind == .frame {
-                    if evictIfNotDraining(client, now: now) { continue }
                     switch client.homePacing.decide(
                         isKeyframe: message.isKeyframe,
                         hasParameterSets: lastParameterSets != nil,
@@ -1734,7 +1747,7 @@ final class StreamServer {
                         }
                         Stats.shared.bump("net.sent")
                         client.sentThisSecond += 1
-                        send(data, to: client, isFrame: true, isKeyframe: message.isKeyframe, now: now, checkEvict: false)
+                        send(data, to: client, isFrame: true, isKeyframe: message.isKeyframe, now: now)
                     }
                     continue
                 }
@@ -1759,7 +1772,7 @@ final class StreamServer {
 
     /// Sound messages a device may leave untaken before a packet is skipped (`aud.drop`). At home a
     /// second: the picture never queues there (the delta-drop rule), so a longer queue of sound is a
-    /// link that no longer carries it. Away as long as the drain backstop (`remoteDeadAfter`, 15 s):
+    /// link that no longer carries it. Away as long as the drain backstop (`Backlog.remoteDeadAfter`, 15 s):
     /// remote pacing lets the picture's own queue hold a keyframe, the hold behind it and the budget,
     /// which on a link that cannot carry the stream is seconds of it (the harness: 2.8 s behind at 8
     /// Mbit/s and 5 s at 4 with 1.5 MB keyframes, where 3 s of sound skipped a fifth of its packets at
@@ -1803,8 +1816,10 @@ final class StreamServer {
         }
     }
 
-    /// On `queue`: one sound message to one device, counted as the section above says.
+    /// On `queue`: one sound message to one device, counted as the section above says; nothing to one
+    /// that was dropped (`evicts`).
     private func sendAudio(_ data: Data, to client: Client) {
+        guard !client.evicted else { return }
         let remote = client.route.isRemote
         client.audioUnsent += 1
         client.lastSentAt = Date().timeIntervalSince1970
@@ -1935,29 +1950,35 @@ final class StreamServer {
             && now - lastKeyframeAt >= Self.remoteKeyframeSpacingBesideHome
     }
 
-    /// A peer that has not drained a single video frame for this long stopped reading (app killed,
-    /// device asleep). Time-based rather than a frame count: a slow decoder (the simulator at full
-    /// Retina) or the connect burst can hold many frames unacked and still be alive.
-    private static let deadAfter: TimeInterval = 4.0
-    /// No eviction while the connect burst (catalog + first keyframe) is still draining.
-    private static let graceAfterConnect: TimeInterval = 8.0
-
-    private func evictIfNotDraining(_ client: Client, now: TimeInterval) -> Bool {
-        let remote = client.route.isRemote
-        guard let oldest = client.oldestUnackedFrameAt,
-              now - oldest > (remote ? Self.remoteDeadAfter : Self.deadAfter),
-              now - client.connectedAt > (remote ? Self.remoteGrace : Self.graceAfterConnect) else {
-            return false
-        }
-        print("Client not draining for \(Int(now - oldest)) s, dropping: \(client.connection.endpoint)")
+    /// On `queue`: drops `client` when it is too far behind or no longer reading (Backlog.eviction: the
+    /// ceiling, 64 MiB queued or its oldest frame waiting 10 s at home and 30 s away, and the drain
+    /// backstop on the one drain clock, `oldestUnackedFrameAt`): once, with one line, its connection
+    /// cancelled (its state handler then forgets it, "Client left", and the device reconnects as from
+    /// any drop), and nothing more queued for it meanwhile (`evicted`). Looked at before every frame
+    /// (`broadcast`) and at the sweep. Until 2026-11-29 only the drain backstop dropped a client, only
+    /// as a frame was sent to it, and it printed its line and cancelled again at every frame and sweep
+    /// until the cancel was through: 258 lines in 4 s for a reporter's five connections with 12 GB
+    /// queued (issue #359). `now` by the date, `uptime` the frames' clock. True when it is dropped, now
+    /// or before.
+    private func evicts(_ client: Client, now: TimeInterval, uptime: TimeInterval) -> Bool {
+        guard !client.evicted else { return true }
+        guard let why = Backlog.eviction(away: client.route.isRemote, connectedFor: now - client.connectedAt,
+                                         noFrameTakenFor: client.oldestUnackedFrameAt.map { now - $0 },
+                                         bytes: client.pendingBytes,
+                                         oldestFrameWait: client.frameTimes.oldestWait(now: uptime)) else { return false }
+        client.evicted = true
+        print(Backlog.line(why, endpoint: "\(client.connection.endpoint)"))
         client.connection.cancel()   // its state handler removes it from `clients`
         return true
     }
 
+    /// One message to one client, counted (`inflight`, `pendingBytes`, a frame's clocks; away, the
+    /// keyframes it is taking); nothing to one that was dropped (`evicts`). Who is dropped is decided
+    /// before a frame is paced (`broadcast`) and at the sweep, never here.
     private func send(_ data: Data, to client: Client, isFrame: Bool = false, isKeyframe: Bool = false,
-                      now: TimeInterval = Date().timeIntervalSince1970, checkEvict: Bool = true) {
+                      now: TimeInterval = Date().timeIntervalSince1970) {
+        guard !client.evicted else { return }
         let remote = client.route.isRemote
-        if isFrame, checkEvict, evictIfNotDraining(client, now: now) { return }
         client.inflight += 1
         client.lastSentAt = now
         client.pendingBytes += data.count
@@ -1975,6 +1996,7 @@ final class StreamServer {
         if isFrame {
             client.inflightFrames += 1
             if client.oldestUnackedFrameAt == nil { client.oldestUnackedFrameAt = now }
+            client.frameTimes.handed(at: ProcessInfo.processInfo.systemUptime, keyframe: isKeyframe)
         }
         client.connection.send(content: data, completion: .contentProcessed { [weak client] _ in
             guard let client else { return }
@@ -1994,6 +2016,8 @@ final class StreamServer {
                 }
             }
             if isFrame {
+                // In order: the frame taken is the oldest one it had (Backlog.FrameTimes).
+                client.frameTimes.taken(at: ProcessInfo.processInfo.systemUptime)
                 client.inflightFrames -= 1
                 if client.inflightFrames <= 0 {
                     client.inflightFrames = 0
