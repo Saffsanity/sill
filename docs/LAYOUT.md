@@ -891,7 +891,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   the key row and the trackpad, at the inner display's size and, for an iPad
   window narrower than 600 pt, the compact one with the key row in two lines;
   and a phone held upright, from `PhonePortraitLayout`; the key row's two sets,
-  twelve and six), `PhonePortraitLayout` (a phone upright, `.outerPortrait` on
+  twelve and six; its modifier caps' hold to lock and their timers, and the
+  picture's input view given the key row's modifiers only while a key row is
+  on screen, ModifierLock), `PhonePortraitLayout` (a phone upright, `.outerPortrait` on
   an iPhone, as rects from the stream screen's size: the picture's fixed 16:10
   pane, row 1's five buttons in their band, the strip, six caps, the trackpad
   and its vertical span, the Aa ruler, the drawer across row 1, and the dim,
@@ -1001,7 +1003,18 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   pressesBegan, and on a Mac running the iPad app the ⌘ shortcuts' (#129:
   `shortcutCommandKeys`, each character as the key a US keyboard types it with,
   never ⌘Q); `HeldCap`, the portrait key row's esc, tab and arrows down from
-  a finger's touch to its release, so the Mac repeats them (#162); pure,
+  a finger's touch to its release, so the Mac repeats them (#162); `ModifierLock`,
+  the key row's modifier caps (#268, PR #276): a tap latches one for one use,
+  and with Hold to Lock Modifiers on (`switchKey`, `Sill.holdToLockModifiers`,
+  off unless turned on: Settings › This ‹device› › Keys) a finger held a second
+  locks it until it is tapped again; what is latched or locked rides a key, a
+  character or a click only while a key row is on screen to show it
+  (`keyRowOnScreen`, `carried`: none on the device's side, in full screen or
+  under the laptop pose's Keyboard toggle, where it is set aside, not
+  forgotten); `used`, what the input view and the trackpad spend; the switch
+  turned off lets every lock go (`switchedOff`); the words, `Copy`;
+  `ModifierHold`, each cap's hold under a finger on its own (its timer, and
+  whether the action at its lift is a tap); pure,
   `Tests/checks/key-strokes` with the
   host's KeyStrokes), `TrackpadView` (the relative pad: its
   cursor a `PadCursor`, from the anchor; a recognizer that only counts fingers;

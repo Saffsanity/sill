@@ -81,6 +81,9 @@ struct HostSettingsPanel: View {
     /// picture's input view and the on-screen trackpad as each scroll begins (`ScrollDirection`), never
     /// sent.
     @AppStorage(StreamClient.reverseScrollKey) private var reverseScroll = false
+    /// This device's Hold to Lock Modifiers (#268; ModifierLock.switchKey): off unless turned on, read by the
+    /// key row's modifier caps (a hold locks), never sent; turned off, the stream screen lets every lock go.
+    @AppStorage(ModifierLock.switchKey) private var holdToLock = ModifierLock.defaultOn
     /// This device's switch for Picture in Picture (#291, docs/picture-in-picture-plan.md): off unless turned
     /// on (`PictureInPicturePolicy.defaultOn`), read by PictureInPictureHub, never sent.
     @AppStorage(StreamClient.pictureInPictureKey) private var pictureInPicture = PictureInPicturePolicy.defaultOn
@@ -153,7 +156,8 @@ struct HostSettingsPanel: View {
     /// `pip`, to the This iPad group's title, over its first row, the Picture in Picture switch (#291), so a
     /// photo shows the title, the switch and its footnote (with `-SillPiPSupported 1` on a simulator that
     /// says it has no Picture in Picture).
-    /// `keys`, to the Keys group's title, over Arrow Keys and its footnote (#287; an iPhone's alone).
+    /// `keys`, to the Keys group's title, over Arrow Keys and its footnote (#287; an iPhone's alone) and Hold to
+    /// Lock Modifiers and its footnote (#268; every device's).
     /// `fullscreen`, to Full Screen's row and its footnote (docs/full-screen-plan.md).
     /// `vdesk`, to the Virtual Desktop's switch and its footnotes (phase 2b of docs/virtual-desktop-plan.md).
     private static var startsAt: String? {
@@ -902,7 +906,8 @@ struct HostSettingsPanel: View {
     /// with Paste on ‹Mac› Right Away (whether a Paste also presses ⌘V there) and Paste on ‹Mac› (the
     /// system's Paste control) under it while on, then Reverse Scrolling (for
     /// every Mac: it only turns this device's own deltas around), then its switch for three-finger
-    /// gestures, and what each does when the Mac takes them (Take the Tour follows it). After the Mac's
+    /// gestures, and what each does when the Mac takes them, then Keys (Hold to Lock Modifiers, #268;
+    /// Take the Tour follows it). After the Mac's
     /// rows because it is the least changed, and the compact halves' 259 pt show the Mac's rows first.
     /// Hold, Then Drag (`TouchHold`, #292) comes right before Reverse Scrolling, the first of the rows about
     /// touch, for every Mac: it changes only what a finger held on the picture sends, a drag being the
@@ -1052,19 +1057,21 @@ struct HostSettingsPanel: View {
     }
 
     /// Keys, this device's key row: on an iPhone, Arrow Keys (#287, PhoneKeyRow), off unless turned on, with
-    /// what it does under it (PhoneKeyRow.Copy); nothing on an iPad, whose key row has the arrows. Its own
-    /// group under This iPhone, after the gestures and before Take the Tour, where the key row's other
-    /// switches are to join it. For every Mac: the row is this device's own, and the Mac sees only its keys.
+    /// what it does under it (PhoneKeyRow.Copy), nothing of it on an iPad, whose key row has the arrows; on every
+    /// device, Hold to Lock Modifiers (#268, ModifierLock), off unless turned on, with what a hold does under it
+    /// (ModifierLock.Copy). Its own group under This ‹device›, after the gestures and before Take the Tour, where
+    /// the key row's switches join it. For every Mac: the row is this device's own, and the Mac sees only the keys
+    /// it sends.
     @ViewBuilder private var keys: some View {
+        Text(ModifierLock.Copy.group)
+            .font(.footnote.weight(.medium))
+            .foregroundStyle(Palette.muted)
+            .padding(.horizontal, 14)
+            .padding(.top, 6)
+            .padding(.bottom, 6)
+            .accessibilityAddTraits(.isHeader)
+            .id(Self.keysGroupID)
         if PhoneKeyRow.offered(phoneArrangement: DuoLayout.phoneArrangement) {
-            Text(PhoneKeyRow.Copy.group)
-                .font(.footnote.weight(.medium))
-                .foregroundStyle(Palette.muted)
-                .padding(.horizontal, 14)
-                .padding(.top, 6)
-                .padding(.bottom, 6)
-                .accessibilityAddTraits(.isHeader)
-                .id(Self.keysGroupID)
             Rows {
                 Toggle(isOn: $arrowKeys) {
                     Text(PhoneKeyRow.Copy.title).foregroundStyle(Palette.text)
@@ -1073,6 +1080,13 @@ struct HostSettingsPanel: View {
             }
             Footnote(text: PhoneKeyRow.Copy.footnote)
         }
+        Rows {
+            Toggle(isOn: $holdToLock) {
+                Text(ModifierLock.Copy.title).foregroundStyle(Palette.text)
+            }
+            .rowFrame()
+        }
+        Footnote(text: ModifierLock.Copy.footnote)
     }
 
     /// Under Send Audio's switch and the Mute row below it (docs/audio-plan.md §7.7): on, that every
