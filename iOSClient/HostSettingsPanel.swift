@@ -84,6 +84,9 @@ struct HostSettingsPanel: View {
     /// This device's switch for Picture in Picture (#291, docs/picture-in-picture-plan.md): off unless turned
     /// on (`PictureInPicturePolicy.defaultOn`), read by PictureInPictureHub, never sent.
     @AppStorage(StreamClient.pictureInPictureKey) private var pictureInPicture = PictureInPicturePolicy.defaultOn
+    /// This device's switch for Stay Connected in the Background: off unless turned on, read by
+    /// StreamClient as Sill goes to the background (`keepInBackgroundOn`), never sent.
+    @AppStorage(StreamClient.keepInBackgroundKey) private var keepInBackground = false
     /// This device's switch for Larger Picture (docs/larger-picture-plan.md): off unless turned on,
     /// read by the stream screen, never sent.
     @AppStorage(StreamClient.largerPictureKey) private var largerPicture = false
@@ -903,6 +906,22 @@ struct HostSettingsPanel: View {
             }
             Footnote(text: PictureInPicturePolicy.Copy.footnote(mac: mac))
         }
+        // Stay Connected in the Background, beside Picture in Picture: both are about leaving Sill with a
+        // session. Off unless turned on, on every iPhone and iPad.
+        Rows {
+            Toggle(isOn: $keepInBackground) {
+                Text(Self.keepInBackgroundTitle).foregroundStyle(Palette.text)
+            }
+            .padding(.vertical, 6)          // two lines on a narrow iPhone
+            .rowFrame()
+            .onChange(of: keepInBackground) { _, on in
+                client.noteAction()
+                #if DEBUG
+                print("background: the switch \(on ? "on" : "off")")
+                #endif
+            }
+        }
+        Footnote(text: Self.keepInBackgroundFooter(mac: mac))
         // Full Screen and Shake to Show Controls here only while the Mac's settings do not show (loading, or a
         // Mac without them): FullScreenPolicy.rowsPlace.
         if fullScreenPlace == .thisDevice { fullScreenRows }
@@ -1061,6 +1080,13 @@ struct HostSettingsPanel: View {
     /// it gives up, where windows come from instead, that the Mac fits a window to the taller picture
     /// once Aa sets its text size (or on the virtual display), and that a change applies as the panel
     /// closes (StreamScreen's `largerPictureHeld`).
+    /// Stay Connected in the Background's title and footnote: what it keeps, and that the Mac keeps
+    /// streaming meanwhile, which is why it starts off.
+    static let keepInBackgroundTitle = "Stay Connected in the Background"
+    static func keepInBackgroundFooter(mac: String) -> String {
+        "Go to the Home Screen or another app for a moment and the session stays up, so you come back to the same window. "
+            + "\(mac) keeps streaming while you’re away, until iOS ends Sill’s time in the background, after about 30 seconds."
+    }
     static let largerPictureFooter = "Held upright, a window’s picture takes the place of the window thumbnails and reaches down to where the keyboard comes up. The Desktop keeps the thumbnails. Switch windows with Apps: tap an open app again for its next window. To fill the taller picture with a window, set its text size with Aa. A change applies when you close Settings."
 
     /// What each gesture does on the Mac, and what the row does as an accessibility action: its one

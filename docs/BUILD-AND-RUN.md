@@ -371,7 +371,9 @@ first reads it and at each change), `-Sill.largerPicture 1` (its Larger Picture 
 in effect while a window streams, as the mock does but with `-SillActive desktop|none`;
 the console's `larger picture: …` line says what the rule made of it;
 `-SillVideoSize WxH` the mock's frame, `-SillLargerPictureToggle <s>[,<s>…]` the
-switch at those seconds), `-Sill.pictureInPicture 1` (its Picture in Picture on for one run, #291;
+switch at those seconds), `-Sill.keepInBackground 1` (its Stay Connected in the Background on for one
+run, in the normal app too; the console's `background: …` lines as Sill leaves and comes back),
+`-Sill.pictureInPicture 1` (its Picture in Picture on for one run, #291;
 `-SillPiPSupported 1|0` the switch shown or not whatever the simulator says, `-SillSettingsScroll pip`
 the panel at it; live, `-SillPiPStartAt <s>` starts it as iOS does as Sill leaves, `-SillPiPPauseAt
 <s>[,<s>…]` the window's pause and play, `-SillPiPLockAt <s>` the device's lock, `-SillPiPSession
