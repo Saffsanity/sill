@@ -607,7 +607,7 @@ come the device's own: This iPad (or iPhone), with Larger Picture on an iPhone
 Hold to Show Window Controls (below, Holding a window's thumbnail; 0.5 s unless
 changed) and Three-Finger Gestures (below, Trackpad gestures; on unless turned
 off), then on an iPhone a Keys group with Arrow Keys (below; off unless turned
-on), none of them ever sent to the Mac, and last Take the Tour.
+on), none of them ever sent to the Mac, and last Take the Tour and What's New.
 
 On the iPhone Duo (docs/iphone-duo-plan.md) the layout follows the hinge,
 which iOS 27.1 reports with the fold's place. Open, Sill is on the inner
@@ -693,32 +693,37 @@ goes to the Mac meanwhile).
 
 The first time a Mac's picture shows on a device, and nothing is touched, sent,
 used (by any means, VoiceOver's double tap included) or opened in the second
-after it, a short tour dims the screen and lights one part at a time: the
-picture (tap, hold, drag, pinch, and three-finger swipes), the thumbnails with
-the Menus button and Aa (and Keyboard, sideways and on a phone upright), with a
-row on Virtual Display and one on a hardware keyboard, then the Settings button
-twice, for the clipboard and the Mac's sound and for Settings itself, and
-upright the key row and the trackpad. Rows about what is new since the tour was
-written start with "New:", in the accent; a row about what this Mac or this device lacks (an
-older Mac's clipboard and sound, the Menus button where there is none) is left
-out or reworded, and Aa is named only in the Virtual Display row. A card
-stays beside what it lights at every text size, its words scrolling there. Skip
-ends it for good on that device (in Take the Tour it only closes it); a step
-passed stays passed; the automatic reconnect's session keeps the decision the
-last one made; after a tour taken sideways, the upright card comes the first
-time the device is held upright and left alone for a second. Settings › Take
-the Tour, the panel's last row, shows it again. Nothing reaches the Mac while it shows, and it sends
-nothing. What it remembers is three keys in the app's own defaults,
-`Sill.tourSeen`, `Sill.tourSkipped` and `Sill.tourVersion`, the tour's version
-(2 since 0.6): a memory of an older version, or with none stored (0.5 and
-0.5.1 stored none), is cleared once, so the tour shows once more to everyone
-who launches 0.6, whether they finished or skipped it before (delete the app,
-or `xcrun simctl uninstall`, to see it afresh). Debug builds show it by
-themselves only with `-SillTourState`, and write the version only with
-`-SillTourState saved`, so a Debug build never uses up the once more that a
-TestFlight or App Store build gives (the harness below).
-docs/first-run-walkthrough-plan.md has the rules ("The tour once more, for
-0.6"); `iOSClient/TourPolicy.swift` is them, checked in `Tests/checks/tour`.
+after it, a short tour dims the screen and lights one part at a time, one card
+for each, each a few rows in the words of the screen: the picture (tap, hold,
+drag, pinch; on an iPad the Pencil), the bar from the windows to Desktop (a
+window's hold, Menus, and Desktop stepping through the Mac's screens to the
+Virtual Desktop), the Settings button (Full Screen and its way back, Disconnect,
+Take the Tour and What's New), and upright the key row and the trackpad (on an
+iPhone with Arrow Keys). Three cards sideways, four upright. A row about what
+this Mac or this device lacks is left out or reworded. A card stays beside what
+it lights at every text size, its words scrolling there. Skip ends it for good
+on that device (in Take the Tour it only closes it); a step passed stays passed;
+the automatic reconnect's session keeps the decision the last one made; after a
+tour taken sideways, the upright card comes the first time the device is held
+upright and left alone for a second. Settings › Take the Tour shows it again.
+
+After an update that brings one, a device that used an earlier Sill gets What's
+New instead, once, by the same rule: one card that lights the Settings button
+and says what the release adds and where each switch is (for 0.7 the Virtual
+Desktop, Hold, Then Drag, on an iPhone Arrow Keys and Hide Thumbnails While
+Typing, and what Sill on the Mac does with no screen and when the last device
+leaves), with Done and Open Settings; a fresh install, whose tour names what it
+needs, does not get it. Settings › What's New, under Take the Tour, shows it
+again. Nothing reaches the Mac while either shows, and they send nothing. What
+the tour remembers is three keys in the app's own defaults, `Sill.tourSeen`,
+`Sill.tourSkipped` and `Sill.tourVersion` (3 since 0.7): 0.6's memory keeps its
+basics and owes What's New; an older one, or none (0.5 and 0.5.1 stored none),
+shows the basics once more (delete the app, or `xcrun simctl uninstall`, to see
+it afresh). Debug builds show it by themselves only with `-SillTourState`, and
+write the version only with `-SillTourState saved`, so a Debug build never uses
+up the What's New that a TestFlight or App Store build shows once (the harness
+below). docs/first-run-walkthrough-plan.md has the rules ("The tour, sleeker,
+for 0.7"); `iOSClient/TourPolicy.swift` is them, checked in `Tests/checks/tour`.
 
 Every connection starts with the device's hello (its Sill version, build and
 name, sent only to the Mac it connects to). A later Mac that needs a newer Sill

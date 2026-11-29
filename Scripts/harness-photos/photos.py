@@ -45,7 +45,7 @@ The rules it keeps itself (and refuses to run otherwise):
   -SillConnect, -SillInputScript, ...), so no photo ever reaches a Mac: Scripts/encoder-check/no-
   device.sh is not needed (no host, no encoder; a screenshot is a still picture, never a recording).
 - Disk: it refuses to build, to boot a simulator for the first time, or to create one while `df -g /`
-  shows less than 25 GB free.
+  shows less than 25 GB free (SILL_DISK_FLOOR_GB=N for the day's floor, as DISK-FLOOR.txt gives it).
 - A photo of one colour is a photo of a display the app was not on (or had not drawn): the report says
   BLANK and the run fails, so an empty comparison never passes as "identical".
 
@@ -77,7 +77,8 @@ DUO_POSES = {"closed-upright": "primary", "closed-side": "primary", "flat-portra
              "flat-landscape": "primary-1", "laptop": "primary-1", "book": "primary-1"}
 DUO_DEFAULT_POSE = "flat-portrait"
 BUNDLE = "me.saffer.sill"
-FLOOR_GB = 25
+# The disk floor: 25 GB unless SILL_DISK_FLOOR_GB says the day's (the orchestrator's DISK-FLOOR.txt, which Noah sets).
+FLOOR_GB = int(os.environ.get("SILL_DISK_FLOOR_GB", "25"))
 FIRST_BOOT_GB = 3          # a simulator's first boot writes about 2.4 GB of its own
 KEEP_BUILDS = 8
 CACHE = os.path.expanduser(os.environ.get("SILL_AGENTS_CACHE", "~/Library/Caches/SillAgents"))
