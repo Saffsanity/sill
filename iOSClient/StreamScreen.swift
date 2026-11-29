@@ -2863,8 +2863,8 @@ struct AppDrawer: View {
     @ObservedObject var client: StreamClient
     @Binding var drawerOpen: Bool
     @State private var search = ""
-    /// The search field has the keyboard. Set only by DEBUG `-SillDrawerSearch` (ContentView's
-    /// contract); a tap focuses the field as before.
+    /// The search field has the keyboard: a tap anywhere on its box, or DEBUG `-SillDrawerSearch`
+    /// (ContentView's contract).
     @FocusState private var searchFocused: Bool
 
     var body: some View {
@@ -2970,6 +2970,10 @@ struct AppDrawer: View {
         .frame(height: 48)
         .padding(.horizontal, 14)
         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Palette.control))
+        // The whole box gives the field the keyboard (issue #447): the field itself is one line of text,
+        // so a tap on the magnifying glass, the padding or the box's height above and below it went nowhere.
+        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .onTapGesture { searchFocused = true }
         #if DEBUG
         .onAppear(perform: searchFromLaunchArguments)
         #endif
