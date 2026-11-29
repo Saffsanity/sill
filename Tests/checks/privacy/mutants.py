@@ -1,5 +1,10 @@
 """PrivacyPolicy mutants (Sources/SillHost/PrivacyPolicy.swift; docs/privacy-mode-plan.md, part 1): each changes the
-rule in one place, must compile and make privacy/main.swift fail. usage: mutants.py ROOT"""
+rule in one place, must compile and make privacy/main.swift fail. usage: mutants.py ROOT
+
+Run 9 of PR #400 added those of Not if you unlocked it here meanwhile (the darkening's known defect 3). Left out as
+equivalent: `unlocked(here:)`'s guard for an unlock outside a visit, and the `unlockedHere = false` where the spared
+departure, `unlocked(here:)` and `setSparesUnlockHere` end a visit or its wait (the next visit's start clears it before
+it is read); `setSparesUnlockHere`'s own `awaySeen = false` (the same line as `unlocked(here:)`'s, which a case reads)."""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import module
@@ -136,5 +141,27 @@ M = [
      'package static func seconds(_ s: Double) -> String { "\\(number(s)) seconds" }'),
     ("the failure's display sleep said with a device back", F, '(sleeps ? "; its display sleeps instead." : ".")', '"; its display sleeps instead."'),
     ("rule 10's line without #298", F, "it has no display to type its password at (issue #298).", "it has no display to type its password at."),
+    # Not if you unlocked it here meanwhile (run 9 of PR #400, the darkening's known defect 3).
+    ("a visit unlocked here still waits", F, "            guard !(sparesUnlockHere && unlockedHere) else {", "            guard true else {"),
+    ("a visit unlocked here spared with the switch off", F, "            guard !(sparesUnlockHere && unlockedHere) else {", "            guard !unlockedHere else {"),
+    ("an unlock here never counted", F, "            guard !quitting, sessions > 0 || waitingSince != nil else { return [] }\n            unlockedHere = here\n",
+     "            guard !quitting, sessions > 0 || waitingSince != nil else { return [] }\n            unlockedHere = false\n"),
+    ("a device's unlock counts as here", F, "            guard !quitting, sessions > 0 || waitingSince != nil else { return [] }\n            unlockedHere = here\n",
+     "            guard !quitting, sessions > 0 || waitingSince != nil else { return [] }\n            unlockedHere = here || unlockedHere\n"),
+    ("an unlock before the visit counts", F, "            if was == 0, sessions > 0, waitingSince == nil { unlockedHere = false }\n", ""),
+    ("an unlock here never ends the wait", F, "            guard here, sparesUnlockHere, waitingSince != nil else { return [] }", "            guard false else { return [] }"),
+    ("an unlock here ends the wait with the switch off", F, "            guard here, sparesUnlockHere, waitingSince != nil else { return [] }",
+     "            guard here, waitingSince != nil else { return [] }"),
+    ("a device's unlock ends the wait", F, "            guard here, sparesUnlockHere, waitingSince != nil else { return [] }",
+     "            guard sparesUnlockHere, waitingSince != nil else { return [] }"),
+    ("the switch on keeps a spared visit's wait", F, "            guard spares, unlockedHere, waitingSince != nil, !quitting else { return [] }", "            guard false else { return [] }"),
+    ("the switch's change never kept", F, "            sparesUnlockHere = spares\n", ""),
+    ("a spared visit keeps its away session", F, "                awaySeen = false\n                unlockedHere = false\n                return [.line(Words.notAfterUnlockHere)]",
+     "                unlockedHere = false\n                return [.line(Words.notAfterUnlockHere)]"),
+    ("a wait an unlock here ended keeps its away session", F,
+     "            waitingSince = nil\n            awaySeen = false\n            unlockedHere = false\n            return [.line(Words.unlockedHereInWait)]\n        }\n\n        /// Not if",
+     "            waitingSince = nil\n            unlockedHere = false\n            return [.line(Words.unlockedHereInWait)]\n        }\n\n        /// Not if"),
+    ("the spared departure says nothing", F, "                return [.line(Words.notAfterUnlockHere)]", "                return []"),
+    ("the switch never given", F, "            self.sparesUnlockHere = sparesUnlockHere\n", "            self.sparesUnlockHere = false\n"),
 ]
 sys.exit(0 if module.mutate("privacy", M, sys.argv[1]) else 1)

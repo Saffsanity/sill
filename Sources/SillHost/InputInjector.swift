@@ -4,6 +4,7 @@ import QuartzCore
 import CoreGraphics
 import ApplicationServices
 import Darwin
+import os
 import StreamProtocol
 
 /// Turns client input into CGEvents aimed at the streamed source.
@@ -38,7 +39,14 @@ final class InputInjector {
 
     /// `.hidSystemState` merges with the real HID state, so a modifier physically held on the Mac
     /// still applies to an injected click. Keyboard events below set their flags explicitly anyway.
-    private let source = CGEventSource(stateID: .hidSystemState)
+    /// Every event made from it carries DarkenPolicy.eventTag (`kCGEventSourceUserData`), so while this
+    /// Mac's screen is dark a device's keys, clicks and pointer never count as a person's at the Mac
+    /// (DarkenPolicy rule 7; the probe G0 saw NSEvent's global monitor keep the tag).
+    private let source: CGEventSource? = {
+        let source = CGEventSource(stateID: .hidSystemState)
+        source?.userData = DarkenPolicy.eventTag
+        return source
+    }()
     private var lastMoveArrival: CFTimeInterval = 0   // jitter probe, see apply()
     private var left = ButtonState()
     private var right = ButtonState()
@@ -134,8 +142,9 @@ final class InputInjector {
     }
 
     /// The one place an event reaches the Mac: posted, or in a dry run only counted. True when it
-    /// was posted.
+    /// was posted. Noted first (OwnPosts, run 9 of PR #400), so the darkening never takes it for a person's.
     private func post(_ event: CGEvent) -> Bool {
+        OwnPosts.posted(keyDown: event.type == .keyDown)
         if Self.isKeyboard(event.type) { lastKeyFlags = event.flags.rawValue & (KeyStrokes.capsLock | Self.modifierBits) }
         if dryRun {
             if testLog { logTest(event) }
@@ -803,5 +812,34 @@ final class InputInjector {
         guard proc_name(parent, &buffer, UInt32(buffer.count)) > 0 else { return fallback }
         let name = String(cString: buffer)
         return name.isEmpty ? fallback : "\"\(name)\""
+    }
+}
+
+/// When Sill last posted an event, and a key down, on the system's uptime (run 9 of PR #400): InputInjector notes each
+/// before it posts (a dry run too: what it would have posted), so the darkening never takes a device's input for a
+/// person's at the Mac where no observer can see whose it is: a key the window server counted under secure input
+/// (DarkenPolicy.hiddenKey) and VoiceOver turning on (DarkenPolicy's `voiceOver`). Read from any thread.
+enum OwnPosts {
+    private struct Times { var any: Double? = nil; var key: Double? = nil }
+    private static let times = OSAllocatedUnfairLock(initialState: Times())
+
+    static func posted(keyDown: Bool) {
+        let now = ProcessInfo.processInfo.systemUptime
+        times.withLock { t in
+            t.any = now
+            if keyDown { t.key = now }
+        }
+    }
+
+    /// Seconds since Sill last posted anything, nil for never.
+    static func sinceAny() -> Double? {
+        let now = ProcessInfo.processInfo.systemUptime
+        return times.withLock { $0.any.map { now - $0 } }
+    }
+
+    /// Seconds since Sill last posted a key down, nil for never.
+    static func sinceKey() -> Double? {
+        let now = ProcessInfo.processInfo.systemUptime
+        return times.withLock { $0.key.map { now - $0 } }
     }
 }
