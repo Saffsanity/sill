@@ -30,7 +30,7 @@ import Foundation
 ///   completion (`bytesTaken`) and frame (`decide`) until `0`, where `inflight > maxInflight`
 ///   governs again.
 ///
-/// Two more since 2026-11-29 (docs/steps/2026-11-29-home-pacing.md, from the draft #432):
+/// Three more since 2026-11-29 (docs/steps/2026-11-29-home-pacing.md, from the draft #432):
 /// - The time cap: with no keyframe in flight, a frame (other than a first keyframe) is dropped once
 ///   the oldest frame not taken has waited more than `homeLate`, counted from when the keyframe ahead
 ///   of it was taken if that is later (`Backlog.FrameTimes.lateWait`). A link that holds a frame that
@@ -44,6 +44,9 @@ import Foundation
 ///   has drained; a device that keeps losing frames asks at most every `repeatSpacing`, and beside a
 ///   home device that has lost nothing for `calmAfter` (`calm`) only once `calmSpacing` has passed
 ///   since the last request and since the last keyframe of any kind, the encoder's own interval.
+/// - A periodic keyframe is not dropped for messages that are not frames (a thumbnail pass is 11
+///   at once): it counts `inflightFrames` against `maxInflight`, and the bytes against
+///   `backlogBudget` as before.
 package struct HomePacing: Equatable {
     package static let maxInflight = 2
     package static let backlogBudget = 256 * 1024
@@ -194,7 +197,7 @@ package struct HomePacing: Equatable {
             tooMuch = true
         } else if isKeyframe {
             tooMuch = keyframesInFlight > 0
-                || inflight > Self.maxInflight
+                || inflightFrames > Self.maxInflight
                 || pendingBytes > Self.backlogBudget
         } else if keyframesInFlight > 0 {
             tooMuch = pendingBytes - keyframeBytesInFlight > Self.holdCap

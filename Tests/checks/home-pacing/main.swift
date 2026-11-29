@@ -165,6 +165,29 @@ do {
        .send(sendParameterSets: true), "a recovery keyframe onto a drained queue goes")
 }
 
+// MARK: A periodic keyframe and a thumbnail pass (11 messages at once)
+
+do {
+    var p = HomePacing()
+    var needs = false, first = false
+    eq(p.decide(isKeyframe: true, hasParameterSets: true, needsKeyframe: &needs, awaitingFirstKeyframe: &first,
+                inflight: 13, inflightFrames: 2, pendingBytes: 88_000 + 62_000, mayAskKeyframe: true, now: 1),
+       .send(sendParameterSets: true), "the encoder's own keyframe goes behind a thumbnail pass and two frames")
+    check(!needs, "and nothing is lost")
+    p = HomePacing()
+    eq(p.decide(isKeyframe: true, hasParameterSets: true, needsKeyframe: &needs, awaitingFirstKeyframe: &first,
+                inflight: 14, inflightFrames: 3, pendingBytes: 88_000 + 93_000, mayAskKeyframe: true, now: 2),
+       .drop, "behind three frames it is dropped, as before")
+    p = HomePacing(); needs = false
+    eq(p.decide(isKeyframe: true, hasParameterSets: true, needsKeyframe: &needs, awaitingFirstKeyframe: &first,
+                inflight: 30, inflightFrames: 0, pendingBytes: 262_145, mayAskKeyframe: true, now: 3),
+       .drop, "behind more than 256 KB of anything it is dropped, as before")
+    p = HomePacing(); needs = false
+    eq(p.decide(isKeyframe: false, hasParameterSets: true, needsKeyframe: &needs, awaitingFirstKeyframe: &first,
+                inflight: 13, inflightFrames: 2, pendingBytes: 88_000 + 62_000, mayAskKeyframe: true, now: 4),
+       .drop, "a delta during a thumbnail pass is still dropped by the message rule (main's, unchanged)")
+}
+
 // MARK: Beside a device that keeps up: the slow one's requests 4 s apart and 4 s after any keyframe
 
 /// One slow home device for 60 s at 60 fps: it loses the first delta, then waits for a keyframe for good (every keyframe
@@ -677,7 +700,7 @@ struct RefModel {
         }
         let drop: Bool
         if isKey {
-            drop = inFlight > 0 || inflight > 2 || pending > 256 * 1024
+            drop = inFlight > 0 || frames > 2 || pending > 256 * 1024
         } else if inFlight > 0 {
             drop = pending - inFlightBytes > 512 * 1024
         } else {
