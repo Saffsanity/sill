@@ -3476,6 +3476,12 @@ package final class StreamCoordinator {
     /// before a fit landed can still give at its old value; a resize is `windowsChanged`'s.
     private func catalogPolled() {
         menusPolled()
+        // Open Apps on the Virtual Desktop: a waited app listed already but whose window Accessibility did not know yet (or
+        // whose first was a splash) is looked at again at each poll, not only when the list changes.
+        if !desktopLaunches.isEmpty, !switching, !shuttingDown {
+            let listed = Set(catalog.infos.map(\.bundleID))
+            Task { @MainActor in _ = await self.desktopLaunchesLooked(listed) }
+        }
         if !switching, !shuttingDown, case .window(let id) = active, catalog.tabSwaps[id] != nil {
             Task { @MainActor in _ = await self.followTabSwap(for: id) }
             return

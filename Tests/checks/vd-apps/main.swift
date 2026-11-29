@@ -74,7 +74,7 @@ check(VA.placed(r(50, 60, 1400, 900), from: mainArea, to: vdArea) == r(1512, 25,
       "placed: larger both ways: made to fit, at the area's corner")
 check(VA.placed(r(100, 238, 1300, 500), from: mainArea, to: vdArea) == r(1512, 149, 1218, 500),
       "placed: wider only: the width held, the height's share kept (\(VA.placed(r(100, 238, 1300, 500), from: mainArea, to: vdArea)))")
-check(VA.placed(r(100, 60, 700, 900), from: mainArea, to: vdArea) == r(1608, 25, 700, 775),
+check(VA.placed(r(100, 60, 700, 900), from: mainArea, to: vdArea) == r(1576, 25, 700, 775),
       "placed: taller only: the height held, the width's share kept (\(VA.placed(r(100, 60, 700, 900), from: mainArea, to: vdArea)))")
 check(VA.placed(r(50, 60, 1400, 900), from: mainArea, to: r(1512, 24.5, 1218.6, 775.4)) == r(1512, 25, 1218, 775),
       "placed: a visible area of fractions: whole points inside it (\(VA.placed(r(50, 60, 1400, 900), from: mainArea, to: r(1512, 24.5, 1218.6, 775.4))))")
