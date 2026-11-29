@@ -238,6 +238,9 @@ check(d.line?.contains("(try 2 of 6)") == true, "a clock set back: no time ran, 
 r = R()
 d = r.stopped(.system, code: nil, wanted: .desktop, what: "the whole desktop", context: ctx(), at: 7)
 check(d.line?.contains("(try 1 of 6)") == true, "no start seen before: a new count")
+(fr, _, _, _) = failing(.noAnswer)
+d = fr.stopped(.system, code: nil, wanted: .desktop, what: "the whole desktop", context: ctx(), at: 9000)
+check(d.line?.contains("(try 1 of 6)") == true, "a stop with no start seen since giving up: a new count")
 // Six tries, then a stream that lasted: the next stop has six tries again.
 (fr, _, _, _) = failing(.system)
 eq(fr.phase, .gaveUp, "given up after six")
