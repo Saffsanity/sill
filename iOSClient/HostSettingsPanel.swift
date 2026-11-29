@@ -41,7 +41,7 @@ import StreamProtocol
 /// Scrolling, `StreamClient.reverseScrollKey`; Three-Finger Gestures, `StreamClient.gesturesKey`),
 /// and whose gesture rows, as accessibility actions, do their gestures
 /// (`client.sendGesture`), since VoiceOver keeps three fingers for itself; on an iPhone, Keys (Arrow Keys,
-/// `PhoneKeyRow.arrowKeysKey`, #287); then Take the Tour and What's New, and last this app's version, "Sill 0.6.2 (1400)"
+/// `PhoneKeyRow.arrowKeysKey`, #287); then Take the Tour, and last this app's version, "Sill 0.6.2 (1400)"
 /// (VersionLine).
 struct HostSettingsPanel: View {
     @ObservedObject var client: StreamClient
