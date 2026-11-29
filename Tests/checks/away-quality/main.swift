@@ -342,6 +342,12 @@ do {
     var back = standard.applying(HostSettingsChange(virtualDesktopApps: false))
     back.virtualDesktopApps = true
     check(back == standard, "it moves no other knob")
+    var vdOn = standard
+    vdOn.virtualDesktop = true
+    check(!standard.applying(HostSettingsChange(virtualDesktopApps: true)).virtualDesktop
+          && vdOn.applying(HostSettingsChange(virtualDesktopApps: false)).virtualDesktop
+          && vdOn.applyingAway(HostSettingsChange(virtualDesktopApps: false)).virtualDesktop,
+          "a change of it leaves the Virtual Desktop's own switch as it was, on or off, home or away")
     check(standard.streamSettings(away: false).virtualDesktopApps == true && off.streamSettings(away: false).virtualDesktopApps == false
           && off.streamSettings(away: true).virtualDesktopApps == false && standard.streamSettings(away: true).virtualDesktopApps == true,
           "reported to every device as it is, home or away, never nil from a host that has it")
