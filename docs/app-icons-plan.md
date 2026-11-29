@@ -166,8 +166,8 @@ three dots, grey lines); iPad Desktop keeps the family through its device and sc
   them. Each category is its word (a header for VoiceOver's rotor) over a row of its icons: each icon's picture at
   60 pt (growing with the text size to 96 pt), its word under it, its credit under that for the community's, the one
   the Home Screen shows ringed in the accent and checked. A row that does not fit (larger text, the cover, a Slide
-  Over) scrolls sideways under the group's edges, and the row holding the icon shown is scrolled to it as Settings
-  opens. Under the group: "The icon Sill shows on this iPad’s Home Screen. You can switch back to Original here
+  Over) scrolls sideways under the group's edges, and the row holding the icon shown starts at it (iOS 18 and later:
+  that row's initial offset alone, so the pane never moves; iOS 17 starts every row at its start). Under the group: "The icon Sill shows on this iPad’s Home Screen. You can switch back to Original here
   whenever you’re connected to a Mac." (Settings is a session's, so the way back needs a Mac connected.) A tap asks
   iOS, which shows its own alert ("You have changed the icon for “Sill”."); while iOS answers the pictures wait; a
   refusal shows an orange line under the categories. VoiceOver: each icon one button, "Lifted icon, by

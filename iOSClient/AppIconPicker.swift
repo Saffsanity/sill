@@ -1,17 +1,17 @@
 import SwiftUI
 import UIKit
 
-/// Settings' App Icon group, its categories and pictures (AppIconChoice; Noah, 2026-11-18: "let's have
-/// categories that you scroll through ideally"; docs/app-icons-plan.md): each category's word over a row of its
-/// icons, the categories one under another, a row scrolling sideways when its icons do not fit (larger text, a
-/// narrow screen). Each icon is its picture over its word, the community's with their credit, the one the Home
-/// Screen shows marked with a ring and a check; each picture is its document as the system draws it (rendered
-/// by Icon Composer's own tool, Scripts/app-icon-previews.sh), its Default look while this device is in Light
-/// Mode and its Dark look in Dark Mode, read from the window scene, which Sill's own dark look leaves alone. A tap asks
-/// iOS for that icon (`UIApplication.setAlternateIconName`), and iOS confirms the change with its own alert;
-/// nothing else changes it. The original comes first, in the first category, one tap away in any session
-/// (Settings is a session's, so only while a Mac is connected; the footnote says so). In this device's part of
-/// Settings, beside the version (HostSettingsPanel's `appIcon`, which gives it the group's title and footnote).
+/// Settings' App Icon group, its categories and pictures (AppIconChoice; Noah, 2026-11-18: "let's have categories that
+/// you scroll through ideally"; docs/app-icons-plan.md): each category's word over a row of its icons, the categories
+/// one under another, a row scrolling sideways when its icons do not fit (larger text, a narrow screen) and starting at
+/// the icon shown. Each icon is its picture over its word, the community's with their credit, the one the Home Screen
+/// shows marked with a ring and a check; each picture is its document as the system draws it (rendered by Icon
+/// Composer's own tool, Scripts/app-icon-previews.sh), its Default look while this device is in Light Mode and its Dark
+/// look in Dark Mode, read from the window scene, which Sill's own dark look leaves alone. A tap asks iOS for that icon
+/// (`UIApplication.setAlternateIconName`), and iOS confirms the change with its own alert; nothing else changes it. The
+/// original comes first, in the first category, one tap away in any session (Settings is a session's, so only while a
+/// Mac is connected; the footnote says so). In this device's part of Settings, beside the version (HostSettingsPanel's
+/// `appIcon`, which gives it the group's title and footnote).
 ///
 /// DEBUG `-SillAppIcon <choice>|<name>` (a choice's raw value: original, community, windowsill, retroBlue, …):
 /// the harness's stand-in for iOS's alternate icon name (an unknown name too, as iOS could hand one back), so a
@@ -87,8 +87,8 @@ struct AppIconPicker: View {
     }
 
     /// One category: its word, a header for VoiceOver's rotor, over a row of its icons that scrolls sideways when
-    /// they do not fit, the one shown scrolled into view as it appears. The row runs to the group's edges, so a
-    /// picture scrolled away slides under them; its first ring's edge 14 pt in, where the words start.
+    /// they do not fit, starting at the icon shown when it is this row's (`StartsAt`). The row runs to the group's
+    /// edges, so a picture scrolled away slides under them; its first ring's edge 14 pt in, where the words start.
     private func shelf(_ category: AppIconChoice.Category, current: AppIconChoice) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(category.title)
@@ -96,27 +96,29 @@ struct AppIconPicker: View {
                 .foregroundStyle(Palette.muted)
                 .padding(.horizontal, 14)
                 .accessibilityAddTraits(.isHeader)
-            ScrollViewReader { reader in
-                ScrollView(.horizontal) {
-                    HStack(alignment: .top, spacing: 8) {
-                        ForEach(category.choices) { choice in
-                            tile(choice, selected: choice == current)
-                                .frame(width: column)
-                                .id(Self.tileID(choice))
-                        }
+            ScrollView(.horizontal) {
+                HStack(alignment: .top, spacing: 8) {
+                    ForEach(category.choices) { choice in
+                        tile(choice, selected: choice == current)
+                            .frame(width: column)
                     }
-                    .padding(.horizontal, max(0, 14 - (column - side - 10) / 2))
                 }
-                .scrollIndicators(.hidden)
-                .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
-                .onAppear { if current.category == category { reader.scrollTo(Self.tileID(current)) } }
+                .padding(.horizontal, max(0, 14 - (column - side - 10) / 2))
             }
+            .scrollIndicators(.hidden)
+            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+            .modifier(StartsAt(anchor: Self.startAnchor(category, current: current)))
         }
         .padding(.vertical, 12)
     }
 
-    /// A tile's id in its row, apart from the ids the pane scrolls to.
-    private static func tileID(_ choice: AppIconChoice) -> String { "appIcon." + choice.rawValue }
+    /// Where a row that does not fit starts: at the icon shown when it is this row's (its first at the leading edge,
+    /// its last at the trailing edge, one between in proportion), else at the row's start.
+    private static func startAnchor(_ category: AppIconChoice.Category, current: AppIconChoice) -> UnitPoint {
+        let choices = category.choices
+        guard let i = choices.firstIndex(of: current), choices.count > 1 else { return .leading }
+        return UnitPoint(x: CGFloat(i) / CGFloat(choices.count - 1), y: 0.5)
+    }
 
     /// One icon: its picture, ringed and checked when it is Sill's icon now, over its word and credit; one
     /// VoiceOver button, selected when it is the one.
@@ -216,6 +218,21 @@ struct AppIconPicker: View {
     private static func systemDark() -> Bool {
         let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
         return scene?.traitCollection.userInterfaceStyle == .dark
+    }
+
+    /// A row's first offset, set once and in that row alone: iOS 18's initial offset, so a row that fits keeps to its
+    /// leading edge and the pane around it never moves (a ScrollViewReader's scrollTo here scrolled the whole pane to
+    /// the row: the harness's photos of 2026-11-29, Settings opened with Houseplant set). On iOS 17 every row starts
+    /// at its start, and the icon shown may need a swipe of its row at the largest text sizes.
+    private struct StartsAt: ViewModifier {
+        let anchor: UnitPoint
+        func body(content: Content) -> some View {
+            if #available(iOS 18.0, *) {
+                content.defaultScrollAnchor(anchor, for: .initialOffset)
+            } else {
+                content
+            }
+        }
     }
 
     #if DEBUG

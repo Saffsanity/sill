@@ -2,7 +2,7 @@
 # Community, Devices, Retro, Playful), each a row of its icons, in Light Mode and in Dark Mode (each icon's Default
 # look, then its Dark look; Sill itself stays dark); the original marked (a fresh install), an icon of each kind
 # marked, a name this build does not ship (the original marked), iOS's refusal, large type (the rows scroll
-# sideways), right to left; on the inner display upright and in the book pose, an iPhone upright and on its side,
+# sideways, Windowsill's row starting at its end, iOS 18 and later), right to left; on the inner display upright and in the book pose, an iPhone upright and on its side,
 # and the cover; last, iOS's own change and its alert, for one of Sill's new icons and grub-basket's second. Grouped
 # by pose, so the Duo folds as few times as can be.
 # Every case names its appearance (it would otherwise hold from the case before).
@@ -14,7 +14,7 @@ flat-portrait-appicon-windowsill -SillLayout 669x951 -SillHinge flat -SillSettin
 flat-portrait-appicon-sunshine-dark -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsScroll appicon -SillAppIcon retroSunshine --appearance=dark
 flat-portrait-appicon-unknown    -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsScroll appicon -SillAppIcon AppIconPride --appearance=light
 flat-portrait-appicon-failed     -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsScroll appicon -SillAppIconFailed 1 --appearance=light
-flat-portrait-appicon-ax3        -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsScroll appicon -SillAppIcon pointAndTouch -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL --appearance=light
+flat-portrait-appicon-ax3        -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsScroll appicon -SillAppIcon windowsill -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL --appearance=light
 flat-portrait-stream             -SillLayout 669x951 -SillHinge flat --appearance=light
 flat-portrait-stream-dark        -SillLayout 669x951 -SillHinge flat --appearance=dark
 phone-upright-appicon            -SillLayout 393x852 -SillSafeArea 59,0,34,0 -SillSettings 1 -SillSettingsScroll appicon -SillAppIcon community2 --appearance=light
