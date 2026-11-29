@@ -1741,7 +1741,8 @@ final class StreamServer {
                         inflightFrames: client.inflightFrames,
                         pendingBytes: client.pendingBytes,
                         mayAskKeyframe: mayAsk,
-                        now: uptime
+                        now: uptime,
+                        lateWait: client.frameTimes.lateWait(now: uptime)
                     ) {
                     case .waitKey(let countWithheld, let askKeyframe):
                         Stats.shared.bump("net.waitKey")

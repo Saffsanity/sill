@@ -30,7 +30,13 @@ import Foundation
 ///   completion (`bytesTaken`) and frame (`decide`) until `0`, where `inflight > maxInflight`
 ///   governs again.
 ///
-/// Since 2026-11-29 (docs/steps/2026-11-29-home-pacing.md, from the draft #432):
+/// Two more since 2026-11-29 (docs/steps/2026-11-29-home-pacing.md, from the draft #432):
+/// - The time cap: with no keyframe in flight, a frame (other than a first keyframe) is dropped once
+///   the oldest frame not taken has waited more than `homeLate`, counted from when the keyframe ahead
+///   of it was taken if that is later (`Backlog.FrameTimes.lateWait`). A link that holds a frame that
+///   long cannot carry the stream, and every frame sent behind it adds to the wait (and to the sound's,
+///   which shares the connection); the frames behind a keyframe the link takes slowly (a Retina one
+///   on a phone's hotspot) are not late for it.
 /// - Spaced requests (`Requests.due`): the encoder is shared, so a keyframe asked for on one device's
 ///   behalf goes to every device, and at Retina size each one is a 50–100 ms hitch on a device that
 ///   did not need it (the trackpad stutter's cause 2, docs/steps/2026-09-22-trackpad-stutter.md). A
@@ -48,6 +54,9 @@ package struct HomePacing: Equatable {
     /// every device that waits for one.
     package static let keyframeSpacing: TimeInterval = 0.25
     package static let inFlightKeyframeWait: TimeInterval = 4.0
+    /// The time cap: a frame that has waited this long in its connection is late, and so is every
+    /// frame behind it (`Backlog.FrameTimes.lateWait`).
+    package static let homeLate: TimeInterval = 1.0
     /// A device that has lost no frame for this long keeps up (`calm`): its next loss is a one-off,
     /// and a device beside it spaces its requests by `calmSpacing`.
     package static let calmAfter: TimeInterval = 2.0
@@ -131,7 +140,8 @@ package struct HomePacing: Equatable {
         lastLossAt.map { now - $0 >= Self.calmAfter } ?? true
     }
 
-    /// `now`: the requests' clock (seconds of system uptime).
+    /// `now`: the requests' clock (seconds of system uptime). `lateWait`: how long the oldest frame
+    /// it has not taken has waited, as the time cap counts it (`Backlog.FrameTimes.lateWait`).
     package mutating func decide(
         isKeyframe: Bool,
         hasParameterSets: Bool,
@@ -141,7 +151,8 @@ package struct HomePacing: Equatable {
         inflightFrames: Int,
         pendingBytes: Int,
         mayAskKeyframe: Bool,
-        now: TimeInterval = 0
+        now: TimeInterval = 0,
+        lateWait: TimeInterval = 0
     ) -> Decision {
         backlogFloor = min(backlogFloor, max(0, pendingBytes))
         if needsKeyframe {
@@ -179,7 +190,9 @@ package struct HomePacing: Equatable {
         }
 
         let tooMuch: Bool
-        if isKeyframe {
+        if keyframesInFlight == 0, lateWait > Self.homeLate {
+            tooMuch = true
+        } else if isKeyframe {
             tooMuch = keyframesInFlight > 0
                 || inflight > Self.maxInflight
                 || pendingBytes > Self.backlogBudget

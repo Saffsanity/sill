@@ -27,6 +27,7 @@ eq(HomePacing.backlogSlack, 131_072, "post-keyframe backlog slack is 128 KB")
 eq(HomePacing.idleBytes, 32_768, "idle queue mark is 32 KB (above 100 home audio packets)")
 eq(HomePacing.keyframeSpacing, 0.25, "the least time between two home requests is 0.25 s")
 eq(HomePacing.inFlightKeyframeWait, 4.0, "sibling in-flight keyframe wait matches 4.0 s deadAfter")
+eq(HomePacing.homeLate, 1.0, "the time cap at home: a frame waiting over 1 s is late")
 eq(HomePacing.calmAfter, 2.0, "a device that lost nothing for 2 s keeps up")
 eq(HomePacing.repeatSpacing, 2.0, "a device that keeps losing frames asks at most every 2 s")
 eq(HomePacing.calmSpacing, 4.0, "beside a device that keeps up: 4 s, the encoder's own interval")
@@ -115,6 +116,53 @@ do {
     _ = r.decide(isKeyframe: true, hasParameterSets: false, needsKeyframe: &n3, awaitingFirstKeyframe: &f3,
                  inflight: 0, inflightFrames: 0, pendingBytes: 0, mayAskKeyframe: false, now: 70)
     check(n3 && r.oneOff && r.lastLossAt == 70, "a keyframe without parameter sets starts a one-off wait")
+}
+
+// MARK: The time cap: a frame dropped once the oldest frame not taken has waited past 1 s
+
+do {
+    var p = HomePacing()
+    var needs = false, first = false
+    eq(p.decide(isKeyframe: false, hasParameterSets: true, needsKeyframe: &needs, awaitingFirstKeyframe: &first,
+                inflight: 1, inflightFrames: 1, pendingBytes: 31_000, mayAskKeyframe: true, now: 5, lateWait: 1.0),
+       .send(sendParameterSets: false), "a delta behind a frame waiting exactly 1 s goes")
+    eq(p.decide(isKeyframe: false, hasParameterSets: true, needsKeyframe: &needs, awaitingFirstKeyframe: &first,
+                inflight: 1, inflightFrames: 1, pendingBytes: 31_000, mayAskKeyframe: true, now: 5, lateWait: 1.000001),
+       .drop, "a delta behind a frame waiting just over 1 s is dropped, however short the queue")
+    check(needs && p.oneOff && p.lastLossAt == 5, "a late frame is a loss like any other: it waits for a keyframe, a one-off")
+    // A periodic keyframe late too.
+    p = HomePacing(); needs = false
+    eq(p.decide(isKeyframe: true, hasParameterSets: true, needsKeyframe: &needs, awaitingFirstKeyframe: &first,
+                inflight: 1, inflightFrames: 1, pendingBytes: 31_000, mayAskKeyframe: true, now: 6, lateWait: 1.5),
+       .drop, "the encoder's own keyframe behind a late frame is dropped too")
+    // While a keyframe is still being taken the cap waits: its followers are held by holdCap alone.
+    p = HomePacing(); needs = false
+    p.keyframeSent(bytes: 2_500_000)
+    eq(p.decide(isKeyframe: false, hasParameterSets: true, needsKeyframe: &needs, awaitingFirstKeyframe: &first,
+                inflight: 40, inflightFrames: 40, pendingBytes: 2_500_000 + 300_000, mayAskKeyframe: true, now: 7, lateWait: 1.4),
+       .send(sendParameterSets: false), "a follower of a Retina keyframe still being taken 1.4 s goes (the hotspot's case)")
+    eq(p.decide(isKeyframe: false, hasParameterSets: true, needsKeyframe: &needs, awaitingFirstKeyframe: &first,
+                inflight: 80, inflightFrames: 80, pendingBytes: 2_500_000 + 524_289, mayAskKeyframe: true, now: 7.1, lateWait: 1.5),
+       .drop, "…up to holdCap, as before")
+    // Taken: the floor's wave, and the cap counted from the keyframe's taking (the caller's lateWait).
+    p = HomePacing(); needs = false
+    p.keyframeSent(bytes: 1_000_000)
+    p.keyframeTaken(bytes: 1_000_000, pendingBytes: 300_000)
+    eq(p.decide(isKeyframe: false, hasParameterSets: true, needsKeyframe: &needs, awaitingFirstKeyframe: &first,
+                inflight: 10, inflightFrames: 10, pendingBytes: 300_000, mayAskKeyframe: true, now: 8, lateWait: 0.3),
+       .send(sendParameterSets: false), "the wave behind a keyframe just taken goes while it is not late")
+    eq(p.decide(isKeyframe: false, hasParameterSets: true, needsKeyframe: &needs, awaitingFirstKeyframe: &first,
+                inflight: 10, inflightFrames: 10, pendingBytes: 280_000, mayAskKeyframe: true, now: 9, lateWait: 1.2),
+       .drop, "the same wave late is dropped, though the floor and slack would pass it")
+    // A first keyframe, and a recovery keyframe onto a drained queue, are never late.
+    p = HomePacing(); needs = true; first = true
+    eq(p.decide(isKeyframe: true, hasParameterSets: true, needsKeyframe: &needs, awaitingFirstKeyframe: &first,
+                inflight: 200, inflightFrames: 3, pendingBytes: 1_200_000, mayAskKeyframe: true, now: 10, lateWait: 3),
+       .send(sendParameterSets: true), "a restarted stream's first keyframe goes whatever waits, late or not")
+    p = HomePacing(); needs = true; first = false
+    eq(p.decide(isKeyframe: true, hasParameterSets: true, needsKeyframe: &needs, awaitingFirstKeyframe: &first,
+                inflight: 1, inflightFrames: 0, pendingBytes: 2_000, mayAskKeyframe: true, now: 11, lateWait: 0),
+       .send(sendParameterSets: true), "a recovery keyframe onto a drained queue goes")
 }
 
 // MARK: Beside a device that keeps up: the slow one's requests 4 s apart and 4 s after any keyframe
