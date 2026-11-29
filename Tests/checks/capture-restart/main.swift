@@ -68,7 +68,8 @@ eq(R.codeWords(domain: SCK, code: -3821), "SCStreamErrorDomain -3821", "code wor
 eq(R.codeWords(domain: "CoreGraphicsErrorDomain", code: 1003), "CoreGraphicsErrorDomain 1003", "code words: a domain without dots")
 eq(R.codeWords(domain: "Foundation._GenericObjCError", code: 0), "_GenericObjCError 0", "code words: the last part")
 eq(R.codeWords(domain: AnswerWithin.NoAnswer.domain, code: 1), nil, "code words: none for AnswerWithin's own")
-eq(R.codeWords(domain: "a.", code: 2), "a. 2", "code words: a domain ending in a dot keeps itself")
+eq(R.codeWords(domain: "a.", code: 2), "a 2", "code words: a domain ending in a dot, its last part")
+eq(R.codeWords(domain: ".", code: 3), ". 3", "code words: a domain of dots alone kept whole")
 
 // MARK: The schedule
 
