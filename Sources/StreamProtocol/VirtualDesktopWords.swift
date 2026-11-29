@@ -99,4 +99,18 @@ public enum VirtualDesktopWords {
 
     /// The card's title for the Desktop on it: "Virtual Desktop · 1218×800".
     public static func cardTitle(widthPt: Int, heightPt: Int) -> String { "\(name) · \(widthPt)×\(heightPt)" }
+
+    // MARK: Open Apps on the Virtual Desktop (the host's VirtualDesktopApps; Noah, 2026-11-29), on by default
+
+    /// The switch on a device's Settings panel, beside the Virtual Desktop's own (Title Case, as the panel's rows).
+    public static let appsRow = "Open Apps on the \(name)"
+    /// Its footnote there: what it does while the Virtual Desktop's switch is on (`on`), and that it needs it while off.
+    public static func appsPanelFootnote(virtualDesktopOn on: Bool) -> String {
+        on ? "An app you open from the Apps list while you’re on the \(name) opens there. One that’s open already moves its window over, and back when the \(name) goes."
+           : "With \(name) on, an app you open from the Apps list while you’re on it opens there."
+    }
+    /// Sill for Mac's switch in Settings › Displays, under the Virtual Desktop's own (sentence case, as Settings' rows).
+    public static let appsMacSwitch = "Open apps on the \(name)"
+    /// Its footnote there.
+    public static let appsMacFootnote = "While a device shows the \(name), an app opened from the device’s Apps list opens there and the device stays on it. A window already open on this Mac’s screens moves over, and back where it was when the \(name) goes. A window picked from the device’s thumbnails streams alone, as always."
 }

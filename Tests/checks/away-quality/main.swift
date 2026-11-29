@@ -96,7 +96,7 @@ do {
                           virtualDisplay: false, directWireless: false, remoteAccess: false, remotePort: 7455, internetAccess: false,
                           requirePairing: true, shareClipboard: false, sendAudio: false, offConsoleView: false,
                           lockAfterSession: false, lockSleepsDisplay: true, lockOnlyAfterAway: false, headlessDisplay: true,
-                          virtualDesktop: false, virtualDesktopSize: "device", virtualDesktopHz: 0)
+                          virtualDesktop: false, virtualDesktopSize: "device", virtualDesktopHz: 0, virtualDesktopApps: true)
     check(!made.shareClipboard, "a HostConfig made with it off has it off (as Sill.app's settings make one)")
     let all = HostSettingsChange(token: 1, maxFPS: 60, bitrate: 25_000_000, captureScale: 1, prioritizeSpeed: true, virtualDisplay: true,
                                  directWireless: true)
@@ -118,7 +118,7 @@ do {
                           virtualDisplay: false, directWireless: false, remoteAccess: false, remotePort: 7455, internetAccess: false,
                           requirePairing: true, shareClipboard: true, sendAudio: false, offConsoleView: true,
                           lockAfterSession: false, lockSleepsDisplay: true, lockOnlyAfterAway: false, headlessDisplay: true,
-                          virtualDesktop: false, virtualDesktopSize: "device", virtualDesktopHz: 0)
+                          virtualDesktop: false, virtualDesktopSize: "device", virtualDesktopHz: 0, virtualDesktopApps: true)
     check(made.offConsoleView, "a HostConfig made with it on has it on (as Sill.app's settings make one)")
     let all = HostSettingsChange(token: 1, maxFPS: 60, bitrate: 25_000_000, captureScale: 1, prioritizeSpeed: true, virtualDisplay: true,
                                  directWireless: true)
@@ -141,7 +141,7 @@ do {
                           virtualDisplay: false, directWireless: false, remoteAccess: false, remotePort: 7455, internetAccess: false,
                           requirePairing: true, shareClipboard: true, sendAudio: false, offConsoleView: false, lockAfterSession: true,
                           lockSleepsDisplay: true, lockOnlyAfterAway: false, headlessDisplay: true, virtualDesktop: false,
-                          virtualDesktopSize: "device", virtualDesktopHz: 0)
+                          virtualDesktopSize: "device", virtualDesktopHz: 0, virtualDesktopApps: true)
     check(made.lockAfterSession && !made.offConsoleView, "a HostConfig made with it on has it on, and the off-console view as given")
     let all = HostSettingsChange(token: 1, maxFPS: 60, bitrate: 25_000_000, captureScale: 1, prioritizeSpeed: true, virtualDisplay: true,
                                  directWireless: true, sendAudio: true)
@@ -181,7 +181,7 @@ do {
                           virtualDisplay: false, directWireless: false, remoteAccess: false, remotePort: 7455, internetAccess: false,
                           requirePairing: true, shareClipboard: true, sendAudio: false, offConsoleView: false, lockAfterSession: true,
                           lockSleepsDisplay: false, lockOnlyAfterAway: true, headlessDisplay: true, virtualDesktop: false,
-                          virtualDesktopSize: "device", virtualDesktopHz: 0)
+                          virtualDesktopSize: "device", virtualDesktopHz: 0, virtualDesktopApps: true)
     check(!made.lockSleepsDisplay && made.lockOnlyAfterAway && made.lockAfterSession, "a HostConfig made with them has them as given")
     let change = HostSettingsChange(token: 1, maxFPS: 60, bitrate: 25_000_000, captureScale: 1, prioritizeSpeed: true, virtualDisplay: true,
                                     directWireless: true, sendAudio: true)
@@ -213,7 +213,7 @@ do {
                           virtualDisplay: false, directWireless: false, remoteAccess: false, remotePort: 7455, internetAccess: false,
                           requirePairing: true, shareClipboard: true, sendAudio: false, offConsoleView: false,
                           lockAfterSession: false, lockSleepsDisplay: true, lockOnlyAfterAway: false, headlessDisplay: false,
-                          virtualDesktop: false, virtualDesktopSize: "device", virtualDesktopHz: 0)
+                          virtualDesktop: false, virtualDesktopSize: "device", virtualDesktopHz: 0, virtualDesktopApps: true)
     check(!made.headlessDisplay, "a HostConfig made with it off has it off (as Sill.app's settings make one)")
     let all = HostSettingsChange(token: 1, maxFPS: 60, bitrate: 25_000_000, captureScale: 1, prioritizeSpeed: true, virtualDisplay: true,
                                  directWireless: true, sendAudio: true)
@@ -237,7 +237,8 @@ do {
                           virtualDisplay: false, directWireless: false, remoteAccess: false, remotePort: 7455, internetAccess: false,
                           requirePairing: true, shareClipboard: true, sendAudio: false, offConsoleView: false,
                           lockAfterSession: false, lockSleepsDisplay: true, lockOnlyAfterAway: false, headlessDisplay: true,
-                          virtualDesktop: true, virtualDesktopSize: "1920x1080@2", virtualDesktopHz: 60)
+                          virtualDesktop: true, virtualDesktopSize: "1920x1080@2", virtualDesktopHz: 60,
+                          virtualDesktopApps: false)
     check(made.virtualDesktop, "a HostConfig made with it on has it on (as Sill.app's settings make one)")
     // Its size and rate, the person's choice on the Mac (Noah, 2026-11-18: "allow the user to select resolution"): the
     // device's by default in both, kept by validated when offered, anything else the device's; named in the log's line.
@@ -307,6 +308,65 @@ do {
             }
         }
     }
+}
+
+// Open Apps on the Virtual Desktop (2026-11-29; VirtualDesktopApps): on in `standard` and `app` (Noah: "a settings toggle (on
+// by default)"), named in the log's line, kept by `validated`, set by a HostConfig made with it, laid by a device's change at
+// home and away (one value for the Mac), taken only from a paired session, home or away, on or off, wherever the Virtual
+// Desktop stands; reported to every device as it is; moving no other knob, and moved by no other field.
+do {
+    check(standard.virtualDesktopApps && HostConfig.app.virtualDesktopApps, "standard and app: apps open on the Virtual Desktop")
+    var off = standard
+    off.virtualDesktopApps = false
+    eq(standard.changes(to: off), "apps on the virtual desktop on → off", "changes: its switch")
+    eq(off.changes(to: standard), "apps on the virtual desktop off → on", "changes: and back")
+    var both = standard
+    both.virtualDesktop = true
+    both.virtualDesktopApps = false
+    eq(standard.changes(to: both), "virtual desktop off → on, apps on the virtual desktop on → off", "changes: after the Virtual Desktop's own, as in its section")
+    check(!off.validated().virtualDesktopApps && standard.validated().virtualDesktopApps, "validated keeps it either way")
+    let made = HostConfig(maxFPS: 60, captureScale: 1, bitrate: 8_000_000, awayBitrate: 4_000_000, awayCaptureScale: 1, prioritizeSpeed: false,
+                          virtualDisplay: false, directWireless: false, remoteAccess: false, remotePort: 7455, internetAccess: false,
+                          requirePairing: true, shareClipboard: true, sendAudio: false, offConsoleView: false,
+                          lockAfterSession: false, lockSleepsDisplay: true, lockOnlyAfterAway: false, headlessDisplay: true,
+                          virtualDesktop: true, virtualDesktopSize: "device", virtualDesktopHz: 0, virtualDesktopApps: false)
+    check(!made.virtualDesktopApps && made.virtualDesktop, "a HostConfig made with it off has it off, the Virtual Desktop as given")
+    check(!standard.applying(HostSettingsChange(virtualDesktopApps: false)).virtualDesktopApps
+          && off.applying(HostSettingsChange(virtualDesktopApps: true)).virtualDesktopApps, "a device's change lays it, on and off")
+    check(!standard.applyingAway(HostSettingsChange(virtualDesktopApps: false)).virtualDesktopApps
+          && off.applyingAway(HostSettingsChange(virtualDesktopApps: true)).virtualDesktopApps, "…from away too: one value for the Mac")
+    let all = HostSettingsChange(token: 1, maxFPS: 60, bitrate: 25_000_000, captureScale: 1, prioritizeSpeed: true, virtualDisplay: true,
+                                 directWireless: true, sendAudio: true, virtualDesktop: true)
+    check(!off.applying(all).virtualDesktopApps && !off.applyingAway(all).virtualDesktopApps && standard.applying(all).virtualDesktopApps
+          && standard.applyingAway(all).virtualDesktopApps, "a change without it leaves it as it was, the Virtual Desktop's switch too")
+    var back = standard.applying(HostSettingsChange(virtualDesktopApps: false))
+    back.virtualDesktopApps = true
+    check(back == standard, "it moves no other knob")
+    check(standard.streamSettings(away: false).virtualDesktopApps == true && off.streamSettings(away: false).virtualDesktopApps == false
+          && off.streamSettings(away: true).virtualDesktopApps == false && standard.streamSettings(away: true).virtualDesktopApps == true,
+          "reported to every device as it is, home or away, never nil from a host that has it")
+    let unpairedWords = "apps on the virtual desktop (only a paired device)"
+    for remote in [false, true] {
+        for paired in [false, true] {
+            for available in [false, true] {
+                for apps in [nil, true, false] as [Bool?] {
+                    let change = HostSettingsChange(token: 9, maxFPS: 60, sendAudio: true, virtualDesktopApps: apps)
+                    let (ok, refused) = DeviceSettings.accepted(change, virtualDisplayAvailable: true, virtualDesktopAvailable: available,
+                                                                fromRemote: remote, paired: paired)
+                    let context = "\(remote ? "from afar" : "at home"), \(paired ? "paired" : "unpaired"), \(available ? "can make it" : "cannot"), "
+                        + "Open Apps on the Virtual Desktop \(apps.map { $0 ? "on" : "off" } ?? "absent")"
+                    let takes = apps != nil && paired
+                    eq(ok.virtualDesktopApps, takes ? apps : nil, "accepted \(context): \(takes ? "taken" : "not taken")")
+                    eq(refused, apps == nil || takes ? [] : [unpairedWords], "accepted \(context): what is refused")
+                    check(ok.maxFPS == 60 && ok.sendAudio == true && ok.token == nil && ok.virtualDesktop == nil,
+                          "accepted \(context): the rest of the change as it was")
+                }
+            }
+        }
+    }
+    let twoRefused = DeviceSettings.accepted(HostSettingsChange(virtualDesktop: true, virtualDesktopApps: false), virtualDisplayAvailable: true,
+                                             virtualDesktopAvailable: true, fromRemote: false, paired: false).refused
+    eq(twoRefused, ["virtual desktop (only a paired device)", unpairedWords], "an unpaired change of both: each named, the switch first")
 }
 
 // Sill.app's defaults (HostConfig.app, which its HostSettings registers): the CLI's with the virtual

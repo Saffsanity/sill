@@ -591,7 +591,9 @@ struct ContentView: View {
 ///   vdesk|vdeskon|vdeskunpaired|vdeskunavailable` its switch off, on and shown at 1218 × 800, 60 Hz, on a
 ///   session the Mac does not say is paired (disabled), or where the Mac cannot make it (disabled, the
 ///   Mac's note), with `-SillSettingsScroll vdesk` at its row; `-SillDesktopDisplays 3,3,v` the last
-///   stop the Virtual Desktop (the button's dashed screen over "Virtual").
+///   stop the Virtual Desktop (the button's dashed screen over "Virtual"). Open Apps on the Virtual Desktop
+///   (2026-11-29): its row under the switch in each of those cases (on, disabled while the Virtual Desktop is
+///   off), and `-SillSettingsCase vdeskappsoff` the Virtual Desktop on and shown, the row off.
 ///
 /// A fake screen too wide for the simulator but fitting on its side (1133×744 on an iPad Pro 13"
 /// held upright) is drawn a quarter turn clockwise: rotate the screenshot back
