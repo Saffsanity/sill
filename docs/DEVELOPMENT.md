@@ -472,7 +472,133 @@ pattern then shows the stop the Desktop is on at its size, with "display 2 of 2
 log shows input landing in each stop's own space. On the device,
 `-SillDesktopDisplays 3,2` (with `-SillActive desktop` for the dots) draws the
 harness's mock on stop 2 of 3, and `-SillDesktopDisplayNames 'A|B|C'` names
-them.
+them; `-SillDesktopDisplays 3,3,v` makes the last stop the Virtual Desktop
+(phase 2b), so the button shows its dashed screen over "Virtual".
+
+A Mac with no working screen (a MacBook with its lid closed and nothing
+attached, a Mac mini with no monitor; issues #61 and #298, addhumal's PR #200,
+finished as phase 2a of `docs/virtual-desktop-plan.md`) gets Sill's own display
+when a device shows the Desktop, so the lock screen streams and takes the
+password. It is on by default (Noah on #61) and has a switch, "Make a display
+when this Mac has no screen" in Settings › Virtual Display's section "A Mac with
+no screen" (`headlessDisplay` in `me.saffer.sill.mac`; the CLI's
+`--no-headless-display`; Noah, 2026-11-18: a toggle wherever it makes sense):
+turned off it makes none, and one that exists goes at once. It is made only in
+Sill.app and the CLI with `--virtual-display` (it needs the AppKit loop), with
+Screen Recording, on the console (at a locked screen too: the one display Sill
+makes while locked, `LockPolicy.makesDesktopDisplay`), once the display list has
+been steady 1 s and no real screen has worked for 2 s (3 s at most after the
+Desktop asked), never while the screens sleep (an asleep monitor counts as a
+screen, and a tap on the device wakes them). It stays after the devices leave,
+with whatever windows are on it, and goes 2 s after a real screen works, at
+once off console or when its switch is turned off, and at Quit
+(`HeadlessDesktopPolicy.Watch`). Its size is the
+device's (Noah, 2026-11-18): the panel of the device that asked for the Desktop,
+in its points at Retina, grown evenly to 800 points on its shorter side and held
+to 4096 (an iPad mini's 1133×744 is 1218×800), at that device's rate held to
+Frame Rate's limit; 1920×1080 at 60 when no device has sent its size
+(`VirtualDesktopSize`); it is never resized. The Desktop's rate is held to its
+refresh rate as to a stop's. Sill's displays are told apart by role
+(`DesktopDisplays.role`): the stage's display is never the Desktop's. Sill.log:
+"Headless display: no real screen; looking again in 1.0 s before making one.",
+"Headless display: created 1218×800 pt @2× at 60 Hz (id 66) for iPad mini, its
+screen." (the mode it came up at, and what was asked when that differs), "…: a
+real screen works again; none made.", "…: the 2 screens are asleep, not gone;
+none made (a tap on a device wakes them).", "…: a display is online again;
+removed the virtual Desktop display.", "…: this session is off the console;
+removed Sill's display …", "…: turned off in Settings; removed Sill's display.",
+"…: no real screen, but Sill's display for a Mac with no screen is turned off;
+none made.", and in every host, the CLI too, after each `Locked:` and
+`Unlocked:` line a `Displays:` line with the counts. The menu's card names it
+("Sill’s display · 1218×800") and Settings › Virtual Display's row "Sill’s
+display" says "1218 × 800 for iPad mini, streaming now", or "…, kept until a
+screen works" while no device shows it.
+
+A guard for #380 (Sill for Mac stopping while it makes a display): Sill.app
+writes `~/Library/Application Support/Sill/making-display` just before it makes
+any display of its own and removes it once the display is up or failed, and at a
+clean quit. A marker found at launch is one stop (`displayMakeStops` in
+`me.saffer.sill.mac`); two runs in a row and Sill makes no display by itself (the
+stage streams windows where they are, a Mac with no screen what macOS shows)
+until Try Again in Settings › Virtual Display; a display that comes up resets the
+count (`DisplayMakeGuard`). To start over: `defaults delete me.saffer.sill.mac
+displayMakeStops`. The CLI keeps no marker.
+
+Headless, on test hosts only (`--synthetic`, never Sill.app's own executable):
+`SILL_TEST_HEADLESS=<file>` makes the host's displays the file's lines (`real`,
+`real asleep`, `standin`, `standin asleep`, `lid closed`, `screens asleep`), read
+at each change, with Sill's display only said to be made and removed; and
+`SILL_TEST_MAKE_GUARD=<folder>` gives it the guard in a folder of its own.
+`Scripts/headless-check/live.py OUT all` runs 19 scenarios on loopback test hosts
+(about 8 minutes; `swift build -c release` first), and
+`Tests/checks/virtual-display-api` and `virtual-desktop` check the rules. No agent
+or test makes a real display on a Mac someone uses: the steps that need one are
+Noah's, in the step file of 2026-11-18 (`docs/steps/2026-11-18-virtual-desktop-2a.md`).
+
+The Virtual Desktop (phase 2b of `docs/virtual-desktop-plan.md` as revised
+2026-11-18; #281, #91): a desktop of Sill's own after this Mac's screens, the
+Desktop button's last stop. Off by default; turned on in Settings › Displays'
+"Add a desktop for your devices", the menu's Virtual Desktop item, a paired
+device's Settings panel (home or away; an unpaired one's switch is disabled), or
+the CLI's `--virtual-desktop[=device|main|WxH@S[:HZ]]` (`virtualDesktop`,
+`virtualDesktopSize`, `virtualDesktopHz` in `me.saffer.sill.mac`). A device steps
+onto it with its Desktop button (its dashed screen over "Virtual"); a device that
+turns it on is shown it at once. It is made then, at the device's size by default
+(the space its picture has, the viewport's panel, as a window on the virtual
+display is fitted to it: the pane under the bar or the upper half's with the
+controls showing, the whole room with Full Screen; at Retina, grown to 800
+points and held to 4096, as for a Mac with no screen; on an iPhone, which says
+its screen in its viewport, pixel for pixel: the space counted in the iPhone's
+own pixels, made as a 2x desktop of that many, grown to at least 540 points
+a side and 800 on the longer, the least macOS keeps sharp, as Noah's probes
+P3 and P4 found it, so with its controls showing an iPhone 15 Pro's is 1297 ×
+540 on its side and 866 × 540 upright, the picture scaled; the size that works
+if macOS does not keep it) and rate, or the main display's mode,
+a size chosen in Settings › Displays, or one typed there (Custom…: pixels,
+Retina, 24 to 120 Hz, up to the largest budget of the devices this Mac knows,
+twice a device's screen each way at 120 Hz; a device with a smaller budget gets
+the picture scaled, and a picture wider than this Mac's encoder takes is scaled
+to fit it) (taken the next time it is made); kept while a device shows it and
+30 s after, while locked until the
+unlock; removed at once off console or when turned off; at most one make or
+removal every 3 s and ten a minute; never the main display beside a real
+screen. The windows on it move to the main display as it goes and come back as
+it returns (Accessibility; memory only), and Quit moves them first. It follows
+the device it is for in place while it shows (Noah's probes P2b and P2c of
+2026-11-23, `Scripts/display-modes-probe/p2b|p2c`; `VirtualDesktopSize.InPlace`):
+Full Screen turned on or off at once, a turn after 1 s steady, never sooner than
+1 s after the last follow; a change that keeps it wide (or tall) takes about
+0.3 s (one applySettings:), one that turns it about 0.7 s (applySettings: with
+the turned size alone lands at 1x, then a CoreGraphics switch to its 2x mode), and
+the Desktop restarts once, at the new size; a step refused or late falls back
+to the size it had and waits for its next make, as does a size past the backing
+it was made with (a square of 4096 pixels for This device, which holds every
+iPhone's and iPad's space both ways). A device
+that steps onto it takes it over, and so does the next device to ask for the
+Desktop on it once the one it was for has left. It is the same display as a
+Mac with no screen's (one display in two roles): with no real screen it is that
+display. Sill.log: "Desktop: display 3 of 3 (Virtual Desktop), asked by iPad
+mini.", "Virtual Desktop 1446×800 pt @2× at 60 Hz id 7: made in 412 ms for iPad
+mini (its picture: 1117×618 pt).", "Virtual Desktop: iPad mini hid its controls;
+followed in place in 320 ms: 1218×800 pt @2× at 60 Hz.", "Virtual Desktop: iPad
+mini turned; followed in place in 650 ms: 800×1218 pt @2× at 60 Hz." (with a
+detail line of its steps before it), "…showed its controls; …", "Virtual
+Desktop: iPhone shows it now; …", "…; not followed in place: macOS
+refused the switch to its 2x mode (complete 1001); back at 1218×800 pt @2× in
+980 ms; the next one is made at 800×1218 pt.", "Virtual Desktop: no device has shown it for 30 s; moved 3
+windows to Built-in Retina Display and removed it.", "Virtual Desktop: 2 of 3
+windows back in their places (1 was moved on the Mac).", "Virtual Desktop: kept
+while this Mac is locked; …", "Virtual Desktop: waited 2.1 s before making it (3
+s since the last change).", "Settings from iPad mini: virtual desktop off → on".
+On test hosts only: `SILL_TEST_VIRTUAL_DESKTOP=1` with `SILL_TEST_DISPLAYS` (its
+screens) says it makes it, as one more stop, and makes none;
+`SILL_TEST_VD_GRACE=<s>` shortens its 30 s; `SILL_TEST_VD_STEPS` makes its said
+display refuse a switch or never land, or draw its line at 744 points (`short-1x`);
+`SILL_TEST_ENCODER=widest=4096,fps=31` says what its encoder carries;
+`Scripts/desktop-check/live.py OUT`
+runs its scenarios; `Tests/checks/virtual-desktop` checks its rules. The real
+trials (it makes a display) are Noah's, in the step file of 2026-11-18
+(`docs/steps/2026-11-18-virtual-desktop-2b.md`).
 
 The gear at the end of the bar opens Settings: the Mac's streaming settings,
 changed from the device, and Disconnect at the bottom. After the Mac's settings
@@ -1523,7 +1649,10 @@ empty and says `locked` (and `offConsole` while another user is on the
 console); no thumbnail is taken, no icon, installed app, sound, clipboard,
 pointer or cursor shape goes out; a window picked, an app launched, a window's
 traffic lights, the Mac's menus and trackpad gestures are refused; no virtual
-display is made, and the display is not woken from a switched-out session. At a
+display is made for a window (Sill's own display for a Mac with no working
+screen is the one exception, made at a locked screen so the password can be
+typed there, never from a switched-out session), and the display is not woken
+from a switched-out session. At a
 locked screen the device shows the lock screen with no cover (a paired iPad or
 iPhone can type the Mac's password there), and the Apps drawer and the Settings
 panel's header say "Mac mini is locked. Unlock it to see its windows." While
@@ -2168,7 +2297,7 @@ settings in the defaults domain `SillMenuBar` (delete it after), and takes:
   takes these too.
 - The Settings window on a short screen (issue #59):
   `-SillSettingsAfter '<s> <tab>[; <s> <tab> …]'` opens Settings on that tab
-  (its name or the start of one: `remote`, `general`, `virtual`) s seconds
+  (its name or the start of one: `remote`, `general`, `displays`, `virtual`) s seconds
   after launch, as the menu does, and 0.6 s later prints the window's frame,
   the pane's whole height and how much of it shows ("shows 596 of 909,
   scrolls"), the visible frame it fits in and the cap. A step can also be
