@@ -6,6 +6,12 @@ automatic reconnect connected again but started on the Desktop, so the person pi
 which read as starting over. Picture in Picture keeps Sill running, but is not what a person wants for a
 short trip away.
 
+Behind a switch (Saffsanity's answer on #435, 2026-11-30): This iPad's (This iPhone's) Stay Connected in
+the Background, `StreamClient.keepInBackgroundKey` (`Sill.keepInBackground`), off unless turned on, as
+Picture in Picture started, because it keeps the Mac streaming while Sill is away. With it off, nothing
+asks iOS for time and a trip away ends the session as before. Going back to what was showing after an
+automatic reconnect (`watchedAtLoss`) is not behind the switch.
+
 Device code only (`iOSClient/StreamClient.swift`, `StreamClient+Remote.swift`); no wire change.
 - `backgroundGrace`: as Sill goes to the background with a session (and without Picture in Picture
   keeping it running), the time iOS grants is asked for (`beginBackgroundTask`), so the connection, its
@@ -20,7 +26,7 @@ Device code only (`iOSClient/StreamClient.swift`, `StreamClient+Remote.swift`); 
   it (a tap starts afresh), as does a session that ends with no reconnect.
 
 Verified: `xcodebuild -scheme Sill -destination 'generic/platform=iOS Simulator'` builds.
-Untested for Noah: on a device, a trip to the Home Screen of a few seconds and of longer than iOS's time
+Untested for Noah: on a device, with the switch on and off, a trip to the Home Screen of a few seconds and of longer than iOS's time
 (about 30 s), at home and away; an iPad's Space switch and Stage Manager; Picture in Picture on (no
 grace asked); a window closed on the Mac while away (the Desktop on the return); the picture's first
 frames after the return (KeyframeRecovery asks for a keyframe as the picture comes back).
