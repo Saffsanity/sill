@@ -3238,6 +3238,86 @@ do {
     print("modifier hold: 2000 sessions, \(holds) holds ended as holds, \(taps) taps (\(bare) with no touch), fingers on two caps at once \(overlapped) times")
 }
 
+// MARK: Where the lock meets main's newer key row and the ⌘ shortcuts on a Mac (set-070-a, 2026-11-30)
+//
+// Since #397 was made, main gave an iPhone's key row the arrow keys (#410, PhoneKeyRow: ← ↓ ↑ → after shift,
+// held caps as esc and tab are) and lifted a phone's rows above any keyboard (#418, PhoneKeyboardLift), and #404
+// claims the ⌘ shortcuts with key commands on a Mac. What a lock does with each, as the key row and the input
+// view do it.
+
+do {
+    let cmd = KeyModifiers.command, sft = KeyModifiers.shift
+    let uUp: UInt16 = 0x52, uDown: UInt16 = 0x51
+    let arrows: [(UInt16, String)] = [(uLeft, "←"), (uDown, "↓"), (uUp, "↑"), (uRight, "→")]
+
+    // The arrow keys' row (#410): each arrow a held cap (HeldCap), its key down at the touch with what is latched
+    // and up at the lift. With ⌘ locked, three presses of each are three ⌘-arrows, each down and up whole, and ⌘
+    // stays locked through all twelve; with ⌘ only tapped, the first arrow alone carries it.
+    var row = HeldCap()
+    var state: (latched: KeyModifiers, locked: KeyModifiers) = ModifierLock.held(cmd, latched: [], locked: [])
+    var whole = 0, kept = 0, t = 10.0
+    for (usage, _) in arrows {
+        for _ in 0..<3 {
+            let events = row.touchDown(usage, latched: state.latched, at: t) + row.touchUp(usage, at: t + 0.1)
+            if events == KeyChord.down(usage, with: cmd) + KeyChord.up(usage, with: cmd) { whole += 1 }
+            if HeldCap.spendsLatch(events) { state.latched = ModifierLock.spent(locked: state.locked) }
+            if state.latched == cmd && state.locked == cmd { kept += 1 }
+            t += 1
+        }
+    }
+    check(whole == 12 && kept == 12, "⌘ locked: ← ↓ ↑ → three times each from the arrow keys' row, \(whole) of 12 whole ⌘-arrows, ⌘ locked after \(kept)")
+    var tappedRow = HeldCap()
+    var tapped: (latched: KeyModifiers, locked: KeyModifiers) = ModifierLock.tapped(cmd, latched: [], locked: [])
+    var carriedCmd: [Bool] = []
+    for (usage, _) in arrows {
+        let events = tappedRow.touchDown(usage, latched: tapped.latched, at: t) + tappedRow.touchUp(usage, at: t + 0.1)
+        carriedCmd.append(events.contains(key(0xE3, true, command)))
+        if HeldCap.spendsLatch(events) { tapped.latched = ModifierLock.spent(locked: tapped.locked) }
+        t += 1
+    }
+    check(carriedCmd == [true, false, false, false], "⌘ tapped: the first arrow alone carries it: \(carriedCmd)")
+    // A lock and a tapped ⇧ on the arrows: ⌘⇧← once, then ⌘← (the selection's word-by-word moves), ⌘ still locked.
+    var mixed = HeldCap()
+    var both = ModifierLock.tapped(sft, latched: cmd, locked: cmd)
+    let first = mixed.touchDown(uLeft, latched: both.latched, at: t) + mixed.touchUp(uLeft, at: t + 0.1)
+    if HeldCap.spendsLatch(first) { both.latched = ModifierLock.spent(locked: both.locked) }
+    let second = mixed.touchDown(uLeft, latched: both.latched, at: t + 1) + mixed.touchUp(uLeft, at: t + 1.1)
+    check(first == KeyChord.down(uLeft, with: [cmd, sft]) + KeyChord.up(uLeft, with: [cmd, sft])
+          && second == KeyChord.down(uLeft, with: cmd) + KeyChord.up(uLeft, with: cmd) && both.latched == cmd && both.locked == cmd,
+          "⌘ locked and ⇧ tapped: ⌘⇧← then ⌘←, ⌘ still locked")
+
+    // The rows above any keyboard (#418): a phone's key row stays on screen with the keyboard up, so what is locked
+    // rides what is typed there; a hardware keyboard's letters go through iPadOS's text system while anything is
+    // latched (KeyTyping), so they carry it too. The Duo's laptop pose, whose keyboard can take the row's place
+    // (the Keyboard toggle), is #397's `rowDisplaced`, above.
+    let phoneTyping = KeyRowScreen()
+    check(phoneTyping.rowShown, "a phone upright with its keyboard up: the key row on screen above it")
+    var typing = KeyRowScreen()
+    typing.hold(cmd)
+    check(typing.type(uZ, "z") == KeyChord.press(uZ, with: .command) && typing.type(uZ, "z") == KeyChord.press(uZ, with: .command)
+          && typing.latched == cmd && typing.locked == cmd, "the keyboard up, ⌘ locked: Z twice is ⌘Z twice, ⌘ still locked")
+    let latchedTyping = KeyTyping.of(inputMode: "en-US", keyboards: ["en-US"], composing: false,
+                                     latched: !ModifierLock.carried(typing.latched, keyRowOnScreen: typing.rowShown).isEmpty, macRepeats: true)
+    var sideways = typing
+    sideways.upright = false
+    let sidewaysTyping = KeyTyping.of(inputMode: "en-US", keyboards: ["en-US"], composing: false,
+                                      latched: !ModifierLock.carried(sideways.latched, keyRowOnScreen: sideways.rowShown).isEmpty, macRepeats: true)
+    check(latchedTyping == .text && sidewaysTyping == .keys,
+          "a hardware keyboard with ⌘ locked: iPadOS types while the row shows the lock (the letter carries it), the Mac on the device's side (it carries nothing)")
+
+    // The ⌘ shortcuts' key commands on a Mac (#404): each claims a character with ⌘ held, so a letter typed with a
+    // lock and no ⌘ held never meets one (it goes through the text system, above), and a command fired while ⌘ is
+    // locked sends its own shortcut once, through `commanded`, whatever is latched: the input view hands it the
+    // command's modifiers alone and spends nothing, as a press through pressesBegan carries UIKit's flags alone.
+    var keys = ForwardedKeys()
+    let cmdW = keys.commanded(0x1A, modifiers: command, at: 20)
+    check(cmdW == [key(0x1A, true, command), key(0x1A, false, 0)] && keys.released(0x1A) == .text,
+          "⌘ locked on the row, ⌘W by its key command on a Mac: ⌘W once, nothing left down: \(cmdW)")
+    check(ForwardedKeys.shortcutCommandKeys.allSatisfy { ForwardedKeys.goesAsKey($0.usage, modifiers: command, typing: .text) },
+          "every key a ⌘ command claims goes as a key with ⌘ held whoever types, as through pressesBegan")
+    check(ModifierLock.used(latched: cmd, locked: cmd) == nil, "nothing a lock alone carries is spent by a use, a command's or another")
+}
+
 // MARK: The words (ModifierLock.Copy): Settings › This iPad › Keys, and the caps for VoiceOver
 
 do {

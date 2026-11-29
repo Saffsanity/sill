@@ -225,6 +225,21 @@ MUTANTS = [
     ("a swallowed press's up swallowed for ever", CHORDS, "if swallowed.remove(usage) != nil { return .swallow }",
      "if swallowed.contains(usage) { return .swallow }"),
     ("letting go of the keys keeps swallowed presses", CHORDS, "        swallowed.removeAll()\n", ""),
+    # Priority key commands for system-intercepted ⌘ shortcuts (#129)
+    ("shortcutUsage ignores uppercase input (#129)", CHORDS,
+     "        guard let key = input?.lowercased(), !key.isEmpty else { return nil }\n",
+     "        guard let key = input, !key.isEmpty else { return nil }\n"),
+    ("shortcutUsage returns nothing (#129)", CHORDS,
+     "        return shortcutUsagesByInput[key]\n",
+     "        return nil\n"),
+    ("shortcutCommandKeys drops w (#129)", CHORDS,
+     '("v", 0x19), ("w", 0x1A), ("x", 0x1B),',
+     '("v", 0x19), ("x", 0x1B),'),
+    ("the ⌘ shortcuts' S and T keys swapped (#129)", CHORDS,
+     '("s", 0x16), ("t", 0x17),', '("s", 0x17), ("t", 0x16),'),
+    ("the ⌘ shortcuts claim ⌘Q, which quits Sill on this Mac (#129)", CHORDS,
+     '("o", 0x12), ("p", 0x13),', '("o", 0x12), ("p", 0x13), ("q", 0x14),'),
+    ("a ⌘ shortcut's character in capitals (#129)", CHORDS, '("a", 0x04),', '("A", 0x04),'),
     # Shifted return and tab
     ("shifted return and tab to the text system (the shift lost)", CHORDS, "            || (shiftedKeyUsages.contains(usage) && modifiers & KeyModifiers.shift.rawValue != 0)\n", ""),
     ("return and tab as keys whatever is held", CHORDS, "(shiftedKeyUsages.contains(usage) && modifiers & KeyModifiers.shift.rawValue != 0)", "shiftedKeyUsages.contains(usage)"),
@@ -327,21 +342,6 @@ MUTANTS = [
      "static let paste: [InputEvent] = press(ClipboardPolicy.pasteKey, with: [])"),
     ("Paste right away's ⌘ never let go", CHORDS, "static let paste: [InputEvent] = press(ClipboardPolicy.pasteKey, with: .command)",
      "static let paste: [InputEvent] = Array(press(ClipboardPolicy.pasteKey, with: .command).dropLast())"),
-    # Priority key commands for system-intercepted ⌘ shortcuts (#129)
-    ("shortcutUsage ignores uppercase input (#129)", CHORDS,
-     "        guard let key = input?.lowercased(), !key.isEmpty else { return nil }\n",
-     "        guard let key = input, !key.isEmpty else { return nil }\n"),
-    ("shortcutUsage returns nothing (#129)", CHORDS,
-     "        return shortcutUsagesByInput[key]\n",
-     "        return nil\n"),
-    ("shortcutCommandKeys drops w (#129)", CHORDS,
-     '("v", 0x19), ("w", 0x1A), ("x", 0x1B),',
-     '("v", 0x19), ("x", 0x1B),'),
-    ("the ⌘ shortcuts' S and T keys swapped (#129)", CHORDS,
-     '("s", 0x16), ("t", 0x17),', '("s", 0x17), ("t", 0x16),'),
-    ("the ⌘ shortcuts claim ⌘Q, which quits Sill on this Mac (#129)", CHORDS,
-     '("o", 0x12), ("p", 0x13),', '("o", 0x12), ("p", 0x13), ("q", 0x14),'),
-    ("a ⌘ shortcut's character in capitals (#129)", CHORDS, '("a", 0x04),', '("A", 0x04),'),
 ]
 caught = 0
 for name, rel, old, new in MUTANTS:
