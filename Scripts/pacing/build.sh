@@ -5,7 +5,9 @@
 # throwaway SwiftPM packages under .build/pacing/{base,new} (git-ignored). Nothing is copied into
 # the repository, so nothing drifts. A file is rewritten only when it changed, so a second build is
 # quick. Refuses a binary that links VideoToolbox, ScreenCaptureKit, CoreMedia or AVFoundation: the
-# harness never touches the Mac's encoder.
+# harness never touches the Mac's encoder. Each side's copy of StreamServer.swift gets the harness's
+# queue line (instrument.py: the largest queue each client reached, printed at each sweep), the same
+# on both sides and never in the repository.
 #   Scripts/pacing/build.sh [BASE]     BASE: a commit, branch or tag (default origin/main)
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -55,15 +57,20 @@ side() {
     [ "$sound" = 1 ] && files+=("${audio_files[@]}")
     for f in "${files[@]}"; do
         local src="Sources/SillHost/$f.swift" dest="$pkg/Sources/Harness/$f.swift"
+        # StreamServer.swift with the harness's queue line (instrument.py), every other file as it is.
+        local filter=(cat)
+        [ "$f" = StreamServer ] && filter=(python3 "$here/instrument.py")
         if [ -z "$ref" ]; then
             [ -f "$src" ] || continue
-            put "$dest" < "$src"
+            "${filter[@]}" < "$src" | put "$dest"
         else
             git cat-file -e "$ref:$src" 2> /dev/null || continue
-            git show "$ref:$src" | put "$dest"
+            git show "$ref:$src" | "${filter[@]}" | put "$dest"
         fi
         keep+=("$dest")
     done
+    python3 "$here/instrument.py" --helper | put "$pkg/Sources/Harness/PacingQueue.swift"
+    keep+=("$pkg/Sources/Harness/PacingQueue.swift")
     put "$pkg/Sources/Harness/main.swift" < "$here/main.swift"
     keep+=("$pkg/Sources/Harness/main.swift")
     # A StreamServer from before pairing at home (PR #37) serves a session as `serve(_:route:)`, its
