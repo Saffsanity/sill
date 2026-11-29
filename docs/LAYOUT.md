@@ -674,7 +674,12 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   synthetic test hosts on loopback (each under 60 s, the lock a dry run): the wait,
   a return, a move, locked already, another user, no display, no lock call, a quit,
   a crash, a pairing connection, a refused device, its display left on, only after a
-  device away from home. `Scripts/sillrelay.py` is a
+  device away from home. `Scripts/iso-keys-check/live.py OUT` (TEST ONLY;
+  docs/steps/2026-11-29-iso-keys.md) runs one synthetic test host on loopback
+  (about 10 s) with the dry run's input log: ⌥ with the ISO keyboards' Non-US \
+  as a device of 0.6.2 sends it, ⌘ with it, ⌥ with Non-US #, and a backslash
+  typed as text with ⌥ held, a verdict for each as it would be posted, and the
+  window lists' `keyRepeat` 2. `Scripts/sillrelay.py` is a
   shaping passthrough relay (`--listen 0 --to HOST:PORT [--delay-ms N]
   [--rate-mbps R] [--blackhole-after S] [--record PREFIX]`; TLS passes
   through). `Scripts/pacing/` is the remote pacing harness

@@ -20,8 +20,13 @@ import Foundation
 // on a Mac as the model says none ever is. And input with nowhere to land (DroppedInput) is dropped
 // but for the up of a key or a button the Mac has down, so neither stays down there.
 //
-// Compiled with Sources/StreamProtocol and Sources/SillHost/KeyStrokes.swift as one module
-// (-package-name sill), as build.sh does.
+// The ISO keyboards' two extra keys (ISOKeys, asked for by mail, 2026-11-29): the Mac's keys for them
+// (KeyStrokes.virtualKeys), and on the device ⌥ with them typed by iPadOS for a Mac without them and a
+// key for one with them (ForwardedKeys.isoTyped), modelled with a Mac from before them, which drops them
+// (`Mac.isoKeys`, `keysBefore`).
+//
+// Compiled with Sources/StreamProtocol and Sources/SillHost/KeyStrokes.swift, iOSClient/KeyChords.swift
+// and iOSClient/TextComposition.swift as one module (-package-name sill), as build.sh does.
 
 var failures = 0, checks = 0
 func check(_ ok: Bool, _ what: @autoclosure () -> String, line: Int = #line) {
