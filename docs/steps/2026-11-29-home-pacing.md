@@ -178,8 +178,10 @@ phone's hotspot, shows which side a real link is on; the spacing is one number (
   (only CaptureProbe's old warning); H2, main's CLI (built from `git archive` of 2b2efe0a in the same hold) against this
   one, both synthetic hosts on 127.0.0.1: idle 10 lines each and with one Desktop client 35 lines each, identical with
   digits masked, the [1s] lines naming the same statistics; `Tests/checks/run-all.sh` all passed (841 s).
-- **Hold 4** (this branch's head on every case at home): waiting for the disk since 15:11 (20 GB free, the floor 25);
-  until it runs, the "this branch" figures here are the pieces' commits from hold 2 (the head's pacing code is piece 6's).
+- **Hold 4** (this branch's head on every case at home, and the good links twice on main and on the head): not run. It
+  waited for the disk from 15:11 to 17:29 (19.5–20.2 GB free, the floor 25; other agents' holds) and was stopped; it is
+  ready as `sill-handoff/next/home-pacing/run1/hold4.zsh`. The "this branch" figures here are the pieces' commits from
+  hold 2 (the head's pacing code is piece 6's).
 - **CI** on the pull request (#450): Build and check passed at eb19807c (the merge of main).
 
 ## Not verified, and why
