@@ -547,6 +547,13 @@ check(TouchMode.footnote(mac: "the Mac", device: "iPhone").contains("works as th
 check(TouchMode.footnote(mac: "Studio", device: "iPad").contains("as Studio’s trackpad") && !TouchMode.footnote(mac: "Studio", device: "iPad").contains("Mac mini"),
       "the Mac's own name")
 
+// Where Touch Mode meets #404's Mac (2026-11-30): a Mac running the iPad app has no touch screen, and its mouse's and
+// trackpad's clicks are iPadOS's pointer, which the pad over the picture hands on (`taker`), so Settings offers Touch
+// Mode on an iPhone and an iPad alone.
+check(TouchMode.offered(isiOSAppOnMac: false) && !TouchMode.offered(isiOSAppOnMac: true), "Touch Mode offered on an iPhone and an iPad, never on a Mac")
+check(TouchMode.taker(.pointerClick) == .picture && TouchMode.taker(.scroll) == .picture,
+      "on a Mac every click and scroll is the pointer's, which Trackpad mode would hand on to the picture anyway")
+
 // Where Touch Mode meets Hold, Then Drag (TouchHold, #292) and Follow the Pointer (#327), settled 2026-11-30: both
 // are Direct Touch's. In Trackpad mode a finger is the pad's (above), with a trackpad's own touch and hold, then
 // drag, so the picture's hold never runs; and no pinch reaches the picture (a pinch is a finger's: the pad's), so

@@ -209,8 +209,9 @@ struct HostSettingsPanel: View {
     private static let fullScreenRowID = "fullScreen"
     private static let virtualDesktopID = "virtualDesktop"
     private static let hideThumbnailsRowID = "hideThumbnails"
-    /// A Mac running the iPad app, where Keys has Send ⌘ Shortcuts to ‹Mac› (MacKeyCommands.offered); DEBUG
-    /// `-SillSettingsMac 1` says it is, for a photo of that row on a simulator (nothing else acts as on a Mac).
+    /// A Mac running the iPad app, where Keys has Send ⌘ Shortcuts to ‹Mac› (MacKeyCommands.offered) and there is no
+    /// Touch Mode (TouchMode.offered); DEBUG `-SillSettingsMac 1` says it is, for a photo of the pane as a Mac shows it
+    /// on a simulator (nothing else acts as on a Mac).
     private static var onAMac: Bool {
         #if DEBUG
         if UserDefaults.standard.bool(forKey: "SillSettingsMac") { return true }
@@ -1017,23 +1018,26 @@ struct HostSettingsPanel: View {
             Footnote(text: ClipboardPolicy.Copy.footnote(on: clipboardOn, rightAway: pasteRightAway, mac: mac, device: device))
         }
         // Touch Mode (issue #178, TouchMode): Direct Touch or the whole picture as the Mac's trackpad, this device's
-        // own, never sent; the first of the rows about touch. The control shows what the stream screens do with what
-        // is stored (TouchMode.stored: anything but "trackpad" is Direct Touch), so a stray value never leaves it
-        // with no segment chosen.
-        Rows {
-            AdaptiveRow(title: "Touch Mode", since: nil) {
-                Picker("Touch Mode", selection: Binding(get: { TouchMode.stored(touchModeRaw) },
-                                                        set: { touchModeRaw = $0.rawValue })) {
-                    ForEach(TouchMode.allCases, id: \.self) { mode in
-                        Text(mode.title).tag(mode)
+        // own, never sent; the first of the rows about touch, on an iPhone and an iPad (never on a Mac, which has no
+        // touch screen: TouchMode.offered). The control shows what the stream screens do with what is stored
+        // (TouchMode.stored: anything but "trackpad" is Direct Touch), so a stray value never leaves it with no
+        // segment chosen.
+        if TouchMode.offered(isiOSAppOnMac: Self.onAMac) {
+            Rows {
+                AdaptiveRow(title: "Touch Mode", since: nil) {
+                    Picker("Touch Mode", selection: Binding(get: { TouchMode.stored(touchModeRaw) },
+                                                            set: { touchModeRaw = $0.rawValue })) {
+                        ForEach(TouchMode.allCases, id: \.self) { mode in
+                            Text(mode.title).tag(mode)
+                        }
                     }
+                    .pickerStyle(.segmented)
+                    .fixedSize()
                 }
-                .pickerStyle(.segmented)
-                .fixedSize()
             }
+            .id(Self.touchModeRowID)
+            Footnote(text: TouchMode.footnote(mac: mac, device: device))
         }
-        .id(Self.touchModeRowID)
-        Footnote(text: TouchMode.footnote(mac: mac, device: device))
         // Hold, Then Drag (issue #178, PR #292; TouchHold): on unless turned off (Noah, 2026-11-20), this device's
         // own, never sent: Direct Touch's, under Touch Mode, and dimmed in Trackpad mode, its footnote saying why
         // (the pad over the picture takes the fingers, with its own touch and hold, then drag:

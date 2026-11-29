@@ -420,6 +420,11 @@ enum TouchMode: String, CaseIterable, Equatable, Sendable {
             + (device == "iPad" ? " The Apple Pencil and a connected trackpad still click where they point." : "")
     }
 
+    /// Whether Settings offers Touch Mode: on an iPhone and an iPad, never on a Mac running the iPad app, which has no
+    /// touch screen: its mouse's and trackpad's clicks are iPadOS's pointer there, which the pad over the picture hands
+    /// on to the picture in Trackpad mode too (`taker`), so the mode would change nothing but the arrow drawn.
+    static func offered(isiOSAppOnMac: Bool) -> Bool { !isiOSAppOnMac }
+
     // MARK: The rows that are Direct Touch's
 
     /// Whether Hold, Then Drag (TouchHold, #292) and Follow the Pointer (StreamZoom.FollowPointer, #327) act in `mode`,

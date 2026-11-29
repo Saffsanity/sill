@@ -398,8 +398,8 @@ Modifiers on for one run, in the normal app too: a finger held a second on ctrl,
 opt, cmd or shift locks it, #268; `-SillSettingsScroll keys` the pane at its
 Keys group, on every device), `-Sill.macKeyCommands 0` (its Send ⌘ Shortcuts off for one
 run, in the normal app too: on a Mac running the iPad app the input view claims no ⌘
-shortcut with a key command, #129; `-SillSettingsMac 1` shows the row in Keys on a
-simulator as on a Mac, nothing else acting as on one; `-SillSettingsScroll commands`
+shortcut with a key command, #129; `-SillSettingsMac 1` shows the pane as on a Mac on a
+simulator, the row in Keys and no Touch Mode, nothing else acting as on one; `-SillSettingsScroll commands`
 the pane at it), `-SillLocked cmd` and `-SillLatched shift` (the key row's modifiers
 as a hold and a tap leave them, any of ctrl, opt, cmd and shift, comma separated,
 so a photo shows the lock and the latch; only while a key row is on screen does

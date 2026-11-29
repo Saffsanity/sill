@@ -1082,7 +1082,8 @@ such a host a table of its own instead of this Mac's shortcuts.
 A finger on the picture is the pointer where it touches: a tap clicks there, a
 drag scrolls, a hold right-clicks or drags (Direct Touch). Touch Mode, in Settings ›
 This iPad (This iPhone on a phone), the first of the rows about touch (issue
-#178, contributed in #222), offers Trackpad instead: the whole picture works as the Mac's trackpad,
+#178, contributed in #222; not on a Mac running the iPad app, which has no touch
+screen, `TouchMode.offered`), offers Trackpad instead: the whole picture works as the Mac's trackpad,
 the portrait trackpad's own surface laid over it (`TrackpadView`'s
 `overPicture`). Drag to move the pointer, tap to click, tap with two fingers to
 right-click, touch and hold then drag to drag, drag two fingers to scroll; three
@@ -2595,8 +2596,8 @@ simulator:
   shift; `-SillKeyScroll end` starts it scrolled to them, and `-SillSettings 1
   -SillSettingsScroll keys` shows the switch in its Keys group. The pure rule,
   `PhoneKeyRow`, is checked by `Tests/checks/phone-key-row`.
-- Send ⌘ Shortcuts: `-SillSettingsMac 1` shows its row in the Keys group on a
-  simulator as on a Mac running the iPad app (nothing else acts as on a Mac),
+- Send ⌘ Shortcuts: `-SillSettingsMac 1` shows its row in the Keys group, and no
+  Touch Mode, on a simulator as on a Mac running the iPad app (nothing else acts as on a Mac),
   `-SillSettingsScroll commands` opens Settings at it, and `-Sill.macKeyCommands 0`
   turns it off for one run (in the normal app too).
 - Larger Picture: `-Sill.largerPicture 1` turns the device's switch on for

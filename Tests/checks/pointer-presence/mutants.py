@@ -76,6 +76,11 @@ MUTANTS = [
     ("the footnote without the pinch", '            + " In Trackpad mode, a pinch doesn’t zoom the picture."\n', ""),
     ("the footnote without the Mac's name", "works as \\(mac)’s trackpad", "works as the Mac’s trackpad"),
     ("the footnote's two-finger tap left out", "tap to click, tap with two fingers to right-click, touch", "tap to click, touch"),
+    # Where Touch Mode meets a Mac (2026-11-30): not offered there
+    ("Touch Mode offered on a Mac", "static func offered(isiOSAppOnMac: Bool) -> Bool { !isiOSAppOnMac }",
+     "static func offered(isiOSAppOnMac: Bool) -> Bool { true }"),
+    ("Touch Mode offered on a Mac alone", "static func offered(isiOSAppOnMac: Bool) -> Bool { !isiOSAppOnMac }",
+     "static func offered(isiOSAppOnMac: Bool) -> Bool { isiOSAppOnMac }"),
     # Where Touch Mode meets Hold, Then Drag and Follow the Pointer (2026-11-30): Direct Touch's rows
     ("Direct Touch's rows act in Trackpad mode too", "static func directTouchRowsAct(_ mode: TouchMode) -> Bool { mode == .direct }",
      "static func directTouchRowsAct(_ mode: TouchMode) -> Bool { true }"),

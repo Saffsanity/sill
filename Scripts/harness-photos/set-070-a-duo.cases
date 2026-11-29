@@ -17,6 +17,8 @@ phone-keys              -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillSetting
 pad-keys                -SillLayout 669x951 -SillHinge flat -SillIdiom pad -SillSettings 1 -SillSettingsScroll keys -Sill.holdToLockModifiers 1 --wait=5
 mac-keys-on             -SillLayout 669x951 -SillHinge flat -SillIdiom pad -SillSettings 1 -SillSettingsScroll commands -SillSettingsMac 1 --wait=5
 mac-keys-off            -SillLayout 669x951 -SillHinge flat -SillIdiom pad -SillSettings 1 -SillSettingsScroll commands -SillSettingsMac 1 -Sill.macKeyCommands 0 --wait=5
+# As on a Mac, the rows about touch start at Hold, Then Drag: no Touch Mode, a Mac having no touch screen.
+mac-touch-rows          -SillLayout 669x951 -SillHinge flat -SillIdiom pad -SillSettings 1 -SillSettingsScroll holddrag -SillSettingsMac 1 --wait=5
 # The key row with ⌘ locked and ⇧ latched (#397's photos, which its branch never took): a phone's six caps, the row
 # with Arrow Keys scrolled to the arrows, the Duo's inner display upright (the halves' twelve caps), and in Trackpad
 # mode (the pad over the picture draws nothing). Sideways no key row shows: that photo must be main's pixel for pixel,
