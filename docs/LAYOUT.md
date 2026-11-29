@@ -1028,7 +1028,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   shows for any name iOS keeps, what a tap asks; pure, `Tests/checks/app-icon`, which checks the project's icon
   wiring and the previews too; pbxproj A1C2/F1C2; docs/app-icons-plan.md) and `AppIconPicker` (Settings' App Icon
   group beside the version: a row of icons a category, each row scrolling sideways when they do not fit, each icon's
-  Default or Dark look by the device's Light or Dark Mode, `setAlternateIconName`; A1C3/F1C3),
+  Default or Dark look by the device's Light or Dark Mode, read from the window scene, `setAlternateIconName`; A1C3/F1C3),
   `PictureFit` (where the picture is drawn in its pane: aspect-fit in its middle, but one for one from its top-left
   pixel where the picture is the pane's own pixels less at most two a side, so an iPhone's pixel-for-pixel Virtual
   Desktop is never scaled by a hair; the stream view's frame, the pointer sprite and every touch ask it; pure,

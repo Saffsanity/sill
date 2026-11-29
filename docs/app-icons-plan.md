@@ -145,9 +145,10 @@ three dots, grey lines); iPad Desktop keeps the family through its device and sc
   Mac in Hand 1.86, Windowsill 2.38, iPad Desktop 2.80, Laptop Fold 2.59, Glass Phone 2.69, Sill Blue 2.89,
   Sunshine 2.77, Houseplant 2.24, Point and Touch 2.17. Why: actool gives every Icon Composer icon, for each idiom,
   three flattened 1024-pixel pictures for iOS 17 and 18 (its Default and Dark looks, about 1.0 MB each, and its
-  Tinted, 0.5 MB, 8 bits a channel, lossless), and the App Store keeps them in every device's download; the glass
-  layers iOS 26 and later draw from are a few kilobytes. Raising the deployment target to iOS 26 does not drop them
-  (measured in the first round). That is large for an app of 4.5 MB: the shorter list is in Defaults, 1.
+  Tinted, 0.5 MB, 8 bits a channel, lossless), and Apple's thinning tool keeps them for every device (the store's
+  own thinning is measured only by an upload: Noah's steps, 7); the glass layers iOS 26 and later draw from are a
+  few kilobytes. Raising the deployment target to iOS 26 does not drop them (measured in the first round). That is
+  large for an app of 4.5 MB: the shorter lists are in Defaults, 1.
 - **The rule** (`AppIconChoice`, pure, `Tests/checks/app-icon`, 391 cases, with 88 mutants): the original is the primary
   icon (no alternate name) and the standard, first in Settings, alone in the first category; the ten alternates
   are named `AppIcon<Name>`, in Settings' order, which is the project's; five categories in order, none empty, each
@@ -175,8 +176,9 @@ three dots, grey lines); iPad Desktop keeps the family through its device and sc
   pixels, its iOS Default look and its iOS Dark look (`Scripts/app-icon-previews.sh`, committed beside the
   documents: 22 pictures, 1.4 MB, turned from ictool's 16 bits a channel to 8 with sips, Display P3 kept). Settings
   shows the Default look while the device is in Light Mode and the Dark look in Dark Mode: Sill's own screens are
-  dark either way (ContentView's `preferredColorScheme`), so the picker reads the screen's appearance, the system's,
-  when it appears and whenever Sill comes back to the front. The Home Screen's own look (Customize: Default, Dark,
+  dark either way (ContentView's `preferredColorScheme`), so the picker reads the window scene's appearance, the
+  system's, when it appears and whenever Sill comes back to the front (the screen's, read first, stayed light in
+  Dark Mode on iOS 27: the first photos showed it). The Home Screen's own look (Customize: Default, Dark,
   Clear or Tinted) is not something an app can read, so Clear and Tinted are not shown (Defaults, 3).
 - **The toggle rule** (Noah, 2026-11-18, "Anything that it would make sense to add a toggle to you should add a
   toggle"): the choice is a picker, and the original stays unless the person picks another; nothing changes for
@@ -293,7 +295,21 @@ it, iOS confirms each change, and Original, first in the list, switches it back.
 The second round (2026-11-29, main dbd9ec65 merged in; #430's commit; grub-basket's second design; Sill's seven;
 the categories):
 
-VERIFIED_R2
+- The documents: grub-basket's second (all seven files) the same objects as #386's 1d78e8b4; Sill's seven the same
+  bytes as `next/app-icons/more` (diff -r), which `build.py` rebuilds byte for byte (all nine documents there).
+- ictool renders of all eleven in all six iOS looks, looked at icon by icon for App Review (above; Noah's handoff
+  folder, `next/app-icons/round2/sheets/looks-ios.png`, and every look of each at 1024 pixels in `round2/looks`),
+  and Settings' 22 pictures (`round2/sheets/previews.png`).
+- actool (Xcode 27.1) compiles the catalog with all eleven, as the app's build does, with no warning; its partial
+  Info.plist names the ten alternates; the sizes in D, measured with assetutil (`round2/sizes`: each catalog's
+  rendition list, and the thinned ones').
+- `Tests/checks/app-icon`: 391 cases pass; its 88 mutants are all caught (56 of the source, 32 of the wiring in a
+  copy of the files it reads), locally through heavy.sh (hold 1, 2026-11-29 14:24 to 14:28).
+- GitHub's CI on 1f5c9230: `swift build -c release`, `Tests/checks/run-all.sh` (84 checks, all passed; app-icon 391
+  cases), the iOS app for the simulator as CI builds it (Debug, arm64, unsigned: BUILD SUCCEEDED), and SillHost's
+  `--internet` refusal (exit 2). Of the runs before it, one stopped at the job's 30-minute limit (run-all at half
+  its usual pace that afternoon; app-icon passed in 7 s there) and one was cancelled by the next push.
+- PHOTOS
 
 The first round (2026-11-18), kept for the record:
 

@@ -7,7 +7,7 @@ import UIKit
 /// narrow screen). Each icon is its picture over its word, the community's with their credit, the one the Home
 /// Screen shows marked with a ring and a check; each picture is its document as the system draws it (rendered
 /// by Icon Composer's own tool, Scripts/app-icon-previews.sh), its Default look while this device is in Light
-/// Mode and its Dark look in Dark Mode, read from the screen, which Sill's own dark look leaves alone. A tap asks
+/// Mode and its Dark look in Dark Mode, read from the window scene, which Sill's own dark look leaves alone. A tap asks
 /// iOS for that icon (`UIApplication.setAlternateIconName`), and iOS confirms the change with its own alert;
 /// nothing else changes it. The original comes first, in the first category, one tap away in any session
 /// (Settings is a session's, so only while a Mac is connected; the footnote says so). In this device's part of
@@ -208,13 +208,14 @@ struct AppIconPicker: View {
         return UIApplication.shared.alternateIconName
     }
 
-    /// Whether this device is in Dark Mode: its screen's appearance. Sill's windows are dark whatever the device's
-    /// (ContentView's preferredColorScheme), so their own traits cannot say; the screen's are the system's. That
-    /// is as near as an app comes to the Home Screen's own look: the look chosen in its Customize menu (Default,
-    /// Dark, Clear or Tinted) is not something an app can read.
+    /// Whether this device is in Dark Mode: its window scene's appearance, the system's. Sill's views are dark
+    /// whatever the device's (ContentView's preferredColorScheme, which SwiftUI applies below the scene), so their
+    /// own traits cannot say; nor can the screen's, which on iOS 27 stayed light in Dark Mode (the harness's photos
+    /// of 2026-11-29). That is as near as an app comes to the Home Screen's own look: the look chosen in its
+    /// Customize menu (Default, Dark, Clear or Tinted) is not something an app can read.
     private static func systemDark() -> Bool {
-        let screen = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.screen }.first
-        return screen?.traitCollection.userInterfaceStyle == .dark
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        return scene?.traitCollection.userInterfaceStyle == .dark
     }
 
     #if DEBUG
