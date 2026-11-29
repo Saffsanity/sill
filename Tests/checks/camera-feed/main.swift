@@ -165,7 +165,7 @@ for path in ["/Users/x/Downloads/Sill.app/Contents/MacOS/Sill", "/Applications/.
     check(!P.fileLookable(path), "not readable here: \(path)")
 }
 // What each look proves.
-func seen(_ id: String? = "unknown", team t: String? = team, process: Int32? = 100001, path: String? = sillPath, file: Int32? = 0) -> P.Seen {
+func seen(id: String? = "unknown", team t: String? = team, process: Int32? = 100001, path: String? = sillPath, file: Int32? = 0) -> P.Seen {
     P.Seen(signingID: id, pid: 77, team: t, process: process, path: path, file: file)
 }
 let looks: [(P.Seen, P.Look, String)] = [
