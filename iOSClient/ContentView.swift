@@ -240,7 +240,7 @@ struct ContentView: View {
 ///   icon. `-SillAppIconFailed 1` shows the line for a change iOS refused. `-SillAppIconSet <choice>` makes a tap's
 ///   real call a second after the group appears (iOS's alert in a photo; the icon iOS keeps shows at the next
 ///   launch). The console says what happened ("app icon: …"). In the normal app too. The pictures follow the
-///   simulator's Light or Dark Mode (Scripts/harness-photos.sh's `--appearance=dark`).
+///   simulator's Light or Dark Mode (a harness case's `--appearance=light|dark`, Scripts/harness-photos.sh).
 /// * `-SillSettingsScrollArea 1` — with `-SillSettings 1`: each of Settings' scroll views outlined in
 ///   orange, so a still photo shows where a drag scrolls the rows (the whole screen in one column, out to
 ///   its edges; each page around the fold); none where the rows fit without scrolling.

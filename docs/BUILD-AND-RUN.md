@@ -391,7 +391,7 @@ group's stand-in for iOS's alternate icon name: a choice's raw value, `original`
 `-SillAppIconFailed 1` (its line for a change iOS refused), `-SillAppIconSet <choice>` (a tap's
 real call a second after the group appears: iOS's alert in a photo, the icon iOS keeps at the next launch;
 the console's `app icon: …` lines say what happened; the group's pictures follow the simulator's Light or Dark
-Mode, a harness case's `--appearance=dark`),
+Mode, a harness case's `--appearance=light|dark`),
 `-Sill.trackpadGestures 0` (the device's Three-Finger Gestures off for one run,
 in the normal app too), `-Sill.reverseScroll 1` (its Reverse Scrolling on for one
 run, in the normal app too), `-Sill.thumbnailHold 0.3` (the thumbnails' hold at 0.3 s

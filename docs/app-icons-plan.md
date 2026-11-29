@@ -186,8 +186,8 @@ three dots, grey lines); iPad Desktop keeps the family through its device and sc
   `pointAndTouch`, or another name) stands in for iOS's alternate icon name in the harness (a tap moves the stand-in
   alone), `-SillAppIconFailed 1` shows the refusal's line, `-SillAppIconSet <choice>` makes a tap's real call a
   second after the group appears (iOS's alert in a photo of the harness's own simulator, and the icon iOS kept at
-  the next launch), `-SillSettingsScroll appicon` opens Settings at the group. A harness case's `--appearance=dark`
-  (Scripts/harness-photos.sh) puts the simulator in Dark Mode for that photo. The console says what happened
+  the next launch), `-SillSettingsScroll appicon` opens Settings at the group. A harness case's
+  `--appearance=light|dark` (Scripts/harness-photos.sh) sets the simulator's Light or Dark Mode for its photo. The console says what happened
   ("app icon: …", with the pictures' look and the categories' counts).
 
 ## App Review

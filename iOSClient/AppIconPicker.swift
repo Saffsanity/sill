@@ -19,7 +19,7 @@ import UIKit
 /// refusal's line, as though iOS had said no. `-SillAppIconSet <choice>`: a second after the group appears, the
 /// real call a tap makes, so a photo of the harness's own simulator shows iOS's alert, and a later launch the
 /// icon iOS kept; never with `-SillAppIcon`, whose stand-in it would move instead. Light or Dark Mode is the
-/// simulator's own (Scripts/harness-photos.sh's `--appearance=dark`).
+/// simulator's own (a harness case's `--appearance=light|dark`, Scripts/harness-photos.sh).
 struct AppIconPicker: View {
     /// iOS's alternate icon name (nil: the primary icon), read when the group appears and when Sill comes back to
     /// the front (a change made while Settings was open elsewhere).
