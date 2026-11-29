@@ -433,13 +433,12 @@ enum VirtualDesktopApps {
             return (n.moved, n.of, VirtualDesktopApps.homeLine(n.home).map { $0 + " (TEST ONLY: said; nothing moved.)" })
         }
 
-        /// The said windows back on the said Virtual Desktop as it returns (DesktopWindowLedger.bringBack), `homes` kept for
-        /// those on it then; the line, said so.
-        mutating func comeBack(virtualDesktop vd: CGRect, screens: [CGRect], homes: inout Homes) -> String? {
+        /// The said windows back on the said Virtual Desktop as it returns (DesktopWindowLedger.bringBack); the line, said
+        /// so. `homes` is kept as it is: a window the person kept elsewhere is forgotten the next time it goes (`moveAllOut`).
+        mutating func comeBack(virtualDesktop vd: CGRect, screens: [CGRect]) -> String? {
             guard !book.isEmpty else { return nil }
             mac.screens = screens
             let n = DesktopWindowLedger.bringBack(&book, area: mac.visibleArea(around: vd) ?? vd, on: &mac)
-            homes.keep(Set(windows(on: vd, among: screens).map { $0.id }))
             return DesktopWindowLedger.backLine(n).map { $0 + " (TEST ONLY: said; nothing moved.)" }
         }
     }

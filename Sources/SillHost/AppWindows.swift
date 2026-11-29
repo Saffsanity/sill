@@ -52,24 +52,6 @@ extension WindowSizer {
         return out
     }
 
-    /// The windows of the normal layer on `display` now (more of each there than on any other display), by ID: what is on
-    /// the Virtual Desktop, for VirtualDesktopApps.Homes.keep.
-    static func windowIDs(on display: CGRect) -> Set<CGWindowID> {
-        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else {
-            return []
-        }
-        let screens = displayFrames()
-        var ids: Set<CGWindowID> = []
-        for info in list {
-            guard (info[kCGWindowLayer as String] as? Int) == 0, let id = info[kCGWindowNumber as String] as? CGWindowID,
-                  let b = info[kCGWindowBounds as String] as? NSDictionary,
-                  let rect = CGRect(dictionaryRepresentation: b as CFDictionary),
-                  DesktopWindowLedger.isOn(rect, display, among: screens) else { continue }
-            ids.insert(id)
-        }
-        return ids
-    }
-
     private static func flag(_ element: AXUIElement, _ attribute: String) -> Bool {
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success else { return false }

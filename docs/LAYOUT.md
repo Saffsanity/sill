@@ -336,7 +336,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `bring`, and back where it was as the Virtual Desktop goes, `Homes`, `goHome`, `moveAllOut`; the wait for a first window,
   `Waits`; the lines; TEST ONLY `TestApps` and `Said`, SILL_TEST_VD_APPS; pure, `Tests/checks/vd-apps`) and
   `AppWindows.swift` (an app's windows on screen front to back, each with what Accessibility says of it, for `choose`;
-  the windows on a display, for `Homes.keep`; an extension of WindowSizer); the coordinator drives them (StreamCoordinator.swift's "The Virtual
+  an extension of WindowSizer); the coordinator drives them (StreamCoordinator.swift's "The Virtual
   Desktop": its stop, its make and removal through SillDisplays, its windows, following its device in
   place (`followVirtualDesktopInPlace`, `driveInPlace`; the device it is for kept as devices come and go,
   `adoptVirtualDesktopDevice`), the roles changing hands, kind 16's `virtualDesktopState`, Quit),

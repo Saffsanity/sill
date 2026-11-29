@@ -4575,8 +4575,6 @@ package final class StreamCoordinator {
         var access = WindowSizer.DesktopWindows(ax: WindowSizer.AXWindows(sizer: sizer))
         let n = DesktopWindowLedger.bringBack(&desktopBook, area: area, on: &access)
         if let line = DesktopWindowLedger.backLine(n) { print(line) }
-        // A window brought over from a device's Apps list that the person kept elsewhere on the Mac meanwhile is theirs now.
-        if !desktopHomes.isEmpty { desktopHomes.keep(WindowSizer.windowIDs(on: bounds)) }
     }
 
     // MARK: Open Apps on the Virtual Desktop (HostConfig.virtualDesktopApps; VirtualDesktopApps)
@@ -4745,7 +4743,7 @@ package final class StreamCoordinator {
     /// TEST ONLY: SILL_TEST_VD_APPS' said windows back on the said Virtual Desktop as it returns, as a Mac's come back.
     private func bringTestWindowsBack() {
         guard let vd = testVirtualDesktopFrame(), let stops = catalog.testDisplays,
-              let line = testApps?.comeBack(virtualDesktop: vd, screens: stops.map(\.frame), homes: &desktopHomes) else { return }
+              let line = testApps?.comeBack(virtualDesktop: vd, screens: stops.map(\.frame)) else { return }
         print(line)
     }
 
