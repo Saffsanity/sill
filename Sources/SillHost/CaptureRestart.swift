@@ -235,6 +235,13 @@ struct CaptureRestart {
         return nil
     }
 
+    /// Whether a try wakes the display first, as a key would (DisplayActivity): the display it starts on reads asleep
+    /// (the Desktop's, else the main display), or none is on at all; never while the lock keeps a device's activity
+    /// from waking it (LockPolicy's `wakeOnActivity`). A test host counts instead of declaring.
+    static func wakesFirst(displayAsleep: Bool, noDisplay: Bool, wakeAllowed: Bool) -> Bool {
+        wakeAllowed && (displayAsleep || noDisplay)
+    }
+
     /// How a try went.
     enum Outcome: Equatable {
         /// Its stream started.

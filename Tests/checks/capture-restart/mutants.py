@@ -68,6 +68,10 @@ MUTANTS = [
     # Picks
     (RULE, "C36 a pick of something else keeps the plan", "        case .trying, .waitingForDisplay, .gaveUp: if source != wanted { end() }\n", "        case .trying, .waitingForDisplay, .gaveUp: if source == nil { end() }\n"),
     (RULE, "C37 a pick keeps a person's stop's words", "        case .stoppedHere: end()\n", "        case .stoppedHere: return\n"),
+    # Waking the display first
+    (RULE, "C44 a display on woken too", "        wakeAllowed && (displayAsleep || noDisplay)\n", "        wakeAllowed\n"),
+    (RULE, "C45 no display, not woken", "        wakeAllowed && (displayAsleep || noDisplay)\n", "        wakeAllowed && displayAsleep\n"),
+    (RULE, "C46 woken whatever the lock", "        wakeAllowed && (displayAsleep || noDisplay)\n", "        displayAsleep || noDisplay\n"),
     # The menu's words
     (RULE, "C38 trying shows nothing in the menu", "            default: return \"macOS stopped the capture. Starting it again…\"\n", "            default: return nil\n"),
     (RULE, "C39 quit and reopen not said in the menu", "            case .noAnswer: return \"macOS’s screen capture isn’t answering. Quit and reopen Sill to stream again.\"\n",

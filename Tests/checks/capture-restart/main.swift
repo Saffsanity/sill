@@ -368,6 +368,17 @@ eq(r2.phase, .idle, "the devices left: idle")
 eq(r2.tries, 0, "and the count begins again")
 eq(r2.wanted, nil, "nothing wanted")
 
+// MARK: Waking the display first
+
+for asleep in [false, true] {
+    for none in [false, true] {
+        for allowed in [false, true] {
+            eq(R.wakesFirst(displayAsleep: asleep, noDisplay: none, wakeAllowed: allowed), allowed && (asleep || none),
+               "wake first: asleep \(asleep), no display \(none), the lock allows it \(allowed)")
+        }
+    }
+}
+
 // MARK: The menu's words in every phase
 
 r = R()

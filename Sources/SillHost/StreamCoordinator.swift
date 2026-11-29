@@ -2990,8 +2990,8 @@ package final class StreamCoordinator {
     private func wakeDisplayForCapture(_ wanted: CaptureRestart.Wanted, noDisplay: Bool) {
         let display = wanted == .desktop ? catalog.desktopDisplayID ?? CGMainDisplayID() : CGMainDisplayID()
         let asleep = synthetic ? testDisplayAsleepFile.map { FileManager.default.fileExists(atPath: $0) } ?? false
-            : noDisplay || CGDisplayIsAsleep(display) != 0
-        guard asleep, lockAllowed.wakeOnActivity else { return }
+            : CGDisplayIsAsleep(display) != 0
+        guard CaptureRestart.wakesFirst(displayAsleep: asleep, noDisplay: noDisplay, wakeAllowed: lockAllowed.wakeOnActivity) else { return }
         if synthetic {
             Stats.shared.bump(DisplayWake.dryKey)
             print("Capture: the display reads asleep; a test host wakes nothing (\(DisplayWake.dryKey)).")
