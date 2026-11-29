@@ -38,7 +38,7 @@
   "/Applications/Xcode.app/Contents/Applications/Icon Composer.app/Contents/Executables/ictool" \
       Packaging/AppIcon.icon --export-image --output-file out.png --platform iOS \
       --rendition Default --width 1024 --height 1024 --scale 1   # Dark, ClearLight, ClearDark, TintedLight, TintedDark; macOS
-  Scripts/app-icon-previews.sh   # the Settings picker's previews of every icon (Default and Dark), from the documents
+  Scripts/app-icon-previews.sh   # the Settings picker's previews of every icon (Default look), from the documents
   ```
 - `DMGBackground.svg` — the window of Sill.dmg, the Mac download: 660 x 400
   points of white, an arrow from where Sill.app sits (170, 180) to

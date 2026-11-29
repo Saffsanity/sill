@@ -2,13 +2,13 @@
 # The pictures Settings' App Icon group shows (iOSClient/AppIconPicker.swift, AppIconChoice.previewImageName):
 # each Icon Composer document in Packaging/ (AppIcon.icon, AppIconCommunity.icon, …) rendered by Icon
 # Composer's own tool, the squircle and the glass included, in its iOS Default look into
-# iOSClient/Assets.xcassets/<name>Preview.imageset and its iOS Dark look into <name>PreviewDark.imageset
-# (Settings shows the one that matches this device's Light or Dark Mode). Each is 288 pixels square (96 pt at
-# 3x, the largest a tile grows to), turned from the tool's 16 bits a channel to 8 (Display P3 kept), which
-# halves it. Run it after adding or changing a document, and commit what it writes; Tests/checks/app-icon
-# checks each choice has both pictures, at that size and depth (docs/app-icons-plan.md).
+# iOSClient/Assets.xcassets/<name>Preview.imageset (AppIconChoice.previewImageName says why only that look).
+# Each is 288 pixels square (96 pt at 3x, the largest a tile grows to), turned from the tool's 16 bits a
+# channel to 8 (Display P3 kept), which halves it. Run it after adding or changing a document, and commit what
+# it writes; Tests/checks/app-icon checks each choice has its picture, at that size and depth
+# (docs/app-icons-plan.md).
 #
-#   Scripts/app-icon-previews.sh             render every document's two previews
+#   Scripts/app-icon-previews.sh             render every document's preview
 #   Scripts/app-icon-previews.sh --looks DIR also every look (iOS and macOS: Default, Dark, ClearLight,
 #                                            ClearDark, TintedLight, TintedDark) of each, 1024 px, into DIR
 #
@@ -32,8 +32,8 @@ p3="/System/Library/ColorSync/Profiles/Display P3.icc"
 size=288
 for doc in Packaging/*.icon; do
     name="$(basename "$doc" .icon)"
-    for look in Default Dark; do
-        set_name="${name}Preview"; [ "$look" = Dark ] && set_name="${name}PreviewDark"
+    for look in Default; do
+        set_name="${name}Preview"
         set_dir="iOSClient/Assets.xcassets/${set_name}.imageset"
         mkdir -p "$set_dir"
         png="$PWD/$set_dir/${set_name}.png"

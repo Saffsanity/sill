@@ -2,7 +2,7 @@
 // Home Screen icon of Sill for iPhone and iPad, the person's choice in Settings beside the version (Noah,
 // 2026-11-18; docs/app-icons-plan.md).
 //   - The choices: the original first, the primary icon and what a new install shows; ten alternates, each with
-//     its name, in Settings' order; their names, previews (a Default and a Dark one each) and ids each its own.
+//     its name, in Settings' order; their names, previews and ids each its own.
 //   - The categories (Noah, 2026-11-18: "categories that you scroll through"): Sill, Community, Devices, Retro,
 //     Playful, in that order, each with its icons and none empty; every icon in one, Settings' order the
 //     project's; the original alone in the first; the community's exactly the icons credited to an author.
@@ -16,9 +16,8 @@
 //   - The wiring, read from the repository (or from the folder given as the first argument, which the
 //     mutants use): the project's icon names in both configurations (the primary, the alternates exactly), each
 //     icon's document as a resource and no asset catalog icon set of its name, each document's icon.json and
-//     every layer it names, every document in Packaging a choice's, each choice's two previews (288 pixels
-//     square, 8 bits a channel) and no preview of an icon that is not a choice, and Sill for Mac's icon the
-//     original.
+//     every layer it names, every document in Packaging a choice's, each choice's preview (288 pixels square, 8
+//     bits a channel) and no preview of an icon that is not a choice, and Sill for Mac's icon the original.
 //   swiftc -O iOSClient/AppIconChoice.swift Tests/checks/app-icon/main.swift -o .build/checks/app-icon/check && .build/checks/app-icon/check
 import Foundation
 
@@ -57,12 +56,11 @@ check("every choice but the standard has an alternate name, and only the standar
       C.allCases.allSatisfy { ($0 == C.standard) == ($0.alternateIconName == nil) })
 check("each choice's icon name, previews, id and title its own",
       Set(C.allCases.map(\.iconName)).count == C.allCases.count
-      && Set(C.allCases.flatMap { [$0.previewImageName(dark: false), $0.previewImageName(dark: true)] }).count == 2 * C.allCases.count
+      && Set(C.allCases.map(\.previewImageName)).count == C.allCases.count
       && Set(C.allCases.map(\.id)).count == C.allCases.count && Set(C.allCases.map(\.title)).count == C.allCases.count)
-check("the previews: the icon's name, then Preview (its Default look) or PreviewDark (its Dark look)",
-      C.allCases.allSatisfy { $0.previewImageName(dark: false) == $0.iconName + "Preview" && $0.previewImageName(dark: true) == $0.iconName + "PreviewDark" })
-check("the original's previews: AppIconPreview and AppIconPreviewDark",
-      C.original.previewImageName(dark: false) == "AppIconPreview" && C.original.previewImageName(dark: true) == "AppIconPreviewDark")
+check("the previews: the icon's name, then Preview (its Default look)",
+      C.allCases.allSatisfy { $0.previewImageName == $0.iconName + "Preview" })
+check("the original's preview: AppIconPreview", C.original.previewImageName == "AppIconPreview")
 check("a choice's id is its raw value (original, community, windowsill, retroBlue, …)",
       C.original.id == "original" && C.community.id == "community" && C.windowsill.id == "windowsill" && C.retroBlue.id == "retroBlue"
       && C.allCases.allSatisfy { C(rawValue: $0.id) == $0 })
@@ -229,24 +227,22 @@ for choice in C.allCases {
     for image in images {
         check("\(doc): its layer \(image) is in Assets", exists("\(doc)/Assets/\(image)"))
     }
-    for dark in [false, true] {
-        let set = "iOSClient/Assets.xcassets/\(choice.previewImageName(dark: dark)).imageset"
-        let contents = (try? Data(contentsOf: URL(fileURLWithPath: path("\(set)/Contents.json"))))
-            .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
-        let files = ((contents?["images"] as? [[String: Any]]) ?? []).compactMap { $0["filename"] as? String }
-        check("\(set): one picture, and it is there", files.count == 1 && files.allSatisfy { exists("\(set)/\($0)") && $0.hasSuffix(".png") })
-        let header = files.first.flatMap { pngHeader("\(set)/\($0)") }
-        check("\(set): its picture 288 pixels square (96 pt at 3x), 8 bits a channel",
-              header.map { $0.width == 288 && $0.height == 288 && $0.depth == 8 } ?? false)
-    }
+    let set = "iOSClient/Assets.xcassets/\(choice.previewImageName).imageset"
+    let contents = (try? Data(contentsOf: URL(fileURLWithPath: path("\(set)/Contents.json"))))
+        .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+    let files = ((contents?["images"] as? [[String: Any]]) ?? []).compactMap { $0["filename"] as? String }
+    check("\(set): one picture, and it is there", files.count == 1 && files.allSatisfy { exists("\(set)/\($0)") && $0.hasSuffix(".png") })
+    let header = files.first.flatMap { pngHeader("\(set)/\($0)") }
+    check("\(set): its picture 288 pixels square (96 pt at 3x), 8 bits a channel",
+          header.map { $0.width == 288 && $0.height == 288 && $0.depth == 8 } ?? false)
 }
 let documents = ((try? FileManager.default.contentsOfDirectory(atPath: path("Packaging"))) ?? []).filter { $0.hasSuffix(".icon") }
 check("every Icon Composer document in Packaging is a choice's (\(documents.count) of \(C.allCases.count)), none shipped unseen or left behind",
       Set(documents) == Set(C.allCases.map { "\($0.iconName).icon" }))
 let previewSets = ((try? FileManager.default.contentsOfDirectory(atPath: path("iOSClient/Assets.xcassets"))) ?? [])
     .filter { $0.hasPrefix("AppIcon") && $0.hasSuffix(".imageset") }
-check("every icon preview in the asset catalog is a choice's (\(previewSets.count) of \(2 * C.allCases.count))",
-      Set(previewSets) == Set(C.allCases.flatMap { [$0.previewImageName(dark: false) + ".imageset", $0.previewImageName(dark: true) + ".imageset"] }))
+check("every icon preview in the asset catalog is a choice's (\(previewSets.count) of \(C.allCases.count))",
+      Set(previewSets) == Set(C.allCases.map { $0.previewImageName + ".imageset" }))
 let macInfo = read("Packaging/Info.plist") ?? ""
 check("Sill for Mac's icon is the original (Packaging/Info.plist's CFBundleIconName is AppIcon)",
       macInfo.range(of: "<key>CFBundleIconName</key>\\s*<string>\(C.standard.iconName)</string>", options: .regularExpression) != nil)

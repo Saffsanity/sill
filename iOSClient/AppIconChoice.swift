@@ -26,8 +26,8 @@ import Foundation
 ///   plant; `pointAndTouch`, a pointer and a touch landing on the window.
 ///
 /// Each is an alternate icon (ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES lists them in this order) but the
-/// original. A later icon is one more case, its category, its document, its two previews
-/// (Scripts/app-icon-previews.sh) and its name in the project's alternates; Tests/checks/app-icon says which of
+/// original. A later icon is one more case, its category, its document, its preview (Scripts/app-icon-previews.sh)
+/// and its name in the project's alternates; Tests/checks/app-icon says which of
 /// them is missing. Sill for Mac keeps the original alone: macOS has no alternate icons for an app like it,
 /// and a signed app's own icon changes only by writing into its bundle.
 ///
@@ -120,10 +120,11 @@ enum AppIconChoice: String, CaseIterable, Identifiable {
     /// lists (Tests/checks/app-icon reads it), so each one can be set and none ships unseen.
     static var alternateIconNames: [String] { allCases.compactMap(\.alternateIconName) }
 
-    /// The image set in Assets.xcassets that Settings shows it with: its document as the system draws it,
-    /// rendered by Scripts/app-icon-previews.sh, its Default look (`<iconName>Preview`) while this device is in
-    /// Light Mode and its Dark look (`<iconName>PreviewDark`) in Dark Mode.
-    func previewImageName(dark: Bool) -> String { iconName + (dark ? "PreviewDark" : "Preview") }
+    /// The image set in Assets.xcassets that Settings shows it with: its document as the system draws it in its
+    /// Default look, rendered by Scripts/app-icon-previews.sh. Only the Default look: an app cannot read the Home
+    /// Screen's look, nor, while Sill's own screens are dark, whether the device is in Dark Mode (the screen's traits
+    /// stayed light and the window scene's dark in both modes: the harness's photos of 2026-11-29).
+    var previewImageName: String { iconName + "Preview" }
 
     /// Who made it, by GitHub login, for its credit; nil for Sill's own.
     var author: String? {

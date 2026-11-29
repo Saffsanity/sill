@@ -5,27 +5,23 @@ import UIKit
 /// you scroll through ideally"; docs/app-icons-plan.md): each category's word over a row of its icons, the categories
 /// one under another, a row scrolling sideways when its icons do not fit (larger text, a narrow screen) and starting at
 /// the icon shown. Each icon is its picture over its word, the community's with their credit, the one the Home Screen
-/// shows marked with a ring and a check; each picture is its document as the system draws it (rendered by Icon
-/// Composer's own tool, Scripts/app-icon-previews.sh), its Default look while this device is in Light Mode and its Dark
-/// look in Dark Mode, read from the window scene, which Sill's own dark look leaves alone. A tap asks iOS for that icon
-/// (`UIApplication.setAlternateIconName`), and iOS confirms the change with its own alert; nothing else changes it. The
-/// original comes first, in the first category, one tap away in any session (Settings is a session's, so only while a
-/// Mac is connected; the footnote says so). In this device's part of Settings, beside the version (HostSettingsPanel's
-/// `appIcon`, which gives it the group's title and footnote).
+/// shows marked with a ring and a check; each picture is its document as the system draws it in its Default look
+/// (rendered by Icon Composer's own tool, Scripts/app-icon-previews.sh; AppIconChoice.previewImageName says why only
+/// that look). A tap asks iOS for that icon (`UIApplication.setAlternateIconName`), and iOS confirms the change with
+/// its own alert; nothing else changes it. The original comes first, in the first category, one tap away in any
+/// session (Settings is a session's, so only while a Mac is connected; the footnote says so). In this device's part of
+/// Settings, beside the version (HostSettingsPanel's `appIcon`, which gives it the group's title and footnote).
 ///
 /// DEBUG `-SillAppIcon <choice>|<name>` (a choice's raw value: original, community, windowsill, retroBlue, …):
 /// the harness's stand-in for iOS's alternate icon name (an unknown name too, as iOS could hand one back), so a
 /// photo shows each mark without a change; a tap then moves the stand-in alone. `-SillAppIconFailed 1`: the
 /// refusal's line, as though iOS had said no. `-SillAppIconSet <choice>`: a second after the group appears, the
 /// real call a tap makes, so a photo of the harness's own simulator shows iOS's alert, and a later launch the
-/// icon iOS kept; never with `-SillAppIcon`, whose stand-in it would move instead. Light or Dark Mode is the
-/// simulator's own (a harness case's `--appearance=light|dark`, Scripts/harness-photos.sh).
+/// icon iOS kept; never with `-SillAppIcon`, whose stand-in it would move instead.
 struct AppIconPicker: View {
     /// iOS's alternate icon name (nil: the primary icon), read when the group appears and when Sill comes back to
     /// the front (a change made while Settings was open elsewhere).
     @State private var name: String? = AppIconPicker.currentName()
-    /// Whether this device is in Dark Mode, read with the name: the pictures show each icon's Dark look then.
-    @State private var dark = AppIconPicker.systemDark()
     /// A change iOS has not answered yet: the pictures wait for it.
     @State private var changing = false
     /// iOS did not change the icon: the orange line under the categories, until the next tap.
@@ -69,12 +65,10 @@ struct AppIconPicker: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
             name = Self.currentName()
-            dark = Self.systemDark()
         }
         #if DEBUG
         .onAppear {
-            print("app icon: \(current.rawValue) shown (\(name.map { "alternate \($0)" } ?? "the primary icon")), "
-                  + "\(dark ? "Dark" : "Default") pictures, categories "
+            print("app icon: \(current.rawValue) shown (\(name.map { "alternate \($0)" } ?? "the primary icon")), categories "
                   + AppIconChoice.Category.allCases.map { "\($0.title) \($0.choices.count)" }.joined(separator: ", "))
         }
         .task {
@@ -125,7 +119,7 @@ struct AppIconPicker: View {
     private func tile(_ choice: AppIconChoice, selected: Bool) -> some View {
         Button { choose(choice) } label: {
             VStack(spacing: 7) {
-                Image(choice.previewImageName(dark: dark))
+                Image(choice.previewImageName)
                     .resizable()
                     .interpolation(.high)
                     .aspectRatio(contentMode: .fit)
@@ -208,16 +202,6 @@ struct AppIconPicker: View {
         if let standIn { return standIn }
         #endif
         return UIApplication.shared.alternateIconName
-    }
-
-    /// Whether this device is in Dark Mode: its window scene's appearance, the system's. Sill's views are dark
-    /// whatever the device's (ContentView's preferredColorScheme, which SwiftUI applies below the scene), so their
-    /// own traits cannot say; nor can the screen's, which on iOS 27 stayed light in Dark Mode (the harness's photos
-    /// of 2026-11-29). That is as near as an app comes to the Home Screen's own look: the look chosen in its
-    /// Customize menu (Default, Dark, Clear or Tinted) is not something an app can read.
-    private static func systemDark() -> Bool {
-        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
-        return scene?.traitCollection.userInterfaceStyle == .dark
     }
 
     /// A row's first offset, set once and in that row alone: iOS 18's initial offset, so a row that fits keeps to its

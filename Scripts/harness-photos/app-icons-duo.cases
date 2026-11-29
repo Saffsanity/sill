@@ -1,6 +1,6 @@
 # The App Icon group in Settings (docs/app-icons-plan.md) on the agents' Duo (iOS 27.1): its categories (Sill,
-# Community, Devices, Retro, Playful), each a row of its icons, in Light Mode and in Dark Mode (each icon's Default
-# look, then its Dark look; Sill itself stays dark); the original marked (a fresh install), an icon of each kind
+# Community, Devices, Retro, Playful), each a row of its icons, in Light Mode and in Dark Mode (the same pane and
+# pictures in both: Sill is dark either way, and each picture is its icon's Default look); the original marked (a fresh install), an icon of each kind
 # marked, a name this build does not ship (the original marked), iOS's refusal, large type (the rows scroll
 # sideways, Windowsill's row starting at its end, iOS 18 and later), right to left; on the inner display upright and in the book pose, an iPhone upright and on its side,
 # and the cover; last, iOS's own change and its alert, for one of Sill's new icons and grub-basket's second. Grouped

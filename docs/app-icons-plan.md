@@ -173,13 +173,13 @@ three dots, grey lines); iPad Desktop keeps the family through its device and sc
   refusal shows an orange line under the categories. VoiceOver: each icon one button, "Lifted icon, by
   grub-basket", selected when it is the one; each category's word a header.
 - **The pictures as the system draws them**: each document rendered by Icon Composer's own tool (ictool) at 288
-  pixels, its iOS Default look and its iOS Dark look (`Scripts/app-icon-previews.sh`, committed beside the
-  documents: 22 pictures, 1.4 MB, turned from ictool's 16 bits a channel to 8 with sips, Display P3 kept). Settings
-  shows the Default look while the device is in Light Mode and the Dark look in Dark Mode: Sill's own screens are
-  dark either way (ContentView's `preferredColorScheme`), so the picker reads the window scene's appearance, the
-  system's, when it appears and whenever Sill comes back to the front (the screen's, read first, stayed light in
-  Dark Mode on iOS 27: the first photos showed it). The Home Screen's own look (Customize: Default, Dark,
-  Clear or Tinted) is not something an app can read, so Clear and Tinted are not shown (Defaults, 3).
+  pixels in its iOS Default look (`Scripts/app-icon-previews.sh`, committed beside the documents: 11 pictures, 0.7
+  MB, turned from ictool's 16 bits a channel to 8 with sips, Display P3 kept). Only the Default look: an app cannot
+  read the Home Screen's look (Customize: Default, Dark, Clear or Tinted), and while Sill's screens are forced dark
+  it cannot tell Light Mode from Dark Mode either. This round tried: the Dark look in Dark Mode, read first from the
+  screen's traits (they stayed light in Dark Mode on iOS 27.1) and then from the window scene's (dark in Light Mode
+  too, since SwiftUI's `preferredColorScheme` reaches the scene); the harness's photos showed both wrong, so the
+  Dark pictures came out again (Defaults, 3).
 - **The toggle rule** (Noah, 2026-11-18, "Anything that it would make sense to add a toggle to you should add a
   toggle"): the choice is a picker, and the original stays unless the person picks another; nothing changes for
   anyone who never opens it.
@@ -268,8 +268,9 @@ it, iOS confirms each change, and Original, first in the list, switches it back.
    is left over; with one icon to a row, Devices, Retro and Playful could become one row.
 2. The categories and their order: Sill (Original alone, so the way back is the first icon), Community, Devices,
    Retro, Playful; Community second, before Sill's own.
-3. The pictures follow the device's Light or Dark Mode (each icon's Default or Dark look); Clear and Tinted are not
-   shown, since an app cannot read the Home Screen's look.
+3. The pictures are each icon's Default look, whatever the device's Light or Dark Mode and the Home Screen's look:
+   with Sill's screens forced dark, an app cannot read either (D, the pictures). Showing the Dark looks too would
+   take a control of its own (a Light/Dark switch over the categories, say): yours to ask for.
 4. The retro pair: both Sill Blue (B2) and Sunshine (B3) ship. Sill Blue still nods to Apple's own computer, and
    Sunshine's player to Apple's music player; keep both, one, or neither.
 5. The names: Original; Lifted and Mac in Hand (grub-basket's two; the first was "Community", now its category's
@@ -357,10 +358,9 @@ your word. Each step says what to look at and what a failure looks like.
    tiles white); Tinted in one colour, the drawing still readable (the pocket player, the Duo's keys); and the
    small icon in Spotlight and a notification. A failure: a look that is a plain tile, a part that vanishes, or a
    drawing you would not know as Sill's.
-3. **Settings' pictures in Light and Dark Mode.** With Settings › App Icon open, turn Dark Mode on and off in Control
-   Center: back in Sill, the pictures change between each icon's Default and Dark looks, and the ring and check stay
-   on the icon shown. With a larger text size (Settings › Display & Brightness › Text Size), a row that no longer
-   fits scrolls sideways. A failure: pictures that stay in one look, a cut-off picture, or a row that does not scroll.
+3. **Larger text.** With a larger text size (Settings › Display & Brightness › Text Size), a row that no longer fits
+   scrolls sideways, and on iOS 18 and later the row holding the icon shown starts at it. A failure: a cut-off
+   picture that will not scroll into view, or Settings opening scrolled away from its top.
 4. **The iPad.** Step 1 on the iPad (each device keeps its own icon): every row fits without scrolling.
 5. **iOS 17 or 18**, if a device is at hand: an alternate shows its flattened picture.
 6. **Sill for Mac** built with make-app.sh (`--install --open`, your own command): Finder, Login Items and Privacy &
