@@ -1780,3 +1780,37 @@ TourStore's DEBUG states: `fresh` (a fresh install), `landscape`, `done`, `skipp
 6. The basics name Full Screen and the Desktop's steps (0.6.2's, never in the tour); Picture in Picture stays in its
    own footnote? **Default: yes.**
 7. A 0.5.x device (no stored version) sees the basics once more, then What's New? **Default: yes.**
+
+### Results (2026-11-29)
+
+Built on main at dbd9ec65; the photos are of 49247df7 (the head's code but for one comment). Every compile under
+sill-handoff's heavy lock.
+
+- **Counted** (sill-handoff's `next/tour-070/tools/count-main.swift` and `count-after.swift`, compiled with each
+  side's own files; the mock Mac "Mac mini", one screen, the Virtual Desktop off, Menus on screen): before, an iPad on
+  its side 4 cards, 309 words; upright 5 cards, 350; an iPhone upright 5, 363; on its side 4, 303; the longest row 32
+  words (42 under VoiceOver); after an update the whole tour again. After, 3 cards and 125 words, 4 and 161, 4 and 167,
+  3 and 119; the longest row 19 (20 under VoiceOver); after the update from 0.6, What's New alone, 1 card, 51 words on
+  an iPad and 77 on an iPhone.
+- **The check** (`Tests/checks/tour`, rewritten): 1,019,843 checks, 0 failed; its mutants 144 of 144 caught (59 minutes; every pattern found once).
+  `Tests/checks/run-all.sh` all 82 passed (the tour 23 s). GitHub's CI on edf3ab56 (run 46304127332): swift build, run-all and the iOS
+  app, all passed.
+- **Photos** (`Scripts/harness-photos.sh`, the agents' Duo on iOS 27.1 and iPad on iOS 27.0, main against the branch
+  with the same cases, `next/tour-070/tour-duo.cases` and `tour-ipad.cases`, 60 and 17): every card in every Duo pose,
+  an iPhone 15 Pro's screen upright and on its side, an iPad mini's either way, under VoiceOver's stand-in, at
+  accessibility-extra-large, an older Mac (`default`), three screens with the Virtual Desktop last (`vdeskon`,
+  `-SillDesktopDisplays 3,1,v`), and Settings' end. The stream screens without a tour are main's pixel for pixel
+  (`up-stream`, `side-stream`, `ipad-up-stream`). The branch's cards in dark appearance (`--appearance=dark`, 16 Duo and
+  6 iPad cases) against light: 20 identical, 2 one level apart in the thumbnail strip's fading edge. Pairs and an index
+  in `next/tour-070/photos/`.
+- **Seen in the photos**: each card beside what it lights; the bar card's span from the windows to Desktop, Settings
+  outside it; What's New beside Settings on every screen, above the fold in the laptop pose, on Settings' page in the
+  book pose; on an iPhone on its side What's New's fifth row starts under the fade (it scrolls; the basics fit
+  there); at accessibility-extra-large the cards scroll as before.
+
+### Untested, for Noah
+
+On a device: the automatic What's New over a real 0.6 memory (a Release or TestFlight build; Debug with
+`-SillTourState saved` reads and writes the stored keys as Release does, `upgrade` only stands in for them), the basics
+on a fresh install and the keys card at a later upright turn, VoiceOver itself, a hardware keyboard's Return and Esc on
+What's New, Open Settings and the keyboard after it, the iPad mini and the iPhone 15 Pro.
