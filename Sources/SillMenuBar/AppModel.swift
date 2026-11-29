@@ -161,10 +161,12 @@ final class AppModel {
                 settings.config.requirePairing = launchRequirePairing(remote)
                 // The window lists carry this Sill's version, when it has one (the bare binary's
                 // "dev" does not parse): later devices can tell which Mac to update.
+                // Sill.app keeps the guard for #380 (DisplayMakeGuard: Application Support and its defaults); the bare
+                // binary, a test host, only under SILL_TEST_MAKE_GUARD.
                 let c = try StreamCoordinator(config: settings.config, synthetic: synthetic, appKitLoop: true, remote: remote,
                                               homePairing: true, testHooks: !Self.bundled,
                                               hostVersion: SillVersion(Self.version) != nil ? Self.version : nil,
-                                              cameraOutput: cameraSink)
+                                              displayGuard: Self.bundled, cameraOutput: cameraSink)
                 c.keepRunningOnListenerFailure()
                 coordinator = c
                 wireSettings(to: c)
@@ -448,7 +450,8 @@ final class AppModel {
         StatusText.present(snapshot: coordinator?.status.snapshot ?? HostStatusSnapshot(),
                            permissions: PermissionState(screenRecording: permissions.screenRecording,
                                                         accessibility: permissions.accessibility),
-                           startupError: startupError, hasCoordinator: coordinator != nil, now: Date())
+                           startupError: startupError, hasCoordinator: coordinator != nil, now: Date(),
+                           virtualDesktopOn: settings.config.virtualDesktop)
     }
 
     /// The older-device item ends 10 minutes after the connection it tells of, when nothing else
@@ -482,6 +485,8 @@ final class AppModel {
             print("Status: \(line)")
         }
         let snapshot = coordinator?.status.snapshot
+        // The devices that said their screen, kept for the Virtual Desktop's custom sizes (Settings › Displays, part B).
+        settings.rememberDevices(snapshot?.virtualDesktop.devices ?? [])
         holdAppNapOff(devices: snapshot?.devices.count ?? 0, remote: snapshot?.remoteDeviceCount ?? 0,
                       lockWait: snapshot?.privacyLock.pending ?? false)
         // A device restarts the automatic update's quiet wait (it installs only once none has been connected for a while).
