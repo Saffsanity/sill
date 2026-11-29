@@ -385,15 +385,15 @@ edge: on the 13-inch iPad's sideways screen, drawn a quarter turn round, it blur
 last rows; for photos of what it does, never a device's look), `-SillSettingsScroll gestures` (the pane scrolled to its
 This iPad group; the mock Mac takes gestures in every case but `legacy`; `reverse`
 to its Reverse Scrolling switch; `hold` to its Hold to Show Window Controls stepper),
-`-Sill.touchMode trackpad` (the device's Touch Mode at Trackpad for one run, in the
+`-Sill.trackpadGestures 0` (the device's Three-Finger Gestures off for one run,
+in the normal app too), `-Sill.reverseScroll 1` (its Reverse Scrolling on for one
+run, in the normal app too), `-Sill.touchMode trackpad` (the device's Touch Mode at Trackpad for one run, in the
 normal app too: the whole picture is the Mac's trackpad in every layout, the on-screen
 trackpad's surface laid over it, which hands the Pencil and iPadOS's pointer on to
 the picture; this device's own arrow shows; the tour's picture card is "The Picture
 Is a Trackpad"; Settings dims Hold, Then Drag and Follow the Pointer, Direct Touch's
 rows; anything else is Direct Touch; `-SillSettingsScroll touch` the pane at its row, #178),
-`-Sill.trackpadGestures 0` (the device's Three-Finger Gestures off for one run,
-in the normal app too), `-Sill.reverseScroll 1` (its Reverse Scrolling on for one
-run, in the normal app too), `-Sill.holdToLockModifiers 1` (its Hold to Lock
+`-Sill.holdToLockModifiers 1` (its Hold to Lock
 Modifiers on for one run, in the normal app too: a finger held a second on ctrl,
 opt, cmd or shift locks it, #268; `-SillSettingsScroll keys` the pane at its
 Keys group, on every device), `-Sill.macKeyCommands 0` (its Send ⌘ Shortcuts off for one

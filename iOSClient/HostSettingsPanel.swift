@@ -209,6 +209,14 @@ struct HostSettingsPanel: View {
     private static let fullScreenRowID = "fullScreen"
     private static let virtualDesktopID = "virtualDesktop"
     private static let hideThumbnailsRowID = "hideThumbnails"
+    /// `UIAccessibility.isVoiceOverRunning`; DEBUG `-SillVoiceOver 1` says it is, for the harness's
+    /// photos of the group's VoiceOver footnote.
+    static var voiceOverRunning: Bool {
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "SillVoiceOver") { return true }
+        #endif
+        return UIAccessibility.isVoiceOverRunning
+    }
     /// A Mac running the iPad app, where Keys has Send ⌘ Shortcuts to ‹Mac› (MacKeyCommands.offered) and there is no
     /// Touch Mode (TouchMode.offered); DEBUG `-SillSettingsMac 1` says it is, for a photo of the pane as a Mac shows it
     /// on a simulator (nothing else acts as on a Mac).
@@ -217,14 +225,6 @@ struct HostSettingsPanel: View {
         if UserDefaults.standard.bool(forKey: "SillSettingsMac") { return true }
         #endif
         return ProcessInfo.processInfo.isiOSAppOnMac
-    }
-    /// `UIAccessibility.isVoiceOverRunning`; DEBUG `-SillVoiceOver 1` says it is, for the harness's
-    /// photos of the group's VoiceOver footnote.
-    static var voiceOverRunning: Bool {
-        #if DEBUG
-        if UserDefaults.standard.bool(forKey: "SillVoiceOver") { return true }
-        #endif
-        return UIAccessibility.isVoiceOverRunning
     }
 
     /// The rows grow with Dynamic Type to the third accessibility size: the screen has the room the panel
