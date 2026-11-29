@@ -1367,8 +1367,9 @@ final class StreamServer {
         let since = lastSweepAt
         lastSweepAt = now
         var waiting: [Client] = []
-        var homeWaiting = false
+        var homeWaiting: [Client] = []
         var otherHomeKeyframeInFlight = false
+        var calmHome = 0   // home clients that have lost nothing for HomePacing.calmAfter
         for client in clients.values {
             let second = LinkJudge.Second(sent: client.sentThisSecond, withheld: client.withheldThisSecond, taken: client.takenThisSecond,
                                           waiting: client.pendingBytes, heard: client.lastHeardAt > since)
@@ -1393,6 +1394,7 @@ final class StreamServer {
                     client.oldestUnackedFrameAt = now
                 }
                 if client.connection.state == .ready {
+                    if client.homePacing.calm(now: uptime) { calmHome += 1 }
                     if client.homePacing.keyframesInFlight > 0 {
                         otherHomeKeyframeInFlight = true
                     } else if client.homePacing.canAskOnSweep(
@@ -1401,7 +1403,7 @@ final class StreamServer {
                         inflightFrames: client.inflightFrames,
                         pendingBytes: client.pendingBytes
                     ) {
-                        homeWaiting = true
+                        homeWaiting.append(client)
                     }
                 }
                 continue
@@ -1417,9 +1419,16 @@ final class StreamServer {
         // typed. So the sweep asks too, on the same terms (its queue idle, the request due); the
         // encoder then encodes the still window's last frame again (HEVCEncoder.requestKeyframe).
         // While frames come, whichever looks first asks, once.
+        // At home each waiting client by its own terms (HomePacing.Requests.due): a one-off at once, a
+        // client that keeps losing frames spaced, later beside one that keeps up; one request serves all.
         var ask = false
-        if homeWaiting, homeKeyframeRequests.due(now: uptime, otherHomeKeyframeInFlight: otherHomeKeyframeInFlight) {
+        if homeWaiting.contains(where: { c in
+            homeKeyframeRequests.due(now: uptime, otherHomeKeyframeInFlight: otherHomeKeyframeInFlight,
+                                     besideCalm: calmHome - (c.homePacing.calm(now: uptime) ? 1 : 0) > 0,
+                                     oneOff: c.homePacing.oneOff)
+        }) {
             homeKeyframeRequests.recordRequest(now: uptime)
+            for c in homeWaiting { c.homePacing.requested() }
             ask = true
         }
         if !waiting.isEmpty, remoteKeyframeDue(now) {
@@ -1681,18 +1690,19 @@ final class StreamServer {
             if message.kind == .parameterSets { lastParameterSets = data }
             let now = Date().timeIntervalSince1970
             let uptime = ProcessInfo.processInfo.systemUptime
-            let mayAskHome: Bool
+            // At home, as each frame comes: whether another home client is still taking a keyframe, and
+            // how many keep up (HomePacing.calm), read before any of them is paced for this frame.
+            var otherHomeInFlight = false
+            var calmHome = 0
             if message.kind == .frame {
-                let otherHomeInFlight = clients.values.contains {
-                    !$0.route.isRemote && $0.connection.state == .ready && $0.homePacing.keyframesInFlight > 0
+                for c in clients.values where !c.route.isRemote && c.connection.state == .ready && !c.evicted {
+                    if c.homePacing.keyframesInFlight > 0 { otherHomeInFlight = true }
+                    if c.homePacing.calm(now: uptime) { calmHome += 1 }
                 }
                 if message.isKeyframe {
                     lastKeyframeAt = now
                     homeKeyframeRequests.recordKeyframe(now: uptime)
                 }
-                mayAskHome = homeKeyframeRequests.due(now: uptime, otherHomeKeyframeInFlight: otherHomeInFlight)
-            } else {
-                mayAskHome = false
             }
             var homeAsked = false
             var wantKeyframe = false
@@ -1716,6 +1726,12 @@ final class StreamServer {
                     continue
                 }
                 if message.kind == .frame {
+                    // A request on its behalf by its own terms: a one-off at once, else spaced, later
+                    // beside another home client that keeps up (HomePacing.Requests.due).
+                    let mayAsk = homeKeyframeRequests.due(
+                        now: uptime, otherHomeKeyframeInFlight: otherHomeInFlight,
+                        besideCalm: calmHome - (client.homePacing.calm(now: uptime) ? 1 : 0) > 0,
+                        oneOff: client.homePacing.oneOff)
                     switch client.homePacing.decide(
                         isKeyframe: message.isKeyframe,
                         hasParameterSets: lastParameterSets != nil,
@@ -1724,7 +1740,8 @@ final class StreamServer {
                         inflight: client.inflight,
                         inflightFrames: client.inflightFrames,
                         pendingBytes: client.pendingBytes,
-                        mayAskKeyframe: mayAskHome
+                        mayAskKeyframe: mayAsk,
+                        now: uptime
                     ) {
                     case .waitKey(let countWithheld, let askKeyframe):
                         Stats.shared.bump("net.waitKey")
@@ -1925,7 +1942,7 @@ final class StreamServer {
     /// keyframe asked for now leads it.
     static let remoteIdleBytes = 16 * 1024
 
-    /// Spacing across home clients for recovery keyframe requests (`HomePacing.keyframeSpacing`).
+    /// Spacing across home clients for recovery keyframe requests (`HomePacing.Requests`).
     private var homeKeyframeRequests = HomePacing.Requests()
     /// When a keyframe was last asked for on behalf of a remote client.
     private var lastRemoteKeyframeRequest: TimeInterval = 0

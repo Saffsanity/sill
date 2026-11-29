@@ -17,7 +17,7 @@ import Foundation
 /// - Dropping a frame sets `needsKeyframe` without asking the encoder while backed up. A recovery
 ///   keyframe is asked for once `inflightFrames == 0` and `pendingBytes <= idleBytes` (above
 ///   `audioCapHome`'s ~19 KB so live audio never starves recovery, while connect catalog bursts and
-///   stalled frames drain first), spaced by `keyframeSpacing` across home clients and waiting up to
+///   stalled frames drain first), and when a request is due (`Requests.due`), and waiting up to
 ///   `inFlightKeyframeWait` while another home client is still taking the previous keyframe so two
 ///   slow home clients on a still window synchronize instead of ping-ponging. Because eligibility
 ///   follows `needsKeyframe && !awaitingFirstKeyframe` rather than a one-shot latch, a request the
@@ -29,14 +29,34 @@ import Foundation
 ///   `backlogFloor` captures the remaining follower bytes and follows `pendingBytes` down on every
 ///   completion (`bytesTaken`) and frame (`decide`) until `0`, where `inflight > maxInflight`
 ///   governs again.
+///
+/// Since 2026-11-29 (docs/steps/2026-11-29-home-pacing.md, from the draft #432):
+/// - Spaced requests (`Requests.due`): the encoder is shared, so a keyframe asked for on one device's
+///   behalf goes to every device, and at Retina size each one is a 50–100 ms hitch on a device that
+///   did not need it (the trackpad stutter's cause 2, docs/steps/2026-09-22-trackpad-stutter.md). A
+///   device whose wait began after `calmAfter` without a loss (`oneOff`) asks as soon as its queue
+///   has drained; a device that keeps losing frames asks at most every `repeatSpacing`, and beside a
+///   home device that has lost nothing for `calmAfter` (`calm`) only once `calmSpacing` has passed
+///   since the last request and since the last keyframe of any kind, the encoder's own interval.
 package struct HomePacing: Equatable {
     package static let maxInflight = 2
     package static let backlogBudget = 256 * 1024
     package static let holdCap = 512 * 1024
     package static let backlogSlack = 128 * 1024
     package static let idleBytes = 32 * 1024
+    /// The least time between two requests of any kind, across home clients: one keyframe serves
+    /// every device that waits for one.
     package static let keyframeSpacing: TimeInterval = 0.25
     package static let inFlightKeyframeWait: TimeInterval = 4.0
+    /// A device that has lost no frame for this long keeps up (`calm`): its next loss is a one-off,
+    /// and a device beside it spaces its requests by `calmSpacing`.
+    package static let calmAfter: TimeInterval = 2.0
+    /// A device that keeps losing frames: its requests at least this far apart.
+    package static let repeatSpacing: TimeInterval = 2.0
+    /// The same beside a calm device, and as long since the last keyframe of any kind: the
+    /// encoder's own interval (HEVCEncoder's `fps * 4` frames), as away beside a home device
+    /// since PR #34.
+    package static let calmSpacing: TimeInterval = 4.0
 
     /// Shared monotonic spacing across home clients for encoder keyframe requests (`onKeyframeNeeded`).
     package struct Requests: Equatable {
@@ -45,12 +65,27 @@ package struct HomePacing: Equatable {
 
         package init() {}
 
-        package func due(now: TimeInterval, otherHomeKeyframeInFlight: Bool = false) -> Bool {
+        /// Whether a request may be made now on behalf of a device: never within `keyframeSpacing`
+        /// of the last, nor while another home client is still taking a keyframe sent less than
+        /// `inFlightKeyframeWait` ago. Then at once for a `oneOff`; for a device that keeps losing
+        /// frames `repeatSpacing` after the last request, and `besideCalm` (another home device
+        /// has lost nothing for `calmAfter`) `calmSpacing` after it and after the last keyframe.
+        package func due(now: TimeInterval, otherHomeKeyframeInFlight: Bool = false,
+                         besideCalm: Bool = false, oneOff: Bool = false) -> Bool {
             if let last = lastRequestAt, now - last < HomePacing.keyframeSpacing {
                 return false
             }
             if otherHomeKeyframeInFlight, let kf = lastKeyframeAt,
                now - kf < HomePacing.inFlightKeyframeWait {
+                return false
+            }
+            if oneOff { return true }
+            if besideCalm {
+                if let last = lastRequestAt, now - last < HomePacing.calmSpacing { return false }
+                if let kf = lastKeyframeAt, now - kf < HomePacing.calmSpacing { return false }
+                return true
+            }
+            if let last = lastRequestAt, now - last < HomePacing.repeatSpacing {
                 return false
             }
             return true
@@ -82,9 +117,21 @@ package struct HomePacing: Equatable {
     package private(set) var keyframesInFlight = 0
     package private(set) var keyframeBytesInFlight = 0
     package private(set) var backlogFloor = 0
+    /// When it last lost a frame (dropped, or withheld while it waited, not counting the wait for
+    /// its first keyframe), by the requests' clock; nil while it has lost none.
+    package private(set) var lastLossAt: TimeInterval?
+    /// Its wait began after `calmAfter` without a loss and no request was made for it since: its
+    /// first request goes as soon as its queue has drained (`Requests.due`'s `oneOff`).
+    package private(set) var oneOff = false
 
     package init() {}
 
+    /// It has lost no frame for `calmAfter` (or never): it keeps up.
+    package func calm(now: TimeInterval) -> Bool {
+        lastLossAt.map { now - $0 >= Self.calmAfter } ?? true
+    }
+
+    /// `now`: the requests' clock (seconds of system uptime).
     package mutating func decide(
         isKeyframe: Bool,
         hasParameterSets: Bool,
@@ -93,33 +140,40 @@ package struct HomePacing: Equatable {
         inflight: Int,
         inflightFrames: Int,
         pendingBytes: Int,
-        mayAskKeyframe: Bool
+        mayAskKeyframe: Bool,
+        now: TimeInterval = 0
     ) -> Decision {
         backlogFloor = min(backlogFloor, max(0, pendingBytes))
         if needsKeyframe {
             guard isKeyframe else {
                 let countWithheld = !awaitingFirstKeyframe
+                if countWithheld { lastLossAt = now }
                 let ask = !awaitingFirstKeyframe
                     && inflightFrames == 0
                     && pendingBytes <= Self.idleBytes
                     && mayAskKeyframe
+                if ask { oneOff = false }
                 return .waitKey(countWithheld: countWithheld, askKeyframe: ask)
             }
             guard hasParameterSets else {
+                if !awaitingFirstKeyframe { lastLossAt = now }
                 return .waitKey(countWithheld: !awaitingFirstKeyframe, askKeyframe: false)
             }
             let readyForRecovery = keyframesInFlight == 0
                 && inflightFrames == 0
                 && pendingBytes <= Self.backlogBudget
             guard awaitingFirstKeyframe || readyForRecovery else {
+                lastLossAt = now
                 return .waitKey(countWithheld: true, askKeyframe: false)
             }
             needsKeyframe = false
             awaitingFirstKeyframe = false
+            oneOff = false
             return .send(sendParameterSets: true)
         }
 
         if isKeyframe, !hasParameterSets {
+            lost(now: now)
             needsKeyframe = true
             return .waitKey(countWithheld: true, askKeyframe: false)
         }
@@ -136,10 +190,18 @@ package struct HomePacing: Equatable {
                 && (backlogFloor == 0 || pendingBytes > backlogFloor + Self.backlogSlack)
         }
         if tooMuch {
+            lost(now: now)
             needsKeyframe = true
             return .drop
         }
         return .send(sendParameterSets: isKeyframe)
+    }
+
+    /// Its wait for a keyframe begins with this loss: a one-off when it had lost nothing for
+    /// `calmAfter` before it.
+    private mutating func lost(now: TimeInterval) {
+        if calm(now: now) { oneOff = true }
+        lastLossAt = now
     }
 
     /// Whether the 1 s sweep should ask for a recovery keyframe on this home client's behalf once
@@ -152,6 +214,12 @@ package struct HomePacing: Equatable {
     ) -> Bool {
         needsKeyframe && !awaitingFirstKeyframe
             && inflightFrames == 0 && pendingBytes <= Self.idleBytes
+    }
+
+    /// The sweep asked for a keyframe on its behalf (`canAskOnSweep`, `Requests.due`): its next
+    /// request is a repeated one.
+    package mutating func requested() {
+        oneOff = false
     }
 
     /// Records a sent keyframe on the network queue.
