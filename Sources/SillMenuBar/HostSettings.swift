@@ -15,7 +15,7 @@ import SillHostCore
 ///
 /// Defaults are registered from `HostConfig.app`: the CLI's (`HostConfig.standard`) with the virtual
 /// display and Send Audio on (Noah, 2026-10-27), so a fresh install streams like the CLI with
-/// `--virtual-display --audio`.
+/// `--virtual-display --audio`. A Mac with no screen's display (`headlessDisplay`) is on in both.
 /// Registered, never written: a key a change saved always wins over them (`virtualDisplay` 0 stays
 /// off whatever the default), and launch arguments override for one run without being saved
 /// (`-maxFPS 60`, `-virtualDisplay 0`), because a save writes only the keys a change touched. Launch
@@ -56,7 +56,11 @@ final class HostSettings {
         static let lockSleepsDisplay = "lockSleepsDisplay"
         static let lockOnlyAfterAway = "lockOnlyAfterAway"
         static let darkenScreen = "darkenScreen", darkenOnlyAway = "darkenOnlyAway", darkenKeysLock = "darkenKeysLock"
+        static let headlessDisplay = "headlessDisplay"
+        static let virtualDesktop = "virtualDesktop"
+        static let virtualDesktopSize = "virtualDesktopSize", virtualDesktopHz = "virtualDesktopHz"
         static let darkenWait = "darkenWait", darkenHidesPointer = "darkenHidesPointer"
+        static let virtualDesktopDevices = "virtualDesktopDevices"
         static let showPairingWindowToScreenSharing = "showPairingWindowToScreenSharing"
     }
 
@@ -80,6 +84,29 @@ final class HostSettings {
     var askedAccessibility: Bool { didSet { defaults.set(askedAccessibility, forKey: Key.askedAccessibility) } }
     /// The Log window shows the once-a-second stats and client lines.
     var logShowsStats: Bool { didSet { defaults.set(logShowsStats, forKey: Key.logShowsStats) } }
+
+    /// The devices this Mac knows, as the Virtual Desktop's budget counts them (part B: VirtualDesktopBudget.Device, each
+    /// device that connected and said its screen, by its name, the newest kept), for Settings › Displays' Custom…: what may
+    /// be typed (the largest budget among them, VirtualDesktopBudget.ceiling) and which get a size as it is and which
+    /// scaled. Saved as JSON under `virtualDesktopDevices`; empty on a Mac that has seen none (the largest current iPad's
+    /// budget is then the ceiling). Forgotten with Sill's settings.
+    private(set) var knownDevices: [VirtualDesktopBudget.Device] = []
+
+    /// Keeps `devices` (the host's connected ones that said their screen) among the known: by name, the newest screen and
+    /// rate kept, at most 24 (the oldest dropped). Saved only when something changed.
+    func rememberDevices(_ devices: [VirtualDesktopBudget.Device]) {
+        guard !devices.isEmpty else { return }
+        var next = knownDevices
+        for d in devices {
+            next.removeAll { $0.name == d.name }
+            next.append(d)
+        }
+        if next.count > 24 { next.removeFirst(next.count - 24) }
+        guard next != knownDevices else { return }
+        knownDevices = next
+        if let data = try? JSONEncoder().encode(next) { defaults.set(data, forKey: Key.virtualDesktopDevices) }
+    }
+
     /// The router's dynamic DNS name for the internet switch ("home.example.net", or with ":port"
     /// when the router forwards another outside port); "" for none. Not in HostConfig: it changes
     /// no listener, only the addresses devices learn (`RemoteAccess.setAddressName`).
@@ -177,6 +204,14 @@ final class HostSettings {
             Key.darkenScreen: base.darkenScreen != .off,
             Key.darkenOnlyAway: true,
             Key.darkenKeysLock: base.darkenKeysLock,
+            // On, like the CLI (Noah on #61: a Mac with no screen gets a display of its own); a saved key wins, so a
+            // Mac whose user turned it off in Settings › Virtual Display (#380's stops, a #333 monitor) keeps it off.
+            Key.headlessDisplay: base.headlessDisplay,
+            // Off, like the CLI (Noah, 2026-11-11: the Virtual Desktop off by default); a saved key wins.
+            Key.virtualDesktop: base.virtualDesktop,
+            // Its size and rate the device's (Noah, 2026-11-18), as the CLI's; a saved choice wins.
+            Key.virtualDesktopSize: base.virtualDesktopSize,
+            Key.virtualDesktopHz: base.virtualDesktopHz,
             // Under it too: dark 5 s after the last device leaves (or 30), the pointer hidden on the black (Noah,
             // 2026-11-24). Seconds, as saved: a value that is neither reads as 5.
             Key.darkenWait: base.darkenWait.rawValue,
@@ -208,6 +243,10 @@ final class HostSettings {
                             darkenScreen: DarkenPolicy.scope(on: defaults.bool(forKey: Key.darkenScreen),
                                                              onlyAway: defaults.bool(forKey: Key.darkenOnlyAway)),
                             darkenKeysLock: defaults.bool(forKey: Key.darkenKeysLock),
+                            headlessDisplay: defaults.bool(forKey: Key.headlessDisplay),
+                            virtualDesktop: defaults.bool(forKey: Key.virtualDesktop),
+                            virtualDesktopSize: defaults.string(forKey: Key.virtualDesktopSize) ?? base.virtualDesktopSize,
+                            virtualDesktopHz: defaults.integer(forKey: Key.virtualDesktopHz),
                             darkenWait: HostConfig.DarkenWait(rawValue: defaults.integer(forKey: Key.darkenWait)) ?? base.darkenWait,
                             darkenHidesPointer: defaults.bool(forKey: Key.darkenHidesPointer)).validated()
         darkenOnlyAway = defaults.bool(forKey: Key.darkenOnlyAway)
@@ -219,6 +258,9 @@ final class HostSettings {
         askedScreenRecording = defaults.bool(forKey: Key.askedScreenRecording)
         askedAccessibility = defaults.bool(forKey: Key.askedAccessibility)
         logShowsStats = defaults.bool(forKey: Key.logShowsStats)
+        // Saved by a later Sill for Mac in a form this one cannot read: none known, as on a Mac that has seen no device.
+        knownDevices = defaults.data(forKey: Key.virtualDesktopDevices)
+            .flatMap { try? JSONDecoder().decode([VirtualDesktopBudget.Device].self, from: $0) } ?? []
     }
 
     /// Writes only the keys that changed, so a launch-argument override of another key is not
@@ -247,6 +289,10 @@ final class HostSettings {
             if config.darkenScreen != .off, darkenOnlyAway != (config.darkenScreen == .away) { darkenOnlyAway = config.darkenScreen == .away }
         }
         if config.darkenKeysLock != old.darkenKeysLock { defaults.set(config.darkenKeysLock, forKey: Key.darkenKeysLock) }
+        if config.headlessDisplay != old.headlessDisplay { defaults.set(config.headlessDisplay, forKey: Key.headlessDisplay) }
+        if config.virtualDesktop != old.virtualDesktop { defaults.set(config.virtualDesktop, forKey: Key.virtualDesktop) }
+        if config.virtualDesktopSize != old.virtualDesktopSize { defaults.set(config.virtualDesktopSize, forKey: Key.virtualDesktopSize) }
+        if config.virtualDesktopHz != old.virtualDesktopHz { defaults.set(config.virtualDesktopHz, forKey: Key.virtualDesktopHz) }
         if config.darkenWait != old.darkenWait { defaults.set(config.darkenWait.rawValue, forKey: Key.darkenWait) }
         if config.darkenHidesPointer != old.darkenHidesPointer { defaults.set(config.darkenHidesPointer, forKey: Key.darkenHidesPointer) }
     }
