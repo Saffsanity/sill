@@ -75,6 +75,8 @@ struct HostSettingsPanel: View {
     /// This device's switch for Larger Picture (docs/larger-picture-plan.md): off unless turned on,
     /// read by the stream screen, never sent.
     @AppStorage(StreamClient.largerPictureKey) private var largerPicture = false
+    /// Drops dragged files into the Mac window under the finger when on, or saves to Downloads › Sill only (`PictureDrop`).
+    @AppStorage(PictureDrop.dropIntoAppsKey) private var dropIntoApps = PictureDrop.defaultOn
     /// Shake to Show Controls (full screen, docs/full-screen-plan.md): on unless turned off, never sent.
     @AppStorage(FullScreenPolicy.shakeKey) private var shakeShowsControls = true
     /// Whether the switch is offered here, the stream screen's say (`largerPictureOffered`): only on an
@@ -835,6 +837,12 @@ struct HostSettingsPanel: View {
                 filesButton(DeviceFilesCopy.sendFiles(mac: mac), systemImage: "doc", enabled: rows.enabled) { filesPickerShown = true }
                 RowDivider()
                 filesButton(DeviceFilesCopy.sendPhotos(mac: mac), systemImage: "photo.on.rectangle", enabled: rows.enabled) { photosPickerShown = true }
+                RowDivider()
+                Toggle(isOn: $dropIntoApps) {
+                    Text(PictureDrop.Copy.title).foregroundStyle(rows.enabled ? Palette.text : Palette.muted)
+                }
+                .disabled(!rows.enabled)
+                .rowFrame()
                 if OutgoingFiles.holdsMoves(client.fileOut) {
                     RowDivider()
                     filesButton(DeviceFilesCopy.stopSending, systemImage: "xmark.circle", enabled: true) { client.cancelFiles() }

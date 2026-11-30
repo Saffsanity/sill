@@ -7,6 +7,7 @@ import module
 W = "Sources/StreamProtocol/Files.swift"
 P = "Sources/StreamProtocol/FilePolicy.swift"
 DW = "iOSClient/FilesCopy+Device.swift"
+DP = "Sources/SillHost/FileDropPolicy.swift"
 K = "Sources/StreamProtocol/StreamMessage.swift"
 M = [
     # The wire.
@@ -130,5 +131,15 @@ M = [
     ("moves never wait for a transfer", DW, "static func holdsMoves(_ out: OutgoingFiles?) -> Bool { out.map { !$0.isOver } ?? false }",
      "static func holdsMoves(_ out: OutgoingFiles?) -> Bool { false }"),
     ("a fraction past 1", DW, "return total == 0 ? 0 : min(1, Double(acked) / Double(total))", "return total == 0 ? 0 : Double(acked) / Double(total) * 1.01"),
+    # PictureDrop and FileDropPolicy.
+    ("a locked Mac drops files", DP, "        if locked { return .save(.locked) }\n", ""),
+    ("a held mouse button drops files", DP, "        if buttonHeld { return .save(.buttonHeld) }\n", ""),
+    ("no Accessibility still attempts drop", DP, "        if !accessibilityGranted { return .save(.noAccessibility) }\n", ""),
+    ("a covered window still takes the drop", DP, "            guard sameWindow || sameAppChild else {", "            guard true else {"),
+    ("a covering same-app normal window takes the drop", DP, "top.layer > 0 && top.layer < dockLayerFloor", "top.layer >= 0 && top.layer < dockLayerFloor"),
+    ("source switch mid-upload still drops", DP, "        if let intendedSource, !sameTarget(intendedSource, active) {\n            return .save(.sourceChanged)\n        }\n", ""),
+    ("the Dock takes a desktop drop", DP, '            if bundle == "com.apple.dock" {\n                return .save(.dock)\n            }', ""),
+    ("droppedInto ignored in saved words", DW, "        if let appRaw = t.droppedInto {", "        if let appRaw = t.droppedInto, false {"),
+    ("dropRefused ignored in saved words", DW, "        if let whyRaw = t.dropRefused {", "        if let whyRaw = t.dropRefused, false {"),
 ]
 sys.exit(0 if module.mutate("files", M, sys.argv[1]) else 1)

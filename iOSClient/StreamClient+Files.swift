@@ -55,7 +55,7 @@ extension StreamClient {
     /// The person picked files or photos (the rows' pickers) or said Send to a shared file: one transfer on
     /// the session's connection. Dropped, Sill's own copies with it, when the session no longer takes files
     /// (a pick that finished after the Mac locked or the session ended).
-    func sendFiles(_ sources: [DeviceFiles.Source]) {
+    func sendFiles(_ sources: [DeviceFiles.Source], drop: FileTransfer.Point? = nil) {
         guard !sources.isEmpty else { return }
         guard filesOffering(ignoringLocal: true) == .yes, let c = connection else {
             for s in sources where s.ownCopy { DeviceFiles.deleteOwnCopy(s.url) }
@@ -66,16 +66,24 @@ extension StreamClient {
             return
         }
         updateFilesContext()
-        deviceFiles.send(sources, on: c)
+        filesLocalToken += 1
+        deviceFiles.send(sources, drop: drop, on: c)
         noteAction()
         #if DEBUG
         print("files: sending \(sources.count) \(sources.count == 1 ? "file" : "files") to the Mac")
         #endif
     }
 
-    /// The chip's Cancel (and Stop Sending): DeviceFiles' transfer, or the Photos picker's items still loading,
+    func cancelLoadingProgress() {
+        let active = filesLoadingProgress
+        filesLoadingProgress = []
+        for p in active { p.cancel() }
+    }
+
+    /// The chip's Cancel (and Stop Sending): DeviceFiles' transfer, or the Photos picker's / drop's items still loading,
     /// whose send is then dropped (`filesLocalToken`).
     func cancelFiles() {
+        cancelLoadingProgress()
         if let out = fileOut, out.serial == OutgoingFiles.localSerial, !out.isOver {
             filesLocalToken += 1
             showFilesLocally(.stopped(reason: FileReason.cancelled.rawValue, message: nil, byPeer: false, name: nil), names: out.names)
@@ -164,6 +172,9 @@ extension StreamClient {
     /// The session ended: its transfer with it (`lost`; the Mac deletes what it had when the connection
     /// goes). The chip's last word stays for its moment; a shared file keeps waiting for the next session.
     func filesSessionEnded() {
+        filesLocalToken += 1
+        cancelLoadingProgress()
+        filesDropped()
         deviceFiles.stop(.lost, tellPeer: false)
         hostFiles = nil
         lastFileProgressAt = nil

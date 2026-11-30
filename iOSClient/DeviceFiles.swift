@@ -80,6 +80,7 @@ final class DeviceFiles: @unchecked Sendable {
         let serial: Int
         let connection: NWConnection
         let sources: [Source]
+        let drop: FileTransfer.Point?
         var snapshot: Snapshot
     }
 
@@ -120,8 +121,8 @@ final class DeviceFiles: @unchecked Sendable {
 
     /// Sends `sources` to the Mac on the session's connection `connection` as one transfer: their sizes
     /// first, then the offer. Refused (the snapshot says why) while another runs.
-    func send(_ sources: [Source], on connection: NWConnection) {
-        queue.async { [self] in start(sources, on: connection) }
+    func send(_ sources: [Source], drop: FileTransfer.Point? = nil, on connection: NWConnection) {
+        queue.async { [self] in start(sources, drop: drop, on: connection) }
     }
 
     /// The person's Cancel (the chip's): the Mac is told, what it had is deleted there.
@@ -195,7 +196,7 @@ final class DeviceFiles: @unchecked Sendable {
 
     // MARK: The transfer
 
-    private func start(_ sources: [Source], on connection: NWConnection) {
+    private func start(_ sources: [Source], drop: FileTransfer.Point? = nil, on connection: NWConnection) {
         serials += 1
         let serial = serials
         let names = sources.map { FileNames.clean($0.name) }
@@ -208,7 +209,7 @@ final class DeviceFiles: @unchecked Sendable {
             if !sources.isEmpty { onDropped?() }
             return
         }
-        preparing = Preparing(serial: serial, connection: connection, sources: sources, snapshot: snapshot)
+        preparing = Preparing(serial: serial, connection: connection, sources: sources, drop: drop, snapshot: snapshot)
         onSnapshot?(snapshot)
         // The sizes, off this queue: a file in iCloud Drive downloads first, and a cancel meanwhile must
         // not wait for it.
@@ -282,7 +283,7 @@ final class DeviceFiles: @unchecked Sendable {
             FileTransfer.File(id: f.0, name: FileNames.clean(s.name), size: f.1, type: s.type)
         }
         let transfer = UInt32.random(in: 1 ... .max)
-        let offer = FileTransfer.offer(transfer: transfer, files: files)
+        let offer = FileTransfer.offer(transfer: transfer, files: files, drop: p.drop)
         guard !tooMany, !tooBig, let payload = offer.payload else {
             snapshot.phase = .stopped(reason: (tooBig ? FileReason.tooBig : .tooMany).rawValue, message: nil, byPeer: false, name: nil)
             cleanUp(p.sources)
