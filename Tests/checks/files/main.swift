@@ -901,6 +901,7 @@ eq(DC.saved(.done(transfer: 1, kept: ["a.png"], place: "Downloads › Sill", dro
 
 let dropRect = CGRect(x: 100, y: 200, width: 1000, height: 800)
 let mailWin = FileDropPolicy.TopWindow(windowID: 42, ownerName: "Mail", bundleID: "com.apple.mail", pid: 777, layer: 0)
+let secondMailWin = FileDropPolicy.TopWindow(windowID: 99, ownerName: "Mail", bundleID: "com.apple.mail", pid: 777, layer: 0)
 let sheetWin = FileDropPolicy.TopWindow(windowID: 99, ownerName: "Mail", bundleID: "com.apple.mail", pid: 777, layer: 3)
 let otherWin = FileDropPolicy.TopWindow(windowID: 88, ownerName: "Safari", bundleID: "com.apple.Safari", pid: 888, layer: 0)
 let dockWin = FileDropPolicy.TopWindow(windowID: 12, ownerName: "Dock", bundleID: "com.apple.dock", pid: 222, layer: 20)
@@ -909,6 +910,15 @@ eq(FileDropPolicy.decide(drop: .init(x: 0.5, y: 0.5), active: .window(id: 42, ow
                          displayScale: 2, topmost: { _ in mailWin }, buttonHeld: false, locked: false,
                          accessibilityGranted: true, synthetic: false),
    .drop(at: CGPoint(x: 600, y: 600), appName: "Mail"), "window drop onto streamed window")
+eq(FileDropPolicy.decide(drop: .init(x: 0.5, y: 0.5), active: .window(id: 42, ownerPID: 777), sourceRect: dropRect,
+                         displayScale: 2, topmost: { _ in secondMailWin }, buttonHeld: false, locked: false,
+                         accessibilityGranted: true, synthetic: false),
+   .save(.covered), "covering normal window of the same app is refused as covered")
+eq(FileDropPolicy.decide(drop: .init(x: 0.5, y: 0.5), active: .window(id: 42, ownerPID: 777),
+                         intendedSource: .desktop, sourceRect: dropRect,
+                         displayScale: 2, topmost: { _ in mailWin }, buttonHeld: false, locked: false,
+                         accessibilityGranted: true, synthetic: false),
+   .save(.sourceChanged), "switching streamed source mid-upload saves instead of dropping into new window")
 eq(FileDropPolicy.decide(drop: .init(x: 0.5, y: 0.5), active: .window(id: 42, ownerPID: 777), sourceRect: dropRect,
                          displayScale: 2, topmost: { _ in sheetWin }, buttonHeld: false, locked: false,
                          accessibilityGranted: true, synthetic: false),

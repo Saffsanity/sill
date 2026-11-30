@@ -173,9 +173,16 @@ extension StreamClient {
         #endif
     }
 
-    /// The chip's Cancel (and Stop Sending): DeviceFiles' transfer, or the Photos picker's items still loading,
+    func cancelLoadingProgress() {
+        let active = filesLoadingProgress
+        filesLoadingProgress = []
+        for p in active { p.cancel() }
+    }
+
+    /// The chip's Cancel (and Stop Sending): DeviceFiles' transfer, or the Photos picker's / drop's items still loading,
     /// whose send is then dropped (`filesLocalToken`).
     func cancelFiles() {
+        cancelLoadingProgress()
         if let out = fileOut, out.serial == OutgoingFiles.localSerial, !out.isOver {
             filesLocalToken += 1
             showFilesLocally(.stopped(reason: FileReason.cancelled.rawValue, message: nil, byPeer: false, name: nil), names: out.names)
@@ -270,6 +277,9 @@ extension StreamClient {
     /// The session ended: its transfer with it (`lost`; the Mac deletes what it had when the connection
     /// goes). The chip's last word stays for its moment; a shared file keeps waiting for the next session.
     func filesSessionEnded() {
+        filesLocalToken += 1
+        cancelLoadingProgress()
+        filesDropped()
         deviceFiles.stop(.lost, tellPeer: false)
         hostFiles = nil
         lastFileProgressAt = nil

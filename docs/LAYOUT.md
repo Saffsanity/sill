@@ -172,7 +172,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   a lock, a cut-off, a leave and a quit; the TEST ONLY SILL_TEST_FILES_DIR,
   _LOG, _FREE, _PICK and _OFFER) and
   `FileStore` (Downloads › Sill and its hidden staging folder, quarantine,
-  `renamex_np(RENAME_EXCL)`; `Tests/checks/file-store`),
+  `renamex_np(RENAME_EXCL)`; `Tests/checks/file-store`), `FileDropPolicy`
+  (whether an offered drop point drops into the window under the finger or
+  saves with its reason; pure, `Tests/checks/files`), `FileDrop` (AppKit
+  `NSDraggingSession` from an 8×8 panel of Sill's own),
   `AwayPolicy` (who counts as away, when the away quality is the target, its
   two lines; pure, `Tests/checks/away-quality`), `LinkJudge` (each device's
   link judged once a second from the sweep: fine, behind, stalled, the carried
@@ -1518,10 +1521,13 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   the background task, auto-lock and the moves a transfer holds; a file
   shared into Sill and its question; A18A/F18A), `FilePickers` (the Files
   picker's URLs as sources, `PhotosPickerSheet`, PHPicker's originals copied
-  into the outbox; A18B/F18B) and `FileChip` (the chip over the stream, in
+  into the outbox; A18B/F18B), `FileChip` (the chip over the stream, in
   the clipboard chip's corner, which waits while it shows, and a transfer from
   the Mac: its question, Get Files waiting, the end with Show and Save to
-  Photos; A18C/F18C). Files from the Mac (docs/files-plan.md §8.4): the hello
+  Photos; A18C/F18C), and `PictureDrop` (external `UIDropInteraction` on
+  `InputOverlayView` and Trackpad mode's `TrackpadSurface`, synchronous
+  provider claiming inside `performDrop`, and the `Drop Files Into Apps` toggle,
+  off by default; A18D/F18D). Files from the Mac (docs/files-plan.md §8.4): the hello
   says `files` 1; `DeviceFiles`' incoming side (asked about, or taken at once
   for this device's own pick; parts written as they come and acknowledged)
   and `DeviceInbox` (in DeviceFiles.swift: staging, the checks, 0644,
