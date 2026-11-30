@@ -340,41 +340,42 @@ extension StreamClient {
 
     func observeSharedInbox() {
         let server = SharedInboxServer.shared
-        server.isForegroundVisible = {
-            UIApplication.shared.connectedScenes.contains { scene in
-                guard scene is UIWindowScene else { return false }
+        server.registerTarget(SharedInboxServer.TargetCandidate(
+            object: self,
+            isSceneVisible: { [weak self] in
+                guard let scene = self?.displayView.window?.windowScene else { return false }
                 return scene.activationState == .foregroundActive || scene.activationState == .foregroundInactive
+            },
+            takesImmediately: { [weak self] in
+                self?.filesOffering == .yes
+            },
+            lastUsedUptime: { [weak self] in
+                guard let self else { return 0 }
+                return max(self.lastPersonInputAt ?? 0, self.lastActionAt ?? 0, self.personSessionAt ?? 0)
+            },
+            deliver: { [weak self] files in
+                guard let self else { return false }
+                return self.receiveSharedExtensionFiles(files)
             }
-        }
-        server.onReceivedBatch = { [weak self] files in
-            self?.receiveSharedExtensionFiles(files)
-        }
+        ))
         server.ensureListening()
         NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { _ in
             SharedInboxServer.shared.ensureListening()
         }
-        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            guard let self else { return }
-            SharedInboxServer.shared.onReceivedBatch = { [weak self] files in
-                self?.receiveSharedExtensionFiles(files)
-            }
+        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
             SharedInboxServer.shared.ensureListening()
         }
     }
 
-    func wakeSharedInbox() {
-        SharedInboxServer.shared.ensureListening()
-    }
-
-    private func receiveSharedExtensionFiles(_ files: [SharedInboxServer.ReceivedFile]) {
+    private func receiveSharedExtensionFiles(_ files: [SharedInboxServer.ReceivedFile]) -> Bool {
         let sources = files.map {
             DeviceFiles.Source(url: $0.url, name: $0.name, ownCopy: true, type: $0.type)
         }
-        guard !sources.isEmpty else { return }
+        guard !sources.isEmpty else { return false }
 
         if filesOffering == .yes {
             sendFiles(sources)
-            return
+            return true
         }
 
         if let old = filesShared { dropShared(old) }
@@ -387,5 +388,6 @@ extension StreamClient {
         }
         filesSharedExpiry = work
         DispatchQueue.main.asyncAfter(deadline: .now() + FilesShared.wait, execute: work)
+        return true
     }
 }

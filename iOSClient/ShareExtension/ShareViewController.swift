@@ -1,7 +1,7 @@
-import UIKit
+import CoreImage
 import ImageIO
+import UIKit
 import UniformTypeIdentifiers
-import ObjectiveC.runtime
 import StreamProtocol
 
 @objc(ShareViewController)
@@ -13,61 +13,55 @@ final class ShareViewController: UIViewController {
         private var waiters: [DispatchSemaphore] = []
 
         var isCancelled: Bool {
-            lock.lock()
-            defer { lock.unlock() }
-            return cancelled
+            lock.withLock { cancelled }
         }
 
         func setSocketCancel(_ fn: (@Sendable () -> Void)?) {
-            lock.lock()
-            if cancelled {
-                lock.unlock()
-                fn?()
-                return
+            let runNow = lock.withLock { () -> (@Sendable () -> Void)? in
+                if cancelled { return fn }
+                cancelSocket = fn
+                return nil
             }
-            cancelSocket = fn
-            lock.unlock()
+            runNow?()
         }
 
         func registerWaiter(_ sem: DispatchSemaphore) -> Bool {
-            lock.lock()
-            defer { lock.unlock() }
-            if cancelled { return false }
-            waiters.append(sem)
-            return true
+            lock.withLock {
+                if cancelled { return false }
+                waiters.append(sem)
+                return true
+            }
         }
 
         func unregisterWaiter(_ sem: DispatchSemaphore) {
-            lock.lock()
-            waiters.removeAll { $0 === sem }
-            lock.unlock()
+            lock.withLock {
+                waiters.removeAll { $0 === sem }
+            }
         }
 
         func cancel() {
-            lock.lock()
-            guard !cancelled else {
-                lock.unlock()
-                return
+            let (sock, sems) = lock.withLock { () -> ((@Sendable () -> Void)?, [DispatchSemaphore]) in
+                guard !cancelled else { return (nil, []) }
+                cancelled = true
+                let s = cancelSocket
+                cancelSocket = nil
+                let w = waiters
+                waiters = []
+                return (s, w)
             }
-            cancelled = true
-            let sock = cancelSocket
-            cancelSocket = nil
-            let sems = waiters
-            waiters = []
-            lock.unlock()
             sock?()
             for s in sems { s.signal() }
         }
     }
 
-    private final class AckBox: @unchecked Sendable {
+    private final class OutcomeBox: @unchecked Sendable {
         private let lock = NSLock()
-        private var value: SharedInbox.AckStatus?
-        func set(_ v: SharedInbox.AckStatus?) {
-            lock.lock(); value = v; lock.unlock()
+        private var value: SharedInboxClient.SendOutcome = .unreachable
+        func set(_ v: SharedInboxClient.SendOutcome) {
+            lock.withLock { value = v }
         }
-        func get() -> SharedInbox.AckStatus? {
-            lock.lock(); defer { lock.unlock() }; return value
+        func get() -> SharedInboxClient.SendOutcome {
+            lock.withLock { value }
         }
     }
 
@@ -78,15 +72,17 @@ final class ShareViewController: UIViewController {
         func reserve(base: String, ext: String?) -> String {
             let raw = SharedInbox.composeFilename(base: base, preferredExtension: ext)
             let wanted = FileNames.clean(raw)
-            lock.lock()
-            defer { lock.unlock() }
-            let unique = FileNames.unique(wanted) { taken.contains($0.lowercased()) } ?? UUID().uuidString
-            taken.insert(unique.lowercased())
-            return unique
+            return lock.withLock {
+                let unique = FileNames.unique(wanted) { taken.contains($0.lowercased()) } ?? UUID().uuidString
+                taken.insert(unique.lowercased())
+                return unique
+            }
         }
     }
 
     private static let fallbackSerializeQueue = DispatchQueue(label: "sill.share.fallback", qos: .userInitiated)
+    private static let maxInMemoryDataBytes = 32 * 1024 * 1024
+    private static let staleStagingAgeSeconds: Int64 = 600
 
     private let statusLabel = UILabel()
     private let detailLabel = UILabel()
@@ -97,6 +93,7 @@ final class ShareViewController: UIViewController {
     private let cancelState = CancelController()
     private let stagingLock = NSLock()
     private var stagingDir: URL?
+    private let batchID = UUID().uuidString
     private var started = false
 
     override func viewDidLoad() {
@@ -134,7 +131,7 @@ final class ShareViewController: UIViewController {
         detailLabel.font = .preferredFont(forTextStyle: .footnote)
         detailLabel.textColor = UIColor.white.withAlphaComponent(0.7)
         detailLabel.textAlignment = .center
-        detailLabel.numberOfLines = 2
+        detailLabel.numberOfLines = 3
 
         var config = UIButton.Configuration.filled()
         config.title = "Cancel"
@@ -173,32 +170,40 @@ final class ShareViewController: UIViewController {
     }
 
     private func cleanupStaging() {
-        stagingLock.lock()
-        let dir = stagingDir
-        stagingDir = nil
-        stagingLock.unlock()
+        let dir = stagingLock.withLock { () -> URL? in
+            let d = stagingDir
+            stagingDir = nil
+            return d
+        }
         if let dir {
             try? FileManager.default.removeItem(at: dir)
         }
     }
 
+    /// Sweeps leftover `SillShare-<epoch>-<uuid>` directories older than 10 minutes by parsing `<epoch>`
+    /// directly from the directory name (avoiding filesystem creation-timestamp APIs that require a
+    /// `FileTimestamp` privacy manifest declaration).
     private static func sweepStaleStagingFolders() {
         let fm = FileManager.default
         let tmp = fm.temporaryDirectory
-        guard let entries = try? fm.contentsOfDirectory(at: tmp, includingPropertiesForKeys: [.creationDateKey],
+        guard let entries = try? fm.contentsOfDirectory(at: tmp, includingPropertiesForKeys: nil,
                                                         options: [.skipsHiddenFiles]) else { return }
-        let now = Date().timeIntervalSince1970
-        for entry in entries where entry.lastPathComponent.hasPrefix("SillShare-") {
-            if let created = (try? entry.resourceValues(forKeys: [.creationDateKey]))?.creationDate,
-               now - created.timeIntervalSince1970 > 600 {
-                try? fm.removeItem(at: entry)
+        let nowEpoch = Int64(Date().timeIntervalSince1970)
+        for entry in entries {
+            let name = entry.lastPathComponent
+            guard name.hasPrefix("SillShare-") else { continue }
+            let parts = name.split(separator: "-", maxSplits: 2)
+            if parts.count == 3, let created = Int64(parts[1]) {
+                if nowEpoch - created > staleStagingAgeSeconds {
+                    try? fm.removeItem(at: entry)
+                }
             }
         }
     }
 
-    private func fail(message: String) {
+    private func showErrorUI(message: String) {
         DispatchQueue.main.async { [weak self] in
-            guard let self, !self.cancelState.isCancelled else { return }
+            guard let self else { return }
             self.cleanupStaging()
             self.spinner.stopAnimating()
             self.statusLabel.text = "Couldn’t Share to Sill"
@@ -207,6 +212,11 @@ final class ShareViewController: UIViewController {
             cfg?.title = "Close"
             self.cancelButton.configuration = cfg
         }
+    }
+
+    private func fail(message: String) {
+        guard !cancelState.isCancelled else { return }
+        showErrorUI(message: message)
     }
 
     private func beginShareFlow() {
@@ -223,16 +233,15 @@ final class ShareViewController: UIViewController {
         }
 
         let fm = FileManager.default
-        let dir = fm.temporaryDirectory.appendingPathComponent("SillShare-\(UUID().uuidString)", isDirectory: true)
+        let epoch = Int64(Date().timeIntervalSince1970)
+        let dir = fm.temporaryDirectory.appendingPathComponent("SillShare-\(epoch)-\(UUID().uuidString)", isDirectory: true)
         do {
             try fm.createDirectory(at: dir, withIntermediateDirectories: true)
         } catch {
             fail(message: "Couldn’t prepare temporary storage.")
             return
         }
-        stagingLock.lock()
-        stagingDir = dir
-        stagingLock.unlock()
+        stagingLock.withLock { stagingDir = dir }
         detailLabel.text = providers.count == 1 ? "Preparing 1 item…" : "Preparing \(providers.count) items…"
 
         stageAllProviders(providers, into: dir) { [weak self] result in
@@ -271,8 +280,7 @@ final class ShareViewController: UIViewController {
                     return
                 }
                 if firstError != nil || nextIndex >= providers.count {
-                    let allIdle = (active == 0)
-                    if allIdle && !finishedAll {
+                    if active == 0 && !finishedAll {
                         finishedAll = true
                         let err = firstError
                         let collected = slots.compactMap { $0 }
@@ -291,6 +299,10 @@ final class ShareViewController: UIViewController {
                     }
                     return
                 }
+                if active >= maxConcurrent {
+                    lock.unlock()
+                    return
+                }
                 let idx = nextIndex
                 nextIndex += 1
                 active += 1
@@ -305,34 +317,29 @@ final class ShareViewController: UIViewController {
                     case .failure(let err):
                         if firstError == nil { firstError = err.message }
                     }
-                    let canContinue = active < maxConcurrent
+                    let shouldRefill = !finishedAll && active < maxConcurrent
                     lock.unlock()
-                    if canContinue { launchMore() }
+                    if shouldRefill { launchMore() }
                 }
-
-                lock.lock()
-                let full = active >= maxConcurrent
-                lock.unlock()
-                if full { return }
             }
         }
 
         launchMore()
     }
 
-    private func attemptSend(_ staged: [SharedInboxClient.StagedFile], to endpoint: SharedInbox.EndpointInfo) -> SharedInbox.AckStatus? {
+    private func attemptSend(_ staged: [SharedInboxClient.StagedFile], to endpoint: SharedInbox.EndpointInfo) -> SharedInboxClient.SendOutcome {
         let sem = DispatchSemaphore(value: 0)
-        guard cancelState.registerWaiter(sem) else { return nil }
+        guard cancelState.registerWaiter(sem) else { return .unreachable }
         defer { cancelState.unregisterWaiter(sem) }
-        let box = AckBox()
-        let cancelConn = SharedInboxClient.sendBatch(staged, to: endpoint, queue: handoffQueue) { ack in
-            box.set(ack)
+        let box = OutcomeBox()
+        let cancelConn = SharedInboxClient.sendBatch(staged, batchID: batchID, to: endpoint, queue: handoffQueue) { outcome in
+            box.set(outcome)
             sem.signal()
         }
         cancelState.setSocketCancel(cancelConn)
         sem.wait()
         cancelState.setSocketCancel(nil)
-        return cancelState.isCancelled ? nil : box.get()
+        return cancelState.isCancelled ? .unreachable : box.get()
     }
 
     private func handoffToHostApp(_ staged: [SharedInboxClient.StagedFile]) {
@@ -340,56 +347,28 @@ final class ShareViewController: UIViewController {
             guard let self else { return }
             if expired {
                 self.cancelState.cancel()
-                self.cleanupStaging()
+                self.showErrorUI(message: "iOS paused the share before it finished. Try sharing while Sill is open.")
                 return
             }
             guard !self.cancelState.isCancelled else { return }
 
-            let completeSuccess: () -> Void = { [weak self] in
-                DispatchQueue.main.async {
+            guard let endpoint = SharedInbox.loadEndpoint() else {
+                self.fail(message: "Open Sill first (or keep Sill in Split View or Picture in Picture), then share again.")
+                return
+            }
+
+            switch self.attemptSend(staged, to: endpoint) {
+            case .received:
+                DispatchQueue.main.async { [weak self] in
                     guard let self else { return }
                     self.cleanupStaging()
                     self.extensionContext?.completeRequest(returningItems: nil)
                 }
+            case .rejected:
+                self.fail(message: "Sill couldn’t take these files right now.")
+            case .unreachable:
+                self.fail(message: "Open Sill first (or keep Sill in Split View or Picture in Picture), then share again.")
             }
-
-            // 1. Fast path: try existing Keychain endpoint (`0.45s` user-space liveness handshake).
-            if let existing = SharedInbox.loadEndpoint(),
-               let ack = self.attemptSend(staged, to: existing),
-               ack != .rejected {
-                if ack == .receivedVisible {
-                    completeSuccess()
-                } else {
-                    DispatchQueue.main.async { [weak self] in
-                        self?.openHostURL(wakeOnly: false) { completeSuccess() }
-                    }
-                }
-                return
-            }
-            guard !self.cancelState.isCancelled else { return }
-
-            // 2. Cold-start / suspended path: wake Sill first, then stream once its listener is ready.
-            let wokeSem = DispatchSemaphore(value: 0)
-            if self.cancelState.registerWaiter(wokeSem) {
-                DispatchQueue.main.async { [weak self] in
-                    self?.openHostURL(wakeOnly: true) { wokeSem.signal() }
-                }
-                _ = wokeSem.wait(timeout: .now() + 1.5)
-                self.cancelState.unregisterWaiter(wokeSem)
-            }
-
-            let deadline = Date().addingTimeInterval(6.0)
-            while Date() < deadline && !self.cancelState.isCancelled {
-                if let ep = SharedInbox.loadEndpoint(),
-                   let ack = self.attemptSend(staged, to: ep),
-                   ack != .rejected {
-                    completeSuccess()
-                    return
-                }
-                Thread.sleep(forTimeInterval: 0.08)
-            }
-
-            self.fail(message: "Couldn’t reach Sill. Open Sill once and try sharing again.")
         }
     }
 
@@ -438,11 +417,16 @@ final class ShareViewController: UIViewController {
     private static func writeImageDirectToPNG(_ image: UIImage, to dest: URL) -> UInt64? {
         var ok = false
         autoreleasepool {
-            guard let cgImage = image.cgImage,
+            let cgImage: CGImage?
+            if let direct = image.cgImage {
+                cgImage = direct
+            } else if let ci = image.ciImage {
+                cgImage = CIContext(options: nil).createCGImage(ci, from: ci.extent)
+            } else {
+                cgImage = nil
+            }
+            guard let cgImage,
                   let imgDest = CGImageDestinationCreateWithURL(dest as CFURL, UTType.png.identifier as CFString, 1, nil) else {
-                if let data = image.pngData() {
-                    ok = (try? data.write(to: dest, options: .atomic)) != nil
-                }
                 return
             }
             let orientation = cgImagePropertyOrientation(from: image.imageOrientation)
@@ -496,7 +480,6 @@ final class ShareViewController: UIViewController {
                 }
                 try? fm.removeItem(at: dest)
             }
-            // Never materialize a movie as in-memory Data (120 MB JetSam limit).
             if UTType(typeID)?.conforms(to: .movie) == true {
                 done(.failure(StageError(message: "Couldn’t read video “\(suggested ?? fallbackBase)”.")))
                 return
@@ -512,9 +495,7 @@ final class ShareViewController: UIViewController {
                                           fallbackBase: String, preferredExt: String?, into dir: URL,
                                           names: NameLedger,
                                           done: @escaping (Result<SharedInboxClient.StagedFile, StageError>) -> Void) {
-        let sem = DispatchSemaphore(value: 0)
         provider.loadItem(forTypeIdentifier: typeID, options: nil) { item, _ in
-            defer { sem.signal() }
             let fm = FileManager.default
             if let url = item as? URL, url.isFileURL {
                 let scoped = url.startAccessingSecurityScopedResource()
@@ -547,6 +528,10 @@ final class ShareViewController: UIViewController {
                 return
             }
             if let data = item as? Data {
+                guard data.count <= maxInMemoryDataBytes else {
+                    done(.failure(StageError(message: "That item is too large for an in-memory share.")))
+                    return
+                }
                 let base = suggested ?? fallbackBase
                 let name = names.reserve(base: base, ext: preferredExt)
                 let dest = dir.appendingPathComponent(name)
@@ -559,37 +544,5 @@ final class ShareViewController: UIViewController {
             }
             done(.failure(StageError(message: "Sill couldn’t load “\(suggested ?? fallbackBase)”.")))
         }
-        _ = sem.wait(timeout: .now() + 30.0)
-    }
-
-    private func openHostURL(wakeOnly: Bool, completion: @escaping () -> Void) {
-        var called = false
-        let finish = {
-            DispatchQueue.main.async {
-                guard !called else { return }
-                called = true
-                completion()
-            }
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { finish() }
-
-        guard let url = SharedInbox.openHostURL(wakeOnly: wakeOnly) else {
-            finish()
-            return
-        }
-        let openSel = NSSelectorFromString("openURL:options:completionHandler:")
-        var responder: UIResponder? = self
-        while let current = responder {
-            if current.responds(to: openSel),
-               let method = class_getInstanceMethod(type(of: current), openSel) {
-                typealias OpenFn = @convention(c) (AnyObject, Selector, NSURL, NSDictionary, (@convention(block) (Bool) -> Void)?) -> Void
-                let imp = method_getImplementation(method)
-                let call = unsafeBitCast(imp, to: OpenFn.self)
-                call(current, openSel, url as NSURL, [:] as NSDictionary) { _ in finish() }
-                return
-            }
-            responder = current.next
-        }
-        extensionContext?.open(url) { _ in finish() }
     }
 }

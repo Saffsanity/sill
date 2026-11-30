@@ -913,7 +913,6 @@
 			isa = XCSwiftPackageProductDependency;
 			productName = StreamProtocol;
 		};
-		};
 /* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = A10000010000000000008001 /* Project object */;

@@ -5,6 +5,7 @@
 	<key>keychain-access-groups</key>
 	<array>
 		<string>$(AppIdentifierPrefix)$(SILL_APP_BUNDLE_ID)</string>
+		<string>$(AppIdentifierPrefix)$(SILL_APP_BUNDLE_ID).handoff</string>
 	</array>
 </dict>
 </plist>

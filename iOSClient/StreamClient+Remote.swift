@@ -918,7 +918,6 @@ extension StreamClient {
         // A file another app opened in Sill (its share sheet's Sill, Open In): to the Mac, once the person
         // says so (StreamClient+Files).
         if url.isFileURL { fileShared(url); return }
-        if SharedInbox.isShareOpenURL(url) { wakeSharedInbox(); return }
         guard url.scheme?.lowercased() == "sill" else { return }
         switch PairLink.parse(url.absoluteString) {
         case .success(let link):
