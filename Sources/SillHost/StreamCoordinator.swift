@@ -274,10 +274,13 @@ package final class StreamCoordinator {
     private var saidSwitchedOff = false
     // The Virtual Desktop (phase 2b of docs/virtual-desktop-plan.md as revised 2026-11-18; HostConfig.virtualDesktop, off by
     // default): the last of the Desktop's stops, Sill's Desktop display (SillDisplays' `.desktop`, the same identity as a
-    // Mac with no screen's: one display in two roles), made when a device shows its stop, kept while shown and 30 s
-    // after, its windows moved to the main display as it goes and back as it returns. `lookAtVirtualDesktop` asks its rule.
+    // Mac with no screen's: one display in two roles), made when a device shows its stop, kept while shown and its grace
+    // after (HostConfig.virtualDesktopWait: 5 s, or 30), its windows moved to the main display as it goes and back as it
+    // returns. `lookAtVirtualDesktop` asks its rule.
     /// When it exists (VirtualDesktopLife): told of every make and removal of the Desktop's display, either role.
     private var desktopLife: VirtualDesktopLife
+    /// TEST ONLY: a test host's grace (SILL_TEST_VD_GRACE), which Settings' wait never replaces; nil: the config's.
+    private let testVirtualDesktopGrace: Double?
     /// The windows Sill moved off it, back when it returns in this run (DesktopWindowLedger, memory only).
     private var desktopBook = DesktopWindowLedger.Book<WindowSizer.Placement>()
     /// Its matched device's space over time (VirtualDesktopSize.Follow), from its make; nil while it does not exist.
@@ -581,9 +584,10 @@ package final class StreamCoordinator {
         self.displayGuard = displayGuard ? DisplayMakeGuard.Store.app() : guardHook.store
         // TEST ONLY: the Virtual Desktop said, never made, on a test host with SILL_TEST_DISPLAYS' stops, and its grace.
         let vdHook = VirtualDesktopLife.testHook(environment: env, testHost: DoorPolicy.isTestHost(advertises: !synthetic, bundled: !testHooks),
-                                                 stops: displaysHook.stops != nil)
+                                                 stops: displaysHook.stops != nil, wait: config.virtualDesktopWait.seconds)
         testVirtualDesktop = vdHook.on
-        desktopLife = VirtualDesktopLife(grace: vdHook.grace ?? VirtualDesktopLife.grace)
+        testVirtualDesktopGrace = vdHook.grace
+        desktopLife = VirtualDesktopLife(grace: vdHook.grace ?? config.virtualDesktopWait.seconds)
         let vdSteps = VirtualDesktopSize.testSteps(environment: env, on: vdHook.on)
         testVirtualDesktopKnobs = vdSteps.knobs
         let appsHook = VirtualDesktopApps.TestApps.read(environment: env, testHost: DoorPolicy.isTestHost(advertises: !synthetic, bundled: !testHooks),
@@ -673,6 +677,8 @@ package final class StreamCoordinator {
                 if let id { self.appsAndIconsSent.remove(id) } else { self.appsAndIconsSent.removeAll() }
             }
         }
+        // Darken this Mac's screen, rule 6 (the Virtual Desktop first): its wait's end asks whether Sill's own display goes.
+        darken.sillDisplayGoes = { [weak self] within in self?.sillDisplayGoes(within: within) ?? false }
         catalog.isLocked = { !gate.allowed.windows }    // the off-console view lists windows and takes thumbnails
         // TEST ONLY: a test host's stops in place of this Mac's displays (SILL_TEST_DISPLAYS).
         if let stops = displaysHook.stops {
@@ -1321,6 +1327,13 @@ package final class StreamCoordinator {
         if old.headlessDisplay != next.headlessDisplay { headlessSwitched(on: next.headlessDisplay) }
         // The Virtual Desktop's switch (Settings › Displays, the menu, a paired device): its stop and its display, at once.
         if old.virtualDesktop != next.virtualDesktop { virtualDesktopSwitched(on: next.virtualDesktop) }
+        // How long it stays once no device shows it (Settings › Displays; the Mac's alone): the rule looks again at once, so a
+        // shorter wait already over removes it now (the spacing still holds), and a longer one keeps it. A test host's own
+        // grace (SILL_TEST_VD_GRACE) stays.
+        if old.virtualDesktopWait != next.virtualDesktopWait, testVirtualDesktopGrace == nil {
+            desktopLife.graceSeconds = next.virtualDesktopWait.seconds
+            lookAtVirtualDesktop()
+        }
         // Its chosen size or rate, or the Resolution its capture runs at: what this Mac's encoder carries of it (part B).
         if old.virtualDesktop != next.virtualDesktop || old.virtualDesktopSize != next.virtualDesktopSize
             || old.virtualDesktopHz != next.virtualDesktopHz || old.captureScale != next.captureScale {
@@ -4119,6 +4132,23 @@ package final class StreamCoordinator {
         }
         if let due = followDue(now: now) { next = min(next ?? due, due) }
         if let next { scheduleVirtualDesktopCheck(at: next) } else { virtualDesktopCheck?.cancel(); virtualDesktopCheck = nil }
+    }
+
+    /// Darken this Mac's screen, rule 6 (DarkenPolicy: the Virtual Desktop first): whether Sill's Desktop display changes
+    /// within `seconds` (a make or removal under way, or its removal due by VirtualDesktopLife's rule: the grace's end, the
+    /// spacing's, a real screen's 2 s), or changed less than `DarkenPolicy.displaysReport` ago (macOS reports a display Sill
+    /// made or removed over about 0.7 s). Read only: the look is a copy's, and nothing is scheduled or done.
+    private func sillDisplayGoes(within seconds: Double) -> Bool {
+        let now = CFAbsoluteTimeGetCurrent()
+        if virtualDesktopChanging { return true }
+        if let last = desktopLife.changes.last, now - last < DarkenPolicy.displaysReport { return true }
+        guard displays.exists(.desktop), desktopLife.role == .virtualDesktop else { return false }
+        var peek = desktopLife
+        switch peek.look(virtualDesktopSeen(), at: now) {
+        case .remove: return true
+        case .spaced(.remove, let until), .keep(let until?): return until - now <= seconds
+        default: return false
+        }
     }
 
     /// One look at `time`, replacing any other scheduled.

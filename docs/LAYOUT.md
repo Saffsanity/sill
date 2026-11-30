@@ -328,6 +328,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `Tests/checks/virtual-desktop`),
   `VirtualDesktopLife` (phase 2b: when the Virtual Desktop exists, made, kept, spaced and removed,
   the roles changing hands with the headless display, never the main display beside a real screen;
+  its grace Settings' wait, HostConfig.virtualDesktopWait (5 or 30 s, 2026-11-29), set again when it changes;
   pure; its make's line, a test host's grace and the TEST ONLY hook SILL_TEST_VIRTUAL_DESKTOP) and
   `DesktopWindowLedger` (phase 2b: the windows on it moved to the main display as it goes
   and back as it returns, over WindowRestore's `Access`; on the Mac `WindowSizer.DesktopWindows`; pure; both
@@ -494,7 +495,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   changes.
   Darken this Mac's screen (docs/privacy-mode-plan.md, part 2): `DarkenPolicy` (which sessions darken, the
   dark and its raise before the wake, the wait (Settings' 5 or 30 s) and the hold for
-  the lock, a key after the last device left lighting it, the pointer hidden while
+  the lock, and at its end the hold while Sill's own display goes (the Virtual Desktop first, 2026-11-29: until
+  the displays settle, at most 5 s), a key after the last device left lighting it, the pointer hidden while
   dark (rule 15), under
   the lock screen, a key on the dark Mac, taken back, the switches, the
   watchdog's decisions, the screens, who darkens: only Sill.app itself, the
@@ -504,6 +506,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   beside the lock's rule with part 1's switches and each session's route),
   `PrivacyScreen` (main actor: the rule's state and tick, the watchdog's
   beats and the pointer's look at each, the display watch and its settle, the
+  coordinator's word at each tick that Sill's own display goes (`sillDisplayGoes`), the
   coordinator's step and the stage's warp for the pointer's renewal; its seams
   `Curtain` and `LocalInput`: the dry run's `DryCurtain` and a test host's
   `FileInput`, whose file also takes `displays N` and `pointer showing|hidden`,
@@ -529,7 +532,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   door's TLS with pairing required, a throwaway identity, the code and link
   on its own stdout), `--print-cable`, `--no-clipboard`, `--no-headless-display`,
   `--lock-after-session[=away][,nosleep]` and `--darken=away|any` with `--darken-keys=lock|pass`,
-  `--darken-wait=5|30` and `--darken-pointer=hide|show` (with `--synthetic` only: a dry run).
+  `--darken-wait=5|30` and `--darken-pointer=hide|show` (with `--synthetic` only: a dry run);
+  `--virtual-desktop-wait=5|30` (the Virtual Desktop's wait, any host).
 - `Sources/SillMenuBar/` — the app: `main.swift` (AppKit lifecycle, accessory
   policy), `AppDelegate` (launch order, Quit, the modal-loop rule), `AppModel`
   (owns the coordinator, presentation, App Nap guard, onboarding), `AppIdentity`
@@ -540,7 +544,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `QualityPreset`), `StatusItemController` (+ `MenuBuilder`), `StatusText`
   (all status copy; the Virtual Desktop's card row and menu subtitle from VirtualDesktopWords), `StatusCard`,
   `StatusGlyph`, `SettingsWindow` (its height capped to the screen, issue #59; the fourth tab "Displays", raw
-  value `virtualDisplay`) + `SettingsPanes` (Displays' `VirtualDesktopSection`: the switch, Resolution and
+  value `virtualDisplay`) + `SettingsPanes` (Displays' `VirtualDesktopSection`: the switch, Open apps on the Virtual
+  Desktop, Keep it after no device shows it (5 or 30 seconds, 2026-11-29; greyed while off), Resolution and
   Refresh Rate from VirtualDesktopSize's choices, Resolution's Custom… (part B, 2026-11-25: a width and a height in
   pixels, Retina, a rate of 24 to 120 Hz, refused with VirtualDesktopBudget's sentence over the largest budget among
   the devices this Mac knows, each known device's line, this Mac's encoder's note), its status, Try Again for the
