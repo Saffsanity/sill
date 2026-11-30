@@ -187,7 +187,20 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   folder (Downloads, iCloud Drive: macOS may ask); `secondLookDue`, when the look with the volumes runs: while a device
   is connected, so macOS's question about a removable volume never comes at
   launch, and only when they changed; pure, `Tests/checks/installed-apps`),
-  `WindowCapture` (ScreenCaptureKit; its line names the scale it captures at),
+  `WindowCapture` (ScreenCaptureKit; its line names the scale it captures at;
+  a start and a stop waited for at most 5 and 3 s, a stop during a start failing
+  that start, no frame of a stream given up on used), `CaptureRestart` (when
+  macOS stops the capture by itself, the host starts again what streamed: which
+  stops, by ScreenCaptureKit's code, the tries 0.25, 1, 2, 4, 8 and 15 s apart,
+  a new count after a stream that ran 10 s, giving up after six with words by
+  reason (quit and reopen Sill for a capture service that stops answering),
+  never while locked, with no device or for a person's stop, the menu's words,
+  and the TEST ONLY SILL_TEST_CAPTURE_STOP script; pure, `Tests/checks/capture-restart`;
+  a report by mail and #318's comment of 2026-11-29; the coordinator's `captureStopped`
+  and `makeCaptureTry` carry it out), `AnswerWithin` (a call that answers through a
+  callback, waited for at most so long, a late answer said once; pure, the same
+  check; WindowCatalog's look at the windows is waited for 5 s, and none but a
+  try's asked for 30 s while one is unanswered),
   `CaptureScale` (the pixel scale a capture runs at: the Resolution knob held to
   the display's own, ScreenCaptureKit's `pointPixelScale` for the filter, so a
   window on a 1x display fills its picture and nothing is upscaled; and
@@ -851,6 +864,12 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `--liveness-bytes` for MessageReader's rule), everything on 127.0.0.1 and
   each run only while the load average is under 20; `summarize.py` prints the
   table and each case's gate.
+  `Scripts/capture-check/live.py OUT [case…|all]` (TEST ONLY; CaptureRestart) runs
+  synthetic test hosts on loopback (each under 60 s) whose test pattern's starts follow
+  SILL_TEST_CAPTURE_STOP: a stop the host starts again in place, a person's stop and a
+  pick, a capture that keeps stopping and the six tries' spacing, starts that never
+  answer and the quit-and-reopen words, a failed try then one that streams, a display
+  read asleep, a lock between tries; a verdict per rule.
   `Scripts/encoder-check/` holds the encoder's checks ("The 33 fps plateau"):
   `run.sh` builds and runs those that never touch an encoder (the probe and
   encoder checks, which run in real time with tight bounds and so stay out of
