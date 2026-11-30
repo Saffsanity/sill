@@ -2921,7 +2921,8 @@ struct StreamScreen: View {
                              macSwitching: { client.macSwitching },
                              readZoom: { [zoom] in zoom.zoom },
                              writeZoom: { [zoom] in zoom.set($0) },
-                             native: client.nativeTouchLink)
+                             native: client.nativeTouchLink,
+                             dropDelegate: client.pictureDrop)
                 // Trackpad mode (TouchMode, #178): the whole picture is the Mac's trackpad, over the input view,
                 // which still takes the Pencil, iPadOS's pointer and the keyboard (`pointerTouch`). Its clicks carry
                 // the key row's latch and lock as the input view's touches do: none here, on the device's side (#268).

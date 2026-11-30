@@ -174,6 +174,8 @@ struct HostSettingsPanel: View {
     @AppStorage(CreaseStrip.switchKey) private var creaseStrip = CreaseStrip.defaultOn
     /// Use When Open Flat under it (LaptopFlat): off unless turned on, read by the stream screen, never sent.
     @AppStorage(LaptopFlat.switchKey) private var laptopFlat = LaptopFlat.defaultOn
+    /// Drops dragged files into the Mac window under the finger when on, or saves to Downloads › Sill only (`PictureDrop`).
+    @AppStorage(PictureDrop.dropIntoAppsKey) private var dropIntoApps = PictureDrop.defaultOn
     /// Shake to Show Controls (full screen, docs/full-screen-plan.md): on unless turned off, never sent.
     @AppStorage(FullScreenPolicy.shakeKey) private var shakeShowsControls = true
     @AppStorage(FullScreenPolicy.startKey) private var startInFullScreen = false
@@ -4273,6 +4275,12 @@ struct HostSettingsPanel: View {
                 one(.sendFiles)
                 RowDivider()
                 one(.sendPhotos)
+                RowDivider()
+                Toggle(isOn: $dropIntoApps) {
+                    Text(PictureDrop.Copy.title).foregroundStyle(rows.enabled ? Palette.text : Palette.muted)
+                }
+                .disabled(!rows.enabled)
+                .rowFrame()
                 if OutgoingFiles.holdsMoves(client.fileOut) {
                     RowDivider()
                     filesButton(DeviceFilesCopy.stopSending, systemImage: "xmark.circle", enabled: true) { client.cancelFiles() }
