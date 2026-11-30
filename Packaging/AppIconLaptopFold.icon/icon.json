@@ -1,0 +1,113 @@
+{
+  "fill": {
+    "linear-gradient": [
+      "srgb:0.14902,0.20392,0.37255,1.00000",
+      "srgb:0.03922,0.05490,0.11373,1.00000"
+    ]
+  },
+  "fill-specializations": [
+    {
+      "value": {
+        "linear-gradient": [
+          "srgb:0.14902,0.20392,0.37255,1.00000",
+          "srgb:0.03922,0.05490,0.11373,1.00000"
+        ]
+      }
+    },
+    {
+      "appearance": "dark",
+      "value": {
+        "linear-gradient": [
+          "srgb:0.10980,0.10980,0.11765,1.00000",
+          "srgb:0.00000,0.00000,0.00000,1.00000"
+        ]
+      }
+    }
+  ],
+  "groups": [
+    {
+      "name": "Display",
+      "layers": [
+        {
+          "name": "window",
+          "image-name": "window.svg",
+          "glass": false
+        },
+        {
+          "name": "keys",
+          "image-name": "keys.svg",
+          "glass": false,
+          "opacity": 0.8,
+          "fill-specializations": [
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "srgb:1.00000,1.00000,1.00000,1.00000"
+              }
+            }
+          ]
+        },
+        {
+          "name": "trackpad",
+          "image-name": "trackpad.svg",
+          "glass": false,
+          "opacity": 0.2,
+          "fill-specializations": [
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "srgb:1.00000,1.00000,1.00000,1.00000"
+              }
+            }
+          ]
+        }
+      ],
+      "specular": true,
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.4
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0
+      }
+    },
+    {
+      "name": "Duo",
+      "layers": [
+        {
+          "name": "camera",
+          "image-name": "camera.svg",
+          "glass": false
+        },
+        {
+          "name": "crease",
+          "image-name": "crease.svg",
+          "glass": false
+        },
+        {
+          "name": "display",
+          "image-name": "display.svg",
+          "glass": false
+        },
+        {
+          "name": "body",
+          "image-name": "body.svg",
+          "glass": true
+        }
+      ],
+      "specular": true,
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.6
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0
+      }
+    }
+  ],
+  "supported-platforms": {
+    "squares": "shared"
+  }
+}
