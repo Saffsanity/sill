@@ -1132,7 +1132,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   and its button, the slow-link callout for older Macs, its groups (the Virtual
   Desktop's switch after Virtual Display's, Open Apps on the Virtual Desktop under it, from VirtualDesktopWords), Away from
   home, the footnote) and this device's part (`devicePart`: This iPad's group,
-  Take the Tour, its last line this app's version, `VersionLine`), placed by
+  Take the Tour with What's New under it, its last line this app's version, `VersionLine`), placed by
   `SettingsPane.Layout`: in one column both in one scroll view with Disconnect
   under them (right under the rows where they all fit, else pinned at the
   foot), and around the iPhone Duo's fold each in a scroll view of its own
@@ -1214,22 +1214,26 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   (the chip and `ClipboardPasteButton`, the system's Paste control;
   AD64/FD64); StreamScreen places the chip, the Settings panel's This iPad
   group has Share Clipboard and Paste on ‹Mac›. The
-  first-run tour: `TourPolicy` (its steps and targets per layout, the halves,
-  a phone's rows and sideways; when it shows by itself, what it remembers and
-  the tour's version (`version`, 2 since 0.6; `upgraded`, an older memory
-  cleared once), what a session decided and the reconnect's, a rotation
-  mid-run, the crease, where the card goes, every word, with `TourFeatures`,
-  what this Mac and this device have, and "New:" (`newPrefix`, `TourSpan.isNew`);
-  pure, Foundation and CoreGraphics, `Tests/checks/tour`) and `TourOverlay`
-  (the dim with the lit cutout and its ring, the card placed by a Layout, the
-  "New:" drawn in the accent, the targets' preference in the stream screen's
-  named space `sill.screen`, `TourStore` for `Sill.tourSeen`,
-  `Sill.tourSkipped` and `Sill.tourVersion` (the upgrade, in Release and under
-  `-SillTourState saved` only), `TouchWatcher`, a recognizer on the window that counts
-  every touch and takes none, and DEBUG `TourDebug`); StreamScreen runs it
-  (targets, the rule's inputs, `tourFeatures`, the layer above the layouts and
-  under the pairing overlay, Take the Tour from the Settings panel's last row),
-  and MacMenuButton reports the Menus button as the target `menus`. The
+  first-run tour: `TourPolicy` (the basics' steps and targets per layout, the
+  halves, a phone's rows and sideways, and What's New, one card owed apart from
+  them, `whatsNewRun`, `whatsNewRows`, `whatsNewRelease`; when it shows by
+  itself, what it remembers and the tour's version (`version`, 3 since 0.7;
+  `basicsSince`, 2; `upgraded`: 0.6's memory keeps its basics and owes What's
+  New, an older one or none shows the basics once more), what a session decided
+  and the reconnect's, a rotation mid-run, the crease, where the card goes,
+  every word, with `TourFeatures`, what this Mac and this device have, the
+  switches' names taken from TouchHold, PhoneKeyRow, PhoneKeyboardLift and
+  FullScreenPolicy; pure, Foundation and CoreGraphics, `Tests/checks/tour`) and
+  `TourOverlay` (the dim with the lit cutout and its ring, the card placed by a
+  Layout, What's New's Open Settings where Skip would be, the targets'
+  preference in the stream screen's named space `sill.screen`, `TourStore` for
+  `Sill.tourSeen`, `Sill.tourSkipped` and `Sill.tourVersion` (the upgrade, in
+  Release and under `-SillTourState saved` only), `TouchWatcher`, a recognizer
+  on the window that counts every touch and takes none, and DEBUG `TourDebug`);
+  StreamScreen runs it (targets, the rule's inputs, `tourFeatures`, the layer
+  above the layouts and under the pairing overlay, Take the Tour and What's New
+  from Settings' tour group), the bars report the Desktop button as the target
+  `desktop`, and MacMenuButton reports the Menus button as the target `menus`. The
   connect screen's tiles and groups (issue #116, PR #117): `ConnectionList`
   (rows or tiles, `Sill.connectionStyle`, tiles by default since 2026-10-27
   (`defaultStyle`; a stored choice always wins); when a session's
