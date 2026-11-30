@@ -1614,6 +1614,7 @@ final class StreamClient: ObservableObject {
         observeClipboardActivation()
         // Files and photos (StreamClient+Files): the sender exists before any connection reads a kind 49.
         _ = deviceFiles
+        observeFilesAccessibility()
         // Share Camera follows Sill's scene and the pairing scanner (StreamClient+Camera).
         observeCameraActivation()
         sound.setMuted(soundMuted)
