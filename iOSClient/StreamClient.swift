@@ -976,6 +976,8 @@ final class StreamClient: ObservableObject {
     /// Bumped by the chip's Cancel while the Photos picker's items still load (`showFilesLocally`): the send
     /// they would lead to is dropped.
     var filesLocalToken = 0
+    /// Active `NSItemProvider` progress handles while dropped items are loading into the outbox.
+    var filesLoadingProgress: [Progress] = []
     /// When this session's transfer last moved (systemUptime): the device's auto-lock stays off meanwhile
     /// (DeviceIdlePolicy.Uses.transfer).
     var lastFileProgressAt: Double?

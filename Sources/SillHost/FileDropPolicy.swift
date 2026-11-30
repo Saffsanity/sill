@@ -36,6 +36,7 @@ enum FileDropPolicy {
         case noAccessibility
         case buttonHeld
         case nothingStreams
+        case sourceChanged
         case outside
         case dock
         case systemUI
@@ -50,6 +51,7 @@ enum FileDropPolicy {
             case .noAccessibility: return "\(mac) can’t click for Sill yet"
             case .buttonHeld: return "a mouse button was held"
             case .nothingStreams: return "nothing was on screen"
+            case .sourceChanged: return "another window was chosen while it sent"
             case .outside: return "it landed outside the window"
             case .dock: return "the Dock was there"
             case .systemUI: return "macOS controls were there"
@@ -68,9 +70,18 @@ enum FileDropPolicy {
     /// and system HUDs sit at or above it.
     static let dockLayerFloor = 20
 
+    private static func sameTarget(_ a: Source, _ b: Source) -> Bool {
+        switch (a, b) {
+        case (.desktop, .desktop): return true
+        case (.window(let idA, _), .window(let idB, _)): return idA == idB
+        default: return false
+        }
+    }
+
     static func decide(
         drop: FileTransfer.Point,
         active: Source,
+        intendedSource: Source? = nil,
         sourceRect: CGRect?,
         displayScale: CGFloat?,
         topmost: (CGPoint) -> TopWindow?,
@@ -89,6 +100,10 @@ enum FileDropPolicy {
             return .save(.nothingStreams)
         case .desktop, .window:
             break
+        }
+
+        if let intendedSource, !sameTarget(intendedSource, active) {
+            return .save(.sourceChanged)
         }
 
         guard let rect = sourceRect, !rect.isNull, rect.width > 0, rect.height > 0 else {
@@ -129,7 +144,9 @@ enum FileDropPolicy {
             guard let top else { return .save(.outside) }
             let sameWindow = top.windowID == streamedID && top.layer == 0
             let isOpenSavePanel = (top.bundleID ?? "").lowercased().hasPrefix("com.apple.appkit.xpc.")
-            let sameAppChild = (ownerPID != nil && top.pid == ownerPID && top.layer >= 0 && top.layer < dockLayerFloor)
+            // `top.layer > 0` admits modal sheets/popovers of the streamed app without admitting a second
+            // normal `layer == 0` window of the same app covering the streamed window.
+            let sameAppChild = (ownerPID != nil && top.pid == ownerPID && top.layer > 0 && top.layer < dockLayerFloor)
                 || (isOpenSavePanel && top.layer < dockLayerFloor)
             guard sameWindow || sameAppChild else {
                 return top.layer != 0 ? .save(.systemUI) : .save(.covered)

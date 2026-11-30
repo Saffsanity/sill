@@ -136,6 +136,8 @@ M = [
     ("a held mouse button drops files", DP, "        if buttonHeld { return .save(.buttonHeld) }\n", ""),
     ("no Accessibility still attempts drop", DP, "        if !accessibilityGranted { return .save(.noAccessibility) }\n", ""),
     ("a covered window still takes the drop", DP, "            guard sameWindow || sameAppChild else {", "            guard true else {"),
+    ("a covering same-app normal window takes the drop", DP, "top.layer > 0 && top.layer < dockLayerFloor", "top.layer >= 0 && top.layer < dockLayerFloor"),
+    ("source switch mid-upload still drops", DP, "        if let intendedSource, !sameTarget(intendedSource, active) {\n            return .save(.sourceChanged)\n        }\n", ""),
     ("the Dock takes a desktop drop", DP, '            if bundle == "com.apple.dock" {\n                return .save(.dock)\n            }', ""),
     ("droppedInto ignored in saved words", DW, "        if let appRaw = t.droppedInto {", "        if let appRaw = t.droppedInto, false {"),
     ("dropRefused ignored in saved words", DW, "        if let whyRaw = t.dropRefused {", "        if let whyRaw = t.dropRefused, false {"),
