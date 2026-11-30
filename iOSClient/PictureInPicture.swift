@@ -82,6 +82,7 @@ final class StreamPiPVideoCallController: AVPictureInPictureVideoCallViewControl
         cropClipView.frame = CGRect(x: placement.clipX, y: placement.clipY,
                                     width: placement.clipWidth, height: placement.clipHeight)
         if let displayView = hostedDisplayView, displayView.superview === cropClipView {
+            displayView.pipVisibleWidth = placement.clipWidth
             displayView.transform = .identity
             displayView.frame = CGRect(x: placement.displayX, y: placement.displayY,
                                        width: placement.displayWidth, height: placement.displayHeight)
@@ -247,7 +248,24 @@ final class PictureInPicture: NSObject {
     /// message from the client's live state. Safe to call both before and during Picture in Picture.
     func syncPresentation() {
         guard let client, let callVC = videoCallController else { return }
-        callVC.update(crop: computeCrop(for: client), shadeText: shadeWords(for: client))
+        // During async PiP stop after session end (`videoSize == .zero`), preserve the last active crop
+        // so a portrait Virtual Desktop window never snaps to 16:10 mid-close animation.
+        let crop: PictureInPicturePolicy.ViewportCrop
+        if state.active, client.videoSize.width <= 0 || client.videoSize.height <= 0 {
+            crop = callVC.currentCrop
+        } else {
+            crop = computeCrop(for: client)
+        }
+        callVC.update(crop: crop, shadeText: shadeWords(for: client))
+    }
+
+    /// Resets any frozen zoom crop when the streamed Mac source changes (`StreamClient.active`), so a
+    /// newly selected window or Desktop starts uncropped in PiP as well as inline.
+    func activeSourceChanged() {
+        if frozenZoom != nil {
+            frozenZoom = StreamZoom()
+        }
+        syncPresentation()
     }
 
     private func computeCrop(for client: StreamClient) -> PictureInPicturePolicy.ViewportCrop {
@@ -265,7 +283,7 @@ final class PictureInPicture: NSObject {
     }
 
     private func shadeWords(for client: StreamClient) -> String? {
-        guard let shade = client.lockShade, case .locked = shade else { return nil }
+        guard let shade = client.lockShade else { return nil }
         return LockedMac.title(mac: client.macName, shade: shade)
     }
 
@@ -295,18 +313,20 @@ final class PictureInPicture: NSObject {
         hostsDisplayView = false
         videoCallController?.hostedDisplayView = nil
         guard let client else { return }
+        client.displayView.pipVisibleWidth = nil
         client.displayView.hostsInPictureInPicture = false
         client.inlineContainerView.installIfInline(client.displayView, zoom: client.currentStreamZoom, pipHosting: false)
     }
 
-    /// The switch off, nothing showing and nothing offered: AVKit's controller goes (the next offer makes one
-    /// again), and with it its hold on the anchor.
+    /// Nothing showing and nothing offered: AVKit's video-call controller goes (the next offer makes one
+    /// again), releasing its `activeVideoCallSourceView` contentSource so a deselected full-screen iPad
+    /// window or locked Mac cannot start Picture in Picture on its own.
     private func forgetIfUnused() {
-        guard controller != nil, !offered, !state.active, !StreamClient.pictureInPictureOn else { return }
+        guard controller != nil, !offered, !state.active else { return }
         reclaimDisplayInline()
         #if DEBUG
         possibleObservation = nil
-        print("pip: controller let go (the switch is off)")
+        print("pip: controller let go (not offered)")
         #endif
         videoCallController = nil
         controller = nil
