@@ -409,6 +409,13 @@ check("2× panned to top-left crops (0, 0, 0.5, 0.5)",
       abs(topLeft2x.x) < 1e-9 && abs(topLeft2x.y) < 1e-9
           && abs(topLeft2x.width - 0.5) < 1e-9 && abs(topLeft2x.height - 0.5) < 1e-9)
 
+// Panning deep into the top letterbox of a portrait pane slides flush against y = 0 rather than collapsing to a sliver.
+let letterboxPan = P.ViewportCrop.compute(videoWidth: 1920, videoHeight: 1080,
+                                          scale: 4, offsetX: 0, offsetY: 837,
+                                          paneWidth: 393, paneHeight: 793)
+check("portrait letterbox pan clamps flush to top of video with readable aspect",
+      abs(letterboxPan.y) < 1e-9 && letterboxPan.height > 0.8 && letterboxPan.width > 0.2)
+
 eq(P.ViewportCrop.compute(videoWidth: 0, videoHeight: 1000, scale: 2, offsetX: 0, offsetY: 0, paneWidth: 800, paneHeight: 500),
    P.ViewportCrop.fallback, "zero video size falls back cleanly")
 eq(P.ViewportPlacement.place(crop: center2x, containerWidth: 0, containerHeight: 250), nil,
