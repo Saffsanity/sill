@@ -41,11 +41,20 @@ final class FileHub: @unchecked Sendable {
         let store: FileStore
         let device: String
         let started: Double
+        let drop: FileTransfer.Point?
         var staging: FileStore.Staging?
+        var pendingDone: FileTransfer?
 
-        init(receiver: FileReceiver, connection: NWConnection, store: FileStore, device: String, started: Double) {
-            self.receiver = receiver; self.connection = connection; self.store = store; self.device = device; self.started = started
+        init(receiver: FileReceiver, connection: NWConnection, store: FileStore, device: String, started: Double,
+             drop: FileTransfer.Point? = nil) {
+            self.receiver = receiver; self.connection = connection; self.store = store; self.device = device
+            self.started = started; self.drop = drop
         }
+    }
+
+    enum DropOutcome: Equatable, Sendable {
+        case droppedInto(String)
+        case refused(String?)
     }
 
     let queue = DispatchQueue(label: "sill.files", qos: .utility)
@@ -70,6 +79,9 @@ final class FileHub: @unchecked Sendable {
     var onOffer: ((ObjectIdentifier) -> Void)?
     /// How many transfers run now, at each change. On `sill.files`.
     var onRunning: ((Int) -> Void)?
+    /// When an accepted transfer carried a drop point (`FileTransfer.Point`), attempts the drop on the
+    /// main actor once every file is kept and reports the outcome for `done`. On `sill.files`.
+    var onDrop: ((ObjectIdentifier, FileTransfer.Point, URL, [String], @escaping (DropOutcome) -> Void) -> Void)?
 
     init(gate: LockGate, folder: URL, testLog: Bool = false, testFree: UInt64? = nil,
          send: @escaping (FileTransfer, NWConnection) -> Void) {
@@ -210,7 +222,7 @@ final class FileHub: @unchecked Sendable {
             return
         }
         let i = Incoming(receiver: FileReceiver(offer: o, place: context.place, now: now), connection: c, store: store,
-                         device: name(id), started: now)
+                         device: name(id), started: now, drop: o.drop)
         incoming[id] = i
         print(FilesCopy.offeredLine(files: o.files.count, bytes: o.total, device: i.device))
         if testLog { print("Test files: accepted transfer \(transfer) from \(i.device): \(o.files.count) files, \(o.total) bytes") }
@@ -230,7 +242,11 @@ final class FileHub: @unchecked Sendable {
         for a in actions {
             switch a {
             case .send(let t):
-                sendMessage(t, i.connection)
+                if i.drop != nil, onDrop != nil, t.knownOp == .done {
+                    i.pendingDone = t
+                } else {
+                    sendMessage(t, i.connection)
+                }
             case .open(let file):
                 do { i.staging = try i.store.open(transfer: i.receiver.transfer, file: file) }
                 catch { fail(i, id: id, error, now: now); return }
@@ -255,7 +271,33 @@ final class FileHub: @unchecked Sendable {
             case .completed(let names):
                 print(FilesCopy.savedLine(files: names.count, bytes: i.receiver.totalBytes, device: i.device,
                                           folder: logFolder(i.store), seconds: now - i.started))
+                let pendingDone = i.pendingDone
+                i.pendingDone = nil
+                let dropPoint = i.drop
+                let conn = i.connection
+                let dest = i.store.destination
+                let dev = i.device
                 finished(id, i)
+                if var doneMsg = pendingDone, let drop = dropPoint, let onDrop {
+                    onDrop(id, drop, dest, names) { [weak self] outcome in
+                        guard let self else { return }
+                        self.queue.async {
+                            guard self.context.share,
+                                  self.context.peers[id]?.paired == true,
+                                  !self.refusedLocked(self.gate.reading, cancels: false) else {
+                                return
+                            }
+                            switch outcome {
+                            case .droppedInto(let app):
+                                doneMsg.droppedInto = app
+                                print("Files: dropped \(names.count == 1 ? "1 file" : "\(names.count) files") from \(dev) into \(app).")
+                            case .refused(let why):
+                                doneMsg.dropRefused = why
+                            }
+                            self.sendMessage(doneMsg, conn)
+                        }
+                    }
+                }
             case .stopped(let reason, let byPeer):
                 print(FilesCopy.stoppedLine(reason, device: i.device, byPeer: byPeer))
                 finished(id, i)

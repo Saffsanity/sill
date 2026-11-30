@@ -771,5 +771,56 @@ check(shot(.sending).isOver == false && shot(.stopped(reason: "lost", message: n
 check(!OutgoingFiles.holdsMoves(nil) && OutgoingFiles.holdsMoves(shot(.preparing)) && OutgoingFiles.holdsMoves(shot(.finishing))
       && !OutgoingFiles.holdsMoves(shot(.done(.done(transfer: 1, kept: [], place: "x")))), "the session's moves wait while a transfer runs, and only then")
 
+// MARK: - PictureDrop & FileDropPolicy (Sources/SillHost/FileDropPolicy.swift & FilesCopy+Device.swift)
+
+eq(DC.saved(.done(transfer: 1, kept: ["a.png"], place: "Downloads › Sill", droppedInto: "Mail"),
+            count: 1, mac: "Mac mini"),
+   "Dropped into Mail on Mac mini.", "single file dropped into app")
+eq(DC.saved(.done(transfer: 1, kept: ["a.png", "b.png"], place: "Downloads › Sill", droppedInto: "Antigravity"),
+            count: 2, mac: "Mac mini"),
+   "Dropped 2 files into Antigravity on Mac mini.", "multiple files dropped into app")
+eq(DC.saved(.done(transfer: 1, kept: ["a.png"], place: "Downloads › Sill", dropRefused: "the Dock was there."),
+            count: 1, mac: "Mac mini"),
+   "Saved in Downloads › Sill on Mac mini. It wasn’t dropped: the Dock was there.", "drop refusal trims trailing period and explains save")
+
+let dropRect = CGRect(x: 100, y: 200, width: 1000, height: 800)
+let mailWin = FileDropPolicy.TopWindow(windowID: 42, ownerName: "Mail", bundleID: "com.apple.mail", pid: 777, layer: 0)
+let sheetWin = FileDropPolicy.TopWindow(windowID: 99, ownerName: "Mail", bundleID: "com.apple.mail", pid: 777, layer: 3)
+let otherWin = FileDropPolicy.TopWindow(windowID: 88, ownerName: "Safari", bundleID: "com.apple.Safari", pid: 888, layer: 0)
+let dockWin = FileDropPolicy.TopWindow(windowID: 12, ownerName: "Dock", bundleID: "com.apple.dock", pid: 222, layer: 20)
+
+eq(FileDropPolicy.decide(drop: .init(x: 0.5, y: 0.5), active: .window(id: 42, ownerPID: 777), sourceRect: dropRect,
+                         displayScale: 2, topmost: { _ in mailWin }, buttonHeld: false, locked: false,
+                         accessibilityGranted: true, synthetic: false),
+   .drop(at: CGPoint(x: 600, y: 600), appName: "Mail"), "window drop onto streamed window")
+eq(FileDropPolicy.decide(drop: .init(x: 0.5, y: 0.5), active: .window(id: 42, ownerPID: 777), sourceRect: dropRect,
+                         displayScale: 2, topmost: { _ in sheetWin }, buttonHeld: false, locked: false,
+                         accessibilityGranted: true, synthetic: false),
+   .drop(at: CGPoint(x: 600, y: 600), appName: "Mail"), "window drop onto same-app modal sheet")
+eq(FileDropPolicy.decide(drop: .init(x: 0.5, y: 0.5), active: .window(id: 42, ownerPID: 777), sourceRect: dropRect,
+                         displayScale: 2, topmost: { _ in otherWin }, buttonHeld: false, locked: false,
+                         accessibilityGranted: true, synthetic: false),
+   .save(.covered), "window drop covered by another app saves")
+eq(FileDropPolicy.decide(drop: .init(x: 0.5, y: 0.99), active: .desktop, sourceRect: dropRect,
+                         displayScale: 2, topmost: { _ in dockWin }, buttonHeld: false, locked: false,
+                         accessibilityGranted: true, synthetic: false),
+   .save(.dock), "desktop drop onto Dock saves with dock reason")
+eq(FileDropPolicy.decide(drop: .init(x: 0.2, y: 0.2), active: .desktop, sourceRect: dropRect,
+                         displayScale: 2, topmost: { _ in nil }, buttonHeld: false, locked: false,
+                         accessibilityGranted: true, synthetic: false),
+   .drop(at: CGPoint(x: 300, y: 360), appName: "Finder"), "desktop drop onto uncovered wallpaper drops into Finder")
+eq(FileDropPolicy.decide(drop: .init(x: 0.5, y: 0.5), active: .desktop, sourceRect: dropRect,
+                         displayScale: 2, topmost: { _ in mailWin }, buttonHeld: false, locked: true,
+                         accessibilityGranted: true, synthetic: false),
+   .save(.locked), "locked Mac refuses drop")
+eq(FileDropPolicy.decide(drop: .init(x: 0.5, y: 0.5), active: .desktop, sourceRect: dropRect,
+                         displayScale: 2, topmost: { _ in mailWin }, buttonHeld: true, locked: false,
+                         accessibilityGranted: true, synthetic: false),
+   .save(.buttonHeld), "held mouse button refuses drop")
+eq(FileDropPolicy.decide(drop: .init(x: 0.5, y: 0.5), active: .desktop, sourceRect: dropRect,
+                         displayScale: 2, topmost: { _ in mailWin }, buttonHeld: false, locked: false,
+                         accessibilityGranted: false, synthetic: false),
+   .save(.noAccessibility), "missing Accessibility refuses drop")
+
 print("files: \(checks - failures)/\(checks) checks passed")
 exit(failures == 0 ? 0 : 1)

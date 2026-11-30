@@ -55,7 +55,7 @@ extension StreamClient {
     /// The person picked files or photos (the rows' pickers) or said Send to a shared file: one transfer on
     /// the session's connection. Dropped, Sill's own copies with it, when the session no longer takes files
     /// (a pick that finished after the Mac locked or the session ended).
-    func sendFiles(_ sources: [DeviceFiles.Source]) {
+    func sendFiles(_ sources: [DeviceFiles.Source], drop: FileTransfer.Point? = nil) {
         guard !sources.isEmpty else { return }
         guard filesOffering(ignoringLocal: true) == .yes, let c = connection else {
             for s in sources where s.ownCopy { DeviceFiles.deleteOwnCopy(s.url) }
@@ -66,7 +66,8 @@ extension StreamClient {
             return
         }
         updateFilesContext()
-        deviceFiles.send(sources, on: c)
+        filesLocalToken += 1
+        deviceFiles.send(sources, drop: drop, on: c)
         noteAction()
         #if DEBUG
         print("files: sending \(sources.count) \(sources.count == 1 ? "file" : "files") to the Mac")

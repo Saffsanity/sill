@@ -46,6 +46,7 @@
 		A1000001000000000000A18A /* StreamClient+Files.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F18A /* StreamClient+Files.swift */; };
 		A1000001000000000000A18B /* FilePickers.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F18B /* FilePickers.swift */; };
 		A1000001000000000000A18C /* FileChip.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F18C /* FileChip.swift */; };
+		A1000001000000000000A18D /* PictureDrop.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F18D /* PictureDrop.swift */; };
 		A1000001000000000000AE65 /* StreamZoom.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000FE65 /* StreamZoom.swift */; };
 		A1000001000000000000A113 /* ThumbnailHold.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F113 /* ThumbnailHold.swift */; };
 		A1000001000000000000AE01 /* VersionLabel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000FE01 /* VersionLabel.swift */; };
@@ -121,6 +122,7 @@
 		A1000001000000000000F18A /* StreamClient+Files.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "StreamClient+Files.swift"; sourceTree = "<group>"; };
 		A1000001000000000000F18B /* FilePickers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilePickers.swift; sourceTree = "<group>"; };
 		A1000001000000000000F18C /* FileChip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileChip.swift; sourceTree = "<group>"; };
+		A1000001000000000000F18D /* PictureDrop.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PictureDrop.swift; sourceTree = "<group>"; };
 		A1000001000000000000FE65 /* StreamZoom.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreamZoom.swift; sourceTree = "<group>"; };
 		A1000001000000000000F113 /* ThumbnailHold.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThumbnailHold.swift; sourceTree = "<group>"; };
 		A1000001000000000000FE01 /* VersionLabel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VersionLabel.swift; sourceTree = "<group>"; };
@@ -195,6 +197,7 @@
 				A1000001000000000000F18A /* StreamClient+Files.swift */,
 				A1000001000000000000F18B /* FilePickers.swift */,
 				A1000001000000000000F18C /* FileChip.swift */,
+				A1000001000000000000F18D /* PictureDrop.swift */,
 				A1000001000000000000FE65 /* StreamZoom.swift */,
 				A1000001000000000000F113 /* ThumbnailHold.swift */,
 				A1000001000000000000FE01 /* VersionLabel.swift */,
@@ -362,6 +365,7 @@
 				A1000001000000000000A18A /* StreamClient+Files.swift in Sources */,
 				A1000001000000000000A18B /* FilePickers.swift in Sources */,
 				A1000001000000000000A18C /* FileChip.swift in Sources */,
+				A1000001000000000000A18D /* PictureDrop.swift in Sources */,
 				A1000001000000000000AE65 /* StreamZoom.swift in Sources */,
 				A1000001000000000000A113 /* ThumbnailHold.swift in Sources */,
 				A1000001000000000000AE01 /* VersionLabel.swift in Sources */,
