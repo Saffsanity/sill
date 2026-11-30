@@ -80,21 +80,11 @@ extension StreamClient {
     /// A transfer's end waits on the chip until Sill is seen again, its moment beginning then; and so does what needs the
     /// device unlocked.
     func filesSeenAgain() {
-        if let s = fileOut, s.isOver { holdFileOutResult(s.serial) }
+        if let s = fileOut, s.isOver { holdFileOutResult(s) }
         if let s = fileIn, s.isOver { holdFileInResult(s.serial) }
         guard photosSaveOwed else { return }
         photosSaveOwed = false
         if let s = fileIn, case .done = s.phase, Self.photosAutoSaveOn { saveToPhotos(removing: true) }
-    }
-
-    func holdFileOutResult(_ serial: Int) {
-        fileOutExpiry?.cancel()
-        let work = DispatchWorkItem { [weak self] in
-            guard let self, !self.appInBackground, self.fileOut?.serial == serial, self.fileOut?.isOver == true else { return }
-            self.fileOut = nil
-        }
-        fileOutExpiry = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + DeviceFilesCopy.resultLifetime, execute: work)
     }
 
     func holdFileInResult(_ serial: Int) {

@@ -1429,6 +1429,8 @@ final class StreamClient: ObservableObject {
     /// while which the notice waits and a hardware keyboard's keys stay from the Mac.
     @Published var filesAsk: FilesAsk?
     @Published var filesUp = false
+    /// Serial and confirmation line of the completed transfer whose saved path was just copied via `FileChip`.
+    @Published var filePathCopied: (serial: Int, text: String)?
     /// A file shared into Sill from another app, waiting for the person's Send (StreamClient+Files).
     @Published var filesShared: FilesShared?
     var fileOutExpiry: DispatchWorkItem?
