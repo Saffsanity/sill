@@ -80,8 +80,11 @@ MUTANTS = [
      '        if headlessDisplay != new.headlessDisplay { parts.append("headless display \\(onOff(headlessDisplay)) → \\(onOff(new.headlessDisplay))") }\n', ""),
     ("AQ-H4 its switch never stored", H + "HostConfig.swift", "        self.headlessDisplay = headlessDisplay\n", "        self.headlessDisplay = true\n"),
     # Under it (run 6 of PR #400, Noah, 2026-11-24): Stay dark after the last device leaves (5 s) and Hide the pointer too (on).
-    ("AQ-D10 standard stays dark 30 s", H + "HostConfig.swift", "darkenWait: .short, darkenHidesPointer: true)", "darkenWait: .long, darkenHidesPointer: true)"),
-    ("AQ-D11 standard shows the pointer", H + "HostConfig.swift", "darkenWait: .short, darkenHidesPointer: true)", "darkenWait: .short, darkenHidesPointer: false)"),
+    # (Their pattern since #452 put Open Apps on the Virtual Desktop on their line, and vd-keep the Virtual Desktop's wait under it.)
+    ("AQ-D10 standard stays dark 30 s", H + "HostConfig.swift", "darkenWait: .short, darkenHidesPointer: true, virtualDesktopApps: true,\n",
+     "darkenWait: .long, darkenHidesPointer: true, virtualDesktopApps: true,\n"),
+    ("AQ-D11 standard shows the pointer", H + "HostConfig.swift", "darkenWait: .short, darkenHidesPointer: true, virtualDesktopApps: true,\n",
+     "darkenWait: .short, darkenHidesPointer: false, virtualDesktopApps: true,\n"),
     ("AQ-D12 the wait's change unnamed", H + "HostConfig.swift", "        if darkenWait != new.darkenWait {\n", "        if false {\n"),
     ("AQ-D13 the pointer's change unnamed", H + "HostConfig.swift", "        if darkenHidesPointer != new.darkenHidesPointer {\n", "        if false {\n"),
     ("AQ-D14 the wait never stored", H + "HostConfig.swift", "        self.darkenWait = darkenWait\n", "        self.darkenWait = .short\n"),
@@ -95,7 +98,8 @@ MUTANTS = [
      '\\(darkenHidesPointer ? "shown" : "hidden") → \\(new.darkenHidesPointer ? "shown" : "hidden")'),
     ("AQ-D19 the wait's seconds swapped", H + "HostConfig.swift", "\\(darkenWait.rawValue) → \\(new.darkenWait.rawValue) s",
      "\\(new.darkenWait.rawValue) → \\(darkenWait.rawValue) s"),
-    ("AQ-D20 the short wait 10 s", H + "HostConfig.swift", "case short = 5, long = 30", "case short = 10, long = 30"),
+    ("AQ-D20 the short wait 10 s", H + "HostConfig.swift", "enum DarkenWait: Int, CaseIterable, Equatable, Sendable {\n        case short = 5, long = 30",
+     "enum DarkenWait: Int, CaseIterable, Equatable, Sendable {\n        case short = 10, long = 30"),
     ("AQ17 standard shares no clipboard", H + "HostConfig.swift", "requirePairing: true, shareClipboard: true, sendAudio: false,", "requirePairing: true, shareClipboard: false, sendAudio: false,"),
     ("AQ18 the clipboard's change unnamed", H + "HostConfig.swift", '        if shareClipboard != new.shareClipboard { parts.append("share clipboard \\(onOff(shareClipboard)) → \\(onOff(new.shareClipboard))") }\n', ""),
     ("AQ19 the clipboard's switch never stored", H + "HostConfig.swift", "        self.shareClipboard = shareClipboard\n", "        self.shareClipboard = true\n"),
@@ -183,8 +187,8 @@ MUTANTS = [
     ("AQ49 0.5.x read as 0.6", H + "HostConfig.swift", "return (major, minor) < (0, 6)", "return (major, minor) < (0, 5)"),
     ("AQ50 a v-less tag misread", H + "HostConfig.swift", '(tag.hasPrefix("v") ? String(tag.dropFirst()) : tag)', 'String(tag.dropFirst())'),
     # Open Apps on the Virtual Desktop (2026-11-29; VirtualDesktopApps): on by default, a paired device's to set, home or away.
-    ("AQ-VA1 standard's apps off", H + "HostConfig.swift", "                                             virtualDesktopApps: true)\n",
-     "                                             virtualDesktopApps: false)\n"),
+    ("AQ-VA1 standard's apps off", H + "HostConfig.swift", "darkenHidesPointer: true, virtualDesktopApps: true,\n",
+     "darkenHidesPointer: true, virtualDesktopApps: false,\n"),
     ("AQ-VA2 the apps' change unnamed", H + "HostConfig.swift", "        if virtualDesktopApps != new.virtualDesktopApps {\n", "        if false {\n"),
     ("AQ-VA3 the apps' change said backwards", H + "HostConfig.swift",
      'parts.append("apps on the virtual desktop \\(onOff(virtualDesktopApps)) → \\(onOff(new.virtualDesktopApps))")',
@@ -207,6 +211,21 @@ MUTANTS = [
      "                              virtualDesktopApps: nil)"),
     ("AQ-VA12 the apps reported as the Virtual Desktop's switch", H + "DeviceSettings.swift",
      "                              virtualDesktopApps: virtualDesktopApps)", "                              virtualDesktopApps: virtualDesktop)"),
+    # The Virtual Desktop's wait (2026-11-29; HostConfig.virtualDesktopWait): 5 s by default, the Mac's alone.
+    ("AQ-W1 standard keeps the Virtual Desktop 30 s", H + "HostConfig.swift", "                                             virtualDesktopWait: .short)",
+     "                                             virtualDesktopWait: .long)"),
+    ("AQ-W2 the wait's change unnamed", H + "HostConfig.swift", "        if virtualDesktopWait != new.virtualDesktopWait {\n", "        if false {\n"),
+    ("AQ-W3 the wait never stored", H + "HostConfig.swift", "        self.virtualDesktopWait = virtualDesktopWait\n", "        self.virtualDesktopWait = .short\n"),
+    ("AQ-W4 the wait's seconds swapped", H + "HostConfig.swift", "\\(virtualDesktopWait.rawValue) → \\(new.virtualDesktopWait.rawValue) s",
+     "\\(new.virtualDesktopWait.rawValue) → \\(virtualDesktopWait.rawValue) s"),
+    ("AQ-W5 the short wait 10 s", H + "HostConfig.swift", "enum VirtualDesktopWait: Int, CaseIterable, Equatable, Sendable {\n        case short = 5, long = 30",
+     "enum VirtualDesktopWait: Int, CaseIterable, Equatable, Sendable {\n        case short = 10, long = 30"),
+    ("AQ-W6 the wait's words the dark's", H + "HostConfig.swift", 'parts.append("virtual desktop kept after no device shows it \\(',
+     'parts.append("dark after the last device leaves \\('),
+    ("AQ-W7 a device's change sets the wait", H + "DeviceSettings.swift", "        if let v = change.sendAudio { c.sendAudio = v }\n",
+     "        if let v = change.sendAudio { c.sendAudio = v }\n        c.virtualDesktopWait = .long\n"),
+    ("AQ-W8 a device's Virtual Desktop sets the wait", H + "DeviceSettings.swift", "        if let v = change.virtualDesktopApps { c.virtualDesktopApps = v }\n",
+     "        if let v = change.virtualDesktopApps { c.virtualDesktopApps = v; c.virtualDesktopWait = v ? .short : .long }\n"),
 ]
 caught = 0
 for name, rel, old, new in MUTANTS:
