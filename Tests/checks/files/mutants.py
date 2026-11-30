@@ -130,5 +130,11 @@ M = [
     ("moves never wait for a transfer", DW, "static func holdsMoves(_ out: OutgoingFiles?) -> Bool { out.map { !$0.isOver } ?? false }",
      "static func holdsMoves(_ out: OutgoingFiles?) -> Bool { false }"),
     ("a fraction past 1", DW, "return total == 0 ? 0 : min(1, Double(acked) / Double(total))", "return total == 0 ? 0 : Double(acked) / Double(total) * 1.01"),
+    # Copy Path formatting and chip offer.
+    ("shell path missing leading slash accepted", P, 'guard !path.isEmpty, path.hasPrefix("/"),', 'guard !path.isEmpty,'),
+    ("embedded single quote not escaped in shell path", P, 'out.append(contentsOf: "\'\\\\\'\'".unicodeScalars)', 'out.append(scalar)'),
+    ("copyablePaths offered after app drop", DW, "t.droppedInto == nil,", "true,"),
+    ("copyablePaths fabricates path without folder", DW, 'let dir = t.folder, dir.hasPrefix("/"),', 'let dir = Optional(t.folder ?? "/tmp"), dir.hasPrefix("/"),'),
+    ("copyablePaths allows slash in kept filename", DW, 'kept.allSatisfy({ !$0.isEmpty && !$0.contains("/") })', 'kept.allSatisfy({ !$0.isEmpty })'),
 ]
 sys.exit(0 if module.mutate("files", M, sys.argv[1]) else 1)

@@ -967,6 +967,8 @@ final class StreamClient: ObservableObject {
     /// This device's transfer to the Mac as the chip and the Files rows show it (DeviceFiles), kept for
     /// `DeviceFilesCopy.resultLifetime` after it ends.
     @Published var fileOut: OutgoingFiles?
+    /// Serial and confirmation line of the completed transfer whose saved path was just copied via `FileChip`.
+    @Published var filePathCopied: (serial: Int, text: String)?
     /// A file shared into Sill from another app, waiting for the person's Send (StreamClient+Files).
     @Published var filesShared: FilesShared?
     var fileOutExpiry: DispatchWorkItem?
@@ -1169,6 +1171,7 @@ final class StreamClient: ObservableObject {
         observeClipboardActivation()
         // Files and photos (StreamClient+Files): the sender exists before any connection reads a kind 49.
         _ = deviceFiles
+        observeFilesAccessibility()
         sound.setMuted(soundMuted)
         sound.onRouteMuted = { [weak self] in self?.headphonesOut() }
         // The picture's window going away and coming back (KeyframeRecovery).
