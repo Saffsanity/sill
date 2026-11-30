@@ -218,5 +218,11 @@ M = [
      "let title = names[i]"),
     ("the .zip not named as the document", P, "public static func zipName(_ name: String) -> String { name + \".zip\" }",
      "public static func zipName(_ name: String) -> String { (name as NSString).deletingPathExtension + \".zip\" }"),
+    # Copy Path formatting and chip offer.
+    ("shell path missing leading slash accepted", P, 'guard !path.isEmpty, path.hasPrefix("/"),', 'guard !path.isEmpty,'),
+    ("embedded single quote not escaped in shell path", P, 'let escaped = path.replacingOccurrences(of: "\'", with: "\'\\\\\'\'")', 'let escaped = path'),
+    ("copyablePaths offered after app drop", DW, "t.droppedInto == nil,", "true,"),
+    ("copyablePaths fabricates path without folder", DW, 'let dir = t.folder, dir.hasPrefix("/"),', 'let dir = t.folder ?? "/tmp", dir.hasPrefix("/"),'),
+    ("copyablePaths allows slash in kept filename", DW, 'kept.allSatisfy({ !$0.isEmpty && !$0.contains("/") })', 'kept.allSatisfy({ !$0.isEmpty })'),
 ]
 sys.exit(0 if module.mutate("files", M, sys.argv[1]) else 1)
