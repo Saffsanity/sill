@@ -752,7 +752,8 @@ struct PortraitStreamScreen: View {
                          macHasLanguageKeys: { LanguageKeys.macHasThem(keyRepeat: client.hostKeyRepeat) },
                          macSwitching: { client.macSwitching },
                          readZoom: { [zoom] in zoom.zoom },
-                         writeZoom: { [zoom] in zoom.set($0) })
+                         writeZoom: { [zoom] in zoom.set($0) },
+                         dropDelegate: client.pictureDrop)
             // Trackpad mode (TouchMode, #178): the whole picture is the Mac's trackpad, as StreamScreen's is, over
             // the one below it in the halves and on a phone upright. Its clicks carry the key row's latch and lock
             // as the input view's touches do, only while the row shows them (`keys`, #268); and it takes this

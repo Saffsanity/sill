@@ -146,6 +146,8 @@ struct HostSettingsPanel: View {
     /// Dictated Line Breaks (#437, PR #440; SoftNewlines.switchKey): off unless turned on, read by the input view
     /// at each edit, never sent; line breaks in dictated text go to the Mac as ⇧Return.
     @AppStorage(SoftNewlines.switchKey) private var dictatedLineBreaks = SoftNewlines.defaultOn
+    /// Drops dragged files into the Mac window under the finger when on, or saves to Downloads › Sill only (`PictureDrop`).
+    @AppStorage(PictureDrop.dropIntoAppsKey) private var dropIntoApps = PictureDrop.defaultOn
     /// Shake to Show Controls (full screen, docs/full-screen-plan.md): on unless turned off, never sent.
     @AppStorage(FullScreenPolicy.shakeKey) private var shakeShowsControls = true
     @AppStorage(FullScreenPolicy.startKey) private var startInFullScreen = false
@@ -2402,6 +2404,12 @@ struct HostSettingsPanel: View {
                 filesButton(DeviceFilesCopy.sendFiles(mac: mac), systemImage: "doc", enabled: rows.enabled) { filesPickerShown = true }
                 RowDivider()
                 filesButton(DeviceFilesCopy.sendPhotos(mac: mac), systemImage: "photo.on.rectangle", enabled: rows.enabled) { photosPickerShown = true }
+                RowDivider()
+                Toggle(isOn: $dropIntoApps) {
+                    Text(PictureDrop.Copy.title).foregroundStyle(rows.enabled ? Palette.text : Palette.muted)
+                }
+                .disabled(!rows.enabled)
+                .rowFrame()
                 if OutgoingFiles.holdsMoves(client.fileOut) {
                     RowDivider()
                     filesButton(DeviceFilesCopy.stopSending, systemImage: "xmark.circle", enabled: true) { client.cancelFiles() }
