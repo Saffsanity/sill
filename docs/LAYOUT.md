@@ -81,7 +81,13 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   which change of the Mac's pasteboard the host sends and to whom, and only
   while macOS allows every read (`MacAccess`); the device's subscription,
   which text from the Mac it writes, a Paste's receipt, the chip and its time,
-  every word; pure, `Tests/checks/clipboard`). `Audio.swift` — the Mac's sound
+  every word; pure, `Tests/checks/clipboard`). `ISOKeys.swift` — the ISO keyboards'
+  two extra keys (asked for by mail, 2026-11-29: Non-US \ and #, HID 0x64 and 0x32;
+  0x64 is Apple's ISO keyboards' key left of 1, º on a Spanish one, whose ⌥ is the
+  backslash): their usages, the window list's `keyRepeat` from which a Mac has them
+  (`generation` 2, `macHasThem`), and why a device's 0x64 is the Mac's key 10 and
+  0x32 its 42 (IOHIDFamily's table, Linux's iso_layout, macOS's layouts); pure,
+  checked by `Tests/checks/key-strokes` and `key-repeat`. `Audio.swift` — the Mac's sound
   (kind 43, host → device; 29 to 31 and 33 to 42 are PR #66's):
   `AudioMessage`, type 1 a JSON `AudioFormat` (codec, rate, channels, packet
   size, priming, bitrate, epoch, cookie, what it is of), type 2 binary
@@ -263,8 +269,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   only once the device is heard no earlier than `firstWord` (0.3 s) before it
   (a key only tapped whose up a stall holds back never repeats); `generation`, said
   in every window list as `keyRepeat`, so a device sends a hardware keyboard's
-  characters as keys; pure, `Tests/checks/key-repeat`), `KeyStrokes` (a device's key as the
-  Mac's: its virtual key, and the flags each event carries from the modifier
+  characters as keys (1), and ⌥ with the ISO keyboards' two extra keys too (2,
+  `ISOKeys`); pure, `Tests/checks/key-repeat`), `KeyStrokes` (a device's key as the
+  Mac's: its virtual key (`virtualKeys`, the ISO keyboards' two extra keys among
+  them since 2026-11-29, `ISOKeys`), and the flags each event carries from the modifier
   keys the devices hold down, so a key's up leaves only what is held;
   `KeyUpCheck`, whether an up took its modifiers out of the HID state table;
   `DroppedInput`, what of input with nowhere to land still goes;
@@ -833,7 +841,12 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   synthetic test hosts on loopback (each under 60 s, the lock a dry run): the wait,
   a return, a move, locked already, another user, no display, no lock call, a quit,
   a crash, a pairing connection, a refused device, its display left on, only after a
-  device away from home. `Scripts/sillrelay.py` is a
+  device away from home. `Scripts/iso-keys-check/live.py OUT` (TEST ONLY;
+  docs/steps/2026-11-29-iso-keys.md) runs one synthetic test host on loopback
+  (about 10 s) with the dry run's input log: ⌥ with the ISO keyboards' Non-US \
+  as a device of 0.6.2 sends it, ⌘ with it, ⌥ with Non-US #, and a backslash
+  typed as text with ⌥ held, a verdict for each as it would be posted, and the
+  window lists' `keyRepeat` 2. `Scripts/sillrelay.py` is a
   shaping passthrough relay (`--listen 0 --to HOST:PORT [--delay-ms N]
   [--rate-mbps R] [--blackhole-after S] [--record PREFIX]`; TLS passes
   through). `Scripts/pacing/` is the remote pacing harness
@@ -1059,7 +1072,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   ⌘Space, the trackpad's modifier keys around a click; `ForwardedKeys`, a
   hardware key's up after its down, its way (a key, or the text system's)
   decided at the down by `KeyTyping` (`characterUsages`; a letter with Caps Lock
-  on carries Shift, `carried`), and Esc's key command sent once beside
+  on carries Shift, `carried`) and, for ⌥ with an ISO keyboard's extra key, by
+  whether the Mac has them (`isoTyped`: iPadOS types it for a Mac before them), and Esc's key command sent once beside
   pressesBegan; `HeldCap`, the portrait key row's esc, tab and arrows down from
   a finger's touch to its release, so the Mac repeats them (#162); pure,
   `Tests/checks/key-strokes` with the
