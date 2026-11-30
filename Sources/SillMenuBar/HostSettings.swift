@@ -57,9 +57,11 @@ final class HostSettings {
         static let lockAfterSession = "lockAfterSession"
         static let lockSleepsDisplay = "lockSleepsDisplay"
         static let lockOnlyAfterAway = "lockOnlyAfterAway"
+        static let darkenScreen = "darkenScreen", darkenOnlyAway = "darkenOnlyAway", darkenKeysLock = "darkenKeysLock"
         static let headlessDisplay = "headlessDisplay"
         static let virtualDesktop = "virtualDesktop"
         static let virtualDesktopSize = "virtualDesktopSize", virtualDesktopHz = "virtualDesktopHz"
+        static let darkenWait = "darkenWait", darkenHidesPointer = "darkenHidesPointer"
         static let virtualDesktopApps = "virtualDesktopApps"
         static let virtualDesktopDevices = "virtualDesktopDevices"
         static let showPairingWindowToScreenSharing = "showPairingWindowToScreenSharing"
@@ -146,6 +148,23 @@ final class HostSettings {
     }
     @ObservationIgnored var onPairingWindowSharingChange: (@MainActor () -> Void)?
 
+    /// Under Darken this Mac's screen (Settings › Devices; docs/privacy-mode-plan.md, part 2): only while a device is
+    /// away from home (on by default) or whenever one is connected. Kept while darkening is off, so turning it on again
+    /// keeps the choice; while it is on, a change is the host's at once (`config.darkenScreen`, DarkenPolicy.scope).
+    var darkenOnlyAway: Bool {
+        didSet {
+            guard darkenOnlyAway != oldValue else { return }
+            defaults.set(darkenOnlyAway, forKey: Key.darkenOnlyAway)
+            if config.darkenScreen != .off { config.darkenScreen = DarkenPolicy.scope(on: true, onlyAway: darkenOnlyAway) }
+        }
+    }
+
+    /// Darken this Mac's screen, on or off (its switch), keeping the scope under it.
+    var darkenScreenOn: Bool {
+        get { config.darkenScreen != .off }
+        set { config.darkenScreen = DarkenPolicy.scope(on: newValue, onlyAway: darkenOnlyAway) }
+    }
+
     @ObservationIgnored private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard) {
@@ -192,6 +211,12 @@ final class HostSettings {
             // open decisions 6 and 5), as the CLI.
             Key.lockSleepsDisplay: base.lockSleepsDisplay,
             Key.lockOnlyAfterAway: base.lockOnlyAfterAway,
+            // Off, like the CLI: a Mac's screen goes dark while a device uses it only once its user says so here. Under
+            // it (shown while it is on): only while a device is away from home, and a key or click locking the Mac (the
+            // plan's open decisions 2 and 3).
+            Key.darkenScreen: base.darkenScreen != .off,
+            Key.darkenOnlyAway: true,
+            Key.darkenKeysLock: base.darkenKeysLock,
             // On, like the CLI (Noah on #61: a Mac with no screen gets a display of its own); a saved key wins, so a
             // Mac whose user turned it off in Settings › Virtual Display (#380's stops, a #333 monitor) keeps it off.
             Key.headlessDisplay: base.headlessDisplay,
@@ -200,6 +225,10 @@ final class HostSettings {
             // Its size and rate the device's (Noah, 2026-11-18), as the CLI's; a saved choice wins.
             Key.virtualDesktopSize: base.virtualDesktopSize,
             Key.virtualDesktopHz: base.virtualDesktopHz,
+            // Under it too: dark 5 s after the last device leaves (or 30), the pointer hidden on the black (Noah,
+            // 2026-11-24). Seconds, as saved: a value that is neither reads as 5.
+            Key.darkenWait: base.darkenWait.rawValue,
+            Key.darkenHidesPointer: base.darkenHidesPointer,
             // On, like the CLI (Noah, 2026-11-29: "a settings toggle (on by default)"): apps picked from a device's Apps list
             // open on the Virtual Desktop while it shows it; a saved key wins.
             Key.virtualDesktopApps: base.virtualDesktopApps,
@@ -227,11 +256,17 @@ final class HostSettings {
                             lockAfterSession: defaults.bool(forKey: Key.lockAfterSession),
                             lockSleepsDisplay: defaults.bool(forKey: Key.lockSleepsDisplay),
                             lockOnlyAfterAway: defaults.bool(forKey: Key.lockOnlyAfterAway),
+                            darkenScreen: DarkenPolicy.scope(on: defaults.bool(forKey: Key.darkenScreen),
+                                                             onlyAway: defaults.bool(forKey: Key.darkenOnlyAway)),
+                            darkenKeysLock: defaults.bool(forKey: Key.darkenKeysLock),
                             headlessDisplay: defaults.bool(forKey: Key.headlessDisplay),
                             virtualDesktop: defaults.bool(forKey: Key.virtualDesktop),
                             virtualDesktopSize: defaults.string(forKey: Key.virtualDesktopSize) ?? base.virtualDesktopSize,
                             virtualDesktopHz: defaults.integer(forKey: Key.virtualDesktopHz),
+                            darkenWait: HostConfig.DarkenWait(rawValue: defaults.integer(forKey: Key.darkenWait)) ?? base.darkenWait,
+                            darkenHidesPointer: defaults.bool(forKey: Key.darkenHidesPointer),
                             virtualDesktopApps: defaults.bool(forKey: Key.virtualDesktopApps)).validated()
+        darkenOnlyAway = defaults.bool(forKey: Key.darkenOnlyAway)
         remoteAddressName = defaults.string(forKey: Key.remoteAddressName) ?? ""
         updateCheck = defaults.bool(forKey: Key.updateCheck)
         showPairingWindowToScreenSharing = defaults.bool(forKey: Key.showPairingWindowToScreenSharing)
@@ -265,10 +300,18 @@ final class HostSettings {
         if config.lockAfterSession != old.lockAfterSession { defaults.set(config.lockAfterSession, forKey: Key.lockAfterSession) }
         if config.lockSleepsDisplay != old.lockSleepsDisplay { defaults.set(config.lockSleepsDisplay, forKey: Key.lockSleepsDisplay) }
         if config.lockOnlyAfterAway != old.lockOnlyAfterAway { defaults.set(config.lockOnlyAfterAway, forKey: Key.lockOnlyAfterAway) }
+        if config.darkenScreen != old.darkenScreen {
+            defaults.set(config.darkenScreen != .off, forKey: Key.darkenScreen)
+            // A scope set whole (`-SillSetAfter '… darkenScreen=any'`) is the switch under it too.
+            if config.darkenScreen != .off, darkenOnlyAway != (config.darkenScreen == .away) { darkenOnlyAway = config.darkenScreen == .away }
+        }
+        if config.darkenKeysLock != old.darkenKeysLock { defaults.set(config.darkenKeysLock, forKey: Key.darkenKeysLock) }
         if config.headlessDisplay != old.headlessDisplay { defaults.set(config.headlessDisplay, forKey: Key.headlessDisplay) }
         if config.virtualDesktop != old.virtualDesktop { defaults.set(config.virtualDesktop, forKey: Key.virtualDesktop) }
         if config.virtualDesktopSize != old.virtualDesktopSize { defaults.set(config.virtualDesktopSize, forKey: Key.virtualDesktopSize) }
         if config.virtualDesktopHz != old.virtualDesktopHz { defaults.set(config.virtualDesktopHz, forKey: Key.virtualDesktopHz) }
+        if config.darkenWait != old.darkenWait { defaults.set(config.darkenWait.rawValue, forKey: Key.darkenWait) }
+        if config.darkenHidesPointer != old.darkenHidesPointer { defaults.set(config.darkenHidesPointer, forKey: Key.darkenHidesPointer) }
         if config.virtualDesktopApps != old.virtualDesktopApps { defaults.set(config.virtualDesktopApps, forKey: Key.virtualDesktopApps) }
     }
 
