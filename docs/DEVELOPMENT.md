@@ -600,6 +600,25 @@ runs its scenarios; `Tests/checks/virtual-desktop` checks its rules. The real
 trials (it makes a display) are Noah's, in the step file of 2026-11-18
 (`docs/steps/2026-11-18-virtual-desktop-2b.md`).
 
+Open Apps on the Virtual Desktop (2026-11-29; `VirtualDesktopApps`): while a device shows the Virtual Desktop, an app it
+picks from its Apps list opens there, and the device stays on it: nothing is picked. An app that was not running is opened
+as before (without taking focus) and its first standard window, within 30 s, is moved onto it; one open already has its
+main window (else its frontmost) moved over, made to fit the Virtual Desktop's visible area if it is larger, at the same
+share of the room as where it was; one on it already is brought forward. Either way its app is made active and the window
+key, so the device's keys go to it. The windows it brought over go back where they were when the Virtual Desktop goes, and
+come back with the others when it returns. A window in full screen on a real screen, a move Accessibility refuses, or no
+Accessibility at all: picked as before, one line. On by default; Settings › Displays' "Open apps on the Virtual Desktop"
+under its switch (disabled while it is off), a paired device's Settings (its row under the Virtual Desktop's), the CLI's
+`--no-virtual-desktop-apps` (`virtualDesktopApps` in `me.saffer.sill.mac`). A tapped thumbnail, or the Apps list anywhere
+else, picks as before. Sill.log: "Virtual Desktop: opening Notes there for iPad mini; its first window goes onto it when it
+appears.", "Virtual Desktop: Mail's window moved onto it for iPad mini, from (40,60,1600×1000) to (1512,25,1218×775), made
+to fit.", "Virtual Desktop: Mail's window is on it already; brought forward for iPad mini.", "Virtual Desktop: Keynote's
+window stays where it is (Accessibility did not move it there); picked it as before.", "Virtual Desktop: Pages showed no
+window within 30 s; …", "Virtual Desktop: 2 windows opened on it from a device went back where they were.". On test hosts
+only: `SILL_TEST_VD_APPS` (with `SILL_TEST_VIRTUAL_DESKTOP`) says its apps and their windows, and moves nothing;
+`Scripts/desktop-check/apps.py OUT` runs its scenarios; `Tests/checks/vd-apps` checks its rules. The real trial is
+Noah's, in its step file (`docs/steps/2026-11-29-vd-apps.md`).
+
 The gear at the end of the bar opens Settings: the Mac's streaming settings,
 changed from the device, and Disconnect at the bottom. After the Mac's settings
 come the device's own: This iPad (or iPhone), with Larger Picture on an iPhone

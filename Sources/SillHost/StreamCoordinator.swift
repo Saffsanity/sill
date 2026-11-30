@@ -337,6 +337,12 @@ package final class StreamCoordinator {
     /// have the Virtual Desktop and only says it makes it, listed as one more test stop (`testVirtualDesktopID`).
     private let testVirtualDesktop: Bool
     private static let testVirtualDesktopID: UInt32 = 0x5D
+    // Open Apps on the Virtual Desktop (HostConfig.virtualDesktopApps; VirtualDesktopApps): the apps opened to go there whose
+    // first window has not come yet, the windows brought over with where each was, and a test host's said apps.
+    private var desktopLaunches = VirtualDesktopApps.Waits()
+    private var desktopHomes = VirtualDesktopApps.Homes()
+    /// TEST ONLY (SILL_TEST_VD_APPS on a test host whose Virtual Desktop is only said): its apps and windows, only said.
+    private var testApps: VirtualDesktopApps.TestApps?
     /// The Desktop's display size in points as its capture was built (`desktopCapture`).
     private var desktopStreamPoints: CGSize?
     /// A restart of the active source is in flight (a settings change, a resize, a rate change,
@@ -580,6 +586,9 @@ package final class StreamCoordinator {
         desktopLife = VirtualDesktopLife(grace: vdHook.grace ?? VirtualDesktopLife.grace)
         let vdSteps = VirtualDesktopSize.testSteps(environment: env, on: vdHook.on)
         testVirtualDesktopKnobs = vdSteps.knobs
+        let appsHook = VirtualDesktopApps.TestApps.read(environment: env, testHost: DoorPolicy.isTestHost(advertises: !synthetic, bundled: !testHooks),
+                                                        on: vdHook.on)
+        testApps = appsHook.apps
         // TEST ONLY: what a test host's encoder is said to carry (part B), never its hardware's.
         let encoderHook = VirtualDesktopBudget.testEncoder(environment: env, testHost: DoorPolicy.isTestHost(advertises: !synthetic, bundled: !testHooks))
         testEncoder = encoderHook.encoder
@@ -591,7 +600,7 @@ package final class StreamCoordinator {
         desktopStartsToFail = desktopFail.count
         testHookLines = [path.line, software.line, inputLog.line, userActive.line, keyframeIgnore.line, desktopFail.line,
                          noScreen.line, firewallTest.line, displayAsleep.line, displaysHook.line, testHeadless.line,
-                         guardHook.line].compactMap { $0 } + vdHook.lines + [vdSteps.line, encoderHook.line].compactMap { $0 }
+                         guardHook.line].compactMap { $0 } + vdHook.lines + [vdSteps.line, encoderHook.line, appsHook.line].compactMap { $0 }
         status = HostStatus()
         privacy = PrivacyLock(on: config.lockAfterSession, sleeps: config.lockSleepsDisplay, onlyAway: config.lockOnlyAfterAway,
                               real: PrivacyPolicy.locksForReal(synthetic: synthetic, bundled: !testHooks),
@@ -1778,10 +1787,12 @@ package final class StreamCoordinator {
             Stats.shared.bump("win.\(cmd.action.rawValue)")
             await catalog.refreshWindows()      // show the result now, not at the next poll
         case .launchApp:
+            guard let req = Wire.decode(LaunchApp.self, from: message.payload) else { return }
+            // Open Apps on the Virtual Desktop: there, and nothing picked (VirtualDesktopApps.route); else as before.
+            if await launchOnVirtualDesktop(req.bundleID, asker: ObjectIdentifier(connection)) { return }
             // Launch Services' copy of the app, as always; else the one the Apps list found, such as an
             // app on another disk Launch Services never registered (#370).
-            guard let req = Wire.decode(LaunchApp.self, from: message.payload),
-                  let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: req.bundleID)
+            guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: req.bundleID)
                     ?? catalog.installedAppURL(for: req.bundleID) else { return }
             gestureChords.forget()              // the app comes forward, which closes a view a gesture opened
             pendingLaunch = req.bundleID
@@ -2099,6 +2110,7 @@ package final class StreamCoordinator {
         pointer.setGeometry(pointerGeometry(), fps: fps)     // nothing of the pointer read while locked
         if now.locked {
             pendingLaunch = nil              // a launch asked for before the lock picks nothing now
+            _ = desktopLaunches.clear()      // nor moves a window onto the Virtual Desktop
             injector.stopRepeating()         // a held key repeats no more
         }
         // Off console (another user, or the login window, on the screen): Sill's own Desktop display goes at once
@@ -3506,6 +3518,12 @@ package final class StreamCoordinator {
     /// before a fit landed can still give at its old value; a resize is `windowsChanged`'s.
     private func catalogPolled() {
         menusPolled()
+        // Open Apps on the Virtual Desktop: a waited app listed already but whose window Accessibility did not know yet (or
+        // whose first was a splash) is looked at again at each poll, not only when the list changes.
+        if !desktopLaunches.isEmpty, !switching, !shuttingDown {
+            let listed = Set(catalog.infos.map(\.bundleID))
+            Task { @MainActor in _ = await self.desktopLaunchesLooked(listed) }
+        }
         if !switching, !shuttingDown, case .window(let id) = active, catalog.tabSwaps[id] != nil {
             Task { @MainActor in _ = await self.followTabSwap(for: id) }
             return
@@ -4196,6 +4214,7 @@ package final class StreamCoordinator {
             addTestVirtualStop(said, hz: hz)
             print(VirtualDesktopLife.madeLine(came: said, asked: asked, hz: hz, id: nil, ms: 0, device: device, space: space, pixels: pixels))
             virtualDesktopMade(said, hz: hz, backing: backing, device: vp == nil ? nil : matched, name: device, at: now)
+            bringTestWindowsBack()                      // TEST ONLY: SILL_TEST_VD_APPS' said windows, as a Mac's below
             return
         }
         let newDisplay: VirtualDisplay
@@ -4508,8 +4527,10 @@ package final class StreamCoordinator {
         return true
     }
 
-    /// Forgotten as it goes (removed, or by macOS): what it was, its follow, its rate, its status.
+    /// Forgotten as it goes (removed, or by macOS): what it was, its follow, its rate, its status; an app still waited for to
+    /// go on it (Open Apps on the Virtual Desktop) is waited for no more, one line each.
     private func virtualDesktopGone() {
+        for b in desktopLaunches.clear() { print(VirtualDesktopApps.goneBeforeLine(app: appName(b))) }
         virtualDesktopNow = nil
         desktopFollow = nil
         testVirtualDisplay = nil
@@ -4551,8 +4572,11 @@ package final class StreamCoordinator {
     /// window by its app and frame (as the stage finds a stranger on its display), moved to the same share of the main
     /// display's visible area, its size kept, and kept in the book to come back. Synchronous, so Quit and the signals run
     /// it. Without Accessibility none moves: macOS moves them as the display goes. The main display while the Virtual
-    /// Desktop is it (the never-main rule): the first real screen. How many moved, of how many, and where.
+    /// Desktop is it (the never-main rule): the first real screen. A window brought over for an app picked from a device's
+    /// Apps list goes back where it was instead (VirtualDesktopApps.moveAllOut), one line for those. How many of the rest
+    /// moved, of how many, and where.
     private func moveVirtualDesktopWindowsOut(waitsForFullScreen: Bool) -> (moved: Int, of: Int, to: String) {
+        if testApps != nil { return moveTestWindowsOut() }      // TEST ONLY: a test host's said windows
         guard let d = headlessDisplay, d.displayID != 0 else { return (0, 0, "") }
         let bounds = CGDisplayBounds(d.displayID)
         let target = CGMainDisplayID() != d.displayID ? CGMainDisplayID()
@@ -4582,7 +4606,8 @@ package final class StreamCoordinator {
                                                       appName: (info[kCGWindowOwnerName as String] as? String) ?? "?", title: "")))
         }
         var access = WindowSizer.DesktopWindows(ax: WindowSizer.AXWindows(sizer: sizer), fullScreenWait: waitsForFullScreen ? 2 : 0)
-        let n = DesktopWindowLedger.moveAllOut(windows, area: area, mainArea: mainArea, on: &access, into: &desktopBook)
+        let n = VirtualDesktopApps.moveAllOut(windows, homes: &desktopHomes, area: area, mainArea: mainArea, on: &access, into: &desktopBook)
+        if let line = VirtualDesktopApps.homeLine(n.home) { print(line) }
         return (n.moved, n.of, name)
     }
 
@@ -4596,6 +4621,176 @@ package final class StreamCoordinator {
         var access = WindowSizer.DesktopWindows(ax: WindowSizer.AXWindows(sizer: sizer))
         let n = DesktopWindowLedger.bringBack(&desktopBook, area: area, on: &access)
         if let line = DesktopWindowLedger.backLine(n) { print(line) }
+    }
+
+    // MARK: Open Apps on the Virtual Desktop (HostConfig.virtualDesktopApps; VirtualDesktopApps)
+    //
+    // Noah, 2026-11-29: an app picked from a device's Apps list while the stream shows the Virtual Desktop opens there and the
+    // devices stay on it; one open already has its window moved over, and back where it was when the Virtual Desktop goes
+    // (`moveVirtualDesktopWindowsOut`). The rules are VirtualDesktopApps'; here, what the Mac (or a test host) says of an app's
+    // windows, and the moves, through the same Accessibility as the Virtual Desktop's own (WindowSizer.DesktopWindows).
+
+    /// A launch from a device's Apps list (kind 7), on the Virtual Desktop when VirtualDesktopApps.route says so: the app's
+    /// window brought there (or forward, on it already), or the app opened as before and its first window waited for; true
+    /// then, and nothing is picked. False: as before. Without Accessibility, as before too, with one line.
+    private func launchOnVirtualDesktop(_ bundleID: String, asker: ObjectIdentifier) async -> Bool {
+        let route = VirtualDesktopApps.route(appsOn: target.virtualDesktopApps, shown: virtualDesktopShown, exists: virtualDesktopBounds() != nil)
+        // TEST ONLY: a said app picked as before is only said so (no app has its bundle ID: nothing would open anyway).
+        if route == .pick, let a = testApps?.app(bundleID) { print(VirtualDesktopApps.TestApps.asBeforeLine(app: a.name)); return true }
+        guard route == .virtualDesktop else { return false }
+        guard testApps != nil || AXIsProcessTrusted() else {
+            print(VirtualDesktopApps.pickedLine(app: appName(bundleID), why: .noAccessibility))
+            return false
+        }
+        gestureChords.forget()              // the app comes forward, which closes a view a gesture opened
+        pendingLaunch = nil                 // nothing is picked, an earlier launch's window neither
+        desktopLaunches.took(bundleID)      // asked again: waited for afresh below if it still has no window
+        let device = deviceName(id: asker)
+        if await bringToVirtualDesktop(bundleID, device: device) { return true }
+        // Not running, or no standard window on screen: opened as before, without taking focus, its first window waited for.
+        if let t = testApps {
+            // TEST ONLY: nothing opened; its first window said to appear after its seconds, as the catalog would list it.
+            guard let a = t.app(bundleID) else { return true }
+            if a.frame != nil {
+                Task { @MainActor in
+                    try? await Task.sleep(for: .seconds(a.after))
+                    guard self.testApps?.appear(bundleID) == true else { return }
+                    _ = await self.desktopLaunchesLooked([bundleID])
+                }
+            }
+        } else {
+            guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) ?? catalog.installedAppURL(for: bundleID)
+            else { return true }
+            let config = NSWorkspace.OpenConfiguration()
+            config.activates = false
+            NSWorkspace.shared.openApplication(at: url, configuration: config) { _, error in
+                if let error { print("Launch failed: \(error.localizedDescription)") }
+            }
+        }
+        desktopLaunches.ask(bundleID, at: CFAbsoluteTimeGetCurrent(), by: device)
+        print(VirtualDesktopApps.openingLine(app: appName(bundleID), device: device)
+              + (testApps != nil ? " (TEST ONLY: said; nothing opened.)" : ""))
+        let wait = testApps?.wait ?? VirtualDesktopApps.Waits.seconds
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(wait + 0.05))
+            for b in self.desktopLaunches.expire(at: CFAbsoluteTimeGetCurrent(), seconds: wait) {
+                print(VirtualDesktopApps.expiredLine(app: self.appName(b), seconds: wait))
+            }
+        }
+        return true
+    }
+
+    /// A look at the windows while apps wait to go on the Virtual Desktop (`windowsChanged`: the bundle IDs listed now; a test
+    /// host's said window): each with a standard window on screen has it brought over. True when one was picked as before
+    /// instead (the caller's look is then over).
+    private func desktopLaunchesLooked(_ listed: Set<String>) async -> Bool {
+        var picked = false
+        for bundleID in desktopLaunches.bundleIDs where listed.contains(bundleID) {
+            guard let ask = desktopLaunches.asked[bundleID] else { continue }
+            let before = active
+            if await bringToVirtualDesktop(bundleID, device: ask.device), active != before { picked = true }
+        }
+        return picked
+    }
+
+    /// The app's window to the Virtual Desktop now, for `device` (VirtualDesktopApps.choose): on it already, forward there;
+    /// on a real screen, moved over and forward; refused, or in full screen, picked as before. One line each; the app waits
+    /// no more. False, and nothing done, when it has no standard window on screen (not running, a splash, a panel).
+    private func bringToVirtualDesktop(_ bundleID: String, device: String) async -> Bool {
+        guard let vd = virtualDesktopBounds() else { return false }
+        if testApps != nil {   // TEST ONLY: the said windows through the same rules; nothing moved, picked or activated
+            guard let line = testApps?.bring(bundleID, virtualDesktop: vd, screens: catalog.testDisplays?.map(\.frame) ?? [], device: device,
+                                             homes: &desktopHomes) else { return false }
+            desktopLaunches.took(bundleID)
+            print(line)
+            return true
+        }
+        let app = appName(bundleID)
+        guard let pid = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first?.processIdentifier else { return false }
+        let windows = WindowSizer.appWindows(pid: pid)
+        let screens = WindowSizer.displayFrames()
+        let choice = VirtualDesktopApps.choose(windows.map(\.window), virtualDesktop: vd, among: screens)
+        guard choice != .none else { return false }
+        desktopLaunches.took(bundleID)
+        func appWindow(_ id: CGWindowID) -> WindowSizer.AppWindow? { windows.first { $0.window.id == id } }
+        switch choice {
+        case .there(let id):
+            forward(pid: pid, element: appWindow(id)?.element)
+            print(VirtualDesktopApps.thereLine(app: app, device: device))
+        case .move(let id):
+            guard let w = appWindow(id), let element = w.element else { return false }
+            let area = WindowSizer.visibleArea(around: vd).flatMap { $0.intersects(vd) ? $0 : nil } ?? vd
+            let p = WindowSizer.Placement(windowID: id, pid: pid, element: element, originalFrame: w.window.frame, appName: app, title: "")
+            var access = WindowSizer.DesktopWindows(ax: WindowSizer.AXWindows(sizer: sizer), fullScreenWait: 0)
+            switch VirtualDesktopApps.bring(id, p, virtualDesktop: vd, area: area, screens: screens, on: &access, homes: &desktopHomes) {
+            case .moved(let took):
+                forward(pid: pid, element: element)
+                print(VirtualDesktopApps.movedLine(app: app, from: w.window.frame, to: took,
+                                                   fitted: VirtualDesktopApps.fitted(w.window.frame, to: area), device: device))
+            case .refused:
+                print(VirtualDesktopApps.pickedLine(app: app, why: .refused))
+                await handlePick(.window(id))
+            case .gone:
+                break
+            }
+        case .fullScreen(let id):
+            print(VirtualDesktopApps.pickedLine(app: app, why: .fullScreen))
+            await handlePick(.window(id))
+        case .none:
+            break
+        }
+        return true
+    }
+
+    /// A window on the Virtual Desktop comes forward there for the device that asked: its app made active (Accessibility, as a
+    /// pick's in regular mode), the window raised and made key, so the device's keys go to it: on the Desktop they go to the
+    /// Mac's active app, and nothing else would bring it forward.
+    private func forward(pid: pid_t, element: AXUIElement?) {
+        guard activate(pid: pid), let element else { return }
+        if WindowSizer.raise(element) { Stats.shared.bump("win.raised") }
+        WindowSizer.makeKey(element)
+    }
+
+    /// The Virtual Desktop's bounds in global points while it exists in that role: its display's, or a test host's said stop's
+    /// (`testVirtualDesktopFrame`); nil otherwise.
+    private func virtualDesktopBounds() -> CGRect? {
+        guard displays.exists(.desktop), desktopLife.role == .virtualDesktop else { return nil }
+        if testVirtualDesktop { return testVirtualDesktopFrame() }
+        guard let d = headlessDisplay, d.displayID != 0 else { return nil }
+        return CGDisplayBounds(d.displayID)
+    }
+
+    /// An app's name for a line: the running app's, the Apps list's, a test app's, else its bundle ID.
+    private func appName(_ bundleID: String) -> String {
+        if let a = testApps?.app(bundleID) { return a.name }
+        let name = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first?.localizedName
+            ?? catalog.installedApps.first { $0.bundleID == bundleID }?.name ?? bundleID
+        return SafeText.label(name, limit: 64)
+    }
+
+    /// TEST ONLY: the said Virtual Desktop's frame, its test stop's (addTestVirtualStop), and while it goes, after its stop
+    /// left the list, where that stop was (to the right of the others, at its size).
+    private func testVirtualDesktopFrame() -> CGRect? {
+        guard testVirtualDesktop, let stops = catalog.testDisplays else { return nil }
+        if let s = stops.first(where: { $0.id == Self.testVirtualDesktopID }) { return s.frame }
+        guard let size = virtualDesktopNow?.size else { return nil }
+        let right = stops.map(\.frame.maxX).max() ?? 0
+        return CGRect(x: right, y: 0, width: CGFloat(size.widthPt), height: CGFloat(size.heightPt))
+    }
+
+    /// TEST ONLY: SILL_TEST_VD_APPS' said windows off the said Virtual Desktop as it goes, as a Mac's go (TestApps.goOut).
+    private func moveTestWindowsOut() -> (moved: Int, of: Int, to: String) {
+        guard let vd = testVirtualDesktopFrame(), let stops = catalog.testDisplays, let main = stops.first,
+              let n = testApps?.goOut(virtualDesktop: vd, main: main.frame, screens: stops.map(\.frame), homes: &desktopHomes) else { return (0, 0, "") }
+        if let line = n.line { print(line) }
+        return (n.moved, n.of, main.name ?? "the main display")
+    }
+
+    /// TEST ONLY: SILL_TEST_VD_APPS' said windows back on the said Virtual Desktop as it returns, as a Mac's come back.
+    private func bringTestWindowsBack() {
+        guard let vd = testVirtualDesktopFrame(), let stops = catalog.testDisplays,
+              let line = testApps?.comeBack(virtualDesktop: vd, screens: stops.map(\.frame)) else { return }
+        print(line)
     }
 
     /// The Virtual Desktop's switch turned on or off (`adopt`). On: its stop joins the cycle, and the device that turned it
@@ -5233,6 +5428,8 @@ package final class StreamCoordinator {
             await select(.window(w.id), bringForward: true)   // launched from the device to use it: a pick
             return
         }
+        // Open Apps on the Virtual Desktop: an app waited for has a window on screen now (a pick, where it cannot go there).
+        if !desktopLaunches.isEmpty, await desktopLaunchesLooked(Set(infos.map(\.bundleID))) { return }
         if case .window(let id) = active {
             if await followTabSwap(for: id) { return }
             guard let w = infos.first(where: { $0.id == id }) else {

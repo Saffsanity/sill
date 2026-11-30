@@ -155,6 +155,13 @@ if let flag = virtualDesktopFlag {
 // The AppKit loop: the virtual display's, and the Virtual Desktop's.
 let appKitLoop = virtualDisplay || virtualDesktopFlag != nil
 
+// `SillHost --no-virtual-desktop-apps`: an app picked from a device's Apps list while it shows the Virtual Desktop is picked
+// as before (its window streams alone) for this run (HostConfig.virtualDesktopApps, VirtualDesktopApps). On by default, as
+// in Sill.app (Settings › Displays, under the Virtual Desktop's switch): such an app opens on the Virtual Desktop and the
+// devices stay there. A paired device can turn it off and on for the run. Without it the output is as it was.
+let noVirtualDesktopApps = CommandLine.arguments.contains("--no-virtual-desktop-apps")
+if noVirtualDesktopApps { config.virtualDesktopApps = false }
+
 // `SillHost --remote[=PORT]`: the remote door for this run (TLS 1.3, paired devices only), on
 // PORT or any free port, so it never collides with Sill.app's 7455. A new in-memory identity and
 // trust list every run. A pairing window is always open (a fresh one after each use or expiry);
@@ -261,6 +268,9 @@ func startHost() {
                 print("Virtual Desktop on for this run (Resolution: \(VirtualDesktopSize.words(config.virtualDesktopSize)), Refresh Rate: "
                       + "\(VirtualDesktopSize.rateWords(config.virtualDesktopHz))): the Desktop's last stop, made while a device shows it; "
                       + "Ctrl-C moves its windows off it.")
+            }
+            if noVirtualDesktopApps {
+                print("Open apps on the Virtual Desktop off for this run: an app picked from a device's Apps list is picked as before, its window streaming alone.")
             }
             print("\(c.windowCount) windows on screen. Advertising _sill._tcp on the local network.")
             if c.active == .none { print("Nothing is streaming yet: pick a window from the iOS app. Ctrl-C to stop.") }

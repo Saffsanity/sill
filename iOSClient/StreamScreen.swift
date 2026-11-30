@@ -2898,7 +2898,7 @@ struct AppDrawer: View {
                             header("All apps").padding(.top, 2)
                             ForEach(closedApps) { app in
                                 DrawerRow(height: 46, highlighted: false, title: app.name, trailing: nil,
-                                          action: { client.launch(bundleID: app.bundleID) }) {
+                                          action: { launch(app.bundleID) }) {
                                     AppIcon(image: client.icons[app.bundleID], name: app.name,
                                             size: 32, radius: 9, fontSize: 12)
                                 }
@@ -3034,8 +3034,25 @@ struct AppDrawer: View {
         return query.isEmpty || name.range(of: query, options: .caseInsensitive) != nil
     }
 
-    /// First window of the app, or the next one if this app is already showing.
+    /// While the Mac opens apps on its Virtual Desktop (HostSettingsState.opensAppsOnVirtualDesktop) and this device streams
+    /// the Desktop, which shows it: an app picked here goes there, the Mac picks nothing, and the device stays where it is.
+    private var opensThere: Bool { client.active == .desktop && client.settings.host?.opensAppsOnVirtualDesktop == true }
+
+    /// An app of All apps opened on the Mac: its first window is picked for this device, as before, so the list stays until
+    /// the picture changes; on the Virtual Desktop nothing is picked, and the list closes at once.
+    private func launch(_ bundleID: String) {
+        let there = opensThere
+        client.launch(bundleID: bundleID)
+        if there { withAnimation(.easeOut(duration: 0.18)) { drawerOpen = false } }
+    }
+
+    /// First window of the app, or the next one if this app is already showing. On the Virtual Desktop, the app is sent as
+    /// a launch instead (`opensThere`): the Mac brings its window over, or forward where it is on it already.
     private func show(_ app: OpenApp) {
+        if opensThere {
+            launch(app.bundleID)
+            return
+        }
         guard !app.windows.isEmpty else { return }
         var target = app.windows[0]
         if case .window(let id) = client.active,

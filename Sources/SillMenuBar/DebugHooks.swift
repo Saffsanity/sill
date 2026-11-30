@@ -23,6 +23,7 @@ import StreamProtocol
 ///                                              binary only ever says what it would darken),
 ///                                              headlessDisplay, virtualDesktop,
 ///                                              virtualDesktopSize=device|main|WxH@S, virtualDesktopHz=0|30|60|120,
+///                                              virtualDesktopApps,
 ///                                              remoteAddressName=host[:port],
 ///                                              updateCheck, showPairingWindowToScreenSharing=0|1,
 ///                                              requirePairing=0|1). Saved like any change
@@ -390,6 +391,7 @@ enum DebugHooks {
         case "darkenHidesPointer": config.darkenHidesPointer = flag
         case "darkenWait":
             if let wait = Int(value).flatMap(HostConfig.DarkenWait.init(rawValue:)) { config.darkenWait = wait } else { print("SillSetAfter: darkenWait=5 or 30") }
+        case "virtualDesktopApps": config.virtualDesktopApps = flag
         case "remoteAddressName": addressName = value
         case "requirePairing": requirePairing = flag
         case "updateCheck": updateCheck = flag
@@ -453,9 +455,9 @@ enum DebugHooks {
         // Displays' Virtual Desktop section in each of its states (phase 2b; pane-virtualDesktop-<state>).
         for sample in virtualDesktopSamples() {
             let section = Form {
-                VirtualDesktopSection(on: .constant(sample.on), size: .constant(sample.size), hz: .constant(sample.hz),
-                                      snapshot: sample.status, accessibility: sample.accessibility, tryAgain: nil,
-                                      known: sample.known, draft: sample.draft)
+                VirtualDesktopSection(on: .constant(sample.on), apps: .constant(sample.apps), size: .constant(sample.size),
+                                      hz: .constant(sample.hz), snapshot: sample.status, accessibility: sample.accessibility,
+                                      tryAgain: nil, known: sample.known, draft: sample.draft)
             }
                 .formStyle(.grouped)
                 .frame(width: 520)
@@ -773,8 +775,11 @@ enum DebugHooks {
     /// Custom… (part B, 2026-11-25): its fields empty with no device known; a size within the budget for the devices this
     /// Mac knows (an iPad Pro 13-inch as it is, an iPhone 15 Pro scaled); one over the ceiling (its sentence); one in use
     /// that this Mac's encoder takes only scaled (its note); and one an iPad mini gets scaled.
-    static func virtualDesktopSamples() -> [(name: String, on: Bool, size: String, hz: Int, status: HostStatusSnapshot, accessibility: Bool,
-                                            known: [VirtualDesktopBudget.Device], draft: (width: String, height: String, retina: Bool, hz: String)?)] {
+    /// Open apps on the Virtual Desktop (2026-11-29) under the switch: on in each (its default), disabled while it is off;
+    /// and off while the Virtual Desktop shows on an iPad mini (`apps-off`).
+    static func virtualDesktopSamples() -> [(name: String, on: Bool, apps: Bool, size: String, hz: Int, status: HostStatusSnapshot,
+                                            accessibility: Bool, known: [VirtualDesktopBudget.Device],
+                                            draft: (width: String, height: String, retina: Bool, hz: String)?)] {
         var available = HostStatusSnapshot()
         available.virtualDesktop = HostStatusSnapshot.VirtualDesktop(available: true, note: nil, shown: false)
         var showing = available
@@ -799,19 +804,20 @@ enum DebugHooks {
         encoderHeld.virtualDesktop.encoder = VirtualDesktopBudget.Encoder(widest: 4096, fps: 38)
         encoderHeld.virtualDesktop.encoderFor = "7680x4320@1:60"
         return [
-            ("off", false, "device", 0, available, true, [], nil),
-            ("on", true, "device", 0, available, true, [], nil),
-            ("on-5k", true, "2560x1440@2", 60, available, true, [], nil),
-            ("showing", true, "device", 0, showing, true, [], nil),
-            ("kept", true, "device", 0, kept, true, [], nil),
-            ("noaccessibility", true, "device", 0, available, false, [], nil),
-            ("norecording", true, "device", 0, noRecording, true, [], nil),
-            ("guard", true, "device", 0, held, true, [], nil),
-            ("custom-empty", true, "device", 0, available, true, [], ("", "", true, "")),
-            ("custom-within", true, "device", 0, available, true, [pro13, iPhone], ("5504", "4128", true, "120")),
-            ("custom-over", true, "device", 0, available, true, [pro13, iPhone], ("6016", "5000", false, "120")),
-            ("custom-encoder", true, "7680x4320@1", 60, encoderHeld, true, [pro13], nil),
-            ("custom-scaled", true, "device", 0, available, true, [pro13, mini, iPhone], ("7680", "2160", false, "120")),
+            ("off", false, true, "device", 0, available, true, [], nil),
+            ("on", true, true, "device", 0, available, true, [], nil),
+            ("on-5k", true, true, "2560x1440@2", 60, available, true, [], nil),
+            ("showing", true, true, "device", 0, showing, true, [], nil),
+            ("apps-off", true, false, "device", 0, showing, true, [], nil),
+            ("kept", true, true, "device", 0, kept, true, [], nil),
+            ("noaccessibility", true, true, "device", 0, available, false, [], nil),
+            ("norecording", true, true, "device", 0, noRecording, true, [], nil),
+            ("guard", true, true, "device", 0, held, true, [], nil),
+            ("custom-empty", true, true, "device", 0, available, true, [], ("", "", true, "")),
+            ("custom-within", true, true, "device", 0, available, true, [pro13, iPhone], ("5504", "4128", true, "120")),
+            ("custom-over", true, true, "device", 0, available, true, [pro13, iPhone], ("6016", "5000", false, "120")),
+            ("custom-encoder", true, true, "7680x4320@1", 60, encoderHeld, true, [pro13], nil),
+            ("custom-scaled", true, true, "device", 0, available, true, [pro13, mini, iPhone], ("7680", "2160", false, "120")),
         ]
     }
 

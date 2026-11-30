@@ -62,6 +62,7 @@ final class HostSettings {
         static let virtualDesktop = "virtualDesktop"
         static let virtualDesktopSize = "virtualDesktopSize", virtualDesktopHz = "virtualDesktopHz"
         static let darkenWait = "darkenWait", darkenHidesPointer = "darkenHidesPointer"
+        static let virtualDesktopApps = "virtualDesktopApps"
         static let virtualDesktopDevices = "virtualDesktopDevices"
         static let showPairingWindowToScreenSharing = "showPairingWindowToScreenSharing"
     }
@@ -228,6 +229,9 @@ final class HostSettings {
             // 2026-11-24). Seconds, as saved: a value that is neither reads as 5.
             Key.darkenWait: base.darkenWait.rawValue,
             Key.darkenHidesPointer: base.darkenHidesPointer,
+            // On, like the CLI (Noah, 2026-11-29: "a settings toggle (on by default)"): apps picked from a device's Apps list
+            // open on the Virtual Desktop while it shows it; a saved key wins.
+            Key.virtualDesktopApps: base.virtualDesktopApps,
             // Off: whoever can see this Mac's screen remotely could read a code (PairingWindowSharing).
             Key.showPairingWindowToScreenSharing: false,
         ])
@@ -260,7 +264,8 @@ final class HostSettings {
                             virtualDesktopSize: defaults.string(forKey: Key.virtualDesktopSize) ?? base.virtualDesktopSize,
                             virtualDesktopHz: defaults.integer(forKey: Key.virtualDesktopHz),
                             darkenWait: HostConfig.DarkenWait(rawValue: defaults.integer(forKey: Key.darkenWait)) ?? base.darkenWait,
-                            darkenHidesPointer: defaults.bool(forKey: Key.darkenHidesPointer)).validated()
+                            darkenHidesPointer: defaults.bool(forKey: Key.darkenHidesPointer),
+                            virtualDesktopApps: defaults.bool(forKey: Key.virtualDesktopApps)).validated()
         darkenOnlyAway = defaults.bool(forKey: Key.darkenOnlyAway)
         remoteAddressName = defaults.string(forKey: Key.remoteAddressName) ?? ""
         updateCheck = defaults.bool(forKey: Key.updateCheck)
@@ -307,6 +312,7 @@ final class HostSettings {
         if config.virtualDesktopHz != old.virtualDesktopHz { defaults.set(config.virtualDesktopHz, forKey: Key.virtualDesktopHz) }
         if config.darkenWait != old.darkenWait { defaults.set(config.darkenWait.rawValue, forKey: Key.darkenWait) }
         if config.darkenHidesPointer != old.darkenHidesPointer { defaults.set(config.darkenHidesPointer, forKey: Key.darkenHidesPointer) }
+        if config.virtualDesktopApps != old.virtualDesktopApps { defaults.set(config.virtualDesktopApps, forKey: Key.virtualDesktopApps) }
     }
 
     // MARK: Remote devices seen (display only)

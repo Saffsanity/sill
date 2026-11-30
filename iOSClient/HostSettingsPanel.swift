@@ -563,6 +563,20 @@ struct HostSettingsPanel: View {
                         .disabled(!paired || unavailable)
                         .accessibilityHint(!paired ? VirtualDesktopWords.unpaired(mac: mac) : unavailable ? (vstate?.note ?? "") : "")
                         .rowFrame()
+                        // Open Apps on the Virtual Desktop (2026-11-29), right under it and set the same way (the ledger's
+                        // rules 9 and 11): it means nothing while the Virtual Desktop is off, so it is disabled then, its
+                        // footnote saying so. No row for a Mac without it.
+                        if let apps = shown.virtualDesktopApps {
+                            RowDivider()
+                            Toggle(isOn: binding(apps) { HostSettingsChange(virtualDesktopApps: $0) }) {
+                                RowTitle(title: VirtualDesktopWords.appsRow, since: client.settings.pendingSince(.virtualDesktopApps))
+                            }
+                            .disabled(!paired || !vdesk)
+                            .accessibilityHint(!paired ? VirtualDesktopWords.unpaired(mac: mac)
+                                               : !vdesk ? VirtualDesktopWords.appsPanelFootnote(virtualDesktopOn: false) : "")
+                            .padding(.vertical, 6)          // two lines on the Duo's cover, a Slide Over and larger text
+                            .rowFrame()
+                        }
                     }
                     .id(Self.virtualDesktopID)
                     if !paired {
@@ -573,6 +587,9 @@ struct HostSettingsPanel: View {
                     Footnote(text: VirtualDesktopWords.panelFootnote(on: vdesk, mac: mac,
                                                                      size: vstate?.size.flatMap(VirtualDesktopState.parse).map { ($0.widthPt, $0.heightPt) },
                                                                      hz: vstate?.hz))
+                    if shown.virtualDesktopApps != nil {
+                        Footnote(text: VirtualDesktopWords.appsPanelFootnote(virtualDesktopOn: vdesk), top: 0)
+                    }
                 }
                 Footnote(text: "Applies to every device streaming from \(mac). The stream restarts for a moment.")
                 // Send Audio (docs/audio-plan.md §7.7): after the closing footer, whose "the stream restarts"

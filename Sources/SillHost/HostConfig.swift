@@ -150,6 +150,16 @@ package struct HostConfig: Equatable, Sendable {
     /// Its refresh rate: 0 (the device's, the default), or 24 to 120 Hz (VirtualDesktopSize.rateAllowed: the picker's
     /// 30, 60 and 120, or one typed), held to the Frame Rate limit; anything else is the device's (`validated`).
     package var virtualDesktopHz: Int
+    /// Open Apps on the Virtual Desktop (Noah, 2026-11-29: "I'd also like to have a settings toggle (on by default) when the app
+    /// launcher is used when virtual desktop is selected, it launches it on the virtual desktop instead of in its own
+    /// window"; VirtualDesktopApps): while the stream shows the Virtual Desktop, an app picked from a device's Apps list
+    /// opens there and nothing is picked, the devices staying on it; an app open already moves its window over, and back
+    /// where it was when the Virtual Desktop goes. A tapped thumbnail picks as before, and so does the Apps list anywhere
+    /// else. On in both `standard` and `app` (his "on by default"); the CLI's `--no-virtual-desktop-apps` turns it off.
+    /// Set from the Mac (Sill.app's key `virtualDesktopApps`, under the Virtual Desktop's switch in Settings › Displays) and
+    /// from a paired device's Settings panel, home or away, as the Virtual Desktop's own switch (`DeviceSettings.accepted`).
+    /// Read at each launch, never by a restart of the pipeline (absent from `restartNeeded`).
+    package var virtualDesktopApps: Bool
 
     /// When this Mac's screen is dark (DarkenPolicy rule 2): never, while a device away from home is connected (the
     /// remote door from a VPN, the internet or a relay on this Mac), or while any device is.
@@ -171,7 +181,7 @@ package struct HostConfig: Equatable, Sendable {
                  lockAfterSession: Bool, lockSleepsDisplay: Bool, lockOnlyAfterAway: Bool,
                  darkenScreen: Darken, darkenKeysLock: Bool, headlessDisplay: Bool,
                  virtualDesktop: Bool, virtualDesktopSize: String, virtualDesktopHz: Int,
-                 darkenWait: DarkenWait, darkenHidesPointer: Bool) {
+                 darkenWait: DarkenWait, darkenHidesPointer: Bool, virtualDesktopApps: Bool) {
         self.maxFPS = maxFPS
         self.captureScale = captureScale
         self.bitrate = bitrate
@@ -198,6 +208,7 @@ package struct HostConfig: Equatable, Sendable {
         self.virtualDesktopHz = virtualDesktopHz
         self.darkenWait = darkenWait
         self.darkenHidesPointer = darkenHidesPointer
+        self.virtualDesktopApps = virtualDesktopApps
     }
 
     /// The spike's knobs, formerly the `let`s at the top of the CLI's main.swift: the CLI's values, and
@@ -215,7 +226,7 @@ package struct HostConfig: Equatable, Sendable {
     /// Darken this Mac's screen off in both, its keys locking once it is on: a screen goes dark only by its user's choice;
     /// once on, dark 5 s after the last device leaves and the pointer hidden on the black (Noah, 2026-11-24).
     /// A Mac with no screen's display on in both (Noah on #61); without the AppKit loop none is made. The
-    /// Virtual Desktop off in both (Noah, 2026-11-11).
+    /// Virtual Desktop off in both (Noah, 2026-11-11), and apps opened on it, once it is on, in both (Noah, 2026-11-29).
     package static let standard = HostConfig(maxFPS: 120, captureScale: 2, bitrate: 15_000_000,
                                              awayBitrate: 4_000_000, awayCaptureScale: 1,
                                              prioritizeSpeed: false, virtualDisplay: false, directWireless: false,
@@ -226,7 +237,7 @@ package struct HostConfig: Equatable, Sendable {
                                              darkenScreen: .off, darkenKeysLock: true,
                                              headlessDisplay: true, virtualDesktop: false,
                                              virtualDesktopSize: VirtualDesktopSize.deviceChoice, virtualDesktopHz: 0,
-                                             darkenWait: .short, darkenHidesPointer: true)
+                                             darkenWait: .short, darkenHidesPointer: true, virtualDesktopApps: true)
 
     /// Sill.app's defaults: `standard` with the virtual display on (Noah, 2026-10-27: "have Virtual
     /// Desktop on by default. Of course, if a user changes a setting remember their choice for future
@@ -293,7 +304,7 @@ package struct HostConfig: Equatable, Sendable {
     /// only after a device away from home off → on, darken the screen off → away, a key on the dark Mac locks →
     /// passes, dark after the last device leaves 5 → 30 s, the pointer on the dark screen hidden → shown, headless
     /// display on → off, virtual desktop off → on, virtual desktop size Match the device → 1920 × 1080 (Retina),
-    /// virtual desktop rate Match the device → 60 Hz".
+    /// virtual desktop rate Match the device → 60 Hz, apps on the virtual desktop on → off".
     package func changes(to new: HostConfig) -> String {
         func onOff(_ b: Bool) -> String { b ? "on" : "off" }
         func scaleName(_ s: CGFloat) -> String { s >= 1.5 ? "Retina" : "points" }
@@ -339,6 +350,9 @@ package struct HostConfig: Equatable, Sendable {
         }
         if virtualDesktopHz != new.virtualDesktopHz {
             parts.append("virtual desktop rate \(VirtualDesktopSize.rateWords(virtualDesktopHz)) → \(VirtualDesktopSize.rateWords(new.virtualDesktopHz))")
+        }
+        if virtualDesktopApps != new.virtualDesktopApps {
+            parts.append("apps on the virtual desktop \(onOff(virtualDesktopApps)) → \(onOff(new.virtualDesktopApps))")
         }
         return parts.isEmpty ? "no change" : parts.joined(separator: ", ")
     }
