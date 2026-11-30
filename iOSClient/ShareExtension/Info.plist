@@ -4,6 +4,10 @@
 <dict>
 	<key>CFBundleDisplayName</key>
 	<string>$(SILL_DISPLAY_NAME)</string>
+	<key>SILLHandoffKeychainGroup</key>
+	<string>$(AppIdentifierPrefix)$(SILL_APP_BUNDLE_ID).handoff</string>
+	<key>SILLHostBundleIdentifier</key>
+	<string>$(SILL_APP_BUNDLE_ID)</string>
 	<key>NSExtension</key>
 	<dict>
 		<key>NSExtensionAttributes</key>

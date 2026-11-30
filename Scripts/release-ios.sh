@@ -444,10 +444,17 @@ declared_categories() {
 # Which required-reason APIs the app's binary uses, against what its manifests declare: one line,
 # and a warning naming each API that no manifest declares.
 check_required_reasons() {
-    local app="$1" bin symbols selectors declared categories kind name shown used="" missing="" alternative covered
+    local app="$1" bin appex appex_bin symbols selectors declared categories kind name shown used="" missing="" alternative covered
     bin="$app/$(plist_value CFBundleExecutable "$app/Info.plist" || echo Sill)"
     symbols="$(nm -u "$bin" 2>/dev/null | sed 's/^_//' || true)"
     selectors="$(otool -v -s __TEXT __objc_methname "$bin" 2>/dev/null | tr -s ' \t' '\n\n' || true)"
+    for appex in "$app"/PlugIns/*.appex; do
+        [ -d "$appex" ] || continue
+        appex_bin="$appex/$(plist_value CFBundleExecutable "$appex/Info.plist" || basename "$appex" .appex)"
+        [ -f "$appex_bin" ] || continue
+        symbols="$symbols"$'\n'"$(nm -u "$appex_bin" 2>/dev/null | sed 's/^_//' || true)"
+        selectors="$selectors"$'\n'"$(otool -v -s __TEXT __objc_methname "$appex_bin" 2>/dev/null | tr -s ' \t' '\n\n' || true)"
+    done
     declared="$(declared_categories "$app")"
     while read -r categories kind name; do
         # Here-strings, not pipes: under pipefail, grep -q leaving early could fail the pipe.
