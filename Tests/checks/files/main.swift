@@ -771,5 +771,27 @@ check(shot(.sending).isOver == false && shot(.stopped(reason: "lost", message: n
 check(!OutgoingFiles.holdsMoves(nil) && OutgoingFiles.holdsMoves(shot(.preparing)) && OutgoingFiles.holdsMoves(shot(.finishing))
       && !OutgoingFiles.holdsMoves(shot(.done(.done(transfer: 1, kept: [], place: "x")))), "the session's moves wait while a transfer runs, and only then")
 
+// Copy Path formatting & wire folder:
+eq(FilePolicy.shellFormatPaths(["/Users/me/Downloads/Sill/合同.pdf"]),
+   "/Users/me/Downloads/Sill/合同.pdf", "clean UTF-8 POSIX path stays unquoted")
+eq(FilePolicy.shellFormatPaths(["/Users/me/Downloads/Sill/WeChat Image (1).png"]),
+   "'/Users/me/Downloads/Sill/WeChat Image (1).png'", "spaces and parentheses get POSIX single-quoted")
+eq(FilePolicy.shellFormatPaths(["/Users/me/Downloads/Sill/Bob's file.pdf", "/tmp/a.txt"]),
+   "'/Users/me/Downloads/Sill/Bob'\\''s file.pdf' /tmp/a.txt", "embedded single quote escaped and multiple paths space-joined")
+eq(FilePolicy.shellFormatPaths(["/Users/me/Line\nDir/a.txt"]),
+   "'/Users/me/Line\nDir/a.txt'", "newline in folder path is preserved inside POSIX single quotes")
+eq(FilePolicy.shellFormatPaths(["relative/path"]), nil, "non-absolute path rejected")
+eq(DC.copyablePaths(shot(.done(.done(transfer: 1, kept: ["a.pdf"], place: "Inbox", folder: "/Users/me/Inbox")))),
+   "/Users/me/Inbox/a.pdf", "copyablePaths joins custom folder and kept name")
+eq(DC.copyablePaths(shot(.done(.done(transfer: 1, kept: ["../a.pdf"], place: "Inbox", folder: "/Users/me/Inbox")))),
+   nil, "kept name with slash rejected")
+eq(DC.copyablePaths(shot(.done(.done(transfer: 1, kept: ["a.pdf"], place: "Downloads › Sill")))),
+   nil, "legacy done without folder does not fabricate one")
+eq(DC.copyablePaths(shot(.done(.done(transfer: 1, kept: ["a.pdf"], place: "Inbox", folder: "/Users/me/Inbox", droppedInto: "Finder")))),
+   nil, "transfer already dropped into an app keeps its Dropped into result instead of Copy Path")
+let maxKept = (0..<FilePolicy.maxFiles).map { i in String(repeating: "x", count: 190) + "-\(i).pdf" }
+check(FileTransfer.done(transfer: 1, kept: maxKept, place: "Inbox", folder: String(repeating: "/long_folder_segment", count: 40)).payload != nil,
+      "500 max-length kept names plus deep folder path still fit well within FileTransfer.maxPayload")
+
 print("files: \(checks - failures)/\(checks) checks passed")
 exit(failures == 0 ? 0 : 1)
