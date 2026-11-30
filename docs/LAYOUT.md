@@ -1015,7 +1015,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Settings panel's This ‹device› group has Send Files and Send Photos before
   the clipboard's rows; both Info.plists declare one document type
   (`public.item`, Alternate) and open documents in place, for the share
-  sheet. The
+  sheet, and `SillShareExtension` (`ShareExtension/ShareViewController.swift`,
+  `SharedInbox.swift`, pbxproj A18E/F18E and target E190) adds Sill to
+  Photos.app and screenshot share sheets via a dedicated `.handoff` Keychain
+  group and mutual-HMAC `127.0.0.1` loopback streaming without an App Group. The
   first-run tour: `TourPolicy` (its steps and targets per layout, the halves,
   a phone's rows and sideways; when it shows by itself, what it remembers and
   the tour's version (`version`, 2 since 0.6; `upgraded`, an older memory
