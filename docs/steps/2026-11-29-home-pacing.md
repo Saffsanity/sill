@@ -178,10 +178,27 @@ phone's hotspot, shows which side a real link is on; the spacing is one number (
   (only CaptureProbe's old warning); H2, main's CLI (built from `git archive` of 2b2efe0a in the same hold) against this
   one, both synthetic hosts on 127.0.0.1: idle 10 lines each and with one Desktop client 35 lines each, identical with
   digits masked, the [1s] lines naming the same statistics; `Tests/checks/run-all.sh` all passed (841 s).
-- **Hold 4** (this branch's head on every case at home, and the good links twice on main and on the head): not run. It
-  waited for the disk from 15:11 to 17:29 (19.5–20.2 GB free, the floor 25; other agents' holds) and was stopped; it is
-  ready as `sill-handoff/next/home-pacing/run1/hold4.zsh`. The "this branch" figures here are the pieces' commits from
-  hold 2 (the head's pacing code is piece 6's).
+- **Hold 4** (20:34–21:05; the head 40f52d73 on all 33 cases at home, one run each, and the good links a second time
+  on main and on the head; the Mac's load 7 to 18 from another branch's mutants): every case a link cannot carry stayed
+  bounded (the largest queue 3.0 MB, where main passed 400 MB in 17 cases), with more frames a second than #443 as it
+  is, or the same, in all but five (6 Mbit/s: 20.2 fps and 1.2 s behind against 16.7 and 2.3; five connections 20.2
+  against 15.9; #442's 30 Mbit/s case 60.5 against 39.4), no sound packet skipped where #443 skipped 27 to 35, and
+  the good links, a cable and loopback at 60 and 120 fps as main's on both runs (60.0 and 60.1, 120.0 and 120.1, 60.0
+  twice, 119.9 and 119.8). The five: a slow device beside one that keeps up (14.2 against 16.9 fps, and 1.4 against
+  2.8 at Retina sizes: the 4 s spacing's price), a still window on 6 Mbit/s (11.8 against 12.7), `h442k25at40mid`
+  (57.4 against 60.8) and the freeze below. The "this branch" figures in the pull request are this hold's.
+- **Found by hold 4: about 2 s without a frame after a short pause at 120 fps.** `gpause300x120` (150 Mbit/s of video
+  on 300 Mbit/s, pauses of 0.1, 0.2, 0.3 and 0.15 s): after each of the last three the device got 19 frames, then
+  none for a whole second, then about 98, so 100.7 fps over the run where #443 as it is showed 117.8 (dips of a few
+  frames) and main passed 400 MB. The host's lines say why: the keyframe asked for right after the pause did not
+  reach the device (`hx.ask 1`, `net.dropped 2`, then `net.waitKey 120` for a second), and the next request waited
+  out the 2 s spacing (`HomePacing.repeatSpacing`), where #443 asks again after 0.25 s. The same pauses at 60 fps
+  (`gpause300`, `gpause50`) and on 600 Mbit/s (`gpause600x120`) cost what they cost on #443. Whole seconds without
+  a frame, head against #443, in the other cases that differ: beside a device that keeps up 12 against 1 (31 against
+  20 at Retina sizes), a still window on 6 Mbit/s 13 against 9 (11 against 9 with sound), sound on 20 Mbit/s with
+  pauses 4 against 1 (at 49.1 fps against 21.4), `h442k25at40mid` 1 against 0. So the model's small-buffer rows
+  (above) are not the only place the 2 s spacing shows: a repeat that fails costs 2 s. Not changed here; a first
+  repeat sooner than 2 s for a device that had been keeping up is the change to try.
 - **CI** on the pull request (#450): Build and check passed at eb19807c (the merge of main).
 
 ## Not verified, and why
