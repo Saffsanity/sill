@@ -64,10 +64,24 @@ final class HEVCDisplayView: UIView {
     /// Main-thread copy of the frame size the layer draws. `apply` runs on the network queue and
     /// hops here with it; `clear` zeroes it. Zero hides the sprite: there is no frame to point into.
     private var pointerVideoSize: CGSize = .zero
-    /// The picture's zoom (StreamZoom; ZoomedStreamView scales this whole view by it): the sprite is
+    /// The picture's zoom (StreamZoom; ZoomedStreamView scales the inline container by it): the sprite is
     /// drawn at the zoomed place by that, and at its own size by the inverse scale about its hotspot,
     /// as iPadOS's pointer and the Mac's own stay their size over a zoomed picture.
     private var zoom = StreamZoom()
+    /// True while hosted inside `StreamPiPVideoCallController`: scales the pointer down proportionally
+    /// when a small PiP pane (e.g. keyboard-shrunk top-bottom split) is narrower than a phone screen.
+    var hostsInPictureInPicture = false {
+        didSet {
+            if oldValue != hostsInPictureInPicture { placeCursor() }
+        }
+    }
+    /// Visible width of `StreamPiPVideoCallController.cropClipView` while hosted in PiP, so zoomed crops
+    /// scale the pointer to the visible PiP window width rather than the unclipped video width.
+    var pipVisibleWidth: CGFloat? {
+        didSet {
+            if oldValue != pipVisibleWidth { placeCursor() }
+        }
+    }
     /// Stacking inside this view's layer, which is the video layer: sibling sublayers draw in
     /// zPosition order, so the sprite sits above the picture whatever the display layer adds
     /// underneath, and the DEBUG readout sits above the sprite.
@@ -252,8 +266,14 @@ final class HEVCDisplayView: UIView {
         let x = min(max(p.x, 0), 1), y = min(max(p.y, 0), 1)
         cursorLayer.position = CGPoint(x: rect.minX + x * rect.width, y: rect.minY + y * rect.height)
         // About the anchor, which is the hotspot: the tip stays on the point.
-        let unscale = 1 / max(StreamZoom.minScale, zoom.scale)
-        cursorLayer.setAffineTransform(zoom.isZoomed ? CGAffineTransform(scaleX: unscale, y: unscale) : .identity)
+        if hostsInPictureInPicture {
+            let visibleWidth = pipVisibleWidth ?? rect.width
+            let pipScale = min(1.0, max(0.35, visibleWidth / 390.0))
+            cursorLayer.setAffineTransform(pipScale < 0.999 ? CGAffineTransform(scaleX: pipScale, y: pipScale) : .identity)
+        } else {
+            let unscale = 1 / max(StreamZoom.minScale, zoom.scale)
+            cursorLayer.setAffineTransform(zoom.isZoomed ? CGAffineTransform(scaleX: unscale, y: unscale) : .identity)
+        }
         cursorLayer.isHidden = false
     }
 
@@ -515,22 +535,112 @@ final class HEVCDisplayView: UIView {
     #endif
 }
 
+/// Unscaled inline anchor in Sill's own window scene (`ZoomedStreamView`): gives AVKit's
+/// `activeVideoCallSourceView` the exact visible stream pane frame for enter/exit animations and
+/// preserves Sill's real `UIWindowScene` while `HEVCDisplayView` is inside the PiP container.
+final class PiPSourceAnchorView: UIView {
+    var onAnchorReady: (() -> Void)?
+    private var lastReportedSize: CGSize = .zero
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = .clear
+        isOpaque = false
+        isUserInteractionEnabled = false
+        isAccessibilityElement = false
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        notifyIfReady()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        if bounds.size != lastReportedSize {
+            lastReportedSize = bounds.size
+            notifyIfReady()
+        }
+    }
+
+    private func notifyIfReady() {
+        guard window != nil, bounds.width > 0, bounds.height > 0 else { return }
+        onAnchorReady?()
+    }
+}
+
+private struct PiPSourceAnchor: UIViewRepresentable {
+    let client: StreamClient
+
+    func makeUIView(context: Context) -> PiPSourceAnchorView {
+        let view = client.pipSourceView
+        view.removeFromSuperview()
+        return view
+    }
+
+    func updateUIView(_ uiView: PiPSourceAnchorView, context: Context) {}
+}
+
+/// Inline host container in `StreamView`: keeps `client.displayView` sized to the stream pane while
+/// inline, and never steals `displayView` out of `AVPictureInPictureVideoCallViewController` when
+/// iOS runs background snapshot layouts during Picture in Picture.
+final class StreamInlineContainerView: UIView {
+    weak var displayView: HEVCDisplayView?
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = .black
+        isUserInteractionEnabled = false
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard let displayView, displayView.superview === self else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        displayView.frame = bounds
+        CATransaction.commit()
+    }
+
+    func installIfInline(_ view: HEVCDisplayView, zoom: StreamZoom, pipHosting: Bool) {
+        displayView = view
+        guard !pipHosting else { return }
+        if view.superview !== self {
+            view.removeFromSuperview()
+            addSubview(view)
+        }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        view.transform = .identity
+        view.frame = bounds
+        CATransaction.commit()
+        view.setZoom(zoom)
+    }
+}
+
 struct StreamView: UIViewRepresentable {
     let client: StreamClient
     /// The picture's zoom, which the sprite counters (`HEVCDisplayView.setZoom`).
     var zoom = StreamZoom()
 
-    /// Hosts the client's single display view. SwiftUI may build the new layout's host before it
-    /// dismantles the old one, so detach the view from wherever it was first.
-    func makeUIView(context: Context) -> HEVCDisplayView {
+    /// Hosts the client's inline container view. SwiftUI may build the new layout's host before it
+    /// dismantles the old one, so detach the container from wherever it was first; `displayView`
+    /// itself is only placed inside when Picture in Picture is not actively hosting it.
+    func makeUIView(context: Context) -> StreamInlineContainerView {
+        let container = client.inlineContainerView
+        container.removeFromSuperview()
         let view = client.displayView
-        view.removeFromSuperview()
         #if DEBUG
         view.attachDiagnostics(to: client)
         #endif
         wirePointer(view)
-        view.setZoom(zoom)
-        return view
+        client.currentStreamZoom = zoom
+        container.installIfInline(view, zoom: zoom, pipHosting: client.pictureInPicture.hostsDisplayView)
+        return container
     }
 
     /// Connects the client's pointer to the sprite, with no SwiftUI in between (a re-render per move
@@ -551,7 +661,18 @@ struct StreamView: UIViewRepresentable {
         client.renderPointer()
     }
 
-    func updateUIView(_ uiView: HEVCDisplayView, context: Context) { uiView.setZoom(zoom) }
+    func updateUIView(_ uiView: StreamInlineContainerView, context: Context) {
+        // Always accept 1× zoom resets (e.g. when `client.active` switches sources while backgrounded
+        // or under Notification Center); only gate zoomed pane adjustments to foreground-active scenes
+        // so iOS background snapshot passes do not warp the active PiP crop.
+        if zoom.scale <= 1.001 || client.inlineWindowScene?.activationState == .foregroundActive || client.currentStreamZoom.pane == .zero {
+            client.currentStreamZoom = zoom
+        }
+        if !client.pictureInPicture.hostsDisplayView {
+            uiView.installIfInline(client.displayView, zoom: zoom, pipHosting: false)
+        }
+        client.pictureInPicture.syncPresentation()
+    }
 }
 
 // MARK: - The picture's zoom
@@ -588,7 +709,8 @@ final class StreamZoomModel: ObservableObject {
 /// pane's clip; the pointer sprite at its own size (`StreamView.zoom`). The view fills the pane, but for a
 /// picture that is the pane's own pixels less a hairline (PictureFit: an iPhone's pixel-for-pixel Virtual
 /// Desktop): then it is the picture's own size at the pane's top-left, so the layer draws it one for one,
-/// never scaled by a hair; the zoom still scales the whole pane about its middle.
+/// never scaled by a hair; the zoom still scales the whole pane about its middle. `PiPSourceAnchor` stays
+/// unscaled at the pane's exact bounds for AVKit's Picture in Picture source frame and scene tracking.
 struct ZoomedStreamView: View {
     let client: StreamClient
     @ObservedObject var zoom: StreamZoomModel
@@ -597,17 +719,20 @@ struct ZoomedStreamView: View {
     @Environment(\.displayScale) private var displayScale
 
     var body: some View {
-        GeometryReader { pane in
-            let bounds = CGRect(origin: .zero, size: pane.size)
-            let fit = PictureFit.oneToOne(in: bounds, videoSize: videoSize, screenScale: displayScale)
-                ? PictureFit.rect(in: bounds, videoSize: videoSize, screenScale: displayScale).size : pane.size
-            StreamView(client: client, zoom: zoom.zoom)
-                .frame(width: fit.width, height: fit.height)
-                .frame(width: pane.size.width, height: pane.size.height, alignment: .topLeading)
+        ZStack {
+            PiPSourceAnchor(client: client)
+            GeometryReader { pane in
+                let bounds = CGRect(origin: .zero, size: pane.size)
+                let fit = PictureFit.oneToOne(in: bounds, videoSize: videoSize, screenScale: displayScale)
+                    ? PictureFit.rect(in: bounds, videoSize: videoSize, screenScale: displayScale).size : pane.size
+                StreamView(client: client, zoom: zoom.zoom)
+                    .frame(width: fit.width, height: fit.height)
+                    .frame(width: pane.size.width, height: pane.size.height, alignment: .topLeading)
+            }
+            .onGeometryChange(for: CGSize.self, of: { $0.size }) { zoom.paneResized(to: $0) }
+            .scaleEffect(zoom.zoom.scale)
+            .offset(zoom.zoom.offset)
         }
-        .onGeometryChange(for: CGSize.self, of: { $0.size }) { zoom.paneResized(to: $0) }
-        .scaleEffect(zoom.zoom.scale)
-        .offset(zoom.zoom.offset)
         // Drawn past the pane when zoomed, and a clip does not clip hit testing: never a touch's target
         // (sideways the bar comes before the picture, and its buttons' touches must stay theirs).
         .allowsHitTesting(false)
