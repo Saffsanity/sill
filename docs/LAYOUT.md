@@ -217,9 +217,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   the rate a return needs), `EncoderSelfTest`
   (`--encoder-selftest`), `CursorShapeWatcher` (NSCursor.currentSystem →
   `.cursorShape`), `StreamServer` (Network.framework + Bonjour `_sill._tcp`, both
-  directions, keepalive, dead-client eviction, ping echo, client-stats print;
-  a remote client's frames paced by the bytes its connection has not taken
-  (`paceRemote`, docs/remote-bundle-plan.md §3); one sweep a second closing
+  directions, keepalive, ping echo, client-stats print; a client too far
+  behind or no longer reading dropped once, with one line, before a frame and
+  at the sweep, nothing more queued for it (`evicts`, Backlog); a home client's
+  frames paced by HomePacing, a remote client's by the bytes its connection
+  has not taken (`paceRemote`, docs/remote-bundle-plan.md §3); one sweep a second closing
   every client's second into its LinkJudge (`onClientLinkChanged`), the judges
   reset only at another quality (`resetLinks`, apart from `resetForNewStream`);
   `send(each:)`, kind 16 per connection; a session `closeSessions` cuts off
@@ -232,7 +234,17 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   the listener built with or without peer-to-peer and replaced live when Direct
   Wireless changes, and turned off, the devices on peer-to-peer Wi-Fi
   disconnected; the test-only SILL_TEST_SERVICE_TYPE, SILL_TEST_SWAP_FAIL,
-  SILL_TEST_PEER_TO_PEER_INTERFACE and SILL_TEST_LOOPBACK), `ClientLink`
+  SILL_TEST_PEER_TO_PEER_INTERFACE and SILL_TEST_LOOPBACK), `HomePacing`
+  (a home client's frame pacing, in-flight keyframe hold and deferred recovery
+  keyframe requests, since 2026-11-29 spaced 2 s for a device that keeps losing
+  frames and 4 s beside one that keeps up, a 1 s time cap on what waits and the
+  encoder's own keyframe not dropped for a thumbnail pass; pure,
+  `Tests/checks/home-pacing`, with a model of a connection in virtual time;
+  docs/steps/2026-11-29-home-pacing.md), `Backlog` (what each connection has
+  not taken, on every route: when each frame was handed over, `FrameTimes`,
+  and who is too far behind and dropped once with one line, 64 MiB queued or
+  the oldest frame waiting 10 s at home and 30 s away, beside the drain
+  backstop; pure, `Tests/checks/home-pacing`), `ClientLink`
   (which route a client came by, from its endpoint's scope, and the menu card's
   word for it: Wired, Wi-Fi, Direct or none; pure, checked on its own with
   `swiftc -package-name sill`, which its `package` access needs),
@@ -836,21 +848,35 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   device away from home. `Scripts/sillrelay.py` is a
   shaping passthrough relay (`--listen 0 --to HOST:PORT [--delay-ms N]
   [--rate-mbps R] [--blackhole-after S] [--record PREFIX]`; TLS passes
-  through). `Scripts/pacing/` is the remote pacing harness
-  (docs/remote-bundle-plan.md §3 and §11): `build.sh [BASE]` makes two
+  through). `Scripts/pacing/` is the pacing harness, away and at home
+  (docs/remote-bundle-plan.md §3 and §11; at home, docs/steps/2026-11-24-home-backlog.md
+  and 2026-11-29-home-pacing.md): `build.sh [BASE]` makes two
   throwaway packages under `.build/pacing`, BASE's StreamServer.swift (default
   origin/main) and the working tree's, each with its neighbours (the Door's
-  files too since pairing at home, and `PACING_SERVE_BEFORE_HOME_PAIRING` for a
-  BASE from before it, whose `serve` takes no hello) and fed fake
+  files too since pairing at home, HomePacing and Backlog where the side has
+  them, and `PACING_SERVE_BEFORE_HOME_PAIRING` for a
+  BASE from before it, whose `serve` takes no hello), each copy of
+  StreamServer.swift given the harness's queue line (`instrument.py`: the
+  largest queue each client reached, printed at each sweep as "HXQ …"; never in
+  the repository), and fed fake
   frames by `main.swift` (no encoder: a binary that links a media framework is
-  refused; on cue, new sizes, a still window or a restart); `run.sh [--full]
-  [--cases a,b] [--repeat N] [--base REF] [--list]`
+  refused; on cue, new sizes, a still window or a restart; its own `hx.ask` and
+  `hx.key` statistics, the keyframes asked for and made); `run.sh [--full |
+  --home] [--cases a,b] [--repeat N] [--base REF] [--max-seconds S] [--list]`
   runs each case on both, host → `bottleneck.py` (a downlink rate on a virtual
   clock, a delay, a finite queue, rate changes) or `Scripts/sillrelay.py` →
   `device.py` (the device's reader, pings, stats and liveness;
-  `--liveness-bytes` for MessageReader's rule), everything on 127.0.0.1 and
+  `--liveness-bytes` for MessageReader's rule), several at once for a case
+  that asks (`run.py`'s DEVICES, five connections from one device) or one
+  behind each of two relays (a fourth part of a case's arguments: a slow
+  device beside one that keeps up), the host's own resident memory sampled
+  each second (`NAME.rss.txt`, a run stopped past `RSS_STOP_MB`, 400 from
+  run.sh), everything on 127.0.0.1 and
   each run only while the load average is under 20; `summarize.py` prints the
-  table and each case's gate.
+  table and each case's gate, and for the cases at home the host's memory, the
+  largest queue, the keyframes asked for, the sound skipped, each device's
+  frame age while the path lives, the lines that dropped a device and the
+  statistics the [1s] lines named, base against new.
   `Scripts/encoder-check/` holds the encoder's checks ("The 33 fps plateau"):
   `run.sh` builds and runs those that never touch an encoder (the probe and
   encoder checks, which run in real time with tight bounds and so stay out of
