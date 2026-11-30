@@ -283,3 +283,104 @@ enum PictureInPicturePolicy {
         }
     }
 }
+
+// MARK: - Video-call container crop & zoom geometry
+
+extension PictureInPicturePolicy {
+    /// Visible normalized sub-rectangle `[0, 1] × [0, 1]` of the streamed video frame and the
+    /// pixel-proportional preferred size for `AVPictureInPictureVideoCallViewController`.
+    struct ViewportCrop: Equatable {
+        var x: Double
+        var y: Double
+        var width: Double
+        var height: Double
+        var preferredWidth: Double
+        var preferredHeight: Double
+
+        static let fallback = ViewportCrop(x: 0, y: 0, width: 1, height: 1, preferredWidth: 1600, preferredHeight: 1000)
+
+        /// Computes the visible video crop from the streamed `video` pixel size and the foreground
+        /// `StreamZoom` (`scale`, `offset` in `pane` points). At 1× (or before a pane was measured),
+        /// shows the whole video at its native aspect ratio. When pinched in, locks onto the exact
+        /// visible zoomed region so even a keyboard-shrunk top-split PiP pane stays legible.
+        static func compute(videoWidth: Double, videoHeight: Double,
+                            scale: Double, offsetX: Double, offsetY: Double,
+                            paneWidth: Double, paneHeight: Double) -> ViewportCrop {
+            guard videoWidth > 0, videoHeight > 0, videoWidth.isFinite, videoHeight.isFinite else {
+                return .fallback
+            }
+            guard scale > 1.001, paneWidth > 0, paneHeight > 0,
+                  scale.isFinite, offsetX.isFinite, offsetY.isFinite else {
+                return ViewportCrop(x: 0, y: 0, width: 1, height: 1,
+                                    preferredWidth: videoWidth, preferredHeight: videoHeight)
+            }
+
+            // 1× letterboxed video rect inside `pane`.
+            let fit0 = min(paneWidth / videoWidth, paneHeight / videoHeight)
+            let vw = videoWidth * fit0
+            let vh = videoHeight * fit0
+            let vx = (paneWidth - vw) / 2
+            let vy = (paneHeight - vh) / 2
+
+            // StreamZoom.visibleRect(in: pane): unzoomedPoint(.zero) with size pane / scale.
+            let cx = paneWidth / 2
+            let cy = paneHeight / 2
+            let rx = cx + (-cx - offsetX) / scale
+            let ry = cy + (-cy - offsetY) / scale
+            let rw = paneWidth / scale
+            let rh = paneHeight / scale
+
+            let ix0 = max(rx, vx)
+            let iy0 = max(ry, vy)
+            let ix1 = min(rx + rw, vx + vw)
+            let iy1 = min(ry + rh, vy + vh)
+
+            guard vw > 0, vh > 0, ix1 - ix0 > 0.5, iy1 - iy0 > 0.5 else {
+                return ViewportCrop(x: 0, y: 0, width: 1, height: 1,
+                                    preferredWidth: videoWidth, preferredHeight: videoHeight)
+            }
+
+            let nx = min(1, max(0, (ix0 - vx) / vw))
+            let ny = min(1, max(0, (iy0 - vy) / vh))
+            let nw = min(1 - nx, max(0.01, (ix1 - ix0) / vw))
+            let nh = min(1 - ny, max(0.01, (iy1 - iy0) / vh))
+            return ViewportCrop(x: nx, y: ny, width: nw, height: nh,
+                                preferredWidth: max(1, nw * videoWidth),
+                                preferredHeight: max(1, nh * videoHeight))
+        }
+    }
+
+    /// Concrete frames inside `AVPictureInPictureVideoCallViewController.view.bounds`:
+    /// - `clip`: centered aspect-fit clipping container inside `container`
+    /// - `display`: `HEVCDisplayView`'s frame inside `clip` (at full uncropped video aspect ratio,
+    ///   so `AVSampleBufferDisplayLayer` draws without internal letterboxing and `cursorLayer`
+    ///   stays at its native 1× size).
+    struct ViewportPlacement: Equatable {
+        var clipX: Double
+        var clipY: Double
+        var clipWidth: Double
+        var clipHeight: Double
+        var displayX: Double
+        var displayY: Double
+        var displayWidth: Double
+        var displayHeight: Double
+
+        static func place(crop: ViewportCrop, containerWidth: Double, containerHeight: Double) -> ViewportPlacement? {
+            guard containerWidth > 0, containerHeight > 0,
+                  crop.preferredWidth > 0, crop.preferredHeight > 0,
+                  crop.width > 0, crop.height > 0 else { return nil }
+            let fit = min(containerWidth / crop.preferredWidth, containerHeight / crop.preferredHeight)
+            let cw = crop.preferredWidth * fit
+            let ch = crop.preferredHeight * fit
+            let cx = (containerWidth - cw) / 2
+            let cy = (containerHeight - ch) / 2
+
+            let fullW = cw / crop.width
+            let fullH = ch / crop.height
+            let dx = -crop.x * fullW
+            let dy = -crop.y * fullH
+            return ViewportPlacement(clipX: cx, clipY: cy, clipWidth: cw, clipHeight: ch,
+                                     displayX: dx, displayY: dy, displayWidth: fullW, displayHeight: fullH)
+        }
+    }
+}
