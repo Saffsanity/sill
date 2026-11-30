@@ -2029,7 +2029,12 @@ struct StreamScreen: View {
                                  overPicture: true,
                                  pointerTouch: { [overlay] in overlay.view?.takePointerTouch($0, $1, with: $2) },
                                  // A palm resting here while the Pencil draws on the picture under it (PenStrokes.Palm, #175) says nothing.
-                                 fingersSilent: { client.fingersSilent(strokeBeganAt: $0) })
+                                 fingersSilent: { client.fingersSilent(strokeBeganAt: $0) },
+                                 dropDelegate: client.pictureDrop,
+                                 dropPoint: { [overlay] surface, point in
+                                     guard let target = overlay.view else { return nil }
+                                     return target.normalizedDropPoint(surface.convert(point, to: target))
+                                 })
                 }
             }
             // Full screen's letterbox is black, as a film's; the panel's own grey otherwise.
