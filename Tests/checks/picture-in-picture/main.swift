@@ -374,5 +374,76 @@ check("20,000 random lives (\(starts) starts, \(pauses) pauses, \(pauseStops) st
       + "\(sessionEnds) sessions ended with Sill away): L1–L8",
       lifeViolations.isEmpty && starts > 10_000 && pauses > 5_000 && pauseStops > 500 && endingStops > 5_000 && sessionEnds > 2_000)
 
+// MARK: Video-call container crop & zoom placement
+
+let unzoomed = P.ViewportCrop.compute(videoWidth: 2880, videoHeight: 1800,
+                                      scale: 1, offsetX: 0, offsetY: 0,
+                                      paneWidth: 669, paneHeight: 418)
+eq(unzoomed, P.ViewportCrop(x: 0, y: 0, width: 1, height: 1, preferredWidth: 2880, preferredHeight: 1800),
+   "1× zoom keeps the whole video and its native preferred size")
+
+// 2× center zoom on a 16:10 pane matching a 16:10 video -> middle 50% × 50%.
+let center2x = P.ViewportCrop.compute(videoWidth: 1600, videoHeight: 1000,
+                                      scale: 2, offsetX: 0, offsetY: 0,
+                                      paneWidth: 800, paneHeight: 500)
+check("2× center zoom crops to (0.25, 0.25, 0.5, 0.5)",
+      abs(center2x.x - 0.25) < 1e-9 && abs(center2x.y - 0.25) < 1e-9
+          && abs(center2x.width - 0.5) < 1e-9 && abs(center2x.height - 0.5) < 1e-9
+          && abs(center2x.preferredWidth - 800) < 1e-9 && abs(center2x.preferredHeight - 500) < 1e-9)
+
+if let p2 = P.ViewportPlacement.place(crop: center2x, containerWidth: 400, containerHeight: 250) {
+    check("2× center placement fills 400×250 container and shifts 800×500 display by (-200, -125)",
+          abs(p2.clipX) < 1e-9 && abs(p2.clipY) < 1e-9
+              && abs(p2.clipWidth - 400) < 1e-9 && abs(p2.clipHeight - 250) < 1e-9
+              && abs(p2.displayX - (-200)) < 1e-9 && abs(p2.displayY - (-125)) < 1e-9
+              && abs(p2.displayWidth - 800) < 1e-9 && abs(p2.displayHeight - 500) < 1e-9)
+} else {
+    check("2× center placement returned non-nil", false)
+}
+
+// Positive offset drags the zoomed picture down/right, exposing the top-left corner (0, 0).
+let topLeft2x = P.ViewportCrop.compute(videoWidth: 1600, videoHeight: 1000,
+                                       scale: 2, offsetX: 400, offsetY: 250,
+                                       paneWidth: 800, paneHeight: 500)
+check("2× panned to top-left crops (0, 0, 0.5, 0.5)",
+      abs(topLeft2x.x) < 1e-9 && abs(topLeft2x.y) < 1e-9
+          && abs(topLeft2x.width - 0.5) < 1e-9 && abs(topLeft2x.height - 0.5) < 1e-9)
+
+eq(P.ViewportCrop.compute(videoWidth: 0, videoHeight: 1000, scale: 2, offsetX: 0, offsetY: 0, paneWidth: 800, paneHeight: 500),
+   P.ViewportCrop.fallback, "zero video size falls back cleanly")
+eq(P.ViewportPlacement.place(crop: center2x, containerWidth: 0, containerHeight: 250), nil,
+   "empty PiP container has no placement")
+
+var rngCrop = Rng(s: 0x5111_C209_2026)
+var cropBad = 0
+for _ in 0..<5_000 {
+    let vw = Double(320 + rngCrop.below(3520))
+    let vh = Double(240 + rngCrop.below(2160))
+    let pw = Double(200 + rngCrop.below(900))
+    let ph = Double(160 + rngCrop.below(900))
+    let sc = 1.0 + rngCrop.unit() * 4.0
+    let maxOx = pw * (sc - 1) / 2
+    let maxOy = ph * (sc - 1) / 2
+    let ox = (rngCrop.unit() * 2 - 1) * maxOx
+    let oy = (rngCrop.unit() * 2 - 1) * maxOy
+    let c = P.ViewportCrop.compute(videoWidth: vw, videoHeight: vh, scale: sc, offsetX: ox, offsetY: oy, paneWidth: pw, paneHeight: ph)
+    let cw = Double(120 + rngCrop.below(800))
+    let ch = Double(80 + rngCrop.below(600))
+    guard let pl = P.ViewportPlacement.place(crop: c, containerWidth: cw, containerHeight: ch) else {
+        cropBad += 1
+        continue
+    }
+    let videoAspect = vw / vh
+    let displayAspect = pl.displayWidth / pl.displayHeight
+    let clipFits = pl.clipWidth <= cw + 1e-6 && pl.clipHeight <= ch + 1e-6
+    let coversClip = pl.displayX <= 1e-6 && pl.displayY <= 1e-6
+        && pl.displayX + pl.displayWidth >= pl.clipWidth - 1e-6
+        && pl.displayY + pl.displayHeight >= pl.clipHeight - 1e-6
+    if abs(displayAspect - videoAspect) > 1e-4 || !clipFits || !coversClip {
+        cropBad += 1
+    }
+}
+eq(cropBad, 0, "5,000 random video/pane/zoom/PiP-container combinations keep exact video aspect and cover clip")
+
 print("\(passes) passed, \(fails) failed")
 exit(fails == 0 ? 0 : 1)
