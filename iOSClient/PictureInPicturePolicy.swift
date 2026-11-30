@@ -330,10 +330,14 @@ extension PictureInPicturePolicy {
             let rw = paneWidth / scale
             let rh = paneHeight / scale
 
-            let ix0 = max(rx, vx)
-            let iy0 = max(ry, vy)
-            let ix1 = min(rx + rw, vx + vw)
-            let iy1 = min(ry + rh, vy + vh)
+            // Clamp the zoomed viewport box inside the 1× video rect so panning into a letterbox
+            // bar slides flush against the video edge instead of collapsing to a narrow sliver.
+            let cw = min(vw, rw)
+            let ch = min(vh, rh)
+            let ix0 = min(max(rx, vx), vx + vw - cw)
+            let iy0 = min(max(ry, vy), vy + vh - ch)
+            let ix1 = ix0 + cw
+            let iy1 = iy0 + ch
 
             guard vw > 0, vh > 0, ix1 - ix0 > 0.5, iy1 - iy0 > 0.5 else {
                 return ViewportCrop(x: 0, y: 0, width: 1, height: 1,
