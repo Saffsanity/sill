@@ -17,8 +17,13 @@ import StreamProtocol
 ///                                              prioritizeSpeed, virtualDisplay, directWireless,
 ///                                              sendAudio, remoteAccess, remotePort, internetAccess,
 ///                                              shareClipboard, offConsoleView, lockAfterSession,
-///                                              lockSleepsDisplay, lockOnlyAfterAway, headlessDisplay, virtualDesktop,
+///                                              lockSleepsDisplay, lockOnlyAfterAway,
+///                                              darkenScreen=off|away|any, darkenKeysLock,
+///                                              darkenHidesPointer, darkenWait=5|30 (the bare
+///                                              binary only ever says what it would darken),
+///                                              headlessDisplay, virtualDesktop,
 ///                                              virtualDesktopSize=device|main|WxH@S, virtualDesktopHz=0|30|60|120,
+///                                              virtualDesktopApps,
 ///                                              remoteAddressName=host[:port],
 ///                                              updateCheck, showPairingWindowToScreenSharing=0|1,
 ///                                              requirePairing=0|1). Saved like any change
@@ -376,10 +381,17 @@ enum DebugHooks {
         case "lockAfterSession": config.lockAfterSession = flag
         case "lockSleepsDisplay": config.lockSleepsDisplay = flag
         case "lockOnlyAfterAway": config.lockOnlyAfterAway = flag
+        case "darkenScreen":
+            if let scope = HostConfig.Darken(rawValue: value) { config.darkenScreen = scope } else { print("SillSetAfter: darkenScreen=off, away or any") }
+        case "darkenKeysLock": config.darkenKeysLock = flag
         case "headlessDisplay": config.headlessDisplay = flag
         case "virtualDesktop": config.virtualDesktop = flag
         case "virtualDesktopSize": config.virtualDesktopSize = value
         case "virtualDesktopHz": if let v = Int(value) { config.virtualDesktopHz = v }
+        case "darkenHidesPointer": config.darkenHidesPointer = flag
+        case "darkenWait":
+            if let wait = Int(value).flatMap(HostConfig.DarkenWait.init(rawValue:)) { config.darkenWait = wait } else { print("SillSetAfter: darkenWait=5 or 30") }
+        case "virtualDesktopApps": config.virtualDesktopApps = flag
         case "remoteAddressName": addressName = value
         case "requirePairing": requirePairing = flag
         case "updateCheck": updateCheck = flag
@@ -416,7 +428,13 @@ enum DebugHooks {
                                    lockAfterSession: .constant(sample.lockAfterSession),
                                    lockSleepsDisplay: .constant(sample.lockSleepsDisplay),
                                    lockOnlyAfterAway: .constant(sample.lockOnlyAfterAway),
+                                   darkenScreen: .constant(sample.darkenScreen),
+                                   darkenOnlyAway: .constant(sample.darkenOnlyAway),
+                                   darkenKeysLock: .constant(sample.darkenKeysLock),
+                                   darkenHidesPointer: .constant(sample.darkenHidesPointer),
+                                   darkenWait: .constant(sample.darkenWait),
                                    requirePairingProblem: nil, privacyLock: sample.privacyLock,
+                                   accessibility: sample.accessibility,
                                    actions: DevicesPane.Actions(), now: previewNow)
                 .formStyle(.grouped)
                 .frame(width: 520)
@@ -437,9 +455,9 @@ enum DebugHooks {
         // Displays' Virtual Desktop section in each of its states (phase 2b; pane-virtualDesktop-<state>).
         for sample in virtualDesktopSamples() {
             let section = Form {
-                VirtualDesktopSection(on: .constant(sample.on), size: .constant(sample.size), hz: .constant(sample.hz),
-                                      snapshot: sample.status, accessibility: sample.accessibility, tryAgain: nil,
-                                      known: sample.known, draft: sample.draft)
+                VirtualDesktopSection(on: .constant(sample.on), apps: .constant(sample.apps), size: .constant(sample.size),
+                                      hz: .constant(sample.hz), snapshot: sample.status, accessibility: sample.accessibility,
+                                      tryAgain: nil, known: sample.known, draft: sample.draft)
             }
                 .formStyle(.grouped)
                 .frame(width: 520)
@@ -455,6 +473,15 @@ enum DebugHooks {
                                 previewFirewall: firewallSamples[0].verdict)
                     .background(Color(nsColor: .windowBackgroundColor)),
                    appearance: appearance, to: out.appendingPathComponent("pane-general-firewall-\(name).png"))
+        }
+        // What a person at a dark Mac sees on each display (DarkenPolicy's hint, PrivacyCurtain.swift's view at a
+        // 1512×982 pt screen's size), drawn offscreen like every preview here: never a window.
+        for (hintName, hint) in [("lock", DarkenPolicy.Hint.lock), ("pass", DarkenPolicy.Hint.pass), ("left", DarkenPolicy.Hint.left(5))] {
+            let view = CurtainView.preview(size: NSSize(width: 1512, height: 982), hint: hint)
+            if let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
+                view.cacheDisplay(in: view.bounds, to: rep)
+                try? rep.representation(using: .png, properties: [:])?.write(to: out.appendingPathComponent("privacy-hint-\(hintName).png"))
+            }
         }
         for (sampleName, verdict) in firewallSamples {
             let section = Form { FirewallSection(verdict: verdict) }
@@ -748,8 +775,11 @@ enum DebugHooks {
     /// Custom… (part B, 2026-11-25): its fields empty with no device known; a size within the budget for the devices this
     /// Mac knows (an iPad Pro 13-inch as it is, an iPhone 15 Pro scaled); one over the ceiling (its sentence); one in use
     /// that this Mac's encoder takes only scaled (its note); and one an iPad mini gets scaled.
-    static func virtualDesktopSamples() -> [(name: String, on: Bool, size: String, hz: Int, status: HostStatusSnapshot, accessibility: Bool,
-                                            known: [VirtualDesktopBudget.Device], draft: (width: String, height: String, retina: Bool, hz: String)?)] {
+    /// Open apps on the Virtual Desktop (2026-11-29) under the switch: on in each (its default), disabled while it is off;
+    /// and off while the Virtual Desktop shows on an iPad mini (`apps-off`).
+    static func virtualDesktopSamples() -> [(name: String, on: Bool, apps: Bool, size: String, hz: Int, status: HostStatusSnapshot,
+                                            accessibility: Bool, known: [VirtualDesktopBudget.Device],
+                                            draft: (width: String, height: String, retina: Bool, hz: String)?)] {
         var available = HostStatusSnapshot()
         available.virtualDesktop = HostStatusSnapshot.VirtualDesktop(available: true, note: nil, shown: false)
         var showing = available
@@ -774,19 +804,20 @@ enum DebugHooks {
         encoderHeld.virtualDesktop.encoder = VirtualDesktopBudget.Encoder(widest: 4096, fps: 38)
         encoderHeld.virtualDesktop.encoderFor = "7680x4320@1:60"
         return [
-            ("off", false, "device", 0, available, true, [], nil),
-            ("on", true, "device", 0, available, true, [], nil),
-            ("on-5k", true, "2560x1440@2", 60, available, true, [], nil),
-            ("showing", true, "device", 0, showing, true, [], nil),
-            ("kept", true, "device", 0, kept, true, [], nil),
-            ("noaccessibility", true, "device", 0, available, false, [], nil),
-            ("norecording", true, "device", 0, noRecording, true, [], nil),
-            ("guard", true, "device", 0, held, true, [], nil),
-            ("custom-empty", true, "device", 0, available, true, [], ("", "", true, "")),
-            ("custom-within", true, "device", 0, available, true, [pro13, iPhone], ("5504", "4128", true, "120")),
-            ("custom-over", true, "device", 0, available, true, [pro13, iPhone], ("6016", "5000", false, "120")),
-            ("custom-encoder", true, "7680x4320@1", 60, encoderHeld, true, [pro13], nil),
-            ("custom-scaled", true, "device", 0, available, true, [pro13, mini, iPhone], ("7680", "2160", false, "120")),
+            ("off", false, true, "device", 0, available, true, [], nil),
+            ("on", true, true, "device", 0, available, true, [], nil),
+            ("on-5k", true, true, "2560x1440@2", 60, available, true, [], nil),
+            ("showing", true, true, "device", 0, showing, true, [], nil),
+            ("apps-off", true, false, "device", 0, showing, true, [], nil),
+            ("kept", true, true, "device", 0, kept, true, [], nil),
+            ("noaccessibility", true, true, "device", 0, available, false, [], nil),
+            ("norecording", true, true, "device", 0, noRecording, true, [], nil),
+            ("guard", true, true, "device", 0, held, true, [], nil),
+            ("custom-empty", true, true, "device", 0, available, true, [], ("", "", true, "")),
+            ("custom-within", true, true, "device", 0, available, true, [pro13, iPhone], ("5504", "4128", true, "120")),
+            ("custom-over", true, true, "device", 0, available, true, [pro13, iPhone], ("6016", "5000", false, "120")),
+            ("custom-encoder", true, true, "7680x4320@1", 60, encoderHeld, true, [pro13], nil),
+            ("custom-scaled", true, true, "device", 0, available, true, [pro13, mini, iPhone], ("7680", "2160", false, "120")),
         ]
     }
 
@@ -1129,6 +1160,31 @@ extension DebugHooks {
         var lockSleepsDisplay = true
         var lockOnlyAfterAway = false
         var privacyLock = PrivacyLockStatus()
+        var darkenScreen = false
+        var darkenOnlyAway = true
+        var darkenKeysLock = true
+        var darkenHidesPointer = true
+        var darkenWait = HostConfig.DarkenWait.short
+        var accessibility = true
+    }
+
+    /// pane-devices-{darken,darkenany,darkenpass,darkennoaccessibility,darkenlong,darkenlock}: Darken this Mac's screen
+    /// on (docs/privacy-mode-plan.md, part 2) as it is (only while a device is away from home, a key or click locking the
+    /// Mac, the pointer hidden, dark 5 seconds after the last device leaves); whenever a device is connected; keys and
+    /// clicks passing; without Accessibility (its warning); dark 30 seconds after, the pointer shown; and with Lock this
+    /// Mac when the last device leaves on below it (the footnote's lock).
+    static func darkenSamples() -> [DevicesPaneSample] {
+        let status = RemoteStatus(homeDoor: .pairingRequired)
+        var lockOn = PrivacyLockStatus()
+        lockOn.on = true
+        return [
+            DevicesPaneSample(name: "darken", status: status, darkenScreen: true),
+            DevicesPaneSample(name: "darkenany", status: status, darkenScreen: true, darkenOnlyAway: false),
+            DevicesPaneSample(name: "darkenpass", status: status, darkenScreen: true, darkenKeysLock: false),
+            DevicesPaneSample(name: "darkennoaccessibility", status: status, darkenScreen: true, accessibility: false),
+            DevicesPaneSample(name: "darkenlong", status: status, darkenScreen: true, darkenHidesPointer: false, darkenWait: .long),
+            DevicesPaneSample(name: "darkenlock", status: status, lockAfterSession: true, privacyLock: lockOn, darkenScreen: true),
+        ]
     }
 
     /// pane-devices-{lock,lockaway,locknodisplay,lockfailed}: Lock this Mac when the last device leaves on
@@ -1171,7 +1227,7 @@ extension DebugHooks {
         ] + privacyLockSamples().map {
             DevicesPaneSample(name: $0.name, status: RemoteStatus(homeDoor: .pairingRequired), lockAfterSession: true,
                               lockSleepsDisplay: $0.sleeps, lockOnlyAfterAway: $0.onlyAway, privacyLock: $0.status)
-        } + [
+        } + darkenSamples() + [
             DevicesPaneSample(name: "unavailable",
                               status: RemoteStatus(identityProblem: keychainProblem,
                                                    homeDoor: .unavailable("Sill couldn’t use its key in the keychain (\(keychainProblem))"))),

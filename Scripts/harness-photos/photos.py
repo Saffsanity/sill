@@ -24,9 +24,11 @@ Options of harness-photos.sh:
     --tolerance N     a channel difference up to N counts as the same (default 0: exact)
 
 A CASES file has one photo a line: a name, then the app's launch arguments, as a shell would split
-them; `--wait=S` among them sets that photo's wait and `--pose=NAME` the Duo's pose (Tests/duorig's:
+them; `--wait=S` among them sets that photo's wait, `--pose=NAME` the Duo's pose (Tests/duorig's:
 flat-portrait by default, so the inner display shows the app at 669x951 points; closed-upright and
-closed-side photograph the cover), neither passed on; `#` starts a comment.
+closed-side photograph the cover) and `--appearance=light|dark` the simulator's appearance for that
+photo and the ones after it (`simctl ui appearance`; the one it had is put back at the end), none passed
+on; `#` starts a comment.
 Scripts/harness-photos/example.cases has some.
 
     duo-landscape-drawer  -SillLayout 951x669 -SillHinge flat -SillDrawer 1
@@ -291,10 +293,14 @@ def read_cases(path, default_wait, device):
         words = shlex.split(line, comments=True)
         if not words:
             continue
-        name, args, wait, pose = words[0], [], default_wait, None
+        name, args, wait, pose, look = words[0], [], default_wait, None, None
         for w in words[1:]:
             if w.startswith("--wait="):
                 wait = float(w.split("=", 1)[1])
+            elif w.startswith("--appearance="):
+                look = w.split("=", 1)[1]
+                if look not in ("light", "dark"):
+                    die(f"{path}:{n}: {name}: --appearance is light or dark, not {look!r}")
             elif w.startswith("--pose="):
                 pose = w.split("=", 1)[1]
                 if pose not in DUO_POSES:
@@ -316,7 +322,7 @@ def read_cases(path, default_wait, device):
         if device != "duo" and (layout in DUO_SIZES or "-SillHinge" in args):
             die(f"{path}:{n}: {name}: refused on the iPad (iOS 27.0): a Duo size or -SillHinge is photographed "
                 "on the Duo, iOS 27.1, only (Noah, 2026-10-27): --device duo")
-        cases.append((name, args, wait, pose or (DUO_DEFAULT_POSE if device == "duo" else None)))
+        cases.append((name, args, wait, pose or (DUO_DEFAULT_POSE if device == "duo" else None), look))
     if not cases:
         die(f"{path}: no cases")
     names = [c[0] for c in cases]
@@ -341,7 +347,10 @@ def photograph(udid, app, cases, folder, blank):
     run(["xcrun", "simctl", "install", udid, app])
     exe = pixeldiff()
     current = None
-    for name, args, wait, pose in cases:
+    for name, args, wait, pose, look in cases:
+        # The appearance before the launch, so the app starts in it (it stays for the cases after this one).
+        if look and look != appearance(udid):
+            run(["xcrun", "simctl", "ui", udid, "appearance", look])
         run(["xcrun", "simctl", "launch", "--terminate-running-process", udid, BUNDLE, *args])
         # The app is in front before the Duo folds: closing over the Home Screen puts it to sleep.
         if pose and pose != current:
@@ -355,8 +364,14 @@ def photograph(udid, app, cases, folder, blank):
             blank.append(path)
             say(f"  {name}: {path}: BLANK (one colour: the app was not on that display, or not drawn yet)")
         else:
-            say(f"  {name}: {path}" + (f" ({pose})" if pose else ""))
+            say(f"  {name}: {path}" + (f" ({pose})" if pose else "") + (f" ({look})" if look else ""))
     run(["xcrun", "simctl", "terminate", udid, BUNDLE], check=False)
+
+
+def appearance(udid):
+    """The booted simulator's appearance, light or dark (simctl ui), or None when it says neither."""
+    out = run(["xcrun", "simctl", "ui", udid, "appearance"], check=False).stdout.strip()
+    return out if out in ("light", "dark") else None
 
 
 def pixeldiff():
@@ -375,7 +390,7 @@ def pixeldiff():
 def compare(cases, base_dir, new_dir, out, tolerance):
     exe = pixeldiff()
     lines, same = [], 0
-    for name, _, _, _ in cases:
+    for name, _, _, _, _ in cases:
         a, b = os.path.join(base_dir, f"{name}.png"), os.path.join(new_dir, f"{name}.png")
         diff = os.path.join(out, "differences", f"{name}.png")
         os.makedirs(os.path.dirname(diff), exist_ok=True)
@@ -457,6 +472,7 @@ def photos(argv):
     os.makedirs(out, exist_ok=True)
     started = time.time()
     blank = []
+    look = None
     try:
         if sim["state"] != "Booted":
             say(f"booting {sim['name']} ({udid})")
@@ -464,12 +480,16 @@ def photos(argv):
         run(["xcrun", "simctl", "bootstatus", udid, "-b"], timeout=600)
         if others_booted(udid):
             die("refused: another simulator booted meanwhile; stopping")
+        # The appearance the simulator had, put back at the end when a case changed it.
+        look = appearance(udid) if any(c[4] for c in cases) else None
         run(["xcrun", "simctl", "status_bar", udid, "override", "--time", "9:41", "--batteryState",
              "charged", "--batteryLevel", "100", "--wifiBars", "3"], check=False)
         for commit, app in apps:
             say(f"photographing {commit[:12]} on {sim['name']}")
             photograph(udid, app, cases, os.path.join(out, commit[:12]), blank)
     finally:
+        if look and appearance(udid) != look:
+            subprocess.run(["xcrun", "simctl", "ui", udid, "appearance", look], capture_output=True)
         subprocess.run(["xcrun", "simctl", "shutdown", udid], capture_output=True)
         say(f"{sim['name']} shut down")
     report = [f"harness photos of {sha} on {sim['name']} ({udid}, {sim['runtime'].rsplit('.', 1)[-1]}), Xcode {xcode}, "

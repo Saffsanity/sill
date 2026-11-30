@@ -485,7 +485,7 @@ struct StreamScreen: View {
                 // 16 pt from the edge, in the home indicator's 34).
                 if settingsOpen {
                     HostSettingsPanel(client: client, close: { closeSettings(.done) }, pairThisDevice: openPairingOverlay,
-                                      takeTour: takeTour, fullScreen: fullScreenRow, bottomInset: insets.bottom)
+                                      takeTour: takeTour, whatsNew: showWhatsNew, fullScreen: fullScreenRow, bottomInset: insets.bottom)
                         .transition(settingsTransition)
                         .zIndex(1)
                 }
@@ -495,7 +495,7 @@ struct StreamScreen: View {
                     // With Larger Picture no thumbnails: the bar card is about Apps, and the cards
                     // upright stand in the picture's whole room, the black under a short picture. The
                     // words follow what this Mac and this device have now (TourFeatures).
-                    let features = tourFeatures(offersLarger: offersLarger)
+                    let features = tourFeatures
                     let copy = tourCopy(run, layout, keysOnItsSide: posture.onInnerDisplay,
                                         thumbnails: largerKeyboard == nil, features: features)
                     TourOverlay(run: run, copy: copy,
@@ -503,7 +503,7 @@ struct StreamScreen: View {
                                 thumbnails: largerKeyboard == nil,
                                 room: largerKeyboard.map { PhonePortraitLayout(size: geo.size, keyboard: $0).picture },
                                 screen: geo.size, bottomInset: geo.safeAreaInsets.bottom,
-                                next: tourNext, skip: tourSkip)
+                                next: tourNext, skip: tourSkip, openSettings: tourOpenSettings)
                         .transition(.opacity)
                         #if DEBUG
                         // The console's line for the photo gates: each card's rows and what they looked at.
@@ -1545,35 +1545,43 @@ struct StreamScreen: View {
     }
 
     /// What the tour's words depend on now (TourFeatures): the Menus button on screen (its target
-    /// reported), this device's Three-Finger Gestures with a Mac that takes them, its Hold, Then Drag
-    /// (TouchHold, PR #292), the Mac's Virtual
-    /// Display setting as the Settings panel shows it, the clipboard the Mac's window list shares, this
-    /// device's Paste on ‹Mac› Right Away, a Mac with sound (Send Audio, on or off), and
-    /// `offersLarger`, the Settings panel's Larger Picture switch offered here (`body`). The window
-    /// list comes before the picture and kind 16 right after it, so a card sees them; a late change
-    /// redraws its rows.
-    private func tourFeatures(offersLarger: Bool) -> TourFeatures {
-        TourFeatures(menus: tourTargets[.menus] != nil,
-                     gestures: StreamClient.gesturesOn && (client.hostGestures ?? 0) >= TrackpadGesture.generation,
-                     holdThenDrag: StreamClient.holdThenDragOn,
-                     virtualDisplay: client.settings.displayed?.virtualDisplay == true,
-                     clipboard: ClipboardPolicy.hostTakes(client.hostClipboard),
-                     pasteRightAway: StreamClient.pasteRightAwayOn,
-                     sound: client.macHasSound,
-                     largerPicture: offersLarger,
-                     trackpadMode: TouchMode.stored(touchModeRaw) == .trackpad)
+    /// reported), this device's Hold, Then Drag (TouchHold, PR #292), the Desktop button's stops and
+    /// whether the last is the Virtual Desktop (the window list's), the Mac's Virtual Desktop setting as
+    /// Settings shows it (nil from a Mac without it), whether Full Screen can hide the controls here
+    /// (Sill's window covers the screen), and on an iPhone its Arrow Keys and Hide Thumbnails While
+    /// Typing. The window list comes before the picture and kind 16 right after it, so a card sees them;
+    /// a late change redraws its rows.
+    private var tourFeatures: TourFeatures {
+        let phone = DuoLayout.phoneArrangement
+        let defaults = UserDefaults.standard
+        let stops = client.hostDesktopDisplays ?? 1
+        return TourFeatures(menus: tourTargets[.menus] != nil,
+                            holdThenDrag: StreamClient.holdThenDragOn,
+                            desktopStops: max(1, stops),
+                            virtualDesktopStop: stops > 1 && client.hostDesktopVirtual != nil,
+                            virtualDesktop: client.settings.displayed?.virtualDesktop,
+                            fullScreen: coversScreen,
+                            arrowKeys: PhoneKeyRow.offered(phoneArrangement: phone)
+                                ? (defaults.object(forKey: PhoneKeyRow.arrowKeysKey) == nil ? PhoneKeyRow.arrowKeysDefault
+                                                                                            : defaults.bool(forKey: PhoneKeyRow.arrowKeysKey))
+                                : nil,
+                            hideThumbnails: PhoneKeyboardLift.offered(phoneArrangement: phone)
+                                ? (defaults.object(forKey: PhoneKeyboardLift.switchKey) == nil ? PhoneKeyboardLift.defaultOn
+                                                                                               : defaults.bool(forKey: PhoneKeyboardLift.switchKey))
+                                : nil)
     }
 
     #if DEBUG
-    /// "tour: card bar (Windows and Menus): 5 rows, 2 New; Menus button, gestures, no Virtual Display,
-    /// clipboard, paste right away, sound, no Larger Picture".
+    /// "tour: card bar (Windows and Desktop): 3 rows; Menus button, hold then drag, 3 Desktop stops, the last the
+    /// Virtual Desktop, Virtual Desktop on, Full Screen, no Arrow Keys, no Hide Thumbnails".
     static func tourRowsLine(_ run: TourRun, _ copy: TourCopy, _ f: TourFeatures) -> String {
         func has(_ on: Bool, _ name: String) -> String { on ? name : "no " + name }
-        let what = [has(f.menus, "Menus button"), has(f.gestures, "gestures"), has(f.holdThenDrag, "hold then drag"), has(f.virtualDisplay, "Virtual Display"),
-                    has(f.clipboard, "clipboard"), has(f.pasteRightAway, "paste right away"), has(f.sound, "sound"),
-                    has(f.largerPicture, "Larger Picture"), has(f.trackpadMode, "Trackpad mode")]
-        return "tour: card \(run.at.rawValue) (\(copy.title)): \(copy.rows.count) rows, \(copy.rows.filter(\.isNew).count) New; "
-            + what.joined(separator: ", ")
+        func offered(_ on: Bool?, _ name: String) -> String { on.map { has($0, name) } ?? name + " not offered" }
+        let what = [has(f.menus, "Menus button"), has(f.holdThenDrag, "hold then drag"),
+                    "\(f.desktopStops) Desktop stop\(f.desktopStops == 1 ? "" : "s")" + (f.virtualDesktopStop ? ", the last the Virtual Desktop" : ""),
+                    f.virtualDesktop.map { "Virtual Desktop " + ($0 ? "on" : "off") } ?? "no Virtual Desktop setting",
+                    has(f.fullScreen, "Full Screen"), offered(f.arrowKeys, "Arrow Keys"), offered(f.hideThumbnails, "Hide Thumbnails")]
+        return "tour: card \(run.at.rawValue) (\(copy.title)): \(copy.rows.count) rows; " + what.joined(separator: ", ")
     }
     #endif
 
@@ -1768,6 +1776,29 @@ struct StreamScreen: View {
         afterSettings(.tour) {
             startTour(TourPolicy.replay(tourLayout ?? .landscape, voiceOver: tourVoiceOver), keyboardAfter: keyboard)
         }
+    }
+
+    /// Settings › What's New: as Take the Tour, its one card.
+    private func showWhatsNew() {
+        let keyboard = keyboardBeforeSettings
+        closeSettings(.tour)
+        tourLog("What’s New")
+        afterSettings(.tour) {
+            startTour(TourPolicy.whatsNewRun, keyboardAfter: keyboard)
+        }
+    }
+
+    /// What's New's Open Settings: its card is passed, as by Done, and Settings opens, the keyboard put back
+    /// at its Done when it was up before the tour.
+    private func tourOpenSettings() {
+        guard let run = tour else { return }
+        tourStore.save(TourPolicy.passed(run.at, tourStore.memory))
+        tourLog("passed \(run.at.rawValue); Open Settings")
+        let keyboard = tourKeyboardAfter
+        tourKeyboardAfter = false
+        endTour()
+        openSettings()
+        keyboardBeforeSettings = keyboard
     }
 
     /// A card came on screen (the tour's first, the next, or the same one back from under the
@@ -2168,14 +2199,12 @@ private struct TopBar: View {
                              pointsPerStep: metrics.buttonHeight >= 60 ? 44 : 40,
                              offered: client.textScaleOffersOff, available: client.textScaleSelectable,
                              unavailableHint: client.textScaleUnavailableHint)
-                .tourTarget(.textSize)
 
             button(open: keyboardShown, symbol: "keyboard", label: "Keyboard",
                    accessibilityLabel: keyboardShown ? "Hide the keyboard" : "Show the keyboard",
                    action: { setSettings(false, false); toggleKeyboard() })
                 .opacity(scaleOpen ? 0 : 1)
                 .allowsHitTesting(!scaleOpen)
-                .tourTarget(.keyboard)
 
             // The Desktop on the Mac's stop it shows, and with two stops or more the next at a tap
             // (DesktopDisplays): "Desktop 2", a dot per stop while the Desktop streams.
@@ -2186,6 +2215,7 @@ private struct TopBar: View {
                 .desktopStops(desktop, inset: metrics.buttonHeight >= 60 ? 5 : 3.5)
                 .opacity(scaleOpen ? 0 : 1)
                 .allowsHitTesting(!scaleOpen)
+                .tourTarget(.desktop)
 
             // Leave's old slot: Disconnect is the Settings panel's pinned last row now.
             button(open: settingsOpen, symbol: "gearshape", label: "Settings",
@@ -2954,7 +2984,7 @@ struct AppDrawer: View {
                             header("All apps").padding(.top, 2)
                             ForEach(closedApps) { app in
                                 DrawerRow(height: 46, highlighted: false, title: app.name, trailing: nil,
-                                          action: { client.launch(bundleID: app.bundleID) }) {
+                                          action: { launch(app.bundleID) }) {
                                     AppIcon(image: client.icons[app.bundleID], name: app.name,
                                             size: 32, radius: 9, fontSize: 12)
                                 }
@@ -3090,8 +3120,25 @@ struct AppDrawer: View {
         return query.isEmpty || name.range(of: query, options: .caseInsensitive) != nil
     }
 
-    /// First window of the app, or the next one if this app is already showing.
+    /// While the Mac opens apps on its Virtual Desktop (HostSettingsState.opensAppsOnVirtualDesktop) and this device streams
+    /// the Desktop, which shows it: an app picked here goes there, the Mac picks nothing, and the device stays where it is.
+    private var opensThere: Bool { client.active == .desktop && client.settings.host?.opensAppsOnVirtualDesktop == true }
+
+    /// An app of All apps opened on the Mac: its first window is picked for this device, as before, so the list stays until
+    /// the picture changes; on the Virtual Desktop nothing is picked, and the list closes at once.
+    private func launch(_ bundleID: String) {
+        let there = opensThere
+        client.launch(bundleID: bundleID)
+        if there { withAnimation(.easeOut(duration: 0.18)) { drawerOpen = false } }
+    }
+
+    /// First window of the app, or the next one if this app is already showing. On the Virtual Desktop, the app is sent as
+    /// a launch instead (`opensThere`): the Mac brings its window over, or forward where it is on it already.
     private func show(_ app: OpenApp) {
+        if opensThere {
+            launch(app.bundleID)
+            return
+        }
         guard !app.windows.isEmpty else { return }
         var target = app.windows[0]
         if case .window(let id) = client.active,
