@@ -81,7 +81,8 @@ private struct DotGrid: View {
 /// again), and the picture's follow, handed the pointer (a fraction of the frame) after a move with the switch on
 /// while the picture is zoomed. The portrait stream screen gives it to everything on it (`.environment(\.trackpadFollow,
 /// …)` on its body), so every `TrackpadView` there takes it, the upright pad and one laid over the picture alike
-/// (`moveCursor`); the landscape screen has no trackpad. Without one, the whole picture and nothing to follow.
+/// (`moveCursor`); the landscape screen gives none, its only pad being Trackpad mode's over the picture, which no
+/// pinch zooms (TouchMode.directTouchRowsAct). Without one, the whole picture and nothing to follow.
 struct TrackpadFollow {
     var zoom: () -> StreamZoom = { StreamZoom() }
     var follow: (CGPoint) -> Void = { _ in }

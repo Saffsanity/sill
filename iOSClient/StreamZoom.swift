@@ -167,6 +167,9 @@ extension StreamZoom {
     /// - Off, both as before #327: the pad's step the same in the frame at every zoom (faster on screen
     ///   the further the picture is zoomed), and the picture left where two fingers put it.
     /// The pad's two-finger scroll is neither: it scrolls as far either way.
+    /// In Trackpad mode (TouchMode, #178) it has nothing to act on, and Settings dims its switch
+    /// (`TouchMode.directTouchRowsAct`): no pinch reaches the picture there, so none is zoomed. It keeps
+    /// its value and acts again in Direct Touch.
     enum FollowPointer {
         /// UserDefaults' key (`-Sill.followPointer 1` turns it on for one run).
         static let key = "Sill.followPointer"
