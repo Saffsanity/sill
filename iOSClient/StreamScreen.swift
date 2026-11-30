@@ -2704,7 +2704,12 @@ struct StreamScreen: View {
                                  overPicture: true,
                                  pointerTouch: { [overlay] in overlay.view?.takePointerTouch($0, $1, with: $2) },
                                  // A palm resting here while the Pencil draws on the picture under it (PenStrokes.Palm, #175) says nothing.
-                                 fingersSilent: { client.fingersSilent(strokeBeganAt: $0) })
+                                 fingersSilent: { client.fingersSilent(strokeBeganAt: $0) },
+                                 dropDelegate: client.pictureDrop,
+                                 dropPoint: { [overlay] surface, point in
+                                     guard let target = overlay.view else { return nil }
+                                     return target.normalizedDropPoint(surface.convert(point, to: target))
+                                 })
                 }
                 // While the touch controller is on (`touchPad`, over the layouts) the picture under it takes no touch: this
                 // lies over the input view and the trackpad, and only the controller's controls answer. The bar, Settings,
