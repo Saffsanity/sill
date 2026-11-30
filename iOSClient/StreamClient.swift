@@ -1226,6 +1226,7 @@ final class StreamClient: ObservableObject {
         observeClipboardActivation()
         // Files and photos (StreamClient+Files): the sender exists before any connection reads a kind 49.
         _ = deviceFiles
+        observeSharedInbox()
         sound.setMuted(soundMuted)
         sound.onRouteMuted = { [weak self] in self?.headphonesOut() }
         // The picture's window going away and coming back (KeyframeRecovery).
