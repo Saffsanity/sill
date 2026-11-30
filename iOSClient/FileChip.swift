@@ -272,24 +272,81 @@ struct FileChip: View {
         .accessibilityElement(children: .contain)
     }
 
+    @ViewBuilder
     private func result(_ out: OutgoingFiles) -> some View {
         let warns = DeviceFilesCopy.warns(out)
-        return HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(systemName: warns ? "exclamationmark.triangle.fill" : (out.phase.isDone ? "checkmark.circle.fill" : "xmark.circle"))
-                .foregroundStyle(warns ? Color.orange : Palette.accent)
-                .accessibilityHidden(true)
-            Text(DeviceFilesCopy.title(out, mac: mac, device: StreamClient.deviceWord))
-                .foregroundStyle(Palette.text)
-                .fixedSize(horizontal: false, vertical: true)
+        if DeviceFilesCopy.copyablePaths(out) != nil {
+            if let copied = client.filePathCopied, copied.serial == out.serial {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(Palette.accent)
+                        .accessibilityHidden(true)
+                    Text(copied.text)
+                        .foregroundStyle(Palette.text)
+                }
+                .font(.footnote.weight(.semibold))
+                .padding(.horizontal, 14)
+                .padding(.vertical, 9)
+                .chipBackground()
+                .allowsHitTesting(false)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(copied.text)
+                .accessibilityAddTraits(.isStaticText)
+            } else {
+                HStack(spacing: 10) {
+                    Image(systemName: warns ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(warns ? Color.orange : Palette.accent)
+                        .accessibilityHidden(true)
+                    Text(DeviceFilesCopy.title(out, mac: mac, device: StreamClient.deviceWord))
+                        .font(.footnote)
+                        .foregroundStyle(Palette.text)
+                        .lineLimit(2)
+                        .truncationMode(.middle)
+                        .layoutPriority(-1)
+                    Button {
+                        client.copySavedFilePaths()
+                    } label: {
+                        Label(DeviceFilesCopy.copyPathLabel(count: out.names.count), systemImage: "doc.on.doc")
+                            .font(.footnote.weight(.semibold))
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .buttonBorderShape(.capsule)
+                    .tint(Palette.accent)
+                    Button(action: { client.dismissFileResult() }) {
+                        Image(systemName: "xmark")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(Palette.muted)
+                            .frame(width: 32, height: 32)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(DeviceFilesCopy.dismiss)
+                }
+                .padding(.leading, 14)
+                .padding(.trailing, 6)
+                .padding(.vertical, 6)
+                .chipBackground()
+                .accessibilityElement(children: .contain)
+            }
+        } else {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: warns ? "exclamationmark.triangle.fill" : (out.phase.isDone ? "checkmark.circle.fill" : "xmark.circle"))
+                    .foregroundStyle(warns ? Color.orange : Palette.accent)
+                    .accessibilityHidden(true)
+                Text(DeviceFilesCopy.title(out, mac: mac, device: StreamClient.deviceWord))
+                    .foregroundStyle(Palette.text)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .font(.footnote)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 9)
+            .chipBackground()
+            .allowsHitTesting(false)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(DeviceFilesCopy.title(out, mac: mac, device: StreamClient.deviceWord))
+            .accessibilityAddTraits(.isStaticText)
         }
-        .font(.footnote)
-        .padding(.horizontal, 14)
-        .padding(.vertical, 9)
-        .chipBackground()
-        .allowsHitTesting(false)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(DeviceFilesCopy.title(out, mac: mac, device: StreamClient.deviceWord))
-        .accessibilityAddTraits(.isStaticText)
     }
 
     /// A shared file this session cannot send: why (the rows' footnote's words), and Cancel.

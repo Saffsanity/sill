@@ -127,8 +127,33 @@ enum DeviceFilesCopy {
     static let cancel = "Cancel"
     static let cancelSpoken = "Cancel sending"
     static let send = "Send"
+    static let dismiss = "Dismiss"
     /// The Files rows' row while a transfer runs.
     static let stopSending = "Stop Sending"
+
+    static func copyPathLabel(count: Int) -> String {
+        count > 1 ? "Copy Paths" : "Copy Path"
+    }
+
+    static func pathCopiedLine(count: Int, mac: String?) -> String {
+        let noun = count > 1 ? "Paths" : "Path"
+        if let mac {
+            return "\(noun) copied to \(mac)."
+        }
+        return "\(noun) copied."
+    }
+
+    /// Formatted POSIX file path(s) ready to copy onto the Mac and iOS clipboards when a transfer finished
+    /// with `folder` and `kept` reported by the Mac (and was not dropped straight into an app); nil otherwise.
+    static func copyablePaths(_ s: OutgoingFiles) -> String? {
+        guard case .done(let t) = s.phase,
+              t.droppedInto == nil,
+              let dir = t.folder, dir.hasPrefix("/"),
+              let kept = t.kept, !kept.isEmpty,
+              kept.allSatisfy({ !$0.isEmpty && !$0.contains("/") }) else { return nil }
+        let full = kept.map { (dir as NSString).appendingPathComponent($0) }
+        return FilePolicy.shellFormatPaths(full)
+    }
 
     /// The Settings panel's line under the Files rows while a transfer runs or just ended: the chip's words
     /// on one line ("Sending “a.pdf” to Mac mini · 42%").
@@ -143,8 +168,10 @@ enum DeviceFilesCopy {
     /// The connect screen's line while none does.
     static func sharedWaits(_ names: [String]) -> String { "Connect to a Mac to send \(what(names))." }
 
-    /// How long a transfer's end stays on the chip.
+    /// How long a transfer's end stays on the chip (longer when `Copy Path` is offered).
     static let resultLifetime = 6.0
+    static let copyableResultLifetime = 12.0
+    static let copiedFlashLifetime = 1.5
 
     // MARK: Files from the Mac (docs/files-plan.md §8.4, §9 and §10)
 

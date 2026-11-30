@@ -184,6 +184,31 @@ public enum FilePolicy {
         if let closed = lastClosed, now - closed < pickSpacing { return .rate }
         return nil
     }
+
+    // MARK: Formatting saved paths for pasting into agents or shells
+
+    private static let shellMetacharacters = Set(" \t\r\n'\"\\$&;|*?()[]{}<>!#~`".unicodeScalars)
+
+    /// Formats one or more saved POSIX paths on the Mac for pasting into an agent prompt or terminal:
+    /// plain paths without whitespace or shell metacharacters stay unquoted (`/Users/me/Downloads/Sill/合同.pdf`);
+    /// paths containing spaces, newlines, or special characters are POSIX single-quoted; NUL-bearing or
+    /// non-absolute paths are rejected; multiple paths join with spaces.
+    public static func shellFormatPaths(_ rawPaths: [String]) -> String? {
+        var formatted: [String] = []
+        for path in rawPaths {
+            guard !path.isEmpty, path.hasPrefix("/"), !path.unicodeScalars.contains(where: { $0.value == 0 }) else {
+                return nil
+            }
+            let needsQuotes = path.unicodeScalars.contains { shellMetacharacters.contains($0) }
+            if needsQuotes {
+                let escaped = path.replacingOccurrences(of: "'", with: "'\\''")
+                formatted.append("'\(escaped)'")
+            } else {
+                formatted.append(path)
+            }
+        }
+        return formatted.isEmpty ? nil : formatted.joined(separator: " ")
+    }
 }
 
 // MARK: - Names
@@ -389,6 +414,8 @@ public struct FileReceiver: Equatable, Sendable {
     public let transfer: UInt32
     /// Where kept files are, in the receiver's words (`FileTransfer.place`).
     public let place: String
+    /// Absolute POSIX path of the destination folder on the Mac, when reported (`FileTransfer.paths`).
+    public let folderPath: String?
     public private(set) var files: [Entry]
     public private(set) var phase: Phase = .asking
     /// The file on its way (an index of `files`).
@@ -396,9 +423,10 @@ public struct FileReceiver: Equatable, Sendable {
     /// The time of the offer, the answer, or the last part, end or finish.
     public private(set) var lastProgress: Double
 
-    public init(offer: FilePolicy.Offer, place: String, now: Double) {
+    public init(offer: FilePolicy.Offer, place: String, folderPath: String? = nil, now: Double) {
         transfer = offer.transfer
         self.place = place
+        self.folderPath = folderPath
         files = offer.files.map { Entry(id: $0.id, name: FileNames.clean($0.name), size: $0.size) }
         lastProgress = now
     }
@@ -466,7 +494,7 @@ public struct FileReceiver: Equatable, Sendable {
             if current < files.count { return [.open(files[current].id)] }
             phase = .done
             let names = keptNames
-            return [.send(.done(transfer: transfer, kept: names, place: place)), .completed(names)]
+            return [.send(.done(transfer: transfer, kept: names, place: place, folder: folderPath)), .completed(names)]
         }
     }
 

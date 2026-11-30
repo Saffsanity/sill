@@ -348,8 +348,8 @@ final class FileHub: @unchecked Sendable {
             refuse(transfer, (error as? FileStore.Failure)?.reason ?? .cantSave, to: c)
             return
         }
-        let i = Incoming(receiver: FileReceiver(offer: o, place: context.place, now: now), connection: c, store: store,
-                         device: name(id), started: now)
+        let i = Incoming(receiver: FileReceiver(offer: o, place: context.place, folderPath: store.destination.path, now: now),
+                         connection: c, store: store, device: name(id), started: now)
         incoming[id] = i
         print(FilesCopy.offeredLine(files: o.files.count, bytes: o.total, device: i.device))
         if testLog { print("Test files: accepted transfer \(transfer) from \(i.device): \(o.files.count) files, \(o.total) bytes") }

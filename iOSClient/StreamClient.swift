@@ -992,6 +992,8 @@ final class StreamClient: ObservableObject {
     /// What Save to Photos did with the last transfer from the Mac, on the chip until it goes.
     @Published var photosResult: DeviceFilesCopy.PhotosResult?
     var fileInExpiry: DispatchWorkItem?
+    /// Serial and confirmation line of the completed transfer whose saved path was just copied via `FileChip`.
+    @Published var filePathCopied: (serial: Int, text: String)?
     /// A file shared into Sill from another app, waiting for the person's Send (StreamClient+Files).
     @Published var filesShared: FilesShared?
     var fileOutExpiry: DispatchWorkItem?
