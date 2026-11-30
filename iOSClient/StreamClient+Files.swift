@@ -145,21 +145,42 @@ extension StreamClient {
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: work)
     }
 
+    func observeFilesAccessibility() {
+        NotificationCenter.default.addObserver(forName: UIAccessibility.voiceOverStatusDidChangeNotification,
+                                               object: nil, queue: .main) { [weak self] _ in
+            guard let self, let out = self.fileOut, out.isOver, DeviceFilesCopy.copyablePaths(out) != nil else { return }
+            if HostSettingsPanel.voiceOverRunning {
+                self.fileOutExpiry?.cancel()
+                self.fileOutExpiry = nil
+            } else if self.fileOutExpiry == nil {
+                self.scheduleFileOutExpiry(serial: out.serial, after: DeviceFilesCopy.copyableResultLifetime)
+            }
+        }
+    }
+
     /// Copies the Mac's saved file path(s) to both this device's pasteboard and the Mac's pasteboard (`kind 32`),
     /// then relays directly into Sill's native `ClipboardChip` ("Paste on ‹Mac›") so one tap on `Paste` sends `⌘V`
     /// once the person focuses their target input field.
     func copySavedFilePaths() {
         guard let out = fileOut, let text = DeviceFilesCopy.copyablePaths(out) else { return }
-        let board = UIPasteboard.general
-        board.setItems([[UTType.utf8PlainText.identifier: text]],
-                       options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(ClipboardPolicy.deviceExpiry)])
+        let pasteWaiting = clipboardReceipt.map { !$0.late } ?? false
+        let macPayload = (!pasteWaiting && connected && ClipboardPolicy.hostTakes(hostClipboard) && Self.clipboardOn)
+            ? ClipboardPolicy.payload(text: text)
+            : nil
+        let sentToMac = (macPayload != nil)
 
-        var sentToMac = false
-        if connected, ClipboardPolicy.hostTakes(hostClipboard), Self.clipboardOn,
-           let payload = ClipboardPolicy.payload(text: text) {
+        let board = UIPasteboard.general
+        var pasteboardOpts: [UIPasteboard.OptionsKey: Any] = [
+            .expirationDate: Date().addingTimeInterval(ClipboardPolicy.deviceExpiry),
+        ]
+        if sentToMac {
+            pasteboardOpts[.localOnly] = true
+        }
+        board.setItems([[UTType.utf8PlainText.identifier: text]], options: pasteboardOpts)
+
+        if let payload = macPayload {
             send(.clipboard, payload: payload)
             clipboardSent = ClipboardPolicy.Sent(text: text, changeCount: board.changeCount)
-            sentToMac = true
         }
 
         noteAction()
@@ -167,7 +188,7 @@ extension StreamClient {
             UINotificationFeedbackGenerator().notificationOccurred(.success)
         }
 
-        let canRelayToPasteChip = ClipboardPolicy.offersChip(
+        let canRelayToPasteChip = sentToMac && ClipboardPolicy.offersChip(
             connected: connected,
             hostClipboard: hostClipboard,
             switchOn: Self.clipboardOn,
@@ -186,7 +207,9 @@ extension StreamClient {
             if clipboardChip { hideClipboardChip() }
             lookAtClipboard(why: "copied saved file path")
         } else {
-            clipboardHandled = board.changeCount
+            if sentToMac {
+                clipboardHandled = board.changeCount
+            }
             let line = DeviceFilesCopy.pathCopiedLine(count: out.names.count, mac: sentToMac ? macWord : nil)
             filePathCopied = (serial: out.serial, text: line)
             UIAccessibility.post(notification: .announcement, argument: line)
@@ -236,6 +259,12 @@ extension StreamClient {
         deviceFiles.stop(.lost, tellPeer: false)
         hostFiles = nil
         lastFileProgressAt = nil
+        if let out = fileOut, out.isOver, DeviceFilesCopy.copyablePaths(out) != nil {
+            fileOutExpiry?.cancel()
+            fileOutExpiry = nil
+            fileOut = nil
+            filePathCopied = nil
+        }
     }
 
     // MARK: A file shared into Sill
