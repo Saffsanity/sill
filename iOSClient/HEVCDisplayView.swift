@@ -75,6 +75,13 @@ final class HEVCDisplayView: UIView {
             if oldValue != hostsInPictureInPicture { placeCursor() }
         }
     }
+    /// Visible width of `StreamPiPVideoCallController.cropClipView` while hosted in PiP, so zoomed crops
+    /// scale the pointer to the visible PiP window width rather than the unclipped video width.
+    var pipVisibleWidth: CGFloat? {
+        didSet {
+            if oldValue != pipVisibleWidth { placeCursor() }
+        }
+    }
     /// Stacking inside this view's layer, which is the video layer: sibling sublayers draw in
     /// zPosition order, so the sprite sits above the picture whatever the display layer adds
     /// underneath, and the DEBUG readout sits above the sprite.
@@ -260,7 +267,8 @@ final class HEVCDisplayView: UIView {
         cursorLayer.position = CGPoint(x: rect.minX + x * rect.width, y: rect.minY + y * rect.height)
         // About the anchor, which is the hotspot: the tip stays on the point.
         if hostsInPictureInPicture {
-            let pipScale = min(1.0, max(0.35, rect.width / 390.0))
+            let visibleWidth = pipVisibleWidth ?? rect.width
+            let pipScale = min(1.0, max(0.35, visibleWidth / 390.0))
             cursorLayer.setAffineTransform(pipScale < 0.999 ? CGAffineTransform(scaleX: pipScale, y: pipScale) : .identity)
         } else {
             let unscale = 1 / max(StreamZoom.minScale, zoom.scale)
@@ -654,12 +662,13 @@ struct StreamView: UIViewRepresentable {
     }
 
     func updateUIView(_ uiView: StreamInlineContainerView, context: Context) {
+        // Always accept 1× zoom resets (e.g. when `client.active` switches sources while backgrounded
+        // or under Notification Center); only gate zoomed pane adjustments to foreground-active scenes
+        // so iOS background snapshot passes do not warp the active PiP crop.
+        if zoom.scale <= 1.001 || client.inlineWindowScene?.activationState == .foregroundActive || client.currentStreamZoom.pane == .zero {
+            client.currentStreamZoom = zoom
+        }
         if !client.pictureInPicture.hostsDisplayView {
-            // Only accept zoom/pane updates while Sill's own scene is foreground-active (or before any
-            // zoom is recorded), so iOS background snapshot passes do not alter the active PiP crop.
-            if client.inlineWindowScene?.activationState == .foregroundActive || client.currentStreamZoom.pane == .zero {
-                client.currentStreamZoom = zoom
-            }
             uiView.installIfInline(client.displayView, zoom: zoom, pipHosting: false)
         }
         client.pictureInPicture.syncPresentation()
