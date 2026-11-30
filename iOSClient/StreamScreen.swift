@@ -238,6 +238,10 @@ struct StreamScreen: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The stream panel's size in points, reported by whichever layout is showing.
     @State private var panelSize: CGSize = .zero
+    /// The room the picture has with the controls hidden (Full Screen's, FullScreenPolicy.hiddenRoom), in points, measured
+    /// whether they show now or not: the viewport's `room` (phase 2b), by which the Mac tells a turn from a tap on Full
+    /// Screen; its Virtual Desktop is sized to the panel, the space the picture has.
+    @State private var hiddenRoomSize: CGSize = .zero
     /// The picture's pinch zoom (StreamZoom, issue #65): one per stream screen, so a turn keeps it and
     /// the next session starts at 1×. Held, not watched (`@State`, as `overlay` is; a `@StateObject`
     /// would redraw this whole screen at every step of a pinch): only the picture's own view watches it
@@ -343,7 +347,7 @@ struct StreamScreen: View {
         // The panel open over the keyboard, as in a session: it took the keyboard down, and closing
         // it puts it back (`-SillSettings 1 -SillKeyboard 1`).
         _keyboardBeforeSettings = State(initialValue: settingsOpen && keyboardShown)
-        // And it holds the Larger Picture it opened with, as `setSettings` does.
+        // And it holds the Larger Picture it opened with, as `openSettings` does.
         _largerPictureHeld = State(initialValue: settingsOpen
             ? PhonePortraitLayout.largerPicture(switchOn: UserDefaults.standard.bool(forKey: StreamClient.largerPictureKey),
                                                 streaming: .init(client.active))
@@ -389,13 +393,19 @@ struct StreamScreen: View {
             let room = FullScreenPolicy.room(size: geo.size, insets: insets, choice: Self.roomChoice,
                                              topIsStatusBar: !DuoLayout.phoneArrangement,
                                              foldTop: posture.info(in: geo.size).horizontalBand?.minY)
+            // The same room measured whether the controls show or not, for the Mac's Virtual Desktop (`Viewport.room`).
+            let hiddenRoom = FullScreenPolicy.hiddenRoom(reader: geo.size, readerInsets: Self.insets(geo.safeAreaInsets), insets: insets,
+                                                         choice: Self.roomChoice, topIsStatusBar: !DuoLayout.phoneArrangement,
+                                                         foldTop: posture.info(in: geo.size).horizontalBand?.minY)
             ZStack {
                 Group {
                     layouts(duo, size: geo.size, posture: posture, largerKeyboard: largerKeyboard, hidden: hidden, room: room)
                 }
-                // Under the pairing overlay and the tour nothing takes a touch: not the bar, and
+                // Under the pairing overlay, the tour and Settings nothing takes a touch: not the bar, and
                 // not the stream's UIKit input view (nor, so, the Pencil, a hover or a key).
-                .allowsHitTesting(!overlayShown && tour == nil)
+                .allowsHitTesting(!overlayShown && tour == nil && !settingsOpen)
+                // Under Settings, which covers all of it, nothing for VoiceOver either (the pane is modal too).
+                .modifier(HiddenUnderSettings(hidden: settingsOpen))
                 // The pointer sprite follows the layout: the trackpad's arrow shows only in the
                 // laptop layout, and a rotation re-renders it at once; the Mac's arrow stays. Full screen
                 // has no trackpad, so none of its arrow either.
@@ -438,13 +448,26 @@ struct StreamScreen: View {
                         .position(x: panel.midX, y: panel.midY)
                         .transition(.opacity)
                 }
+                // Settings (docs/settings-pane-plan.md): a whole-screen pane over everything above, a sibling after
+                // the layouts so it takes every touch over the stream's UIKit input view, as the pairing overlay
+                // does. The layouts stay as they are under it (no viewport changes, the picture keeps decoding).
+                // The tour and the pairing overlay close it before they come (its zIndex keeps it over them while
+                // it slides away). Its bottom inset, the home indicator's, is the window's (`deviceInsets`): this
+                // reader ignores the bottom edge and so reports none there (the review of #393: Disconnect sat
+                // 16 pt from the edge, in the home indicator's 34).
+                if settingsOpen {
+                    HostSettingsPanel(client: client, close: { closeSettings(.done) }, pairThisDevice: openPairingOverlay,
+                                      takeTour: takeTour, whatsNew: showWhatsNew, fullScreen: fullScreenRow, bottomInset: insets.bottom)
+                        .transition(settingsTransition)
+                        .zIndex(1)
+                }
                 // The tour: a sibling above the layouts, as the pairing overlay is, and under it: an
                 // outside link puts the tour aside until the overlay has closed.
                 if let run = tour, !overlayShown {
                     // With Larger Picture no thumbnails: the bar card is about Apps, and the cards
                     // upright stand in the picture's whole room, the black under a short picture. The
                     // words follow what this Mac and this device have now (TourFeatures).
-                    let features = tourFeatures(offersLarger: offersLarger)
+                    let features = tourFeatures
                     let copy = tourCopy(run, layout, keysOnItsSide: posture.onInnerDisplay,
                                         thumbnails: largerKeyboard == nil, features: features)
                     TourOverlay(run: run, copy: copy,
@@ -452,7 +475,7 @@ struct StreamScreen: View {
                                 thumbnails: largerKeyboard == nil,
                                 room: largerKeyboard.map { PhonePortraitLayout(size: geo.size, keyboard: $0).picture },
                                 screen: geo.size, bottomInset: geo.safeAreaInsets.bottom,
-                                next: tourNext, skip: tourSkip)
+                                next: tourNext, skip: tourSkip, openSettings: tourOpenSettings)
                         .transition(.opacity)
                         #if DEBUG
                         // The console's line for the photo gates: each card's rows and what they looked at.
@@ -471,6 +494,7 @@ struct StreamScreen: View {
             .onPreferenceChange(TourTargetsKey.self) { tourTargets = $0 }
             .onPreferenceChange(KeyboardToggleFrameKey.self) { keyboardToggleFrame = $0 }
             .onChange(of: layout, initial: true) { _, now in layoutChanged(to: now) }
+            .onChange(of: hiddenRoom.size, initial: true) { _, size in hiddenRoomSize = size }
             // A thumbnail's lights hang from the strip, which Larger Picture's arrangement has none
             // of: when the arrangement changes under them (what streams changed, or a turn), they
             // close rather than wait, unseen, to come back with the strip.
@@ -517,10 +541,10 @@ struct StreamScreen: View {
             // A gesture cut short by a scene change never ends: put the transient UI away.
             if phase != .active { scaleOpen = false; windowMenu = nil }
         }
-        // One thing open at a time: the Aa ruler and a thumbnail's traffic lights put the Settings
-        // panel away. (Opening the panel closes them, the drawer and the keyboard.)
-        .onChange(of: scaleOpen) { _, open in if open { setSettings(false) } }
-        .onChange(of: windowMenu) { _, menu in if menu != nil { setSettings(false) } }
+        // One thing open at a time: the Aa ruler and a thumbnail's traffic lights put Settings away (both are
+        // under the pane while it shows). (Opening Settings closes them, the drawer and the keyboard.)
+        .onChange(of: scaleOpen) { _, open in if open { closeSettings(.bar) } }
+        .onChange(of: windowMenu) { _, menu in if menu != nil { closeSettings(.bar) } }
         // Full screen takes the whole screen; otherwise the bottom alone, under the home indicator, as before.
         .ignoresSafeArea(edges: chromeHidden ? .all : .bottom)
         .onAppear {
@@ -561,6 +585,8 @@ struct StreamScreen: View {
         .onChange(of: keyboardTakers, initial: true) { _, takers in overlay.update(takers: takers) }
         // Rotation animates, and a Mac window resize restarts the stream, so let the size settle.
         .onChange(of: panelSize) { _, _ in sendViewport(after: 0.25) }
+        // The room with the controls hidden (a turn, a fold, a resized window): the Mac tells a turn from a tap by it.
+        .onChange(of: hiddenRoomSize) { _, _ in sendViewport(after: 0.25) }
         // Same wait for Aa: cycling from Off to 0.8× passes three sizes nobody wants the Mac to try.
         .onChange(of: textScale) { _, _ in sendViewport(after: 0.25) }
         // Full screen: the interface comes back by itself whenever something needs it (FullScreenPolicy.mustShow).
@@ -676,14 +702,19 @@ struct StreamScreen: View {
             }
             guard client.connected, panelSize.width > 0, panelSize.height > 0 else { return }
             let fps = StreamClient.wantedFPS(remote: client.awayCapsFrameRate)
+            // The room with the controls hidden (phase 2b): none before the screen has measured one.
+            let room = hiddenRoomSize.width > 0 && hiddenRoomSize.height > 0
+                ? ViewportRoom(width: Double(hiddenRoomSize.width), height: Double(hiddenRoomSize.height)) : nil
             #if DEBUG
             print("viewport: \(Self.points(panelSize.width))×\(Self.points(panelSize.height)) pt, scale "
-                  + (textScale.map { TextScaleControl.label($0) } ?? "off") + ", \(fps) fps")
+                  + (textScale.map { TextScaleControl.label($0) } ?? "off") + ", \(fps) fps"
+                  + (room.map { ", room \(Self.points(CGFloat($0.width)))×\(Self.points(CGFloat($0.height))) pt" } ?? ""))
             #endif
             client.sendViewport(Viewport(width: Double(panelSize.width),
                                          height: Double(panelSize.height),
                                          scale: textScale,
-                                         fps: fps))
+                                         fps: fps,
+                                         room: room))
         }
     }
 
@@ -741,7 +772,7 @@ struct StreamScreen: View {
             after(time) {
                 print("keyboard: toggled at \(Self.points(CGFloat(time))) s, as the Keyboard button does (it was "
                       + (keyboardShown ? "up" : "down") + ")")
-                setSettings(false, restoreKeyboard: false)
+                closeSettings(.bar)
                 overlay.toggleKeyboard()
             }
         }
@@ -873,11 +904,11 @@ struct StreamScreen: View {
             after(1.5) { print("harness: the drawer opened"); withAnimation(.easeOut(duration: 0.18)) { drawerOpen = true } }
         }
         if defaults.bool(forKey: "SillSettings") {
-            after(1.5) { print("harness: the Settings panel opened"); setSettings(true) }
+            after(1.5) { print("harness: the Settings panel opened"); openSettings() }
             // `-SillSettingsCloseAt <s>`: closed again s seconds in, as Done does (the clipboard's chip
             // waiting under it, then showing: docs/clipboard-plan.md).
             let closeAt = defaults.double(forKey: "SillSettingsCloseAt")
-            if closeAt > 1.5 { after(closeAt) { print("harness: the Settings panel closed"); setSettings(false) } }
+            if closeAt > 1.5 { after(closeAt) { print("harness: the Settings panel closed"); closeSettings(.harness) } }
         }
         if defaults.bool(forKey: "SillScaleOpen") {
             after(1.5) {
@@ -1047,7 +1078,7 @@ struct StreamScreen: View {
     }
 
     private func putAwayForOverlay() {
-        setSettings(false, restoreKeyboard: false)
+        closeSettings(.overlay)
         withAnimation(.easeOut(duration: 0.18)) { drawerOpen = false }
         windowMenu = nil
         scaleOpen = false
@@ -1060,34 +1091,57 @@ struct StreamScreen: View {
         PhonePortraitLayout.largerPicture(switchOn: largerPicture, streaming: .init(client.active))
     }
 
-    /// Opens or closes the Settings panel. Opening puts the drawer, the traffic lights and the Aa
-    /// ruler away and takes the keyboard down: with the overlay not first responder no hardware
-    /// key reaches the Mac, and Esc (or ⌘.) reaches the panel's Done instead. Closing (Done, a tap
-    /// outside, the Settings button, Esc, the VoiceOver escape gesture) puts the keyboard back if
-    /// the panel took it down; the Apps and Keyboard buttons close it with `restoreKeyboard: false`
-    /// because they decide about the keyboard themselves. While it is open the arrangement keeps the
-    /// Larger Picture it opened with (`largerPictureHeld`); a change of the switch, or of what
-    /// streams, applies as it closes.
+    /// Opens Settings, the whole-screen pane (docs/settings-pane-plan.md): the drawer, the traffic lights and
+    /// the Aa ruler go, and the keyboard goes down: with the overlay not first responder no hardware key
+    /// reaches the Mac, and Esc (or ⌘.) reaches the pane's Done instead. It comes up from the bottom edge (a
+    /// fade under Reduce Motion). While it is open the arrangement under it keeps the Larger Picture it opened
+    /// with (`largerPictureHeld`): a change of the switch, or of what streams, applies as it closes, so the
+    /// layouts under the pane never change, and no viewport goes to the Mac, while it shows.
+    private func openSettings() {
+        guard !settingsOpen else { return }
+        withAnimation(.easeOut(duration: 0.18)) { drawerOpen = false }
+        windowMenu = nil
+        scaleOpen = false
+        keyboardBeforeSettings = keyboardShown
+        overlay.setKeyboard(shown: false)
+        withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: SettingsPane.openSeconds, bounce: 0)) {
+            settingsOpen = true
+            largerPictureHeld = largerPictureNow
+        }
+    }
+
+    /// Closes Settings for `why` (SettingsPane.Close): back to the stream screen (Done, Esc, ⌘., the VoiceOver
+    /// escape gesture, the harness), the keyboard comes back if the pane took it down and VoiceOver reads the
+    /// screen afresh once the pane has gone; otherwise what comes next decides about the keyboard (the pairing
+    /// overlay, the tour, full screen, a bar's control). It goes down to the bottom edge.
+    private func closeSettings(_ why: SettingsPane.Close) {
+        guard settingsOpen else { return }
+        withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .easeInOut(duration: SettingsPane.closeSeconds)) {
+            settingsOpen = false
+            largerPictureHeld = nil
+        } completion: {
+            if why.backToStream, !settingsOpen { AccessibilityNotification.ScreenChanged().post() }
+        }
+        if why.backToStream, keyboardBeforeSettings { overlay.setKeyboard(shown: true) }
+        keyboardBeforeSettings = false
+    }
+
+    /// The bars' way to Settings (TopBar, PortraitStreamScreen): open, or close; `restoreKeyboard` false from
+    /// the Apps and Keyboard buttons, which decide about the keyboard themselves (a bar's control), true from
+    /// the Settings button (the person's own close; under the pane, as are they).
     private func setSettings(_ open: Bool, restoreKeyboard: Bool = true) {
-        guard open != settingsOpen else { return }
-        if open {
-            withAnimation(.easeOut(duration: 0.18)) { drawerOpen = false }
-            windowMenu = nil
-            scaleOpen = false
-            keyboardBeforeSettings = keyboardShown
-            overlay.setKeyboard(shown: false)
-        }
-        let motion: Animation = open && !reduceMotion ? .spring(duration: 0.25, bounce: 0.15) : .easeOut(duration: 0.18)
-        withAnimation(motion) {
-            settingsOpen = open
-            // Larger Picture keeps the arrangement the panel opened with while it is open, so the
-            // panel never moves under the finger: a change of the switch, or of what streams,
-            // applies as the panel goes.
-            largerPictureHeld = open ? largerPictureNow : nil
-        }
-        if !open {
-            if restoreKeyboard, keyboardBeforeSettings { overlay.setKeyboard(shown: true) }
-            keyboardBeforeSettings = false
+        if open { openSettings() } else { closeSettings(restoreKeyboard ? .done : .bar) }
+    }
+
+    /// `then`, once Settings, closed for `why`, has gone, when what follows waits for it (SettingsPane.Close's
+    /// `waitsForClose`: the tour, full screen), and only if the session is still the one it closed in.
+    private func afterSettings(_ why: SettingsPane.Close, _ then: @escaping @MainActor () -> Void) {
+        guard why.waitsForClose else { then(); return }
+        let mark = client.connectedAt
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(SettingsPane.closeSeconds))
+            guard sameSession(mark) else { return }         // the session ended meanwhile
+            then()
         }
     }
 
@@ -1100,7 +1154,7 @@ struct StreamScreen: View {
         #if DEBUG
         if settingsOpen { print("menus: the pull-down opened over the Settings panel, which closes; the keyboard " + (keyboardAfterMenus ? "comes back when the pull-down goes" : "was down before it")) }
         #endif
-        setSettings(false, restoreKeyboard: false)
+        closeSettings(.bar)
         windowMenu = nil
         withAnimation(.easeOut(duration: 0.18)) { drawerOpen = false }
         menusOpen = true
@@ -1268,17 +1322,12 @@ struct StreamScreen: View {
         shakeToUndoTurnedOff = off
     }
 
-    /// Settings › Full Screen: the panel closes (the keyboard it took down stays down, and comes back with the
-    /// controls if it was up before the panel), then the interface hides.
+    /// Settings › Full Screen: the pane closes (the keyboard it took down stays down, and comes back with the
+    /// controls if it was up before the pane), then, once it has gone, the interface hides.
     private func hideFromSettings() {
         let keyboard = keyboardBeforeSettings
-        setSettings(false, restoreKeyboard: false)
-        let mark = client.connectedAt
-        Task { @MainActor in
-            try? await Task.sleep(for: .seconds(0.2))       // the panel's close
-            guard sameSession(mark) else { return }
-            hideChrome(by: "Settings › Full Screen", keyboardWasUp: keyboard)
-        }
+        closeSettings(.fullScreen)
+        afterSettings(.fullScreen) { hideChrome(by: "Settings › Full Screen", keyboardWasUp: keyboard) }
     }
 
     /// The hint: on, then faded after `hintSeconds` (DEBUG `-SillFullScreenHint hold` keeps it).
@@ -1461,32 +1510,43 @@ struct StreamScreen: View {
     }
 
     /// What the tour's words depend on now (TourFeatures): the Menus button on screen (its target
-    /// reported), this device's Three-Finger Gestures with a Mac that takes them, the Mac's Virtual
-    /// Display setting as the Settings panel shows it, the clipboard the Mac's window list shares, this
-    /// device's Paste on ‹Mac› Right Away, a Mac with sound (Send Audio, on or off), and
-    /// `offersLarger`, the Settings panel's Larger Picture switch offered here (`body`). The window
-    /// list comes before the picture and kind 16 right after it, so a card sees them; a late change
-    /// redraws its rows.
-    private func tourFeatures(offersLarger: Bool) -> TourFeatures {
-        TourFeatures(menus: tourTargets[.menus] != nil,
-                     gestures: StreamClient.gesturesOn && (client.hostGestures ?? 0) >= TrackpadGesture.generation,
-                     virtualDisplay: client.settings.displayed?.virtualDisplay == true,
-                     clipboard: ClipboardPolicy.hostTakes(client.hostClipboard),
-                     pasteRightAway: StreamClient.pasteRightAwayOn,
-                     sound: client.macHasSound,
-                     largerPicture: offersLarger)
+    /// reported), this device's Hold, Then Drag (TouchHold, PR #292), the Desktop button's stops and
+    /// whether the last is the Virtual Desktop (the window list's), the Mac's Virtual Desktop setting as
+    /// Settings shows it (nil from a Mac without it), whether Full Screen can hide the controls here
+    /// (Sill's window covers the screen), and on an iPhone its Arrow Keys and Hide Thumbnails While
+    /// Typing. The window list comes before the picture and kind 16 right after it, so a card sees them;
+    /// a late change redraws its rows.
+    private var tourFeatures: TourFeatures {
+        let phone = DuoLayout.phoneArrangement
+        let defaults = UserDefaults.standard
+        let stops = client.hostDesktopDisplays ?? 1
+        return TourFeatures(menus: tourTargets[.menus] != nil,
+                            holdThenDrag: StreamClient.holdThenDragOn,
+                            desktopStops: max(1, stops),
+                            virtualDesktopStop: stops > 1 && client.hostDesktopVirtual != nil,
+                            virtualDesktop: client.settings.displayed?.virtualDesktop,
+                            fullScreen: coversScreen,
+                            arrowKeys: PhoneKeyRow.offered(phoneArrangement: phone)
+                                ? (defaults.object(forKey: PhoneKeyRow.arrowKeysKey) == nil ? PhoneKeyRow.arrowKeysDefault
+                                                                                            : defaults.bool(forKey: PhoneKeyRow.arrowKeysKey))
+                                : nil,
+                            hideThumbnails: PhoneKeyboardLift.offered(phoneArrangement: phone)
+                                ? (defaults.object(forKey: PhoneKeyboardLift.switchKey) == nil ? PhoneKeyboardLift.defaultOn
+                                                                                               : defaults.bool(forKey: PhoneKeyboardLift.switchKey))
+                                : nil)
     }
 
     #if DEBUG
-    /// "tour: card bar (Windows and Menus): 5 rows, 2 New; Menus button, gestures, no Virtual Display,
-    /// clipboard, paste right away, sound, no Larger Picture".
+    /// "tour: card bar (Windows and Desktop): 3 rows; Menus button, hold then drag, 3 Desktop stops, the last the
+    /// Virtual Desktop, Virtual Desktop on, Full Screen, no Arrow Keys, no Hide Thumbnails".
     static func tourRowsLine(_ run: TourRun, _ copy: TourCopy, _ f: TourFeatures) -> String {
         func has(_ on: Bool, _ name: String) -> String { on ? name : "no " + name }
-        let what = [has(f.menus, "Menus button"), has(f.gestures, "gestures"), has(f.virtualDisplay, "Virtual Display"),
-                    has(f.clipboard, "clipboard"), has(f.pasteRightAway, "paste right away"), has(f.sound, "sound"),
-                    has(f.largerPicture, "Larger Picture")]
-        return "tour: card \(run.at.rawValue) (\(copy.title)): \(copy.rows.count) rows, \(copy.rows.filter(\.isNew).count) New; "
-            + what.joined(separator: ", ")
+        func offered(_ on: Bool?, _ name: String) -> String { on.map { has($0, name) } ?? name + " not offered" }
+        let what = [has(f.menus, "Menus button"), has(f.holdThenDrag, "hold then drag"),
+                    "\(f.desktopStops) Desktop stop\(f.desktopStops == 1 ? "" : "s")" + (f.virtualDesktopStop ? ", the last the Virtual Desktop" : ""),
+                    f.virtualDesktop.map { "Virtual Desktop " + ($0 ? "on" : "off") } ?? "no Virtual Desktop setting",
+                    has(f.fullScreen, "Full Screen"), offered(f.arrowKeys, "Arrow Keys"), offered(f.hideThumbnails, "Hide Thumbnails")]
+        return "tour: card \(run.at.rawValue) (\(copy.title)): \(copy.rows.count) rows; " + what.joined(separator: ", ")
     }
     #endif
 
@@ -1525,7 +1585,7 @@ struct StreamScreen: View {
                 try? await Task.sleep(for: .seconds(s))
                 guard sameSession(mark) else { return }
                 tourLog("a stand-in for Settings, then Take the Tour")
-                setSettings(true)
+                openSettings()
                 try? await Task.sleep(for: .seconds(1))
                 guard sameSession(mark) else { return }
                 takeTour()
@@ -1671,18 +1731,39 @@ struct StreamScreen: View {
         if onScreen { AccessibilityNotification.ScreenChanged().post() }
     }
 
-    /// Settings › Take the Tour: the panel closes without putting the keyboard back (the tour does,
-    /// at its end, if it was up before the panel opened), then every step of the layout on screen.
+    /// Settings › Take the Tour: the pane closes without putting the keyboard back (the tour does,
+    /// at its end, if it was up before the pane opened), then, once it has gone, every step of the
+    /// layout on screen.
     private func takeTour() {
         let keyboard = keyboardBeforeSettings
-        setSettings(false, restoreKeyboard: false)
+        closeSettings(.tour)
         tourLog("Take the Tour")
-        let mark = client.connectedAt
-        Task { @MainActor in
-            try? await Task.sleep(for: .seconds(0.18))      // the panel's close
-            guard sameSession(mark) else { return }         // the session ended meanwhile
+        afterSettings(.tour) {
             startTour(TourPolicy.replay(tourLayout ?? .landscape, voiceOver: tourVoiceOver), keyboardAfter: keyboard)
         }
+    }
+
+    /// Settings › What's New: as Take the Tour, its one card.
+    private func showWhatsNew() {
+        let keyboard = keyboardBeforeSettings
+        closeSettings(.tour)
+        tourLog("What’s New")
+        afterSettings(.tour) {
+            startTour(TourPolicy.whatsNewRun, keyboardAfter: keyboard)
+        }
+    }
+
+    /// What's New's Open Settings: its card is passed, as by Done, and Settings opens, the keyboard put back
+    /// at its Done when it was up before the tour.
+    private func tourOpenSettings() {
+        guard let run = tour else { return }
+        tourStore.save(TourPolicy.passed(run.at, tourStore.memory))
+        tourLog("passed \(run.at.rawValue); Open Settings")
+        let keyboard = tourKeyboardAfter
+        tourKeyboardAfter = false
+        endTour()
+        openSettings()
+        keyboardBeforeSettings = keyboard
     }
 
     /// A card came on screen (the tour's first, the next, or the same one back from under the
@@ -1721,14 +1802,9 @@ struct StreamScreen: View {
         #endif
     }
 
-    /// Grows from the Settings button's corner, the way a popover would; a plain fade under Reduce
-    /// Motion. `anchor` is the panel's top-trailing corner as a point of the view the transition is
-    /// attached to. In landscape that view is the content area, whose corner is within a few
-    /// points of the panel's; in portrait it is the whole screen, where `.topTrailing` would make
-    /// the panel slide down over the window bar (PortraitStreamScreen passes its own).
-    private func settingsTransition(anchor: UnitPoint = .topTrailing) -> AnyTransition {
-        reduceMotion ? .opacity : .scale(scale: 0.94, anchor: anchor).combined(with: .opacity)
-    }
+    /// Settings comes up from the bottom edge and goes back down, as a whole-screen page does
+    /// (SettingsPane.openSeconds, closeSeconds); a plain fade under Reduce Motion.
+    private var settingsTransition: AnyTransition { reduceMotion ? .opacity : .move(edge: .bottom) }
 
     /// `hidden`: full screen (docs/full-screen-plan.md): no bar, and the stream panel at `room` with no
     /// margin, corner or rim, its letterbox black; the panel is the same view either way (its input view stays
@@ -1754,7 +1830,7 @@ struct StreamScreen: View {
                        menusOpened: menusOpened, menusClosed: menusClosed)
                     .transition(chromeTransition)
             }
-            contentArea(bar: bar, screen: screen, hidden: hidden, room: room, preview: preview)
+            contentArea(screen: screen, hidden: hidden, room: room, preview: preview)
         }
     }
 
@@ -1769,43 +1845,40 @@ struct StreamScreen: View {
                              settingsOpen: settingsOpen,
                              setSettings: { setSettings($0, restoreKeyboard: $1) },
                              menusOpened: menusOpened, menusClosed: menusClosed,
-                             settingsTransition: { settingsTransition(anchor: $0) },
                              onPanelSize: { if !preview { panelSize = $0 } },
-                             pairThisDevice: openPairingOverlay,
                              linkLine: streamLine,
                              linkLineLines: streamLineLines,
-                             takeTour: takeTour,
                              largerKeyboard: largerKeyboard,
                              zoom: zoom,
                              hidden: hidden, room: room, preview: preview,
                              chromeTransition: chromeTransition,
-                             fullScreen: fullScreenRow,
                              showChrome: { showChrome(by: "an assistive technology") })
     }
 
     /// The stream panel's shape: rounded inside its margin, square while full screen.
     private func streamShape(_ hidden: Bool) -> RoundedRectangle { RoundedRectangle(cornerRadius: hidden ? 0 : 12, style: .continuous) }
 
-    /// Under the bar: the stream panel, the drawer and the Settings panel. In the swipe in's preview, nothing at
+    /// Under the bar: the stream panel and the drawer (Settings covers the whole screen: StreamScreen's `body`).
+    /// In the swipe in's preview, nothing at
     /// all: it is the picture's place (RevealCut.landscape), so no pane, rim, margin or black can come in with
     /// the bar, by construction (Noah, 2026-11-12: "no bezel gets rendered above or below the controls until
     /// they are fully summoned").
     @ViewBuilder
-    private func contentArea(bar: BarMetrics, screen: CGSize, hidden: Bool, room: CGRect, preview: Bool) -> some View {
+    private func contentArea(screen: CGSize, hidden: Bool, room: CGRect, preview: Bool) -> some View {
         if preview {
             Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            liveContentArea(bar: bar, screen: screen, hidden: hidden, room: room)
+            liveContentArea(screen: screen, hidden: hidden, room: room)
         }
     }
 
-    private func liveContentArea(bar: BarMetrics, screen: CGSize, hidden: Bool, room: CGRect) -> some View {
+    private func liveContentArea(screen: CGSize, hidden: Bool, room: CGRect) -> some View {
         ZStack(alignment: .topLeading) {
             Color.black
 
             ZStack {
                 // Scaled and moved by the picture's zoom, inside the clip below.
-                ZoomedStreamView(client: client, zoom: zoom)
+                ZoomedStreamView(client: client, zoom: zoom, videoSize: client.videoSize)
                 // Same frame as the video, so a touch maps straight onto the streamed frame (through the
                 // zoom, StreamZoom.unzoomedPoint).
                 InputOverlay(videoSize: client.videoSize,
@@ -1856,25 +1929,6 @@ struct StreamScreen: View {
                     .transition(.opacity)
             }
 
-            // The drawer's mirror on the trailing edge, its right side lined up with the Settings
-            // button's. No dim: the stream stays as it is, so a change can be watched taking effect.
-            // A tap on it closes the panel and never clicks the Mac; the bar above stays live.
-            if settingsOpen {
-                Color.clear
-                    .contentShape(Rectangle())
-                    .onTapGesture { setSettings(false) }
-                    .accessibilityHidden(true)
-
-                HostSettingsPanel(client: client, close: { setSettings(false) }, pairThisDevice: openPairingOverlay,
-                                  takeTour: takeTour, fullScreen: fullScreenRow)
-                    .frame(width: bar.settingsWidth)
-                    .frame(maxHeight: .infinity, alignment: .top)
-                    .padding(.top, 8)
-                    .padding(.bottom, 14)
-                    .padding(.trailing, bar.padding)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-                    .transition(settingsTransition())
-            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -1927,6 +1981,24 @@ struct LinkLineView: View {
         .frame(maxWidth: .infinity, alignment: .top)
         .allowsHitTesting(false)
         .animation(.easeOut(duration: 0.2), value: text)
+    }
+}
+
+// MARK: - Under Settings
+
+/// The stream screen's layouts while Settings covers them (docs/settings-pane-plan.md): hidden from VoiceOver and
+/// the other assistive technologies, and otherwise as if the modifier were not there (iOS 18's `isEnabled:`, as
+/// PortraitStreamScreen's `accessibilityHidden(while:)`: a plain `accessibilityHidden(false)` would show what the
+/// layouts hide themselves). The same views either way, so nothing under the pane is built anew. Before iOS 18
+/// the pane's modal trait alone keeps VoiceOver in it, as it kept it in the panel.
+private struct HiddenUnderSettings: ViewModifier {
+    let hidden: Bool
+    @ViewBuilder func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content.accessibilityHidden(true, isEnabled: hidden)
+        } else {
+            content
+        }
     }
 }
 
@@ -1998,20 +2070,18 @@ struct BarMetrics {
     let thumbPad: CGFloat
     let thumbFade: Double
     let showsTextSize: Bool
-    /// The Settings panel hanging under this bar.
-    let settingsWidth: CGFloat
 
     static let regular = BarMetrics(height: 86, padding: 22, gap: 12,
                                     buttonWidth: 66, buttonHeight: 66, buttonSpacing: 4,
                                     thumbWidth: 104, thumbHeight: 66, thumbRadius: 10,
                                     thumbSpacing: 16, thumbPad: 10, thumbFade: 0.86,
-                                    showsTextSize: true, settingsWidth: 360)
+                                    showsTextSize: true)
 
     static let compact = BarMetrics(height: 78, padding: 14, gap: 12,
                                     buttonWidth: 64, buttonHeight: 58, buttonSpacing: 3,
                                     thumbWidth: 92, thumbHeight: 58, thumbRadius: 9,
                                     thumbSpacing: 14, thumbPad: 10, thumbFade: 0.88,
-                                    showsTextSize: true, settingsWidth: 340)
+                                    showsTextSize: true)
 }
 
 private struct TopBar: View {
@@ -2074,24 +2144,23 @@ private struct TopBar: View {
                              pointsPerStep: metrics.buttonHeight >= 60 ? 44 : 40,
                              offered: client.textScaleOffersOff, available: client.textScaleSelectable,
                              unavailableHint: client.textScaleUnavailableHint)
-                .tourTarget(.textSize)
 
             button(open: keyboardShown, symbol: "keyboard", label: "Keyboard",
                    accessibilityLabel: keyboardShown ? "Hide the keyboard" : "Show the keyboard",
                    action: { setSettings(false, false); toggleKeyboard() })
                 .opacity(scaleOpen ? 0 : 1)
                 .allowsHitTesting(!scaleOpen)
-                .tourTarget(.keyboard)
 
             // The Desktop on the Mac's stop it shows, and with two stops or more the next at a tap
             // (DesktopDisplays): "Desktop 2", a dot per stop while the Desktop streams.
             let desktop = client.desktopButton
-            button(open: client.active == .desktop, symbol: "desktopcomputer", label: desktop.label,
+            button(open: client.active == .desktop, symbol: desktop.symbol, label: desktop.label,
                    accessibilityLabel: desktop.accessibilityLabel,
                    action: { client.tapDesktop() })
                 .desktopStops(desktop, inset: metrics.buttonHeight >= 60 ? 5 : 3.5)
                 .opacity(scaleOpen ? 0 : 1)
                 .allowsHitTesting(!scaleOpen)
+                .tourTarget(.desktop)
 
             // Leave's old slot: Disconnect is the Settings panel's pinned last row now.
             button(open: settingsOpen, symbol: "gearshape", label: "Settings",
@@ -2860,7 +2929,7 @@ struct AppDrawer: View {
                             header("All apps").padding(.top, 2)
                             ForEach(closedApps) { app in
                                 DrawerRow(height: 46, highlighted: false, title: app.name, trailing: nil,
-                                          action: { client.launch(bundleID: app.bundleID) }) {
+                                          action: { launch(app.bundleID) }) {
                                     AppIcon(image: client.icons[app.bundleID], name: app.name,
                                             size: 32, radius: 9, fontSize: 12)
                                 }
@@ -2996,8 +3065,25 @@ struct AppDrawer: View {
         return query.isEmpty || name.range(of: query, options: .caseInsensitive) != nil
     }
 
-    /// First window of the app, or the next one if this app is already showing.
+    /// While the Mac opens apps on its Virtual Desktop (HostSettingsState.opensAppsOnVirtualDesktop) and this device streams
+    /// the Desktop, which shows it: an app picked here goes there, the Mac picks nothing, and the device stays where it is.
+    private var opensThere: Bool { client.active == .desktop && client.settings.host?.opensAppsOnVirtualDesktop == true }
+
+    /// An app of All apps opened on the Mac: its first window is picked for this device, as before, so the list stays until
+    /// the picture changes; on the Virtual Desktop nothing is picked, and the list closes at once.
+    private func launch(_ bundleID: String) {
+        let there = opensThere
+        client.launch(bundleID: bundleID)
+        if there { withAnimation(.easeOut(duration: 0.18)) { drawerOpen = false } }
+    }
+
+    /// First window of the app, or the next one if this app is already showing. On the Virtual Desktop, the app is sent as
+    /// a launch instead (`opensThere`): the Mac brings its window over, or forward where it is on it already.
     private func show(_ app: OpenApp) {
+        if opensThere {
+            launch(app.bundleID)
+            return
+        }
         guard !app.windows.isEmpty else { return }
         var target = app.windows[0]
         if case .window(let id) = client.active,

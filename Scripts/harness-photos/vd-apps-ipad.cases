@@ -1,0 +1,9 @@
+# Open Apps on the Virtual Desktop (2026-11-29): its row under the Virtual Desktop's switch in the device's Settings pane, on
+# the agents' iPad (iOS 27.0): an iPad mini on its side (on) and upright (the Virtual Desktop off: disabled); the 13-inch on
+# its side with the row off, and at the third accessibility text size; a Slide Over's width (the narrowest column).
+#   Scripts/harness-photos.sh Scripts/harness-photos/vd-apps-ipad.cases --device ipad
+ipad-mini-vdapps-on        -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsCase vdeskon -SillSettingsScroll vdesk
+ipad-mini-vdapps-vdoff     -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsCase vdesk -SillSettingsScroll vdesk
+ipad-vdapps-off            -SillLayout 1376x1032 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsCase vdeskappsoff -SillSettingsScroll vdesk
+ipad-vdapps-ax3            -SillLayout 1376x1032 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsCase vdeskon -SillSettingsScroll vdesk -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL
+ipad-slide-over-vdapps     -SillLayout 375x1000 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsCase vdeskon -SillSettingsScroll vdesk

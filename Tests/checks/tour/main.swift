@@ -1,12 +1,12 @@
 import Foundation
 import CoreGraphics
 // H2 of docs/first-run-walkthrough-plan.md: TourPolicy (iOSClient/TourPolicy.swift) on its own. The
-// steps and targets per layout, what is owed, the rule of the automatic tour at every boundary,
-// memory and the tour's version (0.6: the tour once more, "The tour once more, for 0.6"), runs, a
-// rotation mid-run, the crease, the card's width and place (pinned at the Duo's four sizes and the
-// iPhone SE's two, against an oracle written from the plan's words, and properties over a grid of
+// basics' steps and targets per layout, What's New owed apart from them, what is owed, the rule of the
+// automatic tour at every boundary, memory and the tour's version (0.7: "The tour, sleeker, for 0.7"),
+// runs, a rotation mid-run, the crease, the card's width and place (pinned at the Duo's four sizes and
+// the iPhone SE's two, against an oracle written from the plan's words, and properties over a grid of
 // screens and card heights; a phone held upright with PhonePortraitLayout's own rects), and every
-// string, with what it depends on (TourFeatures) and which rows start with "New:". Compiled with the
+// string, with what it depends on (TourFeatures) and the budget of rows and words. Compiled with the
 // files as they are:
 //   swiftc -O iOSClient/TourPolicy.swift iOSClient/PhonePortraitLayout.swift iOSClient/DuoPosture.swift Tests/checks/tour/main.swift -o .build/checks/tour/check
 var failures = 0, checks = 0
@@ -16,95 +16,105 @@ func check(_ ok: Bool, _ what: @autoclosure () -> String, line: Int = #line) {
 }
 
 let L = TourLayout.landscape, P = TourLayout.portrait, F = TourLayout.phone
-let all: [TourTopic] = [.touch, .bar, .sharing, .settings, .laptop]
-/// The sideways steps: every one but the laptop half's.
-let sidewaysSteps: [TourTopic] = [.touch, .bar, .sharing, .settings]
+/// The basics upright, and sideways (every one but the laptop half's).
+let all: [TourTopic] = [.touch, .bar, .settings, .laptop]
+let sidewaysSteps: [TourTopic] = [.touch, .bar, .settings]
 
 // MARK: - Steps and targets
 
-check(TourTopic.allCases == all, "the tour's order")
-check(TourTopic.touch < .bar && TourTopic.bar < .sharing && TourTopic.sharing < .settings && TourTopic.settings < .laptop
-      && !(TourTopic.laptop < .touch) && !(TourTopic.settings < .sharing), "Comparable follows the order")
-check(TourTopic.sharing.rawValue == "sharing", "the new card's saved name")
-check(TourPolicy.steps(L, voiceOver: false) == sidewaysSteps, "landscape: four cards")
-check(TourPolicy.steps(P, voiceOver: false) == all, "portrait: five cards")
-check(TourPolicy.steps(L, voiceOver: true) == [.bar, .sharing, .settings], "landscape under VoiceOver: no touch")
-check(TourPolicy.steps(P, voiceOver: true) == [.bar, .sharing, .settings, .laptop], "portrait under VoiceOver: no touch, laptop kept")
-check(TourPolicy.only(P) == [.laptop] && TourPolicy.only(L) == [], "only(): the laptop half is portrait's alone")
-check(TourPolicy.targets(.touch, L) == [.stream] && TourPolicy.targets(.touch, P) == [.stream], "touch lights the picture")
-check(TourPolicy.targets(.bar, L) == [.strip, .menus, .textSize, .keyboard], "landscape bar: the strip, Menus, Aa and Keyboard")
-check(TourPolicy.targets(.bar, P) == [.strip, .menus, .textSize], "portrait bar: the strip, Menus and Aa (the keyboard is a cap)")
-check(TourPolicy.targets(.settings, L) == [.settings] && TourPolicy.targets(.settings, P) == [.settings], "settings lights its button")
-// The clipboard and the sound: their switches are behind the Settings button, which their card lights.
-check([L, P, F].allSatisfy { TourPolicy.targets(.sharing, $0) == [.settings] } && TourPolicy.targets(.sharing, F, thumbnails: false) == [.settings],
-      "the clipboard's and the sound's card lights the Settings button")
-check(TourPolicy.targets(.laptop, P) == [.keys, .trackpad], "laptop: the keys, then the trackpad")
-check(TourTarget.allCases.count == 9 && TourTarget.allCases.contains(.apps) && TourTarget.allCases.contains(.menus), "nine targets, Apps and Menus among them")
-// A phone held upright (PhonePortraitLayout): the halves' five steps; its Keyboard button is in
-// row 1, over the thumbnails, so `bar` lights it, as sideways.
-check(TourPolicy.steps(F, voiceOver: false) == all && TourPolicy.steps(F, voiceOver: true) == [.bar, .sharing, .settings, .laptop],
-      "a phone upright: five cards, four under VoiceOver")
-check(TourPolicy.only(F) == [.laptop] && F.upright && P.upright && !L.upright, "only(): the keys and the trackpad are upright's alone")
-check(TourPolicy.targets(.bar, F) == [.strip, .menus, .textSize, .keyboard], "a phone's bar: the strip, row 2's Menus, Aa and row 1's Keyboard")
-check(TourPolicy.targets(.touch, F) == [.stream] && TourPolicy.targets(.settings, F) == [.settings] && TourPolicy.targets(.laptop, F) == [.keys, .trackpad],
-      "a phone's other targets")
-// The Menus button lights where it is drawn, in every bar (and nothing reports it when it is not).
-check([L, P, F].allSatisfy { TourPolicy.targets(.bar, $0).contains(.menus) } && TourPolicy.targets(.bar, F, thumbnails: false).contains(.menus),
-      "every bar card lights the Menus button")
-check(TourTopic.allCases.allSatisfy { t in t == .bar || [L, P, F].allSatisfy { !TourPolicy.targets(t, $0).contains(.menus) } },
-      "only the bar card lights Menus")
+check(TourTopic.allCases == [.touch, .bar, .settings, .laptop, .whatsNew], "the tour's order, What's New last")
+check(TourTopic.touch < .bar && TourTopic.bar < .settings && TourTopic.settings < .laptop && TourTopic.laptop < .whatsNew
+      && !(TourTopic.whatsNew < .touch) && !(TourTopic.laptop < .settings), "Comparable follows the order")
+check(TourTopic.whatsNew.rawValue == "whatsNew" && TourTopic(rawValue: "sharing") == nil, "What's New's saved name; 0.6's clipboard and sound card gone")
+check(TourPolicy.steps(L, voiceOver: false) == sidewaysSteps, "landscape: three cards")
+check(TourPolicy.steps(P, voiceOver: false) == all, "portrait: four cards")
+check(TourPolicy.steps(L, voiceOver: true) == [.bar, .settings], "landscape under VoiceOver: no touch")
+check(TourPolicy.steps(P, voiceOver: true) == [.bar, .settings, .laptop], "portrait under VoiceOver: no touch, laptop kept")
+check([L, P, F].allSatisfy { layout in [false, true].allSatisfy { !TourPolicy.steps(layout, voiceOver: $0).contains(.whatsNew) } },
+      "What's New is no basic, in any layout")
+check(TourPolicy.only(P) == [.laptop] && TourPolicy.only(L) == [] && TourPolicy.only(F) == [.laptop], "only(): the laptop half is upright's alone")
+check([L, P, F].allSatisfy { TourPolicy.targets(.touch, $0) == [.stream] }, "touch lights the picture")
+check([L, P, F].allSatisfy { TourPolicy.targets(.bar, $0) == [.strip, .menus, .desktop] }, "every bar card: the windows, Menus and Desktop")
+check([L, P, F].allSatisfy { TourPolicy.targets(.settings, $0) == [.settings] && TourPolicy.targets(.whatsNew, $0) == [.settings] },
+      "Settings and What's New light the Settings button")
+check([L, P, F].allSatisfy { TourPolicy.targets(.laptop, $0) == [.keys, .trackpad] }, "laptop: the keys, then the trackpad")
+check(TourTarget.allCases == [.stream, .apps, .strip, .menus, .desktop, .settings, .keys, .trackpad], "eight targets: Desktop in, Aa and Keyboard out")
+check(TourPolicy.steps(F, voiceOver: false) == all && TourPolicy.steps(F, voiceOver: true) == [.bar, .settings, .laptop],
+      "a phone upright: four cards, three under VoiceOver")
+check(F.upright && P.upright && !L.upright, "upright")
+check(TourTopic.allCases.allSatisfy { t in t == .bar || [L, P, F].allSatisfy { !TourPolicy.targets(t, $0).contains(.menus) && !TourPolicy.targets(t, $0).contains(.desktop) } },
+      "only the bar card lights Menus and Desktop")
 // A phone with Larger Picture (docs/larger-picture-plan.md): no thumbnails, so the bar card lights
-// Apps, Menus, Aa and Keyboard in row 1; every other step, and every other layout, as before.
-check(TourPolicy.targets(.bar, F, thumbnails: false) == [.apps, .menus, .textSize, .keyboard], "Larger Picture: the bar card lights Apps, Menus, Aa and Keyboard")
+// Apps, Menus and Desktop in row 1; every other step, and every other layout, as before.
+check(TourPolicy.targets(.bar, F, thumbnails: false) == [.apps, .menus, .desktop], "Larger Picture: the bar card lights Apps, Menus and Desktop")
 check(TourPolicy.targets(.bar, F, thumbnails: true) == TourPolicy.targets(.bar, F), "the thumbnails shown is the default")
-check([TourTopic.touch, .sharing, .settings, .laptop].allSatisfy { TourPolicy.targets($0, F, thumbnails: false) == TourPolicy.targets($0, F) },
+check([TourTopic.touch, .settings, .laptop, .whatsNew].allSatisfy { TourPolicy.targets($0, F, thumbnails: false) == TourPolicy.targets($0, F) },
       "Larger Picture: the other steps light what they did")
-check([L, P].allSatisfy { layout in all.allSatisfy { TourPolicy.targets($0, layout, thumbnails: false) == TourPolicy.targets($0, layout) } },
+check([L, P].allSatisfy { layout in TourTopic.allCases.allSatisfy { TourPolicy.targets($0, layout, thumbnails: false) == TourPolicy.targets($0, layout) } },
       "no thumbnails changes nothing sideways or in the halves")
 
 // MARK: - Memory and what is owed
 
-let fresh = TourMemory()
-let sideways = TourMemory(seen: Set(TourPolicy.steps(L, voiceOver: false)))
-let everything = TourMemory(seen: Set(all))
-let skipped = TourMemory(skipped: true)
-// What version 1 of the tour (0.5, 0.5.1) left: its four cards, or its three sideways, or Skip.
+/// A fresh install's memory as its first stream screen stores it: nothing of the basics, What's New passed
+/// (its basics name what it needs).
+let fresh = TourMemory(seen: [.whatsNew])
+/// Nothing passed at all, What's New included.
+let nothing = TourMemory()
+let sideways = TourMemory(seen: Set(sidewaysSteps + [.whatsNew]))
+let everything = TourMemory(seen: Set(TourTopic.allCases))
+let skipped = TourMemory(seen: [.whatsNew], skipped: true)
+/// A device that saw this version's basics and not What's New: an upgrader from 0.6, as stored after the upgrade.
+let upgrader = TourMemory(seen: Set(all))
+/// What tour version 2 (0.6) left: its five cards' names ("sharing" a name this build does not know), its
+/// sideways four, or Skip. What version 1 (0.5, 0.5.1) left: no version stored.
+let v2Done = TourMemory(names: ["touch", "bar", "sharing", "settings", "laptop"], skipped: false)
+let v2Sideways = TourMemory(names: ["touch", "bar", "sharing", "settings"], skipped: false)
+let v2Skipped = TourMemory(names: ["touch"], skipped: true)
 let v1Done = TourMemory(seen: [.touch, .bar, .settings, .laptop])
-let v1Sideways = TourMemory(seen: [.touch, .bar, .settings])
 let v1Skipped = TourMemory(seen: [.touch], skipped: true)
-check(sideways.seen == [.touch, .bar, .sharing, .settings], "a tour taken sideways: its four steps")
-check(TourPolicy.owed(L, voiceOver: false, fresh) == sidewaysSteps, "fresh, landscape")
+check(v2Done.seen == Set(all) && v2Sideways.seen == Set(sidewaysSteps), "0.6's names read: sharing ignored")
+check(sideways.seen == [.touch, .bar, .settings, .whatsNew], "a tour taken sideways: its three steps, What's New passed")
+check(TourPolicy.owed(L, voiceOver: false, fresh) == sidewaysSteps, "fresh, landscape: the basics alone")
 check(TourPolicy.owed(P, voiceOver: false, fresh) == all, "fresh, portrait")
+check(TourPolicy.owed(L, voiceOver: false, nothing) == sidewaysSteps + [.whatsNew] && TourPolicy.owed(P, voiceOver: false, nothing) == all + [.whatsNew],
+      "nothing passed: the basics, then What's New")
 check(TourPolicy.owed(P, voiceOver: false, sideways) == [.laptop], "a tour taken sideways leaves laptop owed")
 check(TourPolicy.owed(L, voiceOver: false, sideways) == [], "nothing new sideways after it")
 check(TourPolicy.owed(P, voiceOver: false, everything) == [] && TourPolicy.owed(L, voiceOver: false, everything) == [], "all seen")
-check(TourPolicy.owed(P, voiceOver: false, skipped) == [] && TourPolicy.owed(L, voiceOver: true, skipped) == [], "skipped: nothing, ever")
-check(TourPolicy.owed(L, voiceOver: false, TourMemory(seen: [.touch])) == [.bar, .sharing, .settings], "a session that ended after touch")
-check(TourPolicy.owed(P, voiceOver: true, fresh) == [.bar, .sharing, .settings, .laptop], "VoiceOver: touch not owed here")
-check(TourPolicy.owed(L, voiceOver: false, TourMemory(seen: [.bar, .sharing, .settings])) == [.touch], "touch stays owed after a VoiceOver tour")
-// Version 1's memory as it is (without the upgrade, as a Debug build without -SillTourState reads it):
-// only the new card owed. The upgrade clears it (below), so the whole tour shows once more.
-check(TourPolicy.owed(P, voiceOver: false, v1Done) == [.sharing] && TourPolicy.owed(L, voiceOver: false, v1Sideways) == [.sharing],
-      "a version-1 memory as it is: the new card alone")
-check(TourMemory(names: ["touch", "settings", "gestures", ""], skipped: false) == TourMemory(seen: [.touch, .settings]), "unknown names ignored")
-check(TourMemory(names: ["sharing", "laptop"], skipped: false) == TourMemory(seen: [.sharing, .laptop]), "sharing is a name this build knows")
-check(TourMemory(seen: [.laptop, .touch, .settings, .sharing]).names == ["touch", "sharing", "settings", "laptop"], "saved in the tour's order")
+check(TourPolicy.owed(P, voiceOver: false, skipped) == [] && TourPolicy.owed(L, voiceOver: true, skipped) == [], "skipped, What's New passed: nothing, ever")
+check([L, P, F].allSatisfy { TourPolicy.owed($0, voiceOver: false, upgrader) == [.whatsNew] && TourPolicy.owed($0, voiceOver: true, upgrader) == [.whatsNew] },
+      "an upgrader: What's New alone, in every layout, under VoiceOver too")
+check(TourPolicy.owed(P, voiceOver: false, TourMemory(seen: [.touch], skipped: true)) == [.whatsNew]
+      && TourPolicy.owed(L, voiceOver: true, TourMemory(skipped: true)) == [.whatsNew],
+      "the basics skipped: What's New still owed, once")
+check(TourPolicy.owed(P, voiceOver: false, TourMemory(seen: Set(sidewaysSteps))) == [.laptop, .whatsNew], "the sideways basics seen: laptop, then What's New")
+check(TourPolicy.owed(L, voiceOver: false, TourMemory(seen: [.touch, .whatsNew])) == [.bar, .settings], "a session that ended after touch")
+check(TourPolicy.owed(P, voiceOver: true, fresh) == [.bar, .settings, .laptop], "VoiceOver: touch not owed here")
+check(TourPolicy.owed(L, voiceOver: false, TourMemory(seen: [.bar, .settings, .whatsNew])) == [.touch], "touch stays owed after a VoiceOver tour")
+check(TourMemory(names: ["touch", "settings", "gestures", "sharing", ""], skipped: false) == TourMemory(seen: [.touch, .settings]), "unknown names ignored")
+check(TourMemory(names: ["whatsNew", "laptop"], skipped: false) == TourMemory(seen: [.whatsNew, .laptop]), "whatsNew is a name this build knows")
+check(TourMemory(seen: [.laptop, .whatsNew, .touch, .settings]).names == ["touch", "settings", "laptop", "whatsNew"], "saved in the tour's order")
 check(TourMemory(names: [], skipped: true).skipped && TourMemory(names: [], skipped: true).seen.isEmpty, "skipped read back")
-check(TourPolicy.passed(.bar, fresh) == TourMemory(seen: [.bar]), "Next saves the step it leaves")
+check(TourPolicy.passed(.bar, fresh) == TourMemory(seen: [.bar, .whatsNew]), "Next saves the step it leaves")
 check(TourPolicy.passed(.bar, TourMemory(seen: [.bar])) == TourMemory(seen: [.bar]), "passing again changes nothing")
-check(TourPolicy.passed(.sharing, TourMemory(seen: [.touch, .bar])) == TourMemory(seen: [.touch, .bar, .sharing]), "Next saves the new card")
+check(TourPolicy.passed(.whatsNew, upgrader) == everything, "Done on What's New saves it")
 check(TourPolicy.passed(.laptop, sideways) == everything, "the upright card completes it")
-check(TourPolicy.skipped(sideways) == TourMemory(seen: Set(sidewaysSteps), skipped: true), "Skip keeps what was seen")
+check(TourPolicy.skipped(sideways) == TourMemory(seen: sideways.seen, skipped: true), "Skip keeps what was seen")
 check(!TourPolicy.skipped(fresh).seen.contains(.touch) && TourPolicy.skipped(fresh).skipped, "Skip saves no step")
-// Skip in the automatic tour turns it off; in Take the Tour it only closes the run.
+// Skip in the automatic tour turns the basics off, and passes What's New when its run held it; in Take the
+// Tour it only closes the run.
 let automaticRun = TourRun(steps: sidewaysSteps, at: .touch, replay: false)
 let replayRun = TourRun(steps: sidewaysSteps, at: .touch, replay: true)
-check(TourPolicy.skip(automaticRun, fresh) == TourMemory(skipped: true), "Skip in the automatic tour: off for good")
-check(TourPolicy.skip(automaticRun, sideways) == TourMemory(seen: Set(sidewaysSteps), skipped: true), "…keeping what was seen")
+check(TourPolicy.skip(automaticRun, fresh) == TourMemory(seen: [.whatsNew], skipped: true), "Skip in the automatic tour: off for good")
+check(TourPolicy.skip(automaticRun, sideways) == TourMemory(seen: sideways.seen, skipped: true), "…keeping what was seen")
+check(TourPolicy.skip(TourRun(steps: sidewaysSteps + [.whatsNew], at: .bar, passed: [.touch], replay: false), TourMemory(seen: [.touch]))
+      == TourMemory(seen: [.touch, .whatsNew], skipped: true), "Skip in a run with What's New: the basics off, What's New passed (no card alone next time)")
+check(TourPolicy.skip(automaticRun, nothing) == TourMemory(skipped: true) && TourPolicy.owed(L, voiceOver: false, TourPolicy.skip(automaticRun, nothing)) == [.whatsNew],
+      "Skip in a run without What's New leaves it owed")
 check(TourPolicy.skip(replayRun, sideways) == sideways, "Skip in Take the Tour: nothing saved, the tour not turned off")
-check(TourPolicy.owed(P, voiceOver: false, TourPolicy.skip(replayRun, sideways)) == [.laptop],
-      "after Take the Tour's Skip the upright card is still owed")
+check(TourPolicy.owed(P, voiceOver: false, TourPolicy.skip(replayRun, sideways)) == [.laptop], "after Take the Tour's Skip the upright card is still owed")
 check(TourPolicy.skip(TourRun(steps: all, at: .bar, passed: [.touch], replay: true), fresh) == fresh, "a replay upright, the same")
+check(TourPolicy.skip(TourPolicy.whatsNewRun, upgrader) == upgrader, "What's New from Settings: nothing saved by a Skip")
 
 // MARK: - The rule
 
@@ -123,7 +133,7 @@ check(decide(moment(now: 20, picture: nil)) == .wait(until: nil), "no picture ye
 check(decide(moment(now: 10)) == .wait(until: 11), "at the picture: wait a beat")
 check(decide(moment(now: 10.99)) == .wait(until: 11), "0.99 s into the beat: still waiting")
 check(decide(moment(now: 11.0)) == .show(sidewaysSteps), "1.0 s: the tour")
-check(decide(moment(now: 11.0), P) == .show(all), "portrait: all five")
+check(decide(moment(now: 11.0), P) == .show(all), "portrait: all four")
 check(decide(moment(now: 30)) == .show(sidewaysSteps), "a late look at a quiet session still shows it")
 check(decide(moment(now: 11, activity: 9.99)) == .show(sidewaysSteps), "a touch before the picture does not count")
 check(decide(moment(now: 11, activity: 10)) == .pass(.used), "a touch at the picture counts")
@@ -135,11 +145,23 @@ check(decide(moment(now: 11), L, sideways) == .pass(.nothingOwed), "seen: nothin
 check(decide(moment(now: 11), L, skipped) == .pass(.nothingOwed), "skipped: nothing owed")
 check(decide(moment(now: 11), L, skipped) == decide(moment(now: 11, enabled: false), L, fresh), "skipped as good as off")
 check(decide(moment(now: 11), P, sideways) == .show([.laptop]), "a later session upright: the laptop card")
-check(decide(moment(now: 11, voiceOver: true)) == .show([.bar, .sharing, .settings]), "VoiceOver: without touch")
-check(decide(moment(now: 11, voiceOver: true), L, TourMemory(seen: [.bar, .sharing, .settings])) == .pass(.nothingOwed), "VoiceOver: touch never owed there")
+check(decide(moment(now: 11, voiceOver: true)) == .show([.bar, .settings]), "VoiceOver: without touch")
+check(decide(moment(now: 11, voiceOver: true), L, TourMemory(seen: [.bar, .settings, .whatsNew])) == .pass(.nothingOwed), "VoiceOver: touch never owed there")
+// What's New: at the picture, a beat later, untouched, as the basics; owed until passed; never at a turn.
+check(decide(moment(now: 11), L, upgrader) == .show([.whatsNew]) && decide(moment(now: 11), P, upgrader) == .show([.whatsNew])
+      && decide(moment(now: 11), F, upgrader) == .show([.whatsNew]), "an upgrader: What's New alone, a beat after the picture")
+check(decide(moment(now: 10.5), L, upgrader) == .wait(until: 11), "…and not before the beat")
+check(decide(moment(now: 11, activity: 10.2), L, upgrader) == .pass(.used), "…nor once something was touched: it waits for the next session")
+check(decide(moment(now: 11, voiceOver: true), L, upgrader) == .show([.whatsNew]), "…under VoiceOver too")
+check(decide(moment(now: 11), P, TourMemory(seen: Set(sidewaysSteps))) == .show([.laptop, .whatsNew]), "the laptop card, then What's New")
+check(decide(moment(now: 11), L, nothing) == .show(sidewaysSteps + [.whatsNew]), "nothing passed: the basics, What's New last")
+check(decide(moment(now: 40, layoutAt: 39, decided: true), P, upgrader) == .pass(.nothingOwed), "a turn never offers What's New")
+check(decide(moment(now: 40, layoutAt: 39, decided: true), P, TourMemory(seen: Set(sidewaysSteps))) == .show([.laptop]),
+      "a turn upright with What's New owed: the laptop card alone")
+check(decide(moment(now: 11), L, TourMemory(seen: [.touch], skipped: true)) == .show([.whatsNew]), "the basics skipped: What's New all the same, once")
 // A rotation during the beat starts it again, with every step owed in the new layout.
 check(decide(moment(now: 11, layoutAt: 10.6), P) == .wait(until: 11.6), "turned in the beat: a beat from the turn")
-check(decide(moment(now: 11.6, layoutAt: 10.6), P) == .show(all), "then all five")
+check(decide(moment(now: 11.6, layoutAt: 10.6), P) == .show(all), "then all four")
 check(decide(moment(now: 11.6, layoutAt: 10.6, activity: 10.3), P) == .show(all), "a touch before the turn does not count")
 check(decide(moment(now: 11.6, layoutAt: 10.6, activity: 10.6), P) == .pass(.used), "a touch at the turn does")
 // After the picture's decision a turn offers only what its layout has alone, from the turn.
@@ -163,58 +185,64 @@ check(decide(moment(now: 11, decided: true), P) == .show([.laptop]), "then the l
 check(decide(moment(now: 11, decided: true, activity: 7), P) == .show([.laptop]), "a touch before its picture does not count")
 check(decide(moment(now: 11, decided: true, activity: 10.2), P) == .pass(.used), "a touch after it does")
 check(decide(moment(now: 11, decided: true), L) == .pass(.nothingOwed), "a reconnect sideways: nothing new")
+check(decide(moment(now: 11, decided: true), L, upgrader) == .pass(.nothingOwed), "a reconnect: What's New waits for a session the person starts")
 // A phone held upright follows the same rule as the halves.
-check(decide(moment(now: 11), F) == .show(all), "a phone upright: all five")
+check(decide(moment(now: 11), F) == .show(all), "a phone upright: all four")
 check(decide(moment(now: 40, layoutAt: 39, decided: true), F) == .show([.laptop]), "a turn upright on a phone: laptop alone")
 check(decide(moment(now: 40, layoutAt: 39, decided: true), F, sideways) == .show([.laptop]), "the upright card on a phone after a tour sideways")
 check(decide(moment(now: 11), F, everything) == .pass(.nothingOwed), "a phone: all seen")
-check(decide(moment(now: 11), F, v1Done) == .show([.sharing]), "version 1's four seen, read as they are: the new card alone")
 
-// MARK: - The tour's version (0.6: once more for everyone who launches it)
+// MARK: - The tour's version (0.7: the basics kept, What's New once)
 
 /// TourStore's reading of what is saved, as a pair to compare.
 func upgrade(_ m: TourMemory, _ v: Int?) -> (memory: TourMemory, write: Bool) { TourPolicy.upgraded(m, savedVersion: v) }
-/// Cleared, and this version to be written with it.
-func cleared(_ r: (memory: TourMemory, write: Bool)) -> Bool { r.memory == TourMemory() && r.write }
+/// Read anew and this version to be written with it.
+func became(_ r: (memory: TourMemory, write: Bool), _ m: TourMemory) -> Bool { r.memory == m && r.write }
 /// Kept as it was, nothing written.
 func kept(_ r: (memory: TourMemory, write: Bool), _ m: TourMemory) -> Bool { r.memory == m && !r.write }
-check(TourPolicy.version == 2, "the tour's version is 2")
-check(cleared(upgrade(fresh, nil)), "a fresh install: nothing saved, cleared (as it was) and the version written")
-check(cleared(upgrade(v1Done, nil)), "0.5.x's Done (all four, no version stored): cleared, the version written")
-check(cleared(upgrade(v1Sideways, nil)), "0.5.x's tour taken sideways: cleared")
-check(cleared(upgrade(v1Skipped, nil)) && cleared(upgrade(skipped, nil)), "0.5.x's Skip: cleared, so the tour shows once more")
-check(cleared(upgrade(everything, nil)), "every step of this version's seen, but no version stored: cleared")
+check(TourPolicy.version == 3, "the tour's version is 3")
+check(TourPolicy.basicsSince == 2, "0.6's basics still hold")
+check(became(upgrade(nothing, nil), fresh), "a fresh install: the basics owed, What's New passed, the version written")
+check(became(upgrade(v1Done, nil), nothing), "0.5.x's Done (no version stored): the basics once more, then What's New")
+check(became(upgrade(v1Skipped, nil), nothing) && became(upgrade(TourMemory(skipped: true), nil), nothing), "0.5.x's Skip: the same")
+check(became(upgrade(everything, nil), nothing), "this version's everything with no version stored: read as 0.5's")
 for v in [1, 0, -3, Int.min] {
-    check(cleared(upgrade(v1Done, v)) && cleared(upgrade(skipped, v)) && cleared(upgrade(everything, v)), "an explicit version \(v): cleared, written")
+    check(became(upgrade(v1Done, v), nothing) && became(upgrade(skipped, v), nothing) && became(upgrade(nothing, v), fresh),
+          "an explicit version \(v): as no version")
 }
-check(kept(upgrade(everything, 2), everything), "this version's Done: kept, nothing written")
-check(kept(upgrade(skipped, 2), skipped) && kept(upgrade(TourMemory(seen: [.touch, .sharing], skipped: true), 2), TourMemory(seen: [.touch, .sharing], skipped: true)),
-      "this version's Skip: kept")
-check(kept(upgrade(fresh, 2), fresh) && kept(upgrade(sideways, 2), sideways) && kept(upgrade(v1Sideways, 2), v1Sideways), "this version's, part seen: kept")
-for v in [3, 4, Int.max] {
-    check(kept(upgrade(everything, v), everything) && kept(upgrade(skipped, v), skipped) && kept(upgrade(v1Sideways, v), v1Sideways)
+check(became(upgrade(v2Done, 2), upgrader), "0.6's Done: the basics kept, What's New owed, the version written")
+check(became(upgrade(v2Sideways, 2), TourMemory(seen: Set(sidewaysSteps))), "0.6's tour taken sideways: kept, laptop and What's New owed")
+check(became(upgrade(v2Skipped, 2), TourMemory(seen: [.touch], skipped: true)), "0.6's Skip: kept skipped, What's New owed")
+check(became(upgrade(nothing, 2), nothing), "0.6's nothing passed: the basics and What's New")
+check(became(upgrade(everything, 2), upgrader), "a version-2 memory that names What's New: What's New owed again")
+check(kept(upgrade(everything, 3), everything), "this version's Done: kept, nothing written")
+check(kept(upgrade(skipped, 3), skipped) && kept(upgrade(upgrader, 3), upgrader) && kept(upgrade(fresh, 3), fresh) && kept(upgrade(nothing, 3), nothing),
+      "this version's, part seen: kept")
+for v in [4, 5, Int.max] {
+    check(kept(upgrade(everything, v), everything) && kept(upgrade(skipped, v), skipped) && kept(upgrade(upgrader, v), upgrader)
           && kept(upgrade(fresh, v), fresh), "a later version \(v) (a downgrade back to this build): kept, the version never lowered")
 }
 // Idempotent: SwiftUI makes a TourStore at every StreamScreen init, and each reads what the first wrote.
-for (m, v) in [(v1Done, nil), (skipped, 1), (fresh, nil), (everything, 0), (v1Skipped, nil)] as [(TourMemory, Int?)] {
+for (m, v) in [(v1Done, nil), (skipped, 1), (nothing, nil), (everything, 0), (v2Done, 2), (v2Skipped, 2), (v2Sideways, 2)] as [(TourMemory, Int?)] {
     let first = upgrade(m, v)
-    check(first.write && kept(upgrade(first.memory, TourPolicy.version), TourMemory()), "upgraded once, then read back at version 2: as it was, nothing written")
+    check(first.write && kept(upgrade(first.memory, TourPolicy.version), first.memory), "upgraded once, then read back at version 3: as it was, nothing written")
 }
-// After the upgrade the whole tour shows, in every layout, under VoiceOver too; a version-2 Done or
-// Skip leaves nothing owed.
-for m in [v1Done, v1Sideways, v1Skipped, skipped, fresh] {
-    let now = upgrade(m, nil).memory
-    check(decide(moment(now: 11), L, now) == .show(TourPolicy.steps(L, voiceOver: false)) && decide(moment(now: 11), P, now) == .show(all)
-          && decide(moment(now: 11), F, now) == .show(all), "after the upgrade of \(m): the whole tour, sideways and upright")
-    check(decide(moment(now: 11, voiceOver: true), P, now) == .show([.bar, .sharing, .settings, .laptop])
-          && decide(moment(now: 11, voiceOver: true), L, now) == .show([.bar, .sharing, .settings]), "…and under VoiceOver")
+// After the upgrade: a fresh install the basics; 0.5's the basics, then What's New; 0.6's What's New alone (its
+// laptop card first upright where it never saw it); 0.6's Skip What's New alone.
+check(decide(moment(now: 11), L, upgrade(nothing, nil).memory) == .show(sidewaysSteps) && decide(moment(now: 11), P, upgrade(nothing, nil).memory) == .show(all),
+      "a fresh install: the basics")
+check(decide(moment(now: 11), L, upgrade(v1Done, nil).memory) == .show(sidewaysSteps + [.whatsNew])
+      && decide(moment(now: 11), F, upgrade(v1Done, nil).memory) == .show(all + [.whatsNew]), "0.5's: the basics, then What's New")
+for layout in [L, P, F] {
+    check(decide(moment(now: 11), layout, upgrade(v2Done, 2).memory) == .show([.whatsNew]), "0.6's Done, \(layout): What's New alone")
+    check(decide(moment(now: 11), layout, upgrade(v2Skipped, 2).memory) == .show([.whatsNew]), "0.6's Skip, \(layout): What's New alone")
+    check(decide(moment(now: 11, voiceOver: true), layout, upgrade(v2Done, 2).memory) == .show([.whatsNew]), "…under VoiceOver too")
 }
-check(decide(moment(now: 11), P, upgrade(everything, 2).memory) == .pass(.nothingOwed) && decide(moment(now: 11), L, upgrade(everything, 2).memory) == .pass(.nothingOwed),
-      "a version-2 Done: nothing owed")
-check(decide(moment(now: 11), L, upgrade(skipped, 2).memory) == .pass(.nothingOwed) && decide(moment(now: 11), F, upgrade(skipped, 2).memory) == .pass(.nothingOwed),
-      "a version-2 Skip: nothing owed")
-// Done on version 2's tour sideways: the upright card is all that is owed after it.
-check(decide(moment(now: 40, layoutAt: 39, decided: true), P, upgrade(sideways, 2).memory) == .show([.laptop]), "version 2 sideways, then a turn: the laptop card")
+check(decide(moment(now: 11), L, upgrade(v2Sideways, 2).memory) == .show([.whatsNew]) && decide(moment(now: 11), P, upgrade(v2Sideways, 2).memory) == .show([.laptop, .whatsNew]),
+      "0.6's sideways tour: What's New, upright the laptop card first")
+check(decide(moment(now: 11), P, upgrade(everything, 3).memory) == .pass(.nothingOwed) && decide(moment(now: 11), L, upgrade(skipped, 3).memory) == .pass(.nothingOwed),
+      "a version-3 Done or Skip: nothing owed")
+check(decide(moment(now: 11), L, TourPolicy.passed(.whatsNew, upgrade(v2Done, 2).memory)) == .pass(.nothingOwed), "What's New passed: never again")
 
 // MARK: - Sessions
 
@@ -236,35 +264,40 @@ check(TourPolicy.nextSession(after: middle, reconnected: true) == decidedHere, "
 // MARK: - Runs
 
 let replayL = TourPolicy.replay(L, voiceOver: false)!
-check(replayL == TourRun(steps: sidewaysSteps, at: .touch, replay: true), "Take the Tour sideways")
+check(replayL == TourRun(steps: sidewaysSteps, at: .touch, replay: true), "Take the Tour sideways: the basics")
 check(TourPolicy.replay(P, voiceOver: false, from: .settings) == TourRun(steps: all, at: .settings, replay: true), "-SillTour settings upright")
-check(TourPolicy.replay(P, voiceOver: false, from: .sharing) == TourRun(steps: all, at: .sharing, replay: true)
-      && TourPolicy.replay(L, voiceOver: true, from: .sharing) == TourRun(steps: [.bar, .sharing, .settings], at: .sharing, replay: true),
-      "-SillTour sharing, upright and under VoiceOver sideways")
 check(TourPolicy.replay(L, voiceOver: false, from: .laptop)?.at == .touch, "a step the layout lacks starts at the first")
 check(TourPolicy.replay(L, voiceOver: true, from: .touch)?.at == .bar, "under VoiceOver touch is not there")
-check(TourPolicy.replay(P, voiceOver: true)?.steps == [.bar, .sharing, .settings, .laptop], "Take the Tour under VoiceOver")
+check(TourPolicy.replay(P, voiceOver: true)?.steps == [.bar, .settings, .laptop], "Take the Tour under VoiceOver")
+check([L, P, F].allSatisfy { !(TourPolicy.replay($0, voiceOver: false)!.steps.contains(.whatsNew)) }, "Take the Tour never shows What's New")
+let whatsNewRun = TourPolicy.whatsNewRun
+check(whatsNewRun == TourRun(steps: [.whatsNew], at: .whatsNew, replay: true) && whatsNewRun.isLast && whatsNewRun.firstOfRun && whatsNewRun.count == 1,
+      "Settings › What's New: its one card")
+check([L, P, F].allSatisfy { layout in [false, true].allSatisfy { TourPolicy.replay(layout, voiceOver: $0, from: .whatsNew) == whatsNewRun } },
+      "-SillTour whatsNew: What's New's run in every layout")
+check(TourPolicy.next(whatsNewRun) == nil, "Done ends What's New")
 check(TourPolicy.run(owed: []) == nil, "nothing owed: no run")
 check(TourPolicy.run(owed: [.settings]) == TourRun(steps: [.settings], at: .settings, replay: false), "one card owed")
+check(TourPolicy.run(owed: [.whatsNew]) == TourRun(steps: [.whatsNew], at: .whatsNew, replay: false), "an upgrader's run: What's New alone")
 let r2 = TourPolicy.next(replayL)!
-check(r2.at == .bar && r2.passed == [.touch] && r2.index == 1 && r2.count == 4, "Next: the second card")
+check(r2.at == .bar && r2.passed == [.touch] && r2.index == 1 && r2.count == 3, "Next: the second card")
 let r3 = TourPolicy.next(r2)!
-check(r3.at == .sharing && !r3.isLast && r3.passed == [.touch, .bar] && r3.index == 2, "the third card: the clipboard and the sound")
-let r4 = TourPolicy.next(r3)!
-check(r4.at == .settings && r4.isLast && r4.passed == [.touch, .bar, .sharing], "the last card")
-check(TourPolicy.next(r4) == nil, "Done ends it")
+check(r3.at == .settings && r3.isLast && r3.passed == [.touch, .bar], "the last card")
+check(TourPolicy.next(r3) == nil, "Done ends it")
 check(!replayL.isLast && replayL.firstOfRun && !r2.firstOfRun, "first and last")
+let withNew = TourPolicy.run(owed: sidewaysSteps + [.whatsNew])!
+check(TourPolicy.next(TourPolicy.next(TourPolicy.next(withNew)!)!)!.at == .whatsNew && TourPolicy.next(TourPolicy.next(TourPolicy.next(withNew)!)!)!.isLast,
+      "a run with What's New: it comes last")
 // A session that ends mid-tour: steps passed stay passed; the next session starts at the first owed.
 var memory = fresh
 var walk = TourPolicy.run(owed: TourPolicy.owed(L, voiceOver: false, memory))!
 memory = TourPolicy.passed(walk.at, memory); walk = TourPolicy.next(walk)!
+check(walk.at == .bar && memory.seen == [.touch, .whatsNew], "one passed, the Mac quits at the second")
+check(TourPolicy.run(owed: TourPolicy.owed(L, voiceOver: false, memory)) == TourRun(steps: [.bar, .settings], at: .bar, replay: false),
+      "the next session: the bar, then settings")
+check(TourPolicy.run(owed: TourPolicy.owed(P, voiceOver: false, memory))?.steps == [.bar, .settings, .laptop], "or upright: then laptop")
 memory = TourPolicy.passed(walk.at, memory); walk = TourPolicy.next(walk)!
-check(walk.at == .sharing && memory.seen == [.touch, .bar], "two passed, the Mac quits at the third")
-check(TourPolicy.run(owed: TourPolicy.owed(L, voiceOver: false, memory)) == TourRun(steps: [.sharing, .settings], at: .sharing, replay: false),
-      "the next session: the clipboard and the sound, then settings")
-check(TourPolicy.run(owed: TourPolicy.owed(P, voiceOver: false, memory))?.steps == [.sharing, .settings, .laptop], "or upright: then laptop")
-memory = TourPolicy.passed(walk.at, memory); walk = TourPolicy.next(walk)!
-check(walk.at == .settings && memory.seen == [.touch, .bar, .sharing], "three passed, the Mac quits at the fourth")
+check(walk.at == .settings && memory.seen == [.touch, .bar, .whatsNew], "two passed, the Mac quits at the third")
 check(TourPolicy.run(owed: TourPolicy.owed(L, voiceOver: false, memory)) == TourRun(steps: [.settings], at: .settings, replay: false), "the next session: settings alone")
 
 // A rotation mid-run: every step both ways, with and without VoiceOver, replay and automatic.
@@ -272,46 +305,52 @@ func run(_ steps: [TourTopic], at: TourTopic, passed: Set<TourTopic> = [], repla
     TourRun(steps: steps, at: at, passed: passed, replay: replay)
 }
 let autoL = run(sidewaysSteps, at: .touch)
-check(TourPolicy.carry(autoL, to: P, voiceOver: false, memory: fresh) == run(all, at: .touch), "touch, landscape → portrait: 1 of 5")
-check(TourPolicy.carry(run(sidewaysSteps, at: .bar, passed: [.touch]), to: P, voiceOver: false, memory: TourMemory(seen: [.touch]))
-      == run(all, at: .bar, passed: [.touch]), "bar → portrait: 2 of 5, the count goes on")
-check(TourPolicy.carry(run(sidewaysSteps, at: .sharing, passed: [.touch, .bar]), to: P, voiceOver: false, memory: TourMemory(seen: [.touch, .bar]))
-      == run(all, at: .sharing, passed: [.touch, .bar]), "sharing → portrait: 3 of 5")
-check(TourPolicy.carry(run(sidewaysSteps, at: .settings, passed: [.touch, .bar, .sharing]), to: P, voiceOver: false, memory: TourMemory(seen: [.touch, .bar, .sharing]))
-      == run(all, at: .settings, passed: [.touch, .bar, .sharing]), "settings → portrait: 4 of 5, laptop after it")
+check(TourPolicy.carry(autoL, to: P, voiceOver: false, memory: fresh) == run(all, at: .touch), "touch, landscape → portrait: 1 of 4")
+check(TourPolicy.carry(run(sidewaysSteps, at: .bar, passed: [.touch]), to: P, voiceOver: false, memory: TourMemory(seen: [.touch, .whatsNew]))
+      == run(all, at: .bar, passed: [.touch]), "bar → portrait: 2 of 4, the count goes on")
+check(TourPolicy.carry(run(sidewaysSteps, at: .settings, passed: [.touch, .bar]), to: P, voiceOver: false, memory: TourMemory(seen: [.touch, .bar, .whatsNew]))
+      == run(all, at: .settings, passed: [.touch, .bar]), "settings → portrait: 3 of 4, laptop after it")
 check(TourPolicy.carry(run(all, at: .touch), to: L, voiceOver: false, memory: fresh) == run(sidewaysSteps, at: .touch), "touch, portrait → landscape")
-check(TourPolicy.carry(run(all, at: .bar, passed: [.touch]), to: L, voiceOver: false, memory: TourMemory(seen: [.touch]))
+check(TourPolicy.carry(run(all, at: .bar, passed: [.touch]), to: L, voiceOver: false, memory: TourMemory(seen: [.touch, .whatsNew]))
       == run(sidewaysSteps, at: .bar, passed: [.touch]), "bar, portrait → landscape")
-check(TourPolicy.carry(run(all, at: .sharing, passed: [.touch, .bar]), to: L, voiceOver: false, memory: TourMemory(seen: [.touch, .bar]))
-      == run(sidewaysSteps, at: .sharing, passed: [.touch, .bar]), "sharing, portrait → landscape")
-check(TourPolicy.carry(run(all, at: .settings, passed: [.touch, .bar, .sharing]), to: L, voiceOver: false, memory: TourMemory(seen: [.touch, .bar, .sharing]))
-      == run(sidewaysSteps, at: .settings, passed: [.touch, .bar, .sharing]), "settings, portrait → landscape: now the last")
-check(TourPolicy.carry(run(all, at: .laptop, passed: [.touch, .bar, .sharing, .settings]), to: L, voiceOver: false, memory: sideways) == nil,
+check(TourPolicy.carry(run(all, at: .settings, passed: [.touch, .bar]), to: L, voiceOver: false, memory: TourMemory(seen: [.touch, .bar, .whatsNew]))
+      == run(sidewaysSteps, at: .settings, passed: [.touch, .bar]), "settings, portrait → landscape: now the last")
+check(TourPolicy.carry(run(all, at: .laptop, passed: [.touch, .bar, .settings]), to: L, voiceOver: false, memory: sideways) == nil,
       "laptop turned sideways: nothing left, the tour ends")
 check(TourPolicy.carry(run([.laptop], at: .laptop), to: L, voiceOver: false, memory: fresh) == nil,
       "the turn's laptop card turned back: ends, nothing owed there counts after it")
 check(TourPolicy.carry(run(all, at: .laptop, replay: true), to: L, voiceOver: false, memory: fresh) == nil,
       "-SillTour laptop turned sideways: nothing after laptop, it ends (not back to touch)")
-check(TourPolicy.carry(run([.settings, .laptop], at: .settings), to: L, voiceOver: false, memory: TourMemory(seen: [.touch, .bar, .sharing]))
+check(TourPolicy.carry(run([.settings, .laptop], at: .settings), to: L, voiceOver: false, memory: TourMemory(seen: [.touch, .bar, .whatsNew]))
       == run([.settings], at: .settings), "an owed run sideways keeps only what is owed there")
-check(TourPolicy.carry(run([.sharing, .settings, .laptop], at: .sharing), to: L, voiceOver: false, memory: TourMemory(seen: [.touch, .bar]))
-      == run([.sharing, .settings], at: .sharing), "an owed run at the new card, turned sideways: it stays, settings after it")
 check(TourPolicy.carry(run(sidewaysSteps, at: .bar, passed: [.touch], replay: true), to: P, voiceOver: false, memory: everything)
       == run(all, at: .bar, passed: [.touch], replay: true), "Take the Tour: every step of the new layout, whatever was seen")
-check(TourPolicy.carry(run(sidewaysSteps, at: .touch), to: L, voiceOver: true, memory: fresh) == run([.bar, .sharing, .settings], at: .bar),
+check(TourPolicy.carry(run(sidewaysSteps, at: .touch), to: L, voiceOver: true, memory: fresh) == run([.bar, .settings], at: .bar),
       "VoiceOver on during touch: on to the next step, bar")
-check(TourPolicy.carry(run([.bar, .sharing, .settings, .laptop], at: .laptop, passed: [.bar, .sharing, .settings]), to: L, voiceOver: true,
-                       memory: TourMemory(seen: [.bar, .sharing, .settings])) == nil,
+check(TourPolicy.carry(run([.bar, .settings, .laptop], at: .laptop, passed: [.bar, .settings]), to: L, voiceOver: true,
+                       memory: TourMemory(seen: [.bar, .settings, .whatsNew])) == nil,
       "VoiceOver, laptop turned sideways: ends")
-check(TourPolicy.carry(run([.bar, .sharing, .settings], at: .bar, replay: true), to: P, voiceOver: true, memory: fresh) == run([.bar, .sharing, .settings, .laptop], at: .bar, replay: true),
+check(TourPolicy.carry(run([.bar, .settings], at: .bar, replay: true), to: P, voiceOver: true, memory: fresh) == run([.bar, .settings, .laptop], at: .bar, replay: true),
       "VoiceOver replay turned upright")
-var sharingCarried: Set<String> = []
+// What's New keeps its place: last in the run that holds it, alone in Settings' and an upgrader's.
+check(TourPolicy.carry(run(sidewaysSteps + [.whatsNew], at: .bar, passed: [.touch]), to: P, voiceOver: false, memory: TourMemory(seen: [.touch]))
+      == run(all + [.whatsNew], at: .bar, passed: [.touch]), "a run with What's New turned upright: the laptop card before it")
+check(TourPolicy.carry(run([.laptop, .whatsNew], at: .laptop), to: L, voiceOver: false, memory: TourMemory(seen: Set(sidewaysSteps)))
+      == run([.whatsNew], at: .whatsNew), "the laptop card turned sideways: on to What's New")
+check(TourPolicy.carry(run(all + [.whatsNew], at: .whatsNew, passed: Set(all)), to: L, voiceOver: false, memory: TourMemory(seen: Set(all)))
+      == run(sidewaysSteps + [.whatsNew], at: .whatsNew, passed: Set(all)), "What's New on screen turned sideways: it stays")
+for layout in [L, P, F] {
+    for voiceOver in [false, true] {
+        check(TourPolicy.carry(whatsNewRun, to: layout, voiceOver: voiceOver, memory: everything) == whatsNewRun, "Settings' What's New turned: alone still")
+        check(TourPolicy.carry(run([.whatsNew], at: .whatsNew), to: layout, voiceOver: voiceOver, memory: upgrader) == run([.whatsNew], at: .whatsNew),
+              "an upgrader's What's New turned: alone still")
+        check(TourPolicy.carry(TourPolicy.replay(layout, voiceOver: voiceOver)!, to: layout == L ? P : L, voiceOver: voiceOver, memory: nothing)?.steps.contains(.whatsNew) == false,
+              "Take the Tour never gains What's New on a turn")
+    }
+}
 for (layout, other) in [(L, P), (P, L), (L, F), (F, L)] {
     for voiceOver in [false, true] {
         for step in TourPolicy.steps(layout, voiceOver: voiceOver) {
-            if step == .sharing, TourPolicy.carry(TourPolicy.replay(layout, voiceOver: voiceOver, from: step)!, to: other, voiceOver: voiceOver, memory: fresh)?.at == .sharing {
-                sharingCarried.insert("\(layout.rawValue)→\(other.rawValue)")
-            }
             let before = TourPolicy.replay(layout, voiceOver: voiceOver, from: step)!
             let after = TourPolicy.carry(before, to: other, voiceOver: voiceOver, memory: fresh)
             if TourPolicy.steps(other, voiceOver: voiceOver).contains(step) {
@@ -324,7 +363,6 @@ for (layout, other) in [(L, P), (P, L), (L, F), (F, L)] {
         }
     }
 }
-check(sharingCarried == ["landscape→portrait", "portrait→landscape", "landscape→phone", "phone→landscape"], "the new card keeps its place turning either way: \(sharingCarried)")
 
 // MARK: - The crease, the width, the cutout
 
@@ -360,8 +398,8 @@ check(TourPolicy.cutout([CGRect(x: 100, y: 10, width: 50, height: 60), CGRect(x:
 check(TourPolicy.cutout([CGRect(x: 1, y: 1, width: 50, height: 50)], screen: CGSize(width: 1000, height: 710)) == CGRect(x: 0, y: 0, width: 55, height: 55),
       "clipped to the screen")
 check(TourPolicy.cutout([], screen: CGSize(width: 10, height: 10)) == nil && TourPolicy.cutout([.null], screen: CGSize(width: 10, height: 10)) == nil, "no targets, no cutout")
-check(TourPolicy.radius(.touch) == 16 && TourPolicy.radius(.bar) == 20 && TourPolicy.radius(.sharing) == 20 && TourPolicy.radius(.settings) == 20
-      && TourPolicy.radius(.laptop) == 20, "radii")
+check(TourPolicy.radius(.touch) == 16 && TourPolicy.radius(.bar) == 20 && TourPolicy.radius(.settings) == 20 && TourPolicy.radius(.laptop) == 20
+      && TourPolicy.radius(.whatsNew) == 20, "radii")
 
 // MARK: - The layouts' targets, as the stream screen reports them (BarMetrics, PortraitMetrics)
 
@@ -382,7 +420,8 @@ struct Screen {
 /// The stream screen at a size: DuoLayout's choice and the frames each target reports. The strip is
 /// reported as its thumbnails' band with their halo (5 pt) above and badge (6 pt) below. `menus`:
 /// the Mac sent menus, and the Menus button sits between the strip and Aa, one button and one gap
-/// taken from the strip (TopBar, the halves' window bar), where it reports itself.
+/// taken from the strip (TopBar, the halves' window bar), where it reports itself. Desktop is the
+/// button before Settings in every bar (sideways Aa and Keyboard before it, in the halves Aa).
 func model(_ w: CGFloat, _ h: CGFloat, menus: Bool = false) -> Screen {
     let size = CGSize(width: w, height: h)
     if h > w && w < 600 || !(w > h) {
@@ -392,6 +431,7 @@ func model(_ w: CGFloat, _ h: CGFloat, menus: Bool = false) -> Screen {
             regular ? (12, 14, 22, 10, 78, 64, 58, 10, 48, false) : (10, 14, 16, 10, 62, 56, 50, 6, 44, true)
         let barY = half + padTop
         let settingsX = w - padSide - bw
+        let desktopX = settingsX - (12 + bw)
         let aaX = settingsX - 2 * (12 + bw)
         let menusX = aaX - 12 - bw
         let stripX = padSide + bw + 12
@@ -402,7 +442,7 @@ func model(_ w: CGFloat, _ h: CGFloat, menus: Bool = false) -> Screen {
         var targets: [TourTarget: CGRect] = [
             .stream: CGRect(x: 8, y: 8, width: w - 16, height: half - 16),
             .strip: CGRect(x: stripX, y: barY + thumbPad - 5, width: (menus ? menusX : aaX) - 12 - stripX, height: barH - (thumbPad - 5) - (thumbPad - 6)),
-            .textSize: CGRect(x: aaX, y: by, width: bw, height: bh),
+            .desktop: CGRect(x: desktopX, y: by, width: bw, height: bh),
             .settings: CGRect(x: settingsX, y: by, width: bw, height: bh),
             .keys: CGRect(x: padSide, y: keysY, width: w - 2 * padSide, height: keysH),
             .trackpad: CGRect(x: padSide, y: padY, width: w - 2 * padSide, height: h - padBottom - padY)]
@@ -412,6 +452,7 @@ func model(_ w: CGFloat, _ h: CGFloat, menus: Bool = false) -> Screen {
     let compact = h < 560
     let (barH, pad, bw, bh): (CGFloat, CGFloat, CGFloat, CGFloat) = compact ? (78, 14, 64, 58) : (86, 22, 66, 66)
     let settingsX = w - pad - bw
+    let desktopX = settingsX - (12 + bw)
     let keyboardX = settingsX - 2 * (12 + bw)
     let aaX = keyboardX - 12 - bw
     let menusX = aaX - 12 - bw
@@ -421,8 +462,7 @@ func model(_ w: CGFloat, _ h: CGFloat, menus: Bool = false) -> Screen {
     var targets: [TourTarget: CGRect] = [
         .stream: stream,
         .strip: CGRect(x: stripX, y: 5, width: (menus ? menusX : aaX) - 12 - stripX, height: barH - 9),
-        .textSize: CGRect(x: aaX, y: by, width: bw, height: bh),
-        .keyboard: CGRect(x: keyboardX, y: by, width: bw, height: bh),
+        .desktop: CGRect(x: desktopX, y: by, width: bw, height: bh),
         .settings: CGRect(x: settingsX, y: by, width: bw, height: bh)]
     if menus { targets[.menus] = CGRect(x: menusX, y: by, width: bw, height: bh) }
     return Screen(size: size, layout: L, stream: stream, targets: targets)
@@ -441,7 +481,7 @@ check(seUp.layout == P && seUp.stream == CGRect(x: 8, y: 8, width: 359, height: 
       && seUp.targets[.keys]!.minY == 416 && seUp.targets[.trackpad]! == CGRect(x: 14, y: 522, width: 347, height: 129), "375×667 as the table")
 
 /// A phone held upright: PhonePortraitLayout's rects, where PortraitStreamScreen places its views and
-/// so where they report themselves: the picture's pane, row 1's Aa, Keyboard and Settings, the strip
+/// so where they report themselves: the picture's pane, row 1's Desktop and Settings, the strip
 /// as its thumbnails' band (the halo's 5 pt above, the badge's 6 below: WindowStrip.tourBand at the
 /// strip's 6 pt pad), the six caps and the trackpad. `menus`: the Mac sent menus, and the Menus
 /// button is at the end of row 2, under Settings (`l.menus`, placed there with an offset), the strip
@@ -454,8 +494,7 @@ func phoneModel(_ w: CGFloat, _ h: CGFloat, menus: Bool = false) -> Screen {
                       height: strip.height - max(0, pad - 5) - max(0, pad - 6))
     var targets: [TourTarget: CGRect] = [
         .stream: l.picture, .strip: band,
-        .textSize: l.buttons[PhonePortraitLayout.Button.textSize.rawValue],
-        .keyboard: l.buttons[PhonePortraitLayout.Button.keyboard.rawValue],
+        .desktop: l.buttons[PhonePortraitLayout.Button.desktop.rawValue],
         .settings: l.buttons[PhonePortraitLayout.Button.settings.rawValue],
         .keys: l.keys, .trackpad: l.trackpad]
     if menus { targets[.menus] = l.menus }
@@ -464,14 +503,14 @@ func phoneModel(_ w: CGFloat, _ h: CGFloat, menus: Bool = false) -> Screen {
 // The phones' stream screens upright (their screens less the top inset; the iPhone SE's status bar is
 // 20 pt), and the Duo's outer display, which an iPhone Duo draws as a phone.
 let proMax = phoneModel(440, 894), pro = phoneModel(402, 812), seTall = phoneModel(375, 647), duoPhone = phoneModel(500, 710)
-check(proMax.stream == CGRect(x: 8, y: 8, width: 424, height: 265) && proMax.targets[.textSize]! == CGRect(x: 98, y: 297, width: 76, height: 50)
+check(proMax.stream == CGRect(x: 8, y: 8, width: 424, height: 265) && proMax.targets[.desktop]! == CGRect(x: 266, y: 297, width: 76, height: 50)
       && proMax.targets[.strip]! == CGRect(x: 6, y: 364, width: 428, height: 61) && proMax.targets[.keys]!.minY == 435
       && proMax.targets[.trackpad]! == CGRect(x: 14, y: 489, width: 412, height: 389), "the 18 Pro Max's rows: \(proMax.targets)")
 check(seTall.stream.height == 224 && seTall.targets[.settings]!.minY == 256 && seTall.targets[.keys]!.minY == 394, "the SE's rows")
 
 /// A phone held upright with Larger Picture: PhonePortraitLayout's rects above a keyboard this tall,
 /// the picture's frame for a picture of `video`'s shape (PortraitStreamScreen places the pane there,
-/// and it reports itself as the stream), the room it sits in, row 1's Apps, Aa and Keyboard (beside the
+/// and it reports itself as the stream), the room it sits in, row 1's Apps and Desktop (beside the
 /// Mac's Menus button, six to the row, the Menus button there too, or five), Settings, the caps and the
 /// trackpad; no strip.
 func largerModel(_ w: CGFloat, _ h: CGFloat, keyboard: CGFloat, video: CGSize = .zero, menus: Bool = true) -> Screen {
@@ -481,8 +520,7 @@ func largerModel(_ w: CGFloat, _ h: CGFloat, keyboard: CGFloat, video: CGSize = 
     var targets: [TourTarget: CGRect] = [
         .stream: pane,
         .apps: row[PhonePortraitLayout.Button.apps.rawValue],
-        .textSize: row[PhonePortraitLayout.Button.textSize.rawValue],
-        .keyboard: row[PhonePortraitLayout.Button.keyboard.rawValue],
+        .desktop: row[PhonePortraitLayout.Button.desktop.rawValue],
         .settings: row[PhonePortraitLayout.Button.settings.rawValue],
         .keys: l.keys, .trackpad: l.trackpad]
     if menus { targets[.menus] = l.menus }
@@ -494,10 +532,10 @@ let macBook = CGSize(width: 3024, height: 1964)
 let largerMacShape = largerModel(440, 894, keyboard: 320, video: macBook), largerFitted = largerModel(440, 894, keyboard: 320, video: CGSize(width: 848, height: 844))
 let largerSE = largerModel(375, 647, keyboard: 233, video: macBook), largerFive = largerModel(440, 894, keyboard: 320, video: macBook, menus: false)
 check(largerMacShape.stream == CGRect(x: 8, y: 8, width: 424, height: 275) && largerMacShape.room == CGRect(x: 8, y: 8, width: 424, height: 422)
-      && largerMacShape.union(.bar)! == CGRect(x: 14, y: 454, width: 272, height: 50) && largerMacShape.targets[.keys]!.minY == 520
+      && largerMacShape.union(.bar)! == CGRect(x: 14, y: 454, width: 342, height: 50) && largerMacShape.targets[.keys]!.minY == 520
       && largerMacShape.targets[.trackpad]! == CGRect(x: 14, y: 574, width: 412, height: 304), "the 18 Pro Max with Larger Picture and a window of the Desktop's shape: \(largerMacShape.targets)")
 check(largerFitted.stream == largerFitted.room!, "a window fitted to the room: the picture is the room")
-check(largerFive.union(.bar)! == CGRect(x: 14, y: 454, width: 244, height: 50), "before the Mac's menus come: Apps, Aa and Keyboard of five")
+check(largerFive.union(.bar)! == CGRect(x: 14, y: 454, width: 328, height: 50), "before the Mac's menus come: Apps to Desktop of five")
 do {
     let menus = largerMacShape.targets[.menus]!, apps = largerMacShape.targets[.apps]!
     check(menus.size == apps.size && menus.minY == apps.minY && abs(menus.minX - (apps.maxX + PhonePortraitLayout.gap)) < 0.001,
@@ -505,11 +543,15 @@ do {
 }
 // The Menus button takes its room from the strip, so where it is drawn the bar card's lit span is the
 // same sideways and in the halves; on a phone it ends under Settings, 8 pt short of where the strip's
-// band ended (the strip's padding), and with Larger Picture it is between Apps and Aa.
+// band ended (the strip's padding), and with Larger Picture it is between Apps and Aa. Desktop, the lit
+// span's end, sits a button and a gap before Settings in every bar.
 for (w, h) in [(1000, 710), (710, 500), (951, 669), (832, 440), (1376, 1032), (710, 1000), (500, 710), (669, 951), (1032, 1376)] as [(CGFloat, CGFloat)] {
     let plain = model(w, h), withMenus = model(w, h, menus: true)
-    check(withMenus.union(.bar) == plain.union(.bar) && withMenus.targets[.menus]!.maxX + 12 == withMenus.targets[.textSize]!.minX
-          && withMenus.targets[.strip]!.maxX + 12 == withMenus.targets[.menus]!.minX, "\(w)×\(h): the Menus button between the strip and Aa, the lit span as before")
+    let desktop = plain.targets[.desktop]!, settings = plain.targets[.settings]!
+    check(withMenus.union(.bar) == plain.union(.bar) && withMenus.targets[.menus]!.maxX < withMenus.targets[.desktop]!.minX
+          && withMenus.targets[.strip]!.maxX + 12 == withMenus.targets[.menus]!.minX, "\(w)×\(h): the Menus button between the strip and Desktop, the lit span as before")
+    check(desktop.maxX + 12 == settings.minX && plain.union(.bar)!.maxX == desktop.maxX && !plain.union(.bar)!.intersects(settings),
+          "\(w)×\(h): the bar card's span ends at Desktop, Settings outside it")
 }
 let proMaxMenus = phoneModel(440, 894, menus: true)
 check(proMaxMenus.targets[.menus]! == CGRect(x: 350, y: 369, width: 76, height: 50) && proMaxMenus.targets[.strip]! == CGRect(x: 6, y: 364, width: 336, height: 61)
@@ -519,8 +561,8 @@ do {
     noMenus[.menus] = nil
     let without = Screen(size: largerMacShape.size, layout: F, stream: largerMacShape.stream, targets: noMenus, room: largerMacShape.room, thumbnails: false)
     check(without.union(.bar) == largerMacShape.union(.bar)
-          && largerMacShape.targets[.menus]!.minX > largerMacShape.targets[.apps]!.maxX && largerMacShape.targets[.menus]!.maxX < largerMacShape.targets[.textSize]!.minX,
-          "Larger Picture: the Menus button between Apps and Aa, inside the lit span")
+          && largerMacShape.targets[.menus]!.minX > largerMacShape.targets[.apps]!.maxX && largerMacShape.targets[.menus]!.maxX < largerMacShape.targets[.desktop]!.minX,
+          "Larger Picture: the Menus button between Apps and Desktop, inside the lit span")
 }
 
 // MARK: - Where the card goes: an oracle from the plan's words
@@ -589,41 +631,43 @@ func pinned(_ s: Screen, _ topic: TourTopic, _ h: CGFloat, _ expected: CGRect, t
           "\(s.size) \(topic) h \(h): \(p.card) tail \(String(describing: p.tail)) covers \(p.coversTargets), expected \(expected) \(String(describing: tail)) covers \(covers)", line: line)
     check(p == oracle(s, topic, height: h, width: w), "\(s.size) \(topic) h \(h) against the oracle", line: line)
 }
-// 1000×710, the Duo flat: 360 pt; the bar's card 12 pt under the strip's band (82), tail up.
+// 1000×710, the Duo flat: 360 pt; the bar's card 12 pt under the strip's band (82), tail up at the middle of
+// the windows to Desktop (100 to 900).
 pinned(duoInner, .touch, 262, CGRect(x: 320, y: 267, width: 360, height: 262), tail: nil)
-pinned(duoInner, .bar, 230, CGRect(x: 281, y: 94, width: 360, height: 230), tail: TourTail(edge: .up, x: 461))
+pinned(duoInner, .bar, 230, CGRect(x: 320, y: 94, width: 360, height: 230), tail: TourTail(edge: .up, x: 500))
 pinned(duoInner, .settings, 200, CGRect(x: 624, y: 88, width: 360, height: 200), tail: TourTail(edge: .up, x: 945))
-pinned(duoInner, .bar, 640, CGRect(x: 281, y: 94, width: 360, height: 600), tail: TourTail(edge: .up, x: 461))   // under the bar still: its words scroll
+pinned(duoInner, .bar, 640, CGRect(x: 320, y: 94, width: 360, height: 600), tail: TourTail(edge: .up, x: 500))   // under the bar still: its words scroll
+pinned(duoInner, .whatsNew, 200, CGRect(x: 624, y: 88, width: 360, height: 200), tail: TourTail(edge: .up, x: 945))   // What's New: as Settings
 pinned(duoInner, .touch, 900, CGRect(x: 320, y: 16, width: 360, height: 678), tail: nil)    // the screen less its margins: scrolls
 // 710×500, the outer display on its side: 480 pt wide, below the compact bar (74).
 pinned(duoOuter, .touch, 230, CGRect(x: 115, y: 174, width: 480, height: 230), tail: nil)
-pinned(duoOuter, .bar, 230, CGRect(x: 77, y: 86, width: 480, height: 230), tail: TourTail(edge: .up, x: 317))
+pinned(duoOuter, .bar, 230, CGRect(x: 115, y: 86, width: 480, height: 230), tail: TourTail(edge: .up, x: 355))
 pinned(duoOuter, .settings, 230, CGRect(x: 214, y: 80, width: 480, height: 230), tail: TourTail(edge: .up, x: 664))
 pinned(duoOuter, .settings, 420, CGRect(x: 214, y: 80, width: 480, height: 404), tail: TourTail(edge: .up, x: 664))   // scrolls, the button in view
-pinned(duoOuter, .bar, 520, CGRect(x: 77, y: 86, width: 480, height: 398), tail: TourTail(edge: .up, x: 317))
+pinned(duoOuter, .bar, 520, CGRect(x: 115, y: 86, width: 480, height: 398), tail: TourTail(edge: .up, x: 355))
 // 710×1000, upright or half-folded: in the top half, its bottom at 480, no tail across the crease.
 pinned(duoUp, .touch, 262, CGRect(x: 175, y: 119, width: 360, height: 262), tail: nil)
-pinned(duoUp, .bar, 230, CGRect(x: 137, y: 250, width: 360, height: 230), tail: nil)
+pinned(duoUp, .bar, 230, CGRect(x: 175, y: 250, width: 360, height: 230), tail: nil)
 pinned(duoUp, .settings, 200, CGRect(x: 334, y: 280, width: 360, height: 200), tail: nil)
 pinned(duoUp, .laptop, 330, CGRect(x: 175, y: 150, width: 360, height: 330), tail: nil)
 pinned(duoUp, .laptop, 600, CGRect(x: 175, y: 16, width: 360, height: 464), tail: nil)     // never past the crease: scrolls
 pinned(duoUp, .touch, 600, CGRect(x: 175, y: 16, width: 360, height: 464), tail: nil)
 // 500×710, the outer display upright: the bar and settings cards point down at the window bar.
 pinned(duoOuterUp, .touch, 262, CGRect(x: 70, y: 46.5, width: 360, height: 262), tail: nil)
-pinned(duoOuterUp, .bar, 230, CGRect(x: 36, y: 105, width: 360, height: 230), tail: TourTail(edge: .down, x: 216))
+pinned(duoOuterUp, .bar, 230, CGRect(x: 70, y: 105, width: 360, height: 230), tail: TourTail(edge: .down, x: 250))
 pinned(duoOuterUp, .settings, 200, CGRect(x: 124, y: 135, width: 360, height: 200), tail: TourTail(edge: .down, x: 456))
 pinned(duoOuterUp, .laptop, 300, CGRect(x: 70, y: 35, width: 360, height: 300), tail: nil)
 pinned(duoOuterUp, .laptop, 330, CGRect(x: 70, y: 16, width: 360, height: 330), tail: nil)   // grows down over the window bar
-pinned(duoOuterUp, .bar, 800, CGRect(x: 36, y: 16, width: 360, height: 338), tail: TourTail(edge: .down, x: 216))   // down to 12 pt above the bar
+pinned(duoOuterUp, .bar, 800, CGRect(x: 70, y: 16, width: 360, height: 338), tail: TourTail(edge: .down, x: 250))   // down to 12 pt above the bar
 // 667×375, the iPhone SE sideways: 480 pt wide; the bar card fits under the bar at 230, and scrolls there when taller.
 pinned(seSide, .touch, 200, CGRect(x: 93.5, y: 126.5, width: 480, height: 200), tail: nil)
-pinned(seSide, .bar, 230, CGRect(x: 55.5, y: 86, width: 480, height: 230), tail: TourTail(edge: .up, x: 295.5))
+pinned(seSide, .bar, 230, CGRect(x: 93.5, y: 86, width: 480, height: 230), tail: TourTail(edge: .up, x: 333.5))
 pinned(seSide, .settings, 230, CGRect(x: 171, y: 80, width: 480, height: 230), tail: TourTail(edge: .up, x: 621))
-pinned(seSide, .bar, 300, CGRect(x: 55.5, y: 86, width: 480, height: 273), tail: TourTail(edge: .up, x: 295.5))   // under the bar, scrolling
+pinned(seSide, .bar, 300, CGRect(x: 93.5, y: 86, width: 480, height: 273), tail: TourTail(edge: .up, x: 333.5))   // under the bar, scrolling
 pinned(seSide, .settings, 500, CGRect(x: 171, y: 80, width: 480, height: 279), tail: TourTail(edge: .up, x: 621))
 // 375×667, the iPhone SE upright: 343 pt, down to the window bar; laptop grows over it, never over the keys.
 pinned(seUp, .touch, 262, CGRect(x: 16, y: 36, width: 343, height: 262), tail: nil)
-pinned(seUp, .bar, 230, CGRect(x: 16, y: 84, width: 343, height: 230), tail: TourTail(edge: .down, x: 153.5))
+pinned(seUp, .bar, 230, CGRect(x: 16, y: 84, width: 343, height: 230), tail: TourTail(edge: .down, x: 187.5))
 pinned(seUp, .settings, 200, CGRect(x: 16, y: 114, width: 343, height: 200), tail: TourTail(edge: .down, x: 331))
 pinned(seUp, .laptop, 330, CGRect(x: 16, y: 16, width: 343, height: 330), tail: nil)
 pinned(seUp, .laptop, 700, CGRect(x: 16, y: 16, width: 343, height: 388), tail: TourTail(edge: .down, x: 187.5))   // never over the keys
@@ -664,10 +708,10 @@ pinned(duoPhone, .bar, 273, CGRect(x: 70, y: 25, width: 360, height: 273), tail:
 // tails at row 1 (from 418, 36 pt over it); the laptop card too (its keys 102 pt under it: no tail).
 pinned(largerMacShape, .touch, 230, CGRect(x: 40, y: 30.5, width: 360, height: 230), tail: nil)
 pinned(largerMacShape, .touch, 380, CGRect(x: 40, y: 16, width: 360, height: 380), tail: nil)
-pinned(largerMacShape, .bar, 230, CGRect(x: 16, y: 188, width: 360, height: 230), tail: TourTail(edge: .down, x: 150))
+pinned(largerMacShape, .bar, 230, CGRect(x: 16, y: 188, width: 360, height: 230), tail: TourTail(edge: .down, x: 185))
 pinned(largerMacShape, .settings, 200, CGRect(x: 64, y: 218, width: 360, height: 200), tail: TourTail(edge: .down, x: 395))
 pinned(largerMacShape, .laptop, 290, CGRect(x: 40, y: 128, width: 360, height: 290), tail: nil)
-pinned(largerFitted, .bar, 230, CGRect(x: 16, y: 188, width: 360, height: 230), tail: TourTail(edge: .down, x: 150))
+pinned(largerFitted, .bar, 230, CGRect(x: 16, y: 188, width: 360, height: 230), tail: TourTail(edge: .down, x: 185))
 pinned(largerFitted, .touch, 230, CGRect(x: 40, y: 104, width: 360, height: 230), tail: nil)
 // Without the room, the same cards stay in the short picture with no tail at row 1, 183 pt below.
 check(TourPolicy.place(card: CGSize(width: 360, height: 230), targets: largerMacShape.union(.bar), isStream: false, screen: largerMacShape.size, layout: F,
@@ -676,7 +720,7 @@ check(TourPolicy.place(card: CGSize(width: 360, height: 230), targets: largerMac
 // The SE with Larger Picture (the room 359×262 above its 233 pt keyboard): the bar card in the room,
 // its tail at row 1 (294).
 pinned(largerSE, .bar, 230, CGRect(x: 16, y: 28, width: 343, height: 230), tail: TourTail(edge: .down, x: largerSE.union(.bar)!.midX))
-check(abs(largerSE.union(.bar)!.midX - 385.0 / 3) < 0.001, "the SE's bar targets: Apps to Keyboard of six, centred at 128.3")
+check(abs(largerSE.union(.bar)!.midX - 1895.0 / 12) < 0.001, "the SE's bar targets: Apps to Desktop of six, centred at 157.9")
 pinned(duoPhone, .bar, 320, CGRect(x: 70, y: 16, width: 360, height: 306), tail: TourTail(edge: .down, x: 250))
 // A window too small for a card beside its targets (under 200 pt of room): only then over them, with
 // no tail, and the dim then has no cutout or ring (coversTargets).
@@ -684,14 +728,14 @@ let tinySide = model(600, 290), tinyUp = model(330, 420)
 pinned(tinySide, .settings, 190, CGRect(x: 104, y: 80, width: 480, height: 190), tail: TourTail(edge: .up, x: 554))   // fits: under it
 pinned(tinySide, .settings, 250, CGRect(x: 104, y: 24, width: 480, height: 250), tail: nil, covers: true)             // 194 pt of room: over it
 pinned(tinySide, .touch, 250, CGRect(x: 60, y: 24, width: 480, height: 250), tail: nil)                               // the picture's card: never "covers"
-pinned(tinyUp, .bar, 180, CGRect(x: 16, y: 16, width: 298, height: 180), tail: TourTail(edge: .down, x: 131))       // grown, above the bar still
+pinned(tinyUp, .bar, 180, CGRect(x: 16, y: 16, width: 298, height: 180), tail: TourTail(edge: .down, x: 165))       // grown, above the bar still
 pinned(tinyUp, .bar, 250, CGRect(x: 16, y: 16, width: 298, height: 250), tail: nil, covers: true)                    // 193 pt above it: over it
 // The home indicator's inset is the bottom margin's floor.
 let phoneSide = model(832, 440)
 let insetPlaced = place(phoneSide, .bar, height: 330, width: 480, inset: 20)
-check(insetPlaced == TourPlacement(card: CGRect(x: 138, y: 86, width: 480, height: 318), tail: TourTail(edge: .up, x: 378)),
+check(insetPlaced == TourPlacement(card: CGRect(x: 176, y: 86, width: 480, height: 318), tail: TourTail(edge: .up, x: 416)),
       "832×440 less 20: under the bar, down to the home indicator's margin, its words scrolling: \(insetPlaced)")
-check(place(phoneSide, .bar, height: 300, width: 480, inset: 20) == TourPlacement(card: CGRect(x: 138, y: 86, width: 480, height: 300), tail: TourTail(edge: .up, x: 378)),
+check(place(phoneSide, .bar, height: 300, width: 480, inset: 20) == TourPlacement(card: CGRect(x: 176, y: 86, width: 480, height: 300), tail: TourTail(edge: .up, x: 416)),
       "and one that fits is as tall as its words")
 check(insetPlaced == oracle(phoneSide, .bar, height: 330, width: 480, inset: 20), "the inset, against the oracle")
 // Targets not measured yet: centred in the picture.
@@ -729,7 +773,7 @@ for w0 in widths {
 for s in gridScreens {
     for ax in [false, true] {
         let w = TourPolicy.width(screen: s.size, layout: s.layout, accessibilityText: ax)
-        for topic in TourPolicy.steps(s.layout, voiceOver: false) {
+        for topic in TourPolicy.steps(s.layout, voiceOver: false) + [.whatsNew] {
             for h in cardHeights {
                 for inset: CGFloat in [0, 21] {
                     grid += 1
@@ -822,6 +866,7 @@ func halvesModel(_ w: CGFloat, _ h: CGFloat, picture: CGFloat, controls: CGFloat
         (12, 14, 22, 10, 78, 64, 58, 10, 48)
     let barY = controls + padTop
     let settingsX = w - padSide - bw
+    let desktopX = settingsX - (12 + bw)
     let aaX = settingsX - 2 * (12 + bw)
     let stripX = padSide + bw + 12
     let by = barY + (barH - bh) / 2
@@ -831,7 +876,7 @@ func halvesModel(_ w: CGFloat, _ h: CGFloat, picture: CGFloat, controls: CGFloat
     return Screen(size: CGSize(width: w, height: h), layout: P, stream: stream, targets: [
         .stream: stream,
         .strip: CGRect(x: stripX, y: barY + thumbPad - 5, width: aaX - 12 - stripX, height: barH - (thumbPad - 5) - (thumbPad - 6)),
-        .textSize: CGRect(x: aaX, y: by, width: bw, height: bh),
+        .desktop: CGRect(x: desktopX, y: by, width: bw, height: bh),
         .settings: CGRect(x: settingsX, y: by, width: bw, height: bh),
         .keys: CGRect(x: padSide, y: keysY, width: w - 2 * padSide, height: capH),
         .trackpad: CGRect(x: padSide, y: padY, width: w - 2 * padSide, height: h - padBottom - padY)])
@@ -845,21 +890,20 @@ let bookScreen: Screen = {
     return Screen(size: bookSize, layout: L, stream: flatLandscape.stream, targets: targets)
 }()
 /// The book pose as this build draws it, the status bar's strip shown at the side (867 pt): the bar
-/// at DuoPosture.bookBar's compact width and 7 pt gaps (Menus at 497, Aa 568, Keyboard 639, Settings
-/// 781), the strip ending 7 pt short of the fold (93 to 448.5); open flat sideways the bar as before.
+/// at DuoPosture.bookBar's compact width and 7 pt gaps (Menus at 497, Aa 568, Keyboard 639, Desktop 710,
+/// Settings 781), the strip ending 7 pt short of the fold (93 to 448.5); open flat sideways the bar as before.
 let book867Size = CGSize(width: 867, height: 669)
 let flatLandscape867 = model(867, 669)
 let book867: Screen = {
     var targets = flatLandscape867.targets
     targets[.strip] = CGRect(x: 93, y: 5, width: 355.5, height: 77)
-    targets[.textSize] = CGRect(x: 568, y: 10, width: 64, height: 66)
-    targets[.keyboard] = CGRect(x: 639, y: 10, width: 64, height: 66)
+    targets[.desktop] = CGRect(x: 710, y: 10, width: 64, height: 66)
     targets[.settings] = CGRect(x: 781, y: 10, width: 64, height: 66)
     return Screen(size: book867Size, layout: L, stream: flatLandscape867.stream, targets: targets)
 }()
 let laptop = halvesModel(669, 951, picture: 455, controls: 496), flatUpright = halvesModel(669, 951, picture: 424, controls: 424)
 let duoCover = phoneModel(382, 678), duoCoverSide = model(594, 466)
-check(flatLandscape.stream == CGRect(x: 8, y: 94, width: 935, height: 567) && flatLandscape.targets[.textSize]!.minX == 629
+check(flatLandscape.stream == CGRect(x: 8, y: 94, width: 935, height: 567) && flatLandscape.targets[.desktop]!.minX == 785
       && flatLandscape.targets[.settings]!.minX == 863, "951×669 as the stream screen lays it out")
 check(laptop.stream == CGRect(x: 8, y: 8, width: 653, height: 439) && laptop.targets[.keys]!.minY == 596 && laptop.targets[.trackpad]!.maxY == 929,
       "669×951 half-folded: the picture above the fold, the controls from 496")
@@ -896,7 +940,8 @@ check(TourPolicy.width(screen: book867Size, layout: L, accessibilityText: false,
       "867, the bar and the picture: the leading page")
 check(TourPolicy.width(screen: book867Size, layout: L, accessibilityText: false, fold: bookInfo) == 360, "867, no targets yet: the wider page")
 // The book pose: the picture's card on the leading page, against the fold; a bar card that would
-// cross it goes onto the page its middle is on; one clear of it stays centred on its targets.
+// cross it goes onto the page its middle is on (the windows to Desktop: 100 to 851, the middle 475.5 on the
+// fold's own middle, the leading page); one clear of it stays centred on its targets.
 duoPinned(bookScreen, .touch, 262, bookInfo, CGRect(x: 95.5, y: 246.5, width: 360, height: 262), tail: nil)
 duoPinned(bookScreen, .bar, 230, bookInfo, CGRect(x: 95.5, y: 94, width: 360, height: 230), tail: TourTail(edge: .up, x: 427.5))
 duoPinned(bookScreen, .settings, 200, bookInfo, CGRect(x: 575, y: 88, width: 360, height: 200), tail: TourTail(edge: .up, x: 896))
@@ -906,7 +951,8 @@ duoPinned(bookScreen, .settings, 200, bookInfo, CGRect(x: 575, y: 88, width: 360
 check(book867.targets[.strip]!.maxX == 448.5 && book867.targets[.settings]!.maxX == 845 && book867.stream == CGRect(x: 8, y: 94, width: 851, height: 567),
       "867×669 as the stream screen lays it out")
 duoPinned(book867, .touch, 262, bookInfo, CGRect(x: 95.5, y: 246.5, width: 360, height: 262), tail: nil)
-duoPinned(book867, .bar, 230, bookInfo, CGRect(x: 95.5, y: 94, width: 360, height: 230), tail: TourTail(edge: .up, x: 398))
+duoPinned(book867, .bar, 230, bookInfo, CGRect(x: 95.5, y: 94, width: 360, height: 230), tail: TourTail(edge: .up, x: 427.5))   // the windows to Desktop: the leading page
+duoPinned(book867, .whatsNew, 200, bookInfo, CGRect(x: 495.5, y: 88, width: 355.5, height: 200), tail: TourTail(edge: .up, x: 813))   // What's New: as Settings
 duoPinned(book867, .settings, 200, bookInfo, CGRect(x: 495.5, y: 88, width: 355.5, height: 200), tail: TourTail(edge: .up, x: 813))
 duoPinned(flatLandscape867, .settings, 200, flatInfo, CGRect(x: 491, y: 88, width: 360, height: 200), tail: TourTail(edge: .up, x: 812))
 // Open flat sideways: as before, across the middle.
@@ -916,6 +962,7 @@ check(placeDuo(flatLandscape, .bar, height: 230, fold: flatInfo) == placeDuo(fla
 duoPinned(laptop, .touch, 262, laptopInfo, CGRect(x: 154.5, y: 96.5, width: 360, height: 262), tail: nil)
 duoPinned(laptop, .laptop, 330, laptopInfo, CGRect(x: 154.5, y: 105, width: 360, height: 330), tail: nil)
 duoPinned(laptop, .settings, 200, laptopInfo, CGRect(x: 293, y: 235, width: 360, height: 200), tail: nil)
+duoPinned(laptop, .whatsNew, 330, laptopInfo, CGRect(x: 293, y: 105, width: 360, height: 330), tail: nil)   // What's New above the fold
 duoPinned(laptop, .laptop, 600, laptopInfo, CGRect(x: 154.5, y: 16, width: 360, height: 419), tail: nil)   // never past the fold: scrolls
 // Open flat upright: no crease, the pane at the picture's shape (16:10 here, 424 pt).
 duoPinned(flatUpright, .laptop, 330, flatInfo, CGRect(x: 154.5, y: 74, width: 360, height: 330), tail: nil)
@@ -934,7 +981,7 @@ var duoGrid = 0
 for (s, fold) in [(bookScreen, bookInfo), (book867, bookInfo), (laptop, laptopInfo), (flatLandscape, flatInfo), (flatLandscape867, flatInfo),
                   (flatUpright, flatInfo), (duoCover, flatInfo), (duoCoverSide, flatInfo)] {
     for ax in [false, true] {
-        for topic in TourPolicy.steps(s.layout, voiceOver: false) {
+        for topic in TourPolicy.steps(s.layout, voiceOver: false) + [.whatsNew] {
             for h in stride(from: CGFloat(80), through: 1000, by: 40) {
                 for inset: CGFloat in [0, 34] {
                     duoGrid += 1
@@ -961,19 +1008,35 @@ for (s, fold) in [(bookScreen, bookInfo), (book867, bookInfo), (laptop, laptopIn
         }
     }
 }
-check(duoGrid == 3360, "the Duo's grid: \(duoGrid) placements (five screens of four steps sideways, three of five upright)")
+check(duoGrid == 3360, "the Duo's grid: \(duoGrid) placements (five screens of three steps and What's New sideways, three of four and What's New upright)")
 
 // MARK: - The words
 
-/// Every feature there (an up-to-date Mac with menus, gestures on, Virtual Display on, an iPhone that
-/// offers Larger Picture), none of it (an older Mac on a device with gestures off), and all 128 ways.
-let allOn = TourFeatures(menus: true, gestures: true, virtualDisplay: true, clipboard: true, pasteRightAway: true, sound: true, largerPicture: true)
-let allOff = TourFeatures(menus: false, gestures: false, virtualDisplay: false, clipboard: false, pasteRightAway: false, sound: false, largerPicture: false)
-let everyFeatures: [TourFeatures] = (0..<128).map { i in
-    TourFeatures(menus: i & 1 != 0, gestures: i & 2 != 0, virtualDisplay: i & 4 != 0, clipboard: i & 8 != 0,
-                 pasteRightAway: i & 16 != 0, sound: i & 32 != 0, largerPicture: i & 64 != 0)
-}
-check(Set(everyFeatures.map { "\($0)" }).count == 128, "the 128 combinations differ")
+/// Every feature there (a Mac with menus, three stops with the Virtual Desktop the last and its switch on, Full
+/// Screen, an iPhone's two switches offered and off), none of it (an older Mac, Hold, Then Drag off, one screen,
+/// Split View, an iPad), and every combination (1,296).
+let allOn = TourFeatures(menus: true, holdThenDrag: true, desktopStops: 3, virtualDesktopStop: true, virtualDesktop: true, fullScreen: true,
+                         arrowKeys: false, hideThumbnails: false)
+let allOff = TourFeatures(menus: false, holdThenDrag: false, desktopStops: 1, virtualDesktopStop: false, virtualDesktop: nil, fullScreen: false,
+                          arrowKeys: nil, hideThumbnails: nil)
+let everyFeatures: [TourFeatures] = {
+    var out: [TourFeatures] = []
+    for menus in [false, true] { for hold in [false, true] { for stops in [1, 2, 3] { for last in [false, true] {
+        for vd in [nil, false, true] as [Bool?] { for full in [false, true] { for arrows in [nil, false, true] as [Bool?] {
+            for tuck in [nil, false, true] as [Bool?] {
+                out.append(TourFeatures(menus: menus, holdThenDrag: hold, desktopStops: stops, virtualDesktopStop: last, virtualDesktop: vd,
+                                        fullScreen: full, arrowKeys: arrows, hideThumbnails: tuck))
+            }
+        } } } } } } }
+    return out
+}()
+check(Set(everyFeatures.map { "\($0)" }).count == 1296, "the 1,296 combinations differ")
+/// Everything there as an iPhone has it (its two switches offered, off) and as an iPad has it (not offered).
+let iPhoneOn = allOn
+let iPadOn: TourFeatures = { var f = allOn; f.arrowKeys = nil; f.hideThumbnails = nil; return f }()
+let defaults = TourFeatures(menus: true)
+check(defaults.holdThenDrag && defaults.desktopStops == 1 && !defaults.virtualDesktopStop && defaults.virtualDesktop == nil && defaults.fullScreen
+      && defaults.arrowKeys == nil && defaults.hideThumbnails == nil, "unless said: Hold, Then Drag on (Noah, 2026-11-20), one screen, a Mac without the Virtual Desktop, Full Screen, an iPad")
 func with(_ base: TourFeatures = allOn, _ change: (inout TourFeatures) -> Void) -> TourFeatures {
     var f = base
     change(&f)
@@ -985,331 +1048,281 @@ func words(_ t: TourTopic, _ layout: TourLayout, mac: String = "Mac mini", devic
                     thumbnails: thumbnails, features: features)
 }
 func texts(_ c: TourCopy) -> [String] { c.rows.map(\.text) }
+func count(_ s: String) -> Int { s.split(whereSeparator: { $0 == " " || $0 == "\u{00A0}" }).count }   // a no-break space parts words too: four arrows are four
 
-// Every row of every card, as the plan's table has it (docs/first-run-walkthrough-plan.md, "The tour
-// once more, for 0.6"), for Mac mini and an iPad unless said.
-let T1 = "Tap to click.", T2 = "Touch and hold to right-click.", T3 = "Drag to scroll.", T4 = "Apple Pencil works as a mouse."
-let T5 = "New: Pinch to zoom the picture here, up to 5×. Zoomed in, two fingers move it, and one finger still taps, holds and drags on Mac mini."
-let T6 = "New: Swipe with three fingers: up for Mission Control, down for App Exposé, and sideways between Spaces."
-let B1 = "Touch and hold a window to close, minimize or go full screen. Keep holding and drag to move it."
+// Every row of every card (docs/first-run-walkthrough-plan.md, "The tour, sleeker, for 0.7"), for Mac mini and
+// an iPad unless said.
+let T1 = "Tap to click, touch and hold to right-click."
+let T2drag = "Drag to scroll, or hold, then drag to move a window or select text.", T2 = "Drag to scroll."
+let T3 = "Pinch to zoom in, up to 5×.", T4 = "Apple Pencil works as a mouse."
+let B1 = "Touch and hold a window to close, minimize or move it."
 let B1VO = "Each window has actions: close, minimize, full screen, and move left or right. Swipe up or down to hear them."
 let B1Apps = "Apps lists the apps on Mac mini: tap an open one again for its next window."
 let B1AppsVO = "Apps lists the apps on Mac mini. Choose an open one again for its next window."
-let B2 = "New: Menus has the menu bar of the app you’re using on Mac mini."
-let B3on = "New: Virtual Display is on: a window you pick streams from a display of its own on Mac mini, so it keeps updating when something covers it; Aa then sizes its text."
-let B3off = "New: Virtual Display, in Settings, streams a window you pick from a display of its own on Mac mini, so it keeps updating when something covers it; Aa then sizes its text."
-let B3onVO = "New: Virtual Display is on: a window you pick streams from a display of its own on Mac mini, so it keeps updating when something covers it; Text size then makes its text larger or smaller: swipe up or down on it."
-let B3offVO = "New: Virtual Display, in Settings, streams a window you pick from a display of its own on Mac mini, so it keeps updating when something covers it; Text size then makes its text larger or smaller: swipe up or down on it."
-let B4 = "Keyboard brings up the on-screen keyboard to type on Mac mini."
-let B5 = "New: A hardware keyboard types on Mac mini by itself, Esc included, and Keyboard then brings up the keyboard bar."
-let S1 = "New: With Share Clipboard, text you copy on Mac mini is ready to paste on this iPad."
-let S2 = "New: Copy on this iPad, then come back to Sill: Paste on Mac mini, on the note Sill shows then or in Settings, puts it where Mac mini’s cursor is."
-let S2off = "New: Copy on this iPad, then come back to Sill: Paste on Mac mini, on the note Sill shows then or in Settings, sends it to Mac mini’s clipboard."
-let S3 = "New: Send Audio, a beta, plays Mac mini’s sound here, and Mute silences this iPad alone."
-let S4 = "New: Update Sill on Mac mini to copy and paste between it and this iPad, and to hear its sound here."
-let G1 = "Disconnect is at the bottom of Settings.", G2 = "Take the Tour is there too, to see this again."
-let G3 = "New: Reverse Scrolling turns a finger’s drag and the on-screen trackpad’s two-finger scroll around."
-let G4 = "New: Hold to Show Window Controls sets how long you hold a window’s thumbnail before its controls show."
-let G5 = "Hold your iPad upright for a trackpad and keys."
-let K1 = "cmd, opt, ctrl and shift stay on for the next key or trackpad click: tap cmd, then C, to copy."
+let B2 = "Menus has the menu bar of the app you’re using."
+let B3one = "Desktop shows Mac mini’s whole screen."
+let B3steps = "Desktop shows Mac mini’s screens: tap it again for the next one."
+let B3virtual = "Desktop shows Mac mini’s screens, the Virtual Desktop last: tap it again for the next."
+let B3stepsVO = "Desktop shows Mac mini’s screens: choose it again for the next one."
+let B3virtualVO = "Desktop shows Mac mini’s screens, the Virtual Desktop last: choose it again for the next."
+let G1 = "Full Screen hides Sill’s controls. Swipe in from the left edge to bring them back."
+let G1VO = "Full Screen hides Sill’s controls. The Show Controls action, or the escape gesture, brings them back."
+let G2 = "Disconnect is at the bottom of Settings.", G3 = "Take the Tour and What’s New are there too."
+let G4 = "Hold your iPad upright for a trackpad and keys."
+let K1 = "cmd, opt, ctrl and shift stay on for the next key or click: tap cmd, then C, to copy."
 let K1VO = "cmd, opt, ctrl and shift stay on for the next key: cmd, then C, copies."
-let K2 = "The keyboard key brings up the on-screen keyboard to type on Mac mini."
-let K3 = "New: A hardware keyboard types on Mac mini by itself, Esc included, and the keyboard key then brings up the keyboard bar."
-let K4 = "Tap with two fingers on the trackpad to right-click.", K5 = "Touch and hold the trackpad, then drag, to move a window or select text."
-let K6 = "New: Larger Picture, in Settings: a window’s picture takes the place of the thumbnails and reaches down to where the keyboard comes up."
-func onIPhone(_ s: String) -> String { s.replacingOccurrences(of: "this iPad", with: "this iPhone") }
+let K2 = "Tap with two fingers on the trackpad to right-click.", K3 = "Touch and hold the trackpad, then drag, to move a window or select text."
+let ARROWS = "←\u{00A0}↓\u{00A0}↑\u{00A0}→"   // one word that never breaks: no-break spaces, so the last arrow never wraps alone
+let K4off = "Arrow Keys, in Settings, adds \(ARROWS) to this row.", K4on = "Arrow Keys is on: swipe this row for \(ARROWS)."
+let W1on = "Virtual Desktop makes this iPad another screen for Mac mini. Tap Desktop to reach it."
+let W1onVO = "Virtual Desktop makes this iPad another screen for Mac mini: Desktop reaches it."
+let W1off = "Virtual Desktop, in Settings, makes this iPad another screen for Mac mini."
+let W1none = "Virtual Desktop: update Sill on Mac mini to make this iPad another screen for it."
+let W2on = "Hold, Then Drag: hold the picture a moment, then drag a window or select text."
+let W2off = "Hold, Then Drag, in Settings: hold the picture a moment, then drag a window or select text."
+let W3off = "Arrow Keys, in Settings, adds \(ARROWS) to the key row.", W3on = "Arrow Keys is on: swipe the key row for \(ARROWS)."
+let W3onVO = "Arrow Keys is on: the arrow keys follow shift in the key row."
+let W4off = "Hide Thumbnails While Typing, in Settings, puts the thumbnails away while you type."
+let W4on = "Hide Thumbnails While Typing is on: the thumbnails step aside while you type."
+let W5 = "Sill on Mac mini now works with no screen attached, and can lock it when the last device leaves."
+let W5update = "Update Sill on Mac mini so it works with no screen attached, and can lock when the last device leaves."
+func onIPhone(_ s: String) -> String { s.replacingOccurrences(of: "this iPad", with: "this iPhone").replacingOccurrences(of: "your iPad", with: "your iPhone") }
 
-// The picture's card: a fifth row, the pinch, for everyone; the gestures' only while on and taken.
+// The names are the screens' own: each switch's title as Settings writes it, Full Screen's words as its row and
+// its hint say them, the Virtual Desktop's as StreamProtocol names it.
+check(TouchHold.title == "Hold, Then Drag" && PhoneKeyRow.Copy.title == "Arrow Keys" && PhoneKeyboardLift.Copy.title == "Hide Thumbnails While Typing"
+      && FullScreenPolicy.Copy.rowTitle == "Full Screen" && VirtualDesktopWords.name == "Virtual Desktop",
+      "the switches' titles as Settings writes them")
+check(FullScreenPolicy.Copy.hintLine == "Swipe in from the left edge to bring them back." && FullScreenPolicy.Copy.action == "Show Controls",
+      "Full Screen's way back, as its hint and its VoiceOver action say it")
+
+// The picture's card: the gestures, the hold's drag after the scroll while Hold, Then Drag is on, the pinch, and the
+// Pencil on an iPad.
 let touchPad = words(.touch, L, first: true)
 check(touchPad.title == "Tap, Hold, Drag and Pinch" && touchPad.subtitle == "What you do here happens on Mac mini.", "touch: title and subtitle")
-check(texts(touchPad) == [T1, T2, T3, T4, T5, T6], "touch on iPad: \(texts(touchPad))")
-check(touchPad.rows.map(\.symbol) == ["hand.tap", "contextualmenu.and.cursorarrow", "hand.draw", "applepencil", "plus.magnifyingglass", "hand.raised.fingers.spread"],
-      "touch's symbols")
-check(touchPad.rows[0].spans == [TourSpan(text: "Tap", strong: true), TourSpan(text: " to click.", strong: false)], "the control's name semibold")
+check(texts(touchPad) == [T1, T2drag, T3, T4], "touch on iPad: \(texts(touchPad))")
+check(touchPad.rows.map(\.symbol) == ["hand.tap", "hand.draw", "plus.magnifyingglass", "applepencil"], "touch's symbols")
+check(touchPad.rows[0].spans == [TourSpan(text: "Tap", strong: true), TourSpan(text: " to click, ", strong: false),
+                                 TourSpan(text: "touch and hold", strong: true), TourSpan(text: " to right-click.", strong: false)], "the gestures' names semibold")
+check(touchPad.rows[1].spans.filter(\.strong).map(\.text) == ["Drag", "hold, then drag"], "the drag's two names")
 check(touchPad.hint == "The picture of Mac mini fills the screen below the bar.", "touch's hint sideways")
-check(words(.touch, P).hint == "The picture of Mac mini fills the top half of the screen.", "touch's hint upright")
-check(texts(words(.touch, L, device: "iPhone")) == [T1, T2, T3, T5, T6], "no Pencil row on iPhone, the pinch's for both")
-check(texts(words(.touch, L, features: with { $0.gestures = false })) == [T1, T2, T3, T4, T5], "the gestures off, or a Mac that takes none: no swipe row")
-check(texts(words(.touch, F, device: "iPhone", features: allOff)) == [T1, T2, T3, T5], "the pinch row whatever the Mac")
-check(texts(words(.touch, P, mac: "Studio")).contains("New: Pinch to zoom the picture here, up to 5×. Zoomed in, two fingers move it, and one finger still taps, holds and drags on Studio."),
-      "the Mac's name in the pinch row")
+check(words(.touch, P).hint == "The picture of Mac mini fills the top half of the screen." && words(.touch, F).hint == "The picture of Mac mini is at the top of the screen.",
+      "touch's hint upright and on a phone")
+check(texts(words(.touch, L, device: "iPhone")) == [T1, T2drag, T3], "no Pencil row on iPhone")
+check(texts(words(.touch, L, features: with { $0.holdThenDrag = false })) == [T1, T2, T3, T4], "Hold, Then Drag off: the scroll alone")
 check(words(.touch, L, mac: "").subtitle == "What you do here happens on your Mac." && words(.touch, P, mac: "").hint == "The picture of your Mac fills the top half of the screen.",
       "the “your Mac” fallback")
 for f in everyFeatures {
-    check(words(.touch, L, features: f).rows.contains { $0.symbol == "hand.raised.fingers.spread" } == f.gestures, "the swipe row follows the gestures: \(f)")
+    for layout in [L, P, F] {
+        for device in ["iPad", "iPhone"] {
+            let label = "\(layout) \(device) \(f)"
+            let c = words(.touch, layout, device: device, first: true, features: f)
+            check(texts(c) == [T1, f.holdThenDrag ? T2drag : T2, T3] + (device == "iPad" ? [T4] : []), "the picture's card follows Hold, Then Drag and the device alone: \(label)")
+            // Nothing else on any card changes with Hold, Then Drag, but What's New's row of it.
+            let off = with(f) { $0.holdThenDrag = !f.holdThenDrag }
+            for voiceOver in [false, true] {
+                for step in TourPolicy.steps(layout, voiceOver: voiceOver) where step != .touch {
+                    check(words(step, layout, device: device, voiceOver: voiceOver, first: true, features: f)
+                          == words(step, layout, device: device, voiceOver: voiceOver, first: true, features: off),
+                          "no other basic changes with Hold, Then Drag: \(step) vo \(voiceOver) \(label)")
+                }
+            }
+        }
+    }
 }
 
-// The bar's card: Windows (and Menus), the Virtual Display row with Aa in it, the Keyboard button and a
-// hardware keyboard where the bar has the button.
+// The bar's card: the windows (Apps with Larger Picture's), Menus while it shows, Desktop by the Mac's stops.
 let barL = words(.bar, L)
-check(barL.title == "Windows and Menus" && barL.subtitle == nil, "bar: title, no subtitle")
-check(texts(barL) == [B1, B2, B3on, B4, B5], "bar sideways: \(texts(barL))")
-check(barL.rows.map(\.symbol) == ["hand.point.up.left", "filemenu.and.selection", "display", "keyboard", "keyboard.badge.ellipsis"], "bar's symbols")
-check(texts(words(.bar, P)) == [B1, B2, B3on], "bar upright: no Keyboard rows (it is a cap)")
-check(barL.hint == "In the bar at the top, after Apps." && words(.bar, P).hint == "In the bar below the picture, after Apps.", "bar's hints")
-check(texts(words(.bar, L, mac: "Studio")).suffix(2) == ["Keyboard brings up the on-screen keyboard to type on Studio.",
-                                                          "New: A hardware keyboard types on Studio by itself, Esc included, and Keyboard then brings up the keyboard bar."],
-      "the Mac's name in the Keyboard rows")
-check(words(.bar, L, features: with { $0.menus = false }).title == "Windows" && texts(words(.bar, L, features: with { $0.menus = false })) == [B1, B3on, B4, B5],
-      "no Menus button on screen: no Menus row, and the title Windows")
-check(texts(words(.bar, L, features: with { $0.virtualDisplay = false })) == [B1, B2, B3off, B4, B5], "Virtual Display off: where the switch is, New too")
-check(texts(words(.bar, P, features: with { $0.virtualDisplay = false; $0.menus = false })) == [B1, B3off], "the halves, an older Mac: two rows")
-check(words(.bar, L).rows[2].spans.filter(\.strong).map(\.text) == ["New:", "Virtual Display", "Aa"]
-      && words(.bar, L, features: with { $0.virtualDisplay = false }).rows[2].spans.filter(\.strong).map(\.text) == ["New:", "Virtual Display", "Aa"],
-      "the Virtual Display row names Virtual Display and Aa")
-check(words(.bar, L).rows[4].spans.filter(\.strong).map(\.text) == ["New:", "A hardware keyboard", "Keyboard"], "two names in the hardware keyboard's row")
+check(barL.title == "Windows and Desktop" && barL.subtitle == nil, "bar: title, no subtitle")
+check(texts(barL) == [B1, B2, B3virtual], "bar sideways: \(texts(barL))")
+check(barL.rows.map(\.symbol) == ["hand.point.up.left", "filemenu.and.selection", "desktopcomputer"], "bar's symbols")
+check(texts(words(.bar, L, features: with { $0.desktopStops = 1; $0.virtualDesktopStop = false })) == [B1, B2, B3one], "one screen: Desktop shows it")
+check(texts(words(.bar, L, features: with { $0.virtualDesktopStop = false })) == [B1, B2, B3steps], "three screens: a tap steps")
+check(texts(words(.bar, L, features: with { $0.desktopStops = 1 })) == [B1, B2, B3one], "the Virtual Desktop's stop needs two stops or more")
+check(texts(words(.bar, L, features: with { $0.menus = false })) == [B1, B3virtual], "no Menus button on screen: no Menus row")
+check(texts(words(.bar, P)) == [B1, B2, B3virtual] && texts(words(.bar, F, device: "iPhone")) == [B1, B2, B3virtual], "the same in the halves and on a phone")
+check(barL.hint == "In the bar at the top, from the windows to Desktop." && words(.bar, P).hint == "In the bar below the picture, from the windows to Desktop.", "bar's hints")
+check(words(.bar, F).hint == "Under the picture: Desktop in the first row, the windows and Menus in the second."
+      && words(.bar, F, features: with { $0.menus = false }).hint == "Under the picture: Desktop in the first row, the windows in the second.", "a phone's bar hints")
+let barLarger = words(.bar, F, device: "iPhone", thumbnails: false)
+check(texts(barLarger) == [B1Apps, B2, B3virtual] && barLarger.rows[0].symbol == "magnifyingglass"
+      && barLarger.rows[0].spans.first == TourSpan(text: "Apps", strong: true), "Larger Picture's bar card: Apps for the windows")
+check(barLarger.hint == "Under the picture, in the row of buttons: Apps, Menus and Desktop."
+      && words(.bar, F, thumbnails: false, features: with { $0.menus = false }).hint == "Under the picture, in the row of buttons: Apps and Desktop.",
+      "Larger Picture's bar hints")
+check(texts(words(.bar, F, device: "iPhone", voiceOver: true, thumbnails: false)) == [B1AppsVO, B2, B3virtualVO], "Larger Picture's bar card under VoiceOver")
+check(texts(words(.bar, L, voiceOver: true)) == [B1VO, B2, B3virtualVO]
+      && texts(words(.bar, P, voiceOver: true, features: with { $0.virtualDesktopStop = false })) == [B1VO, B2, B3stepsVO], "bar under VoiceOver")
+check(texts(words(.bar, L, mac: "Studio", features: with { $0.desktopStops = 1 })).last == "Desktop shows Studio’s whole screen.", "the Mac's name in Desktop's row")
+check([L, P].allSatisfy { layout in TourTopic.allCases.allSatisfy { words($0, layout, thumbnails: false) == words($0, layout) } },
+      "no thumbnails changes no words sideways or in the halves")
 for f in everyFeatures {
     let bar = words(.bar, L, features: f)
-    check(bar.rows.contains { $0.symbol == "filemenu.and.selection" } == f.menus && bar.title == (f.menus ? "Windows and Menus" : "Windows"),
-          "the Menus row and the title follow the button: \(f)")
-    check(bar.rows.first { $0.symbol == "display" }?.text == (f.virtualDisplay ? B3on : B3off), "Virtual Display's row follows the Mac's setting: \(f)")
-    check(words(.bar, P, features: f).rows.allSatisfy { $0.symbol != "keyboard" && $0.symbol != "keyboard.badge.ellipsis" }, "no Keyboard rows in the halves' bar card: \(f)")
+    let desktop = f.desktopStops < 2 ? B3one : f.virtualDesktopStop ? B3virtual : B3steps
+    check(texts(bar) == [B1] + (f.menus ? [B2] : []) + [desktop] && bar.title == "Windows and Desktop", "the bar card follows the Menus button and the stops: \(f)")
+    check(texts(words(.bar, F, device: "iPhone", features: f)) == texts(bar) && texts(words(.bar, P, features: f)) == texts(bar), "…in every layout: \(f)")
 }
 
-// The clipboard's and the sound's card: what this Mac has, and the update an older one needs.
-let sharingL = words(.sharing, L)
-check(sharingL.title == "Clipboard and Sound" && sharingL.subtitle == nil && sharingL.hint == "In Settings, the last button in the bar.", "sharing: title, hint")
-check(texts(sharingL) == [S1, S2, S3], "sharing: \(texts(sharingL))")
-check(sharingL.rows.map(\.symbol) == ["doc.on.clipboard", "doc.on.doc", "speaker.wave.2"], "sharing's symbols")
-check(sharingL.rows.map { $0.spans.filter(\.strong).map(\.text) } == [["New:", "Share Clipboard"], ["New:", "Paste on Mac mini"], ["New:", "Send Audio", "Mute"]],
-      "the switches' and the chip's names semibold")
-check(texts(words(.sharing, L, features: with { $0.pasteRightAway = false })) == [S1, S2off, S3], "Paste on Mac mini Right Away off: it goes to the clipboard")
-let clipboardOnly = words(.sharing, P, features: with { $0.sound = false })
-check(clipboardOnly.title == "Clipboard" && texts(clipboardOnly) == [S1, S2], "a Mac with the clipboard but no sound")
-let soundOnly = words(.sharing, P, features: with { $0.clipboard = false })
-check(soundOnly.title == "Sound" && texts(soundOnly) == [S3], "a Mac with sound but no clipboard")
-let older = words(.sharing, L, features: allOff)
-check(older.title == "Clipboard and Sound" && texts(older) == [S4] && older.rows[0].symbol == "arrow.down.circle", "an older Mac: the update row alone")
-check(texts(words(.sharing, F, device: "iPhone")) == [S1, S2, S3].map(onIPhone) && texts(words(.sharing, F, device: "iPhone", features: allOff)) == [onIPhone(S4)],
-      "this iPhone, on an iPhone")
-check(words(.sharing, F, device: "iPhone").hint == "In Settings, the last button in the row under the picture." && words(.sharing, P).hint == sharingL.hint,
-      "sharing's hints")
-check(words(.sharing, L, voiceOver: true) == sharingL && words(.sharing, F, device: "iPhone", voiceOver: true) == words(.sharing, F, device: "iPhone"),
-      "the same words under VoiceOver")
-check(texts(words(.sharing, L, mac: "Studio")).contains("New: Copy on this iPad, then come back to Sill: Paste on Studio, on the note Sill shows then or in Settings, puts it where Studio’s cursor is."),
-      "the Mac's name in Paste's row")
-check(texts(words(.sharing, L, mac: "")).contains("New: Copy on this iPad, then come back to Sill: Paste on your Mac, on the note Sill shows then or in Settings, puts it where your Mac’s cursor is."),
-      "the “your Mac” fallback in Paste's row")
-for f in everyFeatures {
-    let s = words(.sharing, L, features: f)
-    check(s.rows.contains { $0.symbol == "doc.on.clipboard" } == f.clipboard && s.rows.contains { $0.symbol == "doc.on.doc" } == f.clipboard
-          && s.rows.contains { $0.symbol == "speaker.wave.2" } == f.sound && s.rows.contains { $0.symbol == "arrow.down.circle" } == (!f.clipboard && !f.sound)
-          && !s.rows.isEmpty, "the card follows the Mac: \(f)")
-    check(s.title == (f.clipboard == f.sound ? "Clipboard and Sound" : f.clipboard ? "Clipboard" : "Sound"), "its title: \(f)")
-    if f.clipboard { check(s.rows[1].text == (f.pasteRightAway ? S2 : S2off), "Paste's row follows Right Away: \(f)") }
-}
-
-// Settings: this device's two new switches (sighted), and sideways the upright row last.
+// Settings: Full Screen while it can hide the controls here, Disconnect, the tour's two rows; sideways, the upright row.
 let settingsL = words(.settings, L)
-check(settingsL.title == "Settings" && settingsL.subtitle == nil && settingsL.hint == "The last button in the bar.", "settings: title, hint")
-check(texts(settingsL) == [G1, G2, G3, G4, G5], "settings sideways on iPad: \(texts(settingsL))")
-check(settingsL.rows.map(\.symbol) == ["xmark.circle", "questionmark.circle", "arrow.up.arrow.down", "timer", "ipad"], "settings' symbols on iPad")
+check(settingsL.title == "Settings" && settingsL.subtitle == "Mac mini’s settings, then this iPad’s." && settingsL.hint == "The last button in the bar.",
+      "settings: title, subtitle (the pane's two parts), hint")
+check(texts(settingsL) == [G1, G2, G3, G4], "settings sideways on iPad: \(texts(settingsL))")
+check(settingsL.rows.map(\.symbol) == ["arrow.up.left.and.arrow.down.right", "xmark.circle", "questionmark.circle", "ipad"], "settings' symbols on iPad")
+check(settingsL.rows[2].spans.filter(\.strong).map(\.text) == [TourPolicy.takeTourTitle, TourPolicy.whatsNewTitle], "the tour's rows by their names")
+check(texts(words(.settings, P)) == [G1, G2, G3] && texts(words(.settings, F, device: "iPhone")) == [G1, G2, G3], "no upright row when upright")
+check(texts(words(.settings, L, features: with { $0.fullScreen = false })) == [G2, G3, G4], "Split View, Slide Over: no Full Screen row")
+check(texts(words(.settings, L, voiceOver: true)) == [G1VO, G2, G3, G4], "under VoiceOver: VoiceOver's way back")
 check(texts(words(.settings, L, device: "iPhone")).last == "Hold your iPhone upright for a trackpad and keys."
       && words(.settings, L, device: "iPhone").rows.last?.symbol == "iphone", "the upright row on iPhone")
-check(texts(words(.settings, P)) == [G1, G2, G3, G4], "no upright row when upright")
-check(texts(words(.settings, L, voiceOver: true)) == [G1, G2, G5] && texts(words(.settings, P, voiceOver: true)) == [G1, G2],
-      "under VoiceOver no Reverse Scrolling or hold rows (a drag and a hold)")
-check(everyFeatures.allSatisfy { words(.settings, L, features: $0) == settingsL && words(.settings, F, device: "iPhone", features: $0) == words(.settings, F, device: "iPhone") },
-      "the Settings card is the same for every Mac")
+check(words(.settings, F, device: "iPhone").hint == "The last button in the row under the picture." && words(.settings, F, device: "iPhone").subtitle == "Mac mini’s settings, then this iPhone’s.",
+      "a phone's settings card")
+for f in everyFeatures {
+    check(texts(words(.settings, L, features: f)) == (f.fullScreen ? [G1] : []) + [G2, G3, G4], "the Settings card follows Full Screen alone: \(f)")
+}
 
 // The laptop half's card.
 let laptopFirst = words(.laptop, P, first: true)
 check(laptopFirst.title == "Keys and Trackpad" && laptopFirst.subtitle == "Upright, Sill adds keys and a trackpad.", "laptop as a run's first card")
 check(words(.laptop, P, first: false).subtitle == nil, "laptop's subtitle only as a run's first")
-check(texts(laptopFirst) == [K1, K2, K3, K4, K5], "laptop: \(texts(laptopFirst))")
-check(laptopFirst.rows[0].spoken == "Command, Option, Control and Shift stay on for the next key or trackpad click: tap Command, then C, to copy.", "the caps spoken by name")
-check(laptopFirst.rows[4].spans.filter(\.strong).map(\.text) == ["Touch and hold", "then drag"], "two names in the drag row")
-check(laptopFirst.rows[2].spans.filter(\.strong).map(\.text) == ["New:", "A hardware keyboard", "the keyboard key"], "two names in the hardware keyboard's row")
-check(laptopFirst.rows.map(\.symbol) == ["command", "keyboard", "keyboard.badge.ellipsis", "cursorarrow.click.2", "hand.draw"], "laptop's symbols")
+check(texts(laptopFirst) == [K1, K2, K3], "laptop: \(texts(laptopFirst))")
+check(laptopFirst.rows[0].spoken == "Command, Option, Control and Shift stay on for the next key or click: tap Command, then C, to copy.", "the caps spoken by name")
+check(laptopFirst.rows[2].spans.filter(\.strong).map(\.text) == ["Touch and hold", "then drag"], "two names in the drag row")
+check(laptopFirst.rows.map(\.symbol) == ["command", "cursorarrow.click.2", "hand.draw"], "laptop's symbols")
 check(laptopFirst.hint == "Below the bar: the row of keys, then the trackpad.", "laptop's hint")
-check(everyFeatures.allSatisfy { words(.laptop, P, first: true, features: $0) == laptopFirst }, "the halves' laptop card is the same for every Mac")
-check(touchPad.rows[1].spoken == "Touch and hold to right-click.", "a row is spoken as it reads")
-
+let laptopPhone = words(.laptop, F, device: "iPhone", first: true)
+check(texts(laptopPhone) == [K1, K2, K3, K4off] && laptopPhone.rows.last?.symbol == "arrowkeys", "a phone's laptop card: Arrow Keys last: \(texts(laptopPhone))")
+check(laptopPhone.rows.last?.spoken == "Arrow Keys, in Settings, adds the arrow keys to this row.", "the arrows read as words")
+check(texts(words(.laptop, F, device: "iPhone", features: with { $0.arrowKeys = true })).last == K4on
+      && words(.laptop, F, device: "iPhone", features: with { $0.arrowKeys = true }).rows.last?.spoken == "Arrow Keys is on: swipe this row for the arrow keys.",
+      "Arrow Keys on: where they are")
+check(laptopPhone.hint == "Under the windows: the row of keys, then the trackpad." && words(.laptop, F, first: true, thumbnails: false).hint == "Under the buttons: the row of keys, then the trackpad.",
+      "a phone's laptop hints")
+check(words(.laptop, F, device: "iPhone", voiceOver: true, first: true).rows.map(\.spoken)
+      == ["Command, Option, Control and Shift stay on for the next key: Command, then C, copies.", "Arrow Keys, in Settings, adds the arrow keys to this row."],
+      "a phone's laptop card under VoiceOver")
+check(words(.laptop, F, device: "iPhone", voiceOver: true, features: with { $0.arrowKeys = true }).rows.last?.spoken == "Arrow Keys is on: the arrow keys follow shift in this row.",
+      "Arrow Keys on, under VoiceOver: no swipe")
+check(texts(words(.laptop, P, voiceOver: true, first: true)) == [K1VO], "the halves under VoiceOver: the caps alone")
+for f in everyFeatures {
+    check(texts(words(.laptop, F, device: "iPhone", first: true, features: f)) == [K1, K2, K3] + (f.arrowKeys.map { [$0 ? K4on : K4off] } ?? []),
+          "Arrow Keys' row where it is offered: \(f)")
+    check(texts(words(.laptop, P, first: true, features: f)) == [K1, K2, K3], "never in the halves: \(f)")
+}
 // The iPhone Duo open: its keys and trackpad come with the device on its side (the laptop pose, open
 // flat upright), so the words say so where an iPhone's and the Duo's cover's say upright.
 let duoSettings = words(.settings, L, device: "iPhone", onItsSide: true)
 check(texts(duoSettings).last == "Turn your iPhone on its side for a trackpad and keys." && duoSettings.rows.last?.symbol == "iphone"
       && duoSettings.rows.last?.spans.first == TourSpan(text: "Turn your iPhone on its side", strong: true), "the Duo's inner display sideways")
-check(texts(duoSettings).prefix(4) == texts(words(.settings, L, device: "iPhone")).prefix(4), "the Duo: the other rows as before")
+check(texts(duoSettings).dropLast() == texts(words(.settings, L, device: "iPhone")).dropLast(), "the Duo: the other rows as before")
 check(words(.laptop, P, device: "iPhone", first: true, onItsSide: true).subtitle == "On its side, Sill adds keys and a trackpad.", "the Duo's laptop card")
 check(words(.laptop, P, device: "iPhone", first: false, onItsSide: true).subtitle == nil, "…only as a run's first")
-check(texts(words(.laptop, P, device: "iPhone", onItsSide: true)) == texts(words(.laptop, P, device: "iPhone")), "the Duo's laptop rows as before")
-for t in [TourTopic.touch, .bar, .sharing] {
+for t in [TourTopic.touch, .bar, .whatsNew] {
     for layout in [L, P] { check(words(t, layout, onItsSide: true) == words(t, layout), "\(t) \(layout): the same words on the Duo") }
 }
-// The Duo's cover upright is a phone, with no Larger Picture there (a hinge): three rows on its laptop card.
-check(texts(words(.laptop, F, device: "iPhone", first: true, features: with { $0.largerPicture = false })) == [K1, K4, K5], "the Duo's cover: no Larger Picture row")
 
-// A phone held upright: the bar card names row 1's Keyboard, as sideways; the laptop card has no
-// keyboard key (that is row 1's button), and Larger Picture's row where the panel offers it.
-let barPhone = words(.bar, F, device: "iPhone")
-check(texts(barPhone) == texts(words(.bar, L, device: "iPhone")) && texts(barPhone) == [B1, B2, B3on, B4, B5], "a phone's bar card: as sideways, with Keyboard")
-check(barPhone.hint == "Under the picture: Aa and Keyboard in the first row, the windows and Menus in the second.", "a phone's bar hint with Menus")
-check(words(.bar, F, device: "iPhone", features: with { $0.menus = false }).hint == "Under the picture: Aa and Keyboard in the first row, the windows in the second.",
-      "a phone's bar hint without")
-check(words(.touch, F, device: "iPhone").hint == "The picture of Mac mini is at the top of the screen.", "a phone's picture hint")
-check(words(.settings, F, device: "iPhone").hint == "The last button in the row under the picture."
-      && texts(words(.settings, F, device: "iPhone")) == [G1, G2, G3, G4], "a phone's settings card: no upright row")
-let laptopPhone = words(.laptop, F, device: "iPhone", first: true)
-check(texts(laptopPhone) == [K1, K4, K5, K6], "a phone's laptop card: no keyboard key, Larger Picture's row last: \(texts(laptopPhone))")
-check(laptopPhone.rows.map(\.symbol) == ["command", "cursorarrow.click.2", "hand.draw", "rectangle.expand.vertical"], "a phone's laptop symbols")
-check(laptopPhone.hint == "Under the windows: the row of keys, then the trackpad." && laptopPhone.subtitle == "Upright, Sill adds keys and a trackpad.",
-      "a phone's laptop hint and subtitle")
-check(words(.laptop, F, device: "iPhone", voiceOver: true, first: true).rows.map(\.spoken)
-      == ["Command, Option, Control and Shift stay on for the next key: Command, then C, copies.", K6], "a phone's laptop card under VoiceOver")
-check(words(.laptop, F, device: "iPhone", voiceOver: true, first: true, features: with { $0.largerPicture = false }).rows.map(\.spoken)
-      == ["Command, Option, Control and Shift stay on for the next key: Command, then C, copies."], "…and where Larger Picture is not offered")
+// What's New in Sill 0.7: the Virtual Desktop by the Mac's setting, Hold, Then Drag (sighted), an iPhone's two
+// switches, then what Sill for Mac does; the Settings button lit.
+let newPad = words(.whatsNew, L, features: iPadOn)
+check(newPad.title == "What’s New in Sill 0.7" && newPad.subtitle == nil && newPad.hint == "The last button in the bar." && TourPolicy.whatsNewRelease == "0.7",
+      "What's New: title, no subtitle, the Settings button's hint")
+check(texts(newPad) == [W1on, W2on, W5], "What's New on an iPad: \(texts(newPad))")
+check(newPad.rows.map(\.symbol) == ["rectangle.dashed", "hand.draw", "macmini"], "What's New's symbols on an iPad")
+let newPhone = words(.whatsNew, F, device: "iPhone")
+check(texts(newPhone) == [W1on, W2on, W3off, W4off, W5].map(onIPhone), "What's New on an iPhone: \(texts(newPhone))")
+check(newPhone.rows.map(\.symbol) == ["rectangle.dashed", "hand.draw", "arrowkeys", "rectangle.compress.vertical", "macmini"], "…its symbols")
+check(newPhone.hint == "The last button in the row under the picture.", "…the Settings button's place on a phone")
+check(texts(words(.whatsNew, L, features: with(iPadOn) { $0.virtualDesktop = false })) == [W1off, W2on, W5], "the Virtual Desktop off: where it is")
+check(texts(words(.whatsNew, L, features: with(iPadOn) { $0.virtualDesktop = nil })) == [W1none, W2on, W5update], "a Mac without it: update Sill there")
+check(texts(words(.whatsNew, L, features: with(iPadOn) { $0.holdThenDrag = false })) == [W1on, W2off, W5], "Hold, Then Drag turned off: where it is")
+check(texts(words(.whatsNew, F, device: "iPhone", features: with { $0.arrowKeys = true; $0.hideThumbnails = true })) == [W1on, W2on, W3on, W4on, W5].map(onIPhone),
+      "an iPhone's two on: how they show")
+check(texts(words(.whatsNew, L, voiceOver: true, features: iPadOn)) == [W1onVO, W5]
+      && texts(words(.whatsNew, L, voiceOver: true, features: with(iPadOn) { $0.virtualDesktop = false })) == [W1off, W5],
+      "under VoiceOver: no Hold, Then Drag (a touch on the picture), VoiceOver's way to the Virtual Desktop")
+check(words(.whatsNew, F, device: "iPhone", voiceOver: true).rows.map(\.spoken)
+      == [onIPhone(W1onVO), "Arrow Keys, in Settings, adds the arrow keys to the key row.", onIPhone(W4off), W5], "an iPhone under VoiceOver")
+check(words(.whatsNew, F, device: "iPhone", voiceOver: true, features: with { $0.arrowKeys = true }).rows[1].spoken == "Arrow Keys is on: the arrow keys follow shift in the key row.",
+      "Arrow Keys on, under VoiceOver")
+check(newPad.rows.map { $0.spans.filter(\.strong).map(\.text) } == [["Virtual Desktop", "Desktop"], ["Hold, Then Drag"], ["Sill on Mac mini"]],
+      "What's New names each feature as Settings does")
+check(texts(words(.whatsNew, P, mac: "Studio", features: with(iPadOn) { $0.virtualDesktop = false })).first == "Virtual Desktop, in Settings, makes this iPad another screen for Studio.",
+      "the Mac's name in What's New")
+check(texts(words(.whatsNew, L, mac: "", features: iPadOn)).last == "Sill on your Mac now works with no screen attached, and can lock it when the last device leaves.", "…and its fallback")
 for f in everyFeatures {
-    check(words(.laptop, F, device: "iPhone", features: f).rows.contains { $0.symbol == "rectangle.expand.vertical" } == f.largerPicture,
-          "Larger Picture's row only where it is offered: \(f)")
-    check(!words(.laptop, P, features: f).rows.contains { $0.symbol == "rectangle.expand.vertical" }, "never in the halves: \(f)")
-}
-
-// A phone with Larger Picture: no thumbnails, so the bar card's first row is about Apps, its hint
-// names row 1's buttons, and the laptop card's hint says the keys are under the buttons; the rest
-// as with the thumbnails.
-let barLarger = words(.bar, F, device: "iPhone", thumbnails: false)
-check(texts(barLarger) == [B1Apps, B2, B3on, B4, B5], "Larger Picture's bar card: \(texts(barLarger))")
-check(barLarger.rows[0].symbol == "magnifyingglass" && barLarger.rows[0].spans.first == TourSpan(text: "Apps", strong: true)
-      && barLarger.title == "Windows and Menus" && barLarger.subtitle == nil, "Apps' row: the button's symbol and name")
-check(barLarger.hint == "Under the picture, in the row of buttons: Apps, Menus, Aa and Keyboard.", "Larger Picture's bar hint with Menus")
-check(words(.bar, F, device: "iPhone", thumbnails: false, features: with { $0.menus = false }).hint == "Under the picture, in the row of buttons: Apps, Aa and Keyboard.",
-      "…and without")
-check(texts(words(.bar, F, device: "iPhone", voiceOver: true, thumbnails: false)) == [B1AppsVO, B2, B3onVO, B4, B5], "Larger Picture's bar card under VoiceOver")
-check(words(.laptop, F, device: "iPhone", first: true, thumbnails: false).hint == "Under the buttons: the row of keys, then the trackpad."
-      && texts(words(.laptop, F, device: "iPhone", first: true, thumbnails: false)) == texts(laptopPhone),
-      "Larger Picture's laptop card: the keys under the buttons, its rows as before")
-check([TourTopic.touch, .sharing, .settings].allSatisfy { words($0, F, device: "iPhone", thumbnails: false) == words($0, F, device: "iPhone") },
-      "Larger Picture's other cards as before")
-check(texts(words(.bar, F, mac: "Studio", device: "iPhone", thumbnails: false)).first == "Apps lists the apps on Studio: tap an open one again for its next window.",
-      "the Mac's name in Apps' row")
-check([L, P].allSatisfy { layout in all.allSatisfy { words($0, layout, thumbnails: false) == words($0, layout) } },
-      "no thumbnails changes no words sideways or in the halves")
-
-// Under VoiceOver: no touch card, no trackpad rows, and no gesture VoiceOver cannot make.
-let barVO = words(.bar, L, voiceOver: true)
-check(texts(barVO) == [B1VO, B2, B3onVO, B4, B5], "bar under VoiceOver: \(texts(barVO))")
-check(texts(words(.bar, P, voiceOver: true, features: with { $0.virtualDisplay = false })) == [B1VO, B2, B3offVO], "the halves' bar under VoiceOver, Virtual Display off")
-check(barVO.rows[2].spans.filter(\.strong).map(\.text) == ["New:", "Virtual Display", "Text size"], "Text size, by its VoiceOver name")
-let laptopVO = words(.laptop, P, voiceOver: true, first: true)
-check(laptopVO.rows.count == 3 && laptopVO.rows[0].spoken == "Command, Option, Control and Shift stay on for the next key: Command, then C, copies."
-      && laptopVO.rows[1].text == K2 && laptopVO.rows[2].text == K3, "laptop under VoiceOver: the keys' rows")
-
-// The rows per card (the plan's §1.5): at most six anywhere, with every feature there.
-func counts(_ layout: TourLayout, device: String, voiceOver: Bool = false, features: TourFeatures = allOn) -> [Int] {
-    TourPolicy.steps(layout, voiceOver: voiceOver).map { words($0, layout, device: device, voiceOver: voiceOver, features: features).rows.count }
-}
-check(counts(L, device: "iPad") == [6, 5, 3, 5] && counts(L, device: "iPhone") == [5, 5, 3, 5], "sideways: 6 (5 on iPhone), 5, 3, 5")
-check(counts(P, device: "iPad") == [6, 3, 3, 4, 5] && counts(F, device: "iPhone") == [5, 5, 3, 4, 4], "the halves 6, 3, 3, 4, 5; a phone 5, 5, 3, 4, 4")
-check(counts(F, device: "iPhone", features: with { $0.largerPicture = false }).last == 3, "the Duo's cover: three on its laptop card")
-check(counts(L, device: "iPad", voiceOver: true) == [5, 3, 3] && counts(P, device: "iPad", voiceOver: true) == [3, 3, 2, 3]
-      && counts(F, device: "iPhone", voiceOver: true) == [5, 3, 2, 2], "under VoiceOver: bar 5/3/5, sharing 3, settings 3/2/2, laptop 3/2")
-var mostRows = 0
-for layout in [L, P, F] {
     for voiceOver in [false, true] {
         for device in ["iPad", "iPhone"] {
-            for thumbnails in [true, false] {
-                for f in everyFeatures {
-                    for step in TourPolicy.steps(layout, voiceOver: voiceOver) {
-                        mostRows = max(mostRows, words(step, layout, device: device, voiceOver: voiceOver, first: true, thumbnails: thumbnails, features: f).rows.count)
-                    }
-                }
-            }
+            let c = words(.whatsNew, F, device: device, voiceOver: voiceOver, features: f)
+            let label = "\(device) vo \(voiceOver) \(f)"
+            let vd = f.virtualDesktop.map { $0 ? (voiceOver ? W1onVO : W1on) : W1off } ?? W1none
+            let hold = voiceOver ? [] : [f.holdThenDrag ? W2on : W2off]
+            let arrows = f.arrowKeys.map { [$0 ? (voiceOver ? W3onVO : W3on) : W3off] } ?? []
+            let tuck = f.hideThumbnails.map { [$0 ? W4on : W4off] } ?? []
+            let mac = f.virtualDesktop == nil ? W5update : W5
+            let expected = ([vd] + hold + arrows + tuck + [mac]).map { device == "iPhone" ? onIPhone($0) : $0 }
+            let shown = c.rows.map(\.text)
+            check(shown == expected, "What's New follows the Mac and this device, in its order: \(label): \(shown)")
+            check(c.title == "What’s New in Sill 0.7" && c.rows.count <= 6, "What's New's title, and six rows at most: \(label)")
+            check([L, P].allSatisfy { words(.whatsNew, $0, device: device, voiceOver: voiceOver, features: f).rows == c.rows }, "What's New's rows in every layout: \(label)")
         }
     }
 }
-check(mostRows == 6, "at most six rows on any card: \(mostRows)")
 
-// "New:": exactly the rows about what is new since the tour was written (0.6's, and the Menus
-// button's, the gestures' and Virtual Display's, in either form, which the old tour never told of),
-// first, semibold and marked, then a space, in the words and in what VoiceOver reads; every older
-// row carries none.
-check(TourPolicy.newPrefix == "New:", "the mark")
-func expectedNew(_ row: TourRow, _ f: TourFeatures) -> Bool {
-    switch row.symbol {
-    case "plus.magnifyingglass", "hand.raised.fingers.spread", "filemenu.and.selection", "display", "keyboard.badge.ellipsis",
-         "doc.on.clipboard", "doc.on.doc", "speaker.wave.2", "arrow.down.circle", "arrow.up.arrow.down", "timer",
-         "rectangle.expand.vertical": return true
-    default: return false
+// The budget: one idea a card, at most four rows a basic and six on What's New, no row over 20 words, and these
+// totals for a run (title, subtitle and rows) with everything there; What's New alone is an upgrader's whole tour.
+func basicsRun(_ layout: TourLayout, device: String, voiceOver: Bool = false, features: TourFeatures = allOn, onItsSide: Bool = false) -> [TourCopy] {
+    TourPolicy.steps(layout, voiceOver: voiceOver).enumerated().map { i, t in
+        words(t, layout, device: device, voiceOver: voiceOver, first: i == 0, onItsSide: onItsSide, features: features)
     }
 }
-var newRows: Set<String> = [], oldRows: Set<String> = []
-for layout in [L, P, F] {
+func wordCount(_ cards: [TourCopy]) -> Int {
+    cards.reduce(0) { $0 + count($1.title) + ($1.subtitle.map(count) ?? 0) + $1.rows.reduce(0) { $0 + count($1.text) } }
+}
+check(basicsRun(L, device: "iPad", features: iPadOn).map(\.rows.count) == [4, 3, 4] && basicsRun(P, device: "iPad", features: iPadOn).map(\.rows.count) == [4, 3, 3, 3]
+      && basicsRun(F, device: "iPhone", features: iPhoneOn).map(\.rows.count) == [3, 3, 3, 4] && basicsRun(L, device: "iPhone", features: iPhoneOn).map(\.rows.count) == [3, 3, 4],
+      "rows a card: an iPad 4, 3, 4 on its side and 4, 3, 3, 3 upright; an iPhone 3, 3, 3, 4 upright and 3, 3, 4 on its side")
+check(wordCount(basicsRun(L, device: "iPad", features: iPadOn)) == 134 && wordCount(basicsRun(P, device: "iPad", features: iPadOn)) == 170
+      && wordCount(basicsRun(F, device: "iPhone", features: iPhoneOn)) == 176 && wordCount(basicsRun(L, device: "iPhone", features: iPhoneOn)) == 128,
+      "the basics' words: \(wordCount(basicsRun(L, device: "iPad", features: iPadOn))) on an iPad on its side, \(wordCount(basicsRun(P, device: "iPad", features: iPadOn))) upright, \(wordCount(basicsRun(F, device: "iPhone", features: iPhoneOn))) on an iPhone upright, \(wordCount(basicsRun(L, device: "iPhone", features: iPhoneOn))) on its side")
+check(wordCount([words(.whatsNew, L, features: iPadOn)]) == 54 && wordCount([words(.whatsNew, F, device: "iPhone", features: iPhoneOn)]) == 80,
+      "What's New's words: \(wordCount([words(.whatsNew, L, features: iPadOn)])) on an iPad, \(wordCount([words(.whatsNew, F, device: "iPhone", features: iPhoneOn)])) on an iPhone")
+var mostRows = 0, mostNew = 0, mostWords = 0
+// The screens a device has: an iPad on its side and upright (the halves); an iPhone on its side and upright (with
+// Larger Picture too); the Duo's inner display on its side and in the laptop pose (its keys "on its side").
+let screens: [(layout: TourLayout, device: String, onItsSide: Bool, thumbnails: Bool)] = [
+    (L, "iPad", false, true), (P, "iPad", false, true), (L, "iPhone", false, true), (F, "iPhone", false, true), (F, "iPhone", false, false),
+    (L, "iPhone", true, true), (P, "iPhone", true, true)]
+for screen in screens {
     for voiceOver in [false, true] {
-        for device in ["iPad", "iPhone"] {
-            for thumbnails in [true, false] {
-                for onItsSide in [false, true] {
-                    for f in everyFeatures {
-                        for step in TourPolicy.steps(layout, voiceOver: voiceOver) {
-                            let copy = words(step, layout, device: device, voiceOver: voiceOver, first: true, onItsSide: onItsSide, thumbnails: thumbnails, features: f)
-                            for row in copy.rows {
-                                let label = "\(step) \(layout) \(device) vo \(voiceOver): \(row.text)"
-                                if row.isNew {
-                                    newRows.insert(row.symbol)
-                                    check(row.spans.count >= 3 && row.spans[0] == TourSpan(text: "New:", strong: true, isNew: true)
-                                          && row.spans[1] == TourSpan(text: " ", strong: false, isNew: false)
-                                          && row.text.hasPrefix("New: ") && row.spoken.hasPrefix("New: ") && !row.text.hasPrefix("New: New:"),
-                                          "a New row's mark first, then a space, in its words and VoiceOver's: \(label)")
-                                } else {
-                                    oldRows.insert(row.symbol)
-                                    check(!row.text.hasPrefix("New") && !row.spoken.hasPrefix("New"), "an unmarked row says no New: \(label)")
-                                }
-                                check(row.isNew == expectedNew(row, f), "New on exactly the new rows: \(label)")
-                                check(row.spans.dropFirst().allSatisfy { !$0.isNew }, "only the first span is the mark: \(label)")
-                                check(!row.text.lowercased().contains("password") && !row.spoken.lowercased().contains("password"),
-                                      "no row speaks of passwords (a password manager's copies go like any other): \(label)")
-                                // Aa only in Virtual Display's row, sighted; Text size only there under VoiceOver.
-                                check(!row.text.contains("Aa") || (row.symbol == "display" && !voiceOver), "Aa outside the Virtual Display row: \(label)")
-                                check(!row.text.contains("Text size") || (row.symbol == "display" && voiceOver), "Text size outside the Virtual Display row: \(label)")
-                                if row.symbol == "display" {
-                                    check(row.spans.contains(TourSpan(text: voiceOver ? "Text size" : "Aa", strong: true)), "the Virtual Display row names Aa: \(label)")
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-check(newRows == ["plus.magnifyingglass", "hand.raised.fingers.spread", "filemenu.and.selection", "display", "keyboard.badge.ellipsis",
-                  "doc.on.clipboard", "doc.on.doc", "speaker.wave.2", "arrow.down.circle", "arrow.up.arrow.down", "timer",
-                  "rectangle.expand.vertical"], "the New rows: T5, T6, B2, B3, B5, S1–S4, G3, G4, K3, K6: \(newRows.sorted())")
-check(["keyboard", "hand.tap", "command", "hand.point.up.left", "xmark.circle"].allSatisfy(oldRows.contains) && !oldRows.contains("display"),
-      "the Keyboard rows and the old rows unmarked; Virtual Display's never")
-check(words(.touch, L).rows.first { $0.symbol == "hand.raised.fingers.spread" }!.isNew && words(.bar, L).rows.first { $0.symbol == "filemenu.and.selection" }!.isNew,
-      "the swipe and Menus rows carry New (the old tour never told of them)")
-check(words(.bar, L, features: with { $0.virtualDisplay = false }).rows.first { $0.symbol == "display" }!.isNew && words(.bar, L).rows.first { $0.symbol == "display" }!.isNew,
-      "Virtual Display's row is New in both forms")
-check(T5.hasPrefix("New: ") && texts(touchPad)[4] == T5 && touchPad.rows[4].spoken == T5, "VoiceOver says “New: Pinch to zoom…”")
-
-for layout in [L, P, F] {
-    for step in TourPolicy.steps(layout, voiceOver: true) {
-        for device in ["iPad", "iPhone"] {
-            for thumbnails in [true, false] {
-                for f in everyFeatures {
-                    for row in words(step, layout, device: device, voiceOver: true, first: true, thumbnails: thumbnails, features: f).rows {
-                        let spoken = row.spoken.lowercased()
-                        check(!spoken.contains("tap") && !spoken.contains("touch and hold") && !spoken.contains("slide") && !spoken.contains("drag"),
-                              "a gesture in a VoiceOver row (\(step), \(layout), thumbnails \(thumbnails), \(f)): \(row.spoken)")
-                    }
-                }
-            }
-        }
-    }
-}
-// Every row is read whole, never its symbol's name.
-for layout in [L, P, F] {
-    for step in TourPolicy.steps(layout, voiceOver: false) {
         for f in everyFeatures {
-            for row in words(step, layout, first: true, features: f).rows + words(step, layout, first: true, thumbnails: false, features: f).rows {
-                // Read as its words (the key row's caps by name), never with the symbol's name before them.
-                check(!row.spoken.isEmpty && !row.spoken.hasPrefix(row.symbol) && !(row.symbol.contains(".") && row.spoken.contains(row.symbol))
-                      && (row.spoken == row.text || row.symbol == "command") && row.spoken.hasSuffix("."), "\(step): a row read whole: \(row.spoken)")
+            for step in TourPolicy.steps(screen.layout, voiceOver: voiceOver) + [.whatsNew] {
+                let c = words(step, screen.layout, device: screen.device, voiceOver: voiceOver, first: true, onItsSide: screen.onItsSide,
+                              thumbnails: screen.thumbnails, features: f)
+                if step == .whatsNew { mostNew = max(mostNew, c.rows.count) } else { mostRows = max(mostRows, c.rows.count) }
+                for row in c.rows {
+                    mostWords = max(mostWords, count(row.text))
+                    let label = "\(step) \(screen) vo \(voiceOver): \(row.text)"
+                    // A control's name first, semibold, and a sentence's end.
+                    check(row.spans.first?.strong == true && row.text.hasSuffix("."), "a row starts with the name of what it is about and ends a sentence: \(label)")
+                    // Gone with tour version 2: "New:" marks, the passwords row, Aa and the Keyboard button.
+                    check(!row.text.contains("New:") && !row.text.lowercased().contains("password") && !row.text.contains("Aa")
+                          && !row.spans.contains(TourSpan(text: "Keyboard", strong: true)), "nothing of tour version 2's: \(label)")
+                    // Read whole: its words, but the caps by name and the arrows as words.
+                    check(!row.spoken.isEmpty && row.spoken.hasSuffix(".") && !row.spoken.contains(row.symbol) && !row.spoken.contains("←")
+                          && (row.spoken == row.text || row.symbol == "command" || row.symbol == "arrowkeys"), "read whole: \(label)")
+                    if voiceOver {
+                        let spoken = row.spoken.lowercased()
+                        check(!spoken.contains("tap") && !spoken.contains("touch and hold") && !spoken.contains("slide") && !spoken.contains("drag")
+                              && !spoken.contains("pinch") && (!spoken.contains("swipe") || spoken.contains("swipe up or down to hear them")),
+                              "a gesture in a VoiceOver row: \(label)")
+                    }
+                }
             }
         }
     }
 }
+check(mostRows == 4 && mostNew == 5 && mostWords <= 20, "at most four rows a basic (\(mostRows)), five on What's New today (\(mostNew)), \(mostWords) words a row at most")
+
 // MARK: - Larger Picture only while a window streams (Noah, 2026-10-15)
 //
 // "When in Desktop mode, there is negative space on the bottom": the Desktop, which Aa never resizes,
@@ -1351,8 +1364,8 @@ for (name, w, h) in uprightPhones {
             check(tourOf(on) == tourOf(off) && tourOf(on, voiceOver: true) == tourOf(off, voiceOver: true),
                   "\(name), the switch on while \(what) streams: the tour is the switch off's, every card's words, lights and places (under VoiceOver too)")
         }
-        check(TourPolicy.targets(.bar, F, thumbnails: streamScreen(w, h, switchOn: true, streaming: streaming).thumbnails) == [.strip, .menus, .textSize, .keyboard],
-              "\(name), the switch on while \(what) streams: the bar card lights the thumbnails, Menus, Aa and Keyboard")
+        check(TourPolicy.targets(.bar, F, thumbnails: streamScreen(w, h, switchOn: true, streaming: streaming).thumbnails) == [.strip, .menus, .desktop],
+              "\(name), the switch on while \(what) streams: the bar card lights the thumbnails, Menus and Desktop")
     }
     let keyboard = PhonePortraitLayout.keyboardHeight(for: CGSize(width: w, height: h))
     for video in [macBook, CGSize(width: 848, height: 844)] {
@@ -1361,10 +1374,10 @@ for (name, w, h) in uprightPhones {
         check(same(window, larger) && !window.thumbnails && window.room != nil && tourOf(window) == tourOf(larger),
               "\(name), the switch on while a window streams: Larger Picture's tour as before (Apps lit, the cards against the room)")
     }
-    check(TourPolicy.targets(.bar, F, thumbnails: streamScreen(w, h, switchOn: true, streaming: .window).thumbnails) == [.apps, .menus, .textSize, .keyboard]
+    check(TourPolicy.targets(.bar, F, thumbnails: streamScreen(w, h, switchOn: true, streaming: .window).thumbnails) == [.apps, .menus, .desktop]
             && tourOf(streamScreen(w, h, switchOn: true, streaming: .window)) != tourOf(off),
-          "\(name), a window: the bar card lights Apps, Menus, Aa and Keyboard, so the tour differs from the Desktop's")
-    check(tourOf(off).contains("sharing") && tourOf(off).contains("Clipboard and Sound"), "\(name): the tour has the clipboard's and the sound's card")
+          "\(name), a window: the bar card lights Apps, Menus and Desktop, so the tour differs from the Desktop's")
+    check(tourOf(off).contains("Windows and Desktop") && !tourOf(off).contains("whatsNew"), "\(name): the bar's card; What's New no basic")
     check(PhonePortraitLayout.Streaming.allCases.allSatisfy { same(streamScreen(w, h, switchOn: false, streaming: $0), off) },
           "\(name), the switch off: the standard tour whatever streams")
 }
@@ -1382,14 +1395,16 @@ do {
           "the 15 Pro with the Desktop: the 16:10 pane (377×235), the bar card the switch off's, not in the black under a 377×244 Desktop")
 }
 
-check(TourPolicy.spokenTitle(barL, index: 1, count: 4) == "Windows and Menus, step 2 of 4", "VoiceOver hears the count")
-check(TourPolicy.spokenTitle(sharingL, index: 2, count: 5) == "Clipboard and Sound, step 3 of 5", "…on the new card too")
-check(TourPolicy.spokenTitle(laptopFirst, index: 0, count: 1) == "Keys and Trackpad", "a one-card run has no count")
+check(TourPolicy.spokenTitle(barL, index: 1, count: 3) == "Windows and Desktop, step 2 of 3", "VoiceOver hears the count")
+check(TourPolicy.spokenTitle(newPad, index: 4, count: 5) == "What’s New in Sill 0.7, step 5 of 5", "…on What's New after the basics")
+check(TourPolicy.spokenTitle(newPad, index: 0, count: 1) == "What’s New in Sill 0.7" && TourPolicy.spokenTitle(laptopFirst, index: 0, count: 1) == "Keys and Trackpad",
+      "a one-card run has no count")
 check(TourPolicy.skipTitle == "Skip" && TourPolicy.nextTitle == "Next" && TourPolicy.doneTitle == "Done", "the buttons")
 check(TourPolicy.skipHint == "Ends the tour. Take the Tour in Settings shows it again.", "Skip's hint")
-check(TourPolicy.takeTourTitle == "Take the Tour", "the Settings row")
-check(TourPolicy.takeTourFootnote(device: "iPad") == "A short tour of Sill’s controls on this iPad.", "its footnote")
-check(TourPolicy.takeTourHint(device: "iPhone") == "Shows how to use Sill on this iPhone.", "its hint")
+check(TourPolicy.openSettingsTitle == "Open Settings" && TourPolicy.openSettingsHint == "Closes this and opens Settings.", "What's New's Open Settings")
+check(TourPolicy.takeTourTitle == "Take the Tour" && TourPolicy.whatsNewTitle == "What’s New", "the Settings rows")
+check(TourPolicy.takeTourFootnote(device: "iPad") == "A short tour of Sill’s controls on this iPad, and what’s new in Sill 0.7.", "their footnote")
+check(TourPolicy.takeTourHint(device: "iPhone") == "Shows how to use Sill on this iPhone." && TourPolicy.whatsNewHint == "Shows what Sill 0.7 adds.", "their hints")
 
 print("\(checks) checks, \(failures) failed")
 exit(failures == 0 ? 0 : 1)

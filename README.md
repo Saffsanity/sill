@@ -84,6 +84,9 @@ Sill has layouts of its own.
   your device: you compose and choose there, and what you choose is typed on
   your Mac. Dictation types on your Mac too. Reverse Scrolling, in the settings
   panel, turns a finger's scroll and the on-screen trackpad's the other way.
+  A finger held a moment on the picture and then moved drags what's under it,
+  a window, a slider or a selection, and one lifted without moving right-clicks;
+  with Hold, Then Drag off, in the settings panel, a hold right-clicks at once.
   Three fingers swipe and pinch as on a Mac's trackpad: Mission Control, App
   Exposé, the Spaces, Apps and Show Desktop, through the keyboard shortcuts
   your Mac has for them.
@@ -125,8 +128,9 @@ Sill has layouts of its own.
   your device until you remove it or forget the Mac. The button beside
   "Connect to a Mac" lists them instead, and Sill remembers which you chose.
 - **A short tour** shows Sill's controls the first time your device shows a
-  Mac's picture, and once more after an update that adds controls, with
-  what's new marked New; Take the Tour, in the settings panel, shows it again.
+  Mac's picture, one part of the screen at a time; after an update, What's New
+  shows once what it adds and where to turn it on. Take the Tour and What's New,
+  at the end of Settings, show them again.
 - **Nearby**, your device finds your Mac with Bonjour on your local network.
   Over a USB cable, your Mac shows as Wired and the connection uses the cable.
   With no shared network, Direct Wireless Connection (off by default) connects

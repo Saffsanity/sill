@@ -38,7 +38,14 @@ final class InputInjector {
 
     /// `.hidSystemState` merges with the real HID state, so a modifier physically held on the Mac
     /// still applies to an injected click. Keyboard events below set their flags explicitly anyway.
-    private let source = CGEventSource(stateID: .hidSystemState)
+    /// Every event made from it carries DarkenPolicy.eventTag (`kCGEventSourceUserData`), so while this
+    /// Mac's screen is dark a device's keys, clicks and pointer never count as a person's at the Mac
+    /// (DarkenPolicy rule 7; the probe G0 saw NSEvent's global monitor keep the tag).
+    private let source: CGEventSource? = {
+        let source = CGEventSource(stateID: .hidSystemState)
+        source?.userData = DarkenPolicy.eventTag
+        return source
+    }()
     private var lastMoveArrival: CFTimeInterval = 0   // jitter probe, see apply()
     private var left = ButtonState()
     private var right = ButtonState()
@@ -473,14 +480,13 @@ final class InputInjector {
         post(keys.text(from: device))
         stopRepeating()
         for character in string {
-            switch character {
-            case "\n": tap(virtualKey: 36)          // Return
-            case "\t": tap(virtualKey: 48)          // Tab
-            case "\u{8}": tap(virtualKey: 51)       // Delete (backspace)
-            default:
+            switch TypedText.step(for: character) {
+            case .returnKey: tap(virtualKey: 36)        // Return ("\n", "\r", "\r\n")
+            case .tabKey: tap(virtualKey: 48)           // Tab
+            case .backspaceKey: tap(virtualKey: 51)     // Delete (backspace)
+            case .unicode(let units):
                 // Virtual key 0 with a Unicode string: the character arrives whatever the Mac's
                 // keyboard layout is, which is what a software keyboard on the phone means.
-                let units = Array(character.utf16)
                 guard let down = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: true),
                       let up = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: false) else { continue }
                 down.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)

@@ -15,11 +15,17 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `LockedMac` (the device's words for a locked Mac: why, the drawer's and the
   panel's line, the cover over the stream and its "Unlocking…", checked with the
   host's LockPolicy) and image blob framing. `Viewport.swift` —
-  `Viewport` (kind 9: the device's panel, Aa's scale and its rate),
+  `Viewport` (kind 9: the device's panel, the space its picture has, which the stage fits a window to and sizes
+  the Virtual Desktop, Aa's scale and its rate, and from phase 2b its
+  `room`, `ViewportRoom`: the picture's room with Sill's controls hidden, which tells the
+  Mac a turn from a tap on Full Screen, and since 2026-11-25 its `screen`, `ViewportScreen`: the screen the picture
+  is on, its pixels held upright, its pixels a point and whether it is an iPhone's, from which a Mac makes an
+  iPhone's Virtual Desktop pixel for pixel),
   `ClientStats` (with `lateSince`, a host's count of a device's late sound
   packets, which never traps), `CursorShapeBlob`, and `ViewportBounds` (what a
   host takes of a viewport: each side 1 to 16384 points, a scale 0.25 to 4 or
-  none, any other refused; what a device sends, `held`; and `whole`, a number
+  none, a room's sides as the panel's, any other refused; a screen within 1 to 32768 pixels a side and 1 to 4
+  pixels a point, else none, never a refusal (`screen`); what a device sends, `held`; and `whole`, a number
   for a log line as Int() printed it, without its trap; pure,
   `Tests/checks/viewport-bounds`).
   (`WindowList`, with the host's per-launch `launchID` and what it takes and does:
@@ -27,7 +33,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   image blob framing.
   `HostSettings.swift` — the host settings a device sees and changes (kinds 16
   and 17): `StreamSettings`, `RunningStream`, `HostSettingsState`,
-  `HostSettingsChange`, `SettingsChoices` (the Mac menu's values) and
+  `HostSettingsChange`, `VirtualDesktopState` (phase 2b: the Virtual Desktop as one
+  connection sees it, `HostSettingsState.virtualDesktopState`, beside the settings'
+  `virtualDesktop` switch; its size's words "1218x800@2"), `SettingsChoices` (the Mac menu's values) and
   `QualityPreset` (Low, Efficient, Balanced, High, Pro, Ultra, Extreme). Remote access:
   `Remote.swift` (kinds 18–22's payloads: `MacAddress`, `MacInfo`,
   `SignedMacInfo`, `PairRequest` (with pairing at home's methods `ask` and
@@ -59,7 +67,14 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   shown (the main display while locked; the choice by UUID for the session and
   30 s after), the next, the rate held to a stop's refresh rate, where input
   lands, the pointer's target, and the device's button (its label, dots or
-  "3/7", VoiceOver's words); pure, `Tests/checks/desktop-displays`. `Clipboard.swift` — `Clipboard` (kind 32, both ways: `text`,
+  "3/7", VoiceOver's words); from phase 2b the Virtual Desktop's stop, the last
+  (`candidates`' `virtualDesktop`, `virtualStop`, its choice by a fixed key,
+  `virtualNumber` for `WindowList.desktopVirtual`), the stop streamed while its display is not made yet
+  (`streamed`: the main display meanwhile) and its button (`rectangle.dashed`,
+  "Virtual"); pure, `Tests/checks/desktop-displays`. `VirtualDesktopWords.swift` — every sentence that names the
+  Virtual Desktop to a person, for both apps (phase 2b; a rename is one edit there; Open Apps on the Virtual Desktop's
+  since 2026-11-29), and `note`, why a Mac cannot make it now (kind 16's `virtualDesktopState.note`, Sill for Mac's
+  Settings); pure, `Tests/checks/virtual-desktop` (Open Apps on it, `vd-apps`). `Clipboard.swift` — `Clipboard` (kind 32, both ways: `text`,
   `image` reserved for a later generation, a device's `stop`) and its 256 KB
   cap; `ClipboardPolicy.swift` — the clipboard's rules for both ends (what a
   device's message asks of the host and the rate, which a stop never meets;
@@ -134,7 +149,12 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   lines, and written at its path again once another Sill moved it aside or it was deleted;
   `Tests/checks/host-log`),
   `WindowCatalog` (polls windows and thumbnails only while a client is
-  connected; icons; installed apps in the background; when its last look
+  connected; icons; installed apps in the background, in two looks on a queue
+  of their own, this Mac's own disk at once and its other volumes too once a
+  device connects (`lookAtVolumesIfDue`; never on a test host), again when they
+  changed (at a device's arrival, and in Sill.app 2 s after a mount while one
+  is connected), each app's path kept for a launch Launch Services cannot
+  place, #370; when its last look
   landed, `lookAge`; the Desktop's stops from that look, `desktopCandidates`,
   the one shown, `display` and `desktopDisplayID`, the choice a device stepped
   to and its span, `mainOnly` while locked, `mainDisplay` for the sound;
@@ -155,8 +175,18 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   pure, `Tests/checks/catalog-windows`), `InstalledApps`
   (where those are found: each applications folder and the folders inside it,
   at any depth (#135's), never inside a bundle, another package or a
-  framework, and never through a link inside a scanned folder (one given that
-  is itself a link is followed), #76; pure, `Tests/checks/installed-apps`),
+  framework, and never walking into a link or a Finder alias inside a scanned
+  folder (one given that is itself a link is followed), #76; a link or an alias
+  that points at an app lists that app, where it points read from it before
+  anything is resolved and an alias resolved without UI or mounting; the Mac's
+  other volumes, #370: the Applications folder at the top of each volume of
+  one's own, mounted directly in /Volumes, no dot name, local, writable, shown
+  in Finder, no APFS role, no macOS of its own and the folder no link, from the
+  kernel's mount table and the I/O Registry; `Reach`, which volumes a look
+  reads, and the first look none of the home folder but its Applications
+  folder (Downloads, iCloud Drive: macOS may ask); `secondLookDue`, when the look with the volumes runs: while a device
+  is connected, so macOS's question about a removable volume never comes at
+  launch, and only when they changed; pure, `Tests/checks/installed-apps`),
   `WindowCapture` (ScreenCaptureKit; its line names the scale it captures at),
   `CaptureScale` (the pixel scale a capture runs at: the Resolution knob held to
   the display's own, ScreenCaptureKit's `pointPixelScale` for the filter, so a
@@ -166,8 +196,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `VirtualDisplaySize`, the size of Sill's virtual display, no side under 800
   points, which macOS kept at 2x (an iPhone's 754×784 came up at 1x), and of
   the window on it, 1 to 65536 points a side, the most a host takes, so a
-  full-screen window's crop keeps the panel's shape (`windowSize`); pure,
-  `Tests/checks/capture-scale`), `SyntheticCapture` (test pattern for
+  full-screen window's crop keeps the panel's shape (`windowSize`); and `EncoderLimit` (#295, addhumal's, merged
+  2026-11-25: a stream past 4096 pixels on its longer side held to 4096, its shape kept, when this Mac's hardware
+  encoder makes no session of its size, `HEVCEncoder.hardwareTakes`; `side` given for a test host's
+  SILL_TEST_ENCODER); pure, `Tests/checks/capture-scale`), `SyntheticCapture` (test pattern for
   `--synthetic`; SILL_TEST_PATTERN=noise adds a square of noise,
   SILL_TEST_PATTERN=picture:<path> shows a still picture instead, under
   SILL_TEST_DISPLAYS the shown stop's number and name drawn on it,
@@ -210,6 +242,12 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   device's keys let go when it leaves (and a cut-off device's buttons) and every
   key and button at the host's end, the check after each key's up, a button's
   up with nowhere to land where the pointer is; the TEST ONLY input log),
+  `TypedText` (a device's text as InputInjector types it, one step a character,
+  #436: a line break, `"\n"`, `"\r"` (a third-party keyboard's Return) or `"\r\n"`
+  (one character to Swift), one Return, as `TextInputRules.endOfReturnOrTab`
+  ends one on the device; `"\t"` a Tab, `"\u{8}"` Delete, and any other
+  character whole as Unicode, an emoji with its skin tone, a letter with its
+  combining mark; pure, `Tests/checks/typed-text`),
   `KeyStrokes` (a device's key as the
   device's keys let go when it leaves and every key and button at the host's
   end, the check after each key's up, a button's up with nowhere to land where
@@ -251,12 +289,58 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   it calls, a `BOOL` return spelled "B" or "c" (#87, #62); pure,
   `Tests/checks/virtual-display-api`, which also runs `Runtime.method`'s decision
   and the `applySettings:` call, through `methodProblem` and `applySettings(_:to:)`,
-  on classes it makes at run time),
-  `VirtualStage` (`--virtual-display`: owns the display and the moved window,
+  on classes it makes at run time; `ModeSize`, `modeList` and `maxPixels`: the modes a display is made
+  with and its backing, `switchMode` and `applyModes` for phase 2b's probe P2, checked there too),
+  `VirtualStage` (`--virtual-display`: owns the moved window and what its display is for,
   geometry, prepare/release, emergency restore; a native tab switch's new tab
   taken as the staged window with the group's way home, `adoptTab`, #366, and
   the app's own windows on the display no strangers while the staged tab is
-  hidden), `HostShutdown` (signal
+  hidden), `SillDisplays` (phase 2b: every display Sill makes, in
+  one place: made with its role's identity, the guard's marker around it, online, listed by
+  ScreenCaptureKit, its lost callback, removed, the stage's IDs given to the catalog, macOS's one
+  reconfiguration callback, the teardown at Quit, a test host's display only said to be made; the
+  stage's display and the Desktop's, one display in two roles: a Mac with no screen's and the Virtual
+  Desktop; main actor) and
+  `SillDisplayRole` (the stage's and the Desktop's identities; pure, `Tests/checks/sill-displays`, which
+  also reads the wiring as text), `HeadlessDesktopPolicy` (VirtualDisplay.swift,
+  PR #200 finished: Sill's own display for a Mac with no working screen, `Watch`; TEST ONLY
+  SILL_TEST_HEADLESS; `HeadlessDisplayKind`, a display's kind by role; `VirtualDesktopSize`, its
+  size and rate, the device's (rule A, 2026-11-24: the space its picture has, its panel; an iPhone's pixel for
+  pixel since 2026-11-25, `phone`, `device(space:screen:refused:)`: the space counted in its pixels, made as a 2x
+  desktop of that many, grown evenly to the least macOS keeps at 2x where a layout is smaller, 540 points a side and
+  800 on the longer, `phoneShort`, `phoneLong`, as Noah's probes P3 and P4 measured it on 2026-11-26; the size that
+  works when macOS does not keep one, `afterMake`, `refusedLine`), and (phase 2b)
+  following the device, `Follow` (a tap at once, a turn after 1 s steady: `Cause`), `followStep`, `followWay`
+  (in place, by Noah's probes P2b and P2c of 2026-11-23), the `backing` it is made with (4096 px square for
+  This device: every iPhone's and iPad's space both ways), `InPlace` (a
+  follow's steps: applySettings: with the size alone, the switch for a turn, each read back with a
+  bounded wait, a fall back to the size it had at 2x, else its removal) and, TEST ONLY, `TestDisplay`
+  (the display as the probes P2b, P2c, P3 and P4 measured one: kept at 2x from 540 by 800 points, `keeps`, `madeAt`,
+  `oneXFirst`) and SILL_TEST_VD_STEPS' knobs (`short-1x`: the line at 744 points, a Mac where macOS draws it
+  elsewhere); `DisplayMakeGuard`, #380's
+  guard, TEST ONLY SILL_TEST_MAKE_GUARD;
+  `Tests/checks/virtual-display-api` and `virtual-desktop`; `Scripts/headless-check/live.py`),
+  `VirtualDesktopBudget` (part B, 2026-11-25: a size the person types, up to a device's budget, twice its screen each
+  way at 120 Hz, Noah's; `current`, every current iPhone's and iPad's screen from Xcode's simulator profiles; the
+  ceiling, the largest budget known; the entry's refusals and their sentences; a device named as the status menu names
+  it, "your iPad", `shownName`; what a device gets, as it is or scaled, `view`, `fitted`; what this Mac's encoder
+  carries, `encoderNote`; TEST ONLY SILL_TEST_ENCODER; pure,
+  `Tests/checks/virtual-desktop`),
+  `VirtualDesktopLife` (phase 2b: when the Virtual Desktop exists, made, kept, spaced and removed,
+  the roles changing hands with the headless display, never the main display beside a real screen;
+  pure; its make's line, a test host's grace and the TEST ONLY hook SILL_TEST_VIRTUAL_DESKTOP) and
+  `DesktopWindowLedger` (phase 2b: the windows on it moved to the main display as it goes
+  and back as it returns, over WindowRestore's `Access`; on the Mac `WindowSizer.DesktopWindows`; pure; both
+  `Tests/checks/virtual-desktop`), `VirtualDesktopApps` (Open Apps on the Virtual Desktop, 2026-11-29: where a launch
+  from a device's Apps list goes, `route`; which of the app's windows comes, `choose`; where, `placed`; its way over,
+  `bring`, and back where it was as the Virtual Desktop goes, `Homes`, `goHome`, `moveAllOut`; the wait for a first window,
+  `Waits`; the lines; TEST ONLY `TestApps` and `Said`, SILL_TEST_VD_APPS; pure, `Tests/checks/vd-apps`) and
+  `AppWindows.swift` (an app's windows on screen front to back, each with what Accessibility says of it, for `choose`;
+  an extension of WindowSizer); the coordinator drives them (StreamCoordinator.swift's "The Virtual
+  Desktop": its stop, its make and removal through SillDisplays, its windows, following its device in
+  place (`followVirtualDesktopInPlace`, `driveInPlace`; the device it is for kept as devices come and go,
+  `adoptVirtualDesktopDevice`), the roles changing hands, kind 16's `virtualDesktopState`, Quit),
+  `HostShutdown` (signal
   sources + atexit, installed only with the flag in the CLI, always in the app;
   `releaseForQuit` for the app's Quit; `installKeyRelease` for the CLI's
   default path: a device's keys let go and a sized window goes back, then the
@@ -408,11 +492,44 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   again by the Mac's own setting); the coordinator's `handle` forwards every
   message to the rule (`deviceActive`), and `parameterSetsSent` its stream
   changes.
+  Darken this Mac's screen (docs/privacy-mode-plan.md, part 2): `DarkenPolicy` (which sessions darken, the
+  dark and its raise before the wake, the wait (Settings' 5 or 30 s) and the hold for
+  the lock, a key after the last device left lighting it, the pointer hidden while
+  dark (rule 15), under
+  the lock screen, a key on the dark Mac, taken back, the switches, the
+  watchdog's decisions, the screens, who darkens: only Sill.app itself, the
+  lock's rule; what the probe G0 decided: the black windows' level and
+  opacity, which events count and which are Sill's own; Settings' switches as
+  the scope; the words; pure, `Tests/checks/darken`, which also runs it
+  beside the lock's rule with part 1's switches and each session's route),
+  `PrivacyScreen` (main actor: the rule's state and tick, the watchdog's
+  beats and the pointer's look at each, the display watch and its settle, the
+  coordinator's step and the stage's warp for the pointer's renewal; its seams
+  `Curtain` and `LocalInput`: the dry run's `DryCurtain` and a test host's
+  `FileInput`, whose file also takes `displays N` and `pointer showing|hidden`,
+  everywhere but in Sill.app itself), `PrivacyCurtain.swift` (Sill.app's seams: `WindowCurtain`, the
+  black windows at level 1501; `CurtainView`, their black and the hint, drawn
+  offscreen for the previews; `PointerHider`, the pointer hidden over the black
+  with CGDisplayHideCursor once Sill's connection may set it from the background,
+  and hidden again (a show and a hide in one turn) when the rule says so: after the
+  displays settle, a device's step to another Desktop stop, Sill's warp home, or a
+  look once a second that reads it as showing (rule 15 renewed, run 7);
+  `PointerCalls`, the two private calls that allow it and CGCursorIsVisible, the
+  look's read of the window server's shared state, each looked up by name;
+  `MonitorInput`, NSEvent's monitors, kind and
+  ownership only; `DisplayChanges`, the display watch while darkening is on:
+  macOS's changes from SillDisplays' one reconfiguration callback, which the
+  coordinator hands to PrivacyScreen first, and AppKit's screen parameters) and
+  `PrivacyWatchdog` (a hung Sill.app
+  ends itself after 10 s without a beat while dark and opens again once in 10
+  minutes; elsewhere a dry run). InputInjector's event source carries
+  `DarkenPolicy.eventTag`.
 - `Sources/SillHostCLI/main.swift` — the CLI: flags, `dispatchMain` vs
   `NSApplication.run`, the Terminal permission hint; `--pairing` (the home
   door's TLS with pairing required, a throwaway identity, the code and link
-  on its own stdout), `--print-cable`, `--no-clipboard` and `--lock-after-session[=away][,nosleep]`
-  (with `--synthetic` only: a dry run).
+  on its own stdout), `--print-cable`, `--no-clipboard`, `--no-headless-display`,
+  `--lock-after-session[=away][,nosleep]` and `--darken=away|any` with `--darken-keys=lock|pass`,
+  `--darken-wait=5|30` and `--darken-pointer=hide|show` (with `--synthetic` only: a dry run).
 - `Sources/SillMenuBar/` — the app: `main.swift` (AppKit lifecycle, accessory
   policy), `AppDelegate` (launch order, Quit, the modal-loop rule), `AppModel`
   (owns the coordinator, presentation, App Nap guard, onboarding), `AppIdentity`
@@ -421,14 +538,21 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `Tests/checks/test-host`),
   `HostSettings` (UserDefaults; the presets are StreamProtocol's
   `QualityPreset`), `StatusItemController` (+ `MenuBuilder`), `StatusText`
-  (all status copy), `StatusCard`, `StatusGlyph`, `SettingsWindow` (its
-  height capped to the screen, issue #59) + `SettingsPanes`,
+  (all status copy; the Virtual Desktop's card row and menu subtitle from VirtualDesktopWords), `StatusCard`,
+  `StatusGlyph`, `SettingsWindow` (its height capped to the screen, issue #59; the fourth tab "Displays", raw
+  value `virtualDisplay`) + `SettingsPanes` (Displays' `VirtualDesktopSection`: the switch, Resolution and
+  Refresh Rate from VirtualDesktopSize's choices, Resolution's Custom… (part B, 2026-11-25: a width and a height in
+  pixels, Retina, a rate of 24 to 120 Hz, refused with VirtualDesktopBudget's sentence over the largest budget among
+  the devices this Mac knows, each known device's line, this Mac's encoder's note), its status, Try Again for the
+  guard; HostSettings keeps the known devices, `knownDevices`, under `virtualDesktopDevices`),
   `SettingsWindowFit` (how tall Settings may be on its screen and where it
   goes; pure, `Tests/checks/settings-window`), `Permissions`, `LoginItem`,
   `LogWindow`, `MainMenu` (key
   equivalents), `DebugHooks`, `AppLog` (its print shadow), `DevicesPane`
   (Settings › Devices: Require pairing, Show the pairing window to screen
-  sharing, Lock this Mac when the last device leaves with its two switches, the
+  sharing, Darken this Mac's screen with its two switches, Accessibility's
+  warning, Hide the pointer too and Stay dark after the last device leaves, Lock
+  this Mac when the last device leaves with its two switches, the
   paired devices, Remove and rename), `RemoteAccessPane`
   (Settings › Remote Access), `PairDeviceWindow` (the QR code and the typed
   code; the window a device's ask opens, and the cable notice),
@@ -584,7 +708,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   the tool and the background. Sourced, it only defines its functions.
   `Scripts/sillclient.py` is the wire-format test client
   (timed `--set=K=V[,K=V]@T` kind 17 changes with tokens 1, 2, 3…,
-  `--raw17=JSON@T`, `--raw9=JSON@T` (a literal viewport, kind 9),
+  `--raw17=JSON@T`, `--raw9=JSON@T` (a literal viewport, kind 9), a viewport's `--panel=WxH`, `--room=WxH`,
+  `--room-after=WxH@T` and `--view-after=PANEL[,ROOM]@T` (Full Screen on or off, a turn),
   `--pick=none|desktop|window:ID@T`, `--stats`,
   `--expect=K=V[,…]` against the last kind 16, which it prints one per line,
   and each second's frames with their kB (the encoder's output);
@@ -631,6 +756,29 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   each click found at its stamp), refusing a binary that links a media
   framework but AudioToolbox; `run.sh [--cases a,b]` runs the gate cases and
   `summarize.py` judges them.
+  `Scripts/display-modes-probe/run.sh` (TEST ONLY; P2 of docs/virtual-desktop-plan.md as revised
+  2026-11-18, phase 2b): `probe.swift` with VirtualDisplay.swift alone; without `--make` the dry run (the
+  private API looked up, the modes, their backing and the steps printed; nothing made), with `--make`
+  Noah's run on a Mac at rest (refused without a terminal and while a Sill runs): a display with the room
+  both ways as its modes, switched in place, given new modes by `applySettings:` again, a window of its
+  own on it, each change's ID, mode, callback flags and the window's place, and one verdict line for each
+  way, saying what the display did (corrected 2026-11-23). The probes that followed it on 2026-11-23 and
+  decided the follow in place, as Noah ran them: `p2b/` (P2b: `probe2.swift`, `run.sh`) and `p2c/` (P2c:
+  `probe3.swift`, `VirtualDisplay-probe.patch`, its two PROBE ONLY changes, `run.sh`), both compiled with
+  `VirtualDisplay-b7339612.swift` (Sources/SillHost/VirtualDisplay.swift as it was then); each run.sh
+  checks the sources' sha256, never builds for `--dry-run` (`--build` builds: an agent's, through the heavy
+  lock), refuses the real run without a terminal or while a Sill runs, links no VideoToolbox or
+  ScreenCaptureKit, stops each case at its limit, and writes to `.build/display-modes-probe/p2b|p2c/`;
+  P2c's refuses `--quarter-turn` (the rotation setting) for good. `p3/` (P3, 2026-11-25, for Noah: `probe-phone.swift`
+  with this tree's VirtualDisplay.swift, `run.sh`): the sizes an iPhone 15 Pro's pixel-for-pixel Virtual Desktop takes,
+  each made for a few seconds as the Virtual Desktop is (a 4096-pixel backing), read back (its mode, its menu bar and
+  the room under it), the first followed in place to the others, removed; one verdict line each; the same refusals, the
+  run itself Noah's, output in `.build/display-modes-probe/p3/`. `p4/` (P4, 2026-11-26, for Noah, after P3's result: `probe-floor.swift`,
+  `run.sh`): one display at 589×1189 followed in place through two ladders of smaller sizes, one for each shape an
+  iPhone's picture has with its controls showing, and a few sizes that tell the shorter side from the height and the
+  pixels, back to 589×1189 after each size macOS does not keep; then four sizes made as they are, two at 60 Hz; one
+  verdict line each and the smallest size kept of each shape; the same refusals, output in
+  `.build/display-modes-probe/p4/`.
   `Scripts/restore-probe/run.sh` (TEST ONLY; issue #57) drives the real
   `WindowSizer.resize` and a fitted window's way back (WindowRestore's `fit`
   and `stop` through `WindowSizer.AXWindows`) against a window of its own
@@ -638,7 +786,24 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   every window), frames before, during and after, fourteen steps (its app
   stopped with SIGSTOP at a fit and at a stop among them); the front app must
   not change. It needs Accessibility, Screen Recording and an unlocked screen,
-  and exits 2 saying which is missing. `Scripts/lock-check/` (TEST ONLY;
+  and exits 2 saying which is missing. `Scripts/privacy-probe/run.sh [REPORT]`
+  (TEST ONLY, G0 of docs/privacy-mode-plan.md; Noah's to run, never an agent's:
+  it darkens the screens in spells of at most 10 s, each under a hard 12 s kill)
+  measures what Sill's black windows would do: covered windows still drawing,
+  what shows in front of them, a killed or stopped process, Sill's own input
+  told apart, black on every screen (Noah ran it on 2026-11-23; its numbers
+  are in docs/privacy-mode-plan.md, G0's results); `--build-only` compiles it
+  and runs nothing; S5 is Sill's own level, for a step re-run with
+  `--candidate S5`. `Scripts/privacy-check/darken.py OUT [case…|all]` (TEST
+  ONLY) runs darkening's dry run on synthetic test hosts on loopback, the
+  watchdog's, the pointer's, Settings' two waits', a key after the last
+  device left and the pointer's hide made again (`renew`: the test host's
+  screens changed and a step between SILL_TEST_DISPLAYS' stops while dark)
+  among its cases, every time counted from the host's first line, and in
+  `switch` Sill.app's own code for the
+  switches and its Quit in the bare SillMenuBar binary as one (`-SillSetAfter`,
+  `-SillQuitAfter`; the five keys it saves in the bare binary's defaults are
+  read and removed). `Scripts/lock-check/` (TEST ONLY;
   docs/locked-mac-plan.md): `live.py OUT [poll|start|notify|paired|all]` runs
   synthetic test hosts on loopback (each under 60 s) through locks, a switch to
   another user, the unlock's settle, the flap and a start while locked, with the
@@ -646,7 +811,24 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   (`sillclient.py --dump`), and prints a verdict per rule; `frames.swift` (`build.sh`: with StreamProtocol, into
   `.build/lock-check/frames`) decodes the saved keyframes on VideoToolbox's
   software decoder and prints each one's size and luma, so the placeholder's
-  black is measured. `Scripts/privacy-check/live.py OUT [case…|all]` (TEST ONLY;
+  black is measured. `Scripts/desktop-check/live.py OUT` (TEST ONLY; docs/virtual-desktop-plan.md): the Desktop's
+  stops on a test host (SILL_TEST_DISPLAYS: steps, taps, rates, the lock, the span), and from phase 2b the Virtual
+  Desktop on five more (SILL_TEST_VIRTUAL_DESKTOP, said and never made: the stop, a step onto it at the device's space, its
+  turn followed in place as the probes measured a display, its grace, locked and off console, the span; a paired
+  device's switch shown at once, an unpaired one's refused, the switch flipped four times a second against the spacing;
+  SILL_TEST_VD_STEPS: a refused switch falling back, another device taken over in place, a space beyond the backing,
+  a way back that never lands removing it; rule A: made with the controls showing, Full Screen on and off at once, a
+  turn with the controls showing, two changes close together, the iPhone upright after the iPad; an iPhone that says
+  its screen, pixel for pixel upright and on its side, and on a host whose said display refuses a short side, the
+  make's and a follow's fall back to the size that works; a size of the person's own, held to an encoder said to take
+  no more than 4096 pixels and to an iPhone SE's budget, and the CLI's refusal over the ceiling), a verdict per rule.
+  `Scripts/desktop-check/apps.py OUT` (TEST ONLY; Open Apps on the Virtual Desktop, 2026-11-29) runs it on three test
+  hosts with SILL_TEST_VD_APPS' said apps (nothing opened, moved, picked or activated; under a minute each): a launch from
+  the Apps list on the Virtual Desktop, opened there or moved over and made to fit, refused or in full screen picked as
+  before, on it already, a window that never comes; nothing picked; another stop picks as before; back where they were
+  as it goes, back on it as it returns; the CLI's `--no-virtual-desktop-apps`; the switch from a paired device and an
+  unpaired one; it imports live.py's host and client.
+  `Scripts/privacy-check/live.py OUT [case…|all]` (TEST ONLY;
   docs/privacy-mode-plan.md, part 1) runs Lock this Mac when the last device leaves on
   synthetic test hosts on loopback (each under 60 s, the lock a dry run): the wait,
   a return, a move, locked already, another user, no display, no lock call, a quit,
@@ -764,7 +946,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   result carried while the same browser lists it, forgotten once it leaves and when a browser is made
   again (`rowRecords`, `RowRecordKey`: the cable pulled, 2026-10-27); pure, checked with swiftc),
   `StreamScreen`
-  (landscape: top bar, thumbnails, drawer, Aa, Keyboard, Desktop; layout
+  (landscape: top bar, thumbnails, drawer, Aa, Keyboard, Desktop; the drawer's Apps list, which on the Mac's Virtual
+  Desktop sends every app as a launch and closes at once, `AppDrawer.opensThere`; layout
   selection by size incl. Duo outer display, and `DuoLayout.phoneArrangement`,
   the idiom: which arrangement `.outerPortrait` draws; `DuoLayout.isPortrait`,
   the laptop layouts, where the trackpad's pointer shows), `PortraitStreamScreen`
@@ -775,8 +958,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   twelve and six), `PhonePortraitLayout` (a phone upright, `.outerPortrait` on
   an iPhone, as rects from the stream screen's size: the picture's fixed 16:10
   pane, row 1's five buttons in their band, the strip, six caps, the trackpad
-  and its vertical span, the Aa ruler, the drawer and the Settings panel across
-  row 1, and the dim, and the Menus button ending the strip's row (`menus`,
+  and its vertical span, the Aa ruler, the drawer across row 1, and the dim,
+  and the Menus button ending the strip's row (`menus`,
   `stripBesideMenus`; no Sound button anywhere since 2026-10-27); with Larger
   Picture's keyboard (`keyboard`, from
   `keyboardHeight(for:)`, only while a window streams: `largerPicture(switchOn:
@@ -784,7 +967,18 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `offersLargerPicture(screen:)`) no strip, the room over the keyboard, Menus in
   row 1 (`buttonsBesideMenus`), the drawer above row 1, the pane at the
   picture's shape (`pane(video:)`) and its span (`trackpadSpan(video:)`); pure,
-  `Tests/checks/phone-portrait`), `DuoPosture`
+  `Tests/checks/phone-portrait`), `PhoneKeyboardLift` (a phone upright's rows
+  over the person's software keyboard, from its real top, whatever its height:
+  row 1, the thumbnails and the key row lifted together while the keyboard
+  would come within 10 pt of the key row (`lift`, whole points, at most the
+  picture's height), the picture's frame at its shape in the room left
+  (`frame(video:)`; the viewport stays the layout's), the trackpad from under
+  the moved key row, the drawer and the dim with row 1; Hide Thumbnails While
+  Typing (`switchKey`, off: the thumbnails' row and its Menus button tucked
+  away while a keyboard is up, the key row in their place, `tucked`), its
+  words and the console's `keys: …` line; pure,
+  `Tests/checks/phone-keyboard-lift`; pbxproj A0B0/F0B0; PortraitStreamScreen
+  places the phone's rows from it), `DuoPosture`
   (the iPhone Duo's posture and the rules that follow from it, docs/iphone-duo-plan.md:
   `FoldInfo`, inferred before iOS 27.1 or the fold's band; the laptop pose's
   split at the real fold and open flat's at the picture's shape, the book
@@ -837,7 +1031,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   use; pure, `Tests/checks/device-idle`; pbxproj AE30/FE30; StreamScreen's
   `DeviceIdleTimer` carries it out, PR #230), `PictureInPicturePolicy` (Picture in Picture,
   #291: when a window's picture is offered and which window, what counts as watched, heard and
-  running while it shows, the pause, what ends it, the Lifecycle; pure,
+  running while it shows, the pause, what ends it, the session's end when it ends with Sill in the
+  background (#379), the Lifecycle; pure,
   `Tests/checks/picture-in-picture`; pbxproj A291/F291) and `PictureInPicture` (AVKit's
   controller on the display layer, its delegates, `PictureInPictureHub`; A29A/F29A),
   `FullScreenPolicy` (full screen, docs/full-screen-plan.md: Sill's controls hidden from Settings › Full
@@ -847,7 +1042,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   after 12, back at 200), the preview's cut, `RevealCut` (each layout's picture's place, from its own
   geometry with DuoPosture's split and PhonePortraitLayout), the pointer's dwell at the edge, when it is
   offered, when the controls come back by themselves, the shake (`Sill.shakeToShowControls`), the Settings
-  rows' place, the hint, the room, the words; pure, `Tests/checks/full-screen`; pbxproj A279/F279),
+  rows' place, the hint, the room (and `hiddenRoom`, the same room measured while the controls show: the
+  viewport's `room`, by which the Mac's Virtual Desktop tells a turn from a tap, phase 2b), the words; pure,
+  `Tests/checks/full-screen`;
+  pbxproj A279/F279),
   `RevealEdgePan` (the swipe in's recognizer, a UIPanGestureRecognizer of Sill's on its window, only while
   hidden, which other recognizers wait for it, `EdgeRecognizers.waits` (never one that only watches,
   `WatchesTouchesOnly`), where a held stroke landed, `heldLanding`, for the picture's scroll, and a stroke
@@ -875,10 +1073,21 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   touch and scroll lands through it: PR #196, issue #65), `ThumbnailHold` (how long a window's thumbnail is
   held before its lights show and its drag can start: 0.2 to 2 s in tenths, 0.5 s unless changed, the words
   of the Settings panel's stepper; pure, `Tests/checks/thumbnail-hold`; WindowStrip and HoldDragOverlay
-  in StreamScreen.swift take it, issue #113), `VersionLabel` (this app's version and build as its bundle says
+  in StreamScreen.swift take it, issue #113), `PhoneKeyRow` (a phone's key row upright and its switch, Arrow
+  Keys, `Sill.arrowKeys`, off unless turned on, offered on an iPhone alone: Settings › This iPhone › Keys,
+  issue #287, PR #315; off the six caps that name a key, as before; on the four arrows after shift in a row
+  that scrolls, `Strip`: every cap 44 pt or wider, as many whole as fit so, six at most (five at 320 pt), 0.6
+  of the next showing, the fades at an edge with caps past it, the end; VoiceOver's action on every cap and
+  the cap it moves to, `voiceOverFocus`; the words, `Copy`; pure, `Tests/checks/phone-key-row` with
+  PhonePortraitLayout's row; pbxproj A315/F315; KeyRow and `PhoneKeyStrip` in PortraitStreamScreen.swift
+  draw it, the Settings panel's `keys` group has the switch), `VersionLabel` (this app's version and build as its bundle says
   them, CFBundleShortVersionString and CFBundleVersion cleaned: "Sill 0.6.2 (1400)", spoken "Sill version 0.6.2,
   build 1400"; pure, `Tests/checks/version-label`; pbxproj AE01/FE01; `VersionLine` in ContentView.swift shows it,
   with Copy on a long press, at the bottom of the connect screen's footer and as the Settings panel's last line),
+  `PictureFit` (where the picture is drawn in its pane: aspect-fit in its middle, but one for one from its top-left
+  pixel where the picture is the pane's own pixels less at most two a side, so an iPhone's pixel-for-pixel Virtual
+  Desktop is never scaled by a hair; the stream view's frame, the pointer sprite and every touch ask it; pure,
+  `Tests/checks/picture-fit`; pbxproj A7F1/F7F1),
   `HEVCDisplayView` (shared display view, the one pointer sprite + DEBUG HUD;
   the picture's interruptions on the network queue: `checkLayer` flushes a layer
   that failed, could not decode a frame or needs a flush to decode again, at each
@@ -913,12 +1122,38 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   (the site's addresses, written once; getsill.app is live since 2026-09-25;
   and the App Store address for a Mac's update notice, the App Store Connect
   record's since PR #27),
-  `MockCatalog` (harness data and the settings cases), `HostSettingsLedger`
-  (the Mac's settings with this device's unanswered picks; pure logic, checked
-  with swiftc), `HostSettingsPanel` (the Settings panel; the route line, Away
-  from home, the away line in the header, the link's callout and its button,
-  the footnote, the slow-link callout for older Macs; its last line this app's
-  version, `VersionLine`), `AwayCopy` (every
+  `MockCatalog` (harness data and the settings cases; the Virtual Desktop's `vdesk…`, `vdeskappsoff`), `HostSettingsLedger`
+  (the Mac's settings with this device's unanswered picks, nine fields, the Virtual Desktop's and Open Apps on the Virtual
+  Desktop's only on a session the Mac says is paired, rule 11; `opensAppsOnVirtualDesktop`, whether the Apps list opens an app
+  on the Mac's Virtual Desktop now; pure logic, checked with swiftc), `HostSettingsPanel` (Settings, a whole-screen pane over the
+  stream screen on every device (2026-11-18, docs/settings-pane-plan.md):
+  the pinned header with the Mac's name, the readout and route line, the away
+  line and Done, then the Mac's part (`macPart`: the callouts, the link's callout
+  and its button, the slow-link callout for older Macs, its groups (the Virtual
+  Desktop's switch after Virtual Display's, Open Apps on the Virtual Desktop under it, from VirtualDesktopWords), Away from
+  home, the footnote) and this device's part (`devicePart`: This iPad's group,
+  Take the Tour with What's New under it, its last line this app's version, `VersionLine`), placed by
+  `SettingsPane.Layout`: in one column both in one scroll view with Disconnect
+  under them (right under the rows where they all fit, else pinned at the
+  foot), and around the iPhone Duo's fold each in a scroll view of its own
+  with Disconnect under the Mac's; each scroll view across its page, the
+  whole screen in one column, out to the screen's edges through the safe area
+  beside it (`ignoresSafeArea`), the header, the rows and Disconnect in their
+  column inside it (`inColumn`; the rows that scroll by their scroll view's
+  content margins), so a drag anywhere scrolls; DEBUG
+  `-SillSettingsScrollArea 1` outlines them; their edges the pane's own
+  12 pt fade (`ScrollEdgeFade`), iOS 26's scroll edge effect kept off them
+  (`SystemEdgeEffect`; DEBUG `-SillSettingsSystemEdge 1` leaves it on); a feature's group
+  goes into the part whose it is), `SettingsPane` (where the pane's two parts
+  go: one column on every screen without a fold to keep to, an iPad's and an
+  iPhone's either way round (Noah, 2026-11-23), a column on each page of the
+  book pose, the laptop pose's two pages, each part's scroll view across its
+  page out to the screen's edges (`macScroll`, `deviceScroll`, `page(_:)`: the
+  whole screen in one column, the side strips of the safe area included), nothing
+  on the fold, right to left mirrored, the room under Disconnect, the home
+  indicator's (`footBottom`), iOS's own scroll edge effect off every edge of
+  each scroll view (`systemEdgeEffectHidden`, `Edges`); and `Close`, what each way of closing it
+  brings; pure, `Tests/checks/settings-pane`; pbxproj A5E1/F5E1), `AwayCopy` (every
   string of away from home and the link on the device, which callout shows,
   and `LinkLine`, the stream screen's line over time; pure,
   `Tests/checks/away-copy`; pbxproj A801/F801). Remote access: `DeviceIdentity`
@@ -960,7 +1195,15 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   pad's cursor; pure, `Tests/checks/pointer-presence`; pbxproj A301/F301),
   `TrackpadGestures` (which stroke on the glass goes silent and which arms,
   the gesture decided as one of its three fingers lifts, and whether it goes
-  to the Mac; pure, `Tests/checks/gestures`; pbxproj A701/F701) and, in
+  to the Mac; pure, `Tests/checks/gestures`; pbxproj A701/F701), `TouchHold` (the
+  picture's touch and hold in Direct Touch, issue #178, PR #292: with this
+  device's Hold, Then Drag on, `Sill.holdThenDrag`, on unless turned off (Noah,
+  2026-11-20), never sent, a right click at the lift, or a drag with the left
+  button from where it was pressed once it moves past 8 pt, a cancel letting the
+  button up; off, a right click at once, as before; the switch's words; pure,
+  `Tests/checks/touch-hold`;
+  InputOverlay's long press feeds it, `StreamClient.holdThenDragOn` as each hold
+  begins; the Settings panel's row before Reverse Scrolling; pbxproj A178/F178) and, in
   InputOverlay.swift, `StrokeObserver` (the recognizer on both surfaces that
   feeds it every direct touch and takes none). The clipboard:
   `StreamClient+Clipboard` (the subscription at the first window list that
@@ -971,22 +1214,26 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   (the chip and `ClipboardPasteButton`, the system's Paste control;
   AD64/FD64); StreamScreen places the chip, the Settings panel's This iPad
   group has Share Clipboard and Paste on ‹Mac›. The
-  first-run tour: `TourPolicy` (its steps and targets per layout, the halves,
-  a phone's rows and sideways; when it shows by itself, what it remembers and
-  the tour's version (`version`, 2 since 0.6; `upgraded`, an older memory
-  cleared once), what a session decided and the reconnect's, a rotation
-  mid-run, the crease, where the card goes, every word, with `TourFeatures`,
-  what this Mac and this device have, and "New:" (`newPrefix`, `TourSpan.isNew`);
-  pure, Foundation and CoreGraphics, `Tests/checks/tour`) and `TourOverlay`
-  (the dim with the lit cutout and its ring, the card placed by a Layout, the
-  "New:" drawn in the accent, the targets' preference in the stream screen's
-  named space `sill.screen`, `TourStore` for `Sill.tourSeen`,
-  `Sill.tourSkipped` and `Sill.tourVersion` (the upgrade, in Release and under
-  `-SillTourState saved` only), `TouchWatcher`, a recognizer on the window that counts
-  every touch and takes none, and DEBUG `TourDebug`); StreamScreen runs it
-  (targets, the rule's inputs, `tourFeatures`, the layer above the layouts and
-  under the pairing overlay, Take the Tour from the Settings panel's last row),
-  and MacMenuButton reports the Menus button as the target `menus`. The
+  first-run tour: `TourPolicy` (the basics' steps and targets per layout, the
+  halves, a phone's rows and sideways, and What's New, one card owed apart from
+  them, `whatsNewRun`, `whatsNewRows`, `whatsNewRelease`; when it shows by
+  itself, what it remembers and the tour's version (`version`, 3 since 0.7;
+  `basicsSince`, 2; `upgraded`: 0.6's memory keeps its basics and owes What's
+  New, an older one or none shows the basics once more), what a session decided
+  and the reconnect's, a rotation mid-run, the crease, where the card goes,
+  every word, with `TourFeatures`, what this Mac and this device have, the
+  switches' names taken from TouchHold, PhoneKeyRow, PhoneKeyboardLift and
+  FullScreenPolicy; pure, Foundation and CoreGraphics, `Tests/checks/tour`) and
+  `TourOverlay` (the dim with the lit cutout and its ring, the card placed by a
+  Layout, What's New's Open Settings where Skip would be, the targets'
+  preference in the stream screen's named space `sill.screen`, `TourStore` for
+  `Sill.tourSeen`, `Sill.tourSkipped` and `Sill.tourVersion` (the upgrade, in
+  Release and under `-SillTourState saved` only), `TouchWatcher`, a recognizer
+  on the window that counts every touch and takes none, and DEBUG `TourDebug`);
+  StreamScreen runs it (targets, the rule's inputs, `tourFeatures`, the layer
+  above the layouts and under the pairing overlay, Take the Tour and What's New
+  from Settings' tour group), the bars report the Desktop button as the target
+  `desktop`, and MacMenuButton reports the Menus button as the target `menus`. The
   connect screen's tiles and groups (issue #116, PR #117): `ConnectionList`
   (rows or tiles, `Sill.connectionStyle`, tiles by default since 2026-10-27
   (`defaultStyle`; a stored choice always wins); when a session's
@@ -1151,7 +1398,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   app, driven with synthesized touches (`TouchSynth`, private UIKit calls, test
   only, never in the app), every event logged; `run.sh [--rev REV] [--switch
   off] NAME` builds and runs it on a simulator of its own
-  (`SILL_TOUCHRIG_SIM`), `compare.py` judges a run against the surfaces
+  (`SILL_TOUCHRIG_SIM`; `RIG_ONLY=hold` the picture's touch and hold alone, #178,
+  with Hold, Then Drag on as on a fresh install, #292, and `RIG_HOLD=off` off in
+  any run; the log's `RIG hold:` line says which, and compare.py judges the
+  picture's holds that move only between logs that agree on it), `compare.py` judges a run against the surfaces
   before, and a stroke made right after a gesture against the same stroke
   made fresh; `compare.py --all` every stroke against main's, and, where the
   sources have full screen's RevealEdgePan (on the rig's window),

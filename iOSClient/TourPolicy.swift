@@ -4,18 +4,27 @@ import CoreGraphics
 // The first-run tour of the stream screen (docs/first-run-walkthrough-plan.md): the rules, pure.
 // What each layout's tour teaches and where it points, when it shows by itself, what it remembers,
 // where it goes after a rotation, where its card sits, and every word it says. Foundation and
-// CoreGraphics only, so it compiles on its own with swiftc (Tests/checks/tour). TourOverlay.swift
+// CoreGraphics only, so it compiles with swiftc beside the pure files whose words it borrows (the switches'
+// titles: TouchHold, PhoneKeyRow, PhoneKeyboardLift, FullScreenPolicy; Tests/checks/tour). TourOverlay.swift
 // draws it, StreamScreen feeds it.
+//
+// Two parts since tour version 3 (0.7; Noah, 2026-11-29: "please update the tutorial to account for the
+// new features. Since it seems sort of bloated, maybe you can freshen it up? Want it to be sleeker."):
+// the basics, a card for each part of the screen, for a device's first picture; and What's New, one card
+// of what this release adds, once on a device that used an earlier Sill. A release replaces What's New
+// (`whatsNewRelease`, `whatsNewRows`, a higher `version`); the basics change only with the controls.
 
 // MARK: - Steps, layouts and targets
 
 /// One card of the tour: what it teaches. `allCases` is the tour's order, where things are: the
-/// picture first, then the bar from left to right, then what is behind its last button (the
-/// clipboard and the Mac's sound, `sharing`, then Settings itself), then down the laptop half.
-/// `sharing` came with tour version 2 (0.6: `TourPolicy.version`), saved as "sharing" in
-/// `Sill.tourSeen`; a build from before it ignores the name.
+/// picture first, then the bar from left to right, then Settings at its end, then down the laptop
+/// half; What's New, which is no part of the screen, last. The basics are `TourPolicy.steps`; What's
+/// New is owed apart from them (`TourPolicy.owed`), saved as "whatsNew" in `Sill.tourSeen` once
+/// passed, and cleared from it when a release brings a new one (`TourPolicy.upgraded`). Tour version
+/// 2's "sharing" (the clipboard's and the sound's card, 0.6) is gone: a saved name this build does not
+/// know is ignored.
 enum TourTopic: String, CaseIterable, Comparable {
-    case touch, bar, sharing, settings, laptop
+    case touch, bar, settings, laptop, whatsNew
 
     static func < (a: TourTopic, b: TourTopic) -> Bool { a.rank < b.rank }
     private var rank: Int { TourTopic.allCases.firstIndex(of: self) ?? 0 }
@@ -40,9 +49,11 @@ enum TourLayout: String, Hashable {
 /// What a step lights: each reported by its view as a frame in the stream screen's space. `apps` is
 /// a phone's row 1 Apps button, lit only where the thumbnails are hidden (Larger Picture); `menus`
 /// the Menus button, which reports itself wherever it is drawn (MacMenuButton), so only while the
-/// Mac sent menus and the bar has room for it.
+/// Mac sent menus and the bar has room for it; `desktop` the Desktop button, in every bar (tour
+/// version 3, which names Aa and the Keyboard button no more: they sit inside the bar card's one lit
+/// span, between the windows and Desktop, with no target of their own).
 enum TourTarget: String, CaseIterable, Hashable {
-    case stream, apps, strip, menus, textSize, keyboard, settings, keys, trackpad
+    case stream, apps, strip, menus, desktop, settings, keys, trackpad
 }
 
 /// What this device remembers (UserDefaults `Sill.tourSeen`, `Sill.tourSkipped`): the steps passed
@@ -158,44 +169,48 @@ struct TourPlacement: Equatable {
 
 // MARK: - The words
 
-/// A stretch of a row's words; `strong` is a control's name, set semibold; `isNew` the "New:" that
-/// starts a row about what this version adds (`TourPolicy.newPrefix`), set semibold in the accent.
+/// A stretch of a row's words; `strong` is a control's name (as its screen writes it), set semibold.
 struct TourSpan: Equatable {
     var text: String
     var strong = false
-    var isNew = false
 }
 
 struct TourRow: Equatable {
     /// An SF Symbol (iOS 17.0 or older), decorative: VoiceOver never reads it.
     var symbol: String
     var spans: [TourSpan]
-    /// What VoiceOver reads for the row (the key row's caps by their full names; "New:" with it).
+    /// What VoiceOver reads for the row: its words, but the key row's caps by their full names and the
+    /// arrow keys as words.
     var spoken: String
     var text: String { spans.map(\.text).joined() }
-    /// The row starts with "New:": it is about what this version adds.
-    var isNew: Bool { spans.first?.isNew == true }
 }
 
 /// What some of the words depend on, on this Mac and this device as they are now (StreamScreen
 /// builds it at each render): a row about something this Mac or this device lacks is left out or
-/// worded for that, never said wrong. An older Mac (Sill for Mac 0.5.1) has no clipboard and no
-/// sound, and its Virtual Display is off unless turned on there.
+/// worded for that, never said wrong.
 struct TourFeatures: Equatable {
     /// The Menus button is on screen (its target reported: the Mac sent menus, and the bar holds it).
     var menus: Bool
-    /// This device's Three-Finger Gestures are on, and the Mac takes them (its window list says so).
-    var gestures: Bool
-    /// The Mac's Virtual Display setting is on.
-    var virtualDisplay: Bool
-    /// The Mac shares its clipboard (its window list says so).
-    var clipboard: Bool
-    /// Paste on ‹Mac› Right Away, this device's own (on unless turned off).
-    var pasteRightAway: Bool
-    /// The Mac has sound: its settings carry Send Audio, on or off.
-    var sound: Bool
-    /// The Settings panel offers Larger Picture here: an iPhone without a hinge, where it is larger.
-    var largerPicture: Bool
+    /// This device's Hold, Then Drag is on (TouchHold, PR #292): a hold on the picture right-clicks at its
+    /// lift, or drags once it moves; off, a hold right-clicks at once. On unless set, as the switch itself
+    /// (`TouchHold.defaultOn`; Noah, 2026-11-20); StreamScreen always passes the switch.
+    var holdThenDrag = true
+    /// The Desktop button's stops, the Mac's screens and the Virtual Desktop (`WindowList.desktopDisplays`,
+    /// DesktopDisplays): 1 for one screen, or a Mac that says nothing of them; from 2 a tap on Desktop
+    /// while it streams steps to the next.
+    var desktopStops = 1
+    /// The last stop is the Virtual Desktop (`WindowList.desktopVirtual`); only with two stops or more.
+    var virtualDesktopStop = false
+    /// The Mac's Virtual Desktop setting (Settings, the Mac's part; `StreamSettings.virtualDesktop`): nil
+    /// for a Mac without it (a Sill for Mac before 0.7, or settings not here yet), else the switch.
+    var virtualDesktop: Bool? = nil
+    /// Full Screen can hide the controls here: Sill's window covers the screen (FullScreenPolicy.offered).
+    var fullScreen = true
+    /// This iPhone's Arrow Keys (PhoneKeyRow, off unless turned on): nil where it is not offered (an iPad).
+    var arrowKeys: Bool? = nil
+    /// This iPhone's Hide Thumbnails While Typing (PhoneKeyboardLift, off unless turned on): nil where it is
+    /// not offered (an iPad).
+    var hideThumbnails: Bool? = nil
 }
 
 struct TourCopy: Equatable {
@@ -212,10 +227,11 @@ enum TourPolicy {
     /// A second after the picture, or after a turn, with nothing happening in it.
     static let beat = 1.0
 
-    /// Every step of a layout, in order: four sideways, five upright. Under VoiceOver the picture's
-    /// step goes: VoiceOver takes its gestures for itself, and the picture is no accessibility element.
+    /// The basics of a layout, in order: three sideways (the picture, the bar, Settings), four upright
+    /// (and the keys with the trackpad). Under VoiceOver the picture's step goes: VoiceOver takes its
+    /// gestures for itself, and the picture is no accessibility element. What's New is no basic.
     static func steps(_ layout: TourLayout, voiceOver: Bool) -> [TourTopic] {
-        let all: [TourTopic] = layout == .landscape ? [.touch, .bar, .sharing, .settings] : [.touch, .bar, .sharing, .settings, .laptop]
+        let all: [TourTopic] = layout == .landscape ? [.touch, .bar, .settings] : [.touch, .bar, .settings, .laptop]
         return voiceOver ? all.filter { $0 != .touch } : all
     }
 
@@ -225,30 +241,30 @@ enum TourPolicy {
         layout.upright ? [.laptop] : []
     }
 
-    /// What each step lights. Sideways and on a phone upright the Keyboard button is in the bar (a
-    /// phone's row 1, over the thumbnails); in the halves the keyboard is a cap in the key row, part
-    /// of `keys`. The Menus button is lit where it is drawn (after the strip; a phone's at the end of
-    /// row 2, under Settings); while it is not (no menus from the Mac, or no room), the rest are.
-    /// `thumbnails`: false for a phone with Larger Picture in effect (a window streaming with the
-    /// switch on: PhonePortraitLayout.largerPicture(switchOn:streaming:)), whose thumbnails are
-    /// hidden: its bar card lights Apps, Menus, Aa and Keyboard in row 1. With the Desktop streaming
-    /// the switch changes nothing, and the thumbnails show. The clipboard's and the sound's card
-    /// lights the Settings button, where their switches are.
+    /// What each step lights. The bar card: the windows (the strip; a phone with Larger Picture in effect,
+    /// whose thumbnails are hidden, its row 1 Apps button instead), the Menus button where it is drawn (after
+    /// the strip; a phone's at the end of row 2, under Settings, or with Larger Picture in row 1 after Apps;
+    /// while it is not, the rest), and Desktop, as one span that takes in Aa and Keyboard between them.
+    /// `thumbnails`: false for a phone with Larger Picture in effect (a window streaming with the switch on:
+    /// PhonePortraitLayout.largerPicture(switchOn:streaming:)); with the Desktop streaming the switch changes
+    /// nothing, and the thumbnails show. Settings and What's New light the Settings button: What's New is
+    /// mostly its switches.
     static func targets(_ topic: TourTopic, _ layout: TourLayout, thumbnails: Bool = true) -> [TourTarget] {
         switch topic {
         case .touch: return [.stream]
-        case .bar where layout == .phone && !thumbnails: return [.apps, .menus, .textSize, .keyboard]
-        case .bar: return layout == .portrait ? [.strip, .menus, .textSize] : [.strip, .menus, .textSize, .keyboard]
-        case .sharing: return [.settings]
-        case .settings: return [.settings]
+        case .bar where layout == .phone && !thumbnails: return [.apps, .menus, .desktop]
+        case .bar: return [.strip, .menus, .desktop]
+        case .settings, .whatsNew: return [.settings]
         case .laptop: return [.keys, .trackpad]
         }
     }
 
-    /// The steps this device is owed in a layout: none once skipped, else those not yet seen.
+    /// The steps this device is owed in a layout: the basics not yet seen (none once skipped), then What's
+    /// New until it has been passed, even after a Skip of the basics: it is how a device learns of a switch
+    /// that came off (Noah's reason for the tour), and it shows once.
     static func owed(_ layout: TourLayout, voiceOver: Bool, _ m: TourMemory) -> [TourTopic] {
-        if m.skipped { return [] }
-        return steps(layout, voiceOver: voiceOver).filter { !m.seen.contains($0) }
+        let basics = m.skipped ? [] : steps(layout, voiceOver: voiceOver).filter { !m.seen.contains($0) }
+        return basics + (m.seen.contains(.whatsNew) ? [] : [.whatsNew])
     }
 
     /// The automatic tour's one decision per session and layout (§4): at the picture, or at the
@@ -275,19 +291,32 @@ enum TourPolicy {
 
     // MARK: Memory
 
-    /// The tour's version: 2 since 0.6, whose cards mark what's new and show once more to every device
-    /// that saw or skipped version 1's (0.5 and 0.5.1 stored none). Raise it, and mark the new rows,
-    /// when a release's tour should show once more.
-    static let version = 2
+    /// The tour's version: 3 since 0.7, the basics and What's New (version 2, 0.6, marked its new rows
+    /// "New:" and showed the whole tour once more). Raise it when a release brings a new What's New: a
+    /// device that used an earlier Sill sees that card once, and its basics stay as they were.
+    static let version = 3
+    /// The oldest version whose memory of the basics still holds: an older one (0.5 and 0.5.1 stored
+    /// none) shows the basics once more. Raise it only when the basics change enough to show again.
+    static let basicsSince = 2
 
-    /// What is saved, as this version reads it (TourStore, at the stream screen): a memory of an older
-    /// version's tour, or with no version at all (a fresh install, and 0.5 and 0.5.1, which stored
-    /// none), is cleared, nothing seen and not skipped, and `write` says to store that with this
-    /// version, so the tour shows once more and once only; this version's memory, or a later build's
-    /// (back on this one after a downgrade), is kept as it is, and its version never lowered.
+    /// What is saved, as this version reads it (TourStore, at the stream screen), and whether to write
+    /// it back with this version:
+    /// - this version's memory, or a later build's (back on this one after a downgrade): kept as it is,
+    ///   nothing written, its version never lowered;
+    /// - from `basicsSince` on (0.6's): the basics as they were (seen, skipped), What's New owed;
+    /// - older, or with no version at all: the basics once more (nothing seen, not skipped); What's New
+    ///   owed too on a device that had used Sill (something seen or skipped), and passed on a fresh
+    ///   install, whose basics name what it needs.
+    /// Idempotent: SwiftUI makes a TourStore at every StreamScreen init, and each reads what the first wrote.
     static func upgraded(_ saved: TourMemory, savedVersion: Int?) -> (memory: TourMemory, write: Bool) {
-        guard let v = savedVersion, v >= version else { return (TourMemory(), true) }
-        return (saved, false)   // this version's, or a later build's: kept, never lowered
+        if let v = savedVersion, v >= version { return (saved, false) }   // this version's, or a later build's
+        if let v = savedVersion, v >= basicsSince {
+            var kept = saved
+            kept.seen.remove(.whatsNew)
+            return (kept, true)
+        }
+        let used = !saved.seen.isEmpty || saved.skipped
+        return (TourMemory(seen: used ? [] : [.whatsNew]), true)
     }
 
     /// Next or Done passed a step.
@@ -297,7 +326,7 @@ enum TourPolicy {
         return memory
     }
 
-    /// Skip: no automatic tour again on this device. Take the Tour still shows it.
+    /// Skip: no automatic tour of the basics again on this device. Take the Tour still shows it.
     static func skipped(_ m: TourMemory) -> TourMemory {
         var memory = m
         memory.skipped = true
@@ -305,11 +334,14 @@ enum TourPolicy {
     }
 
     /// Skip on a card (Esc and VoiceOver's escape gesture are Skip too): in the automatic tour it
-    /// turns the tour off for good on this device (`skipped`); in Take the Tour it only closes the
-    /// run, since the person asked for that one, and what the automatic tour still owes (the
-    /// upright card, a topic a later build adds) stays owed.
+    /// turns the basics off for good on this device (`skipped`), and passes What's New when this run
+    /// held it (it would come back alone next time); in Take the Tour it only closes the run, since the
+    /// person asked for that one, and what the automatic tour still owes (the upright card, What's
+    /// New) stays owed.
     static func skip(_ run: TourRun, _ m: TourMemory) -> TourMemory {
-        run.replay ? m : skipped(m)
+        if run.replay { return m }
+        let off = skipped(m)
+        return run.steps.contains(.whatsNew) ? passed(.whatsNew, off) : off
     }
 
     // MARK: Sessions
@@ -333,14 +365,18 @@ enum TourPolicy {
         return TourRun(steps: list, at: first, replay: false)
     }
 
-    /// Take the Tour: every step of the layout on screen (under VoiceOver, less what it leaves out),
-    /// from `start` when the layout has it, else from the first.
+    /// Take the Tour: the basics of the layout on screen (under VoiceOver, less what it leaves out),
+    /// from `start` when the layout has it, else from the first. `start` What's New: its own run.
     static func replay(_ layout: TourLayout, voiceOver: Bool, from start: TourTopic? = nil) -> TourRun? {
+        if start == .whatsNew { return whatsNewRun }
         let list = steps(layout, voiceOver: voiceOver)
         guard let first = list.first else { return nil }
         let at = start.flatMap { list.contains($0) ? $0 : nil } ?? first
         return TourRun(steps: list, at: at, replay: true)
     }
+
+    /// Settings › What's New: that card alone, in every layout.
+    static let whatsNewRun = TourRun(steps: [.whatsNew], at: .whatsNew, replay: true)
 
     /// Next or Done: the step showing is passed; the next step, or nil when that was the last.
     static func next(_ run: TourRun) -> TourRun? {
@@ -353,11 +389,13 @@ enum TourPolicy {
 
     /// A layout change mid-run (a rotation, a resize, the Duo folded): the run as the new layout
     /// has it, or nil when that layout has nothing left of it (the tour ends, nothing more saved).
-    /// Its steps are the new layout's (Take the Tour: all of them; the automatic tour: those owed,
-    /// and those this run passed, so the count goes on where it was). The step on screen stays
-    /// when the new layout has it; otherwise the next step after it that this run has not passed.
+    /// Its steps are the new layout's basics (Take the Tour: all of them; the automatic tour: those
+    /// owed, and those this run passed, so the count goes on where it was), then What's New when the
+    /// run holds it; Settings › What's New stays that card alone. The step on screen stays when the new
+    /// layout has it; otherwise the next step after it that this run has not passed.
     static func carry(_ run: TourRun, to layout: TourLayout, voiceOver: Bool, memory: TourMemory) -> TourRun? {
-        let all = steps(layout, voiceOver: voiceOver)
+        let basics = run.steps == [.whatsNew] ? [] : steps(layout, voiceOver: voiceOver)
+        let all = basics + (run.steps.contains(.whatsNew) ? [.whatsNew] : [])
         let list = run.replay ? all : all.filter { !memory.seen.contains($0) || run.passed.contains($0) }
         var carried = run
         carried.steps = list
@@ -417,7 +455,7 @@ enum TourPolicy {
     }
 
     /// The cutout's corner radius: the picture's 12 plus the outset; the bar's buttons (Settings for
-    /// the clipboard's and the sound's card too) and the laptop half's caps and pad, 20.
+    /// What's New too) and the laptop half's caps and pad, 20.
     static func radius(_ topic: TourTopic) -> CGFloat {
         topic == .touch ? 16 : 20
     }
@@ -543,58 +581,61 @@ enum TourPolicy {
     static let nextTitle = "Next"
     static let doneTitle = "Done"
     static let skipHint = "Ends the tour. Take the Tour in Settings shows it again."
-    /// The Settings panel's last row.
+    /// What's New's own button where Skip would be (its card is always a run's last): Done, then Settings.
+    static let openSettingsTitle = "Open Settings"
+    static let openSettingsHint = "Closes this and opens Settings."
+    /// Settings' tour group, this device's part, before the version: Take the Tour, then What's New.
     static let takeTourTitle = "Take the Tour"
-    static func takeTourFootnote(device: String) -> String { "A short tour of Sill’s controls on this \(device)." }
     static func takeTourHint(device: String) -> String { "Shows how to use Sill on this \(device)." }
+    static let whatsNewTitle = "What’s New"
+    static let whatsNewHint = "Shows what Sill \(whatsNewRelease) adds."
+    /// Under the group, for both rows.
+    static func takeTourFootnote(device: String) -> String {
+        "A short tour of Sill’s controls on this \(device), and what’s new in Sill \(whatsNewRelease)."
+    }
+
+    /// The release What's New is about: its card's title and the Settings row's words. A release that
+    /// brings a new What's New changes it, `whatsNewRows` and `version` together.
+    static let whatsNewRelease = "0.7"
 
     /// The title as VoiceOver reads it: its place in the run, when the run has more than one card.
     static func spokenTitle(_ copy: TourCopy, index: Int, count: Int) -> String {
         count > 1 ? "\(copy.title), step \(index + 1) of \(count)" : copy.title
     }
 
-    /// What starts a row about what this version's tour adds (a row built with `new: true`): drawn
-    /// semibold in the accent (TourCard.attributed), and read by VoiceOver with the row ("New: Pinch
-    /// to zoom…"). Which rows carry it is this version's: the next tour version clears its marks.
-    static let newPrefix = "New:"
-
     /// A step's card. ‹Mac› is the Mac's name ("your Mac" when there is none yet); ‹device› is
     /// "iPad" or "iPhone". Under VoiceOver the rows that name a gesture say VoiceOver's way instead,
-    /// or go (the trackpad's, Reverse Scrolling's and the thumbnail hold's: the trackpad is no
-    /// accessibility element, and VoiceOver has no drag or hold of its own). `keysOnItsSide`: the
+    /// or go (the trackpad's, and the picture's hold, then drag: the trackpad and the picture are no
+    /// accessibility elements, and VoiceOver has no drag or hold of its own). `keysOnItsSide`: the
     /// iPhone Duo open (its inner display), which shows the keys and the trackpad with the device
     /// turned on its side, so its words say so where an iPhone's say upright. `thumbnails`: false for
     /// a phone with Larger Picture in effect (a window streaming with the switch on), whose bar card
     /// is about Apps where the thumbnails were. `features`: what this Mac and this device have now;
     /// a row about what they lack is left out or worded for that.
     ///
-    /// Tour version 2 (0.6; Noah, 2026-10-31: "Mark the new features with 'New:' and make the tutorial
-    /// run for anyone who launches this version for the first time. You don't need to explain the Aa
-    /// stuff, maybe add an explanation with Virtual Desktop's explanation"): the rows about what is new
-    /// since the tour was written start with "New:" (`newPrefix`): what 0.6 adds, and what came after the
-    /// tour of 0.5 without a card of its own (the Menus button, the three-finger gestures, Virtual
-    /// Display in either form), which that tour never explained. Aa is named only in the Virtual
-    /// Display row.
+    /// Tour version 3 (0.7; Noah, 2026-11-29: "Want it to be sleeker"): one idea a card, at most four rows
+    /// on a basic and six on What's New, each in the words of the screen it is about (a control's name as
+    /// its button or row writes it). Gone from the basics, to their own rows' footnotes in Settings and the
+    /// support page: the three-finger swipes, Virtual Display and Aa, Keyboard and a hardware keyboard, the
+    /// clipboard, Send Audio and Mute, Reverse Scrolling, Hold to Show Window Controls, Larger Picture.
     static func copy(_ t: TourTopic, _ layout: TourLayout, mac: String, device: String,
                      voiceOver: Bool, firstOfRun: Bool, keysOnItsSide: Bool = false, thumbnails: Bool = true,
                      features: TourFeatures) -> TourCopy {
         let mac = mac.isEmpty ? "your Mac" : mac
         let iPad = device == "iPad"
+        // The Settings button's place, which Settings and What's New light.
+        let settingsHint = layout == .phone ? "The last button in the row under the picture." : "The last button in the bar."
         switch t {
         case .touch:
-            var rows = [row("hand.tap", [strong("Tap"), plain(" to click.")]),
-                        row("contextualmenu.and.cursorarrow", [strong("Touch and hold"), plain(" to right-click.")]),
-                        row("hand.draw", [strong("Drag"), plain(" to scroll.")])]
+            // The hold's row follows this device's Hold, Then Drag (TouchHold, PR #292): on, the default since
+            // Noah's 2026-11-20, the drag after the scroll; off, the drag's row is the scroll's alone.
+            var rows = [row("hand.tap", [strong("Tap"), plain(" to click, "), strong("touch and hold"), plain(" to right-click.")]),
+                        features.holdThenDrag
+                            ? row("hand.draw", [strong("Drag"), plain(" to scroll, or "), strong("hold, then drag"), plain(" to move a window or select text.")])
+                            : row("hand.draw", [strong("Drag"), plain(" to scroll.")]),
+                        // Pinch to zoom (StreamZoom, PR #196): this device's alone, 1× to 5× about the pinch.
+                        row("plus.magnifyingglass", [strong("Pinch"), plain(" to zoom in, up to 5×.")])]
             if iPad { rows.append(row("applepencil", [strong("Apple Pencil"), plain(" works as a mouse.")])) }
-            // Pinch to zoom (StreamZoom, PR #196): this device's alone, 1× to 5× about the pinch;
-            // zoomed in, two fingers are the picture's and one finger still the Mac's.
-            rows.append(row("plus.magnifyingglass", [strong("Pinch"), plain(" to zoom the picture here, up to 5×. Zoomed in, two fingers move it, and one finger still taps, holds and drags on \(mac).")], new: true))
-            // The three-finger gestures (TrackpadGestures, the Mac's GestureChords): only while this
-            // device's switch is on and the Mac takes them. The pinch and the spread are the Settings
-            // panel's rows.
-            if features.gestures {
-                rows.append(row("hand.raised.fingers.spread", [strong("Swipe with three fingers"), plain(": up for Mission Control, down for App Exposé, and sideways between Spaces.")], new: true))
-            }
             let hint: String
             switch layout {
             case .landscape: hint = "The picture of \(mac) fills the screen below the bar."
@@ -604,110 +645,71 @@ enum TourPolicy {
             return TourCopy(title: "Tap, Hold, Drag and Pinch", subtitle: "What you do here happens on \(mac).", rows: rows, hint: hint)
         case .bar:
             var rows: [TourRow]
-            if voiceOver {
-                rows = [row("hand.point.up.left", [strong("Each window"), plain(" has actions: close, minimize, full screen, and move left or right. Swipe up or down to hear them.")])]
-            } else {
-                rows = [row("hand.point.up.left", [strong("Touch and hold"), plain(" a window to close, minimize or go full screen. Keep holding and drag to move it.")])]
-            }
             // A phone with Larger Picture has no thumbnails: windows come from Apps, which shows an
             // open app's next window when it is chosen again (AppDrawer).
             if layout == .phone && !thumbnails {
-                rows[0] = voiceOver
+                rows = [voiceOver
                     ? row("magnifyingglass", [strong("Apps"), plain(" lists the apps on \(mac). Choose an open one again for its next window.")])
-                    : row("magnifyingglass", [strong("Apps"), plain(" lists the apps on \(mac): tap an open one again for its next window.")])
+                    : row("magnifyingglass", [strong("Apps"), plain(" lists the apps on \(mac): tap an open one again for its next window.")])]
+            } else if voiceOver {
+                rows = [row("hand.point.up.left", [strong("Each window"), plain(" has actions: close, minimize, full screen, and move left or right. Swipe up or down to hear them.")])]
+            } else {
+                rows = [row("hand.point.up.left", [strong("Touch and hold"), plain(" a window to close, minimize or move it.")])]
             }
             // The Menus button (MacMenuButton): only while it is on screen.
             if features.menus {
-                rows.append(row("filemenu.and.selection", [strong("Menus"), plain(" has the menu bar of the app you’re using on \(mac).")], new: true))
+                rows.append(row("filemenu.and.selection", [strong("Menus"), plain(" has the menu bar of the app you’re using.")]))
             }
-            // Virtual Display, on by default in Sill for Mac since PR #236 (HostConfig.app), with Aa in it:
-            // the only row that names Aa. Aa sizes a window, never the Desktop (dimmed over it:
-            // TextScale.selectable), and on the virtual display a window is the panel ÷ Aa's scale.
-            // On, it says so; off, where the switch is. Both forms are New: the tour never told of it.
-            let aa = voiceOver ? [plain("; "), strong("Text size"), plain(" then makes its text larger or smaller: swipe up or down on it.")]
-                               : [plain("; "), strong("Aa"), plain(" then sizes its text.")]
-            if features.virtualDisplay {
-                rows.append(row("display", [strong("Virtual Display"), plain(" is on: a window you pick streams from a display of its own on \(mac), so it keeps updating when something covers it")] + aa, new: true))
+            // The Desktop button (DesktopDisplays, PR #355): with two stops or more, a tap while the Desktop
+            // streams steps to the next, the Mac's main screen first and the Virtual Desktop last (#408).
+            let again = voiceOver ? "choose it again" : "tap it again"
+            if features.desktopStops < 2 {
+                rows.append(row("desktopcomputer", [strong("Desktop"), plain(" shows \(mac)’s whole screen.")]))
+            } else if features.virtualDesktopStop {
+                rows.append(row("desktopcomputer", [strong("Desktop"), plain(" shows \(mac)’s screens, the Virtual Desktop last: \(again) for the next.")]))
             } else {
-                rows.append(row("display", [strong("Virtual Display"), plain(", in Settings, streams a window you pick from a display of its own on \(mac), so it keeps updating when something covers it")] + aa, new: true))
-            }
-            // The Keyboard button is the bar's sideways and a phone's upright; the halves' keyboard
-            // is a cap, which the laptop card names. A hardware keyboard's keys go to the Mac without
-            // it (HardwareKeyboardPolicy), and with one attached it brings iPadOS's keyboard bar.
-            if layout != .portrait {
-                rows.append(row("keyboard", [strong("Keyboard"), plain(" brings up the on-screen keyboard to type on \(mac).")]))
-                rows.append(row("keyboard.badge.ellipsis", [strong("A hardware keyboard"), plain(" types on \(mac) by itself, Esc included, and "), strong("Keyboard"), plain(" then brings up the keyboard bar.")], new: true))
+                rows.append(row("desktopcomputer", [strong("Desktop"), plain(" shows \(mac)’s screens: \(again) for the next one.")]))
             }
             let hint: String
             switch layout {
-            case .landscape: hint = "In the bar at the top, after Apps."
-            case .portrait: hint = "In the bar below the picture, after Apps."
-            case .phone where !thumbnails: hint = features.menus ? "Under the picture, in the row of buttons: Apps, Menus, Aa and Keyboard."
-                                                                 : "Under the picture, in the row of buttons: Apps, Aa and Keyboard."
-            case .phone: hint = features.menus ? "Under the picture: Aa and Keyboard in the first row, the windows and Menus in the second."
-                                               : "Under the picture: Aa and Keyboard in the first row, the windows in the second."
+            case .landscape: hint = "In the bar at the top, from the windows to Desktop."
+            case .portrait: hint = "In the bar below the picture, from the windows to Desktop."
+            case .phone where !thumbnails: hint = features.menus ? "Under the picture, in the row of buttons: Apps, Menus and Desktop."
+                                                                 : "Under the picture, in the row of buttons: Apps and Desktop."
+            case .phone: hint = features.menus ? "Under the picture: Desktop in the first row, the windows and Menus in the second."
+                                               : "Under the picture: Desktop in the first row, the windows in the second."
             }
-            let title = features.menus ? "Windows and Menus" : "Windows"
-            return TourCopy(title: title, subtitle: nil, rows: rows, hint: hint)
-        case .sharing:
-            // The clipboard both ways (docs/clipboard-plan.md) and the Mac's sound (docs/audio-plan.md),
-            // both new, their switches behind the Settings button: only what this Mac has, and an older
-            // Mac's update. A password manager's copies go like any other (2026-10-29), so no row
-            // speaks of them.
-            var rows: [TourRow] = []
-            if features.clipboard {
-                rows.append(row("doc.on.clipboard", [plain("With "), strong("Share Clipboard"), plain(", text you copy on \(mac) is ready to paste on this \(device).")], new: true))
-                rows.append(row("doc.on.doc", [plain("Copy on this \(device), then come back to Sill: "), strong("Paste on \(mac)"),
-                                               plain(", on the note Sill shows then or in Settings,"),
-                                               plain(features.pasteRightAway ? " puts it where \(mac)’s cursor is." : " sends it to \(mac)’s clipboard.")], new: true))
-            }
-            if features.sound {
-                rows.append(row("speaker.wave.2", [strong("Send Audio"), plain(", a beta, plays \(mac)’s sound here, and "), strong("Mute"), plain(" silences this \(device) alone.")], new: true))
-            }
-            if !features.clipboard && !features.sound {
-                rows.append(row("arrow.down.circle", [strong("Update Sill on \(mac)"), plain(" to copy and paste between it and this \(device), and to hear its sound here.")], new: true))
-            }
-            let title = features.clipboard == features.sound ? "Clipboard and Sound" : features.clipboard ? "Clipboard" : "Sound"
-            return TourCopy(title: title, subtitle: nil, rows: rows,
-                            hint: layout == .phone ? "In Settings, the last button in the row under the picture." : "In Settings, the last button in the bar.")
+            return TourCopy(title: "Windows and Desktop", subtitle: nil, rows: rows, hint: hint)
         case .settings:
-            var rows = [row("xmark.circle", [strong("Disconnect"), plain(" is at the bottom of Settings.")]),
-                        row("questionmark.circle", [strong("Take the Tour"), plain(" is there too, to see this again.")])]
-            // This device's own new switches (its Settings group): a finger's drag and a thumbnail's
-            // hold, which VoiceOver has no way of its own to make.
-            if !voiceOver {
-                rows.append(row("arrow.up.arrow.down", [strong("Reverse Scrolling"), plain(" turns a finger’s drag and the on-screen trackpad’s two-finger scroll around.")], new: true))
-                rows.append(row("timer", [strong("Hold to Show Window Controls"), plain(" sets how long you hold a window’s thumbnail before its controls show.")], new: true))
+            // Settings is a whole-screen pane (#393): the Mac's part, then this device's. Full Screen (#360) and its
+            // way back, while it can hide the controls here; where Disconnect is; the tour's own rows.
+            var rows: [TourRow] = []
+            // Its row's and its hint's own words (FullScreenPolicy.Copy), VoiceOver's way back for VoiceOver.
+            if features.fullScreen {
+                let back = voiceOver ? "The \(FullScreenPolicy.Copy.action) action, or the escape gesture, brings them back." : FullScreenPolicy.Copy.hintLine
+                rows.append(row("arrow.up.left.and.arrow.down.right", [strong(FullScreenPolicy.Copy.rowTitle), plain(" hides Sill’s controls. " + back)]))
             }
+            rows.append(row("xmark.circle", [strong("Disconnect"), plain(" is at the bottom of Settings.")]))
+            rows.append(row("questionmark.circle", [strong(takeTourTitle), plain(" and "), strong(whatsNewTitle), plain(" are there too.")]))
             if layout == .landscape {
                 let turn = keysOnItsSide ? "Turn your \(device) on its side" : "Hold your \(device) upright"
                 rows.append(row(iPad ? "ipad" : "iphone", [strong(turn), plain(" for a trackpad and keys.")]))
             }
-            return TourCopy(title: "Settings", subtitle: nil, rows: rows,
-                            hint: layout == .phone ? "The last button in the row under the picture." : "The last button in the bar.")
+            return TourCopy(title: "Settings", subtitle: "\(mac)’s settings, then this \(device)’s.", rows: rows, hint: settingsHint)
         case .laptop:
             var rows: [TourRow]
             if voiceOver {
                 rows = [row("command", [strong("cmd, opt, ctrl and shift"), plain(" stay on for the next key: cmd, then C, copies.")],
                             spoken: "Command, Option, Control and Shift stay on for the next key: Command, then C, copies.")]
             } else {
-                rows = [row("command", [strong("cmd, opt, ctrl and shift"), plain(" stay on for the next key or trackpad click: tap cmd, then C, to copy.")],
-                            spoken: "Command, Option, Control and Shift stay on for the next key or trackpad click: tap Command, then C, to copy.")]
+                rows = [row("command", [strong("cmd, opt, ctrl and shift"), plain(" stay on for the next key or click: tap cmd, then C, to copy.")],
+                            spoken: "Command, Option, Control and Shift stay on for the next key or click: tap Command, then C, to copy."),
+                        row("cursorarrow.click.2", [strong("Tap with two fingers"), plain(" on the trackpad to right-click.")]),
+                        row("hand.draw", [strong("Touch and hold"), plain(" the trackpad, "), strong("then drag"), plain(", to move a window or select text.")])]
             }
-            // A phone's keyboard is row 1's button, which the bar card names; the halves' is a cap.
-            if layout != .phone {
-                rows.append(row("keyboard", [strong("The keyboard key"), plain(" brings up the on-screen keyboard to type on \(mac).")]))
-                rows.append(row("keyboard.badge.ellipsis", [strong("A hardware keyboard"), plain(" types on \(mac) by itself, Esc included, and "), strong("the keyboard key"), plain(" then brings up the keyboard bar.")], new: true))
-            }
-            if !voiceOver {
-                rows.append(row("cursorarrow.click.2", [strong("Tap with two fingers"), plain(" on the trackpad to right-click.")]))
-                rows.append(row("hand.draw", [strong("Touch and hold"), plain(" the trackpad, "), strong("then drag"), plain(", to move a window or select text.")]))
-            }
-            // Larger Picture (docs/larger-picture-plan.md), where the Settings panel offers it: on this
-            // card, upright's alone, which a phone is always offered at its first upright turn (the
-            // Settings card's would miss a tour taken sideways).
-            if layout == .phone && features.largerPicture {
-                rows.append(row("rectangle.expand.vertical", [strong("Larger Picture"), plain(", in Settings: a window’s picture takes the place of the thumbnails and reaches down to where the keyboard comes up.")], new: true))
+            // An iPhone's key row (PhoneKeyRow): Arrow Keys, where the card lights it.
+            if layout == .phone, let on = features.arrowKeys {
+                rows.append(arrowKeysRow(on: on, voiceOver: voiceOver, in: "this row"))
             }
             let subtitle = keysOnItsSide ? "On its side, Sill adds keys and a trackpad." : "Upright, Sill adds keys and a trackpad."
             let hint: String
@@ -716,16 +718,76 @@ enum TourPolicy {
             case .phone: hint = thumbnails ? "Under the windows: the row of keys, then the trackpad." : "Under the buttons: the row of keys, then the trackpad."
             }
             return TourCopy(title: "Keys and Trackpad", subtitle: firstOfRun ? subtitle : nil, rows: rows, hint: hint)
+        case .whatsNew:
+            return TourCopy(title: "What’s New in Sill \(whatsNewRelease)", subtitle: nil,
+                            rows: whatsNewRows(mac: mac, device: device, voiceOver: voiceOver, features: features), hint: settingsHint)
         }
     }
 
+    /// What's New in Sill 0.7 (#408, #395, #414, #410, #418, #402), in this order: what this device does, then
+    /// what the Mac does by itself. Each row names its feature as Settings writes it (the switches' own titles;
+    /// the Virtual Desktop's is StreamProtocol's `VirtualDesktopWords.name`, which the check holds this to), and
+    /// where its switch is when it is off. At most six; a release replaces them all. Two more are on their way,
+    /// each with a place: the Apps list's apps opened on the Virtual Desktop (a switch in the Mac's part) joins
+    /// the Virtual Desktop's row, and the app icon (this device's part, above the version) comes before the
+    /// Mac's row.
+    static func whatsNewRows(mac: String, device: String, voiceOver: Bool, features f: TourFeatures) -> [TourRow] {
+        var rows: [TourRow] = []
+        // The Virtual Desktop (#408): this device as another screen for the Mac, the Desktop button's last stop.
+        switch f.virtualDesktop {
+        case true?:
+            rows.append(voiceOver
+                ? row("rectangle.dashed", [strong("Virtual Desktop"), plain(" makes this \(device) another screen for \(mac): "), strong("Desktop"), plain(" reaches it.")])
+                : row("rectangle.dashed", [strong("Virtual Desktop"), plain(" makes this \(device) another screen for \(mac). Tap "), strong("Desktop"), plain(" to reach it.")]))
+        case false?:
+            rows.append(row("rectangle.dashed", [strong("Virtual Desktop"), plain(", in Settings, makes this \(device) another screen for \(mac).")]))
+        case nil:
+            rows.append(row("rectangle.dashed", [strong("Virtual Desktop"), plain(": update Sill on \(mac) to make this \(device) another screen for it.")]))
+        }
+        // Hold, Then Drag (#414), on by default: a touch on the picture, which VoiceOver has no way to make.
+        if !voiceOver {
+            rows.append(f.holdThenDrag
+                ? row("hand.draw", [strong(TouchHold.title), plain(": hold the picture a moment, then drag a window or select text.")])
+                : row("hand.draw", [strong(TouchHold.title), plain(", in Settings: hold the picture a moment, then drag a window or select text.")]))
+        }
+        // An iPhone's two (#410, #418), both off by default.
+        if let on = f.arrowKeys { rows.append(arrowKeysRow(on: on, voiceOver: voiceOver, in: "the key row")) }
+        if let on = f.hideThumbnails {
+            rows.append(on
+                ? row("rectangle.compress.vertical", [strong(PhoneKeyboardLift.Copy.title), plain(" is on: the thumbnails step aside while you type.")])
+                : row("rectangle.compress.vertical", [strong(PhoneKeyboardLift.Copy.title), plain(", in Settings, puts the thumbnails away while you type.")]))
+        }
+        // Here, the app icon's row once the app-icons branch (#390) lands: this device's, so before the Mac's.
+        // What Sill for Mac does by itself (#395, #402): a Mac with no screen, and the lock when the last device
+        // leaves (Sill for Mac's Settings › Devices). A Mac with the Virtual Desktop's setting has both.
+        rows.append(f.virtualDesktop != nil
+            ? row("macmini", [strong("Sill on \(mac)"), plain(" now works with no screen attached, and can lock it when the last device leaves.")])
+            : row("macmini", [strong("Update Sill on \(mac)"), plain(" so it works with no screen attached, and can lock when the last device leaves.")]))
+        return rows
+    }
+
+    /// Arrow Keys (PhoneKeyRow, #410), on the laptop card (`this row`, the one it lights) and What's New (`the
+    /// key row`): off, where it is and what it adds; on, how to reach them. VoiceOver hears the arrows' names.
+    private static func arrowKeysRow(on: Bool, voiceOver: Bool, in place: String) -> TourRow {
+        let name = PhoneKeyRow.Copy.title
+        if on {
+            return voiceOver
+                ? row("arrowkeys", [strong(name), plain(" is on: the arrow keys follow shift in \(place).")])
+                : row("arrowkeys", [strong(name), plain(" is on: swipe \(place) for \(arrows).")],
+                      spoken: "\(name) is on: swipe \(place) for the arrow keys.")
+        }
+        return row("arrowkeys", [strong(name), plain(", in Settings, adds \(arrows) to \(place).")],
+                   spoken: "\(name), in Settings, adds the arrow keys to \(place).")
+    }
+
+    /// The four arrows as one word that never breaks (no-break spaces between them): on Noah's iPhone 15 Pro
+    /// the card's line ended after the third and left the last arrow on a line of its own (2026-11-29).
+    static let arrows = "←\u{00A0}↓\u{00A0}↑\u{00A0}→"
+
     private static func strong(_ text: String) -> TourSpan { TourSpan(text: text, strong: true) }
     private static func plain(_ text: String) -> TourSpan { TourSpan(text: text, strong: false) }
-    /// A row; `new`: about what this version adds, so "New: " goes ahead of its words, the same in
-    /// what VoiceOver reads.
-    private static func row(_ symbol: String, _ spans: [TourSpan], spoken: String? = nil, new: Bool = false) -> TourRow {
-        let mark = new ? [TourSpan(text: newPrefix, strong: true, isNew: true), TourSpan(text: " ")] : []
-        let all = mark + spans
-        return TourRow(symbol: symbol, spans: all, spoken: spoken.map { mark.map(\.text).joined() + $0 } ?? all.map(\.text).joined())
+    /// A row, read by VoiceOver as its words unless `spoken` says otherwise.
+    private static func row(_ symbol: String, _ spans: [TourSpan], spoken: String? = nil) -> TourRow {
+        TourRow(symbol: symbol, spans: spans, spoken: spoken ?? spans.map(\.text).joined())
     }
 }

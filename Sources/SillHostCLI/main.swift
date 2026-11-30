@@ -75,6 +75,93 @@ if let lockFlag = CommandLine.arguments.first(where: { $0 == "--lock-after-sessi
     }
 }
 
+// `SillHost --darken=away|any [--darken-keys=lock|pass]`, with --synthetic only: Darken this Mac's screen for this run, as a
+// test host's dry run (docs/privacy-mode-plan.md, part 2): while a device away from home (away) or any device (any) is
+// connected, and 5 s after, the host says it would darken this Mac's displays, and draws nothing; a key or click on the
+// Mac (SILL_TEST_PRIVACY_INPUT on a test host) would lock it, or with --darken-keys=pass only show the hint. SillHost has
+// no window to darken a screen with; without --synthetic this run ignores both with one line each. Without them the
+// output is what it always was.
+if let raw = CommandLine.arguments.first(where: { $0 == "--darken" || $0.hasPrefix("--darken=") }) {
+    let value = raw.hasPrefix("--darken=") ? String(raw.dropFirst("--darken=".count)) : ""
+    if !synthetic {
+        print("\(raw) ignored: SillHost takes it only with --synthetic, where it darkens nothing and says what it would do.")
+    } else if let scope = HostConfig.Darken(rawValue: value), scope != .off {
+        config.darkenScreen = scope
+    } else {
+        print("\(raw) ignored: --darken=away (while a device away from home is connected) or --darken=any (while any is).")
+    }
+}
+if let raw = CommandLine.arguments.first(where: { $0.hasPrefix("--darken-keys") }) {
+    if !synthetic {
+        print("\(raw) ignored: SillHost takes it only with --synthetic, where it darkens nothing and says what it would do.")
+    } else if raw == "--darken-keys=lock" || raw == "--darken-keys=pass" {
+        config.darkenKeysLock = raw == "--darken-keys=lock"
+    } else {
+        print("\(raw) ignored: --darken-keys=lock (a key on the dark Mac locks it) or --darken-keys=pass (it reaches the app).")
+    }
+}
+// `--darken-wait=5|30` (Stay dark after the last device leaves: 5 s by default) and `--darken-pointer=hide|show` (Hide the
+// pointer too: hidden by default), with --synthetic only, as the two above: the dry run says it would hide the pointer
+// (never touching it) and waits that long after the last device leaves.
+if let raw = CommandLine.arguments.first(where: { $0.hasPrefix("--darken-wait") }) {
+    let value = raw.hasPrefix("--darken-wait=") ? Int(raw.dropFirst("--darken-wait=".count)) : nil
+    if !synthetic {
+        print("\(raw) ignored: SillHost takes it only with --synthetic, where it darkens nothing and says what it would do.")
+    } else if let wait = value.flatMap(HostConfig.DarkenWait.init(rawValue:)) {
+        config.darkenWait = wait
+    } else {
+        print("\(raw) ignored: --darken-wait=5 or --darken-wait=30 (seconds the screen stays dark after the last device leaves).")
+    }
+}
+if let raw = CommandLine.arguments.first(where: { $0.hasPrefix("--darken-pointer") }) {
+    if !synthetic {
+        print("\(raw) ignored: SillHost takes it only with --synthetic, where it darkens nothing and says what it would do.")
+    } else if raw == "--darken-pointer=hide" || raw == "--darken-pointer=show" {
+        config.darkenHidesPointer = raw == "--darken-pointer=hide"
+    } else {
+        print("\(raw) ignored: --darken-pointer=hide (the pointer hidden on the dark screen) or --darken-pointer=show.")
+    }
+}
+
+// `SillHost --no-headless-display`: with --virtual-display, make no display of Sill's own when this Mac has no working
+// screen (PR #200, issues #61 and #298; HostConfig.headlessDisplay). On by default, as in Sill.app (Settings › Virtual
+// Display): a device's Desktop on a closed-lid Mac with nothing attached, or a Mac mini with no monitor, gets a display
+// the size of that device. Without --virtual-display none is made either way (it needs the AppKit loop).
+config.headlessDisplay = !CommandLine.arguments.contains("--no-headless-display")
+
+// `SillHost --virtual-desktop[=device|main|WxH@S[:HZ]]` (WxH@S: one of Sill for Mac's sizes, or since 2026-11-25 one of your
+// own, in points at 1x or 2x; HZ 24 to 120): the Virtual Desktop for this run (phase 2b of
+// docs/virtual-desktop-plan.md; HostConfig.virtualDesktop): a desktop of Sill's own after this Mac's screens, the Desktop
+// button's last stop, made while a device shows it and 30 s after. By default the size and rate of the device that shows it
+// (`device`); `main` the main display's mode, or a size from Sill for Mac's list ("1920x1080@2"), and a rate after a colon
+// (30, 60, 120). Off by default, as in Sill.app (Settings › Displays). Runs the AppKit loop as --virtual-display does (every
+// display Sill makes needs it). A paired device can turn it off and on for the run. Without it the output is as it was.
+let virtualDesktopFlag = CommandLine.arguments.first { $0 == "--virtual-desktop" || $0.hasPrefix("--virtual-desktop=") }
+if let flag = virtualDesktopFlag {
+    config.virtualDesktop = true
+    if flag.hasPrefix("--virtual-desktop=") {
+        // A size of the list or one of your own (part B, 2026-11-25: up to the largest current iPad's budget, since the CLI
+        // knows no device yet: VirtualDesktopBudget), and a rate of 24 to 120 Hz; anything else refused with its sentence.
+        let value = String(flag.dropFirst("--virtual-desktop=".count))
+        if let refusal = VirtualDesktopBudget.flagRefusal(value) {
+            print(refusal)
+            exit(2)
+        }
+        guard let chosen = VirtualDesktopSize.flag(value) else { exit(2) }
+        config.virtualDesktopSize = chosen.size
+        config.virtualDesktopHz = chosen.hz
+    }
+}
+// The AppKit loop: the virtual display's, and the Virtual Desktop's.
+let appKitLoop = virtualDisplay || virtualDesktopFlag != nil
+
+// `SillHost --no-virtual-desktop-apps`: an app picked from a device's Apps list while it shows the Virtual Desktop is picked
+// as before (its window streams alone) for this run (HostConfig.virtualDesktopApps, VirtualDesktopApps). On by default, as
+// in Sill.app (Settings › Displays, under the Virtual Desktop's switch): such an app opens on the Virtual Desktop and the
+// devices stay there. A paired device can turn it off and on for the run. Without it the output is as it was.
+let noVirtualDesktopApps = CommandLine.arguments.contains("--no-virtual-desktop-apps")
+if noVirtualDesktopApps { config.virtualDesktopApps = false }
+
 // `SillHost --remote[=PORT]`: the remote door for this run (TLS 1.3, paired devices only), on
 // PORT or any free port, so it never collides with Sill.app's 7455. A new in-memory identity and
 // trust list every run. A pairing window is always open (a fresh one after each use or expiry);
@@ -166,7 +253,7 @@ func startHost() {
     Task { @MainActor in
         do {
             let remote = config.remoteAccess || pairingFlag ? makeRemoteAccess() : nil
-            let c = try StreamCoordinator(config: config, synthetic: synthetic, appKitLoop: virtualDisplay, remote: remote,
+            let c = try StreamCoordinator(config: config, synthetic: synthetic, appKitLoop: appKitLoop, remote: remote,
                                           homePairing: pairingFlag, testHooks: true)
             coordinator = c
             await c.start(preselect: preselect)
@@ -176,6 +263,15 @@ func startHost() {
             remote?.openPairing(requestedBy: nil)
             if synthetic { print("Synthetic mode: pick Desktop on the device (or from a test client) to stream a test pattern.") }
             if virtualDisplay { print("Virtual display mode: a picked window streams from its own HiDPI display; Ctrl-C puts it back.") }
+            if virtualDesktopFlag != nil {
+                // Its two choices as Sill for Mac's Settings › Displays names them.
+                print("Virtual Desktop on for this run (Resolution: \(VirtualDesktopSize.words(config.virtualDesktopSize)), Refresh Rate: "
+                      + "\(VirtualDesktopSize.rateWords(config.virtualDesktopHz))): the Desktop's last stop, made while a device shows it; "
+                      + "Ctrl-C moves its windows off it.")
+            }
+            if noVirtualDesktopApps {
+                print("Open apps on the Virtual Desktop off for this run: an app picked from a device's Apps list is picked as before, its window streaming alone.")
+            }
             print("\(c.windowCount) windows on screen. Advertising _sill._tcp on the local network.")
             if c.active == .none { print("Nothing is streaming yet: pick a window from the iOS app. Ctrl-C to stop.") }
             if audioFlag {
@@ -227,7 +323,7 @@ func makeRemoteAccess() -> RemoteAccess {
     return remote
 }
 
-if virtualDisplay {
+if appKitLoop {
     // The window server delivers display reconfiguration through the app's event port, which
     // dispatchMain() never drains; only under NSApplication.run() does this process learn the
     // virtual display's modes. The main dispatch queue (Task { @MainActor }, Stats' timer, the
