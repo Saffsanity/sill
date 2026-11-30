@@ -137,10 +137,10 @@ three dots, grey lines); iPad Desktop keeps the family through its device and sc
   |---|---|---|---|
   | main (the flat icon) | 0.58 MB | 0.30 MB | 0.25 MB |
   | the original in glass alone | 5.16 MB | 2.60 MB | 2.52 MB |
-  | all eleven, with Settings' 22 pictures | 56.35 MB | 28.46 MB | 27.74 MB |
+  | all eleven, with Settings' 11 pictures | 55.53 MB | 27.95 MB | 27.24 MB |
 
-  So a person's download grows by about **28 MB** with all eleven (the iPhone's and the iPad's alike): 2.3 MB the
-  original in glass, 24.8 MB the ten alternates, 1.0 MB the pictures. The App Store lists 0.6.2 at 4.5 MB, so the
+  So a person's download grows by about **28 MB** with all eleven (27.7 MB; the iPhone's and the iPad's alike):
+  2.3 MB the original in glass, 24.8 MB the ten alternates, 0.55 MB the pictures. The App Store lists 0.6.2 at 4.5 MB, so the
   download would be about 32 MB. Each alternate, measured alone beside the original and thinned: Lifted 2.42 MB,
   Mac in Hand 1.86, Windowsill 2.38, iPad Desktop 2.80, Laptop Fold 2.59, Glass Phone 2.69, Sill Blue 2.89,
   Sunshine 2.77, Houseplant 2.24, Point and Touch 2.17. Why: actool gives every Icon Composer icon, for each idiom,
@@ -149,7 +149,7 @@ three dots, grey lines); iPad Desktop keeps the family through its device and sc
   own thinning is measured only by an upload: Noah's steps, 7); the glass layers iOS 26 and later draw from are a
   few kilobytes. Raising the deployment target to iOS 26 does not drop them (measured in the first round). That is
   large for an app of 4.5 MB: the shorter lists are in Defaults, 1.
-- **The rule** (`AppIconChoice`, pure, `Tests/checks/app-icon`, 391 cases, with 88 mutants): the original is the primary
+- **The rule** (`AppIconChoice`, pure, `Tests/checks/app-icon`, 369 cases, with 86 mutants): the original is the primary
   icon (no alternate name) and the standard, first in Settings, alone in the first category; the ten alternates
   are named `AppIcon<Name>`, in Settings' order, which is the project's; five categories in order, none empty, each
   icon in one; the community's credited by login ("by grub-basket", "by joannou"), Sill's own by no one, and no icon
@@ -300,12 +300,13 @@ the categories):
   bytes as `next/app-icons/more` (diff -r), which `build.py` rebuilds byte for byte (all nine documents there).
 - ictool renders of all eleven in all six iOS looks, looked at icon by icon for App Review (above; Noah's handoff
   folder, `next/app-icons/round2/sheets/looks-ios.png`, and every look of each at 1024 pixels in `round2/looks`),
-  and Settings' 22 pictures (`round2/sheets/previews.png`).
+  and Settings' pictures (`round2/sheets/previews.png`, its second row the Dark ones taken out since).
 - actool (Xcode 27.1) compiles the catalog with all eleven, as the app's build does, with no warning; its partial
   Info.plist names the ten alternates; the sizes in D, measured with assetutil (`round2/sizes`: each catalog's
   rendition list, and the thinned ones').
-- `Tests/checks/app-icon`: 391 cases pass; its 88 mutants are all caught (56 of the source, 32 of the wiring in a
-  copy of the files it reads), locally through heavy.sh (hold 1, 2026-11-29 14:24 to 14:28).
+- `Tests/checks/app-icon`: 369 cases pass at f818f166; its 86 mutants are all caught (54 of the source, 32 of the
+  wiring in a copy of the files it reads), locally through heavy.sh (hold 4, 2026-11-29 19:02 to 19:07; with the
+  Dark pictures, 391 cases and 88 of 88 in hold 1).
 - GitHub's CI on 1f5c9230: `swift build -c release`, `Tests/checks/run-all.sh` (84 checks, all passed; app-icon 391
   cases), the iOS app for the simulator as CI builds it (Debug, arm64, unsigned: BUILD SUCCEEDED), and SillHost's
   `--internet` refusal (exit 2). Of the runs before it, one stopped at the job's 30-minute limit (run-all at half
