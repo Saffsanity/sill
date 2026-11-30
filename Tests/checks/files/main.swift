@@ -894,6 +894,10 @@ eq(FilePolicy.shellFormatPaths(["/Users/me/Downloads/Sill/WeChat Image (1).png"]
    "'/Users/me/Downloads/Sill/WeChat Image (1).png'", "spaces and parentheses get POSIX single-quoted")
 eq(FilePolicy.shellFormatPaths(["/Users/me/Downloads/Sill/Bob's file.pdf", "/tmp/a.txt"]),
    "'/Users/me/Downloads/Sill/Bob'\\''s file.pdf' /tmp/a.txt", "embedded single quote escaped and multiple paths space-joined")
+eq(FilePolicy.shellFormatPaths(["/Users/me/Downloads/Sill/dia'\u{0301}ry.txt"]),
+   "'/Users/me/Downloads/Sill/dia'\\''\u{0301}ry.txt'", "apostrophe followed by combining acute still escaped byte-for-byte")
+eq(FilePolicy.shellFormatPaths(["/Users/me/Downloads/Sill/Q^2.pdf"]),
+   "'/Users/me/Downloads/Sill/Q^2.pdf'", "zsh extendedglob caret is single-quoted")
 eq(FilePolicy.shellFormatPaths(["/Users/me/Line\nDir/a.txt"]),
    "'/Users/me/Line\nDir/a.txt'", "newline in folder path is preserved inside POSIX single quotes")
 eq(FilePolicy.shellFormatPaths(["relative/path"]), nil, "non-absolute path rejected")

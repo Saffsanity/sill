@@ -187,11 +187,12 @@ public enum FilePolicy {
 
     // MARK: Formatting saved paths for pasting into agents or shells
 
-    private static let shellMetacharacters = Set(" \t\r\n'\"\\$&;|*?()[]{}<>!#~`".unicodeScalars)
+    private static let shellMetacharacters = Set(" \t\r\n'\"\\$&;|*?()[]{}<>!#~`^=".unicodeScalars)
 
     /// Formats one or more saved POSIX paths on the Mac for pasting into an agent prompt or terminal:
     /// plain paths without whitespace or shell metacharacters stay unquoted (`/Users/me/Downloads/Sill/合同.pdf`);
-    /// paths containing spaces, newlines, or special characters are POSIX single-quoted; NUL-bearing or
+    /// paths containing spaces, newlines, or special characters are POSIX single-quoted scalar-by-scalar
+    /// (so `'` followed by a combining mark such as `U+0301` is still escaped byte-for-byte); NUL-bearing or
     /// non-absolute paths are rejected; multiple paths join with spaces.
     public static func shellFormatPaths(_ rawPaths: [String]) -> String? {
         var formatted: [String] = []
@@ -201,8 +202,17 @@ public enum FilePolicy {
             }
             let needsQuotes = path.unicodeScalars.contains { shellMetacharacters.contains($0) }
             if needsQuotes {
-                let escaped = path.replacingOccurrences(of: "'", with: "'\\''")
-                formatted.append("'\(escaped)'")
+                var out = String.UnicodeScalarView()
+                out.append("'")
+                for scalar in path.unicodeScalars {
+                    if scalar == "'" {
+                        out.append(contentsOf: "'\\''".unicodeScalars)
+                    } else {
+                        out.append(scalar)
+                    }
+                }
+                out.append("'")
+                formatted.append(String(out))
             } else {
                 formatted.append(path)
             }
@@ -414,7 +424,7 @@ public struct FileReceiver: Equatable, Sendable {
     public let transfer: UInt32
     /// Where kept files are, in the receiver's words (`FileTransfer.place`).
     public let place: String
-    /// Absolute POSIX path of the destination folder on the Mac, when reported (`FileTransfer.paths`).
+    /// Absolute POSIX path of the destination folder on the Mac, when reported (`FileTransfer.folder`).
     public let folderPath: String?
     public private(set) var files: [Entry]
     public private(set) var phase: Phase = .asking
