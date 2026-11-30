@@ -22,8 +22,11 @@ enum PictureDrop {
         static let title = "Drop Files Into Apps"
     }
 
-    /// Loads dragged items into Sill's outbox before UIKit reclaims their temporary representations, then
-    /// starts a single file transfer (with `drop` when dropped inside the picture with `Drop Files Into Apps` on).
+    private static let copyQueue = DispatchQueue(label: "sill.picture.drop.copy", qos: .userInitiated, attributes: .concurrent)
+    private static let copySlots = DispatchSemaphore(value: 4)
+
+    /// Claims every dragged item's file representation synchronously inside `performDrop` (as UIKit's
+    /// `UIDropSession` contract requires for 5+ items), copies them into Sill's outbox, and starts one transfer.
     static func send(items: [UIDragItem], drop: FileTransfer.Point?, client: StreamClient) {
         guard !items.isEmpty else { return }
         let names = items.map { ($0.itemProvider.suggestedName).flatMap { $0.isEmpty ? nil : $0 } ?? "File" }
@@ -32,9 +35,19 @@ enum PictureDrop {
                                     names: Array(names.prefix(3)))
             return
         }
-        client.showFilesLocally(.preparing, names: names)
+        client.cancelLoadingProgress()
+        client.filesLocalToken += 1
         let token = client.filesLocalToken
-        load(items) { sources, failedReason, failedName in
+        client.showFilesLocally(.preparing, names: names)
+
+        let progresses = load(items, isCancelled: { [weak client] in
+            client?.filesLocalToken != token
+        }) { [weak client] sources, failedReason, failedName in
+            guard let client else {
+                for s in sources { DeviceFiles.deleteOwnCopy(s.url) }
+                return
+            }
+            client.filesLoadingProgress = []
             guard client.filesLocalToken == token else {
                 for s in sources { DeviceFiles.deleteOwnCopy(s.url) }
                 return
@@ -47,13 +60,14 @@ enum PictureDrop {
             }
             client.sendFiles(sources, drop: drop)
         }
+        client.filesLoadingProgress = progresses
     }
 
-    /// Chooses the best concrete `UTType` identifier registered on `provider`: skips Live Photo bundles,
-    /// directories/packages, and bare web URLs; prefers movies/images/concrete data types.
+    /// Chooses the provider's primary concrete `UTType` identifier: skips Live Photo bundles, directories/packages,
+    /// and bare web URLs; respects the provider's own registered order among concrete types so a document's primary
+    /// representation (e.g. `.rtf`) is never replaced by a secondary preview (e.g. `.pdf`).
     static func preferredTypeIdentifier(for provider: NSItemProvider) -> String? {
-        let registered = provider.registeredTypeIdentifiers
-        let usable = registered.filter { id in
+        let usable = provider.registeredTypeIdentifiers.filter { id in
             guard let ut = UTType(id) else { return false }
             if ut.conforms(to: .livePhoto) || ut.conforms(to: .directory) || ut.conforms(to: .folder) || ut.conforms(to: .package) {
                 return false
@@ -63,26 +77,21 @@ enum PictureDrop {
             }
             return true
         }
-        if let media = usable.first(where: { id in
+        let genericSupertypes: Set<UTType> = [.item, .content, .compositeContent, .data, .fileURL]
+        if let specific = usable.first(where: { id in
             guard let ut = UTType(id) else { return false }
-            return ut.conforms(to: .movie) || ut.conforms(to: .image) || ut.conforms(to: .pdf) || ut.conforms(to: .audio)
+            return !genericSupertypes.contains(ut)
         }) {
-            return media
+            return specific
         }
-        if let data = usable.first(where: { id in
-            guard let ut = UTType(id) else { return false }
-            return ut.conforms(to: .data) && !ut.conforms(to: .url)
-        }) {
-            return data
-        }
-        return usable.first(where: { id in
-            guard let ut = UTType(id) else { return false }
-            return ut.conforms(to: .fileURL) || (ut.conforms(to: .item) && !ut.conforms(to: .url))
-        })
+        return usable.first
     }
 
-    static func load(_ items: [UIDragItem],
-                     done: @escaping ([DeviceFiles.Source], _ failedReason: String?, _ failedName: String?) -> Void) {
+    static func load(
+        _ items: [UIDragItem],
+        isCancelled: @escaping @Sendable () -> Bool,
+        done: @escaping ([DeviceFiles.Source], _ failedReason: String?, _ failedName: String?) -> Void
+    ) -> [Progress] {
         let fm = FileManager.default
         let folder = DeviceFiles.outbox.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try? fm.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -91,107 +100,101 @@ enum PictureDrop {
         var slots = [DeviceFiles.Source?](repeating: nil, count: items.count)
         var taken = Set<String>()
         var firstFailure: (reason: String, name: String)?
-        var nextIndex = 0
-        var active = 0
-        var finished = false
-        let maxConcurrent = 4
+        var remaining = items.count
+        var progresses: [Progress] = []
 
-        func launchMore() {
-            while true {
-                lock.lock()
-                if finished {
-                    lock.unlock()
-                    return
-                }
-                if firstFailure != nil || nextIndex >= items.count {
-                    if active == 0 && !finished {
-                        finished = true
-                        let fail = firstFailure
-                        let collected = slots.compactMap { $0 }
-                        lock.unlock()
-                        DispatchQueue.main.async {
-                            if collected.isEmpty { try? fm.removeItem(at: folder) }
-                            done(collected, fail?.reason, fail?.name)
-                        }
-                    } else {
-                        lock.unlock()
-                    }
-                    return
-                }
-                let index = nextIndex
-                nextIndex += 1
-                active += 1
-                lock.unlock()
-
-                let provider = items[index].itemProvider
-                let fallbackBase = "Item \(index + 1)"
-                let rawSuggested = provider.suggestedName.flatMap { $0.isEmpty ? nil : $0 }
-
-                let completeOne: (DeviceFiles.Source?, (String, String)?) -> Void = { src, err in
-                    lock.lock()
-                    active -= 1
-                    if let src { slots[index] = src }
-                    if let err, firstFailure == nil { firstFailure = err }
-                    let canNext = active < maxConcurrent
-                    lock.unlock()
-                    if canNext { launchMore() }
-                }
-
-                guard let typeID = preferredTypeIdentifier(for: provider) else {
-                    completeOne(nil, (FileReason.cantRead.rawValue, rawSuggested ?? fallbackBase))
-                    continue
-                }
-                let preferredExt = UTType(typeID)?.preferredFilenameExtension
-                _ = provider.loadFileRepresentation(forTypeIdentifier: typeID) { url, _ in
-                    guard let url else {
-                        completeOne(nil, (FileReason.cantRead.rawValue, rawSuggested ?? fallbackBase))
-                        return
-                    }
-                    let vals = try? url.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey])
-                    if vals?.isDirectory == true || vals?.isPackage == true {
-                        completeOne(nil, (DeviceFilesCopy.folderReason, rawSuggested ?? url.lastPathComponent))
-                        return
-                    }
-                    let urlStem = url.deletingPathExtension().lastPathComponent
-                    let base = rawSuggested ?? (urlStem.isEmpty ? fallbackBase : urlStem)
-                    let ext = preferredExt ?? (url.pathExtension.isEmpty ? nil : url.pathExtension)
-                    let composed = composeFilename(base: base, preferredExtension: ext)
-                    lock.lock()
-                    let wanted = FileNames.clean(composed)
-                    let name = FileNames.unique(wanted) { taken.contains($0.lowercased()) } ?? UUID().uuidString
-                    taken.insert(name.lowercased())
-                    lock.unlock()
-                    let copy = folder.appendingPathComponent(name)
-                    do {
-                        try fm.copyItem(at: url, to: copy)
-                    } catch {
-                        completeOne(nil, (FileReason.cantRead.rawValue, base))
-                        return
-                    }
-                    completeOne(DeviceFiles.Source(url: copy, name: name, ownCopy: true, type: typeID), nil)
-                }
-
-                lock.lock()
-                let full = active >= maxConcurrent
-                lock.unlock()
-                if full { return }
+        let completeOne: @Sendable (Int, DeviceFiles.Source?, (String, String)?) -> Void = { index, src, err in
+            let (allDone, fail, collected) = lock.withLock { () -> (Bool, (reason: String, name: String)?, [DeviceFiles.Source]) in
+                if let src { slots[index] = src }
+                if let err, firstFailure == nil { firstFailure = err }
+                remaining -= 1
+                guard remaining == 0 else { return (false, nil, []) }
+                return (true, firstFailure, slots.compactMap { $0 })
+            }
+            guard allDone else { return }
+            DispatchQueue.main.async {
+                if collected.isEmpty { try? FileManager.default.removeItem(at: folder) }
+                done(collected, fail?.reason, fail?.name)
             }
         }
 
-        launchMore()
+        // Synchronously initiate `loadFileRepresentation` for EVERY item before `performDrop` returns.
+        for (index, dragItem) in items.enumerated() {
+            let provider = dragItem.itemProvider
+            let fallbackBase = "Item \(index + 1)"
+            let rawSuggested = provider.suggestedName.flatMap { $0.isEmpty ? nil : $0 }
+
+            guard let typeID = preferredTypeIdentifier(for: provider) else {
+                completeOne(index, nil, (FileReason.cantRead.rawValue, rawSuggested ?? fallbackBase))
+                continue
+            }
+            let loadedUT = UTType(typeID)
+            let preferredExt = loadedUT?.preferredFilenameExtension
+
+            let progress = provider.loadFileRepresentation(forTypeIdentifier: typeID) { url, _ in
+                if isCancelled() {
+                    completeOne(index, nil, (FileReason.cancelled.rawValue, rawSuggested ?? fallbackBase))
+                    return
+                }
+                guard let url else {
+                    completeOne(index, nil, (FileReason.cantRead.rawValue, rawSuggested ?? fallbackBase))
+                    return
+                }
+                let vals = try? url.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey])
+                if vals?.isDirectory == true || vals?.isPackage == true {
+                    completeOne(index, nil, (DeviceFilesCopy.folderReason, rawSuggested ?? url.lastPathComponent))
+                    return
+                }
+                let urlStem = url.deletingPathExtension().lastPathComponent
+                let base = rawSuggested ?? (urlStem.isEmpty ? fallbackBase : urlStem)
+                let ext = preferredExt ?? (url.pathExtension.isEmpty ? nil : url.pathExtension)
+                let composed = composeFilename(base: base, preferredExtension: ext, loadedType: loadedUT)
+                let name = lock.withLock { () -> String in
+                    let wanted = FileNames.clean(composed)
+                    let unique = FileNames.unique(wanted) { taken.contains($0.lowercased()) } ?? UUID().uuidString
+                    taken.insert(unique.lowercased())
+                    return unique
+                }
+                let copy = folder.appendingPathComponent(name)
+                copySlots.wait()
+                defer { copySlots.signal() }
+                if isCancelled() {
+                    completeOne(index, nil, (FileReason.cancelled.rawValue, base))
+                    return
+                }
+                do {
+                    try FileManager.default.copyItem(at: url, to: copy)
+                } catch {
+                    completeOne(index, nil, (FileReason.cantRead.rawValue, base))
+                    return
+                }
+                completeOne(index, DeviceFiles.Source(url: copy, name: name, ownCopy: true, type: typeID), nil)
+            }
+            progresses.append(progress)
+        }
+
+        return progresses
     }
 
-    private static func composeFilename(base: String, preferredExtension: String?) -> String {
+    private static func composeFilename(base: String, preferredExtension: String?, loadedType: UTType?) -> String {
         let trimmed = base.trimmingCharacters(in: .whitespacesAndNewlines)
         let stem = trimmed.isEmpty ? "File" : trimmed
         guard let ext = preferredExtension?.trimmingCharacters(in: CharacterSet(charactersIn: ".")),
               !ext.isEmpty else { return stem }
         let existing = (stem as NSString).pathExtension
-        if !existing.isEmpty, existing.caseInsensitiveCompare(ext) == .orderedSame {
-            return stem
-        }
-        if !existing.isEmpty, UTType(filenameExtension: existing) != nil {
-            return stem
+        if !existing.isEmpty {
+            if existing.caseInsensitiveCompare(ext) == .orderedSame {
+                return stem
+            }
+            if let existingUT = UTType(filenameExtension: existing), existingUT.isDeclared {
+                if let loadedType {
+                    if loadedType.conforms(to: existingUT) || existingUT.conforms(to: loadedType) {
+                        return stem
+                    }
+                } else {
+                    return stem
+                }
+            }
         }
         return "\(stem).\(ext)"
     }
@@ -230,7 +233,18 @@ final class PictureDropController: NSObject, UIDropInteractionDelegate {
     func dropInteraction(_ interaction: UIDropInteraction, performDrop session: UIDropSession) {
         guard canAccept(), let view = interaction.view else { return }
         let pt = session.location(in: view)
-        let dropPoint = PictureDrop.dropIntoApps ? (view as? InputOverlayView)?.normalizedDropPoint(pt) : nil
+        let dropPoint: FileTransfer.Point?
+        if PictureDrop.dropIntoApps {
+            if let overlay = view as? InputOverlayView {
+                dropPoint = overlay.normalizedDropPoint(pt)
+            } else if let pad = view as? TrackpadSurface {
+                dropPoint = pad.dropPoint?(pad, pt)
+            } else {
+                dropPoint = nil
+            }
+        } else {
+            dropPoint = nil
+        }
         onDropItems(session.items, dropPoint)
     }
 }
