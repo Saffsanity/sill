@@ -84,12 +84,18 @@ device connected again or picked).
   the runs give up 288 times, 178 of them with the quit-and-reopen words) and one wrong expectation (a domain ending
   in a dot); all fixed.
 - The cause, by reading main at 22ab5a3 against both logs (above).
+- On this Mac (2026-11-29, 20:22 to 21:55, on f00201ad's code): `swift build -c release --product SillHost`;
+  `capture-restart` 265 checks and `display-wake` 277; every mutant of both found (59 of 59, 86 of 86);
+  `Tests/checks/run-all.sh`, all 80 passed. The gate `Scripts/capture-check/live.py` on synthetic test hosts read
+  32 of its 34 verdicts on its first run, and both misses were the gate's own. A list's time was read from the
+  client's clock, which starts at its connection, so the list sent at a person's stop read as before the stop.
+  And the locked case's script ran out of failing starts (a try makes two: in place, then anew), so the lock's
+  own start of the lock screen for the device succeeded and ended the plan as a return before the third try's
+  time. With an allowance for the clock and every start failing: 34 of 34, the third try not made and "Capture:
+  not starting it again: this Mac is locked …" said at its time. Nothing in the app changed for it.
 
 ## Not verified
 
-- On this Mac, blocked by the disk (under the 25 GB floor from 14:57 on): the gate's seven cases
-  (`Scripts/capture-check/live.py`, which needs a local SillHost), the mutants of `capture-restart` (59) and of
-  `display-wake` (81, 3 new), `run-all.sh`. CI runs no mutant unless asked by hand.
 - The real ScreenCaptureKit path: compiled and read, never run (no agent captures this Mac's screen). Which codes macOS
   gives for a display turned off or asleep, and whether a new stream works in the same process after −3805: the steps
   for Noah find out.

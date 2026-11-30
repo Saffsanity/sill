@@ -135,6 +135,11 @@ def nothing(active):
     return active.replace(" ", "").startswith('{"none"')
 
 
+# A list's host time is the client's start plus the client's own seconds, which begin at its connection, a little
+# after its start: a list sent at a stop can read up to this much before the stop's line.
+SKEW = 0.5
+
+
 def case_system(out):
     """−3821 once, 3 s in: started again in place 0.25 s later, the devices told nothing, the picture back."""
     host, client = run_case(out, "system", "3:-3821", 10)
@@ -147,7 +152,7 @@ def case_system(out):
     back = host.first(r"^Capture: the whole desktop streams again, [\d.]+ s after the capture stopped \(try 1 of 6\)\.$")
     verdict(back is not None, "system: its return said")
     verdict(not host.all(r"^Capture: gave up|didn’t start again"), "system: no failed try, no giving up")
-    nones = [t for t, a in client.lists() if nothing(a) and stop is not None and t > stop]
+    nones = [t for t, a in client.lists() if nothing(a) and stop is not None and t > stop - SKEW]
     verdict(not nones, f"system: the device never told nothing streams (a restart in place): {nones}")
     verdict(stop is not None and client.frames_between(stop + 1.5, stop + 6) > 30, f"system: frames again after the restart ({client.frames_between(stop + 1.5, stop + 6) if stop else 0} in 4.5 s)")
 
@@ -161,7 +166,7 @@ def case_person(out):
             "person: said, not started again")
     early = [t for t in starts(host) if stop is not None and stop < t < 8.1]
     verdict(not early, f"person: no start by the host itself after the stop ({early})")
-    nones = [t for t, a in client.lists() if nothing(a) and stop is not None and t > stop]
+    nones = [t for t, a in client.lists() if nothing(a) and stop is not None and t > stop - SKEW]
     verdict(bool(nones) and nones[0] - stop < 1, f"person: the device told nothing streams ({nones[:1]})")
     picked = [t for t in starts(host) if t > 8.1]
     verdict(bool(picked), f"person: the device's pick 8 s in started it again ({picked[:1]})")
@@ -239,7 +244,9 @@ def case_locked(out):
         while time.time() < end and host.first(r"trying again in 2 s \(try 3 of 6\)\.$") is None: time.sleep(0.02)
         open(lock, "w").write("1")
         locked_at.append(time.time() - host.start)
-    host, client = run_case(out, "locked", "2:-3821,start:-3821*4", 12, extra_env={"SILL_TEST_LOCKED_FILE": lock}, during=during)
+    # Every start fails from the first stop on: a try makes two (in place, then anew), and the lock's own start of the
+    # lock screen for the device has to fail too, or it ends the plan as a return before the third try's time.
+    host, client = run_case(out, "locked", "2:-3821,start:-3821*12", 12, extra_env={"SILL_TEST_LOCKED_FILE": lock}, during=during)
     verdict(host.first(r"trying again in 2 s \(try 3 of 6\)\.$") is not None, "locked: two tries failed before the lock")
     line = host.first(r"^Capture: not starting it again: this Mac is locked or another user is on its screen, and the lock decides what streams\.$")
     verdict(line is not None and bool(locked_at) and line > locked_at[0], f"locked: the try at its time not made, said (at {line}, locked at {locked_at[:1]})")
