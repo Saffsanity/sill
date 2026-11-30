@@ -1012,6 +1012,7 @@ final class StreamClient: ObservableObject {
         files.onIncoming = { [weak self] s in DispatchQueue.main.async { self?.incomingSnapshot(s) } }
         return files
     }()
+    lazy var pictureDrop: PictureDropController = PictureDrop.makeDelegate(for: self)
     /// Why this session's Mac shows nothing of itself (`WindowList.locked`, `offConsole`;
     /// docs/locked-mac-plan.md): its screen is locked, or it is switched to another user. Its lists have no
     /// windows then, it streams a black placeholder, and the Apps drawer and the Settings panel's header
