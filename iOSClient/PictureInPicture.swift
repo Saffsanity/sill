@@ -1,27 +1,110 @@
 import AVFoundation
 import AVKit
+import StreamProtocol
 import UIKit
+
+// MARK: - Video-call container hosting the live view hierarchy in Picture in Picture
+
+/// Hosts `HEVCDisplayView` (including its `cursorLayer` Mac pointer sprite), the active `StreamZoom`
+/// region-of-interest crop, and a clean lock-shade message inside AVKit's Picture in Picture window
+/// without media-player transport chrome (`-10s`, `Stop`, `+10s`, or `LIVE` scrubber bar).
+final class StreamPiPVideoCallController: AVPictureInPictureVideoCallViewController {
+    let cropClipView = UIView()
+    private let shadeView = UIView()
+    private let shadeLabel = UILabel()
+    private(set) var currentCrop = PictureInPicturePolicy.ViewportCrop.fallback
+    weak var hostedDisplayView: HEVCDisplayView?
+    var onAppearInPiP: (() -> Void)?
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .black
+        view.isUserInteractionEnabled = false
+
+        cropClipView.backgroundColor = .black
+        cropClipView.clipsToBounds = true
+        cropClipView.isUserInteractionEnabled = false
+        view.addSubview(cropClipView)
+
+        shadeView.backgroundColor = UIColor(white: 0.08, alpha: 0.92)
+        shadeView.isHidden = true
+        shadeView.isUserInteractionEnabled = false
+        shadeLabel.textColor = UIColor(white: 0.92, alpha: 1)
+        shadeLabel.font = .systemFont(ofSize: 14, weight: .medium)
+        shadeLabel.textAlignment = .center
+        shadeLabel.numberOfLines = 2
+        shadeView.addSubview(shadeLabel)
+        view.addSubview(shadeView)
+    }
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        onAppearInPiP?()
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        applyPlacement()
+    }
+
+    func update(crop: PictureInPicturePolicy.ViewportCrop, shadeText: String?) {
+        currentCrop = crop
+        let nextPreferred = CGSize(width: crop.preferredWidth, height: crop.preferredHeight)
+        if abs(preferredContentSize.width - nextPreferred.width) > 0.5
+            || abs(preferredContentSize.height - nextPreferred.height) > 0.5 {
+            preferredContentSize = nextPreferred
+        }
+        if let shadeText, !shadeText.isEmpty {
+            shadeLabel.text = shadeText
+            shadeView.isHidden = false
+        } else {
+            shadeLabel.text = nil
+            shadeView.isHidden = true
+        }
+        applyPlacement()
+    }
+
+    func applyPlacement() {
+        let b = view.bounds
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+
+        shadeView.frame = b
+        shadeLabel.frame = b.insetBy(dx: 16, dy: 12)
+
+        guard let placement = PictureInPicturePolicy.ViewportPlacement.place(
+            crop: currentCrop,
+            containerWidth: Double(b.width),
+            containerHeight: Double(b.height)
+        ) else { return }
+
+        cropClipView.frame = CGRect(x: placement.clipX, y: placement.clipY,
+                                    width: placement.clipWidth, height: placement.clipHeight)
+        if let displayView = hostedDisplayView, displayView.superview === cropClipView {
+            displayView.transform = .identity
+            displayView.frame = CGRect(x: placement.displayX, y: placement.displayY,
+                                       width: placement.displayWidth, height: placement.displayHeight)
+        }
+    }
+}
 
 // MARK: - One window's Picture in Picture
 
 /// Picture in Picture for one window's session (issue #291, docs/picture-in-picture-plan.md): AVKit's
-/// controller on the session's display layer (`HEVCDisplayView.sampleBufferLayer`), its two delegates, and
-/// what their events do. PictureInPicturePolicy decides; this carries it out and tells the client
-/// (`StreamClient.pictureInPictureChanged`): the frozen picture, the sound, what runs as in the foreground,
-/// the keyframe asks. One per StreamClient, as each Sill window has its own session and layer; no AVKit
-/// object exists until the window's picture is first offered, so with the switch off (the default) nothing
-/// of this runs.
-///
-/// Sill never starts Picture in Picture itself in a Release build: iOS does, as the person leaves Sill
-/// (`canStartPictureInPictureAutomaticallyFromInline`, while PictureInPictureHub says the picture is
-/// offered); App Review rejects an app that starts it on its way to the background. It stops it (the
-/// session's end, the window back in front, the device's lock, ten minutes paused), which is allowed.
-/// Main thread, as AVKit calls its delegates.
+/// controller backed by `AVPictureInPictureVideoCallViewController` (`StreamPiPVideoCallController`)
+/// anchored to `StreamClient.pipSourceView`. Sill never starts Picture in Picture itself in a Release
+/// build; it only sets `canStartPictureInPictureAutomaticallyFromInline` as `PictureInPictureHub` decides.
+/// Main thread.
 final class PictureInPicture: NSObject {
     private weak var client: StreamClient?
-    /// AVKit's controller, made the first time this window's picture is offered, kept while the switch is
-    /// on (its content source holds this object, the playback delegate, weakly: the client holds it).
+    /// AVKit's controller, made once this window's picture is offered and its inline anchor view is mounted.
     private var controller: AVPictureInPictureController?
+    private var videoCallController: StreamPiPVideoCallController?
+    /// True while `client.displayView` is reparented inside `videoCallController.cropClipView`.
+    private(set) var hostsDisplayView = false
+    /// Snapshot of `StreamZoom` captured when PiP starts so background snapshot layout passes cannot warp the crop.
+    private var frozenZoom: StreamZoom?
     /// The window's Picture in Picture over time (PictureInPicturePolicy.Lifecycle).
     private(set) var lifecycle = PictureInPicturePolicy.Lifecycle()
     var state: PictureInPicturePolicy.State { lifecycle.state }
@@ -31,9 +114,6 @@ final class PictureInPicture: NSObject {
     private var holdsSession = false
     /// The next look at a pause's end (Lifecycle.Effects.lookAt).
     private var look: DispatchWorkItem?
-    /// Whether AVKit reads the window as paused, for its own threads (`pictureInPictureControllerIsPlaybackPaused`).
-    private let pausedLock = NSLock()
-    private var pausedForAVKit = false
     private var observers: [NSObjectProtocol] = []
     #if DEBUG
     private var possibleObservation: NSKeyValueObservation?
@@ -50,10 +130,10 @@ final class PictureInPicture: NSObject {
             self?.end(.deviceLocked, why: "the device locked")
         })
         // This window's scene in front again (the window's return button, or Sill opened any other way): the
-        // picture belongs in Sill again. The scene's notification, so another Sill window's coming forward
-        // stops nothing here.
+        // picture belongs in Sill again. Read `inlineWindowScene` (never `displayView.window`, which points at
+        // AVKit's remote PiP scene while `displayView` is hosted in `videoCallController`).
         observers.append(center.addObserver(forName: UIScene.didActivateNotification, object: nil, queue: .main) { [weak self] note in
-            guard let self, let scene = note.object as? UIScene, scene === self.client?.displayView.window?.windowScene else { return }
+            guard let self, let scene = note.object as? UIScene, scene === self.client?.inlineWindowScene else { return }
             self.end(.backInFront, why: "its window is in front again")
         })
     }
@@ -82,6 +162,20 @@ final class PictureInPicture: NSObject {
 
     // MARK: Offered
 
+    /// Called by `PiPSourceAnchorView` when the unscaled stream-pane anchor mounts in a `UIWindow`
+    /// or receives non-zero bounds while inline. Ignored during active PiP so iOS background snapshot
+    /// layout passes never mutate the active PiP window's aspect ratio or crop.
+    func sourceAnchorChanged() {
+        guard !hostsDisplayView, !state.active else { return }
+        if offered, controller == nil {
+            makeController()
+            controller?.canStartPictureInPictureAutomaticallyFromInline = offered
+        }
+        if windowInFront {
+            syncPresentation()
+        }
+    }
+
     /// Offered or not: PictureInPictureHub's decision (PictureInPicturePolicy.offered). Main thread.
     func setOffered(_ on: Bool) {
         // First, whatever the offer: the switch turned off lets the controller go even in a window that was
@@ -89,9 +183,10 @@ final class PictureInPicture: NSObject {
         forgetIfUnused()
         guard on != offered else { return }
         offered = on
+        holdSession(on || state.active)
         if on, controller == nil { makeController() }
         controller?.canStartPictureInPictureAutomaticallyFromInline = on
-        holdSession(on || state.active)
+        syncPresentation()
         #if DEBUG
         print("pip: " + (on ? "offered: iOS may take this window's picture into Picture in Picture as Sill leaves"
                             : "not offered") + (controller.map { " (possible \($0.isPictureInPicturePossible))" } ?? ""))
@@ -100,35 +195,120 @@ final class PictureInPicture: NSObject {
         forgetIfUnused()
     }
 
-    /// AVKit's controller on this window's display layer: no skipping, no scrubbing (a live picture). The
-    /// `.playback` category it needs (AudioOutput, mixing with other audio as every engine does) is set first,
-    /// at once: AVKit may judge whether Picture in Picture is possible as the controller is made.
+    /// AVKit's video-call controller anchored to `client.pipSourceView`: omits media-player skip/scrubber
+    /// chrome while rendering `HEVCDisplayView`, its `cursorLayer`, and `StreamZoom` crops directly.
     private func makeController() {
         guard Self.systemSupports, let client else { return }
+        let anchor = client.pipSourceView
+        guard anchor.window != nil, anchor.bounds.width > 0, anchor.bounds.height > 0 else {
+            #if DEBUG
+            print("pip: waiting for inline source anchor before making controller")
+            #endif
+            return
+        }
         AudioOutput.preparePictureInPictureCategory()
-        let source = AVPictureInPictureController.ContentSource(sampleBufferDisplayLayer: client.displayView.sampleBufferLayer,
-                                                               playbackDelegate: self)
+        let callVC = StreamPiPVideoCallController()
+        callVC.onAppearInPiP = { [weak self] in self?.moveDisplayToPiP() }
+        let crop = computeCrop(for: client)
+        callVC.preferredContentSize = CGSize(width: crop.preferredWidth, height: crop.preferredHeight)
+        _ = callVC.view
+        callVC.update(crop: crop, shadeText: shadeWords(for: client))
+
+        let source = AVPictureInPictureController.ContentSource(
+            activeVideoCallSourceView: anchor,
+            contentViewController: callVC
+        )
         let made = AVPictureInPictureController(contentSource: source)
         made.delegate = self
-        made.requiresLinearPlayback = true
+        Self.applyMinimalWindowChrome(to: made)
+        made.canStartPictureInPictureAutomaticallyFromInline = offered
         #if DEBUG
-        possibleObservation = made.observe(\.isPictureInPicturePossible, options: [.new]) { c, _ in
+        possibleObservation = made.observe(\.isPictureInPicturePossible, options: [.initial, .new]) { c, _ in
             let possible = c.isPictureInPicturePossible
-            DispatchQueue.main.async { print("pip: possible \(possible)") }
+            DispatchQueue.main.async { print("pip: possible \(possible) (video-call container)") }
         }
-        print("pip: controller made on the display layer")
+        print("pip: video-call controller made on inline anchor (\(Int(anchor.bounds.width))×\(Int(anchor.bounds.height)) pt)")
         #endif
+        videoCallController = callVC
         controller = made
     }
 
+    /// Switches AVKit's Pegasus chrome from `VideoCall` (`controlsStyle = 2`, which hides `[✕]` / `[❐]`
+    /// and makes single-tap jump straight back to the app) to `controlsStyle = 1` (`SecurityCamera` HUD:
+    /// shows `[✕]` close and `[吕 | ❐]` split/restore on single-tap `toggleVisibility`, with zero
+    /// `-10s/+10s`, zero center play/stop button, zero `LIVE` badge, and zero bottom scrubber bar).
+    fileprivate static func applyMinimalWindowChrome(to controller: AVPictureInPictureController) {
+        let setter = Selector(("setControlsStyle:"))
+        guard controller.responds(to: setter) else { return }
+        controller.setValue(1, forKey: "controlsStyle")
+    }
+
+    /// Updates the PiP container's preferred aspect ratio, `StreamZoom` crop placement, and lock-shade
+    /// message from the client's live state. Safe to call both before and during Picture in Picture.
+    func syncPresentation() {
+        guard let client, let callVC = videoCallController else { return }
+        callVC.update(crop: computeCrop(for: client), shadeText: shadeWords(for: client))
+    }
+
+    private func computeCrop(for client: StreamClient) -> PictureInPicturePolicy.ViewportCrop {
+        let z = frozenZoom ?? client.currentStreamZoom
+        let pane = z.pane.width > 0 && z.pane.height > 0 ? z.pane : client.pipSourceView.bounds.size
+        return PictureInPicturePolicy.ViewportCrop.compute(
+            videoWidth: Double(client.videoSize.width),
+            videoHeight: Double(client.videoSize.height),
+            scale: Double(z.scale),
+            offsetX: Double(z.offset.width),
+            offsetY: Double(z.offset.height),
+            paneWidth: Double(pane.width),
+            paneHeight: Double(pane.height)
+        )
+    }
+
+    private func shadeWords(for client: StreamClient) -> String? {
+        guard let shade = client.lockShade, case .locked = shade else { return nil }
+        return LockedMac.title(mac: client.macName, shade: shade)
+    }
+
+    /// Moves `client.displayView` into `videoCallController.cropClipView` for active PiP presentation.
+    fileprivate func moveDisplayToPiP() {
+        guard let client, let callVC = videoCallController else { return }
+        if frozenZoom == nil {
+            frozenZoom = client.currentStreamZoom
+        }
+        hostsDisplayView = true
+        let view = client.displayView
+        _ = callVC.view
+        callVC.hostedDisplayView = view
+        if view.superview !== callVC.cropClipView {
+            view.removeFromSuperview()
+            callVC.cropClipView.addSubview(view)
+        }
+        view.hostsInPictureInPicture = true
+        view.setZoom(StreamZoom())
+        syncPresentation()
+    }
+
+    /// Returns `client.displayView` to `client.inlineContainerView` once PiP has finished stopping.
+    fileprivate func reclaimDisplayInline() {
+        frozenZoom = nil
+        guard hostsDisplayView else { return }
+        hostsDisplayView = false
+        videoCallController?.hostedDisplayView = nil
+        guard let client else { return }
+        client.displayView.hostsInPictureInPicture = false
+        client.inlineContainerView.installIfInline(client.displayView, zoom: client.currentStreamZoom, pipHosting: false)
+    }
+
     /// The switch off, nothing showing and nothing offered: AVKit's controller goes (the next offer makes one
-    /// again), and with it its hold on the layer.
+    /// again), and with it its hold on the anchor.
     private func forgetIfUnused() {
         guard controller != nil, !offered, !state.active, !StreamClient.pictureInPictureOn else { return }
+        reclaimDisplayInline()
         #if DEBUG
         possibleObservation = nil
         print("pip: controller let go (the switch is off)")
         #endif
+        videoCallController = nil
         controller = nil
     }
 
@@ -148,7 +328,6 @@ final class PictureInPicture: NSObject {
         if lifecycle.state != old { stateChanged(from: old, why: why) }
         if !PictureInPicturePolicy.frozen(lifecycle.state) { look?.cancel(); look = nil }
         if let at = effects.lookAt { lookAgain(at: at) }
-        if effects.invalidate { controller?.invalidatePlaybackState() }
         if effects.stop {
             #if DEBUG
             print("pip: stopping: \(why)")
@@ -159,7 +338,6 @@ final class PictureInPicture: NSObject {
 
     private func stateChanged(from old: PictureInPicturePolicy.State, why: String) {
         let now = lifecycle.state
-        pausedLock.withLock { pausedForAVKit = now.paused }
         #if DEBUG
         print("pip: \(now.active ? (now.paused ? "paused" : "playing") : "off") (\(why))")
         if !now.active { startedInFront = false }
@@ -271,10 +449,11 @@ final class PictureInPicture: NSObject {
             .split(whereSeparator: { $0 == "," || $0 == " " }).compactMap { Double($0) }.filter { $0 > 0 }
         for t in pauses {
             DispatchQueue.main.asyncAfter(deadline: .now() + t) { [weak self] in
-                guard let self, let controller = self.controller else { return }
+                guard let self else { return }
                 let playing = self.state.paused
                 print("pip: -SillPiPPauseAt: the window's \(playing ? "play" : "pause") button at \(t) s")
-                self.pictureInPictureController(controller, setPlaying: playing)
+                let now = ProcessInfo.processInfo.systemUptime
+                self.event(playing ? "the window's play button" : "the window's pause button") { $0.setPlaying(playing, now: now) }
             }
         }
         let lockAt = defaults.double(forKey: "SillPiPLockAt")
@@ -292,10 +471,13 @@ final class PictureInPicture: NSObject {
 
 extension PictureInPicture: AVPictureInPictureControllerDelegate {
     func pictureInPictureControllerWillStartPictureInPicture(_ pictureInPictureController: AVPictureInPictureController) {
+        Self.applyMinimalWindowChrome(to: pictureInPictureController)
+        moveDisplayToPiP()
         event("iOS starts Picture in Picture") { $0.willStart() }
     }
 
     func pictureInPictureControllerDidStartPictureInPicture(_ pictureInPictureController: AVPictureInPictureController) {
+        moveDisplayToPiP()
         #if DEBUG
         print("pip: started")
         scheduleDebugAfterStart()
@@ -315,9 +497,9 @@ extension PictureInPicture: AVPictureInPictureControllerDelegate {
     /// How long after Picture in Picture starts its window is looked at (`pictureInPictureControllerDidStart`).
     private static let settle = 0.5
 
-    /// This window's scene is foreground active.
+    /// This window's Sill scene is foreground active (read from the permanent inline anchor, never `displayView`).
     private var windowInFront: Bool {
-        client?.displayView.window?.windowScene?.activationState == .foregroundActive
+        client?.inlineWindowScene?.activationState == .foregroundActive
     }
 
     func pictureInPictureController(_ pictureInPictureController: AVPictureInPictureController,
@@ -325,6 +507,7 @@ extension PictureInPicture: AVPictureInPictureControllerDelegate {
         #if DEBUG
         print("pip: failed to start: \((error as NSError).domain) \((error as NSError).code) \(error.localizedDescription)")
         #endif
+        reclaimDisplayInline()
         event("it failed to start") { $0.ended() }
     }
 
@@ -335,60 +518,18 @@ extension PictureInPicture: AVPictureInPictureControllerDelegate {
     }
 
     func pictureInPictureControllerDidStopPictureInPicture(_ pictureInPictureController: AVPictureInPictureController) {
+        reclaimDisplayInline()
         event("it stopped") { $0.ended() }
     }
 
-    /// The window's return button: iOS brings Sill forward. The picture is Sill's own layer, still in the
-    /// stream screen, so the interface is there as it was.
+    /// The window's return button: keep `displayView` inside the morphing PiP window during AVKit's return
+    /// animation so the morph never flashes black; `didStop` reclaims it onto `inlineContainerView` as it lands.
     func pictureInPictureController(_ pictureInPictureController: AVPictureInPictureController,
                                     restoreUserInterfaceForPictureInPictureStopWithCompletionHandler completionHandler: @escaping (Bool) -> Void) {
         #if DEBUG
         print("pip: the window's return button: Sill's interface restored")
         #endif
         completionHandler(true)
-    }
-}
-
-extension PictureInPicture: AVPictureInPictureSampleBufferPlaybackDelegate {
-    /// The window's play and pause button (PictureInPicturePolicy.Lifecycle.setPlaying): a pause freezes the
-    /// picture and the sound, a play lets the live picture back.
-    func pictureInPictureController(_ pictureInPictureController: AVPictureInPictureController, setPlaying playing: Bool) {
-        let now = ProcessInfo.processInfo.systemUptime
-        let apply = { [weak self] in
-            guard let self else { return }
-            self.event(playing ? "the window's play button" : "the window's pause button") { $0.setPlaying(playing, now: now) }
-        }
-        if Thread.isMainThread { apply() } else { DispatchQueue.main.async(execute: apply) }
-    }
-
-    /// Live: a range of infinite duration (the header: kCMTimeInfinity "to indicate live content"). Its start
-    /// is not documented: zero, not negative infinity, which cost a lot of CPU from iOS 16.1 (Apple Developer
-    /// Forums 724632).
-    func pictureInPictureControllerTimeRangeForPlayback(_ pictureInPictureController: AVPictureInPictureController) -> CMTimeRange {
-        CMTimeRange(start: .zero, duration: .positiveInfinity)
-    }
-
-    func pictureInPictureControllerIsPlaybackPaused(_ pictureInPictureController: AVPictureInPictureController) -> Bool {
-        pausedLock.withLock { pausedForAVKit }
-    }
-
-    func pictureInPictureController(_ pictureInPictureController: AVPictureInPictureController,
-                                    didTransitionToRenderSize newRenderSize: CMVideoDimensions) {
-        #if DEBUG
-        print("pip: the window shows the picture at \(newRenderSize.width)×\(newRenderSize.height) px")
-        #endif
-    }
-
-    /// Nothing to skip in a live picture (`requiresLinearPlayback` hides the buttons); the completion is owed
-    /// whatever, or the window stays in a seeking state for good (the header).
-    func pictureInPictureController(_ pictureInPictureController: AVPictureInPictureController, skipByInterval skipInterval: CMTime,
-                                    completion completionHandler: @escaping () -> Void) {
-        completionHandler()
-    }
-
-    /// The sound goes on while the window is tucked against the screen's edge, as the picture does.
-    func pictureInPictureControllerShouldProhibitBackgroundAudioPlayback(_ pictureInPictureController: AVPictureInPictureController) -> Bool {
-        false
     }
 }
 
