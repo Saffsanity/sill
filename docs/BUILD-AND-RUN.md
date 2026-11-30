@@ -55,12 +55,14 @@ SILL_TEST_FIREWALL=executable SILL_TEST_NO_SCREEN=1 SILL_TEST_LOOPBACK=1 SILL_TE
 /usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate; …/socketfilterfw --listapps; …/socketfilterfw --getappblocked PATH   # the firewall, read-only as any user; never --unblockapp, --add, --remove or --set* (they change it, with sudo)
 python3 Scripts/sillclient.py PORT 6 none --clipboard --copy=hello@2 --expect=clipboard=none   # subscribe, send text as a device's Paste does; each kind 32 printed
 SILL_TOUCHRIG_SIM='Sill touchrig' Tests/touchrig/run.sh new && Tests/touchrig/run.sh --rev origin/main base && Tests/touchrig/compare.py .build/touchrig/base.log .build/touchrig/new.log   # the surfaces under synthesized touches
+RIG_ONLY=pad Tests/touchrig/run.sh pad && Tests/touchrig/compare.py --pad .build/touchrig/pad.log   # Trackpad mode's pad over the picture at the left edge, full screen's swipe in listening and not (#178)
 Tests/checks/run-all.sh                 # every pure check, as CI runs them (~5 min; --mutants adds the mutants, well over an hour)
 Tests/checks/list.sh                    # every check and what it checks, from each folder's README.md (no table is kept by hand)
 Scripts/steps.sh new | list | find 349  # the step files (docs/steps): this branch's, the newest first, a pull request's
 python3 Scripts/migrate-notes.py        # once, in a branch opened before 2026-11-12, right after `git merge origin/main` stops
 Scripts/agent-simulators.sh create      # once: the agents' simulators "Sill agents Duo" (iOS 27.1) and "Sill agents iPad" (iOS 27.0), shut down
 Scripts/harness-photos.sh Scripts/harness-photos/example.cases --baseline origin/main   # harness photos of HEAD (committed) on the agents' Duo, pixel for pixel against main's, in the heavy lock
+SILL_DISK_FLOOR_GB=15 Scripts/harness-photos.sh Scripts/harness-photos/set-070-a-duo.cases --baseline origin/main   # the same with the day's disk floor (DISK-FLOOR.txt's first field, in GB) for the tool's own 25
 Scripts/pacing/run.sh                   # remote pacing and the link's judge, this tree against origin/main, no encoder, all on loopback (~25 min; --full ~45; --list)
 Scripts/headless-check/live.py OUT all  # Sill's own display for a Mac with no screen (PR #200) on loopback test hosts, SILL_TEST_HEADLESS, nothing made (~8 min)
 Scripts/desktop-check/live.py OUT       # the Desktop's stops and (phase 2b) the Virtual Desktop on loopback test hosts, SILL_TEST_DISPLAYS and SILL_TEST_VIRTUAL_DESKTOP (its follow in place on the said display as the probes measured one; SILL_TEST_VD_STEPS for a refused switch and a way back that never lands; rule A: the space with the controls showing, Full Screen on and off, a turn, two changes close together, the iPhone upright after the iPad; an iPhone pixel for pixel with Full Screen and grown to P4's 1297×540 and 866×540 with its controls, the latter at 1x first and then the switch, and short-1x's fall back to the size that works), nothing made (~6 min)
@@ -393,9 +395,28 @@ This iPad group; the mock Mac takes gestures in every case but `legacy`; `revers
 to its Reverse Scrolling switch; `hold` to its Hold to Show Window Controls stepper),
 `-Sill.trackpadGestures 0` (the device's Three-Finger Gestures off for one run,
 in the normal app too), `-Sill.reverseScroll 1` (its Reverse Scrolling on for one
-run, in the normal app too), `-Sill.thumbnailHold 0.3` (the thumbnails' hold at 0.3 s
+run, in the normal app too), `-Sill.touchMode trackpad` (the device's Touch Mode at Trackpad for one run, in the
+normal app too: the whole picture is the Mac's trackpad in every layout, the on-screen
+trackpad's surface laid over it, which hands the Pencil and iPadOS's pointer on to
+the picture; this device's own arrow shows; the tour's picture card is "The Picture
+Is a Trackpad"; Settings dims Hold, Then Drag and Follow the Pointer, Direct Touch's
+rows; anything else is Direct Touch; `-SillSettingsScroll touch` the pane at its row, #178),
+`-Sill.holdToLockModifiers 1` (its Hold to Lock
+Modifiers on for one run, in the normal app too: a finger held a second on ctrl,
+opt, cmd or shift locks it, #268; `-SillSettingsScroll keys` the pane at its
+Keys group, on every device), `-Sill.macKeyCommands 0` (its Send ⌘ Shortcuts off for one
+run, in the normal app too: on a Mac running the iPad app the input view claims no ⌘
+shortcut with a key command, #129; `-SillSettingsMac 1` shows the pane as on a Mac on a
+simulator, the row in Keys and no Touch Mode, nothing else acting as on one; `-SillSettingsScroll commands`
+the pane at it), `-SillLocked cmd` and `-SillLatched shift` (the key row's modifiers
+as a hold and a tap leave them, any of ctrl, opt, cmd and shift, comma separated,
+so a photo shows the lock and the latch; only while a key row is on screen does
+anything carry them: none on the device's side or in full screen), `-Sill.thumbnailHold 0.3` (the thumbnails' hold at 0.3 s
 for one run, in the normal app too; the console's `thumbnails: hold 0.3 s` when a bar
-first reads it and at each change), `-Sill.largerPicture 1` (its Larger Picture on for one run,
+first reads it and at each change), `-Sill.followPointer 1` (its Follow the Pointer on for one
+run, in the normal app too: with the picture zoomed, the portrait trackpad's pointer moves it near
+the pane's edges and the pad's travel is divided by the zoom; StreamZoom.FollowPointer, PR #327;
+`-SillSettingsScroll follow` the panel at its switch), `-Sill.largerPicture 1` (its Larger Picture on for one run,
 in effect while a window streams, as the mock does but with `-SillActive desktop|none`;
 the console's `larger picture: …` line says what the rule made of it;
 `-SillVideoSize WxH` the mock's frame, `-SillLargerPictureToggle <s>[,<s>…]` the
@@ -570,8 +591,11 @@ keyboard by itself there (an empty input view: nothing drawn); `-SillHardwareKey
 pressesBegan (none): to the Mac` (or `keyCommand`) for every hardware key the input
 view sees; `-SillKeyProbe 1` adds GameController's own view of each key,
 `-SillEscViaCommand 1` hands Esc on from pressesBegan so its key commands take it,
-and `-SillTurnAt <s>[,<s>…]` turns an iPhone's scene mid-session (iPadOS's windowing
-refuses). `Tests/keyrig` presses real keys (and holds them, `wait:S`) and turns a
+`-SillMacKeyCommands 0|1` turns the ⌘ shortcuts' key commands off or on for a run,
+over Send ⌘ Shortcuts and on an iPad too (on by default only on a Mac running the iPad
+app with that switch on, #129; `keyboard: the ⌘ shortcuts' key commands …` says which
+at the first ask and at each change), and `-SillTurnAt <s>[,<s>…]` turns an iPhone's scene
+mid-session (iPadOS's windowing refuses). `Tests/keyrig` presses real keys (and holds them, `wait:S`) and turns a
 wheel inside the simulator; after its keys UIKit there counts a hardware keyboard,
 so a fresh simulator is the one that shows the software keyboard. Each hardware
 key's down line ends in who types its characters (`; the Mac types: en-US`, `;
