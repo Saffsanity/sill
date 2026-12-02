@@ -60,6 +60,7 @@ final class HostSettings {
         static let darkenScreen = "darkenScreen", darkenOnlyAway = "darkenOnlyAway", darkenKeysLock = "darkenKeysLock"
         static let headlessDisplay = "headlessDisplay"
         static let virtualDesktop = "virtualDesktop"
+        static let virtualDesktopKeepConnected = "virtualDesktopKeepConnected"
         static let virtualDesktopSize = "virtualDesktopSize", virtualDesktopHz = "virtualDesktopHz"
         static let darkenWait = "darkenWait", darkenHidesPointer = "darkenHidesPointer"
         static let virtualDesktopApps = "virtualDesktopApps"
@@ -222,6 +223,7 @@ final class HostSettings {
             Key.headlessDisplay: base.headlessDisplay,
             // Off, like the CLI (Noah, 2026-11-11: the Virtual Desktop off by default); a saved key wins.
             Key.virtualDesktop: base.virtualDesktop,
+            Key.virtualDesktopKeepConnected: base.virtualDesktopKeepConnected,
             // Its size and rate the device's (Noah, 2026-11-18), as the CLI's; a saved choice wins.
             Key.virtualDesktopSize: base.virtualDesktopSize,
             Key.virtualDesktopHz: base.virtualDesktopHz,
@@ -235,7 +237,7 @@ final class HostSettings {
             // Off: whoever can see this Mac's screen remotely could read a code (PairingWindowSharing).
             Key.showPairingWindowToScreenSharing: false,
         ])
-        config = HostConfig(maxFPS: defaults.integer(forKey: Key.maxFPS),
+        var initial = HostConfig(maxFPS: defaults.integer(forKey: Key.maxFPS),
                             captureScale: CGFloat(defaults.double(forKey: Key.captureScale)),
                             bitrate: defaults.integer(forKey: Key.bitrate),
                             awayBitrate: defaults.integer(forKey: Key.awayBitrate),
@@ -266,6 +268,8 @@ final class HostSettings {
                             darkenWait: HostConfig.DarkenWait(rawValue: defaults.integer(forKey: Key.darkenWait)) ?? base.darkenWait,
                             darkenHidesPointer: defaults.bool(forKey: Key.darkenHidesPointer),
                             virtualDesktopApps: defaults.bool(forKey: Key.virtualDesktopApps)).validated()
+        initial.virtualDesktopKeepConnected = defaults.bool(forKey: Key.virtualDesktopKeepConnected)
+        config = initial
         darkenOnlyAway = defaults.bool(forKey: Key.darkenOnlyAway)
         remoteAddressName = defaults.string(forKey: Key.remoteAddressName) ?? ""
         updateCheck = defaults.bool(forKey: Key.updateCheck)
@@ -308,6 +312,9 @@ final class HostSettings {
         if config.darkenKeysLock != old.darkenKeysLock { defaults.set(config.darkenKeysLock, forKey: Key.darkenKeysLock) }
         if config.headlessDisplay != old.headlessDisplay { defaults.set(config.headlessDisplay, forKey: Key.headlessDisplay) }
         if config.virtualDesktop != old.virtualDesktop { defaults.set(config.virtualDesktop, forKey: Key.virtualDesktop) }
+        if config.virtualDesktopKeepConnected != old.virtualDesktopKeepConnected {
+            defaults.set(config.virtualDesktopKeepConnected, forKey: Key.virtualDesktopKeepConnected)
+        }
         if config.virtualDesktopSize != old.virtualDesktopSize { defaults.set(config.virtualDesktopSize, forKey: Key.virtualDesktopSize) }
         if config.virtualDesktopHz != old.virtualDesktopHz { defaults.set(config.virtualDesktopHz, forKey: Key.virtualDesktopHz) }
         if config.darkenWait != old.darkenWait { defaults.set(config.darkenWait.rawValue, forKey: Key.darkenWait) }

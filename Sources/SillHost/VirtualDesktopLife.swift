@@ -8,17 +8,19 @@ import Foundation
 ///   `HeadlessDesktopPolicy.Watch` alone (its settle, its 2 s, the screens' sleep), never by this; kept between
 ///   connections while no real screen works. A display that exists while no real screen works is in this role.
 /// - **virtualDesktop**: the person's Virtual Desktop (HostConfig.virtualDesktop), the last of the Desktop's stops,
-///   made here when a device shows its stop and kept by the rules below.
+///   made here when a device shows its stop or Keep display connected is on, and kept by the rules below.
 ///
 /// The rules (each look's answer, `look`):
 /// - **Made** when a device shows its stop (a step onto it, a device switching it on, the Desktop coming back to it within
-///   the session span: the coordinator's `shown`), with the switch on, Sill able to make it (`available`: the private API,
-///   the AppKit loop, Screen Recording, not a synthetic host but under its TEST ONLY hook), a real screen working (with
+///   the session span: the coordinator's `shown`), or proactively with `keepConnected`. In either case the switch is on,
+///   Sill is able to make it (`available`: the private API, the AppKit loop, Screen Recording, and the test hook on a
+///   synthetic host), a real screen is working (with
 ///   none, the headless role is the one), unlocked, on the console, and the guard for #380 clear. Never a second one:
 ///   only when none exists.
-/// - **Kept** while a device shows it, and `grace` (30 s) after the last one stops; kept while locked, past those 30 s,
-///   until the unlock, and then 30 s from the unlock (a switch changed meanwhile waits for the unlock too).
-/// - **Removed** 30 s after; when switched off (the Desktop first to the main display, the coordinator's); at once off
+/// - **Kept** with `keepConnected`, or while a device shows it and for `grace` (30 s) after the last device stops.
+///   A locked Mac holds the display until unlock, when the on-demand grace period restarts.
+/// - **Removed** at the end of the on-demand grace, when switched off (the coordinator takes the Desktop to the main
+///   display first), at once off
 ///   console (it would join the other user's displays); at Quit and when macOS removes it (the coordinator's, not
 ///   asked here). Its windows move first (DesktopWindowLedger).
 /// - **Never the main display beside a real screen** (open decision 7 (a); the 2026-11-12 build 1411 night's shape,
@@ -50,6 +52,8 @@ struct VirtualDesktopLife: Equatable {
     struct Seen: Equatable {
         /// The Virtual Desktop's switch (HostConfig.virtualDesktop: Settings › Displays, the menu, a paired device).
         var switchOn = false
+        /// Keep the extended display connected even when the Desktop is not streaming.
+        var keepConnected = false
         /// A device streams the Desktop on the Virtual Desktop's stop, or asks for it there now: a step onto it, the
         /// switch turned on from a device (which shows it at once, open decision 12), the Desktop coming back to its
         /// stop within the session span.
@@ -157,7 +161,8 @@ struct VirtualDesktopLife: Equatable {
         }
 
         guard s.exists else {
-            guard s.realScreens > 0, s.shown, s.switchOn, s.available, !s.locked, !s.offConsole, !s.guardHolds else { return .idle }
+            guard s.realScreens > 0, s.shown || s.keepConnected, s.switchOn, s.available,
+                  !s.locked, !s.offConsole, !s.guardHolds else { return .idle }
             return spaced(.make, now: now)
         }
         guard role == .virtualDesktop else { return .headless }
@@ -168,7 +173,7 @@ struct VirtualDesktopLife: Equatable {
         }
         if s.locked { return .keep(until: nil) }
         if !s.switchOn { return spaced(.remove(.switchedOff), now: now) }
-        if s.shown { return .keep(until: nil) }
+        if s.shown || s.keepConnected { return .keep(until: nil) }
         let end = max(lastShown ?? madeAt ?? now, unlockedAt ?? -Double.infinity) + graceSeconds
         return now >= end ? spaced(.remove(.grace), now: now) : .keep(until: end)
     }
