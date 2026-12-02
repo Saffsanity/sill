@@ -1213,6 +1213,33 @@ asked.shown = true
 check(Life.grace == 30 && Life.spacing == 3 && Life.perMinute == 10 && Life.minute == 60 && Life.mainAfter == 2,
       "30 s after the last show, one change every 3 s and ten a minute, 2 s of a real screen")
 // Made, kept while shown, 30 s after the last show, removed.
+var persistent = Life()
+var connected = Life.Seen()
+connected.keepConnected = true
+check(persistent.look(connected, at: 0) == .idle, "keep connected respects the off switch")
+connected.switchOn = true
+connected.realScreens = 0
+check(persistent.look(connected, at: 0) == .idle, "keep connected leaves a Mac with no real screen to the headless policy")
+connected.realScreens = 1
+connected.offConsole = true
+check(persistent.look(connected, at: 0) == .idle, "keep connected does not make a display off console")
+connected.offConsole = false
+connected.locked = true
+check(persistent.look(connected, at: 1) == .idle, "keep connected waits for unlock before making a display")
+connected.locked = false
+check(persistent.look(connected, at: 2) == .make, "keep connected makes the display without a device")
+persistent.made(.virtualDesktop, at: 2)
+connected.exists = true
+check(persistent.look(connected, at: 60) == .keep(until: nil), "keep connected survives the on-demand grace period")
+connected.offConsole = true
+check(persistent.look(connected, at: 61) == .remove(.offConsole), "keep connected still removes the display off console")
+connected.offConsole = false
+connected.switchOn = false
+check(persistent.look(connected, at: 62) == .remove(.switchedOff), "turning off the switch removes the persistent display")
+connected.switchOn = true
+connected.keepConnected = false
+check(persistent.look(connected, at: 63) == .remove(.grace), "switching to on-demand restores its grace rule")
+
 var life = Life()
 check(life.look(Life.Seen(), at: 0) == .idle, "off: nothing")
 var seen = asked

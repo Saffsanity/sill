@@ -139,6 +139,8 @@ package struct HostConfig: Equatable, Sendable {
     /// or `applyingAway`: open decision 11); never from an unpaired session. Applied at once, never by a restart of the
     /// pipeline (absent from `restartNeeded`).
     package var virtualDesktop: Bool
+    /// Mac-only preference. The CLI retains the on-demand display lifetime.
+    package var virtualDesktopKeepConnected = false
     /// The Virtual Desktop's size, the person's choice (Noah, 2026-11-18: "allow the user to select resolution"):
     /// "device" (This device, the default: the size of the device that shows it, VirtualDesktopSize.device), "main" (Same
     /// as main display), one of VirtualDesktopSize.offered as "WxH@S", or since 2026-11-25 a size the person typed in the
@@ -345,6 +347,9 @@ package struct HostConfig: Equatable, Sendable {
         }
         if headlessDisplay != new.headlessDisplay { parts.append("headless display \(onOff(headlessDisplay)) → \(onOff(new.headlessDisplay))") }
         if virtualDesktop != new.virtualDesktop { parts.append("virtual desktop \(onOff(virtualDesktop)) → \(onOff(new.virtualDesktop))") }
+        if virtualDesktopKeepConnected != new.virtualDesktopKeepConnected {
+            parts.append("keep virtual desktop connected \(onOff(virtualDesktopKeepConnected)) → \(onOff(new.virtualDesktopKeepConnected))")
+        }
         if virtualDesktopSize != new.virtualDesktopSize {
             parts.append("virtual desktop size \(VirtualDesktopSize.words(virtualDesktopSize)) → \(VirtualDesktopSize.words(new.virtualDesktopSize))")
         }

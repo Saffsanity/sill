@@ -1122,6 +1122,7 @@ package final class StreamCoordinator {
         server.start()
         remote?.apply(config)        // the remote door, when Remote Access is on (or a pairing window opens later)
         if promptForPermissions || CGPreflightScreenCaptureAccess() { await catalog.refreshWindows() }
+        if config.virtualDesktopKeepConnected { lookAtVirtualDesktop() }
         if let match = preselect?.lowercased(),
            let w = catalog.infos.first(where: { $0.appName.lowercased().contains(match) || $0.title.lowercased().contains(match) }) {
             await select(.window(w.id), bringForward: true)   // a pick, made on the command line
@@ -1321,6 +1322,9 @@ package final class StreamCoordinator {
         if old.headlessDisplay != next.headlessDisplay { headlessSwitched(on: next.headlessDisplay) }
         // The Virtual Desktop's switch (Settings › Displays, the menu, a paired device): its stop and its display, at once.
         if old.virtualDesktop != next.virtualDesktop { virtualDesktopSwitched(on: next.virtualDesktop) }
+        if old.virtualDesktopKeepConnected != next.virtualDesktopKeepConnected {
+            Task { @MainActor in self.lookAtVirtualDesktop() }
+        }
         // Its chosen size or rate, or the Resolution its capture runs at: what this Mac's encoder carries of it (part B).
         if old.virtualDesktop != next.virtualDesktop || old.virtualDesktopSize != next.virtualDesktopSize
             || old.virtualDesktopHz != next.virtualDesktopHz || old.captureScale != next.captureScale {
@@ -1581,6 +1585,7 @@ package final class StreamCoordinator {
         print(DisplayMakeGuard.tryAgainLine)
         status.update { $0.displayMakeHeld = false }
         refreshVirtualDesktop()          // the Virtual Desktop's stop back in the cycle, when its switch is on
+        if config.virtualDesktopKeepConnected { lookAtVirtualDesktop() }
         guard active == .desktop, !switching, !shuttingDown else { return }
         Task { @MainActor in
             self.lookAtDisplays()
@@ -2324,7 +2329,7 @@ package final class StreamCoordinator {
     /// The Desktop's rectangle: the stop its capture runs on (DesktopDisplays.landing), else the
     /// catalog's display (a test host's stop under SILL_TEST_DISPLAYS).
     private var desktopFrame: CGRect? {
-        DesktopDisplays.landing(streaming: desktopStreamDisplay, among: catalog.desktopCandidates)
+        return DesktopDisplays.landing(streaming: desktopStreamDisplay, among: catalog.desktopCandidates)
             ?? (catalog.testDisplays != nil ? catalog.desktopStop?.frame : catalog.display?.frame)
     }
 
@@ -4004,7 +4009,8 @@ package final class StreamCoordinator {
     //
     // A display of Sill's own after the Mac's screens, the Desktop's last stop (DesktopDisplays.candidates' `virtualDesktop`),
     // while its switch is on (HostConfig.virtualDesktop: Settings › Displays, the menu, a paired device's panel) and this Mac
-    // can make it. Its rule is VirtualDesktopLife's (made when a device shows its stop, kept while shown and its grace after,
+    // can make it. VirtualDesktopLife makes it when a device shows its stop or when Keep display connected is on.
+    // In on-demand mode it stays while shown and for a grace period after. In both modes it is
     // kept while locked until the unlock, removed at once off console, switched off or at the grace's end, at most one change
     // of the Desktop's display every 3 s and ten a minute, never the main display beside a real screen); its size and rate
     // VirtualDesktopSize's (the matched device's room at Retina, followed after a turn the way probe P2 allows: `followWay`);
@@ -4056,6 +4062,7 @@ package final class StreamCoordinator {
     private func virtualDesktopSeen(shown: Bool? = nil) -> VirtualDesktopLife.Seen {
         var s = VirtualDesktopLife.Seen()
         s.switchOn = config.virtualDesktop
+        s.keepConnected = config.virtualDesktopKeepConnected
         s.shown = shown ?? virtualDesktopShown
         s.locked = lockReading == .screenLocked
         s.offConsole = lockReading == .offConsole
@@ -4073,9 +4080,9 @@ package final class StreamCoordinator {
         return s
     }
 
-    /// The Virtual Desktop's rule now (VirtualDesktopLife.look), and what it says done: a removal, a make (through the
-    /// Desktop's select, which builds its capture on it), or a look again later (the grace's end, the spacing's, a real
-    /// screen's 2 s). Asked at each display change, lock change, device come or gone, switch, step and switch of source,
+    /// The Virtual Desktop's rule now (VirtualDesktopLife.look): remove it, make it, or look again later. A make goes
+    /// through the Desktop's select when a device shows it. Otherwise it leaves the current stream alone.
+    /// Asked at each display change, lock change, device come or gone, switch, step and switch of source,
     /// and at the time it said. Acts on nothing while a switch or a make or removal is under way (each looks again at its
     /// end), nor at Quit; the role it finds is kept either way (one display in two roles).
     private func lookAtVirtualDesktop() {
@@ -4097,7 +4104,7 @@ package final class StreamCoordinator {
             virtualDesktopWaited = nil
             next = until
             // Locked past its grace: kept until the unlock, said once a lock.
-            if seen.locked, desktopLife.role == .virtualDesktop, !seen.shown, let shownAt = desktopLife.lastShown {
+            if seen.locked, desktopLife.role == .virtualDesktop, !seen.shown, !seen.keepConnected, let shownAt = desktopLife.lastShown {
                 let end = shownAt + desktopLife.graceSeconds
                 if now >= end {
                     if !saidVirtualDesktopKept { print(VirtualDesktopLife.lockedLine(grace: desktopLife.graceSeconds)); saidVirtualDesktopKept = true }
@@ -4106,10 +4113,19 @@ package final class StreamCoordinator {
                 }
             }
         case .make:
-            // Made inside the Desktop's select, which builds its capture on it (the Desktop shows the stop already: `shown`).
             Task { @MainActor in
-                guard self.active == .desktop, !self.switching else { return }
-                await self.select(.desktop)
+                guard !self.switching, !self.virtualDesktopChanging, !self.releasingHeadless, !self.shuttingDown else { return }
+                if self.virtualDesktopShown {
+                    await self.select(.desktop)
+                } else if self.config.virtualDesktopKeepConnected {
+                    // Recheck after this task reaches the main actor. Making the monitor must leave the current source alone.
+                    let time = CFAbsoluteTimeGetCurrent()
+                    guard case .make = self.desktopLife.look(self.virtualDesktopSeen(), at: time) else { return }
+                    await self.makeVirtualDesktop(at: time)
+                    // A device may have selected the stop while its screen was coming online.
+                    await self.followDesktopDisplay()
+                    self.lookAtVirtualDesktop()
+                }
             }
         case .remove:
             Task { @MainActor in await self.removeVirtualDesktop() }
@@ -4117,7 +4133,7 @@ package final class StreamCoordinator {
             noteVirtualDesktopWait(change, now: now)
             next = until
         }
-        if let due = followDue(now: now) { next = min(next ?? due, due) }
+        if seen.shown, let due = followDue(now: now) { next = min(next ?? due, due) }
         if let next { scheduleVirtualDesktopCheck(at: next) } else { virtualDesktopCheck?.cancel(); virtualDesktopCheck = nil }
     }
 

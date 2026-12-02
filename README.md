@@ -117,7 +117,9 @@ Sill has layouts of its own.
   sits on the fold.
 - **The Desktop** on a Mac with more than one screen: tap Desktop while it
   shows to step to the next screen, starting from your main one. The button
-  shows which screen is up.
+  shows which screen is up. To use Sill’s Virtual Desktop as a second monitor
+  between sessions, turn on **Keep display connected** in the Mac’s Settings ›
+  Displays, under **Add a desktop for your devices**.
 - **The menus** of the app you use reach your device too: in the iPad's own
   menu bar on iPadOS 26 or later, and behind the Menus button in Sill's bar.
   Sill for Mac reads each menu from the app as you open it and chooses the
