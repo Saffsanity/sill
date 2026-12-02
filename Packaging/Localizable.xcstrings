@@ -1,0 +1,5829 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%@ %@ asked to pair." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ %2$@ asked to pair."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@（%2$@）がペアリングを求めています。"
+          }
+        }
+      }
+    },
+    "%@ Connected" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@が接続中"
+          }
+        }
+      }
+    },
+    "%@ Mbps" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Mbps"
+          }
+        }
+      }
+    },
+    "%@ Wants to Pair" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@がペアリングを求めています"
+          }
+        }
+      }
+    },
+    "%@ and %@" : {
+      "comment" : "The last two items of a list",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ and %2$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@と%2$@"
+          }
+        }
+      }
+    },
+    "%@ and %@ need the USB cable or very fast Wi‑Fi; if the picture lags, step down." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ and %2$@ need the USB cable or very fast Wi‑Fi; if the picture lags, step down."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@と%2$@には、USBケーブルか非常に高速なWi‑Fiが必要です。映像が遅れる場合は下げてください。"
+          }
+        }
+      }
+    },
+    "%@ and its executable" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@とその実行ファイル"
+          }
+        }
+      }
+    },
+    "%@ asked to pair." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@がペアリングを求めています。"
+          }
+        }
+      }
+    },
+    "%@ can no longer connect." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@は接続できなくなりました。"
+          }
+        }
+      }
+    },
+    "%@ can no longer connect. To use it again, pair it again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@は接続できなくなりました。再び使うには、もう一度ペアリングしてください。"
+          }
+        }
+      }
+    },
+    "%@ couldn’t be read" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@を読み込めませんでした"
+          }
+        }
+      }
+    },
+    "%@ couldn’t be saved" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@を保存できませんでした"
+          }
+        }
+      }
+    },
+    "%@ didn’t start, so %@ is back." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ didn’t start, so %2$@ is back."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@が起動しなかったため、%2$@に戻しました。"
+          }
+        }
+      }
+    },
+    "%@ is locked" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@はロックされています"
+          }
+        }
+      }
+    },
+    "%@ is locked. Unlock it to see its windows." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@はロックされています。ウインドウを見るにはロックを解除してください。"
+          }
+        }
+      }
+    },
+    "%@ is paired with this Mac." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@はこのMacとペアリングされています。"
+          }
+        }
+      }
+    },
+    "%@ is still paired: Sill couldn’t update the keychain (%@). Try again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ is still paired: Sill couldn’t update the keychain (%2$@). Try again."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@はペアリングされたままです：Sillがキーチェーンを更新できませんでした（%2$@）。もう一度お試しください。"
+          }
+        }
+      }
+    },
+    "%@ is unchanged." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@のままです。"
+          }
+        }
+      }
+    },
+    "%@ isn’t signed with Sill’s nightly key yet, so it can’t be installed from here. Try again later." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@はまだSillのナイトリー鍵で署名されていないため、ここからはインストールできません。しばらくしてからもう一度お試しください。"
+          }
+        }
+      }
+    },
+    "%@ times" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@倍"
+          }
+        }
+      }
+    },
+    "%@ was installed successfully." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@のインストールが完了しました。"
+          }
+        }
+      }
+    },
+    "%@ × %@ (no device’s size known), kept until a screen works" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ × %2$@ (no device’s size known), kept until a screen works"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ × %2$@（デバイスのサイズが不明）、画面が使えるようになるまで維持"
+          }
+        }
+      }
+    },
+    "%@ × %@ (no device’s size known), streaming now" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ × %2$@ (no device’s size known), streaming now"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ × %2$@（デバイスのサイズが不明）、ストリーミング中"
+          }
+        }
+      }
+    },
+    "%@ × %@ for %@, kept until a screen works" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ × %2$@ for %3$@, kept until a screen works"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%3$@用の%1$@ × %2$@、画面が使えるようになるまで維持"
+          }
+        }
+      }
+    },
+    "%@ × %@ for %@, streaming now" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ × %2$@ for %3$@, streaming now"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%3$@用の%1$@ × %2$@、ストリーミング中"
+          }
+        }
+      }
+    },
+    "%@ × %@, %@ Hz" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ × %2$@, %3$@ Hz"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ × %2$@、%3$@ Hz"
+          }
+        }
+      }
+    },
+    "%@ — %lld Mbps" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ — %2$lld Mbps"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ — %2$lld Mbps"
+          }
+        }
+      }
+    },
+    "%@ — Not connected" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ — 未接続"
+          }
+        }
+      }
+    },
+    "%@, for %@, until no device has shown it for 30 seconds" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, for %2$@, until no device has shown it for 30 seconds"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@、%2$@用。どのデバイスにも30秒間表示されなくなるまで"
+          }
+        }
+      }
+    },
+    "%@, until no device has shown it for 30 seconds" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@。どのデバイスにも30秒間表示されなくなるまで"
+          }
+        }
+      }
+    },
+    "%@. Quit and reopen Sill to try again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@。もう一度試すには、Sillを終了してから開き直してください。"
+          }
+        }
+      }
+    },
+    "%@×%@ · %@ · %lld Mbps" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@×%2$@ · %3$@ · %4$lld Mbps"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@×%2$@ · %3$@ · %4$lld Mbps"
+          }
+        }
+      }
+    },
+    "%lld" : {},
+    "%lld Devices" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld台のデバイス"
+          }
+        }
+      }
+    },
+    "%lld fps · frame age %@ · RTT %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld fps · frame age %2$@ · RTT %3$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld fps · フレームの遅れ %2$@ · RTT %3$@"
+          }
+        }
+      }
+    },
+    "%lld fps, still" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld fps、静止中"
+          }
+        }
+      }
+    },
+    "%lld fps, the link can’t carry %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld fps, the link can’t carry %2$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld fps、回線が%2$@に追いつきません"
+          }
+        }
+      }
+    },
+    "%lld hours after it first finds it" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最初に見つけてから%lld時間後"
+          }
+        }
+      }
+    },
+    "%lld minutes after it first finds it" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最初に見つけてから%lld分後"
+          }
+        }
+      }
+    },
+    "%lld ms" : {},
+    "%lld of %lld fps" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld fps"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld / %2$lld fps"
+          }
+        }
+      }
+    },
+    ", " : {
+      "comment" : "Between the items of a list but the last two",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "、"
+          }
+        }
+      }
+    },
+    "1 minute after it first finds it" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最初に見つけてから1分後"
+          }
+        }
+      }
+    },
+    "120 fps" : {},
+    "60 fps" : {},
+    "A Mac with no screen" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画面のないMac"
+          }
+        }
+      }
+    },
+    "A code is showing." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コードを表示しています。"
+          }
+        }
+      }
+    },
+    "A desktop for your devices, after your screens" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デバイス用のデスクトップを画面の後ろに追加"
+          }
+        }
+      }
+    },
+    "A desktop of its own for your devices, after %@’s screens. Turning it on shows it." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@の画面の後ろに、デバイス専用のデスクトップを追加します。オンにすると表示されます。"
+          }
+        }
+      }
+    },
+    "A device" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デバイス"
+          }
+        }
+      }
+    },
+    "A new size or rate applies the next time the Virtual Desktop is made. Larger sizes and 120 Hz may not keep their full frame rate on every Mac: Sill drops frames rather than letting the picture fall behind. 120 Hz needs a ProMotion iPhone or iPad." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新しいサイズやリフレッシュレートは、次に仮想デスクトップが作られるときに適用されます。大きなサイズや120 Hzでは、Macによっては最大フレームレートを保てないことがあります。Sillは映像を遅らせるより、フレームを落とします。120 HzにはProMotion対応のiPhoneまたはiPadが必要です。"
+          }
+        }
+      }
+    },
+    "A paired device can see and control this Mac on your network, nearby, and from afar while Remote Access is on. If one is lost, remove it here." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ペアリングしたデバイスは、ネットワーク上や近くから、またリモートアクセスがオンのあいだは離れた場所からも、このMacを表示・操作できます。デバイスをなくしたときは、ここで削除してください。"
+          }
+        }
+      }
+    },
+    "A paired device can see and control this Mac." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ペアリングしたデバイスは、このMacを表示・操作できます。"
+          }
+        }
+      }
+    },
+    "A stop signed with Sill’s update key names Sill %@, so Sill won’t install it." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sillのアップデート鍵で署名された停止指示がSill %@を指定しているため、Sillはこれをインストールしません。"
+          }
+        }
+      }
+    },
+    "A wrong code came from %@. %lld tries left." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "A wrong code came from %1$@. %2$lld tries left."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@から間違ったコードが送られました。あと%2$lld回試せます。"
+          }
+        }
+      }
+    },
+    "A wrong code came from %@. 1 try left." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@から間違ったコードが送られました。あと1回試せます。"
+          }
+        }
+      }
+    },
+    "About Sill" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sillについて"
+          }
+        }
+      }
+    },
+    "Access belongs to Sill itself. Access you gave Terminal for the SillHost command-line tool doesn’t carry over." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アクセス権はSill自体に与えられます。SillHostコマンドラインツールのためにターミナルに与えたアクセス権は引き継がれません。"
+          }
+        }
+      }
+    },
+    "Accessibility" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アクセシビリティ"
+          }
+        }
+      }
+    },
+    "Accessibility: Allowed" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アクセシビリティ：許可済み"
+          }
+        }
+      }
+    },
+    "Accessibility: Not Allowed…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アクセシビリティ：未許可…"
+          }
+        }
+      }
+    },
+    "Add a desktop for your devices" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デバイス用のデスクトップを追加"
+          }
+        }
+      }
+    },
+    "Address" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アドレス"
+          }
+        }
+      }
+    },
+    "Address name" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アドレス名"
+          }
+        }
+      }
+    },
+    "Address name (optional)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アドレス名（省略可）"
+          }
+        }
+      }
+    },
+    "Addresses" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アドレス"
+          }
+        }
+      }
+    },
+    "Allow Accessibility…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アクセシビリティを許可…"
+          }
+        }
+      }
+    },
+    "Allow Screen Recording…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画面収録を許可…"
+          }
+        }
+      }
+    },
+    "Allow connections from the internet" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "インターネットからの接続を許可"
+          }
+        }
+      }
+    },
+    "Allow in System Settings…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "システム設定で許可…"
+          }
+        }
+      }
+    },
+    "Allowed" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "許可済み"
+          }
+        }
+      }
+    },
+    "Allow…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "許可…"
+          }
+        }
+      }
+    },
+    "An app you open from the Apps list while you’re on the Virtual Desktop opens there. One that’s open already moves its window over, and back when the Virtual Desktop goes." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仮想デスクトップにいるあいだに「App」の一覧から開いたAppは、そこで開きます。すでに開いているAppはウインドウがそこへ移動し、仮想デスクトップがなくなると元に戻ります。"
+          }
+        }
+      }
+    },
+    "An iPhone or iPad Needs Sill Updated" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhoneまたはiPadのSillをアップデートしてください"
+          }
+        }
+      }
+    },
+    "An update of Sill didn’t finish: the new version didn’t start the first time, and Sill’s watcher couldn’t leave a whole copy of Sill in its place. If this copy misbehaves, download Sill again from getsill.app." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sillのアップデートが完了しませんでした：新しいバージョンが最初の起動に失敗し、Sillの監視プロセスが完全なSillのコピーを元の場所に残せませんでした。このコピーの動作がおかしい場合は、getsill.appからSillをダウンロードし直してください。"
+          }
+        }
+      }
+    },
+    "Another copy of Sill is running. Quit it first, then update." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "別のSillが実行中です。先にそれを終了してから、アップデートしてください。"
+          }
+        }
+      }
+    },
+    "Another user is on this Mac’s screen. Devices see this account, and can’t click or type in it." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "別のユーザがこのMacの画面を使っています。デバイスにはこのアカウントが表示されますが、クリックや入力はできません。"
+          }
+        }
+      }
+    },
+    "Another user is on this Mac’s screen. You’re seeing your account’s own desktop and windows, not the screen. Taps, keys and opening apps wait until your account is back on it." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "別のユーザがこのMacの画面を使っています。表示されているのは画面ではなく、あなたのアカウントのデスクトップとウインドウです。タップ、キー入力、Appを開く操作は、あなたのアカウントが画面に戻るまで待機します。"
+          }
+        }
+      }
+    },
+    "Another user started controlling this Mac." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "別のユーザがこのMacの操作を始めました。"
+          }
+        }
+      }
+    },
+    "Another user started controlling this Mac. Log in to your account to reactivate screen sharing with Sill." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "別のユーザがこのMacの操作を始めました。Sillでの画面共有を再開するには、あなたのアカウントにログインしてください。"
+          }
+        }
+      }
+    },
+    "Any device on your network (or nearby, with Direct Wireless Connection on) and any app on this Mac can see and control it without pairing. Connections are still encrypted." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ネットワーク上（ダイレクトワイヤレス接続がオンなら近く）のどのデバイスも、このMacのどのAppも、ペアリングなしでこのMacを表示・操作できます。接続は引き続き暗号化されます。"
+          }
+        }
+      }
+    },
+    "Anyone on the internet can now reach port %@ and try to connect. Sill turns away every device you haven’t paired. Turning this off doesn’t close the port on your router: remove the forward there too." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "インターネット上の誰もがポート%@に到達し、接続を試みられるようになりました。Sillはペアリングしていないデバイスをすべて拒否します。これをオフにしてもルーターのポートは閉じないため、ルーター側の転送設定も削除してください。"
+          }
+        }
+      }
+    },
+    "Apple hasn’t notarized the downloaded app" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ダウンロードしたAppはAppleの公証を受けていません"
+          }
+        }
+      }
+    },
+    "Approve Sill in System Settings › Login Items" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "システム設定 › ログイン項目でSillを承認してください"
+          }
+        }
+      }
+    },
+    "Approve in System Settings…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "システム設定で承認…"
+          }
+        }
+      }
+    },
+    "Asking your router…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ルーターに問い合わせ中…"
+          }
+        }
+      }
+    },
+    "Automatically update Sill" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sillを自動的にアップデート"
+          }
+        }
+      }
+    },
+    "Automatically update Sill installs releases only. %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「Sillを自動的にアップデート」がインストールするのは正式リリースだけです。%@"
+          }
+        }
+      }
+    },
+    "Automatically update Sill installs releases only: it installs Sill %@ by itself %@ or later, once no device has been connected for %lld minutes. %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Automatically update Sill installs releases only: it installs Sill %1$@ by itself %2$@ or later, once no device has been connected for %3$lld minutes. %4$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「Sillを自動的にアップデート」がインストールするのは正式リリースだけです：%2$@以降、デバイスが%3$lld分間接続されていないときに、Sill %1$@を自動でインストールします。%4$@"
+          }
+        }
+      }
+    },
+    "Automatically update Sill installs releases only: it installs Sill %@ by itself %@, once no device has been connected for %lld minutes. %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Automatically update Sill installs releases only: it installs Sill %1$@ by itself %2$@, once no device has been connected for %3$lld minutes. %4$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「Sillを自動的にアップデート」がインストールするのは正式リリースだけです：%2$@、デバイスが%3$lld分間接続されていないときに、Sill %1$@を自動でインストールします。%4$@"
+          }
+        }
+      }
+    },
+    "Automatically update Sill installs releases only: it installs Sill %@ by itself, once no device has been connected for %lld minutes. %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Automatically update Sill installs releases only: it installs Sill %1$@ by itself, once no device has been connected for %2$lld minutes. %3$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「Sillを自動的にアップデート」がインストールするのは正式リリースだけです：デバイスが%2$lld分間接続されていないときに、Sill %1$@を自動でインストールします。%3$@"
+          }
+        }
+      }
+    },
+    "Available" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "利用可能"
+          }
+        }
+      }
+    },
+    "Available for a window." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ウインドウのストリーミング中に使えます。"
+          }
+        }
+      }
+    },
+    "Available once your account is back on this Mac’s screen." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "あなたのアカウントがこのMacの画面に戻ると使えます。"
+          }
+        }
+      }
+    },
+    "Available when Sill runs from its app bundle" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SillをAppバンドルから実行すると使えます"
+          }
+        }
+      }
+    },
+    "Available when Sill runs from its app bundle." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SillをAppバンドルから実行すると使えます。"
+          }
+        }
+      }
+    },
+    "Away from home" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外出先"
+          }
+        }
+      }
+    },
+    "Away from home now: %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "現在外出先：%@"
+          }
+        }
+      }
+    },
+    "Balanced" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "バランス"
+          }
+        }
+      }
+    },
+    "Beta. Devices play the sound of what you stream: all of the streamed window’s app, or every app for the Desktop. The Mac keeps playing it too. A connected iPhone or iPad can also turn this on or off from Sill’s settings there, and mute it for itself alone. Nothing is recorded." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ベータ版。ストリーミング中のサウンドをデバイスで再生します：ストリーミング中のウインドウのApp全体、またはデスクトップならすべてのAppのサウンドです。Macでも引き続き再生されます。接続中のiPhoneやiPadからも、そのSillの設定でオン・オフを切り替えたり、そのデバイスだけ消音したりできます。何も録音されません。"
+          }
+        }
+      }
+    },
+    "Cancel" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キャンセル"
+          }
+        }
+      }
+    },
+    "Can’t pair while port %@ is in use." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ポート%@が使用中のため、ペアリングできません。"
+          }
+        }
+      }
+    },
+    "Can’t pair: remote access couldn’t start. Sill tries again every 30 seconds." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ペアリングできません：リモートアクセスを開始できませんでした。Sillは30秒ごとに再試行します。"
+          }
+        }
+      }
+    },
+    "Can’t scan? Tap Enter Code Instead, and type:" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スキャンできない場合は、「コードを入力」をタップして次のように入力してください："
+          }
+        }
+      }
+    },
+    "Change It in Sharing Settings…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共有設定で変更…"
+          }
+        }
+      }
+    },
+    "Change Port…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ポートを変更…"
+          }
+        }
+      }
+    },
+    "Change…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "変更…"
+          }
+        }
+      }
+    },
+    "Check Now" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今すぐ確認"
+          }
+        }
+      }
+    },
+    "Check for updates automatically" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アップデートを自動的に確認"
+          }
+        }
+      }
+    },
+    "Checking…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確認中…"
+          }
+        }
+      }
+    },
+    "Choose a port from 1024 to 65535." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1024〜65535のポートを選んでください。"
+          }
+        }
+      }
+    },
+    "Clear" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "消去"
+          }
+        }
+      }
+    },
+    "Click Allow in System Settings: macOS asks about Sill once, then Privacy & Security opens, where you set Sill to Allow under Paste from Other Apps. Text a device sends with Paste still arrives." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "システム設定で「許可」をクリックしてください：macOSがSillについて一度確認したあと「プライバシーとセキュリティ」が開くので、「他のAppからのペースト」でSillを「許可」にしてください。デバイスから「ペースト」で送られたテキストは引き続き届きます。"
+          }
+        }
+      }
+    },
+    "Click to show a code." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "クリックしてコードを表示。"
+          }
+        }
+      }
+    },
+    "Close" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "閉じる"
+          }
+        }
+      }
+    },
+    "Code" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コード"
+          }
+        }
+      }
+    },
+    "Copied" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コピーしました"
+          }
+        }
+      }
+    },
+    "Copies the command, to paste into Terminal" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ターミナルにペーストするコマンドをコピーします"
+          }
+        }
+      }
+    },
+    "Copy" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コピー"
+          }
+        }
+      }
+    },
+    "Copy the %@ address" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@アドレスをコピー"
+          }
+        }
+      }
+    },
+    "Copy the IPv6 address" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "IPv6アドレスをコピー"
+          }
+        }
+      }
+    },
+    "Copy the router’s internet address" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ルーターのインターネットアドレスをコピー"
+          }
+        }
+      }
+    },
+    "Copy this Mac’s address" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacのアドレスをコピー"
+          }
+        }
+      }
+    },
+    "Couldn’t check: %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確認できませんでした：%@"
+          }
+        }
+      }
+    },
+    "Couldn’t check: GitHub answered with an error (HTTP %lld)." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確認できませんでした：GitHubがエラーを返しました（HTTP %lld）。"
+          }
+        }
+      }
+    },
+    "Couldn’t check: GitHub didn’t answer within %lld seconds." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確認できませんでした：GitHubが%lld秒以内に応答しませんでした。"
+          }
+        }
+      }
+    },
+    "Couldn’t check: GitHub has no release of Sill yet." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確認できませんでした：GitHubにはまだSillのリリースがありません。"
+          }
+        }
+      }
+    },
+    "Couldn’t check: GitHub is limiting requests from this network. Try again after %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確認できませんでした：GitHubがこのネットワークからのリクエストを制限しています。%@以降にもう一度お試しください。"
+          }
+        }
+      }
+    },
+    "Couldn’t check: GitHub is limiting requests from this network. Try again in an hour." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確認できませんでした：GitHubがこのネットワークからのリクエストを制限しています。1時間後にもう一度お試しください。"
+          }
+        }
+      }
+    },
+    "Couldn’t check: GitHub’s answer wasn’t a release Sill understands." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確認できませんでした：GitHubの応答は、Sillが理解できるリリースではありませんでした。"
+          }
+        }
+      }
+    },
+    "Couldn’t check: this Mac isn’t connected to the internet." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確認できませんでした：このMacはインターネットに接続されていません。"
+          }
+        }
+      }
+    },
+    "Couldn’t start; trying again" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開始できませんでした。再試行中"
+          }
+        }
+      }
+    },
+    "Couldn’t update: %@. %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Couldn’t update: %1$@. %2$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アップデートできませんでした：%1$@。%2$@"
+          }
+        }
+      }
+    },
+    "Custom — %@ Mbps" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "カスタム — %@ Mbps"
+          }
+        }
+      }
+    },
+    "Custom…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "カスタム…"
+          }
+        }
+      }
+    },
+    "Cut" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切り取り"
+          }
+        }
+      }
+    },
+    "Desktop" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デスクトップ"
+          }
+        }
+      }
+    },
+    "Desktop %lld" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デスクトップ%lld"
+          }
+        }
+      }
+    },
+    "Device" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デバイス"
+          }
+        }
+      }
+    },
+    "Devices" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デバイス"
+          }
+        }
+      }
+    },
+    "Devices Can’t Connect" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デバイスが接続できません"
+          }
+        }
+      }
+    },
+    "Devices can connect but can’t see any windows." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デバイスは接続できますが、ウインドウを表示できません。"
+          }
+        }
+      }
+    },
+    "Devices can watch but not click or type." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デバイスは表示できますが、クリックや入力はできません。"
+          }
+        }
+      }
+    },
+    "Devices can’t connect: Sill couldn’t use its key in your keychain (%@). Quit Sill and open it again, and choose Always Allow if the keychain asks." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デバイスが接続できません：Sillがキーチェーンの鍵を使えませんでした（%@）。Sillを終了して開き直し、キーチェーンで確認されたら「常に許可」を選んでください。"
+          }
+        }
+      }
+    },
+    "Device’s" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デバイス"
+          }
+        }
+      }
+    },
+    "Didn’t ask for this? Click Cancel." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "心当たりがない場合は「キャンセル」をクリックしてください。"
+          }
+        }
+      }
+    },
+    "Didn’t reach %@. Try Paste again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@に届きませんでした。もう一度「ペースト」をお試しください。"
+          }
+        }
+      }
+    },
+    "Direct" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ダイレクト"
+          }
+        }
+      }
+    },
+    "Direct Wireless Connection" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ダイレクトワイヤレス接続"
+          }
+        }
+      }
+    },
+    "Direct wireless connection" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ダイレクトワイヤレス接続"
+          }
+        }
+      }
+    },
+    "Dismiss" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "閉じる"
+          }
+        }
+      }
+    },
+    "Display %lld of %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Display %1$lld of %2$lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ディスプレイ%1$lld/%2$lld"
+          }
+        }
+      }
+    },
+    "Display %lld of %lld, %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Display %1$lld of %2$lld, %3$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ディスプレイ%1$lld/%2$lld、%3$@"
+          }
+        }
+      }
+    },
+    "Displays" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ディスプレイ"
+          }
+        }
+      }
+    },
+    "Done" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完了"
+          }
+        }
+      }
+    },
+    "Each device asks for its own screen’s rate, up to this limit. Quality is per 60 fps; a 120 fps stream gets twice as much. %@ Changes apply at once: the current stream restarts for a moment." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "各デバイスは、この上限までの範囲で自分の画面のリフレッシュレートを求めます。品質は60 fpsあたりの値で、120 fpsのストリームにはその2倍が割り当てられます。%@変更はすぐに反映され、ストリーミング中の映像は一瞬再起動します。"
+          }
+        }
+      }
+    },
+    "Each iPhone or iPad pairs once: over the USB cable by itself, or on Wi‑Fi with a code this Mac shows when the device asks. Everything devices send and receive is encrypted." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhoneやiPadのペアリングは1回だけです：USBケーブルでつなげば自動で、Wi‑Fiでは、デバイスが求めたときにこのMacが表示するコードで行います。デバイスが送受信するものはすべて暗号化されます。"
+          }
+        }
+      }
+    },
+    "Edit" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "編集"
+          }
+        }
+      }
+    },
+    "Efficient" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "省データ"
+          }
+        }
+      }
+    },
+    "Extreme" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最高"
+          }
+        }
+      }
+    },
+    "Find" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "検索"
+          }
+        }
+      }
+    },
+    "Find Next" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "次を検索"
+          }
+        }
+      }
+    },
+    "Find Previous" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "前を検索"
+          }
+        }
+      }
+    },
+    "Find…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "検索…"
+          }
+        }
+      }
+    },
+    "Firewall" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファイアウォール"
+          }
+        }
+      }
+    },
+    "Forward TCP port %@ on your router to this Mac (%@), and reserve that address for this Mac in the router’s settings." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Forward TCP port %1$@ on your router to this Mac (%2$@), and reserve that address for this Mac in the router’s settings."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ルーターでTCPポート%1$@をこのMac（%2$@）に転送し、ルーターの設定でそのアドレスをこのMac用に予約してください。"
+          }
+        }
+      }
+    },
+    "Frame Rate" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フレームレート"
+          }
+        }
+      }
+    },
+    "Frame rate limit" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フレームレートの上限"
+          }
+        }
+      }
+    },
+    "General" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一般"
+          }
+        }
+      }
+    },
+    "GitHub answered with an error (HTTP %@)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHubがエラーを返しました（HTTP %@）"
+          }
+        }
+      }
+    },
+    "GitHub sent the download somewhere Sill doesn’t download from" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHubが、Sillがダウンロードしない場所にダウンロード先を向けました"
+          }
+        }
+      }
+    },
+    "GitHub’s answer doesn’t say when the release was published" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHubの応答に、リリースの公開日時がありません"
+          }
+        }
+      }
+    },
+    "GitHub’s answer doesn’t say which release it is" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHubの応答に、どのリリースかが書かれていません"
+          }
+        }
+      }
+    },
+    "GitHub’s answer wasn’t a nightly Sill can install" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHubの応答は、Sillがインストールできるナイトリービルドではありませんでした"
+          }
+        }
+      }
+    },
+    "GitHub’s answer wasn’t a release Sill can install" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHubの応答は、Sillがインストールできるリリースではありませんでした"
+          }
+        }
+      }
+    },
+    "GitHub’s latest release is no longer Sill %@. Check again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHubの最新リリースはもうSill %@ではありません。もう一度確認してください。"
+          }
+        }
+      }
+    },
+    "GitHub’s newest nightly is no longer %@. Check again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHubの最新ナイトリービルドはもう%@ではありません。もう一度確認してください。"
+          }
+        }
+      }
+    },
+    "Hardware Encoder Busy" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ハードウェアエンコーダが使用中"
+          }
+        }
+      }
+    },
+    "Hardware Encoder Stuck" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ハードウェアエンコーダが停止"
+          }
+        }
+      }
+    },
+    "Height" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "高さ"
+          }
+        }
+      }
+    },
+    "High" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "高"
+          }
+        }
+      }
+    },
+    "Hz" : {},
+    "IPv6" : {},
+    "If your iPhone or iPad can’t find this Mac, allow Sill in Privacy & Security › Local Network." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhoneやiPadがこのMacを見つけられない場合は、「プライバシーとセキュリティ › ローカルネットワーク」でSillを許可してください。"
+          }
+        }
+      }
+    },
+    "If your router has a dynamic DNS name, enter it so your devices keep finding this Mac when your internet address changes. Add :port if the router forwards a different outside port." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ルーターにダイナミックDNS名がある場合は入力してください。インターネットアドレスが変わっても、デバイスがこのMacを見つけ続けられます。ルーターが別の外部ポートを転送している場合は、:ポート番号を付けてください。"
+          }
+        }
+      }
+    },
+    "In Sill on your iPhone or iPad, tap this Mac, or tap Add a Mac… when you’re away, then point it at this code." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhoneやiPadのSillで、このMacをタップしてください。外出先では「Macを追加…」をタップしてから、このコードにカメラを向けてください。"
+          }
+        }
+      }
+    },
+    "Internet" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "インターネット"
+          }
+        }
+      }
+    },
+    "It paired by itself over the USB cable, and can connect over Wi‑Fi and nearby from now on too." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "USBケーブルで自動的にペアリングされました。これからはWi‑Fiや近くからも接続できます。"
+          }
+        }
+      }
+    },
+    "It tried to connect with an older Sill." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "古いSillで接続しようとしました。"
+          }
+        }
+      }
+    },
+    "Its size: %@ × %@ at %@ Hz." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Its size: %1$@ × %2$@ at %3$@ Hz."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サイズ：%1$@ × %2$@、%3$@ Hz。"
+          }
+        }
+      }
+    },
+    "Its size: %@ × %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Its size: %1$@ × %2$@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サイズ：%1$@ × %2$@。"
+          }
+        }
+      }
+    },
+    "Its windows come back once it is unlocked." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ロックが解除されると、ウインドウが戻ります。"
+          }
+        }
+      }
+    },
+    "Last checked %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最終確認：%@。"
+          }
+        }
+      }
+    },
+    "Last window" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最後のウインドウ"
+          }
+        }
+      }
+    },
+    "Launch at Login" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ログイン時に起動"
+          }
+        }
+      }
+    },
+    "Launch at login" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ログイン時に起動"
+          }
+        }
+      }
+    },
+    "Lets Sill capture the windows you pick on your iPhone or iPad, and their sound when Send Audio is on. Nothing is recorded or saved; frames and sound go straight to your devices." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhoneやiPadで選んだウインドウと、「オーディオを送信」がオンのときはそのサウンドを、Sillが取り込めるようにします。何も録画・保存されません。映像とサウンドはそのままデバイスに送られます。"
+          }
+        }
+      }
+    },
+    "Lets the iPhone and iPad you pair connect to this Mac from other networks: through a VPN such as Tailscale, or through a port you forward on your router. Sill turns away every device you haven’t paired, and encrypts everything the paired ones send and receive." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ペアリングしたiPhoneやiPadが、ほかのネットワークからこのMacに接続できるようにします：TailscaleなどのVPN経由、またはルーターで転送したポート経由です。Sillはペアリングしていないデバイスをすべて拒否し、ペアリングしたデバイスが送受信するものはすべて暗号化します。"
+          }
+        }
+      }
+    },
+    "Lets your iPhone and iPad connect when they’re near this Mac, even without a shared Wi‑Fi network, the way AirDrop does. While it’s on, this Mac’s Wi‑Fi keeps stepping away from your network, so streaming over Wi‑Fi can stutter. Anyone nearby with Sill can find this Mac; only devices you paired can connect, unless Require pairing is off." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhoneやiPadがこのMacの近くにあれば、共通のWi‑Fiネットワークがなくても、AirDropと同じ方法で接続できるようにします。オンのあいだは、このMacのWi‑Fiがときどきネットワークから離れるため、Wi‑Fi経由のストリーミングが途切れることがあります。近くにいてSillを持っている人は誰でもこのMacを見つけられますが、「ペアリングを必須にする」がオフでない限り、接続できるのはペアリングしたデバイスだけです。"
+          }
+        }
+      }
+    },
+    "Lets your iPhone or iPad click, scroll and type on this Mac, and lets Sill move and size the window it streams, and move windows off the Virtual Desktop and back." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhoneやiPadからこのMacでクリック、スクロール、入力ができるようにし、Sillがストリーミング中のウインドウを移動・リサイズしたり、ウインドウを仮想デスクトップから出し入れしたりできるようにします。"
+          }
+        }
+      }
+    },
+    "Local Network" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ローカルネットワーク"
+          }
+        }
+      }
+    },
+    "Log in to your account to reactivate screen sharing with Sill." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sillでの画面共有を再開するには、あなたのアカウントにログインしてください。"
+          }
+        }
+      }
+    },
+    "Low" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "低"
+          }
+        }
+      }
+    },
+    "Lower latency when the Mac is busy, at a softer picture." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macの負荷が高いときに遅延を抑えます。映像は少し柔らかくなります。"
+          }
+        }
+      }
+    },
+    "Make a display when this Mac has no screen" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacに画面がないときはディスプレイを作成"
+          }
+        }
+      }
+    },
+    "Minimize" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "しまう"
+          }
+        }
+      }
+    },
+    "Name" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名前"
+          }
+        }
+      }
+    },
+    "Needed to show your windows on your devices." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デバイスにウインドウを表示するために必要です。"
+          }
+        }
+      }
+    },
+    "Needs Accessibility" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アクセシビリティが必要です"
+          }
+        }
+      }
+    },
+    "Needs Screen Recording" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画面収録が必要です"
+          }
+        }
+      }
+    },
+    "Needs Screen Recording and Accessibility" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画面収録とアクセシビリティが必要です"
+          }
+        }
+      }
+    },
+    "Needs attention" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "対応が必要"
+          }
+        }
+      }
+    },
+    "New Code" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新しいコード"
+          }
+        }
+      }
+    },
+    "No VPN is running on this Mac. Install one such as Tailscale on this Mac and on your iPhone or iPad, or allow connections from the internet below." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacではVPNが動いていません。TailscaleなどのVPNをこのMacとiPhoneまたはiPadにインストールするか、下でインターネットからの接続を許可してください。"
+          }
+        }
+      }
+    },
+    "No paired devices yet." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ペアリングしたデバイスはまだありません。"
+          }
+        }
+      }
+    },
+    "No shared network needed; Wi‑Fi streams can stutter" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共通のネットワークは不要。Wi‑Fiのストリーミングが途切れることがあります"
+          }
+        }
+      }
+    },
+    "None" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "なし"
+          }
+        }
+      }
+    },
+    "Not Visible on the Network" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ネットワーク上で見えません"
+          }
+        }
+      }
+    },
+    "Not advertised (test pattern mode)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "公開していません（テストパターンモード）"
+          }
+        }
+      }
+    },
+    "Not advertised; test clients connect to port %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "公開していません。テスト用クライアントはポート%@に接続します。"
+          }
+        }
+      }
+    },
+    "Not available on this version of macOS: %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このバージョンのmacOSでは使えません：%@"
+          }
+        }
+      }
+    },
+    "Not checked yet." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "まだ確認していません。"
+          }
+        }
+      }
+    },
+    "Not enough free space on %@: about %@ MB are needed." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Not enough free space on %1$@: about %2$@ MB are needed."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@の空き容量が足りません：約%2$@ MB必要です。"
+          }
+        }
+      }
+    },
+    "Not visible (the listener failed)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "見えません（リスナーが失敗しました）"
+          }
+        }
+      }
+    },
+    "Not yet (waiting for the network)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "まだです（ネットワークを待っています）"
+          }
+        }
+      }
+    },
+    "Nothing is getting through" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "何も届いていません"
+          }
+        }
+      }
+    },
+    "Nothing you copy goes between this %@ and %@ while this is off." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Nothing you copy goes between this %1$@ and %2$@ while this is off."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オフのあいだは、この%1$@と%2$@のあいだでコピーした内容はやり取りされません。"
+          }
+        }
+      }
+    },
+    "OK" : {},
+    "Off" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オフ"
+          }
+        }
+      }
+    },
+    "Off for this session: %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このセッションではオフ：%@"
+          }
+        }
+      }
+    },
+    "On %@: %@ × %@, %@ Hz" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "On %1$@: %2$@ × %3$@, %4$@ Hz"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@上：%2$@ × %3$@、%4$@ Hz"
+          }
+        }
+      }
+    },
+    "On a Retina display, a quarter of the pixels to encode" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retinaディスプレイでは、エンコードするピクセルが4分の1になります"
+          }
+        }
+      }
+    },
+    "On · %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オン · %@"
+          }
+        }
+      }
+    },
+    "On · no VPN on this Mac" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オン · このMacにVPNなし"
+          }
+        }
+      }
+    },
+    "Once a day, Sill asks GitHub whether a newer version is out. GitHub sees this Mac’s IP address and which version of Sill it has; nothing else is sent. Sill never downloads or installs anything by itself: a new version opens its page on GitHub, where you download it." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sillは1日に1回、新しいバージョンが出ているかGitHubに問い合わせます。GitHubにはこのMacのIPアドレスとSillのバージョンが伝わりますが、それ以外は送信されません。Sillが自分で何かをダウンロードしたりインストールしたりすることはありません：新しいバージョンがあるとGitHubのページが開くので、そこからダウンロードしてください。"
+          }
+        }
+      }
+    },
+    "Only a device paired with %@ can change this." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@とペアリングしたデバイスだけが、これを変更できます。"
+          }
+        }
+      }
+    },
+    "Only needed for a port forward on your router. A VPN is simpler and keeps this Mac off the open internet." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ルーターでポート転送をする場合にだけ必要です。VPNのほうが簡単で、このMacをインターネットにさらさずに済みます。"
+          }
+        }
+      }
+    },
+    "Open Apps on the Virtual Desktop" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仮想デスクトップでAppを開く"
+          }
+        }
+      }
+    },
+    "Open Energy Settings…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "エネルギー設定を開く…"
+          }
+        }
+      }
+    },
+    "Open Local Network…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ローカルネットワークを開く…"
+          }
+        }
+      }
+    },
+    "Open Privacy & Security…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プライバシーとセキュリティを開く…"
+          }
+        }
+      }
+    },
+    "Open Release Page…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リリースページを開く…"
+          }
+        }
+      }
+    },
+    "Open Sill on your iPhone or iPad. This Mac appears as “%@”." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhoneやiPadでSillを開いてください。このMacは「%@」として表示されます。"
+          }
+        }
+      }
+    },
+    "Open System Settings…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "システム設定を開く…"
+          }
+        }
+      }
+    },
+    "Open apps on the Virtual Desktop" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仮想デスクトップでAppを開く"
+          }
+        }
+      }
+    },
+    "Pair iPhone or iPad" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhoneまたはiPadとペアリング"
+          }
+        }
+      }
+    },
+    "Pair iPhone or iPad…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhoneまたはiPadとペアリング…"
+          }
+        }
+      }
+    },
+    "Paired %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@にペアリング"
+          }
+        }
+      }
+    },
+    "Paired %@ %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Paired %1$@ %2$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@にペアリング（%2$@）"
+          }
+        }
+      }
+    },
+    "Paired Devices" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ペアリングしたデバイス"
+          }
+        }
+      }
+    },
+    "Paired devices" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ペアリングしたデバイス"
+          }
+        }
+      }
+    },
+    "Paired devices learn the new port the next time they connect at home." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ペアリングしたデバイスは、次に自宅で接続したときに新しいポートを知ります。"
+          }
+        }
+      }
+    },
+    "Paired over the USB Cable" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "USBケーブルでペアリングしました"
+          }
+        }
+      }
+    },
+    "Paired with %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@とペアリングしました。"
+          }
+        }
+      }
+    },
+    "Pairing code image" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ペアリングコードの画像"
+          }
+        }
+      }
+    },
+    "Pairing is required until Sill quits: Sill couldn’t update the keychain (%@). Try again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sillを終了するまでペアリングが必要です：Sillがキーチェーンを更新できませんでした（%@）。もう一度お試しください。"
+          }
+        }
+      }
+    },
+    "Pairing is still required: Sill couldn’t update the keychain (%@). Try again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ペアリングは引き続き必要です：Sillがキーチェーンを更新できませんでした（%@）。もう一度お試しください。"
+          }
+        }
+      }
+    },
+    "Pairing stopped after %lld wrong codes." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コードが%lld回間違っていたため、ペアリングを中止しました。"
+          }
+        }
+      }
+    },
+    "Paste" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ペースト"
+          }
+        }
+      }
+    },
+    "Paste on %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@でペースト"
+          }
+        }
+      }
+    },
+    "Paste on %@ Right Away" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ですぐにペースト"
+          }
+        }
+      }
+    },
+    "Paste on %@ is available, near the bar." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@でペースト」はバーの近くにあります。"
+          }
+        }
+      }
+    },
+    "Paste on %@. Pastes the text you copied on this %@ where %@’s cursor is." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Paste on %1$@. Pastes the text you copied on this %2$@ where %3$@’s cursor is."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@でペースト。この%2$@でコピーしたテキストを、%3$@のカーソル位置にペーストします。"
+          }
+        }
+      }
+    },
+    "Paste on %@. Sends the text you copied on this %@ to %@’s clipboard. Then press Command-V there." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Paste on %1$@. Sends the text you copied on this %2$@ to %3$@’s clipboard. Then press Command-V there."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@でペースト。この%2$@でコピーしたテキストを%3$@のクリップボードに送ります。そのあと、そちらでCommand-Vを押してください。"
+          }
+        }
+      }
+    },
+    "Pasted on %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@でペーストしました。"
+          }
+        }
+      }
+    },
+    "Pastes the text you copied on this %@ where %@’s cursor is." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Pastes the text you copied on this %1$@ where %2$@’s cursor is."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この%1$@でコピーしたテキストを、%2$@のカーソル位置にペーストします。"
+          }
+        }
+      }
+    },
+    "Per 60 fps; a 120 fps stream gets twice as much" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "60 fpsあたり。120 fpsのストリームにはその2倍"
+          }
+        }
+      }
+    },
+    "Permissions" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アクセス権"
+          }
+        }
+      }
+    },
+    "Pick a window on the device to start streaming." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ストリーミングを始めるには、デバイスでウインドウを選んでください。"
+          }
+        }
+      }
+    },
+    "Picked windows leave this screen while they stream" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選んだウインドウは、ストリーミング中はこの画面から離れます"
+          }
+        }
+      }
+    },
+    "Plugged in, it pairs again by itself when it asks. Unplug it to keep it out." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "つないだままにしておくと、求められたときに自動で再びペアリングします。入れないようにするには、ケーブルを抜いてください。"
+          }
+        }
+      }
+    },
+    "Point it at this code, or tap Enter Code Instead and type the code." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このコードにカメラを向けるか、「コードを入力」をタップしてコードを入力してください。"
+          }
+        }
+      }
+    },
+    "Port" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ポート"
+          }
+        }
+      }
+    },
+    "Port %@ belongs to AirPlay Receiver. Choose another." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ポート%@はAirPlayレシーバが使っています。別のポートを選んでください。"
+          }
+        }
+      }
+    },
+    "Port %@ is in use" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ポート%@は使用中です"
+          }
+        }
+      }
+    },
+    "Port %@ is in use by another app, so devices can’t reach this Mac remotely. Sill tries again every 30 seconds." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ポート%@はほかのAppが使っているため、デバイスはこのMacにリモートで接続できません。Sillは30秒ごとに再試行します。"
+          }
+        }
+      }
+    },
+    "Port %@ is in use by another app." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ポート%@はほかのAppが使用中です。"
+          }
+        }
+      }
+    },
+    "Ports from 49152 up can be taken by any app at any moment." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "49152以上のポートは、いつでもほかのAppに取られる可能性があります。"
+          }
+        }
+      }
+    },
+    "Prioritize encoding speed" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "エンコード速度を優先"
+          }
+        }
+      }
+    },
+    "Pro" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プロ"
+          }
+        }
+      }
+    },
+    "Quality" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "品質"
+          }
+        }
+      }
+    },
+    "Quit Sill" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sillを終了"
+          }
+        }
+      }
+    },
+    "RTT %@" : {},
+    "Redo" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "やり直す"
+          }
+        }
+      }
+    },
+    "Refresh Rate" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リフレッシュレート"
+          }
+        }
+      }
+    },
+    "Registering on the local network…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ローカルネットワークに登録中…"
+          }
+        }
+      }
+    },
+    "Registering…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登録中…"
+          }
+        }
+      }
+    },
+    "Relaunch Sill" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sillを再起動"
+          }
+        }
+      }
+    },
+    "Remote Access" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リモートアクセス"
+          }
+        }
+      }
+    },
+    "Remote Access Can’t Start" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リモートアクセスを開始できません"
+          }
+        }
+      }
+    },
+    "Remote Access is off. Paired devices can connect away from home once you turn it on." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リモートアクセスはオフです。オンにすると、ペアリングしたデバイスが外出先から接続できます。"
+          }
+        }
+      }
+    },
+    "Remote Access…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リモートアクセス…"
+          }
+        }
+      }
+    },
+    "Remote access" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リモートアクセス"
+          }
+        }
+      }
+    },
+    "Remote access couldn’t start (%@). Sill tries again every 30 seconds." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リモートアクセスを開始できませんでした（%@）。Sillは30秒ごとに再試行します。"
+          }
+        }
+      }
+    },
+    "Remote access isn’t available: Sill couldn’t use the keychain (%@)." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リモートアクセスは使えません：Sillがキーチェーンを使えませんでした（%@）。"
+          }
+        }
+      }
+    },
+    "Remove" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "削除"
+          }
+        }
+      }
+    },
+    "Remove the part after %: it only works on this network." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%以降の部分を削除してください：そのままではこのネットワークでしか使えません。"
+          }
+        }
+      }
+    },
+    "Rename" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名称変更"
+          }
+        }
+      }
+    },
+    "Require pairing" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ペアリングを必須にする"
+          }
+        }
+      }
+    },
+    "Resolution" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "解像度"
+          }
+        }
+      }
+    },
+    "Retina" : {},
+    "Retina (half as many points each way)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retina（縦横それぞれ半分のポイント数）"
+          }
+        }
+      }
+    },
+    "Reveal Log File" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ログファイルをFinderで表示"
+          }
+        }
+      }
+    },
+    "Router’s internet address" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ルーターのインターネットアドレス"
+          }
+        }
+      }
+    },
+    "Running from" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "実行場所"
+          }
+        }
+      }
+    },
+    "Save" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存"
+          }
+        }
+      }
+    },
+    "Screen Recording" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画面収録"
+          }
+        }
+      }
+    },
+    "Screen Recording Is Off" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画面収録がオフです"
+          }
+        }
+      }
+    },
+    "Screen Recording starts working once Sill opens again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画面収録は、Sillをもう一度開くと使えるようになります。"
+          }
+        }
+      }
+    },
+    "Screen Recording: Allowed" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画面収録：許可済み"
+          }
+        }
+      }
+    },
+    "Screen Recording: Not Allowed…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画面収録：未許可…"
+          }
+        }
+      }
+    },
+    "Select All" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべてを選択"
+          }
+        }
+      }
+    },
+    "Send Audio (Beta)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オーディオを送信（ベータ）"
+          }
+        }
+      }
+    },
+    "Send audio (beta)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オーディオを送信（ベータ）"
+          }
+        }
+      }
+    },
+    "Sends the text you copied on this %@ to %@’s clipboard." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Sends the text you copied on this %1$@ to %2$@’s clipboard."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この%1$@でコピーしたテキストを%2$@のクリップボードに送ります。"
+          }
+        }
+      }
+    },
+    "Sent to %@’s clipboard. Press Command-V there." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@のクリップボードに送りました。そちらでCommand-Vを押してください。"
+          }
+        }
+      }
+    },
+    "Sent to %@’s clipboard. Press ⌘V there." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@のクリップボードに送りました。そちらで⌘Vを押してください。"
+          }
+        }
+      }
+    },
+    "Set Sill to Allow under Paste from Other Apps in Privacy & Security. Text a device sends with Paste still arrives." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「プライバシーとセキュリティ」の「他のAppからのペースト」で、Sillを「許可」にしてください。デバイスから「ペースト」で送られたテキストは引き続き届きます。"
+          }
+        }
+      }
+    },
+    "Settings…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定…"
+          }
+        }
+      }
+    },
+    "Share Clipboard" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "クリップボードを共有"
+          }
+        }
+      }
+    },
+    "Share clipboard with devices" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デバイスとクリップボードを共有"
+          }
+        }
+      }
+    },
+    "Show Devices…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デバイスを表示…"
+          }
+        }
+      }
+    },
+    "Show Log…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ログを表示…"
+          }
+        }
+      }
+    },
+    "Show per-second stats" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1秒ごとの統計を表示"
+          }
+        }
+      }
+    },
+    "Show the full Mac desktop" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macのデスクトップ全体を表示"
+          }
+        }
+      }
+    },
+    "Show the pairing window to screen sharing" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画面共有にペアリングウインドウを表示"
+          }
+        }
+      }
+    },
+    "Show this account while another user is on the screen" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "別のユーザが画面を使っているあいだも、このアカウントを表示"
+          }
+        }
+      }
+    },
+    "Showing on %@: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Showing on %1$@: %2$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@で表示中：%2$@"
+          }
+        }
+      }
+    },
+    "Showing: %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "表示中：%@"
+          }
+        }
+      }
+    },
+    "Shows the Mac’s desktop." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macのデスクトップを表示します。"
+          }
+        }
+      }
+    },
+    "Shows the next display." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "次のディスプレイを表示します。"
+          }
+        }
+      }
+    },
+    "Sill %@ (%@). Free and open source." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Sill %1$@ (%2$@). Free and open source."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sill %1$@（%2$@）。無料のオープンソースです。"
+          }
+        }
+      }
+    },
+    "Sill %@ Is Available…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sill %@が利用可能…"
+          }
+        }
+      }
+    },
+    "Sill %@ didn’t start the first time, and the copy it replaced failed its last check, so Sill %@ stayed. If it misbehaves, download Sill again from getsill.app." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Sill %1$@ didn’t start the first time, and the copy it replaced failed its last check, so Sill %2$@ stayed. If it misbehaves, download Sill again from getsill.app."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sill %1$@は最初の起動に失敗しましたが、置き換えたコピーも直前の確認に失敗していたため、Sill %2$@のままにしました。動作がおかしい場合は、getsill.appからSillをダウンロードし直してください。"
+          }
+        }
+      }
+    },
+    "Sill %@ didn’t start, so %@ is back." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Sill %1$@ didn’t start, so %2$@ is back."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sill %1$@が起動しなかったため、%2$@に戻しました。"
+          }
+        }
+      }
+    },
+    "Sill %@ is available." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sill %@が利用可能です。"
+          }
+        }
+      }
+    },
+    "Sill %@ isn’t signed with Sill’s update key yet, so it can’t be installed from here. Try again later, or open its release page." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sill %@はまだSillのアップデート鍵で署名されていないため、ここからはインストールできません。しばらくしてからもう一度試すか、リリースページを開いてください。"
+          }
+        }
+      }
+    },
+    "Sill %@. The picture is unaffected." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sill %@。映像には影響しません。"
+          }
+        }
+      }
+    },
+    "Sill Couldn’t Start" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sillを起動できませんでした"
+          }
+        }
+      }
+    },
+    "Sill Log" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sillのログ"
+          }
+        }
+      }
+    },
+    "Sill appears on your iPhone and iPad once this Mac is on Wi-Fi or Ethernet and Local Network access is allowed." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacがWi-FiまたはEthernetにつながり、ローカルネットワークへのアクセスが許可されると、iPhoneやiPadにSillが表示されます。"
+          }
+        }
+      }
+    },
+    "Sill at %@ changed since it started. Quit Sill and open it again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@のSillが起動後に変更されました。Sillを終了して開き直してください。"
+          }
+        }
+      }
+    },
+    "Sill belongs to another account on this Mac (%@). Update it from that account." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このSillは、このMacの別のアカウント（%@）のものです。そのアカウントからアップデートしてください。"
+          }
+        }
+      }
+    },
+    "Sill changed on disk since it started. Quit Sill and open it again, then update." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sillが起動後にディスク上で変更されました。Sillを終了して開き直してから、アップデートしてください。"
+          }
+        }
+      }
+    },
+    "Sill couldn’t put %@ back in place. Download Sill again from getsill.app and put it in your Applications folder." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sillが%@を元の場所に戻せませんでした。getsill.appからSillをダウンロードし直し、アプリケーションフォルダに入れてください。"
+          }
+        }
+      }
+    },
+    "Sill couldn’t put %@ back in place. It is at %@: quit Sill and move it to your Applications folder soon, as macOS empties that folder after a few days." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Sill couldn’t put %1$@ back in place. It is at %2$@: quit Sill and move it to your Applications folder soon, as macOS empties that folder after a few days."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sillが%1$@を元の場所に戻せませんでした。今は%2$@にあります：macOSは数日後にそのフォルダを空にするので、早めにSillを終了してアプリケーションフォルダへ移動してください。"
+          }
+        }
+      }
+    },
+    "Sill couldn’t read what it keeps for this setting, so it is off. Turning it on starts it afresh." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sillがこの設定の保存内容を読み込めなかったため、オフになっています。オンにすると最初からやり直します。"
+          }
+        }
+      }
+    },
+    "Sill couldn’t use its key in your keychain." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sillがキーチェーンの鍵を使えませんでした。"
+          }
+        }
+      }
+    },
+    "Sill couldn’t use its key in your keychain. Quit Sill and open it again, and choose Always Allow if the keychain asks." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sillがキーチェーンの鍵を使えませんでした。Sillを終了して開き直し、キーチェーンで確認されたら「常に許可」を選んでください。"
+          }
+        }
+      }
+    },
+    "Sill couldn’t write the update" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sillがアップデートを書き込めませんでした"
+          }
+        }
+      }
+    },
+    "Sill didn’t install %@ by itself: %@. Update Now still can." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Sill didn’t install %1$@ by itself: %2$@. Update Now still can."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sillは%1$@を自動でインストールしませんでした：%2$@。「今すぐアップデート」ではインストールできます。"
+          }
+        }
+      }
+    },
+    "Sill doesn’t check for updates in test pattern mode." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "テストパターンモードでは、Sillはアップデートを確認しません。"
+          }
+        }
+      }
+    },
+    "Sill installs it by itself %@ or later, once no device has been connected for %lld minutes." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Sill installs it by itself %1$@ or later, once no device has been connected for %2$lld minutes."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@以降、デバイスが%2$lld分間接続されていないときに、Sillが自動でインストールします。"
+          }
+        }
+      }
+    },
+    "Sill installs it by itself %@, once no device has been connected for %lld minutes." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Sill installs it by itself %1$@, once no device has been connected for %2$lld minutes."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@、デバイスが%2$lld分間接続されていないときに、Sillが自動でインストールします。"
+          }
+        }
+      }
+    },
+    "Sill installs it by itself once no device has been connected for %lld minutes." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デバイスが%lld分間接続されていないときに、Sillが自動でインストールします。"
+          }
+        }
+      }
+    },
+    "Sill is in a folder this account can’t change (%@)." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sillは、このアカウントで変更できないフォルダ（%@）にあります。"
+          }
+        }
+      }
+    },
+    "Sill is on a disk this Mac can’t change (%@)." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sillは、このMacで変更できないディスク（%@）にあります。"
+          }
+        }
+      }
+    },
+    "Sill is on a network disk (%@), so it doesn’t update itself there." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sillはネットワークディスク（%@）にあるため、そこでは自動でアップデートしません。"
+          }
+        }
+      }
+    },
+    "Sill is open in another account on this Mac (%@). Quit it there first, then update." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SillはこのMacの別のアカウント（%@）で開いています。先にそちらで終了してから、アップデートしてください。"
+          }
+        }
+      }
+    },
+    "Sill is running from a disk image. Copy it to your Applications folder, open it from there, then update." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sillはディスクイメージから実行されています。アプリケーションフォルダにコピーし、そこから開いてからアップデートしてください。"
+          }
+        }
+      }
+    },
+    "Sill is up to date." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sillは最新です。"
+          }
+        }
+      }
+    },
+    "Sill moves the window you pick onto an invisible display made for your device, so it keeps updating when other windows cover it and text is drawn at your device’s scale. The window leaves this screen while it streams and comes back when you stop streaming or quit Sill." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sillは選んだウインドウを、デバイス用に作った見えないディスプレイに移します。そのため、ほかのウインドウに隠れても更新が続き、文字はデバイスの倍率で描かれます。ウインドウはストリーミング中はこの画面から離れ、ストリーミングを止めるかSillを終了すると戻ります。"
+          }
+        }
+      }
+    },
+    "Sill runs through a link (%@), so it can’t replace itself there." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sillはリンク（%@）経由で実行されているため、そこでは自分を置き換えられません。"
+          }
+        }
+      }
+    },
+    "Sill stopped twice while making its display, so it makes none by itself now." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sillがディスプレイの作成中に2回停止したため、今は自動では作成しません。"
+          }
+        }
+      }
+    },
+    "Sill streams at these while every connected device is away from home, through a VPN or over the internet, so a slow connection never starts at your home quality. A device away from home changes these, and never your Quality and Resolution above." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接続中のデバイスがすべて外出先（VPN経由またはインターネット経由）にあるあいだ、Sillはこの設定でストリーミングします。遅い回線で自宅の品質から始まることはありません。外出先のデバイスが変えるのはこの設定だけで、上の品質と解像度は変わりません。"
+          }
+        }
+      }
+    },
+    "Sill streams at these while every connected device is away from home, through a VPN or over the internet, so a slow connection never starts at your home quality. A device away from home changes these, and never your Quality and Resolution above. Streaming at these now." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接続中のデバイスがすべて外出先（VPN経由またはインターネット経由）にあるあいだ、Sillはこの設定でストリーミングします。遅い回線で自宅の品質から始まることはありません。外出先のデバイスが変えるのはこの設定だけで、上の品質と解像度は変わりません。現在この設定でストリーミング中です。"
+          }
+        }
+      }
+    },
+    "Sill tries again after its next daily check." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sillは次の1日1回の確認のあとに再試行します。"
+          }
+        }
+      }
+    },
+    "Sill updated itself to %@ %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Sill updated itself to %1$@ %2$@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sillは%2$@に%1$@へアップデートしました。"
+          }
+        }
+      }
+    },
+    "Sill was just updated. Update Now is ready again in half a minute." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sillはアップデートされたばかりです。30秒後に「今すぐアップデート」をもう一度使えます。"
+          }
+        }
+      }
+    },
+    "Sill won’t install %@ by itself again; Update Now still can." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sillは%@を今後自動ではインストールしません。「今すぐアップデート」ではインストールできます。"
+          }
+        }
+      }
+    },
+    "Sill won’t install %@ by itself: Sill %@ was out before it. Update Now still can." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Sill won’t install %1$@ by itself: Sill %2$@ was out before it. Update Now still can."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sillは%1$@を自動ではインストールしません：それより前にSill %2$@が出ていたためです。「今すぐアップデート」ではインストールできます。"
+          }
+        }
+      }
+    },
+    "Sill — %@" : {},
+    "Sill, %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sill、%@"
+          }
+        }
+      }
+    },
+    "Sill’s developer stopped Sill %@ with a stop signed with Sill’s update key, so it isn’t installed. %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Sill’s developer stopped Sill %1$@ with a stop signed with Sill’s update key, so it isn’t installed. %2$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sillの開発者が、Sillのアップデート鍵で署名した停止指示でSill %1$@を止めたため、インストールしません。%2$@"
+          }
+        }
+      }
+    },
+    "Sill’s display" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sillのディスプレイ"
+          }
+        }
+      }
+    },
+    "Sill’s display · %@×%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Sill’s display · %1$@×%2$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sillのディスプレイ · %1$@×%2$@"
+          }
+        }
+      }
+    },
+    "Sill’s executable" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sillの実行ファイル"
+          }
+        }
+      }
+    },
+    "Size" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サイズ"
+          }
+        }
+      }
+    },
+    "Sleep" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スリープ"
+          }
+        }
+      }
+    },
+    "Some Macs’ video encoders take no picture wider than 4096 pixels; on those Sill streams it scaled down, or more slowly." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macによっては、ビデオエンコーダが幅4096ピクセルを超える映像を扱えません。その場合、Sillは縮小するか、低いフレームレートでストリーミングします。"
+          }
+        }
+      }
+    },
+    "Standard" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "標準"
+          }
+        }
+      }
+    },
+    "Starting…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開始中…"
+          }
+        }
+      }
+    },
+    "Status" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "状況"
+          }
+        }
+      }
+    },
+    "Stream from a virtual display" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仮想ディスプレイからストリーミング"
+          }
+        }
+      }
+    },
+    "Streamed where it is: %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "その場でストリーミング：%@"
+          }
+        }
+      }
+    },
+    "Streaming" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ストリーミング"
+          }
+        }
+      }
+    },
+    "Streaming to %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@にストリーミング中"
+          }
+        }
+      }
+    },
+    "Streaming with the software encoder, up to 60 fps, until it is free again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ハードウェアエンコーダが空くまで、ソフトウェアエンコーダで最大60 fpsでストリーミングしています。"
+          }
+        }
+      }
+    },
+    "Streaming with the software encoder, up to 60 fps. Restarting the Mac fixes this." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ソフトウェアエンコーダで最大60 fpsでストリーミングしています。Macを再起動すると直ります。"
+          }
+        }
+      }
+    },
+    "Tap Desktop on your device to step to it" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デバイスで「デスクトップ」をタップすると移動します"
+          }
+        }
+      }
+    },
+    "Tap Desktop to step to it. It is here only while a device shows it." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「デスクトップ」をタップすると移動します。デバイスが表示しているあいだだけ存在します。"
+          }
+        }
+      }
+    },
+    "Test Pattern" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "テストパターン"
+          }
+        }
+      }
+    },
+    "Test Pattern Mode" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "テストパターンモード"
+          }
+        }
+      }
+    },
+    "Text you copy here can be pasted on a connected iPhone or iPad, and text sent from one with Paste becomes this Mac’s." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ここでコピーしたテキストは接続中のiPhoneやiPadでペーストでき、そちらから「ペースト」で送ったテキストはこのMacのものになります。"
+          }
+        }
+      }
+    },
+    "Text you copy on %@ is ready to paste on this %@. To paste on %@, copy text here and tap Paste: it goes where %@’s cursor is. With Paste on %@ Right Away off, Paste only puts it on %@’s clipboard." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Text you copy on %1$@ is ready to paste on this %2$@. To paste on %3$@, copy text here and tap Paste: it goes where %4$@’s cursor is. With Paste on %5$@ Right Away off, Paste only puts it on %6$@’s clipboard."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@でコピーしたテキストは、この%2$@でペーストできます。%3$@でペーストするには、ここでテキストをコピーして「ペースト」をタップしてください：%4$@のカーソル位置に入ります。「%5$@ですぐにペースト」がオフのときは、「ペースト」は%6$@のクリップボードに入れるだけです。"
+          }
+        }
+      }
+    },
+    "Text you copy on %@ is ready to paste on this %@. To paste on %@, copy text here, tap Paste, then press ⌘V there." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Text you copy on %1$@ is ready to paste on this %2$@. To paste on %3$@, copy text here, tap Paste, then press ⌘V there."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@でコピーしたテキストは、この%2$@でペーストできます。%3$@でペーストするには、ここでテキストをコピーして「ペースト」をタップし、そちらで⌘Vを押してください。"
+          }
+        }
+      }
+    },
+    "That doesn’t look like an address. Try home.example.net, or home.example.net:17455." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アドレスではないようです。home.example.netやhome.example.net:17455のように入力してください。"
+          }
+        }
+      }
+    },
+    "The Mac" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac"
+          }
+        }
+      }
+    },
+    "The Mac keeps playing it too" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macでも引き続き再生されます"
+          }
+        }
+      }
+    },
+    "The devices you pair in Devices can connect from afar while Remote Access is on." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「デバイス」でペアリングしたデバイスは、リモートアクセスがオンのあいだ、離れた場所から接続できます。"
+          }
+        }
+      }
+    },
+    "The hardware encoder is busy or not answering, so streams use the software encoder: up to 60 fps at Standard resolution. Sill switches back by itself once it keeps up again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ハードウェアエンコーダが使用中か応答しないため、ソフトウェアエンコーダでストリーミングしています：標準解像度で最大60 fpsです。追いつけるようになると、Sillが自動で切り替えます。"
+          }
+        }
+      }
+    },
+    "The hardware encoder is stuck, so streams use the software encoder: up to 60 fps at Standard resolution. Restarting the Mac fixes this." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ハードウェアエンコーダが停止しているため、ソフトウェアエンコーダでストリーミングしています：標準解像度で最大60 fpsです。Macを再起動すると直ります。"
+          }
+        }
+      }
+    },
+    "The link can’t carry %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "回線が%@に追いつきません"
+          }
+        }
+      }
+    },
+    "The login item and the permissions follow this copy of Sill. Keep one copy, in Applications." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ログイン項目とアクセス権は、このSillのコピーに付きます。コピーは1つだけ、アプリケーションフォルダに置いてください。"
+          }
+        }
+      }
+    },
+    "The macOS firewall blocks %@, so devices on the network cannot connect. In Terminal:" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOSのファイアウォールが%@をブロックしているため、ネットワーク上のデバイスは接続できません。ターミナルで："
+          }
+        }
+      }
+    },
+    "The macOS firewall blocks %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOSのファイアウォールが%@をブロックしています。"
+          }
+        }
+      }
+    },
+    "The macOS firewall blocks all incoming connections, so devices on the network cannot connect. %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOSのファイアウォールが外部からの接続をすべてブロックしているため、ネットワーク上のデバイスは接続できません。%@"
+          }
+        }
+      }
+    },
+    "The macOS firewall blocks all incoming connections." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOSのファイアウォールが外部からの接続をすべてブロックしています。"
+          }
+        }
+      }
+    },
+    "The streamed window is on the virtual display" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ストリーミング中のウインドウは仮想ディスプレイにあります"
+          }
+        }
+      }
+    },
+    "Then press ⌘V there." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "そのあと、そちらで⌘Vを押してください。"
+          }
+        }
+      }
+    },
+    "This Mac can’t be reached while it’s asleep. While a device is connected from away, Sill keeps it from going to sleep by itself." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スリープ中のこのMacには接続できません。外出先からデバイスが接続しているあいだは、このMacが自動でスリープしないようにSillが防ぎます。"
+          }
+        }
+      }
+    },
+    "This build of Sill has no version number, so it can’t check." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このSillにはバージョン番号がないため、確認できません。"
+          }
+        }
+      }
+    },
+    "This code expired." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このコードは期限切れです。"
+          }
+        }
+      }
+    },
+    "This code no longer works." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このコードはもう使えません。"
+          }
+        }
+      }
+    },
+    "This copy of Sill can’t keep this setting: only Sill’s releases from GitHub can." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このSillのコピーではこの設定を保持できません：保持できるのはGitHubから入手したSillの正式リリースだけです。"
+          }
+        }
+      }
+    },
+    "This copy of Sill isn’t a notarized release, so it can’t update itself." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このSillは公証済みのリリースではないため、自分でアップデートできません。"
+          }
+        }
+      }
+    },
+    "This is the Mac’s name." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macの名前です。"
+          }
+        }
+      }
+    },
+    "This network. Use it with a VPN into your home network, such as WireGuard on your router." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このネットワーク。ルーターのWireGuardなど、自宅ネットワークへのVPNと一緒に使ってください。"
+          }
+        }
+      }
+    },
+    "This nightly installs only when you click Update Now." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このナイトリービルドは、「今すぐアップデート」をクリックしたときだけインストールされます。"
+          }
+        }
+      }
+    },
+    "This run checks a test feed, so it doesn’t update itself." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この実行はテスト用のフィードを確認するため、自動ではアップデートしません。"
+          }
+        }
+      }
+    },
+    "To unlock it from here, type its password and press Return. Its windows come back once it is unlocked." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ここからロックを解除するには、パスワードを入力してreturnキーを押してください。ロックが解除されると、ウインドウが戻ります。"
+          }
+        }
+      }
+    },
+    "Too long to send: %@ takes up to %@ of text." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Too long to send: %1$@ takes up to %2$@ of text."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "長すぎて送れません：%1$@が受け取れるテキストは%2$@までです。"
+          }
+        }
+      }
+    },
+    "Try Again" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "もう一度試す"
+          }
+        }
+      }
+    },
+    "Turn On Remote Access" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リモートアクセスをオンにする"
+          }
+        }
+      }
+    },
+    "Turn off Block all incoming connections in System Settings › Network › Firewall › Options." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "システム設定 › ネットワーク › ファイアウォール › オプションで、「外部からの接続をすべてブロック」をオフにしてください。"
+          }
+        }
+      }
+    },
+    "Turn this on to pair while you use this Mac through Screen Sharing or another remote desktop app, as you would a Mac without a display. While it’s on, anyone who can see this Mac’s screen remotely can read the code. Devices streaming this Mac never show the window." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画面共有やほかのリモートデスクトップAppでこのMacを使いながらペアリングするときは、これをオンにしてください（ディスプレイのないMacと同じ使い方です）。オンのあいだは、このMacの画面をリモートで見られる人なら誰でもコードを読めます。このMacをストリーミングしているデバイスには、このウインドウは表示されません。"
+          }
+        }
+      }
+    },
+    "Ultra" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ウルトラ"
+          }
+        }
+      }
+    },
+    "Unavailable: %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用不可：%@"
+          }
+        }
+      }
+    },
+    "Unavailable: the keychain couldn’t be used" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用不可：キーチェーンを使えませんでした"
+          }
+        }
+      }
+    },
+    "Undo" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取り消す"
+          }
+        }
+      }
+    },
+    "Unlock this Mac, then tap it on the %@ again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacのロックを解除してから、%@でもう一度タップしてください。"
+          }
+        }
+      }
+    },
+    "Unlocking…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ロックを解除中…"
+          }
+        }
+      }
+    },
+    "Up to %lld fps" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最大%lld fps"
+          }
+        }
+      }
+    },
+    "Update cancelled. %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アップデートをキャンセルしました。%@"
+          }
+        }
+      }
+    },
+    "Use This Size" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このサイズを使用"
+          }
+        }
+      }
+    },
+    "Use nightly builds" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ナイトリービルドを使用"
+          }
+        }
+      }
+    },
+    "Uses a private macOS interface (CGVirtualDisplay). If a macOS update breaks it, Sill streams the window where it is." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOSの非公開インターフェイス（CGVirtualDisplay）を使います。macOSのアップデートで動かなくなった場合は、ウインドウをその場でストリーミングします。"
+          }
+        }
+      }
+    },
+    "Virtual" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仮想"
+          }
+        }
+      }
+    },
+    "Virtual Desktop" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仮想デスクトップ"
+          }
+        }
+      }
+    },
+    "Virtual Desktop, %lld of %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Virtual Desktop, %1$lld of %2$lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仮想デスクトップ、%1$lld/%2$lld"
+          }
+        }
+      }
+    },
+    "Virtual Display" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仮想ディスプレイ"
+          }
+        }
+      }
+    },
+    "Visible on your network as" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ネットワーク上での名前"
+          }
+        }
+      }
+    },
+    "Waiting for a Device" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デバイスを待っています"
+          }
+        }
+      }
+    },
+    "Waiting for the Network" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ネットワークを待っています"
+          }
+        }
+      }
+    },
+    "Waiting for your approval" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "承認を待っています"
+          }
+        }
+      }
+    },
+    "When this Mac has no working screen, such as a MacBook with its lid closed and nothing attached, Sill gives it a display of its own when a device shows the Desktop, the size of that device, so you can see the login screen and type your password. The display stays after the device disconnects, until a screen works again, you turn this off, or you quit Sill." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MacBookのふたを閉じて何もつないでいないときなど、このMacに使える画面がない場合、デバイスがデスクトップを表示すると、Sillはそのデバイスと同じサイズの専用ディスプレイを作ります。ログイン画面を見てパスワードを入力できます。ディスプレイはデバイスが切断されたあとも残り、画面が使えるようになるか、これをオフにするか、Sillを終了するまで維持されます。"
+          }
+        }
+      }
+    },
+    "Where the cursor is." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "カーソルの位置。"
+          }
+        }
+      }
+    },
+    "While a device shows the Virtual Desktop, an app opened from the device’s Apps list opens there and the device stays on it. A window already open on this Mac’s screens moves over, and back where it was when the Virtual Desktop goes. A window picked from the device’s thumbnails streams alone, as always." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デバイスが仮想デスクトップを表示しているあいだ、デバイスの「App」の一覧から開いたAppはそこで開き、デバイスはそのまま仮想デスクトップに留まります。このMacの画面ですでに開いているウインドウはそこへ移動し、仮想デスクトップがなくなると元の場所に戻ります。デバイスのサムネールから選んだウインドウは、これまでどおり単独でストリーミングされます。"
+          }
+        }
+      }
+    },
+    "Whole Desktop" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デスクトップ全体"
+          }
+        }
+      }
+    },
+    "Width" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "幅"
+          }
+        }
+      }
+    },
+    "Window" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ウインドウ"
+          }
+        }
+      }
+    },
+    "Wired" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有線"
+          }
+        }
+      }
+    },
+    "With Virtual Desktop on, an app you open from the Apps list while you’re on it opens there." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仮想デスクトップがオンのとき、そこにいるあいだに「App」の一覧から開いたAppはそこで開きます。"
+          }
+        }
+      }
+    },
+    "Without Accessibility, windows left on it go where macOS puts them" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アクセシビリティがないと、そこに残したウインドウはmacOSが決めた場所に移ります"
+          }
+        }
+      }
+    },
+    "Wi‑Fi" : {},
+    "Works once, for the next %lld:%@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Works once, for the next %1$lld:%2$@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1回だけ有効。残り%lld:%@。"
+          }
+        }
+      }
+    },
+    "Works only if your router lets incoming IPv6 connections reach this Mac; most don’t." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ルーターが外部からのIPv6接続をこのMacまで通す場合にだけ使えます。たいていのルーターは通しません。"
+          }
+        }
+      }
+    },
+    "Works while Check for updates automatically is on." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「アップデートを自動的に確認」がオンのときに働きます。"
+          }
+        }
+      }
+    },
+    "You have %@; opens its download page" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@を使用中。ダウンロードページを開きます"
+          }
+        }
+      }
+    },
+    "Your account’s own desktop, not this Mac’s screen. Taps and keys reach it once your account is back on the screen." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacの画面ではなく、あなたのアカウント自身のデスクトップです。タップやキー入力は、あなたのアカウントが画面に戻ると届きます。"
+          }
+        }
+      }
+    },
+    "Your devices can’t reach this Mac through %@ until it connects." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@が接続されるまで、デバイスはこのMacに到達できません。"
+          }
+        }
+      }
+    },
+    "Your devices learn these when they pair and keep them current whenever they connect." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デバイスはペアリング時にこれらを受け取り、接続するたびに最新の状態に保ちます。"
+          }
+        }
+      }
+    },
+    "Your iPhone or iPad gets a desktop of its own after this Mac’s screens: tap Desktop on the device to step to it. It is the size of the device that shows it, unless you choose another, and is here only while a device shows it. Windows you leave on it move to your main screen 30 seconds after no device shows it, and go back when it returns. Your devices can turn it on from their Settings too." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhoneやiPadに、このMacの画面の後ろに専用のデスクトップができます：デバイスで「デスクトップ」をタップすると移動します。サイズは、別のサイズを選ばない限り表示しているデバイスと同じで、デバイスが表示しているあいだだけ存在します。そこに残したウインドウは、どのデバイスにも表示されなくなってから30秒後にメインの画面へ移り、再び表示されると戻ります。デバイスの設定からもオンにできます。"
+          }
+        }
+      }
+    },
+    "Your internet provider shares this address among many homes (%@), so a port forward can’t reach this Mac. Use a VPN such as Tailscale instead." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "インターネットプロバイダがこのアドレスを多くの家庭で共有しているため（%@）、ポート転送ではこのMacに届きません。代わりにTailscaleなどのVPNを使ってください。"
+          }
+        }
+      }
+    },
+    "Your paired devices show here once Sill can use its key again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sillが再び鍵を使えるようになると、ペアリングしたデバイスがここに表示されます。"
+          }
+        }
+      }
+    },
+    "Your router didn’t say. You’ll find the address in its settings." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ルーターから返答がありませんでした。アドレスはルーターの設定で確認できます。"
+          }
+        }
+      }
+    },
+    "Your router sits behind another router. Forward the port on both, or use a VPN." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ルーターが別のルーターの内側にあります。両方でポートを転送するか、VPNを使ってください。"
+          }
+        }
+      }
+    },
+    "You’re all set. Open Sill on your iPhone or iPad." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "準備ができました。iPhoneやiPadでSillを開いてください。"
+          }
+        }
+      }
+    },
+    "a Device" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デバイス"
+          }
+        }
+      }
+    },
+    "a day after it first finds it" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最初に見つけてから1日後"
+          }
+        }
+      }
+    },
+    "a device" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デバイス"
+          }
+        }
+      }
+    },
+    "a nightly build installs only through Update Now, never by itself (Noah’s decision of 2026-11-12)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ナイトリービルドは「今すぐアップデート」でのみインストールされ、自動ではインストールされません（Noahによる2026-11-12の決定）"
+          }
+        }
+      }
+    },
+    "an hour after it first finds it" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最初に見つけてから1時間後"
+          }
+        }
+      }
+    },
+    "at home" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自宅"
+          }
+        }
+      }
+    },
+    "by address" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アドレス指定"
+          }
+        }
+      }
+    },
+    "directly" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "直接接続"
+          }
+        }
+      }
+    },
+    "error %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "エラー%@"
+          }
+        }
+      }
+    },
+    "five days after it first finds it" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最初に見つけてから5日後"
+          }
+        }
+      }
+    },
+    "four days after it first finds it" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最初に見つけてから4日後"
+          }
+        }
+      }
+    },
+    "home.example.net" : {},
+    "it was signed more than %lld days ago" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld日以上前に署名されています"
+          }
+        }
+      }
+    },
+    "its signature is dated later than this Mac’s clock" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "署名の日付がこのMacの時計より後になっています"
+          }
+        }
+      }
+    },
+    "just now" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "たった今"
+          }
+        }
+      }
+    },
+    "last connected %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最終接続 %@"
+          }
+        }
+      }
+    },
+    "last connected %@ %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "last connected %1$@ %2$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最終接続 %1$@（%2$@）"
+          }
+        }
+      }
+    },
+    "macOS asks before Sill reads the clipboard, so what you copy here stays on this Mac." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sillがクリップボードを読む前にmacOSが確認するため、ここでコピーした内容はこのMacに留まります。"
+          }
+        }
+      }
+    },
+    "macOS didn’t let Sill replace itself" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOSがSillの置き換えを許可しませんでした"
+          }
+        }
+      }
+    },
+    "macOS doesn’t let Sill read the clipboard, so what you copy here stays on this Mac." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOSがSillにクリップボードの読み取りを許可していないため、ここでコピーした内容はこのMacに留まります。"
+          }
+        }
+      }
+    },
+    "macOS is running Sill from a temporary copy. Move Sill to your Applications folder, open it from there, then update." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOSはSillを一時的なコピーから実行しています。Sillをアプリケーションフォルダに移動し、そこから開いてからアップデートしてください。"
+          }
+        }
+      }
+    },
+    "nearby" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "近く"
+          }
+        }
+      }
+    },
+    "no identity" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ID情報なし"
+          }
+        }
+      }
+    },
+    "no key could be made in the keychain (%@)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キーチェーンに鍵を作れませんでした（%@）"
+          }
+        }
+      }
+    },
+    "no reason given" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "理由は示されていません"
+          }
+        }
+      }
+    },
+    "not an HTTP answer" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HTTPの応答ではありません"
+          }
+        }
+      }
+    },
+    "on %@ at %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "on %1$@ at %2$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@"
+          }
+        }
+      }
+    },
+    "on this Mac" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMac"
+          }
+        }
+      }
+    },
+    "on this network" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このネットワーク"
+          }
+        }
+      }
+    },
+    "once it finds it" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "見つけしだい"
+          }
+        }
+      }
+    },
+    "or" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "または"
+          }
+        }
+      }
+    },
+    "over Ethernet" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ethernet経由"
+          }
+        }
+      }
+    },
+    "over Wi‑Fi" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wi‑Fi経由"
+          }
+        }
+      }
+    },
+    "over the USB cable" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "USBケーブル経由"
+          }
+        }
+      }
+    },
+    "over the internet" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "インターネット経由"
+          }
+        }
+      }
+    },
+    "pixels" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ピクセル"
+          }
+        }
+      }
+    },
+    "real window (virtual display: %@)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "実際のウインドウ（仮想ディスプレイ：%@）"
+          }
+        }
+      }
+    },
+    "seven days after it first finds it" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最初に見つけてから7日後"
+          }
+        }
+      }
+    },
+    "six days after it first finds it" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最初に見つけてから6日後"
+          }
+        }
+      }
+    },
+    "software encoder" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ソフトウェアエンコーダ"
+          }
+        }
+      }
+    },
+    "sound" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サウンド"
+          }
+        }
+      }
+    },
+    "the app changed while Sill was installing it" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "インストール中にAppが変更されました"
+          }
+        }
+      }
+    },
+    "the download didn’t match the release" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ダウンロードしたものがリリースと一致しませんでした"
+          }
+        }
+      }
+    },
+    "the download isn’t a Sill app" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ダウンロードしたものはSillのAppではありません"
+          }
+        }
+      }
+    },
+    "the download isn’t an archive Sill can install" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ダウンロードしたものは、Sillがインストールできるアーカイブではありません"
+          }
+        }
+      }
+    },
+    "the download stopped" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ダウンロードが止まりました"
+          }
+        }
+      }
+    },
+    "the downloaded app is version %@, not newer than this one" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ダウンロードしたAppはバージョン%@で、これより新しくありません"
+          }
+        }
+      }
+    },
+    "the downloaded app isn’t Sill" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ダウンロードしたAppはSillではありません"
+          }
+        }
+      }
+    },
+    "the downloaded app isn’t built as Sill’s releases are" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ダウンロードしたAppは、Sillのリリースと同じ方法でビルドされていません"
+          }
+        }
+      }
+    },
+    "the downloaded app isn’t signed with the Developer ID of Sill’s developer" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ダウンロードしたAppは、Sillの開発者のDeveloper IDで署名されていません"
+          }
+        }
+      }
+    },
+    "the downloaded app isn’t the one signed with Sill’s nightly key" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ダウンロードしたAppは、Sillのナイトリー鍵で署名されたものではありません"
+          }
+        }
+      }
+    },
+    "the downloaded app isn’t the one signed with Sill’s update key" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ダウンロードしたAppは、Sillのアップデート鍵で署名されたものではありません"
+          }
+        }
+      }
+    },
+    "the downloaded app wouldn’t keep Sill’s paired devices" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ダウンロードしたAppでは、Sillのペアリング済みデバイスが引き継がれません"
+          }
+        }
+      }
+    },
+    "the downloaded app wouldn’t keep Sill’s permissions" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ダウンロードしたAppでは、Sillのアクセス権が引き継がれません"
+          }
+        }
+      }
+    },
+    "the downloaded app’s code signature isn’t valid" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ダウンロードしたAppのコード署名が無効です"
+          }
+        }
+      }
+    },
+    "the downloaded app’s information isn’t Sill’s" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ダウンロードしたAppの情報がSillのものではありません"
+          }
+        }
+      }
+    },
+    "the internet" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "インターネット"
+          }
+        }
+      }
+    },
+    "the key could not make a TLS identity" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "鍵からTLSのIDを作れませんでした"
+          }
+        }
+      }
+    },
+    "the key couldn’t be read" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "鍵を読み込めませんでした"
+          }
+        }
+      }
+    },
+    "the new version doesn’t run on this Mac" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新しいバージョンはこのMacでは動きません"
+          }
+        }
+      }
+    },
+    "the new version needs macOS %@ or later" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新しいバージョンにはmacOS %@以降が必要です"
+          }
+        }
+      }
+    },
+    "the nightly is signed with a nightly key this Sill doesn’t know" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ナイトリービルドが、このSillの知らないナイトリー鍵で署名されています"
+          }
+        }
+      }
+    },
+    "the nightly isn’t newer than this Sill" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ナイトリービルドがこのSillより新しくありません"
+          }
+        }
+      }
+    },
+    "the nightly on GitHub isn’t the one signed with Sill’s nightly key" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub上のナイトリービルドは、Sillのナイトリー鍵で署名されたものではありません"
+          }
+        }
+      }
+    },
+    "the nightly’s signature with Sill’s nightly key can’t be read" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sillのナイトリー鍵によるナイトリービルドの署名を読み込めません"
+          }
+        }
+      }
+    },
+    "the nightly’s signature with Sill’s nightly key isn’t valid" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sillのナイトリー鍵によるナイトリービルドの署名が無効です"
+          }
+        }
+      }
+    },
+    "the paired devices in the keychain are damaged" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キーチェーン内のペアリング済みデバイスが壊れています"
+          }
+        }
+      }
+    },
+    "the recognition key in the keychain is damaged" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キーチェーン内の識別用の鍵が壊れています"
+          }
+        }
+      }
+    },
+    "the release carries a stop that isn’t signed with Sill’s update key" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リリースに、Sillのアップデート鍵で署名されていない停止指示が含まれています"
+          }
+        }
+      }
+    },
+    "the release is signed with an update key this Sill doesn’t know" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リリースが、このSillの知らないアップデート鍵で署名されています"
+          }
+        }
+      }
+    },
+    "the release isn’t newer than this Sill" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リリースがこのSillより新しくありません"
+          }
+        }
+      }
+    },
+    "the release on GitHub isn’t the one signed with Sill’s update key" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub上のリリースは、Sillのアップデート鍵で署名されたものではありません"
+          }
+        }
+      }
+    },
+    "the release’s signature with Sill’s update key can’t be read" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sillのアップデート鍵によるリリースの署名を読み込めません"
+          }
+        }
+      }
+    },
+    "the release’s signature with Sill’s update key isn’t valid" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sillのアップデート鍵によるリリースの署名が無効です"
+          }
+        }
+      }
+    },
+    "there isn’t enough free space (about %@ MB are needed)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "空き容量が足りません（約%@ MB必要です）"
+          }
+        }
+      }
+    },
+    "this Mac couldn’t reach GitHub" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacがGitHubに接続できませんでした"
+          }
+        }
+      }
+    },
+    "this Mac’s address" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacのアドレス"
+          }
+        }
+      }
+    },
+    "this Mac’s key couldn’t sign it" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacの鍵で署名できませんでした"
+          }
+        }
+      }
+    },
+    "this Sill has no usable nightly key" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このSillには使えるナイトリー鍵がありません"
+          }
+        }
+      }
+    },
+    "this Sill has no usable update key" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このSillには使えるアップデート鍵がありません"
+          }
+        }
+      }
+    },
+    "three days after it first finds it" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最初に見つけてから3日後"
+          }
+        }
+      }
+    },
+    "through %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@経由"
+          }
+        }
+      }
+    },
+    "through a relay on this Mac" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacの中継経由"
+          }
+        }
+      }
+    },
+    "through your VPN" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VPN経由"
+          }
+        }
+      }
+    },
+    "today at %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今日 %@"
+          }
+        }
+      }
+    },
+    "tomorrow at %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "明日 %@"
+          }
+        }
+      }
+    },
+    "two days after it first finds it" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最初に見つけてから2日後"
+          }
+        }
+      }
+    },
+    "unavailable" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用不可"
+          }
+        }
+      }
+    },
+    "virtual display" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仮想ディスプレイ"
+          }
+        }
+      }
+    },
+    "with a code" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コード"
+          }
+        }
+      }
+    },
+    "with the QR code" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QRコード"
+          }
+        }
+      }
+    },
+    "yesterday at %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "昨日 %@"
+          }
+        }
+      }
+    },
+    "×" : {},
+    "“%@”" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}
