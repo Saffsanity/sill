@@ -1,0 +1,5 @@
+/* The Local Network prompt (Packaging/Info.plist). */
+"NSLocalNetworkUsageDescription" = "Sillは、同じネットワーク上のiPhoneやiPadからこのMacを見つけられるようにして、このMacのウインドウをストリーミングします。";
+/* The removable volumes prompt. */
+"NSRemovableVolumesUsageDescription" = "Sillは、外部ドライブにあるAppをiPhoneとiPadの「App」の一覧に表示します。";
+"NSHumanReadableCopyright" = "Sillは無料のオープンソースソフトウェアです。";

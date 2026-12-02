@@ -25,7 +25,7 @@ M = [
     ("a relay refused with internet access off", "        case .loopback, .lan, .vpn, .relay: return true\n",
      "        case .loopback, .lan, .vpn: return true\n        case .relay: return internetAccess\n"),
     ("the home door admits a relay", "o == .loopback || o == .direct || o == .lan", "o == .loopback || o == .direct || o == .lan || o == .relay"),
-    ("a relay labelled by address", '        case .relay: return "through a relay on this Mac"\n', '        case .relay: return "by address"\n'),
+    ("a relay labelled by address", '        case .relay: return String(localized: "through a relay on this Mac")\n', '        case .relay: return String(localized: "by address")\n'),
 ]
 caught = 0
 for name, old, new in M:

@@ -577,21 +577,21 @@ enum TourPolicy {
 
     // MARK: The words (§7)
 
-    static let skipTitle = "Skip"
-    static let nextTitle = "Next"
-    static let doneTitle = "Done"
-    static let skipHint = "Ends the tour. Take the Tour in Settings shows it again."
+    static var skipTitle: String { String(localized: "Skip") }
+    static var nextTitle: String { String(localized: "Next") }
+    static var doneTitle: String { String(localized: "Done") }
+    static var skipHint: String { String(localized: "Ends the tour. Take the Tour in Settings shows it again.") }
     /// What's New's own button where Skip would be (its card is always a run's last): Done, then Settings.
-    static let openSettingsTitle = "Open Settings"
-    static let openSettingsHint = "Closes this and opens Settings."
+    static var openSettingsTitle: String { String(localized: "Open Settings") }
+    static var openSettingsHint: String { String(localized: "Closes this and opens Settings.") }
     /// Settings' tour group, this device's part, before the version: Take the Tour, then What's New.
-    static let takeTourTitle = "Take the Tour"
-    static func takeTourHint(device: String) -> String { "Shows how to use Sill on this \(device)." }
-    static let whatsNewTitle = "What’s New"
-    static let whatsNewHint = "Shows what Sill \(whatsNewRelease) adds."
+    static var takeTourTitle: String { String(localized: "Take the Tour") }
+    static func takeTourHint(device: String) -> String { String(localized: "Shows how to use Sill on this \(device).") }
+    static var whatsNewTitle: String { String(localized: "What’s New") }
+    static var whatsNewHint: String { String(localized: "Shows what Sill \(whatsNewRelease) adds.") }
     /// Under the group, for both rows.
     static func takeTourFootnote(device: String) -> String {
-        "A short tour of Sill’s controls on this \(device), and what’s new in Sill \(whatsNewRelease)."
+        String(localized: "A short tour of Sill’s controls on this \(device), and what’s new in Sill \(whatsNewRelease).")
     }
 
     /// The release What's New is about: its card's title and the Settings row's words. A release that
@@ -600,7 +600,7 @@ enum TourPolicy {
 
     /// The title as VoiceOver reads it: its place in the run, when the run has more than one card.
     static func spokenTitle(_ copy: TourCopy, index: Int, count: Int) -> String {
-        count > 1 ? "\(copy.title), step \(index + 1) of \(count)" : copy.title
+        count > 1 ? String(localized: "\(copy.title), step \(index + 1) of \(count)") : copy.title
     }
 
     /// A step's card. ‹Mac› is the Mac's name ("your Mac" when there is none yet); ‹device› is
@@ -621,10 +621,10 @@ enum TourPolicy {
     static func copy(_ t: TourTopic, _ layout: TourLayout, mac: String, device: String,
                      voiceOver: Bool, firstOfRun: Bool, keysOnItsSide: Bool = false, thumbnails: Bool = true,
                      features: TourFeatures) -> TourCopy {
-        let mac = mac.isEmpty ? "your Mac" : mac
+        let mac = mac.isEmpty ? String(localized: "your Mac") : mac
         let iPad = device == "iPad"
         // The Settings button's place, which Settings and What's New light.
-        let settingsHint = layout == .phone ? "The last button in the row under the picture." : "The last button in the bar."
+        let settingsHint = layout == .phone ? String(localized: "The last button in the row under the picture.") : String(localized: "The last button in the bar.")
         switch t {
         case .touch:
             // The hold's row follows this device's Hold, Then Drag (TouchHold, PR #292): on, the default since
@@ -638,11 +638,11 @@ enum TourPolicy {
             if iPad { rows.append(row("applepencil", [strong("Apple Pencil"), plain(" works as a mouse.")])) }
             let hint: String
             switch layout {
-            case .landscape: hint = "The picture of \(mac) fills the screen below the bar."
-            case .portrait: hint = "The picture of \(mac) fills the top half of the screen."
-            case .phone: hint = "The picture of \(mac) is at the top of the screen."
+            case .landscape: hint = String(localized: "The picture of \(mac) fills the screen below the bar.")
+            case .portrait: hint = String(localized: "The picture of \(mac) fills the top half of the screen.")
+            case .phone: hint = String(localized: "The picture of \(mac) is at the top of the screen.")
             }
-            return TourCopy(title: "Tap, Hold, Drag and Pinch", subtitle: "What you do here happens on \(mac).", rows: rows, hint: hint)
+            return TourCopy(title: String(localized: "Tap, Hold, Drag and Pinch"), subtitle: String(localized: "What you do here happens on \(mac)."), rows: rows, hint: hint)
         case .bar:
             var rows: [TourRow]
             // A phone with Larger Picture has no thumbnails: windows come from Apps, which shows an
@@ -662,40 +662,43 @@ enum TourPolicy {
             }
             // The Desktop button (DesktopDisplays, PR #355): with two stops or more, a tap while the Desktop
             // streams steps to the next, the Mac's main screen first and the Virtual Desktop last (#408).
-            let again = voiceOver ? "choose it again" : "tap it again"
             if features.desktopStops < 2 {
                 rows.append(row("desktopcomputer", [strong("Desktop"), plain(" shows \(mac)’s whole screen.")]))
             } else if features.virtualDesktopStop {
-                rows.append(row("desktopcomputer", [strong("Desktop"), plain(" shows \(mac)’s screens, the Virtual Desktop last: \(again) for the next.")]))
+                rows.append(row("desktopcomputer", [strong("Desktop"), voiceOver
+                    ? plain(" shows \(mac)’s screens, the Virtual Desktop last: choose it again for the next.")
+                    : plain(" shows \(mac)’s screens, the Virtual Desktop last: tap it again for the next.")]))
             } else {
-                rows.append(row("desktopcomputer", [strong("Desktop"), plain(" shows \(mac)’s screens: \(again) for the next one.")]))
+                rows.append(row("desktopcomputer", [strong("Desktop"), voiceOver
+                    ? plain(" shows \(mac)’s screens: choose it again for the next one.")
+                    : plain(" shows \(mac)’s screens: tap it again for the next one.")]))
             }
             let hint: String
             switch layout {
-            case .landscape: hint = "In the bar at the top, from the windows to Desktop."
-            case .portrait: hint = "In the bar below the picture, from the windows to Desktop."
-            case .phone where !thumbnails: hint = features.menus ? "Under the picture, in the row of buttons: Apps, Menus and Desktop."
-                                                                 : "Under the picture, in the row of buttons: Apps and Desktop."
-            case .phone: hint = features.menus ? "Under the picture: Desktop in the first row, the windows and Menus in the second."
-                                               : "Under the picture: Desktop in the first row, the windows in the second."
+            case .landscape: hint = String(localized: "In the bar at the top, from the windows to Desktop.")
+            case .portrait: hint = String(localized: "In the bar below the picture, from the windows to Desktop.")
+            case .phone where !thumbnails: hint = features.menus ? String(localized: "Under the picture, in the row of buttons: Apps, Menus and Desktop.")
+                                                                 : String(localized: "Under the picture, in the row of buttons: Apps and Desktop.")
+            case .phone: hint = features.menus ? String(localized: "Under the picture: Desktop in the first row, the windows and Menus in the second.")
+                                               : String(localized: "Under the picture: Desktop in the first row, the windows in the second.")
             }
-            return TourCopy(title: "Windows and Desktop", subtitle: nil, rows: rows, hint: hint)
+            return TourCopy(title: String(localized: "Windows and Desktop"), subtitle: nil, rows: rows, hint: hint)
         case .settings:
             // Settings is a whole-screen pane (#393): the Mac's part, then this device's. Full Screen (#360) and its
             // way back, while it can hide the controls here; where Disconnect is; the tour's own rows.
             var rows: [TourRow] = []
             // Its row's and its hint's own words (FullScreenPolicy.Copy), VoiceOver's way back for VoiceOver.
             if features.fullScreen {
-                let back = voiceOver ? "The \(FullScreenPolicy.Copy.action) action, or the escape gesture, brings them back." : FullScreenPolicy.Copy.hintLine
-                rows.append(row("arrow.up.left.and.arrow.down.right", [strong(FullScreenPolicy.Copy.rowTitle), plain(" hides Sill’s controls. " + back)]))
+                let back = voiceOver ? String(localized: "The \(FullScreenPolicy.Copy.action) action, or the escape gesture, brings them back.") : FullScreenPolicy.Copy.hintLine
+                rows.append(row("arrow.up.left.and.arrow.down.right", [strong(verbatim: FullScreenPolicy.Copy.rowTitle), plain(" hides Sill’s controls. \(back)")]))
             }
             rows.append(row("xmark.circle", [strong("Disconnect"), plain(" is at the bottom of Settings.")]))
-            rows.append(row("questionmark.circle", [strong(takeTourTitle), plain(" and "), strong(whatsNewTitle), plain(" are there too.")]))
+            rows.append(row("questionmark.circle", [strong(verbatim: takeTourTitle), plain(" and "), strong(verbatim: whatsNewTitle), plain(" are there too.")]))
             if layout == .landscape {
-                let turn = keysOnItsSide ? "Turn your \(device) on its side" : "Hold your \(device) upright"
+                let turn: String.LocalizationValue = keysOnItsSide ? "Turn your \(device) on its side" : "Hold your \(device) upright"
                 rows.append(row(iPad ? "ipad" : "iphone", [strong(turn), plain(" for a trackpad and keys.")]))
             }
-            return TourCopy(title: "Settings", subtitle: "\(mac)’s settings, then this \(device)’s.", rows: rows, hint: settingsHint)
+            return TourCopy(title: String(localized: "Settings"), subtitle: String(localized: "\(mac)’s settings, then this \(device)’s."), rows: rows, hint: settingsHint)
         case .laptop:
             var rows: [TourRow]
             if voiceOver {
@@ -709,17 +712,17 @@ enum TourPolicy {
             }
             // An iPhone's key row (PhoneKeyRow): Arrow Keys, where the card lights it.
             if layout == .phone, let on = features.arrowKeys {
-                rows.append(arrowKeysRow(on: on, voiceOver: voiceOver, in: "this row"))
+                rows.append(arrowKeysRow(on: on, voiceOver: voiceOver, in: String(localized: "this row")))
             }
-            let subtitle = keysOnItsSide ? "On its side, Sill adds keys and a trackpad." : "Upright, Sill adds keys and a trackpad."
+            let subtitle = keysOnItsSide ? String(localized: "On its side, Sill adds keys and a trackpad.") : String(localized: "Upright, Sill adds keys and a trackpad.")
             let hint: String
             switch layout {
-            case .landscape, .portrait: hint = "Below the bar: the row of keys, then the trackpad."
-            case .phone: hint = thumbnails ? "Under the windows: the row of keys, then the trackpad." : "Under the buttons: the row of keys, then the trackpad."
+            case .landscape, .portrait: hint = String(localized: "Below the bar: the row of keys, then the trackpad.")
+            case .phone: hint = thumbnails ? String(localized: "Under the windows: the row of keys, then the trackpad.") : String(localized: "Under the buttons: the row of keys, then the trackpad.")
             }
-            return TourCopy(title: "Keys and Trackpad", subtitle: firstOfRun ? subtitle : nil, rows: rows, hint: hint)
+            return TourCopy(title: String(localized: "Keys and Trackpad"), subtitle: firstOfRun ? subtitle : nil, rows: rows, hint: hint)
         case .whatsNew:
-            return TourCopy(title: "What’s New in Sill \(whatsNewRelease)", subtitle: nil,
+            return TourCopy(title: String(localized: "What’s New in Sill \(whatsNewRelease)"), subtitle: nil,
                             rows: whatsNewRows(mac: mac, device: device, voiceOver: voiceOver, features: features), hint: settingsHint)
         }
     }
@@ -747,15 +750,15 @@ enum TourPolicy {
         // Hold, Then Drag (#414), on by default: a touch on the picture, which VoiceOver has no way to make.
         if !voiceOver {
             rows.append(f.holdThenDrag
-                ? row("hand.draw", [strong(TouchHold.title), plain(": hold the picture a moment, then drag a window or select text.")])
-                : row("hand.draw", [strong(TouchHold.title), plain(", in Settings: hold the picture a moment, then drag a window or select text.")]))
+                ? row("hand.draw", [strong(verbatim: TouchHold.title), plain(": hold the picture a moment, then drag a window or select text.")])
+                : row("hand.draw", [strong(verbatim: TouchHold.title), plain(", in Settings: hold the picture a moment, then drag a window or select text.")]))
         }
         // An iPhone's two (#410, #418), both off by default.
-        if let on = f.arrowKeys { rows.append(arrowKeysRow(on: on, voiceOver: voiceOver, in: "the key row")) }
+        if let on = f.arrowKeys { rows.append(arrowKeysRow(on: on, voiceOver: voiceOver, in: String(localized: "the key row"))) }
         if let on = f.hideThumbnails {
             rows.append(on
-                ? row("rectangle.compress.vertical", [strong(PhoneKeyboardLift.Copy.title), plain(" is on: the thumbnails step aside while you type.")])
-                : row("rectangle.compress.vertical", [strong(PhoneKeyboardLift.Copy.title), plain(", in Settings, puts the thumbnails away while you type.")]))
+                ? row("rectangle.compress.vertical", [strong(verbatim: PhoneKeyboardLift.Copy.title), plain(" is on: the thumbnails step aside while you type.")])
+                : row("rectangle.compress.vertical", [strong(verbatim: PhoneKeyboardLift.Copy.title), plain(", in Settings, puts the thumbnails away while you type.")]))
         }
         // Here, the app icon's row once the app-icons branch (#390) lands: this device's, so before the Mac's.
         // What Sill for Mac does by itself (#395, #402): a Mac with no screen, and the lock when the last device
@@ -772,11 +775,11 @@ enum TourPolicy {
         let name = PhoneKeyRow.Copy.title
         if on {
             return voiceOver
-                ? row("arrowkeys", [strong(name), plain(" is on: the arrow keys follow shift in \(place).")])
-                : row("arrowkeys", [strong(name), plain(" is on: swipe \(place) for \(arrows).")],
+                ? row("arrowkeys", [strong(verbatim: name), plain(" is on: the arrow keys follow shift in \(place).")])
+                : row("arrowkeys", [strong(verbatim: name), plain(" is on: swipe \(place) for \(arrows).")],
                       spoken: "\(name) is on: swipe \(place) for the arrow keys.")
         }
-        return row("arrowkeys", [strong(name), plain(", in Settings, adds \(arrows) to \(place).")],
+        return row("arrowkeys", [strong(verbatim: name), plain(", in Settings, adds \(arrows) to \(place).")],
                    spoken: "\(name), in Settings, adds the arrow keys to \(place).")
     }
 
@@ -784,10 +787,13 @@ enum TourPolicy {
     /// the card's line ended after the third and left the last arrow on a line of its own (2026-11-29).
     static let arrows = "←\u{00A0}↓\u{00A0}↑\u{00A0}→"
 
-    private static func strong(_ text: String) -> TourSpan { TourSpan(text: text, strong: true) }
-    private static func plain(_ text: String) -> TourSpan { TourSpan(text: text, strong: false) }
+    /// A span's words, looked up in this device's language (Localizable.xcstrings); `verbatim:` for words
+    /// already looked up (a control's own title).
+    private static func strong(_ text: String.LocalizationValue) -> TourSpan { TourSpan(text: String(localized: text), strong: true) }
+    private static func strong(verbatim text: String) -> TourSpan { TourSpan(text: text, strong: true) }
+    private static func plain(_ text: String.LocalizationValue) -> TourSpan { TourSpan(text: String(localized: text), strong: false) }
     /// A row, read by VoiceOver as its words unless `spoken` says otherwise.
-    private static func row(_ symbol: String, _ spans: [TourSpan], spoken: String? = nil) -> TourRow {
-        TourRow(symbol: symbol, spans: spans, spoken: spoken ?? spans.map(\.text).joined())
+    private static func row(_ symbol: String, _ spans: [TourSpan], spoken: String.LocalizationValue? = nil) -> TourRow {
+        TourRow(symbol: symbol, spans: spans, spoken: spoken.map { String(localized: $0) } ?? spans.map(\.text).joined())
     }
 }
