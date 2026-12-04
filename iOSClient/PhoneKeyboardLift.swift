@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 
 /// The modifier keys kept above the software keyboard on a phone held upright, whatever the keyboard's
 /// height (asked for by mail; docs/steps/2026-11-19-keys-above-keyboard.md). `PhonePortraitLayout` places

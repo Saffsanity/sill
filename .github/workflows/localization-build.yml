@@ -115,7 +115,7 @@ jobs:
         run: |
           for log in "$RUNNER_TEMP"/sill-{archive,simulator}.log; do
             if [ ! -f "$log" ]; then continue; fi
-            grep -E -m 12 'error:|warning: .*will be|ARCHIVE FAILED|BUILD FAILED' "$log" | while IFS= read -r line; do
+            grep -E -m 20 '^(/.*:[0-9]+:[0-9]+: |xcodebuild: )?(error:|fatal error:)|^\*\* (ARCHIVE|BUILD) FAILED' "$log" | while IFS= read -r line; do
               printf '::error::%s\n' "${line//%/%25}"
             done || true
           done

@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 
 /// The key row of a phone held upright (row 3 of PhonePortraitLayout; KeyRow's `.phone` set in
 /// PortraitStreamScreen.swift) and its switch, Arrow Keys (issue #287, PR #315 by oyyblin).
