@@ -14,6 +14,8 @@
 "A code is showing." = "正在显示配对码。";
 "A paired device can see and control this Mac on your network, nearby, and from afar while Remote Access is on. If one is lost, remove it here." = "已配对的设备可在当前网络或附近查看和控制此 Mac。开启远程访问后，也可以从外部连接。如果设备遗失，请在这里移除。";
 "A paired device can see and control this Mac." = "已配对的设备可以查看和控制此 Mac。";
+"A wrong code came from %1$@. %2$@ tries left." = "收到来自%1$@的错误配对码。剩余 %2$@ 次尝试。";
+"A wrong code came from %1$@. %2$@ try left." = "收到来自%1$@的错误配对码。剩余 %2$@ 次尝试。";
 "About Sill" = "关于 Sill";
 "Access belongs to Sill itself. Access you gave Terminal for the SillHost command-line tool doesn’t carry over." = "权限授予 Sill 本身。为 SillHost 命令行工具授予终端的权限不会沿用。";
 "Accessibility" = "辅助功能";
@@ -26,6 +28,7 @@
 "Allow Accessibility…" = "允许辅助功能…";
 "Allow Screen Recording…" = "允许屏幕录制…";
 "Allow connections from the internet" = "允许来自互联网的连接";
+"Allow in System Settings…" = "在系统设置中允许…";
 "Allowed" = "已允许";
 "Allow…" = "允许…";
 "An iPhone or iPad Needs Sill Updated" = "需要更新 iPhone 或 iPad 上的 Sill";
@@ -50,6 +53,7 @@
 "Check Now" = "立即检查";
 "Check for updates automatically" = "自动检查更新";
 "Choose a port from 1024 to 65535." = "请选择 1024 到 65535 之间的端口。";
+"Click Allow in System Settings: macOS asks about Sill once, then Privacy & Security opens, where you set Sill to Allow under Paste from Other Apps. Text a device sends with Paste still arrives." = "点按“在系统设置中允许”。macOS 将询问一次，然后打开“隐私与安全性”。在“从其他应用粘贴”中将 Sill 设为“允许”。来自设备的粘贴文字仍可接收。";
 "Click to show a code." = "点按以显示配对码。";
 "Close" = "关闭";
 "Code" = "配对码";
@@ -71,9 +75,11 @@
 "Devices can’t connect: Sill couldn’t use its key in your keychain (%1$@). Quit Sill and open it again, and choose Always Allow if the keychain asks." = "设备无法连接：Sill 无法使用钥匙串中的密钥（%1$@）。请退出并重新打开 Sill。如果钥匙串弹出提示，请选择“始终允许”。";
 "Device’s" = "设备尺寸";
 "Didn’t ask for this? Click Cancel." = "如果你没有发起此请求，请点按“取消”。";
+"Didn’t reach %1$@. Try Paste again." = "未能发送到%1$@。请再次尝试粘贴。";
 "Direct" = "直连";
 "Direct Wireless Connection" = "无线直连";
 "Direct wireless connection" = "无线直连";
+"Dismiss" = "关闭";
 "Displays" = "显示器";
 "Done" = "完成";
 "Each iPhone or iPad pairs once: over the USB cable by itself, or on Wi‑Fi with a code this Mac shows when the device asks. Everything devices send and receive is encrypted." = "每台 iPhone 或 iPad 只需配对一次。使用 USB 线缆时会自动配对，使用 Wi-Fi 时，在设备请求后使用此 Mac 显示的配对码。设备收发的数据均会加密。";
@@ -122,6 +128,7 @@
 "Not visible (the listener failed)" = "不可见（监听启动失败）";
 "Not yet (waiting for the network)" = "尚未就绪（正在等待网络）";
 "Nothing is getting through" = "连接无法传输数据";
+"Nothing you copy goes between this %1$@ and %2$@ while this is off." = "关闭时，此 %1$@ 和%2$@不会共享拷贝内容。";
 "OK" = "好";
 "Off" = "关闭";
 "Off for this session: %1$@" = "本次会话已关闭：%1$@";
@@ -146,6 +153,13 @@
 "Pairing is still required: Sill couldn’t update the keychain (%1$@). Try again." = "Sill 无法更新钥匙串（%1$@），因此仍需要配对。请重试。";
 "Pairing stopped after %1$@ wrong codes." = "输入错误配对码 %1$@ 次后，配对已停止。";
 "Paste" = "粘贴";
+"Paste on %1$@" = "在%1$@上粘贴";
+"Paste on %1$@ Right Away" = "立即在%1$@上粘贴";
+"Paste on %1$@ is available, near the bar." = "工具栏附近已显示“在%1$@上粘贴”。";
+"Paste on %1$@. Pastes the text you copied on this %2$@ where %3$@’s cursor is." = "在%1$@上粘贴。将此 %2$@ 上拷贝的文字粘贴到%3$@的光标处。";
+"Paste on %1$@. Sends the text you copied on this %2$@ to %3$@’s clipboard. Then press Command-V there." = "在%1$@上粘贴。将此 %2$@ 上拷贝的文字发送到%3$@的剪贴板，然后在 Mac 上按 Command-V。";
+"Pasted on %1$@." = "已在%1$@上粘贴。";
+"Pastes the text you copied on this %1$@ where %2$@’s cursor is." = "将此 %1$@ 上拷贝的文字粘贴到%2$@的光标处。";
 "Per 60 fps; a 120 fps stream gets twice as much" = "基于 60 帧/秒，120 帧/秒的串流用量翻倍";
 "Permissions" = "权限";
 "Pick a window on the device to start streaming." = "请在设备上选择一个窗口以开始串流。";
@@ -191,7 +205,12 @@
 "Select All" = "全选";
 "Send Audio (Beta)" = "传输音频（测试版）";
 "Send audio (beta)" = "传输音频（测试版）";
+"Sends the text you copied on this %1$@ to %2$@’s clipboard." = "将此 %1$@ 上拷贝的文字发送到%2$@的剪贴板。";
+"Sent to %1$@’s clipboard. Press Command-V there." = "已发送到%1$@的剪贴板。请在 Mac 上按 Command-V。";
+"Sent to %1$@’s clipboard. Press ⌘V there." = "已发送到%1$@的剪贴板。请在 Mac 上按 ⌘V。";
+"Set Sill to Allow under Paste from Other Apps in Privacy & Security. Text a device sends with Paste still arrives." = "在“隐私与安全性”›“从其他应用粘贴”中将 Sill 设为“允许”。来自设备的粘贴文字仍可接收。";
 "Settings…" = "设置…";
+"Share Clipboard" = "共享剪贴板";
 "Share clipboard with devices" = "与设备共享剪贴板";
 "Show Devices…" = "显示设备…";
 "Show Log…" = "显示日志…";
@@ -220,6 +239,9 @@
 "Streaming with the software encoder, up to 60 fps. Restarting the Mac fixes this." = "正在使用软件编码器串流，最高 60 帧/秒。重启 Mac 可恢复硬件编码。";
 "Test Pattern" = "测试图案";
 "Test Pattern Mode" = "测试图案模式";
+"Text you copy here can be pasted on a connected iPhone or iPad, and text sent from one with Paste becomes this Mac’s." = "在此 Mac 上拷贝的文字可在已连接的 iPhone 或 iPad 上粘贴。设备通过“粘贴”发送的文字会进入此 Mac 的剪贴板。";
+"Text you copy on %1$@ is ready to paste on this %2$@. To paste on %3$@, copy text here and tap Paste: it goes where %4$@’s cursor is. With Paste on %5$@ Right Away off, Paste only puts it on %6$@’s clipboard." = "可在此 %2$@ 上粘贴从%1$@拷贝的文字。要在%3$@上粘贴，请先在这里拷贝文字，再轻点“粘贴”。文字将粘贴到%4$@的光标处。关闭“立即在%5$@上粘贴”时，文字只会发送到%6$@的剪贴板。";
+"Text you copy on %1$@ is ready to paste on this %2$@. To paste on %3$@, copy text here, tap Paste, then press ⌘V there." = "可在此 %2$@ 上粘贴从%1$@拷贝的文字。要在%3$@上粘贴，请在这里拷贝文字并轻点“粘贴”，然后在 Mac 上按 ⌘V。";
 "That doesn’t look like an address. Try home.example.net, or home.example.net:17455." = "地址格式似乎不正确。请尝试 home.example.net 或 home.example.net:17455。";
 "The Mac keeps playing it too" = "Mac 也会继续播放";
 "The devices you pair in Devices can connect from afar while Remote Access is on." = "开启远程访问后，在“设备”中配对的设备可以从外部连接。";
@@ -227,11 +249,13 @@
 "The hardware encoder is stuck, so streams use the software encoder: up to 60 fps at Standard resolution. Restarting the Mac fixes this." = "硬件编码器无响应，串流将使用软件编码器，最高支持标准分辨率下 60 帧/秒。重启 Mac 可恢复硬件编码。";
 "The login item and the permissions follow this copy of Sill. Keep one copy, in Applications." = "登录项和权限与此 Sill 副本关联。请在“应用程序”中仅保留一份副本。";
 "The streamed window is on the virtual display" = "正在串流虚拟显示器上的窗口";
+"Then press ⌘V there." = "然后在 Mac 上按 ⌘V。";
 "This Mac can’t be reached while it’s asleep. While a device is connected from away, Sill keeps it from going to sleep by itself." = "此 Mac 睡眠时无法连接。设备从外部连入期间，Sill 会防止此 Mac 自动睡眠。";
 "This code expired." = "此配对码已过期。";
 "This code no longer works." = "此配对码已失效。";
 "This is the Mac’s name." = "这是 Mac 的名称。";
 "This network. Use it with a VPN into your home network, such as WireGuard on your router." = "当前网络。请配合可接入家庭网络的 VPN 使用，例如在路由器上运行 WireGuard。";
+"Too long to send: %1$@ takes up to %2$@ of text." = "文字太长，无法发送。%1$@最多接收 %2$@ 的文本。";
 "Try Again" = "重试";
 "Turn On Remote Access" = "开启远程访问";
 "Unavailable: %1$@" = "不可用：%1$@";
@@ -248,6 +272,7 @@
 "Waiting for a Device" = "正在等待设备";
 "Waiting for the Network" = "正在等待网络";
 "Waiting for your approval" = "等待你的批准";
+"Where the cursor is." = "粘贴到光标处。";
 "Whole Desktop" = "整个桌面";
 "Width" = "宽度";
 "Window" = "窗口";
@@ -262,8 +287,8 @@
 "You’re all set. Open Sill on your iPhone or iPad." = "设置完成。请在 iPhone 或 iPad 上打开 Sill。";
 "a Device" = "一台设备";
 "just now" = "刚刚";
+"macOS asks before Sill reads the clipboard, so what you copy here stays on this Mac." = "macOS 会在 Sill 读取剪贴板前询问，因此在此处拷贝的内容只保留在此 Mac 上。";
+"macOS doesn’t let Sill read the clipboard, so what you copy here stays on this Mac." = "macOS 不允许 Sill 读取剪贴板，因此在此处拷贝的内容只保留在此 Mac 上。";
 "or" = "或";
 "pixels" = "像素";
 "the internet" = "互联网";
-"A wrong code came from %1$@. %2$@ try left." = "收到来自%1$@的错误配对码。剩余 %2$@ 次尝试。";
-"A wrong code came from %1$@. %2$@ tries left." = "收到来自%1$@的错误配对码。剩余 %2$@ 次尝试。";

@@ -14,6 +14,8 @@
 "A code is showing." = "A code is showing.";
 "A paired device can see and control this Mac on your network, nearby, and from afar while Remote Access is on. If one is lost, remove it here." = "A paired device can see and control this Mac on your network, nearby, and from afar while Remote Access is on. If one is lost, remove it here.";
 "A paired device can see and control this Mac." = "A paired device can see and control this Mac.";
+"A wrong code came from %1$@. %2$@ tries left." = "A wrong code came from %1$@. %2$@ tries left.";
+"A wrong code came from %1$@. %2$@ try left." = "A wrong code came from %1$@. %2$@ try left.";
 "About Sill" = "About Sill";
 "Access belongs to Sill itself. Access you gave Terminal for the SillHost command-line tool doesn’t carry over." = "Access belongs to Sill itself. Access you gave Terminal for the SillHost command-line tool doesn’t carry over.";
 "Accessibility" = "Accessibility";
@@ -26,6 +28,7 @@
 "Allow Accessibility…" = "Allow Accessibility…";
 "Allow Screen Recording…" = "Allow Screen Recording…";
 "Allow connections from the internet" = "Allow connections from the internet";
+"Allow in System Settings…" = "Allow in System Settings…";
 "Allowed" = "Allowed";
 "Allow…" = "Allow…";
 "An iPhone or iPad Needs Sill Updated" = "An iPhone or iPad Needs Sill Updated";
@@ -50,6 +53,7 @@
 "Check Now" = "Check Now";
 "Check for updates automatically" = "Check for updates automatically";
 "Choose a port from 1024 to 65535." = "Choose a port from 1024 to 65535.";
+"Click Allow in System Settings: macOS asks about Sill once, then Privacy & Security opens, where you set Sill to Allow under Paste from Other Apps. Text a device sends with Paste still arrives." = "Click Allow in System Settings: macOS asks about Sill once, then Privacy & Security opens, where you set Sill to Allow under Paste from Other Apps. Text a device sends with Paste still arrives.";
 "Click to show a code." = "Click to show a code.";
 "Close" = "Close";
 "Code" = "Code";
@@ -71,9 +75,11 @@
 "Devices can’t connect: Sill couldn’t use its key in your keychain (%1$@). Quit Sill and open it again, and choose Always Allow if the keychain asks." = "Devices can’t connect: Sill couldn’t use its key in your keychain (%1$@). Quit Sill and open it again, and choose Always Allow if the keychain asks.";
 "Device’s" = "Device’s";
 "Didn’t ask for this? Click Cancel." = "Didn’t ask for this? Click Cancel.";
+"Didn’t reach %1$@. Try Paste again." = "Didn’t reach %1$@. Try Paste again.";
 "Direct" = "Direct";
 "Direct Wireless Connection" = "Direct Wireless Connection";
 "Direct wireless connection" = "Direct wireless connection";
+"Dismiss" = "Dismiss";
 "Displays" = "Displays";
 "Done" = "Done";
 "Each iPhone or iPad pairs once: over the USB cable by itself, or on Wi‑Fi with a code this Mac shows when the device asks. Everything devices send and receive is encrypted." = "Each iPhone or iPad pairs once: over the USB cable by itself, or on Wi‑Fi with a code this Mac shows when the device asks. Everything devices send and receive is encrypted.";
@@ -122,6 +128,7 @@
 "Not visible (the listener failed)" = "Not visible (the listener failed)";
 "Not yet (waiting for the network)" = "Not yet (waiting for the network)";
 "Nothing is getting through" = "Nothing is getting through";
+"Nothing you copy goes between this %1$@ and %2$@ while this is off." = "Nothing you copy goes between this %1$@ and %2$@ while this is off.";
 "OK" = "OK";
 "Off" = "Off";
 "Off for this session: %1$@" = "Off for this session: %1$@";
@@ -146,6 +153,13 @@
 "Pairing is still required: Sill couldn’t update the keychain (%1$@). Try again." = "Pairing is still required: Sill couldn’t update the keychain (%1$@). Try again.";
 "Pairing stopped after %1$@ wrong codes." = "Pairing stopped after %1$@ wrong codes.";
 "Paste" = "Paste";
+"Paste on %1$@" = "Paste on %1$@";
+"Paste on %1$@ Right Away" = "Paste on %1$@ Right Away";
+"Paste on %1$@ is available, near the bar." = "Paste on %1$@ is available, near the bar.";
+"Paste on %1$@. Pastes the text you copied on this %2$@ where %3$@’s cursor is." = "Paste on %1$@. Pastes the text you copied on this %2$@ where %3$@’s cursor is.";
+"Paste on %1$@. Sends the text you copied on this %2$@ to %3$@’s clipboard. Then press Command-V there." = "Paste on %1$@. Sends the text you copied on this %2$@ to %3$@’s clipboard. Then press Command-V there.";
+"Pasted on %1$@." = "Pasted on %1$@.";
+"Pastes the text you copied on this %1$@ where %2$@’s cursor is." = "Pastes the text you copied on this %1$@ where %2$@’s cursor is.";
 "Per 60 fps; a 120 fps stream gets twice as much" = "Per 60 fps; a 120 fps stream gets twice as much";
 "Permissions" = "Permissions";
 "Pick a window on the device to start streaming." = "Pick a window on the device to start streaming.";
@@ -191,7 +205,12 @@
 "Select All" = "Select All";
 "Send Audio (Beta)" = "Send Audio (Beta)";
 "Send audio (beta)" = "Send audio (beta)";
+"Sends the text you copied on this %1$@ to %2$@’s clipboard." = "Sends the text you copied on this %1$@ to %2$@’s clipboard.";
+"Sent to %1$@’s clipboard. Press Command-V there." = "Sent to %1$@’s clipboard. Press Command-V there.";
+"Sent to %1$@’s clipboard. Press ⌘V there." = "Sent to %1$@’s clipboard. Press ⌘V there.";
+"Set Sill to Allow under Paste from Other Apps in Privacy & Security. Text a device sends with Paste still arrives." = "Set Sill to Allow under Paste from Other Apps in Privacy & Security. Text a device sends with Paste still arrives.";
 "Settings…" = "Settings…";
+"Share Clipboard" = "Share Clipboard";
 "Share clipboard with devices" = "Share clipboard with devices";
 "Show Devices…" = "Show Devices…";
 "Show Log…" = "Show Log…";
@@ -220,6 +239,9 @@
 "Streaming with the software encoder, up to 60 fps. Restarting the Mac fixes this." = "Streaming with the software encoder, up to 60 fps. Restarting the Mac fixes this.";
 "Test Pattern" = "Test Pattern";
 "Test Pattern Mode" = "Test Pattern Mode";
+"Text you copy here can be pasted on a connected iPhone or iPad, and text sent from one with Paste becomes this Mac’s." = "Text you copy here can be pasted on a connected iPhone or iPad, and text sent from one with Paste becomes this Mac’s.";
+"Text you copy on %1$@ is ready to paste on this %2$@. To paste on %3$@, copy text here and tap Paste: it goes where %4$@’s cursor is. With Paste on %5$@ Right Away off, Paste only puts it on %6$@’s clipboard." = "Text you copy on %1$@ is ready to paste on this %2$@. To paste on %3$@, copy text here and tap Paste: it goes where %4$@’s cursor is. With Paste on %5$@ Right Away off, Paste only puts it on %6$@’s clipboard.";
+"Text you copy on %1$@ is ready to paste on this %2$@. To paste on %3$@, copy text here, tap Paste, then press ⌘V there." = "Text you copy on %1$@ is ready to paste on this %2$@. To paste on %3$@, copy text here, tap Paste, then press ⌘V there.";
 "That doesn’t look like an address. Try home.example.net, or home.example.net:17455." = "That doesn’t look like an address. Try home.example.net, or home.example.net:17455.";
 "The Mac keeps playing it too" = "The Mac keeps playing it too";
 "The devices you pair in Devices can connect from afar while Remote Access is on." = "The devices you pair in Devices can connect from afar while Remote Access is on.";
@@ -227,11 +249,13 @@
 "The hardware encoder is stuck, so streams use the software encoder: up to 60 fps at Standard resolution. Restarting the Mac fixes this." = "The hardware encoder is stuck, so streams use the software encoder: up to 60 fps at Standard resolution. Restarting the Mac fixes this.";
 "The login item and the permissions follow this copy of Sill. Keep one copy, in Applications." = "The login item and the permissions follow this copy of Sill. Keep one copy, in Applications.";
 "The streamed window is on the virtual display" = "The streamed window is on the virtual display";
+"Then press ⌘V there." = "Then press ⌘V there.";
 "This Mac can’t be reached while it’s asleep. While a device is connected from away, Sill keeps it from going to sleep by itself." = "This Mac can’t be reached while it’s asleep. While a device is connected from away, Sill keeps it from going to sleep by itself.";
 "This code expired." = "This code expired.";
 "This code no longer works." = "This code no longer works.";
 "This is the Mac’s name." = "This is the Mac’s name.";
 "This network. Use it with a VPN into your home network, such as WireGuard on your router." = "This network. Use it with a VPN into your home network, such as WireGuard on your router.";
+"Too long to send: %1$@ takes up to %2$@ of text." = "Too long to send: %1$@ takes up to %2$@ of text.";
 "Try Again" = "Try Again";
 "Turn On Remote Access" = "Turn On Remote Access";
 "Unavailable: %1$@" = "Unavailable: %1$@";
@@ -248,6 +272,7 @@
 "Waiting for a Device" = "Waiting for a Device";
 "Waiting for the Network" = "Waiting for the Network";
 "Waiting for your approval" = "Waiting for your approval";
+"Where the cursor is." = "Where the cursor is.";
 "Whole Desktop" = "Whole Desktop";
 "Width" = "Width";
 "Window" = "Window";
@@ -262,8 +287,8 @@
 "You’re all set. Open Sill on your iPhone or iPad." = "You’re all set. Open Sill on your iPhone or iPad.";
 "a Device" = "a Device";
 "just now" = "just now";
+"macOS asks before Sill reads the clipboard, so what you copy here stays on this Mac." = "macOS asks before Sill reads the clipboard, so what you copy here stays on this Mac.";
+"macOS doesn’t let Sill read the clipboard, so what you copy here stays on this Mac." = "macOS doesn’t let Sill read the clipboard, so what you copy here stays on this Mac.";
 "or" = "or";
 "pixels" = "pixels";
 "the internet" = "the internet";
-"A wrong code came from %1$@. %2$@ try left." = "A wrong code came from %1$@. %2$@ try left.";
-"A wrong code came from %1$@. %2$@ tries left." = "A wrong code came from %1$@. %2$@ tries left.";
