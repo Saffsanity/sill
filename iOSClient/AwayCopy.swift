@@ -13,13 +13,40 @@ import StreamProtocol
 enum AwayCopy {
     /// "Low · Standard", from the Mac's word.
     static func title(_ bitrate: Int, _ captureScale: Double) -> String {
-        QualityPreset.shortTitle(bitrate: bitrate, captureScale: captureScale)
+        qualityName(bitrate) + " · " + resolutionName(captureScale)
     }
 
     /// The same for VoiceOver: "Low, Standard", "12 megabits per second, Retina".
     static func spoken(_ bitrate: Int, _ captureScale: Double) -> String {
-        let name = QualityPreset(rawValue: bitrate)?.name ?? "\(QualityPreset.mbps(bitrate)) megabits per second"
-        return "\(name), \(captureScale >= 1.5 ? "Retina" : "Standard")"
+        spokenQuality(bitrate) + ", " + resolutionName(captureScale)
+    }
+
+    static func qualityName(_ bitrate: Int) -> String {
+        if let preset = QualityPreset(rawValue: bitrate) {
+            return NSLocalizedString(preset.name, comment: "Streaming quality preset")
+        }
+        return QualityPreset.name(forBitrate: bitrate)
+    }
+
+    static func qualityMenuTitle(_ bitrate: Int) -> String {
+        let rate = QualityPreset.mbps(bitrate)
+        if QualityPreset(rawValue: bitrate) != nil {
+            return "\(qualityName(bitrate)) — \(rate) Mbps"
+        }
+        return String(format: NSLocalizedString("Custom — %1$@ Mbps", comment: ""), rate)
+    }
+
+    static var fastLinkNote: String {
+        String(format: NSLocalizedString("%1$@ and %2$@ need the USB cable or very fast Wi‑Fi; if the picture lags, step down.", comment: ""), qualityName(QualityPreset.ultra.rawValue), qualityName(QualityPreset.extreme.rawValue))
+    }
+
+    private static func resolutionName(_ captureScale: Double) -> String {
+        captureScale >= 1.5 ? NSLocalizedString("Retina", comment: "") : NSLocalizedString("Standard", comment: "")
+    }
+
+    private static func spokenQuality(_ bitrate: Int) -> String {
+        if QualityPreset(rawValue: bitrate) != nil { return qualityName(bitrate) }
+        return String(format: NSLocalizedString("%1$@ megabits per second", comment: ""), QualityPreset.mbps(bitrate))
     }
 
     /// A title kept whole on its line ("Low · Standard", "12 Mbps · Retina"): no-break spaces.
@@ -36,11 +63,11 @@ enum AwayCopy {
     static func headerLine(_ away: AwayQuality?) -> (text: String, spoken: String)? {
         guard let a = away, a.thisConnectionAway else { return nil }
         if a.awayRunning {
-            return ("Away: \(whole(title(a.awayBitrate, a.awayCaptureScale)))",
-                    ", away quality, \(spoken(a.awayBitrate, a.awayCaptureScale))")
+            return (String(format: NSLocalizedString("Away: %1$@", comment: ""), whole(title(a.awayBitrate, a.awayCaptureScale))),
+                    String(format: NSLocalizedString(", away quality, %1$@", comment: ""), spoken(a.awayBitrate, a.awayCaptureScale)))
         }
-        return ("Home quality: \(whole(title(a.homeBitrate, a.homeCaptureScale))) (a device at home is connected)",
-                ", home quality, \(spoken(a.homeBitrate, a.homeCaptureScale)), because a device at home is connected")
+        return (String(format: NSLocalizedString("Home quality: %1$@ (a device at home is connected)", comment: ""), whole(title(a.homeBitrate, a.homeCaptureScale))),
+                String(format: NSLocalizedString(", home quality, %1$@, because a device at home is connected", comment: ""), spoken(a.homeBitrate, a.homeCaptureScale)))
     }
 
     // MARK: The panel's footnote
@@ -52,13 +79,13 @@ enum AwayCopy {
         guard let a = away else { return nil }
         let home = whole(title(a.homeBitrate, a.homeCaptureScale))
         if a.thisConnectionAway, a.awayRunning {
-            return "Away from home, \(mac) streams at what you choose here and keeps it for next time. At home it goes back to \(home)."
+            return String(format: NSLocalizedString("Away from home, %1$@ streams at what you choose here and keeps it for next time. At home it goes back to %2$@.", comment: ""), mac, home)
         }
         if a.thisConnectionAway {
-            return "A device at home is connected, so \(mac) streams at its home quality, \(home). What you choose here applies once every device is away."
+            return String(format: NSLocalizedString("A device at home is connected, so %1$@ streams at its home quality, %2$@. What you choose here applies once every device is away.", comment: ""), mac, home)
         }
         guard remoteAccessOn else { return nil }
-        return "Away from home, \(mac) streams at \(whole(title(a.awayBitrate, a.awayCaptureScale)))."
+        return String(format: NSLocalizedString("Away from home, %1$@ streams at %2$@.", comment: ""), mac, whole(title(a.awayBitrate, a.awayCaptureScale)))
     }
 
     // MARK: The link
@@ -71,8 +98,7 @@ enum AwayCopy {
         if let scale = link.suggestedCaptureScale {
             return (title(bitrate, scale), spoken(bitrate, scale), change)
         }
-        let name = QualityPreset.name(forBitrate: bitrate)
-        return (name, QualityPreset(rawValue: bitrate)?.name ?? "\(QualityPreset.mbps(bitrate)) megabits per second", change)
+        return (qualityName(bitrate), spokenQuality(bitrate), change)
     }
 
     /// The callout while the link is behind, and its button. First match wins: away while a device at
@@ -93,15 +119,15 @@ enum AwayCopy {
 
     static func callout(link: LinkReport?, away: AwayQuality?, mac: String) -> Callout? {
         guard let link, link.isBehind else { return nil }
-        let quality = QualityPreset.name(forBitrate: link.bitrate)
+        let quality = qualityName(link.bitrate)
         if let a = away, a.thisConnectionAway, !a.awayRunning {
-            return Callout(text: "The link can’t carry \(quality), which \(mac) keeps while a device at home is connected.", button: nil)
+            return Callout(text: String(format: NSLocalizedString("The link can’t carry %1$@, which %2$@ keeps while a device at home is connected.", comment: ""), quality, mac), button: nil)
         }
         if let s = suggestion(link) {
-            return Callout(text: "The link can’t carry \(quality). \(whole(s.title)) is recommended.",
-                           button: Callout.Button(title: "Use \(whole(s.title))", spoken: "Use \(s.spoken)", change: s.change))
+            return Callout(text: String(format: NSLocalizedString("The link can’t carry %1$@. %2$@ is recommended.", comment: ""), quality, whole(s.title)),
+                           button: Callout.Button(title: String(format: NSLocalizedString("Use %1$@", comment: ""), whole(s.title)), spoken: String(format: NSLocalizedString("Use %1$@", comment: ""), s.spoken), change: s.change))
         }
-        return Callout(text: "The link to \(mac) is too slow for a steady picture, even at Low.", button: nil)
+        return Callout(text: String(format: NSLocalizedString("The link to %1$@ is too slow for a steady picture, even at Low.", comment: ""), mac), button: nil)
     }
 
     /// The old slow-link callout (the round trip over 250 ms away from home) shows only for a Mac that
@@ -115,8 +141,8 @@ enum AwayCopy {
     /// Settings." when the panel offers something to pick, else "The link to Mac mini can’t keep up."
     static func streamLine(link: LinkReport?, away: AwayQuality?, mac: String) -> String? {
         guard let c = callout(link: link, away: away, mac: mac), let link else { return nil }
-        if c.button != nil { return "The link can’t keep up with \(QualityPreset.name(forBitrate: link.bitrate)). Lower it in Settings." }
-        return "The link to \(mac) can’t keep up."
+        if c.button != nil { return String(format: NSLocalizedString("The link can’t keep up with %1$@. Lower it in Settings.", comment: ""), qualityName(link.bitrate)) }
+        return String(format: NSLocalizedString("The link to %1$@ can’t keep up.", comment: ""), mac)
     }
 }
 

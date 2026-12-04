@@ -827,7 +827,7 @@ struct HostSettingsPanel: View {
             Picker(NSLocalizedString("Quality", comment: ""), selection: selection) {
                 qualityChoices(shown)
             } currentValueLabel: {
-                Text(QualityPreset.name(forBitrate: shown.bitrate))
+                Text(AwayCopy.qualityName(shown.bitrate))
             }
             .pickerStyle(.menu)
             .fixedSize()     // one line; the row stacks instead when it does not fit beside the title
@@ -839,10 +839,10 @@ struct HostSettingsPanel: View {
     }
 
     @ViewBuilder private func qualityChoices(_ shown: StreamSettings) -> some View {
-        ForEach(QualityPreset.allCases) { Text($0.title).tag($0.rawValue) }
+        ForEach(QualityPreset.allCases) { Text(AwayCopy.qualityMenuTitle($0.rawValue)).tag($0.rawValue) }
         if QualityPreset(rawValue: shown.bitrate) == nil {
             // Set by hand on the Mac: shown, never offered (the Mac's menu does the same).
-            Text(QualityPreset.title(forBitrate: shown.bitrate)).tag(shown.bitrate)
+            Text(AwayCopy.qualityMenuTitle(shown.bitrate)).tag(shown.bitrate)
         }
     }
 
@@ -901,7 +901,7 @@ struct HostSettingsPanel: View {
                     .rowFrame()
                 }
                 Footnote(text: atHome ? DiscoveryPolicy.HomeCopy.pairThisDeviceAtHome(mac: mac, device: device)
-                                      : "Pair once to reach \(mac) through your VPN or the internet. \(mac) shows a code; scan it with this \(device).")
+                                      : String(format: NSLocalizedString("Pair once to reach %1$@ through your VPN or the internet. %1$@ shows a code; scan it with this %2$@.", comment: ""), mac, device))
             case .turnOnRemoteAccess:
                 Footnote(text: Self.turnOnRemoteAccess(mac))
             }
@@ -1216,7 +1216,7 @@ struct HostSettingsPanel: View {
     /// to it by itself), so it cannot come back until it does. Once the switch shows off (turned
     /// off here or on the Mac, with this connection still up for that moment) the warning is moot.
     private func directFooter(on: Bool) -> String {
-        var text = "Lets devices reach \(mac) without a shared Wi\u{2011}Fi network, the way AirDrop does. While it’s on, streaming over Wi\u{2011}Fi can stutter."
+        var text = String(format: NSLocalizedString("Lets devices reach %1$@ without a shared Wi‑Fi network, the way AirDrop does. While it’s on, streaming over Wi‑Fi can stutter.", comment: ""), mac)
         if on, client.connectedDirectly { text += String(format: NSLocalizedString(" This %1$@ is connected directly: turning this off disconnects it.", comment: ""), String(describing: device)) }
         return text
     }
@@ -1227,7 +1227,7 @@ struct HostSettingsPanel: View {
     /// for 60 fps.
     private var streamFooter: String {
         _ = powerState
-        var text = "Quality is per 60 fps; a 120 fps stream gets twice as much. " + QualityPreset.fastLinkNote
+        var text = NSLocalizedString("Quality is per 60 fps; a 120 fps stream gets twice as much. ", comment: "") + AwayCopy.fastLinkNote
         let away = client.awayCapsFrameRate
         let wanted = StreamClient.wantedFPS(remote: away)
         guard wanted < 120 else { return text }

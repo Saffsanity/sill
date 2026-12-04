@@ -101,9 +101,9 @@ enum RemoteRoute: Equatable {
     var phrase: String {
         switch self {
         case .vpn(let name?): return String(format: NSLocalizedString("through %1$@", comment: ""), String(describing: name))
-        case .vpn(nil): return "through your VPN"
-        case .internet: return "over the internet"
-        case .address: return "by address"
+        case .vpn(nil): return NSLocalizedString("through your VPN", comment: "")
+        case .internet: return NSLocalizedString("over the internet", comment: "")
+        case .address: return NSLocalizedString("by address", comment: "")
         }
     }
 

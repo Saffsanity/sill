@@ -1714,11 +1714,11 @@ struct ConnectScreen: View {
     }
 
     private func rowLabel(_ mac: FoundMac) -> String {
-        mac.route == .remote ? "\(mac.name), Remote" : mac.homeWord.label(name: mac.name)
+        mac.route == .remote ? String(format: NSLocalizedString("%1$@, Remote", comment: ""), mac.name) : mac.homeWord.label(name: mac.name)
     }
 
     private func rowHint(_ mac: FoundMac) -> String {
-        mac.route == .remote ? "Connects through your VPN or the internet."
+        mac.route == .remote ? NSLocalizedString("Connects through your VPN or the internet.", comment: "")
             : mac.homeWord.hint(name: mac.name, device: device, direct: mac.direct)
     }
 
