@@ -104,7 +104,7 @@ jobs:
             "$RUNNER_TEMP/SillSimulator/Build/Products/Debug-iphonesimulator/Sill.app" \
             artifacts/simulator-screenshots
       - name: Upload localization screenshots
-        if: ${{ !cancelled() && steps.screenshots.outcome == 'success' }}
+        if: ${{ !cancelled() && (steps.screenshots.outcome == 'success' || steps.screenshots.outcome == 'failure') }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: Sill-localization-screenshots
