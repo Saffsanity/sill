@@ -46,10 +46,6 @@ jobs:
           name: Sill-zh-Hans-macOS
           path: artifacts/Sill-zh-Hans-macOS.dmg
           if-no-files-found: error
-      - name: Run upstream checks
-        env:
-          AppleLanguages: '(en)'
-        run: Tests/checks/run-all.sh
 
   ios:
     runs-on: xcode-27
@@ -119,3 +115,52 @@ jobs:
               printf '::error::%s\n' "${line//%/%25}"
             done || true
           done
+
+  upstream-checks:
+    runs-on: xcode-27
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/select-xcode
+        with:
+          version: '27'
+          fallback: 'false'
+      - name: Run upstream checks
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          selected=()
+          index=0
+          for runner in Tests/checks/*/run.sh; do
+            if ((index % 4 == SHARD)); then
+              selected+=("$(basename "$(dirname "$runner")")")
+            fi
+            index=$((index + 1))
+          done
+          test "${#selected[@]}" -gt 0
+          set +e
+          Tests/checks/run-all.sh "${selected[@]}" 2>&1 | tee "$RUNNER_TEMP/sill-checks.log"
+          exit_code=${PIPESTATUS[0]}
+          set -e
+          if [ "$exit_code" -ne 0 ]; then
+            grep -m 20 -E '^FAILED:|^FAIL |^error:' "$RUNNER_TEMP/sill-checks.log" | while IFS= read -r line; do
+              printf '::error::%s\n' "${line//%/%25}"
+            done || true
+          fi
+          exit "$exit_code"
+      - name: Upload test output
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Sill-checks-${{ matrix.shard }}
+          path: ${{ runner.temp }}/sill-checks.log
+          if-no-files-found: ignore
