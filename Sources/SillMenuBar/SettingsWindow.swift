@@ -10,12 +10,12 @@ enum SettingsTab: String, CaseIterable {
 
     var title: String {
         switch self {
-        case .general: "General"
-        case .devices: "Devices"
-        case .streaming: "Streaming"
-        case .virtualDisplay: "Displays"
-        case .permissions: "Permissions"
-        case .remoteAccess: "Remote Access"
+        case .general: NSLocalizedString("General", comment: "")
+        case .devices: NSLocalizedString("Devices", comment: "")
+        case .streaming: NSLocalizedString("Streaming", comment: "")
+        case .virtualDisplay: NSLocalizedString("Displays", comment: "")
+        case .permissions: NSLocalizedString("Permissions", comment: "")
+        case .remoteAccess: NSLocalizedString("Remote Access", comment: "")
         }
     }
 

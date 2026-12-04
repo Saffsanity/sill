@@ -105,7 +105,7 @@ enum PhoneKeyRow {
     enum Copy {
         /// The group's heading in Settings, under This iPhone: the key row's switches.
         static let group = "Keys"
-        static let title = "Arrow Keys"
+        static let title = NSLocalizedString("Arrow Keys", comment: "")
         /// Under the switch.
         static let footnote = "Adds ← ↓ ↑ → after shift in the key row. Swipe the row to reach them."
         /// VoiceOver's action on every cap of the row that scrolls (#293's): to the arrows, or back from them

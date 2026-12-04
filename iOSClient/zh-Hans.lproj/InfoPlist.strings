@@ -1,0 +1,2 @@
+NSLocalNetworkUsageDescription = "在本地网络上查找你的 Mac。";
+NSCameraUsageDescription = "Sill 扫描 Mac 上显示的配对码，以与它配对。";

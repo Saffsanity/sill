@@ -126,7 +126,7 @@ struct HostSettingsPanel: View {
     /// Right to left (Arabic, Hebrew): the Mac's part is still on the leading side, and a fold's pages swap.
     @Environment(\.layoutDirection) private var layoutDirection
 
-    private var mac: String { client.macName.isEmpty ? "the Mac" : client.macName }
+    private var mac: String { client.macName.isEmpty ? NSLocalizedString("the Mac", comment: "") : client.macName }
     /// DEBUG `-SillSettingsEnd 1`: the rows start scrolled to their end, so a photo of a short
     /// screen shows the last groups (Direct Wireless, Away from home, This iPad, Take the Tour, the version);
     /// in the book pose's columns and the laptop pose's pages, each part at its end (the Mac's at Away from
@@ -236,7 +236,7 @@ struct HostSettingsPanel: View {
         // is in the footer or the note. The haptic is a no-op on an iPad.
         .sensoryFeedback(.warning, trigger: client.settingsRefusals)
         .onChange(of: client.settingsRefusals) { _, _ in
-            AccessibilityNotification.Announcement("\(mac) kept its setting").post()
+            AccessibilityNotification.Announcement(String(format: NSLocalizedString("%1$@ kept its setting", comment: ""), String(describing: mac))).post()
         }
         .onChange(of: client.settingsProblem) { _, problem in
             if let problem { AccessibilityNotification.Announcement(problem).post() }
@@ -408,7 +408,7 @@ struct HostSettingsPanel: View {
                         // Its own line: beside the numbers it never fit the panel's width, and it
                         // is what confirms the Virtual Display switch took effect.
                         if state.stream?.onVirtualDisplay == true {
-                            Text("On the virtual display")
+                            Text(NSLocalizedString("On the virtual display", comment: ""))
                         }
                         // From afar, how, with the round trip (it needs no clock agreement between
                         // the two devices, unlike frame age); the readout above then ends in the
@@ -417,7 +417,7 @@ struct HostSettingsPanel: View {
                         // spaces are no-break ones, as on the Mac's card (at xxLarge on the outer
                         // display it read "Connected through" / "Tailscale · 48 ms").
                         if let r = remoteRoute {
-                            Text("Connected \(r.phrase.replacingOccurrences(of: " ", with: "\u{00A0}"))\u{00A0}· \(Self.rttText(client.linkStats))")
+                            Text(String(format: NSLocalizedString("Connected %1$@ · %2$@", comment: ""), String(describing: r.phrase.replacingOccurrences(of: " ", with: "\u{00A0}")), String(describing: Self.rttText(client.linkStats))))
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         // Away from home (docs/remote-bundle-plan.md §5.8): which quality this
@@ -452,7 +452,7 @@ struct HostSettingsPanel: View {
             // padding and the shape sit inside the label, which is what the button hit-tests, and
             // the layout takes them back outside.
             Button(action: close) {
-                Text("Done")
+                Text(NSLocalizedString("Done", comment: ""))
                     .padding(.vertical, 11)
                     .padding(.horizontal, 4)
                     .contentShape(Rectangle())
@@ -477,8 +477,8 @@ struct HostSettingsPanel: View {
             // The header already names the Mac: when a long name leaves no room, "Disconnect"
             // alone says enough (a truncated "Disconnect from…ah's MacBook Pro" read badly).
             ViewThatFits(in: .horizontal) {
-                Label("Disconnect from \(mac)", systemImage: "xmark.circle").lineLimit(1)
-                Label("Disconnect", systemImage: "xmark.circle").lineLimit(1)
+                Label(String(format: NSLocalizedString("Disconnect from %1$@", comment: ""), String(describing: mac)), systemImage: "xmark.circle").lineLimit(1)
+                Label(NSLocalizedString("Disconnect", comment: ""), systemImage: "xmark.circle").lineLimit(1)
             }
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .padding(.horizontal, 14)
@@ -487,7 +487,7 @@ struct HostSettingsPanel: View {
         .buttonStyle(.plain)
         .foregroundStyle(Palette.accent)
         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Palette.control))
-        .accessibilityLabel("Disconnect from \(mac)")
+        .accessibilityLabel(String(format: NSLocalizedString("Disconnect from %1$@", comment: ""), String(describing: mac)))
         .padding(.top, 10)
         .dynamicTypeSize(...Self.largestPinnedType)
     }
@@ -502,7 +502,7 @@ struct HostSettingsPanel: View {
                 if state.softwareEncoder {
                     // Neither a restart nor a return is promised: hosts before 2026-09-25 keep the
                     // software encoder until they relaunch, newer ones go back by themselves.
-                    Callout(text: "\(mac)’s hardware encoder is busy or not responding, so for now streams run at up to 60 fps at Standard.")
+                    Callout(text: String(format: NSLocalizedString("%1$@’s hardware encoder is busy or not responding, so for now streams run at up to 60 fps at Standard.", comment: ""), String(describing: mac)))
                 }
                 if let problem = client.settingsProblem {
                     Callout(text: problem)
@@ -515,7 +515,7 @@ struct HostSettingsPanel: View {
                         Callout.Action(title: b.title, spoken: b.spoken) { client.changeSettings(b.change) }
                     })
                 } else if AwayCopy.showsRttCallout(away: state.away, remote: remoteRoute != nil, slowLink: client.slowLink) {
-                    Callout(text: "The picture is arriving slowly from \(mac). Choose Low quality or Standard resolution.")
+                    Callout(text: String(format: NSLocalizedString("The picture is arriving slowly from %1$@. Choose Low quality or Standard resolution.", comment: ""), String(describing: mac)))
                 }
                 streamRows(shown)
                 Footnote(text: streamFooter)
@@ -529,15 +529,15 @@ struct HostSettingsPanel: View {
                 // what it trades away.
                 Rows {
                     Toggle(isOn: binding(shown.prioritizeSpeed) { HostSettingsChange(prioritizeSpeed: $0) }) {
-                        RowTitle(title: "Prioritize Encoding Speed", since: client.settings.pendingSince(.prioritizeSpeed))
+                        RowTitle(title: NSLocalizedString("Prioritize Encoding Speed", comment: ""), since: client.settings.pendingSince(.prioritizeSpeed))
                     }
                     .rowFrame()
                 }
-                Footnote(text: "Lower latency when \(mac) is busy, at a softer picture.")
+                Footnote(text: String(format: NSLocalizedString("Lower latency when %1$@ is busy, at a softer picture.", comment: ""), String(describing: mac)))
                 Rows {
                     let unavailable = !state.virtualDisplayAvailable && !shown.virtualDisplay
                     Toggle(isOn: binding(shown.virtualDisplay) { HostSettingsChange(virtualDisplay: $0) }) {
-                        RowTitle(title: "Virtual Display", since: client.settings.pendingSince(.virtualDisplay))
+                        RowTitle(title: NSLocalizedString("Virtual Display", comment: ""), since: client.settings.pendingSince(.virtualDisplay))
                     }
                     // Off and impossible on this host: disabled, the reason under it. On, it can
                     // always be turned off, as from the Mac's own menu.
@@ -548,7 +548,7 @@ struct HostSettingsPanel: View {
                 if let note = state.virtualDisplayNote {
                     Footnote(text: note, warning: true)
                 } else {
-                    Footnote(text: "The window you pick moves onto an invisible display on \(mac) while it streams, so it keeps updating when covered.")
+                    Footnote(text: String(format: NSLocalizedString("The window you pick moves onto an invisible display on %1$@ while it streams, so it keeps updating when covered.", comment: ""), String(describing: mac)))
                 }
                 // The Virtual Desktop (phase 2b of docs/virtual-desktop-plan.md): a desktop of the Mac's own after its screens, the
                 // Desktop button's last stop, for every device. Set from a paired device alone, home or away (the ledger's rule
@@ -593,7 +593,7 @@ struct HostSettingsPanel: View {
                         Footnote(text: VirtualDesktopWords.appsPanelFootnote(virtualDesktopOn: vdesk), top: 0)
                     }
                 }
-                Footnote(text: "Applies to every device streaming from \(mac). The stream restarts for a moment.")
+                Footnote(text: String(format: NSLocalizedString("Applies to every device streaming from %1$@. The stream restarts for a moment.", comment: ""), String(describing: mac)))
                 // Send Audio (docs/audio-plan.md §7.7): after the closing footer, whose "the stream restarts"
                 // is not true of it (the sound has a stream of its own), like Direct Wireless after it. Set
                 // from here for every device, as Quality is (Noah, 2026-10-27: the plan's Q8 revised): the
@@ -607,15 +607,15 @@ struct HostSettingsPanel: View {
                 Rows {
                     Toggle(isOn: binding(send ?? false) { HostSettingsChange(sendAudio: $0) }) {
                         HStack(spacing: 8) {
-                            Text("Send Audio").foregroundStyle(Palette.text)
+                            Text(NSLocalizedString("Send Audio", comment: "")).foregroundStyle(Palette.text)
                             BetaTag()
                             PendingSpinner(since: client.settings.pendingSince(.sendAudio))
                         }
                     }
                     .disabled(send == nil)
-                    .accessibilityLabel("Send Audio, beta")
-                    .accessibilityInputLabels(["Send Audio"])
-                    .accessibilityHint(send == nil ? "Update Sill on \(mac) to use this." : "")
+                    .accessibilityLabel(NSLocalizedString("Send Audio, beta", comment: ""))
+                    .accessibilityInputLabels([NSLocalizedString("Send Audio", comment: "")])
+                    .accessibilityHint(send == nil ? String(format: NSLocalizedString("Update Sill on %1$@ to use this.", comment: ""), String(describing: mac)) : "")
                     .rowFrame()
                     // Mute, right under Send Audio (Noah, 2026-10-27): this device's own (`soundMuted`,
                     // off by default, remembered, never sent), the only control of the Mac's sound on the
@@ -626,10 +626,10 @@ struct HostSettingsPanel: View {
                     if client.macHasSound {
                         RowDivider()
                         Toggle(isOn: Binding(get: { client.soundMuted }, set: { client.setSoundMuted($0) })) {
-                            Text("Mute").foregroundStyle(Palette.text)
+                            Text(NSLocalizedString("Mute", comment: "")).foregroundStyle(Palette.text)
                         }
-                        .accessibilityLabel("Mute sound from \(mac)")
-                        .accessibilityInputLabels(["Mute", "Mute sound from \(mac)"])
+                        .accessibilityLabel(String(format: NSLocalizedString("Mute sound from %1$@", comment: ""), String(describing: mac)))
+                        .accessibilityInputLabels([NSLocalizedString("Mute", comment: ""), String(format: NSLocalizedString("Mute sound from %1$@", comment: ""), String(describing: mac))])
                         .rowFrame()
                         .id(Self.muteID)
                     }
@@ -651,10 +651,10 @@ struct HostSettingsPanel: View {
                     let locked = Self.directWirelessLock(remote: remoteRoute != nil, takes: state.takesDirectWireless, mac: mac)
                     Rows {
                         Toggle(isOn: binding(direct) { HostSettingsChange(directWireless: $0) }) {
-                            RowTitle(title: "Direct Wireless Connection", since: client.settings.pendingSince(.directWireless))
+                            RowTitle(title: NSLocalizedString("Direct Wireless Connection", comment: ""), since: client.settings.pendingSince(.directWireless))
                         }
                         // A warning about turning it off, so only while the switch shows on and works.
-                        .accessibilityHint(locked == nil && client.connectedDirectly && direct ? "Turning this off disconnects this \(device)." : "")
+                        .accessibilityHint(locked == nil && client.connectedDirectly && direct ? String(format: NSLocalizedString("Turning this off disconnects this %1$@.", comment: ""), String(describing: device)) : "")
                         // From afar, or unpaired, the Mac refuses it anyway: how devices near the Mac
                         // reach it is the Mac's and its paired devices' to change.
                         .disabled(locked != nil)
@@ -663,11 +663,11 @@ struct HostSettingsPanel: View {
                     Footnote(text: locked ?? directFooter(on: direct))
                 }
                 if !state.persistent {
-                    Footnote(text: "SillHost keeps these until it quits.")
+                    Footnote(text: NSLocalizedString("SillHost keeps these until it quits.", comment: ""))
                 }
                 awayFromHome
             } else if olderMac {
-                Label("Update Sill on \(mac) to change these from here.", systemImage: "arrow.down.circle")
+                Label(String(format: NSLocalizedString("Update Sill on %1$@ to change these from here.", comment: ""), String(describing: mac)), systemImage: "arrow.down.circle")
                     .font(.body)
                     .foregroundStyle(Palette.text)
                     .fixedSize(horizontal: false, vertical: true)
@@ -676,7 +676,7 @@ struct HostSettingsPanel: View {
             } else {
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small).tint(Palette.muted)
-                    Text("Loading settings…")
+                    Text(NSLocalizedString("Loading settings…", comment: ""))
                 }
                 .font(.footnote)
                 .foregroundStyle(Palette.muted)
@@ -791,22 +791,22 @@ struct HostSettingsPanel: View {
     /// before anything scrolls.
     private func streamRows(_ shown: StreamSettings) -> some View {
         Rows {
-            AdaptiveRow(title: "Quality", since: client.settings.pendingSince(.bitrate)) {
+            AdaptiveRow(title: NSLocalizedString("Quality", comment: ""), since: client.settings.pendingSince(.bitrate)) {
                 qualityPicker(shown)
             }
             RowDivider()
-            AdaptiveRow(title: "Resolution", since: client.settings.pendingSince(.captureScale)) {
-                Picker("Resolution", selection: binding(shown.captureScale) { HostSettingsChange(captureScale: $0) }) {
-                    Text("Retina").tag(2.0)
-                    Text("Standard").tag(1.0)
+            AdaptiveRow(title: NSLocalizedString("Resolution", comment: ""), since: client.settings.pendingSince(.captureScale)) {
+                Picker(NSLocalizedString("Resolution", comment: ""), selection: binding(shown.captureScale) { HostSettingsChange(captureScale: $0) }) {
+                    Text(NSLocalizedString("Retina", comment: "")).tag(2.0)
+                    Text(NSLocalizedString("Standard", comment: "")).tag(1.0)
                 }
                 .pickerStyle(.segmented)
                 .fixedSize()
             }
             RowDivider()
-            AdaptiveRow(title: "Frame Rate", since: client.settings.pendingSince(.maxFPS)) {
+            AdaptiveRow(title: NSLocalizedString("Frame Rate", comment: ""), since: client.settings.pendingSince(.maxFPS)) {
                 // A Mac-held value such as 90 selects no segment, as on the Mac.
-                Picker("Frame Rate", selection: binding(shown.maxFPS) { HostSettingsChange(maxFPS: $0) }) {
+                Picker(NSLocalizedString("Frame Rate", comment: ""), selection: binding(shown.maxFPS) { HostSettingsChange(maxFPS: $0) }) {
                     Text("60 fps").tag(60)
                     Text("120 fps").tag(120)
                 }
@@ -824,7 +824,7 @@ struct HostSettingsPanel: View {
     @ViewBuilder private func qualityPicker(_ shown: StreamSettings) -> some View {
         let selection = binding(shown.bitrate) { HostSettingsChange(bitrate: $0) }
         if #available(iOS 18.0, *) {
-            Picker("Quality", selection: selection) {
+            Picker(NSLocalizedString("Quality", comment: ""), selection: selection) {
                 qualityChoices(shown)
             } currentValueLabel: {
                 Text(QualityPreset.name(forBitrate: shown.bitrate))
@@ -832,7 +832,7 @@ struct HostSettingsPanel: View {
             .pickerStyle(.menu)
             .fixedSize()     // one line; the row stacks instead when it does not fit beside the title
         } else {
-            Picker("Quality", selection: selection) { qualityChoices(shown) }
+            Picker(NSLocalizedString("Quality", comment: ""), selection: selection) { qualityChoices(shown) }
                 .pickerStyle(.menu)
                 .fixedSize()
         }
@@ -866,7 +866,7 @@ struct HostSettingsPanel: View {
     /// connection).
     @ViewBuilder private var awayFromHome: some View {
         if let info = client.macInfo {
-            Text("Away from home")
+            Text(NSLocalizedString("Away from home", comment: ""))
                 .font(.footnote.weight(.medium))
                 .foregroundStyle(Palette.muted)
                 .padding(.horizontal, 14)
@@ -877,22 +877,22 @@ struct HostSettingsPanel: View {
                                                 remoteAccess: info.remoteAccess, tlsAtHome: client.sessionAtHomeOverTLS) {
             case .paired(let reach):
                 Rows {
-                    Label("Paired", systemImage: "checkmark.circle.fill")
+                    Label(NSLocalizedString("Paired", comment: ""), systemImage: "checkmark.circle.fill")
                         .foregroundStyle(Palette.text)
                         .rowFrame()
                 }
                 switch reach {
                 case .connected:
-                    if let r = remoteRoute { Footnote(text: "Connected \(r.phrase).") }
+                    if let r = remoteRoute { Footnote(text: String(format: NSLocalizedString("Connected %1$@.", comment: ""), String(describing: r.phrase))) }
                 case .reaches:
-                    Footnote(text: "Away from home, Sill reaches \(mac) \(Self.reach(info)).")
+                    Footnote(text: String(format: NSLocalizedString("Away from home, Sill reaches %1$@ %2$@.", comment: ""), String(describing: mac), String(describing: Self.reach(info))))
                 case .turnOnRemoteAccess:
                     Footnote(text: Self.turnOnRemoteAccess(mac))
                 }
             case .pairThisDevice(let atHome):
                 Rows {
                     Button(action: pairThisDevice) {
-                        Text("Pair This \(device)…")
+                        Text(String(format: NSLocalizedString("Pair This %1$@…", comment: ""), String(describing: device)))
                             .foregroundStyle(Palette.accent)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .contentShape(Rectangle())
@@ -910,7 +910,7 @@ struct HostSettingsPanel: View {
 
     /// With Remote Access off on the Mac: how to reach it away from home.
     static func turnOnRemoteAccess(_ mac: String) -> String {
-        "To reach \(mac) away from home, turn on Remote Access in Sill’s Settings on the Mac."
+        String(format: NSLocalizedString("To reach %1$@ away from home, turn on Remote Access in Sill’s Settings on the Mac.", comment: ""), String(describing: mac))
     }
 
     // MARK: This device
@@ -932,7 +932,7 @@ struct HostSettingsPanel: View {
     /// fingers would (`sendGesture`: the switch, the Mac's `gestures`, the Desktop first while a window
     /// streams).
     @ViewBuilder private var thisDevice: some View {
-        Text("This \(device)")
+        Text(String(format: NSLocalizedString("This %1$@", comment: ""), String(describing: device)))
             .font(.footnote.weight(.medium))
             .foregroundStyle(Palette.muted)
             .padding(.horizontal, 14)
@@ -964,7 +964,7 @@ struct HostSettingsPanel: View {
         if offersLargerPicture {
             Rows {
                 Toggle(isOn: $largerPicture) {
-                    Text("Larger Picture").foregroundStyle(Palette.text)
+                    Text(NSLocalizedString("Larger Picture", comment: "")).foregroundStyle(Palette.text)
                 }
                 .rowFrame()
             }
@@ -1026,7 +1026,7 @@ struct HostSettingsPanel: View {
         Footnote(text: TouchHold.footnote)
         Rows {
             Toggle(isOn: $reverseScroll) {
-                Text("Reverse Scrolling").foregroundStyle(Palette.text)
+                Text(NSLocalizedString("Reverse Scrolling", comment: "")).foregroundStyle(Palette.text)
             }
             .rowFrame()
         }
@@ -1041,7 +1041,7 @@ struct HostSettingsPanel: View {
         Footnote(text: ThumbnailHold.footnote)
         Rows {
             Toggle(isOn: $gesturesOn) {
-                Text("Three-Finger Gestures").foregroundStyle(Palette.text)
+                Text(NSLocalizedString("Three-Finger Gestures", comment: "")).foregroundStyle(Palette.text)
             }
             .rowFrame()
             if gesturesOn, macTakesGestures {
@@ -1086,15 +1086,15 @@ struct HostSettingsPanel: View {
     /// the same; either way, that this device is muted while it is; for a Mac without sound (nil), what
     /// to update (no Mute row then). Each starts with "Beta.".
     static func sendAudioFooter(_ send: Bool?, muted: Bool, mac: String, device: String) -> String {
-        let mute = " Mute silences it on this \(device) alone; \(mac) keeps sending and playing it."
-            + (muted ? " This \(device) is muted." : "")
+        let mute = String(format: NSLocalizedString(" Mute silences it on this %1$@ alone; %2$@ keeps sending and playing it.", comment: ""), String(describing: device), String(describing: mac))
+            + (muted ? String(format: NSLocalizedString(" This %1$@ is muted.", comment: ""), String(describing: device)) : "")
         switch send {
         case true?:
-            return "Beta. Every connected device hears what streams, and \(mac) keeps playing it too." + mute
+            return String(format: NSLocalizedString("Beta. Every connected device hears what streams, and %1$@ keeps playing it too.", comment: ""), String(describing: mac)) + mute
         case false?:
-            return "Beta. Turn this on to hear what streams on every connected device; \(mac) keeps playing it too." + mute
+            return String(format: NSLocalizedString("Beta. Turn this on to hear what streams on every connected device; %1$@ keeps playing it too.", comment: ""), String(describing: mac)) + mute
         case nil:
-            return "Beta. Update Sill on \(mac) to hear its sound on this \(device)."
+            return String(format: NSLocalizedString("Beta. Update Sill on %1$@ to hear its sound on this %2$@.", comment: ""), String(describing: mac), String(describing: device))
         }
     }
 
@@ -1104,8 +1104,8 @@ struct HostSettingsPanel: View {
     /// (with the trackpad's and the mouse's settings, under Settings › General), which the switch
     /// leaves alone.
     static func reverseScrollFooter(device: String) -> String {
-        "Turns a finger’s drag and the trackpad’s two-finger scroll around."
-            + (device == "iPad" ? " A trackpad or mouse connected to the iPad follows its own Natural Scrolling setting." : "")
+        NSLocalizedString("Turns a finger’s drag and the trackpad’s two-finger scroll around.", comment: "")
+            + (device == "iPad" ? NSLocalizedString(" A trackpad or mouse connected to the iPad follows its own Natural Scrolling setting.", comment: "") : "")
     }
 
     /// The Mac's window list said it takes the gestures (`WindowList.gestures`).
@@ -1122,23 +1122,23 @@ struct HostSettingsPanel: View {
     /// gesture, or, for the Spaces, one action each way (natural direction: a swipe left brings the
     /// Space on the right). The pinch opens Launchpad on macOS 14 and 15, from the same key.
     private static let gestureRows: [(symbol: String, gesture: String, action: String, does: [GestureRow.Action])] = [
-        ("arrow.up", "Swipe Up", "Mission Control", [GestureRow.Action(name: "Mission Control", gesture: .swipeUp)]),
-        ("arrow.down", "Swipe Down", "App Exposé", [GestureRow.Action(name: "App Exposé", gesture: .swipeDown)]),
-        ("arrow.left.and.right", "Swipe Left or Right", "Spaces", [GestureRow.Action(name: "Space on the Right", gesture: .swipeLeft),
-                                                                   GestureRow.Action(name: "Space on the Left", gesture: .swipeRight)]),
-        ("arrow.down.right.and.arrow.up.left", "Pinch", "Apps", [GestureRow.Action(name: "Apps", gesture: .pinch)]),
-        ("arrow.up.left.and.arrow.down.right", "Spread", "Show Desktop", [GestureRow.Action(name: "Show Desktop", gesture: .spread)]),
+        ("arrow.up", NSLocalizedString("Swipe Up", comment: ""), NSLocalizedString("Mission Control", comment: ""), [GestureRow.Action(name: NSLocalizedString("Mission Control", comment: ""), gesture: .swipeUp)]),
+        ("arrow.down", NSLocalizedString("Swipe Down", comment: ""), NSLocalizedString("App Exposé", comment: ""), [GestureRow.Action(name: NSLocalizedString("App Exposé", comment: ""), gesture: .swipeDown)]),
+        ("arrow.left.and.right", NSLocalizedString("Swipe Left or Right", comment: ""), NSLocalizedString("Spaces", comment: ""), [GestureRow.Action(name: NSLocalizedString("Space on the Right", comment: ""), gesture: .swipeLeft),
+                                                                   GestureRow.Action(name: NSLocalizedString("Space on the Left", comment: ""), gesture: .swipeRight)]),
+        ("arrow.down.right.and.arrow.up.left", NSLocalizedString("Pinch", comment: ""), NSLocalizedString("Apps", comment: ""), [GestureRow.Action(name: NSLocalizedString("Apps", comment: ""), gesture: .pinch)]),
+        ("arrow.up.left.and.arrow.down.right", NSLocalizedString("Spread", comment: ""), NSLocalizedString("Show Desktop", comment: ""), [GestureRow.Action(name: NSLocalizedString("Show Desktop", comment: ""), gesture: .spread)]),
     ]
 
     /// Under the switch: where the gestures go and what they do, or why nothing happens.
     private var gesturesFooter: String {
-        guard gesturesOn else { return "Three-finger strokes do nothing while this is off." }
-        guard macTakesGestures else { return "Update Sill on \(mac) to use these." }
+        guard gesturesOn else { return NSLocalizedString("Three-finger strokes do nothing while this is off.", comment: "") }
+        guard macTakesGestures else { return String(format: NSLocalizedString("Update Sill on %1$@ to use these.", comment: ""), String(describing: mac)) }
         // VoiceOver keeps three-finger swipes and taps for itself, and no touch of them reaches Sill.
-        var text = voiceOver ? "VoiceOver keeps three-finger gestures for itself, so the rows above do them on \(mac) instead."
-            : "Three fingers on the trackpad or over the stream."
-        text += " While a window streams, a gesture shows the Desktop first, and the opposite gesture closes what one opened. \(mac) does these with its own keyboard shortcuts: one turned off in its Keyboard settings does nothing."
-        if device == "iPad" { text += " Four-finger swipes and a Magic Keyboard trackpad’s gestures stay with iPadOS." }
+        var text = voiceOver ? String(format: NSLocalizedString("VoiceOver keeps three-finger gestures for itself, so the rows above do them on %1$@ instead.", comment: ""), String(describing: mac))
+            : NSLocalizedString("Three fingers on the trackpad or over the stream.", comment: "")
+        text += String(format: NSLocalizedString(" While a window streams, a gesture shows the Desktop first, and the opposite gesture closes what one opened. %1$@ does these with its own keyboard shortcuts: one turned off in its Keyboard settings does nothing.", comment: ""), String(describing: mac))
+        if device == "iPad" { text += NSLocalizedString(" Four-finger swipes and a Magic Keyboard trackpad’s gestures stay with iPadOS.", comment: "") }
         return text
     }
 
@@ -1146,11 +1146,11 @@ struct HostSettingsPanel: View {
     /// gave; otherwise "through your VPN or the internet".
     static func reach(_ info: MacInfo) -> String {
         guard let a = info.addresses.first(where: { $0.kind == MacAddress.vpn || $0.kind == MacAddress.internet }) else {
-            return "through your VPN or the internet"
+            return NSLocalizedString("through your VPN or the internet", comment: "")
         }
-        if a.kind == MacAddress.internet { return "over the internet (\(a.host))" }
-        let name = a.via.isEmpty || a.via.hasPrefix("VPN (") ? "your VPN" : a.via
-        return "through \(name) (\(a.host))"
+        if a.kind == MacAddress.internet { return String(format: NSLocalizedString("over the internet (%1$@)", comment: ""), String(describing: a.host)) }
+        let name = a.via.isEmpty || a.via.hasPrefix("VPN (") ? NSLocalizedString("your VPN", comment: "") : a.via
+        return String(format: NSLocalizedString("through %1$@ (%2$@)", comment: ""), String(describing: name), String(describing: a.host))
     }
 
     // MARK: Copy
@@ -1162,7 +1162,7 @@ struct HostSettingsPanel: View {
     /// own (see `header`). A no-break space before each "·" keeps it with the value before it, so a
     /// wrap at larger text never starts a line with one.
     static func readout(_ stream: RunningStream?, route: DiscoveryPolicy.Method? = nil) -> String {
-        let values = stream.map { ["\($0.width)×\($0.height)", "\($0.fps)\u{00A0}fps", "\($0.mbps)\u{00A0}Mbps"] } ?? ["Not streaming"]
+        let values = stream.map { ["\($0.width)×\($0.height)", "\($0.fps)\u{00A0}fps", "\($0.mbps)\u{00A0}Mbps"] } ?? [NSLocalizedString("Not streaming", comment: "")]
         return (values + [route?.word].compactMap { $0 }).joined(separator: "\u{00A0}· ")
     }
 
@@ -1178,19 +1178,19 @@ struct HostSettingsPanel: View {
                               rttMs: Int? = nil) -> String {
         var link = route.map { ", " + spoken($0) } ?? ""
         if let remote {
-            link = ", connected \(remote.phrase)" + (rttMs.map { ", \($0) millisecond round trip" } ?? "")
+            link = String(format: NSLocalizedString(", connected %1$@", comment: ""), String(describing: remote.phrase)) + (rttMs.map { String(format: NSLocalizedString(", %1$@ millisecond round trip", comment: ""), String(describing: $0)) } ?? "")
         }
-        guard let s = stream else { return "Not streaming" + link }
-        return "Streaming \(s.width) by \(s.height), \(s.fps) frames per second, \(s.mbps) megabits per second"
-            + (s.onVirtualDisplay ? ", on the virtual display" : "") + link
+        guard let s = stream else { return NSLocalizedString("Not streaming", comment: "") + link }
+        return String(format: NSLocalizedString("Streaming %1$@ by %2$@, %3$@ frames per second, %4$@ megabits per second", comment: ""), String(describing: s.width), String(describing: s.height), String(describing: s.fps), String(describing: s.mbps))
+            + (s.onVirtualDisplay ? NSLocalizedString(", on the virtual display", comment: "") : "") + link
     }
 
     /// The route as VoiceOver says it: a sentence's end rather than the bare word.
     private static func spoken(_ route: DiscoveryPolicy.Method) -> String {
         switch route {
-        case .wired: return "connected by cable"
-        case .wifi: return "connected over Wi-Fi"
-        case .direct: return "connected directly"
+        case .wired: return NSLocalizedString("connected by cable", comment: "")
+        case .wifi: return NSLocalizedString("connected over Wi-Fi", comment: "")
+        case .direct: return NSLocalizedString("connected directly", comment: "")
         }
     }
 
@@ -1204,8 +1204,8 @@ struct HostSettingsPanel: View {
     /// connection, and on a session it says is not paired (`takes` false:
     /// `HostSettingsState.takesDirectWireless`) from any device it did not pair.
     static func directWirelessLock(remote: Bool, takes: Bool, mac: String) -> String? {
-        if remote { return "Change this on \(mac), or from a device near it." }
-        if !takes { return "Change this on \(mac), or from a device paired with it." }
+        if remote { return String(format: NSLocalizedString("Change this on %1$@, or from a device near it.", comment: ""), String(describing: mac)) }
+        if !takes { return String(format: NSLocalizedString("Change this on %1$@, or from a device paired with it.", comment: ""), String(describing: mac)) }
         return nil
     }
 
@@ -1217,7 +1217,7 @@ struct HostSettingsPanel: View {
     /// off here or on the Mac, with this connection still up for that moment) the warning is moot.
     private func directFooter(on: Bool) -> String {
         var text = "Lets devices reach \(mac) without a shared Wi\u{2011}Fi network, the way AirDrop does. While it’s on, streaming over Wi\u{2011}Fi can stutter."
-        if on, client.connectedDirectly { text += " This \(device) is connected directly: turning this off disconnects it." }
+        if on, client.connectedDirectly { text += String(format: NSLocalizedString(" This %1$@ is connected directly: turning this off disconnects it.", comment: ""), String(describing: device)) }
         return text
     }
 
@@ -1232,11 +1232,11 @@ struct HostSettingsPanel: View {
         let wanted = StreamClient.wantedFPS(remote: away)
         guard wanted < 120 else { return text }
         if away, StreamClient.wantedFPS() > wanted {
-            text += " Away from home, this \(device) asks for \(wanted) fps, which halves the data your Mac sends."
+            text += String(format: NSLocalizedString(" Away from home, this %1$@ asks for %2$@ fps, which halves the data your Mac sends.", comment: ""), String(describing: device), String(describing: wanted))
         } else if ProcessInfo.processInfo.isLowPowerModeEnabled, StreamClient.screenMaximumFPS() >= 120 {
-            text += " Low Power Mode holds this \(device) to \(wanted) fps."
+            text += String(format: NSLocalizedString(" Low Power Mode holds this %1$@ to %2$@ fps.", comment: ""), String(describing: device), String(describing: wanted))
         } else {
-            text += " This \(device) shows up to \(wanted) fps."
+            text += String(format: NSLocalizedString(" This %1$@ shows up to %2$@ fps.", comment: ""), String(describing: device), String(describing: wanted))
         }
         return text
     }
@@ -1258,7 +1258,7 @@ private struct Rows<Content: View>: View {
 /// capsule, and grows with the text. Hidden from VoiceOver: the row's label says "beta".
 private struct BetaTag: View {
     var body: some View {
-        Text("Beta")
+        Text(NSLocalizedString("Beta", comment: ""))
             .font(.caption2.weight(.semibold))
             .foregroundStyle(Palette.muted)
             .padding(.horizontal, 6)

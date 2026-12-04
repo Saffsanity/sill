@@ -38,7 +38,7 @@ struct Trackpad: View {
                          verticalSpan: verticalSpan, sendGesture: sendGesture)
             VStack {
                 Spacer(minLength: 0)
-                Text("Drag to move the pointer. Tap to click, two fingers to scroll.")
+                Text(NSLocalizedString("Drag to move the pointer. Tap to click, two fingers to scroll.", comment: ""))
                     .font(.system(size: 13))
                     .foregroundStyle(Palette.muted)
                     .multilineTextAlignment(.center)

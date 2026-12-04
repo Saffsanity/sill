@@ -481,11 +481,11 @@ enum FullScreenPolicy {
         static let shownAnnouncement = "Sill’s controls are back."
         /// The hidden picture as one element, for VoiceOver, Switch Control and Voice Control.
         static func pictureLabel(mac: String) -> String { "\(mac)’s picture. Sill’s controls are hidden." }
-        static let action = "Show Controls"
+        static let action = NSLocalizedString("Show Controls", comment: "")
         /// Voice Control's names for it.
-        static let inputLabels = ["Show Controls", "Show Sill"]
+        static let inputLabels = [NSLocalizedString("Show Controls", comment: ""), "Show Sill"]
         /// Settings › This iPad › Full Screen.
-        static let rowTitle = "Full Screen"
+        static let rowTitle = NSLocalizedString("Full Screen", comment: "")
         static let rowHint = "Hides Sill’s controls."
         static let footnote = "Hides Sill’s controls, so only the picture shows. Swipe in from the left edge to bring them back."
         /// Settings › This iPad › Shake to Show Controls, and the line under it.

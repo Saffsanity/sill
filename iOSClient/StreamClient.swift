@@ -100,7 +100,7 @@ enum RemoteRoute: Equatable {
     /// "through Tailscale", "through your VPN", "over the internet", "by address".
     var phrase: String {
         switch self {
-        case .vpn(let name?): return "through \(name)"
+        case .vpn(let name?): return String(format: NSLocalizedString("through %1$@", comment: ""), String(describing: name))
         case .vpn(nil): return "through your VPN"
         case .internet: return "over the internet"
         case .address: return "by address"
@@ -111,8 +111,8 @@ enum RemoteRoute: Equatable {
     var saved: String {
         switch self {
         case .vpn(let name?): return name
-        case .vpn(nil): return "your VPN"
-        case .internet: return "the internet"
+        case .vpn(nil): return NSLocalizedString("your VPN", comment: "")
+        case .internet: return NSLocalizedString("the internet", comment: "")
         case .address: return "by address"
         }
     }
@@ -228,9 +228,9 @@ final class StreamClient: ObservableObject {
 
     /// The connect screen's idle status lines: only these follow the nearby search and Local Network
     /// access (updateDiscovery); any other status (a disconnect, a failure) stays as it was set.
-    static let lookingOnNetwork = "Looking for Macs on this network"
-    static let lookingNearby = "Looking for Macs on this network and nearby"
-    static let allowLocalNetwork = "To find your Mac, allow Local Network for Sill in Settings."
+    static let lookingOnNetwork = NSLocalizedString("Looking for Macs on this network", comment: "")
+    static let lookingNearby = NSLocalizedString("Looking for Macs on this network and nearby", comment: "")
+    static let allowLocalNetwork = NSLocalizedString("To find your Mac, allow Local Network for Sill in Settings.", comment: "")
 
     // Switcher catalog, as the host sends it. Published on main.
     @Published var macName = ""
@@ -1847,9 +1847,9 @@ final class StreamClient: ObservableObject {
         #if DEBUG
         if mockDiscovery {
             switch mac.route {
-            case .direct: status = "Connecting to \(mac.name) directly…"
-            case .remote: status = "Connecting to \(mac.name) remotely…"
-            case .network: status = "Connecting to \(mac.name)…"
+            case .direct: status = String(format: NSLocalizedString("Connecting to %1$@ directly…", comment: ""), String(describing: mac.name))
+            case .remote: status = String(format: NSLocalizedString("Connecting to %1$@ remotely…", comment: ""), String(describing: mac.name))
+            case .network: status = String(format: NSLocalizedString("Connecting to %1$@…", comment: ""), String(describing: mac.name))
             }
             return
         }
@@ -2014,7 +2014,7 @@ final class StreamClient: ObservableObject {
         session = Session(route: peerToPeer ? .direct : .network, macID: macID, bonjourName: bonjourName, home: trust, row: row,
                           endpoint: endpoint)
         goodbye = nil
-        status = peerToPeer ? "Connecting to \(name) directly…" : "Connecting to \(name)…"
+        status = peerToPeer ? String(format: NSLocalizedString("Connecting to %1$@ directly…", comment: ""), String(describing: name)) : String(format: NSLocalizedString("Connecting to %1$@…", comment: ""), String(describing: name))
         #if DEBUG
         if trust.tls { print("home: dialing \(name) over TLS, \(DiscoveryPolicy.pin(trust) == .anyKey ? "any key" : "pinned")") }
         #endif
@@ -2083,7 +2083,7 @@ final class StreamClient: ObservableObject {
                 // A tap's dial says so; the automatic reconnect's keeps its own line (DiscoveryPolicy.
                 // reconnectLine), which would otherwise flip with every dial.
                 DispatchQueue.main.async {
-                    if self.connection === c, self.reconnect == nil { self.status = "Waiting for \(name)…" }
+                    if self.connection === c, self.reconnect == nil { self.status = String(format: NSLocalizedString("Waiting for %1$@…", comment: ""), String(describing: name)) }
                 }
                 // A connection that never gets past waiting would block every reconnect path
                 // (they all require `connection == nil`): give it five seconds, then let it go. Its
@@ -2178,7 +2178,7 @@ final class StreamClient: ObservableObject {
         askedNearby = false
         connectedAt = Date()
         pinRefusedRows = []
-        status = "Connected to \(name)"
+        status = String(format: NSLocalizedString("Connected to %1$@", comment: ""), String(describing: name))
         updateDiscovery()   // stops the nearby browser; the network one keeps running
         #if DEBUG
         if let endpoint, let test = UserDefaults.standard.string(forKey: "SillMoveTest") {
@@ -2308,7 +2308,7 @@ final class StreamClient: ObservableObject {
         let now = ProcessInfo.processInfo.systemUptime
         lastMoveAttempt = now
         lastMoveUp = now
-        status = "Switching to Wi\u{2011}Fi…"
+        status = NSLocalizedString("Switching to Wi\u{2011}Fi…", comment: "")
         if let wired = wiredDial(for: mac) {
             #if DEBUG
             print("discovery: moving the session to the network on \(wired.via)")
@@ -2840,7 +2840,7 @@ final class StreamClient: ObservableObject {
         pathSignals = PathSignals()
         lastPongAt = ProcessInfo.processInfo.systemUptime
         setRoute(from: c.currentPath, fresh: true)   // the new connection's, which carries the session now
-        status = "Connected to \(hostName)"
+        status = String(format: NSLocalizedString("Connected to %1$@", comment: ""), String(describing: hostName))
         soundAcrossMove = macHasSound
         settings.reset()
         settingsProblem = nil
@@ -2927,7 +2927,7 @@ final class StreamClient: ObservableObject {
             endSession()
             return
         }
-        if connected { status = "Connected to \(hostName)" }
+        if connected { status = String(format: NSLocalizedString("Connected to %1$@", comment: ""), String(describing: hostName)) }
         switch move.kind {
         case .fromRemote:
             // Still remote. A move that did not complete: the next try waits DiscoveryPolicy.upWait,

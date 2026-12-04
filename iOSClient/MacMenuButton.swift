@@ -44,7 +44,7 @@ struct MacMenuButton: View {
                     .font(.system(size: iconSize))
                     .foregroundStyle(open ? Palette.accent : Palette.text)
                     .frame(height: iconBox)
-                Text("Menus")
+                Text(NSLocalizedString("Menus", comment: ""))
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(open ? Palette.accent : Palette.barLabel)
             }

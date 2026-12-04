@@ -113,11 +113,11 @@ struct AddMacCard: View {
                 .foregroundStyle(Palette.text)
                 .fixedSize(horizontal: false, vertical: true)
         } else if editing && (layout.compactPortrait || layout.short) {
-            Text("Type the address and code from your Mac.")
+            Text(NSLocalizedString("Type the address and code from your Mac.", comment: ""))
                 .font(.system(size: 13))
                 .foregroundStyle(Palette.muted)
         } else {
-            Text("Pair once, and Sill reaches your Mac from anywhere, through your VPN or the internet.")
+            Text(NSLocalizedString("Pair once, and Sill reaches your Mac from anywhere, through your VPN or the internet.", comment: ""))
                 .font(.system(size: 13))
                 .foregroundStyle(Palette.muted)
                 .fixedSize(horizontal: false, vertical: true)
@@ -135,13 +135,13 @@ struct AddMacCard: View {
         VStack(alignment: .leading, spacing: 8) {
             // The home card dials the door its ask reached: the code alone.
             if home == nil {
-                PairingField(prompt: "100.101.102.103 or mac.example.net", label: "Address", text: $address,
+                PairingField(prompt: "100.101.102.103 or mac.example.net", label: NSLocalizedString("Address", comment: ""), text: $address,
                              keyboard: .URL, submit: .next)
                     .focused($focus, equals: .address)
                     .onSubmit { focus = .code }
                 if let problem, problem.field == .address { ProblemLine(text: problem.text) }
             }
-            PairingField(prompt: "0000 0000 0000", label: "Code", text: $code, keyboard: PairingField.codeKeyboard, submit: .go, monospaced: true)
+            PairingField(prompt: "0000 0000 0000", label: NSLocalizedString("Code", comment: ""), text: $code, keyboard: PairingField.codeKeyboard, submit: .go, monospaced: true)
                 .focused($focus, equals: .code)
                 .onSubmit(pair)
                 .onChange(of: code) { _, typed in
@@ -150,7 +150,7 @@ struct AddMacCard: View {
                 }
             if let problem, problem.field == .code { ProblemLine(text: problem.text) }
             Button(action: pair) {
-                Text("Pair")
+                Text(NSLocalizedString("Pair", comment: ""))
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(Color.black)
                     .frame(minWidth: 88, minHeight: 44)
@@ -188,7 +188,7 @@ struct AddMacCard: View {
             .frame(minHeight: 24)
             .accessibilityElement(children: .combine)
         case .paired(let name):
-            Label("Paired with \(name).", systemImage: "checkmark.circle.fill")
+            Label(String(format: NSLocalizedString("Paired with %1$@.", comment: ""), String(describing: name)), systemImage: "checkmark.circle.fill")
                 .font(.system(size: 13))
                 .foregroundStyle(Palette.text)
         case .failed(let p) where p.field == .card || !typed:
@@ -212,7 +212,7 @@ struct AddMacCard: View {
 
     @ViewBuilder private var pathToggle: some View {
         if CodeScanner.isSupported || scannerMode != .live {
-            Button(typed ? "Scan Code Instead" : "Enter Code Instead") {
+            Button(typed ? "Scan Code Instead" : NSLocalizedString("Enter Code Instead", comment: "")) {
                 client.pairing = .idle
                 focus = nil
                 typed.toggle()
@@ -225,7 +225,7 @@ struct AddMacCard: View {
     }
 
     private var cancelButton: some View {
-        Button("Cancel", action: close)
+        Button(NSLocalizedString("Cancel", comment: ""), action: close)
             .font(.system(size: 15, weight: .semibold))
             .foregroundStyle(Palette.accent)
             .frame(minHeight: 44)
@@ -400,18 +400,18 @@ struct LinkConfirmation: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Pair with \(link.name) at \(at)?")
+            Text(String(format: NSLocalizedString("Pair with %1$@ at %2$@?", comment: ""), String(describing: link.name), String(describing: at)))
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(Palette.text)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
-            Text("Only pair with a code your own Mac shows.")
+            Text(NSLocalizedString("Only pair with a code your own Mac shows.", comment: ""))
                 .font(.system(size: 13))
                 .foregroundStyle(Palette.muted)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 18) {
                 Button(action: pair) {
-                    Text("Pair")
+                    Text(NSLocalizedString("Pair", comment: ""))
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(Color.black)
                         .frame(minWidth: 88, minHeight: 44)
@@ -419,7 +419,7 @@ struct LinkConfirmation: View {
                         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Palette.accent))
                 }
                 .buttonStyle(.plain)
-                Button("Cancel", action: cancel)
+                Button(NSLocalizedString("Cancel", comment: ""), action: cancel)
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(Palette.accent)
                     .frame(minHeight: 44)

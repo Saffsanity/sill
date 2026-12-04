@@ -1,0 +1,2 @@
+NSLocalNetworkUsageDescription = "Finds your Mac on the local network.";
+NSCameraUsageDescription = "Sill scans the code on your Mac to pair with it.";

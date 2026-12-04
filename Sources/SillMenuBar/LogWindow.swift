@@ -33,7 +33,7 @@ final class LogWindowController: NSWindowController, NSWindowDelegate {
 
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 520),
                               styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: true)
-        window.title = "Sill Log"
+        window.title = NSLocalizedString("Sill Log", comment: "")
         window.isReleasedWhenClosed = false
         window.collectionBehavior.insert(.moveToActiveSpace)
         window.minSize = NSSize(width: 480, height: 240)
@@ -53,7 +53,7 @@ final class LogWindowController: NSWindowController, NSWindowDelegate {
         statsBox.action = #selector(toggleStats(_:))
         statsBox.state = settings.logShowsStats ? .on : .off
         let clear = NSButton(title: "Clear", target: self, action: #selector(clear(_:)))
-        let reveal = NSButton(title: "Reveal Log File", target: self, action: #selector(revealFile(_:)))
+        let reveal = NSButton(title: NSLocalizedString("Reveal Log File", comment: ""), target: self, action: #selector(revealFile(_:)))
         reveal.isEnabled = HostLog.shared.fileURL != nil
         let spacer = NSView()
         spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)

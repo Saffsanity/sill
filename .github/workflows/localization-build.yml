@@ -1,0 +1,80 @@
+name: Simplified Chinese development builds
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [localization/zh-Hans]
+
+permissions:
+  contents: read
+
+jobs:
+  apple-builds:
+    # Same SDK-capable image as the upstream CI.
+    runs-on: xcode-27
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Validate localization tables
+        run: python3 Scripts/check-localizations.py
+      - uses: ./.github/actions/select-xcode
+        with:
+          version: '27'
+          fallback: 'false'
+      - name: Build and package the ad hoc signed Mac app
+        run: |
+          mkdir -p artifacts
+          SILL_SIGN_IDENTITY=- SILL_UNIVERSAL=1 Scripts/make-app.sh
+          codesign --verify --strict .build/Sill.app
+          for locale in en zh-Hans; do
+            test -f ".build/Sill.app/Contents/Resources/$locale.lproj/Localizable.strings"
+            test -f ".build/Sill.app/Contents/Resources/$locale.lproj/InfoPlist.strings"
+          done
+          mkdir -p "$RUNNER_TEMP/SillDiskImage"
+          ditto .build/Sill.app "$RUNNER_TEMP/SillDiskImage/Sill.app"
+          ln -s /Applications "$RUNNER_TEMP/SillDiskImage/Applications"
+          hdiutil create -volname 'Sill 简体中文版' -srcfolder "$RUNNER_TEMP/SillDiskImage" -format UDZO artifacts/Sill-zh-Hans-macOS.dmg
+      - name: Upload Mac disk image
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Sill-zh-Hans-macOS
+          path: artifacts/Sill-zh-Hans-macOS.dmg
+          if-no-files-found: error
+      - uses: ./.github/actions/select-xcode
+        with:
+          version: '27.1'
+          allow-beta: 'true'
+          fallback: 'false'
+      - name: Build unsigned iOS and iPadOS device archive
+        run: |
+          xcodebuild -project iOSClient/Sill.xcodeproj -scheme Sill \
+            -destination 'generic/platform=iOS' -configuration Release \
+            -archivePath "$RUNNER_TEMP/Sill.xcarchive" CODE_SIGNING_ALLOWED=NO archive
+          app="$RUNNER_TEMP/Sill.xcarchive/Products/Applications/Sill.app"
+          for locale in en zh-Hans; do
+            test -f "$app/$locale.lproj/Localizable.strings"
+            test -f "$app/$locale.lproj/InfoPlist.strings"
+          done
+          ditto -c -k --keepParent "$RUNNER_TEMP/Sill.xcarchive" artifacts/Sill-zh-Hans-iOS-xcarchive.zip
+      - name: Upload device archive for signing
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Sill-zh-Hans-iOS-unsigned
+          path: artifacts/Sill-zh-Hans-iOS-xcarchive.zip
+          if-no-files-found: error
+      - name: Build iOS and iPadOS simulator app
+        run: |
+          xcodebuild -project iOSClient/Sill.xcodeproj -scheme Sill \
+            -destination 'generic/platform=iOS Simulator' -configuration Debug \
+            -derivedDataPath "$RUNNER_TEMP/SillSimulator" CODE_SIGNING_ALLOWED=NO ARCHS=arm64 build
+          xcrun simctl list devices available
+      - name: Run upstream checks
+        env:
+          AppleLanguages: '(en)'
+        run: Tests/checks/run-all.sh
