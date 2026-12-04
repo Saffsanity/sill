@@ -23,6 +23,8 @@ Tests/checks/run-all.sh
 
 ## iPhone 和 iPad
 
+要侧载，请下载 Actions 产物 `Sill-zh-Hans-IPA`，解压外层 ZIP 后，将 `Sill-zh-Hans-unsigned.ipa` 导入 AltStore 或 Sideloadly 等支持重新签名的工具。使用自己的 Apple 账户签名后安装到 iPhone 或 iPad。如果设备提示开启开发者模式，请在“设置”›“隐私与安全性”中按系统提示开启。
+
 `Sill-zh-Hans-iOS-unsigned` 包含无签名的设备版 `Sill.xcarchive`。要安装到设备，先使用自己的 Apple 开发团队、可用的 App 标识符、签名证书和匹配的描述文件进行签名。上游 App 标识符归属相应开发团队，自己的团队可能需要分配新的标识符。
 
 最直接的真机测试方式是在 Xcode 27.1 打开 `iOSClient/Sill.xcodeproj`，选择 Sill target，在 Signing & Capabilities 设置自己的 Team 和 Bundle Identifier，然后选择设备运行。要签发归档，可在配置好签名后从自己的工程重新 Archive，再使用 Xcode Organizer 进行对应的分发流程。无签名归档无法直接安装，也不能直接上传 App Store Connect。

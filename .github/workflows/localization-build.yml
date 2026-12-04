@@ -83,6 +83,43 @@ jobs:
           name: Sill-zh-Hans-iOS-unsigned
           path: artifacts/Sill-zh-Hans-iOS-xcarchive.zip
           if-no-files-found: error
+      - name: Package unsigned IPA for sideloading
+        run: |
+          app="$RUNNER_TEMP/Sill.xcarchive/Products/Applications/Sill.app"
+          stage="$(mktemp -d "$RUNNER_TEMP/sill-ipa.XXXXXX")"
+          trap 'rm -rf "$stage"' EXIT
+          mkdir "$stage/Payload"
+          ditto "$app" "$stage/Payload/Sill.app"
+          ipa="$PWD/artifacts/Sill-zh-Hans-unsigned.ipa"
+          ditto -c -k --keepParent "$stage/Payload" "$ipa"
+          unzip -tq "$ipa"
+          python3 - "$ipa" <<'PYTHON'
+          import plistlib
+          import sys
+          from zipfile import ZipFile
+
+          with ZipFile(sys.argv[1]) as ipa:
+              app = "Payload/Sill.app/"
+              files = ipa.namelist()
+              assert all(path.startswith("Payload/") for path in files)
+              info = plistlib.loads(ipa.read(app + "Info.plist"))
+              assert info["CFBundleSupportedPlatforms"] == ["iPhoneOS"]
+              assert {1, 2}.issubset(info["UIDeviceFamily"])
+              executable = ipa.getinfo(app + info["CFBundleExecutable"])
+              assert (executable.external_attr >> 16) & 0o111
+              for locale in ("en", "zh-Hans"):
+                  for table in ("Localizable", "InfoPlist"):
+                      assert f"{app}{locale}.lproj/{table}.strings" in files
+              print(f"Verified device IPA for {info['CFBundleIdentifier']}")
+          PYTHON
+          executable="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")"
+          xcrun lipo -verify_arch arm64 "$app/$executable"
+      - name: Upload unsigned IPA for sideloading
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Sill-zh-Hans-IPA
+          path: artifacts/Sill-zh-Hans-unsigned.ipa
+          if-no-files-found: error
       - name: Build iOS and iPadOS simulator app
         id: simulator
         if: ${{ !cancelled() && steps.ios_xcode.outcome == 'success' }}
