@@ -156,7 +156,7 @@ private struct GeneralPane: View {
             Section {
                 Toggle(NSLocalizedString("Direct wireless connection", comment: ""), isOn: $settings.config.directWireless)
             } footer: {
-                Footnote("Lets your iPhone and iPad connect when they’re near this Mac, even without a shared Wi\u{2011}Fi network, the way AirDrop does. While it’s on, this Mac’s Wi\u{2011}Fi keeps stepping away from your network, so streaming over Wi\u{2011}Fi can stutter. Anyone nearby with Sill can find this Mac; only devices you paired can connect, unless Require pairing is off.")
+                Footnote(NSLocalizedString("Lets your iPhone and iPad connect when they’re near this Mac, even without a shared Wi\u{2011}Fi network, the way AirDrop does. While it’s on, this Mac’s Wi\u{2011}Fi keeps stepping away from your network, so streaming over Wi\u{2011}Fi can stutter. Anyone nearby with Sill can find this Mac; only devices you paired can connect, unless Require pairing is off.", comment: ""))
             }
             // The clipboard both ways (HostClipboard): at once, no restart. Each device has its own
             // switch too. macOS's answer is read with the permissions (once a second while this pane
@@ -460,7 +460,7 @@ private struct StreamingPane: View {
                     Text(NSLocalizedString("Standard", comment: "")).tag(CGFloat(1))
                 }
             } footer: {
-                Footnote("Each device asks for its own screen’s rate, up to this limit. Quality is per 60 fps; a 120 fps stream gets twice as much. \(QualityPreset.fastLinkNote) Changes apply at once: the current stream restarts for a moment.")
+                Footnote(String(format: NSLocalizedString("Each device asks for its own screen’s rate, up to this limit. Quality is per 60 fps; a 120 fps stream gets twice as much. %1$@ Changes apply at once: the current stream restarts for a moment.", comment: ""), String(describing: QualityPreset.fastLinkNote)))
             }
             // Away from home (docs/remote-bundle-plan.md §5): its own quality, which a device away
             // sets too; the menu's Quality and Resolution stay the home ones.
@@ -478,7 +478,7 @@ private struct StreamingPane: View {
             } header: {
                 Text(NSLocalizedString("Away from home", comment: ""))
             } footer: {
-                Footnote("Sill streams at these while every connected device is away from home, through a VPN or over the internet, so a slow connection never starts at your home quality. A device away from home changes these, and never your Quality and Resolution above."
+                Footnote(NSLocalizedString("Sill streams at these while every connected device is away from home, through a VPN or over the internet, so a slow connection never starts at your home quality. A device away from home changes these, and never your Quality and Resolution above.", comment: "")
                          + (model.coordinator?.status.snapshot.away == true ? NSLocalizedString(" Streaming at these now.", comment: "") : ""))
             }
             Section {
@@ -681,7 +681,7 @@ struct VirtualDesktopSection: View {
                 }
             }
         } header: {
-            Text(VirtualDesktopWords.name)
+            Text(VirtualDesktopWords.displayName)
         } footer: {
             VStack(alignment: .leading, spacing: 6) {
                 Footnote(VirtualDesktopWords.macFootnote)

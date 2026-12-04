@@ -125,13 +125,13 @@ struct DevicesPane: View {
             Section {
                 Toggle(NSLocalizedString("Show the pairing window to screen sharing", comment: ""), isOn: $showPairingWindowToScreenSharing)
             } footer: {
-                Footnote("Turn this on to pair while you use this Mac through Screen Sharing or another remote desktop app, as you would a Mac without a display. While it’s on, anyone who can see this Mac’s screen remotely can read the code. Devices streaming this Mac never show the window.")
+                Footnote(NSLocalizedString("Turn this on to pair while you use this Mac through Screen Sharing or another remote desktop app, as you would a Mac without a display. While it’s on, anyone who can see this Mac’s screen remotely can read the code. Devices streaming this Mac never show the window.", comment: ""))
             }
             // The off-console view (docs/off-console-plan.md, issue #316): at once, no restart; the Mac's alone.
             Section {
                 Toggle(NSLocalizedString("Show this account while another user is on the screen", comment: ""), isOn: $offConsoleView)
             } footer: {
-                Footnote("For a Mac you reach only through Sill. While another user, or the login window, is on this Mac’s screen, devices see this account’s own desktop and windows instead of nothing: not what the screen shows, and nothing they tap or type reaches this account until it’s back on the screen.")
+                Footnote(NSLocalizedString("For a Mac you reach only through Sill. While another user, or the login window, is on this Mac’s screen, devices see this account’s own desktop and windows instead of nothing: not what the screen shows, and nothing they tap or type reaches this account until it’s back on the screen.", comment: ""))
             }
             // Darken this Mac's screen (docs/privacy-mode-plan.md, part 2; #133, #323): at once, no restart; the Mac's
             // alone. While it is on, its two switches (the plan's open decisions 2 and 3) and Accessibility's warning, the

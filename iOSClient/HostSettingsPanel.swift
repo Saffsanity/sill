@@ -560,10 +560,10 @@ struct HostSettingsPanel: View {
                     let paired = state.takesVirtualDesktop
                     Rows {
                         Toggle(isOn: binding(vdesk) { HostSettingsChange(virtualDesktop: $0) }) {
-                            RowTitle(title: VirtualDesktopWords.name, since: client.settings.pendingSince(.virtualDesktop))
+                            RowTitle(title: VirtualDesktopWords.displayName, since: client.settings.pendingSince(.virtualDesktop))
                         }
                         .disabled(!paired || unavailable)
-                        .accessibilityHint(!paired ? VirtualDesktopWords.unpaired(mac: mac) : unavailable ? (vstate?.note ?? "") : "")
+                        .accessibilityHint(!paired ? VirtualDesktopWords.unpaired(mac: mac) : unavailable ? (vstate?.note.map(VirtualDesktopWords.displayNote) ?? "") : "")
                         .rowFrame()
                         // Open Apps on the Virtual Desktop (2026-11-29), right under it and set the same way (the ledger's
                         // rules 9 and 11): it means nothing while the Virtual Desktop is off, so it is disabled then, its
@@ -584,7 +584,7 @@ struct HostSettingsPanel: View {
                     if !paired {
                         Footnote(text: VirtualDesktopWords.unpaired(mac: mac), warning: true)
                     } else if let note = vstate?.note {
-                        Footnote(text: note, warning: true)
+                        Footnote(text: VirtualDesktopWords.displayNote(note), warning: true)
                     }
                     Footnote(text: VirtualDesktopWords.panelFootnote(on: vdesk, mac: mac,
                                                                      size: vstate?.size.flatMap(VirtualDesktopState.parse).map { ($0.widthPt, $0.heightPt) },

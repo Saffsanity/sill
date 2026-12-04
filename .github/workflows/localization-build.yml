@@ -77,7 +77,9 @@ jobs:
       - name: Capture English and Simplified Chinese settings on available simulators
         timeout-minutes: 8
         run: |
-          bash Scripts/localization-simulator-smoke.sh             "$RUNNER_TEMP/SillSimulator/Build/Products/Debug-iphonesimulator/Sill.app"             artifacts/simulator-screenshots
+          bash Scripts/localization-simulator-smoke.sh \
+            "$RUNNER_TEMP/SillSimulator/Build/Products/Debug-iphonesimulator/Sill.app" \
+            artifacts/simulator-screenshots
       - name: Upload localization screenshots
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

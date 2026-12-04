@@ -157,8 +157,8 @@ struct PairDeviceView: View {
             // A device-opened window is the home door's: the remote door's state is not its own.
             if offer.byDevice { return .waiting(triesLeft: triesLeft, wrongFrom: wrongFrom) }
             switch status.listener {
-            case .portInUse(let p): return .doorDown("Can’t pair while port \(p) is in use.")
-            case .failed: return .doorDown("Can’t pair: remote access couldn’t start. Sill tries again every 30 seconds.")
+            case .portInUse(let p): return .doorDown(String(format: NSLocalizedString("Can’t pair while port %1$@ is in use.", comment: ""), String(describing: p)))
+            case .failed: return .doorDown(NSLocalizedString("Can’t pair: remote access couldn’t start. Sill tries again every 30 seconds.", comment: ""))
             case .off, .listening: return .waiting(triesLeft: triesLeft, wrongFrom: wrongFrom)
             }
         case .paired(let name): return .paired(name)
@@ -316,12 +316,12 @@ struct PairDeviceView: View {
     /// A window a device opened: its first line, "iPad (iPad14,1) on this network asked to pair.",
     /// which VoiceOver also announces as it comes up (PairDeviceWindowController.show).
     static func askedLine(_ offer: RemoteAccess.PairingOffer) -> String {
-        "\(offer.requestedBy ?? "A device") \(offer.askedFrom ?? "on this network") asked to pair."
+        String(format: NSLocalizedString("%1$@ %2$@ asked to pair.", comment: ""), String(describing: offer.requestedBy ?? "A device"), String(describing: offer.askedFrom ?? "on this network"))
     }
 
     static func countdown(until end: Date, now: Date) -> String {
         let left = max(0, Int(end.timeIntervalSince(now).rounded(.up)))
-        return "Works once, for the next \(left / 60):\(String(format: "%02d", left % 60))."
+        return String(format: NSLocalizedString("Works once, for the next %1$@:%2$@.", comment: ""), String(describing: left / 60), String(describing: String(format: "%02d", left % 60)))
     }
 
     /// What to type on the device: Tailscale's name with its IPv4 under it, else a Tailscale IP,
@@ -459,7 +459,7 @@ struct CableNoticeView: View {
 
     static let showsFor: Duration = .seconds(10)
 
-    static func firstLine(_ name: String) -> String { "\(name) is paired with this Mac." }
+    static func firstLine(_ name: String) -> String { String(format: NSLocalizedString("%1$@ is paired with this Mac.", comment: ""), String(describing: name)) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {

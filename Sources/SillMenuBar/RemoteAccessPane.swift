@@ -63,7 +63,7 @@ struct RemoteAccessPane: View {
                     Warning(String(format: NSLocalizedString("Remote access isn’t available: Sill couldn’t use the keychain (%1$@).", comment: ""), String(describing: reason)))
                 }
             } footer: {
-                Footnote("Lets the iPhone and iPad you pair connect to this Mac from other networks: through a VPN such as Tailscale, or through a port you forward on your router. Sill turns away every device you haven’t paired, and encrypts everything the paired ones send and receive.")
+                Footnote(NSLocalizedString("Lets the iPhone and iPad you pair connect to this Mac from other networks: through a VPN such as Tailscale, or through a port you forward on your router. Sill turns away every device you haven’t paired, and encrypts everything the paired ones send and receive.", comment: ""))
             }
             if on { addresses }
             pairedDevices

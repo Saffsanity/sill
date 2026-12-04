@@ -258,7 +258,7 @@ enum StatusText {
         switch stream.kind {
         case .window: title = middleTruncated(stream.title, to: 44); symbol = "macwindow"
         case .desktop where stream.onSillDisplay && s.sillDisplay?.virtualDesktop == true:
-            title = s.sillDisplay.map { VirtualDesktopWords.cardTitle(widthPt: $0.widthPt, heightPt: $0.heightPt) } ?? VirtualDesktopWords.name
+            title = s.sillDisplay.map { VirtualDesktopWords.cardTitle(widthPt: $0.widthPt, heightPt: $0.heightPt) } ?? VirtualDesktopWords.displayName
             symbol = "rectangle.dashed"
         case .desktop where stream.onSillDisplay: title = sillDisplayTitle(s.sillDisplay); symbol = "rectangle.dashed"
         case .desktop: title = NSLocalizedString("Whole Desktop", comment: ""); symbol = "menubar.dock.rectangle"

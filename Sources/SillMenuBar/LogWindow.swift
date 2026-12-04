@@ -29,7 +29,7 @@ final class LogWindowController: NSWindowController, NSWindowDelegate {
         self.settings = settings
         scrollView = NSTextView.scrollableTextView()
         textView = scrollView.documentView as! NSTextView   // scrollableTextView() always makes one
-        statsBox = NSButton(checkboxWithTitle: "Show per-second stats", target: nil, action: nil)
+        statsBox = NSButton(checkboxWithTitle: NSLocalizedString("Show per-second stats", comment: ""), target: nil, action: nil)
 
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 520),
                               styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: true)
@@ -52,7 +52,7 @@ final class LogWindowController: NSWindowController, NSWindowDelegate {
         statsBox.target = self
         statsBox.action = #selector(toggleStats(_:))
         statsBox.state = settings.logShowsStats ? .on : .off
-        let clear = NSButton(title: "Clear", target: self, action: #selector(clear(_:)))
+        let clear = NSButton(title: NSLocalizedString("Clear", comment: ""), target: self, action: #selector(clear(_:)))
         let reveal = NSButton(title: NSLocalizedString("Reveal Log File", comment: ""), target: self, action: #selector(revealFile(_:)))
         reveal.isEnabled = HostLog.shared.fileURL != nil
         let spacer = NSView()
