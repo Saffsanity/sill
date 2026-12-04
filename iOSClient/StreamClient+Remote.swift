@@ -528,7 +528,7 @@ extension StreamClient {
             afterPairingWatch?.cancel()
             afterPairingWatch = nil
             pairing = .idle
-            status = failure == .remoteOff ? words : "\(name) is saved. Tap it to connect."
+            status = failure == .remoteOff ? words : String(format: NSLocalizedString("%1$@ is saved. Tap it to connect.", comment: ""), String(describing: name))
         case .tap, .connectRemotely, .launchArgument:
             status = words
         }
@@ -1198,7 +1198,7 @@ extension StreamClient {
             self.cancelRemoteDial()
             if let c = self.connection { self.connection = nil; c.cancel(); self.tearDown(status: self.status, restartSearch: false) }
             self.pairing = .idle
-            self.status = "\(self.displayName(macID)) is saved. Tap it to connect."
+            self.status = String(format: NSLocalizedString("%1$@ is saved. Tap it to connect.", comment: ""), String(describing: self.displayName(macID)))
             self.discoveryChanged()
         }
         afterPairingWatch?.cancel()

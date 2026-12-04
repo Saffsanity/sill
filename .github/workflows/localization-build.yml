@@ -74,6 +74,16 @@ jobs:
             -destination 'generic/platform=iOS Simulator' -configuration Debug \
             -derivedDataPath "$RUNNER_TEMP/SillSimulator" CODE_SIGNING_ALLOWED=NO ARCHS=arm64 build
           xcrun simctl list devices available
+      - name: Capture English and Simplified Chinese settings on available simulators
+        timeout-minutes: 8
+        run: |
+          bash Scripts/localization-simulator-smoke.sh             "$RUNNER_TEMP/SillSimulator/Build/Products/Debug-iphonesimulator/Sill.app"             artifacts/simulator-screenshots
+      - name: Upload localization screenshots
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Sill-localization-screenshots
+          path: artifacts/simulator-screenshots
+          if-no-files-found: warn
       - name: Run upstream checks
         env:
           AppleLanguages: '(en)'

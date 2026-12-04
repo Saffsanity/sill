@@ -390,25 +390,25 @@ public enum ClipboardPolicy {
         public static var cap: String { "\(Clipboard.maxTextBytes / 1024) KB" }
 
         // The chip.
-        public static func chipTitle(mac: String) -> String { "Paste on \(mac)" }
-        public static let chipSubtitle = "Then press ⌘V there."
+        public static func chipTitle(mac: String) -> String { String(format: NSLocalizedString("Paste on %1$@", comment: ""), String(describing: mac)) }
+        public static let chipSubtitle = NSLocalizedString("Then press ⌘V there.", comment: "")
         /// The chip's words for VoiceOver, one element; its Paste button and Dismiss are their own.
         public static func chipSpoken(mac: String, device: String) -> String {
-            "Paste on \(mac). Sends the text you copied on this \(device) to \(mac)’s clipboard. Then press Command-V there."
+            String(format: NSLocalizedString("Paste on %1$@. Sends the text you copied on this %2$@ to %3$@’s clipboard. Then press Command-V there.", comment: ""), String(describing: mac), String(describing: device), String(describing: mac))
         }
-        public static let dismiss = "Dismiss"
+        public static let dismiss = NSLocalizedString("Dismiss", comment: "")
         /// Told to VoiceOver when the chip first shows for a copy (found in review: it came unannounced).
-        public static func chipAnnouncement(mac: String) -> String { "Paste on \(mac) is available, near the bar." }
+        public static func chipAnnouncement(mac: String) -> String { String(format: NSLocalizedString("Paste on %1$@ is available, near the bar.", comment: ""), String(describing: mac)) }
         /// The Paste button's hint, on the chip and in Settings.
         public static func pasteHint(mac: String, device: String) -> String {
-            "Sends the text you copied on this \(device) to \(mac)’s clipboard."
+            String(format: NSLocalizedString("Sends the text you copied on this %1$@ to %2$@’s clipboard.", comment: ""), String(describing: device), String(describing: mac))
         }
-        public static func sent(mac: String) -> String { "Sent to \(mac)’s clipboard. Press ⌘V there." }
-        public static func sentSpoken(mac: String) -> String { "Sent to \(mac)’s clipboard. Press Command-V there." }
-        public static func tooLong(mac: String) -> String { "Too long to send: \(mac) takes up to \(cap) of text." }
+        public static func sent(mac: String) -> String { String(format: NSLocalizedString("Sent to %1$@’s clipboard. Press ⌘V there.", comment: ""), String(describing: mac)) }
+        public static func sentSpoken(mac: String) -> String { String(format: NSLocalizedString("Sent to %1$@’s clipboard. Press Command-V there.", comment: ""), String(describing: mac)) }
+        public static func tooLong(mac: String) -> String { String(format: NSLocalizedString("Too long to send: %1$@ takes up to %2$@ of text.", comment: ""), String(describing: mac), String(describing: cap)) }
         /// No receipt in time (`receiptWait`): the copy is not counted as dealt with, so the chip offers
         /// it again.
-        public static func notSent(mac: String) -> String { "Didn’t reach \(mac). Try Paste again." }
+        public static func notSent(mac: String) -> String { String(format: NSLocalizedString("Didn’t reach %1$@. Try Paste again.", comment: ""), String(describing: mac)) }
 
         // Paste right away (`pastesOnReceipt`): with the switch on, the words say where the text goes;
         // with it off, the words above (the chip's subtitle, its spoken label and the Paste button's
@@ -416,56 +416,56 @@ public enum ClipboardPolicy {
         /// The chip's subtitle: under "Paste on ‹Mac›", where it goes. No longer than today's "Then press
         /// ⌘V there.", which the chip holds on a 375 pt iPhone at xLarge text, where "It goes where the
         /// cursor is." was cut short ("It goes where the cur…", found in review; at 393 pt "…the curso…").
-        public static func chipSubtitle(rightAway: Bool) -> String { rightAway ? "Where the cursor is." : chipSubtitle }
+        public static func chipSubtitle(rightAway: Bool) -> String { rightAway ? NSLocalizedString("Where the cursor is.", comment: "") : chipSubtitle }
         /// The chip's words for VoiceOver.
         public static func chipSpoken(mac: String, device: String, rightAway: Bool) -> String {
-            rightAway ? "Paste on \(mac). Pastes the text you copied on this \(device) where \(mac)’s cursor is."
+            rightAway ? String(format: NSLocalizedString("Paste on %1$@. Pastes the text you copied on this %2$@ where %3$@’s cursor is.", comment: ""), String(describing: mac), String(describing: device), String(describing: mac))
                       : chipSpoken(mac: mac, device: device)
         }
         /// The Paste button's hint, on the chip and in Settings.
         public static func pasteHint(mac: String, device: String, rightAway: Bool) -> String {
-            rightAway ? "Pastes the text you copied on this \(device) where \(mac)’s cursor is." : pasteHint(mac: mac, device: device)
+            rightAway ? String(format: NSLocalizedString("Pastes the text you copied on this %1$@ where %2$@’s cursor is.", comment: ""), String(describing: device), String(describing: mac)) : pasteHint(mac: mac, device: device)
         }
         /// A receipt with ⌘V (`receiptNote`), written and spoken alike.
-        public static func pasted(mac: String) -> String { "Pasted on \(mac)." }
+        public static func pasted(mac: String) -> String { String(format: NSLocalizedString("Pasted on %1$@.", comment: ""), String(describing: mac)) }
 
         // The Settings panel's This iPad group.
-        public static let switchTitle = "Share Clipboard"
-        public static func rowTitle(mac: String) -> String { "Paste on \(mac)" }
+        public static let switchTitle = NSLocalizedString("Share Clipboard", comment: "")
+        public static func rowTitle(mac: String) -> String { String(format: NSLocalizedString("Paste on %1$@", comment: ""), String(describing: mac)) }
         /// The switch under Share Clipboard, shown while it is on.
-        public static func rightAwayTitle(mac: String) -> String { "Paste on \(mac) Right Away" }
+        public static func rightAwayTitle(mac: String) -> String { String(format: NSLocalizedString("Paste on %1$@ Right Away", comment: ""), String(describing: mac)) }
         /// The group's footnote with that switch: on, where Paste's text goes and what turning the switch
         /// off leaves; off (or Share Clipboard off), the footnote as it was.
         public static func footnote(on: Bool, rightAway: Bool, mac: String, device: String) -> String {
             guard on, rightAway else { return footnote(on: on, mac: mac, device: device) }
-            return "Text you copy on \(mac) is ready to paste on this \(device). To paste on \(mac), copy text here and tap Paste: it goes where \(mac)’s cursor is. With Paste on \(mac) Right Away off, Paste only puts it on \(mac)’s clipboard."
+            return String(format: NSLocalizedString("Text you copy on %1$@ is ready to paste on this %2$@. To paste on %3$@, copy text here and tap Paste: it goes where %4$@’s cursor is. With Paste on %5$@ Right Away off, Paste only puts it on %6$@’s clipboard.", comment: ""), String(describing: mac), String(describing: device), String(describing: mac), String(describing: mac), String(describing: mac), String(describing: mac))
         }
         public static func footnote(on: Bool, mac: String, device: String) -> String {
-            on ? "Text you copy on \(mac) is ready to paste on this \(device). To paste on \(mac), copy text here, tap Paste, then press ⌘V there."
-               : "Nothing you copy goes between this \(device) and \(mac) while this is off."
+            on ? String(format: NSLocalizedString("Text you copy on %1$@ is ready to paste on this %2$@. To paste on %3$@, copy text here, tap Paste, then press ⌘V there.", comment: ""), String(describing: mac), String(describing: device), String(describing: mac))
+               : String(format: NSLocalizedString("Nothing you copy goes between this %1$@ and %2$@ while this is off.", comment: ""), String(describing: device), String(describing: mac))
         }
 
         // Sill for Mac's Settings › General, under Share clipboard with devices.
         /// Its footnote ("theirs here" read as if a device's copies came by themselves, so it names Paste;
         /// a password manager's copies go like any other since 2026-10-29, so it no longer excepts them).
-        public static let macFootnote = "Text you copy here can be pasted on a connected iPhone or iPad, and text sent from one with Paste becomes this Mac’s."
+        public static let macFootnote = NSLocalizedString("Text you copy here can be pasted on a connected iPhone or iPad, and text sent from one with Paste becomes this Mac’s.", comment: "")
         /// Under it while macOS does not allow every read (MacAccess): why what is copied here stays.
         public static func macAccessWarning(_ access: MacAccess) -> String? {
             switch access {
             case .allowed: return nil
-            case .notAsked, .asks: return "macOS asks before Sill reads the clipboard, so what you copy here stays on this Mac."
-            case .denied: return "macOS doesn’t let Sill read the clipboard, so what you copy here stays on this Mac."
+            case .notAsked, .asks: return NSLocalizedString("macOS asks before Sill reads the clipboard, so what you copy here stays on this Mac.", comment: "")
+            case .denied: return NSLocalizedString("macOS doesn’t let Sill read the clipboard, so what you copy here stays on this Mac.", comment: "")
             }
         }
         /// …what to do about it, beside `macAccessButton`.
         public static func macAccessHint(_ access: MacAccess) -> String? {
             switch access {
             case .allowed: return nil
-            case .notAsked: return "Click Allow in System Settings: macOS asks about Sill once, then Privacy & Security opens, where you set Sill to Allow under Paste from Other Apps. Text a device sends with Paste still arrives."
-            case .asks, .denied: return "Set Sill to Allow under Paste from Other Apps in Privacy & Security. Text a device sends with Paste still arrives."
+            case .notAsked: return NSLocalizedString("Click Allow in System Settings: macOS asks about Sill once, then Privacy & Security opens, where you set Sill to Allow under Paste from Other Apps. Text a device sends with Paste still arrives.", comment: "")
+            case .asks, .denied: return NSLocalizedString("Set Sill to Allow under Paste from Other Apps in Privacy & Security. Text a device sends with Paste still arrives.", comment: "")
             }
         }
-        public static let macAccessButton = "Allow in System Settings…"
+        public static let macAccessButton = NSLocalizedString("Allow in System Settings…", comment: "")
         /// The host's line when macOS's answer changes while a device shares the clipboard (`accessLine`).
         public static func macAccessLine(_ access: MacAccess) -> String {
             switch access {

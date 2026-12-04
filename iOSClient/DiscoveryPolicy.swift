@@ -140,9 +140,9 @@ enum DiscoveryPolicy {
 
         var word: String {
             switch self {
-            case .wired: return "Wired"
+            case .wired: return NSLocalizedString("Wired", comment: "")
             case .wifi: return "Wi\u{2011}Fi"   // a non-breaking hyphen: never "Wi-" and "Fi" on two lines
-            case .direct: return "Direct"
+            case .direct: return NSLocalizedString("Direct", comment: "")
             }
         }
 
@@ -751,11 +751,11 @@ enum DiscoveryPolicy {
     /// hears it once), and after `reconnectDials` that the dials stopped, in the words the remote
     /// path's end uses.
     static func reconnectLine(mac: String, failed: Int, direct: Bool) -> String {
-        if failed >= reconnectDials { return "Stopped trying to reach \(mac). Tap it to try again." }
+        if failed >= reconnectDials { return String(format: NSLocalizedString("Stopped trying to reach %1$@. Tap it to try again.", comment: ""), String(describing: mac)) }
         if failed >= reconnectQuietAfter {
-            return "\(mac) isn\u{2019}t answering. It may be asleep. Sill keeps trying, or tap it to try now."
+            return String(format: NSLocalizedString("%1$@ isn’t answering. It may be asleep. Sill keeps trying, or tap it to try now.", comment: ""), String(describing: mac))
         }
-        return direct ? "Reconnecting to \(mac) directly\u{2026}" : "Reconnecting to \(mac)\u{2026}"
+        return direct ? String(format: NSLocalizedString("Reconnecting to %1$@ directly…", comment: ""), String(describing: mac)) : String(format: NSLocalizedString("Reconnecting to %1$@…", comment: ""), String(describing: mac))
     }
 
     /// What this device watched when a window list says nothing streams (`autoDesktop`).
@@ -1011,15 +1011,15 @@ enum DiscoveryPolicy {
         var word: String? {
             switch self {
             case .method(let m): return m?.word
-            case .notPaired, .openDoor: return "Not paired"
+            case .notPaired, .openDoor: return NSLocalizedString("Not paired", comment: "")
             case .pairsOverCable: return Method.wired.word
-            case .updateSill: return "Update Sill"
+            case .updateSill: return NSLocalizedString("Update Sill", comment: "")
             }
         }
 
         /// VoiceOver's label: "Mac mini, Wired", "Mac mini, not paired"; the name alone without a word.
         func label(name: String) -> String {
-            if self == .notPaired || self == .openDoor { return "\(name), not paired" }
+            if self == .notPaired || self == .openDoor { return String(format: NSLocalizedString("%1$@, not paired", comment: ""), String(describing: name)) }
             return word.map { "\(name), \($0)" } ?? name
         }
 
@@ -1027,11 +1027,11 @@ enum DiscoveryPolicy {
         /// is reachable keeps the hint it had ("" but for a Direct row).
         func hint(name: String, device: String, direct: Bool) -> String {
             switch self {
-            case .method: return direct ? "Connects without a shared Wi\u{2011}Fi network" : ""
-            case .notPaired: return "Pairs with a code \(name) shows, then connects."
-            case .openDoor: return "Connects without pairing: \(name) lets any device in."
-            case .pairsOverCable: return "Pairs over the USB cable, then connects."
-            case .updateSill: return "\(name)\u{2019}s Sill is too old for this \(device)."
+            case .method: return direct ? NSLocalizedString("Connects without a shared Wi\u{2011}Fi network", comment: "") : ""
+            case .notPaired: return String(format: NSLocalizedString("Pairs with a code %1$@ shows, then connects.", comment: ""), String(describing: name))
+            case .openDoor: return String(format: NSLocalizedString("Connects without pairing: %1$@ lets any device in.", comment: ""), String(describing: name))
+            case .pairsOverCable: return NSLocalizedString("Pairs over the USB cable, then connects.", comment: "")
+            case .updateSill: return String(format: NSLocalizedString("%1$@’s Sill is too old for this %2$@.", comment: ""), String(describing: name), String(describing: device))
             }
         }
     }
@@ -1115,7 +1115,7 @@ enum DiscoveryPolicy {
 
     /// The status line after a tap that dialed nothing because the Mac's Sill is too old.
     static func updateSillStatus(mac: String) -> String {
-        "\(mac) runs an older Sill. Update Sill on the Mac to connect."
+        String(format: NSLocalizedString("%1$@ runs an older Sill. Update Sill on the Mac to connect.", comment: ""), String(describing: mac))
     }
 
     /// Whether this device's connection runs over the USB cable to the Mac, as this device sees it
@@ -1527,18 +1527,18 @@ enum DiscoveryPolicy {
     /// calls the Mac; `device` this device's kind ("iPad").
     enum HomeCopy {
         static func pairing(mac: String, cable: Bool) -> String {
-            cable ? "Pairing with \(mac) over the cable\u{2026}" : "Pairing with \(mac)\u{2026}"
+            cable ? String(format: NSLocalizedString("Pairing with %1$@ over the cable…", comment: ""), String(describing: mac)) : String(format: NSLocalizedString("Pairing with %1$@…", comment: ""), String(describing: mac))
         }
-        static func pairedOverCable(mac: String) -> String { "Paired with \(mac) over the cable." }
+        static func pairedOverCable(mac: String) -> String { String(format: NSLocalizedString("Paired with %1$@ over the cable.", comment: ""), String(describing: mac)) }
         /// The status line while the home card is up, and the card's scan line.
-        static func showing(mac: String, device: String) -> String { "\(mac) is showing a code. Point this \(device) at it." }
+        static func showing(mac: String, device: String) -> String { String(format: NSLocalizedString("%1$@ is showing a code. Point this %2$@ at it.", comment: ""), String(describing: mac), String(describing: device)) }
         /// The home card (§7.7): its title, a heading; its typed path's line, which is also the
         /// line it collapses to while the code has the keyboard; the viewfinder's caption, and
         /// what VoiceOver says for the viewfinder.
-        static func cardTitle(mac: String) -> String { "Pair with \(mac)" }
-        static func typeCode(mac: String) -> String { "Type the code \(mac) shows." }
-        static func viewfinderCaption(mac: String) -> String { "Point at the code on \(mac)" }
-        static func viewfinderLabel(mac: String) -> String { "Camera. Point it at the code on \(mac)." }
+        static func cardTitle(mac: String) -> String { String(format: NSLocalizedString("Pair with %1$@", comment: ""), String(describing: mac)) }
+        static func typeCode(mac: String) -> String { String(format: NSLocalizedString("Type the code %1$@ shows.", comment: ""), String(describing: mac)) }
+        static func viewfinderCaption(mac: String) -> String { String(format: NSLocalizedString("Point at the code on %1$@", comment: ""), String(describing: mac)) }
+        static func viewfinderLabel(mac: String) -> String { String(format: NSLocalizedString("Camera. Point it at the code on %1$@.", comment: ""), String(describing: mac)) }
         /// Pair This iPad… over a session at home that needs no pairing (the Settings panel's
         /// footnote, `AwayFromHome.pairThisDevice(atHome: true)`).
         static func pairThisDeviceAtHome(mac: String, device: String) -> String {
@@ -1548,51 +1548,51 @@ enum DiscoveryPolicy {
         /// could not prove it knows the code; nothing answered the pairing connection. (A refused
         /// code says what the remote path's does: choose Pair iPhone or iPad… on the Mac.)
         static func proofFailedOverStream(mac: String) -> String {
-            "Pairing didn\u{2019}t finish: \(mac) couldn\u{2019}t show it knows the code."
+            String(format: NSLocalizedString("Pairing didn’t finish: %1$@ couldn’t show it knows the code.", comment: ""), String(describing: mac))
         }
-        static func noAnswerOverStream(mac: String) -> String { "\(mac) didn\u{2019}t answer. Try again." }
+        static func noAnswerOverStream(mac: String) -> String { String(format: NSLocalizedString("%1$@ didn’t answer. Try again.", comment: ""), String(describing: mac)) }
         /// Pair This iPad…'s line under its title over a session at home that speaks TLS, from the
         /// Mac's answer to its ask (`overlayLine`): asking; a code showing; none shown by itself;
         /// the Mac locked. Never "Tap": over a stream there is no row.
-        static func overlayAsking(mac: String) -> String { "Asking \(mac) for a code\u{2026}" }
-        static func overlayShowing(mac: String) -> String { "\(mac) is showing a code now." }
+        static func overlayAsking(mac: String) -> String { String(format: NSLocalizedString("Asking %1$@ for a code…", comment: ""), String(describing: mac)) }
+        static func overlayShowing(mac: String) -> String { String(format: NSLocalizedString("%1$@ is showing a code now.", comment: ""), String(describing: mac)) }
         static func overlayOpenOnMac(mac: String) -> String {
-            "\(mac) didn\u{2019}t show a code by itself. On the Mac, choose Pair iPhone or iPad\u{2026} in the Sill menu."
+            String(format: NSLocalizedString("%1$@ didn’t show a code by itself. On the Mac, choose Pair iPhone or iPad… in the Sill menu.", comment: ""), String(describing: mac))
         }
         static func overlayLocked(mac: String, device: String) -> String {
-            "Unlock \(mac), then choose Pair This \(device)\u{2026} again."
+            String(format: NSLocalizedString("Unlock %1$@, then choose Pair This %2$@… again.", comment: ""), String(describing: mac), String(describing: device))
         }
         static func openOnMac(mac: String) -> String {
-            "\(mac) didn\u{2019}t show a code. On the Mac, choose Pair iPhone or iPad\u{2026} in the Sill menu, then tap \(mac) again."
+            String(format: NSLocalizedString("%1$@ didn’t show a code. On the Mac, choose Pair iPhone or iPad… in the Sill menu, then tap %2$@ again.", comment: ""), String(describing: mac), String(describing: mac))
         }
-        static func locked(mac: String) -> String { "Unlock \(mac), then tap it again." }
-        static func removed(mac: String, device: String) -> String { "\(mac) removed this \(device). Tap it to pair again." }
+        static func locked(mac: String) -> String { String(format: NSLocalizedString("Unlock %1$@, then tap it again.", comment: ""), String(describing: mac)) }
+        static func removed(mac: String, device: String) -> String { String(format: NSLocalizedString("%1$@ removed this %2$@. Tap it to pair again.", comment: ""), String(describing: mac), String(describing: device)) }
         /// Another key answered as the saved Mac and no other row of it was left (`afterPinRefused`).
         static func newKey(mac: String, device: String) -> String {
-            "\(mac) has a new key since this \(device) paired. Tap it to pair again."
+            String(format: NSLocalizedString("%1$@ has a new key since this %2$@ paired. Tap it to pair again.", comment: ""), String(describing: mac), String(describing: device))
         }
         static func pairingRequired(mac: String, device: String) -> String {
-            "\(mac) now asks devices to pair. Tap it to pair this \(device)."
+            String(format: NSLocalizedString("%1$@ now asks devices to pair. Tap it to pair this %2$@.", comment: ""), String(describing: mac), String(describing: device))
         }
         /// Another key answered the automatic reconnect of a Mac this device was connected to
         /// without pairing (`HomeEnd.otherKey`).
         static func otherKey(mac: String, device: String) -> String {
-            "\(mac) answered with another key, so this \(device) didn\u{2019}t reconnect. Tap it to connect."
+            String(format: NSLocalizedString("%1$@ answered with another key, so this %2$@ didn’t reconnect. Tap it to connect.", comment: ""), String(describing: mac), String(describing: device))
         }
         /// The home card's errors, under its field or in its place (`homeRefusal`). After a stop
         /// or a closed code the Mac keeps this device quiet (a cancel on the Mac, a stop), so the
         /// words send the person to its menu first; after an expiry a tap is enough.
         static func stopped(mac: String) -> String {
-            "\(mac) stopped pairing after too many wrong codes. On the Mac, choose Pair iPhone or iPad\u{2026} in the Sill menu, then tap \(mac) again."
+            String(format: NSLocalizedString("%1$@ stopped pairing after too many wrong codes. On the Mac, choose Pair iPhone or iPad… in the Sill menu, then tap %2$@ again.", comment: ""), String(describing: mac), String(describing: mac))
         }
-        static func expired(mac: String) -> String { "That code expired. Tap \(mac) for a new one." }
+        static func expired(mac: String) -> String { String(format: NSLocalizedString("That code expired. Tap %1$@ for a new one.", comment: ""), String(describing: mac)) }
         static func closed(mac: String) -> String {
-            "That code no longer works. On the Mac, choose Pair iPhone or iPad\u{2026} in the Sill menu, then tap \(mac) again."
+            String(format: NSLocalizedString("That code no longer works. On the Mac, choose Pair iPhone or iPad… in the Sill menu, then tap %1$@ again.", comment: ""), String(describing: mac))
         }
         static func proofFailed(mac: String) -> String {
-            "Pairing didn\u{2019}t finish: \(mac) couldn\u{2019}t show it knows the code. Tap it to try again."
+            String(format: NSLocalizedString("Pairing didn’t finish: %1$@ couldn’t show it knows the code. Tap it to try again.", comment: ""), String(describing: mac))
         }
         /// Nothing answered the ask or a proof at the row (it went, or Sill quit meanwhile).
-        static func noAnswer(mac: String) -> String { "\(mac) didn\u{2019}t answer. Check that Sill is open on it, then tap it again." }
+        static func noAnswer(mac: String) -> String { String(format: NSLocalizedString("%1$@ didn’t answer. Check that Sill is open on it, then tap it again.", comment: ""), String(describing: mac)) }
     }
 }

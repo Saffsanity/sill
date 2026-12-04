@@ -44,7 +44,8 @@ def check(root, source_root, info_plists):
             assert chinese.strip(), f"{root.name}/{table}: empty translation for {key!r}"
             assert placeholders(en[key]) == placeholders(chinese), f"{root.name}/{table}: placeholder mismatch for {key!r}"
         if table == "Localizable.strings":
-            for swift in sources.glob("*.swift"):
+            shared_clipboard = ROOT / "Sources/StreamProtocol/ClipboardPolicy.swift"
+            for swift in (*sources.glob("*.swift"), shared_clipboard):
                 for literal in LOOKUP.findall(swift.read_text(encoding="utf-8")):
                     decoded = SWIFT_UNICODE.sub(lambda m: chr(int(m[1], 16)), literal)
                     key = json.loads(decoded)
