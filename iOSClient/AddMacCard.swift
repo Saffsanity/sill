@@ -121,8 +121,8 @@ struct AddMacCard: View {
                 .font(.system(size: 13))
                 .foregroundStyle(Palette.muted)
                 .fixedSize(horizontal: false, vertical: true)
-            Text(typed ? "Type the address and code that Sill shows on your Mac."
-                       : "On your Mac, choose Pair iPhone or iPad… in the Sill menu, then point this \(device) at the code.")
+            Text(typed ? NSLocalizedString("Type the address and code that Sill shows on your Mac.", comment: "")
+                       : String(format: NSLocalizedString("On your Mac, choose Pair iPhone or iPad… in the Sill menu, then point this %1$@ at the code.", comment: ""), device))
                 .font(.system(size: 13))
                 .foregroundStyle(Palette.text)
                 .fixedSize(horizontal: false, vertical: true)
@@ -135,7 +135,7 @@ struct AddMacCard: View {
         VStack(alignment: .leading, spacing: 8) {
             // The home card dials the door its ask reached: the code alone.
             if home == nil {
-                PairingField(prompt: "100.101.102.103 or mac.example.net", label: NSLocalizedString("Address", comment: ""), text: $address,
+                PairingField(prompt: NSLocalizedString("100.101.102.103 or mac.example.net", comment: ""), label: NSLocalizedString("Address", comment: ""), text: $address,
                              keyboard: .URL, submit: .next)
                     .focused($focus, equals: .address)
                     .onSubmit { focus = .code }

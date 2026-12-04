@@ -425,3 +425,7 @@
 "by address" = "通过地址";
 "%1$@, Remote" = "%1$@，远程";
 "Connects through your VPN or the internet." = "通过你的 VPN 或互联网连接。";
+"Type the address and code that Sill shows on your Mac." = "输入 Mac 上的 Sill 显示的地址和配对码。";
+"On your Mac, choose Pair iPhone or iPad… in the Sill menu, then point this %1$@ at the code." = "在 Mac 的 Sill 菜单中选取「配对 iPhone 或 iPad…」，然后将此 %1$@ 的摄像头对准配对码。";
+"100.101.102.103 or mac.example.net" = "100.101.102.103 或 mac.example.net";
+"Tap the code to try again." = "轻点配对码以重试。";

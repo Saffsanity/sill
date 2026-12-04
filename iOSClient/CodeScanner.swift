@@ -86,10 +86,10 @@ struct CodeScanner: View {
                 }
             }
             .accessibilityElement(children: denied ? .contain : .ignore)
-            .accessibilityLabel(denied ? "" : mac.map(DiscoveryPolicy.HomeCopy.viewfinderLabel) ?? "Camera. Point it at the code on your Mac.")
+            .accessibilityLabel(denied ? "" : DiscoveryPolicy.HomeCopy.viewfinderLabel(mac: mac ?? NSLocalizedString("your Mac", comment: "")))
             if !denied {
-                Text(notSill ? NSLocalizedString("That’s not a Sill code.", comment: "") : retryNeedsTap ? "Tap the code to try again."
-                     : mac.map(DiscoveryPolicy.HomeCopy.viewfinderCaption) ?? "Point at the code on your Mac")
+                Text(notSill ? NSLocalizedString("That’s not a Sill code.", comment: "") : retryNeedsTap ? NSLocalizedString("Tap the code to try again.", comment: "")
+                     : DiscoveryPolicy.HomeCopy.viewfinderCaption(mac: mac ?? NSLocalizedString("your Mac", comment: "")))
                     .font(.system(size: 13))
                     .foregroundStyle(notSill ? Color.orange : Palette.muted)
                     .accessibilityHidden(!notSill && !retryNeedsTap)

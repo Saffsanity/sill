@@ -425,3 +425,7 @@
 "by address" = "by address";
 "%1$@, Remote" = "%1$@, Remote";
 "Connects through your VPN or the internet." = "Connects through your VPN or the internet.";
+"Type the address and code that Sill shows on your Mac." = "Type the address and code that Sill shows on your Mac.";
+"On your Mac, choose Pair iPhone or iPad… in the Sill menu, then point this %1$@ at the code." = "On your Mac, choose Pair iPhone or iPad… in the Sill menu, then point this %1$@ at the code.";
+"100.101.102.103 or mac.example.net" = "100.101.102.103 or mac.example.net";
+"Tap the code to try again." = "Tap the code to try again.";
