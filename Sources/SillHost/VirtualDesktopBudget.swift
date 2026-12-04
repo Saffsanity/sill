@@ -181,16 +181,16 @@ package enum VirtualDesktopBudget {
     /// it is (`shownName` among `known`) and its size at 120 Hz, the longer side first ("5504 × 4128").
     package static func sentence(_ r: Refusal, known: [Device] = []) -> String {
         switch r {
-        case .missing: return "Type a width and a height in pixels."
-        case .small: return "Each side needs at least \(minSide) pixels."
-        case .large: return "Each side can be at most \(maxSide) pixels."
-        case .odd: return "A Retina desktop needs an even number of pixels each way."
+        case .missing: return NSLocalizedString("Type a width and a height in pixels.", comment: "")
+        case .small: return String(format: NSLocalizedString("Each side needs at least %1$@ pixels.", comment: ""), String(describing: minSide))
+        case .large: return String(format: NSLocalizedString("Each side can be at most %1$@ pixels.", comment: ""), String(describing: maxSide))
+        case .odd: return NSLocalizedString("A Retina desktop needs an even number of pixels each way.", comment: "")
         case .retinaSmall:
-            return "A Retina desktop needs at least \(retinaLong) pixels on one side and \(retinaShort) on the other: macOS shows a smaller one at standard resolution."
-        case .rate: return "The refresh rate can be \(rates.lowerBound) to \(rates.upperBound) Hz."
+            return String(format: NSLocalizedString("A Retina desktop needs at least %1$@ pixels on one side and %2$@ on the other: macOS shows a smaller one at standard resolution.", comment: ""), String(describing: retinaLong), String(describing: retinaShort))
+        case .rate: return String(format: NSLocalizedString("The refresh rate can be %1$@ to %2$@ Hz.", comment: ""), String(describing: rates.lowerBound), String(describing: rates.upperBound))
         case .ceiling(let d):
             let long = 2 * max(d.pixelWidth, d.pixelHeight), short = 2 * min(d.pixelWidth, d.pixelHeight)
-            return "That’s more than Sill sends to \(shownName(d, among: known)): up to \(long) × \(short) at 120 Hz, or as many pixels a second at a lower rate."
+            return String(format: NSLocalizedString("That’s more than Sill sends to %1$@: up to %2$@ × %3$@ at 120 Hz, or as many pixels a second at a lower rate.", comment: ""), String(describing: shownName(d, among: known)), String(describing: long), String(describing: short))
         }
     }
 
@@ -200,8 +200,8 @@ package enum VirtualDesktopBudget {
     package static func upTo(_ d: Device, known: [Device]) -> String {
         let long = 2 * max(d.pixelWidth, d.pixelHeight), short = 2 * min(d.pixelWidth, d.pixelHeight)
         let size = "\(long) × \(short) at 120 Hz"
-        return !known.isEmpty ? "Up to \(size) for \(shownName(d, among: known)), or as many pixels a second at a lower rate."
-                              : "No device has connected yet: up to \(size), the largest current iPad’s, or as many pixels a second at a lower rate."
+        return !known.isEmpty ? String(format: NSLocalizedString("Up to %1$@ for %2$@, or as many pixels a second at a lower rate.", comment: ""), String(describing: size), String(describing: shownName(d, among: known)))
+                              : String(format: NSLocalizedString("No device has connected yet: up to %1$@, the largest current iPad’s, or as many pixels a second at a lower rate.", comment: ""), String(describing: size))
     }
 
     // MARK: What a device gets
@@ -240,8 +240,8 @@ package enum VirtualDesktopBudget {
     package static func deviceLine(width: Int, height: Int, hz: Int, device: Device, among known: [Device] = []) -> String {
         let v = view(width: width, height: height, hz: hz == 0 ? device.fps : hz, device: device)
         let name = shownName(device, among: known, start: true)
-        return v.scaled ? "\(name) shows it scaled down to \(v.width) × \(v.height), \(v.hz) Hz."
-                        : "\(name) shows it at full size, \(v.hz) Hz."
+        return v.scaled ? String(format: NSLocalizedString("%1$@ shows it scaled down to %2$@ × %3$@, %4$@ Hz.", comment: ""), String(describing: name), String(describing: v.width), String(describing: v.height), String(describing: v.hz))
+                        : String(format: NSLocalizedString("%1$@ shows it at full size, %2$@ Hz.", comment: ""), String(describing: name), String(describing: v.hz))
     }
 
     // MARK: What this Mac can carry (Noah's agreed point 2: "Sill says what this Mac can carry")

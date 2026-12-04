@@ -249,9 +249,9 @@ enum UpdatePolicy {
     // MARK: Words
 
     /// "Sill 0.4 Is Available…": the status menu's item.
-    static func menuTitle(_ offer: Offer) -> String { "Sill \(offer.version) Is Available…" }
+    static func menuTitle(_ offer: Offer) -> String { String(format: NSLocalizedString("Sill %1$@ Is Available…", comment: ""), String(describing: offer.version)) }
     /// "You have 0.3; opens its download page".
-    static func menuSubtitle(running: SillVersion) -> String { "You have \(running); opens its download page" }
+    static func menuSubtitle(running: SillVersion) -> String { String(format: NSLocalizedString("You have %1$@; opens its download page", comment: ""), String(describing: running)) }
 
     /// The log's line for an outcome, nil for none (an automatic check that found nothing new).
     /// `running` as written ("0.3.0"); `retryIn` the retry's length, for a check with no answer.
@@ -292,18 +292,18 @@ enum UpdatePolicy {
     /// Settings › General's line after Check Now, and whether it is a failure (shown in orange).
     static func resultLine(_ outcome: Outcome, time: (Date) -> String) -> (text: String, failed: Bool) {
         switch outcome {
-        case .newer(let offer): return ("Sill \(offer.version) is available.", false)
-        case .upToDate: return ("Sill is up to date.", false)
-        case .noRelease: return ("Couldn’t check: GitHub has no release of Sill yet.", true)
+        case .newer(let offer): return (String(format: NSLocalizedString("Sill %1$@ is available.", comment: ""), String(describing: offer.version)), false)
+        case .upToDate: return (NSLocalizedString("Sill is up to date.", comment: ""), false)
+        case .noRelease: return (NSLocalizedString("Couldn’t check: GitHub has no release of Sill yet.", comment: ""), true)
         case .limited(_, let reset):
-            return ("Couldn’t check: GitHub is limiting requests from this network. "
-                    + (reset.map { "Try again after \(time($0))." } ?? "Try again in an hour."), true)
-        case .httpError(let status): return ("Couldn’t check: GitHub answered with an error (HTTP \(status)).", true)
-        case .notARelease: return ("Couldn’t check: GitHub’s answer wasn’t a release Sill understands.", true)
+            return (NSLocalizedString("Couldn’t check: GitHub is limiting requests from this network. ", comment: "")
+                    + (reset.map { String(format: NSLocalizedString("Try again after %1$@.", comment: ""), String(describing: time($0))) } ?? NSLocalizedString("Try again in an hour.", comment: "")), true)
+        case .httpError(let status): return (String(format: NSLocalizedString("Couldn’t check: GitHub answered with an error (HTTP %1$@).", comment: ""), String(describing: status)), true)
+        case .notARelease: return (NSLocalizedString("Couldn’t check: GitHub’s answer wasn’t a release Sill understands.", comment: ""), true)
         case .noConnection(let code, let description):
-            return (tlsCodes.contains(code) ? "Couldn’t check: \(description)" : "Couldn’t check: this Mac isn’t connected to the internet.", true)
-        case .timeout: return ("Couldn’t check: GitHub didn’t answer within \(Int(requestTimeout)) seconds.", true)
-        case .failed(_, let description): return ("Couldn’t check: \(description)", true)
+            return (tlsCodes.contains(code) ? String(format: NSLocalizedString("Couldn’t check: %1$@", comment: ""), String(describing: description)) : NSLocalizedString("Couldn’t check: this Mac isn’t connected to the internet.", comment: ""), true)
+        case .timeout: return (String(format: NSLocalizedString("Couldn’t check: GitHub didn’t answer within %1$@ seconds.", comment: ""), String(describing: Int(requestTimeout))), true)
+        case .failed(_, let description): return (String(format: NSLocalizedString("Couldn’t check: %1$@", comment: ""), String(describing: description)), true)
         }
     }
 
@@ -321,9 +321,9 @@ enum UpdatePolicy {
         var resultID = 0
     }
 
-    static let notCheckedLine = "Not checked yet."
-    static let noVersionLine = "This build of Sill has no version number, so it can’t check."
-    static let testPatternLine = "Sill doesn’t check for updates in test pattern mode."
+    static let notCheckedLine = NSLocalizedString("Not checked yet.", comment: "")
+    static let noVersionLine = NSLocalizedString("This build of Sill has no version number, so it can’t check.", comment: "")
+    static let testPatternLine = NSLocalizedString("Sill doesn’t check for updates in test pattern mode.", comment: "")
 
     /// The pane's line, first match wins: a check running; this run's Check Now result (kept until
     /// GitHub answers an automatic check, UpdateChecker); why Sill cannot check (no version, test
@@ -333,7 +333,7 @@ enum UpdatePolicy {
         let canCheck = hasVersion && !testPatternOnly
         var p = Pane(line: notCheckedLine, releasePage: offer?.url, canCheck: canCheck && !checking, resultID: resultID)
         if checking {
-            p.line = "Checking…"
+            p.line = NSLocalizedString("Checking…", comment: "")
         } else if let result {
             (p.line, p.failed) = resultLine(result, time: time)
         } else if !hasVersion {
@@ -341,13 +341,13 @@ enum UpdatePolicy {
         } else if testPatternOnly {
             p.line = testPatternLine
         } else if let offer {
-            p.line = "Sill \(offer.version) is available."
+            p.line = String(format: NSLocalizedString("Sill %1$@ is available.", comment: ""), String(describing: offer.version))
         } else if let lastCheck {
-            p.line = "Last checked \(date(lastCheck))."
+            p.line = String(format: NSLocalizedString("Last checked %1$@.", comment: ""), String(describing: date(lastCheck)))
         }
         return p
     }
 
     /// The pane's footer.
-    static let footnote = "Once a day, Sill asks GitHub whether a newer version is out. GitHub sees this Mac’s IP address and which version of Sill it has; nothing else is sent. Sill never downloads or installs anything by itself: a new version opens its page on GitHub, where you download it."
+    static let footnote = NSLocalizedString("Once a day, Sill asks GitHub whether a newer version is out. GitHub sees this Mac’s IP address and which version of Sill it has; nothing else is sent. Sill never downloads or installs anything by itself: a new version opens its page on GitHub, where you download it.", comment: "")
 }

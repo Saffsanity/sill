@@ -46,7 +46,11 @@ def check(root, source_root, info_plists):
         if table == "Localizable.strings":
             shared = ROOT / "Sources/StreamProtocol"
             shared_sources = (shared / "ClipboardPolicy.swift", shared / "VirtualDesktopWords.swift")
-            for swift in (*sources.glob("*.swift"), *shared_sources):
+            host = ROOT / "Sources/SillHost"
+            host_sources = tuple(host / name for name in (
+                "DarkenPolicy.swift", "PrivacyPolicy.swift", "VirtualDesktopBudget.swift", "VirtualDesktopSize.swift",
+            )) if source_root == "Sources/SillMenuBar" else ()
+            for swift in (*sources.glob("*.swift"), *shared_sources, *host_sources):
                 for literal in LOOKUP.findall(swift.read_text(encoding="utf-8")):
                     decoded = SWIFT_UNICODE.sub(lambda m: chr(int(m[1], 16)), literal)
                     key = json.loads(decoded)

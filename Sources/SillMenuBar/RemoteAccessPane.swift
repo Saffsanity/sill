@@ -226,7 +226,7 @@ struct RemoteAccessPane: View {
                     LabeledContent {
                         CopyButton(text: lan, spoken: NSLocalizedString("Copy this Mac’s address", comment: ""))
                     } label: {
-                        Text("Forward TCP port \(String(port)) on your router to this Mac (\(lan)), and reserve that address for this Mac in the router’s settings.")
+                        Text(String(format: NSLocalizedString("Forward TCP port %1$@ on your router to this Mac (%2$@), and reserve that address for this Mac in the router’s settings.", comment: ""), String(port), lan))
                     }
                 }
                 routerRow

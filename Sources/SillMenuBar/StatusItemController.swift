@@ -117,22 +117,25 @@ enum MenuBuilder {
             MenuEntry(kind: .item, title: String(format: NSLocalizedString("Up to %1$@ fps", comment: ""), String(describing: fps)), checked: config.maxFPS == fps, action: .setMaxFPS(fps))
         }))
         var quality = QualityPreset.allCases.map { preset in
-            MenuEntry(kind: .item, title: preset.title, checked: config.bitrate == preset.rawValue, action: .setBitrate(preset.rawValue))
+            MenuEntry(kind: .item, title: preset.macTitle, checked: config.bitrate == preset.rawValue, action: .setBitrate(preset.rawValue))
         }
         if QualityPreset(rawValue: config.bitrate) == nil {
-            quality.append(MenuEntry(kind: .item, title: QualityPreset.title(forBitrate: config.bitrate), checked: true, enabled: false))
+            quality.append(MenuEntry(kind: .item, title: QualityPreset.macTitle(forBitrate: config.bitrate), checked: true, enabled: false))
         }
         // The home quality, as ever; while every connected device is away, the subtitle says which
         // quality runs instead (the away one is set in Settings › Streaming, never here).
+        let awayQuality = QualityPreset(rawValue: config.awayBitrate)?.macName ?? "\(QualityPreset.mbps(config.awayBitrate)) Mbps"
+        let awayResolution = config.awayCaptureScale >= 1.5
+            ? NSLocalizedString("Retina", comment: "") : NSLocalizedString("Standard", comment: "")
         let qualityNote = p.away
-            ? String(format: NSLocalizedString("Away from home now: %1$@", comment: ""), String(describing: QualityPreset.shortTitle(bitrate: config.awayBitrate, captureScale: Double(config.awayCaptureScale))))
+            ? String(format: NSLocalizedString("Away from home now: %1$@", comment: ""), awayQuality + " · " + awayResolution)
             : NSLocalizedString("Per 60 fps; a 120 fps stream gets twice as much", comment: "")
         menu.append(MenuEntry(kind: .item, title: NSLocalizedString("Quality", comment: ""), subtitle: qualityNote, children: quality))
         // Standard is one pixel a point: a quarter of a Retina display's pixels, and on a 1x display
         // the same capture as Retina (CaptureScale holds the knob to the display's own scale).
         menu.append(MenuEntry(kind: .item, title: NSLocalizedString("Resolution", comment: ""), children: [
             MenuEntry(kind: .item, title: NSLocalizedString("Retina", comment: ""), checked: config.captureScale >= 1.5, action: .setCaptureScale(2)),
-            MenuEntry(kind: .item, title: NSLocalizedString("Standard", comment: ""), subtitle: "On a Retina display, a quarter of the pixels to encode",
+            MenuEntry(kind: .item, title: NSLocalizedString("Standard", comment: ""), subtitle: NSLocalizedString("On a Retina display, a quarter of the pixels to encode", comment: ""),
                       checked: config.captureScale < 1.5, action: .setCaptureScale(1)),
         ]))
         // The last of what streams: the sound of it (docs/audio-plan.md §6), a beta, which its title

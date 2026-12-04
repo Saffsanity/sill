@@ -288,10 +288,10 @@ enum StatusText {
     /// made when a device shows the Desktop, and kept, devices or not, until a real screen has worked two seconds
     /// (HeadlessDesktopPolicy.Watch.release), the switch is turned off or Sill quits. Off console it goes too, and comes
     /// back with the session: too rare for the footnote.
-    static let noScreenFootnote = "When this Mac has no working screen, such as a MacBook with its lid closed and nothing attached, Sill gives it a display of its own when a device shows the Desktop, the size of that device, so you can see the login screen and type your password. The display stays after the device disconnects, until a screen works again, you turn this off, or you quit Sill."
+    static let noScreenFootnote = NSLocalizedString("When this Mac has no working screen, such as a MacBook with its lid closed and nothing attached, Sill gives it a display of its own when a device shows the Desktop, the size of that device, so you can see the login screen and type your password. The display stays after the device disconnects, until a screen works again, you turn this off, or you quit Sill.", comment: "")
 
     /// Settings › Virtual Display's status while the guard for #380 holds (DisplayMakeGuard), with Try Again.
-    static let displayGuardHeld = "Sill stopped twice while making its display, so it makes none by itself now."
+    static let displayGuardHeld = NSLocalizedString("Sill stopped twice while making its display, so it makes none by itself now.", comment: "")
 
     /// The card's title for the Desktop on Sill's own display: "Sill’s display · 1218×800".
     static func sillDisplayTitle(_ d: HostStatusSnapshot.SillDisplay?) -> String {
@@ -339,7 +339,8 @@ enum StatusText {
         case .stalled:
             return NSLocalizedString("Nothing is getting through", comment: "")
         case .behind:
-            let quality = QualityPreset.name(forBitrate: link.bitrate).replacingOccurrences(of: " ", with: "\u{00A0}")
+            let name = QualityPreset(rawValue: link.bitrate)?.macName ?? QualityPreset.name(forBitrate: link.bitrate)
+            let quality = name.replacingOccurrences(of: " ", with: "\u{00A0}")
             var words = (fps.map { "\($0) fps, " } ?? "") + "the link can’t carry \(quality)"
             if let rtt = rttMs { words += " · RTT \(ms(rtt))" }
             return fps == nil ? words.prefix(1).uppercased() + words.dropFirst() : words

@@ -1087,34 +1087,34 @@ enum UpdateInstallPolicy {
                      ownLine: Bool = false, runningBuild: Int? = nil) -> Pane {
         var p = Pane()
         guard available, let running else { return p }
-        let target = offered.map { name(version: $0, build: offeredBuild) } ?? "the update"
+        let target = offered.map { name(version: $0, build: offeredBuild) } ?? NSLocalizedString("the update", comment: "")
         switch s.phase {
         case .idle:
             guard offered != nil else {
                 p.note = automatic.updated
                 return p
             }
-            if ownLine { p.line = "\(target) is available." }
+            if ownLine { p.line = String(format: NSLocalizedString("%1$@ is available.", comment: ""), String(describing: target)) }
             p.updateNow = true
             p.updateNowEnabled = refusal == nil
             p.note = refusal.map(words) ?? (automatic.on ? automatic.offerNote : nil)
         case .confirming(let devices):
             p.updateNow = false
-            p.question = "Updating restarts Sill and disconnects \(names(devices.map(\.name)))."
-            p.confirmTitle = "Update and Disconnect"
+            p.question = String(format: NSLocalizedString("Updating restarts Sill and disconnects %1$@.", comment: ""), String(describing: names(devices.map(\.name))))
+            p.confirmTitle = NSLocalizedString("Update and Disconnect", comment: "")
             p.cancel = true
         case .fetching:
-            p.line = "Getting \(target) from GitHub…"
+            p.line = String(format: NSLocalizedString("Getting %1$@ from GitHub…", comment: ""), String(describing: target))
             p.spinning = true
             p.cancel = true
         case .downloading(let received, let total):
-            p.line = "Downloading \(target)…"
-            p.detail = total > 0 ? "\(megabytes(received)) of \(megabytes(total)) MB" : nil
+            p.line = String(format: NSLocalizedString("Downloading %1$@…", comment: ""), String(describing: target))
+            p.detail = total > 0 ? String(format: NSLocalizedString("%1$@ of %2$@ MB", comment: ""), String(describing: megabytes(received)), String(describing: megabytes(total))) : nil
             p.progress = total > 0 ? min(1, Double(received) / Double(total)) : nil
             p.spinning = total == 0
             p.cancel = true
         case .unpacking, .checking:
-            p.line = "Checking \(target)…"
+            p.line = String(format: NSLocalizedString("Checking %1$@…", comment: ""), String(describing: target))
             p.spinning = true
             p.cancel = true
         case .lookingAgain:
@@ -1215,17 +1215,17 @@ enum UpdateInstallPolicy {
     /// also asks for one each time it opens (N10 n), and Update Now alone installs it (option 4).
     static func footnote(automatic: Bool, nightly: Bool = false) -> String {
         let checks = nightly
-            ? "Before it installs a new version, Sill checks it two ways: it must carry Apple’s signature and notarization for Sill’s developer, and a release must be signed with Sill’s own update key; a nightly build is signed by GitHub, which builds it."
-            : "Before it installs a new version, Sill checks it two ways: it must carry Apple’s signature and notarization for Sill’s developer, and the release must be signed with Sill’s own update key."
-        let ask = (nightly ? "Once a day, and with nightly builds on each time Sill opens, Sill asks GitHub whether a newer version is out."
-                           : "Once a day, Sill asks GitHub whether a newer version is out.")
-            + " GitHub sees this Mac’s IP address and which version of Sill it has; nothing else is sent."
+            ? NSLocalizedString("Before it installs a new version, Sill checks it two ways: it must carry Apple’s signature and notarization for Sill’s developer, and a release must be signed with Sill’s own update key; a nightly build is signed by GitHub, which builds it.", comment: "")
+            : NSLocalizedString("Before it installs a new version, Sill checks it two ways: it must carry Apple’s signature and notarization for Sill’s developer, and the release must be signed with Sill’s own update key.", comment: "")
+        let ask = (nightly ? NSLocalizedString("Once a day, and with nightly builds on each time Sill opens, Sill asks GitHub whether a newer version is out.", comment: "")
+                           : NSLocalizedString("Once a day, Sill asks GitHub whether a newer version is out.", comment: ""))
+            + NSLocalizedString(" GitHub sees this Mac’s IP address and which version of Sill it has; nothing else is sent.", comment: "")
         if automatic {
-            let what = nightly ? "Sill downloads a new release" : "Sill downloads a new version"
-            let nightlies = nightly ? " A nightly build installs only when you click Update Now." : ""
+            let what = nightly ? NSLocalizedString("Sill downloads a new release", comment: "") : NSLocalizedString("Sill downloads a new version", comment: "")
+            let nightlies = nightly ? NSLocalizedString(" A nightly build installs only when you click Update Now.", comment: "") : ""
             return "\(ask) Automatically update Sill is on: \(what) \(UpdateAutoPolicy.coolingOffWords), then installs it and restarts once no device has been connected for \(UpdateAutoPolicy.quietMinutes) minutes; it never disconnects anyone.\(nightlies) \(checks) Update Now checks it the same way, at once."
         }
-        return "\(ask) Sill downloads and installs nothing by itself. Update Now downloads the new version from GitHub, puts it in place of this copy and restarts Sill; Open Release Page… shows it on GitHub instead. \(checks)"
+        return String(format: NSLocalizedString("%1$@ Sill downloads and installs nothing by itself. Update Now downloads the new version from GitHub, puts it in place of this copy and restarts Sill; Open Release Page… shows it on GitHub instead. %2$@", comment: ""), String(describing: ask), String(describing: checks))
     }
 }
 

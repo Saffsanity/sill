@@ -450,9 +450,9 @@ private struct StreamingPane: View {
                 }
                 .pickerStyle(.segmented)
                 Picker(NSLocalizedString("Quality", comment: ""), selection: $settings.config.bitrate) {
-                    ForEach(QualityPreset.allCases) { Text($0.title).tag($0.rawValue) }
+                    ForEach(QualityPreset.allCases) { Text($0.macTitle).tag($0.rawValue) }
                     if QualityPreset(rawValue: settings.config.bitrate) == nil {
-                        Text(QualityPreset.title(forBitrate: settings.config.bitrate)).tag(settings.config.bitrate)
+                        Text(QualityPreset.macTitle(forBitrate: settings.config.bitrate)).tag(settings.config.bitrate)
                     }
                 }
                 Picker(NSLocalizedString("Resolution", comment: ""), selection: $settings.config.captureScale) {
@@ -460,15 +460,15 @@ private struct StreamingPane: View {
                     Text(NSLocalizedString("Standard", comment: "")).tag(CGFloat(1))
                 }
             } footer: {
-                Footnote(String(format: NSLocalizedString("Each device asks for its own screen’s rate, up to this limit. Quality is per 60 fps; a 120 fps stream gets twice as much. %1$@ Changes apply at once: the current stream restarts for a moment.", comment: ""), String(describing: QualityPreset.fastLinkNote)))
+                Footnote(String(format: NSLocalizedString("Each device asks for its own screen’s rate, up to this limit. Quality is per 60 fps; a 120 fps stream gets twice as much. %1$@ Changes apply at once: the current stream restarts for a moment.", comment: ""), QualityPreset.macFastLinkNote))
             }
             // Away from home (docs/remote-bundle-plan.md §5): its own quality, which a device away
             // sets too; the menu's Quality and Resolution stay the home ones.
             Section {
                 Picker(NSLocalizedString("Quality", comment: ""), selection: $settings.config.awayBitrate) {
-                    ForEach(QualityPreset.allCases) { Text($0.title).tag($0.rawValue) }
+                    ForEach(QualityPreset.allCases) { Text($0.macTitle).tag($0.rawValue) }
                     if QualityPreset(rawValue: settings.config.awayBitrate) == nil {
-                        Text(QualityPreset.title(forBitrate: settings.config.awayBitrate)).tag(settings.config.awayBitrate)
+                        Text(QualityPreset.macTitle(forBitrate: settings.config.awayBitrate)).tag(settings.config.awayBitrate)
                     }
                 }
                 Picker(NSLocalizedString("Resolution", comment: ""), selection: $settings.config.awayCaptureScale) {
@@ -813,7 +813,7 @@ struct VirtualDesktopSection: View {
     private var statusText: String {
         let vd = snapshot.virtualDesktop
         if snapshot.displayMakeHeld { return StatusText.displayGuardHeld }
-        if let note = vd.note { return note }
+        if let note = vd.note { return VirtualDesktopWords.displayNote(note) }
         if let d = snapshot.sillDisplay, d.virtualDesktop {
             return VirtualDesktopWords.status(widthPt: d.widthPt, heightPt: d.heightPt, hz: d.hz, device: d.device, shown: vd.shown)
         }
@@ -906,5 +906,21 @@ private struct PermissionRow: View {
             Text(title)
             Text(explanation)
         }
+    }
+}
+
+extension QualityPreset {
+    var macName: String { NSLocalizedString(name, comment: "Mac streaming quality preset") }
+
+    var macTitle: String { "\(macName) — \(rawValue / 1_000_000) Mbps" }
+
+    static func macTitle(forBitrate bitrate: Int) -> String {
+        if let preset = QualityPreset(rawValue: bitrate) { return preset.macTitle }
+        return String(format: NSLocalizedString("Custom — %1$@ Mbps", comment: ""), mbps(bitrate))
+    }
+
+    static var macFastLinkNote: String {
+        String(format: NSLocalizedString("%1$@ and %2$@ need the USB cable or very fast Wi‑Fi; if the picture lags, step down.", comment: ""),
+               QualityPreset.ultra.macName, QualityPreset.extreme.macName)
     }
 }

@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 
 /// The size and refresh rate of Sill's own Desktop display, by default the device's (Noah, 2026-11-18: "should default
 /// to resolution and refresh of client device, not what we originally proposed"; docs/virtual-desktop-plan.md §4 as
@@ -369,15 +370,15 @@ package enum VirtualDesktopSize {
     /// that is none of them reads as This device.
     package static func words(_ id: String) -> String {
         switch choice(id) ?? .device {
-        case .device: return "Match the device"
-        case .main: return "Same as main display"
-        case .fixed(let s) where offered.contains(s): return "\(s.widthPt) × \(s.heightPt)" + (s.scale == 2 ? " (Retina)" : "")
-        case .fixed(let s): return "Custom: \(s.widthPt * s.scale) × \(s.heightPt * s.scale) pixels" + (s.scale == 2 ? ", Retina" : "")
+        case .device: return NSLocalizedString("Match the device", comment: "")
+        case .main: return NSLocalizedString("Same as main display", comment: "")
+        case .fixed(let s) where offered.contains(s): return "\(s.widthPt) × \(s.heightPt)" + (s.scale == 2 ? NSLocalizedString(" (Retina)", comment: "") : "")
+        case .fixed(let s): return String(format: NSLocalizedString("Custom: %1$@ × %2$@ pixels", comment: ""), String(describing: s.widthPt * s.scale), String(describing: s.heightPt * s.scale)) + (s.scale == 2 ? NSLocalizedString(", Retina", comment: "") : "")
         }
     }
 
     /// A rate choice in words: "Match the device", "30 Hz", "60 Hz", "120 Hz", "90 Hz"; one not allowed reads as the device's.
-    package static func rateWords(_ hz: Int) -> String { hz == 0 || !customRates.contains(hz) ? "Match the device" : "\(hz) Hz" }
+    package static func rateWords(_ hz: Int) -> String { hz == 0 || !customRates.contains(hz) ? NSLocalizedString("Match the device", comment: "") : "\(hz) Hz" }
 
     // MARK: Following the device (phase 2b, docs/virtual-desktop-plan.md §5 as revised 2026-11-18; probes P2, P2b, P2c)
 
