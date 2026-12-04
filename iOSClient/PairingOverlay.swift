@@ -30,7 +30,7 @@ struct PairingOverlay: View {
         _typed = State(initialValue: typed || (scannerMode == .live && !CodeScanner.isSupported))
     }
 
-    private var mac: String { client.macName.isEmpty ? "your Mac" : client.macName }
+    private var mac: String { client.macName.isEmpty ? NSLocalizedString("your Mac", comment: "") : client.macName }
     private var working: Bool { if case .working = client.pairing { return true }; return false }
 
     var body: some View {
@@ -141,7 +141,7 @@ struct PairingOverlay: View {
     /// than the one this session streams.
     private func linkProgress(_ name: String) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Pair with \(name)")
+            Text(String(format: NSLocalizedString("Pair with %1$@", comment: ""), String(describing: name)))
                 .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(Palette.text)
                 .fixedSize(horizontal: false, vertical: true)
@@ -173,7 +173,7 @@ struct PairingOverlay: View {
 
     private var codeField: some View {
         VStack(alignment: .leading, spacing: 8) {
-            PairingField(prompt: "0000 0000 0000", label: "Code", text: $code, keyboard: PairingField.codeKeyboard, submit: .go, monospaced: true)
+            PairingField(prompt: "0000 0000 0000", label: NSLocalizedString("Code", comment: ""), text: $code, keyboard: PairingField.codeKeyboard, submit: .go, monospaced: true)
                 .focused($codeFocused)
                 .onSubmit(pairTyped)
                 .onChange(of: code) { _, typed in
@@ -181,7 +181,7 @@ struct PairingOverlay: View {
                     if grouped != typed { code = grouped }
                 }
             Button(action: pairTyped) {
-                Text("Pair")
+                Text(NSLocalizedString("Pair", comment: ""))
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(Color.black)
                     .frame(minWidth: 88, minHeight: 44)
@@ -213,10 +213,10 @@ struct PairingOverlay: View {
             .foregroundStyle(Palette.muted)
             .accessibilityElement(children: .combine)
         case .paired(let name):
-            Label("Paired with \(name).", systemImage: "checkmark.circle.fill")
+            Label(String(format: NSLocalizedString("Paired with %1$@.", comment: ""), String(describing: name)), systemImage: "checkmark.circle.fill")
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(Palette.text)
-                .onAppear { AccessibilityNotification.Announcement("Paired with \(name).").post() }
+                .onAppear { AccessibilityNotification.Announcement(String(format: NSLocalizedString("Paired with %1$@.", comment: ""), String(describing: name))).post() }
         case .failed(let p):
             ProblemLine(text: p.text)
         case .idle:
@@ -227,7 +227,7 @@ struct PairingOverlay: View {
     private var links: some View {
         HStack(spacing: 18) {
             if CodeScanner.isSupported || scannerMode != .live {
-                Button(typed ? "Scan Code Instead" : "Enter Code Instead") {
+                Button(typed ? "Scan Code Instead" : NSLocalizedString("Enter Code Instead", comment: "")) {
                     client.pairing = .idle
                     codeFocused = false
                     typed.toggle()
@@ -242,7 +242,7 @@ struct PairingOverlay: View {
     }
 
     private var cancelButton: some View {
-        Button("Cancel", action: cancel)
+        Button(NSLocalizedString("Cancel", comment: ""), action: cancel)
             .font(.system(size: 15, weight: .semibold))
             .foregroundStyle(Palette.accent)
             .frame(minHeight: 44)

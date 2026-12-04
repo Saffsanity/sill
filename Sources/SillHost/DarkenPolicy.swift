@@ -749,29 +749,29 @@ package enum DarkenPolicy {
 
     package enum Words {
         // Settings › Devices (the section before Lock this Mac when the last device leaves)
-        package static let toggle = "Darken this Mac’s screen"
+        package static let toggle = NSLocalizedString("Darken this Mac’s screen", comment: "")
         /// The rows under it, shown while it is on.
-        package static let awayToggle = "Only while a device is away from home"
-        package static let keysToggle = "A key or click on this Mac locks it"
-        package static let pointerToggle = "Hide the pointer too"
-        package static let waitPicker = "Stay dark after the last device leaves"
+        package static let awayToggle = NSLocalizedString("Only while a device is away from home", comment: "")
+        package static let keysToggle = NSLocalizedString("A key or click on this Mac locks it", comment: "")
+        package static let pointerToggle = NSLocalizedString("Hide the pointer too", comment: "")
+        package static let waitPicker = NSLocalizedString("Stay dark after the last device leaves", comment: "")
         /// The picker's choices: "5 seconds", "30 seconds".
-        package static func waitChoice(_ wait: HostConfig.DarkenWait) -> String { PrivacyPolicy.Words.seconds(wait.seconds) }
-        package static let footnoteOff = "For a Mac you use from afar: its displays stay black while you use it, so people near it see nothing."
+        package static func waitChoice(_ wait: HostConfig.DarkenWait) -> String { PrivacyPolicy.Words.displaySeconds(wait.seconds) }
+        package static let footnoteOff = NSLocalizedString("For a Mac you use from afar: its displays stay black while you use it, so people near it see nothing.", comment: "")
         /// `lock`: Lock this Mac when the last device leaves is on (the black then holds for its lock).
         package static func footnoteOn(onlyAway: Bool, keysLock: Bool, wait: Double = HostConfig.standard.darkenWait.seconds,
                                        lock: Bool = false) -> String {
             (onlyAway
-                ? "This Mac’s displays turn black while an iPhone or iPad uses it from away from home (through a VPN or over the internet), so people near it see nothing."
-                : "This Mac’s displays turn black while an iPhone or iPad is connected, so people near it see nothing.")
-                + " They come back \(PrivacyPolicy.Words.seconds(wait)) after the last one leaves, "
-                + (lock ? "or, when this Mac locks then, once its lock screen shows." : "or at once with a key or click on this Mac.")
+                ? NSLocalizedString("This Mac’s displays turn black while an iPhone or iPad uses it from away from home (through a VPN or over the internet), so people near it see nothing.", comment: "")
+                : NSLocalizedString("This Mac’s displays turn black while an iPhone or iPad is connected, so people near it see nothing.", comment: ""))
+                + String(format: NSLocalizedString(" They come back %1$@ after the last one leaves, ", comment: ""), PrivacyPolicy.Words.displaySeconds(wait))
+                + (lock ? NSLocalizedString("or, when this Mac locks then, once its lock screen shows.", comment: "") : NSLocalizedString("or at once with a key or click on this Mac.", comment: ""))
                 + (keysLock
-                    ? " While a device is connected, a key or click on this Mac locks it; unlock it here with your password or Touch ID and its displays stay lit until every device has left."
-                    : " While a device is connected, keys and clicks on this Mac still reach its apps, unseen. To use it here, press Control-Command-Q, then unlock it.")
+                    ? NSLocalizedString(" While a device is connected, a key or click on this Mac locks it; unlock it here with your password or Touch ID and its displays stay lit until every device has left.", comment: "")
+                    : NSLocalizedString(" While a device is connected, keys and clicks on this Mac still reach its apps, unseen. To use it here, press Control-Command-Q, then unlock it.", comment: ""))
         }
         /// Under the switches while keys lock and Sill lacks Accessibility (a click is still noticed without it).
-        package static let accessibilityWarning = "Sill needs Accessibility to notice a key pressed on this Mac; a click still locks it. Allow it in Settings › Permissions."
+        package static let accessibilityWarning = NSLocalizedString("Sill needs Accessibility to notice a key pressed on this Mac; a click still locks it. Allow it in Settings › Permissions.", comment: "")
 
         // Sill.log
         /// The start line while the switch is on. `dry`: not Sill.app itself (`darkensForReal`), which only says what it

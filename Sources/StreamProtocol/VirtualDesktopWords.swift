@@ -9,6 +9,10 @@ import Foundation
 public enum VirtualDesktopWords {
     /// Its name: the Mac's Settings and menu, a device's Settings panel, the stop's name among the Desktop's stops.
     public static let name = "Virtual Desktop"
+    public static var displayName: String { NSLocalizedString("Virtual Desktop", comment: "") }
+
+    /// Translate the host's display note at the point of presentation, including notes from older hosts.
+    public static func displayNote(_ note: String) -> String { NSLocalizedString(note, comment: "") }
 
     // MARK: Why this Mac cannot make it now (kind 16's `virtualDesktopState.note`; Sill for Mac's Settings › Displays)
 
@@ -50,67 +54,67 @@ public enum VirtualDesktopWords {
     /// reach it and how long it stays; then its size and rate when the Mac says them (`size`: kind 16's
     /// `VirtualDesktopState.size` as `VirtualDesktopState.parse` reads it; `hz`).
     public static func panelFootnote(on: Bool, mac: String, size: (widthPt: Int, heightPt: Int)?, hz: Int?) -> String {
-        let what = on ? "Tap Desktop to step to it. It is here only while a device shows it."
-                      : "A desktop of its own for your devices, after \(mac)’s screens. Turning it on shows it."
+        let what = on ? NSLocalizedString("Tap Desktop to step to it. It is here only while a device shows it.", comment: "")
+                      : String(format: NSLocalizedString("A desktop of its own for your devices, after %1$@’s screens. Turning it on shows it.", comment: ""), String(describing: mac))
         guard on, let size else { return what }
         return what + " " + sizeLine(widthPt: size.widthPt, heightPt: size.heightPt, hz: hz)
     }
 
     /// "Its size: 1218 × 800 at 60 Hz."
     public static func sizeLine(widthPt: Int, heightPt: Int, hz: Int?) -> String {
-        "Its size: \(widthPt) × \(heightPt)" + (hz.map { " at \($0) Hz" } ?? "") + "."
+        String(format: NSLocalizedString("Its size: %1$@ × %2$@", comment: ""), String(describing: widthPt), String(describing: heightPt)) + (hz.map { String(format: NSLocalizedString(" at %1$@ Hz", comment: ""), String(describing: $0)) } ?? "") + "."
     }
 
     /// The switch on a session the Mac does not say is paired: disabled, and why.
-    public static func unpaired(mac: String) -> String { "Only a device paired with \(mac) can change this." }
+    public static func unpaired(mac: String) -> String { String(format: NSLocalizedString("Only a device paired with %1$@ can change this.", comment: ""), String(describing: mac)) }
 
     // MARK: Sill for Mac (Settings › Displays, the status menu, the card)
 
     /// Settings › Displays' switch.
-    public static let macSwitch = "Add a desktop for your devices"
+    public static let macSwitch = NSLocalizedString("Add a desktop for your devices", comment: "")
     /// Its footnote.
-    public static let macFootnote = "Your iPhone or iPad gets a desktop of its own after this Mac’s screens: tap Desktop on the device to step to it. It is the size of the device that shows it, unless you choose another, and is here only while a device shows it. Windows you leave on it move to your main screen 30 seconds after no device shows it, and go back when it returns. Your devices can turn it on from their Settings too."
+    public static let macFootnote = NSLocalizedString("Your iPhone or iPad gets a desktop of its own after this Mac’s screens: tap Desktop on the device to step to it. It is the size of the device that shows it, unless you choose another, and is here only while a device shows it. Windows you leave on it move to your main screen 30 seconds after no device shows it, and go back when it returns. Your devices can turn it on from their Settings too.", comment: "")
     /// Under the Resolution and Refresh Rate pickers.
-    public static let pickersFootnote = "A new size or rate applies the next time the Virtual Desktop is made. Larger sizes and 120 Hz may not keep their full frame rate on every Mac: Sill drops frames rather than letting the picture fall behind. 120 Hz needs a ProMotion iPhone or iPad."
+    public static let pickersFootnote = NSLocalizedString("A new size or rate applies the next time the Virtual Desktop is made. Larger sizes and 120 Hz may not keep their full frame rate on every Mac: Sill drops frames rather than letting the picture fall behind. 120 Hz needs a ProMotion iPhone or iPad.", comment: "")
     /// Beside a size more than 4096 pixels wide.
-    public static let wideFootnote = "Some Macs’ video encoders take no picture wider than 4096 pixels; on those Sill streams it scaled down, or more slowly."
+    public static let wideFootnote = NSLocalizedString("Some Macs’ video encoders take no picture wider than 4096 pixels; on those Sill streams it scaled down, or more slowly.", comment: "")
     /// Its status while it can be made and nothing shows it.
-    public static let available = "Available"
+    public static let available = NSLocalizedString("Available", comment: "")
     /// Without Accessibility: it works, but Sill moves no window off it or back.
-    public static let withoutAccessibility = "Without Accessibility, windows left on it go where macOS puts them"
+    public static let withoutAccessibility = NSLocalizedString("Without Accessibility, windows left on it go where macOS puts them", comment: "")
 
     /// "Showing on iPad mini: 1218 × 800, 60 Hz" (Settings › Displays' status), or "1218 × 800, 60 Hz, for iPad mini" while
     /// it exists and no device shows it.
     public static func status(widthPt: Int, heightPt: Int, hz: Int, device: String?, shown: Bool) -> String {
         let size = "\(widthPt) × \(heightPt), \(hz) Hz"
-        if shown { return device.map { "Showing on \($0): \(size)" } ?? "Showing: \(size)" }
-        return size + (device.map { ", for \($0)" } ?? "") + ", until no device has shown it for 30 seconds"
+        if shown { return device.map { String(format: NSLocalizedString("Showing on %1$@: %2$@", comment: ""), String(describing: $0), String(describing: size)) } ?? String(format: NSLocalizedString("Showing: %1$@", comment: ""), String(describing: size)) }
+        return size + (device.map { String(format: NSLocalizedString(", for %1$@", comment: ""), String(describing: $0)) } ?? "") + NSLocalizedString(", until no device has shown it for 30 seconds", comment: "")
     }
 
     /// The status menu's item.
-    public static let menuItem = "Virtual Desktop"
+    public static var menuItem: String { displayName }
     /// Its subtitle: off; on, not made or not shown; shown ("On iPad mini: 1218 × 800, 60 Hz"); or why it cannot be made.
     public static func menuSubtitle(on: Bool, note: String?, shownOn device: String?, size: (widthPt: Int, heightPt: Int)?, hz: Int?) -> String {
-        guard on else { return "A desktop for your devices, after your screens" }
-        if let note { return note }
-        if let size, let hz, let device { return "On \(device): \(size.widthPt) × \(size.heightPt), \(hz) Hz" }
-        return "Tap Desktop on your device to step to it"
+        guard on else { return NSLocalizedString("A desktop for your devices, after your screens", comment: "") }
+        if let note { return displayNote(note) }
+        if let size, let hz, let device { return String(format: NSLocalizedString("On %1$@: %2$@ × %3$@, %4$@ Hz", comment: ""), String(describing: device), String(describing: size.widthPt), String(describing: size.heightPt), String(describing: hz)) }
+        return NSLocalizedString("Tap Desktop on your device to step to it", comment: "")
     }
 
     /// The card's title for the Desktop on it: "Virtual Desktop · 1218×800".
-    public static func cardTitle(widthPt: Int, heightPt: Int) -> String { "\(name) · \(widthPt)×\(heightPt)" }
+    public static func cardTitle(widthPt: Int, heightPt: Int) -> String { "\(displayName) · \(widthPt)×\(heightPt)" }
 
     // MARK: Open Apps on the Virtual Desktop (the host's VirtualDesktopApps; Noah, 2026-11-29), on by default
 
     /// The switch on a device's Settings panel, beside the Virtual Desktop's own (Title Case, as the panel's rows).
-    public static let appsRow = "Open Apps on the \(name)"
+    public static let appsRow = String(format: NSLocalizedString("Open Apps on the %1$@", comment: ""), displayName)
     /// Its footnote there: what it does while the Virtual Desktop's switch is on (`on`), and that it needs it while off.
     public static func appsPanelFootnote(virtualDesktopOn on: Bool) -> String {
-        on ? "An app you open from the Apps list while you’re on the \(name) opens there. One that’s open already moves its window over, and back when the \(name) goes."
-           : "With \(name) on, an app you open from the Apps list while you’re on it opens there."
+        on ? String(format: NSLocalizedString("An app you open from the Apps list while you’re on the %1$@ opens there. One that’s open already moves its window over, and back when the %2$@ goes.", comment: ""), displayName, displayName)
+           : String(format: NSLocalizedString("With %1$@ on, an app you open from the Apps list while you’re on it opens there.", comment: ""), displayName)
     }
     /// Sill for Mac's switch in Settings › Displays, under the Virtual Desktop's own (sentence case, as Settings' rows).
-    public static let appsMacSwitch = "Open apps on the \(name)"
+    public static let appsMacSwitch = String(format: NSLocalizedString("Open apps on the %1$@", comment: ""), displayName)
     /// Its footnote there.
-    public static let appsMacFootnote = "While a device shows the \(name), an app opened from the device’s Apps list opens there and the device stays on it. A window already open on this Mac’s screens moves over, and back where it was when the \(name) goes. A window picked from the device’s thumbnails streams alone, as always."
+    public static let appsMacFootnote = String(format: NSLocalizedString("While a device shows the %1$@, an app opened from the device’s Apps list opens there and the device stays on it. A window already open on this Mac’s screens moves over, and back where it was when the %2$@ goes. A window picked from the device’s thumbnails streams alone, as always.", comment: ""), displayName, displayName)
 }

@@ -1,0 +1,2 @@
+NSLocalNetworkUsageDescription = "Sill 让同一网络上的 iPhone 和 iPad 发现此 Mac，以便串流其窗口。";
+NSRemovableVolumesUsageDescription = "Sill 会在 iPhone 和 iPad 的应用列表中列出外置驱动器上的应用。";

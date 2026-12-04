@@ -55,25 +55,25 @@ struct RemoteAccessPane: View {
     var body: some View {
         Form {
             Section {
-                Toggle("Remote access", isOn: $remoteAccess)
+                Toggle(NSLocalizedString("Remote access", comment: ""), isOn: $remoteAccess)
                     .disabled(!available)
                 if let problem = status.identityProblem {
                     // The system's messages end with a full stop of their own.
                     let reason = problem.hasSuffix(".") ? String(problem.dropLast()) : problem
-                    Warning("Remote access isn’t available: Sill couldn’t use the keychain (\(reason)).")
+                    Warning(String(format: NSLocalizedString("Remote access isn’t available: Sill couldn’t use the keychain (%1$@).", comment: ""), String(describing: reason)))
                 }
             } footer: {
-                Footnote("Lets the iPhone and iPad you pair connect to this Mac from other networks: through a VPN such as Tailscale, or through a port you forward on your router. Sill turns away every device you haven’t paired, and encrypts everything the paired ones send and receive.")
+                Footnote(NSLocalizedString("Lets the iPhone and iPad you pair connect to this Mac from other networks: through a VPN such as Tailscale, or through a port you forward on your router. Sill turns away every device you haven’t paired, and encrypts everything the paired ones send and receive.", comment: ""))
             }
             if on { addresses }
             pairedDevices
             if on { internet }
             Section {
                 LabeledContent {
-                    Button("Open Energy Settings…") { Self.openEnergySettings() }
+                    Button(NSLocalizedString("Open Energy Settings…", comment: "")) { Self.openEnergySettings() }
                 } label: {
-                    Text("Sleep")
-                    Text("This Mac can’t be reached while it’s asleep. While a device is connected from away, Sill keeps it from going to sleep by itself.")
+                    Text(NSLocalizedString("Sleep", comment: ""))
+                    Text(NSLocalizedString("This Mac can’t be reached while it’s asleep. While a device is connected from away, Sill keeps it from going to sleep by itself.", comment: ""))
                 }
             }
         }
@@ -87,12 +87,12 @@ struct RemoteAccessPane: View {
             switch status.listener {
             case .portInUse(let p):
                 LabeledContent {
-                    Button("Change…") { startEditingPort() }
+                    Button(NSLocalizedString("Change…", comment: "")) { startEditingPort() }
                 } label: {
-                    Warning("Port \(p) is in use by another app, so devices can’t reach this Mac remotely. Sill tries again every 30 seconds.")
+                    Warning(String(format: NSLocalizedString("Port %1$@ is in use by another app, so devices can’t reach this Mac remotely. Sill tries again every 30 seconds.", comment: ""), String(describing: p)))
                 }
             case .failed(let error):
-                Warning("Remote access couldn’t start (\(error)). Sill tries again every 30 seconds.")
+                Warning(String(format: NSLocalizedString("Remote access couldn’t start (%1$@). Sill tries again every 30 seconds.", comment: ""), String(describing: error)))
             case .off, .listening:
                 EmptyView()
             }
@@ -108,31 +108,31 @@ struct RemoteAccessPane: View {
                                     .textSelection(.enabled)
                             }
                         }
-                        CopyButton(text: row.primary, spoken: "Copy the \(row.label) address")
+                        CopyButton(text: row.primary, spoken: String(format: NSLocalizedString("Copy the %1$@ address", comment: ""), String(describing: row.label)))
                     }
                 } label: {
                     Text(row.label)
                     if row.lan {
-                        Text("This network. Use it with a VPN into your home network, such as WireGuard on your router.")
+                        Text(NSLocalizedString("This network. Use it with a VPN into your home network, such as WireGuard on your router.", comment: ""))
                     }
                 }
             }
             ForEach(status.vpnDown, id: \.self) { name in
-                Text("\(name) — Not connected").foregroundStyle(.secondary)
+                Text(String(format: NSLocalizedString("%1$@ — Not connected", comment: ""), String(describing: name))).foregroundStyle(.secondary)
             }
             if !rows.contains(where: { $0.vpn }) && status.vpnDown.isEmpty {
-                Text("No VPN is running on this Mac. Install one such as Tailscale on this Mac and on your iPhone or iPad, or allow connections from the internet below.")
+                Text(NSLocalizedString("No VPN is running on this Mac. Install one such as Tailscale on this Mac and on your iPhone or iPad, or allow connections from the internet below.", comment: ""))
                     .foregroundStyle(.secondary)
             }
             portRow
         } header: {
-            Text("Addresses")
+            Text(NSLocalizedString("Addresses", comment: ""))
         } footer: {
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(status.vpnDown, id: \.self) { name in
-                    Footnote("Your devices can’t reach this Mac through \(name) until it connects.")
+                    Footnote(String(format: NSLocalizedString("Your devices can’t reach this Mac through %1$@ until it connects.", comment: ""), String(describing: name)))
                 }
-                Footnote("Your devices learn these when they pair and keep them current whenever they connect.")
+                Footnote(NSLocalizedString("Your devices learn these when they pair and keep them current whenever they connect.", comment: ""))
             }
         }
     }
@@ -140,33 +140,33 @@ struct RemoteAccessPane: View {
     @ViewBuilder private var portRow: some View {
         if editingPort {
             let problem = Self.portProblem(portText)
-            LabeledContent("Port") {
+            LabeledContent(NSLocalizedString("Port", comment: "")) {
                 HStack(spacing: 8) {
-                    TextField("Port", text: $portText)
+                    TextField(NSLocalizedString("Port", comment: ""), text: $portText)
                         .labelsHidden()
                         .frame(width: 72)
                         .multilineTextAlignment(.trailing)
                         .monospacedDigit()
                         .onSubmit { savePort() }
                         .onExitCommand { editingPort = false }
-                    Button("Save") { savePort() }
+                    Button(NSLocalizedString("Save", comment: "")) { savePort() }
                         .disabled(problem?.blocks ?? false)
                         .keyboardShortcut(.defaultAction)
-                    Button("Cancel") { editingPort = false }
+                    Button(NSLocalizedString("Cancel", comment: "")) { editingPort = false }
                 }
             }
             if let problem {
                 if problem.blocks { Warning(problem.message) } else { Text(problem.message).foregroundStyle(.secondary) }
             }
         } else {
-            LabeledContent("Port") {
+            LabeledContent(NSLocalizedString("Port", comment: "")) {
                 HStack(spacing: 8) {
                     Text(String(port)).monospacedDigit().textSelection(.enabled)
-                    Button("Change…") { startEditingPort() }
+                    Button(NSLocalizedString("Change…", comment: "")) { startEditingPort() }
                 }
             }
             if portSaved {
-                Text("Paired devices learn the new port the next time they connect at home.").foregroundStyle(.secondary)
+                Text(NSLocalizedString("Paired devices learn the new port the next time they connect at home.", comment: "")).foregroundStyle(.secondary)
             }
         }
     }
@@ -192,10 +192,10 @@ struct RemoteAccessPane: View {
     static func portProblem(_ text: String) -> (message: String, blocks: Bool)? {
         let t = text.trimmingCharacters(in: .whitespaces)
         guard !t.isEmpty, t.allSatisfy({ $0.isASCII && $0.isNumber }), t.count <= 5, let p = Int(t), (1024...65535).contains(p) else {
-            return ("Choose a port from 1024 to 65535.", true)
+            return (NSLocalizedString("Choose a port from 1024 to 65535.", comment: ""), true)
         }
-        if p == 5000 || p == 7000 { return ("Port \(p) belongs to AirPlay Receiver. Choose another.", true) }
-        if p >= 49152 { return ("Ports from 49152 up can be taken by any app at any moment.", false) }
+        if p == 5000 || p == 7000 { return (String(format: NSLocalizedString("Port %1$@ belongs to AirPlay Receiver. Choose another.", comment: ""), String(describing: p)), true) }
+        if p >= 49152 { return (NSLocalizedString("Ports from 49152 up can be taken by any app at any moment.", comment: ""), false) }
         return nil
     }
 
@@ -205,14 +205,14 @@ struct RemoteAccessPane: View {
     /// devices connect at home too.
     private var pairedDevices: some View {
         Section {
-            LabeledContent("Paired devices") {
+            LabeledContent(NSLocalizedString("Paired devices", comment: "")) {
                 HStack(spacing: 8) {
-                    Text(status.paired.isEmpty ? "None" : "\(status.paired.count)").monospacedDigit()
-                    Button("Show Devices…") { actions.showDevices() }
+                    Text(status.paired.isEmpty ? NSLocalizedString("None", comment: "") : "\(status.paired.count)").monospacedDigit()
+                    Button(NSLocalizedString("Show Devices…", comment: "")) { actions.showDevices() }
                 }
             }
         } footer: {
-            Footnote("The devices you pair in Devices can connect from afar while Remote Access is on.")
+            Footnote(NSLocalizedString("The devices you pair in Devices can connect from afar while Remote Access is on.", comment: ""))
         }
     }
 
@@ -220,13 +220,13 @@ struct RemoteAccessPane: View {
 
     private var internet: some View {
         Section {
-            Toggle("Allow connections from the internet", isOn: $internetAccess)
+            Toggle(NSLocalizedString("Allow connections from the internet", comment: ""), isOn: $internetAccess)
             if internetAccess {
                 if let lan = status.lanAddress {
                     LabeledContent {
-                        CopyButton(text: lan, spoken: "Copy this Mac’s address")
+                        CopyButton(text: lan, spoken: NSLocalizedString("Copy this Mac’s address", comment: ""))
                     } label: {
-                        Text("Forward TCP port \(String(port)) on your router to this Mac (\(lan)), and reserve that address for this Mac in the router’s settings.")
+                        Text(String(format: NSLocalizedString("Forward TCP port %1$@ on your router to this Mac (%2$@), and reserve that address for this Mac in the router’s settings.", comment: ""), String(port), lan))
                     }
                 }
                 routerRow
@@ -235,21 +235,21 @@ struct RemoteAccessPane: View {
                     LabeledContent {
                         HStack(spacing: 8) {
                             Text(v6.host).textSelection(.enabled)
-                            CopyButton(text: v6.host, spoken: "Copy the IPv6 address")
+                            CopyButton(text: v6.host, spoken: NSLocalizedString("Copy the IPv6 address", comment: ""))
                         }
                     } label: {
                         Text("IPv6")
-                        Text("Works only if your router lets incoming IPv6 connections reach this Mac; most don’t.")
+                        Text(NSLocalizedString("Works only if your router lets incoming IPv6 connections reach this Mac; most don’t.", comment: ""))
                     }
                 }
             }
         } header: {
-            Text("Internet")
+            Text(NSLocalizedString("Internet", comment: ""))
         } footer: {
             if internetAccess {
-                Footnote("Anyone on the internet can now reach port \(String(port)) and try to connect. Sill turns away every device you haven’t paired. Turning this off doesn’t close the port on your router: remove the forward there too.")
+                Footnote(String(format: NSLocalizedString("Anyone on the internet can now reach port %1$@ and try to connect. Sill turns away every device you haven’t paired. Turning this off doesn’t close the port on your router: remove the forward there too.", comment: ""), String(describing: String(port))))
             } else {
-                Footnote("Only needed for a port forward on your router. A VPN is simpler and keeps this Mac off the open internet.")
+                Footnote(NSLocalizedString("Only needed for a port forward on your router. A VPN is simpler and keeps this Mac off the open internet.", comment: ""))
             }
         }
     }
@@ -259,39 +259,39 @@ struct RemoteAccessPane: View {
         case .off:
             EmptyView()
         case .asking:
-            LabeledContent("Router’s internet address") { Text("Asking your router…").foregroundStyle(.secondary) }
+            LabeledContent(NSLocalizedString("Router’s internet address", comment: "")) { Text(NSLocalizedString("Asking your router…", comment: "")).foregroundStyle(.secondary) }
         case .address(let a):
-            LabeledContent("Router’s internet address") {
+            LabeledContent(NSLocalizedString("Router’s internet address", comment: "")) {
                 HStack(spacing: 8) {
                     Text(a).textSelection(.enabled)
-                    CopyButton(text: a, spoken: "Copy the router’s internet address")
+                    CopyButton(text: a, spoken: NSLocalizedString("Copy the router’s internet address", comment: ""))
                 }
             }
         case .carrierNAT(let a):
-            LabeledContent("Router’s internet address") {
-                Warning("Your internet provider shares this address among many homes (\(Self.masked(a))), so a port forward can’t reach this Mac. Use a VPN such as Tailscale instead.")
+            LabeledContent(NSLocalizedString("Router’s internet address", comment: "")) {
+                Warning(String(format: NSLocalizedString("Your internet provider shares this address among many homes (%1$@), so a port forward can’t reach this Mac. Use a VPN such as Tailscale instead.", comment: ""), String(describing: Self.masked(a))))
             }
         case .doubleNAT:
-            LabeledContent("Router’s internet address") {
-                Warning("Your router sits behind another router. Forward the port on both, or use a VPN.")
+            LabeledContent(NSLocalizedString("Router’s internet address", comment: "")) {
+                Warning(NSLocalizedString("Your router sits behind another router. Forward the port on both, or use a VPN.", comment: ""))
             }
         case .noAnswer:
-            LabeledContent("Router’s internet address") {
-                Text("Your router didn’t say. You’ll find the address in its settings.").foregroundStyle(.secondary)
+            LabeledContent(NSLocalizedString("Router’s internet address", comment: "")) {
+                Text(NSLocalizedString("Your router didn’t say. You’ll find the address in its settings.", comment: "")).foregroundStyle(.secondary)
             }
         }
     }
 
     @ViewBuilder private var addressNameRow: some View {
         LabeledContent {
-            TextField("Address name", text: Binding(get: { nameText ?? addressName }, set: { nameText = $0; nameProblem = nil }),
+            TextField(NSLocalizedString("Address name", comment: ""), text: Binding(get: { nameText ?? addressName }, set: { nameText = $0; nameProblem = nil }),
                       prompt: Text("home.example.net"))
                 .labelsHidden()
                 .frame(width: 220)
                 .onSubmit { saveAddressName() }
         } label: {
-            Text("Address name (optional)")
-            Text("If your router has a dynamic DNS name, enter it so your devices keep finding this Mac when your internet address changes. Add :port if the router forwards a different outside port.")
+            Text(NSLocalizedString("Address name (optional)", comment: ""))
+            Text(NSLocalizedString("If your router has a dynamic DNS name, enter it so your devices keep finding this Mac when your internet address changes. Add :port if the router forwards a different outside port.", comment: ""))
         }
         if let nameProblem { Warning(nameProblem) }
     }
@@ -304,9 +304,9 @@ struct RemoteAccessPane: View {
             nameProblem = nil
             actions.setAddressName(text)
         case .failure(.zone):
-            nameProblem = "Remove the part after %: it only works on this network."
+            nameProblem = NSLocalizedString("Remove the part after %: it only works on this network.", comment: "")
         case .failure:
-            nameProblem = "That doesn’t look like an address. Try home.example.net, or home.example.net:17455."
+            nameProblem = NSLocalizedString("That doesn’t look like an address. Try home.example.net, or home.example.net:17455.", comment: "")
         }
     }
 
@@ -367,7 +367,7 @@ private struct CopyButton: View {
     @State private var copied = false
 
     var body: some View {
-        Button(copied ? "Copied" : "Copy") {
+        Button(copied ? NSLocalizedString("Copied", comment: "") : NSLocalizedString("Copy", comment: "")) {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(text, forType: .string)
             copied = true
@@ -376,6 +376,6 @@ private struct CopyButton: View {
                 copied = false
             }
         }
-        .accessibilityLabel(copied ? "Copied" : spoken)
+        .accessibilityLabel(copied ? NSLocalizedString("Copied", comment: "") : spoken)
     }
 }

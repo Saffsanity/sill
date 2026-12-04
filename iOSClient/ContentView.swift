@@ -1301,9 +1301,9 @@ struct ConnectScreen: View {
     /// "Pair with Mac mini" over the home card; "Add a Mac" over Add a Mac and an outside link's
     /// confirmation.
     private var title: String {
-        if client.pendingLink != nil || adding { return "Add a Mac" }
+        if client.pendingLink != nil || adding { return NSLocalizedString("Add a Mac", comment: "") }
         if let mac = homeCard { return DiscoveryPolicy.HomeCopy.cardTitle(mac: mac) }
-        return "Connect to a Mac"
+        return NSLocalizedString("Connect to a Mac", comment: "")
     }
 
     private var device: String { StreamClient.deviceWord }
@@ -1380,13 +1380,13 @@ struct ConnectScreen: View {
             .duoLog(posture, size: geo.size, screen: "connect screen")
         }
         .ignoresSafeArea(.keyboard, edges: .bottom)
-        .alert("New Group", isPresented: Binding(get: { newGroupFor != nil }, set: { if !$0 { newGroupFor = nil } })) {
-            TextField("Name", text: $newGroupName)
+        .alert(NSLocalizedString("New Group", comment: ""), isPresented: Binding(get: { newGroupFor != nil }, set: { if !$0 { newGroupFor = nil } })) {
+            TextField(NSLocalizedString("Name", comment: ""), text: $newGroupName)
             // A blank name, or Other (where the Macs with no group already are), names no group: Add
             // would only take the Mac out of the one it is in.
-            Button("Add") { if let id = newGroupFor { client.setGroup(newGroupName, for: id) } }
+            Button(NSLocalizedString("Add", comment: "")) { if let id = newGroupFor { client.setGroup(newGroupName, for: id) } }
                 .disabled(ConnectionList.cleanGroup(newGroupName) == nil)
-            Button("Cancel", role: .cancel) {}
+            Button(NSLocalizedString("Cancel", comment: ""), role: .cancel) {}
         }
         // The switch beside the title or a saved Mac's menu: the list hides the pictures and keeps their
         // files, and tiles show them again at once (ConnectionList.previewPlan); none is taken while the
@@ -1506,7 +1506,7 @@ struct ConnectScreen: View {
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel(style == .tiles ? "Show as list" : "Show as tiles")
+                        .accessibilityLabel(style == .tiles ? NSLocalizedString("Show as list", comment: "") : NSLocalizedString("Show as tiles", comment: ""))
                     }
                 }
 
@@ -1551,7 +1551,7 @@ struct ConnectScreen: View {
         // before Sill's App Store address is known (SillLinks): the words say what to do anyway.
         if let notice = client.notice, notice.storeLink, notice.text == client.status, let url = SillLinks.appStore {
             Link(destination: url) {
-                Text("Update Sill in the App Store")
+                Text(NSLocalizedString("Update Sill in the App Store", comment: ""))
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(Palette.accent)
                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -1559,7 +1559,7 @@ struct ConnectScreen: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityHint("Opens the App Store.")
+            .accessibilityHint(NSLocalizedString("Opens the App Store.", comment: ""))
         }
 
         // Every row of one Mac in its group, a row taken for it by its name too (ConnectionList.tileMac).
@@ -1596,7 +1596,7 @@ struct ConnectScreen: View {
         }
 
         if client.showsNearbyHint {
-            Text("Your Mac has to be on the same Wi\u{2011}Fi network as this \(device), or have Direct Wireless Connection turned on in Sill. Away from home, add it once with a code from your Mac.")
+            Text(String(format: NSLocalizedString("Your Mac has to be on the same Wi‑Fi network as this %1$@, or have Direct Wireless Connection turned on in Sill. Away from home, add it once with a code from your Mac.", comment: ""), String(describing: device)))
                 .font(.system(size: 13))
                 .foregroundStyle(Palette.muted)
                 .fixedSize(horizontal: false, vertical: true)
@@ -1605,7 +1605,7 @@ struct ConnectScreen: View {
             // status line says (a disconnect's message stays there), at the button's height so
             // nothing moves.
             if client.searchingNearby {
-                Text("Also looking nearby")
+                Text(NSLocalizedString("Also looking nearby", comment: ""))
                     .font(.system(size: 15))
                     .foregroundStyle(Palette.muted)
                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -1614,9 +1614,9 @@ struct ConnectScreen: View {
                 Button(action: {
                     client.searchNearby()
                     // The button leaves from under VoiceOver's cursor: say what it started.
-                    AccessibilityNotification.Announcement("Also looking nearby").post()
+                    AccessibilityNotification.Announcement(NSLocalizedString("Also looking nearby", comment: "")).post()
                 }) {
-                    Text("Search Nearby")
+                    Text(NSLocalizedString("Search Nearby", comment: ""))
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(Palette.accent)
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -1624,13 +1624,13 @@ struct ConnectScreen: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityHint("Also looks for a Mac with Direct Wireless Connection turned on, without a Wi\u{2011}Fi network.")
+                .accessibilityHint(NSLocalizedString("Also looks for a Mac with Direct Wireless Connection turned on, without a Wi\u{2011}Fi network.", comment: ""))
             }
         }
 
         // Always the last line, from the first frame, so nothing moves when it is needed.
         Button(action: unfold) {
-            Text("Add a Mac…")
+            Text(NSLocalizedString("Add a Mac…", comment: ""))
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(Palette.accent)
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -1638,7 +1638,7 @@ struct ConnectScreen: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityHint("Pairs this \(device) with a Mac so you can reach it away from home.")
+        .accessibilityHint(String(format: NSLocalizedString("Pairs this %1$@ with a Mac so you can reach it away from home.", comment: ""), String(describing: device)))
     }
 
     /// A saved Mac's row or tile: Connect (a Remote row) or Connect Remotely (its network row, to
@@ -1647,16 +1647,16 @@ struct ConnectScreen: View {
     @ViewBuilder private func menu(for mac: FoundMac) -> some View {
         if let id = mac.macID {
             if mac.route == .remote {
-                Button { client.connect(to: mac) } label: { Label("Connect", systemImage: "globe") }
+                Button { client.connect(to: mac) } label: { Label(NSLocalizedString("Connect", comment: ""), systemImage: "globe") }
             } else if mac.route == .network {
-                Button { client.connectRemotely(id) } label: { Label("Connect Remotely", systemImage: "globe") }
+                Button { client.connectRemotely(id) } label: { Label(NSLocalizedString("Connect Remotely", comment: ""), systemImage: "globe") }
             }
             let currentGroup = ConnectionList.cleanGroup(client.macGroups[id])
             Menu {
                 // One choice of None and the groups: the system's checkmark on the current one, and
                 // VoiceOver's "selected".
-                Picker("Group", selection: Binding(get: { currentGroup }, set: { client.setGroup($0, for: id) })) {
-                    Text("None").tag(String?.none)
+                Picker(NSLocalizedString("Group", comment: ""), selection: Binding(get: { currentGroup }, set: { client.setGroup($0, for: id) })) {
+                    Text(NSLocalizedString("None", comment: "")).tag(String?.none)
                     ForEach(ConnectionList.availableGroups(in: client.macGroups), id: \.self) { group in
                         Text(group).tag(String?.some(group))
                     }
@@ -1664,10 +1664,10 @@ struct ConnectScreen: View {
                 .pickerStyle(.inline)
                 Divider()
                 Button { newGroupName = ""; newGroupFor = id } label: {
-                    Label("New Group…", systemImage: "folder.badge.plus")
+                    Label(NSLocalizedString("New Group…", comment: ""), systemImage: "folder.badge.plus")
                 }
             } label: {
-                Label(currentGroup.map { "Group: \($0)" } ?? "Group", systemImage: "folder")
+                Label(currentGroup.map { String(format: NSLocalizedString("Group: %1$@", comment: ""), String(describing: $0)) } ?? NSLocalizedString("Group", comment: ""), systemImage: "folder")
             }
             Button {
                 toggleStyle()
@@ -1677,11 +1677,11 @@ struct ConnectScreen: View {
             }
             if style == .tiles, client.macPreviews[id] != nil {
                 Button(role: .destructive) { client.removePreview(for: id) } label: {
-                    Label("Remove Preview Picture", systemImage: "photo.badge.minus")
+                    Label(NSLocalizedString("Remove Preview Picture", comment: ""), systemImage: "photo.badge.minus")
                 }
             }
             let name = client.savedMac(id) != nil ? client.displayName(id) : mac.name
-            Button(role: .destructive) { client.forget(id) } label: { Label("Forget \(name)", systemImage: "trash") }
+            Button(role: .destructive) { client.forget(id) } label: { Label(String(format: NSLocalizedString("Forget %1$@", comment: ""), String(describing: name)), systemImage: "trash") }
         }
     }
 
@@ -1714,11 +1714,11 @@ struct ConnectScreen: View {
     }
 
     private func rowLabel(_ mac: FoundMac) -> String {
-        mac.route == .remote ? "\(mac.name), Remote" : mac.homeWord.label(name: mac.name)
+        mac.route == .remote ? String(format: NSLocalizedString("%1$@, Remote", comment: ""), mac.name) : mac.homeWord.label(name: mac.name)
     }
 
     private func rowHint(_ mac: FoundMac) -> String {
-        mac.route == .remote ? "Connects through your VPN or the internet."
+        mac.route == .remote ? NSLocalizedString("Connects through your VPN or the internet.", comment: "")
             : mac.homeWord.hint(name: mac.name, device: device, direct: mac.direct)
     }
 
@@ -1918,7 +1918,7 @@ struct ConnectScreen: View {
     }
 
     private var needsMac: some View {
-        Text("Needs the free Sill app on your Mac.")
+        Text(NSLocalizedString("Needs the free Sill app on your Mac.", comment: ""))
             .foregroundStyle(Palette.muted)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -1949,15 +1949,15 @@ struct ConnectScreen: View {
     }
 
     private var downloadLink: some View {
-        footerLink("Get it at \(SillLinks.siteName)", to: SillLinks.download)
+        footerLink(String(format: NSLocalizedString("Get it at %1$@", comment: ""), String(describing: SillLinks.siteName)), to: SillLinks.download)
     }
 
     /// Support, then the privacy policy, on one line.
     private var supportAndPrivacy: some View {
         HStack(spacing: 0) {
-            footerLink("Support", to: SillLinks.support)
+            footerLink(NSLocalizedString("Support", comment: ""), to: SillLinks.support)
             linkSeparator
-            footerLink("Privacy Policy", to: SillLinks.privacy)
+            footerLink(NSLocalizedString("Privacy Policy", comment: ""), to: SillLinks.privacy)
         }
     }
 
@@ -1968,7 +1968,7 @@ struct ConnectScreen: View {
             .accessibilityHidden(true)
     }
 
-    private func footerLink(_ title: LocalizedStringKey, to url: URL) -> some View {
+    private func footerLink(_ title: String, to url: URL) -> some View {
         Link(destination: url) {
             Text(title)
                 .foregroundStyle(Palette.accent)
@@ -1996,7 +1996,7 @@ struct VersionLine: View {
             .foregroundStyle(Palette.muted)
             .fixedSize(horizontal: false, vertical: true)
             .contextMenu {
-                Button("Copy", systemImage: "doc.on.doc", action: copy)
+                Button(NSLocalizedString("Copy", comment: ""), systemImage: "doc.on.doc", action: copy)
             }
             .accessibilityLabel(label.spoken)
             .accessibilityAction(named: "Copy", copy)

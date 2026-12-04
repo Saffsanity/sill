@@ -253,7 +253,7 @@ enum ConnectionList {
         }
         guard !byGroup.isEmpty else { return [Section(title: nil, items: items)] }
         var out = ordered(Set(byGroup.keys)).compactMap { name in byGroup[name].map { Section(title: name, items: $0) } }
-        if !ungrouped.isEmpty { out.append(Section(title: otherTitle, items: ungrouped)) }
+        if !ungrouped.isEmpty { out.append(Section(title: NSLocalizedString("Other", comment: ""), items: ungrouped)) }
         return out
     }
 

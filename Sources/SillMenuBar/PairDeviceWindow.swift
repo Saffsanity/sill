@@ -37,7 +37,7 @@ final class PairDeviceWindowController: NSWindowController, NSWindowDelegate {
         self.model = model
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 440, height: 600), styleMask: [.titled, .closable],
                               backing: .buffered, defer: true)
-        window.title = "Pair iPhone or iPad"
+        window.title = NSLocalizedString("Pair iPhone or iPad", comment: "")
         window.isReleasedWhenClosed = false
         window.collectionBehavior.insert([.moveToActiveSpace, .fullScreenAuxiliary])
         // Before the window is ever on screen (`show` sets it again with its offer).
@@ -157,8 +157,8 @@ struct PairDeviceView: View {
             // A device-opened window is the home door's: the remote door's state is not its own.
             if offer.byDevice { return .waiting(triesLeft: triesLeft, wrongFrom: wrongFrom) }
             switch status.listener {
-            case .portInUse(let p): return .doorDown("Can’t pair while port \(p) is in use.")
-            case .failed: return .doorDown("Can’t pair: remote access couldn’t start. Sill tries again every 30 seconds.")
+            case .portInUse(let p): return .doorDown(String(format: NSLocalizedString("Can’t pair while port %1$@ is in use.", comment: ""), String(describing: p)))
+            case .failed: return .doorDown(NSLocalizedString("Can’t pair: remote access couldn’t start. Sill tries again every 30 seconds.", comment: ""))
             case .off, .listening: return .waiting(triesLeft: triesLeft, wrongFrom: wrongFrom)
             }
         case .paired(let name): return .paired(name)
@@ -187,15 +187,15 @@ struct PairDeviceView: View {
                 Text(Self.askedLine(offer))
                     .font(.headline)
                     .fixedSize(horizontal: false, vertical: true)
-                Text("Point it at this code, or tap Enter Code Instead and type the code.")
+                Text(NSLocalizedString("Point it at this code, or tap Enter Code Instead and type the code.", comment: ""))
                     .fixedSize(horizontal: false, vertical: true)
             } else {
                 if let who = offer.requestedBy {
-                    Text("\(who) asked to pair.")
+                    Text(String(format: NSLocalizedString("%1$@ asked to pair.", comment: ""), String(describing: who)))
                         .font(.headline)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                Text("In Sill on your iPhone or iPad, tap this Mac, or tap Add a Mac… when you’re away, then point it at this code.")
+                Text(NSLocalizedString("In Sill on your iPhone or iPad, tap this Mac, or tap Add a Mac… when you’re away, then point it at this code.", comment: ""))
                     .fixedSize(horizontal: false, vertical: true)
             }
             QRCodeView(text: offer.url, spent: isSpent)
@@ -203,7 +203,7 @@ struct PairDeviceView: View {
                 .frame(maxWidth: .infinity)
             lower
             if !remoteAccess, !offer.byDevice {
-                Text("Remote Access is off. Paired devices can connect away from home once you turn it on.")
+                Text(NSLocalizedString("Remote Access is off. Paired devices can connect away from home once you turn it on.", comment: ""))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -228,7 +228,7 @@ struct PairDeviceView: View {
             VStack(alignment: .leading, spacing: 10) {
                 Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 14, verticalSpacing: 6) {
                     GridRow {
-                        Text("Code").foregroundStyle(.secondary)
+                        Text(NSLocalizedString("Code", comment: "")).foregroundStyle(.secondary)
                         Text(offer.groupedCode)
                             .font(.system(size: 22, weight: .medium, design: .monospaced))
                             .textSelection(.enabled)
@@ -236,28 +236,31 @@ struct PairDeviceView: View {
                 }
                 countdown
                 if let wrongFrom {
-                    Label("A wrong code came from \(wrongFrom). \(triesLeft) tr\(triesLeft == 1 ? "y" : "ies") left.",
+                    Label(String(format: triesLeft == 1
+                                     ? NSLocalizedString("A wrong code came from %1$@. %2$@ try left.", comment: "")
+                                     : NSLocalizedString("A wrong code came from %1$@. %2$@ tries left.", comment: ""),
+                                 wrongFrom, String(triesLeft)),
                           systemImage: "exclamationmark.triangle.fill")
                         .foregroundStyle(.orange)
                 }
-                Text("A paired device can see and control this Mac.")
+                Text(NSLocalizedString("A paired device can see and control this Mac.", comment: ""))
                     .foregroundStyle(.secondary)
-                Text("Didn’t ask for this? Click Cancel.")
+                Text(NSLocalizedString("Didn’t ask for this? Click Cancel.", comment: ""))
                     .foregroundStyle(.secondary)
             }
         case .waiting(let triesLeft, let wrongFrom):
             VStack(alignment: .leading, spacing: 10) {
-                Text("Can’t scan? Tap Enter Code Instead, and type:")
+                Text(NSLocalizedString("Can’t scan? Tap Enter Code Instead, and type:", comment: ""))
                 Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 14, verticalSpacing: 6) {
                     GridRow {
-                        Text("Address").foregroundStyle(.secondary)
+                        Text(NSLocalizedString("Address", comment: "")).foregroundStyle(.secondary)
                         let shown = address
                         VStack(alignment: .leading, spacing: 2) {
                             Text(shown.primary).textSelection(.enabled)
                             if let other = shown.secondary {
                                 // "or" is a text of its own, so selecting the address never takes it along.
                                 HStack(alignment: .firstTextBaseline, spacing: 4) {
-                                    Text("or")
+                                    Text(NSLocalizedString("or", comment: ""))
                                     Text(other).textSelection(.enabled)
                                 }
                                 .foregroundStyle(.secondary)
@@ -266,7 +269,7 @@ struct PairDeviceView: View {
                         }
                     }
                     GridRow {
-                        Text("Code").foregroundStyle(.secondary)
+                        Text(NSLocalizedString("Code", comment: "")).foregroundStyle(.secondary)
                         Text(offer.groupedCode)
                             .font(.system(size: 22, weight: .medium, design: .monospaced))
                             .textSelection(.enabled)
@@ -274,21 +277,24 @@ struct PairDeviceView: View {
                 }
                 countdown
                 if let wrongFrom {
-                    Label("A wrong code came from \(wrongFrom). \(triesLeft) tr\(triesLeft == 1 ? "y" : "ies") left.",
+                    Label(String(format: triesLeft == 1
+                                     ? NSLocalizedString("A wrong code came from %1$@. %2$@ try left.", comment: "")
+                                     : NSLocalizedString("A wrong code came from %1$@. %2$@ tries left.", comment: ""),
+                                 wrongFrom, String(triesLeft)),
                           systemImage: "exclamationmark.triangle.fill")
                         .foregroundStyle(.orange)
                 }
-                Text("A paired device can see and control this Mac.")
+                Text(NSLocalizedString("A paired device can see and control this Mac.", comment: ""))
                     .foregroundStyle(.secondary)
             }
         case .paired(let name):
-            Label("Paired with \(name).", systemImage: "checkmark.circle.fill")
+            Label(String(format: NSLocalizedString("Paired with %1$@.", comment: ""), String(describing: name)), systemImage: "checkmark.circle.fill")
         case .stopped:
-            Text("Pairing stopped after \(5) wrong codes.")
+            Text(String(format: NSLocalizedString("Pairing stopped after %1$@ wrong codes.", comment: ""), String(describing: 5)))
         case .expired:
-            Text("This code expired.")
+            Text(NSLocalizedString("This code expired.", comment: ""))
         case .closed:
-            Text("This code no longer works.")
+            Text(NSLocalizedString("This code no longer works.", comment: ""))
         case .doorDown(let text):
             Label(text, systemImage: "exclamationmark.triangle.fill")
                 .foregroundStyle(.orange)
@@ -310,12 +316,12 @@ struct PairDeviceView: View {
     /// A window a device opened: its first line, "iPad (iPad14,1) on this network asked to pair.",
     /// which VoiceOver also announces as it comes up (PairDeviceWindowController.show).
     static func askedLine(_ offer: RemoteAccess.PairingOffer) -> String {
-        "\(offer.requestedBy ?? "A device") \(offer.askedFrom ?? "on this network") asked to pair."
+        String(format: NSLocalizedString("%1$@ %2$@ asked to pair.", comment: ""), String(describing: offer.requestedBy ?? "A device"), String(describing: offer.askedFrom ?? "on this network"))
     }
 
     static func countdown(until end: Date, now: Date) -> String {
         let left = max(0, Int(end.timeIntervalSince(now).rounded(.up)))
-        return "Works once, for the next \(left / 60):\(String(format: "%02d", left % 60))."
+        return String(format: NSLocalizedString("Works once, for the next %1$@:%2$@.", comment: ""), String(describing: left / 60), String(describing: String(format: "%02d", left % 60)))
     }
 
     /// What to type on the device: Tailscale's name with its IPv4 under it, else a Tailscale IP,
@@ -332,24 +338,24 @@ struct PairDeviceView: View {
         HStack {
             Spacer()
             if !remoteAccess, !offer.byDevice {
-                Button("Turn On Remote Access", action: actions.turnOn)
+                Button(NSLocalizedString("Turn On Remote Access", comment: ""), action: actions.turnOn)
             }
             switch phase {
             case .waiting, .closed:
-                Button("Cancel", action: actions.close)
+                Button(NSLocalizedString("Cancel", comment: ""), action: actions.close)
                     .keyboardShortcut(.cancelAction)
             case .paired:
-                Button("Done", action: actions.close)
+                Button(NSLocalizedString("Done", comment: ""), action: actions.close)
                     .keyboardShortcut(.defaultAction)
             case .stopped, .expired:
-                Button("Cancel", action: actions.close)
+                Button(NSLocalizedString("Cancel", comment: ""), action: actions.close)
                     .keyboardShortcut(.cancelAction)
-                Button("New Code", action: actions.newCode)
+                Button(NSLocalizedString("New Code", comment: ""), action: actions.newCode)
                     .keyboardShortcut(.defaultAction)
             case .doorDown:
-                Button("Cancel", action: actions.close)
+                Button(NSLocalizedString("Cancel", comment: ""), action: actions.close)
                     .keyboardShortcut(.cancelAction)
-                Button("Change Port…", action: actions.changePort)
+                Button(NSLocalizedString("Change Port…", comment: ""), action: actions.changePort)
             }
         }
     }
@@ -389,7 +395,7 @@ final class CableNoticeWindowController: NSWindowController, NSWindowDelegate {
         self.model = model
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 440, height: 160), styleMask: [.titled, .closable],
                               backing: .buffered, defer: true)
-        window.title = "Paired over the USB Cable"
+        window.title = NSLocalizedString("Paired over the USB Cable", comment: "")
         window.isReleasedWhenClosed = false
         window.collectionBehavior.insert([.moveToActiveSpace, .fullScreenAuxiliary])
         super.init(window: window)
@@ -453,36 +459,36 @@ struct CableNoticeView: View {
 
     static let showsFor: Duration = .seconds(10)
 
-    static func firstLine(_ name: String) -> String { "\(name) is paired with this Mac." }
+    static func firstLine(_ name: String) -> String { String(format: NSLocalizedString("%1$@ is paired with this Mac.", comment: ""), String(describing: name)) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             if removed {
-                Label("\(name) can no longer connect.", systemImage: "minus.circle.fill")
+                Label(String(format: NSLocalizedString("%1$@ can no longer connect.", comment: ""), String(describing: name)), systemImage: "minus.circle.fill")
                     .font(.headline)
                     .fixedSize(horizontal: false, vertical: true)
-                Text("Plugged in, it pairs again by itself when it asks. Unplug it to keep it out.")
+                Text(NSLocalizedString("Plugged in, it pairs again by itself when it asks. Unplug it to keep it out.", comment: ""))
                     .fixedSize(horizontal: false, vertical: true)
             } else {
                 Label(Self.firstLine(name), systemImage: "checkmark.circle.fill")
                     .font(.headline)
                     .fixedSize(horizontal: false, vertical: true)
-                Text("It paired by itself over the USB cable, and can connect over Wi\u{2011}Fi and nearby from now on too.")
+                Text(NSLocalizedString("It paired by itself over the USB cable, and can connect over Wi\u{2011}Fi and nearby from now on too.", comment: ""))
                     .fixedSize(horizontal: false, vertical: true)
                 if let removeProblem {
-                    Warning("\(name) is still paired: Sill couldn’t update the keychain (\(withoutFullStop(removeProblem))). Try again.")
+                    Warning(String(format: NSLocalizedString("%1$@ is still paired: Sill couldn’t update the keychain (%2$@). Try again.", comment: ""), String(describing: name), String(describing: withoutFullStop(removeProblem))))
                 }
             }
             HStack {
                 Spacer()
                 if !removed {
-                    Button("Remove") {
+                    Button(NSLocalizedString("Remove", comment: "")) {
                         // Said only once the keychain kept it, as in the Devices pane.
                         if let reason = actions.remove() { removeProblem = reason } else { removed = true; removeProblem = nil }
                         clicks += 1
                     }
                 }
-                Button("OK", action: actions.close)
+                Button(NSLocalizedString("OK", comment: ""), action: actions.close)
                     .keyboardShortcut(.defaultAction)
             }
         }
@@ -523,7 +529,7 @@ struct QRCodeView: View {
                     .frame(width: side, height: side, alignment: .topLeading)
                     .background(Color.white)
                     .accessibilityElement()
-                    .accessibilityLabel("Pairing code image")
+                    .accessibilityLabel(NSLocalizedString("Pairing code image", comment: ""))
                     .accessibilityAddTraits(.isImage)
             }
         }

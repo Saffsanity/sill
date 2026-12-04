@@ -507,7 +507,7 @@ enum UpdateAutoPolicy {
         if !canKeep {
             s.note = canKeepNote
         } else if !checkOn {
-            s.note = "Works while Check for updates automatically is on."
+            s.note = NSLocalizedString("Works while Check for updates automatically is on.", comment: "")
         } else {
             s.note = refusal.map(UpdateInstallPolicy.words) ?? (unreadable && !on ? unreadableNote : nil)
             s.enabled = true
@@ -519,9 +519,9 @@ enum UpdateAutoPolicy {
 
     /// Why a copy without Sill's keychain group can't keep the switch (the second pass's N9: a notarized build
     /// can lack the group too).
-    static let canKeepNote = "This copy of Sill can’t keep this setting: only Sill’s releases from GitHub can."
+    static let canKeepNote = NSLocalizedString("This copy of Sill can’t keep this setting: only Sill’s releases from GitHub can.", comment: "")
     /// Under the switch while Sill's keychain item couldn't be read (A3).
-    static let unreadableNote = "Sill couldn’t read what it keeps for this setting, so it is off. Turning it on starts it afresh."
+    static let unreadableNote = NSLocalizedString("Sill couldn’t read what it keeps for this setting, so it is off. Turning it on starts it afresh.", comment: "")
 
     /// A release beside a nightly in the pane: what the automatic update would install by itself meanwhile.
     struct Alongside: Equatable, Sendable {

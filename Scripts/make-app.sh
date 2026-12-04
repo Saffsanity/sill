@@ -100,6 +100,10 @@ minos="$(xcrun vtool -show-build "$bin/SillMenuBar" | awk '$1 == "minos" && !fou
 xcrun vtool -set-build-version macos "${minos:?vtool reported no deployment target for $bin/SillMenuBar}" \
     "$(xcrun --sdk macosx --show-sdk-version)" -output "$stage/Contents/MacOS/Sill" "$bin/SillMenuBar"
 cp Packaging/Info.plist "$stage/Contents/Info.plist"
+cp LICENSE "$stage/Contents/Resources/LICENSE"
+for locale in en zh-Hans; do
+    cp -R "Packaging/$locale.lproj" "$stage/Contents/Resources/"
+done
 build_number="$(git rev-list --count HEAD 2>/dev/null || echo 1)"
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $build_number" "$stage/Contents/Info.plist"
 # The commit this Sill is built from, sealed by its code signature (docs/one-click-update-plan.md §12d, R1):

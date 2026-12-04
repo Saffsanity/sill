@@ -67,24 +67,26 @@ enum PairingProblem: Equatable {
 
     var text: String {
         switch self {
-        case .address: return "That doesn’t look like an address. Try 100.101.102.103 or mac.example.net."
-        case .zone: return "Remove the part after %: it only works on this network."
-        case .codeLength: return "A code has 12 digits."
-        case .codeTypo: return "That code has a typo. Check it against your Mac."
+        case .address: return NSLocalizedString("That doesn’t look like an address. Try 100.101.102.103 or mac.example.net.", comment: "")
+        case .zone: return NSLocalizedString("Remove the part after %: it only works on this network.", comment: "")
+        case .codeLength: return NSLocalizedString("A code has 12 digits.", comment: "")
+        case .codeTypo: return NSLocalizedString("That code has a typo. Check it against your Mac.", comment: "")
         case .wrongCode(let left):
             // A no-break space keeps the count with its word when the line wraps ("4 / tries left").
-            return "That code didn’t work. Check the code on your Mac. \(left)\u{00A0}tr\(left == 1 ? "y" : "ies") left."
-        case .notPairing(let mac): return "\(mac) isn’t pairing right now. On your Mac, choose Pair iPhone or iPad… first."
+            return String(format: left == 1
+                ? NSLocalizedString("That code didn’t work. Check the code on your Mac. %1$@ try left.", comment: "")
+                : NSLocalizedString("That code didn’t work. Check the code on your Mac. %1$@ tries left.", comment: ""), String(left))
+        case .notPairing(let mac): return String(format: NSLocalizedString("%1$@ isn’t pairing right now. On your Mac, choose Pair iPhone or iPad… first.", comment: ""), String(describing: mac))
         case .stopped(let mac):
             return "\(mac) stopped pairing after too many wrong codes. Choose Pair iPhone or iPad… on your Mac for a new code."
-        case .expired: return "This code expired. Choose Pair iPhone or iPad… on your Mac for a new one."
+        case .expired: return NSLocalizedString("This code expired. Choose Pair iPhone or iPad… on your Mac for a new one.", comment: "")
         case .proofFailed(let host):
-            return "Pairing didn’t finish: the Mac at \(host) couldn’t show it knows the code. Pair from the same network as your Mac, or scan the code instead."
-        case .nothingAnswered(let host): return "Nothing answered at \(host). Check the address, and that Sill is open on your Mac."
-        case .notSill(let host): return "Something answered at \(host), but it isn’t Sill, or its Sill is too old to pair."
-        case .localNetwork(let host): return "To reach \(host), allow Local Network for Sill in Settings."
-        case .notALink: return "That’s not a Sill code."
-        case .noKey(let reason): return "This \(StreamClient.deviceWord) couldn’t make its key (\(reason))."
+            return String(format: NSLocalizedString("Pairing didn’t finish: the Mac at %1$@ couldn’t show it knows the code. Pair from the same network as your Mac, or scan the code instead.", comment: ""), String(describing: host))
+        case .nothingAnswered(let host): return String(format: NSLocalizedString("Nothing answered at %1$@. Check the address, and that Sill is open on your Mac.", comment: ""), String(describing: host))
+        case .notSill(let host): return String(format: NSLocalizedString("Something answered at %1$@, but it isn’t Sill, or its Sill is too old to pair.", comment: ""), String(describing: host))
+        case .localNetwork(let host): return String(format: NSLocalizedString("To reach %1$@, allow Local Network for Sill in Settings.", comment: ""), String(describing: host))
+        case .notALink: return NSLocalizedString("That’s not a Sill code.", comment: "")
+        case .noKey(let reason): return String(format: NSLocalizedString("This %1$@ couldn’t make its key (%2$@).", comment: ""), String(describing: StreamClient.deviceWord), String(describing: reason))
         case .homeStopped(let mac): return DiscoveryPolicy.HomeCopy.stopped(mac: mac)
         case .homeExpired(let mac): return DiscoveryPolicy.HomeCopy.expired(mac: mac)
         case .homeClosed(let mac): return DiscoveryPolicy.HomeCopy.closed(mac: mac)
@@ -147,7 +149,7 @@ extension StreamClient {
         setGroup(nil, for: macID)
         removePreview(for: macID)
         persistSavedMacs()
-        status = "Forgot \(name). It still lists this \(Self.deviceWord) until you remove it in Sill’s Settings on the Mac."
+        status = String(format: NSLocalizedString("Forgot %1$@. It still lists this %2$@ until you remove it in Sill’s Settings on the Mac.", comment: ""), String(describing: name), String(describing: Self.deviceWord))
     }
 
     // MARK: Connection groups and preview pictures (ConnectionList)
@@ -358,7 +360,7 @@ extension StreamClient {
         guard let mac = savedMac(macID), let pin = mac.fingerprintData else { return }
         let name = displayName(macID)
         guard let identity = DeviceIdentity.existing() else {
-            status = "This \(Self.deviceWord) has no key for \(name). Pair it again."
+            status = String(format: NSLocalizedString("This %1$@ has no key for %2$@. Pair it again.", comment: ""), String(describing: Self.deviceWord), String(describing: name))
             return
         }
         cancelRemoteDial()
@@ -367,7 +369,7 @@ extension StreamClient {
             old.cancel()
         }
         hostName = name
-        status = why == .automatic ? "Reconnecting to \(name) remotely…" : "Connecting to \(name) remotely…"
+        status = why == .automatic ? String(format: NSLocalizedString("Reconnecting to %1$@ remotely…", comment: ""), String(describing: name)) : String(format: NSLocalizedString("Connecting to %1$@ remotely…", comment: ""), String(describing: name))
         // The Mac's own list and the typed addresses first, then the VPN addresses an earlier list of
         // its had (its VPN was off while this device connected at home: SavedMac.rememberedAddresses).
         let candidates = RemoteDialPolicy.order(mac.allAddresses, remembered: SavedMacs.remembered(mac, now: Date().timeIntervalSince1970),
@@ -406,7 +408,7 @@ extension StreamClient {
                     if self.reconnect?.macID == macID { self.reconnect?.macID = newer.macID }
                     macID = newer.macID
                     self.hostName = self.displayName(macID)
-                    self.status = why == .automatic ? "Reconnecting to \(self.hostName) remotely…" : "Connecting to \(self.hostName) remotely…"
+                    self.status = why == .automatic ? String(format: NSLocalizedString("Reconnecting to %1$@ remotely…", comment: ""), String(describing: self.hostName)) : String(format: NSLocalizedString("Connecting to %1$@ remotely…", comment: ""), String(describing: self.hostName))
                 } else if winner.fingerprint != pin {
                     winner.connection.cancel()           // cannot happen: the verify block took no other key
                     self.remoteDialFailed(macID: macID, why: why, failure: .wrongMac, candidate: winner.candidate)
@@ -482,7 +484,7 @@ extension StreamClient {
         remoteRoute = r
         askedNearby = false
         connectedAt = Date()
-        status = "Connected to \(hostName)"
+        status = String(format: NSLocalizedString("Connected to %1$@", comment: ""), String(describing: hostName))
         if case .paired = pairing { pairing = .idle }
         resetLiveness()
         if let id = s.macID, let i = savedMacs.firstIndex(where: { $0.macID == id }) {
@@ -518,7 +520,7 @@ extension StreamClient {
             default:
                 r.remoteFailures += 1
                 r.nextRemoteAt = ProcessInfo.processInfo.systemUptime + DiscoveryPolicy.remoteRetryDelay(afterFailures: r.remoteFailures)
-                status = "Reconnecting to \(name) remotely…"
+                status = String(format: NSLocalizedString("Reconnecting to %1$@ remotely…", comment: ""), String(describing: name))
             }
             reconnect = r
             reconnectIfListed()
@@ -526,7 +528,7 @@ extension StreamClient {
             afterPairingWatch?.cancel()
             afterPairingWatch = nil
             pairing = .idle
-            status = failure == .remoteOff ? words : "\(name) is saved. Tap it to connect."
+            status = failure == .remoteOff ? words : String(format: NSLocalizedString("%1$@ is saved. Tap it to connect.", comment: ""), String(describing: name))
         case .tap, .connectRemotely, .launchArgument:
             status = words
         }
@@ -804,7 +806,7 @@ extension StreamClient {
             if now >= r.lostAt + DiscoveryPolicy.redialWindow {
                 r.remoteAllowed = false
                 reconnect = r
-                status = "Stopped trying to reach \(r.name). Tap it to try again."
+                status = String(format: NSLocalizedString("Stopped trying to reach %1$@. Tap it to try again.", comment: ""), String(describing: r.name))
             } else {
                 let due = DiscoveryPolicy.remoteDialDue(listed: network != nil || direct != nil, lostAt: r.lostAt,
                                                         networkLeftAt: savedSightings.leftAt[id], rememberedDirect: r.rememberedDirect,
@@ -1196,7 +1198,7 @@ extension StreamClient {
             self.cancelRemoteDial()
             if let c = self.connection { self.connection = nil; c.cancel(); self.tearDown(status: self.status, restartSearch: false) }
             self.pairing = .idle
-            self.status = "\(self.displayName(macID)) is saved. Tap it to connect."
+            self.status = String(format: NSLocalizedString("%1$@ is saved. Tap it to connect.", comment: ""), String(describing: self.displayName(macID)))
             self.discoveryChanged()
         }
         afterPairingWatch?.cancel()

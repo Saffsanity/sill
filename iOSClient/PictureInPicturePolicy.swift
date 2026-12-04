@@ -270,16 +270,16 @@ enum PictureInPicturePolicy {
 
     enum Copy {
         /// The switch's title, in the Settings panel's This iPad (This iPhone) group.
-        static let title = "Picture in Picture"
+        static let title = NSLocalizedString("Picture in Picture", comment: "")
 
         /// Under the switch: what it does, what the window shows, how to come back, and iOS's own switch,
         /// without which iOS never starts it (the plan's open question 2). Named, not where it is: an iPhone
         /// keeps it in Settings › General › Picture in Picture, and iPadOS 26 moved the iPad's (a person's
         /// report puts it under Multitasking & Gestures), so a path could be wrong on one of them.
         static func footnote(mac: String) -> String {
-            "Leave Sill while \(mac)’s picture shows, and it keeps playing in a small window over your other apps, "
-                + "with its sound when Send Audio is on. That window only shows the picture: tap it to come back to Sill. "
-                + "iOS starts it only while its own Start PiP Automatically setting is on."
+            String(format: NSLocalizedString("Leave Sill while %1$@’s picture shows, and it keeps playing in a small window over your other apps, ", comment: ""), String(describing: mac))
+                + NSLocalizedString("with its sound when Send Audio is on. That window only shows the picture: tap it to come back to Sill. ", comment: "")
+                + NSLocalizedString("iOS starts it only while its own Start PiP Automatically setting is on.", comment: "")
         }
     }
 }

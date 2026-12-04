@@ -406,23 +406,23 @@ enum UpdateInstallPolicy {
     /// The refusal's words, under the offer in Settings › General.
     static func words(_ r: Refusal) -> String {
         switch r {
-        case .notRelease: return "This copy of Sill isn’t a notarized release, so it can’t update itself."
-        case .testFeed: return "This run checks a test feed, so it doesn’t update itself."
+        case .notRelease: return NSLocalizedString("This copy of Sill isn’t a notarized release, so it can’t update itself.", comment: "")
+        case .testFeed: return NSLocalizedString("This run checks a test feed, so it doesn’t update itself.", comment: "")
         case .translocated:
-            return "macOS is running Sill from a temporary copy. Move Sill to your Applications folder, open it from there, then update."
+            return NSLocalizedString("macOS is running Sill from a temporary copy. Move Sill to your Applications folder, open it from there, then update.", comment: "")
         case .diskImage:
-            return "Sill is running from a disk image. Copy it to your Applications folder, open it from there, then update."
-        case .readOnlyVolume(let v): return "Sill is on a disk this Mac can’t change (\(v))."
-        case .networkVolume(let v): return "Sill is on a network disk (\(v)), so it doesn’t update itself there."
-        case .link(let path): return "Sill runs through a link (\(path)), so it can’t replace itself there."
-        case .notWritable(let folder): return "Sill is in a folder this account can’t change (\(folder))."
-        case .otherOwner(let name): return "Sill belongs to another account on this Mac (\(name)). Update it from that account."
-        case .changedSinceStart(let path): return "Sill at \(path) changed since it started. Quit Sill and open it again."
+            return NSLocalizedString("Sill is running from a disk image. Copy it to your Applications folder, open it from there, then update.", comment: "")
+        case .readOnlyVolume(let v): return String(format: NSLocalizedString("Sill is on a disk this Mac can’t change (%1$@).", comment: ""), String(describing: v))
+        case .networkVolume(let v): return String(format: NSLocalizedString("Sill is on a network disk (%1$@), so it doesn’t update itself there.", comment: ""), String(describing: v))
+        case .link(let path): return String(format: NSLocalizedString("Sill runs through a link (%1$@), so it can’t replace itself there.", comment: ""), String(describing: path))
+        case .notWritable(let folder): return String(format: NSLocalizedString("Sill is in a folder this account can’t change (%1$@).", comment: ""), String(describing: folder))
+        case .otherOwner(let name): return String(format: NSLocalizedString("Sill belongs to another account on this Mac (%1$@). Update it from that account.", comment: ""), String(describing: name))
+        case .changedSinceStart(let path): return String(format: NSLocalizedString("Sill at %1$@ changed since it started. Quit Sill and open it again.", comment: ""), String(describing: path))
         case .otherAccount(let name):
-            return "Sill is open in another account on this Mac (\(name)). Quit it there first, then update."
-        case .otherInstance: return "Another copy of Sill is running. Quit it first, then update."
-        case .finishingUpdate: return "Sill was just updated. Update Now is ready again in half a minute."
-        case .lowSpace(let v, let mb): return "Not enough free space on \(v): about \(mb) MB are needed."
+            return String(format: NSLocalizedString("Sill is open in another account on this Mac (%1$@). Quit it there first, then update.", comment: ""), String(describing: name))
+        case .otherInstance: return NSLocalizedString("Another copy of Sill is running. Quit it first, then update.", comment: "")
+        case .finishingUpdate: return NSLocalizedString("Sill was just updated. Update Now is ready again in half a minute.", comment: "")
+        case .lowSpace(let v, let mb): return String(format: NSLocalizedString("Not enough free space on %1$@: about %2$@ MB are needed.", comment: ""), String(describing: v), String(describing: mb))
         }
     }
 
@@ -1047,7 +1047,7 @@ enum UpdateInstallPolicy {
         var spinning = false
         var updateNow = false
         var updateNowEnabled = false
-        var updateNowTitle = "Update Now"
+        var updateNowTitle = NSLocalizedString("Update Now", comment: "")
         var cancel = false
         /// The question before a disconnect, with its button's title.
         var question: String?
@@ -1087,58 +1087,58 @@ enum UpdateInstallPolicy {
                      ownLine: Bool = false, runningBuild: Int? = nil) -> Pane {
         var p = Pane()
         guard available, let running else { return p }
-        let target = offered.map { name(version: $0, build: offeredBuild) } ?? "the update"
+        let target = offered.map { name(version: $0, build: offeredBuild) } ?? NSLocalizedString("the update", comment: "")
         switch s.phase {
         case .idle:
             guard offered != nil else {
                 p.note = automatic.updated
                 return p
             }
-            if ownLine { p.line = "\(target) is available." }
+            if ownLine { p.line = String(format: NSLocalizedString("%1$@ is available.", comment: ""), String(describing: target)) }
             p.updateNow = true
             p.updateNowEnabled = refusal == nil
             p.note = refusal.map(words) ?? (automatic.on ? automatic.offerNote : nil)
         case .confirming(let devices):
             p.updateNow = false
-            p.question = "Updating restarts Sill and disconnects \(names(devices.map(\.name)))."
-            p.confirmTitle = "Update and Disconnect"
+            p.question = String(format: NSLocalizedString("Updating restarts Sill and disconnects %1$@.", comment: ""), String(describing: names(devices.map(\.name))))
+            p.confirmTitle = NSLocalizedString("Update and Disconnect", comment: "")
             p.cancel = true
         case .fetching:
-            p.line = "Getting \(target) from GitHub…"
+            p.line = String(format: NSLocalizedString("Getting %1$@ from GitHub…", comment: ""), String(describing: target))
             p.spinning = true
             p.cancel = true
         case .downloading(let received, let total):
-            p.line = "Downloading \(target)…"
-            p.detail = total > 0 ? "\(megabytes(received)) of \(megabytes(total)) MB" : nil
+            p.line = String(format: NSLocalizedString("Downloading %1$@…", comment: ""), String(describing: target))
+            p.detail = total > 0 ? String(format: NSLocalizedString("%1$@ of %2$@ MB", comment: ""), String(describing: megabytes(received)), String(describing: megabytes(total))) : nil
             p.progress = total > 0 ? min(1, Double(received) / Double(total)) : nil
             p.spinning = total == 0
             p.cancel = true
         case .unpacking, .checking:
-            p.line = "Checking \(target)…"
+            p.line = String(format: NSLocalizedString("Checking %1$@…", comment: ""), String(describing: target))
             p.spinning = true
             p.cancel = true
         case .lookingAgain:
-            p.line = "Checking \(target) with GitHub again…"
+            p.line = String(format: NSLocalizedString("Checking %1$@ with GitHub again…", comment: ""), String(describing: target))
             p.spinning = true
             p.cancel = true
         case .ready(let devices):
-            p.line = "\(target) is ready."
-            p.question = "Installing it restarts Sill and disconnects \(names(devices.map(\.name)))."
-            p.confirmTitle = "Install and Disconnect"
+            p.line = String(format: NSLocalizedString("%1$@ is ready.", comment: ""), String(describing: target))
+            p.question = String(format: NSLocalizedString("Installing it restarts Sill and disconnects %1$@.", comment: ""), String(describing: names(devices.map(\.name))))
+            p.confirmTitle = NSLocalizedString("Install and Disconnect", comment: "")
             p.cancel = true
         case .waiting:
-            p.line = "\(target) is ready."
+            p.line = String(format: NSLocalizedString("%1$@ is ready.", comment: ""), String(describing: target))
             p.note = refusal.map(words)
-                ?? "Sill installs it by itself once no device has been connected for \(automatic.quietMinutes) minutes, then restarts."
+                ?? String(format: NSLocalizedString("Sill installs it by itself once no device has been connected for %1$@ minutes, then restarts.", comment: ""), String(describing: automatic.quietMinutes))
             p.updateNow = true
             p.updateNowEnabled = refusal == nil
-            p.updateNowTitle = "Install Now"
+            p.updateNowTitle = NSLocalizedString("Install Now", comment: "")
             p.cancel = true
         case .installing:
-            p.line = "Installing \(target)…"
+            p.line = String(format: NSLocalizedString("Installing %1$@…", comment: ""), String(describing: target))
             p.spinning = true
         case .restarting:
-            p.line = "Restarting Sill…"
+            p.line = NSLocalizedString("Restarting Sill…", comment: "")
             p.spinning = true
         case .failed(let f):
             p.line = line(f, running: running, offered: offered ?? running, keptAt: keptAt, offeredBuild: offeredBuild,
@@ -1157,7 +1157,7 @@ enum UpdateInstallPolicy {
     /// "iPad", "iPad and iPhone", "iPad, iPhone and 2 more".
     static func names(_ devices: [String]) -> String {
         switch devices.count {
-        case 0: return "no device"
+        case 0: return NSLocalizedString("no device", comment: "")
         case 1: return devices[0]
         case 2: return "\(devices[0]) and \(devices[1])"
         default: return "\(devices[0]), \(devices[1]) and \(devices.count - 2) more"
@@ -1177,23 +1177,23 @@ enum UpdateInstallPolicy {
         let n = name(version: offered, build: offeredBuild)
         let have = runningBuild.map { "nightly \(running) (\($0))" } ?? "\(running)"
         if case .waiting = phase {
-            return ("\(n) Is Ready to Install…", "Installs by itself while no device is connected", true)
+            return (String(format: NSLocalizedString("%1$@ Is Ready to Install…", comment: ""), String(describing: n)), NSLocalizedString("Installs by itself while no device is connected", comment: ""), true)
         }
         if phase.busy {
             let step: String
             switch phase {
-            case .downloading(let received, let total) where total > 0: step = "Downloading, \(Int(min(1, Double(received) / Double(total)) * 100))%"
-            case .fetching, .downloading: step = "Downloading"
-            case .unpacking, .checking, .lookingAgain: step = "Checking"
-            case .installing: step = "Installing"
-            default: step = "Restarting"
+            case .downloading(let received, let total) where total > 0: step = String(format: NSLocalizedString("Downloading, %1$@%%", comment: ""), String(describing: Int(min(1, Double(received) / Double(total)) * 100)))
+            case .fetching, .downloading: step = NSLocalizedString("Downloading", comment: "")
+            case .unpacking, .checking, .lookingAgain: step = NSLocalizedString("Checking", comment: "")
+            case .installing: step = NSLocalizedString("Installing", comment: "")
+            default: step = NSLocalizedString("Restarting", comment: "")
             }
-            return ("Updating to \(n)…", step, true)
+            return (String(format: NSLocalizedString("Updating to %1$@…", comment: ""), String(describing: n)), step, true)
         }
         if available, refusal == nil {
-            return ("\(n) Is Available…", "You have \(have); update it in Settings", true)
+            return (String(format: NSLocalizedString("%1$@ Is Available…", comment: ""), String(describing: n)), String(format: NSLocalizedString("You have %1$@; update it in Settings", comment: ""), String(describing: have)), true)
         }
-        return ("\(n) Is Available…", "You have \(have); opens its download page", false)
+        return (String(format: NSLocalizedString("%1$@ Is Available…", comment: ""), String(describing: n)), String(format: NSLocalizedString("You have %1$@; opens its download page", comment: ""), String(describing: have)), false)
     }
 
     /// Under "Use nightly builds" while it is on (plan §16.5): what a nightly trusts, said plainly (the third security
@@ -1215,17 +1215,17 @@ enum UpdateInstallPolicy {
     /// also asks for one each time it opens (N10 n), and Update Now alone installs it (option 4).
     static func footnote(automatic: Bool, nightly: Bool = false) -> String {
         let checks = nightly
-            ? "Before it installs a new version, Sill checks it two ways: it must carry Apple’s signature and notarization for Sill’s developer, and a release must be signed with Sill’s own update key; a nightly build is signed by GitHub, which builds it."
-            : "Before it installs a new version, Sill checks it two ways: it must carry Apple’s signature and notarization for Sill’s developer, and the release must be signed with Sill’s own update key."
-        let ask = (nightly ? "Once a day, and with nightly builds on each time Sill opens, Sill asks GitHub whether a newer version is out."
-                           : "Once a day, Sill asks GitHub whether a newer version is out.")
-            + " GitHub sees this Mac’s IP address and which version of Sill it has; nothing else is sent."
+            ? NSLocalizedString("Before it installs a new version, Sill checks it two ways: it must carry Apple’s signature and notarization for Sill’s developer, and a release must be signed with Sill’s own update key; a nightly build is signed by GitHub, which builds it.", comment: "")
+            : NSLocalizedString("Before it installs a new version, Sill checks it two ways: it must carry Apple’s signature and notarization for Sill’s developer, and the release must be signed with Sill’s own update key.", comment: "")
+        let ask = (nightly ? NSLocalizedString("Once a day, and with nightly builds on each time Sill opens, Sill asks GitHub whether a newer version is out.", comment: "")
+                           : NSLocalizedString("Once a day, Sill asks GitHub whether a newer version is out.", comment: ""))
+            + NSLocalizedString(" GitHub sees this Mac’s IP address and which version of Sill it has; nothing else is sent.", comment: "")
         if automatic {
-            let what = nightly ? "Sill downloads a new release" : "Sill downloads a new version"
-            let nightlies = nightly ? " A nightly build installs only when you click Update Now." : ""
+            let what = nightly ? NSLocalizedString("Sill downloads a new release", comment: "") : NSLocalizedString("Sill downloads a new version", comment: "")
+            let nightlies = nightly ? NSLocalizedString(" A nightly build installs only when you click Update Now.", comment: "") : ""
             return "\(ask) Automatically update Sill is on: \(what) \(UpdateAutoPolicy.coolingOffWords), then installs it and restarts once no device has been connected for \(UpdateAutoPolicy.quietMinutes) minutes; it never disconnects anyone.\(nightlies) \(checks) Update Now checks it the same way, at once."
         }
-        return "\(ask) Sill downloads and installs nothing by itself. Update Now downloads the new version from GitHub, puts it in place of this copy and restarts Sill; Open Release Page… shows it on GitHub instead. \(checks)"
+        return String(format: NSLocalizedString("%1$@ Sill downloads and installs nothing by itself. Update Now downloads the new version from GitHub, puts it in place of this copy and restarts Sill; Open Release Page… shows it on GitHub instead. %2$@", comment: ""), String(describing: ask), String(describing: checks))
     }
 }
 

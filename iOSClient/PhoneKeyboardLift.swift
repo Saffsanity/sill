@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 
 /// The modifier keys kept above the software keyboard on a phone held upright, whatever the keyboard's
 /// height (asked for by mail; docs/steps/2026-11-19-keys-above-keyboard.md). `PhonePortraitLayout` places
@@ -151,8 +152,8 @@ struct PhoneKeyboardLift: Equatable {
 
     /// The words, in one place for the check.
     enum Copy {
-        static let title = "Hide Thumbnails While Typing"
+        static let title = NSLocalizedString("Hide Thumbnails While Typing", comment: "")
         /// Under the switch: what it does and when, what goes with the thumbnails, and that they come back.
-        static let footnote = "Held upright, while the keyboard is up the window thumbnails and the Menus button beside them step aside, so the keys sit right under the buttons and more of the trackpad shows. Put the keyboard away to bring them back."
+        static let footnote = NSLocalizedString("Held upright, while the keyboard is up the window thumbnails and the Menus button beside them step aside, so the keys sit right under the buttons and more of the trackpad shows. Put the keyboard away to bring them back.", comment: "")
     }
 }

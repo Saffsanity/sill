@@ -642,7 +642,7 @@ struct StreamScreen: View {
     /// What the Mac's report says for the line now: nil while the link keeps up.
     private var linkReportLine: String? {
         let host = client.settings.host
-        return AwayCopy.streamLine(link: host?.link, away: host?.away, mac: client.macName.isEmpty ? "the Mac" : client.macName)
+        return AwayCopy.streamLine(link: host?.link, away: host?.away, mac: client.macName.isEmpty ? NSLocalizedString("the Mac", comment: "") : client.macName)
     }
 
     /// Nothing open over the stream: the Settings panel (which has the callout), the drawer, the
@@ -937,7 +937,7 @@ struct StreamScreen: View {
                 continue
             }
             after(time) {
-                print("harness: Aa set to " + (off ? "Off" : TextScale.title(at: scale!)) + " at " + Self.points(CGFloat(time)) + " s")
+                print("harness: Aa set to " + (off ? NSLocalizedString("Off", comment: "") : TextScale.title(at: scale!)) + " at " + Self.points(CGFloat(time)) + " s")
                 textScale = off ? nil : scale
             }
         }
@@ -1545,7 +1545,7 @@ struct StreamScreen: View {
         let what = [has(f.menus, "Menus button"), has(f.holdThenDrag, "hold then drag"),
                     "\(f.desktopStops) Desktop stop\(f.desktopStops == 1 ? "" : "s")" + (f.virtualDesktopStop ? ", the last the Virtual Desktop" : ""),
                     f.virtualDesktop.map { "Virtual Desktop " + ($0 ? "on" : "off") } ?? "no Virtual Desktop setting",
-                    has(f.fullScreen, "Full Screen"), offered(f.arrowKeys, "Arrow Keys"), offered(f.hideThumbnails, "Hide Thumbnails")]
+                    has(f.fullScreen, NSLocalizedString("Full Screen", comment: "")), offered(f.arrowKeys, NSLocalizedString("Arrow Keys", comment: "")), offered(f.hideThumbnails, "Hide Thumbnails")]
         return "tour: card \(run.at.rawValue) (\(copy.title)): \(copy.rows.count) rows; " + what.joined(separator: ", ")
     }
     #endif
@@ -1737,7 +1737,7 @@ struct StreamScreen: View {
     private func takeTour() {
         let keyboard = keyboardBeforeSettings
         closeSettings(.tour)
-        tourLog("Take the Tour")
+        tourLog(NSLocalizedString("Take the Tour", comment: ""))
         afterSettings(.tour) {
             startTour(TourPolicy.replay(tourLayout ?? .landscape, voiceOver: tourVoiceOver), keyboardAfter: keyboard)
         }
@@ -1747,7 +1747,7 @@ struct StreamScreen: View {
     private func showWhatsNew() {
         let keyboard = keyboardBeforeSettings
         closeSettings(.tour)
-        tourLog("What’s New")
+        tourLog(NSLocalizedString("What’s New", comment: ""))
         afterSettings(.tour) {
             startTour(TourPolicy.whatsNewRun, keyboardAfter: keyboard)
         }
@@ -2108,8 +2108,8 @@ private struct TopBar: View {
 
     var body: some View {
         HStack(spacing: metrics.gap) {
-            button(open: drawerOpen, symbol: "magnifyingglass", label: "Apps",
-                   accessibilityLabel: drawerOpen ? "Close the app list" : "Open the app list",
+            button(open: drawerOpen, symbol: "magnifyingglass", label: NSLocalizedString("Apps", comment: ""),
+                   accessibilityLabel: drawerOpen ? NSLocalizedString("Close the app list", comment: "") : NSLocalizedString("Open the app list", comment: ""),
                    action: {
                        setSettings(false, false)
                        withAnimation(.easeOut(duration: 0.18)) { drawerOpen.toggle() }
@@ -2145,8 +2145,8 @@ private struct TopBar: View {
                              offered: client.textScaleOffersOff, available: client.textScaleSelectable,
                              unavailableHint: client.textScaleUnavailableHint)
 
-            button(open: keyboardShown, symbol: "keyboard", label: "Keyboard",
-                   accessibilityLabel: keyboardShown ? "Hide the keyboard" : "Show the keyboard",
+            button(open: keyboardShown, symbol: "keyboard", label: NSLocalizedString("Keyboard", comment: ""),
+                   accessibilityLabel: keyboardShown ? NSLocalizedString("Hide the keyboard", comment: "") : NSLocalizedString("Show the keyboard", comment: ""),
                    action: { setSettings(false, false); toggleKeyboard() })
                 .opacity(scaleOpen ? 0 : 1)
                 .allowsHitTesting(!scaleOpen)
@@ -2163,8 +2163,8 @@ private struct TopBar: View {
                 .tourTarget(.desktop)
 
             // Leave's old slot: Disconnect is the Settings panel's pinned last row now.
-            button(open: settingsOpen, symbol: "gearshape", label: "Settings",
-                   accessibilityLabel: settingsOpen ? "Close settings" : "Settings for \(client.macName.isEmpty ? "the Mac" : client.macName)",
+            button(open: settingsOpen, symbol: "gearshape", label: NSLocalizedString("Settings", comment: ""),
+                   accessibilityLabel: settingsOpen ? NSLocalizedString("Close settings", comment: "") : String(format: NSLocalizedString("Settings for %1$@", comment: ""), String(describing: client.macName.isEmpty ? "the Mac" : client.macName)),
                    action: { setSettings(!settingsOpen, true) })
                 .opacity(scaleOpen ? 0 : 1)
                 .allowsHitTesting(!scaleOpen)
@@ -2407,7 +2407,7 @@ struct TextScaleControl: View {
         )
         .onDisappear { open = false }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Text size")
+        .accessibilityLabel(NSLocalizedString("Text size", comment: ""))
         .accessibilityValue(TextScale.spoken(at: position))
         .accessibilityHint(available ? "" : unavailableHint)
         // Always adjustable, so Aa stays one view and one accessibility element when a window starts or
@@ -2445,7 +2445,7 @@ struct TextScaleControl: View {
                     Rectangle().fill(Palette.barLabel.opacity(0.6))
                         .frame(width: 2, height: 9)
                         .offset(x: x(value) - 1, y: midY - 4.5)
-                    Text(value == TextScale.off ? "Off" : TextScale.number(value))
+                    Text(value == TextScale.off ? NSLocalizedString("Off", comment: "") : TextScale.number(value))
                         .font(.system(size: 10, weight: .medium))
                         .foregroundStyle(value == live ? Palette.text : Palette.barLabel)
                         .frame(width: step, alignment: .center)
@@ -2730,9 +2730,9 @@ struct WindowLightsMenu: View {
             ZStack {
                 Color.clear.contentShape(Rectangle()).onTapGesture(perform: dismiss)
                 HStack(spacing: 6) {
-                    light(.close, Color(hex: 0xFF5F57), "xmark", "Close")
-                    light(.minimize, Color(hex: 0xFEBC2E), "minus", "Minimize")
-                    light(.fullScreen, Color(hex: 0x28C840), "arrow.up.left.and.arrow.down.right", "Full Screen")
+                    light(.close, Color(hex: 0xFF5F57), "xmark", NSLocalizedString("Close", comment: ""))
+                    light(.minimize, Color(hex: 0xFEBC2E), "minus", NSLocalizedString("Minimize", comment: ""))
+                    light(.fullScreen, Color(hex: 0x28C840), "arrow.up.left.and.arrow.down.right", NSLocalizedString("Full Screen", comment: ""))
                 }
                 .padding(.horizontal, 10)
                 .frame(width: w, height: h)
@@ -2746,7 +2746,7 @@ struct WindowLightsMenu: View {
                 .position(x: x, y: y)
                 .transition(.scale(scale: 0.8, anchor: below ? .top : .bottom).combined(with: .opacity))
             }
-            .accessibilityLabel("\(window.appName) window actions")
+            .accessibilityLabel(String(format: NSLocalizedString("%1$@ window actions", comment: ""), String(describing: window.appName)))
         }
     }
 
@@ -2767,7 +2767,7 @@ struct WindowLightsMenu: View {
             .frame(width: 60)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(label) window")
+        .accessibilityLabel(String(format: NSLocalizedString("%1$@ window", comment: ""), String(describing: label)))
     }
 }
 
@@ -2791,7 +2791,7 @@ private struct WindowThumbnail: View {
         // Two stages: one long chain of modifiers here is more than the type checker will take.
         card
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(window.appName) window: \(window.title)" + (isActive ? ", showing now" : ""))
+            .accessibilityLabel(String(format: NSLocalizedString("%1$@ window: %2$@", comment: ""), String(describing: window.appName), String(describing: window.title)) + (isActive ? ", showing now" : ""))
             .accessibilityAddTraits(.isButton)
             .accessibilityAction(.default) { onSelect() }
             .accessibilityAction(named: "Close window") { onCommand(.close) }
@@ -2988,14 +2988,14 @@ struct AppDrawer: View {
                 .font(.system(size: 18))
                 .foregroundStyle(Palette.muted)
             TextField("", text: $search,
-                      prompt: Text("Search apps on \(client.macName)").foregroundColor(Palette.muted))
+                      prompt: Text(String(format: NSLocalizedString("Search apps on %1$@", comment: ""), String(describing: client.macName))).foregroundColor(Palette.muted))
                 .font(.system(size: 15))
                 .foregroundStyle(Palette.text)
                 .textFieldStyle(.plain)
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
                 .submitLabel(.search)
-                .accessibilityLabel("Search apps on this Mac")
+                .accessibilityLabel(NSLocalizedString("Search apps on this Mac", comment: ""))
                 .focused($searchFocused)
         }
         .frame(height: 48)

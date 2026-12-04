@@ -1,0 +1,203 @@
+name: Simplified Chinese development builds
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [localization/zh-Hans]
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    # Same SDK-capable image as the upstream CI.
+    runs-on: xcode-27
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Validate localization tables
+        run: python3 Scripts/check-localizations.py
+      - uses: ./.github/actions/select-xcode
+        with:
+          version: '27'
+          fallback: 'false'
+      - name: Build and package the ad hoc signed Mac app
+        run: |
+          mkdir -p artifacts
+          SILL_SIGN_IDENTITY=- SILL_UNIVERSAL=1 Scripts/make-app.sh
+          codesign --verify --strict .build/Sill.app
+          for locale in en zh-Hans; do
+            test -f ".build/Sill.app/Contents/Resources/$locale.lproj/Localizable.strings"
+            test -f ".build/Sill.app/Contents/Resources/$locale.lproj/InfoPlist.strings"
+          done
+          mkdir -p "$RUNNER_TEMP/SillDiskImage"
+          ditto .build/Sill.app "$RUNNER_TEMP/SillDiskImage/Sill.app"
+          ln -s /Applications "$RUNNER_TEMP/SillDiskImage/Applications"
+          hdiutil create -volname 'Sill 简体中文版' -srcfolder "$RUNNER_TEMP/SillDiskImage" -format UDZO artifacts/Sill-zh-Hans-macOS.dmg
+      - name: Upload Mac disk image
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Sill-zh-Hans-macOS
+          path: artifacts/Sill-zh-Hans-macOS.dmg
+          if-no-files-found: error
+
+  ios:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Validate localization tables
+        run: python3 Scripts/check-localizations.py
+      - uses: ./.github/actions/select-xcode
+        id: ios_xcode
+        with:
+          version: '27.1'
+          allow-beta: 'true'
+          fallback: 'false'
+      - name: Build unsigned iOS and iPadOS device archive
+        run: |
+          xcodebuild -project iOSClient/Sill.xcodeproj -scheme Sill \
+            -destination 'generic/platform=iOS' -configuration Release \
+            -archivePath "$RUNNER_TEMP/Sill.xcarchive" CODE_SIGNING_ALLOWED=NO archive 2>&1 | tee "$RUNNER_TEMP/sill-archive.log"
+          app="$RUNNER_TEMP/Sill.xcarchive/Products/Applications/Sill.app"
+          for locale in en zh-Hans; do
+            test -f "$app/$locale.lproj/Localizable.strings"
+            test -f "$app/$locale.lproj/InfoPlist.strings"
+          done
+          mkdir -p artifacts
+          ditto -c -k --keepParent "$RUNNER_TEMP/Sill.xcarchive" artifacts/Sill-zh-Hans-iOS-xcarchive.zip
+      - name: Upload device archive for signing
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Sill-zh-Hans-iOS-unsigned
+          path: artifacts/Sill-zh-Hans-iOS-xcarchive.zip
+          if-no-files-found: error
+      - name: Package unsigned IPA for sideloading
+        run: |
+          app="$RUNNER_TEMP/Sill.xcarchive/Products/Applications/Sill.app"
+          stage="$(mktemp -d "$RUNNER_TEMP/sill-ipa.XXXXXX")"
+          trap 'rm -rf "$stage"' EXIT
+          mkdir "$stage/Payload"
+          ditto "$app" "$stage/Payload/Sill.app"
+          ipa="$PWD/artifacts/Sill-zh-Hans-unsigned.ipa"
+          ditto -c -k --keepParent "$stage/Payload" "$ipa"
+          unzip -tq "$ipa"
+          python3 - "$ipa" <<'PYTHON'
+          import plistlib
+          import sys
+          from zipfile import ZipFile
+
+          with ZipFile(sys.argv[1]) as ipa:
+              app = "Payload/Sill.app/"
+              files = ipa.namelist()
+              assert all(path.startswith("Payload/") for path in files)
+              info = plistlib.loads(ipa.read(app + "Info.plist"))
+              assert info["CFBundleSupportedPlatforms"] == ["iPhoneOS"]
+              assert {1, 2}.issubset(info["UIDeviceFamily"])
+              executable = ipa.getinfo(app + info["CFBundleExecutable"])
+              assert (executable.external_attr >> 16) & 0o111
+              for locale in ("en", "zh-Hans"):
+                  for table in ("Localizable", "InfoPlist"):
+                      assert f"{app}{locale}.lproj/{table}.strings" in files
+              print(f"Verified device IPA for {info['CFBundleIdentifier']}")
+          PYTHON
+          executable="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")"
+          xcrun lipo -verify_arch arm64 "$app/$executable"
+      - name: Upload unsigned IPA for sideloading
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Sill-zh-Hans-IPA
+          path: artifacts/Sill-zh-Hans-unsigned.ipa
+          if-no-files-found: error
+      - name: Build iOS and iPadOS simulator app
+        id: simulator
+        if: ${{ !cancelled() && steps.ios_xcode.outcome == 'success' }}
+        run: |
+          xcodebuild -project iOSClient/Sill.xcodeproj -scheme Sill \
+            -destination 'generic/platform=iOS Simulator' -configuration Debug \
+            -derivedDataPath "$RUNNER_TEMP/SillSimulator" CODE_SIGNING_ALLOWED=NO ARCHS=arm64 build 2>&1 | tee "$RUNNER_TEMP/sill-simulator.log"
+          xcrun simctl list devices available
+      - name: Capture English and Simplified Chinese settings on available simulators
+        id: screenshots
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
+        timeout-minutes: 8
+        run: |
+          bash Scripts/localization-simulator-smoke.sh \
+            "$RUNNER_TEMP/SillSimulator/Build/Products/Debug-iphonesimulator/Sill.app" \
+            artifacts/simulator-screenshots
+      - name: Upload localization screenshots
+        if: ${{ !cancelled() && (steps.screenshots.outcome == 'success' || steps.screenshots.outcome == 'failure') }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Sill-localization-screenshots
+          path: artifacts/simulator-screenshots
+          if-no-files-found: warn
+      - name: Report native build errors
+        if: failure()
+        run: |
+          for log in "$RUNNER_TEMP"/sill-{archive,simulator}.log; do
+            if [ ! -f "$log" ]; then continue; fi
+            grep -E -m 20 '^(/.*:[0-9]+:[0-9]+: |xcodebuild: )?(error:|fatal error:)|^\*\* (ARCHIVE|BUILD) FAILED' "$log" | while IFS= read -r line; do
+              printf '::error::%s\n' "${line//%/%25}"
+            done || true
+          done
+
+  upstream-checks:
+    runs-on: xcode-27
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/select-xcode
+        with:
+          version: '27'
+          fallback: 'false'
+      - name: Run upstream checks
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          selected=()
+          index=0
+          for runner in Tests/checks/*/run.sh; do
+            if ((index % 4 == SHARD)); then
+              selected+=("$(basename "$(dirname "$runner")")")
+            fi
+            index=$((index + 1))
+          done
+          test "${#selected[@]}" -gt 0
+          set +e
+          Tests/checks/run-all.sh "${selected[@]}" 2>&1 | tee "$RUNNER_TEMP/sill-checks.log"
+          exit_code=${PIPESTATUS[0]}
+          set -e
+          if [ "$exit_code" -ne 0 ]; then
+            grep -m 20 -E '^FAILED:|^FAIL |^error:' "$RUNNER_TEMP/sill-checks.log" | while IFS= read -r line; do
+              printf '::error::%s\n' "${line//%/%25}"
+            done || true
+          fi
+          exit "$exit_code"
+      - name: Upload test output
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Sill-checks-${{ matrix.shard }}
+          path: ${{ runner.temp }}/sill-checks.log
+          if-no-files-found: ignore

@@ -346,21 +346,21 @@ package enum PrivacyPolicy {
 
     package enum Words {
         // Settings › Devices
-        package static let toggle = "Lock this Mac when the last device leaves"
+        package static let toggle = NSLocalizedString("Lock this Mac when the last device leaves", comment: "")
         /// The two switches under it, shown while it is on.
-        package static let sleepToggle = "Turn off its display too"
-        package static let awayToggle = "Only after a device away from home"
-        package static let footnoteOff = "For a Mac you use from afar: once you’re done, it locks itself, so whoever walks up to it finds its lock screen."
+        package static let sleepToggle = NSLocalizedString("Turn off its display too", comment: "")
+        package static let awayToggle = NSLocalizedString("Only after a device away from home", comment: "")
+        package static let footnoteOff = NSLocalizedString("For a Mac you use from afar: once you’re done, it locks itself, so whoever walks up to it finds its lock screen.", comment: "")
         package static func footnoteOn(_ grace: Double, sleeps: Bool = true, onlyAway: Bool = false) -> String {
-            "This Mac locks \(seconds(grace)) after the last iPhone or iPad leaves (a connection that drops and comes back within that time doesn’t lock it)"
-                + (sleeps ? ", and its display goes to sleep." : ".")
-                + (onlyAway ? " Only when one of them connected from away from home, through a VPN or over the internet: devices used only at home leave it as it is." : "")
-                + " A paired device can unlock it again with your password."
+            String(format: NSLocalizedString("This Mac locks %1$@ after the last iPhone or iPad leaves (a connection that drops and comes back within that time doesn’t lock it)", comment: ""), displaySeconds(grace))
+                + (sleeps ? NSLocalizedString(", and its display goes to sleep.", comment: "") : ".")
+                + (onlyAway ? NSLocalizedString(" Only when one of them connected from away from home, through a VPN or over the internet: devices used only at home leave it as it is.", comment: "") : "")
+                + NSLocalizedString(" A paired device can unlock it again with your password.", comment: "")
         }
-        package static let noDisplayWarning = "This Mac has no display to show its lock screen on, so Sill won’t lock it: you couldn’t type its password from a device."
-        package static func failedWarning(_ why: String) -> String { "Sill couldn’t lock this Mac the last time: \(why)." }
-        package static let unavailableReason = "this version of macOS doesn’t let Sill lock it"
-        package static let stillUnlockedReason = "it was still unlocked \(seconds(PrivacyPolicy.lockConfirm)) after Sill asked"
+        package static let noDisplayWarning = NSLocalizedString("This Mac has no display to show its lock screen on, so Sill won’t lock it: you couldn’t type its password from a device.", comment: "")
+        package static func failedWarning(_ why: String) -> String { String(format: NSLocalizedString("Sill couldn’t lock this Mac the last time: %1$@.", comment: ""), String(describing: why)) }
+        package static let unavailableReason = NSLocalizedString("this version of macOS doesn’t let Sill lock it", comment: "")
+        package static let stillUnlockedReason = String(format: NSLocalizedString("it was still unlocked %1$@ after Sill asked", comment: ""), displaySeconds(PrivacyPolicy.lockConfirm))
 
         // Sill.log
         /// `dry`: not Sill.app itself (`locksForReal`), which only says what it would do.
@@ -401,6 +401,13 @@ package enum PrivacyPolicy {
         // The dry run (ScreenLocker) of everything but Sill.app itself: the CLI, the bare binary, a test host
         package static let dryLock = "Privacy (dry run): would lock this Mac now; nothing is locked."
         package static let drySleep = "Privacy (dry run): would put this Mac’s display to sleep; nothing sleeps."
+
+        package static func displaySeconds(_ duration: Double) -> String {
+            let format = duration == 1
+                ? NSLocalizedString("%1$@ second", comment: "")
+                : NSLocalizedString("%1$@ seconds", comment: "")
+            return String(format: format, number(duration))
+        }
 
         /// "30 seconds", "1 second", "1.5 seconds".
         package static func seconds(_ s: Double) -> String { "\(number(s)) second\(s == 1 ? "" : "s")" }

@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 
 /// The key row of a phone held upright (row 3 of PhonePortraitLayout; KeyRow's `.phone` set in
 /// PortraitStreamScreen.swift) and its switch, Arrow Keys (issue #287, PR #315 by oyyblin).
@@ -105,13 +106,13 @@ enum PhoneKeyRow {
     enum Copy {
         /// The group's heading in Settings, under This iPhone: the key row's switches.
         static let group = "Keys"
-        static let title = "Arrow Keys"
+        static let title = NSLocalizedString("Arrow Keys", comment: "")
         /// Under the switch.
-        static let footnote = "Adds ← ↓ ↑ → after shift in the key row. Swipe the row to reach them."
+        static let footnote = NSLocalizedString("Adds ← ↓ ↑ → after shift in the key row. Swipe the row to reach them.", comment: "")
         /// VoiceOver's action on every cap of the row that scrolls (#293's): to the arrows, or back from them
         /// at the row's end.
-        static let showArrows = "Show the arrow keys"
-        static let showModifiers = "Show the modifier keys"
+        static let showArrows = NSLocalizedString("Show the arrow keys", comment: "")
+        static let showModifiers = NSLocalizedString("Show the modifier keys", comment: "")
         static func scrollAction(atEnd: Bool) -> String { atEnd ? showModifiers : showArrows }
     }
 }
