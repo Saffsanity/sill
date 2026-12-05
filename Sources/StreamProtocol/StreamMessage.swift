@@ -99,6 +99,8 @@ public enum StreamMessageKind: UInt8 {
                              // whose window list says `desktopDisplays` 2 or more; ignored unless the Desktop
                              // streams, refused while the Mac is locked. A person at the device (DisplayWake).
                              // `{"number": n}` is kept for PR #296's list
+    case menuBarExtraRequest = 48 // device → host: JSON MenuBarExtraRequest, only if the window list advertises support
+    case menuBarExtraReply = 49   // host → requesting device: JSON MenuBarExtraReply
     case unknown = 255       // never sent: what parseHeader yields for a kind this build does not know
 }
 

@@ -371,6 +371,30 @@ check("kind 28 is gesture (trackpad gestures), 29 unknown (#66's, skipped), 43 a
 check("kind 32 is the clipboard; 29, 30, 31 and 33 unknown (skipped)",
       header(32)?.kind == .clipboard && [29, 30, 31, 33].allSatisfy { header(UInt8($0))?.kind == .unknown })
 check("kinds 16 and 17 unchanged", header(16)?.kind == .hostSettings && header(17)?.kind == .changeSettings)
+check("kinds 48 and 49 carry menu bar extra requests and replies",
+      header(48)?.kind == .menuBarExtraRequest && header(49)?.kind == .menuBarExtraReply)
+let statusItem = UUID()
+let statusRequest = MenuBarExtraRequest(action: .openOnDesktop(statusItem))
+let decodedStatusRequest = Wire.decode(MenuBarExtraRequest.self, from: Wire.encode(statusRequest))
+if case .openOnDesktop(let decodedID)? = decodedStatusRequest?.action {
+    check("status item open carries the original request token and item ID",
+          decodedStatusRequest?.token == statusRequest.token && decodedID == statusItem)
+} else {
+    check("status item open request round trips", false)
+}
+let statusReply = MenuBarExtraReply(token: statusRequest.token, content: .desktopOpened(canReturn: true, opened: true))
+let decodedStatusReply = Wire.decode(MenuBarExtraReply.self, from: Wire.encode(statusReply))
+if case .desktopOpened(true, true)? = decodedStatusReply?.content {
+    check("status item reply identifies its request and can offer a return", decodedStatusReply?.token == statusRequest.token)
+} else {
+    check("status item reply round trips", false)
+}
+var menuBarCatalog = WindowList(macName: "Mac", windows: [], active: .desktop)
+check("older window catalogs omit the menu bar capability",
+      Wire.decode(WindowList.self, from: Wire.encode(menuBarCatalog))?.menuBarExtras == nil)
+menuBarCatalog.menuBarExtras = true
+check("new window catalogs advertise menu bar access",
+      Wire.decode(WindowList.self, from: Wire.encode(menuBarCatalog))?.menuBarExtras == true)
 check("caps: 1 MiB client, 4 KiB pairing, 32 MiB frames, 4 MiB other",
       StreamMessage.maxClientPayload == 1_048_576 && StreamMessage.maxPairingPayload == 4096
       && StreamMessage.maxFramePayload == 33_554_432 && StreamMessage.maxOtherHostPayload == 4_194_304)
