@@ -492,6 +492,10 @@ package final class StreamCoordinator {
     private var awayWanted = false
     /// The away quality runs: the value the last `select` (or `adopt`) took. The pipeline reads it.
     private(set) var awayRunning = false
+    /// Live encoder bitrate (bits/s) on away streams, starting compact for fast first-keyframe delivery
+    /// and adapting in place from measured remote throughput.
+    private var adaptedBitrate = 0
+    private var cleanActiveRun = 0
     /// A device that joined and flipped `awayWanted` (`routesChanged`): its first viewport, which
     /// carries its rate and which a device sends as soon as it is connected, takes the flip in the
     /// same restart as the rate; without one within a second (a test client), the flip goes alone.
@@ -789,6 +793,9 @@ package final class StreamCoordinator {
         server.onClientLinkChanged = { [weak self] connection, verdict in
             let id = ObjectIdentifier(connection)
             Task { @MainActor in self?.linkChanged(id, verdict) }
+        }
+        server.onRemoteRateSample = { [weak self] congestedMinBps, canProbeUp, maxLanes in
+            Task { @MainActor in self?.adaptRemoteBitrate(congestedMinBps: congestedMinBps, canProbeUp: canProbeUp, maxLanes: maxLanes) }
         }
         server.onKeyframeNeeded = { [weak self] in
             // Network queue → encoder lock: the next repaint carries the keyframe, or the last frame is
@@ -1701,6 +1708,41 @@ package final class StreamCoordinator {
                                                 carriedKbps: v.carriedKbps, suggestion: suggestion)
                          : LinkJudge.stalledLine(device: who, waiting: v.waiting))
         }
+    }
+
+    /// Adapts the running encoder's target bitrate in place on away streams: backs off immediately to
+    /// 72% of the bottleneck remote link's measured throughput (down to 300 kbps), and probes gently
+    /// upward toward `streamBitrate` only after consecutive clean active seconds.
+    private func adaptRemoteBitrate(congestedMinBps: Int?, canProbeUp: Bool, maxLanes: Int) {
+        guard awayRunning, active != .none, !placeholderStreams, let enc = encoder else { return }
+        let ceiling = streamBitrate
+        let floor = 300_000
+        let current = adaptedBitrate > 0 ? adaptedBitrate : ceiling
+        let next: Int
+        if let minBps = congestedMinBps {
+            cleanActiveRun = 0
+            let fitted = Int(Double(minBps) * 8.0 * 0.75)
+            let backedOff = min(fitted, current * 80 / 100)
+            next = min(max(backedOff, floor), ceiling)
+        } else if maxLanes >= 4, current < min(ceiling, 3_500_000) {
+            // Once parallel striped lanes attach, unlock multi-megabit bitrate immediately instead of crawling up from 650 kbps.
+            cleanActiveRun = 0
+            next = min(ceiling, 3_500_000)
+        } else if canProbeUp, current < ceiling {
+            cleanActiveRun += 1
+            let needed = maxLanes >= 2 ? 2 : 4
+            guard cleanActiveRun >= needed else { return }
+            cleanActiveRun = maxLanes >= 2 ? 1 : 2
+            next = maxLanes >= 2
+                ? min(max(current * 7 / 5, current + 400_000), ceiling)
+                : min(max(current * 8 / 7, current + 120_000), ceiling)
+        } else {
+            cleanActiveRun = 0
+            return
+        }
+        guard abs(next - current) >= 40_000 || (next == ceiling && current != ceiling) else { return }
+        adaptedBitrate = next
+        enc.setTargetBitrate(next)
     }
 
     // MARK: Client messages
@@ -3076,8 +3118,13 @@ package final class StreamCoordinator {
                   + " (TEST ONLY: \(VirtualDesktopBudget.testEncoderVariable))")
             (width, height) = held
         }
-        let enc = try HEVCEncoder(width: width, height: height, fps: fps, bitrate: streamBitrate, prioritizeSpeed: prioritizeSpeed,
-                                  software: useSoftwareEncoder)
+        let awayStream = awayRunning && picture != .placeholder
+        let initialBitrate = awayStream ? min(streamBitrate, 650_000) : streamBitrate
+        adaptedBitrate = initialBitrate
+        cleanActiveRun = 0
+        let enc = try HEVCEncoder(width: width, height: height, fps: fps, bitrate: initialBitrate,
+                                  ceilingBitrate: streamBitrate, keyframeIntervalSeconds: awayStream ? 30 : 4,
+                                  prioritizeSpeed: prioritizeSpeed, software: useSoftwareEncoder)
         enc.onHung = { [weak self, weak enc] in
             Task { @MainActor in
                 guard let enc else { return }
@@ -5677,12 +5724,15 @@ package final class StreamCoordinator {
         // (`sendWithheldAppsAndIcons`).
         if shows {
             appsAndIconsSent.insert(id)
-            for (id, png) in catalog.allIcons {
-                server.send(StreamMessage(kind: .appIcon, timestamp: now, isKeyframe: false,
-                                          payload: ImageBlob.encodeIcon(bundleID: id, png: png)), to: connection)
-            }
             server.send(StreamMessage(kind: .appList, timestamp: now, isKeyframe: false,
                                       payload: Wire.encode(catalog.installedApps)), to: connection)
+            let openBundles = Set(catalog.infos.map(\.bundleID))
+            let prioritizedIcons = catalog.allIcons.filter { openBundles.contains($0.bundleID) }
+                + catalog.allIcons.filter { !openBundles.contains($0.bundleID) }
+            for (bundleID, png) in prioritizedIcons {
+                server.sendDeferred(StreamMessage(kind: .appIcon, timestamp: now, isKeyframe: false,
+                                                  payload: ImageBlob.encodeIcon(bundleID: bundleID, png: png)), to: connection)
+            }
         }
         // The cursor's shape says what is under it: none while locked (the gate withholds it too).
         if lockAllowed.pointer, let shape = cursorShapes.current {

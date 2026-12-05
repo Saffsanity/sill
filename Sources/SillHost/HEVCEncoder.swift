@@ -56,6 +56,9 @@ final class HEVCEncoder {
     let serial: Int
     private let fps: Int
     private let bitrate: Int
+    private let ceilingBitrate: Int
+    private let keyframeIntervalSeconds: Int
+    private var currentBitrate: Int
     private let prioritizeSpeed: Bool
     /// The session frames go into. It changes only in `submit`, on `encodeQueue`, when a new one
     /// replaces it; read there and in `deinit`.
@@ -123,7 +126,8 @@ final class HEVCEncoder {
         return n != 0
     }()
 
-    init(width: Int, height: Int, fps: Int, bitrate: Int, prioritizeSpeed: Bool, software: Bool = false,
+    init(width: Int, height: Int, fps: Int, bitrate: Int, ceilingBitrate: Int? = nil,
+         keyframeIntervalSeconds: Int = 4, prioritizeSpeed: Bool, software: Bool = false,
          quiet: Bool = false) throws {
         self.width = width
         self.height = height
@@ -131,10 +135,15 @@ final class HEVCEncoder {
         self.quiet = quiet
         self.fps = fps
         self.bitrate = bitrate
+        self.ceilingBitrate = max(ceilingBitrate ?? bitrate, bitrate)
+        self.keyframeIntervalSeconds = max(keyframeIntervalSeconds, 2)
+        self.currentBitrate = bitrate
         self.prioritizeSpeed = prioritizeSpeed
         Self.serialLock.lock(); Self.lastSerial += 1; serial = Self.lastSerial; Self.serialLock.unlock()
-        session = try Self.makeSession(width: width, height: height, fps: fps, bitrate: bitrate, prioritizeSpeed: prioritizeSpeed,
-                                       software: software)
+        session = try Self.makeSession(width: width, height: height, fps: fps, bitrate: bitrate,
+                                       ceilingBitrate: self.ceilingBitrate,
+                                       keyframeIntervalSeconds: self.keyframeIntervalSeconds,
+                                       prioritizeSpeed: prioritizeSpeed, software: software)
         if !software, !quiet, Self.replacingSlowSessions { slowState = EncoderSlowState(now: CACurrentMediaTime()) }
 
         let t = DispatchSource.makeTimerSource(queue: watchdogQueue)
@@ -166,7 +175,8 @@ final class HEVCEncoder {
 
     /// A session with this encoder's settings, ready for its first frame: the stream's first, and
     /// each one that replaces a session settled in the slow state.
-    private static func makeSession(width: Int, height: Int, fps: Int, bitrate: Int, prioritizeSpeed: Bool,
+    private static func makeSession(width: Int, height: Int, fps: Int, bitrate: Int, ceilingBitrate: Int,
+                                    keyframeIntervalSeconds: Int, prioritizeSpeed: Bool,
                                     software: Bool) throws -> VTCompressionSession {
         var s: VTCompressionSession?
         var spec: [CFString: Any] = [:]
@@ -183,12 +193,11 @@ final class HEVCEncoder {
         set(kVTCompressionPropertyKey_ProfileLevel, kVTProfileLevel_HEVC_Main_AutoLevel)
         set(kVTCompressionPropertyKey_AllowFrameReordering, kCFBooleanFalse)      // no B-frames
         // Keyframes are requested on demand (new client, dropped delta, source switch); this is
-        // only a safety interval. Longer intervals cut the periodic IDR hitch; 4 s is the value
-        // every working stream so far has used.
-        set(kVTCompressionPropertyKey_MaxKeyFrameInterval, (fps * 4) as CFNumber)
+        // only a safety interval. Longer intervals cut the periodic IDR hitch; 4 s at home, 30 s away.
+        set(kVTCompressionPropertyKey_MaxKeyFrameInterval, (fps * keyframeIntervalSeconds) as CFNumber)
         set(kVTCompressionPropertyKey_ExpectedFrameRate, fps as CFNumber)
         set(kVTCompressionPropertyKey_AverageBitRate, bitrate as CFNumber)
-        set(kVTCompressionPropertyKey_DataRateLimits, [bitrate / 8, 1] as CFArray)
+        set(kVTCompressionPropertyKey_DataRateLimits, [max(ceilingBitrate, bitrate) / 8, 1] as CFArray)
         if prioritizeSpeed || software, #available(macOS 14.0, *) {
             set(kVTCompressionPropertyKey_PrioritizeEncodingSpeedOverQuality, kCFBooleanTrue)
         }
@@ -479,10 +488,34 @@ final class HEVCEncoder {
     /// A new session with the stream's settings, made on a queue of its own while the old one goes
     /// on (making one takes tens of ms, which must count against no frame's clock); `submit` hands
     /// the next frame to it. One that cannot be made leaves the stream on the old one.
+    /// Dynamically adapts the encoder's target bitrate in place without restarting the session,
+    /// so constrained VPN/relay links (e.g. userspace Tailscale tunnels) get compact keyframes and
+    /// smooth deltas immediately instead of multi-second head-of-line queue stalls.
+    func setTargetBitrate(_ target: Int) {
+        let clamped = max(target, 250_000)
+        lock.lock()
+        guard clamped != currentBitrate, !mailbox.dead else { lock.unlock(); return }
+        currentBitrate = clamped
+        lock.unlock()
+        encodeQueue.async { [weak self] in
+            guard let self, let session = self.session else { return }
+            self.lock.lock()
+            let rate = self.currentBitrate
+            self.lock.unlock()
+            // Only AverageBitRate is mutable mid-session on AppleAVE2; mutating DataRateLimits after
+            // PrepareToEncodeFrames causes hardware encode errors (enc.error).
+            _ = VTSessionSetProperty(session, key: kVTCompressionPropertyKey_AverageBitRate, value: rate as CFNumber)
+        }
+    }
+
     private func makeReplacement() {
-        let (w, h, fps, bitrate, speed) = (width, height, fps, bitrate, prioritizeSpeed)
+        lock.lock()
+        let activeBitrate = currentBitrate
+        lock.unlock()
+        let (w, h, fps, bitrate, ceiling, kfSec, speed) = (width, height, fps, activeBitrate, ceilingBitrate, keyframeIntervalSeconds, prioritizeSpeed)
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let made = try? HEVCEncoder.makeSession(width: w, height: h, fps: fps, bitrate: bitrate, prioritizeSpeed: speed, software: false)
+            let made = try? HEVCEncoder.makeSession(width: w, height: h, fps: fps, bitrate: bitrate, ceilingBitrate: ceiling,
+                                                    keyframeIntervalSeconds: kfSec, prioritizeSpeed: speed, software: false)
             guard let self else { if let made { HEVCEncoder.retire(made) }; return }
             self.lock.lock()
             let taken = made != nil && !self.mailbox.dead

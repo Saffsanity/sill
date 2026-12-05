@@ -24,6 +24,8 @@ import Security
 public enum RemoteTLS {
     /// A session: the catalog, frames and input, as on the home door.
     public static let sessionALPN = "sill/1"
+    /// An auxiliary parallel video data lane bound to an active remote session (`RemoteStripe`).
+    public static let laneALPN = "sill-lane/1"
     /// Pairing: exactly one kind 19 from the device and one kind 20 back, then close.
     public static let pairingALPN = "sill-pair/1"
     /// What a host offers, both doors, for good (the compatibility floor, docs/COMPATIBILITY.md): a device from
@@ -32,7 +34,7 @@ public enum RemoteTLS {
     /// host adds a later generation beside these and never drops one: a host that no longer serves
     /// such a device still completes its `sill/1` handshake, reads its hello through the device
     /// gate and says "update"; without `sill/1` the device sees only a failed handshake and redials.
-    public static let serverALPNs = [sessionALPN, pairingALPN]
+    public static let serverALPNs = [sessionALPN, laneALPN, pairingALPN]
     /// The SNI every client sends, so a dynamic DNS or MagicDNS name never crosses the network in
     /// clear. The host ignores it.
     public static let serverName = "sill"

@@ -118,7 +118,28 @@ final class StreamServer {
         var sentThisSecond = 0
         var withheldThisSecond = 0
         var takenThisSecond = 0
+        var enqueuedThisSecond = 0
+        var minRttMs: Int?
+        var prevRttMs = -1
+        var lastRttMs = -1
+        var lastFrameAgeMs = -1
         var judge = LinkJudge()
+        /// Smoothed throughput (bytes/s) measured when this remote link is the bottleneck, used to
+        /// scale backlog caps and encoder bitrate down to constrained tunnels (~150 KB/s userspace VPNs).
+        var estimatedBps: Int?
+        /// Low-priority catalog payloads (launcher icons, switcher thumbnails) held out of NWConnection's
+        /// FIFO send buffer on remote links so `pendingBytes` stays small and video frames never stall
+        /// behind multi-megabyte icon bursts.
+        var deferredCatalog: [Data] = []
+        /// Parallel striped video lanes (`sill-lane/1`) bound to this remote session.
+        var laneGroup: UInt64?
+        var laneWaitUntil: TimeInterval = 0
+        var lanes: [Lane] = []
+        var laneCursor = 0
+        var nextChunkSeq: UInt64 = 0
+        var laneInflightBytes = 0
+        var pendingStripeStart: [(data: Data, isFrame: Bool, isKeyframe: Bool)] = []
+        var usesStripe: Bool { !lanes.isEmpty || (laneGroup != nil && Date().timeIntervalSince1970 < laneWaitUntil) }
         /// The plain home door's device gate is reading its first message (floor above "0"): not
         /// registered yet. (A TLS door's gate runs in its Door, before the session reaches `serve`.)
         var judging = false
@@ -209,6 +230,31 @@ final class StreamServer {
     /// carried rate is first measured. Called on the network queue, from the once-a-second sweep and
     /// `resetLinks`.
     var onClientLinkChanged: ((NWConnection, LinkJudge.Verdict) -> Void)?
+    final class FrameRef {
+        var remainingChunks: Int
+        let isFrame: Bool
+        let keyframeSeq: Int?
+        init(remainingChunks: Int, isFrame: Bool, keyframeSeq: Int?) {
+            self.remainingChunks = remainingChunks
+            self.isFrame = isFrame
+            self.keyframeSeq = keyframeSeq
+        }
+    }
+
+    final class Lane {
+        let connection: NWConnection
+        var inflightBytes = 0
+        var unackedChunks: [(seq: UInt64, wire: Data, len: Int, frameRef: FrameRef?)] = []
+        var closed = false
+        init(_ connection: NWConnection) { self.connection = connection }
+    }
+
+    private var orphanLanes: [(fingerprint: Data, groupID: UInt64, connection: NWConnection, arrivedAt: TimeInterval)] = []
+
+    /// Once a second from `sweep`: the lowest bottleneck rate (bytes/s) measured among congested remote
+    /// clients (`nil` when no remote client was bottlenecked this second), whether active frames
+    /// flowed cleanly on every remote client (`canProbeUp`), and the highest active lane count.
+    var onRemoteRateSample: ((_ congestedMinBps: Int?, _ canProbeUp: Bool, _ maxLanes: Int) -> Void)?
     /// The Mac's pointer (PointerWatch): who moves it, sampled at each tick and, while it moves over
     /// the source and a device is sent it, at the stream's frame rate; every device that is not
     /// moving it is sent where it is (kind 26). Set before `start()`.
@@ -1315,8 +1361,143 @@ final class StreamServer {
         // The Mac's sound goes only to a device that said it plays a codec this host makes.
         client.audioCodec = AudioCodec.choose(offered: hello.audio)
         client.viewsOffConsole = (hello.offConsoleView ?? 0) >= LockedMac.viewGeneration
+        if client.route.isRemote, let group = hello.laneGroup, group != 0 {
+            let now = Date().timeIntervalSince1970
+            client.laneGroup = group
+            client.laneWaitUntil = now + 0.45
+            if let fp = client.route.fingerprint {
+                orphanLanes.removeAll { now - $0.arrivedAt > 4.0 }
+                var matched: [NWConnection] = []
+                orphanLanes.removeAll { item in
+                    if item.fingerprint == fp && item.groupID == group {
+                        matched.append(item.connection)
+                        return true
+                    }
+                    return false
+                }
+                for laneConn in matched { attachLane(laneConn, to: client) }
+            }
+        }
         updateAudioListeners()
         onClientHello?(c, hello)
+    }
+
+    /// Admits an auxiliary `sill-lane/1` connection from `Door` after mutual TLS 1.3 pinned `fingerprint`.
+    /// Reads the 12-byte lane hello (`SLN1` + `groupID`) and binds it to the matching remote `Client`.
+    func acceptLane(_ c: NWConnection, fingerprint: Data) {
+        queue.async { [self] in
+            var decided = false
+            let timeout = DispatchWorkItem {
+                guard !decided else { return }
+                decided = true
+                c.cancel()
+            }
+            queue.asyncAfter(deadline: .now() + 4.0, execute: timeout)
+            c.receive(minimumIncompleteLength: RemoteStripe.helloLength, maximumLength: RemoteStripe.helloLength) { [weak self] data, _, _, _ in
+                guard let self, !decided else { return }
+                decided = true
+                timeout.cancel()
+                guard let data, let groupID = RemoteStripe.decodeLaneHello(data) else {
+                    c.cancel()
+                    return
+                }
+                let now = Date().timeIntervalSince1970
+                self.orphanLanes.removeAll { now - $0.arrivedAt > 4.0 }
+                if let client = self.clients.values.first(where: {
+                    $0.route.isRemote && $0.route.fingerprint == fingerprint && $0.laneGroup == groupID
+                }) {
+                    self.attachLane(c, to: client)
+                } else {
+                    self.orphanLanes.append((fingerprint: fingerprint, groupID: groupID, connection: c, arrivedAt: now))
+                }
+            }
+        }
+    }
+
+    private func attachLane(_ c: NWConnection, to client: Client) {
+        guard client.connection.state == .ready, client.lanes.count < 16 else { c.cancel(); return }
+        let lane = Lane(c)
+        client.lanes.append(lane)
+        let count = client.lanes.count
+        if count == 1 || count == RemoteStripe.defaultLaneCount {
+            print("Remote stripe: \(count) parallel TCP lane\(count == 1 ? "" : "s") active for \(client.connection.endpoint)")
+        }
+        c.stateUpdateHandler = { [weak self, weak client, weak lane] state in
+            guard let self, let client, let lane else { return }
+            switch state {
+            case .failed, .cancelled:
+                self.detachLane(lane, from: client)
+            default:
+                break
+            }
+        }
+        readLaneAcks(lane, client: client)
+        if !client.pendingStripeStart.isEmpty {
+            let buffered = client.pendingStripeStart
+            client.pendingStripeStart.removeAll()
+            for item in buffered {
+                sendStriped(item.data, to: client, isFrame: item.isFrame, isKeyframe: item.isKeyframe)
+            }
+        }
+    }
+
+    private func detachLane(_ lane: Lane, from client: Client) {
+        guard !lane.closed else { return }
+        lane.closed = true
+        lane.connection.cancel()
+        client.laneInflightBytes = max(0, client.laneInflightBytes - lane.inflightBytes)
+        lane.inflightBytes = 0
+        let stranded = lane.unackedChunks
+        lane.unackedChunks.removeAll()
+        client.lanes.removeAll { $0 === lane }
+        guard client.connection.state == .ready else { return }
+        if !client.lanes.isEmpty {
+            // Seamlessly re-dispatch unacknowledged chunks onto surviving lanes!
+            for chunk in stranded {
+                dispatchChunk(seq: chunk.seq, wire: chunk.wire, len: chunk.len, frameRef: chunk.frameRef, to: client)
+            }
+        } else if !stranded.isEmpty {
+            // All auxiliary lanes dropped simultaneously: close primary so client cleanly reconnects.
+            client.connection.cancel()
+        }
+    }
+
+    private func readLaneAcks(_ lane: Lane, client: Client) {
+        lane.connection.receive(minimumIncompleteLength: RemoteStripe.ackLength, maximumLength: RemoteStripe.ackLength) { [weak self, weak client, weak lane] data, _, isComplete, error in
+            guard let self, let client, let lane, !lane.closed else { return }
+            guard let data, RemoteStripe.decodeAck(data) != nil else {
+                if isComplete || error != nil { self.detachLane(lane, from: client) }
+                return
+            }
+            let now = Date().timeIntervalSince1970
+            client.lastHeardAt = now
+            if self.clients[ObjectIdentifier(client.connection)] === client { self.heard(ObjectIdentifier(client.connection)) }
+            if !lane.unackedChunks.isEmpty {
+                let entry = lane.unackedChunks.removeFirst()
+                lane.inflightBytes = max(0, lane.inflightBytes - entry.len)
+                client.laneInflightBytes = max(0, client.laneInflightBytes - entry.len)
+                client.takenThisSecond += entry.len
+                if let ref = entry.frameRef {
+                    ref.remainingChunks -= 1
+                    if ref.remainingChunks <= 0 {
+                        if let seq = ref.keyframeSeq, let i = client.keyframesInFlight.firstIndex(where: { $0.seq == seq }) {
+                            client.keyframeBytesInFlight -= client.keyframesInFlight.remove(at: i).bytes
+                            if client.keyframesInFlight.isEmpty { client.backlogFloor = client.laneInflightBytes }
+                        }
+                        if ref.isFrame {
+                            client.inflightFrames -= 1
+                            if client.inflightFrames <= 0 {
+                                client.inflightFrames = 0
+                                client.oldestUnackedFrameAt = nil
+                            } else {
+                                client.oldestUnackedFrameAt = now
+                            }
+                        }
+                    }
+                }
+            }
+            self.readLaneAcks(lane, client: client)
+        }
     }
 
     // MARK: The sweep: each device's link, and remote clients' silence and slow uplink
@@ -1358,23 +1539,95 @@ final class StreamServer {
         let since = lastSweepAt
         lastSweepAt = now
         var waiting: [Client] = []
+        var anyRemoteActive = false
+        var allRemoteClean = true
+        var congestedMinBps: Int?
+        var maxLanes = 0
         for client in clients.values {
+            let effectiveWaiting = !client.lanes.isEmpty ? client.laneInflightBytes : client.pendingBytes
             let second = LinkJudge.Second(sent: client.sentThisSecond, withheld: client.withheldThisSecond, taken: client.takenThisSecond,
-                                          waiting: client.pendingBytes, heard: client.lastHeardAt > since)
+                                          waiting: effectiveWaiting, heard: client.lastHeardAt > since)
+            let enqueued = client.enqueuedThisSecond
             client.sentThisSecond = 0
             client.withheldThisSecond = 0
             client.takenThisSecond = 0
+            client.enqueuedThisSecond = 0
             if let verdict = client.judge.close(second) { onClientLinkChanged?(client.connection, verdict) }
             guard client.route.isRemote else { continue }
+            if client.connection.state == .ready {
+                maxLanes = max(maxLanes, client.lanes.count)
+                if !client.lanes.isEmpty {
+                    // Self-clocking parallel lanes: `effectiveWaiting` is exact end-to-end userspace unacked bytes!
+                    let laneWindow = client.lanes.count * RemoteStripe.perLaneWindow
+                    if second.withheld > 0 || effectiveWaiting > laneWindow * 3 / 4 {
+                        allRemoteClean = false
+                        let sample = max(second.taken, 75_000)
+                        let smoothed = client.estimatedBps.map { ($0 + sample) / 2 } ?? sample
+                        client.estimatedBps = smoothed
+                        congestedMinBps = congestedMinBps.map { min($0, smoothed) } ?? smoothed
+                    } else if second.sent >= 6, effectiveWaiting <= laneWindow / 2 {
+                        anyRemoteActive = true
+                        if let prev = client.estimatedBps {
+                            client.estimatedBps = min(prev * 5 / 4 + 32_000, 50_000_000)
+                        }
+                    } else {
+                        allRemoteClean = false
+                    }
+                    pumpDeferredCatalog(for: client, enqueuedLastSecond: 0, rttInflation: 0)
+                } else {
+                    if client.laneGroup != nil, now >= client.laneWaitUntil {
+                        // Timed out waiting for auxiliary lanes: flush onto primary connection cleanly.
+                        client.laneGroup = nil
+                        let buffered = client.pendingStripeStart
+                        client.pendingStripeStart.removeAll()
+                        for item in buffered {
+                            send(item.data, to: client, isFrame: item.isFrame, isKeyframe: item.isKeyframe)
+                        }
+                    }
+                    let baseRtt = client.minRttMs ?? 20
+                    let rttInflation = client.lastRttMs > 0 ? max(0, client.lastRttMs - baseRtt) : 0
+                    let kernelQueued = rttInflation > 45 || client.lastFrameAgeMs > 135
+                    let userspaceQueued = second.waiting >= LinkJudge.measureWaiting || second.withheld > 0
+                    if userspaceQueued || kernelQueued {
+                        allRemoteClean = false
+                        let sample: Int
+                        if userspaceQueued {
+                            sample = second.taken > 0 ? second.taken : max(second.waiting / 2, 37_500)
+                        } else {
+                            let deltaRtt = client.prevRttMs > 0 ? max(0, client.lastRttMs - client.prevRttMs) : rttInflation
+                            if enqueued > 24_000 {
+                                sample = enqueued * 1000 / max(1000 + deltaRtt, 1200)
+                            } else {
+                                sample = client.estimatedBps.map { max($0 * 4 / 5, 45_000) } ?? 95_000
+                            }
+                        }
+                        let smoothed = client.estimatedBps.map { ($0 + sample) / 2 } ?? sample
+                        client.estimatedBps = smoothed
+                        let audioReserve = client.audioCodec != nil ? 22_000 : 0
+                        let videoAvail = max(smoothed - audioReserve, 37_500)
+                        congestedMinBps = congestedMinBps.map { min($0, videoAvail) } ?? videoAvail
+                    } else if second.sent >= 8, client.lastRttMs > 0, rttInflation <= 20,
+                              client.lastFrameAgeMs > 0, client.lastFrameAgeMs <= 95, second.waiting < LinkJudge.measureWaiting {
+                        anyRemoteActive = true
+                        if let prev = client.estimatedBps {
+                            client.estimatedBps = min(prev * 9 / 8 + 8_000, 25_000_000)
+                        }
+                    } else {
+                        allRemoteClean = false
+                    }
+                    pumpDeferredCatalog(for: client, enqueuedLastSecond: enqueued, rttInflation: rttInflation)
+                }
+            }
             let silent = now - client.lastHeardAt
             if now - client.connectedAt >= Self.remoteSilence, silent > Self.remoteSilence {
                 print("Client silent for \(Int(silent)) s, dropping: \(client.connection.endpoint)")
                 client.connection.cancel()   // its state handler forgets it
             } else if client.needsKeyframe, client.keyframeWanted, !client.awaitingFirstKeyframe,
-                      client.pendingBytes <= Self.remoteIdleBytes, client.connection.state == .ready {
+                      effectiveWaiting <= Self.remoteIdleBytes, client.connection.state == .ready {
                 waiting.append(client)
             }
         }
+        onRemoteRateSample?(congestedMinBps, anyRemoteActive && allRemoteClean, maxLanes)
         // A client that lost a frame asks for its keyframe when a later frame comes (`paceRemote`).
         // Once the window has gone still, none comes, and it would keep the picture from before the
         // drop until the window next changes: the end of a scroll, the last letters typed. So the
@@ -1411,6 +1664,12 @@ final class StreamServer {
     /// connection that was never registered (refused, or failed before it was ready) leaves no line.
     private func unregister(_ id: ObjectIdentifier) {
         guard let client = clients.removeValue(forKey: id) else { return }
+        for lane in client.lanes {
+            lane.closed = true
+            lane.connection.cancel()
+        }
+        client.lanes.removeAll()
+        client.pendingStripeStart.removeAll()
         heardLock.lock(); heardAt[id] = nil; heardLock.unlock()
         pointerWatch?.clientLeft(id)
         print("Client left: \(client.connection.endpoint)")
@@ -1458,8 +1717,43 @@ final class StreamServer {
             for (id, kind, data) in items {
                 guard let client = clients[id], client.connection.state == .ready else { continue }
                 if lockGate.withholds(kind) { withheld(kind, for: id); continue }   // a locked Mac (LockPolicy)
+                if client.route.isRemote, kind == .appIcon {
+                    client.deferredCatalog.append(data)
+                } else {
+                    send(data, to: client)
+                }
+            }
+        }
+    }
+
+    /// Low-priority catalog message (launcher/window icons): sent immediately at home, queued for
+    /// rate-limited idle trickle (~14 KB/s max) on remote sessions so icons never fill the kernel's
+    /// 256 KB TCP send buffer ahead of video frames. Thread-safe.
+    func sendDeferred(_ message: StreamMessage, to connection: NWConnection) {
+        let data = message.serialized()
+        let kind = message.kind
+        queue.async { [self] in
+            guard let client = clients[ObjectIdentifier(connection)] else { return }
+            if lockGate.withholds(kind) { withheld(kind, for: ObjectIdentifier(connection)); return }
+            if client.route.isRemote {
+                client.deferredCatalog.append(data)
+            } else {
                 send(data, to: client)
             }
+        }
+    }
+
+    /// Trickles at most ~14 KB/s of deferred catalog items onto a remote client's connection once per
+    /// `sweep()`, strictly when both userspace and kernel queues are idle. On `queue`.
+    private func pumpDeferredCatalog(for client: Client, enqueuedLastSecond: Int, rttInflation: Int) {
+        guard client.connection.state == .ready, !client.deferredCatalog.isEmpty,
+              client.inflightFrames == 0, client.keyframesInFlight.isEmpty,
+              client.pendingBytes <= 8 * 1024, enqueuedLastSecond <= 32 * 1024, rttInflation <= 25 else { return }
+        var budget = 14 * 1024
+        while !client.deferredCatalog.isEmpty, budget > 0 {
+            let next = client.deferredCatalog.removeFirst()
+            budget -= next.count
+            send(next, to: client)
         }
     }
 
@@ -1569,6 +1863,12 @@ final class StreamServer {
                         // its raw text (a newline would forge a log line).
                         let name = SafeText.label(stats.device)
                         client.device = name.isEmpty ? nil : name
+                        if stats.rttMs > 0 {
+                            client.prevRttMs = client.lastRttMs
+                            client.lastRttMs = stats.rttMs
+                            client.minRttMs = client.minRttMs.map { min($0, stats.rttMs) } ?? stats.rttMs
+                        }
+                        if stats.frameAgeMs >= 0 { client.lastFrameAgeMs = stats.frameAgeMs }
                         client.worstFrameAgeSincePrint = max(client.worstFrameAgeSincePrint, stats.frameAgeMaxMs ?? -1)
                         client.worstRttSincePrint = max(client.worstRttSincePrint, stats.rttMaxMs ?? -1)
                         // The device's own count, added without overflow (ClientStats.lateSince): two
@@ -1641,9 +1941,29 @@ final class StreamServer {
             var wantKeyframe = false
             defer { if wantKeyframe { onKeyframeNeeded?() } }
             for client in clients.values where client.connection.state == .ready {
+                if message.kind == .parameterSets, client.route.isRemote, client.usesStripe {
+                    if !client.needsKeyframe {
+                        sendVideo(data, to: client, isFrame: false, isKeyframe: false)
+                    }
+                    continue
+                }
                 if message.kind == .frame, client.route.isRemote {
                     if paceRemote(client, message: message, data: data) { wantKeyframe = true }
                     continue
+                }
+                if client.route.isRemote {
+                    if message.kind == .thumbnail {
+                        // Never let 43-window thumbnail passes flood the primary control/audio socket:
+                        // skip during active video motion, and rate-limit via deferredCatalog when still.
+                        if client.sentThisSecond > 0 || client.inflightFrames > 0 || !client.keyframesInFlight.isEmpty {
+                            continue
+                        }
+                        if client.deferredCatalog.count < 256 { client.deferredCatalog.append(data) }
+                        continue
+                    } else if message.kind == .appIcon {
+                        client.deferredCatalog.append(data)
+                        continue
+                    }
                 }
                 if message.kind == .frame {
                     // Its link only counts here (LinkJudge): what it sends and drops is as ever.
@@ -1738,6 +2058,7 @@ final class StreamServer {
         client.audioUnsent += 1
         client.lastSentAt = Date().timeIntervalSince1970
         client.pendingBytes += data.count
+        client.enqueuedThisSecond += data.count
         client.connection.send(content: data, completion: .contentProcessed { [weak client] _ in
             guard let client else { return }
             client.audioUnsent -= 1
@@ -1773,20 +2094,32 @@ final class StreamServer {
     /// net.waitKey, dropped ones as net.dropped, sent ones as net.sent.
     private func paceRemote(_ client: Client, message: StreamMessage, data: Data) -> Bool {
         var ask = false
-        client.backlogFloor = min(client.backlogFloor, client.pendingBytes)
+        let striped = !client.lanes.isEmpty
+        let queued = striped ? client.laneInflightBytes : client.pendingBytes
+        let stripeCap = max(client.lanes.count * RemoteStripe.perLaneWindow, Self.remoteBacklogBudget)
+        let budget = striped
+            ? (client.estimatedBps.map { min(max($0 / 3, 96 * 1024), stripeCap) } ?? stripeCap)
+            : (client.estimatedBps.map { min(max($0 / 4, 24 * 1024), Self.remoteBacklogBudget) } ?? Self.remoteBacklogBudget)
+        let slack = striped
+            ? max(budget / 2, 64 * 1024)
+            : (client.estimatedBps.map { min(max($0 / 6, 16 * 1024), Self.remoteBacklogSlack) } ?? Self.remoteBacklogSlack)
+        let hold = striped
+            ? max(stripeCap, Self.remoteHoldCap)
+            : (client.estimatedBps.map { min(max($0 / 2, 48 * 1024), Self.remoteHoldCap) } ?? Self.remoteHoldCap)
+        client.backlogFloor = min(client.backlogFloor, queued)
         if client.needsKeyframe {
             guard message.isKeyframe else {
                 Stats.shared.bump("net.waitKey")
                 if !client.awaitingFirstKeyframe { client.withheldThisSecond += 1 }
                 let now = Date().timeIntervalSince1970
-                if client.keyframeWanted, client.pendingBytes <= Self.remoteIdleBytes, remoteKeyframeDue(now) {
+                if client.keyframeWanted, queued <= Self.remoteIdleBytes, remoteKeyframeDue(now) {
                     lastRemoteKeyframeRequest = now
                     client.keyframeWanted = false
                     ask = true
                 }
                 return ask
             }
-            guard client.awaitingFirstKeyframe || client.pendingBytes <= Self.remoteBacklogBudget, let ps = lastParameterSets else {
+            guard client.awaitingFirstKeyframe || queued <= budget, let ps = lastParameterSets else {
                 // Its queue is still full: this keyframe is lost to it too. Ask again once it has
                 // drained (within the spacing) rather than wait for the encoder's own periodic one.
                 Stats.shared.bump("net.waitKey")
@@ -1794,15 +2127,15 @@ final class StreamServer {
                 client.keyframeWanted = true
                 return false
             }
-            send(ps, to: client)
+            sendVideo(ps, to: client, isFrame: false, isKeyframe: false)
             client.needsKeyframe = false
             client.awaitingFirstKeyframe = false
         } else {
             let tooMuch: Bool
             if !client.keyframesInFlight.isEmpty {
-                tooMuch = client.pendingBytes - client.keyframeBytesInFlight > Self.remoteHoldCap
+                tooMuch = queued - client.keyframeBytesInFlight > hold
             } else {
-                tooMuch = client.pendingBytes > max(Self.remoteBacklogBudget, client.backlogFloor + Self.remoteBacklogSlack)
+                tooMuch = queued > max(budget, client.backlogFloor + slack)
             }
             if tooMuch {
                 Stats.shared.bump("net.dropped")
@@ -1814,8 +2147,82 @@ final class StreamServer {
         }
         Stats.shared.bump("net.sent")
         client.sentThisSecond += 1
-        send(data, to: client, isFrame: true, isKeyframe: message.isKeyframe)
+        sendVideo(data, to: client, isFrame: true, isKeyframe: message.isKeyframe)
         return false
+    }
+
+    private func sendVideo(_ data: Data, to client: Client, isFrame: Bool, isKeyframe: Bool) {
+        if !client.lanes.isEmpty {
+            sendStriped(data, to: client, isFrame: isFrame, isKeyframe: isKeyframe)
+        } else if client.laneGroup != nil, Date().timeIntervalSince1970 < client.laneWaitUntil {
+            client.pendingStripeStart.append((data: data, isFrame: isFrame, isKeyframe: isKeyframe))
+        } else {
+            client.laneGroup = nil
+            if !client.pendingStripeStart.isEmpty {
+                let buffered = client.pendingStripeStart
+                client.pendingStripeStart.removeAll()
+                for item in buffered {
+                    send(item.data, to: client, isFrame: item.isFrame, isKeyframe: item.isKeyframe)
+                }
+            }
+            send(data, to: client, isFrame: isFrame, isKeyframe: isKeyframe)
+        }
+    }
+
+    private func sendStriped(_ data: Data, to client: Client, isFrame: Bool, isKeyframe: Bool) {
+        let now = Date().timeIntervalSince1970
+        if isFrame, let oldest = client.oldestUnackedFrameAt,
+           now - oldest > Self.remoteDeadAfter, now - client.connectedAt > Self.remoteGrace {
+            print("Client not draining striped lanes for \(Int(now - oldest)) s, dropping: \(client.connection.endpoint)")
+            client.connection.cancel()
+            return
+        }
+        client.lastSentAt = now
+        var keyframeSeq: Int?
+        if isKeyframe {
+            client.keyframeSeq += 1
+            keyframeSeq = client.keyframeSeq
+            client.keyframesInFlight.append((client.keyframeSeq, data.count))
+            client.keyframeBytesInFlight += data.count
+        }
+        if isFrame {
+            client.inflightFrames += 1
+            if client.oldestUnackedFrameAt == nil { client.oldestUnackedFrameAt = now }
+        }
+        let chunkSize = RemoteStripe.chunkBytes
+        let totalChunks = max(1, (data.count + chunkSize - 1) / chunkSize)
+        let ref = FrameRef(remainingChunks: totalChunks, isFrame: isFrame, keyframeSeq: keyframeSeq)
+        var offset = 0
+        while offset < data.count {
+            let end = min(offset + chunkSize, data.count)
+            let slice = data.subdata(in: offset..<end)
+            offset = end
+            let seq = client.nextChunkSeq
+            client.nextChunkSeq &+= 1
+            let wire = RemoteStripe.encodeChunk(seq: seq, payload: slice)
+            dispatchChunk(seq: seq, wire: wire, len: slice.count, frameRef: ref, to: client)
+        }
+    }
+
+    private func dispatchChunk(seq: UInt64, wire: Data, len: Int, frameRef: FrameRef?, to client: Client) {
+        guard !client.lanes.isEmpty else { return }
+        let n = client.lanes.count
+        var bestIdx = client.laneCursor % n
+        var bestBytes = client.lanes[bestIdx].inflightBytes
+        for step in 1..<n {
+            let idx = (client.laneCursor + step) % n
+            let b = client.lanes[idx].inflightBytes
+            if b < bestBytes {
+                bestBytes = b
+                bestIdx = idx
+            }
+        }
+        client.laneCursor = (bestIdx + 1) % n
+        let lane = client.lanes[bestIdx]
+        lane.inflightBytes += len
+        client.laneInflightBytes += len
+        lane.unackedChunks.append((seq: seq, wire: wire, len: len, frameRef: frameRef))
+        lane.connection.send(content: wire, completion: .contentProcessed { _ in })
     }
 
     /// A remote client's backlog that never drops a frame: about a quarter second at 8 Mbps, 30
@@ -1875,6 +2282,7 @@ final class StreamServer {
         client.inflight += 1
         client.lastSentAt = now
         client.pendingBytes += data.count
+        client.enqueuedThisSecond += data.count
         var keyframeSeq: Int?
         if remote {
             if isKeyframe {
