@@ -36,16 +36,25 @@ final class InputInjector {
         var lastDownPoint: CGPoint = .zero
     }
 
-    /// `.hidSystemState` merges with the real HID state, so a modifier physically held on the Mac
-    /// still applies to an injected click. Keyboard events below set their flags explicitly anyway.
-    /// Every event made from it carries DarkenPolicy.eventTag (`kCGEventSourceUserData`), so while this
-    /// Mac's screen is dark a device's keys, clicks and pointer never count as a person's at the Mac
-    /// (DarkenPolicy rule 7; the probe G0 saw NSEvent's global monitor keep the tag).
+    /// `.privateState` isolates Sill's synthetic pointer and scroll events from third-party remote
+    /// desktop agents or input-method utilities that leave undocumented flag bits (e.g. 0x20000000)
+    /// or stuck virtual button state in `.hidSystemState`, which otherwise makes WindowServer drop
+    /// clicks silently. Standard modifiers physically held on the Mac (`Self.modifierBits`) are still
+    /// merged explicitly onto pointer and scroll events (`effectiveMouseFlags()`), and every event
+    /// carries `DarkenPolicy.eventTag` (`kCGEventSourceUserData`), so while this Mac's screen is dark
+    /// a device's keys, clicks and pointer never count as a person's at the Mac (DarkenPolicy rule 7).
     private let source: CGEventSource? = {
-        let source = CGEventSource(stateID: .hidSystemState)
+        let source = CGEventSource(stateID: .privateState)
         source?.userData = DarkenPolicy.eventTag
         return source
     }()
+
+    /// Modifiers held by connected devices merged with standard modifiers (`shift`, `control`,
+    /// `option`, `command`) physically held on the Mac, stripping any non-modifier HID state bits.
+    private func effectiveMouseFlags() -> CGEventFlags {
+        let physical = !dryRun ? (CGEventSource.flagsState(.hidSystemState).rawValue & Self.modifierBits) : 0
+        return CGEventFlags(rawValue: keys.heldFlags | physical)
+    }
     private var lastMoveArrival: CFTimeInterval = 0   // jitter probe, see apply()
     private var left = ButtonState()
     private var right = ButtonState()
@@ -247,6 +256,7 @@ final class InputInjector {
 
         guard let event = CGEvent(mouseEventSource: source, mouseType: type,
                                   mouseCursorPosition: location, mouseButton: button) else { return }
+        event.flags = effectiveMouseFlags()
         if type != .mouseMoved { event.setIntegerValueField(.mouseEventClickState, value: clicks) }
         // One synthetic "finger": a constant event number keeps a down/drag/up sequence coherent.
         event.setIntegerValueField(.mouseEventNumber, value: 0)
@@ -453,6 +463,7 @@ final class InputInjector {
                             phase: CGScrollPhase?, momentum: CGMomentumScrollPhase?) {
         guard let event = CGEvent(scrollWheelEvent2Source: source, units: .pixel, wheelCount: 2,
                                   wheel1: wheel1, wheel2: wheel2, wheel3: 0) else { return }
+        event.flags = effectiveMouseFlags()
         // A scroll event carries its own location; without it the scroll lands wherever the
         // cursor happens to be rather than under the client's finger. Every event, the closing
         // zero-delta ones included, so the whole gesture is routed to the same window.
@@ -724,7 +735,7 @@ final class InputInjector {
         // No gesture's shortcut at a locked Mac (LockPolicy): the coordinator refuses it first.
         if lockReading?().locked == true { Stats.shared.bump("in.locked"); return }
         if !dryRun { remindAboutAccessibilityIfNeeded() }
-        let before = CGEventSource.flagsState(.hidSystemState).rawValue
+        let before = CGEventSource.flagsState(.hidSystemState).rawValue & (GestureChords.modifierBits | KeyStrokes.capsLock)
         let strokes = KeyStrokes.chord(virtualKey: keyCode, flags: flags, before: before)
         // Both made before either is posted, so a key never goes down without its up.
         let events = strokes.compactMap { CGEvent(keyboardEventSource: source, virtualKey: $0.virtualKey, keyDown: $0.down) }
