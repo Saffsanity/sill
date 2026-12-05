@@ -119,11 +119,14 @@ public struct Hello: Codable, Sendable, Equatable {
     /// docs/off-console-plan.md): a host sends it the view's list. Nil from every device before: a host sends
     /// it the locked list without windows, as Sill for Mac 0.6.0 does.
     public var offConsoleView: Int?
+    /// Non-zero random session group token when a remote client opens parallel `sill-lane/1` video lanes.
+    public var laneGroup: UInt64?
 
     public init(appVersion: String? = nil, build: String? = nil, protocol: Int? = nil, device: String? = nil,
-                audio: [String]? = nil, offConsoleView: Int? = nil) {
+                audio: [String]? = nil, offConsoleView: Int? = nil, laneGroup: UInt64? = nil) {
         self.appVersion = appVersion; self.build = build; self.protocol = `protocol`; self.device = device
         self.audio = audio
         self.offConsoleView = offConsoleView
+        self.laneGroup = laneGroup
     }
 }

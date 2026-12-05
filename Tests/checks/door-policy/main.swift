@@ -84,6 +84,10 @@ check("verify, remote sill-pair/1: a window only the home door takes (a device o
 check("verify, remote sill-pair/1: a window the Mac's user opened", D.trusts(.remote, alpn: pairing, T(pairingOpen: true, remotePairingOpen: true)))
 check("verify: another ALPN, none, or a later generation never", [nil, "h2", "sill/2", "SILL/1", ""].allSatisfy { a in
     [D.Door.home, .remote].allSatisfy { !D.trusts($0, alpn: a, T(paired: true, requirePairing: false, remoteAccess: true, pairingOpen: true, remotePairingOpen: true)) } })
+check("verify, sill-lane/1: paired remote key only, never at home",
+      D.trusts(.remote, alpn: RemoteTLS.laneALPN, T(paired: true, remoteAccess: true))
+      && !D.trusts(.remote, alpn: RemoteTLS.laneALPN, T(paired: false, requirePairing: false, remoteAccess: true))
+      && !D.trusts(.home, alpn: RemoteTLS.laneALPN, T(paired: true, requirePairing: false)))
 
 // MARK: At .ready
 
@@ -127,6 +131,10 @@ check("at .ready, remote sill-pair/1: only while the remote door takes proofs",
 check("at .ready: no key → refused, whatever the door and ALPN", [D.Door.home, .remote].allSatisfy { d in alpns.allSatisfy { a in
     D.atReady(d, alpn: a, T(hasKey: false, paired: true, requirePairing: false, remoteAccess: true, remotePairingOpen: true), remoteSessions: 0) == .refuse("unpaired") } })
 check("maxRemoteSessions is 8, as RemoteServer's", D.maxRemoteSessions == 8)
+check("at .ready, sill-lane/1: remote paired with Remote Access on -> .lane (independent of session count); refused otherwise",
+      D.atReady(.remote, alpn: RemoteTLS.laneALPN, T(paired: true, remoteAccess: true), remoteSessions: 8) == .lane
+      && D.atReady(.remote, alpn: RemoteTLS.laneALPN, T(paired: true, remoteAccess: false), remoteSessions: 0) == .refuse("unpaired")
+      && D.atReady(.home, alpn: RemoteTLS.laneALPN, T(paired: true, remoteAccess: true), remoteSessions: 0) == .refuse("unpaired"))
 
 // MARK: After the device gate (the merge with main's update notice)
 //

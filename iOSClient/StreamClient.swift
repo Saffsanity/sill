@@ -914,6 +914,27 @@ final class StreamClient: ObservableObject {
     /// The dial in flight, remote or pairing: one at a time each.
     var remoteDial: RemoteConnector?
     var pairingDial: RemoteConnector?
+    /// Parallel `sill-lane/1` video data lanes for the active remote session (owned on `queue`).
+    final class StripeClientSession {
+        let primary: NWConnection
+        let groupID: UInt64
+        let candidate: RemoteDialPolicy.Candidate
+        let pin: Data
+        let identity: RemoteIdentity
+        let assembler = StripeAssembler()
+        var lanes: [NWConnection] = []
+        var dialing = 0
+        var dialed = 0
+        var stopped = false
+        init(primary: NWConnection, groupID: UInt64, candidate: RemoteDialPolicy.Candidate, pin: Data, identity: RemoteIdentity) {
+            self.primary = primary
+            self.groupID = groupID
+            self.candidate = candidate
+            self.pin = pin
+            self.identity = identity
+        }
+    }
+    var stripeSession: StripeClientSession?
     /// The next look at the reconnect (a Direct row's `directWait` and `networkGrace`, a remote
     /// dial's due time, the end of `redialWindow`).
     var reconnectCheck: DispatchWorkItem?
@@ -1059,7 +1080,7 @@ final class StreamClient: ObservableObject {
     // live connection never goes quiet for long; a dead path used to keep a frozen picture.
     /// When the last bytes came (CACurrentMediaTime): every header and every piece of a payload
     /// (MessageReader, at most 256 KB a read), so a session is live while any byte arrives.
-    private var lastReceivedAt = 0.0
+    var lastReceivedAt = 0.0
     /// The worst round trip of the last second that measured one, ms.
     private var worstRecentRttMs: Double?
     /// A remote connection's path stopped being viable at this time; nil while viable.
@@ -2255,11 +2276,18 @@ final class StreamClient: ObservableObject {
     /// and each one's fallback; nothing else goes out on it before the hand-over); a remote dial's
     /// winner before it becomes the session's (`adopt`). Never on a pairing connection, whose one
     /// message is kind 19. Older Macs skip it. Any thread.
-    private func sendHello(on c: NWConnection) {
-        let message = StreamMessage(kind: .hello, timestamp: Date().timeIntervalSince1970, isKeyframe: false, payload: Self.helloPayload)
+    private func sendHello(on c: NWConnection, laneGroup: UInt64? = nil) {
+        let payload: Data
+        if let laneGroup, var hello = Wire.decode(Hello.self, from: Self.helloPayload) {
+            hello.laneGroup = laneGroup
+            payload = Wire.encode(hello)
+        } else {
+            payload = Self.helloPayload
+        }
+        let message = StreamMessage(kind: .hello, timestamp: Date().timeIntervalSince1970, isKeyframe: false, payload: payload)
         c.send(content: message.serialized(), completion: .contentProcessed { _ in })
         #if DEBUG
-        if let hello = Wire.decode(Hello.self, from: Self.helloPayload) {
+        if let hello = Wire.decode(Hello.self, from: payload) {
             print("hello: sent Sill \(hello.appVersion ?? "?") (\(hello.build ?? "?")), protocol \(hello.protocol ?? 0)")
         }
         #endif
@@ -3494,11 +3522,12 @@ final class StreamClient: ObservableObject {
 
     /// A remote dial's winner, already `.ready` and pinned (StreamClient+Remote): the session
     /// connection from now on. `connected` waits for its first window list. Main thread.
-    func adopt(_ c: NWConnection, session s: Session) {
+    func adopt(_ c: NWConnection, session s: Session, laneGroup: UInt64? = nil, pin: Data? = nil) {
         if let old = connection {
             connection = nil
             old.cancel()
         }
+        let identity = laneGroup != nil ? DeviceIdentity.existing() : nil
         abandonMove()
         resetPath()      // a new session: what an old one knew of its path is moot
         sessionListed = false
@@ -3534,11 +3563,16 @@ final class StreamClient: ObservableObject {
         }
         // The winner is `.ready` already: its hello goes out before anything the session sends,
         // which only starts once it is `connection`.
-        sendHello(on: c)
+        sendHello(on: c, laneGroup: laneGroup)
         connection = c
         queue.async { [weak self] in
-            self?.startMeasuring(c, remote: true)
-            self?.startReading(c)
+            guard let self else { return }
+            self.stopStripeLanesOnQueue()
+            self.startMeasuring(c, remote: true)
+            self.startReading(c)
+            if let laneGroup, let pin, let candidate = s.candidate, let identity {
+                self.startStripeLanesOnQueue(primary: c, groupID: laneGroup, candidate: candidate, pin: pin, identity: identity)
+            }
         }
     }
 
@@ -3769,6 +3803,7 @@ final class StreamClient: ObservableObject {
         // After the picture's keyframe was taken (the block above queued first): nothing of this
         // session's stream outlives it.
         queue.async {
+            self.stopStripeLanesOnQueue()
             self.lastParameterSets = nil; self.lastKeyframe = nil; self.keyframeWanted = nil
             self.pendingMove = nil; self.stopMeasuring()
         }
@@ -4429,7 +4464,7 @@ final class StreamClient: ObservableObject {
     /// On the network queue. A message from the session's connection is handled. One from the
     /// direct connection a move is leaving only matters if it is the fence's pong, which says the
     /// Mac has read everything sent there; the network connection brings all the rest.
-    private func deliver(_ header: StreamHeader, _ data: Data, from c: NWConnection) {
+    func deliver(_ header: StreamHeader, _ data: Data, from c: NWConnection) {
         if c === connection {
             handle(header, data)
         } else if header.kind == .pong, let released = link.fenceReturned(data, on: c) {

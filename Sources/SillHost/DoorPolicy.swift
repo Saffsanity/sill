@@ -71,6 +71,8 @@ enum DoorPolicy {
         switch alpn {
         case RemoteTLS.sessionALPN?:
             return door == .home ? t.paired || !t.requirePairing : t.paired
+        case RemoteTLS.laneALPN?:
+            return door == .remote && t.paired
         case RemoteTLS.pairingALPN?:
             return door == .home ? true : t.remotePairingOpen
         default:
@@ -83,6 +85,8 @@ enum DoorPolicy {
     enum AtReady: Equatable, Sendable {
         /// A session: registered with its route.
         case session
+        /// An auxiliary striped video lane (`sill-lane/1`) bound to a remote session.
+        case lane
         /// A pairing connection: read exactly one kind 19 (at most 4 KiB, within the admission
         /// deadline), then treat it as `pairing(_:method:version:)` says.
         case pairing
@@ -109,6 +113,9 @@ enum DoorPolicy {
             guard t.remoteAccess else { return .goodbye(Goodbye.remoteOff) }
             guard remoteSessions < maxRemoteSessions else { return .goodbye(Goodbye.busy) }
             return .session
+        case (.remote, RemoteTLS.laneALPN?):
+            guard t.paired, t.remoteAccess else { return .refuse("unpaired") }
+            return .lane
         case (.remote, RemoteTLS.pairingALPN?):
             return t.remotePairingOpen ? .pairing : .refuse("unpaired")
         default:

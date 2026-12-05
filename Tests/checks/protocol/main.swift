@@ -648,5 +648,45 @@ check("text scale: not while the Desktop streams", !TextScale.selectable(streami
 check("text scale: not while nothing streams", !TextScale.selectable(streaming: .none))
 check("text scale: VoiceOver hears a dimmed Aa is for a window", TextScale.unavailableHint == "Available for a window.")
 
+// MARK: - Parallel remote stripe (`sill-lane/1`, RemoteStripe & StripeAssembler)
+
+check("stripe: serverALPNs includes sill-lane/1 alongside sill/1 and sill-pair/1",
+      RemoteTLS.laneALPN == "sill-lane/1" && RemoteTLS.serverALPNs.contains(RemoteTLS.laneALPN))
+check("stripe: dial concurrency stays within DoorPolicy.placesPerSource (2)",
+      RemoteStripe.maxDialConcurrency == 2 && RemoteStripe.defaultLaneCount == 8)
+do {
+    let gid = RemoteStripe.makeGroupID()
+    let hello = RemoteStripe.encodeLaneHello(groupID: gid)
+    check("stripe: lane hello round-trips non-zero groupID in 12 bytes",
+          hello.count == RemoteStripe.helloLength && RemoteStripe.decodeLaneHello(hello) == gid)
+    check("stripe: lane hello rejects zero groupID and wrong magic",
+          RemoteStripe.decodeLaneHello(RemoteStripe.encodeLaneHello(groupID: 0)) == nil
+          && RemoteStripe.decodeLaneHello(Data(repeating: 0x41, count: RemoteStripe.helloLength)) == nil)
+
+    let chunk = RemoteStripe.encodeChunk(seq: 42, payload: Data([1, 2, 3, 4, 5]))
+    let hdr = RemoteStripe.decodeChunkHeader(chunk.prefix(RemoteStripe.chunkHeaderLength))
+    check("stripe: chunk header round-trips seq and payload length",
+          hdr?.seq == 42 && hdr?.length == 5)
+    let ack = RemoteStripe.encodeAck(bytes: 12_288)
+    check("stripe: 4-byte userspace ACK round-trips", RemoteStripe.decodeAck(ack) == 12_288)
+
+    // Out-of-order + duplicate retransmission reassembly of two back-to-back StreamMessages.
+    let m1 = StreamMessage(kind: .parameterSets, timestamp: 100.5, isKeyframe: true, payload: Data([0xAA, 0xBB, 0xCC])).serialized()
+    let m2 = StreamMessage(kind: .frame, timestamp: 100.6, isKeyframe: false, payload: Data(repeating: 0x5A, count: 50)).serialized()
+    let combined = m1 + m2
+    let c0 = combined.subdata(in: 0..<10)
+    let c1 = combined.subdata(in: 10..<35)
+    let c2 = combined.subdata(in: 35..<combined.count)
+    let assembler = StripeAssembler()
+    var got: [(StreamMessageKind, Bool, Data)] = []
+    check("stripe: out-of-order chunk 2 buffered cleanly", assembler.insert(seq: 2, payload: c2) { h, d in got.append((h.kind, h.isKeyframe, d)) } && got.isEmpty)
+    check("stripe: chunk 0 advances stream", assembler.insert(seq: 0, payload: c0) { h, d in got.append((h.kind, h.isKeyframe, d)) } && got.isEmpty)
+    check("stripe: duplicate chunk 0 from retransmitted lane ignored", assembler.insert(seq: 0, payload: c0) { h, d in got.append((h.kind, h.isKeyframe, d)) } && got.isEmpty)
+    check("stripe: chunk 1 completes gap and emits both messages in exact order",
+          assembler.insert(seq: 1, payload: c1) { h, d in got.append((h.kind, h.isKeyframe, d)) }
+          && got.count == 2 && got[0].0 == .parameterSets && got[0].1 == true && got[0].2 == Data([0xAA, 0xBB, 0xCC])
+          && got[1].0 == .frame && got[1].1 == false && got[1].2.count == 50)
+}
+
 print(fails == 0 ? "ALL PASS (\(passes) checks)" : "\(fails) FAILED of \(passes + fails)")
 exit(Int32(min(fails, 100)))

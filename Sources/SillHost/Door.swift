@@ -311,6 +311,9 @@ final class Door {
         case .session:
             guard let fp else { refuse(id, "unpaired"); c.cancel(); return }
             admitSession(id, c, fp, t)
+        case .lane:
+            guard let fp, t.paired[fp] != nil, take(id, .admitted(paired: true)) != nil else { c.cancel(); return }
+            server.acceptLane(c, fingerprint: fp)
         case .pairing:
             guard let fp else { refuse(id, "unpaired"); c.cancel(); return }
             armDeadline(id, now: Self.clock())       // now the kind 19's: 4 s

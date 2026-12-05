@@ -457,7 +457,9 @@ extension StreamClient {
         print("remote: \(w.candidate.key) is ready (\(route.phrase)); waiting for the window list")
         #endif
         let c = w.connection
-        adopt(c, session: Session(route: .remote(route), macID: macID, bonjourName: nil, candidate: w.candidate, why: why))
+        let groupID = RemoteStripe.makeGroupID()
+        adopt(c, session: Session(route: .remote(route), macID: macID, bonjourName: nil, candidate: w.candidate, why: why),
+              laneGroup: groupID, pin: w.fingerprint)
         let deadline = DispatchWorkItem { [weak self] in
             guard let self, self.connection === c, !self.connected else { return }
             self.connectionLost(c, end: .noWindowList)
@@ -465,6 +467,101 @@ extension StreamClient {
         }
         firstListDeadline = deadline
         DispatchQueue.main.asyncAfter(deadline: .now() + RemoteDialPolicy.firstListDeadline, execute: deadline)
+    }
+
+    // MARK: Parallel striped video lanes (`sill-lane/1`)
+
+    func stopStripeLanesOnQueue() {
+        guard let s = stripeSession else { return }
+        s.stopped = true
+        for lane in s.lanes {
+            lane.stateUpdateHandler = nil
+            lane.cancel()
+        }
+        s.lanes.removeAll()
+        stripeSession = nil
+    }
+
+    func startStripeLanesOnQueue(primary: NWConnection, groupID: UInt64, candidate: RemoteDialPolicy.Candidate,
+                                 pin: Data, identity: RemoteIdentity) {
+        let s = StripeClientSession(primary: primary, groupID: groupID, candidate: candidate, pin: pin, identity: identity)
+        stripeSession = s
+        pumpStripeDialsOnQueue(s)
+    }
+
+    private func pumpStripeDialsOnQueue(_ s: StripeClientSession) {
+        guard !s.stopped, stripeSession === s, connection === s.primary else { return }
+        guard let port = NWEndpoint.Port(rawValue: UInt16(clamping: s.candidate.port)), s.candidate.port > 0 else { return }
+        while s.dialing < RemoteStripe.maxDialConcurrency, s.dialed < RemoteStripe.defaultLaneCount {
+            s.dialed += 1
+            s.dialing += 1
+            let tls = DeviceTLS.options(identity: s.identity, alpn: RemoteTLS.laneALPN, pin: s.pin, queue: queue)
+            let lane = NWConnection(host: NWEndpoint.Host(s.candidate.host), port: port,
+                                    using: RemoteTLS.parameters(tls: tls, dialing: true))
+            s.lanes.append(lane)
+            var settled = false
+            lane.stateUpdateHandler = { [weak self, weak s, weak lane] state in
+                guard let self, let s, let lane, !s.stopped, self.stripeSession === s else { return }
+                switch state {
+                case .ready:
+                    guard !settled else { return }
+                    settled = true
+                    s.dialing = max(0, s.dialing - 1)
+                    let hello = RemoteStripe.encodeLaneHello(groupID: s.groupID)
+                    lane.send(content: hello, completion: .contentProcessed { _ in })
+                    self.readStripeChunkOnQueue(lane: lane, session: s)
+                    self.pumpStripeDialsOnQueue(s)
+                case .failed, .cancelled:
+                    if !settled {
+                        settled = true
+                        s.dialing = max(0, s.dialing - 1)
+                        self.pumpStripeDialsOnQueue(s)
+                    }
+                    s.lanes.removeAll { $0 === lane }
+                    lane.cancel()
+                default:
+                    break
+                }
+            }
+            lane.start(queue: queue)
+        }
+    }
+
+    private func readStripeChunkOnQueue(lane: NWConnection, session s: StripeClientSession) {
+        guard !s.stopped, stripeSession === s else { return }
+        lane.receive(minimumIncompleteLength: RemoteStripe.chunkHeaderLength, maximumLength: RemoteStripe.chunkHeaderLength) { [weak self, weak s, weak lane] hdrData, _, isComplete, error in
+            guard let self, let s, let lane, !s.stopped, self.stripeSession === s else { return }
+            guard let hdrData, let hdr = RemoteStripe.decodeChunkHeader(hdrData) else {
+                if isComplete || error != nil {
+                    s.lanes.removeAll { $0 === lane }
+                    lane.cancel()
+                }
+                return
+            }
+            self.lastReceivedAt = CACurrentMediaTime()
+            lane.receive(minimumIncompleteLength: hdr.length, maximumLength: hdr.length) { [weak self, weak s, weak lane] payload, _, isComplete2, error2 in
+                guard let self, let s, let lane, !s.stopped, self.stripeSession === s else { return }
+                guard let payload, payload.count == hdr.length else {
+                    if isComplete2 || error2 != nil {
+                        s.lanes.removeAll { $0 === lane }
+                        lane.cancel()
+                    }
+                    return
+                }
+                self.lastReceivedAt = CACurrentMediaTime()
+                // Echo 4-byte userspace ACK immediately so Mac knows exact end-to-end inflight bytes.
+                let ack = RemoteStripe.encodeAck(bytes: hdr.length)
+                lane.send(content: ack, completion: .contentProcessed { _ in })
+                let ok = s.assembler.insert(seq: hdr.seq, payload: payload) { header, body in
+                    self.deliver(header, body, from: s.primary)
+                }
+                if !ok {
+                    s.primary.cancel()
+                    return
+                }
+                self.readStripeChunkOnQueue(lane: lane, session: s)
+            }
+        }
     }
 
     /// A remote session's first window list: now it is connected (the Mac admitted this device).
