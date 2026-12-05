@@ -514,6 +514,21 @@ package final class StreamCoordinator {
     /// The streamed app's menus, for the devices that asked for them (kinds 24, 25 and 27,
     /// MenuMirror). Reads and presses nothing for a device that never asked.
     let menus: MenuMirror
+    private let menuBarReader = MenuBarExtraReader()
+    private struct MenuBarSnapshot {
+        let expires: TimeInterval
+        let extras: [UUID: MenuBarExtraReader.Target]
+        var commands: [UUID: MenuBarExtraReader.Command] = [:]
+    }
+    private struct MenuBarDesktop {
+        let owner: ObjectIdentifier
+        let source: StreamSource
+        let previousDisplay: String?
+        let shownDisplay: UInt32
+    }
+    private var menuBarSnapshots: [ObjectIdentifier: MenuBarSnapshot] = [:]
+    private var menuBarDesktop: MenuBarDesktop?
+    private var menuBarBusy = false
     /// The clipboard both ways (kind 32, HostClipboard; docs/clipboard-plan.md), for the devices that
     /// subscribed, while Share clipboard with devices (`HostConfig.shareClipboard`) is on. Looks at
     /// nothing while nobody subscribes.
@@ -823,6 +838,8 @@ package final class StreamCoordinator {
                 self.linkReports[id] = nil
                 if self.flipWait == id { self.flipWait = nil }
                 self.menus.clientLeft(connection)
+                self.menuBarSnapshots.removeValue(forKey: id)
+                if self.menuBarDesktop?.owner == id { self.menuBarDesktop = nil }
                 self.clipboard.clientLeft(connection)
                 self.displayWake.forget(id)
                 // Its keys go up, and its buttons when the Mac no longer served it (`revoked`, read before
@@ -1989,6 +2006,12 @@ package final class StreamCoordinator {
             // bring a window forward: a view a gesture opened is left behind, as after a click.
             gestureChords.forget()
             menus.press(r, from: connection, who: deviceName(connection))
+        case .menuBarExtraRequest:
+            guard let request = Wire.decode(MenuBarExtraRequest.self, from: message.payload) else { return }
+            let answer = await menuBarAnswer(request.action, from: sender)
+            if routes[sender] != nil, !revoked.contains(sender) {
+                sendMenuBarReply(request, lockReading.locked ? .unavailable(LockPolicy.menuNote) : answer, to: connection)
+            }
         default:
             break
         }
@@ -2258,7 +2281,7 @@ package final class StreamCoordinator {
             request = .windowCommand
         case .fetchMenu:
             request = Wire.decode(FetchMenu.self, from: message.payload)?.id == nil ? .menuSubscription : .menuRequest
-        case .pressMenuItem:
+        case .pressMenuItem, .menuBarExtraRequest:
             request = .menuRequest
         case .gesture:
             request = .gesture
@@ -2282,6 +2305,10 @@ package final class StreamCoordinator {
             if let r = Wire.decode(FetchMenu.self, from: message.payload) { menus.refuse(r, from: connection, note: LockPolicy.menuNote) }
         case .pressMenuItem:
             if let r = Wire.decode(PressMenuItem.self, from: message.payload) { menus.refuse(r, from: connection, note: LockPolicy.menuNote) }
+        case .menuBarExtraRequest:
+            if let r = Wire.decode(MenuBarExtraRequest.self, from: message.payload) {
+                sendMenuBarReply(r, .unavailable(LockPolicy.menuNote), to: connection)
+            }
         default:
             break
         }
@@ -2290,6 +2317,122 @@ package final class StreamCoordinator {
     private static func isWindow(_ source: StreamSource) -> Bool {
         if case .window = source { return true }
         return false
+    }
+
+    // MARK: Menu bar extras
+
+    private func sendMenuBarReply(_ request: MenuBarExtraRequest, _ answer: MenuBarExtraReply.Content, to connection: NWConnection) {
+        let payload = Wire.encode(MenuBarExtraReply(token: request.token, content: answer))
+        server.send(StreamMessage(kind: .menuBarExtraReply, timestamp: Date().timeIntervalSince1970, isKeyframe: false,
+                                  payload: payload), to: connection)
+    }
+
+    private func menuBarAnswer(_ action: MenuBarExtraRequest.Action, from owner: ObjectIdentifier) async -> MenuBarExtraReply.Content {
+        let changed = MenuBarExtraReply.Content.unavailable("The menu bar changed. Reopen Menu Bar and try again.")
+        guard menuBarAllowed(owner) else { return .unavailable(LockPolicy.menuNote) }
+        guard !menuBarBusy else { return .unavailable("The Mac is reading a menu. Try again.") }
+        guard AXIsProcessTrusted() else { return .unavailable("Allow Sill to control this Mac in Privacy & Security → Accessibility.") }
+        menuBarBusy = true
+        defer { menuBarBusy = false }
+
+        switch action {
+        case .list:
+            let apps = NSWorkspace.shared.runningApplications.compactMap { running -> MenuBarExtraReader.App? in
+                guard let name = running.localizedName, !running.isTerminated else { return nil }
+                return MenuBarExtraReader.App(pid: running.processIdentifier, name: name, bundleID: running.bundleIdentifier)
+            }
+            guard let extras = await menuBarReader.extras(apps, gate: lockGate), menuBarAllowed(owner) else { return changed }
+            menuBarSnapshots[owner] = MenuBarSnapshot(expires: ProcessInfo.processInfo.systemUptime + 180,
+                                                     extras: Dictionary(uniqueKeysWithValues: extras.map { ($0.info.id, $0.target) }))
+            return .extras(extras.map(\.info))
+
+        case .menu(let id):
+            guard var snapshot = menuBarSnapshot(for: owner),
+                  let target = snapshot.extras[id] ?? snapshot.commands[id]?.target else { return changed }
+            guard let commands = await menuBarReader.commands(target, gate: lockGate), menuBarAllowed(owner) else { return changed }
+            if snapshot.extras[id] != nil { snapshot.commands = [:] }
+            guard snapshot.commands.count + commands.count <= 600 else { return changed }
+            for command in commands { snapshot.commands[command.info.id] = command }
+            menuBarSnapshots[owner] = snapshot
+            return commands.isEmpty ? .desktopRequired : .menu(commands.map(\.info))
+
+        case .press(let id):
+            guard var snapshot = menuBarSnapshot(for: owner),
+                  let command = snapshot.commands.removeValue(forKey: id),
+                  command.info.enabled, !command.info.submenu else { return changed }
+            menuBarSnapshots[owner] = snapshot
+            gestureChords.forget()
+            return await menuBarReader.press(command.target, gate: lockGate) ? .done : changed
+
+        case .openOnDesktop(let id):
+            guard let target = menuBarSnapshot(for: owner)?.extras[id] else { return changed }
+            return await openMenuBarExtraOnDesktop(target, owner: owner)
+
+        case .returnToSource:
+            guard let visit = menuBarDesktop, visit.owner == owner, active == .desktop,
+                  desktopStreamDisplay == visit.shownDisplay else { return changed }
+            guard !switching else { return .unavailable("The Mac is changing what it shows. Try again.") }
+            menuBarDesktop = nil
+            catalog.chooseDesktopDisplay(visit.previousDisplay)
+            await select(visit.source)
+            return active == visit.source ? .done : .unavailable("The previous window is no longer available.")
+        }
+    }
+
+    private func menuBarAllowed(_ owner: ObjectIdentifier) -> Bool {
+        !synthetic && !shuttingDown && !lockReading.locked && routes[owner] != nil && !revoked.contains(owner)
+    }
+
+    private func menuBarSnapshot(for owner: ObjectIdentifier) -> MenuBarSnapshot? {
+        guard let snapshot = menuBarSnapshots[owner], snapshot.expires >= ProcessInfo.processInfo.systemUptime else { return nil }
+        return snapshot
+    }
+
+    private func openMenuBarExtraOnDesktop(_ target: MenuBarExtraReader.Target, owner: ObjectIdentifier) async -> MenuBarExtraReply.Content {
+        let position = await menuBarReader.position(target, gate: lockGate)
+        guard menuBarAllowed(owner), !switching else { return .unavailable("The Mac is changing what it shows. Try again.") }
+        let display = position.flatMap { point in catalog.desktopCandidates.first { $0.frame.contains(point) } }
+            ?? catalog.desktopCandidates.first { $0.id == CGMainDisplayID() }
+        guard let display else { return .unavailable("The Mac’s display is unavailable.") }
+
+        let previous = active
+        let previousDisplay = catalog.desktopDisplayUUID
+        let oldVisit = menuBarDesktop
+        let continuesVisit = previous == .desktop && oldVisit?.owner == owner && oldVisit?.shownDisplay == desktopStreamDisplay
+        let canReturn = previous != .desktop || desktopStreamDisplay != display.id
+        catalog.chooseDesktopDisplay(display.uuid)
+        if canReturn { await select(.desktop) }
+        guard menuBarAllowed(owner), active == .desktop, desktopStreamDisplay == display.id else {
+            if menuBarAllowed(owner) {
+                catalog.chooseDesktopDisplay(previousDisplay)
+                if active == .none, previous != .none { await select(previous) }
+            }
+            return .unavailable("The Mac’s desktop could not open.")
+        }
+        gestureChords.forget()
+        let point = await menuBarReader.clickPoint(target, gate: lockGate)
+        guard menuBarAllowed(owner), active == .desktop, desktopStreamDisplay == display.id else {
+            return .unavailable("The Mac’s desktop changed before the item could open.")
+        }
+        let opened: Bool
+        if let point, display.frame.contains(point), CGDisplayIsAsleep(display.id) == 0 {
+            let x = Double((point.x - display.frame.minX) / display.frame.width)
+            let y = Double((point.y - display.frame.minY) / display.frame.height)
+            deliver(.pointer(.leftDown, x: x, y: y), in: display.frame, from: owner)
+            deliver(.pointer(.leftUp, x: x, y: y), in: display.frame, from: owner)
+            opened = true
+        } else {
+            opened = await menuBarReader.press(target, gate: lockGate)
+        }
+        if canReturn {
+            if continuesVisit, let visit = oldVisit {
+                menuBarDesktop = MenuBarDesktop(owner: owner, source: visit.source,
+                                                previousDisplay: visit.previousDisplay, shownDisplay: display.id)
+            } else {
+                menuBarDesktop = MenuBarDesktop(owner: owner, source: previous, previousDisplay: previousDisplay, shownDisplay: display.id)
+            }
+        }
+        return .desktopOpened(canReturn: menuBarDesktop?.owner == owner, opened: opened)
     }
 
     // MARK: Where input lands
@@ -5624,6 +5767,7 @@ package final class StreamCoordinator {
         // This host repeats a device's held key (KeyRepeat), so a device sends it a hardware keyboard's
         // characters as keys.
         list.keyRepeat = KeyRepeat.generation
+        list.menuBarExtras = synthetic ? nil : true
         // The Desktop's stops (DesktopDisplays), with two or more: a device's button reads "Desktop 2" and
         // steps with kind 47, and VoiceOver names the stop. None from a synthetic host, whose Desktop is the
         // test pattern, but under SILL_TEST_DISPLAYS; none while locked or off console (LockPolicy.list).

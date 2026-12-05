@@ -2894,6 +2894,9 @@ struct AppDrawer: View {
     @ObservedObject var client: StreamClient
     @Binding var drawerOpen: Bool
     @State private var search = ""
+    @State private var menuBarOpen = false
+    @State private var returningFromMenuBar = false
+    @State private var menuBarReturnError: String?
     /// The search field has the keyboard. Set only by DEBUG `-SillDrawerSearch` (ContentView's
     /// contract); a tap focuses the field as before.
     @FocusState private var searchFocused: Bool
@@ -2905,10 +2908,14 @@ struct AppDrawer: View {
                 // and launches nothing: one line where they would be.
                 lockedLine(why)
                 Spacer(minLength: 0)
+            } else if menuBarOpen && !client.lockView {
+                MenuBarExtrasPanel(client: client, back: { menuBarOpen = false },
+                                   close: { withAnimation(.easeOut(duration: 0.18)) { drawerOpen = false } })
             } else {
                 // The off-console view (docs/off-console-plan.md): what the picture is, above the open apps; nothing
                 // is launched then, so no All apps.
                 if client.lockView { viewLine }
+                if client.hostHasMenuBarExtras && !client.lockView { menuBarEntry }
                 searchField
                 ScrollView {
                     VStack(spacing: 6) {
@@ -2945,6 +2952,40 @@ struct AppDrawer: View {
         .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
             .strokeBorder(Color.white.opacity(0.10), lineWidth: 1))
         .shadow(color: .black.opacity(0.65), radius: 30, x: 0, y: 24)
+    }
+
+    private var menuBarEntry: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            DrawerRow(height: 46, highlighted: false, title: "Menu Bar", trailing: nil, action: {
+                searchFocused = false
+                menuBarOpen = true
+            }) {
+                Image(systemName: "menubar.rectangle")
+                    .font(.system(size: 17))
+                    .frame(width: 32)
+            }
+            if client.menuBarCanReturn {
+                Button {
+                    returningFromMenuBar = true
+                    menuBarReturnError = nil
+                    client.requestMenuBarExtra(.returnToSource) { result in
+                        returningFromMenuBar = false
+                        if case .unavailable(let message) = result {
+                            menuBarReturnError = message
+                        } else {
+                            withAnimation(.easeOut(duration: 0.18)) { drawerOpen = false }
+                        }
+                    }
+                } label: {
+                    Label("Back to Previous View", systemImage: "arrow.uturn.backward")
+                        .frame(minHeight: 44)
+                }
+                .disabled(returningFromMenuBar)
+            }
+            if let notice = menuBarReturnError ?? client.menuBarDesktopNotice {
+                Text(notice).font(.footnote).foregroundStyle(Palette.muted)
+            }
+        }
     }
 
     /// A locked Mac (`StreamClient.lockWhy`): one line in place of the search field and both lists, read
@@ -3092,6 +3133,138 @@ struct AppDrawer: View {
         }
         client.select(.window(target.id))
         withAnimation(.easeOut(duration: 0.18)) { drawerOpen = false }
+    }
+}
+
+private struct MenuBarExtrasPanel: View {
+    @ObservedObject var client: StreamClient
+    let back: () -> Void
+    let close: () -> Void
+
+    private struct Page {
+        let title: String
+        let root: MenuBarExtra?
+        let content: MenuBarExtraReply.Content
+    }
+
+    @State private var pages: [Page] = []
+    @State private var waiting = false
+    @State private var error: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Button {
+                    error = nil
+                    if pages.count > 1 { pages.removeLast() } else { back() }
+                } label: {
+                    Image(systemName: "chevron.left")
+                        .frame(width: 44, height: 44)
+                }
+                .accessibilityLabel("Back")
+                .disabled(waiting)
+                Text(pages.last?.title ?? "Menu Bar")
+                    .font(.headline)
+                    .foregroundStyle(Palette.text)
+                Spacer()
+                if waiting { ProgressView().controlSize(.small) }
+            }
+            if let error {
+                Text(error).font(.footnote).foregroundStyle(Palette.muted)
+            }
+            ScrollView {
+                VStack(spacing: 4) {
+                    if let page = pages.last {
+                        pageContent(page)
+                    } else if !waiting {
+                        Button("Try Again", action: loadList).frame(minHeight: 44)
+                    }
+                }
+                .disabled(waiting)
+            }
+            .scrollIndicators(.hidden)
+        }
+        .onAppear(perform: loadList)
+    }
+
+    @ViewBuilder
+    private func pageContent(_ page: Page) -> some View {
+        switch page.content {
+        case .extras(let extras):
+            if extras.isEmpty {
+                Text("The Mac has no available menu bar items.")
+                    .font(.footnote).foregroundStyle(Palette.muted)
+            }
+            ForEach(extras) { extra in
+                DrawerRow(height: 46, highlighted: false, title: extra.name, trailing: nil,
+                          action: { load(.menu(extra.id), title: extra.name, root: extra) }) {
+                    AppIcon(image: extra.bundleID.flatMap { client.icons[$0] }, name: extra.name,
+                            size: 32, radius: 9, fontSize: 12)
+                }
+            }
+        case .menu(let items):
+            ForEach(items) { item in
+                Button {
+                    if item.submenu {
+                        load(.menu(item.id), title: item.title, root: page.root)
+                    } else {
+                        perform(.press(item.id))
+                    }
+                } label: {
+                    HStack {
+                        if let mark = item.mark { Text(mark).accessibilityHidden(true) }
+                        Text(item.title)
+                        Spacer()
+                        if item.submenu { Image(systemName: "chevron.right").accessibilityHidden(true) }
+                    }
+                    .foregroundStyle(item.enabled ? Palette.text : Palette.muted)
+                    .frame(minHeight: 44)
+                    .padding(.horizontal, 10)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(!item.enabled)
+            }
+            if let root = page.root { desktopButton(root) }
+        case .desktopRequired:
+            if let root = page.root { desktopButton(root) }
+        default:
+            EmptyView()
+        }
+    }
+
+    private func desktopButton(_ item: MenuBarExtra) -> some View {
+        Button {
+            perform(.openOnDesktop(item.id))
+        } label: {
+            Label("Open on Desktop", systemImage: "macwindow")
+                .frame(minHeight: 44)
+        }
+    }
+
+    private func loadList() {
+        load(.list, title: "Menu Bar", root: nil)
+    }
+
+    private func load(_ action: MenuBarExtraRequest.Action, title: String, root: MenuBarExtra?) {
+        request(action) { result in
+            pages.append(Page(title: title, root: root, content: result))
+        }
+    }
+
+    private func perform(_ action: MenuBarExtraRequest.Action) {
+        request(action) { _ in close() }
+    }
+
+    private func request(_ action: MenuBarExtraRequest.Action, done: @escaping (MenuBarExtraReply.Content) -> Void) {
+        guard !waiting else { return }
+        waiting = true
+        error = nil
+        client.requestMenuBarExtra(action) { result in
+            waiting = false
+            if case .unavailable(let message) = result { error = message }
+            else { done(result) }
+        }
     }
 }
 
