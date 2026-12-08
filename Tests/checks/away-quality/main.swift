@@ -384,6 +384,54 @@ do {
     check(back == standard, "it moves no other knob")
 }
 
+// Wait before locking (Noah, 2026-12-08: "Make it a choice of 5 or 30 like darkening has"; HostConfig.lockWait, Settings ›
+// Devices under Lock this Mac when the last device leaves), the Mac's alone like the dark's: 30 s in `standard` and `app`
+// and in a HostConfig made without it (the lock's old wait, so no Mac's changes by itself), the two waits' seconds,
+// named in the log's line both ways, kept by `validated`, set by a HostConfig made with it, never moved by a device's
+// change at home or away, and moving no other knob.
+do {
+    check(standard.lockWait == .long && HostConfig.app.lockWait == .long, "standard and app: the lock 30 s after the last device leaves")
+    eq(HostConfig.LockWait.allCases.map(\.rawValue), [5, 30], "the two waits, in seconds (the CLI's --lock-wait=5|30, the saved value)")
+    eq(HostConfig.LockWait.allCases.map(\.seconds), [5.0, 30.0], "and as the rule's seconds")
+    var short = standard
+    short.lockWait = .short
+    eq(standard.changes(to: short), "lock after the last device leaves 30 → 5 s", "changes: the lock's wait")
+    eq(short.changes(to: standard), "lock after the last device leaves 5 → 30 s", "changes: and back")
+    check(short.validated().lockWait == .short && standard.validated().lockWait == .long, "validated keeps it either way")
+    let without = HostConfig(maxFPS: 60, captureScale: 1, bitrate: 8_000_000, awayBitrate: 4_000_000, awayCaptureScale: 1, prioritizeSpeed: false,
+                             virtualDisplay: false, directWireless: false, remoteAccess: false, remotePort: 7455, internetAccess: false,
+                             requirePairing: true, shareClipboard: true, sendAudio: false, offConsoleView: false, lockAfterSession: true,
+                             lockSleepsDisplay: true, lockOnlyAfterAway: false, darkenScreen: .off, darkenKeysLock: true,
+                             headlessDisplay: true, virtualDesktop: false, virtualDesktopSize: "device", virtualDesktopHz: 0,
+                             darkenWait: .short, darkenHidesPointer: true, virtualDesktopApps: true,
+                             darkenCoversDrops: true, darkenVoiceOverLocks: true, lockNotAfterUnlockHere: true, virtualDesktopWait: .short)
+    check(without.lockWait == .long, "a HostConfig made without it waits 30 s")
+    let made = HostConfig(maxFPS: 60, captureScale: 1, bitrate: 8_000_000, awayBitrate: 4_000_000, awayCaptureScale: 1, prioritizeSpeed: false,
+                          virtualDisplay: false, directWireless: false, remoteAccess: false, remotePort: 7455, internetAccess: false,
+                          requirePairing: true, shareClipboard: true, sendAudio: false, offConsoleView: false, lockAfterSession: true,
+                          lockSleepsDisplay: true, lockOnlyAfterAway: false, darkenScreen: .off, darkenKeysLock: true,
+                          headlessDisplay: true, virtualDesktop: false, virtualDesktopSize: "device", virtualDesktopHz: 0,
+                          darkenWait: .long, darkenHidesPointer: true, virtualDesktopApps: true,
+                          darkenCoversDrops: true, darkenVoiceOverLocks: true, lockNotAfterUnlockHere: true, virtualDesktopWait: .long,
+                          lockWait: .short)
+    check(made.lockWait == .short && made.darkenWait == .long && made.virtualDesktopWait == .long,
+          "a HostConfig made with it has it as given, apart from the other two waits")
+    let all = HostSettingsChange(token: 1, maxFPS: 60, bitrate: 25_000_000, captureScale: 1, prioritizeSpeed: true, virtualDisplay: true,
+                                 directWireless: true, sendAudio: true)
+    check(short.applying(all).lockWait == .short && short.applyingAway(all).lockWait == .short
+          && standard.applying(all).lockWait == .long && standard.applyingAway(all).lockWait == .long,
+          "a device's change never moves it, at home or away")
+    var three = short
+    three.darkenWait = .long
+    three.virtualDesktopWait = .long
+    eq(standard.changes(to: three),
+       "lock after the last device leaves 30 → 5 s, dark after the last device leaves 5 → 30 s, virtual desktop kept after no device shows it 5 → 30 s",
+       "changes: the three waits in one line, each its own")
+    var back = short
+    back.lockWait = .long
+    check(back == standard, "it moves no other knob")
+}
+
 // A Mac with no screen's display (PR #200, issues #61 and #298), the Mac's alone: on in `standard` and `app` (Noah on #61: a
 // Mac with its lid closed or no monitor gets a display of its own; the gate also needs the AppKit loop), its switch in
 // Settings › Virtual Display and the CLI's --no-headless-display (Noah, 2026-11-18: a toggle wherever it makes sense), named

@@ -56,6 +56,11 @@
 //      changed, a step or Sill's warp always, whatever it reads; at a look only when it reads as showing and at most
 //      `lookTries` looks in a row, the next saying once in a raise that it still shows; each renewal's line once per
 //      cause and read in a raise.
+//   (I14 to I16 are run 9's, said where they are checked.)
+//   I17 Wait before locking (2026-12-08): the lock never comes sooner than its choice after a device that left, nor than
+//      a drop's wait after a dropped connection (each departure told to the lock before its count, as the glue does).
+// Wait before locking beside the darkening (2026-12-08): every combination of the two waits, a leave or a drop and the
+// drop's cover, scripted (the lock at its wait, never lit before the lock shows, a drop back within 30 s neither).
 // Rule 15, renewed (run 7; Noah, 2026-11-26: the pointer showed on the black after his iPhone stepped to a Virtual
 // Desktop and back): its causes, their keys and words, the constants, the cases scripted, and the test file's words.
 import Foundation
@@ -1696,10 +1701,11 @@ struct Pair {
     /// `wait`: Settings' long one for the cases written before run 6, which run 6's own cases set to the short one, with
     /// the pointer hidden (`pointer`).
     /// `spares` (run 9): Not if you unlocked it here meanwhile, as the glue gives it (while darkening is on).
+    /// `lockWait` (2026-12-08): Wait before locking, 30 s unless given; `covers`: Stay dark 30 seconds if a connection drops.
     init(_ scope: HostConfig.Darken, lock: Bool, sleeps: Bool = true, onlyAway: Bool = false, wait: Double = G, pointer: Bool = false,
-         spares: Bool = false) {
-        d = D.State(scope: scope, keysLock: true, lockAfterSession: lock, wait: wait, hidesPointer: pointer)
-        p = PrivacyPolicy.State(on: lock, sleeps: sleeps, onlyAway: onlyAway, sparesUnlockHere: spares && scope != .off)
+         spares: Bool = false, lockWait: Double? = nil, covers: Bool = HostConfig.standard.darkenCoversDrops) {
+        d = D.State(scope: scope, keysLock: true, lockAfterSession: lock, wait: wait, hidesPointer: pointer, coversDrops: covers)
+        p = PrivacyPolicy.State(on: lock, sleeps: sleeps, onlyAway: onlyAway, wait: lockWait, sparesUnlockHere: spares && scope != .off)
         _ = d.screens(1, at: 0)
         _ = d.reading(.unlocked, at: 0)
     }
@@ -1761,6 +1767,8 @@ struct Pair {
         run(to: time)
         if isAway { away -= 1 } else { home -= 1 }
         dark(d.sessions(away: away, home: home, dropped: dropped, at: t))
+        // The glue tells the lock how it ended, in the same Task, before the count (2026-12-08).
+        p.departed(dropped: dropped)
         lock(p.sessions(away + home, at: t))
     }
 
@@ -1934,6 +1942,52 @@ do {
     check(show != nil && lift != nil && show! < lift!, "before the black comes down")
 }
 
+// Wait before locking (2026-12-08; Noah: "Make it a choice of 5 or 30 like darkening has") beside the darkening, every
+// combination: the dark's wait (5 or 30), the lock's (5 or 30), a device that left or a dropped connection, Stay dark 30
+// seconds if a connection drops on or off. The lock comes at its own wait after a leave and at 30 s after a drop whatever
+// its choice; the black never lifts before the lock shows (the room never sees the desktop between them), and lifts at
+// the later of its own wait and the lock's confirmation. A drop back within 30 s finds the Mac neither locked nor lit.
+do {
+    for darkWait in [S, G] {
+        for lockWait in [S, G] {
+            for drop in [false, true] {
+                for covers in [true, false] {
+                    let what = "dark \(Int(darkWait)) s, lock \(Int(lockWait)) s, a \(drop ? "drop" : "leave"), drops covered \(covers)"
+                    var b = Pair(.any, lock: true, wait: darkWait, lockWait: lockWait, covers: covers)
+                    b.join(away: false, at: 1)
+                    b.leave(away: false, at: 10, dropped: drop)
+                    b.run(to: 60)
+                    let lockAt = 10 + (drop ? G : lockWait)
+                    same(b.at("lock lock"), [lockAt], what + ": the lock at \(Int(lockAt - 10)) s")
+                    let ownEnd = 10 + (drop && covers ? max(darkWait, G) : darkWait)
+                    let lift = b.at("dark lift")
+                    check(lift.count == 1 && lift[0] >= lockAt + 1 - 1e-9, what + ": never lit before the lock shows (\(lift))")
+                    check(lift.count == 1 && lift[0] >= lockAt && lift[0] <= max(ownEnd, lockAt + 1) + D.tick + 1e-9,
+                          what + ": lit at the later of its own wait (\(ownEnd)) and the lock shown (\(lockAt + 1)): \(lift)")
+                    // The same departure, back 15 s later.
+                    var c = Pair(.any, lock: true, wait: darkWait, lockWait: lockWait, covers: covers)
+                    c.join(away: false, at: 1)
+                    c.leave(away: false, at: 10, dropped: drop)
+                    c.join(away: false, at: 25)
+                    c.run(to: 70)
+                    if drop {
+                        same(c.at("lock lock"), [], what + ", back 15 s later: never locked")
+                        same(c.at("dark lift"), [], what + ", back 15 s later: never lit")
+                    } else if lockWait == S {
+                        same(c.at("lock lock"), [15], what + ", back 15 s later: locked at 5 s, before it came back")
+                    }
+                }
+            }
+        }
+    }
+    // The lines of a drop with 5 s chosen.
+    var b = Pair(.any, lock: true, wait: S, lockWait: S)
+    b.join(away: false, at: 1)
+    b.leave(away: false, at: 10, dropped: true)
+    same(b.at("lock: " + PW.lastDropped(G)), [10], "lock 5 s, a drop: the lock's line says the drop's 30 s")
+    same(b.at("dark: " + W.lastDropped(G, keyLights: false)), [10], "and the dark's its 30 s")
+}
+
 // MARK: - A model of the glue, both rules together, through random sessions
 
 /// SplitMix64: the same sessions every run.
@@ -1965,6 +2019,7 @@ var pointerHides = 0, keyLights = 0
 /// Rule 15, renewed (run 7): the renewals made, those of the look, the lines that it still shows.
 var renewals = 0, lookRenewals = 0, stillShows = 0
 /// Run 9: clicks taken, drops covered, raw takebacks and their undoing, VoiceOver's locks, visits the lock spared.
+var shortLockLocks = 0, dropLockLocks = 0
 var clicksTakenCount = 0, dropsCovered = 0, rawTakebacks = 0, rawUndone = 0, voiceOverLocks = 0, visitsSpared = 0
 /// Every renewal's line, and its cause and read (`I13`: each once per raise).
 let renewalLines = Dictionary(uniqueKeysWithValues: DarkenPolicy.PointerCause.allCases.flatMap { c in
@@ -1984,6 +2039,8 @@ for run in 0..<runs {
     var lockSleeps = rng.below(3) != 0
     var lockOnlyAway = rng.below(3) == 0
     let lockGrace = rng.below(3) == 0 ? 2.0 : 6.0
+    // Wait before locking (2026-12-08): the drop's own, or a shorter one for a device that left.
+    let lockChoice = rng.below(2) == 0 ? lockGrace : 1.0
     // Run 6's two (Noah, 2026-11-24): Settings' wait after the last device leaves, and Hide the pointer too.
     var wait = waits[rng.below(3)]
     var waitMax = wait
@@ -1995,7 +2052,7 @@ for run in 0..<runs {
     var spares = rng.below(3) != 0
     var d = D.State(scope: scope, keysLock: keysLock, lockAfterSession: lockOn, wait: wait, hidesPointer: hides, coversDrops: covers,
                     voiceOverLocks: voLocks, lockGrace: lockGrace, underLockScreen: under)
-    var p = PrivacyPolicy.State(on: lockOn, sleeps: lockSleeps, onlyAway: lockOnlyAway, grace: lockGrace,
+    var p = PrivacyPolicy.State(on: lockOn, sleeps: lockSleeps, onlyAway: lockOnlyAway, grace: lockGrace, wait: lockChoice,
                                 sparesUnlockHere: spares && scope != .off)
     var t = 0.0
     var sessions: [Bool] = []           // each connected session's away flag
@@ -2022,6 +2079,8 @@ for run in 0..<runs {
     var provisional = false             // and that took the Mac back (undone if they say locked again first)
     var rawOwn: Bool? = nil             // the unlock decided at the raw moment
     var unlockedHereModel = false       // the visit's last unlock the darkening told the lock was at the Mac
+    var lockDepAt: Double? = nil        // 2026-12-08: when the lock's wait under way started, and whether a drop started it
+    var lockDepDropped = false
 
     func counting() -> Int { sessions.filter { D.counts(scope, away: $0) }.count }
 
@@ -2112,6 +2171,11 @@ for run in 0..<runs {
         for a in actions {
             switch a {
             case .lock:
+                // I17 (2026-12-08): never sooner than the choice after a leave, nor than the drop's wait after a drop.
+                if let at = lockDepAt, t - at < (lockDepDropped ? max(lockChoice, lockGrace) : lockChoice) - eps {
+                    violated("I17", "run \(run): the lock \(t - at) s after a \(lockDepDropped ? "drop" : "leave") (choice \(lockChoice), drop \(lockGrace))")
+                }
+                if lockDepDropped { dropLockLocks += 1 } else if lockChoice < lockGrace { shortLockLocks += 1 }
                 // I15 (run 9): the lock never locks a visit whose last told unlock was at the Mac, with its switch on.
                 if p.sparesUnlockHere && unlockedHereModel {
                     violated("I15", "run \(run): the lock locked although the visit's last unlock was here, at \(t)")
@@ -2119,7 +2183,8 @@ for run in 0..<runs {
                 if rng.below(6) == 0 { pendingCall = .unavailable(PW.unavailableLog); callFor = 2 }
                 else { lockShowsAt = rng.below(4) != 0 ? t + rng.unit() * 4 : nil }
             case .line(let l):
-                if l == PW.lastLeft(lockGrace) { started = true }
+                if l.hasPrefix("Privacy: the last device left; this Mac locks in ")
+                    || l.hasPrefix("Privacy: the last device’s connection dropped; this Mac locks in ") { started = true }
                 if l == PW.notAway { visitsAtHomeLetGo += 1 }
                 if l == PW.nowOnlyAway { onlyAwayEndedWaits += 1 }
                 if l == PW.locked { displayOnLocks += 1 }
@@ -2180,7 +2245,12 @@ for run in 0..<runs {
         let wanted = scope != .off && counting() > 0 && screens > 0 && !quit && !takenBack && (under || mac == .unlocked)
         if wanted && !windows { violated("I9", "run \(run): not up when \(event) returned, before the wake, at \(t)") }
         if a.contains(.raise), counting() <= before { violated("I9", "run \(run): a raise from \(event) with no session that darkens joining") }
-        if joining == nil { lockStarted = applyLock(p.sessions(sessions.count, at: t)) }
+        if joining == nil {
+            // The glue tells the lock how it ended before its count (2026-12-08).
+            p.departed(dropped: dropped)
+            lockStarted = applyLock(p.sessions(sessions.count, at: t))
+            if lockStarted { lockDepAt = t; lockDepDropped = dropped }
+        }
         // The dark's wait started at this departure: whether the lock may hold it (no session left, the lock on), and,
         // for I8, whether the lock's own wait started with it (Only after a device away from home lets a visit at home go).
         if !sessions.isEmpty { lockWaitFor = nil; holdAllowed = false }
@@ -2389,7 +2459,7 @@ for run in 0..<runs {
         if nextTick == nil, d.pending || p.pending { nextTick = t + D.tick }
     }
 }
-for name in ["I1", "I2", "I3", "I4", "I5", "I6", "I7", "I8", "I9", "I10", "I11", "I12", "I13", "I14", "I15", "I16"] {
+for name in ["I1", "I2", "I3", "I4", "I5", "I6", "I7", "I8", "I9", "I10", "I11", "I12", "I13", "I14", "I15", "I16", "I17"] {
     check(violations[name] == nil, "\(runs) random sessions hold \(name)" + (violations[name].map { ": \($0) violations, e.g. \(firstViolation[name]!)" } ?? ""))
 }
 check(raises > 10_000 && lifts > 10_000 && keyLocks > 1_000 && holds > 100 && takenBacks > 500 && deviceUnlocks > 100 && waitsLit > 1_000 && fallbackRuns > 1_000,
@@ -2406,6 +2476,9 @@ check(renewals > 2_000 && lookRenewals > 300 && stillShows > 5,
 check(clicksTakenCount > 1_000 && dropsCovered > 300 && rawTakebacks > 100 && rawUndone > 20 && voiceOverLocks > 100 && visitsSpared > 50,
       "and run 9's: \(clicksTakenCount) times the black took the clicks, \(dropsCovered) drops covered, \(rawTakebacks) takebacks at the raw "
       + "unlock (\(rawUndone) undone), \(voiceOverLocks) locks at VoiceOver, \(visitsSpared) visits the lock spared")
+
+check(shortLockLocks > 100 && dropLockLocks > 100,
+      "and Wait before locking's (2026-12-08): \(shortLockLocks) locks after a leave under the short choice, \(dropLockLocks) after a drop")
 
 print("darken: \(checks) checks, \(failures) failed")
 exit(failures == 0 ? 0 : 1)

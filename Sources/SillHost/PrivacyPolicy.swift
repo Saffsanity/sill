@@ -21,9 +21,16 @@ import StreamProtocol
 ///   within the wait ends it. With Only after a device away from home, the last departure starts the wait only when a
 ///   session of that visit was away from home (`joined`, AwayPolicy.isAway): the sessions since the Mac last had none
 ///   with no wait under way, so a session back within a wait goes on with the visit; otherwise a line says why not.
-/// - **The wait** (`grace`, 30 s): the last session's departure with the switch on starts it; a session registering
-///   within it, the switch turned off, Only after a device away from home turned on with no session of the visit
-///   away, and Sill quitting end it, each with its line.
+/// - **The wait** (`wait`, Settings' Wait before locking: 30 s by default, or 5 s, HostConfig.lockWait; Noah, 2026-12-08:
+///   "Make it a choice of 5 or 30 like darkening has"): the last session's departure with the switch on starts it; a
+///   session registering within it, the switch turned off, Only after a device away from home turned on with no session
+///   of the visit away, and Sill quitting end it, each with its line. **A dropped connection** (`departed`, told by the
+///   glue just before the count it changes: DarkenPolicy.dropped, from StreamServer's Departure, the darkening's own
+///   test of run 9) waits at least `grace`, 30 s, whatever the choice: the lock's first purpose was that "a connection
+///   that drops and comes back by itself (Wi-Fi blinking) doesn't lock the Mac while I'm still using it" (#283), so only
+///   a device that ended its session itself, while the Mac still heard it, gets the 5 s. A count with no departure told
+///   (none of the glue's) is taken as a drop: the Mac locks sooner than 30 s only when it knows the device left. The
+///   wait under way keeps the length it started with; a new choice is the next departure's.
 /// - **At its end** (`tick`): this Mac locked already, another user (or the login window) on its console, or a reading
 ///   not established (`mac`): nothing is locked, a line says why. No display a lock screen could take a password at
 ///   (issue #298: a Mac with no working screen rejects the password typed from a device; `typesAt`): nothing is
@@ -52,7 +59,9 @@ package enum PrivacyPolicy {
     // MARK: The constants
 
     /// The wait after the last device left before this Mac locks (the plan's open decision 4): a device's reconnect
-    /// after a drop takes a few seconds, and iOS suspends Sill some seconds after it leaves the screen.
+    /// after a drop takes a few seconds, and iOS suspends Sill some seconds after it leaves the screen. Since 2026-12-08
+    /// the longer of Settings' two choices (HostConfig.lockWait, 30 by default) and a dropped connection's wait whatever
+    /// the choice, so the longest the lock ever waits (DarkenPolicy's hold for it is bounded by this).
     package static let grace: Double = 30
     /// How long a lock Sill asked for has to show in SessionLock's reading before it counts as failed.
     package static let lockConfirm: Double = 3
@@ -146,8 +155,15 @@ package enum PrivacyPolicy {
         private(set) var sleeps: Bool
         /// Only after a device away from home (HostConfig.lockOnlyAfterAway): read at the last departure.
         private(set) var onlyAway: Bool
-        /// The wait (`PrivacyPolicy.grace`, or a test host's SILL_TEST_PRIVACY_GRACE).
+        /// A dropped connection's wait, at least (`PrivacyPolicy.grace`, or a test host's SILL_TEST_PRIVACY_GRACE).
         let grace: Double
+        /// The wait after a device that left (Settings' Wait before locking, HostConfig.lockWait: 5 or 30 s), or a test
+        /// host's SILL_TEST_PRIVACY_GRACE: read at the last departure.
+        private(set) var wait: Double
+        /// The wait under way's length, fixed at its departure (`wait`, or at least `grace` after a drop).
+        private(set) var waitingFor: Double = 0
+        /// The departure the glue told just before the count it changes (`departed`): a drop or not; nil when none was.
+        private(set) var nextDropped: Bool?
         /// The sessions registered now, as the server counts them.
         private(set) var sessions = 0
         /// A session away from home registered during this visit (`joined`): the sessions since the Mac last had none
@@ -171,11 +187,14 @@ package enum PrivacyPolicy {
         /// starts and ends, and by an unlock from a device.
         private(set) var unlockedHere = false
 
-        init(on: Bool, sleeps: Bool = true, onlyAway: Bool = false, grace: Double = PrivacyPolicy.grace, sparesUnlockHere: Bool = false) {
+        /// `wait` nil: `grace` (a test host's wait, or a check's).
+        init(on: Bool, sleeps: Bool = true, onlyAway: Bool = false, grace: Double = PrivacyPolicy.grace, wait: Double? = nil,
+             sparesUnlockHere: Bool = false) {
             self.on = on
             self.sleeps = sleeps
             self.onlyAway = onlyAway
             self.grace = grace
+            self.wait = wait ?? grace
             self.sparesUnlockHere = sparesUnlockHere
         }
 
@@ -189,13 +208,16 @@ package enum PrivacyPolicy {
         mutating func sessions(_ count: Int, at now: Double) -> [Action] {
             let was = sessions
             sessions = max(0, count)
+            // This count's departure, if the glue told it; untold, a drop (the longer wait).
+            let dropped = nextDropped ?? true
+            nextDropped = nil
             guard !quitting else { return [] }
             // A visit starts (no session before, no wait under way): an unlock here before it does not count (run 9).
             if was == 0, sessions > 0, waitingSince == nil { unlockedHere = false }
             if sessions > 0 {
                 guard waitingSince != nil else { return [] }
                 waitingSince = nil
-                return [.line(Words.cameBack(grace))]
+                return [.line(Words.cameBack(waitingFor))]
             }
             guard was > 0 else { return [] }
             guard on, !onlyAway || awaySeen else {
@@ -210,7 +232,20 @@ package enum PrivacyPolicy {
                 return [.line(Words.notAfterUnlockHere)]
             }
             waitingSince = now
-            return [.line(Words.lastLeft(grace))]
+            waitingFor = dropped ? max(wait, grace) : wait
+            return [.line(dropped && waitingFor > wait ? Words.lastDropped(waitingFor) : Words.lastLeft(waitingFor))]
+        }
+
+        /// A registered session ended (StreamServer's `unregister`, the glue's `onClientDisconnected`, just before the
+        /// count it changes): whether it was a dropped connection (DarkenPolicy.dropped). The next count reads it.
+        mutating func departed(dropped: Bool) {
+            nextDropped = dropped
+        }
+
+        /// Wait before locking changed (Settings › Devices): the next departure's wait. A wait under way keeps its own, so
+        /// a change made at the Mac during one never locks it at once.
+        mutating func setWait(_ wait: Double) {
+            self.wait = wait
         }
 
         /// A settled unlock, as the darkening tells it (run 9; DarkenPolicy rule 8's witness): `here` at the Mac itself,
@@ -295,7 +330,7 @@ package enum PrivacyPolicy {
                     out.append(.look)
                 }
             }
-            guard let since = waitingSince, now - since >= grace else { return out }
+            guard let since = waitingSince, now - since >= waitingFor else { return out }
             waitingSince = nil
             awaySeen = false        // the visit is over with its wait
             guard on, sessions == 0 else { return out }
@@ -318,11 +353,11 @@ package enum PrivacyPolicy {
                 // One lock at a time: a confirmation still under way (asked at an earlier wait's end, a device that
                 // came and went since) decides for this one too.
                 guard confirmingSince == nil else {
-                    out.append(.line(Words.lockUnderWay(grace)))
+                    out.append(.line(Words.lockUnderWay(waitingFor)))
                     break
                 }
                 confirmingSince = now
-                out += [.line(Words.locking(grace)), .lock]
+                out += [.line(Words.locking(waitingFor)), .lock]
             }
             return out
         }
@@ -399,10 +434,16 @@ package enum PrivacyPolicy {
         package static let awayToggle = "Only after a device away from home"
         /// Run 9 of PR #400: shown while Darken this Mac's screen is on too.
         package static let unlockHereToggle = "Not if you unlocked it here meanwhile"
+        /// Noah, 2026-12-08: the wait's picker, shown while the switch is on; its choices `seconds(5)` and `seconds(30)`.
+        package static let waitPicker = "Wait before locking"
         package static let footnoteOff = "For a Mac you use from afar: once you’re done, it locks itself, so whoever walks up to it finds its lock screen."
-        /// `unlockHere`: Not if you unlocked it here meanwhile is on, with darkening on (run 9).
-        package static func footnoteOn(_ grace: Double, sleeps: Bool = true, onlyAway: Bool = false, unlockHere: Bool = false) -> String {
-            "This Mac locks \(seconds(grace)) after the last iPhone or iPad leaves (a connection that drops and comes back within that time doesn’t lock it)"
+        /// `unlockHere`: Not if you unlocked it here meanwhile is on, with darkening on (run 9). `wait`: Wait before locking;
+        /// `drop`: a dropped connection's wait, said when it is longer.
+        package static func footnoteOn(_ wait: Double, drop: Double? = nil, sleeps: Bool = true, onlyAway: Bool = false,
+                                       unlockHere: Bool = false) -> String {
+            "This Mac locks \(seconds(wait)) after the last iPhone or iPad leaves"
+                + (longer(drop, than: wait).map { " (\(seconds($0)) if its connection drops, so one that comes back by then doesn’t lock it)" }
+                    ?? " (a connection that drops and comes back within that time doesn’t lock it)")
                 + (sleeps ? ", and its display goes to sleep." : ".")
                 + (onlyAway ? " Only when one of them connected from away from home, through a VPN or over the internet: devices used only at home leave it as it is." : "")
                 + (unlockHere ? " Not when you unlocked it here at the Mac while one was connected: you’re at it." : "")
@@ -414,15 +455,22 @@ package enum PrivacyPolicy {
         package static let stillUnlockedReason = "it was still unlocked \(seconds(PrivacyPolicy.lockConfirm)) after Sill asked"
 
         // Sill.log
-        /// `dry`: not Sill.app itself (`locksForReal`), which only says what it would do.
-        package static func startLine(_ grace: Double, sleeps: Bool = true, onlyAway: Bool = false, dry: Bool = false) -> String {
-            "Privacy: Lock this Mac when the last device leaves is on: \(number(grace)) s after the last device leaves"
+        /// `dry`: not Sill.app itself (`locksForReal`), which only says what it would do. `drop`: a dropped connection's
+        /// wait, said when it is longer than `wait`.
+        package static func startLine(_ wait: Double, drop: Double? = nil, sleeps: Bool = true, onlyAway: Bool = false,
+                                      dry: Bool = false) -> String {
+            "Privacy: Lock this Mac when the last device leaves is on: \(number(wait)) s after the last device leaves"
+                + (longer(drop, than: wait).map { " (\(number($0)) s after a dropped connection)" } ?? "")
                 + (onlyAway ? ", when one connected from away from home," : ",")
                 + " Sill locks this Mac" + (sleeps ? " and puts its display to sleep." : ".")
                 + (dry ? " A dry run here (only Sill.app itself locks a Mac): it says what it would do." : "")
         }
         package static func lastLeft(_ grace: Double) -> String {
             "Privacy: the last device left; this Mac locks in \(number(grace)) s unless one connects again."
+        }
+        /// A dropped connection's wait, longer than Wait before locking (2026-12-08).
+        package static func lastDropped(_ grace: Double) -> String {
+            "Privacy: the last device’s connection dropped; this Mac locks in \(number(grace)) s unless one connects again."
         }
         package static let notAway = "Privacy: the last device left; none connected from away from home, so this Mac won’t be locked."
         /// Run 9: the visit's last unlock was at the Mac itself.
@@ -456,6 +504,8 @@ package enum PrivacyPolicy {
         package static let dryLock = "Privacy (dry run): would lock this Mac now; nothing is locked."
         package static let drySleep = "Privacy (dry run): would put this Mac’s display to sleep; nothing sleeps."
 
+        /// A dropped connection's wait when it is longer than the choice, else nil (nothing to say of it).
+        static func longer(_ drop: Double?, than wait: Double) -> Double? { drop.flatMap { $0 > wait ? $0 : nil } }
         /// "30 seconds", "1 second", "1.5 seconds".
         package static func seconds(_ s: Double) -> String { "\(number(s)) second\(s == 1 ? "" : "s")" }
         /// "30", "1.5".

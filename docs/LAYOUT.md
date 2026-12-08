@@ -428,9 +428,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   the coordinator's `lockChanged`, `enforceLock`, `afterUnlock`,
   `lockedMidSwitch` and `lockDecision`), Lock this Mac when the last device leaves
   (docs/privacy-mode-plan.md, part 1): `PrivacyPolicy` (which departures count, the
-  30 s wait, its end, the lock's confirmation, its two switches, rule 10's displays, the
-  words; pure, `Tests/checks/privacy`; who acts: Sill.app itself alone), `PrivacyLock`
-  (main actor: the rule's state and tick, the status) and `ScreenLocker`
+  wait, Wait before locking's 5 or 30 s (HostConfig.lockWait, 30 by default; 2026-12-08)
+  and a dropped connection's 30 s whatever it says, its end, the lock's confirmation,
+  its two switches, rule 10's displays, the words; pure, `Tests/checks/privacy`; who
+  acts: Sill.app itself alone), `PrivacyLock` (main actor: the rule's state and tick,
+  each departure told before its count, the status) and `ScreenLocker`
   (SACLockScreenImmediate and `pmset displaysleepnow` on `sill.privacy.lock` in Sill.app
   itself; the dry run anywhere else),
   `StillCapture` (SyntheticCapture.swift:
@@ -914,7 +916,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   synthetic test hosts on loopback (each under 60 s, the lock a dry run): the wait,
   a return, a move, locked already, another user, no display, no lock call, a quit,
   a crash, a pairing connection, a refused device, its display left on, only after a
-  device away from home. `Scripts/iso-keys-check/live.py OUT` (TEST ONLY;
+  device away from home, and (2026-12-08) Wait before locking at 5 s with no wait hook:
+  a leave locked 5 s after, a drop's 30 s with a device back inside it, the default. `Scripts/iso-keys-check/live.py OUT` (TEST ONLY;
   docs/steps/2026-11-29-iso-keys.md) runs one synthetic test host on loopback
   (about 10 s) with the dry run's input log: ⌥ with the ISO keyboards' Non-US \
   as a device of 0.6.2 sends it, ⌘ with it, ⌥ with Non-US #, and a backslash

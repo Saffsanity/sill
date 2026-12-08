@@ -5,6 +5,7 @@ The last five change part 1's PrivacyPolicy (Sources/SillHost/PrivacyPolicy.swif
 switches (Lock this Mac when the last device leaves, Only after a device away from home, Turn off its display too) and
 a session's route, as the cases of both rules together see them (the review of PR #400, follow-up 2). The privacy
 check has its own mutants of that rule; these prove this check runs it beside darkening, switches and routes included.
+Three more of PrivacyPolicy (2026-12-08) change Wait before locking's choice and a drop's 30 s beside the darkening.
 
 Run 6 (2026-11-24) added those of rule 15, the pointer hidden while the black is up on an unlocked Mac, and of rule 6 as
 Noah asked: Settings' wait (5 s by default, or 30), its hint, a key or click after the last device left lighting the
@@ -386,8 +387,8 @@ M = [
      "package static func rowAllowed(_ access: Access) -> Bool { access == .allowed || access == .unknown }"),
     ("the row asks again", F, 'access == .notAsked ? "Allow…" : "Open System Settings…"', '"Allow…"'),
     ("no warning while not asked", F, "            case .denied, .notAsked:\n", "            case .notAsked: return nil\n            case .denied:\n"),
-    ("speakers on by default", "Sources/SillHost/HostConfig.swift", "darkenSilencesSpeakers: Bool = false) {",
-     "darkenSilencesSpeakers: Bool = true) {"),
+    ("speakers on by default", "Sources/SillHost/HostConfig.swift", "darkenSilencesSpeakers: Bool = false,",
+     "darkenSilencesSpeakers: Bool = true,"),
     ("VoiceOver locks with its switch off", F, "guard on, voiceOverLocks, !quitting, up, mac == .unlocked, !keysPass else { return [] }",
      "guard on, !quitting, up, mac == .unlocked, !keysPass else { return [] }"),
     ("VoiceOver locks a locked Mac", F, "guard on, voiceOverLocks, !quitting, up, mac == .unlocked, !keysPass else { return [] }",
@@ -456,5 +457,9 @@ M = [
     ("only away turned on keeps a visit at home's wait", P, "            waitingSince = nil\n            return [.line(Words.nowOnlyAway)]",
      "            return [.line(Words.nowOnlyAway)]"),
     ("the display sleeps whatever its switch says", P, "                    if !sleeps {\n", "                    if false {\n"),
+    # Wait before locking beside the darkening (2026-12-08): the lock's choice, and a drop's 30 s whatever it says.
+    ("the lock's drop waits the choice", P, "            waitingFor = dropped ? max(wait, grace) : wait\n", "            waitingFor = wait\n"),
+    ("the lock's leave waits a drop's", P, "            waitingFor = dropped ? max(wait, grace) : wait\n", "            waitingFor = max(wait, grace)\n"),
+    ("the lock's choice never given", P, "            self.wait = wait ?? grace\n", "            self.wait = grace\n"),
 ]
 sys.exit(0 if module.mutate("darken", M, sys.argv[1]) else 1)

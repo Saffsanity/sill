@@ -27,8 +27,10 @@ import StreamProtocol
 ///   lift, unless a session that counts comes back meanwhile (one line each). If that departure also started the lock's
 ///   wait (no session at all left, Lock this Mac when the last device leaves on: `lockFollows`), the dark holds at its
 ///   end while the lock is under way (`lockHolds`: PrivacyPolicy's wait or confirmation pending), so the room never sees
-///   the desktop between the dark and the lock screen; never longer than `lockGrace` (the lock's 30 s) + `lockConfirm` +
-///   `holdSlack` after the departure (R0: the screen never stays dark). With no lock to follow (`lightsAtKey`), the
+///   the desktop between the dark and the lock screen; never longer than `lockGrace` (the lock's longest wait, 30 s:
+///   Wait before locking is 5 or 30 s, a drop's 30 whatever it says) + `lockConfirm` + `holdSlack` after the departure
+///   (R0: the screen never stays dark). A lock after 5 s that comes before the dark's own 30 s leaves the black under
+///   the lock screen until that wait ends. With no lock to follow (`lightsAtKey`), the
 ///   wait's hint says when the screen comes back, and a key or click on this Mac lights it at once and locks nothing:
 ///   the lock at a key is for while a device is connected. With a lock to follow, a key or click locks, as before.
 ///   **The Virtual Desktop first** (2026-11-29; Noah: its wait "a choice in Settings of 5 or 30 seconds, with 5 as the
@@ -112,8 +114,9 @@ import StreamProtocol
 package enum DarkenPolicy {
     // MARK: The constants
 
-    /// The lock's wait (rule 6): the dark held for a lock its departure started lasts at most this + `lockConfirm` +
-    /// `holdSlack` after that departure. The dark's own wait is Settings' choice (HostConfig.darkenWait: 5 s, or 30 s, the
+    /// The lock's longest wait (rule 6; PrivacyPolicy.grace: Wait before locking's longer choice, and a dropped
+    /// connection's whatever the choice): the dark held for a lock its departure started lasts at most this +
+    /// `lockConfirm` + `holdSlack` after that departure. The dark's own wait is Settings' choice (HostConfig.darkenWait: 5 s, or 30 s, the
     /// same as this); a test host's SILL_TEST_PRIVACY_GRACE shortens both.
     package static let lockGrace: Double = PrivacyPolicy.grace
     /// How long a lock asked at a key on this Mac has to show in SessionLock's reading (the lock's own).

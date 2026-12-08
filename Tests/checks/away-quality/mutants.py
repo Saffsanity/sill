@@ -239,8 +239,8 @@ MUTANTS = [
     ("AQ-VA12 the apps reported as the Virtual Desktop's switch", H + "DeviceSettings.swift",
      "                              virtualDesktopApps: virtualDesktopApps)", "                              virtualDesktopApps: virtualDesktop)"),
     # The Virtual Desktop's wait (2026-11-29; HostConfig.virtualDesktopWait): 5 s by default, the Mac's alone.
-    ("AQ-W1 standard keeps the Virtual Desktop 30 s", H + "HostConfig.swift", "                                             virtualDesktopWait: .short)",
-     "                                             virtualDesktopWait: .long)"),
+    ("AQ-W1 standard keeps the Virtual Desktop 30 s", H + "HostConfig.swift", "                                             virtualDesktopWait: .short,\n",
+     "                                             virtualDesktopWait: .long,\n"),
     ("AQ-W2 the wait's change unnamed", H + "HostConfig.swift", "        if virtualDesktopWait != new.virtualDesktopWait {\n", "        if false {\n"),
     ("AQ-W3 the wait never stored", H + "HostConfig.swift", "        self.virtualDesktopWait = virtualDesktopWait\n", "        self.virtualDesktopWait = .short\n"),
     ("AQ-W4 the wait's seconds swapped", H + "HostConfig.swift", "\\(virtualDesktopWait.rawValue) → \\(new.virtualDesktopWait.rawValue) s",
@@ -253,6 +253,21 @@ MUTANTS = [
      "        if let v = change.sendAudio { c.sendAudio = v }\n        c.virtualDesktopWait = .long\n"),
     ("AQ-W8 a device's Virtual Desktop sets the wait", H + "DeviceSettings.swift", "        if let v = change.virtualDesktopApps { c.virtualDesktopApps = v }\n",
      "        if let v = change.virtualDesktopApps { c.virtualDesktopApps = v; c.virtualDesktopWait = v ? .short : .long }\n"),
+    # Wait before locking (2026-12-08; HostConfig.lockWait): 30 s by default, the Mac's alone.
+    ("AQ-K1 standard locks after 5 s", H + "HostConfig.swift", "                                             lockWait: .long)",
+     "                                             lockWait: .short)"),
+    ("AQ-K2 a HostConfig made without it locks after 5 s", H + "HostConfig.swift", "darkenSilencesSpeakers: Bool = false, lockWait: LockWait = .long) {",
+     "darkenSilencesSpeakers: Bool = false, lockWait: LockWait = .short) {"),
+    ("AQ-K3 the lock's wait never stored", H + "HostConfig.swift", "        self.lockWait = lockWait\n", "        self.lockWait = .long\n"),
+    ("AQ-K4 the lock's wait's change unnamed", H + "HostConfig.swift", "        if lockWait != new.lockWait {\n", "        if false {\n"),
+    ("AQ-K5 the lock's wait's seconds swapped", H + "HostConfig.swift", "\\(lockWait.rawValue) → \\(new.lockWait.rawValue) s",
+     "\\(new.lockWait.rawValue) → \\(lockWait.rawValue) s"),
+    ("AQ-K6 the short lock wait 10 s", H + "HostConfig.swift", "enum LockWait: Int, CaseIterable, Equatable, Sendable {\n        case short = 5, long = 30",
+     "enum LockWait: Int, CaseIterable, Equatable, Sendable {\n        case short = 10, long = 30"),
+    ("AQ-K7 the lock's wait's words the dark's", H + "HostConfig.swift", 'parts.append("lock after the last device leaves \\(',
+     'parts.append("dark after the last device leaves \\('),
+    ("AQ-K8 a device's change sets the lock's wait", H + "DeviceSettings.swift", "        if let v = change.sendAudio { c.sendAudio = v }\n",
+     "        if let v = change.sendAudio { c.sendAudio = v }\n        c.lockWait = .short\n"),
 ]
 caught = 0
 for name, rel, old, new in MUTANTS:

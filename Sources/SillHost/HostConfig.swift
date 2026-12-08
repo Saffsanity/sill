@@ -190,6 +190,16 @@ package struct HostConfig: Equatable, Sendable {
     /// `restartNeeded`; a device's sentences about the Virtual Desktop name no wait. Applied at once (`StreamCoordinator.adopt`:
     /// the rule looks again with it). The spacing (VirtualDesktopLife: 3 s between changes, ten a minute) stays either way.
     package var virtualDesktopWait: VirtualDesktopWait
+    /// How long after the last device leaves this Mac locks, with Lock this Mac when the last device leaves on (PrivacyPolicy;
+    /// Settings › Devices' Wait before locking): 30 s (`long`, the lock's only wait until 2026-12-08) in both `standard`
+    /// and `app`, so no Mac's lock changes by itself, or 5 s (`short`). Noah, 2026-12-08, once the log showed it locked
+    /// 30 s after he left: "It does work. Make it a choice of 5 or 30 like darkening has." A dropped connection (the Mac
+    /// stopped hearing the device, or its link stalled: DarkenPolicy.dropped) still waits 30 s whatever this says, so a
+    /// device that drops and comes back never finds the Mac locked. The Mac's alone, like `darkenWait`: absent from
+    /// StreamSettings, HostSettingsChange, DeviceSettings.accepted, `applying` and `restartNeeded`. Applied at once to the
+    /// next departure (a wait under way keeps its length). Last in the init with a default, so every HostConfig made
+    /// before it waits 30 s.
+    package var lockWait: LockWait
 
     /// When this Mac's screen is dark (DarkenPolicy rule 2): never, while a device away from home is connected (the
     /// remote door from a VPN, the internet or a relay on this Mac), or while any device is.
@@ -200,6 +210,13 @@ package struct HostConfig: Equatable, Sendable {
     /// How long this Mac's screen stays dark after the last device leaves (`darkenWait`): Settings' two choices, in
     /// seconds (their raw values, as saved and as the CLI's `--darken-wait=5|30` takes them).
     package enum DarkenWait: Int, CaseIterable, Equatable, Sendable {
+        case short = 5, long = 30
+        package var seconds: Double { Double(rawValue) }
+    }
+
+    /// How long after the last device leaves this Mac locks (`lockWait`): Settings' two choices, in seconds (their raw
+    /// values, as saved and as the CLI's `--lock-wait=5|30` takes them), as the darkening's are.
+    package enum LockWait: Int, CaseIterable, Equatable, Sendable {
         case short = 5, long = 30
         package var seconds: Double { Double(rawValue) }
     }
@@ -220,7 +237,7 @@ package struct HostConfig: Equatable, Sendable {
                  virtualDesktop: Bool, virtualDesktopSize: String, virtualDesktopHz: Int,
                  darkenWait: DarkenWait, darkenHidesPointer: Bool, virtualDesktopApps: Bool,
                  darkenCoversDrops: Bool, darkenVoiceOverLocks: Bool, lockNotAfterUnlockHere: Bool,
-                 virtualDesktopWait: VirtualDesktopWait, darkenSilencesSpeakers: Bool = false) {
+                 virtualDesktopWait: VirtualDesktopWait, darkenSilencesSpeakers: Bool = false, lockWait: LockWait = .long) {
         self.maxFPS = maxFPS
         self.captureScale = captureScale
         self.bitrate = bitrate
@@ -253,6 +270,7 @@ package struct HostConfig: Equatable, Sendable {
         self.lockNotAfterUnlockHere = lockNotAfterUnlockHere
         self.darkenSilencesSpeakers = darkenSilencesSpeakers
         self.virtualDesktopWait = virtualDesktopWait
+        self.lockWait = lockWait
     }
 
     /// The spike's knobs, formerly the `let`s at the top of the CLI's main.swift: the CLI's values, and
@@ -272,7 +290,8 @@ package struct HostConfig: Equatable, Sendable {
     /// dropped connection, VoiceOver starting locks the Mac, and the lock spares a visit unlocked at the Mac (run 9).
     /// A Mac with no screen's display on in both (Noah on #61); without the AppKit loop none is made. The
     /// Virtual Desktop off in both (Noah, 2026-11-11), and apps opened on it, once it is on, in both (Noah, 2026-11-29);
-    /// it stays 5 s once no device shows it (Noah, 2026-11-29).
+    /// it stays 5 s once no device shows it (Noah, 2026-11-29). The lock waits 30 s after the last device leaves, as it
+    /// always did, until its user picks 5 (Noah, 2026-12-08).
     package static let standard = HostConfig(maxFPS: 120, captureScale: 2, bitrate: 15_000_000,
                                              awayBitrate: 4_000_000, awayCaptureScale: 1,
                                              prioritizeSpeed: false, virtualDisplay: false, directWireless: false,
@@ -285,7 +304,8 @@ package struct HostConfig: Equatable, Sendable {
                                              virtualDesktopSize: VirtualDesktopSize.deviceChoice, virtualDesktopHz: 0,
                                              darkenWait: .short, darkenHidesPointer: true, virtualDesktopApps: true,
                                              darkenCoversDrops: true, darkenVoiceOverLocks: true, lockNotAfterUnlockHere: true,
-                                             virtualDesktopWait: .short)
+                                             virtualDesktopWait: .short,
+                                             lockWait: .long)
 
     /// Sill.app's defaults: `standard` with the virtual display on (Noah, 2026-10-27: "have Virtual
     /// Desktop on by default. Of course, if a user changes a setting remember their choice for future
@@ -349,7 +369,7 @@ package struct HostConfig: Equatable, Sendable {
     /// off → on, virtual display off → on, direct wireless off → on, remote access off → on, remote
     /// port 7455 → 7460, internet access off → on, require pairing on → off, share clipboard on → off,
     /// send audio off → on, lock when the last device leaves off → on, its display off with the lock on → off, lock
-    /// only after a device away from home off → on, darken the screen off → away, a key on the dark Mac locks →
+    /// only after a device away from home off → on, lock after the last device leaves 30 → 5 s, darken the screen off → away, a key on the dark Mac locks →
     /// passes, dark after the last device leaves 5 → 30 s, the pointer on the dark screen hidden → shown, headless
     /// display on → off, virtual desktop off → on, virtual desktop size Match the device → 1920 × 1080 (Retina),
     /// virtual desktop rate Match the device → 60 Hz, apps on the virtual desktop on → off, virtual desktop kept after no
@@ -381,6 +401,9 @@ package struct HostConfig: Equatable, Sendable {
         }
         if lockOnlyAfterAway != new.lockOnlyAfterAway {
             parts.append("lock only after a device away from home \(onOff(lockOnlyAfterAway)) → \(onOff(new.lockOnlyAfterAway))")
+        }
+        if lockWait != new.lockWait {
+            parts.append("lock after the last device leaves \(lockWait.rawValue) → \(new.lockWait.rawValue) s")
         }
         if darkenScreen != new.darkenScreen { parts.append("darken the screen \(darkenScreen.rawValue) → \(new.darkenScreen.rawValue)") }
         if darkenKeysLock != new.darkenKeysLock {

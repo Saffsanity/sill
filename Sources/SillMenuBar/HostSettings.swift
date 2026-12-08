@@ -57,6 +57,7 @@ final class HostSettings {
         static let lockAfterSession = "lockAfterSession"
         static let lockSleepsDisplay = "lockSleepsDisplay"
         static let lockOnlyAfterAway = "lockOnlyAfterAway"
+        static let lockWait = "lockWait"
         static let darkenScreen = "darkenScreen", darkenOnlyAway = "darkenOnlyAway", darkenKeysLock = "darkenKeysLock"
         static let headlessDisplay = "headlessDisplay"
         static let virtualDesktop = "virtualDesktop"
@@ -215,6 +216,10 @@ final class HostSettings {
             // open decisions 6 and 5), as the CLI.
             Key.lockSleepsDisplay: base.lockSleepsDisplay,
             Key.lockOnlyAfterAway: base.lockOnlyAfterAway,
+            // Wait before locking (Noah, 2026-12-08: "a choice of 5 or 30 like darkening has"): 30 s, the lock's only wait
+            // before, like the CLI. Seconds, as saved: a value that is neither reads as 30. A key no Sill for Mac saved
+            // before, so every Mac's lock waits as it did until its user picks 5.
+            Key.lockWait: base.lockWait.rawValue,
             // Off, like the CLI: a Mac's screen goes dark while a device uses it only once its user says so here. Under
             // it (shown while it is on): only while a device is away from home, and a key or click locking the Mac (the
             // plan's open decisions 2 and 3).
@@ -287,7 +292,8 @@ final class HostSettings {
                             lockNotAfterUnlockHere: defaults.bool(forKey: Key.lockNotAfterUnlockHere),
                             virtualDesktopWait: HostConfig.VirtualDesktopWait(rawValue: defaults.integer(forKey: Key.virtualDesktopWait))
                                 ?? base.virtualDesktopWait,
-                            darkenSilencesSpeakers: defaults.bool(forKey: Key.darkenSilencesSpeakers)).validated()
+                            darkenSilencesSpeakers: defaults.bool(forKey: Key.darkenSilencesSpeakers),
+                            lockWait: HostConfig.LockWait(rawValue: defaults.integer(forKey: Key.lockWait)) ?? base.lockWait).validated()
         darkenOnlyAway = defaults.bool(forKey: Key.darkenOnlyAway)
         remoteAddressName = defaults.string(forKey: Key.remoteAddressName) ?? ""
         updateCheck = defaults.bool(forKey: Key.updateCheck)
@@ -322,6 +328,7 @@ final class HostSettings {
         if config.lockAfterSession != old.lockAfterSession { defaults.set(config.lockAfterSession, forKey: Key.lockAfterSession) }
         if config.lockSleepsDisplay != old.lockSleepsDisplay { defaults.set(config.lockSleepsDisplay, forKey: Key.lockSleepsDisplay) }
         if config.lockOnlyAfterAway != old.lockOnlyAfterAway { defaults.set(config.lockOnlyAfterAway, forKey: Key.lockOnlyAfterAway) }
+        if config.lockWait != old.lockWait { defaults.set(config.lockWait.rawValue, forKey: Key.lockWait) }
         if config.darkenScreen != old.darkenScreen {
             defaults.set(config.darkenScreen != .off, forKey: Key.darkenScreen)
             // A scope set whole (`-SillSetAfter '… darkenScreen=any'`) is the switch under it too.

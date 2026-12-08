@@ -607,7 +607,7 @@ package final class StreamCoordinator {
                          guardHook.line].compactMap { $0 } + vdHook.lines + [vdSteps.line, encoderHook.line, appsHook.line].compactMap { $0 }
         status = HostStatus()
         privacy = PrivacyLock(on: config.lockAfterSession, sleeps: config.lockSleepsDisplay, onlyAway: config.lockOnlyAfterAway,
-                              spares: Self.sparesUnlockHere(config),
+                              spares: Self.sparesUnlockHere(config), wait: config.lockWait.seconds,
                               real: PrivacyPolicy.locksForReal(synthetic: synthetic, bundled: !testHooks),
                               testHost: DoorPolicy.isTestHost(advertises: !synthetic, bundled: !testHooks),
                               status: status, gate: SessionLock.shared.gate)
@@ -810,6 +810,10 @@ package final class StreamCoordinator {
         server.onClientDisconnected = { [weak self] connection, departure in
             Task { @MainActor in
                 guard let self else { return }
+                // Lock this Mac when the last device leaves: how it ended, before the count it changes (the server calls
+                // this before onClientCountChanged, and each Task runs on the main actor in the order it was made): a
+                // dropped connection waits 30 s whatever Wait before locking says (2026-12-08).
+                self.privacy.departed(dropped: DarkenPolicy.dropped(departure))
                 self.clientFPS[ObjectIdentifier(connection)] = nil
                 self.fitScales[ObjectIdentifier(connection)] = nil
                 self.settingsArrivals[ObjectIdentifier(connection)] = nil
@@ -1211,7 +1215,7 @@ package final class StreamCoordinator {
         }
         // Lock this Mac when the last device leaves and its two switches, at once too: off ends a wait under way now.
         privacy.switched(on: new.lockAfterSession, sleeps: new.lockSleepsDisplay, onlyAway: new.lockOnlyAfterAway,
-                         spares: Self.sparesUnlockHere(new))
+                         spares: Self.sparesUnlockHere(new), wait: new.lockWait.seconds)
         // Darken this Mac's screen, at once too: off lifts the black now.
         darken.switched(new)
         guard new != target else { return false }

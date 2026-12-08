@@ -17,7 +17,7 @@ import StreamProtocol
 ///                                              prioritizeSpeed, virtualDisplay, directWireless,
 ///                                              sendAudio, remoteAccess, remotePort, internetAccess,
 ///                                              shareClipboard, offConsoleView, lockAfterSession,
-///                                              lockSleepsDisplay, lockOnlyAfterAway,
+///                                              lockSleepsDisplay, lockOnlyAfterAway, lockWait=5|30,
 ///                                              darkenScreen=off|away|any, darkenKeysLock,
 ///                                              darkenHidesPointer, darkenWait=5|30,
 ///                                              darkenCoversDrops, darkenVoiceOverLocks,
@@ -383,6 +383,8 @@ enum DebugHooks {
         case "lockAfterSession": config.lockAfterSession = flag
         case "lockSleepsDisplay": config.lockSleepsDisplay = flag
         case "lockOnlyAfterAway": config.lockOnlyAfterAway = flag
+        case "lockWait":
+            if let wait = Int(value).flatMap(HostConfig.LockWait.init(rawValue:)) { config.lockWait = wait } else { print("SillSetAfter: lockWait=5 or 30") }
         case "darkenScreen":
             if let scope = HostConfig.Darken(rawValue: value) { config.darkenScreen = scope } else { print("SillSetAfter: darkenScreen=off, away or any") }
         case "darkenKeysLock": config.darkenKeysLock = flag
@@ -436,6 +438,7 @@ enum DebugHooks {
                                    lockAfterSession: .constant(sample.lockAfterSession),
                                    lockSleepsDisplay: .constant(sample.lockSleepsDisplay),
                                    lockOnlyAfterAway: .constant(sample.lockOnlyAfterAway),
+                                   lockWait: .constant(sample.lockWait),
                                    darkenScreen: .constant(sample.darkenScreen),
                                    darkenOnlyAway: .constant(sample.darkenOnlyAway),
                                    darkenKeysLock: .constant(sample.darkenKeysLock),
@@ -1188,6 +1191,7 @@ extension DebugHooks {
         var lockAfterSession = false
         var lockSleepsDisplay = true
         var lockOnlyAfterAway = false
+        var lockWait = HostConfig.LockWait.long
         var privacyLock = PrivacyLockStatus()
         var darkenScreen = false
         var darkenOnlyAway = true
@@ -1229,10 +1233,11 @@ extension DebugHooks {
         ]
     }
 
-    /// pane-devices-{lock,lockaway,locknodisplay,lockfailed}: Lock this Mac when the last device leaves on
-    /// (docs/privacy-mode-plan.md, part 1), as it is (its display off with the lock, every session counting); with its
-    /// display left on and only after a device away from home; with this Mac's displays none a lock screen could take
-    /// a password at (#298); after a lock macOS did not let Sill make.
+    /// pane-devices-{lock,lockaway,locknodisplay,lockfailed,lockshort}: Lock this Mac when the last device leaves on
+    /// (docs/privacy-mode-plan.md, part 1), as it is (its display off with the lock, every session counting, 30 seconds);
+    /// with its display left on and only after a device away from home; with this Mac's displays none a lock screen could
+    /// take a password at (#298); after a lock macOS did not let Sill make; Wait before locking at 5 seconds (2026-12-08:
+    /// the footnote says a drop's 30).
     static func privacyLockSamples() -> [(name: String, status: PrivacyLockStatus, sleeps: Bool, onlyAway: Bool)] {
         var on = PrivacyLockStatus()
         on.on = true
@@ -1241,7 +1246,7 @@ extension DebugHooks {
         var failed = on
         failed.failure = PrivacyPolicy.Words.unavailableReason
         return [("lock", on, true, false), ("lockaway", on, false, true), ("locknodisplay", noDisplay, true, false),
-                ("lockfailed", failed, true, false)]
+                ("lockfailed", failed, true, false), ("lockshort", on, true, false)]
     }
 
     /// pane-devices-{required,off,empty,screensharing,unavailable}: three devices, one paired over
@@ -1268,7 +1273,8 @@ extension DebugHooks {
             DevicesPaneSample(name: "offconsoleview", status: RemoteStatus(homeDoor: .pairingRequired), offConsoleView: true),
         ] + privacyLockSamples().map {
             DevicesPaneSample(name: $0.name, status: RemoteStatus(homeDoor: .pairingRequired), lockAfterSession: true,
-                              lockSleepsDisplay: $0.sleeps, lockOnlyAfterAway: $0.onlyAway, privacyLock: $0.status)
+                              lockSleepsDisplay: $0.sleeps, lockOnlyAfterAway: $0.onlyAway,
+                              lockWait: $0.name == "lockshort" ? .short : .long, privacyLock: $0.status)
         } + darkenSamples() + [
             DevicesPaneSample(name: "unavailable",
                               status: RemoteStatus(identityProblem: keychainProblem,

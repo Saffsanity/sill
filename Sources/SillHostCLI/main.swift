@@ -58,7 +58,7 @@ config.offConsoleView = CommandLine.arguments.contains("--off-console-view")
 
 // `SillHost --lock-after-session[=away][,nosleep]`, with --synthetic only: Lock this Mac when the last device leaves for
 // this run, as a dry run (docs/privacy-mode-plan.md, part 1): 30 s after the last session ends the host says it would
-// lock this Mac and put its display to sleep, and does neither. `away`: only after a device away from home; `nosleep`:
+// lock this Mac and put its display to sleep, and does neither (--lock-wait=5: 5 s after a device that left). `away`: only after a device away from home; `nosleep`:
 // Turn off its display too off; `afterunlock` (run 9 of PR #400): Not if you unlocked it here meanwhile off (it counts only
 // with --darken, which tells the lock each unlock). The switches are Sill.app's (Settings › Devices), whose lock is the only one that locks
 // a Mac (PrivacyPolicy.locksForReal: the CLI's never does); without --synthetic this run ignores the flag with one line,
@@ -74,6 +74,19 @@ if let lockFlag = CommandLine.arguments.first(where: { $0 == "--lock-after-sessi
         config.lockNotAfterUnlockHere = !values.contains("afterunlock")
     } else {
         print("\(lockFlag) ignored: --lock-after-session takes away, nosleep and afterunlock (--lock-after-session=away,nosleep,afterunlock).")
+    }
+}
+
+// `SillHost --lock-wait=5|30`, with --synthetic only, as --lock-after-session: Wait before locking for this run (30 s by
+// default, as Sill.app's; Noah, 2026-12-08). A dropped connection still waits 30 s. Without it the output is what it was.
+if let raw = CommandLine.arguments.first(where: { $0.hasPrefix("--lock-wait") }) {
+    let value = raw.hasPrefix("--lock-wait=") ? Int(raw.dropFirst("--lock-wait=".count)) : nil
+    if !synthetic {
+        print("\(raw) ignored: SillHost takes it only with --synthetic, where it locks nothing and says what it would do.")
+    } else if let wait = value.flatMap(HostConfig.LockWait.init(rawValue:)) {
+        config.lockWait = wait
+    } else {
+        print("\(raw) ignored: --lock-wait=5 or --lock-wait=30 (seconds after the last device leaves before this Mac locks).")
     }
 }
 

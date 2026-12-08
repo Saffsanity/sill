@@ -22,6 +22,7 @@ struct LiveDevicesPane: View {
                     lockAfterSession: $settings.config.lockAfterSession,
                     lockSleepsDisplay: $settings.config.lockSleepsDisplay,
                     lockOnlyAfterAway: $settings.config.lockOnlyAfterAway,
+                    lockWait: $settings.config.lockWait,
                     darkenScreen: $settings.darkenScreenOn,
                     darkenOnlyAway: $settings.darkenOnlyAway,
                     darkenKeysLock: $settings.config.darkenKeysLock,
@@ -70,10 +71,12 @@ struct DevicesPane: View {
     @Binding var offConsoleView: Bool
     /// Lock this Mac when the last device leaves (HostConfig.lockAfterSession; docs/privacy-mode-plan.md, part 1), and
     /// the two switches shown under it while it is on: Turn off its display too (HostConfig.lockSleepsDisplay) and
-    /// Only after a device away from home (HostConfig.lockOnlyAfterAway).
+    /// Only after a device away from home (HostConfig.lockOnlyAfterAway), and Wait before locking (HostConfig.lockWait, 5
+    /// or 30 seconds; Noah, 2026-12-08).
     @Binding var lockAfterSession: Bool
     @Binding var lockSleepsDisplay: Bool
     @Binding var lockOnlyAfterAway: Bool
+    @Binding var lockWait: HostConfig.LockWait
     /// Darken this Mac's screen (HostConfig.darkenScreen; docs/privacy-mode-plan.md, part 2), and the rows shown under it
     /// while it is on: Only while a device is away from home (HostSettings.darkenOnlyAway, which the scope is made from:
     /// DarkenPolicy.scope), A key or click on this Mac locks it (HostConfig.darkenKeysLock), Hide the pointer too
@@ -199,12 +202,19 @@ struct DevicesPane: View {
                     if darkenScreen {
                         Toggle(PrivacyPolicy.Words.unlockHereToggle, isOn: $lockNotAfterUnlockHere)
                     }
+                    // Noah, 2026-12-08: "Make it a choice of 5 or 30 like darkening has" (its footnote says a drop's 30).
+                    Picker(PrivacyPolicy.Words.waitPicker, selection: $lockWait) {
+                        ForEach(HostConfig.LockWait.allCases, id: \.self) { wait in
+                            Text(PrivacyPolicy.Words.seconds(wait.seconds)).tag(wait)
+                        }
+                    }
                     if let warning = privacyLock.warning {
                         Warning(warning)
                     }
                 }
             } footer: {
-                Footnote(lockAfterSession ? PrivacyPolicy.Words.footnoteOn(PrivacyPolicy.grace, sleeps: lockSleepsDisplay, onlyAway: lockOnlyAfterAway,
+                Footnote(lockAfterSession ? PrivacyPolicy.Words.footnoteOn(lockWait.seconds, drop: PrivacyPolicy.grace, sleeps: lockSleepsDisplay,
+                                                                           onlyAway: lockOnlyAfterAway,
                                                                            unlockHere: darkenScreen && lockNotAfterUnlockHere)
                                           : PrivacyPolicy.Words.footnoteOff)
             }
