@@ -1521,8 +1521,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   New, an older one or none shows the basics once more), what a session decided
   and the reconnect's, a rotation mid-run, the crease, where the card goes,
   every word, with `TourFeatures`, what this Mac and this device have, the
-  switches' names taken from TouchHold, PhoneKeyRow, PhoneKeyboardLift and
-  FullScreenPolicy; pure, Foundation and CoreGraphics, `Tests/checks/tour`) and
+  switches' names taken from TouchHold, PhoneKeyRow, PhoneKeyboardLift,
+  FullScreenPolicy, TouchMode and AppIconChoice, Trackpad mode's picture card
+  (`trackpadCardTitle`) and What's New's six for 0.7 (tour-pass); pure,
+  Foundation and CoreGraphics, `Tests/checks/tour`) and
   `TourOverlay` (the dim with the lit cutout and its ring, the card placed by a
   Layout, What's New's Open Settings where Skip would be, the targets'
   preference in the stream screen's named space `sill.screen`, `TourStore` for
