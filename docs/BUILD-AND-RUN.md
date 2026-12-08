@@ -49,6 +49,7 @@ SILL_TEST_LOOPBACK=1 SILL_TEST_HOTKEYS='108=off,173=off' .build/release/SillHost
 swift run -c release SillHost --no-clipboard  # share nothing of the clipboard with devices (on by default, as in Sill.app)
 swift run -c release SillHost --no-clipboard-images   # the clipboard's text alone: the lists say clipboard 1, no image read, sent or taken (images on by default, as Sill.app's Include images)
 swift run -c release SillHost --pairing --no-files   # take no files from devices (on by default with an identity; docs/files-plan.md)
+SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 SILL_TEST_NO_SCREEN=1 SILL_TEST_FILES_DIR=$T/files SILL_TEST_FILES_LOG=1 SILL_TEST_FILES_PICK=$T/a.pdf SILL_TEST_FILES_OFFER="2 $T/b.mov" .build/release/SillHost --synthetic --pairing   # TEST ONLY: files on a test host (its own folder, never ~/Downloads; each decision logged, sizes never names; SILL_TEST_FILES_FREE=<bytes> the free space read); a device's pick answered with a.pdf, no Open panel (the list says files 2); b.mov offered 2 s after a device whose hello takes files connects, as Sill's menu would. python3 Scripts/files-check/live.py OUT all runs the gates H3 to H6 against such hosts
 swift run -c release SillHost --off-console-view   # show this account while another user is on the screen (off by default, as in Sill.app's Settings › Devices): docs/off-console-plan.md
 swift run -c release SillHost --virtual-display --no-headless-display   # no display of Sill's own when this Mac has no working screen (on by default, as in Sill.app's Settings › Virtual Display; PR #200)
 swift run -c release SillHost --virtual-desktop[=device|main|WxH@S[:HZ]]   # the Virtual Desktop for this run (off by default, as in Sill.app's Settings › Displays): the Desktop's last stop, by default the device's size and rate, else the main display's mode, a size of Sill for Mac's list (1920x1080@2…) or one of your own in points at 1x or 2x (2752x2064@2: 5504 × 4128 pixels, Retina), and :24 to :120; a size over the largest current iPad's budget (5504 × 4128 at 120 Hz, or as many pixels a second) exits 2 with its sentence; the AppKit loop as --virtual-display; it makes a display: never while Noah streams, never by an agent on this Mac
@@ -507,7 +508,9 @@ the panel at the group's first row, its switches in view; live, `-SillSettingsSc
 saved|saved3|cancelled|refused|lost|folder|ask` (files and photos, docs/files-plan.md: the mock
 Mac's `files`, 1 in every settings case but `legacy` and `cli`, and a transfer to the Mac on the
 chip over the stream and the line under the Settings panel's Files rows, or a file shared into
-Sill asking to be sent; `-SillSettingsScroll files` starts the panel at the Files rows),
+Sill asking to be sent; `-SillFiles incoming|picking|receiving|received|received3|photosSaved|
+receiveStopped`: a transfer from the Mac, the mock Mac then giving files, so Get Files and the
+receiving switches show; `-SillSettingsScroll files` starts the panel at the Files rows),
 `-SillMacLocked 1|2|unlocking` (the mock Mac's screen locked, switched to another
 user, or just unlocked: no windows, apps or clipboard, the cover over the stream,
 the drawer's and the panel header's line, docs/locked-mac-plan.md), and in

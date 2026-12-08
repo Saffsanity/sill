@@ -158,9 +158,13 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   path (`StreamServer.sendClipboardImage`); a synthetic host's own pasteboard,
   the TEST ONLY SILL_TEST_PASTEBOARD, SILL_TEST_CLIPBOARD_LOG and
   SILL_TEST_CLIPBOARD_ACCESS; `MacClipboard`, macOS's paste privacy for the
-  look and for Settings › General's `ClipboardSection`), `FileHub` (files from
-  devices on `sill.files`: answers, the ledgers, stops at a lock, a cut-off, a
-  leave and a quit; the TEST ONLY SILL_TEST_FILES_DIR, _LOG and _FREE) and
+  look and for Settings › General's `ClipboardSection`), `FileHub` (files
+  between devices and the Mac on `sill.files`, both ways: a device's offers
+  answered and kept; the Mac's offers to a device whose hello takes files and
+  the answer to a device's pick, read in parts within its acknowledgement
+  window and handed to StreamServer's `sendFilePart` one at a time; stops at
+  a lock, a cut-off, a leave and a quit; the TEST ONLY SILL_TEST_FILES_DIR,
+  _LOG, _FREE, _PICK and _OFFER) and
   `FileStore` (Downloads › Sill and its hidden staging folder, quarantine,
   `renamex_np(RENAME_EXCL)`; `Tests/checks/file-store`),
   `AwayPolicy` (who counts as away, when the away quality is the target, its
@@ -1400,11 +1404,22 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   shared into Sill and its question; A18A/F18A), `FilePickers` (the Files
   picker's URLs as sources, `PhotosPickerSheet`, PHPicker's originals copied
   into the outbox; A18B/F18B) and `FileChip` (the chip over the stream, in
-  the clipboard chip's corner, which waits while it shows; A18C/F18C); the
-  Settings panel's This ‹device› group has Send Files and Send Photos before
-  the clipboard's rows; both Info.plists declare one document type
-  (`public.item`, Alternate) and open documents in place, for the share
-  sheet. The Apple Pencil as a pen
+  the clipboard chip's corner, which waits while it shows, and a transfer from
+  the Mac: its question, Get Files waiting, the end with Show and Save to
+  Photos; A18C/F18C). Files from the Mac (docs/files-plan.md §8.4): the hello
+  says `files` 1; `DeviceFiles`' incoming side (asked about, or taken at once
+  for this device's own pick; parts written as they come and acknowledged)
+  and `DeviceInbox` (in DeviceFiles.swift: staging, the checks, 0644,
+  protection, the move into place; no stat-family call),
+  `SillDocuments` (the one owner of Documents: From ‹Mac›, the staging folder
+  in Library/Application Support/Sill/Incoming, the share sheet's Inbox;
+  A18D/F18D) and `PhotoSaver` (Save to Photos, add-only access; A18E/F18E).
+  The Settings panel's This ‹device› group has Send Files and Send Photos
+  before the clipboard's rows, and, where the Mac gives files, Get Files
+  from ‹Mac›…, Ask Before Receiving Files and Save Photos and Videos to
+  Photos; both Info.plists declare one document type (`public.item`,
+  Alternate), open documents in place, share Documents in the Files app
+  (UIFileSharingEnabled) and ask for add-only Photos access. The Apple Pencil as a pen
   (docs/pencil-pressure-plan.md §5): `PenStrokes` (whether a stroke goes to the
   Mac as a pen's, kind 45, or the mouse's, kind 8, fixed as the tip lands: this
   device's switch `Sill.pencilPressure` and the Mac's `pencil`; a touch's force

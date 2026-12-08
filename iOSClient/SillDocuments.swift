@@ -10,7 +10,11 @@ import Foundation
 /// - Sill Recordings (#284): the stream's movies. `completeUnlessOpen`: readable only while the device is
 ///   unlocked, and a movie open at the lock may still be finished. Ordinary documents otherwise: in the device's
 ///   backups, deleted with Sill (decision 10).
-/// - The files feature adds its From ‹Mac› folder here (`complete`), when it lands.
+/// - From ‹Mac› (#417, files from a Mac; `fromMac`): `complete`, as DeviceFilesCopy names it from the Mac's name
+///   (DeviceFiles.swift: this file stays Foundation alone for the recording check);
+///   the files are staged until whole and checked in Library/Application Support/Sill/Incoming (`incoming`), on
+///   the same volume and never shown. A file another app opened in Sill as a copy waits in Documents/Inbox
+///   (`inbox`), where iOS puts it.
 ///
 /// Foundation only. The recorder takes its folder from its caller, so the recording rig on the Mac never writes
 /// into a Documents folder.
@@ -62,5 +66,23 @@ enum SillDocuments {
         #endif
         let values = try? URL.documentsDirectory.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
         return values?.volumeAvailableCapacityForImportantUsage
+    }
+
+    // MARK: Files from a Mac (#417)
+
+    /// Documents: On My ‹iPad› › Sill.
+    static var documents: URL {
+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
+            ?? URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true).appendingPathComponent("Documents", isDirectory: true)
+    }
+
+    /// Where iOS puts a copy of another app's file opened in Sill (the share sheet's Sill without in-place opening).
+    static var inbox: URL { documents.appendingPathComponent("Inbox", isDirectory: true) }
+
+    /// Where files from a Mac are written until whole and checked (DeviceInbox).
+    static var incoming: URL {
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true).appendingPathComponent("Library/Application Support", isDirectory: true)
+        return support.appendingPathComponent("Sill/Incoming", isDirectory: true)
     }
 }
