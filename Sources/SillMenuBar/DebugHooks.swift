@@ -523,6 +523,23 @@ enum DebugHooks {
                 render(section, appearance: appearance, to: out.appendingPathComponent("pane-files-\(sampleName)-\(name).png"))
             }
         }
+        // AGENT-RULES rule 16: Removable Volumes' row in Settings › Permissions in each state
+        // (pane-permissions-volumes-<state>; the live pane shows this Mac's own), and the files section with a folder
+        // on another disk while it is refused (pane-files-folder-refused).
+        for (state, access) in [("allowed", RemovableVolumesPermission.Access.allowed), ("notasked", .notAsked),
+                                ("denied", .denied), ("unknown", .unknown)] {
+            for (name, appearance) in appearances {
+                render(Form { RemovableVolumesRow(access: access) {} }
+                    .formStyle(.grouped).frame(width: 520).background(Color(nsColor: .windowBackgroundColor)),
+                       appearance: appearance, to: out.appendingPathComponent("pane-permissions-volumes-\(state)-\(name).png"))
+            }
+        }
+        for (name, appearance) in appearances {
+            render(Form { FilesSection(shareFiles: .constant(true), folderPath: .constant("/Volumes/Stick/From iPad"),
+                                       removableVolumes: .denied) }
+                .formStyle(.grouped).frame(width: 520).background(Color(nsColor: .windowBackgroundColor)),
+                   appearance: appearance, to: out.appendingPathComponent("pane-files-folder-refused-\(name).png"))
+        }
         for sample in updatePaneSamples() {
             let section = Form { UpdatesSection(pane: sample.pane, automatic: .constant(sample.automatic)) }
                 .formStyle(.grouped)

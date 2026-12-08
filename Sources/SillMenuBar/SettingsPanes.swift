@@ -166,7 +166,8 @@ private struct GeneralPane: View {
                              access: previewClipboardAccess ?? model.permissions.clipboardAccess,
                              allow: { model.permissions.allowClipboard() })
             // Files from devices (FileHub, docs/files-plan.md §9): at once, no restart; off stops every transfer.
-            FilesSection(shareFiles: $settings.config.shareFiles, folderPath: $settings.config.filesFolder)
+            FilesSection(shareFiles: $settings.config.shareFiles, folderPath: $settings.config.filesFolder,
+                         removableVolumes: model.permissions.removableVolumes)
             if let preview = previewUpdates {
                 UpdatesSection(pane: preview, automatic: .constant(true))
             } else {
@@ -316,6 +317,8 @@ struct FilesSection: View {
     @Binding var shareFiles: Bool
     /// `HostConfig.filesFolder`: a folder's path, nil for Downloads › Sill.
     @Binding var folderPath: String?
+    /// Removable Volumes as last read (PermissionsModel): while it is refused, a folder on another disk says so.
+    var removableVolumes = RemovableVolumesPermission.Access.allowed
     @State private var refusal: String?
 
     private var folder: URL { folderPath.map { URL(fileURLWithPath: $0, isDirectory: true) } ?? FileStore.defaultDestination }
@@ -340,6 +343,9 @@ struct FilesSection: View {
                 }
             }
             if let refusal { Warning(refusal) }
+            if let refused = RemovableVolumesPermission.filesWarning(folderPath: folderPath, access: removableVolumes) {
+                Warning(refused)
+            }
         } footer: {
             Footnote("A paired iPhone or iPad can send files to this Mac. Files from devices are marked as downloaded, so macOS checks them before they open. Never while this Mac is locked.")
         }
@@ -930,6 +936,10 @@ private struct PermissionsPane: View {
                               button: model.settings.askedAccessibility ? "Open System Settings…" : "Allow…") {
                     permissions.requestAccessibility()
                 }
+                // AGENT-RULES rule 16: Removable Volumes, for the Apps list's external drives (#370) and a files folder on one (#391).
+                RemovableVolumesRow(access: permissions.removableVolumes) {
+                    permissions.openPrivacyPane(RemovableVolumesPermission.anchor)
+                }
             } footer: {
                 Footnote("Access belongs to Sill itself. Access you gave Terminal for the SillHost command-line tool doesn’t carry over.")
             }
@@ -988,6 +998,38 @@ private struct PermissionRow: View {
         } label: {
             Text(title)
             Text(explanation)
+        }
+    }
+}
+
+/// Removable Volumes' row (Settings › Permissions; AGENT-RULES rule 16) in the form of PermissionRow, with a third
+/// state: plain words while macOS has not asked, when Sill is not yet listed in Files & Folders
+/// (RemovableVolumesPermission.status). DebugHooks draws it in each state.
+struct RemovableVolumesRow: View {
+    let access: RemovableVolumesPermission.Access
+    let open: () -> Void
+
+    var body: some View {
+        LabeledContent {
+            switch RemovableVolumesPermission.status(access) {
+            case .allowed:
+                Label(RemovableVolumesPermission.allowed, systemImage: "checkmark.circle.fill")
+                    .foregroundStyle(.green)
+            case .button(let title, let warning):
+                HStack(spacing: 6) {
+                    if warning {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.orange)
+                    }
+                    Button(title, action: open)
+                }
+            case .words(let words):
+                Text(words)
+                    .foregroundStyle(.secondary)
+            }
+        } label: {
+            Text(RemovableVolumesPermission.title)
+            Text(RemovableVolumesPermission.explanation)
         }
     }
 }
