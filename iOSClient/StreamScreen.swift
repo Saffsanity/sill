@@ -1612,10 +1612,11 @@ struct StreamScreen: View {
 
     /// What the tour's words depend on now (TourFeatures): the Menus button on screen (its target
     /// reported), this device's Hold, Then Drag (TouchHold, PR #292), the Desktop button's stops and
-    /// whether the last is the Virtual Desktop (the window list's), the Mac's Virtual Desktop setting as
-    /// Settings shows it (nil from a Mac without it), whether Full Screen can hide the controls here
-    /// (Sill's window covers the screen), and on an iPhone its Arrow Keys and Hide Thumbnails While
-    /// Typing. The window list comes before the picture and kind 16 right after it, so a card sees them;
+    /// whether the last is the Virtual Desktop (the window list's), the Mac's Virtual Desktop setting and
+    /// its Open Apps on the Virtual Desktop as Settings shows them (nil from a Mac without them), whether
+    /// Full Screen can hide the controls here (Sill's window covers the screen), on an iPhone its Arrow
+    /// Keys and Hide Thumbnails While Typing, this device's Touch Mode and Hold to Lock Modifiers, whether
+    /// Settings offers App Icon, and whether this session may send files. The window list comes before the picture and kind 16 right after it, so a card sees them;
     /// a late change redraws its rows.
     private var tourFeatures: TourFeatures {
         let phone = DuoLayout.phoneArrangement
@@ -1634,19 +1635,30 @@ struct StreamScreen: View {
                             hideThumbnails: PhoneKeyboardLift.offered(phoneArrangement: phone)
                                 ? (defaults.object(forKey: PhoneKeyboardLift.switchKey) == nil ? PhoneKeyboardLift.defaultOn
                                                                                                : defaults.bool(forKey: PhoneKeyboardLift.switchKey))
-                                : nil)
+                                : nil,
+                            // Touch Mode (#178): Trackpad gives the picture its own card; none on a Mac (TouchMode.offered).
+                            trackpadMode: TouchMode.offered(isiOSAppOnMac: ProcessInfo.processInfo.isiOSAppOnMac)
+                                ? TouchMode.stored(touchModeRaw) == .trackpad : nil,
+                            holdToLock: holdToLock,
+                            appIcon: AppIconPicker.offered,
+                            virtualDesktopApps: client.settings.displayed?.virtualDesktopApps,
+                            files: client.filesOffering == .yes || client.filesOffering == .busy)
     }
 
     #if DEBUG
     /// "tour: card bar (Windows and Desktop): 3 rows; Menus button, hold then drag, 3 Desktop stops, the last the
-    /// Virtual Desktop, Virtual Desktop on, Full Screen, no Arrow Keys, no Hide Thumbnails".
+    /// Virtual Desktop, Virtual Desktop on, Full Screen, no Arrow Keys, no Hide Thumbnails, no Trackpad mode, no Hold
+    /// to Lock, App Icon, Virtual Desktop apps on, no files".
     static func tourRowsLine(_ run: TourRun, _ copy: TourCopy, _ f: TourFeatures) -> String {
         func has(_ on: Bool, _ name: String) -> String { on ? name : "no " + name }
         func offered(_ on: Bool?, _ name: String) -> String { on.map { has($0, name) } ?? name + " not offered" }
         let what = [has(f.menus, "Menus button"), has(f.holdThenDrag, "hold then drag"),
                     "\(f.desktopStops) Desktop stop\(f.desktopStops == 1 ? "" : "s")" + (f.virtualDesktopStop ? ", the last the Virtual Desktop" : ""),
                     f.virtualDesktop.map { "Virtual Desktop " + ($0 ? "on" : "off") } ?? "no Virtual Desktop setting",
-                    has(f.fullScreen, "Full Screen"), offered(f.arrowKeys, "Arrow Keys"), offered(f.hideThumbnails, "Hide Thumbnails")]
+                    has(f.fullScreen, "Full Screen"), offered(f.arrowKeys, "Arrow Keys"), offered(f.hideThumbnails, "Hide Thumbnails"),
+                    offered(f.trackpadMode, "Trackpad mode"), has(f.holdToLock, "Hold to Lock"), has(f.appIcon, "App Icon"),
+                    f.virtualDesktopApps.map { "Virtual Desktop apps " + ($0 ? "on" : "off") } ?? "no Virtual Desktop apps setting",
+                    has(f.files, "files")]
         return "tour: card \(run.at.rawValue) (\(copy.title)): \(copy.rows.count) rows; " + what.joined(separator: ", ")
     }
     #endif
