@@ -647,7 +647,9 @@ def case_unlockhere(out):
 def case_unlockcarry(out):
     print("== unlockcarry: an unlock at the Mac with no device connected keeps nothing for the next one (2026-12-08)", flush=True)
     lock = os.path.join(out, "unlockcarry.lock"); write(lock, "0")
-    h = Host(out, "unlockcarry", {"SILL_TEST_LOCKED_FILE": lock}, ["--darken=any", "--lock-after-session"])
+    # With no device connected nothing polls the lock file: loginwindow's notifications, delivered on cue, make the looks.
+    h = Host(out, "unlockcarry", {"SILL_TEST_LOCKED_FILE": lock, "SILL_TEST_LOCK_NOTE": "5.6 screenIsLocked; 7.1 screenIsUnlocked"},
+             ["--darken=any", "--lock-after-session"])
     c = client(h, "unlockcarry", 3, 1.0)
     c.join()
     h.at(5.5); write(lock, "1")
@@ -657,6 +659,8 @@ def case_unlockcarry(out):
     gone = h.find("Client left:")
     none = h.find(TAKEN_BACK_NONE)
     darks = h.find(DARK)
+    locked = h.find("Locked: this Mac's screen is locked")
+    verdict(bool(locked) and 5.5 <= locked[0][0] <= 6.5, f"locked by the file and the note: {[round(t, 2) for t, _, _ in locked]}")
     verdict(bool(gone) and gone[0][0] < 5.5 and len(none) == 1 and none[0][0] >= 7.0 and not h.find(TAKEN_BACK),
             f"unlocked at the Mac in the wait, no device connected: said so, nothing kept ({len(none)}, {bool(h.find(TAKEN_BACK))})")
     verdict(len(darks) == 2 and darks[1][0] >= 11.0, f"the next device darkens the screen again: raises at {[round(t, 2) for t, _, _ in darks]}")

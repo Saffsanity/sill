@@ -228,3 +228,8 @@ cleared only by a change of the sessions to none.
   home connected at it, an unlock while already taken back; three old cases (the wait, the Virtual Desktop's hold, raw
   and settled) now expect the new line; the joint model sets `takenBack` only with sessions; 6 new mutants, 2 updated.
   darken.py: the case `unlockcarry` (a host with the lock file: an unlock in the wait, then a second device darkens).
+- **Verified** (2026-12-08, `next/darken-fixes/hold-uc1.sh` and `hold-uc2.sh`, logs `logs/uc1/`, `logs/uc2/`): on
+  28930059 the release build; the darken check 850 of 850; its 9 mutants added or touched, 9 of 9 caught; darken.py's
+  takeback, rawunlock, unlockhere and hold, 11 of 11 verdicts; run-all 88 of 88 passed (867 s). darken.py unlockcarry
+  (with the lock notes delivered on cue, as nothing polls the lock file with no device connected): 3 of 3 on the fix, and
+  1 of 3 with `takenBack = true` put back in the build (no line said, the second device never darkened: his log).
