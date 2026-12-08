@@ -167,7 +167,7 @@ config.headlessDisplay = !CommandLine.arguments.contains("--no-headless-display"
 // `SillHost --virtual-desktop[=device|main|WxH@S[:HZ]]` (WxH@S: one of Sill for Mac's sizes, or since 2026-11-25 one of your
 // own, in points at 1x or 2x; HZ 24 to 120): the Virtual Desktop for this run (phase 2b of
 // docs/virtual-desktop-plan.md; HostConfig.virtualDesktop): a desktop of Sill's own after this Mac's screens, the Desktop
-// button's last stop, made while a device shows it and 30 s after. By default the size and rate of the device that shows it
+// button's last stop, made while a device shows it and 5 s after (--virtual-desktop-wait). By default the size and rate of the device that shows it
 // (`device`); `main` the main display's mode, or a size from Sill for Mac's list ("1920x1080@2"), and a rate after a colon
 // (30, 60, 120). Off by default, as in Sill.app (Settings › Displays). Runs the AppKit loop as --virtual-display does (every
 // display Sill makes needs it). A paired device can turn it off and on for the run. Without it the output is as it was.
@@ -196,6 +196,19 @@ let appKitLoop = virtualDisplay || virtualDesktopFlag != nil
 // devices stay there. A paired device can turn it off and on for the run. Without it the output is as it was.
 let noVirtualDesktopApps = CommandLine.arguments.contains("--no-virtual-desktop-apps")
 if noVirtualDesktopApps { config.virtualDesktopApps = false }
+
+// `SillHost --virtual-desktop-wait=5|30`: how long the Virtual Desktop stays once no device shows it, for this run
+// (HostConfig.virtualDesktopWait, VirtualDesktopLife's grace): 5 s by default, as in Sill.app (Settings › Displays, Keep it
+// after no device shows it; Noah, 2026-11-29), or 30 s. A test host's SILL_TEST_VD_GRACE still wins over it. A value it
+// doesn't know is ignored with one line. Without it the wait is 5 s.
+if let raw = CommandLine.arguments.first(where: { $0.hasPrefix("--virtual-desktop-wait") }) {
+    let value = raw.hasPrefix("--virtual-desktop-wait=") ? Int(raw.dropFirst("--virtual-desktop-wait=".count)) : nil
+    if let wait = value.flatMap(HostConfig.VirtualDesktopWait.init(rawValue:)) {
+        config.virtualDesktopWait = wait
+    } else {
+        print("\(raw) ignored: --virtual-desktop-wait=5 or --virtual-desktop-wait=30 (seconds the Virtual Desktop stays once no device shows it).")
+    }
+}
 
 // `SillHost --remote[=PORT]`: the remote door for this run (TLS 1.3, paired devices only), on
 // PORT or any free port, so it never collides with Sill.app's 7455. A new in-memory identity and

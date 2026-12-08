@@ -202,8 +202,16 @@ struct StreamScreen: View {
     @State private var drawerOpen = false
     @State private var keyboardShown = false
     /// Modifiers held down by the portrait key row until the next key, character or click uses
-    /// them. Lives up here so rotating the iPad does not drop a half-typed shortcut.
+    /// them. Lives up here so rotating the iPad does not drop a half-typed shortcut: while no key row is on
+    /// screen to show it (on its side, full screen) nothing carries it, and upright again the row shows it
+    /// as it was (ModifierLock.carried, #268).
     @State private var latched: KeyModifiers = []
+    /// The part of `latched` a use does not spend: a modifier locked by a long press on its cap
+    /// (ModifierLock, with Hold to Lock Modifiers on). Lives here with `latched`, for the same reason.
+    @State private var locked: KeyModifiers = []
+    /// Hold to Lock Modifiers (Settings › This iPad › Keys; ModifierLock.switchKey): turned off, every lock
+    /// is let go (ModifierLock.switchedOff).
+    @AppStorage(ModifierLock.switchKey) private var holdToLock = ModifierLock.defaultOn
     /// The bar's Keyboard button drives the overlay's first responder through this.
     @State private var overlay = InputOverlayProxy()
     /// The Aa control's text scale, device points per Mac point; nil means the Mac window has never
@@ -282,6 +290,8 @@ struct StreamScreen: View {
     /// This device's Larger Picture switch (the Settings panel's This iPhone; docs/larger-picture-plan.md).
     /// It acts only while a window streams (`largerPictureNow`).
     @AppStorage(StreamClient.largerPictureKey) private var largerPicture = false
+    /// This device's touch mode on the stream picture (`TouchMode`, issue #178): Direct Touch by default.
+    @AppStorage(TouchMode.defaultsKey) private var touchModeRaw = TouchMode.direct.rawValue
     /// Larger Picture as it was in effect when the Settings panel opened (`largerPictureNow`), which
     /// the arrangement keeps until the panel closes; nil while it is closed. The panel hangs under row
     /// 1, which the arrangement moves by the picture's growth (157 pt on an 18 Pro Max), so a change
@@ -360,6 +370,23 @@ struct StreamScreen: View {
         _chrome = State(initialValue: debug.startHidden ? .hidden : .shown)
         _reveal = State(initialValue: debug.startHidden ? debug.reveal : nil)
         _hintShown = State(initialValue: debug.startHidden && debug.hint != .off)
+        // `-SillLocked cmd` and `-SillLatched shift`: the key row's modifiers as a hold and a tap leave them,
+        // so a photo shows a lock and a latch (the harness never touches a cap).
+        let keys = Self.debugModifiers
+        _latched = State(initialValue: keys.latched.union(keys.locked))
+        _locked = State(initialValue: keys.locked)
+    }
+
+    /// DEBUG `-SillLatched` and `-SillLocked`: the modifiers each names (ctrl, opt, cmd and shift, comma
+    /// separated, the caps' own words), latched for their one use and locked (a lock is latched too).
+    private static var debugModifiers: (latched: KeyModifiers, locked: KeyModifiers) {
+        let caps: [String: KeyModifiers] = ["ctrl": .control, "opt": .option, "cmd": .command, "shift": .shift]
+        func read(_ key: String) -> KeyModifiers {
+            (UserDefaults.standard.string(forKey: key) ?? "").split(separator: ",").reduce(into: KeyModifiers()) { set, word in
+                if let flag = caps[word.trimmingCharacters(in: .whitespaces).lowercased()] { set.insert(flag) }
+            }
+        }
+        return (read("SillLatched"), read("SillLocked"))
     }
     #endif
 
@@ -406,11 +433,12 @@ struct StreamScreen: View {
                 .allowsHitTesting(!overlayShown && tour == nil && !settingsOpen)
                 // Under Settings, which covers all of it, nothing for VoiceOver either (the pane is modal too).
                 .modifier(HiddenUnderSettings(hidden: settingsOpen))
-                // The pointer sprite follows the layout: the trackpad's arrow shows only in the
-                // laptop layout, and a rotation re-renders it at once; the Mac's arrow stays. Full screen
-                // has no trackpad, so none of its arrow either.
-                .onChange(of: DuoLayout.of(geo.size).isPortrait && !hidden, initial: true) { _, portrait in
-                    client.setPointerLayout(portrait: portrait)
+                // The pointer sprite follows the layout and touch mode: the trackpad's arrow shows in
+                // the laptop layout (unless full screen hides the trackpad) or when Trackpad mode is chosen
+                // (#178), and a rotation or mode change re-renders it at once; the Mac's arrow stays.
+                .onChange(of: TouchMode.showsPointer(isPortrait: DuoLayout.of(geo.size).isPortrait && !hidden,
+                                                     mode: TouchMode.stored(touchModeRaw)), initial: true) { _, show in
+                    client.setPointerLayout(portrait: show)
                 }
                 // The clipboard's chip on screen or not: its 20 s run only while it is, and VoiceOver
                 // is told when it first shows (ClipboardPolicy.chipCounts).
@@ -564,6 +592,8 @@ struct StreamScreen: View {
             runLaunchArguments()
             #endif
         }
+        // Trackpad mode lies over the picture, so no pinch could undo a zoom made before it (#178).
+        .onChange(of: touchModeRaw) { _, _ in zoom.reset() }
         .onChange(of: client.active) { _, source in
             // Another source, whoever picked it: the whole picture again (a new frame size of the same
             // source keeps the zoom where it is on the pane).
@@ -589,6 +619,11 @@ struct StreamScreen: View {
         .onChange(of: hiddenRoomSize) { _, _ in sendViewport(after: 0.25) }
         // Same wait for Aa: cycling from Off to 0.8× passes three sizes nobody wants the Mac to try.
         .onChange(of: textScale) { _, _ in sendViewport(after: 0.25) }
+        // Hold to Lock Modifiers turned off (Settings): every lock on the key row is let go, as a tap on its
+        // cap lets it go; a modifier only latched stays for its one use (ModifierLock.switchedOff, #268).
+        .onChange(of: holdToLock) { _, on in
+            if !on { (latched, locked) = ModifierLock.switchedOff(latched: latched, locked: locked) }
+        }
         // Full screen: the interface comes back by itself whenever something needs it (FullScreenPolicy.mustShow).
         // Shake to Show Controls turned on or off (Settings): Shake to Undo follows while hidden.
         .onChange(of: shakeShowsControls) { _, _ in applyShakeToUndo() }
@@ -1841,7 +1876,7 @@ struct StreamScreen: View {
         PortraitStreamScreen(client: client, metrics: metrics, drawerOpen: $drawerOpen,
                              keyboardShown: $keyboardShown,
                              textScale: $textScale, scaleOpen: $scaleOpen, windowMenu: $windowMenu,
-                             latched: $latched, overlay: overlay,
+                             latched: $latched, locked: $locked, overlay: overlay,
                              settingsOpen: settingsOpen,
                              setSettings: { setSettings($0, restoreKeyboard: $1) },
                              menusOpened: menusOpened, menusClosed: menusClosed,
@@ -1873,7 +1908,10 @@ struct StreamScreen: View {
     }
 
     private func liveContentArea(screen: CGSize, hidden: Bool, room: CGRect) -> some View {
-        ZStack(alignment: .topLeading) {
+        // A layout on its side has no key row, so nothing typed or clicked in it carries what the portrait
+        // row latched or locked (ModifierLock.carried, #268).
+        let keys = ModifierLock.keyRowOnScreen(upright: false, controlsHidden: hidden, rowDisplaced: false)
+        return ZStack(alignment: .topLeading) {
             Color.black
 
             ZStack {
@@ -1886,12 +1924,30 @@ struct StreamScreen: View {
                              setOwnPointer: { client.setOwnPointer($0, from: $1) },
                              proxy: overlay,
                              isKeyboardShown: $keyboardShown,
-                             latchedModifiers: latched,
-                             onModifiersConsumed: { latched = [] },
+                             latchedModifiers: ModifierLock.carried(latched, keyRowOnScreen: keys),
+                             lockedModifiers: ModifierLock.carried(locked, keyRowOnScreen: keys),
+                             onModifiersConsumed: { latched = ModifierLock.spent(locked: locked) },
                              sendGesture: { client.sendGesture($0, fingers: $1) },
                              macRepeatsKeys: { KeyTyping.macRepeats(keyRepeat: client.hostKeyRepeat) },
+                             macHasISOKeys: { ISOKeys.macHasThem(keyRepeat: client.hostKeyRepeat) },
                              readZoom: { [zoom] in zoom.zoom },
                              writeZoom: { [zoom] in zoom.set($0) })
+                // Trackpad mode (TouchMode, #178): the whole picture is the Mac's trackpad, over the input view,
+                // which still takes the Pencil, iPadOS's pointer and the keyboard (`pointerTouch`). Its clicks carry
+                // the key row's latch and lock as the input view's touches do: none here, on the device's side (#268).
+                if TouchMode.stored(touchModeRaw) == .trackpad {
+                    TrackpadView(send: { client.sendInput($0) },
+                                 setPointer: { client.setOwnPointer($0, from: .trackpad) },
+                                 feed: { let f = client.pointerFeedState; return (f.anchor, f.reseeds) },
+                                 onFingers: { client.trackpadFingers($0) },
+                                 latched: ModifierLock.carried(latched, keyRowOnScreen: keys),
+                                 onModifiersConsumed: { latched = ModifierLock.spent(locked: locked) },
+                                 locked: ModifierLock.carried(locked, keyRowOnScreen: keys),
+                                 verticalSpan: nil,
+                                 sendGesture: { client.sendGesture($0, fingers: $1) },
+                                 overPicture: true,
+                                 pointerTouch: { [overlay] in overlay.view?.takePointerTouch($0, $1, with: $2) })
+                }
             }
             // Full screen's letterbox is black, as a film's; the panel's own grey otherwise.
             .background(hidden ? Color.black : Palette.panel)

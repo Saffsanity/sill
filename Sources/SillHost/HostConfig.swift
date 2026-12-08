@@ -154,7 +154,7 @@ package struct HostConfig: Equatable, Sendable {
     /// The Virtual Desktop (phase 2b of docs/virtual-desktop-plan.md as revised 2026-11-18; #281, #91): a display of Sill's
     /// own after the Mac's screens, the Desktop's last stop, by default the size and refresh rate of the device that shows
     /// it (Noah, 2026-11-18: "should default to resolution and refresh of client device"), there only while a device shows
-    /// it and 30 s after (VirtualDesktopLife). Off in both `standard` and `app` (Noah, 2026-11-11: off by default; the
+    /// it and `virtualDesktopWait` after (VirtualDesktopLife). Off in both `standard` and `app` (Noah, 2026-11-11: off by default; the
     /// overview of 2026-11-18: a switch that changes the Mac's screens starts off). Set from the Mac (Sill.app's key
     /// `virtualDesktop`) and from a paired device's Settings panel, home or away (`DeviceSettings.accepted`, then `applying`
     /// or `applyingAway`: open decision 11); never from an unpaired session. Applied at once, never by a restart of the
@@ -181,6 +181,15 @@ package struct HostConfig: Equatable, Sendable {
     /// from a paired device's Settings panel, home or away, as the Virtual Desktop's own switch (`DeviceSettings.accepted`).
     /// Read at each launch, never by a restart of the pipeline (absent from `restartNeeded`).
     package var virtualDesktopApps: Bool
+    /// How long the Virtual Desktop stays once no device shows it (VirtualDesktopLife's grace; Settings › Displays' Keep it
+    /// after no device shows it): 5 s (`short`) in both `standard` and `app`, or 30 s (`long`, its wait until 2026-11-29, through
+    /// which a step away and back, or a connection that drops and comes back, finds it and its windows still there). Noah,
+    /// 2026-11-29, after his Mac's screens dimmed at its removal 30 s after his iPad stepped off it ("Why does it wait 30
+    /// seconds? Could it be faster?"): "a choice in Settings of 5 or 30 seconds, with 5 as the default". The Mac's alone,
+    /// like `darkenWait`: absent from StreamSettings, HostSettingsChange, DeviceSettings.accepted, `applying` and
+    /// `restartNeeded`; a device's sentences about the Virtual Desktop name no wait. Applied at once (`StreamCoordinator.adopt`:
+    /// the rule looks again with it). The spacing (VirtualDesktopLife: 3 s between changes, ten a minute) stays either way.
+    package var virtualDesktopWait: VirtualDesktopWait
 
     /// When this Mac's screen is dark (DarkenPolicy rule 2): never, while a device away from home is connected (the
     /// remote door from a VPN, the internet or a relay on this Mac), or while any device is.
@@ -195,6 +204,13 @@ package struct HostConfig: Equatable, Sendable {
         package var seconds: Double { Double(rawValue) }
     }
 
+    /// How long the Virtual Desktop stays once no device shows it (`virtualDesktopWait`): Settings' two choices, in seconds
+    /// (their raw values, as saved and as the CLI's `--virtual-desktop-wait=5|30` takes them), as the darkening's are.
+    package enum VirtualDesktopWait: Int, CaseIterable, Equatable, Sendable {
+        case short = 5, long = 30
+        package var seconds: Double { Double(rawValue) }
+    }
+
     /// Every knob is required, so the compiler finds each place that builds one when a knob is added.
     package init(maxFPS: Int, captureScale: CGFloat, bitrate: Int, awayBitrate: Int, awayCaptureScale: CGFloat,
                  prioritizeSpeed: Bool, virtualDisplay: Bool, directWireless: Bool, remoteAccess: Bool, remotePort: Int,
@@ -204,7 +220,7 @@ package struct HostConfig: Equatable, Sendable {
                  virtualDesktop: Bool, virtualDesktopSize: String, virtualDesktopHz: Int,
                  darkenWait: DarkenWait, darkenHidesPointer: Bool, virtualDesktopApps: Bool,
                  darkenCoversDrops: Bool, darkenVoiceOverLocks: Bool, lockNotAfterUnlockHere: Bool,
-                 darkenSilencesSpeakers: Bool = false) {
+                 virtualDesktopWait: VirtualDesktopWait, darkenSilencesSpeakers: Bool = false) {
         self.maxFPS = maxFPS
         self.captureScale = captureScale
         self.bitrate = bitrate
@@ -236,6 +252,7 @@ package struct HostConfig: Equatable, Sendable {
         self.darkenVoiceOverLocks = darkenVoiceOverLocks
         self.lockNotAfterUnlockHere = lockNotAfterUnlockHere
         self.darkenSilencesSpeakers = darkenSilencesSpeakers
+        self.virtualDesktopWait = virtualDesktopWait
     }
 
     /// The spike's knobs, formerly the `let`s at the top of the CLI's main.swift: the CLI's values, and
@@ -254,7 +271,8 @@ package struct HostConfig: Equatable, Sendable {
     /// once on, dark 5 s after the last device leaves and the pointer hidden on the black (Noah, 2026-11-24); 30 s after a
     /// dropped connection, VoiceOver starting locks the Mac, and the lock spares a visit unlocked at the Mac (run 9).
     /// A Mac with no screen's display on in both (Noah on #61); without the AppKit loop none is made. The
-    /// Virtual Desktop off in both (Noah, 2026-11-11), and apps opened on it, once it is on, in both (Noah, 2026-11-29).
+    /// Virtual Desktop off in both (Noah, 2026-11-11), and apps opened on it, once it is on, in both (Noah, 2026-11-29);
+    /// it stays 5 s once no device shows it (Noah, 2026-11-29).
     package static let standard = HostConfig(maxFPS: 120, captureScale: 2, bitrate: 15_000_000,
                                              awayBitrate: 4_000_000, awayCaptureScale: 1,
                                              prioritizeSpeed: false, virtualDisplay: false, directWireless: false,
@@ -265,9 +283,9 @@ package struct HostConfig: Equatable, Sendable {
                                              darkenScreen: .off, darkenKeysLock: true,
                                              headlessDisplay: true, virtualDesktop: false,
                                              virtualDesktopSize: VirtualDesktopSize.deviceChoice, virtualDesktopHz: 0,
-                                             darkenWait: .short, darkenHidesPointer: true,
-                                             virtualDesktopApps: true,
-                                             darkenCoversDrops: true, darkenVoiceOverLocks: true, lockNotAfterUnlockHere: true)
+                                             darkenWait: .short, darkenHidesPointer: true, virtualDesktopApps: true,
+                                             darkenCoversDrops: true, darkenVoiceOverLocks: true, lockNotAfterUnlockHere: true,
+                                             virtualDesktopWait: .short)
 
     /// Sill.app's defaults: `standard` with the virtual display on (Noah, 2026-10-27: "have Virtual
     /// Desktop on by default. Of course, if a user changes a setting remember their choice for future
@@ -334,7 +352,8 @@ package struct HostConfig: Equatable, Sendable {
     /// only after a device away from home off → on, darken the screen off → away, a key on the dark Mac locks →
     /// passes, dark after the last device leaves 5 → 30 s, the pointer on the dark screen hidden → shown, headless
     /// display on → off, virtual desktop off → on, virtual desktop size Match the device → 1920 × 1080 (Retina),
-    /// virtual desktop rate Match the device → 60 Hz, apps on the virtual desktop on → off".
+    /// virtual desktop rate Match the device → 60 Hz, apps on the virtual desktop on → off, virtual desktop kept after no
+    /// device shows it 5 → 30 s".
     package func changes(to new: HostConfig) -> String {
         func onOff(_ b: Bool) -> String { b ? "on" : "off" }
         func scaleName(_ s: CGFloat) -> String { s >= 1.5 ? "Retina" : "points" }
@@ -395,6 +414,9 @@ package struct HostConfig: Equatable, Sendable {
         }
         if virtualDesktopApps != new.virtualDesktopApps {
             parts.append("apps on the virtual desktop \(onOff(virtualDesktopApps)) → \(onOff(new.virtualDesktopApps))")
+        }
+        if virtualDesktopWait != new.virtualDesktopWait {
+            parts.append("virtual desktop kept after no device shows it \(virtualDesktopWait.rawValue) → \(new.virtualDesktopWait.rawValue) s")
         }
         return parts.isEmpty ? "no change" : parts.joined(separator: ", ")
     }

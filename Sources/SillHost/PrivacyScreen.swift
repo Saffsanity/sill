@@ -79,7 +79,9 @@ protocol LocalInput: AnyObject {
 /// the main actor beats once a second for PrivacyWatchdog (rule 12), which ends Sill.app if the beats stop for
 /// `DarkenPolicy.hangLimit` (its dry run elsewhere only says so), and at each beat looks at the pointer while Sill has it
 /// hidden (rule 15, renewed: `look`). Rule 15's renewal also hears the displays settle (`displaysChanged`), a device's
-/// step to another Desktop stop (`stepped`, from the coordinator) and Sill's warp of the pointer home (`warped`).
+/// step to another Desktop stop (`stepped`, from the coordinator) and Sill's warp of the pointer home (`warped`). Rule 6's
+/// hold for Sill's own display (the Virtual Desktop first) asks the coordinator at each tick (`sillDisplayGoes`) and hears
+/// the same display changes.
 @MainActor
 final class PrivacyScreen {
     private var state: DarkenPolicy.State
@@ -111,6 +113,13 @@ final class PrivacyScreen {
     private var testScreens: Int?
     /// Rule 15, renewed: the pointer's hide made again once the displays have been still `DarkenPolicy.displaysSettle`.
     private var settling: Task<Void, Never>?
+    /// Rule 6, the Virtual Desktop first: whether Sill's own display goes within the seconds given, is going, or went less
+    /// than `DarkenPolicy.displaysReport` ago (the coordinator's: VirtualDesktopLife's rule, read, never acted on); nil
+    /// answers no.
+    var sillDisplayGoes: (@MainActor (Double) -> Bool)?
+    /// When macOS last reported a display change while darkening is on (Sill.app's DisplayChanges; a test host's
+    /// `displays N`): the hold for Sill's own display lasts until the displays have been still `DarkenPolicy.displaysSettle`.
+    private var lastDisplayChange: Double?
     /// TEST ONLY: a test host's wait (SILL_TEST_PRIVACY_GRACE), which replaces Settings' Stay dark after the last device
     /// leaves as it replaces the lock's wait.
     private let testWait: Double?
@@ -244,6 +253,7 @@ final class PrivacyScreen {
     /// after the last change of a burst, the black laid again before it.
     func displaysChanged() {
         guard state.scope != .off else { return }
+        lastDisplayChange = now()
         let ids = screenIDs()
         if state.up { curtain.resync(ids) }
         run(state.screens(ids.count, at: now()))
@@ -402,7 +412,12 @@ final class PrivacyScreen {
                 while !Task.isCancelled {
                     try? await Task.sleep(for: .milliseconds(Int(DarkenPolicy.tick * 1000)))
                     guard let self, !Task.isCancelled else { return }
-                    self.run(self.state.tick(at: self.now(), lockHolds: self.status.snapshot.privacyLock.pending))
+                    let now = self.now()
+                    // Rule 6, the Virtual Desktop first: what Sill's own display and macOS's changes say now.
+                    let goes = self.sillDisplayGoes?(DarkenPolicy.displaysHold) ?? false
+                    let settling = self.lastDisplayChange.map { now - $0 < DarkenPolicy.displaysSettle } ?? false
+                    self.run(self.state.tick(at: now, lockHolds: self.status.snapshot.privacyLock.pending,
+                                             sillDisplayGoes: goes, displaysSettling: settling))
                 }
             }
         } else {

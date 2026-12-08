@@ -31,13 +31,21 @@ import StreamProtocol
 ///   `holdSlack` after the departure (R0: the screen never stays dark). With no lock to follow (`lightsAtKey`), the
 ///   wait's hint says when the screen comes back, and a key or click on this Mac lights it at once and locks nothing:
 ///   the lock at a key is for while a device is connected. With a lock to follow, a key or click locks, as before.
+///   **The Virtual Desktop first** (2026-11-29; Noah: its wait "a choice in Settings of 5 or 30 seconds, with 5 as the
+///   default", HostConfig.virtualDesktopWait): its grace and this wait start at the same departure, and macOS dims the
+///   screens as it removes a display. So when the wait ends with no lock to hold for while Sill's own display goes
+///   (`sillDisplayGoes`: its removal due within `displaysHold`, under way, or done less than `displaysReport` ago; the
+///   coordinator's, VirtualDesktopLife's rule), the dark holds (`displaysHoldSince`, one line) until it has gone and the
+///   displays have been still `displaysSettle` (`displaysSettling`: Sill.app's DisplayChanges), never longer than
+///   `displaysHold` past the wait (R0). A key or click lights it at once then too. A display change alone never holds it.
 /// - **A dropped connection** (rule 6, run 9; PR #400's known defect 1: with the 5 s wait, a connection that dropped
 ///   showed the desktop to the room until it came back): a departure is a leave only when the device ended its session
 ///   itself while the Mac still heard it and its link drained (`dropped`: StreamServer's `Departure`); then the wait is
 ///   Settings' choice. Any other (the Mac's own drop for silence or a stalled link, a timeout, an end after silence) is a
 ///   drop, and with Stay dark 30 seconds if a connection drops on (`coversDrops`) the black stays `dropWait`, the old
 ///   cover. How a connection ends on the wire tells nothing (a close with frames unread is a reset on macOS, as a crash
-///   is); a device that ends its own session does it while it still pings four times a second.
+///   is); a device that ends its own session does it while it still pings four times a second. Either wait ends into the
+///   Virtual Desktop first's hold, and an unlock here ends that hold as it ends the waits (rule 8, raw or settled).
 /// - **Someone at the Mac** (rule 7, `local`): while the windows are up and the Mac reads unlocked, a key or a click Sill
 ///   did not post (`ownEvent`: it carries neither `eventTag` nor Sill's own process as its source) asks `lock` with the
 ///   switch "A key or click on this Mac locks it" on (at most once per `lockConfirm`), and shows the hint; with it off,
@@ -153,6 +161,13 @@ package enum DarkenPolicy {
     package static let ownKeyQuiet: Double = 2
     /// How often the glue reads the window server's key count while a password field has the keyboard (`hiddenKey`).
     package static let keyCountEvery: Double = 0.25
+    /// Rule 6, the Virtual Desktop first: the longest the dark holds past its wait for Sill's own display to go (the
+    /// Virtual Desktop's removal due that soon: its spacing's 3 s at most, its windows moved off it, macOS's changes), and
+    /// how soon that removal must be due for the dark to hold at all.
+    package static let displaysHold: Double = 5
+    /// Rule 6, the Virtual Desktop first: how long after Sill makes or removes a display its changes may still be coming
+    /// from macOS (a Virtual Desktop's make is several changes over about 0.7 s): the dark holds through it.
+    package static let displaysReport: Double = 1
 
     // MARK: The black windows (the probe G0, 2026-11-23, on Noah's Mac14,9 with macOS 27.2.1)
 
@@ -439,6 +454,9 @@ package enum DarkenPolicy {
         private(set) var lockFollows = false
         /// The wait is over and the dark holds for the lock under way; since that departure.
         private(set) var holdingSince: Double?
+        /// The wait is over and the dark holds while Sill's own display goes (rule 6, the Virtual Desktop first); since the
+        /// wait's end.
+        private(set) var displaysHoldSince: Double?
         /// The Mac's own user unlocked it while dark (rule 8).
         private(set) var takenBack = false
         /// Sill is quitting (rule 11).
@@ -486,18 +504,19 @@ package enum DarkenPolicy {
         /// Rule 3: the screens are to be dark (the windows up unless rule 4 lowers them for the lock screen).
         var wantsDark: Bool {
             scope != .off && screens > 0 && !quitting && !takenBack
-                && (counting > 0 || waitingSince != nil || holdingSince != nil || askedAt != nil)
+                && (counting > 0 || waitingSince != nil || holdingSince != nil || displaysHoldSince != nil || askedAt != nil)
         }
         /// Rule 4: the black windows up now.
         var shouldBeUp: Bool { wantsDark && (underLockScreen || mac == .unlocked) }
         /// Rule 15: the pointer hidden now: the black up on a Mac that reads unlocked (the lock screen and another user's
         /// session have theirs), with Hide the pointer too on.
         var shouldHidePointer: Bool { up && hidesPointer && mac == .unlocked }
-        /// Rule 6: the wait after the last session that darkens left runs with no lock to follow it and no lock asked at
-        /// a key being confirmed: a key or click lights the screens at once, and the hint says when they come back.
-        var lightsAtKey: Bool { waitingSince != nil && !lockFollows && askedAt == nil }
+        /// Rule 6: the wait after the last session that darkens left runs with no lock to follow it, or the hold for Sill's
+        /// own display after it, and no lock asked at a key is being confirmed: a key or click lights the screens at once,
+        /// and the hint says when they come back.
+        var lightsAtKey: Bool { (waitingSince != nil || displaysHoldSince != nil) && !lockFollows && askedAt == nil }
         /// Something here waits on the clock: the glue ticks (`DarkenPolicy.tick`), and Sill.app holds App Nap off.
-        var pending: Bool { waitingSince != nil || holdingSince != nil || askedAt != nil }
+        var pending: Bool { waitingSince != nil || holdingSince != nil || displaysHoldSince != nil || askedAt != nil }
         /// Rule 6: the wait under way, or the next one: Settings' choice, or after a dropped connection with Stay dark 30
         /// seconds if a connection drops on, at least `dropWait` (run 9).
         var runningWait: Double { waitDropped && coversDrops ? max(wait, dropWait) : wait }
@@ -523,10 +542,11 @@ package enum DarkenPolicy {
             guard !quitting else { return [] }
             var out: [Action] = []
             if counting > 0 {
-                if waitingSince != nil || holdingSince != nil {
+                if waitingSince != nil || holdingSince != nil || displaysHoldSince != nil {
                     let left = lightsAtKey
                     waitingSince = nil
                     holdingSince = nil
+                    displaysHoldSince = nil
                     lockFollows = false
                     waitDropped = false
                     out.append(.line(Words.cameBack))
@@ -578,6 +598,7 @@ package enum DarkenPolicy {
                 // The person chose it: a wait or a hold under way ends now (the sessions decide from here).
                 waitingSince = nil
                 holdingSince = nil
+                displaysHoldSince = nil
                 lockFollows = false
                 waitDropped = false
             }
@@ -662,6 +683,7 @@ package enum DarkenPolicy {
             takenBack = true
             waitingSince = nil
             holdingSince = nil
+            displaysHoldSince = nil
             lockFollows = false
             waitDropped = false
             return [.line(Words.takenBack)]
@@ -709,6 +731,7 @@ package enum DarkenPolicy {
             // once, and locks nothing (keys locking or passing alike).
             if kind != .move, lightsAtKey {
                 waitingSince = nil
+                displaysHoldSince = nil
                 return [.line(Words.litByKey)] + settle(at: now)
             }
             if kind != .move, keysLock, !keysPass, lastAsk.map({ now - $0 >= lockConfirm }) ?? true {
@@ -732,7 +755,11 @@ package enum DarkenPolicy {
         }
 
         /// The glue's tick, while `pending`. `lockHolds`: the lock's wait or its confirmation is under way (PrivacyPolicy).
-        mutating func tick(at now: Double, lockHolds: Bool) -> [Action] {
+        /// `sillDisplayGoes`: Sill's own display goes within `displaysHold`, is going, or went less than `displaysReport`
+        /// ago (the coordinator's); `displaysSettling`: macOS reported a display change less than `displaysSettle` ago
+        /// (Sill.app's DisplayChanges). Rule 6, the Virtual Desktop first: the first starts the hold at the wait's end, and
+        /// either keeps it, at most `displaysHold`.
+        mutating func tick(at now: Double, lockHolds: Bool, sillDisplayGoes: Bool = false, displaysSettling: Bool = false) -> [Action] {
             guard !quitting else { return [] }
             var out: [Action] = []
             if let asked = askedAt {
@@ -751,11 +778,18 @@ package enum DarkenPolicy {
                 if lockFollows, lockHolds {
                     holdingSince = since
                     out.append(.line(Words.holding))
+                } else if sillDisplayGoes {
+                    // The Virtual Desktop first: macOS changes the displays under the black, not in front of the room.
+                    displaysHoldSince = now
+                    out.append(.line(Words.holdingForDisplays))
                 }
                 lockFollows = false
             }
             if let since = holdingSince, !lockHolds || now - since >= lockGrace + lockConfirm + DarkenPolicy.holdSlack {
                 holdingSince = nil
+            }
+            if let since = displaysHoldSince, !(sillDisplayGoes || displaysSettling) || now - since >= DarkenPolicy.displaysHold {
+                displaysHoldSince = nil
             }
             if up, !shouldBeUp { out.append(.line(Words.lit)) }
             return out + settle(at: now)
@@ -767,6 +801,7 @@ package enum DarkenPolicy {
             quitting = true
             waitingSince = nil
             holdingSince = nil
+            displaysHoldSince = nil
             askedAt = nil
             waitDropped = false
             guard up else { return [] }
@@ -1037,6 +1072,8 @@ package enum DarkenPolicy {
         package static let cameBack = "Privacy: a device came back; this Mac’s screen stays dark."
         /// The wait is over while the lock its departure started is under way: the dark holds for it.
         package static let holding = "Privacy: this Mac’s screen stays dark until the lock under way shows."
+        /// The wait is over while Sill's own display goes (rule 6, the Virtual Desktop first): the dark holds for it.
+        package static let holdingForDisplays = "Privacy: this Mac’s screen stays dark while the Virtual Desktop goes, until its displays settle."
         /// A key or click in the wait with no lock to follow.
         package static let litByKey = "Privacy: someone pressed a key or clicked on this Mac after the last device left; its screen is lit again, and nothing locks."
         package static let lit = "Privacy: this Mac’s screen is lit again."

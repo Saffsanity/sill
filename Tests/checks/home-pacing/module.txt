@@ -1,0 +1,3 @@
+flags: -package-name sill
+Sources/SillHost/HomePacing.swift
+Sources/SillHost/Backlog.swift

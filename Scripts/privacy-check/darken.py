@@ -61,7 +61,7 @@ Every time is counted from the host's first line on its stdout (run 7): the bare
 three verdicts of `switch` failed for that alone), and a test's own writes and clients wait on the same clock.
 
     Scripts/privacy-check/darken.py OUT [order|home|away|wait|keys|pass|takeback|hold|quit|watchdog|switch|pointer|waits|keyleft|renew|
-                                         drop|rawunlock|unlockhere|clicks|voiceover|hiddenkey|all]
+                                         drop|rawunlock|unlockhere|clicks|voiceover|hiddenkey|speakers|vddrop|all]
 
 Needs .build/release/SillHost (and .build/release/SillMenuBar for switch). Exits 1 when a verdict fails."""
 import os, re, signal, subprocess, sys, threading, time
@@ -723,11 +723,46 @@ def case_speakers(out):
     verdict(bool(o.find("Privacy (dry run): would darken")) and not o.find("speakers"), "off by default: never a word of the speakers")
 
 
+VD_STOPS = "Built-in Retina Display:1512x982@2:120:0,0;DELL U2723QE:2560x1440@1:60:1512,0"   # desktop-check's
+VD_HOLD = "Privacy: this Mac’s screen stays dark while the Virtual Desktop goes, until its displays settle."
+
+
+def case_vddrop(out):
+    print("== vddrop: the Virtual Desktop first (#460) after a drop's 30 s: lit only once it has gone (run 9, 2026-12-08)", flush=True)
+    env = {"SILL_TEST_DISPLAYS": VD_STOPS, "SILL_TEST_VIRTUAL_DESKTOP": "1"}
+    for vd in (5, 30):
+        label = f"vddrop-{vd}"
+        h = Host(out, label, env, ["--virtual-desktop", "--darken=any", f"--virtual-desktop-wait={vd}"])
+        # Onto the Virtual Desktop (two steps), then silent from 4.5 s and gone at 8: a drop, 3.5 s unheard at its end.
+        c = client(h, label, 8, 1.0, ["--fps=60", "--panel=1133x744", "--room=1133x744", "--device=iPad mini",
+                                      "--next-display@1", "--next-display@2.5", "--stop-ping@4.5", "--stop-read@4.5"])
+        c.join(); h.at(46); h.stop()
+        made = [(t, l) for t, _, l in h.find("Virtual Desktop ") if "said, never made" in l]
+        gone = [(t, l) for t, _, l in h.find("Virtual Desktop: ") if re.search(r"removed it", l)]
+        dropped = h.find(DROPPED)
+        hold = h.find(VD_HOLD)
+        lit = h.find(LIGHT)
+        verdict(len(made) == 1 and len(dropped) == 1 and not h.find("Privacy: the last device left;"),
+                f"{vd} s: made when stepped onto, and the end a drop: {len(made)} made, {len(dropped)} drop lines")
+        d = dropped[0][0] if dropped else None
+        g = round(gone[0][0] - d, 2) if gone and d is not None else None
+        verdict(len(gone) == 1 and g is not None and vd - 0.6 <= g <= vd + 1.6, f"{vd} s: the Virtual Desktop removed {vd} s after the drop: {g} s")
+        gap = round(lit[0][0] - d, 2) if lit and d is not None else None
+        if vd == 5:
+            verdict(len(lit) == 1 and gap is not None and 29.9 <= gap <= 31.0 and not hold,
+                    f"5 s: gone 25 s before the drop's 30 s end: lit at it, with no hold: {gap} s, {len(hold)} hold lines")
+        else:
+            after = round(lit[0][0] - gone[0][0], 2) if lit and gone else None
+            verdict(len(hold) == 1 and len(lit) == 1 and after is not None and 0.9 <= after <= 2.1 and gap is not None and gap <= 33.5,
+                    f"30 s: both end together: the dark holds while it goes and lights a second after, never before: "
+                    f"{len(hold)} hold lines, lit {after} s after the removal, {gap} s after the drop")
+
+
 CASES = {"order": case_order, "home": case_home, "away": case_away, "wait": case_wait, "keys": case_keys, "pass": case_pass,
          "takeback": case_takeback, "hold": case_hold, "quit": case_quit, "watchdog": case_watchdog, "switch": case_switch,
          "pointer": case_pointer, "waits": case_waits, "keyleft": case_keyleft, "renew": case_renew,
          "drop": case_drop, "rawunlock": case_rawunlock, "unlockhere": case_unlockhere, "clicks": case_clicks, "voiceover": case_voiceover,
-         "hiddenkey": case_hiddenkey, "speakers": case_speakers}
+         "hiddenkey": case_hiddenkey, "speakers": case_speakers, "vddrop": case_vddrop}
 
 
 if __name__ == "__main__":

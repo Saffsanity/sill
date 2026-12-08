@@ -35,9 +35,12 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// The assistant item's groups, put back when the person's own keyboard holds it.
     private var assistantGroups: (leading: [UIBarButtonItemGroup], trailing: [UIBarButtonItemGroup])?
 
-    /// Modifiers the portrait key row is holding down for the next keystroke. Empty in landscape
-    /// unless the user latched one before rotating.
+    /// Modifiers the portrait key row is holding down for the next keystroke, while a key row is on
+    /// screen to show them: empty on the device's side, in full screen and under the laptop pose's
+    /// Keyboard toggle, whatever the row latched or locked before (ModifierLock.carried, #268).
     var latchedModifiers: KeyModifiers = []
+    /// The part of `latchedModifiers` a use leaves latched: locked on the key row (ModifierLock).
+    var lockedModifiers: KeyModifiers = []
     /// Fires once a latch has been spent, so the key row can un-highlight itself.
     var onModifiersConsumed: (() -> Void)?
 
@@ -107,6 +110,10 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// `keyRepeat`): a hardware keyboard's characters go to it as keys only then (KeyTyping), as a Mac that
     /// repeats none would type each once. Asked as each key goes down.
     var macRepeatsKeys: () -> Bool = { false }
+    /// Whether the session's Mac has the ISO keyboards' two extra keys (ISOKeys.macHasThem, its window list's
+    /// `keyRepeat` 2 or more): ⌥ with one of them goes to it as a key only then, and to a Mac before them
+    /// through iPadOS's text system (ForwardedKeys.isoTyped). Asked as each key goes down.
+    var macHasISOKeys: () -> Bool = { false }
     /// A three- or four-finger gesture this view decided, for the Mac (`StreamClient.sendGesture`,
     /// which checks this device's switch and the Mac's `gestures`, and shows the Desktop first while
     /// a window streams). True when it went.
@@ -756,6 +763,48 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         guard let touch = Self.pointerTouch(in: touches) else {
             super.touchesBegan(touches, with: event); return
         }
+        pointerBegan(touch, with: event)
+    }
+
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
+        guard let touch = Self.pointerTouch(in: touches) else {
+            super.touchesMoved(touches, with: event); return
+        }
+        pointerMoved(touch)
+    }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+        guard let touch = Self.pointerTouch(in: touches) else {
+            super.touchesEnded(touches, with: event); return
+        }
+        pointerEnded(touch)
+    }
+
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+        guard let touch = Self.pointerTouch(in: touches) else {
+            super.touchesCancelled(touches, with: event); return
+        }
+        pointerCancelled(touch)
+    }
+
+    /// Trackpad mode (TouchMode, #178): the trackpad over the picture hands on the Apple Pencil's touches and a
+    /// connected trackpad's or mouse's clicks, which land on it and not here (`TrackpadSurface.pointerTouch`). They
+    /// are the pointer's here as in Direct Touch: the Pencil clicks and drags where it touches, a trackpad's click
+    /// where iPadOS's pointer is (TouchMode.taker), each through the path of this view's own touches below.
+    func takePointerTouch(_ phase: UITouch.Phase, _ touch: UITouch, with event: UIEvent?) {
+        guard touch.type == .pencil || touch.type == .indirectPointer else { return }
+        switch phase {
+        case .began:
+            momentum.stop()
+            pointerBegan(touch, with: event)
+        case .moved: pointerMoved(touch)
+        case .ended: pointerEnded(touch)
+        case .cancelled: pointerCancelled(touch)
+        default: break
+        }
+    }
+
+    private func pointerBegan(_ touch: UITouch, with event: UIEvent?) {
         if touch.type == .pencil { pencilTouching = true }
         let point = touch.location(in: self)
         guard let at = sendPointer(.move, at: point, clamped: false) else { return }
@@ -766,27 +815,18 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         sendPointer(pointerButtonIsSecondary ? .rightDown : .leftDown, at: point, clamped: false)
     }
 
-    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
-        guard let touch = Self.pointerTouch(in: touches) else {
-            super.touchesMoved(touches, with: event); return
-        }
+    private func pointerMoved(_ touch: UITouch) {
         // A move while the button is down is a drag on the host's side.
         if let at = sendPointer(.move, at: touch.location(in: self), clamped: true) { ownPointer(at, for: touch) }
     }
 
-    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
-        guard let touch = Self.pointerTouch(in: touches) else {
-            super.touchesEnded(touches, with: event); return
-        }
+    private func pointerEnded(_ touch: UITouch) {
         if touch.type == .pencil { pencilTouching = false }
         if let at = sendPointer(pointerButtonIsSecondary ? .rightUp : .leftUp, at: touch.location(in: self), clamped: true) { ownPointer(at, for: touch) }
         pointerButtonIsSecondary = false
     }
 
-    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
-        guard let touch = Self.pointerTouch(in: touches) else {
-            super.touchesCancelled(touches, with: event); return
-        }
+    private func pointerCancelled(_ touch: UITouch) {
         if touch.type == .pencil { pencilTouching = false }
         // Never leave the button stuck down.
         if let at = sendPointer(pointerButtonIsSecondary ? .rightUp : .leftUp, at: touch.location(in: self), clamped: true) { ownPointer(at, for: touch) }
@@ -837,7 +877,8 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     //     typed character therefore goes out as a raw `.key` down/up carrying the latched bits
     //     (⌘S), not as `.text`, which is the same split the hardware-key path makes below.
     //
-    // Either way the latch is spent afterwards: it is a one-shot, like a sticky key.
+    // Either way the latch is spent afterwards: it is a one-shot, like a sticky key, but for what is
+    // locked on the key row (Hold to Lock Modifiers, ModifierLock), which stays for every key after.
 
     func insertText(_ text: String) {
         Self.textinput("insertText \(text.debugDescription)" + (composition.isComposing ? " over the composition" : "")
@@ -953,8 +994,8 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     }
 
     private func consumeLatch() {
-        guard !latchedModifiers.isEmpty else { return }
-        latchedModifiers = []
+        guard let left = ModifierLock.used(latched: latchedModifiers, locked: lockedModifiers) else { return }
+        latchedModifiers = left
         onModifiersConsumed?()
     }
 
@@ -1076,30 +1117,102 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         return command
     }
 
-    /// This view takes Esc: it is first responder (it holds the keyboard), and no EscapeKey is on screen
-    /// in its window (the tour, the pairing overlay, the Settings panel, whose Esc closes them). Only its
-    /// own window's: Settings open in another Sill window, behind this one, never sees a key pressed
-    /// here. A leaf view is in the responder chain only while it is first responder, so this says again
-    /// what the chain does.
+    /// Key commands for the `⌘` shortcuts of `ForwardedKeys.shortcutCommandKeys` (`⌘W`, `⌘C`, `⌘V`, `⌘X`,
+    /// `⌘Z`, `⌘A`, `⌘F`, `⌘,` and the rest), each with the eight combinations of ⇧, ⌃ and ⌥, asking for
+    /// priority over the focus and text-editing systems: on a Mac running the iPad app, whose own menu bar
+    /// may take them before `pressesBegan` (issue #129; `claimsShortcuts`). Sent once through
+    /// `ForwardedKeys.commanded`, whichever channel delivers the press. No title: in no menu and no list
+    /// of shortcuts. No automatic localization or mirroring: a command fires only for the character it
+    /// names, the one `shortcutCommandKeys` gives a key for, never for another key UIKit would move it to
+    /// on a layout without that character.
+    private static let shortcutCommands: [UIKeyCommand] = ForwardedKeys.shortcutCommandKeys.flatMap { entry in
+        (0..<8).map { mask in
+            var flags: UIKeyModifierFlags = [.command]
+            for (bit, flag) in [UIKeyModifierFlags.shift, .control, .alternate].enumerated() where mask & (1 << bit) != 0 {
+                flags.insert(flag)
+            }
+            let command = UIKeyCommand(input: entry.input, modifierFlags: flags,
+                                       action: #selector(InputOverlayView.shortcutKeyCommand(_:)))
+            command.wantsPriorityOverSystemBehavior = true
+            command.allowsAutomaticLocalization = false
+            command.allowsAutomaticMirroring = false
+            return command
+        }
+    }
+
+    /// Whether this view claims the `⌘` shortcuts with key commands (`shortcutCommands`): on a Mac running
+    /// the iPad app with Send ⌘ Shortcuts to ‹Mac› on (MacKeyCommands, Settings › This iPad › Keys, on unless
+    /// turned off), read at each ask, so the switch acts at once. On an iPad they reach `pressesBegan` as they
+    /// are (docs/menu-bar-plan.md, "Why the device never registers the Mac's shortcuts as key commands"), which
+    /// keeps the key pressed and the Mac's own repeat for a held one. DEBUG `-SillMacKeyCommands 0|1` says so
+    /// for a run instead, over the switch and on an iPad too, so a Mac can show which channel takes each
+    /// shortcut with them and without them (the `hwkey:` lines); the console says which at the first ask and
+    /// at each change.
+    private static var claimsShortcuts: Bool {
+        let claims = MacKeyCommands.claims(isiOSAppOnMac: ProcessInfo.processInfo.isiOSAppOnMac,
+                                           switchOn: MacKeyCommands.on(stored: UserDefaults.standard.object(forKey: MacKeyCommands.key)),
+                                           override: keyCommandsSaid)
+        #if DEBUG
+        if claims != claimsSaid {
+            claimsSaid = claims
+            print("keyboard: the ⌘ shortcuts' key commands " + (claims ? "on" : "off")
+                  + (ProcessInfo.processInfo.isiOSAppOnMac ? " (a Mac running the iPad app)" : " (not a Mac)")
+                  + (keyCommandsSaid != nil ? ", as -SillMacKeyCommands says" : ProcessInfo.processInfo.isiOSAppOnMac
+                     ? ", as Send ⌘ Shortcuts says" : ""))
+        }
+        #endif
+        return claims
+    }
+
+    #if DEBUG
+    /// DEBUG `-SillMacKeyCommands 0|1`, read at each ask: the commands off or on for a run, whatever the switch says.
+    private static var keyCommandsSaid: Bool? { UserDefaults.standard.string(forKey: "SillMacKeyCommands").map { $0 == "1" } }
+    /// What the console last said of `claimsShortcuts`, so it speaks at the first ask and at each change only.
+    private static var claimsSaid: Bool?
+    #else
+    private static var keyCommandsSaid: Bool? { nil }
+    #endif
+
+    /// This view takes Esc and priority `⌘` shortcuts: it is first responder (it holds the keyboard), and
+    /// no EscapeKey is on screen in its window (the tour, the pairing overlay, the Settings panel, whose
+    /// Esc closes them). Only its own window's: Settings open in another Sill window, behind this one,
+    /// never sees a key pressed here. A leaf view is in the responder chain only while it is first
+    /// responder, so this says again what the chain does.
     private var takesEscape: Bool { isFirstResponder && !composition.isComposing && !EscapeKey.onScreen(in: window) }
 
     override var keyCommands: [UIKeyCommand]? {
         guard takesEscape else { return super.keyCommands }
-        return (super.keyCommands ?? []) + Self.escapeCommands
+        return (super.keyCommands ?? []) + Self.escapeCommands + (Self.claimsShortcuts ? Self.shortcutCommands : [])
     }
 
     override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
         if action == #selector(InputOverlayView.escapeKeyCommand(_:)) { return takesEscape }
+        // A ⌘ shortcut's command only while the commands are claimed: Send ⌘ Shortcuts turned off acts at once,
+        // even on a command UIKit still holds from before.
+        if action == #selector(InputOverlayView.shortcutKeyCommand(_:)) { return takesEscape && Self.claimsShortcuts }
         return super.canPerformAction(action, withSender: sender)
     }
 
     /// Esc to the Mac, down and up at once with the command's modifiers, through `ForwardedKeys` as a
     /// pressed key goes; nothing when its press came first (its own up follows).
     @objc private func escapeKeyCommand(_ command: UIKeyCommand) {
+        sendKeyCommand(usage: HIDKey.escape, modifiers: UInt64(command.modifierFlags.rawValue))
+    }
+
+    /// A `⌘` shortcut to the Mac (#129), down and up at once with the command's modifiers, as the key a US
+    /// keyboard types its character with (`ForwardedKeys.shortcutCommandKeys`), through `ForwardedKeys` as
+    /// a pressed key goes; nothing when its press came first (its own key, and its own up, follow).
+    @objc private func shortcutKeyCommand(_ command: UIKeyCommand) {
+        guard let usage = ForwardedKeys.shortcutUsage(forInput: command.input) else { return }
+        sendKeyCommand(usage: usage, modifiers: UInt64(command.modifierFlags.rawValue),
+                       via: "keyCommand \"\(command.input ?? "")\"")
+    }
+
+    /// A key command's key to the Mac, down and up at once; `via`, the channel the `hwkey:` line names.
+    private func sendKeyCommand(usage: UInt16, modifiers: UInt64, via channel: String = "keyCommand") {
         guard takesEscape else { return }
-        let modifiers = UInt64(command.modifierFlags.rawValue)
-        let events = forwarded.commanded(HIDKey.escape, modifiers: modifiers, at: ProcessInfo.processInfo.systemUptime)
-        Self.hwkey(HIDKey.escape, down: true, via: "keyCommand", modifiers: modifiers,
+        let events = forwarded.commanded(usage, modifiers: modifiers, at: ProcessInfo.processInfo.systemUptime)
+        Self.hwkey(usage, down: true, via: channel, modifiers: modifiers,
                    to: events.isEmpty ? "already down through pressesBegan" : "to the Mac")
         guard !events.isEmpty else { return }
         setOwnPointer(nil, .none)
@@ -1148,7 +1261,8 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     //     on the host) and its own layout and dead keys make the characters. Always: what the text path
     //     never delivers, the arrows, escape, the function keys, home/end/page up/down, forward delete, ⌘,
     //     ⌃ and ⌥ themselves, *any* key while command, control or option is held, because those
-    //     combinations are shortcuts (⌘S, ⌃A, ⌥←) and never reach `insertText`, and return and tab with
+    //     combinations are shortcuts (⌘S, ⌃A, ⌥←) and never reach `insertText` (but for ⌥ with an ISO
+    //     keyboard's extra key to a Mac without them, below: ForwardedKeys.isoTyped), and return and tab with
     //     shift, which the text path would hand over as a bare "\n" and "\t" (⇧Return a plain Return on
     //     the Mac). And while the Mac types the characters (`KeyTyping.keys`: it says it repeats held keys,
     //     the keyboard selected on the iPad types the Latin alphabet directly, nothing is composed and no
@@ -1162,7 +1276,9 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     //     iPadOS's text system types them (`KeyTyping.text`: a Mac from before key repeat, a keyboard in
     //     another script, an input method's, while the key row has a modifier latched), with or without
     //     shift, and return and tab without it, and the few character keys no Sill for Mac has (the
-    //     keypad, the ISO keyboards' extra keys) and Caps Lock whoever types. Those arrive already
+    //     keypad, the ISO keyboards' extra keys) and Caps Lock whoever types, and ⌥ with those ISO keys for
+    //     a Mac that has not said it has them (`macHasISOKeys`: a Spanish keyboard's ⌥º, the backslash,
+    //     which a Mac before them dropped as a key). Those arrive already
     //     composed — shifted, dead-keyed, chosen from an input method's candidates, dictated — which is
     //     exactly what we want to send as `.text`, as iPadOS types it: the Mac never repeats a key the
     //     text system takes (iPadOS types a held letter once, and repeats Delete and Space itself). While
@@ -1212,7 +1328,8 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
                 unhandled.insert(press)
                 continue
             }
-            let outcome = down ? forwarded.pressed(usage, modifiers: modifiers, at: press.timestamp, typing: typing)
+            let isoKeys = down && macHasISOKeys()
+            let outcome = down ? forwarded.pressed(usage, modifiers: modifiers, at: press.timestamp, typing: typing, macHasISOKeys: isoKeys)
                                : forwarded.released(usage)
             switch outcome {
             case .send(let event):
@@ -1223,7 +1340,8 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
             case .text:
                 unhandled.insert(press)
                 Self.hwkey(usage, down: down, via: channel, modifiers: modifiers, to: "the text system's",
-                           note: down ? typingNote(typing) : nil)
+                           note: !down ? nil : ForwardedKeys.isoTyped(usage, modifiers: modifiers, macHasISOKeys: isoKeys)
+                               ? "iPadOS types it: this Mac has no key for it (keyRepeat under 2)" : typingNote(typing))
             case .swallow:
                 Self.hwkey(usage, down: down, via: channel, modifiers: modifiers, to: "the key command sent it")
             }
@@ -1609,7 +1727,9 @@ final class HardwareKeyboardMonitor: ObservableObject {
     @Published private(set) var attached: Bool
 
     private init() {
-        attached = Self.override ?? (GCKeyboard.coalesced != nil)
+        attached = HardwareKeyboardPolicy.isAttached(coalesced: GCKeyboard.coalesced != nil,
+                                                     isiOSAppOnMac: ProcessInfo.processInfo.isiOSAppOnMac,
+                                                     override: Self.override)
         let center = NotificationCenter.default
         center.addObserver(forName: .GCKeyboardDidConnect, object: nil, queue: .main) { [weak self] _ in self?.connected(true) }
         center.addObserver(forName: .GCKeyboardDidDisconnect, object: nil, queue: .main) { [weak self] _ in self?.connected(false) }
@@ -1624,8 +1744,11 @@ final class HardwareKeyboardMonitor: ObservableObject {
               + (Self.override.map { " (-SillHardwareKeyboard \($0 ? 1 : 0) keeps it \($0 ? "attached" : "gone"))" } ?? ""))
         if now { installProbe() }
         #endif
-        guard Self.override == nil, now != attached else { return }
-        attached = now
+        let effective = HardwareKeyboardPolicy.isAttached(coalesced: now,
+                                                          isiOSAppOnMac: ProcessInfo.processInfo.isiOSAppOnMac,
+                                                          override: Self.override)
+        guard effective != attached else { return }
+        attached = effective
     }
 
     private static var override: Bool? {
@@ -2109,12 +2232,16 @@ struct InputOverlay: UIViewRepresentable {
     /// The person's own keyboard is up (the proxy's `onOwnChange`): never the hardware keyboard's hold.
     @Binding var isKeyboardShown: Bool
     var latchedModifiers: KeyModifiers = []
+    var lockedModifiers: KeyModifiers = []
     var onModifiersConsumed: () -> Void = {}
     /// `StreamClient.sendGesture`; see `InputOverlayView.sendGesture`.
     var sendGesture: (TrackpadGestures.Gesture, Int) -> Bool = { _, _ in false }
     /// Whether the session's Mac repeats a held key (`StreamClient.hostKeyRepeat`); see
     /// `InputOverlayView.macRepeatsKeys`.
     var macRepeatsKeys: () -> Bool = { false }
+    /// Whether the session's Mac has the ISO keyboards' two extra keys (ISOKeys.macHasThem of
+    /// `StreamClient.hostKeyRepeat`); see `InputOverlayView.macHasISOKeys`.
+    var macHasISOKeys: () -> Bool = { false }
     /// The picture's zoom, kept by the stream screen (its StreamZoomModel, which ZoomedStreamView draws):
     /// read for every touch, written while two fingers pinch or move the picture. Nil keeps it in the
     /// view.
@@ -2132,9 +2259,11 @@ struct InputOverlay: UIViewRepresentable {
         uiView.videoSize = videoSize
         uiView.send = send
         uiView.setOwnPointer = setOwnPointer
+        uiView.lockedModifiers = lockedModifiers
         uiView.latchedModifiers = latchedModifiers
         uiView.sendGesture = sendGesture
         uiView.macRepeatsKeys = macRepeatsKeys
+        uiView.macHasISOKeys = macHasISOKeys
         uiView.readZoom = readZoom
         uiView.writeZoom = writeZoom
         // Called straight from a UIKit text-input callback, never from inside a SwiftUI update,

@@ -230,8 +230,18 @@ struct ContentView: View {
 ///   `-SillSettingsScroll hold` at its Hold to Show Window Controls stepper.
 ///   `-SillSettingsScroll clipboard` at the clipboard's Paste row (it and the group's footnote, which
 ///   a short screen's `gestures` leaves under the two switches above them).
+///   `-SillSettingsScroll follow` at its Follow the Pointer switch and its footnote (PR #327).
+///   `-SillSettingsScroll touch` at Touch Mode's row and its footnote (#178).
 ///   `-SillSettingsScroll pip` at the This iPad group's title over its first row, the Picture in Picture
 ///   switch and its footnote (#291).
+///   `-SillSettingsScroll appicon` at the App Icon group's title, its categories, its footnote and the version
+///   under it (docs/app-icons-plan.md).
+/// * `-SillAppIcon <choice>|<name>` — the App Icon group's stand-in for iOS's alternate icon name: a choice's raw
+///   value (`original`, `community`, `windowsill`, `retroBlue`, …, AppIconChoice's cases) or an unknown name
+///   (which shows Original marked), so a photo shows each mark; a tap moves the stand-in alone, never the real
+///   icon. `-SillAppIconFailed 1` shows the line for a change iOS refused. `-SillAppIconSet <choice>` makes a tap's
+///   real call a second after the group appears (iOS's alert in a photo; the icon iOS keeps shows at the next
+///   launch). The console says what happened ("app icon: …"). In the normal app too.
 /// * `-SillSettingsScrollArea 1` — with `-SillSettings 1`: each of Settings' scroll views outlined in
 ///   orange, so a still photo shows where a drag scrolls the rows (the whole screen in one column, out to
 ///   its edges; each page around the fold); none where the rows fit without scrolling.
@@ -263,6 +273,11 @@ struct ContentView: View {
 ///   three-finger gestures (the Settings panel's last group, This iPad) off for one run, in the
 ///   normal app too. The mock Mac takes gestures (`WindowList.gestures` 1) in every settings case
 ///   but `legacy`, whose group then says to update Sill on the Mac.
+/// * `-Sill.touchMode trackpad` — not a harness argument either: this device's Touch Mode (the Settings
+///   panel's This iPad group, issue #178, TouchMode) at Trackpad for one run, in the normal app too: the
+///   whole picture is the Mac's trackpad in every layout (the on-screen trackpad's surface laid over it,
+///   which hands the Pencil and iPadOS's pointer on to the picture), this device's own arrow shows, and
+///   the tour's picture card is "The Picture Is a Trackpad". Anything else is Direct Touch, as before.
 /// * `-Sill.thumbnailHold 0.3` — not a harness argument either: how long a window's thumbnail is held
 ///   before its lights show and it can be dragged (ThumbnailHold, issue #113; the Settings panel's This
 ///   iPad group, 0.2 to 3 s, 0.5 s unless changed) held at 0.3 s for one run, in the normal app too (the
