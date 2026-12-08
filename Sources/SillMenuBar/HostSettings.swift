@@ -65,6 +65,7 @@ final class HostSettings {
         static let virtualDesktopApps = "virtualDesktopApps"
         static let darkenCoversDrops = "darkenCoversDrops", darkenVoiceOverLocks = "darkenVoiceOverLocks"
         static let lockNotAfterUnlockHere = "lockNotAfterUnlockHere"
+        static let darkenSilencesSpeakers = "darkenSilencesSpeakers"
         static let virtualDesktopDevices = "virtualDesktopDevices"
         static let showPairingWindowToScreenSharing = "showPairingWindowToScreenSharing"
     }
@@ -239,6 +240,9 @@ final class HostSettings {
             Key.darkenCoversDrops: base.darkenCoversDrops,
             Key.darkenVoiceOverLocks: base.darkenVoiceOverLocks,
             Key.lockNotAfterUnlockHere: base.lockNotAfterUnlockHere,
+            // Off (Noah, 2026-11-29: "switch that is off until someone turns it on"): turning it on asks for System Audio
+            // Recording.
+            Key.darkenSilencesSpeakers: base.darkenSilencesSpeakers,
             // Off: whoever can see this Mac's screen remotely could read a code (PairingWindowSharing).
             Key.showPairingWindowToScreenSharing: false,
         ])
@@ -275,7 +279,8 @@ final class HostSettings {
                             virtualDesktopApps: defaults.bool(forKey: Key.virtualDesktopApps),
                             darkenCoversDrops: defaults.bool(forKey: Key.darkenCoversDrops),
                             darkenVoiceOverLocks: defaults.bool(forKey: Key.darkenVoiceOverLocks),
-                            lockNotAfterUnlockHere: defaults.bool(forKey: Key.lockNotAfterUnlockHere)).validated()
+                            lockNotAfterUnlockHere: defaults.bool(forKey: Key.lockNotAfterUnlockHere),
+                            darkenSilencesSpeakers: defaults.bool(forKey: Key.darkenSilencesSpeakers)).validated()
         darkenOnlyAway = defaults.bool(forKey: Key.darkenOnlyAway)
         remoteAddressName = defaults.string(forKey: Key.remoteAddressName) ?? ""
         updateCheck = defaults.bool(forKey: Key.updateCheck)
@@ -327,6 +332,9 @@ final class HostSettings {
         if config.darkenVoiceOverLocks != old.darkenVoiceOverLocks { defaults.set(config.darkenVoiceOverLocks, forKey: Key.darkenVoiceOverLocks) }
         if config.lockNotAfterUnlockHere != old.lockNotAfterUnlockHere {
             defaults.set(config.lockNotAfterUnlockHere, forKey: Key.lockNotAfterUnlockHere)
+        }
+        if config.darkenSilencesSpeakers != old.darkenSilencesSpeakers {
+            defaults.set(config.darkenSilencesSpeakers, forKey: Key.darkenSilencesSpeakers)
         }
     }
 

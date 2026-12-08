@@ -53,6 +53,8 @@ and is killed at the end. One verdict per rule:
             device's input came just before (a test client's key), not with --darken-voiceover=pass
   hiddenkey run 9 (defect 5): with secure input on (`secure on`), a rise of the key count no observer saw (`hidden key`)
             locks (dry), with its line; Sill's own (`hidden key tagged`) and one with secure input off do nothing
+  speakers  run 9 (defect 2): with --darken-speakers=silence, the speakers would be silenced at the raise and play again at
+            the lift, each said once (dry: no tap is ever made); without it, never a word of them
 
 Every time is counted from the host's first line on its stdout (run 7): the bare SillMenuBar binary's -SillSetAfter and
 -SillQuitAfter count from its launch, which can come 1.6 s after the spawn while other work runs on this Mac (2026-11-25:
@@ -707,7 +709,25 @@ CASES = {"order": case_order, "home": case_home, "away": case_away, "wait": case
          "takeback": case_takeback, "hold": case_hold, "quit": case_quit, "watchdog": case_watchdog, "switch": case_switch,
          "pointer": case_pointer, "waits": case_waits, "keyleft": case_keyleft, "renew": case_renew,
          "drop": case_drop, "rawunlock": case_rawunlock, "unlockhere": case_unlockhere, "clicks": case_clicks, "voiceover": case_voiceover,
-         "hiddenkey": case_hiddenkey}
+         "hiddenkey": case_hiddenkey, "speakers": case_speakers}
+
+def case_speakers(out):
+    print("== speakers: Silence this Mac's speakers too, dry: silenced at the raise, back at the lift (run 9)", flush=True)
+    silence = "Privacy (dry run): would silence this Mac’s speakers"
+    play = "Privacy (dry run): would let this Mac’s speakers play again"
+    h = Host(out, "speakers", {}, ["--darken=any", "--darken-speakers=silence"])
+    c = client(h, "speakers", 3, 1.0)
+    c.join(); h.at(11); h.stop()
+    _, raise_i, _ = h.first("Privacy (dry run): would darken")
+    _, lift_i, _ = h.first("Privacy (dry run): would light this Mac’s screen again")
+    s, p = h.find(silence), h.find(play)
+    verdict(len(s) == 1 and len(p) == 1 and raise_i is not None and lift_i is not None and raise_i < s[0][1] < lift_i < p[0][1],
+            f"silenced once at the raise, back once at the lift: {len(s)}, {len(p)}")
+    o = Host(out, "speakers-off", {}, ["--darken=any"])
+    co = client(o, "speakers-off", 3, 1.0)
+    co.join(); o.at(11); o.stop()
+    verdict(bool(o.find("Privacy (dry run): would darken")) and not o.find("speakers"), "off by default: never a word of the speakers")
+
 
 if __name__ == "__main__":
     if len(sys.argv) < 2: raise SystemExit(__doc__)

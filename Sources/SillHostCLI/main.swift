@@ -146,6 +146,17 @@ if let raw = CommandLine.arguments.first(where: { $0.hasPrefix("--darken-voiceov
         print("\(raw) ignored: --darken-voiceover=lock (VoiceOver starting on the dark Mac locks it) or --darken-voiceover=pass.")
     }
 }
+// Run 9, known defect 2, with --synthetic only: `--darken-speakers=silence|play` (Silence this Mac's speakers too: off,
+// `play`, by default; a test host only says what it would silence, and takes System Audio Recording as allowed).
+if let raw = CommandLine.arguments.first(where: { $0.hasPrefix("--darken-speakers") }) {
+    if !synthetic {
+        print("\(raw) ignored: SillHost takes it only with --synthetic, where it darkens nothing and says what it would do.")
+    } else if raw == "--darken-speakers=silence" || raw == "--darken-speakers=play" {
+        config.darkenSilencesSpeakers = raw == "--darken-speakers=silence"
+    } else {
+        print("\(raw) ignored: --darken-speakers=silence (this Mac's speakers silent while it is dark) or --darken-speakers=play.")
+    }
+}
 
 // `SillHost --no-headless-display`: with --virtual-display, make no display of Sill's own when this Mac has no working
 // screen (PR #200, issues #61 and #298; HostConfig.headlessDisplay). On by default, as in Sill.app (Settings › Virtual

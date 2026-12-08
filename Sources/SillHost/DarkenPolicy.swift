@@ -338,7 +338,7 @@ package enum DarkenPolicy {
         case step
         /// Sill moved the pointer to another display otherwise: the stage's warp home from its display.
         case warp
-        /// The look, once a `beat` while dark: the pointer read as showing.
+        /// The look, every `lookEvery` while dark (once a `beat` before run 9): the pointer read as showing.
         case look
 
         /// When, in the log's words.
@@ -1132,5 +1132,60 @@ package enum DarkenPolicy {
 
         /// "1 display", "2 displays".
         package static func displays(_ n: Int) -> String { "\(n) display\(n == 1 ? "" : "s")" }
+    }
+}
+
+// MARK: Silence this Mac's speakers too (run 9, known defect 2)
+
+extension DarkenPolicy {
+    /// Silence this Mac's speakers too (HostConfig.darkenSilencesSpeakers; Noah, 2026-11-29: a "switch that is off until
+    /// someone turns it on"): while the black is up, a Core Audio process tap of every app's sound, muted while Sill reads
+    /// it (CATapDescription's `mutedWhenTapped`, macOS 14.2 and later: "no audio is sent to the audio hardware"), keeps
+    /// the session's sound out of the room. The output device's own volume and mute are never touched, so the sound comes
+    /// back by itself when Sill stops reading the tap, quits or crashes. It needs System Audio Recording, asked for when the
+    /// switch is turned on, with its row in Settings › Permissions (AGENT-RULES rule 16). Sill.app's seam is SpeakerTap;
+    /// every other host says what it would do.
+    package enum Speakers {
+        /// System Audio Recording for Sill as macOS says it (AudioCaptureAccess): `unknown` where macOS gives no answer,
+        /// `unavailable` before macOS 14.2, which has no process taps (the switch and its row are not offered there).
+        package enum Access: Equatable, Sendable { case allowed, denied, notAsked, unknown, unavailable }
+
+        /// Whether the speakers are silenced now: the switch on and the black up, with access allowed or not known (a tap
+        /// made without it fails, and its line says so); never while it is denied or not yet asked, nor before 14.2.
+        package static func silenced(on: Bool, dark: Bool, access: Access) -> Bool {
+            on && dark && (access == .allowed || access == .unknown)
+        }
+
+        /// Whether the switch and the Permissions row are shown: macOS 14.2 and later.
+        package static func offered(_ access: Access) -> Bool { access != .unavailable }
+
+        // Settings › Devices, with Darken this Mac's screen's switches
+        package static let toggle = "Silence this Mac’s speakers too"
+        /// Under it while it is on and Sill may not silence them (denied, or not yet asked), else nil.
+        package static func warning(_ access: Access) -> String? {
+            switch access {
+            case .denied, .notAsked:
+                return "Sill needs System Audio Recording to silence this Mac’s speakers. Allow it in Settings › Permissions."
+            case .allowed, .unknown, .unavailable:
+                return nil
+            }
+        }
+
+        // Settings › Permissions, the row in the form of Screen Recording's and Accessibility's
+        package static let rowTitle = "System Audio Recording"
+        package static let rowExplanation = "Lets Sill silence this Mac’s speakers while its screen is dark, when Silence this Mac’s speakers too is on. Nothing is recorded or saved."
+        /// The row's status: "Allowed" with a check, else its button.
+        package static func rowAllowed(_ access: Access) -> Bool { access == .allowed }
+        package static func rowButton(_ access: Access) -> String { access == .notAsked ? "Allow…" : "Open System Settings…" }
+
+        // Sill.log
+        package static let silencing = "Privacy: this Mac’s speakers are silent while its screen is dark."
+        package static let playing = "Privacy: this Mac’s speakers play again."
+        package static let notAllowed = "Privacy: Silence this Mac’s speakers too is on, but System Audio Recording is not allowed for Sill (Settings › Permissions); its speakers still play."
+        package static func couldNotSilence(_ step: String, _ status: Int32) -> String {
+            "Privacy: couldn’t silence this Mac’s speakers (\(step), Core Audio error \(status)); its speakers still play."
+        }
+        package static let drySilence = "Privacy (dry run): would silence this Mac’s speakers (a muted tap of every app’s sound); nothing is muted."
+        package static let dryPlay = "Privacy (dry run): would let this Mac’s speakers play again; nothing was muted."
     }
 }

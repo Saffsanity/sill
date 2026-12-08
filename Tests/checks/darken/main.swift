@@ -1214,6 +1214,34 @@ do {
     same(u.voiceOver(on: true, ownInputAgo: nil, at: 16), [], "after it no lock is asked at VoiceOver either (the hint says ⌃⌘Q)")
 }
 
+// Silence this Mac's speakers too (run 9, known defect 2; Noah, 2026-11-29: off until someone turns it on).
+do {
+    typealias SP = DarkenPolicy.Speakers
+    let all: [SP.Access] = [.allowed, .denied, .notAsked, .unknown, .unavailable]
+    check(!HostConfig.standard.darkenSilencesSpeakers, "off by default (Noah: a switch that is off until someone turns it on)")
+    check(SP.silenced(on: true, dark: true, access: .allowed), "on, dark, allowed: silent")
+    check(SP.silenced(on: true, dark: true, access: .unknown), "on, dark, access not known: tried (a tap made without it fails and says so)")
+    for access in all {
+        check(!SP.silenced(on: false, dark: true, access: access), "the switch off: the speakers play (\(access))")
+        check(!SP.silenced(on: true, dark: false, access: access), "not dark: the speakers play (\(access))")
+    }
+    check(!SP.silenced(on: true, dark: true, access: .denied), "denied: never tried")
+    check(!SP.silenced(on: true, dark: true, access: .notAsked), "not asked yet: never tried (turning the switch on asks)")
+    check(!SP.silenced(on: true, dark: true, access: .unavailable), "before macOS 14.2: no taps")
+    same(all.filter(SP.offered), [.allowed, .denied, .notAsked, .unknown], "the switch and its Permissions row offered on 14.2 and later only")
+    same(all.map(SP.rowAllowed), [true, false, false, false, false], "the row says Allowed only when allowed")
+    same(all.map(SP.rowButton), ["Open System Settings…", "Open System Settings…", "Allow…", "Open System Settings…", "Open System Settings…"],
+         "its button: Allow… while macOS has not asked, else System Settings")
+    same(all.map { SP.warning($0) != nil }, [false, true, true, false, false], "the switch's warning while Sill may not silence them")
+    same(SP.toggle, "Silence this Mac’s speakers too", "the switch's words")
+    same(SP.rowTitle, "System Audio Recording", "the row's name, macOS's own")
+    check(SP.warning(.denied)?.contains("Settings › Permissions") == true, "the warning points to its row")
+    check(SP.rowExplanation.contains("Nothing is recorded or saved."), "the row says nothing is kept")
+    same(SP.silencing, "Privacy: this Mac’s speakers are silent while its screen is dark.", "the silence's line")
+    same(SP.playing, "Privacy: this Mac’s speakers play again.", "and its end")
+    check(SP.drySilence.hasPrefix("Privacy (dry run): would silence") && SP.drySilence.hasSuffix("nothing is muted."), "the dry run mutes nothing")
+}
+
 // Both rules together: #402's lock and an unlock here (known defect 3).
 do {
     var b = Pair(.away, lock: true, wait: S, spares: true)
@@ -2170,8 +2198,9 @@ for run in 0..<runs {
             invariants("screens")
         case 14, 15, 19, 20:
             // Rule 15, renewed (run 7): the displays changed, a step, Sill's warp or the look, with what the pointer reads
-            // (four of the 23 draws since run 9, so that streaks of looks still reach the line that it still shows).
-            let cause = DarkenPolicy.PointerCause.allCases[rng.below(4)]
+            // (four of the 23 draws since run 9; and the look five times in eight since run 9's first run, which saw the line
+            // that it still shows only twice in 20000 sessions with the four causes alike: it takes three looks in a row).
+            let cause = rng.below(2) == 0 ? DarkenPolicy.PointerCause.look : DarkenPolicy.PointerCause.allCases[rng.below(4)]
             let reads: [Bool?] = [true, false, nil]
             let read = reads[rng.below(3)]
             let hidden = pointerGlue

@@ -132,6 +132,12 @@ package struct HostConfig: Equatable, Sendable {
     /// defect 3). On in both; with darkening off it does nothing, so the lock alone is main's. The Mac's alone, applied
     /// at once, like `lockAfterSession`.
     package var lockNotAfterUnlockHere: Bool
+    /// While this Mac's screen is dark, its speakers are silent: a muted Core Audio tap of every app's sound, macOS 14.2
+    /// and later, with System Audio Recording (DarkenPolicy.Speakers, run 9; Settings › Devices' Silence this Mac's
+    /// speakers too; known defect 2; Noah, 2026-11-29: "switch that is off until someone turns it on"). Off in both. The
+    /// Mac's alone, applied at once, like `darkenScreen`. Last in the init with a default, so every HostConfig made before
+    /// it keeps it off.
+    package var darkenSilencesSpeakers: Bool
     /// A Mac with no screen (PR #200, issues #61 and #298): when no real screen works (a MacBook with its lid closed and
     /// nothing attached, a Mac mini with no monitor), Sill makes a display of its own for a device's Desktop, the size of
     /// that device, so its login screen streams and takes the password (HeadlessDesktopPolicy, the coordinator's
@@ -197,7 +203,8 @@ package struct HostConfig: Equatable, Sendable {
                  darkenScreen: Darken, darkenKeysLock: Bool, headlessDisplay: Bool,
                  virtualDesktop: Bool, virtualDesktopSize: String, virtualDesktopHz: Int,
                  darkenWait: DarkenWait, darkenHidesPointer: Bool, virtualDesktopApps: Bool,
-                 darkenCoversDrops: Bool, darkenVoiceOverLocks: Bool, lockNotAfterUnlockHere: Bool) {
+                 darkenCoversDrops: Bool, darkenVoiceOverLocks: Bool, lockNotAfterUnlockHere: Bool,
+                 darkenSilencesSpeakers: Bool = false) {
         self.maxFPS = maxFPS
         self.captureScale = captureScale
         self.bitrate = bitrate
@@ -228,6 +235,7 @@ package struct HostConfig: Equatable, Sendable {
         self.darkenCoversDrops = darkenCoversDrops
         self.darkenVoiceOverLocks = darkenVoiceOverLocks
         self.lockNotAfterUnlockHere = lockNotAfterUnlockHere
+        self.darkenSilencesSpeakers = darkenSilencesSpeakers
     }
 
     /// The spike's knobs, formerly the `let`s at the top of the CLI's main.swift: the CLI's values, and
@@ -373,6 +381,9 @@ package struct HostConfig: Equatable, Sendable {
         }
         if lockNotAfterUnlockHere != new.lockNotAfterUnlockHere {
             parts.append("no lock after an unlock here \(onOff(lockNotAfterUnlockHere)) → \(onOff(new.lockNotAfterUnlockHere))")
+        }
+        if darkenSilencesSpeakers != new.darkenSilencesSpeakers {
+            parts.append("the speakers silent while dark \(onOff(darkenSilencesSpeakers)) → \(onOff(new.darkenSilencesSpeakers))")
         }
         if headlessDisplay != new.headlessDisplay { parts.append("headless display \(onOff(headlessDisplay)) → \(onOff(new.headlessDisplay))") }
         if virtualDesktop != new.virtualDesktop { parts.append("virtual desktop \(onOff(virtualDesktop)) → \(onOff(new.virtualDesktop))") }

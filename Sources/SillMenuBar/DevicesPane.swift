@@ -30,6 +30,13 @@ struct LiveDevicesPane: View {
                     darkenCoversDrops: $settings.config.darkenCoversDrops,
                     darkenVoiceOverLocks: $settings.config.darkenVoiceOverLocks,
                     lockNotAfterUnlockHere: $settings.config.lockNotAfterUnlockHere,
+                    // Turned on, it asks for System Audio Recording (Noah, 2026-11-29).
+                    darkenSilencesSpeakers: Binding(get: { settings.config.darkenSilencesSpeakers },
+                                                    set: { on in
+                                                        settings.config.darkenSilencesSpeakers = on
+                                                        if on { model.permissions.requestSystemAudio() }
+                                                    }),
+                    systemAudio: model.permissions.systemAudio,
                     requirePairingProblem: model.requirePairingProblem,
                     privacyLock: model.coordinator?.status.snapshot.privacyLock ?? PrivacyLockStatus(),
                     accessibility: model.permissions.accessibility,
@@ -82,6 +89,10 @@ struct DevicesPane: View {
     @Binding var darkenCoversDrops: Bool
     @Binding var darkenVoiceOverLocks: Bool
     @Binding var lockNotAfterUnlockHere: Bool
+    /// Run 9 (known defect 2): Silence this Mac's speakers too (HostConfig.darkenSilencesSpeakers), shown on macOS 14.2 and
+    /// later, with its warning while System Audio Recording is not allowed (PermissionsModel.systemAudio).
+    @Binding var darkenSilencesSpeakers: Bool
+    var systemAudio: DarkenPolicy.Speakers.Access = .unavailable
     /// The last Require pairing change the identity store did not keep.
     var requirePairingProblem: AppModel.RequirePairingProblem?
     /// The lock's state as the host runs it: its warning (no display to type the password at, or the last lock
@@ -154,6 +165,12 @@ struct DevicesPane: View {
                         Warning(DarkenPolicy.Words.accessibilityWarning)
                     }
                     Toggle(DarkenPolicy.Words.voiceOverToggle, isOn: $darkenVoiceOverLocks)
+                    if DarkenPolicy.Speakers.offered(systemAudio) {
+                        Toggle(DarkenPolicy.Speakers.toggle, isOn: $darkenSilencesSpeakers)
+                        if darkenSilencesSpeakers, let warning = DarkenPolicy.Speakers.warning(systemAudio) {
+                            Warning(warning)
+                        }
+                    }
                     Toggle(DarkenPolicy.Words.pointerToggle, isOn: $darkenHidesPointer)
                     Picker(DarkenPolicy.Words.waitPicker, selection: $darkenWait) {
                         ForEach(HostConfig.DarkenWait.allCases, id: \.self) { wait in

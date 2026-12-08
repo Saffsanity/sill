@@ -93,6 +93,13 @@ final class PrivacyScreen {
     private let signs: QuietSigns?
     private let locker: ScreenLocker
     private let watchdog: PrivacyWatchdog
+    /// Run 9 (known defect 2): Silence this Mac's speakers too, its seam (SpeakerTap in Sill.app on macOS 14.2 and later,
+    /// else the dry run's lines), whether they are silenced now, and whether the line that Sill may not was said in this
+    /// spell of dark.
+    private var silencesSpeakers: Bool
+    private let speakers: SpeakerSeam?
+    private var speakersSilent = false
+    private var noAudioAccessSaid = false
     /// Sill.app's watch on display changes while darkening is on (nil on every other host, whose displays a test host
     /// fixes with SILL_TEST_PRIVACY_DISPLAYS, so macOS's own changes reach no test host's rule).
     private let displays: DisplayChanges?
@@ -143,6 +150,12 @@ final class PrivacyScreen {
             signs = hooks.inputFile.map { _ in FileSigns() }
         }
         locker = ScreenLocker(mode: real ? .real : .dry(noSymbol: lockHooks.noSymbol))
+        silencesSpeakers = config.darkenSilencesSpeakers
+        if real {
+            if #available(macOS 14.2, *) { speakers = SpeakerTap() } else { speakers = nil }
+        } else {
+            speakers = DrySpeakers()
+        }
         watchdog = PrivacyWatchdog(mode: real ? .real(bundlePath: Bundle.main.bundleURL.path) : .dry)
         displays = real ? DisplayChanges() : nil
         var lines = hooks.lines
@@ -190,7 +203,30 @@ final class PrivacyScreen {
         run(state.switched(scope: config.darkenScreen, keysLock: config.darkenKeysLock, lockAfterSession: config.lockAfterSession,
                            wait: testWait ?? config.darkenWait.seconds, hidesPointer: config.darkenHidesPointer,
                            coversDrops: config.darkenCoversDrops, voiceOverLocks: config.darkenVoiceOverLocks, at: now))
+        if config.darkenSilencesSpeakers != silencesSpeakers {
+            silencesSpeakers = config.darkenSilencesSpeakers
+            noAudioAccessSaid = false
+            followSpeakers()
+        }
         followDisplays()
+    }
+
+    /// Run 9 (known defect 2): the speakers silent while the black is up with the switch on (DarkenPolicy.Speakers), read
+    /// at a raise, a lift and the switch's change, never at a tick. System Audio Recording is read only when they would be
+    /// silenced (a test host's is taken as allowed: it has no answer of its own and mutes nothing).
+    private func followSpeakers() {
+        guard let speakers else { return }
+        let wanted = silencesSpeakers && state.up
+        let access: DarkenPolicy.Speakers.Access = wanted && !speakersSilent ? (real ? AudioCaptureAccess.read() : .allowed) : .allowed
+        let silent = speakersSilent ? wanted : DarkenPolicy.Speakers.silenced(on: silencesSpeakers, dark: state.up, access: access)
+        if !state.up { noAudioAccessSaid = false }
+        if wanted, !silent, !noAudioAccessSaid {
+            print(DarkenPolicy.Speakers.notAllowed)
+            noAudioAccessSaid = true
+        }
+        guard silent != speakersSilent else { return }
+        speakersSilent = silent
+        speakers.silence(silent)
     }
 
     /// macOS reported a display change: SillDisplays' one reconfiguration callback (its `watchReconfiguration`, the
@@ -275,11 +311,13 @@ final class PrivacyScreen {
             case .raise:
                 curtain.raise(screenIDs())
                 watch(true)
+                followSpeakers()
                 if real, state.keysLock, !AXIsProcessTrusted() { print(DarkenPolicy.Words.noAccessibility) }
                 stallOnceForTest()
             case .lift:
                 curtain.lift()
                 watch(false)
+                followSpeakers()
             case .pointer(let hidden):
                 curtain.pointer(hidden: hidden)
             case .renewPointer(let cause):
