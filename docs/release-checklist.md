@@ -156,6 +156,9 @@ serves the root or `/docs`, never `/site`. So:
   paragraphs under "The tour of Sill’s controls"; the release that ships it also deletes the two paragraphs above
   the block (0.6's "…the settings panel…" and "…with what’s new marked New…"). After the perl,
   `grep -n "What’s New shows once instead" ../sill-site/*.html` finds nothing.
+- Open: `Clipboard images` (#300 finished, branch `ready-300`): privacy.html's three items and
+  support.html's paragraph and item; `grep -n 'Include Images' ../sill-site/*.html` finds nothing after
+  the cut (the item before the image's says "Text goes up to 256 KB…", true either way).
 - Held back from the support page in 0.6.1, until a test shows it true: #228's tap sentence. The
   page says "To wake it again, move the pointer, scroll, or press the Command key on a keyboard
   attached to your iPhone or iPad; Shift alone doesn’t reach your Mac." With the sentence it would

@@ -82,13 +82,19 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Virtual Desktop to a person, for both apps (phase 2b; a rename is one edit there; Open Apps on the Virtual Desktop's
   since 2026-11-29), and `note`, why a Mac cannot make it now (kind 16's `virtualDesktopState.note`, Sill for Mac's
   Settings); pure, `Tests/checks/virtual-desktop` (Open Apps on it, `vd-apps`). `Clipboard.swift` — `Clipboard` (kind 32, both ways: `text`,
-  `image` reserved for a later generation, a device's `stop`) and its 256 KB
-  cap; `ClipboardPolicy.swift` — the clipboard's rules for both ends (what a
+  `image` (generation 2: PNG or JPEG, 8 MiB), a device's `stop` and `accepts`) and its caps;
+  `ClipboardPolicy.swift` — the clipboard's rules for both ends (what a
   device's message asks of the host and the rate, which a stop never meets;
   which change of the Mac's pasteboard the host sends and to whom, and only
-  while macOS allows every read (`MacAccess`); the device's subscription,
-  which text from the Mac it writes, a Paste's receipt, the chip and its time,
-  every word; pure, `Tests/checks/clipboard`). `Audio.swift` — the Mac's sound
+  while macOS allows every read (`MacAccess`); the generation a host says
+  (`hostGeneration`), what each subscriber takes (`subscriberTakesImages`), the
+  caps at home and away (`imageCap`), the image path's start and backstops; the
+  device's subscription, which text and image from the Mac it writes, a Paste's
+  receipt and its wait, the chip and its time, every word; pure,
+  `Tests/checks/clipboard`). `ClipboardImage.swift` — an image as the clipboard
+  sends it (`fitted`: as it is within the cap, else upright, photographs as JPEG,
+  others as PNG while that fits, on white, scaled down; ImageIO; both ends; pure,
+  `Tests/checks/clipboard`). `Audio.swift` — the Mac's sound
   (kind 43, host → device; 29 to 31 and 33 to 42 are PR #66's):
   `AudioMessage`, type 1 a JSON `AudioFormat` (codec, rate, channels, packet
   size, priming, bitrate, epoch, cookie, what it is of), type 2 binary
@@ -126,12 +132,14 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `HostConfig` (the knobs: maxFPS, captureScale, bitrate per 60 fps, the
   away pair awayBitrate and awayCaptureScale, prioritizeSpeed, virtualDisplay,
   directWireless, remoteAccess, remotePort, internetAccess, requirePairing,
-  sendAudio, shareClipboard; `standard` is the CLI's values, `app` Sill.app's
+  sendAudio, shareClipboard, shareClipboardImages; `standard` is the CLI's values, `app` Sill.app's
   defaults, the same with the virtual display and Send Audio on (2026-10-27); `effective(away:)`), `HostClipboard` (the clipboard's host side: who
   subscribed, the look at the pasteboard's change count four times a second
-  while one has and macOS allows every read, a device's text written
+  while one has and macOS allows every read, a device's text or image written
   `.currentHostOnly` with this launch's marker and passed to the others, one
-  line a subscription and none per copy; a synthetic host's own pasteboard,
+  line a subscription and none per copy; images read only for a subscriber that
+  takes them and fitted on a queue of their own, then sent on the server's image
+  path (`StreamServer.sendClipboardImage`); a synthetic host's own pasteboard,
   the TEST ONLY SILL_TEST_PASTEBOARD, SILL_TEST_CLIPBOARD_LOG and
   SILL_TEST_CLIPBOARD_ACCESS; `MacClipboard`, macOS's paste privacy for the
   look and for Settings › General's `ClipboardSection`),
@@ -542,7 +550,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
 - `Sources/SillHostCLI/main.swift` — the CLI: flags, `dispatchMain` vs
   `NSApplication.run`, the Terminal permission hint; `--pairing` (the home
   door's TLS with pairing required, a throwaway identity, the code and link
-  on its own stdout), `--print-cable`, `--no-clipboard`, `--no-headless-display`,
+  on its own stdout), `--print-cable`, `--no-clipboard`, `--no-clipboard-images`, `--no-headless-display`,
   `--lock-after-session[=away][,nosleep]` and `--darken=away|any` with `--darken-keys=lock|pass`,
   `--darken-wait=5|30` and `--darken-pointer=hide|show` (with `--synthetic` only: a dry run).
 - `Sources/SillMenuBar/` — the app: `main.swift` (AppKit lifecycle, accessory
@@ -1285,13 +1293,15 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   InputOverlay.swift, `StrokeObserver` (the recognizer on both surfaces that
   feeds it every direct touch and takes none). The clipboard:
   `StreamClient+Clipboard` (the subscription at the first window list that
-  says `clipboard` and on a move's new connection, `stop` when the switch goes
-  off, the Mac's text written `.localOnly` for 10 minutes, the chip's look when
-  Sill becomes active and its time while it shows, Paste's send and its
+  says `clipboard` and on a move's new connection, saying `accepts` 2 with
+  Include Images on, `stop` when the switch goes off, the Mac's text or image
+  (decoded off the main thread) written `.localOnly` for 10 minutes, the chip's
+  look when Sill becomes active and its time while it shows, Paste's send and its
   receipt, a ping whose pong says the Mac read it; pbxproj AC64/FC64) and `ClipboardChip`
-  (the chip and `ClipboardPasteButton`, the system's Paste control;
-  AD64/FD64); StreamScreen places the chip, the Settings panel's This iPad
-  group has Share Clipboard and Paste on ‹Mac›. The
+  (the chip and `ClipboardPasteButton`, the system's Paste control, an image
+  fitted to 8 MB, 2 MB away; AD64/FD64); StreamScreen places the chip, the
+  Settings panel's This iPad group has Share Clipboard, Paste on ‹Mac› Right
+  Away, Include Images (`Sill.clipboardImages`) and Paste on ‹Mac›. The
   first-run tour: `TourPolicy` (the basics' steps and targets per layout, the
   halves, a phone's rows and sideways, and What's New, one card owed apart from
   them, `whatsNewRun`, `whatsNewRows`, `whatsNewRelease`; when it shows by
@@ -1518,7 +1528,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `~/Library/Caches/SillAgents`, one shared DerivedData), boots one of them inside the heavy lock,
   takes a photo per case (a name and launch arguments a line, `example.cases`; a case's `--appearance=light|dark`
   sets the simulator's appearance for it and the cases after it, and the one it had is put back at the end;
-  `SILL_DISK_FLOOR_GB=N` gives the day's disk floor in place of 25 GB), compares a baseline's
+  `SILL_DISK_FLOOR_GB=N` gives the day's disk floor in place of 25 GB; `clipboard-images-duo.cases` and
+  `clipboard-images-ipad.cases`, the Share Clipboard group with Include Images), compares a baseline's
   pixel for pixel (`pixeldiff.swift`: how many pixels, by how much, where; a picture of the
   differences) and shuts it down. It refuses another name than "Sill agents …", any other booted
   simulator, a case without `-SillLayout` or with `-SillLive` or anything that dials or sends input,
