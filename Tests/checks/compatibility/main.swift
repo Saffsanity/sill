@@ -610,9 +610,9 @@ check(!json(named).contains("recordings") && named.recordings == nil && !json(li
       "a list without it (the initializer's) leaves the key out")
 check(decodedOld != nil && decodedOld?.recordings == nil, "an older host's list decodes, recordings nil")
 check(Wire.decode(WindowList.self, from: Wire.encode(records)).map {
-          $0.recordings == 1 && $0.keyRepeat == 1 && $0.desktopDisplays == 2 && $0.clipboard == 1
-      } == true, "recordings round-trips beside keyRepeat, the Desktop's stops and the clipboard")
-check(Wire.decode(ReaderBefore.self, from: Wire.encode(records)).map { $0.macName == "Mac mini" && $0.clipboard == 1 } == true,
+          $0.recordings == 1 && $0.keyRepeat == 1 && $0.desktopDisplays == 2 && $0.clipboard == 2
+      } == true, "recordings round-trips beside keyRepeat, the Desktop's stops and the clipboard (generation 2 since #300)")
+check(Wire.decode(ReaderBefore.self, from: Wire.encode(records)).map { $0.macName == "Mac mini" && $0.clipboard == 2 } == true,
       "a reader from before it skips recordings")
 check(Wire.decode(ReaderOf173.self, from: Wire.encode(records)).map { $0.desktopDisplays == 2 && $0.desktopDisplay == 1 } == true,
       "a reader of 0.6.2's list skips recordings")
