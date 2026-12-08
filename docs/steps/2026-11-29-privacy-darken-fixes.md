@@ -148,3 +148,61 @@ when #400 lands. The darkening's own notes: docs/steps/2026-11-18-privacy-darken
   logs `logs/h4/`; the mutants run are those this run or the merge touched (darken 39, privacy 1, away-quality's AQ-D10,
   D11, D20 to D23, D27 to D29, VA1 and AQ-W*); every pattern of darken (288), privacy (101), away-quality (142) and
   lock-policy (197) found exactly once by a parse-only count.
+- Hold 4's results (head 1f1aaa3d, 01:56 to 02:33): the release build; checks darken 748, privacy 259, lock-policy 1432 of
+  1432, away-quality all, virtual-desktop 109,736, none failed; darken.py 101 of 101 verdicts; desktop-check 116 of 116;
+  mutants darken 39 of 39, privacy 1 of 1, away-quality's 18 chosen, all caught.
+
+## 2026-12-08: Wait before locking, 5 or 30 seconds
+
+Noah tried Lock this Mac when the last device leaves (#402) in a test build: it locks 30 s after the last device leaves
+unless one connects again, and he reconnected sooner each time. Once he saw the log: "It does work. Make it a choice of 5
+or 30 like darkening has."
+
+- **The choice.** `HostConfig.lockWait` (`LockWait`: `short` 5, `long` 30), **30 by default** in `standard` and `app` and
+  in any HostConfig made without it, so no Mac's lock changes by itself. Sill.app's key `lockWait` (30 unless set), the
+  CLI's `--lock-wait=5|30` (with `--synthetic` only, as `--lock-after-session`; another value ignored with its line),
+  `-SillSetAfter '… lockWait=5'`. Settings › Devices: the picker **Wait before locking** (5 seconds, 30 seconds) under
+  the lock's switch, shown while it is on, after its other switches. The Mac's alone, as the darkening's wait: no device
+  sets it, nothing on the wire changes.
+- **A drop still waits 30 s.** The lock's first purpose (#283) was that a connection that drops and comes back by itself
+  does not lock the Mac. So a departure the darkening's test of run 9 calls a drop (`DarkenPolicy.dropped` of
+  StreamServer's `Departure`: the Mac's own drop for silence or a stalled link, or an end after more than `leftWithin`
+  of silence or stuck sends) waits at least `PrivacyPolicy.grace`, 30 s, whatever the choice; only a device that ended
+  its session itself while the Mac heard it (Disconnect, Sill closed, Picture in Picture ending) gets the 5 s. The
+  coordinator tells the lock (`PrivacyLock.departed(dropped:)`) at the top of its `onClientDisconnected` Task, which
+  StreamServer's `unregister` calls before `onClientCountChanged`, and each Task with a `@MainActor` closure is enqueued
+  on the main actor in the order it was made (SE-0431); a count with no departure told is taken as a drop, so the lock
+  never comes sooner than 30 s unless the Mac knows the device left. With darkening off it is the same: the test is the
+  server's, not the darkening's.
+- **The lines and words follow it.** `lastLeft`, `cameBack`, `locking` and `lockUnderWay` say the wait under way
+  (`waitingFor`); a drop that waits longer than the choice says "Privacy: the last device’s connection dropped; this Mac
+  locks in 30 s unless one connects again."; the start line adds "(30 s after a dropped connection)" when the choice is
+  5; the footnote: "This Mac locks 5 seconds after the last iPhone or iPad leaves (30 seconds if its connection drops,
+  so one that comes back by then doesn’t lock it), and its display goes to sleep. …", and at 30 it reads as before.
+- **A change during a wait** is the next departure's: the person changing it is at the Mac, and 5 picked 10 s into a
+  30 s wait must not lock them out at once. (The darkening's own wait takes a change at once; the lock does not.)
+- **With the darkening**, every combination (the darken check's new scripted cases, and I17 in its joint model):
+  the lock comes at its choice after a leave and at 30 s after a drop; the black never lifts before the lock screen
+  shows, and lifts at the later of its own wait and the lock's confirmation. Lock 5 after a leave with the dark's 30: the
+  lock at 5 s, the black under the lock screen until its 30 s. Lock 5 after a drop: 30 s, the black held for it even with
+  Stay dark 30 seconds if a connection drops off; a device back inside the 30 s finds the Mac neither locked nor lit.
+  `DarkenPolicy.lockGrace` stays 30, now the lock's longest wait, the bound of the dark's hold.
+- **A test host's** SILL_TEST_PRIVACY_GRACE replaces both waits, as it does the darkening's, so live.py's old cases run
+  as they did; its new `choice`, `choicedrop` and `choicedefault` cases run without it.
+- **Checks.** privacy: the cases (default 30, a leave at 5 with its lines, a return within 5, a drop at 30 and back
+  inside it, an untold count, two devices with each departure its own count's, a told departure before a registration,
+  a change during a wait both ways, a test host's wait, a choice longer than the drop's, the words), the random model
+  with departures told as a drop, a leave or not at all and changes of the choice (I1 and I6 against the wait's own
+  length), 14 new mutants and 11 updated. darken: the 16 combinations scripted with a return 15 s later, I17, 3 new
+  mutants (and "speakers on by default" follows the init). away-quality: `lockWait` in `standard`, `app` and a
+  HostConfig made without it, its log words, `validated`, never moved by a device, AQ-K1 to K8 (AQ-W1 follows
+  `standard`'s new last line).
+- **Verified** (hold 5, head 11dd09c9, 14:21 to 14:40; `next/darken-fixes/hold5.sh`, `hold5.out`, logs `logs/h5/`): the
+  release build; checks privacy 295 of 295, darken 820 of 820, away-quality all; live.py 62 of 62 (choice: the lock 5.28 s
+  after a leave; choicedrop: a drop said as 30 s, a device back 10 s later never locked, its own leave then locked 5.25 s
+  after; choicedefault: `--lock-wait=7` ignored, 30 s without it); darken.py hold, keyleft, unlockhere and drop 15 of 15;
+  mutants privacy 25 of 25 (the 14 new and the 11 whose patterns moved), darken 4 of 4, away-quality AQ-K1 to K8 and
+  AQ-W1, 9 of 9; previews `pane-devices-lockshort-{light,dark}` from the bare SillMenuBar binary. Not run here: the
+  privacy check's other 90 mutants (about 26 minutes; their patterns all found once by a parse-only count), and the lock
+  in Sill.app itself (Noah's step).
+
