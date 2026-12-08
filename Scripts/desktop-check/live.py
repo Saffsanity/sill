@@ -30,7 +30,12 @@ least macOS keeps at 2x (P3 and P4, 2026-11-26: 1297×540 on its side, 866×540 
 then the switch, as P4 saw); and on a host whose said display draws its line at 744 points (short-1x), the make and a
 follow falling back to the size that works. A size of the person's own (part B): said at its size, held to an encoder
 said to take no more than 4096 pixels (SILL_TEST_ENCODER), scaled for an iPhone SE's budget while it shows it too, and
-the CLI refusing one over the largest current iPad's budget.
+the CLI refusing one over the largest current iPad's budget. Its wait (2026-11-29; Noah: "a choice in Settings of 5 or 30
+seconds, with 5 as the default"): a host without SILL_TEST_VD_GRACE takes Settings' 5 s; a step away and back within
+it keeps it, one past it removes it 5 s after ("no device has shown it for 5 s; removed it."), and a step back onto it
+2 s after that makes it again once the spacing's 3 s allow; with Darken this Mac's screen on (its dry run), the last
+device leaving while it shows the Virtual Desktop holds the dark until it has gone, and the screen lights a second
+later, never before it; with --virtual-desktop-wait=30 it is kept past 5 s.
 Each host is killed at the end; nothing is posted, warped or captured.
 
     Scripts/desktop-check/live.py OUT
@@ -200,6 +205,7 @@ def main(out):
     verdict(bool(h2.all(r"^Streaming a synthetic test pattern( \(software encoder\))? at 1512×94\d, 60 fps")), "a host without the stops streams the plain test pattern")
     verdict(not h2.all(r"^Test displays"), "a host without the stops says nothing of them")
     virtual(out)
+    the_wait(out)
     failed = [w for ok, w in verdicts if not ok]
     print(f"{len(verdicts) - len(failed)} of {len(verdicts)} verdicts held")
     return 0 if not failed else 1
@@ -649,6 +655,59 @@ def custom_sizes(out):
     verdict(bool(after) and after[-1][2] == "4096×2304", f"VD custom: the iPhone SE gone: the encoder's picture again (4096 × 2304): {after}")
     verdict(len([x for x in vd_lines(h) if x[1] == "made"]) == 1 and not h.all(r"followed in place|turned|beyond the backing", 0, 1e9),
             f"VD custom: made once, never followed (a size of its own keeps its size): {said(h)}")
+
+
+def the_wait(out):
+    """Settings' wait (HostConfig.virtualDesktopWait, the CLI's --virtual-desktop-wait), no SILL_TEST_VD_GRACE: see the
+    docstring. One host at the default 5 s with --darken=any's dry run (one made-up screen to cover), one at 30 s."""
+    env = {"SILL_TEST_DISPLAYS": VD_STOPS, "SILL_TEST_VIRTUAL_DESKTOP": "1", "SILL_TEST_PRIVACY_DISPLAYS": "1"}
+    h = Host(out, "vdwait", env, args=["--virtual-desktop", "--darken=any"])
+    try:
+        # A: onto it (two steps), away at 8 and back at 12 (within 5 s), away at 16 for good (removed 5 s later), back onto
+        # it at 23 (2 s after the removal: the spacing's 3 s), and gone at 30 while it shows the Virtual Desktop.
+        a, ra = client(h, out, "vdwait-a", 30, ["desktop", "--fps=60", "--panel=1133x744", "--room=1133x744", "--device=iPad mini",
+                                                "--next-display@2", "--next-display@4", "--next-display@8", "--next-display@11",
+                                                "--next-display@12", "--next-display@16", "--next-display@22.5", "--next-display@23"], 1)
+        a.join()
+        h.at(41)
+    finally:
+        h.stop()
+    verdict(bool(h.all(r"^Test Virtual Desktop: this host can have it .* its grace 5 s\.")),
+            "VD wait: without SILL_TEST_VD_GRACE the host takes Settings' 5 s, and says so")
+    first = vd_lines(h, 4, 7.5)
+    verdict(len(first) == 1 and first[0][1] == "made", f"VD wait: made (said) when stepped onto: {first or said(h, 4, 7.5)}")
+    verdict(not vd_lines(h, 7.5, 16.5), f"VD wait: away at 9, back at 13, inside its 5 s: kept, nothing made or removed: {said(h, 7.5, 16.5)}")
+    gone = [x for x in vd_lines(h, 16.5, 23.8) if x[1] == "removed"]
+    verdict(len(gone) == 1 and 21.4 <= gone[0][0] <= 23.4 and "Virtual Desktop: no device has shown it for 5 s; removed it." in gone[0][2]
+            and "(TEST ONLY: none was made.)" in gone[0][2], f"VD wait: away at 17 for good: removed 5 s later: {gone or said(h, 16.5, 23.8)}")
+    again = [x for x in vd_lines(h, 23.8, 28) if x[1] == "made"]
+    waited = h.all(r"^Virtual Desktop: waited \d+\.\d s before making it \(3 s since the last change\)\.", 23.8, 28)
+    verdict(len(again) == 1 and bool(gone) and again[0][0] - gone[0][0] >= 2.9 and len(waited) == 1,
+            f"VD wait: back onto it 2 s after the removal: made again 3 s after it, the wait said: {again} {waited}")
+    left = h.all(r"^Privacy: the last device left; this Mac’s screen stays dark for 5 s in case it comes back", 29.5, 34)
+    end = [x for x in vd_lines(h, 34, 42) if x[1] == "removed"]
+    hold = h.all(r"^Privacy: this Mac’s screen stays dark while the Virtual Desktop goes, until its displays settle\.$", 34, 42)
+    lit = h.all(r"^Privacy \(dry run\): would light this Mac’s screen again", 30, 42)
+    verdict(len(left) == 1 and len(end) == 1 and "no device has shown it for 5 s" in end[0][2] and 4.5 <= end[0][0] - left[0][0] <= 6.2,
+            f"VD wait: the last device gone while it shows it: both 5 s waits start, the Virtual Desktop goes 5 s later: {left} {end or said(h, 34, 42)}")
+    verdict(len(hold) == 1 and len(lit) == 1 and len(end) == 1 and 0.9 <= lit[0][0] - end[0][0] <= 2.1 and lit[0][0] - left[0][0] <= 7.8,
+            f"VD wait: the dark holds while it goes, and lights a second after, never before: {hold} {end} {lit}")
+    changes = [t for t, _, _ in vd_lines(h)]
+    verdict(all(b2 - b1 >= 2.95 for b1, b2 in zip(changes, changes[1:])), f"VD wait: never two changes within 3 s: {[round(t, 1) for t in changes]}")
+
+    h2 = Host(out, "vdwait30", {"SILL_TEST_DISPLAYS": VD_STOPS, "SILL_TEST_VIRTUAL_DESKTOP": "1"},
+              args=["--virtual-desktop", "--virtual-desktop-wait=30"])
+    try:
+        b, rb = client(h2, out, "vdwait30-b", 12, ["desktop", "--fps=60", "--panel=1133x744", "--room=1133x744", "--device=iPad mini",
+                                                   "--next-display@2", "--next-display@3", "--next-display@5"], 1)
+        b.join()
+        h2.at(16)
+    finally:
+        h2.stop()
+    verdict(bool(h2.all(r"^Test Virtual Desktop: this host can have it .* its grace 30 s\.")), "VD wait: --virtual-desktop-wait=30 says 30 s")
+    made30 = vd_lines(h2, 3, 6)
+    verdict(len(made30) == 1 and made30[0][1] == "made" and not [x for x in vd_lines(h2) if x[1] == "removed"],
+            f"VD wait: 30 s: made, and still there 10 s after the step away: {said(h2)}")
 
 
 if __name__ == "__main__":

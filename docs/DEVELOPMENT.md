@@ -560,7 +560,8 @@ Retina, 24 to 120 Hz, up to the largest budget of the devices this Mac knows,
 twice a device's screen each way at 120 Hz; a device with a smaller budget gets
 the picture scaled, and a picture wider than this Mac's encoder takes is scaled
 to fit it) (taken the next time it is made); kept while a device shows it and
-30 s after, while locked until the
+5 s after (Settings › Displays' Keep it after no device shows it: 5 or 30 seconds,
+5 by default; the CLI's --virtual-desktop-wait=5|30), while locked until the
 unlock; removed at once off console or when turned off; at most one make or
 removal every 3 s and ten a minute; never the main display beside a real
 screen. The windows on it move to the main display as it goes and come back as
@@ -586,14 +587,14 @@ mini turned; followed in place in 650 ms: 800×1218 pt @2× at 60 Hz." (with a
 detail line of its steps before it), "…showed its controls; …", "Virtual
 Desktop: iPhone shows it now; …", "…; not followed in place: macOS
 refused the switch to its 2x mode (complete 1001); back at 1218×800 pt @2× in
-980 ms; the next one is made at 800×1218 pt.", "Virtual Desktop: no device has shown it for 30 s; moved 3
+980 ms; the next one is made at 800×1218 pt.", "Virtual Desktop: no device has shown it for 5 s; moved 3
 windows to Built-in Retina Display and removed it.", "Virtual Desktop: 2 of 3
 windows back in their places (1 was moved on the Mac).", "Virtual Desktop: kept
 while this Mac is locked; …", "Virtual Desktop: waited 2.1 s before making it (3
 s since the last change).", "Settings from iPad mini: virtual desktop off → on".
 On test hosts only: `SILL_TEST_VIRTUAL_DESKTOP=1` with `SILL_TEST_DISPLAYS` (its
 screens) says it makes it, as one more stop, and makes none;
-`SILL_TEST_VD_GRACE=<s>` shortens its 30 s; `SILL_TEST_VD_STEPS` makes its said
+`SILL_TEST_VD_GRACE=<s>` replaces Settings' 5 or 30 s; `SILL_TEST_VD_STEPS` makes its said
 display refuse a switch or never land, or draw its line at 744 points (`short-1x`);
 `SILL_TEST_ENCODER=widest=4096,fps=31` says what its encoder carries;
 `Scripts/desktop-check/live.py OUT`
@@ -1510,7 +1511,11 @@ on the device and that script's input source on the Mac. While a modifier is
 latched on the key row a hardware key goes through iPadOS's text system as
 before, so the latched shortcut is made. The keypad and the two extra keys of
 ISO keyboards (Non-US `\` and Non-US #) also stay iPadOS's whoever types: no Sill
-for Mac before this one has them as keys. With no keyboard selected (iPadOS
+for Mac before 2026-11-29 has the last two as keys. With ⌥ (a Spanish keyboard's
+backslash is ⌥ with the key left of 1, Non-US `\` on Apple's ISO keyboards) they go
+to the Mac as keys only when its window list says `keyRepeat` 2 or more, so its own
+layout types them; to a Mac before, iPadOS types them (`ISOKeys`,
+`ForwardedKeys.isoTyped`); with ⌘ or ⌃ they are shortcuts, keys to every Mac. With no keyboard selected (iPadOS
 gives none), the Mac types only if every keyboard set up would have it type.
 Debug builds say which way each key went and why:
 `hwkey: usage 19 down via pressesBegan (none): to the Mac; the Mac types: en-US`,

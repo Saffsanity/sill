@@ -55,7 +55,10 @@ device keeps working with Macs from the first public build on, or each says why
   subscription carries a later field saying it takes images (`"accepts":2`, say), never to one that
   sent `{}`; a hardware keyboard's characters (letters, digits, Space, Delete…) go to a host as keys
   only when its window list says `keyRepeat` 1 or more (it repeats a key held between its down and its
-  up, #162), to any other through iPadOS's text system as they always did; a locked Mac's window list
+  up, #162), to any other through iPadOS's text system as they always did; the ISO keyboards' two extra
+  keys (Non-US \ and #, `ISOKeys`) with ⌥ and neither ⌘ nor ⌃ go to a host as keys only when it says
+  `keyRepeat` 2 or more (it has them: KeyStrokes.virtualKeys, 2026-11-29), to any other, which drops
+  them, through iPadOS's text system, and a device from before reads 2 as 1; a locked Mac's window list
   (docs/locked-mac-plan.md): `locked` true with no windows and no `clipboard` while the Mac is locked or
   another user, the login window or nobody is on its console, and `offConsole` true in that second case,
   both left out otherwise, so an unlocked list is what it was; a device that knows them says why the list

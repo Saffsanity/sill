@@ -949,9 +949,10 @@ final class StreamClient: ObservableObject {
     /// which is sent neither. Cleared with the session.
     @Published var hostPinch: Int?
     /// Whether this session's Mac repeats a key held down (`WindowList.keyRepeat`, KeyRepeat on the host):
-    /// 1 from a Mac with key repeat, nil from one before it. The stream's input view sends a hardware
-    /// keyboard's characters as keys only to a Mac that says so (KeyTyping); to one before it they go
-    /// through iPadOS's text system, as they always did. Cleared with the session.
+    /// 1 from a Mac with key repeat, 2 from one that also has the ISO keyboards' two extra keys (ISOKeys),
+    /// nil from one before key repeat. The stream's input view sends a hardware keyboard's characters as
+    /// keys only to a Mac that says 1 or more (KeyTyping), and ⌥ with one of those two keys only to one
+    /// that says 2 or more; to one before they go through iPadOS's text system. Cleared with the session.
     var hostKeyRepeat: Int?
     /// Whether this session's Mac shows that a device records the stream (`WindowList.recordings`, #284): 1 from a
     /// Mac whose menu and log say it, nil from one before it. Settings' recording footnote says which. Cleared

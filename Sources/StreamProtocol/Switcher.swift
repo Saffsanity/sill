@@ -72,8 +72,10 @@ public struct WindowList: Codable {
     /// the key's down again with the autorepeat flag. Nil from every host before 2026-10-29: a device then
     /// types a hardware keyboard's characters through iPadOS's text system, as it always did (iPadOS
     /// repeats Delete and Space itself; sent as keys, a Mac that repeats none would type each once), and
-    /// sends them as keys only to a host that says so (the device's KeyTyping). Set after the initializer,
-    /// whose parameters stay as they were: `list.keyRepeat = KeyRepeat.generation`.
+    /// sends them as keys only to a host that says so (the device's KeyTyping). 2 (from 2026-11-29): as 1,
+    /// and the ISO keyboards' two extra keys are keys this host has (ISOKeys), so a device sends ⌥ with one
+    /// of them as a key only to a host that says 2 or more; an older device reads 2 as 1. Set after the
+    /// initializer, whose parameters stay as they were: `list.keyRepeat = KeyRepeat.generation`.
     public var keyRepeat: Int?
     /// What this host does when a device records the stream (#284, docs/recording-plan.md): 1 is its menu
     /// and its log saying that the device is recording, from the device's `ClientStats.recording`

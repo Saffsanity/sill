@@ -65,7 +65,9 @@ MUTANTS = [
     ("the press itself is the word", R, "if let after = h.firstAfter, heard <= after {", "if let after = h.firstAfter, heard < after {"),
     ("no word after a quiet spell", R, "            h.firstAfter = now + max(0, h.timing.delay - Self.firstWord)\n", ""),
     ("the word a ping too late (firstWord 0.15 s)", R, "    package static let firstWord = 0.3", "    package static let firstWord = 0.15"),
-    ("the window lists say a later generation", R, "package static let generation = 1", "package static let generation = 2"),
+    ("the window lists say a later generation", R, "package static let generation = 2", "package static let generation = 3"),
+    ("the window lists say 1 (a device of this build leaves ⌥ with the ISO keys to iPadOS)", R,
+     "package static let generation = 2", "package static let generation = 1"),
 ]
 caught = 0
 for name, rel, old, new in MUTANTS:
