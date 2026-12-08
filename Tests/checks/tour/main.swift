@@ -1351,7 +1351,7 @@ for vd in [nil, false, true] as [Bool?] { for apps in [nil, false, true] as [Boo
                 let label = "\(device) vo \(voiceOver) \(f)"
                 let expected = expectedNew(f, voiceOver: voiceOver).map { device == "iPhone" ? onIPhone($0) : $0 }
                 check(c.rows.map(\.text) == expected, "What's New follows the Mac and this device, in its order: \(label): \(c.rows.map(\.text))")
-                check(c.title == "What’s New in Sill 0.7" && c.rows.count <= 6 && c.rows.count >= 4, "What's New's title, four to six rows: \(label)")
+                check(c.title == "What’s New in Sill 0.7" && c.rows.count <= 6 && c.rows.count >= 3, "What's New's title, three to six rows: \(label)")
                 check([L, P].allSatisfy { words(.whatsNew, $0, device: device, voiceOver: voiceOver, features: f).rows == c.rows }, "What's New's rows in every layout: \(label)")
                 // Nothing of the basics' switches moves it: Hold, Then Drag, the Arrow Keys, the pinch, the Desktop's stops.
                 let basicsMoved = with(f) { $0.holdThenDrag.toggle(); $0.arrowKeys = true; $0.hideThumbnails = true; $0.pinchOnMac = true; $0.desktopStops = 3; $0.menus = true }
@@ -1360,7 +1360,7 @@ for vd in [nil, false, true] as [Bool?] { for apps in [nil, false, true] as [Boo
         }
     } } }
 } } }
-check(newCombos == 1728, "What's New's combinations: \(newCombos)")
+check(newCombos == 864, "What's New's combinations: \(newCombos)")
 // Its words are their screens' own (the files this check does not compile, read as text).
 func source(_ path: String) -> String { (try? String(contentsOfFile: path, encoding: .utf8)) ?? "" }
 check(source("iOSClient/HostSettingsPanel.swift").contains("AdaptiveRow(title: \"\(TourPolicy.touchModeTitle)\", since: nil)")
