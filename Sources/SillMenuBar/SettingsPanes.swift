@@ -936,6 +936,14 @@ private struct PermissionsPane: View {
                               button: model.settings.askedAccessibility ? "Open System Settings…" : "Allow…") {
                     permissions.requestAccessibility()
                 }
+                // Run 9 of PR #400 (AGENT-RULES rule 16): Silence this Mac's speakers too's, where it is offered (14.2 on).
+                if DarkenPolicy.Speakers.offered(permissions.systemAudio) {
+                    PermissionRow(title: DarkenPolicy.Speakers.rowTitle, allowed: DarkenPolicy.Speakers.rowAllowed(permissions.systemAudio),
+                                  explanation: DarkenPolicy.Speakers.rowExplanation,
+                                  button: DarkenPolicy.Speakers.rowButton(permissions.systemAudio)) {
+                        permissions.requestSystemAudio()
+                    }
+                }
                 // AGENT-RULES rule 16: Removable Volumes, for the Apps list's external drives (#370) and a files folder on one (#391).
                 RemovableVolumesRow(access: permissions.removableVolumes) {
                     permissions.openPrivacyPane(RemovableVolumesPermission.anchor)
@@ -976,7 +984,8 @@ private struct PermissionsPane: View {
     }
 }
 
-private struct PermissionRow: View {
+/// One permission's row (Settings › Permissions; DebugHooks draws System Audio Recording's in each state).
+struct PermissionRow: View {
     let title: String
     let allowed: Bool
     let explanation: String

@@ -214,6 +214,42 @@ r.session(.unlocked, startedAt: 10.2)
 check(r.look(at: 10.2) == P.Change(from: .screenLocked, to: .unlocked) && r.gate == .unlocked && r.unlockedSince == nil,
       "2.2 s, a session read made since confirms it: unlocked")
 check(P.Reader.settle == 2, "the settle is 2 s")
+// Run 9 of PR #400: the raw unlock (`unlocking`), for the darkening alone: every witness unlocked while the reading is
+// still a locked one, from the settle's start to its end; never while a witness says locked, never once unlocked.
+do {
+    var u = P.Reader()
+    u.console(.thisUser); u.screen(.unlocked); u.session(.unlocked, startedAt: 0)
+    _ = u.look(at: 0)
+    check(!u.unlocking, "unlocked from the first reading: no raw unlock")
+    u.screen(.locked); u.session(.screenLocked, startedAt: 1)
+    _ = u.look(at: 1)
+    check(!u.unlocking && u.gate == .screenLocked, "locked: none")
+    u.screen(.unlocked)
+    _ = u.look(at: 2)
+    check(!u.unlocking, "the screen unlocked but the session dictionary still says locked from before: none")
+    u.session(.unlocked, startedAt: 2.001)
+    _ = u.look(at: 2.002)
+    check(u.unlocking && u.gate == .screenLocked, "every witness unlocked, the settle under way: the raw unlock, the gate still locked")
+    u.screen(.locked)
+    _ = u.look(at: 3)
+    check(!u.unlocking && u.gate == .screenLocked, "locked again before the settle ended: none")
+    u.screen(.unlocked)
+    _ = u.look(at: 4)
+    check(u.unlocking, "unlocked again: the raw unlock again")
+    u.session(.unlocked, startedAt: 6.1)
+    _ = u.look(at: 6.1)
+    check(!u.unlocking && u.gate == .unlocked, "the settle over: unlocked, no raw unlock any more")
+}
+do {
+    let g = LockGate(.screenLocked)
+    check(!g.unlocking, "a gate starts with no raw unlock")
+    check(g.setUnlocking(true) && g.unlocking, "set: changed, and read")
+    check(!g.setUnlocking(true) && g.unlocking, "set again: no change")
+    check(g.setUnlocking(false) && !g.unlocking, "cleared: changed")
+    _ = g.setUnlocking(true)
+    check(g.reading == .screenLocked && g.withholds(.appList) && !LockGate(.unlocked).withholds(.appList),
+          "and the devices' view never moves with it (the reading, what is withheld)")
+}
 
 // The flap: back on the console, unlocked for 1.2 s, then macOS's own lock (loginwindow, 2026-10-31).
 var flap = P.Reader()

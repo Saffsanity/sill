@@ -58,6 +58,7 @@ final class HostSettings {
         static let lockAfterSession = "lockAfterSession"
         static let lockSleepsDisplay = "lockSleepsDisplay"
         static let lockOnlyAfterAway = "lockOnlyAfterAway"
+        static let lockWait = "lockWait"
         static let darkenScreen = "darkenScreen", darkenOnlyAway = "darkenOnlyAway", darkenKeysLock = "darkenKeysLock"
         static let headlessDisplay = "headlessDisplay"
         static let virtualDesktop = "virtualDesktop"
@@ -65,6 +66,9 @@ final class HostSettings {
         static let darkenWait = "darkenWait", darkenHidesPointer = "darkenHidesPointer"
         static let virtualDesktopApps = "virtualDesktopApps"
         static let virtualDesktopWait = "virtualDesktopWait"
+        static let darkenCoversDrops = "darkenCoversDrops", darkenVoiceOverLocks = "darkenVoiceOverLocks"
+        static let lockNotAfterUnlockHere = "lockNotAfterUnlockHere"
+        static let darkenSilencesSpeakers = "darkenSilencesSpeakers"
         static let virtualDesktopDevices = "virtualDesktopDevices"
         /// Share files with devices (docs/files-plan.md §9) and where they are kept (a folder's path; none for
         /// Downloads › Sill).
@@ -220,6 +224,10 @@ final class HostSettings {
             // open decisions 6 and 5), as the CLI.
             Key.lockSleepsDisplay: base.lockSleepsDisplay,
             Key.lockOnlyAfterAway: base.lockOnlyAfterAway,
+            // Wait before locking (Noah, 2026-12-08: "a choice of 5 or 30 like darkening has"): 30 s, the lock's only wait
+            // before, like the CLI. Seconds, as saved: a value that is neither reads as 30. A key no Sill for Mac saved
+            // before, so every Mac's lock waits as it did until its user picks 5.
+            Key.lockWait: base.lockWait.rawValue,
             // Off, like the CLI: a Mac's screen goes dark while a device uses it only once its user says so here. Under
             // it (shown while it is on): only while a device is away from home, and a key or click locking the Mac (the
             // plan's open decisions 2 and 3).
@@ -247,6 +255,14 @@ final class HostSettings {
             // seconds, with 5 as the default"). Seconds, as saved: a value that is neither reads as 5. A key no Sill for Mac
             // saved before, so every Mac starts at 5, one that had the Virtual Desktop on included.
             Key.virtualDesktopWait: base.virtualDesktopWait.rawValue,
+            // Run 9 of PR #400, on like the CLI: 30 s after a dropped connection, VoiceOver starting locks the dark Mac,
+            // and the lock spares a visit unlocked here at the Mac (with darkening on).
+            Key.darkenCoversDrops: base.darkenCoversDrops,
+            Key.darkenVoiceOverLocks: base.darkenVoiceOverLocks,
+            Key.lockNotAfterUnlockHere: base.lockNotAfterUnlockHere,
+            // Off (Noah, 2026-11-29: "switch that is off until someone turns it on"): turning it on asks for System Audio
+            // Recording.
+            Key.darkenSilencesSpeakers: base.darkenSilencesSpeakers,
             // Off: whoever can see this Mac's screen remotely could read a code (PairingWindowSharing).
             Key.showPairingWindowToScreenSharing: false,
         ])
@@ -284,8 +300,13 @@ final class HostSettings {
                             virtualDesktopApps: defaults.bool(forKey: Key.virtualDesktopApps),
                             shareFiles: defaults.bool(forKey: Key.shareFiles),
                             filesFolder: defaults.string(forKey: Key.filesFolder).flatMap { $0.isEmpty ? nil : $0 },
+                            darkenCoversDrops: defaults.bool(forKey: Key.darkenCoversDrops),
+                            darkenVoiceOverLocks: defaults.bool(forKey: Key.darkenVoiceOverLocks),
+                            lockNotAfterUnlockHere: defaults.bool(forKey: Key.lockNotAfterUnlockHere),
                             virtualDesktopWait: HostConfig.VirtualDesktopWait(rawValue: defaults.integer(forKey: Key.virtualDesktopWait))
-                                ?? base.virtualDesktopWait).validated()
+                                ?? base.virtualDesktopWait,
+                            darkenSilencesSpeakers: defaults.bool(forKey: Key.darkenSilencesSpeakers),
+                            lockWait: HostConfig.LockWait(rawValue: defaults.integer(forKey: Key.lockWait)) ?? base.lockWait).validated()
         darkenOnlyAway = defaults.bool(forKey: Key.darkenOnlyAway)
         remoteAddressName = defaults.string(forKey: Key.remoteAddressName) ?? ""
         updateCheck = defaults.bool(forKey: Key.updateCheck)
@@ -321,6 +342,7 @@ final class HostSettings {
         if config.lockAfterSession != old.lockAfterSession { defaults.set(config.lockAfterSession, forKey: Key.lockAfterSession) }
         if config.lockSleepsDisplay != old.lockSleepsDisplay { defaults.set(config.lockSleepsDisplay, forKey: Key.lockSleepsDisplay) }
         if config.lockOnlyAfterAway != old.lockOnlyAfterAway { defaults.set(config.lockOnlyAfterAway, forKey: Key.lockOnlyAfterAway) }
+        if config.lockWait != old.lockWait { defaults.set(config.lockWait.rawValue, forKey: Key.lockWait) }
         if config.darkenScreen != old.darkenScreen {
             defaults.set(config.darkenScreen != .off, forKey: Key.darkenScreen)
             // A scope set whole (`-SillSetAfter '… darkenScreen=any'`) is the switch under it too.
@@ -339,6 +361,14 @@ final class HostSettings {
             if let folder = config.filesFolder { defaults.set(folder, forKey: Key.filesFolder) } else { defaults.removeObject(forKey: Key.filesFolder) }
         }
         if config.virtualDesktopWait != old.virtualDesktopWait { defaults.set(config.virtualDesktopWait.rawValue, forKey: Key.virtualDesktopWait) }
+        if config.darkenCoversDrops != old.darkenCoversDrops { defaults.set(config.darkenCoversDrops, forKey: Key.darkenCoversDrops) }
+        if config.darkenVoiceOverLocks != old.darkenVoiceOverLocks { defaults.set(config.darkenVoiceOverLocks, forKey: Key.darkenVoiceOverLocks) }
+        if config.lockNotAfterUnlockHere != old.lockNotAfterUnlockHere {
+            defaults.set(config.lockNotAfterUnlockHere, forKey: Key.lockNotAfterUnlockHere)
+        }
+        if config.darkenSilencesSpeakers != old.darkenSilencesSpeakers {
+            defaults.set(config.darkenSilencesSpeakers, forKey: Key.darkenSilencesSpeakers)
+        }
     }
 
     // MARK: Remote devices seen (display only)

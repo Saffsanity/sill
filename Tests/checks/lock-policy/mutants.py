@@ -224,6 +224,13 @@ M = [
     ("input's words", F, '"; only a paired device types at a locked Mac, and no device at one switched to another user."', '"."'),
     ("the clipboard's words", F, '"; the clipboard waits for this Mac to be unlocked."', '"."'),
     # The gate.
+    # Run 9 of PR #400: the raw unlock, for the darkening alone.
+    ("the raw unlock never", F, "        var unlocking: Bool { unlockedSince != nil }", "        var unlocking: Bool { false }"),
+    ("the raw unlock while locked too", F, "        var unlocking: Bool { unlockedSince != nil }", "        var unlocking: Bool { effective != .unlocked }"),
+    ("LockGate: the raw unlock never stored", F, "        state.withLock { s in let changed = s.unlocking != on; s.unlocking = on; return changed }",
+     "        state.withLock { s in let changed = s.unlocking != on; return changed }"),
+    ("LockGate: the raw unlock always a change", F, "        state.withLock { s in let changed = s.unlocking != on; s.unlocking = on; return changed }",
+     "        state.withLock { s in s.unlocking = on; return true }"),
     ("LockGate: set leaves it unestablished", F, "    func set(_ reading: LockPolicy.Reading) { state.withLock { $0.reading = reading; $0.established = true } }",
      "    func set(_ reading: LockPolicy.Reading) { state.withLock { $0.reading = reading } }"),
     ("LockGate: withholds by unlocked", F, "picture: picture, reading: $0.reading, offConsoleView: $0.view) }", "picture: picture, reading: .unlocked, offConsoleView: $0.view) }"),
