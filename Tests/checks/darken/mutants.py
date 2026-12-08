@@ -20,7 +20,12 @@ the windows down, so nothing after it can raise, lift or lock); `screens`' guard
 (any other change settles to the same); `tick`'s `lockFollows = false` at a wait's end (read only at a wait's end, and
 set again at the next one's start; `lightsAtKey` reads it only while a wait runs); `levelFits`' first two
 clauses (above everything G0 saw hidden, above the screen saver's level: the assistive level, 1500, is above both, so
-the third clause decides for them; they name what G0 measured)."""
+the third clause decides for them; they name what G0 measured); `quit`'s `displaysHoldSince = nil` (as its wait's and
+hold's: nothing acts after a quit).
+
+2026-11-29 (branch vd-keep) added those of rule 6, the Virtual Desktop first: at the wait's end the dark holds while Sill's
+own display goes, until the displays have been still, at most `displaysHold`; the lock's hold first; a key, a return, a
+change of scope and the Mac taken back end it; its constants and its line."""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import module
@@ -84,10 +89,10 @@ M = [
     ("dark with no screen", F, "scope != .off && screens > 0 && !quitting && !takenBack", "scope != .off && !quitting && !takenBack"),
     ("dark though taken back", F, "scope != .off && screens > 0 && !quitting && !takenBack", "scope != .off && screens > 0 && !quitting"),
     ("the wait does not hold the dark", F, "(counting > 0 || waitingSince != nil || holdingSince != nil", "(counting > 0 || holdingSince != nil"),
-    ("the hold does not hold the dark", F, "waitingSince != nil || holdingSince != nil || askedAt != nil)\n",
-     "waitingSince != nil || askedAt != nil)\n"),
-    ("a lock asked at a key does not hold the dark", F, "waitingSince != nil || holdingSince != nil || askedAt != nil)\n",
-     "waitingSince != nil || holdingSince != nil)\n"),
+    ("the hold does not hold the dark", F, "waitingSince != nil || holdingSince != nil || displaysHoldSince != nil || askedAt != nil)\n",
+     "waitingSince != nil || displaysHoldSince != nil || askedAt != nil)\n"),
+    ("a lock asked at a key does not hold the dark", F, "waitingSince != nil || holdingSince != nil || displaysHoldSince != nil || askedAt != nil)\n",
+     "waitingSince != nil || holdingSince != nil || displaysHoldSince != nil)\n"),
     # Rule 4.
     ("the fallback keeps the black over the lock screen", F, "var shouldBeUp: Bool { wantsDark && (underLockScreen || mac == .unlocked) }",
      "var shouldBeUp: Bool { wantsDark }"),
@@ -105,8 +110,8 @@ M = [
     ("the wait's line says 30 s whatever the wait", F, "Words.lastLeft(wait, keyLights: lightsAtKey)", "Words.lastLeft(30, keyLights: lightsAtKey)"),
     ("the wait's line says a key lights it whatever follows", F, "Words.lastLeft(wait, keyLights: lightsAtKey)", "Words.lastLeft(wait, keyLights: true)"),
     ("a return says nothing", F, "                    out.append(.line(Words.cameBack))\n", ""),
-    ("a return keeps the hold", F, "                    waitingSince = nil\n                    holdingSince = nil\n                    lockFollows = false\n                    out.append(.line(Words.cameBack",
-     "                    waitingSince = nil\n                    lockFollows = false\n                    out.append(.line(Words.cameBack"),
+    ("a return keeps the hold", F, "                    waitingSince = nil\n                    holdingSince = nil\n                    displaysHoldSince = nil\n                    lockFollows = false\n                    out.append(.line(Words.cameBack",
+     "                    waitingSince = nil\n                    displaysHoldSince = nil\n                    lockFollows = false\n                    out.append(.line(Words.cameBack"),
     ("a session at home joining leaves the lock following", F,
      "                // A session that does not darken joined while the wait runs: the lock's wait ended with it.\n                lockFollows = false\n",
      "                // A session that does not darken joined while the wait runs: the lock's wait ended with it.\n"),
@@ -248,14 +253,15 @@ M = [
     ("the wait's choice never kept", F, "            if let wait { self.wait = wait }\n", ""),
     ("a key in the wait locks (the rule before run 6)", F, "            if kind != .move, lightsAtKey {\n", "            if false {\n"),
     ("a move in the wait lights it", F, "            if kind != .move, lightsAtKey {\n", "            if lightsAtKey {\n"),
-    ("a key lights it with a lock to follow", F, "var lightsAtKey: Bool { waitingSince != nil && !lockFollows && askedAt == nil }",
-     "var lightsAtKey: Bool { waitingSince != nil && askedAt == nil }"),
-    ("a key lights it while a lock is confirmed", F, "var lightsAtKey: Bool { waitingSince != nil && !lockFollows && askedAt == nil }",
-     "var lightsAtKey: Bool { waitingSince != nil && !lockFollows }"),
-    ("a key lights it during the hold", F, "var lightsAtKey: Bool { waitingSince != nil && !lockFollows && askedAt == nil }",
-     "var lightsAtKey: Bool { (waitingSince != nil || holdingSince != nil) && !lockFollows && askedAt == nil }"),
+    ("a key lights it with a lock to follow", F, "var lightsAtKey: Bool { (waitingSince != nil || displaysHoldSince != nil) && !lockFollows && askedAt == nil }",
+     "var lightsAtKey: Bool { (waitingSince != nil || displaysHoldSince != nil) && askedAt == nil }"),
+    ("a key lights it while a lock is confirmed", F, "var lightsAtKey: Bool { (waitingSince != nil || displaysHoldSince != nil) && !lockFollows && askedAt == nil }",
+     "var lightsAtKey: Bool { (waitingSince != nil || displaysHoldSince != nil) && !lockFollows }"),
+    ("a key lights it during the hold", F, "var lightsAtKey: Bool { (waitingSince != nil || displaysHoldSince != nil) && !lockFollows && askedAt == nil }",
+     "var lightsAtKey: Bool { (waitingSince != nil || displaysHoldSince != nil || holdingSince != nil) && !lockFollows && askedAt == nil }"),
     ("the key's light says nothing", F, "                return [.line(Words.litByKey)] + settle(at: now)", "                return settle(at: now)"),
-    ("the key leaves the wait running", F, "                waitingSince = nil\n                return [.line(Words.litByKey)]", "                return [.line(Words.litByKey)]"),
+    ("the key leaves the wait running", F, "                waitingSince = nil\n                displaysHoldSince = nil\n                return [.line(Words.litByKey)]",
+     "                displaysHoldSince = nil\n                return [.line(Words.litByKey)]"),
     ("no hint at the departure", F, "                if up, lightsAtKey { out += showHint(at: now) }\n", ""),
     ("the departure's hint with a lock to follow", F, "                if up, lightsAtKey { out += showHint(at: now) }\n",
      "                if up { out += showHint(at: now) }\n"),
@@ -308,6 +314,43 @@ M = [
      "        guard parts.count >= 2 else { return nil }\n        switch (parts[0], parts[1]) {"),
     ("pointer showing reads hidden", F, 'case ("pointer", "showing"): return .pointer(showing: true)', 'case ("pointer", "showing"): return .pointer(showing: false)'),
     ("any pointer word reads hidden", F, 'case ("pointer", "hidden"): return .pointer(showing: false)', 'case ("pointer", _): return .pointer(showing: false)'),
+    # Rule 6, the Virtual Desktop first (2026-11-29): at the wait's end the dark holds while Sill's own display goes, until
+    # the displays have been still, at most displaysHold; the lock's hold first; a key, a return, the scope and the Mac
+    # taken back end it.
+    ("VD1 the wait's end never holds for Sill's display", F, "                } else if sillDisplayGoes {\n", "                } else if false {\n"),
+    ("VD2 the hold lasts its bound whatever goes", F,
+     "if let since = displaysHoldSince, !(sillDisplayGoes || displaysSettling) || now - since >= DarkenPolicy.displaysHold {",
+     "if let since = displaysHoldSince, now - since >= DarkenPolicy.displaysHold {"),
+    ("VD3 the hold unbounded", F,
+     "if let since = displaysHoldSince, !(sillDisplayGoes || displaysSettling) || now - since >= DarkenPolicy.displaysHold {",
+     "if let since = displaysHoldSince, !(sillDisplayGoes || displaysSettling) {"),
+    ("VD4 the displays' settle not waited for", F,
+     "if let since = displaysHoldSince, !(sillDisplayGoes || displaysSettling) || now - since >= DarkenPolicy.displaysHold {",
+     "if let since = displaysHoldSince, !sillDisplayGoes || now - since >= DarkenPolicy.displaysHold {"),
+    ("VD5 the hold does not keep the dark", F, "waitingSince != nil || holdingSince != nil || displaysHoldSince != nil || askedAt != nil)\n",
+     "waitingSince != nil || holdingSince != nil || askedAt != nil)\n"),
+    ("VD6 the hold not pending", F, "var pending: Bool { waitingSince != nil || holdingSince != nil || displaysHoldSince != nil || askedAt != nil }",
+     "var pending: Bool { waitingSince != nil || holdingSince != nil || askedAt != nil }"),
+    ("VD7 a key during the hold locks", F, "var lightsAtKey: Bool { (waitingSince != nil || displaysHoldSince != nil) && !lockFollows && askedAt == nil }",
+     "var lightsAtKey: Bool { waitingSince != nil && !lockFollows && askedAt == nil }"),
+    ("VD8 a return during the hold unsaid", F, "                if waitingSince != nil || holdingSince != nil || displaysHoldSince != nil {\n",
+     "                if waitingSince != nil || holdingSince != nil {\n"),
+    ("VD9 a return keeps the display's hold", F, "                    holdingSince = nil\n                    displaysHoldSince = nil\n                    lockFollows = false\n                    out.append(.line(Words.cameBack",
+     "                    holdingSince = nil\n                    lockFollows = false\n                    out.append(.line(Words.cameBack"),
+    ("VD10 the hold's line unsaid", F, "                    out.append(.line(Words.holdingForDisplays))\n", ""),
+    ("VD11 the display's hold before the lock's", F, "                if lockFollows, lockHolds {\n                    holdingSince = since\n",
+     "                if lockFollows, lockHolds, !sillDisplayGoes {\n                    holdingSince = since\n"),
+    ("VD12 the hold's bound 6 s", F, "package static let displaysHold: Double = 5", "package static let displaysHold: Double = 6"),
+    ("VD13 macOS's changes waited for 2 s", F, "package static let displaysReport: Double = 1", "package static let displaysReport: Double = 2"),
+    ("VD14 the hold's line another", F, "stays dark while the Virtual Desktop goes, until its displays settle.", "stays dark while the Virtual Desktop goes."),
+    ("VD15 a change of scope keeps the display's hold", F,
+     "                waitingSince = nil\n                holdingSince = nil\n                displaysHoldSince = nil\n                lockFollows = false\n            }\n            var out: [Action] = []\n            if up && !shouldBeUp",
+     "                waitingSince = nil\n                holdingSince = nil\n                lockFollows = false\n            }\n            var out: [Action] = []\n            if up && !shouldBeUp"),
+    ("VD16 taken back keeps the display's hold", F,
+     "                    holdingSince = nil\n                    displaysHoldSince = nil\n                    lockFollows = false\n                    out.append(.line(Words.takenBack))",
+     "                    holdingSince = nil\n                    lockFollows = false\n                    out.append(.line(Words.takenBack))"),
+    ("VD17 a key leaves the display's hold", F, "                waitingSince = nil\n                displaysHoldSince = nil\n                return [.line(Words.litByKey)]",
+     "                waitingSince = nil\n                return [.line(Words.litByKey)]"),
     # Part 1's switches and a session's route, beside the dark (the review of PR #400, follow-up 2).
     ("the lock waits with its switch off", P, "guard on, !onlyAway || awaySeen else {", "guard !onlyAway || awaySeen else {"),
     ("the lock's only away ignored at the departure", P, "guard on, !onlyAway || awaySeen else {", "guard on else {"),
