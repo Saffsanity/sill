@@ -197,9 +197,41 @@ phone's hotspot, shows which side a real link is on; the spacing is one number (
   a frame, head against #443, in the other cases that differ: beside a device that keeps up 12 against 1 (31 against
   20 at Retina sizes), a still window on 6 Mbit/s 13 against 9 (11 against 9 with sound), sound on 20 Mbit/s with
   pauses 4 against 1 (at 49.1 fps against 21.4), `h442k25at40mid` 1 against 0. So the model's small-buffer rows
-  (above) are not the only place the 2 s spacing shows: a repeat that fails costs 2 s. Not changed here; a first
-  repeat sooner than 2 s for a device that had been keeping up is the change to try.
+  (above) are not the only place the 2 s spacing shows: a repeat that fails costs 2 s. Changed since: "The quick
+  repeat" below.
 - **CI** on the pull request (#450): Build and check passed at eb19807c (the merge of main).
+
+## The quick repeat (2026-12-07, after hold 4)
+
+- **Why the first keyframe after a pause is lost.** In `gpause300x120` on the head every pause that cost a second shows
+  the same lines: `hx.ask 1`, `net.dropped 2`, and the host's queue peaking at 2,624,070 bytes, the 2 MB keyframe and
+  four 156 KB deltas. The keyframe is asked for as soon as Sill's own queue has drained (`idleBytes`), but the path
+  below it (the host's send buffer and the relay's, about 1 MB) is still full of what piled up in the pause, so the
+  kernel takes the keyframe slowly; its followers pass `holdCap` (512 KB, three such deltas), the fifth is dropped, and
+  the device needs another keyframe, which waited out `repeatSpacing`. #443 asked again after 0.25 s and got through,
+  the path drained by then. Asking later instead would need to see the kernel's buffer, which Sill cannot.
+- **The rule** (`HomePacing.quickRepeats`, `quickLeft`, `asksSoon`): a loss after 2 s without one (a one-off) brings one
+  quick repeat besides its first request: the next request may go at `keyframeSpacing` (0.25 s) instead of 2 s (or 4 s
+  beside a calm device). It is kept when a keyframe ends the wait (what is lost next may be that keyframe's followers),
+  spent by the next request (the frame's or the sweep's), and a loss before the device keeps up again brings no new
+  one. A device that keeps losing frames gets at most one extra keyframe per spell, at its start.
+- **How many.** The model of the path (`sill-handoff/next/freeze-fix/model`, run 1's with the rule), `gpause300x120`:
+
+  | path buffer | none (the head) | one quick repeat | two |
+  |---|---|---|---|
+  | 512 KB | 112.7 fps, 1 s without a frame | 117.6, 0 | 117.6, 0 |
+  | 1 MB (the harness) | 102.1 fps, 3 s | 116.8, 0 | 116.8, 0 |
+  | 2 MB | 107.9 fps, 2 s | 117.7, 0 | 117.7, 0 |
+
+  A second quick repeat gains nothing there and costs where the repeat fails for the same reason as the first (2.5 MB
+  keyframes on 40 Mbit/s: 60.0 fps with none or one, 55.8 with two), so one. The model's other cases with one: the
+  pauses at 60 fps and at 600 Mbit/s unchanged; #359's slow links 20.1 against 20.3 fps, 0.53 keyframes a second both;
+  beside a calm device 0.29 keyframes a second both; #442's 30 Mbit/s pauses 52.9 against 51.4 fps (2 and 3 s without a
+  frame), with sound on 20 Mbit/s 51.5 against 50.9 (2 and 1).
+- **The check:** the quick repeat's cases (granted, kept through the keyframe, spent by a frame's or the sweep's request,
+  not granted again before it keeps up), the pauses at 120 fps in the model (no second without a frame), and the slow
+  device's requests with its quick repeat; mutants HP49–HP57, HP36, HP37, HP42 and HP43 moved to the new lines.
+- **Measured:** hold 1 of `sill-handoff/next/freeze-fix` (the fix on the 14 cases against hold 4's runs of the head).
 
 ## Not verified, and why
 
