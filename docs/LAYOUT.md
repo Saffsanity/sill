@@ -955,7 +955,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   the key row and the trackpad, at the inner display's size and, for an iPad
   window narrower than 600 pt, the compact one with the key row in two lines;
   and a phone held upright, from `PhonePortraitLayout`; the key row's two sets,
-  twelve and six), `PhonePortraitLayout` (a phone upright, `.outerPortrait` on
+  twelve and six; its modifier caps' hold to lock and their timers, and the
+  picture's input view given the key row's modifiers only while a key row is
+  on screen, ModifierLock), `PhonePortraitLayout` (a phone upright, `.outerPortrait` on
   an iPhone, as rects from the stream screen's size: the picture's fixed 16:10
   pane, row 1's five buttons in their band, the strip, six caps, the trackpad
   and its vertical span, the Aa ruler, the drawer across row 1, and the dim,
@@ -995,7 +997,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `InputOverlay` (direct touch, Pencil, keyboard, scroll momentum; each input
   says what drew this device's pointer; hardware keys through `ForwardedKeys`,
   the characters too while `KeyTyping` says the Mac types them, let go when the
-  overlay stops taking keys; Esc's key commands; the iPad's
+  overlay stops taking keys; Esc's key commands, and on a Mac running the iPad
+  app the ⌘ shortcuts' (#129); the iPad's
   trackpad's and a wheel's scroll pans beside the finger pan, one scroll path
   (`scroll(_:at:translation:velocity:from:)`, a finger's drag in Reverse
   Scrolling's direction, `ScrollDirection`); a `UITextInput` since #138: an
@@ -1005,7 +1008,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Mac's caret may move (`forgetTyped`, from `StreamClient.onCaretMayMove`, before
   it goes out: a pick, a launch, a window's button and a menu item follow the
   queued input, `sendAfterInput`), and what came before a Return or a Tab it types
-  made final (`TextComposition.fence`), what was typed kept;
+  made final (`TextComposition.fence`), what was typed kept; in Trackpad mode (#178)
+  the Pencil's touches and a connected trackpad's clicks the pad over the picture
+  hands on, taken where they point as its own (`takePointerTouch`);
   `InputOverlayProxy`, who holds
   the keyboard, carrying out `HardwareKeyboardPolicy`; `HardwareKeyboardMonitor`,
   GameController's keyboard), `TextComposition` (what the input view holds for
@@ -1022,9 +1027,14 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   method composes nothing (`composingLatin`: Vietnamese, Hawaiian) with
   nothing composed or latched, else iPadOS's text system (#162's letters); pure,
   `Tests/checks/text-composition`; pbxproj AC0138/FC0138), `HardwareKeyboardPolicy` (when the stream's input
-  view holds the keyboard for a hardware keyboard and when it is the person's
-  own; and `PointerScroll`, where a trackpad's or a wheel's scroll goes, the
-  pointer's place as it began, and its readings added up; pure,
+  view holds the keyboard for a hardware keyboard, a Mac running the iPad app
+  counting as one attached (`isAttached`, #129), and when it is the person's
+  own; `PointerScroll`, where a trackpad's or a wheel's scroll goes, the
+  pointer's place as it began, and its readings added up; and `MacKeyCommands`,
+  Send ⌘ Shortcuts to ‹Mac› (#129's key commands behind a switch: Settings ›
+  This iPad › Keys, a Mac running the iPad app alone, on unless turned off,
+  `Sill.macKeyCommands`, never sent; `claims`, the input view's key commands on a
+  Mac with it on, DEBUG `-SillMacKeyCommands` over both; its words); pure,
   `Tests/checks/hardware-keyboard`; pbxproj AC01/FC01), `DeviceIdlePolicy` (when Sill
   holds the device's own auto-lock off: while a window the person can see streams,
   until 10 minutes after the person last used it, and what counts as the person's
@@ -1060,17 +1070,40 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   hardware key's up after its down, its way (a key, or the text system's)
   decided at the down by `KeyTyping` (`characterUsages`; a letter with Caps Lock
   on carries Shift, `carried`), and Esc's key command sent once beside
-  pressesBegan; `HeldCap`, the portrait key row's esc, tab and arrows down from
-  a finger's touch to its release, so the Mac repeats them (#162); pure,
+  pressesBegan, and on a Mac running the iPad app the ⌘ shortcuts' (#129:
+  `shortcutCommandKeys`, each character as the key a US keyboard types it with,
+  never ⌘Q); `HeldCap`, the portrait key row's esc, tab and arrows down from
+  a finger's touch to its release, so the Mac repeats them (#162); `ModifierLock`,
+  the key row's modifier caps (#268, PR #276): a tap latches one for one use,
+  and with Hold to Lock Modifiers on (`switchKey`, `Sill.holdToLockModifiers`,
+  off unless turned on: Settings › This ‹device› › Keys) a finger held a second
+  locks it until it is tapped again; what is latched or locked rides a key, a
+  character or a click only while a key row is on screen to show it
+  (`keyRowOnScreen`, `carried`: none on the device's side, in full screen or
+  under the laptop pose's Keyboard toggle, where it is set aside, not
+  forgotten); `used`, what the input view and the trackpad spend; the switch
+  turned off lets every lock go (`switchedOff`); the words, `Copy`;
+  `ModifierHold`, each cap's hold under a finger on its own (its timer, and
+  whether the action at its lift is a tap); pure,
   `Tests/checks/key-strokes` with the
   host's KeyStrokes), `TrackpadView` (the relative pad: its
-  cursor a `PadCursor`, from the anchor; a recognizer that only counts fingers;
-  `verticalSpan`, a phone's width ÷ 1.6; its two-finger scroll and coast in
-  Reverse Scrolling's direction, `ScrollDirection`; and the DEBUG input test), `StreamZoom` (pinch to zoom on
+  cursor a `PadCursor`, from the anchor; a recognizer that only counts fingers,
+  `WatchesTouchesOnly`; `verticalSpan`, a phone's width ÷ 1.6; its two-finger scroll and coast in
+  Reverse Scrolling's direction, `ScrollDirection`; and the DEBUG input test; in Trackpad mode, #178, the
+  same pad laid over the picture, `overPicture`: its recognizers take fingers alone, it hands the Apple
+  Pencil's touches and a connected trackpad's or mouse's clicks on to the picture's input view
+  (`pointerTouch`) and lets their hover, scrolls and pinch through to it (`point(inside:with:)`), all by
+  `TouchMode.taker`, and a stroke full screen's swipe in held carries its travel, `heldLanding`), `StreamZoom` (pinch to zoom on
   the picture, 1× to 5× around the point between the fingers, Photos-like, and `StreamZoom.Stroke`, which two
   fingers belong to; pure, `Tests/checks/stream-zoom`; `StreamZoomModel` and `ZoomedStreamView` in
   HEVCDisplayView.swift scale the picture inside the pane's clip; StrokeObserver's `onTouch` feeds it; every
-  touch and scroll lands through it: PR #196, issue #65), `ThumbnailHold` (how long a window's thumbnail is
+  touch and scroll lands through it: PR #196, issue #65; `StreamZoom.FollowPointer`, Follow the Pointer, PR #327:
+  this device's switch, Settings › This iPad (This iPhone), after Reverse Scrolling, dimmed in Trackpad mode, off unless
+  turned on, `Sill.followPointer`, never sent, over the trackpad's pointer moving a
+  zoomed picture near the pane's edges, `followTrackpadPointer`, and its step undone by the zoom, `padStep`; the
+  portrait stream screen gives every trackpad on it the picture's zoom and follow, `TrackpadFollow` in
+  TrackpadView.swift, through the environment, which `TrackpadSurface.moveCursor` reads at each move and follows
+  only with the switch on), `ThumbnailHold` (how long a window's thumbnail is
   held before its lights show and its drag can start: 0.2 to 2 s in tenths, 0.5 s unless changed, the words
   of the Settings panel's stepper; pure, `Tests/checks/thumbnail-hold`; WindowStrip and HoldDragOverlay
   in StreamScreen.swift take it, issue #113), `PhoneKeyRow` (a phone's key row upright and its switch, Arrow
@@ -1192,7 +1225,14 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   arrow while the Mac or another device moved it last, this device's own only
   for the portrait trackpad; a kind 26's freshness; the network queue's feed
   with a hand-over's carry-over; the key row keeping what shows; the portrait
-  pad's cursor; pure, `Tests/checks/pointer-presence`; pbxproj A301/F301),
+  pad's cursor; `TouchMode` (Touch Mode, #178: Direct Touch or the whole picture as
+  the Mac's trackpad, `Sill.touchMode`, never sent; the pad's arrow in every layout
+  in Trackpad mode, `showsPointer`; who takes what lands on the picture there,
+  `taker`: a finger the pad, the Pencil, a connected trackpad's clicks, hover and
+  scrolls and a pinch the picture; offered on an iPhone and an iPad, never on a Mac,
+  `offered`; Hold, Then Drag and Follow the Pointer Direct Touch's, dimmed in Trackpad
+  mode, `directTouchRowsAct`; Settings' words); pure,
+  `Tests/checks/pointer-presence`; pbxproj A301/F301),
   `TrackpadGestures` (which stroke on the glass goes silent and which arms,
   the gesture decided as one of its three fingers lifts, and whether it goes
   to the Mac; pure, `Tests/checks/gestures`; pbxproj A701/F701), `TouchHold` (the
@@ -1203,7 +1243,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   button up; off, a right click at once, as before; the switch's words; pure,
   `Tests/checks/touch-hold`;
   InputOverlay's long press feeds it, `StreamClient.holdThenDragOn` as each hold
-  begins; the Settings panel's row before Reverse Scrolling; pbxproj A178/F178) and, in
+  begins; Settings' row after Touch Mode, dimmed in Trackpad mode; pbxproj A178/F178) and, in
   InputOverlay.swift, `StrokeObserver` (the recognizer on both surfaces that
   feeds it every direct touch and takes none). The clipboard:
   `StreamClient+Clipboard` (the subscription at the first window list that
@@ -1409,7 +1449,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   controls shown, every stroke main's exactly; hidden, a swipe in from the
   band brings them and sends nothing, anything else goes on whole and in order
   (`RIG_ONLY=reveal RIG_ORIENT=landscape`: the hidden strokes with the scene
-  on its side, on an iPhone-idiom simulator); `RIG_TRACE=1` logs every
+  on its side, on an iPhone-idiom simulator); `RIG_ONLY=pad` and `compare.py --pad
+  NEW.log`: Trackpad mode's pad laid over the picture (#178) at the left edge, the
+  swipe in listening and not: a swipe in sends nothing, every other stroke what it
+  sends unheld (its pointer's travel too), the pad still answers after a stroke the
+  swipe in held, and nothing reaches the picture under it; `RIG_TRACE=1` logs every
   recognizer's state (and the swipe in's trace). It compiles StreamProtocol
   whole, and DuoPosture.swift, as the surfaces need.
 - `Tests/duorig/` — TEST ONLY, private interfaces, simulator only: folds and
@@ -1440,5 +1484,6 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   pixel for pixel (`pixeldiff.swift`: how many pixels, by how much, where; a picture of the
   differences) and shuts it down. It refuses another name than "Sill agents …", any other booted
   simulator, a case without `-SillLayout` or with `-SillLive` or anything that dials or sends input,
-  a Duo size or `-SillHinge` on the iPad, and building or a first boot under 25 GB free; it never
+  a Duo size or `-SillHinge` on the iPad, and building or a first boot under 25 GB free
+  (`SILL_DISK_FLOOR_GB`, the day's floor from DISK-FLOOR.txt, in its place); it never
   taps or types and needs no `no-device.sh` (no host, no encoder, stills only).
