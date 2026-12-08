@@ -182,6 +182,17 @@ package struct HostConfig: Equatable, Sendable {
         case short = 5, long = 30
         package var seconds: Double { Double(rawValue) }
     }
+    /// Share files with devices (docs/files-plan.md, FileHub): a paired device sends files to this Mac, which
+    /// keeps them in `filesFolder`, marked as downloaded. On in `standard` and `app` (the plan's question 1:
+    /// every transfer is a person's act on a paired device, as the clipboard), and only on a host with an
+    /// identity (the CLI's plain door, which no device can pair with, takes none: `WindowList.files` is left
+    /// out there). The Mac's alone, like Share clipboard: absent from StreamSettings, HostSettingsChange,
+    /// DeviceSettings.accepted, `applying` and `restartNeeded`, so no device turns it on. Applied at once
+    /// (`StreamCoordinator.setTarget`): off stops every transfer.
+    package var shareFiles: Bool
+    /// Where files from devices are kept: a folder's path, nil for Downloads › Sill (FileStore.defaultDestination),
+    /// a folder Sill makes, so macOS asks nothing. The Mac's alone, as `shareFiles`.
+    package var filesFolder: String?
 
     /// Every knob is required, so the compiler finds each place that builds one when a knob is added.
     package init(maxFPS: Int, captureScale: CGFloat, bitrate: Int, awayBitrate: Int, awayCaptureScale: CGFloat,
@@ -190,7 +201,8 @@ package struct HostConfig: Equatable, Sendable {
                  offConsoleView: Bool, lockAfterSession: Bool, lockSleepsDisplay: Bool, lockOnlyAfterAway: Bool,
                  darkenScreen: Darken, darkenKeysLock: Bool, headlessDisplay: Bool,
                  virtualDesktop: Bool, virtualDesktopSize: String, virtualDesktopHz: Int,
-                 darkenWait: DarkenWait, darkenHidesPointer: Bool, virtualDesktopApps: Bool) {
+                 darkenWait: DarkenWait, darkenHidesPointer: Bool, virtualDesktopApps: Bool,
+                 shareFiles: Bool, filesFolder: String?) {
         self.maxFPS = maxFPS
         self.captureScale = captureScale
         self.bitrate = bitrate
@@ -219,6 +231,8 @@ package struct HostConfig: Equatable, Sendable {
         self.darkenWait = darkenWait
         self.darkenHidesPointer = darkenHidesPointer
         self.virtualDesktopApps = virtualDesktopApps
+        self.shareFiles = shareFiles
+        self.filesFolder = filesFolder
     }
 
     /// The spike's knobs, formerly the `let`s at the top of the CLI's main.swift: the CLI's values, and
@@ -249,7 +263,8 @@ package struct HostConfig: Equatable, Sendable {
                                              darkenScreen: .off, darkenKeysLock: true,
                                              headlessDisplay: true, virtualDesktop: false,
                                              virtualDesktopSize: VirtualDesktopSize.deviceChoice, virtualDesktopHz: 0,
-                                             darkenWait: .short, darkenHidesPointer: true, virtualDesktopApps: true)
+                                             darkenWait: .short, darkenHidesPointer: true, virtualDesktopApps: true,
+                                             shareFiles: true, filesFolder: nil)
 
     /// Sill.app's defaults: `standard` with the virtual display on (Noah, 2026-10-27: "have Virtual
     /// Desktop on by default. Of course, if a user changes a setting remember their choice for future
@@ -369,6 +384,8 @@ package struct HostConfig: Equatable, Sendable {
         if virtualDesktopApps != new.virtualDesktopApps {
             parts.append("apps on the virtual desktop \(onOff(virtualDesktopApps)) → \(onOff(new.virtualDesktopApps))")
         }
+        if shareFiles != new.shareFiles { parts.append("share files \(onOff(shareFiles)) → \(onOff(new.shareFiles))") }
+        if filesFolder != new.filesFolder { parts.append("files folder \(filesFolder == nil ? "Downloads/Sill" : "another") → \(new.filesFolder == nil ? "Downloads/Sill" : "another")") }
         return parts.isEmpty ? "no change" : parts.joined(separator: ", ")
     }
 

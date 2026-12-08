@@ -75,6 +75,10 @@ public enum StreamMessageKind: UInt8 {
                              // on), its text becomes the Mac's clipboard, and `stop` ends the subscription; only
                              // to a host whose window list says `clipboard` 1 or more. Host → device: text copied
                              // on the Mac (or sent by another device), only to a connection that subscribed
+    case fileChunk = 34      // either way: FileChunk (Files.swift) — a part of one file of an accepted transfer,
+                             // #66's layout byte for byte (kept from #189). Only within a transfer kind 49 offered
+                             // and its receiver accepted: device → host only to a host whose list says `files` 1 or
+                             // more, host → device only to a device whose hello says `files`
     // The Mac's sound (Audio.swift), after the menus' 24, 25 and 27, the pointer's 26 and the trackpad gesture's 28,
     // and after 29–42, which PR #66 (Sill Viewer, with #72 and #73) and #78 (the clipboard's 32) take. Older readers
     // map it to `.unknown` and skip it.
@@ -117,17 +121,20 @@ public enum StreamMessageKind: UInt8 {
     // out of this list as it adds the case; a new claim adds its line here first.
     //   29–31, 33, 35–42  pull request #66 (Sill Viewer, with #72 and #73). #158 writes 33 too
     //                     (`editableFocus`): for #158 and #66 to settle
-    //   34        files' bytes, both ways (#189): `FileChunk` in #66's layout, which #66 then shares, as it
-    //             shares the clipboard's 32
     //   46        the camera (#193): types 1 and 2 device → host (`CameraFormat`, `CameraFrame`), type 3
     //             host → device (`CameraDemand`)
     //   48        the microphone (#191, redone): device → host, type 1 its format and type 2 its packets (kind
     //             43's `AudioFormat` and `AudioPackets`), type 3 its end
-    //   49        files (#189): JSON `FileTransfer`, both ways, everything but the bytes (its `op` says which)
     //   51–59     free
     //   60, 61    pull request #195's relay (`relayInvite`, `relayJoin`)
     //   62–249    free
     //   250–254   never a kind: kept for the checks' mutants to renumber kinds onto (docs/audio-plan.md §3.1)
+    // Files and photos (Files.swift, docs/files-plan.md), after 48, which the allocation of 2026-11-18 gives
+    // the microphone (45 the pen, 46 the camera, 50 #175's cursor kind). Older readers map it to `.unknown`
+    // and skip it.
+    case fileTransfer = 49   // both ways: JSON FileTransfer — a transfer's offer, answer, acknowledgements, each
+                             // file's SHA-256, its result, a cancel, and a device's pick of the Mac's files; only
+                             // where kind 34 may go (FilePolicy)
     case unknown = 255       // never sent: what parseHeader yields for a kind this build does not know
 }
 

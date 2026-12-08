@@ -65,6 +65,10 @@ final class HostSettings {
         static let darkenWait = "darkenWait", darkenHidesPointer = "darkenHidesPointer"
         static let virtualDesktopApps = "virtualDesktopApps"
         static let virtualDesktopDevices = "virtualDesktopDevices"
+        /// Share files with devices (docs/files-plan.md §9) and where they are kept (a folder's path; none for
+        /// Downloads › Sill).
+        static let shareFiles = "shareFiles"
+        static let filesFolder = "filesFolder"
         static let showPairingWindowToScreenSharing = "showPairingWindowToScreenSharing"
     }
 
@@ -236,6 +240,8 @@ final class HostSettings {
             // On, like the CLI (Noah, 2026-11-29: "a settings toggle (on by default)"): apps picked from a device's Apps list
             // open on the Virtual Desktop while it shows it; a saved key wins.
             Key.virtualDesktopApps: base.virtualDesktopApps,
+            // On, like the CLI with an identity: a paired device's files, kept in Downloads › Sill.
+            Key.shareFiles: base.shareFiles,
             // Off: whoever can see this Mac's screen remotely could read a code (PairingWindowSharing).
             Key.showPairingWindowToScreenSharing: false,
         ])
@@ -270,7 +276,9 @@ final class HostSettings {
                             virtualDesktopHz: defaults.integer(forKey: Key.virtualDesktopHz),
                             darkenWait: HostConfig.DarkenWait(rawValue: defaults.integer(forKey: Key.darkenWait)) ?? base.darkenWait,
                             darkenHidesPointer: defaults.bool(forKey: Key.darkenHidesPointer),
-                            virtualDesktopApps: defaults.bool(forKey: Key.virtualDesktopApps)).validated()
+                            virtualDesktopApps: defaults.bool(forKey: Key.virtualDesktopApps),
+                            shareFiles: defaults.bool(forKey: Key.shareFiles),
+                            filesFolder: defaults.string(forKey: Key.filesFolder).flatMap { $0.isEmpty ? nil : $0 }).validated()
         darkenOnlyAway = defaults.bool(forKey: Key.darkenOnlyAway)
         remoteAddressName = defaults.string(forKey: Key.remoteAddressName) ?? ""
         updateCheck = defaults.bool(forKey: Key.updateCheck)
@@ -319,6 +327,10 @@ final class HostSettings {
         if config.darkenWait != old.darkenWait { defaults.set(config.darkenWait.rawValue, forKey: Key.darkenWait) }
         if config.darkenHidesPointer != old.darkenHidesPointer { defaults.set(config.darkenHidesPointer, forKey: Key.darkenHidesPointer) }
         if config.virtualDesktopApps != old.virtualDesktopApps { defaults.set(config.virtualDesktopApps, forKey: Key.virtualDesktopApps) }
+        if config.shareFiles != old.shareFiles { defaults.set(config.shareFiles, forKey: Key.shareFiles) }
+        if config.filesFolder != old.filesFolder {
+            if let folder = config.filesFolder { defaults.set(folder, forKey: Key.filesFolder) } else { defaults.removeObject(forKey: Key.filesFolder) }
+        }
     }
 
     // MARK: Remote devices seen (display only)

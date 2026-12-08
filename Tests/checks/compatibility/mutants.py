@@ -108,6 +108,9 @@ MUTANTS = [
     ("recording false by default (a device not recording sends no key)", "Viewport.swift", "                recording: Bool? = nil) {",
      "                recording: Bool? = false) {"),
     ("recordings not on the wire", "Switcher.swift", "    public var recordings: Int?\n", "    public var recordings: Int? { get { nil } set {} }\n"),
+    ("kind 34 as 36", "StreamMessage.swift", "case fileChunk = 34", "case fileChunk = 36"),
+    ("FileChunk offset read at wrong byte", "Files.swift", "let offset = d.readBigEndian(UInt64.self, at: 14 + n)", "let offset = d.readBigEndian(UInt64.self, at: 6 + n)"),
+    ("kind 49 as 48", "StreamMessage.swift", "case fileTransfer = 49", "case fileTransfer = 48"),
 ]
 caught = 0
 for name, file, old, new in MUTANTS:

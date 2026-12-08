@@ -115,6 +115,9 @@ eq(P.lastUse(Uses(input: 5, control: 6, session: 7, front: 13, recording: 12)), 
 let recorded = P.Window(foregroundActive: true, streaming: true, lastUsedAt: P.lastUse(Uses(input: 0, control: nil, session: 0, front: 0, recording: 1_800)))
 eq(P.holdEnds([recorded], now: 1_800), 1_800 + P.idleLimit, "recording 30 minutes untouched: still held, 10 minutes past the recording's last look")
 eq(P.holdEnds([recorded], now: 1_800 + P.idleLimit), nil, "and its usual 10 minutes after it stopped")
+eq(P.lastUse(Uses(input: nil, control: nil, session: nil, front: nil, transfer: 4)), 4, "a transfer's progress alone (files)")
+eq(P.lastUse(Uses(input: 1, control: 5, session: 3, front: 2, transfer: 9)), 9, "the latest of the five: a transfer's progress")
+eq(P.lastUse(Uses(input: 9, control: 5, session: 3, front: 2, transfer: 4)), 9, "a transfer's older progress leaves the latest")
 eq(P.sessionStart(previous: nil, reconnected: false, now: 50), 50,
    "a session the person started (a tap, Connect Remotely, a pairing): its start counts")
 eq(P.sessionStart(previous: 10, reconnected: false, now: 50), 50, "a new one the person started counts from its own start")

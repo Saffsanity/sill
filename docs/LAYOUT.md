@@ -96,7 +96,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `Tests/checks/clipboard`). `ClipboardImage.swift` — an image as the clipboard
   sends it (`fitted`: as it is within the cap, else upright, photographs as JPEG,
   others as PNG while that fits, on white, scaled down; ImageIO; both ends; pure,
-  `Tests/checks/clipboard`). `Audio.swift` — the Mac's sound
+  `Tests/checks/clipboard`). `Files.swift` — files and photos
+  (docs/files-plan.md; kind 34 `FileChunk`, #66's layout, and kind 49
+  `FileTransfer`); `FilePolicy.swift` — their rules both ends (FilePolicy,
+  FileNames, FileFlow, the ledgers FileReceiver and FileSender, FilesCopy; pure,
+  `Tests/checks/files`). `Audio.swift` — the Mac's sound
   (kind 43, host → device; 29 to 31 and 33 to 42 are PR #66's):
   `AudioMessage`, type 1 a JSON `AudioFormat` (codec, rate, channels, packet
   size, priming, bitrate, epoch, cookie, what it is of), type 2 binary
@@ -154,7 +158,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   path (`StreamServer.sendClipboardImage`); a synthetic host's own pasteboard,
   the TEST ONLY SILL_TEST_PASTEBOARD, SILL_TEST_CLIPBOARD_LOG and
   SILL_TEST_CLIPBOARD_ACCESS; `MacClipboard`, macOS's paste privacy for the
-  look and for Settings › General's `ClipboardSection`),
+  look and for Settings › General's `ClipboardSection`), `FileHub` (files from
+  devices on `sill.files`: answers, the ledgers, stops at a lock, a cut-off, a
+  leave and a quit; the TEST ONLY SILL_TEST_FILES_DIR, _LOG and _FREE) and
+  `FileStore` (Downloads › Sill and its hidden staging folder, quarantine,
+  `renamex_np(RENAME_EXCL)`; `Tests/checks/file-store`),
   `AwayPolicy` (who counts as away, when the away quality is the target, its
   two lines; pure, `Tests/checks/away-quality`), `LinkJudge` (each device's
   link judged once a second from the sweep: fine, behind, stalled, the carried
@@ -1023,7 +1031,12 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   to the Mac; the moves' fenced hand-overs, which chain, and the hold of a move
   off a lost path: `handOver`, `hold`, `adopt`, `unhold`; the input messages
   counted for the session's connection, `inputsOnSession`, which a kind 26's
-  `seen` is judged against; Foundation and Network only, checked with swiftc),
+  `seen` is judged against; the uplink ledger, `UplinkLedger`: what the
+  connection was handed and has not taken, by lane, `send` at once and a file's
+  messages only through `sendFile`, into what the rest leaves, never while a
+  fence or hold stands, never into `waiting`; Foundation and Network only,
+  checked with swiftc: `Tests/checks/fence`, and `Tests/checks/device-files`
+  for the ledger),
   `MessageReader` (the session's reader: each header, then the payload in
   pieces of at most 256 KB, every piece a sign of life for the liveness check;
   Network and StreamProtocol only, checked with swiftc),
@@ -1139,7 +1152,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `Tests/checks/hardware-keyboard`; pbxproj AC01/FC01), `DeviceIdlePolicy` (when Sill
   holds the device's own auto-lock off: while a window the person can see streams,
   until 10 minutes after the person last used it, and what counts as the person's
-  use; pure, `Tests/checks/device-idle`; pbxproj AE30/FE30; StreamScreen's
+  use, a transfer of files' progress among it; pure, `Tests/checks/device-idle`; pbxproj AE30/FE30; StreamScreen's
   `DeviceIdleTimer` carries it out, PR #230), `PictureInPicturePolicy` (Picture in Picture,
   #291: when a window's picture is offered and which window, what counts as watched, heard and
   running while it shows, the pause, what ends it, the session's end when it ends with Sill in the
@@ -1370,7 +1383,28 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   (the chip and `ClipboardPasteButton`, the system's Paste control, an image
   fitted to 8 MB, 2 MB away; AD64/FD64); StreamScreen places the chip, the
   Settings panel's This iPad group has Share Clipboard, Paste on ‹Mac› Right
-  Away, Include Images (`Sill.clipboardImages`) and Paste on ‹Mac›. The Apple Pencil as a pen
+  Away, Include Images (`Sill.clipboardImages`) and Paste on ‹Mac›. Files and photos, the
+  device's sending (docs/files-plan.md §8): `DeviceFiles` (the session's one
+  outgoing transfer on `sill.files`: the sources' sizes read off its queue
+  under NSFileCoordinator, the offer, parts of 64 KiB read in place and
+  hashed, within FileFlow's window, through SessionLink's `sendFile`; a
+  transfer belongs to the connection it was offered on; Foundation, Network
+  and CryptoKit only, checked against the Mac's own FileHub on loopback,
+  `Tests/checks/device-files`; pbxproj A188/F188), `FilesCopy+Device`
+  (`DeviceFilesCopy`, the Files rows' words, which show and which are
+  enabled, the chip's lines; `OutgoingFiles`, a transfer as the chip shows
+  it, and `holdsMoves`; pure, `Tests/checks/files`; A189/F189),
+  `StreamClient+Files` (the window list's `files` and kind 16's pairing to
+  the rows, the sources to DeviceFiles, its snapshots to the chip, VoiceOver,
+  the background task, auto-lock and the moves a transfer holds; a file
+  shared into Sill and its question; A18A/F18A), `FilePickers` (the Files
+  picker's URLs as sources, `PhotosPickerSheet`, PHPicker's originals copied
+  into the outbox; A18B/F18B) and `FileChip` (the chip over the stream, in
+  the clipboard chip's corner, which waits while it shows; A18C/F18C); the
+  Settings panel's This ‹device› group has Send Files and Send Photos before
+  the clipboard's rows; both Info.plists declare one document type
+  (`public.item`, Alternate) and open documents in place, for the share
+  sheet. The Apple Pencil as a pen
   (docs/pencil-pressure-plan.md §5): `PenStrokes` (whether a stroke goes to the
   Mac as a pen's, kind 45, or the mouse's, kind 8, fixed as the tip lands: this
   device's switch `Sill.pencilPressure` and the Mac's `pencil`; a touch's force
@@ -1594,7 +1628,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `.build/checks/<name>/` and runs; `--mutants` runs `mutants.py`, passing only when every mutant is
   caught), and `build.sh` where a check compiles a module (StreamProtocol's sources with `import
   StreamProtocol` stripped), or a `module.txt` naming the files `module.py` compiles as one module.
-  `list.sh` prints every check with what it checks (no table is kept by hand); `run-all.sh
+  `module.py` gives each run of such a check a scratch folder (`SILL_CHECK_SCRATCH`,
+  `.build/checks/<name>/scratch-<pid>`) and removes it however the run ends (a crash, its 300 s limit, a
+  signal), and at the next run any such folder whose process is gone; a check that writes files writes
+  only there (file-store, file-hub, device-files). `list.sh` prints every check with what it checks (no table is kept by hand); `run-all.sh
   [--mutants] [-v] [name…]` runs them and exits with the number that failed (a folder whose `run.sh`
   is not executable fails); `common.sh` is sourced by each `run.sh`; `mutant-checks.py` gives CI the
   checks with mutants, read from the folders; `repo-rules` fails a check folder without its

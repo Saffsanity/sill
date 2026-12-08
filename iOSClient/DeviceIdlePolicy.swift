@@ -47,11 +47,15 @@ enum DeviceIdlePolicy {
         var front: Double?
         /// The last moment the window recorded the stream: now while it records, its end after.
         var recording: Double? = nil
+        /// The last progress of a transfer of files the person started (StreamClient+Files): one that runs
+        /// keeps the device awake as the person's use does (the overview's §2.3), so a long one is never
+        /// cut off by auto-lock; once it ends, `idleLimit` counts from its last progress.
+        var transfer: Double?
     }
 
     /// A window's last use: the latest of its uses; nil when it has none.
     static func lastUse(_ uses: Uses) -> Double? {
-        [uses.input, uses.control, uses.session, uses.front, uses.recording].compactMap { $0 }.max()
+        [uses.input, uses.control, uses.session, uses.front, uses.recording, uses.transfer].compactMap { $0 }.max()
     }
 
     /// What a session's start leaves as `Uses.session`, at `now` as it connects (StreamClient's

@@ -19,7 +19,7 @@ device keeps working with Macs from the first public build on, or each says why
   Clipboard; 44, a device's keyframe request after its picture was interrupted, empty, which a host
   from before skips; 47, the Desktop's next stop, empty, below; 45, an Apple Pencil's, and 50, the cursor's kind, with Pen.swift's JSON, once a
   public build carries them, below; 29 to 31, 33 and 35 to 42 stay
-  free, pull request #66's; 34, 46, 48, 49, 60 and 61 are held for work being built, as the
+  free, pull request #66's; 46, 48, 60 and 61 are held for work being built, as the
   list of held numbers in StreamMessage.swift says, where every new kind's number is claimed
   first; and 43 is the Mac's sound's, below), inside `sill/1` at both doors (19 and 20 on their own
   `sill-pair/1` connection, the
