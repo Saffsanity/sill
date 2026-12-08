@@ -206,3 +206,25 @@ or 30 like darkening has."
   privacy check's other 90 mutants (about 26 minutes; their patterns all found once by a parse-only count), and the lock
   in Sill.app itself (Noah's step).
 
+
+## 2026-12-08: an unlock with no device connected keeps nothing for the next one
+
+Noah's test (his word: "Fix the defect in 459."), with Darken this Mac's screen and Lock this Mac when the last device
+leaves on: the last device left, a key at the Mac in the hold for the lock locked it, he unlocked it at the Mac with no
+device connected, and the next device to connect, 0.3 s after the settled unlock, was never darkened: "unlocked on this
+Mac itself; its screen stays lit until every device has left" was taken with no device to leave, and `takenBack` is
+cleared only by a change of the sessions to none.
+
+- **The rule now** (DarkenPolicy rule 8, `decideUnlock`): the Mac's own unlock while dark ends the waits and holds as
+  before, and keeps the screen lit (`takenBack`) only when a session is connected at that unlock, until every session
+  has left. With none connected nothing is kept; its line says so ("Privacy: unlocked on this Mac itself with no device
+  connected; its screen is lit again.", `Words.takenBackNone`), and the next device to connect darkens as usual. A
+  relock before the settle undoes only a takeback that kept something (`provisional`); with none there is nothing to
+  undo and no line. A device that does not darken (at home under only away) connected at the unlock counts as connected,
+  as the rule always read ("until no session at all is connected").
+- **Checks.** darken: his log's sequence (the 5 s wait, the hold, a key's lock, the raw unlock 2 s before the settled one,
+  a device 0.3 s after), the same at the settled unlock alone, the 5 s wait and a drop's 30 s cover at the raw unlock, a
+  relock before the settle with none connected, a device connected at the unlock kept lit until it leaves, a device at
+  home connected at it, an unlock while already taken back; three old cases (the wait, the Virtual Desktop's hold, raw
+  and settled) now expect the new line; the joint model sets `takenBack` only with sessions; 6 new mutants, 2 updated.
+  darken.py: the case `unlockcarry` (a host with the lock file: an unlock in the wait, then a second device darkens).

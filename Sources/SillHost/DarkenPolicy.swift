@@ -59,7 +59,9 @@ import StreamProtocol
 ///   Mac's own unless a paired device's input was posted at the locked screen within `remoteUnlockWindow` before it
 ///   (LockPolicy lets only a paired session type there); off console nothing is posted, so a return to the console is
 ///   always the Mac's own. The Mac's own: the windows lift and stay down until no session at all is connected, or a
-///   switch of darkening changes. The device's: the screen stays dark. Decided at the raw unlock (run 9, known defect
+///   switch of darkening changes; with no session connected at that unlock (in the wait or the hold after the last
+///   device left) the waits end and nothing is kept, so the next device to connect darkens as usual (Noah's test,
+///   2026-12-08). The device's: the screen stays dark. Decided at the raw unlock (run 9, known defect
 ///   7: `raw`, SessionLock's every witness saying unlocked, the session dictionary included), not 2 s later at the
 ///   gate's settled one, which keeps the devices' view from flapping when macOS locks itself again just after a return
 ///   to the console; the person at the Mac has just unlocked. Witnesses that say locked again before the settle ends
@@ -662,7 +664,9 @@ package enum DarkenPolicy {
                 let tookBack = own && wantsDark
                 unlockOwn = own
                 let out = decideUnlock(own: own)
-                provisional = tookBack
+                // Only a takeback that holds sessions lit is undone by a lock before the settle: with none connected
+                // the waits are over and nothing is kept.
+                provisional = tookBack && takenBack
                 return out + settle(at: now)
             }
             unlockOwn = nil
@@ -679,17 +683,19 @@ package enum DarkenPolicy {
         }
 
         /// Rule 8's effect, once for each unlock: while dark, the Mac's own takes it back (the waits end); a device's keeps
-        /// it dark, with its line.
+        /// it dark, with its line. Taken back holds only the sessions connected now: with none (an unlock in the wait or
+        /// the hold after the last device left; Noah's test of 2026-12-08) the waits end and nothing is kept, so the next
+        /// device to connect darkens the screen as usual.
         private mutating func decideUnlock(own: Bool) -> [Action] {
             guard wantsDark else { return [] }
             guard own else { return [.line(Words.deviceUnlocked(deviceName))] }
-            takenBack = true
+            takenBack = sessions > 0
             waitingSince = nil
             holdingSince = nil
             displaysHoldSince = nil
             lockFollows = false
             waitDropped = false
-            return [.line(Words.takenBack)]
+            return [.line(takenBack ? Words.takenBack : Words.takenBackNone)]
         }
 
         /// Rule 15, renewed (run 7): `cause` may have let macOS show the pointer again. `showing`: whether it reads as
@@ -1091,6 +1097,8 @@ package enum DarkenPolicy {
         package static let stillUnlocked = "it still read unlocked \(PrivacyPolicy.Words.number(PrivacyPolicy.lockConfirm)) s later"
         package static let lockScreenShows = "Privacy: this Mac is locked; the black lifts so its lock screen shows."
         package static let takenBack = "Privacy: unlocked on this Mac itself; its screen stays lit until every device has left."
+        /// Rule 8 with no device connected: nothing is kept for the next one.
+        package static let takenBackNone = "Privacy: unlocked on this Mac itself with no device connected; its screen is lit again."
         package static func deviceUnlocked(_ name: String?) -> String {
             let n = SafeText.label(name ?? "")
             return "Privacy: unlocked from \(n.isEmpty ? "a device" : n); this Mac’s screen stays dark."

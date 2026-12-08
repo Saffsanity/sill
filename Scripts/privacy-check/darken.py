@@ -47,6 +47,8 @@ and is killed at the end. One verdict per rule:
             "Unlocked" line; locked again before it settled (written as soon as the lift is seen): dark again, said so
   unlockhere run 9 (defect 3), with --lock-after-session: a visit unlocked at the Mac is not locked when the last device
             leaves (its line, no "would lock"); with --lock-after-session=afterunlock it is, as main's
+  unlockcarry (Noah's test of 2026-12-08), with --lock-after-session: locked and unlocked at the Mac in the wait after
+            the last device left: lit, said with no device kept, and the next device to connect darkens the screen again
   clicks    run 9 (defect 6): the black would take the Mac's own clicks once no device is connected (the wait), would let
             them through again when one comes back, and a click in the wait lights the screen
   voiceover run 9 (defect 12): VoiceOver turning on while dark (the input file's `voiceover on`) locks (dry), not when a
@@ -61,7 +63,7 @@ Every time is counted from the host's first line on its stdout (run 7): the bare
 three verdicts of `switch` failed for that alone), and a test's own writes and clients wait on the same clock.
 
     Scripts/privacy-check/darken.py OUT [order|home|away|wait|keys|pass|takeback|hold|quit|watchdog|switch|pointer|waits|keyleft|renew|
-                                         drop|rawunlock|unlockhere|clicks|voiceover|hiddenkey|speakers|vddrop|all]
+                                         drop|rawunlock|unlockhere|unlockcarry|clicks|voiceover|hiddenkey|speakers|vddrop|all]
 
 Needs .build/release/SillHost (and .build/release/SillMenuBar for switch). Exits 1 when a verdict fails."""
 import os, re, signal, subprocess, sys, threading, time
@@ -91,6 +93,7 @@ POINTER_SHOW = "Privacy (dry run): would show this Mac’s pointer again; it was
 LIT_KEY = "Privacy: someone pressed a key or clicked on this Mac after the last device left; its screen is lit again, and nothing locks."
 UNLOCKED = "Unlocked: this Mac's screen is unlocked; devices see its windows again."
 TAKEN_BACK = "Privacy: unlocked on this Mac itself; its screen stays lit until every device has left."
+TAKEN_BACK_NONE = "Privacy: unlocked on this Mac itself with no device connected; its screen is lit again."
 CLICKS_TAKEN = "Privacy (dry run): would take this Mac’s own clicks on the black, so none reaches an app; nothing is drawn."
 CLICKS_LET = "Privacy (dry run): would let clicks through the black again; nothing is drawn."
 DROPPED = "Privacy: the last device’s connection dropped; this Mac’s screen stays dark for 30 s in case it comes back, or until a key or click on it."
@@ -641,6 +644,24 @@ def case_unlockhere(out):
             verdict(not spare and len(would) == 1, f"--lock-after-session=afterunlock: locked as main's ({len(would)} would lock)")
 
 
+def case_unlockcarry(out):
+    print("== unlockcarry: an unlock at the Mac with no device connected keeps nothing for the next one (2026-12-08)", flush=True)
+    lock = os.path.join(out, "unlockcarry.lock"); write(lock, "0")
+    h = Host(out, "unlockcarry", {"SILL_TEST_LOCKED_FILE": lock}, ["--darken=any", "--lock-after-session"])
+    c = client(h, "unlockcarry", 3, 1.0)
+    c.join()
+    h.at(5.5); write(lock, "1")
+    h.at(7.0); write(lock, "0")
+    c2 = client(h, "unlockcarry-2", 3, 11.0)
+    c2.join(); h.at(16); h.stop()
+    gone = h.find("Client left:")
+    none = h.find(TAKEN_BACK_NONE)
+    darks = h.find(DARK)
+    verdict(bool(gone) and gone[0][0] < 5.5 and len(none) == 1 and none[0][0] >= 7.0 and not h.find(TAKEN_BACK),
+            f"unlocked at the Mac in the wait, no device connected: said so, nothing kept ({len(none)}, {bool(h.find(TAKEN_BACK))})")
+    verdict(len(darks) == 2 and darks[1][0] >= 11.0, f"the next device darkens the screen again: raises at {[round(t, 2) for t, _, _ in darks]}")
+
+
 def case_clicks(out):
     print("== clicks: the black would take the Mac's own clicks once no device is connected (run 9)", flush=True)
     f = os.path.join(out, "clicks.input")
@@ -761,7 +782,7 @@ def case_vddrop(out):
 CASES = {"order": case_order, "home": case_home, "away": case_away, "wait": case_wait, "keys": case_keys, "pass": case_pass,
          "takeback": case_takeback, "hold": case_hold, "quit": case_quit, "watchdog": case_watchdog, "switch": case_switch,
          "pointer": case_pointer, "waits": case_waits, "keyleft": case_keyleft, "renew": case_renew,
-         "drop": case_drop, "rawunlock": case_rawunlock, "unlockhere": case_unlockhere, "clicks": case_clicks, "voiceover": case_voiceover,
+         "drop": case_drop, "rawunlock": case_rawunlock, "unlockhere": case_unlockhere, "unlockcarry": case_unlockcarry, "clicks": case_clicks, "voiceover": case_voiceover,
          "hiddenkey": case_hiddenkey, "speakers": case_speakers, "vddrop": case_vddrop}
 
 

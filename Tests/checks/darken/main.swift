@@ -570,9 +570,10 @@ do {
     _ = s.sessions(away: 1, home: 0, at: 1)
     _ = s.sessions(away: 0, home: 0, at: 2)
     _ = s.reading(.screenLocked, at: 3)
-    same(old(s.reading(.unlocked, at: 4)), [.line(W.takenBack), .lift], "taken back during the wait: lit at once")
-    check(!s.pending, "the wait is over")
+    same(old(s.reading(.unlocked, at: 4)), [.line(W.takenBackNone), .lift], "unlocked here during the wait: lit at once, no device kept")
+    check(!s.pending && !s.takenBack, "the wait is over, and nothing is taken back")
     same(s.tick(at: 40, lockHolds: true), [], "and its end does nothing")
+    same(s.sessions(away: 1, home: 0, at: 41).first, .raise, "the next device away darkens it as usual")
 }
 do {
     var s = make(.away)
@@ -838,8 +839,8 @@ do {
     _ = t.sessions(away: 0, home: 0, at: 10)
     _ = t.tick(at: 15, lockHolds: false, sillDisplayGoes: true)
     _ = t.reading(.screenLocked, at: 15.5)
-    same(old(t.reading(.unlocked, at: 16)), [.line(W.takenBack), .lift], "unlocked on this Mac during the hold: taken back, lit")
-    check(!t.pending && t.displaysHoldSince == nil, "and the hold forgotten")
+    same(old(t.reading(.unlocked, at: 16)), [.line(W.takenBackNone), .lift], "unlocked on this Mac during the hold: lit, no device kept")
+    check(!t.pending && t.displaysHoldSince == nil && !t.takenBack, "and the hold forgotten")
 }
 
 // MARK: - Rule 15: the pointer (Noah, 2026-11-24: "The cursor is still shown when darkened")
@@ -1138,8 +1139,8 @@ do {
     _ = t.tick(at: 15, lockHolds: false, sillDisplayGoes: true)
     _ = t.reading(.screenLocked, at: 15.5)
     check(t.up && t.displaysHoldSince != nil, "the hold under the lock screen")
-    same(lines(t.raw(unlocking: true, at: 16)), [W.takenBack], "unlocked on this Mac during the hold, at the raw unlock: taken back")
-    check(!t.up && !t.pending && t.displaysHoldSince == nil, "lit at once, the hold forgotten, nothing waits")
+    same(lines(t.raw(unlocking: true, at: 16)), [W.takenBackNone], "unlocked on this Mac during the hold, at the raw unlock: lit, no device kept")
+    check(!t.up && !t.pending && t.displaysHoldSince == nil && !t.takenBack, "lit at once, the hold forgotten, nothing waits")
     same(toldHere(t.reading(.unlocked, at: 18)), [true], "the settled unlock after it: told to the lock as this Mac's own, once")
 }
 
@@ -1288,6 +1289,102 @@ do {
     _ = s.sessions(away: 0, home: 0, at: 6)
     check(!s.takenBack && !s.provisional, "every device gone: the takeback ends, and the raw one with it")
     same(s.raw(unlocking: false, at: 6.5), [], "so the witnesses saying locked again undo nothing")
+}
+
+// Rule 8 with no device connected (Noah's test of 2026-12-08: an unlock at the Mac in the hold for the lock, with no
+// device connected, kept the next connection lit). Taken back holds only the devices connected at the unlock.
+do {
+    // His log's sequence: the last device leaves, the 5 s wait, the hold for the lock, a key locks, the raw unlock at the
+    // Mac 2 s before the settled one, a device connects 0.3 s after the settled unlock.
+    var s = make(.away, lock: true, wait: S)
+    _ = s.sessions(away: 1, home: 0, at: 1)
+    _ = s.sessions(away: 0, home: 0, at: 10)
+    same(s.tick(at: 15, lockHolds: true), [.line(W.holding)], "the 5 s over: held for the lock")
+    same(lines(s.local(.key, tagged: false, at: 20)).first, W.locking, "a key at the Mac in the hold: locking")
+    _ = s.reading(.screenLocked, at: 21)
+    let a = s.raw(unlocking: true, at: 23)
+    same(lines(a), [W.takenBackNone], "the raw unlock at the Mac, no device connected: lit, and the line says no device is kept")
+    check(!s.up && !s.pending && !s.takenBack && !s.provisional, "lit, nothing waits, nothing taken back")
+    same(toldHere(s.reading(.unlocked, at: 25)), [true], "the settled unlock 2 s later: told to the lock as this Mac's own")
+    let b = s.sessions(away: 1, home: 0, at: 25.3)
+    same(b.first, .raise, "a device away connects 0.3 s later: dark at once")
+    same(lines(b).first, W.dark(.away, screens: 1), "with the dark's line")
+}
+do {
+    // The same at the settled unlock alone (no raw witness): no device connected, nothing kept.
+    var s = make(.away, lock: true, wait: S)
+    _ = s.sessions(away: 1, home: 0, at: 1)
+    _ = s.sessions(away: 0, home: 0, at: 10)
+    _ = s.tick(at: 15, lockHolds: true)
+    _ = s.reading(.screenLocked, at: 21)
+    same(old(s.reading(.unlocked, at: 25)), [.line(W.takenBackNone), .lift], "unlocked in the hold for the lock: lit, no device kept")
+    same(s.sessions(away: 0, home: 1, at: 26), [], "a device at home under only away: still lit")
+    same(s.sessions(away: 1, home: 1, at: 27).first, .raise, "a device away joins it: dark (the home one was not connected at the unlock)")
+}
+do {
+    // Unlocked at the raw moment during the 5 s wait, and during a dropped connection's 30 s cover.
+    var s = make(.away, wait: S)
+    _ = s.sessions(away: 1, home: 0, at: 1)
+    _ = s.sessions(away: 0, home: 0, at: 10)
+    _ = s.reading(.screenLocked, at: 11)
+    same(lines(s.raw(unlocking: true, at: 12)), [W.takenBackNone], "in the 5 s wait: lit, no device kept")
+    _ = s.reading(.unlocked, at: 14)
+    same(s.sessions(away: 1, home: 0, at: 15).first, .raise, "the next device darkens")
+    var d = make(.away, wait: S)
+    _ = d.sessions(away: 1, home: 0, at: 1)
+    _ = d.sessions(away: 0, home: 0, dropped: true, at: 10)
+    _ = d.reading(.screenLocked, at: 20)
+    same(lines(d.raw(unlocking: true, at: 30)), [W.takenBackNone], "in a drop's 30 s cover: lit, no device kept")
+    check(!d.up && !d.pending && !d.takenBack, "the cover over")
+    _ = d.reading(.unlocked, at: 32)
+    same(d.sessions(away: 1, home: 0, at: 33).first, .raise, "the dropped device back: dark again")
+}
+do {
+    // Locked again before the settle, with no device connected: nothing to undo, no line, still lit; the next darkens.
+    var s = make(.away, wait: S)
+    _ = s.sessions(away: 1, home: 0, at: 1)
+    _ = s.sessions(away: 0, home: 0, at: 10)
+    _ = s.reading(.screenLocked, at: 11)
+    _ = s.raw(unlocking: true, at: 12)
+    same(s.raw(unlocking: false, at: 13), [], "locked again before the settle: no line (nothing was kept), the black stays down")
+    check(!s.up && !s.pending, "lit under the lock screen")
+    same(s.sessions(away: 1, home: 0, at: 14).first, .raise, "a device connects: dark")
+}
+do {
+    // A device connected at the unlock still keeps the screen lit until every device connected then has left.
+    var s = make(.away, wait: S)
+    _ = s.sessions(away: 1, home: 0, at: 1)
+    _ = s.reading(.screenLocked, at: 2)
+    same(lines(s.raw(unlocking: true, at: 3)), [W.takenBack], "the raw unlock at the Mac with a device connected: kept lit until it leaves")
+    _ = s.reading(.unlocked, at: 5)
+    check(s.takenBack && !s.up, "taken back")
+    same(s.sessions(away: 0, home: 0, at: 9), [], "it leaves: no wait, nothing")
+    check(!s.takenBack, "nothing kept")
+    same(s.sessions(away: 1, home: 0, at: 10).first, .raise, "the next device darkens")
+}
+do {
+    // A device that does not darken (at home, under only away) connected at the unlock is a device connected then: the
+    // screen stays lit until it has left too, as with any session (rule 8: until no session at all is connected).
+    var s = make(.away, wait: S)
+    _ = s.sessions(away: 1, home: 1, at: 1)
+    _ = s.sessions(away: 0, home: 1, at: 10)
+    _ = s.reading(.screenLocked, at: 11)
+    same(lines(s.raw(unlocking: true, at: 12)), [W.takenBack], "in the wait with a device at home connected: kept lit until it leaves")
+    _ = s.reading(.unlocked, at: 14)
+    same(s.sessions(away: 1, home: 1, at: 15), [], "a device away joins while it is connected: still lit")
+    _ = s.sessions(away: 0, home: 0, at: 16)
+    same(s.sessions(away: 1, home: 0, at: 17).first, .raise, "both gone: the next device away darkens")
+}
+do {
+    // An unlock while already taken back takes nothing: a relock before its settle undoes nothing.
+    var s = make(.away, wait: S)
+    _ = s.sessions(away: 1, home: 0, at: 1)
+    _ = s.reading(.screenLocked, at: 2)
+    _ = s.reading(.unlocked, at: 3)
+    _ = s.reading(.screenLocked, at: 4)
+    same(s.raw(unlocking: true, at: 5), [], "taken back already: the raw unlock says nothing")
+    same(s.raw(unlocking: false, at: 6), [], "and a relock before the settle undoes nothing")
+    check(s.takenBack && !s.up, "still taken back, lit")
 }
 
 // Rule 7, a key the observer could not see (known defect 5).
@@ -1559,7 +1656,7 @@ do {
 do {
     let all: [String] = [W.dark(.away, screens: 1), W.dark(.any, screens: 2), W.lastLeft(5, keyLights: true), W.lastLeft(30, keyLights: false),
                          W.cameBack, W.holding, W.holdingForDisplays, W.litByKey, W.lit, W.switchedOff,
-                         W.noneCounts, W.noScreen, W.quitting, W.locking, W.couldNotLock("why"), W.lockScreenShows, W.takenBack,
+                         W.noneCounts, W.noScreen, W.quitting, W.locking, W.couldNotLock("why"), W.lockScreenShows, W.takenBack, W.takenBackNone,
                          W.deviceUnlocked("iPad"), W.watchdog, W.watchdogNoReopen, W.reopened, W.noAccessibility,
                          W.pointerHidden, W.pointerShown, W.pointerUnavailable, W.pointerRefused(1001), W.pointerShowFailed(1001),
                          W.startLine(.away, keysLock: true, dry: false), W.startLine(.any, keysLock: false, wait: 30, hidesPointer: false, dry: true),
@@ -2157,7 +2254,7 @@ for run in 0..<runs {
                     if saidStill { violated("I13", "run \(run): that it still shows said twice in a raise at \(t)") }
                     saidStill = true
                 }
-                if l == W.takenBack { takenBacks += 1 }
+                if l == W.takenBack || l == W.takenBackNone { takenBacks += 1 }
                 if l.hasPrefix("Privacy: unlocked from") { deviceUnlocks += 1 }
                 if l == W.lit && event == "tick" { waitsLit += 1 }
             }
@@ -2327,7 +2424,7 @@ for run in 0..<runs {
                 mac = new
                 if new == .unlocked, was != .unlocked, rawOwn == nil, d.wantsDark {
                     let devices = was == .screenLocked && (deviceTypedAt.map { t - $0 <= D.remoteUnlockWindow } ?? false)
-                    if !devices { takenBack = true; lockWaitFor = nil; holdAllowed = false }
+                    if !devices { takenBack = !sessions.isEmpty; lockWaitFor = nil; holdAllowed = false }
                 }
                 if new == .unlocked { deviceTypedAt = nil; rawOwn = nil; rawUp = false; provisional = false }
                 if new != .unlocked, was == .unlocked { rawUp = false }
@@ -2417,8 +2514,9 @@ for run in 0..<runs {
             if mac != .unlocked, !rawUp {
                 let own = !(mac == .screenLocked && (deviceTypedAt.map { t - $0 <= D.remoteUnlockWindow } ?? false))
                 let takes = own && d.wantsDark
-                if takes { takenBack = true; lockWaitFor = nil; holdAllowed = false; rawTakebacks += 1 }
-                provisional = takes
+                // Taken back holds only the sessions connected now (Noah's test, 2026-12-08).
+                if takes { takenBack = !sessions.isEmpty; lockWaitFor = nil; holdAllowed = false; rawTakebacks += 1 }
+                provisional = takes && takenBack
                 rawOwn = own
                 rawUp = true
                 apply(d.raw(unlocking: true, at: t), from: "raw")

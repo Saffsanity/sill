@@ -879,7 +879,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   screens changed and a step between SILL_TEST_DISPLAYS' stops while dark)
   and, since run 9, a dropped connection's 30 s cover (`drop`), the lift at the
   raw unlock and its undoing (`rawunlock`), #402's lock sparing a visit
-  unlocked at the Mac (`unlockhere`), the clicks the black takes (`clicks`),
+  unlocked at the Mac (`unlockhere`), an unlock at the Mac with no device
+  connected keeping nothing for the next (`unlockcarry`), the clicks the black takes (`clicks`),
   VoiceOver's lock (`voiceover`) and the key a password field keeps from the
   observer (`hiddenkey`), and since main's #460 a drop beside the Virtual Desktop's
   5 or 30 s, the black lifting only once it has gone (`vddrop`), among its cases, every time counted from the host's first line, and in
