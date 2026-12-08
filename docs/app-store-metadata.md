@@ -96,7 +96,11 @@ These texts are only true once these are:
   submissions") until its own, so the nightlies' builds went to it.
   The sixth is 0.6.3, which main says since App Review approved 0.6.2 (on the App Store since
   2026-11-17; no nightly's upload was refused, since the scheduled nightly of 2026-11-17 built
-  nothing, main being still the last nightly's commit), so the nightlies' builds go to 0.6.3 from then on.
+  nothing, main being still the last nightly's commit), so the nightlies' builds went to 0.6.3 until 2026-12-08.
+  0.6.3 was never released: the next is 0.7.0, the feature release, which main says since 2026-12-08 (branch
+  `version-0-7-0`), so the nightlies' and the public beta's builds go to 0.7.0 from then on. TestFlight makes
+  the 0.7.0 train at its first upload, and its first build for the public beta group goes through Beta App
+  Review in full; the 0.6.3 builds already there stay installable until they expire.
 - Every claim in the description has been seen working on a device. Still
   open: pairing at home (PR #37's P1 to P16: the code over Wi-Fi, the cable
   pairing by itself, Remove), three-finger gestures (PR #38's P1 to P13), the
