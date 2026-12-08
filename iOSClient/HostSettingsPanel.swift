@@ -41,8 +41,8 @@ import StreamProtocol
 /// Scrolling, `StreamClient.reverseScrollKey`; Three-Finger Gestures, `StreamClient.gesturesKey`),
 /// and whose gesture rows, as accessibility actions, do their gestures
 /// (`client.sendGesture`), since VoiceOver keeps three fingers for itself; on an iPhone, Keys (Arrow Keys,
-/// `PhoneKeyRow.arrowKeysKey`, #287); then Take the Tour, and last this app's version, "Sill 0.6.2 (1400)"
-/// (VersionLine).
+/// `PhoneKeyRow.arrowKeysKey`, #287); then Take the Tour, App Icon (the Home
+/// Screen icon, AppIconPicker), and last this app's version, "Sill 0.6.2 (1400)" (VersionLine).
 struct HostSettingsPanel: View {
     @ObservedObject var client: StreamClient
     /// Done, Esc or ⌘., and the VoiceOver escape gesture.
@@ -52,6 +52,8 @@ struct HostSettingsPanel: View {
     var pairThisDevice: () -> Void = {}
     /// Take the Tour: the stream screen puts the panel away and shows the tour of its layout.
     var takeTour: () -> Void = {}
+    /// What's New: the same, with What's New's one card (TourPolicy.whatsNewRun).
+    var whatsNew: () -> Void = {}
     /// Full Screen in This iPad (docs/full-screen-plan.md): the stream screen puts the panel away and hides
     /// its controls; nil where the panel shows no such row.
     var fullScreen: FullScreenRow? = nil
@@ -81,6 +83,12 @@ struct HostSettingsPanel: View {
     /// picture's input view and the on-screen trackpad as each scroll begins (`ScrollDirection`), never
     /// sent.
     @AppStorage(StreamClient.reverseScrollKey) private var reverseScroll = false
+    /// This device's Hold to Lock Modifiers (#268; ModifierLock.switchKey): off unless turned on, read by the
+    /// key row's modifier caps (a hold locks), never sent; turned off, the stream screen lets every lock go.
+    @AppStorage(ModifierLock.switchKey) private var holdToLock = ModifierLock.defaultOn
+    /// Send ⌘ Shortcuts to ‹Mac› (#129, PR #263; MacKeyCommands): on unless turned off, offered on a Mac running the
+    /// iPad app alone, read by the stream's input view at each ask for its key commands, never sent.
+    @AppStorage(MacKeyCommands.key) private var macKeyCommands = MacKeyCommands.defaultOn
     /// This device's switch for Picture in Picture (#291, docs/picture-in-picture-plan.md): off unless turned
     /// on (`PictureInPicturePolicy.defaultOn`), read by PictureInPictureHub, never sent.
     @AppStorage(StreamClient.pictureInPictureKey) private var pictureInPicture = PictureInPicturePolicy.defaultOn
@@ -101,6 +109,11 @@ struct HostSettingsPanel: View {
     /// This device's switch for the clipboard (docs/clipboard-plan.md): on unless turned off, read by
     /// StreamClient+Clipboard at each decision; a change subscribes or stops at once.
     @AppStorage(StreamClient.clipboardKey) private var clipboardOn = true
+    /// This device's Touch Mode on the picture (`TouchMode`, issue #178): Direct Touch unless Trackpad is chosen,
+    /// read by the stream screens at once, never sent.
+    @AppStorage(TouchMode.defaultsKey) private var touchModeRaw = TouchMode.direct.rawValue
+    /// Hold, Then Drag and Follow the Pointer act in Direct Touch alone: dimmed in Trackpad mode (TouchMode).
+    private var directTouchRowsAct: Bool { TouchMode.directTouchRowsAct(TouchMode.stored(touchModeRaw)) }
     /// This device's hold before a thumbnail's lights (issue #113, ThumbnailHold): 0.5 s unless changed,
     /// read by every bar's thumbnails at once, never sent. Read for its changes; the length through
     /// `ThumbnailHold.seconds(stored:)`, which takes `-Sill.thumbnailHold 0.3`'s string too.
@@ -112,6 +125,9 @@ struct HostSettingsPanel: View {
     /// This iPhone's Hide Thumbnails While Typing (PhoneKeyboardLift.switchKey): off unless turned on, read by
     /// the stream screen held upright while the keyboard is up, never sent; offered on an iPhone alone.
     @AppStorage(PhoneKeyboardLift.switchKey) private var hideThumbnailsWhileTyping = PhoneKeyboardLift.defaultOn
+    /// This device's switch for Follow the Pointer (PR #327, issue #311; StreamZoom.FollowPointer): off
+    /// unless turned on, read by the on-screen trackpad at each move of its pointer, never sent.
+    @AppStorage(StreamZoom.FollowPointer.key) private var followPointer = StreamZoom.FollowPointer.defaultOn
     /// Paste on ‹Mac› Right Away (paste right away, ClipboardPolicy.pastesOnReceipt): on unless turned
     /// off, read by StreamClient+Clipboard at each receipt, never sent.
     @AppStorage(StreamClient.pasteRightAwayKey) private var pasteRightAway = true
@@ -144,13 +160,20 @@ struct HostSettingsPanel: View {
     /// it and its footnote, which the clipboard's rows above it push out of `gestures`' view there;
     /// `hold`, to Hold to Show Window Controls, the same for its row and footnote.
     /// `typing`, to Hide Thumbnails While Typing and its footnote (an iPhone's alone; PhoneKeyboardLift).
+    /// `follow`, to Follow the Pointer's switch and its footnote (PR #327).
+    /// `touch`, to Touch Mode's row and its footnote (#178).
+    /// `commands`, to Send ⌘ Shortcuts to ‹Mac› and its footnote (#129; on a Mac running the iPad app alone).
     /// `clipboard`, to the clipboard's Paste row, so that photo shows it and the group's footnote under
     /// it (the review of #242: `gestures` shows only the two switches above them there).
     /// `pip`, to the This iPad group's title, over its first row, the Picture in Picture switch (#291), so a
     /// photo shows the title, the switch and its footnote (with `-SillPiPSupported 1` on a simulator that
     /// says it has no Picture in Picture).
-    /// `keys`, to the Keys group's title, over Arrow Keys and its footnote (#287; an iPhone's alone).
+    /// `keys`, to the Keys group's title, over Arrow Keys and its footnote (#287; an iPhone's alone) and Hold to
+    /// Lock Modifiers and its footnote (#268; every device's).
     /// `fullscreen`, to Full Screen's row and its footnote (docs/full-screen-plan.md).
+    /// `vdesk`, to the Virtual Desktop's switch and its footnotes (phase 2b of docs/virtual-desktop-plan.md).
+    /// `appicon`, to the App Icon group's title, so a photo shows its categories, and on a tall screen its
+    /// footnote and the version under it (docs/app-icons-plan.md).
     private static var startsAt: String? {
         #if DEBUG
         switch UserDefaults.standard.string(forKey: "SillSettingsScroll") {
@@ -158,13 +181,18 @@ struct HostSettingsPanel: View {
         case "sound"?: return sendAudioID
         case "mute"?: return muteID
         case "reverse"?: return reverseScrollRowID
+        case "follow"?: return followPointerRowID
+        case "touch"?: return touchModeRowID
+        case "commands"?: return macKeyCommandsRowID
         case "hold"?: return thumbnailHoldRowID
         case "typing"?: return hideThumbnailsRowID
         case "clipboard"?: return clipboardRowsID
         case "pip"?: return gesturesGroupID
         case "holddrag"?: return holdThenDragRowID
         case "fullscreen"?: return fullScreenRowID
+        case "vdesk"?: return virtualDesktopID
         case "keys"?: return keysGroupID
+        case "appicon"?: return appIconID
         default: return nil
         }
         #else
@@ -177,11 +205,16 @@ struct HostSettingsPanel: View {
     /// DEBUG `-SillSettingsScroll holddrag`: Hold, Then Drag's switch and its footnote (#292).
     private static let holdThenDragRowID = "holdThenDrag"
     private static let muteID = "mute"
+    private static let touchModeRowID = "touchMode"
+    private static let macKeyCommandsRowID = "macKeyCommands"
     private static let reverseScrollRowID = "reverseScroll"
+    private static let followPointerRowID = "followPointer"
     private static let thumbnailHoldRowID = "thumbnailHold"
     private static let clipboardRowsID = "clipboardPaste"
     private static let fullScreenRowID = "fullScreen"
+    private static let virtualDesktopID = "virtualDesktop"
     private static let hideThumbnailsRowID = "hideThumbnails"
+    private static let appIconID = "appIcon"
     /// `UIAccessibility.isVoiceOverRunning`; DEBUG `-SillVoiceOver 1` says it is, for the harness's
     /// photos of the group's VoiceOver footnote.
     static var voiceOverRunning: Bool {
@@ -189,6 +222,15 @@ struct HostSettingsPanel: View {
         if UserDefaults.standard.bool(forKey: "SillVoiceOver") { return true }
         #endif
         return UIAccessibility.isVoiceOverRunning
+    }
+    /// A Mac running the iPad app, where Keys has Send ⌘ Shortcuts to ‹Mac› (MacKeyCommands.offered) and there is no
+    /// Touch Mode (TouchMode.offered); DEBUG `-SillSettingsMac 1` says it is, for a photo of the pane as a Mac shows it
+    /// on a simulator (nothing else acts as on a Mac).
+    private static var onAMac: Bool {
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "SillSettingsMac") { return true }
+        #endif
+        return ProcessInfo.processInfo.isiOSAppOnMac
     }
 
     /// The rows grow with Dynamic Type to the third accessibility size: the screen has the room the panel
@@ -545,6 +587,49 @@ struct HostSettingsPanel: View {
                 } else {
                     Footnote(text: "The window you pick moves onto an invisible display on \(mac) while it streams, so it keeps updating when covered.")
                 }
+                // The Virtual Desktop (phase 2b of docs/virtual-desktop-plan.md): a desktop of the Mac's own after its screens, the
+                // Desktop button's last stop, for every device. Set from a paired device alone, home or away (the ledger's rule
+                // 11), off and disabled while the Mac says it cannot make it (its note under it); turning it on shows it to this
+                // device at once. No row for a Mac without it. #393's whole-screen pane moves this row into its Mac part.
+                if let vdesk = shown.virtualDesktop {
+                    let vstate = state.virtualDesktopState
+                    let unavailable = vstate?.available == false && !vdesk
+                    let paired = state.takesVirtualDesktop
+                    Rows {
+                        Toggle(isOn: binding(vdesk) { HostSettingsChange(virtualDesktop: $0) }) {
+                            RowTitle(title: VirtualDesktopWords.name, since: client.settings.pendingSince(.virtualDesktop))
+                        }
+                        .disabled(!paired || unavailable)
+                        .accessibilityHint(!paired ? VirtualDesktopWords.unpaired(mac: mac) : unavailable ? (vstate?.note ?? "") : "")
+                        .rowFrame()
+                        // Open Apps on the Virtual Desktop (2026-11-29), right under it and set the same way (the ledger's
+                        // rules 9 and 11): it means nothing while the Virtual Desktop is off, so it is disabled then, its
+                        // footnote saying so. No row for a Mac without it.
+                        if let apps = shown.virtualDesktopApps {
+                            RowDivider()
+                            Toggle(isOn: binding(apps) { HostSettingsChange(virtualDesktopApps: $0) }) {
+                                RowTitle(title: VirtualDesktopWords.appsRow, since: client.settings.pendingSince(.virtualDesktopApps))
+                            }
+                            .disabled(!paired || !vdesk)
+                            .accessibilityHint(!paired ? VirtualDesktopWords.unpaired(mac: mac)
+                                               : !vdesk ? VirtualDesktopWords.appsPanelFootnote(virtualDesktopOn: false) : "")
+                            .padding(.vertical, 6)          // two lines on the Duo's cover, a Slide Over and larger text
+                            .rowFrame()
+                        }
+                    }
+                    .id(Self.virtualDesktopID)
+                    if !paired {
+                        Footnote(text: VirtualDesktopWords.unpaired(mac: mac), warning: true)
+                    } else if let note = vstate?.note {
+                        Footnote(text: note, warning: true)
+                    }
+                    Footnote(text: VirtualDesktopWords.panelFootnote(on: vdesk, mac: mac,
+                                                                     size: vstate?.size.flatMap(VirtualDesktopState.parse).map { ($0.widthPt, $0.heightPt) },
+                                                                     hz: vstate?.hz))
+                    if shown.virtualDesktopApps != nil {
+                        Footnote(text: VirtualDesktopWords.appsPanelFootnote(virtualDesktopOn: vdesk), top: 0)
+                    }
+                }
                 Footnote(text: "Applies to every device streaming from \(mac). The stream restarts for a moment.")
                 // Send Audio (docs/audio-plan.md §7.7): after the closing footer, whose "the stream restarts"
                 // is not true of it (the sound has a stream of its own), like Direct Wireless after it. Set
@@ -649,7 +734,26 @@ struct HostSettingsPanel: View {
             // Both are this device's own: its gestures, then the tour.
             thisDevice
             tour
+            appIcon
             versionLine
+        }
+    }
+
+    /// Sill's Home Screen icon, chosen here beside the version (Noah, 2026-11-18; docs/app-icons-plan.md): the
+    /// group's title, the categories of icons (AppIconPicker), and under them what the choice changes and the way
+    /// back (AppIconChoice). Only where iOS can change the icon.
+    @ViewBuilder private var appIcon: some View {
+        if AppIconPicker.offered {
+            Text(AppIconChoice.Copy.title)
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(Palette.muted)
+                .padding(.horizontal, 14)
+                .padding(.top, 6)
+                .padding(.bottom, 6)
+                .accessibilityAddTraits(.isHeader)
+                .id(Self.appIconID)
+            Rows { AppIconPicker() }
+            Footnote(text: AppIconChoice.Copy.footnote(device: device))
         }
     }
 
@@ -670,20 +774,27 @@ struct HostSettingsPanel: View {
     /// The last group: this device's, not the Mac's, so after everything about the Mac, and there
     /// whatever the Mac is (while settings load, and for a Mac without them). It sends nothing. It
     /// comes after This iPad's gestures, under their footnote, so it needs no space of its own above
-    /// it even while the Mac's settings load.
+    /// it even while the Mac's settings load. Take the Tour, then What's New (tour version 3), one
+    /// footnote for both.
     @ViewBuilder private var tour: some View {
         Rows {
-            Button(action: takeTour) {
-                Text(TourPolicy.takeTourTitle)
-                    .foregroundStyle(Palette.accent)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityHint(TourPolicy.takeTourHint(device: device))
-            .rowFrame()
+            tourButton(TourPolicy.takeTourTitle, hint: TourPolicy.takeTourHint(device: device), action: takeTour)
+            RowDivider()
+            tourButton(TourPolicy.whatsNewTitle, hint: TourPolicy.whatsNewHint, action: whatsNew)
         }
         Footnote(text: TourPolicy.takeTourFootnote(device: device))
+    }
+
+    private func tourButton(_ title: String, hint: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .foregroundStyle(Palette.accent)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(hint)
+        .rowFrame()
     }
 
     /// Full Screen (docs/full-screen-plan.md) and Shake to Show Controls, each with its words under it: the one
@@ -860,22 +971,21 @@ struct HostSettingsPanel: View {
 
     // MARK: This device
 
-    /// This device's own group, after the Mac's: Picture in Picture where iOS has it (#291), then on an iPhone its switch for Larger Picture and Hide Thumbnails While Typing (PhoneKeyboardLift), then Share Clipboard while the Mac shares its clipboard,
-    /// with Paste on ‹Mac› (the system's Paste control) under it while on, then Reverse Scrolling (for
-    /// every Mac: it only turns this device's own deltas around), then how long a thumbnail is held for
-    /// its window's lights (for every Mac: the thumbnails are this device's), then its switch for three-finger
-    /// with Paste on ‹Mac› Right Away (whether a Paste also presses ⌘V there) and Paste on ‹Mac› (the
-    /// system's Paste control) under it while on, then Reverse Scrolling (for
-    /// every Mac: it only turns this device's own deltas around), then its switch for three-finger
-    /// gestures, and what each does when the Mac takes them (Take the Tour follows it). After the Mac's
-    /// rows because it is the least changed, and the compact halves' 259 pt show the Mac's rows first.
-    /// Hold, Then Drag (`TouchHold`, #292) comes right before Reverse Scrolling, the first of the rows about
-    /// touch, for every Mac: it changes only what a finger held on the picture sends, a drag being the
-    /// left button's down, moves and up, which every Sill for Mac takes.
-    /// The switches reach nothing on the Mac but the clipboard's, which subscribes or stops; a gesture
-    /// row, activated by VoiceOver, Voice Control or Switch Control, does its gesture on the Mac as three
-    /// fingers would (`sendGesture`: the switch, the Mac's `gestures`, the Desktop first while a window
-    /// streams).
+    /// This device's own group, after the Mac's: Picture in Picture where iOS has it (#291); Full Screen and Shake to
+    /// Show Controls while the Mac's settings do not show; on an iPhone Larger Picture and Hide Thumbnails While
+    /// Typing (PhoneKeyboardLift); Share Clipboard while the Mac shares its clipboard, with Paste on ‹Mac› Right Away
+    /// (whether a Paste also presses ⌘V there) and Paste on ‹Mac› (the system's Paste control) under it while on;
+    /// then the rows about touch: Touch Mode (#178, TouchMode: Direct Touch, or the whole picture as the Mac's
+    /// trackpad), Hold, Then Drag (TouchHold, #292: Direct Touch's, dimmed in Trackpad mode), Reverse Scrolling,
+    /// Follow the Pointer (StreamZoom.FollowPointer, #327: the on-screen trackpad's pointer and the zoomed
+    /// picture), how long a thumbnail is held for its window's lights, and the switch for three-finger gestures
+    /// with what each does when the Mac takes them; then Keys (`keys`: the key row's switches); Take the Tour
+    /// follows it. After the Mac's rows because it is the least changed, and the compact halves' 259 pt show the
+    /// Mac's rows first. For every Mac: each changes only what this device sends (a drag being the left button's
+    /// down, moves and up), which every Sill for Mac takes. The switches reach nothing on the Mac but the
+    /// clipboard's, which subscribes or stops; a gesture row, activated by VoiceOver, Voice Control or Switch
+    /// Control, does its gesture on the Mac as three fingers would (`sendGesture`: the switch, the Mac's
+    /// `gestures`, the Desktop first while a window streams).
     @ViewBuilder private var thisDevice: some View {
         Text("This \(device)")
             .font(.footnote.weight(.medium))
@@ -956,19 +1066,40 @@ struct HostSettingsPanel: View {
             }
             Footnote(text: ClipboardPolicy.Copy.footnote(on: clipboardOn, rightAway: pasteRightAway, mac: mac, device: device))
         }
+        // Touch Mode (issue #178, TouchMode): Direct Touch or the whole picture as the Mac's trackpad, this device's
+        // own, never sent; the first of the rows about touch, on an iPhone and an iPad (never on a Mac, which has no
+        // touch screen: TouchMode.offered). The control shows what the stream screens do with what is stored
+        // (TouchMode.stored: anything but "trackpad" is Direct Touch), so a stray value never leaves it with no
+        // segment chosen.
+        if TouchMode.offered(isiOSAppOnMac: Self.onAMac) {
+            Rows {
+                AdaptiveRow(title: "Touch Mode", since: nil) {
+                    Picker("Touch Mode", selection: Binding(get: { TouchMode.stored(touchModeRaw) },
+                                                            set: { touchModeRaw = $0.rawValue })) {
+                        ForEach(TouchMode.allCases, id: \.self) { mode in
+                            Text(mode.title).tag(mode)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .fixedSize()
+                }
+            }
+            .id(Self.touchModeRowID)
+            Footnote(text: TouchMode.footnote(mac: mac, device: device))
+        }
         // Hold, Then Drag (issue #178, PR #292; TouchHold): on unless turned off (Noah, 2026-11-20), this device's
-        // own, never sent.
-        // The first of the rows about touch; under Touch Mode's Direct Touch once #222's row is here (in Trackpad
-        // mode the pad over the picture takes the fingers, and has its own hold, then drag), and in the
-        // whole-screen Settings pane's Touch and Zoom group once #393 is.
+        // own, never sent: Direct Touch's, under Touch Mode, and dimmed in Trackpad mode, its footnote saying why
+        // (the pad over the picture takes the fingers, with its own touch and hold, then drag:
+        // TouchMode.directTouchRowsAct).
         Rows {
             Toggle(isOn: $holdThenDrag) {
                 Text(TouchHold.title).foregroundStyle(Palette.text)
             }
+            .disabled(!directTouchRowsAct)
             .rowFrame()
         }
         .id(Self.holdThenDragRowID)
-        Footnote(text: TouchHold.footnote)
+        Footnote(text: TouchHold.footnote + (directTouchRowsAct ? "" : " " + TouchMode.holdThenDragInTrackpadMode))
         Rows {
             Toggle(isOn: $reverseScroll) {
                 Text("Reverse Scrolling").foregroundStyle(Palette.text)
@@ -977,6 +1108,19 @@ struct HostSettingsPanel: View {
         }
         .id(Self.reverseScrollRowID)
         Footnote(text: Self.reverseScrollFooter(device: device))
+        // Follow the Pointer (PR #327, issue #311; StreamZoom.FollowPointer): off unless turned on, on every
+        // device (the on-screen trackpad shows wherever a portrait layout does: a phone or the iPhone Duo
+        // upright, an iPad's narrow window). Beside Reverse Scrolling, the other row about the trackpad and
+        // the picture. Dimmed in Trackpad mode, which zooms nothing (TouchMode.directTouchRowsAct).
+        Rows {
+            Toggle(isOn: $followPointer) {
+                Text(StreamZoom.FollowPointer.title).foregroundStyle(Palette.text)
+            }
+            .disabled(!directTouchRowsAct)
+            .rowFrame()
+        }
+        .id(Self.followPointerRowID)
+        Footnote(text: StreamZoom.FollowPointer.footnote + (directTouchRowsAct ? "" : " " + TouchMode.followPointerInTrackpadMode))
         // How long a thumbnail is held before its window's lights show and it can be dragged (issue #113;
         // Noah, 2026-10-29).
         Rows {
@@ -1003,19 +1147,22 @@ struct HostSettingsPanel: View {
     }
 
     /// Keys, this device's key row: on an iPhone, Arrow Keys (#287, PhoneKeyRow), off unless turned on, with
-    /// what it does under it (PhoneKeyRow.Copy); nothing on an iPad, whose key row has the arrows. Its own
-    /// group under This iPhone, after the gestures and before Take the Tour, where the key row's other
-    /// switches are to join it. For every Mac: the row is this device's own, and the Mac sees only its keys.
+    /// what it does under it (PhoneKeyRow.Copy), nothing of it on an iPad, whose key row has the arrows; on every
+    /// device, Hold to Lock Modifiers (#268, ModifierLock), off unless turned on, with what a hold does under it
+    /// (ModifierLock.Copy); on a Mac running the iPad app, Send ⌘ Shortcuts to ‹Mac› (#129, MacKeyCommands), on
+    /// unless turned off, which is about a hardware keyboard's ⌘ shortcuts there. Its own group under This ‹device›,
+    /// after the gestures and before Take the Tour, where the key row's switches join it. For every Mac: the row is
+    /// this device's own, and the Mac sees only the keys it sends.
     @ViewBuilder private var keys: some View {
+        Text(ModifierLock.Copy.group)
+            .font(.footnote.weight(.medium))
+            .foregroundStyle(Palette.muted)
+            .padding(.horizontal, 14)
+            .padding(.top, 6)
+            .padding(.bottom, 6)
+            .accessibilityAddTraits(.isHeader)
+            .id(Self.keysGroupID)
         if PhoneKeyRow.offered(phoneArrangement: DuoLayout.phoneArrangement) {
-            Text(PhoneKeyRow.Copy.group)
-                .font(.footnote.weight(.medium))
-                .foregroundStyle(Palette.muted)
-                .padding(.horizontal, 14)
-                .padding(.top, 6)
-                .padding(.bottom, 6)
-                .accessibilityAddTraits(.isHeader)
-                .id(Self.keysGroupID)
             Rows {
                 Toggle(isOn: $arrowKeys) {
                     Text(PhoneKeyRow.Copy.title).foregroundStyle(Palette.text)
@@ -1023,6 +1170,26 @@ struct HostSettingsPanel: View {
                 .rowFrame()
             }
             Footnote(text: PhoneKeyRow.Copy.footnote)
+        }
+        Rows {
+            Toggle(isOn: $holdToLock) {
+                Text(ModifierLock.Copy.title).foregroundStyle(Palette.text)
+            }
+            .rowFrame()
+        }
+        Footnote(text: ModifierLock.Copy.footnote)
+        // Send ⌘ Shortcuts to ‹Mac› (#129, PR #263; MacKeyCommands): on a Mac running the iPad app alone, on
+        // unless turned off; the input view reads it at each ask for its key commands.
+        if MacKeyCommands.offered(isiOSAppOnMac: Self.onAMac) {
+            Rows {
+                Toggle(isOn: $macKeyCommands) {
+                    Text(MacKeyCommands.Copy.title(mac: mac)).foregroundStyle(Palette.text)
+                }
+                .padding(.vertical, 6)          // a long Mac name takes two lines
+                .rowFrame()
+            }
+            .id(Self.macKeyCommandsRowID)
+            Footnote(text: MacKeyCommands.Copy.footnote(mac: mac))
         }
     }
 

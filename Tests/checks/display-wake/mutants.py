@@ -112,6 +112,10 @@ MUTANTS = {
     "M77 the TEST ONLY display's file echoed": ("return (value, \"Test display: the test pattern's display reads asleep while the file \\(displayAsleepVariable) names exists.\")",
                                                "return (value, \"Test display: the test pattern's display reads asleep while \\(value) exists.\")"),
     "M78 the TEST ONLY display's name": ('static let displayAsleepVariable = "SILL_TEST_DISPLAY_ASLEEP"', 'static let displayAsleepVariable = "SILL_TEST_DISPLAY_SLEEP"'),
+    # A capture macOS stopped, started again by the host (CaptureRestart): its own words, never a message's.
+    "M79 a capture started again said as a connect": ('case .captureRestart: return "lost its picture when the capture stopped"', 'case .captureRestart: return "connected"'),
+    "M80 a capture started again without its words": ('case .captureRestart: return "lost its picture when the capture stopped"', 'case .captureRestart: return "lost its picture"'),
+    "M81 an app opened taken for a capture started again": ("            case .launchApp: return .launch\n", "            case .launchApp: return .captureRestart\n"),
 }
 caught = 0
 for name, (old, new) in MUTANTS.items():

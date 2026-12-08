@@ -202,8 +202,16 @@ struct StreamScreen: View {
     @State private var drawerOpen = false
     @State private var keyboardShown = false
     /// Modifiers held down by the portrait key row until the next key, character or click uses
-    /// them. Lives up here so rotating the iPad does not drop a half-typed shortcut.
+    /// them. Lives up here so rotating the iPad does not drop a half-typed shortcut: while no key row is on
+    /// screen to show it (on its side, full screen) nothing carries it, and upright again the row shows it
+    /// as it was (ModifierLock.carried, #268).
     @State private var latched: KeyModifiers = []
+    /// The part of `latched` a use does not spend: a modifier locked by a long press on its cap
+    /// (ModifierLock, with Hold to Lock Modifiers on). Lives here with `latched`, for the same reason.
+    @State private var locked: KeyModifiers = []
+    /// Hold to Lock Modifiers (Settings › This iPad › Keys; ModifierLock.switchKey): turned off, every lock
+    /// is let go (ModifierLock.switchedOff).
+    @AppStorage(ModifierLock.switchKey) private var holdToLock = ModifierLock.defaultOn
     /// The bar's Keyboard button drives the overlay's first responder through this.
     @State private var overlay = InputOverlayProxy()
     /// The Aa control's text scale, device points per Mac point; nil means the Mac window has never
@@ -238,6 +246,10 @@ struct StreamScreen: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The stream panel's size in points, reported by whichever layout is showing.
     @State private var panelSize: CGSize = .zero
+    /// The room the picture has with the controls hidden (Full Screen's, FullScreenPolicy.hiddenRoom), in points, measured
+    /// whether they show now or not: the viewport's `room` (phase 2b), by which the Mac tells a turn from a tap on Full
+    /// Screen; its Virtual Desktop is sized to the panel, the space the picture has.
+    @State private var hiddenRoomSize: CGSize = .zero
     /// The picture's pinch zoom (StreamZoom, issue #65): one per stream screen, so a turn keeps it and
     /// the next session starts at 1×. Held, not watched (`@State`, as `overlay` is; a `@StateObject`
     /// would redraw this whole screen at every step of a pinch): only the picture's own view watches it
@@ -278,6 +290,8 @@ struct StreamScreen: View {
     /// This device's Larger Picture switch (the Settings panel's This iPhone; docs/larger-picture-plan.md).
     /// It acts only while a window streams (`largerPictureNow`).
     @AppStorage(StreamClient.largerPictureKey) private var largerPicture = false
+    /// This device's touch mode on the stream picture (`TouchMode`, issue #178): Direct Touch by default.
+    @AppStorage(TouchMode.defaultsKey) private var touchModeRaw = TouchMode.direct.rawValue
     /// Larger Picture as it was in effect when the Settings panel opened (`largerPictureNow`), which
     /// the arrangement keeps until the panel closes; nil while it is closed. The panel hangs under row
     /// 1, which the arrangement moves by the picture's growth (157 pt on an 18 Pro Max), so a change
@@ -356,6 +370,23 @@ struct StreamScreen: View {
         _chrome = State(initialValue: debug.startHidden ? .hidden : .shown)
         _reveal = State(initialValue: debug.startHidden ? debug.reveal : nil)
         _hintShown = State(initialValue: debug.startHidden && debug.hint != .off)
+        // `-SillLocked cmd` and `-SillLatched shift`: the key row's modifiers as a hold and a tap leave them,
+        // so a photo shows a lock and a latch (the harness never touches a cap).
+        let keys = Self.debugModifiers
+        _latched = State(initialValue: keys.latched.union(keys.locked))
+        _locked = State(initialValue: keys.locked)
+    }
+
+    /// DEBUG `-SillLatched` and `-SillLocked`: the modifiers each names (ctrl, opt, cmd and shift, comma
+    /// separated, the caps' own words), latched for their one use and locked (a lock is latched too).
+    private static var debugModifiers: (latched: KeyModifiers, locked: KeyModifiers) {
+        let caps: [String: KeyModifiers] = ["ctrl": .control, "opt": .option, "cmd": .command, "shift": .shift]
+        func read(_ key: String) -> KeyModifiers {
+            (UserDefaults.standard.string(forKey: key) ?? "").split(separator: ",").reduce(into: KeyModifiers()) { set, word in
+                if let flag = caps[word.trimmingCharacters(in: .whitespaces).lowercased()] { set.insert(flag) }
+            }
+        }
+        return (read("SillLatched"), read("SillLocked"))
     }
     #endif
 
@@ -389,6 +420,10 @@ struct StreamScreen: View {
             let room = FullScreenPolicy.room(size: geo.size, insets: insets, choice: Self.roomChoice,
                                              topIsStatusBar: !DuoLayout.phoneArrangement,
                                              foldTop: posture.info(in: geo.size).horizontalBand?.minY)
+            // The same room measured whether the controls show or not, for the Mac's Virtual Desktop (`Viewport.room`).
+            let hiddenRoom = FullScreenPolicy.hiddenRoom(reader: geo.size, readerInsets: Self.insets(geo.safeAreaInsets), insets: insets,
+                                                         choice: Self.roomChoice, topIsStatusBar: !DuoLayout.phoneArrangement,
+                                                         foldTop: posture.info(in: geo.size).horizontalBand?.minY)
             ZStack {
                 Group {
                     layouts(duo, size: geo.size, posture: posture, largerKeyboard: largerKeyboard, hidden: hidden, room: room)
@@ -398,11 +433,12 @@ struct StreamScreen: View {
                 .allowsHitTesting(!overlayShown && tour == nil && !settingsOpen)
                 // Under Settings, which covers all of it, nothing for VoiceOver either (the pane is modal too).
                 .modifier(HiddenUnderSettings(hidden: settingsOpen))
-                // The pointer sprite follows the layout: the trackpad's arrow shows only in the
-                // laptop layout, and a rotation re-renders it at once; the Mac's arrow stays. Full screen
-                // has no trackpad, so none of its arrow either.
-                .onChange(of: DuoLayout.of(geo.size).isPortrait && !hidden, initial: true) { _, portrait in
-                    client.setPointerLayout(portrait: portrait)
+                // The pointer sprite follows the layout and touch mode: the trackpad's arrow shows in
+                // the laptop layout (unless full screen hides the trackpad) or when Trackpad mode is chosen
+                // (#178), and a rotation or mode change re-renders it at once; the Mac's arrow stays.
+                .onChange(of: TouchMode.showsPointer(isPortrait: DuoLayout.of(geo.size).isPortrait && !hidden,
+                                                     mode: TouchMode.stored(touchModeRaw)), initial: true) { _, show in
+                    client.setPointerLayout(portrait: show)
                 }
                 // The clipboard's chip on screen or not: its 20 s run only while it is, and VoiceOver
                 // is told when it first shows (ClipboardPolicy.chipCounts).
@@ -449,7 +485,7 @@ struct StreamScreen: View {
                 // 16 pt from the edge, in the home indicator's 34).
                 if settingsOpen {
                     HostSettingsPanel(client: client, close: { closeSettings(.done) }, pairThisDevice: openPairingOverlay,
-                                      takeTour: takeTour, fullScreen: fullScreenRow, bottomInset: insets.bottom)
+                                      takeTour: takeTour, whatsNew: showWhatsNew, fullScreen: fullScreenRow, bottomInset: insets.bottom)
                         .transition(settingsTransition)
                         .zIndex(1)
                 }
@@ -459,7 +495,7 @@ struct StreamScreen: View {
                     // With Larger Picture no thumbnails: the bar card is about Apps, and the cards
                     // upright stand in the picture's whole room, the black under a short picture. The
                     // words follow what this Mac and this device have now (TourFeatures).
-                    let features = tourFeatures(offersLarger: offersLarger)
+                    let features = tourFeatures
                     let copy = tourCopy(run, layout, keysOnItsSide: posture.onInnerDisplay,
                                         thumbnails: largerKeyboard == nil, features: features)
                     TourOverlay(run: run, copy: copy,
@@ -467,7 +503,7 @@ struct StreamScreen: View {
                                 thumbnails: largerKeyboard == nil,
                                 room: largerKeyboard.map { PhonePortraitLayout(size: geo.size, keyboard: $0).picture },
                                 screen: geo.size, bottomInset: geo.safeAreaInsets.bottom,
-                                next: tourNext, skip: tourSkip)
+                                next: tourNext, skip: tourSkip, openSettings: tourOpenSettings)
                         .transition(.opacity)
                         #if DEBUG
                         // The console's line for the photo gates: each card's rows and what they looked at.
@@ -486,6 +522,7 @@ struct StreamScreen: View {
             .onPreferenceChange(TourTargetsKey.self) { tourTargets = $0 }
             .onPreferenceChange(KeyboardToggleFrameKey.self) { keyboardToggleFrame = $0 }
             .onChange(of: layout, initial: true) { _, now in layoutChanged(to: now) }
+            .onChange(of: hiddenRoom.size, initial: true) { _, size in hiddenRoomSize = size }
             // A thumbnail's lights hang from the strip, which Larger Picture's arrangement has none
             // of: when the arrangement changes under them (what streams changed, or a turn), they
             // close rather than wait, unseen, to come back with the strip.
@@ -555,6 +592,8 @@ struct StreamScreen: View {
             runLaunchArguments()
             #endif
         }
+        // Trackpad mode lies over the picture, so no pinch could undo a zoom made before it (#178).
+        .onChange(of: touchModeRaw) { _, _ in zoom.reset() }
         .onChange(of: client.active) { _, source in
             // Another source, whoever picked it: the whole picture again (a new frame size of the same
             // source keeps the zoom where it is on the pane).
@@ -576,8 +615,15 @@ struct StreamScreen: View {
         .onChange(of: keyboardTakers, initial: true) { _, takers in overlay.update(takers: takers) }
         // Rotation animates, and a Mac window resize restarts the stream, so let the size settle.
         .onChange(of: panelSize) { _, _ in sendViewport(after: 0.25) }
+        // The room with the controls hidden (a turn, a fold, a resized window): the Mac tells a turn from a tap by it.
+        .onChange(of: hiddenRoomSize) { _, _ in sendViewport(after: 0.25) }
         // Same wait for Aa: cycling from Off to 0.8× passes three sizes nobody wants the Mac to try.
         .onChange(of: textScale) { _, _ in sendViewport(after: 0.25) }
+        // Hold to Lock Modifiers turned off (Settings): every lock on the key row is let go, as a tap on its
+        // cap lets it go; a modifier only latched stays for its one use (ModifierLock.switchedOff, #268).
+        .onChange(of: holdToLock) { _, on in
+            if !on { (latched, locked) = ModifierLock.switchedOff(latched: latched, locked: locked) }
+        }
         // Full screen: the interface comes back by itself whenever something needs it (FullScreenPolicy.mustShow).
         // Shake to Show Controls turned on or off (Settings): Shake to Undo follows while hidden.
         .onChange(of: shakeShowsControls) { _, _ in applyShakeToUndo() }
@@ -691,14 +737,19 @@ struct StreamScreen: View {
             }
             guard client.connected, panelSize.width > 0, panelSize.height > 0 else { return }
             let fps = StreamClient.wantedFPS(remote: client.awayCapsFrameRate)
+            // The room with the controls hidden (phase 2b): none before the screen has measured one.
+            let room = hiddenRoomSize.width > 0 && hiddenRoomSize.height > 0
+                ? ViewportRoom(width: Double(hiddenRoomSize.width), height: Double(hiddenRoomSize.height)) : nil
             #if DEBUG
             print("viewport: \(Self.points(panelSize.width))×\(Self.points(panelSize.height)) pt, scale "
-                  + (textScale.map { TextScaleControl.label($0) } ?? "off") + ", \(fps) fps")
+                  + (textScale.map { TextScaleControl.label($0) } ?? "off") + ", \(fps) fps"
+                  + (room.map { ", room \(Self.points(CGFloat($0.width)))×\(Self.points(CGFloat($0.height))) pt" } ?? ""))
             #endif
             client.sendViewport(Viewport(width: Double(panelSize.width),
                                          height: Double(panelSize.height),
                                          scale: textScale,
-                                         fps: fps))
+                                         fps: fps,
+                                         room: room))
         }
     }
 
@@ -1494,34 +1545,43 @@ struct StreamScreen: View {
     }
 
     /// What the tour's words depend on now (TourFeatures): the Menus button on screen (its target
-    /// reported), this device's Three-Finger Gestures with a Mac that takes them, its Hold, Then Drag
-    /// (TouchHold, PR #292), the Mac's Virtual
-    /// Display setting as the Settings panel shows it, the clipboard the Mac's window list shares, this
-    /// device's Paste on ‹Mac› Right Away, a Mac with sound (Send Audio, on or off), and
-    /// `offersLarger`, the Settings panel's Larger Picture switch offered here (`body`). The window
-    /// list comes before the picture and kind 16 right after it, so a card sees them; a late change
-    /// redraws its rows.
-    private func tourFeatures(offersLarger: Bool) -> TourFeatures {
-        TourFeatures(menus: tourTargets[.menus] != nil,
-                     gestures: StreamClient.gesturesOn && (client.hostGestures ?? 0) >= TrackpadGesture.generation,
-                     holdThenDrag: StreamClient.holdThenDragOn,
-                     virtualDisplay: client.settings.displayed?.virtualDisplay == true,
-                     clipboard: ClipboardPolicy.hostTakes(client.hostClipboard),
-                     pasteRightAway: StreamClient.pasteRightAwayOn,
-                     sound: client.macHasSound,
-                     largerPicture: offersLarger)
+    /// reported), this device's Hold, Then Drag (TouchHold, PR #292), the Desktop button's stops and
+    /// whether the last is the Virtual Desktop (the window list's), the Mac's Virtual Desktop setting as
+    /// Settings shows it (nil from a Mac without it), whether Full Screen can hide the controls here
+    /// (Sill's window covers the screen), and on an iPhone its Arrow Keys and Hide Thumbnails While
+    /// Typing. The window list comes before the picture and kind 16 right after it, so a card sees them;
+    /// a late change redraws its rows.
+    private var tourFeatures: TourFeatures {
+        let phone = DuoLayout.phoneArrangement
+        let defaults = UserDefaults.standard
+        let stops = client.hostDesktopDisplays ?? 1
+        return TourFeatures(menus: tourTargets[.menus] != nil,
+                            holdThenDrag: StreamClient.holdThenDragOn,
+                            desktopStops: max(1, stops),
+                            virtualDesktopStop: stops > 1 && client.hostDesktopVirtual != nil,
+                            virtualDesktop: client.settings.displayed?.virtualDesktop,
+                            fullScreen: coversScreen,
+                            arrowKeys: PhoneKeyRow.offered(phoneArrangement: phone)
+                                ? (defaults.object(forKey: PhoneKeyRow.arrowKeysKey) == nil ? PhoneKeyRow.arrowKeysDefault
+                                                                                            : defaults.bool(forKey: PhoneKeyRow.arrowKeysKey))
+                                : nil,
+                            hideThumbnails: PhoneKeyboardLift.offered(phoneArrangement: phone)
+                                ? (defaults.object(forKey: PhoneKeyboardLift.switchKey) == nil ? PhoneKeyboardLift.defaultOn
+                                                                                               : defaults.bool(forKey: PhoneKeyboardLift.switchKey))
+                                : nil)
     }
 
     #if DEBUG
-    /// "tour: card bar (Windows and Menus): 5 rows, 2 New; Menus button, gestures, no Virtual Display,
-    /// clipboard, paste right away, sound, no Larger Picture".
+    /// "tour: card bar (Windows and Desktop): 3 rows; Menus button, hold then drag, 3 Desktop stops, the last the
+    /// Virtual Desktop, Virtual Desktop on, Full Screen, no Arrow Keys, no Hide Thumbnails".
     static func tourRowsLine(_ run: TourRun, _ copy: TourCopy, _ f: TourFeatures) -> String {
         func has(_ on: Bool, _ name: String) -> String { on ? name : "no " + name }
-        let what = [has(f.menus, "Menus button"), has(f.gestures, "gestures"), has(f.holdThenDrag, "hold then drag"), has(f.virtualDisplay, "Virtual Display"),
-                    has(f.clipboard, "clipboard"), has(f.pasteRightAway, "paste right away"), has(f.sound, "sound"),
-                    has(f.largerPicture, "Larger Picture")]
-        return "tour: card \(run.at.rawValue) (\(copy.title)): \(copy.rows.count) rows, \(copy.rows.filter(\.isNew).count) New; "
-            + what.joined(separator: ", ")
+        func offered(_ on: Bool?, _ name: String) -> String { on.map { has($0, name) } ?? name + " not offered" }
+        let what = [has(f.menus, "Menus button"), has(f.holdThenDrag, "hold then drag"),
+                    "\(f.desktopStops) Desktop stop\(f.desktopStops == 1 ? "" : "s")" + (f.virtualDesktopStop ? ", the last the Virtual Desktop" : ""),
+                    f.virtualDesktop.map { "Virtual Desktop " + ($0 ? "on" : "off") } ?? "no Virtual Desktop setting",
+                    has(f.fullScreen, "Full Screen"), offered(f.arrowKeys, "Arrow Keys"), offered(f.hideThumbnails, "Hide Thumbnails")]
+        return "tour: card \(run.at.rawValue) (\(copy.title)): \(copy.rows.count) rows; " + what.joined(separator: ", ")
     }
     #endif
 
@@ -1718,6 +1778,29 @@ struct StreamScreen: View {
         }
     }
 
+    /// Settings › What's New: as Take the Tour, its one card.
+    private func showWhatsNew() {
+        let keyboard = keyboardBeforeSettings
+        closeSettings(.tour)
+        tourLog("What’s New")
+        afterSettings(.tour) {
+            startTour(TourPolicy.whatsNewRun, keyboardAfter: keyboard)
+        }
+    }
+
+    /// What's New's Open Settings: its card is passed, as by Done, and Settings opens, the keyboard put back
+    /// at its Done when it was up before the tour.
+    private func tourOpenSettings() {
+        guard let run = tour else { return }
+        tourStore.save(TourPolicy.passed(run.at, tourStore.memory))
+        tourLog("passed \(run.at.rawValue); Open Settings")
+        let keyboard = tourKeyboardAfter
+        tourKeyboardAfter = false
+        endTour()
+        openSettings()
+        keyboardBeforeSettings = keyboard
+    }
+
     /// A card came on screen (the tour's first, the next, or the same one back from under the
     /// pairing overlay), or the tour went or was put aside under that overlay.
     private func tourCardChanged(_ card: TourTopic?) {
@@ -1793,7 +1876,7 @@ struct StreamScreen: View {
         PortraitStreamScreen(client: client, metrics: metrics, drawerOpen: $drawerOpen,
                              keyboardShown: $keyboardShown,
                              textScale: $textScale, scaleOpen: $scaleOpen, windowMenu: $windowMenu,
-                             latched: $latched, overlay: overlay,
+                             latched: $latched, locked: $locked, overlay: overlay,
                              settingsOpen: settingsOpen,
                              setSettings: { setSettings($0, restoreKeyboard: $1) },
                              menusOpened: menusOpened, menusClosed: menusClosed,
@@ -1825,12 +1908,15 @@ struct StreamScreen: View {
     }
 
     private func liveContentArea(screen: CGSize, hidden: Bool, room: CGRect) -> some View {
-        ZStack(alignment: .topLeading) {
+        // A layout on its side has no key row, so nothing typed or clicked in it carries what the portrait
+        // row latched or locked (ModifierLock.carried, #268).
+        let keys = ModifierLock.keyRowOnScreen(upright: false, controlsHidden: hidden, rowDisplaced: false)
+        return ZStack(alignment: .topLeading) {
             Color.black
 
             ZStack {
                 // Scaled and moved by the picture's zoom, inside the clip below.
-                ZoomedStreamView(client: client, zoom: zoom)
+                ZoomedStreamView(client: client, zoom: zoom, videoSize: client.videoSize)
                 // Same frame as the video, so a touch maps straight onto the streamed frame (through the
                 // zoom, StreamZoom.unzoomedPoint).
                 InputOverlay(videoSize: client.videoSize,
@@ -1838,13 +1924,30 @@ struct StreamScreen: View {
                              setOwnPointer: { client.setOwnPointer($0, from: $1) },
                              proxy: overlay,
                              isKeyboardShown: $keyboardShown,
-                             latchedModifiers: latched,
-                             onModifiersConsumed: { latched = [] },
+                             latchedModifiers: ModifierLock.carried(latched, keyRowOnScreen: keys),
+                             lockedModifiers: ModifierLock.carried(locked, keyRowOnScreen: keys),
+                             onModifiersConsumed: { latched = ModifierLock.spent(locked: locked) },
                              sendGesture: { client.sendGesture($0, fingers: $1) },
                              macRepeatsKeys: { KeyTyping.macRepeats(keyRepeat: client.hostKeyRepeat) },
                              macHasISOKeys: { ISOKeys.macHasThem(keyRepeat: client.hostKeyRepeat) },
                              readZoom: { [zoom] in zoom.zoom },
                              writeZoom: { [zoom] in zoom.set($0) })
+                // Trackpad mode (TouchMode, #178): the whole picture is the Mac's trackpad, over the input view,
+                // which still takes the Pencil, iPadOS's pointer and the keyboard (`pointerTouch`). Its clicks carry
+                // the key row's latch and lock as the input view's touches do: none here, on the device's side (#268).
+                if TouchMode.stored(touchModeRaw) == .trackpad {
+                    TrackpadView(send: { client.sendInput($0) },
+                                 setPointer: { client.setOwnPointer($0, from: .trackpad) },
+                                 feed: { let f = client.pointerFeedState; return (f.anchor, f.reseeds) },
+                                 onFingers: { client.trackpadFingers($0) },
+                                 latched: ModifierLock.carried(latched, keyRowOnScreen: keys),
+                                 onModifiersConsumed: { latched = ModifierLock.spent(locked: locked) },
+                                 locked: ModifierLock.carried(locked, keyRowOnScreen: keys),
+                                 verticalSpan: nil,
+                                 sendGesture: { client.sendGesture($0, fingers: $1) },
+                                 overPicture: true,
+                                 pointerTouch: { [overlay] in overlay.view?.takePointerTouch($0, $1, with: $2) })
+                }
             }
             // Full screen's letterbox is black, as a film's; the panel's own grey otherwise.
             .background(hidden ? Color.black : Palette.panel)
@@ -2097,24 +2200,23 @@ private struct TopBar: View {
                              pointsPerStep: metrics.buttonHeight >= 60 ? 44 : 40,
                              offered: client.textScaleOffersOff, available: client.textScaleSelectable,
                              unavailableHint: client.textScaleUnavailableHint)
-                .tourTarget(.textSize)
 
             button(open: keyboardShown, symbol: "keyboard", label: "Keyboard",
                    accessibilityLabel: keyboardShown ? "Hide the keyboard" : "Show the keyboard",
                    action: { setSettings(false, false); toggleKeyboard() })
                 .opacity(scaleOpen ? 0 : 1)
                 .allowsHitTesting(!scaleOpen)
-                .tourTarget(.keyboard)
 
             // The Desktop on the Mac's stop it shows, and with two stops or more the next at a tap
             // (DesktopDisplays): "Desktop 2", a dot per stop while the Desktop streams.
             let desktop = client.desktopButton
-            button(open: client.active == .desktop, symbol: "desktopcomputer", label: desktop.label,
+            button(open: client.active == .desktop, symbol: desktop.symbol, label: desktop.label,
                    accessibilityLabel: desktop.accessibilityLabel,
                    action: { client.tapDesktop() })
                 .desktopStops(desktop, inset: metrics.buttonHeight >= 60 ? 5 : 3.5)
                 .opacity(scaleOpen ? 0 : 1)
                 .allowsHitTesting(!scaleOpen)
+                .tourTarget(.desktop)
 
             // Leave's old slot: Disconnect is the Settings panel's pinned last row now.
             button(open: settingsOpen, symbol: "gearshape", label: "Settings",
@@ -2883,7 +2985,7 @@ struct AppDrawer: View {
                             header("All apps").padding(.top, 2)
                             ForEach(closedApps) { app in
                                 DrawerRow(height: 46, highlighted: false, title: app.name, trailing: nil,
-                                          action: { client.launch(bundleID: app.bundleID) }) {
+                                          action: { launch(app.bundleID) }) {
                                     AppIcon(image: client.icons[app.bundleID], name: app.name,
                                             size: 32, radius: 9, fontSize: 12)
                                 }
@@ -3019,8 +3121,25 @@ struct AppDrawer: View {
         return query.isEmpty || name.range(of: query, options: .caseInsensitive) != nil
     }
 
-    /// First window of the app, or the next one if this app is already showing.
+    /// While the Mac opens apps on its Virtual Desktop (HostSettingsState.opensAppsOnVirtualDesktop) and this device streams
+    /// the Desktop, which shows it: an app picked here goes there, the Mac picks nothing, and the device stays where it is.
+    private var opensThere: Bool { client.active == .desktop && client.settings.host?.opensAppsOnVirtualDesktop == true }
+
+    /// An app of All apps opened on the Mac: its first window is picked for this device, as before, so the list stays until
+    /// the picture changes; on the Virtual Desktop nothing is picked, and the list closes at once.
+    private func launch(_ bundleID: String) {
+        let there = opensThere
+        client.launch(bundleID: bundleID)
+        if there { withAnimation(.easeOut(duration: 0.18)) { drawerOpen = false } }
+    }
+
+    /// First window of the app, or the next one if this app is already showing. On the Virtual Desktop, the app is sent as
+    /// a launch instead (`opensThere`): the Mac brings its window over, or forward where it is on it already.
     private func show(_ app: OpenApp) {
+        if opensThere {
+            launch(app.bundleID)
+            return
+        }
         guard !app.windows.isEmpty else { return }
         var target = app.windows[0]
         if case .window(let id) = client.active,

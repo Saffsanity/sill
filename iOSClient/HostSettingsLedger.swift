@@ -5,9 +5,9 @@ import Foundation
 import StreamProtocol
 #endif
 
-/// One of the seven settings a device can change on the Mac.
+/// One of the nine settings a device can change on the Mac.
 enum SettingsField: CaseIterable, Hashable {
-    case maxFPS, bitrate, captureScale, prioritizeSpeed, virtualDisplay, directWireless, sendAudio
+    case maxFPS, bitrate, captureScale, prioritizeSpeed, virtualDisplay, directWireless, sendAudio, virtualDesktop, virtualDesktopApps
 }
 
 extension HostSettingsState {
@@ -17,6 +17,18 @@ extension HostSettingsState {
     /// The ledger's rule 10, and the panel's switch. Away from home the Mac refuses it too, which the
     /// panel knows from the session's route (`StreamClient.remoteRoute`), not from here.
     var takesDirectWireless: Bool { sessionPaired != false }
+
+    /// Whether this Mac takes a Virtual Desktop pick on this session (phase 2b): only from a session it says is paired
+    /// (`sessionPaired` true; a Mac with the switch always says), home or away. The ledger's rule 11, and the panel's
+    /// switch, which is also off and disabled while the Mac says it cannot make it (`virtualDesktopState.available`).
+    var takesVirtualDesktop: Bool { sessionPaired == true }
+
+    /// Whether this Mac opens an app picked from the Apps list on its Virtual Desktop now (2026-11-29): Open Apps on the
+    /// Virtual Desktop on, and the stream showing the Virtual Desktop (`virtualDesktopState.shown`, the Mac's own word).
+    /// A device that streams the Desktop then closes its Apps list at once (it stays there: the Mac picks nothing), and sends
+    /// an app open already as a launch too, not a pick of its window, so the Mac moves that window over. A Mac before it
+    /// says neither: never, and the list picks as before.
+    var opensAppsOnVirtualDesktop: Bool { settings.virtualDesktopApps == true && virtualDesktopState?.shown == true }
 }
 
 extension HostSettingsChange {
@@ -30,6 +42,8 @@ extension HostSettingsChange {
         if virtualDisplay != nil { f.append(.virtualDisplay) }
         if directWireless != nil { f.append(.directWireless) }
         if sendAudio != nil { f.append(.sendAudio) }
+        if virtualDesktop != nil { f.append(.virtualDesktop) }
+        if virtualDesktopApps != nil { f.append(.virtualDesktopApps) }
         return f
     }
 
@@ -43,6 +57,8 @@ extension HostSettingsChange {
         case .virtualDisplay: HostSettingsChange(virtualDisplay: virtualDisplay)
         case .directWireless: HostSettingsChange(directWireless: directWireless)
         case .sendAudio: HostSettingsChange(sendAudio: sendAudio)
+        case .virtualDesktop: HostSettingsChange(virtualDesktop: virtualDesktop)
+        case .virtualDesktopApps: HostSettingsChange(virtualDesktopApps: virtualDesktopApps)
         }
     }
 
@@ -53,7 +69,9 @@ extension HostSettingsChange {
                            prioritizeSpeed: other.prioritizeSpeed ?? prioritizeSpeed,
                            virtualDisplay: other.virtualDisplay ?? virtualDisplay,
                            directWireless: other.directWireless ?? directWireless,
-                           sendAudio: other.sendAudio ?? sendAudio)
+                           sendAudio: other.sendAudio ?? sendAudio,
+                           virtualDesktop: other.virtualDesktop ?? virtualDesktop,
+                           virtualDesktopApps: other.virtualDesktopApps ?? virtualDesktopApps)
     }
 }
 
@@ -78,12 +96,15 @@ extension HostSettingsChange {
 /// 7. Reset on every tear-down, and never persisted: a Mac's settings are only ever the ones it
 ///    sent on this connection.
 /// 8. Nothing is sent on its own: only `pick`, called from a control's action, produces a change.
-/// 9. A field this Mac did not report (nil in its state: an older host; Direct Wireless and Send
-///    Audio) is never sent, so an older host is never asked for what it cannot show. A property of the
-///    model, not of the view.
+/// 9. A field this Mac did not report (nil in its state: an older host; Direct Wireless, Send
+///    Audio, the Virtual Desktop and Open Apps on the Virtual Desktop) is never sent, so an older host
+///    is never asked for what it cannot show. A property of the model, not of the view.
 /// 10. Direct Wireless is never sent on a session the Mac says is not paired (`sessionPaired` false:
 ///    an unpaired key at a door that lets any device in, or a plain door): the Mac takes it only
 ///    from a paired device, and the panel disables the switch there (`takesDirectWireless`).
+/// 11. The Virtual Desktop, and Open Apps on the Virtual Desktop, are sent only on a session the Mac
+///    says is paired (`sessionPaired` true, `takesVirtualDesktop`): the Mac takes them from a paired
+///    device alone, home or away (phase 2b; 2026-11-29).
 struct SettingsLedger: Equatable {
     /// One field's unanswered pick. `change` names that field only.
     struct Entry: Equatable {
@@ -115,8 +136,12 @@ struct SettingsLedger: Equatable {
             // Rule 9: applied(to:) would set the field anyway, and a nil differs from any value.
             if field == .directWireless, shown.directWireless == nil { continue }
             if field == .sendAudio, shown.sendAudio == nil { continue }
-            // Rule 10: the Mac would refuse it.
+            if field == .virtualDesktop, shown.virtualDesktop == nil { continue }
+            if field == .virtualDesktopApps, shown.virtualDesktopApps == nil { continue }
+            // Rules 10 and 11: the Mac would refuse it.
             if field == .directWireless, host?.takesDirectWireless == false { continue }
+            if field == .virtualDesktop, host?.takesVirtualDesktop != true { continue }
+            if field == .virtualDesktopApps, host?.takesVirtualDesktop != true { continue }
             let single = change.only(field)
             guard single.applied(to: shown) != shown else { continue }
             pending[field] = Entry(change: single, token: token, sentAt: now)
