@@ -1449,7 +1449,11 @@ on the device and that script's input source on the Mac. While a modifier is
 latched on the key row a hardware key goes through iPadOS's text system as
 before, so the latched shortcut is made. The keypad and the two extra keys of
 ISO keyboards (Non-US `\` and Non-US #) also stay iPadOS's whoever types: no Sill
-for Mac before this one has them as keys. With no keyboard selected (iPadOS
+for Mac before 2026-11-29 has the last two as keys. With ⌥ (a Spanish keyboard's
+backslash is ⌥ with the key left of 1, Non-US `\` on Apple's ISO keyboards) they go
+to the Mac as keys only when its window list says `keyRepeat` 2 or more, so its own
+layout types them; to a Mac before, iPadOS types them (`ISOKeys`,
+`ForwardedKeys.isoTyped`); with ⌘ or ⌃ they are shortcuts, keys to every Mac. With no keyboard selected (iPadOS
 gives none), the Mac types only if every keyboard set up would have it type.
 Debug builds say which way each key went and why:
 `hwkey: usage 19 down via pressesBegan (none): to the Mac; the Mac types: en-US`,
