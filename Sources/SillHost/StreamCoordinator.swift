@@ -916,8 +916,10 @@ package final class StreamCoordinator {
             // 2026-11-01), and a device asks for the Desktop again the moment nothing streams: the lock is
             // read again first, so that pick meets the new reading (LockPolicy; the placeholder off console).
             SessionLock.shared.lookNow(cause: "the capture stopped")
-            Task { @MainActor in await self?.select(.none) }
+            // Started again by the host, or nothing selected as before, by why it stopped (CaptureRestart).
+            Task { @MainActor in await self?.captureStopped(error) }
         }
+        capture.onStarted = { [weak self] in Task { @MainActor in self?.captureRestartStarted() } }
         // Status for the menu bar app. The server's callbacks hop here from its network queue; the
         // stats tick runs on the main queue, which under the CLI's dispatchMain is drained by a
         // worker thread, so it hops too instead of assuming main-actor isolation (that traps).
@@ -2465,6 +2467,7 @@ package final class StreamCoordinator {
     /// device, or a pick made before the device heard of the close, can still let it land during
     /// a restart that follows the user's pick, and then it is queued like the user's own.
     private func handlePick(_ source: StreamSource) async {
+        captureRestartPicked(source)        // a pick of something else ends the host's own tries (CaptureRestart)
         if switching {
             if let r = restartOf, source != r { pickArrivedWhileSwitching = source }
             return
@@ -3103,6 +3106,9 @@ package final class StreamCoordinator {
             throw NSError(domain: "CoreGraphicsErrorDomain", code: 1003,
                           userInfo: [NSLocalizedDescriptionKey: "Start stream failed (TEST ONLY: SILL_TEST_DESKTOP_FAIL)"])
         }
+        // TEST ONLY (SILL_TEST_CAPTURE_STOP, a --synthetic host): the test pattern's start fails, never answers, or it
+        // stops by itself later, with ScreenCaptureKit's code, as macOS's capture can (CaptureRestart.Script).
+        if picture == .display, filter == nil { try await scriptedTestStart() }
         if picture == .placeholder {
             // A locked Mac: a black still, no ScreenCaptureKit, nothing of the Mac (StillCapture).
             stillCapture.onFrame = { pixelBuffer, pts in enc.encode(pixelBuffer, pts: pts) }
@@ -3461,6 +3467,230 @@ package final class StreamCoordinator {
         let app = w.owningApplication?.applicationName ?? "?"
         let title = w.title ?? ""
         return title.isEmpty ? app : "\(app) — \(title)"
+    }
+
+    // MARK: A capture macOS stopped, started again (CaptureRestart)
+
+    /// The rule's state: what streamed when the capture stopped, its tries and its words (CaptureRestart).
+    private var captureRestart = CaptureRestart()
+    /// The look at the displays while the rule waits for a change of them (`watchDisplaysForCapture`).
+    private var captureDisplayWatch: Task<Void, Never>?
+    /// TEST ONLY (SILL_TEST_CAPTURE_STOP on a --synthetic host): the test pattern's next starts, scripted, read with
+    /// its one line at the first start (`readCaptureScript`); each scripted start's number, the scripted stop due for
+    /// the running pattern, and why its last start failed (as `WindowCapture.lastStartFailure` says the real one's).
+    private var captureScript: CaptureRestart.Script?
+    private var captureScriptRead = false
+    private var captureScriptStart = 0
+    private var captureScriptStop: Task<Void, Never>?
+    private var testStartFailure: Error?
+
+    /// The rule's clock.
+    private var restartClock: TimeInterval { ProcessInfo.processInfo.systemUptime }
+
+    private var captureContext: CaptureRestart.Context {
+        CaptureRestart.Context(devices: catalog.clientCount, locked: lockReading.locked, quitting: shuttingDown)
+    }
+
+    private static func restartWanted(_ source: StreamSource) -> CaptureRestart.Wanted? {
+        switch source {
+        case .none: return nil
+        case .desktop: return .desktop
+        case .window(let id): return .window(id)
+        }
+    }
+
+    /// What streams, in the rule's lines: "the whole desktop", or the window's title as the menu has it.
+    private func captureWords(_ source: StreamSource) -> String {
+        if case .window = source { return status.snapshot.stream?.title ?? "the window" }
+        return "the whole desktop"
+    }
+
+    /// ScreenCaptureKit's stream stopped by itself after it started (or the test pattern's, TEST ONLY): the rule says
+    /// whether it starts again; `active` still names what streamed, so the first try is a restart of it in place.
+    private func captureStopped(_ error: Error) async {
+        let e = error as NSError
+        let wanted = placeholderStreams ? nil : Self.restartWanted(active)
+        await applyCaptureDecision(captureRestart.stopped(CaptureRestart.cause(domain: e.domain, code: e.code),
+                                                          code: CaptureRestart.codeWords(domain: e.domain, code: e.code),
+                                                          wanted: wanted, what: captureWords(active), context: captureContext,
+                                                          at: restartClock))
+    }
+
+    /// A capture's stream started (WindowCapture's, or the test pattern's): the plan ends, said after tries.
+    private func captureRestartStarted() {
+        readCaptureScript()
+        let decision = captureRestart.started(at: restartClock)
+        if let line = decision.line { print(line) }
+        showCaptureNote()
+    }
+
+    /// A device's pick: something else ends the host's own tries (the person chose); the same source is served as a pick.
+    private func captureRestartPicked(_ source: StreamSource) {
+        captureRestart.picked(Self.restartWanted(source))
+        showCaptureNote()
+    }
+
+    /// The rule's words under "… Connected" in the menu (StatusText), and nothing of them once it has none.
+    private func showCaptureNote() {
+        let note = captureRestart.note
+        if status.snapshot.captureNote != note { status.update { $0.captureNote = note } }
+    }
+
+    /// What the rule decided: its line, the menu's words, nothing selected (after a switch under way), a try due, and
+    /// the displays looked at while it waits for a change of them.
+    private func applyCaptureDecision(_ decision: CaptureRestart.Decision) async {
+        if let line = decision.line { print(line) }
+        showCaptureNote()
+        if decision.deselect, active != .none, await waitForSwitch(), active != .none, !shuttingDown {
+            await select(.none)
+        }
+        if let delay = decision.tryIn {
+            let plan = captureRestart.plan
+            Task { @MainActor [weak self] in
+                if delay > 0 { try? await Task.sleep(for: .milliseconds(Int(delay * 1000))) }
+                await self?.makeCaptureTry(plan: plan)
+            }
+        }
+        watchDisplaysForCapture()
+    }
+
+    /// Waits for a switch under way to end (a select's awaits), as the unlock does; true when none is under way.
+    private func waitForSwitch(upTo seconds: TimeInterval = 30) async -> Bool {
+        let deadline = restartClock + seconds
+        while switching, restartClock < deadline { try? await Task.sleep(for: .milliseconds(20)) }
+        return !switching
+    }
+
+    /// A try's time came (`plan`, the one it was made for): the windows and the displays looked at afresh, a sleeping
+    /// display woken, then what streamed started again through the same `select` a pick goes through (a restart in
+    /// place while `active` still names it).
+    private func makeCaptureTry(plan: Int) async {
+        let free = await waitForSwitch()
+        let (number, early) = captureRestart.due(plan: plan, context: captureContext, at: restartClock)
+        guard number != nil, let wanted = captureRestart.wanted else { await applyCaptureDecision(early); return }
+        func outcome(_ o: CaptureRestart.Outcome) async {
+            await applyCaptureDecision(captureRestart.tried(o, context: captureContext, at: restartClock))
+        }
+        guard free else { print("Capture: a switch under way has not ended in 30 s."); await outcome(.failed(.noAnswer, code: nil)); return }
+        // One look at the windows and the displays (never waited for past WindowCatalog.lookAnswer, and made even while
+        // an earlier one is unanswered); a test host's test pattern needs none.
+        if !synthetic {
+            await catalog.refreshWindows(evenUnanswered: true)
+            guard catalog.lookAnswered else { await outcome(.failed(.noAnswer, code: nil)); return }
+        }
+        let source: StreamSource
+        switch wanted {
+        case .window(let id):
+            if catalog.window(id: id) == nil, await catalog.resolveWindow(id: id) == nil { await outcome(.gone); return }
+            source = .window(id)
+        case .desktop:
+            if !synthetic, catalog.display == nil {
+                wakeDisplayForCapture(wanted, noDisplay: true)
+                await outcome(.noDisplay)
+                return
+            }
+            source = .desktop
+        }
+        wakeDisplayForCapture(wanted, noDisplay: false)
+        // The select at once after any switch's end, on this turn of the main actor: never refused.
+        guard await waitForSwitch() else { await outcome(.failed(.noAnswer, code: nil)); return }
+        if let stop = captureRestart.recheck(context: captureContext) { await applyCaptureDecision(stop); return }
+        capture.forgetStartFailure()
+        testStartFailure = nil
+        await select(source)
+        if active == source { await outcome(.started); return }
+        let failure = (synthetic ? testStartFailure : capture.lastStartFailure).map { $0 as NSError }
+        await outcome(.failed(failure.map { CaptureRestart.cause(domain: $0.domain, code: $0.code) } ?? .other("Sill", 0),
+                              code: failure.flatMap { CaptureRestart.codeWords(domain: $0.domain, code: $0.code) }))
+    }
+
+    /// Before a try: a display that reads asleep (the Desktop's, else the main display), or none on at all, is woken as
+    /// a key would wake it (DisplayActivity), for the device whose picture the stop took; not while the lock keeps a
+    /// device's activity from waking it. A test host declares nothing: it counts `DisplayWake.dryKey`, and reads its
+    /// display asleep only while SILL_TEST_DISPLAY_ASLEEP's file exists.
+    private func wakeDisplayForCapture(_ wanted: CaptureRestart.Wanted, noDisplay: Bool) {
+        let display = wanted == .desktop ? catalog.desktopDisplayID ?? CGMainDisplayID() : CGMainDisplayID()
+        let asleep = synthetic ? testDisplayAsleepFile.map { FileManager.default.fileExists(atPath: $0) } ?? false
+            : CGDisplayIsAsleep(display) != 0
+        guard CaptureRestart.wakesFirst(displayAsleep: asleep, noDisplay: noDisplay, wakeAllowed: lockAllowed.wakeOnActivity) else { return }
+        if synthetic {
+            Stats.shared.bump(DisplayWake.dryKey)
+            print("Capture: the display reads asleep; a test host wakes nothing (\(DisplayWake.dryKey)).")
+            return
+        }
+        displayActivity.declare(for: status.snapshot.devices.first?.name ?? "a device", .captureRestart,
+                                display: noDisplay ? nil : display)
+    }
+
+    /// While the rule waits for a change of the displays (none on, or the tries spent), the displays macOS has active are
+    /// looked at every `CaptureRestart.displayLook` (CoreGraphics, no ScreenCaptureKit call); a change makes one more
+    /// try. It ends by itself once the rule waits no more, and with no device left.
+    private func watchDisplaysForCapture() {
+        guard captureRestart.watchesDisplays, captureDisplayWatch == nil else { return }
+        captureDisplayWatch = Task { @MainActor [weak self] in
+            var seen = Set(WindowCatalog.activeDisplayIDs())
+            while true {
+                try? await Task.sleep(for: .milliseconds(Int(CaptureRestart.displayLook * 1000)))
+                guard let self else { return }
+                if self.catalog.clientCount == 0 { self.captureRestart.devicesLeft(); self.showCaptureNote() }
+                guard self.captureRestart.watchesDisplays else { self.captureDisplayWatch = nil; return }
+                let now = Set(WindowCatalog.activeDisplayIDs())
+                guard now != seen else { continue }
+                seen = now
+                await self.applyCaptureDecision(self.captureRestart.displaysChanged(context: self.captureContext, at: self.restartClock))
+            }
+        }
+    }
+
+    /// TEST ONLY: SILL_TEST_CAPTURE_STOP read once, with its line (an ignored one on any host but a --synthetic one).
+    private func readCaptureScript() {
+        guard !captureScriptRead else { return }
+        captureScriptRead = true
+        let read = CaptureRestart.Script.read(testHost: synthetic, environment: ProcessInfo.processInfo.environment)
+        captureScript = read.script
+        if let line = read.line { print(line) }
+    }
+
+    /// TEST ONLY (SILL_TEST_CAPTURE_STOP): the script's next step, as the test pattern starts (`startPipeline`): the
+    /// start fails with the step's code, or never answers (waited for `Script.hangAnswer`), or it runs and stops by
+    /// itself later as ScreenCaptureKit's stream does (`captureStopped`), unless a select replaced it first.
+    private func scriptedTestStart() async throws {
+        readCaptureScript()
+        testStartFailure = nil
+        captureScriptStart += 1
+        let start = captureScriptStart
+        captureScriptStop?.cancel()
+        captureScriptStop = nil
+        switch captureScript?.next() {
+        case nil, .run?:
+            break
+        case .failStart(let code)?:
+            let error = NSError(domain: CaptureRestart.streamErrorDomain, code: code,
+                                userInfo: [NSLocalizedDescriptionKey: "The start failed (TEST ONLY: \(CaptureRestart.Script.variable))"])
+            testStartFailure = error
+            throw error
+        case .hang?:
+            do {
+                try await AnswerWithin.wait(seconds: CaptureRestart.Script.hangAnswer, what: "a start (TEST ONLY)") { (_: @escaping (Result<Void, Error>) -> Void) in }
+            } catch {
+                testStartFailure = error
+                throw error
+            }
+        case .stopAfter(let seconds, let code)?:
+            captureScriptStop = Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .milliseconds(Int(seconds * 1000)))
+                guard let self, !Task.isCancelled, start == self.captureScriptStart, self.active == .desktop,
+                      !self.placeholderStreams, !self.switching else { return }
+                await self.syntheticCapture.stop()
+                guard start == self.captureScriptStart, !self.switching else { return }
+                let error = NSError(domain: CaptureRestart.streamErrorDomain, code: code,
+                                    userInfo: [NSLocalizedDescriptionKey: "Stopped by the test (TEST ONLY: \(CaptureRestart.Script.variable))"])
+                print("Test capture: the test pattern stopped by itself \(AnswerWithin.words(seconds)) in, with \(code).")
+                print("Capture stopped: \(error.localizedDescription)")
+                await self.captureStopped(error)
+            }
+        }
+        captureRestartStarted()          // the test pattern's start cannot fail past here
     }
 
     // MARK: The Mac's menus (MenuMirror; docs/menu-bar-plan.md §4.5)
