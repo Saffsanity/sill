@@ -28,6 +28,9 @@ struct Trackpad: View {
     var verticalSpan: CGFloat? = nil
     /// A three- or four-finger gesture, for the Mac (`StreamClient.sendGesture`). True when it went.
     var sendGesture: (TrackpadGestures.Gesture, Int) -> Bool = { _, _ in false }
+    /// Whether a finger stroke that began at this time says nothing: the hand that holds the Pencil
+    /// rests here while it draws on the picture above (`StreamClient.fingersSilent`).
+    var fingersSilent: (TimeInterval) -> Bool = { _ in false }
 
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 22, style: .continuous) }
 
@@ -37,7 +40,7 @@ struct Trackpad: View {
             DotGrid().allowsHitTesting(false)
             TrackpadView(send: send, setPointer: setPointer, feed: feed, onFingers: onFingers,
                          latched: latched, onModifiersConsumed: onModifiersConsumed, locked: locked,
-                         verticalSpan: verticalSpan, sendGesture: sendGesture)
+                         verticalSpan: verticalSpan, sendGesture: sendGesture, fingersSilent: fingersSilent)
             VStack {
                 Spacer(minLength: 0)
                 Text("Drag to move the pointer. Tap to click, two fingers to scroll.")
@@ -118,6 +121,7 @@ struct TrackpadView: UIViewRepresentable {
     /// Over the picture: where the Apple Pencil's touches and a connected trackpad's or mouse's clicks go, the
     /// picture's input view (`InputOverlayView.takePointerTouch`), which takes them where they point.
     var pointerTouch: (UITouch.Phase, UITouch, UIEvent?) -> Void = { _, _, _ in }
+    var fingersSilent: (TimeInterval) -> Bool = { _ in false }
 
     func makeUIView(context: Context) -> TrackpadSurface {
         let view = TrackpadSurface(frame: .zero, overPicture: overPicture)
@@ -140,9 +144,11 @@ struct TrackpadView: UIViewRepresentable {
         uiView.verticalSpan = verticalSpan
         uiView.sendGesture = sendGesture
         uiView.pointerTouch = pointerTouch
+        uiView.fingersSilent = fingersSilent
         // Called from a gesture callback, never from inside a SwiftUI update, so the binding write
         // it performs needs no hop to the next runloop turn.
         uiView.onModifiersConsumed = onModifiersConsumed
+        uiView.macTakesPinch = context.environment.macTakesPinch
     }
 }
 
@@ -191,6 +197,13 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
     /// of the stroke reaches the Mac but its gesture (`strokes.silent`, each finger handler's first
     /// line).
     private let strokes = StrokeObserver()
+    /// Whether a finger stroke that began at this time says nothing because of the Pencil
+    /// (`StreamClient.fingersSilent`, PenStrokes.Palm): in the laptop layouts the hand that holds it
+    /// rests on this pad while it draws on the picture above.
+    var fingersSilent: (TimeInterval) -> Bool = { _ in false }
+    /// The stroke under way is such a palm's: no pointer move, click, scroll or gesture comes of it.
+    /// Never while the press-and-hold drag holds the button, which must still come up.
+    private var palm: Bool { !dragging && fingersSilent(strokes.strokeBeganAt) }
 
     /// The virtual cursor, in frame coordinates (0…1), starting in the middle, clamped, so pushing
     /// past an edge parks the pointer there instead of losing it (PadCursor, pure, checked in
@@ -205,6 +218,18 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
     private var cursor: CGPoint { pad.cursor }
     /// Counts the fingers on the pad for `onFingers`, whatever the other recognizers take.
     private let fingerCounter = FingerCounter(target: nil, action: nil)
+    /// Whether this session's Mac takes a two-finger pinch and turn (the stream screen's say, `macTakesPinch` in
+    /// the environment): under Pinch's Zoom on ‹Mac› the pad's pinch goes to it, where the pointer is (PinchRouting).
+    var macTakesPinch = false
+    /// Two fingers on the pad under Zoom on ‹Mac›: the picture's one rule decides whether they scroll, as ever, or
+    /// pinch, and with Rotate on ‹Mac› turn, on the Mac where the pointer is (StreamZoom.Stroke, `Target.mac`;
+    /// `pinchTouch`). Under Zoom Picture its answer is never asked, and two fingers scroll as before.
+    private var pinchStroke = StreamZoom.Stroke()
+    /// What the pad's pinch and turn have open on the Mac, where the pointer was as they began (MacPinchSent).
+    private var pinchSent = MacPinchSent()
+    /// The stroke under way sent the Mac a pinch or a turn: its two fingers' lift is no right click
+    /// (`handleTwoFingerTap`). Cleared as the next stroke's first finger lands.
+    private var pinchedThisStroke = false
 
     /// How far the pointer travels for a full swipe across the pad. The client does not know the
     /// Mac's size, so a real trackpad's pt-for-pt acceleration is not available to copy; 1.25
@@ -313,6 +338,8 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
         // (StrokeObserver, TrackpadGestures). It only watches, as the counter does; no stroke goes
         // silent while the press-and-hold drag holds the button, which must still come up.
         strokes.holding = { [weak self] in self?.dragging ?? false }
+        // Every finger of a stroke, for whether two of them pinch for the Mac (`pinchTouch`).
+        strokes.onTouch = { [weak self] touch in self?.pinchTouch(touch) }
         strokes.onSilenced = { [weak self] in self?.strokeSilenced() }
         strokes.onGesture = { [weak self] gesture, fingers in self?.gestureDecided(gesture, fingers: fingers) }
         addGestureRecognizer(strokes)
@@ -412,7 +439,7 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
     /// Once a second finger joins, this stroke's motion belongs to the pan (scroll, then one-finger
     /// moves after a lift, with its own rebase) until every finger is up.
     @objc private func handleTrack() {
-        guard !strokes.silent else { return }
+        guard !strokes.silent, !palm else { return }
         switch tracker.state {
         case .began:
             trackSuspended = false
@@ -451,12 +478,13 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
     /// the tracker at touch-down.
     @objc private func handlePan(_ gesture: UIPanGestureRecognizer) {
         guard !strokes.silent else { return }
+        if palm { strokeSilenced(); return }   // a scroll the palm had begun ends here, with no coast
         switch gesture.state {
         case .began:
             panTouches = gesture.numberOfTouches
             if panTouches >= 2 {
                 lastTranslation = .zero
-                beginScroll()
+                twoFingersBegan()
             } else {
                 // The pan has already held back its ~10 pt of hysteresis. Rebase past it, and if
                 // this stroke is the pan's to drive, move by it now instead of as a jump on the
@@ -474,7 +502,7 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
                 panTouches = gesture.numberOfTouches
                 lastTranslation = translation
                 if panTouches >= 2, !scrolling {
-                    beginScroll()
+                    twoFingersBegan()
                 } else if panTouches < 2, scrolling {
                     // Fingers rarely lift together, so this is usually the flick's lift-off.
                     endScroll(momentumVelocity: scrollVelocity)
@@ -487,7 +515,8 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
             if panTouches >= 2 { scrollVelocity = gesture.velocity(in: self) }
             guard dx != 0 || dy != 0 else { return }
             if panTouches >= 2 {
-                scroll(dx: dx, dy: dy)
+                // Two fingers the Mac's pinch scroll nothing (`twoFingersBegan`).
+                if scrolling { scroll(dx: dx, dy: dy) }
             } else if !trackerDriving {
                 moveCursor(dx: dx, dy: dy)
             }
@@ -626,18 +655,18 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
     }
 
     @objc private func handleTap() {
-        guard !strokes.silent else { return }
+        guard !strokes.silent, !palm else { return }
         click(down: .leftDown, up: .leftUp)
     }
 
     /// Two fingers is the right button, the way a Mac trackpad's secondary click works.
     @objc private func handleTwoFingerTap() {
-        guard !strokes.silent else { return }
+        guard !strokes.silent, !pinchedThisStroke, !palm else { return }
         click(down: .rightDown, up: .rightUp)
     }
 
     @objc private func handleLongPress(_ gesture: UILongPressGestureRecognizer) {
-        guard !strokes.silent else { return }
+        guard !strokes.silent, !palm else { return }
         switch gesture.state {
         case .began:
             dragging = true
@@ -669,13 +698,82 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
     /// `chordTravel`); nothing else of the stroke goes out but its gesture.
     private func strokeSilenced() {
         if scrolling { endScroll(momentumVelocity: nil) }
+        // A pinch or turn the stroke had open on the Mac ends where it is.
+        var none = StreamZoom()
+        pinchStroke.silenced(zoom: &none)
+        sendPadPinch()
     }
 
     /// The stroke's gesture, decided as one of its three fingers lifts: to the Mac, with a light tick
     /// when it went (an iPhone's; an iPad has no Taptic Engine). A latched modifier stays latched: a
     /// gesture is not a keystroke.
     private func gestureDecided(_ gesture: TrackpadGestures.Gesture, fingers: Int) {
+        guard !palm else { return }
         if sendGesture(gesture, fingers) { clickHaptic.impactOccurred(intensity: 0.7) }
+    }
+
+    // MARK: - A pinch for the Mac
+
+    /// Every finger of a stroke, from the stroke observer, to the picture's one rule (`pinchStroke`), with the pad's
+    /// own points: the pad zooms no picture, so the rule only says whether two fingers scroll or pinch for the Mac.
+    /// What a pinch is for is taken as the stroke's first finger lands (`padTarget`).
+    private func pinchTouch(_ touch: StrokeObserver.Touch) {
+        var none = StreamZoom()
+        switch touch {
+        case .down(let id, let point):
+            if pinchStroke.fingers == 0 { pinchedThisStroke = false }
+            pinchStroke.down(id, at: point, zoom: none, target: padTarget())
+        case .moved(let moves): pinchStroke.moved(moves, zoom: &none, in: bounds.size)
+        case .up(let id), .cancelled(let id): pinchStroke.up(id, zoom: &none)
+        }
+        sendPadPinch()
+    }
+
+    /// The Mac's own pinch, and its turn with Rotate on ‹Mac›, under Zoom on ‹Mac› for a Mac that takes it
+    /// (PinchRouting, `.pad`); otherwise `.picture`, which the pad never asks about: its two fingers scroll.
+    private func padTarget() -> StreamZoom.Stroke.Target {
+        let zoomOnMac = PinchRouting.zoomOnMacStored
+        guard PinchRouting.owner(.pad, zoomOnMac: zoomOnMac, macTakesPinch: macTakesPinch) == .mac else { return .picture }
+        return .mac(turns: PinchRouting.turns(.pad, zoomOnMac: zoomOnMac, rotate: PinchRouting.rotateStored, macTakesPinch: macTakesPinch))
+    }
+
+    /// The pan saw two fingers: the Mac's scroll, as ever, unless the stroke is the Mac's pinch, which the rule
+    /// decides as the pan begins if it has not already (a pinch's spacing, or turn, more than its midpoint moved);
+    /// a pinch scrolls nothing, and the pointer stays where it is.
+    private func twoFingersBegan() {
+        if pinchStroke.target != .picture {
+            pinchStroke.panBegan()
+            sendPadPinch()
+            guard pinchStroke.scrollsMac else { trackSuspended = true; return }
+        }
+        beginScroll()
+    }
+
+    /// The rule's last steps, out to the Mac as its pinch and turn where the pointer is (`cursor`, caught up as each
+    /// begins: MacPinchSent.event), as the Mac's own trackpad has them. The first to begin stops a coast, as a new
+    /// scroll does, and shows this device's pointer there.
+    private func sendPadPinch() {
+        guard !pinchStroke.macSteps.isEmpty else { return }
+        guard macTakesPinch else { pinchSent.forget(); return }
+        for step in pinchStroke.macSteps {
+            let wasOpen = pinchSent.isOpen
+            let here: () -> (x: Double, y: Double)? = { [self] in
+                catchUp()
+                return (Double(cursor.x), Double(cursor.y))
+            }
+            let event: InputEvent?
+            switch step {
+            case .magnify(let phase, let amount): event = pinchSent.event(.magnify, phase, amount, from: .stroke, at: here)
+            case .rotate(let phase, let degrees): event = pinchSent.event(.rotate, phase, degrees, from: .stroke, at: here)
+            }
+            guard let event else { continue }
+            if !wasOpen {
+                momentum.stop()
+                setPointer(cursor)
+            }
+            pinchedThisStroke = true
+            send(event)
+        }
     }
 
     /// The click itself carries no position beyond the cursor and no modifiers: pointer events have
@@ -939,3 +1037,19 @@ extension TrackpadSurface {
     }
 }
 #endif
+
+// MARK: - Whether the Mac takes a pinch
+
+/// Whether this session's Mac takes a two-finger pinch and turn (`StreamClient.hostPinch`, the window list's `pinch`;
+/// PinchRouting), as the stream screen says it to every trackpad under it, the upright pad and Trackpad mode's over
+/// the picture alike (`TrackpadView` hands it to its surface at each update). False without one.
+private struct MacTakesPinchKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var macTakesPinch: Bool {
+        get { self[MacTakesPinchKey.self] }
+        set { self[MacTakesPinchKey.self] = newValue }
+    }
+}

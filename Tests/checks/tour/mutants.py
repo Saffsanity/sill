@@ -130,6 +130,11 @@ MUTANTS = [
     ("Hold, Then Drag off unless set", "var holdThenDrag = true", "var holdThenDrag = false"),
     ("the hold's drag while Hold, Then Drag is off", 'features.holdThenDrag\n                            ? row("hand.draw"', 'true\n                            ? row("hand.draw"'),
     ("the hold's drag never", 'features.holdThenDrag\n                            ? row("hand.draw"', 'false\n                            ? row("hand.draw"'),
+    # Pinch's Zoom on ‹Mac› and Rotate on ‹Mac› (PR #261, in this tour since set-070-b).
+    ("Zoom on Mac on unless chosen", "    var pinchOnMac = false\n", "    var pinchOnMac = true\n"),
+    ("the Mac's pinch row never shown", "                        features.pinchOnMac\n", "                        false\n"),
+    ("the turn's words without Rotate on Mac", "                            ? row(\"plus.magnifyingglass\", features.rotateOnMac\n", "                            ? row(\"plus.magnifyingglass\", true\n"),
+    ("the Mac's pinch row says the picture's words", 'plain(" to zoom what’s under your fingers on \\(mac), as its trackpad would.")', 'plain(" to zoom in, up to 5×.")'),
     ("the Menus row without the button", "if features.menus {\n                rows.append(row(\"filemenu.and.selection\"", "if true {\n                rows.append(row(\"filemenu.and.selection\""),
     ("Desktop steps with one screen", "if features.desktopStops < 2 {", "if features.desktopStops < 1 {"),
     ("Desktop never steps", "if features.desktopStops < 2 {", "if true {"),

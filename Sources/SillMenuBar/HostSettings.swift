@@ -50,6 +50,7 @@ final class HostSettings {
         static let logShowsStats = "logShowsStats"
         static let updateCheck = "updateCheck"
         static let shareClipboard = "shareClipboard"
+        static let shareClipboardImages = "shareClipboardImages"
         static let sendAudio = "sendAudio"
         /// Set at the first launch of a build that asks `HostConfig.sendAudioToSave` (issue #419).
         static let sendAudioSettled = "sendAudioSettled"
@@ -65,6 +66,10 @@ final class HostSettings {
         static let virtualDesktopApps = "virtualDesktopApps"
         static let virtualDesktopWait = "virtualDesktopWait"
         static let virtualDesktopDevices = "virtualDesktopDevices"
+        /// Share files with devices (docs/files-plan.md §9) and where they are kept (a folder's path; none for
+        /// Downloads › Sill).
+        static let shareFiles = "shareFiles"
+        static let filesFolder = "filesFolder"
         static let showPairingWindowToScreenSharing = "showPairingWindowToScreenSharing"
     }
 
@@ -201,6 +206,9 @@ final class HostSettings {
             Key.updateCheck: true,
             // On, like the CLI: each device has its own switch.
             Key.shareClipboard: base.shareClipboard,
+            // On, like the CLI: the Mac owner's veto on images; each device's Include Images is off until
+            // turned on, the one opt-in.
+            Key.shareClipboardImages: base.shareClipboardImages,
             // On, unlike the CLI (Noah, 2026-10-27: "Send Audio should be on by default"); a saved key
             // wins. The Mac keeps playing its own sound too.
             Key.sendAudio: base.sendAudio,
@@ -233,6 +241,8 @@ final class HostSettings {
             // On, like the CLI (Noah, 2026-11-29: "a settings toggle (on by default)"): apps picked from a device's Apps list
             // open on the Virtual Desktop while it shows it; a saved key wins.
             Key.virtualDesktopApps: base.virtualDesktopApps,
+            // On, like the CLI with an identity: a paired device's files, kept in Downloads › Sill.
+            Key.shareFiles: base.shareFiles,
             // Kept 5 s once no device shows it (or 30), like the CLI (Noah, 2026-11-29: "a choice in Settings of 5 or 30
             // seconds, with 5 as the default"). Seconds, as saved: a value that is neither reads as 5. A key no Sill for Mac
             // saved before, so every Mac starts at 5, one that had the Virtual Desktop on included.
@@ -257,6 +267,7 @@ final class HostSettings {
                             requirePairing: base.requirePairing,
                             shareClipboard: defaults.bool(forKey: Key.shareClipboard),
                             sendAudio: defaults.bool(forKey: Key.sendAudio),
+                            shareClipboardImages: defaults.bool(forKey: Key.shareClipboardImages),
                             offConsoleView: defaults.bool(forKey: Key.offConsoleView),
                             lockAfterSession: defaults.bool(forKey: Key.lockAfterSession),
                             lockSleepsDisplay: defaults.bool(forKey: Key.lockSleepsDisplay),
@@ -271,6 +282,8 @@ final class HostSettings {
                             darkenWait: HostConfig.DarkenWait(rawValue: defaults.integer(forKey: Key.darkenWait)) ?? base.darkenWait,
                             darkenHidesPointer: defaults.bool(forKey: Key.darkenHidesPointer),
                             virtualDesktopApps: defaults.bool(forKey: Key.virtualDesktopApps),
+                            shareFiles: defaults.bool(forKey: Key.shareFiles),
+                            filesFolder: defaults.string(forKey: Key.filesFolder).flatMap { $0.isEmpty ? nil : $0 },
                             virtualDesktopWait: HostConfig.VirtualDesktopWait(rawValue: defaults.integer(forKey: Key.virtualDesktopWait))
                                 ?? base.virtualDesktopWait).validated()
         darkenOnlyAway = defaults.bool(forKey: Key.darkenOnlyAway)
@@ -302,6 +315,7 @@ final class HostSettings {
         if config.remotePort != old.remotePort { defaults.set(config.remotePort, forKey: Key.remotePort) }
         if config.internetAccess != old.internetAccess { defaults.set(config.internetAccess, forKey: Key.internetAccess) }
         if config.shareClipboard != old.shareClipboard { defaults.set(config.shareClipboard, forKey: Key.shareClipboard) }
+        if config.shareClipboardImages != old.shareClipboardImages { defaults.set(config.shareClipboardImages, forKey: Key.shareClipboardImages) }
         if config.sendAudio != old.sendAudio { defaults.set(config.sendAudio, forKey: Key.sendAudio) }
         if config.offConsoleView != old.offConsoleView { defaults.set(config.offConsoleView, forKey: Key.offConsoleView) }
         if config.lockAfterSession != old.lockAfterSession { defaults.set(config.lockAfterSession, forKey: Key.lockAfterSession) }
@@ -320,6 +334,10 @@ final class HostSettings {
         if config.darkenWait != old.darkenWait { defaults.set(config.darkenWait.rawValue, forKey: Key.darkenWait) }
         if config.darkenHidesPointer != old.darkenHidesPointer { defaults.set(config.darkenHidesPointer, forKey: Key.darkenHidesPointer) }
         if config.virtualDesktopApps != old.virtualDesktopApps { defaults.set(config.virtualDesktopApps, forKey: Key.virtualDesktopApps) }
+        if config.shareFiles != old.shareFiles { defaults.set(config.shareFiles, forKey: Key.shareFiles) }
+        if config.filesFolder != old.filesFolder {
+            if let folder = config.filesFolder { defaults.set(folder, forKey: Key.filesFolder) } else { defaults.removeObject(forKey: Key.filesFolder) }
+        }
         if config.virtualDesktopWait != old.virtualDesktopWait { defaults.set(config.virtualDesktopWait.rawValue, forKey: Key.virtualDesktopWait) }
     }
 

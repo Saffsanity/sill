@@ -211,6 +211,11 @@ struct TourFeatures: Equatable {
     /// This iPhone's Hide Thumbnails While Typing (PhoneKeyboardLift, off unless turned on): nil where it is
     /// not offered (an iPad).
     var hideThumbnails: Bool? = nil
+    /// Pinch is Zoom on ‹Mac›, and the Mac takes the pinch (PinchRouting, PR #261): two fingers pinch what is under
+    /// them on the Mac, not the picture. Zoom Picture unless chosen.
+    var pinchOnMac = false
+    /// …and Rotate on ‹Mac› is on: they turn it too.
+    var rotateOnMac = false
 }
 
 struct TourCopy: Equatable {
@@ -633,8 +638,14 @@ enum TourPolicy {
                         features.holdThenDrag
                             ? row("hand.draw", [strong("Drag"), plain(" to scroll, or "), strong("hold, then drag"), plain(" to move a window or select text.")])
                             : row("hand.draw", [strong("Drag"), plain(" to scroll.")]),
-                        // Pinch to zoom (StreamZoom, PR #196): this device's alone, 1× to 5× about the pinch.
-                        row("plus.magnifyingglass", [strong("Pinch"), plain(" to zoom in, up to 5×.")])]
+                        // Pinch to zoom (StreamZoom, PR #196): this device's alone, 1× to 5× about the pinch. Under
+                        // Pinch's Zoom on ‹Mac› (PinchRouting, PR #261) the pinch is the Mac's instead, and with
+                        // Rotate on ‹Mac› a turn too.
+                        features.pinchOnMac
+                            ? row("plus.magnifyingglass", features.rotateOnMac
+                                ? [strong("Pinch"), plain(" or "), strong("turn two fingers"), plain(" to zoom or rotate what’s under them on \(mac), as its trackpad would.")]
+                                : [strong("Pinch"), plain(" to zoom what’s under your fingers on \(mac), as its trackpad would.")])
+                            : row("plus.magnifyingglass", [strong("Pinch"), plain(" to zoom in, up to 5×.")])]
             if iPad { rows.append(row("applepencil", [strong("Apple Pencil"), plain(" works as a mouse.")])) }
             let hint: String
             switch layout {
