@@ -331,6 +331,11 @@ struct StreamScreen: View {
     @AppStorage(StreamScreen.fullScreenHintsKey) private var hintsShown = 0
     /// Shake to Show Controls (Settings › This iPad): on unless turned off (FullScreenPolicy.shakeShows).
     @AppStorage(FullScreenPolicy.shakeKey) private var shakeShowsControls = true
+    /// Pinch (Settings › This iPad, PinchRouting, PR #261): Zoom Picture unless Zoom on ‹Mac› is chosen. Watched to
+    /// undo the picture's zoom as fingers' pinch changes hands (`fingersPinch`), and for the tour's pinch row.
+    @AppStorage(PinchRouting.zoomOnMacKey) private var pinchZoomsMac = PinchRouting.zoomOnMacDefault
+    /// Rotate on ‹Mac› (PinchRouting): off unless turned on; for the tour's pinch row.
+    @AppStorage(PinchRouting.rotateKey) private var rotateOnMac = PinchRouting.rotateDefault
     /// This screen turned iOS's Shake to Undo off for the app (FullScreenPolicy.shakeToUndoOff), so it is the
     /// one to turn it back on.
     @State private var shakeToUndoTurnedOff = false
@@ -495,7 +500,7 @@ struct StreamScreen: View {
                     // With Larger Picture no thumbnails: the bar card is about Apps, and the cards
                     // upright stand in the picture's whole room, the black under a short picture. The
                     // words follow what this Mac and this device have now (TourFeatures).
-                    let features = tourFeatures
+                    let features = withPinch(tourFeatures)
                     let copy = tourCopy(run, layout, keysOnItsSide: posture.onInnerDisplay,
                                         thumbnails: largerKeyboard == nil, features: features)
                     TourOverlay(run: run, copy: copy,
@@ -543,6 +548,8 @@ struct StreamScreen: View {
             .duoStatusBar(posture, size: geo.size)
             .modifier(FullScreenSystem(hidden: hidden))
             .environment(\.largerPictureOffered, offersLarger)
+            // Whether the Mac takes a pinch, for every trackpad on this screen (TrackpadView: Pinch's Zoom on ‹Mac›).
+            .environment(\.macTakesPinch, PinchRouting.macTakes(client.hostPinch))
             #if DEBUG
             // The console's line for the gates: what Larger Picture's rule made of the switch and of
             // what streams, on a phone held upright, each time one of them or the outcome changes.
@@ -609,6 +616,10 @@ struct StreamScreen: View {
         .onChange(of: client.connected) { _, up in
             if up { sendViewport() }
         }
+        // Who two fingers' pinch on the picture belongs to (PinchRouting): under Zoom on ‹Mac› the picture never
+        // zooms, so nothing could undo a zoom made before; it is the whole picture again as the choice changes,
+        // or as a Mac that takes the pinch comes or goes (the review of #261: a picture left stuck zoomed).
+        .onChange(of: fingersPinch) { _, _ in zoom.reset() }
         // A hardware keyboard (docs/hardware-keyboard-plan.md §2): the input view takes the keyboard by
         // itself while one is attached and nothing open takes it, never as the person's own.
         .onReceive(HardwareKeyboardMonitor.shared.$attached) { overlay.update(attached: $0) }
@@ -1073,6 +1084,22 @@ struct StreamScreen: View {
 
     /// Pair This iPad…, or an outside link waiting for its confirmation.
     private var overlayShown: Bool { pairingOverlay || client.pendingLink != nil }
+
+    /// Who two fingers' pinch on the picture belongs to now: the picture's zoom, or the Mac's own pinch under
+    /// Zoom on ‹Mac› for a Mac that takes it (PinchRouting).
+    private var fingersPinch: PinchRouting.Owner {
+        PinchRouting.owner(.fingers, zoomOnMac: pinchZoomsMac, macTakesPinch: PinchRouting.macTakes(client.hostPinch))
+    }
+
+    /// The tour's features with Pinch and Rotate on ‹Mac› as fingers have them now (TourFeatures.pinchOnMac): the
+    /// picture's card says what a pinch does.
+    private func withPinch(_ features: TourFeatures) -> TourFeatures {
+        var f = features
+        f.pinchOnMac = fingersPinch == .mac
+        f.rotateOnMac = PinchRouting.turns(.fingers, zoomOnMac: pinchZoomsMac, rotate: rotateOnMac,
+                                           macTakesPinch: PinchRouting.macTakes(client.hostPinch))
+        return f
+    }
 
     /// What is open over the stream that takes the keyboard for itself or must keep keys from the Mac
     /// (HardwareKeyboardPolicy.Taker): while any is, a hardware keyboard's hold lets go, and it comes
@@ -1929,6 +1956,7 @@ struct StreamScreen: View {
                              onModifiersConsumed: { latched = ModifierLock.spent(locked: locked) },
                              sendGesture: { client.sendGesture($0, fingers: $1) },
                              macRepeatsKeys: { KeyTyping.macRepeats(keyRepeat: client.hostKeyRepeat) },
+                             macTakesPinch: { PinchRouting.macTakes(client.hostPinch) },
                              readZoom: { [zoom] in zoom.zoom },
                              writeZoom: { [zoom] in zoom.set($0) })
                 // Trackpad mode (TouchMode, #178): the whole picture is the Mac's trackpad, over the input view,

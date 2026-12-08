@@ -89,6 +89,13 @@ struct HostSettingsPanel: View {
     /// Send ⌘ Shortcuts to ‹Mac› (#129, PR #263; MacKeyCommands): on unless turned off, offered on a Mac running the
     /// iPad app alone, read by the stream's input view at each ask for its key commands, never sent.
     @AppStorage(MacKeyCommands.key) private var macKeyCommands = MacKeyCommands.defaultOn
+    /// This device's choice of what a two-finger pinch on the picture does, Zoom Stream (false, the
+    /// picture) or Zoom App (true, the Mac's own pinch): Zoom Stream unless chosen, read by the input
+    /// view at each touch, never sent.
+    @AppStorage(PinchRouting.zoomOnMacKey) private var pinchZoomsMac = PinchRouting.zoomOnMacDefault
+    /// This device's Rotate on ‹Mac› (PinchRouting): off unless turned on, read as each stroke begins and as a
+    /// trackpad's turn begins, never sent.
+    @AppStorage(PinchRouting.rotateKey) private var rotateOnMac = PinchRouting.rotateDefault
     /// This device's switch for Picture in Picture (#291, docs/picture-in-picture-plan.md): off unless turned
     /// on (`PictureInPicturePolicy.defaultOn`), read by PictureInPictureHub, never sent.
     @AppStorage(StreamClient.pictureInPictureKey) private var pictureInPicture = PictureInPicturePolicy.defaultOn
@@ -165,6 +172,7 @@ struct HostSettingsPanel: View {
     /// `commands`, to Send ⌘ Shortcuts to ‹Mac› and its footnote (#129; on a Mac running the iPad app alone).
     /// `clipboard`, to the clipboard's Paste row, so that photo shows it and the group's footnote under
     /// it (the review of #242: `gestures` shows only the two switches above them there).
+    /// `pinch`, to Pinch's row, Rotate on ‹Mac› under it, and their footnote (PR #261).
     /// `pip`, to the This iPad group's title, over its first row, the Picture in Picture switch (#291), so a
     /// photo shows the title, the switch and its footnote (with `-SillPiPSupported 1` on a simulator that
     /// says it has no Picture in Picture).
@@ -187,6 +195,7 @@ struct HostSettingsPanel: View {
         case "hold"?: return thumbnailHoldRowID
         case "typing"?: return hideThumbnailsRowID
         case "clipboard"?: return clipboardRowsID
+        case "pinch"?: return pinchRowID
         case "pip"?: return gesturesGroupID
         case "holddrag"?: return holdThenDragRowID
         case "fullscreen"?: return fullScreenRowID
@@ -211,6 +220,7 @@ struct HostSettingsPanel: View {
     private static let followPointerRowID = "followPointer"
     private static let thumbnailHoldRowID = "thumbnailHold"
     private static let clipboardRowsID = "clipboardPaste"
+    private static let pinchRowID = "pinch"
     private static let fullScreenRowID = "fullScreen"
     private static let virtualDesktopID = "virtualDesktop"
     private static let hideThumbnailsRowID = "hideThumbnails"
@@ -1143,6 +1153,35 @@ struct HostSettingsPanel: View {
             }
         }
         Footnote(text: gesturesFooter)
+        // Pinch (PinchRouting; issue #260, PR #261 and its review of 2026-11-18): Zoom Picture or Zoom on ‹Mac›, this
+        // device's own, never sent, and Rotate on ‹Mac› under it while Zoom on ‹Mac› is. For every Mac: one that cannot
+        // take the pinch shows Zoom Picture, dimmed, whatever is stored (the picture zooms there), and says to update
+        // Sill on it. Here, after the gestures and before the Keys group (set-070-b: the whole-screen pane, #393, has
+        // no Touch and Zoom group, so the touch rows stay together under This ‹device›).
+        Rows {
+            AdaptiveRow(title: PinchRouting.title, since: nil) {
+                Picker(PinchRouting.title, selection: Binding(
+                    get: { PinchRouting.shownZoomOnMac(stored: pinchZoomsMac, macTakesPinch: macTakesPinch) },
+                    set: { pinchZoomsMac = $0 })) {
+                    Text(PinchRouting.zoomPictureTitle).tag(false)
+                    Text(PinchRouting.zoomOnMacTitle(mac: mac)).tag(true)
+                }
+                .pickerStyle(.segmented)
+                .fixedSize()
+                .disabled(!PinchRouting.enabled(macTakesPinch: macTakesPinch))
+            }
+            if PinchRouting.rotateRowShown(zoomOnMac: pinchZoomsMac, macTakesPinch: macTakesPinch) {
+                RowDivider()
+                Toggle(isOn: $rotateOnMac) {
+                    Text(PinchRouting.rotateTitle(mac: mac)).foregroundStyle(Palette.text)
+                }
+                .padding(.vertical, 6)          // a long Mac name takes two lines
+                .rowFrame()
+            }
+        }
+        .id(Self.pinchRowID)
+        Footnote(text: PinchRouting.footnote(mac: mac, device: device, macTakesPinch: macTakesPinch)
+                 + (PinchRouting.rotateRowShown(zoomOnMac: pinchZoomsMac, macTakesPinch: macTakesPinch) ? " " + PinchRouting.rotateFootnote : ""))
         keys
     }
 
@@ -1192,6 +1231,9 @@ struct HostSettingsPanel: View {
             Footnote(text: MacKeyCommands.Copy.footnote(mac: mac))
         }
     }
+
+    /// The Mac's window list said it takes a two-finger pinch and turn (`WindowList.pinch`).
+    private var macTakesPinch: Bool { PinchRouting.macTakes(client.hostPinch) }
 
     /// Under Send Audio's switch and the Mute row below it (docs/audio-plan.md §7.7): on, that every
     /// device hears it and that Mute silences this one alone; off, what turning it on does, and Mute

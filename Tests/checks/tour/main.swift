@@ -1112,6 +1112,23 @@ check(texts(words(.touch, L, device: "iPhone")) == [T1, T2drag, T3], "no Pencil 
 check(texts(words(.touch, L, features: with { $0.holdThenDrag = false })) == [T1, T2, T3, T4], "Hold, Then Drag off: the scroll alone")
 check(words(.touch, L, mac: "").subtitle == "What you do here happens on your Mac." && words(.touch, P, mac: "").hint == "The picture of your Mac fills the top half of the screen.",
       "the “your Mac” fallback")
+// Pinch's Zoom on ‹Mac› (PinchRouting, PR #261; set-070-b brings it to this tour): the pinch row says what a pinch does
+// there, and with Rotate on ‹Mac› a turn too; Rotate alone, or a Mac that cannot take the pinch (StreamScreen.withPinch
+// passes neither), keeps the picture's row. Not in everyFeatures: the row is the only thing they change.
+let T3mac = "Pinch to zoom what’s under your fingers on Mac mini, as its trackpad would."
+let T3turn = "Pinch or turn two fingers to zoom or rotate what’s under them on Mac mini, as its trackpad would."
+check(!allOn.pinchOnMac && !allOn.rotateOnMac && !allOff.pinchOnMac && !allOff.rotateOnMac, "Zoom Picture and Rotate off unless chosen")
+check(texts(words(.touch, L, features: with { $0.pinchOnMac = true })) == [T1, T2drag, T3mac, T4], "Zoom on Mac: \(texts(words(.touch, L, features: with { $0.pinchOnMac = true })))")
+let turnCard = words(.touch, L, features: with { $0.pinchOnMac = true; $0.rotateOnMac = true })
+check(texts(turnCard) == [T1, T2drag, T3turn, T4], "Zoom on Mac and Rotate on Mac: \(texts(turnCard))")
+check(turnCard.rows[2].symbol == "plus.magnifyingglass" && turnCard.rows[2].spans.filter(\.strong).map(\.text) == ["Pinch", "turn two fingers"],
+      "the turn's row: its symbol, the gestures semibold: \(turnCard.rows[2].spans)")
+check(texts(words(.touch, L, features: with { $0.rotateOnMac = true })) == [T1, T2drag, T3, T4], "Rotate on Mac alone: the picture's pinch row")
+check(texts(words(.touch, P, mac: "Studio", features: with { $0.pinchOnMac = true }))[2] == "Pinch to zoom what’s under your fingers on Studio, as its trackpad would.",
+      "the Mac's name in the Mac's pinch row")
+check(texts(words(.touch, F, device: "iPhone", features: with(allOff) { $0.pinchOnMac = true; $0.rotateOnMac = true })) == [T1, T2, T3turn],
+      "Zoom and Rotate on Mac on an iPhone with nothing else: three rows")
+check(words(.touch, L, features: with { $0.pinchOnMac = true }).title == touchPad.title && count(T3turn) <= 20, "the same card; the turn's row within the 20 words")
 for f in everyFeatures {
     for layout in [L, P, F] {
         for device in ["iPad", "iPhone"] {
