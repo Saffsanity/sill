@@ -97,3 +97,24 @@ when #400 lands. The darkening's own notes: docs/steps/2026-11-18-privacy-darken
   No switch for 6, 7 and 13 (each makes what the darkening already does happen sooner or reach no app; nobody would turn
   that off). The start line and the footnotes say the new behaviour.
 - **Nothing on the wire**: no kind, field or case (Sources/StreamProtocol untouched); nothing on the device.
+
+**Resumed 2026-12-07** (the run of 2026-11-29 was stopped for usage; #400 merged into main since).
+- **Main 16a7d442 merged** (0f66f544): HostConfig, HostSettings and away-quality's check in conflict with Open Apps on the
+  Virtual Desktop; both sides kept, `virtualDesktopApps` on its own line in the standard (AQ-VA1's pattern follows it).
+- **The first gate run's six failures were the gate's, not the code's**: a client that stops reading on loopback is never
+  found not draining (the kernel's 4 MB send and 8 MB receive buffers take the test pattern's few kB a second for hours),
+  so the drop case is now a device silent 4 s before its end; and a synthetic host's Desktop drops a device's key unless a
+  scripted pointer (SILL_TEST_POINTER_PATH) gives it a place to land, so the VoiceOver case now has one, and a verdict that
+  the key reached InputInjector. The check's one reach failure (run 7's "still shows", 2 of more than 5 in 20000 random
+  sessions, three looks in a row being rarer among run 9's new draws): the look is now drawn five times in eight.
+- **Noah's answers of 2026-11-29**: (2) "switch that is off until someone turns it on": **Silence this Mac's speakers
+  too** (`darkenSilencesSpeakers`, off; under Starting VoiceOver on this Mac locks it; macOS 14.2 and later). Turning it on
+  asks for System Audio Recording (macOS's alert once, then System Settings), whose row is in Settings › Permissions
+  (rule 16), with the switch's warning while it is not allowed. While the black is up, a private process tap of every
+  app's sound, muted while read (`mutedWhenTapped`), in a private aggregate device whose IOProc drops each buffer:
+  nothing is recorded, the output device's volume and mute are never touched, and the sound comes back by itself when
+  Sill stops reading, quits or crashes. The rule is `DarkenPolicy.Speakers` (darken check, nine mutants); the access is
+  read from TCC's preflight (no public call exists; a read never prompts), `unknown` where it is not found. No agent ever
+  made a tap here: whether the speakers go quiet, and whether ScreenCaptureKit (Send Audio) still hears the apps a tap
+  mutes, is `Scripts/privacy-probe/speakers.sh`, Noah's to run. (8) Sill's windows under the black: kept. (10) The
+  watchdog's 10 s: kept.
