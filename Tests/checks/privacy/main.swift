@@ -547,6 +547,19 @@ do {
     check(t.pending, "the wait goes on")
 }
 do {
+    // The switch's change is kept for the visits after it (the mutant "the switch's change never kept", 2026-12-08).
+    var s = P.State(on: true, sparesUnlockHere: false)
+    same(s.setSparesUnlockHere(true, at: 0), [], "turned on between visits: nothing yet")
+    _ = s.sessions(1, at: 1)
+    _ = s.unlocked(here: true, at: 2)
+    same(lines(s.sessions(0, at: 3)), [W.notAfterUnlockHere], "turned on between visits: the next visit unlocked here is spared")
+    var t = P.State(on: true, sparesUnlockHere: true)
+    same(t.setSparesUnlockHere(false, at: 0), [], "turned off between visits: nothing yet")
+    _ = t.sessions(1, at: 1)
+    _ = t.unlocked(here: true, at: 2)
+    same(lines(t.sessions(0, at: 3)), [W.lastLeft(G)], "turned off between visits: the next visit unlocked here waits")
+}
+do {
     var s = P.State(on: true, onlyAway: true, sparesUnlockHere: true)
     _ = s.sessions(1, at: 1)
     s.joined(away: true)

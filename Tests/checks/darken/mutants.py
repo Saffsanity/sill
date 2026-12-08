@@ -379,7 +379,7 @@ M = [
     ("the row Allowed when not known", F, "package static func rowAllowed(_ access: Access) -> Bool { access == .allowed }",
      "package static func rowAllowed(_ access: Access) -> Bool { access == .allowed || access == .unknown }"),
     ("the row asks again", F, 'access == .notAsked ? "Allow…" : "Open System Settings…"', '"Allow…"'),
-    ("no warning while not asked", F, "            case .denied, .notAsked:\n", "            case .denied:\n"),
+    ("no warning while not asked", F, "            case .denied, .notAsked:\n", "            case .notAsked: return nil\n            case .denied:\n"),
     ("speakers on by default", "Sources/SillHost/HostConfig.swift", "darkenSilencesSpeakers: Bool = false) {",
      "darkenSilencesSpeakers: Bool = true) {"),
     ("VoiceOver locks with its switch off", F, "guard on, voiceOverLocks, !quitting, up, mac == .unlocked, !keysPass else { return [] }",
