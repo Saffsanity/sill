@@ -102,17 +102,17 @@ final class SpeakerTap: SpeakerSeam {
 /// System Audio Recording for Sill (TCC's kTCCServiceAudioCapture). macOS has no public call to read or ask for it, so
 /// this reads TCC.framework's preflight and request where they are found (as Sill reads the window server's private
 /// pointer calls), and says `unknown` where they are not; before macOS 14.2 it is `unavailable`. A read never prompts.
-enum AudioCaptureAccess {
+package enum AudioCaptureAccess {
     private typealias Preflight = @convention(c) (CFString, CFDictionary?) -> Int
     private typealias Request = @convention(c) (CFString, CFDictionary?, @escaping @convention(block) (Bool) -> Void) -> Void
     private static let service = "kTCCServiceAudioCapture" as CFString
-    nonisolated(unsafe) private static let tcc: (preflight: Preflight?, request: Request?) = {
+    private static let tcc: (preflight: Preflight?, request: Request?) = {
         guard let handle = dlopen("/System/Library/PrivateFrameworks/TCC.framework/Versions/A/TCC", RTLD_NOW) else { return (nil, nil) }
         return (dlsym(handle, "TCCAccessPreflight").map { unsafeBitCast($0, to: Preflight.self) },
                 dlsym(handle, "TCCAccessRequest").map { unsafeBitCast($0, to: Request.self) })
     }()
 
-    static func read() -> DarkenPolicy.Speakers.Access {
+    package static func read() -> DarkenPolicy.Speakers.Access {
         guard #available(macOS 14.2, *) else { return .unavailable }
         guard let preflight = tcc.preflight else { return .unknown }
         switch preflight(service, nil) {
@@ -123,7 +123,7 @@ enum AudioCaptureAccess {
     }
 
     /// macOS's own alert, once; false where TCC's request is not found (the caller opens System Settings instead).
-    static func request(_ answered: @escaping @Sendable (Bool) -> Void) -> Bool {
+    package static func request(_ answered: @escaping @Sendable (Bool) -> Void) -> Bool {
         guard #available(macOS 14.2, *), let request = tcc.request else { return false }
         request(service, nil) { granted in answered(granted) }
         return true
