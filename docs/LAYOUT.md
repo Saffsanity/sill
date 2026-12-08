@@ -535,14 +535,21 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   settled unlock (`unlockedHere`); PrivacyScreen's third seam, `QuietSigns`
   (`SystemSigns` in Sill.app: secure input, the window server's key count,
   VoiceOver; a test host's `FileSigns`), and the look at the pointer every
-  0.1 s on a task of its own.
+  0.1 s on a task of its own. Silence this Mac's speakers too (run 9, known
+  defect 2, off by default): `DarkenPolicy.Speakers` (the rule and its words,
+  the Permissions row's included, in the darken check) and
+  `SpeakerTap.swift` (PrivacyScreen's fourth seam, `SpeakerSeam`: `SpeakerTap`
+  in Sill.app on macOS 14.2 and later, a muted process tap of every app's
+  sound read and dropped in a private aggregate device; `DrySpeakers`
+  elsewhere; `AudioCaptureAccess`, System Audio Recording read from TCC's
+  preflight, never prompting, and asked once).
 - `Sources/SillHostCLI/main.swift` — the CLI: flags, `dispatchMain` vs
   `NSApplication.run`, the Terminal permission hint; `--pairing` (the home
   door's TLS with pairing required, a throwaway identity, the code and link
   on its own stdout), `--print-cable`, `--no-clipboard`, `--no-headless-display`,
   `--lock-after-session[=away][,nosleep][,afterunlock]` and `--darken=away|any` with `--darken-keys=lock|pass`,
   `--darken-wait=5|30`, `--darken-pointer=hide|show`, `--darken-drops=cover|wait` and
-  `--darken-voiceover=lock|pass` (with `--synthetic` only: a dry run).
+  `--darken-voiceover=lock|pass` and `--darken-speakers=silence|play` (with `--synthetic` only: a dry run).
 - `Sources/SillMenuBar/` — the app: `main.swift` (AppKit lifecycle, accessory
   policy), `AppDelegate` (launch order, Quit, the modal-loop rule), `AppModel`
   (owns the coordinator, presentation, App Nap guard, onboarding), `AppIdentity`
@@ -812,7 +819,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   while any Sill runs): whether the window server's key count rises while a
   password field has the keyboard (and for keys posted as Sill posts them),
   and how long a screen plugged in while black takes to get its black window;
-  `--build-only` compiles it. `Scripts/privacy-check/darken.py OUT [case…|all]` (TEST
+  `--build-only` compiles it. `Scripts/privacy-probe/speakers.sh [REPORT]`
+  (TEST ONLY, Noah's alone, the same refusals): a muted tap's spell of 4 s
+  between two without, while a system sound plays, ScreenCaptureKit's
+  loudness in each (does a device still hear what the tap silences?) and
+  whether the speakers went quiet; `--build-only` compiles it. `Scripts/privacy-check/darken.py OUT [case…|all]` (TEST
   ONLY) runs darkening's dry run on synthetic test hosts on loopback, the
   watchdog's, the pointer's, Settings' two waits', a key after the last
   device left and the pointer's hide made again (`renew`: the test host's
