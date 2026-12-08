@@ -4,6 +4,8 @@
 // Removable Volumes is refused. Compiled alone with swiftc, build.sh:
 //   swiftc -O Sources/SillMenuBar/RemovableVolumesPermission.swift Tests/checks/permission-rows/main.swift
 
+import Foundation
+
 typealias P = RemovableVolumesPermission
 var checks = 0, failures = 0
 func check(_ ok: Bool, _ what: @autoclosure () -> String, line: Int = #line) {
