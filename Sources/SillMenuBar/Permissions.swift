@@ -79,7 +79,7 @@ final class PermissionsModel {
     /// Allow… for System Audio Recording, and Silence this Mac's speakers too turned on: macOS's own alert while it has
     /// not asked; else (or where TCC's request is not found) Privacy & Security's System Audio Recording.
     func requestSystemAudio() {
-        if systemAudio == .notAsked, AudioCaptureAccess.request({ _ in Task { @MainActor [weak self] in self?.refresh() } }) { return }
+        if systemAudio == .notAsked, AudioCaptureAccess.request({ [weak self] _ in Task { @MainActor in self?.refresh() } }) { return }
         openPrivacyPane("Privacy_AudioCapture")
     }
 
