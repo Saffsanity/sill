@@ -100,7 +100,13 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   (docs/files-plan.md; kind 34 `FileChunk`, #66's layout, and kind 49
   `FileTransfer`); `FilePolicy.swift` — their rules both ends (FilePolicy,
   FileNames, FileFlow, the ledgers FileReceiver and FileSender, FilesCopy; pure,
-  `Tests/checks/files`). `Audio.swift` — the Mac's sound
+  `Tests/checks/files`). `ISOKeys.swift` — the ISO keyboards'
+  two extra keys (asked for by mail, 2026-11-29: Non-US \ and #, HID 0x64 and 0x32;
+  0x64 is Apple's ISO keyboards' key left of 1, º on a Spanish one, whose ⌥ is the
+  backslash): their usages, the window list's `keyRepeat` from which a Mac has them
+  (`generation` 2, `macHasThem`), and why a device's 0x64 is the Mac's key 10 and
+  0x32 its 42 (IOHIDFamily's table, Linux's iso_layout, macOS's layouts); pure,
+  checked by `Tests/checks/key-strokes` and `key-repeat`. `Audio.swift` — the Mac's sound
   (kind 43, host → device; 29 to 31 and 33 to 42 are PR #66's):
   `AudioMessage`, type 1 a JSON `AudioFormat` (codec, rate, channels, packet
   size, priming, bitrate, epoch, cookie, what it is of), type 2 binary
@@ -226,7 +232,20 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   folder (Downloads, iCloud Drive: macOS may ask); `secondLookDue`, when the look with the volumes runs: while a device
   is connected, so macOS's question about a removable volume never comes at
   launch, and only when they changed; pure, `Tests/checks/installed-apps`),
-  `WindowCapture` (ScreenCaptureKit; its line names the scale it captures at),
+  `WindowCapture` (ScreenCaptureKit; its line names the scale it captures at;
+  a start and a stop waited for at most 5 and 3 s, a stop during a start failing
+  that start, no frame of a stream given up on used), `CaptureRestart` (when
+  macOS stops the capture by itself, the host starts again what streamed: which
+  stops, by ScreenCaptureKit's code, the tries 0.25, 1, 2, 4, 8 and 15 s apart,
+  a new count after a stream that ran 10 s, giving up after six with words by
+  reason (quit and reopen Sill for a capture service that stops answering),
+  never while locked, with no device or for a person's stop, the menu's words,
+  and the TEST ONLY SILL_TEST_CAPTURE_STOP script; pure, `Tests/checks/capture-restart`;
+  a report by mail and #318's comment of 2026-11-29; the coordinator's `captureStopped`
+  and `makeCaptureTry` carry it out), `AnswerWithin` (a call that answers through a
+  callback, waited for at most so long, a late answer said once; pure, the same
+  check; WindowCatalog's look at the windows is waited for 5 s, and none but a
+  try's asked for 30 s while one is unanswered),
   `CaptureScale` (the pixel scale a capture runs at: the Resolution knob held to
   the display's own, ScreenCaptureKit's `pointPixelScale` for the filter, so a
   window on a 1x display fills its picture and nothing is upscaled; and
@@ -256,9 +275,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   the rate a return needs), `EncoderSelfTest`
   (`--encoder-selftest`), `CursorShapeWatcher` (NSCursor.currentSystem →
   `.cursorShape`), `StreamServer` (Network.framework + Bonjour `_sill._tcp`, both
-  directions, keepalive, dead-client eviction, ping echo, client-stats print;
-  a remote client's frames paced by the bytes its connection has not taken
-  (`paceRemote`, docs/remote-bundle-plan.md §3); one sweep a second closing
+  directions, keepalive, ping echo, client-stats print; a client too far
+  behind or no longer reading dropped once, with one line, before a frame and
+  at the sweep, nothing more queued for it (`evicts`, Backlog); a home client's
+  frames paced by HomePacing, a remote client's by the bytes its connection
+  has not taken (`paceRemote`, docs/remote-bundle-plan.md §3); one sweep a second closing
   every client's second into its LinkJudge (`onClientLinkChanged`), the judges
   reset only at another quality (`resetLinks`, apart from `resetForNewStream`);
   `send(each:)`, kind 16 per connection; a session `closeSessions` cuts off
@@ -271,7 +292,17 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   the listener built with or without peer-to-peer and replaced live when Direct
   Wireless changes, and turned off, the devices on peer-to-peer Wi-Fi
   disconnected; the test-only SILL_TEST_SERVICE_TYPE, SILL_TEST_SWAP_FAIL,
-  SILL_TEST_PEER_TO_PEER_INTERFACE and SILL_TEST_LOOPBACK), `ClientLink`
+  SILL_TEST_PEER_TO_PEER_INTERFACE and SILL_TEST_LOOPBACK), `HomePacing`
+  (a home client's frame pacing, in-flight keyframe hold and deferred recovery
+  keyframe requests, since 2026-11-29 spaced 2 s for a device that keeps losing
+  frames and 4 s beside one that keeps up, a 1 s time cap on what waits and the
+  encoder's own keyframe not dropped for a thumbnail pass; pure,
+  `Tests/checks/home-pacing`, with a model of a connection in virtual time;
+  docs/steps/2026-11-29-home-pacing.md), `Backlog` (what each connection has
+  not taken, on every route: when each frame was handed over, `FrameTimes`,
+  and who is too far behind and dropped once with one line, 64 MiB queued or
+  the oldest frame waiting 10 s at home and 30 s away, beside the drain
+  backstop; pure, `Tests/checks/home-pacing`), `ClientLink`
   (which route a client came by, from its endpoint's scope, and the menu card's
   word for it: Wired, Wi-Fi, Direct or none; pure, checked on its own with
   `swiftc -package-name sill`, which its `package` access needs),
@@ -304,14 +335,16 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   only once the device is heard no earlier than `firstWord` (0.3 s) before it
   (a key only tapped whose up a stall holds back never repeats); `generation`, said
   in every window list as `keyRepeat`, so a device sends a hardware keyboard's
-  characters as keys; pure, `Tests/checks/key-repeat`), `PinchGestures` (a device's
+  characters as keys (1), and ⌥ with the ISO keyboards' two extra keys too (2,
+  `ISOKeys`); pure, `Tests/checks/key-repeat`), `PinchGestures` (a device's
   two-finger pinch and turn, `InputEvent.magnify` and `.rotate`, as the Mac's own
   trackpad's magnify and rotate gestures, PR #261: the pointer where a gesture
   begins, every event of it there, a began over an open one ending it, the values
   bounded, the watchdog's second and the host's end ending what is open; `pinch`
   in every window list (`Pinch.generation`); pure, `Tests/checks/pinch-gestures`),
   `KeyStrokes` (a device's key as the
-  Mac's: its virtual key, and the flags each event carries from the modifier
+  Mac's: its virtual key (`virtualKeys`, the ISO keyboards' two extra keys among
+  them since 2026-11-29, `ISOKeys`), and the flags each event carries from the modifier
   keys the devices hold down, so a key's up leaves only what is held;
   `KeyUpCheck`, whether an up took its modifiers out of the HID state table;
   `DroppedInput`, what of input with nowhere to land still goes;
@@ -375,6 +408,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `Tests/checks/virtual-desktop`),
   `VirtualDesktopLife` (phase 2b: when the Virtual Desktop exists, made, kept, spaced and removed,
   the roles changing hands with the headless display, never the main display beside a real screen;
+  its grace Settings' wait, HostConfig.virtualDesktopWait (5 or 30 s, 2026-11-29), set again when it changes;
   pure; its make's line, a test host's grace and the TEST ONLY hook SILL_TEST_VIRTUAL_DESKTOP) and
   `DesktopWindowLedger` (phase 2b: the windows on it moved to the main display as it goes
   and back as it returns, over WindowRestore's `Access`; on the Mac `WindowSizer.DesktopWindows`; pure; both
@@ -553,7 +587,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   changes.
   Darken this Mac's screen (docs/privacy-mode-plan.md, part 2): `DarkenPolicy` (which sessions darken, the
   dark and its raise before the wake, the wait (Settings' 5 or 30 s) and the hold for
-  the lock, a key after the last device left lighting it, the pointer hidden while
+  the lock, and at its end the hold while Sill's own display goes (the Virtual Desktop first, 2026-11-29: until
+  the displays settle, at most 5 s), a key after the last device left lighting it, the pointer hidden while
   dark (rule 15), under
   the lock screen, a key on the dark Mac, taken back, the switches, the
   watchdog's decisions, the screens, who darkens: only Sill.app itself, the
@@ -563,6 +598,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   beside the lock's rule with part 1's switches and each session's route),
   `PrivacyScreen` (main actor: the rule's state and tick, the watchdog's
   beats and the pointer's look at each, the display watch and its settle, the
+  coordinator's word at each tick that Sill's own display goes (`sillDisplayGoes`), the
   coordinator's step and the stage's warp for the pointer's renewal; its seams
   `Curtain` and `LocalInput`: the dry run's `DryCurtain` and a test host's
   `FileInput`, whose file also takes `displays N` and `pointer showing|hidden`,
@@ -616,7 +652,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   door's TLS with pairing required, a throwaway identity, the code and link
   on its own stdout), `--print-cable`, `--no-clipboard`, `--no-clipboard-images`, `--no-headless-display`,
   `--lock-after-session[=away][,nosleep]` and `--darken=away|any` with `--darken-keys=lock|pass`,
-  `--darken-wait=5|30` and `--darken-pointer=hide|show` (with `--synthetic` only: a dry run).
+  `--darken-wait=5|30` and `--darken-pointer=hide|show` (with `--synthetic` only: a dry run);
+  `--virtual-desktop-wait=5|30` (the Virtual Desktop's wait, any host).
 - `Sources/SillMenuBar/` — the app: `main.swift` (AppKit lifecycle, accessory
   policy), `AppDelegate` (launch order, Quit, the modal-loop rule), `AppModel`
   (owns the coordinator, presentation, App Nap guard, onboarding), `AppIdentity`
@@ -627,7 +664,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `QualityPreset`), `StatusItemController` (+ `MenuBuilder`), `StatusText`
   (all status copy; the Virtual Desktop's card row and menu subtitle from VirtualDesktopWords), `StatusCard`,
   `StatusGlyph`, `SettingsWindow` (its height capped to the screen, issue #59; the fourth tab "Displays", raw
-  value `virtualDisplay`) + `SettingsPanes` (Displays' `VirtualDesktopSection`: the switch, Resolution and
+  value `virtualDisplay`) + `SettingsPanes` (Displays' `VirtualDesktopSection`: the switch, Open apps on the Virtual
+  Desktop, Keep it after no device shows it (5 or 30 seconds, 2026-11-29; greyed while off), Resolution and
   Refresh Rate from VirtualDesktopSize's choices, Resolution's Custom… (part B, 2026-11-25: a width and a height in
   pixels, Retina, a rate of 24 to 120 Hz, refused with VirtualDesktopBudget's sentence over the largest budget among
   the devices this Mac knows, each known device's line, this Mac's encoder's note), its status, Try Again for the
@@ -940,24 +978,50 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   only: the tracks, the edits, every picture's time and sync mark, the sound decoded to find the test
   tone's clicks) into `.build/recording-check`; `run.sh [case …]` runs `run.py`'s ten cases on
   synthetic test hosts on loopback (each under a minute: plain, still, still-sound, parts, oldmac-still,
-  oldmac-gaveup, oldmac-moving, kill, full, lock) and checks their gates. `Scripts/sillrelay.py` is a
+  oldmac-gaveup, oldmac-moving, kill, full, lock) and checks their gates. `Scripts/iso-keys-check/live.py OUT` (TEST ONLY;
+  docs/steps/2026-11-29-iso-keys.md) runs one synthetic test host on loopback
+  (about 10 s) with the dry run's input log: ⌥ with the ISO keyboards' Non-US \
+  as a device of 0.6.2 sends it, ⌘ with it, ⌥ with Non-US #, and a backslash
+  typed as text with ⌥ held, a verdict for each as it would be posted, and the
+  window lists' `keyRepeat` 2. `Scripts/sillrelay.py` is a
   shaping passthrough relay (`--listen 0 --to HOST:PORT [--delay-ms N]
   [--rate-mbps R] [--blackhole-after S] [--record PREFIX]`; TLS passes
-  through). `Scripts/pacing/` is the remote pacing harness
-  (docs/remote-bundle-plan.md §3 and §11): `build.sh [BASE]` makes two
+  through). `Scripts/pacing/` is the pacing harness, away and at home
+  (docs/remote-bundle-plan.md §3 and §11; at home, docs/steps/2026-11-24-home-backlog.md
+  and 2026-11-29-home-pacing.md): `build.sh [BASE]` makes two
   throwaway packages under `.build/pacing`, BASE's StreamServer.swift (default
   origin/main) and the working tree's, each with its neighbours (the Door's
-  files too since pairing at home, and `PACING_SERVE_BEFORE_HOME_PAIRING` for a
-  BASE from before it, whose `serve` takes no hello) and fed fake
+  files too since pairing at home, HomePacing and Backlog where the side has
+  them, and `PACING_SERVE_BEFORE_HOME_PAIRING` for a
+  BASE from before it, whose `serve` takes no hello), each copy of
+  StreamServer.swift given the harness's queue line (`instrument.py`: the
+  largest queue each client reached, printed at each sweep as "HXQ …"; never in
+  the repository), and fed fake
   frames by `main.swift` (no encoder: a binary that links a media framework is
-  refused; on cue, new sizes, a still window or a restart); `run.sh [--full]
-  [--cases a,b] [--repeat N] [--base REF] [--list]`
+  refused; on cue, new sizes, a still window or a restart; its own `hx.ask` and
+  `hx.key` statistics, the keyframes asked for and made); `run.sh [--full |
+  --home] [--cases a,b] [--repeat N] [--base REF] [--max-seconds S] [--list]`
   runs each case on both, host → `bottleneck.py` (a downlink rate on a virtual
   clock, a delay, a finite queue, rate changes) or `Scripts/sillrelay.py` →
   `device.py` (the device's reader, pings, stats and liveness;
-  `--liveness-bytes` for MessageReader's rule), everything on 127.0.0.1 and
+  `--liveness-bytes` for MessageReader's rule), several at once for a case
+  that asks (`run.py`'s DEVICES, five connections from one device) or one
+  behind each of two relays (a fourth part of a case's arguments: a slow
+  device beside one that keeps up), the host's own resident memory sampled
+  each second (`NAME.rss.txt`, a run stopped past `RSS_STOP_MB`, 400 from
+  run.sh), everything on 127.0.0.1 and
   each run only while the load average is under 20; `summarize.py` prints the
+  table and each case's gate, and for the cases at home the host's memory, the
+  largest queue, the keyframes asked for, the sound skipped, each device's
+  frame age while the path lives, the lines that dropped a device and the
+  statistics the [1s] lines named, base against new.
   table and each case's gate.
+  `Scripts/capture-check/live.py OUT [case…|all]` (TEST ONLY; CaptureRestart) runs
+  synthetic test hosts on loopback (each under 60 s) whose test pattern's starts follow
+  SILL_TEST_CAPTURE_STOP: a stop the host starts again in place, a person's stop and a
+  pick, a capture that keeps stopping and the six tries' spacing, starts that never
+  answer and the quit-and-reopen words, a failed try then one that streams, a display
+  read asleep, a lock between tries; a verdict per rule.
   `Scripts/encoder-check/` holds the encoder's checks ("The 33 fps plateau"):
   `run.sh` builds and runs those that never touch an encoder (the probe and
   encoder checks, which run in real time with tight bounds and so stay out of
@@ -1195,6 +1259,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   ⌘Space, the trackpad's modifier keys around a click; `ForwardedKeys`, a
   hardware key's up after its down, its way (a key, or the text system's)
   decided at the down by `KeyTyping` (`characterUsages`; a letter with Caps Lock
+  on carries Shift, `carried`) and, for ⌥ with an ISO keyboard's extra key, by
+  whether the Mac has them (`isoTyped`: iPadOS types it for a Mac before them), and Esc's key command sent once beside
+  pressesBegan; `HeldCap`, the portrait key row's esc, tab and arrows down from
+  a finger's touch to its release, so the Mac repeats them (#162); pure,
   on carries Shift, `carried`), and Esc's key command sent once beside
   pressesBegan, and on a Mac running the iPad app the ⌘ shortcuts' (#129:
   `shortcutCommandKeys`, each character as the key a US keyboard types it with,

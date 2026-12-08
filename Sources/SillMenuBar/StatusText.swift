@@ -229,9 +229,10 @@ enum StatusText {
             // The off-console view (docs/off-console-plan.md): what the devices see is not this Mac's screen.
             if s.stream != nil { return ("Streaming to \(who)", s.offConsoleView ? offConsoleViewSubtitle : nil) }
             let connected = count == 1 ? (s.devices[0].name.map(shortName) ?? "Device") : "\(count) Devices"
-            // A device recording says so instead of "Pick a window…" (`present` puts it first).
+            // A device recording says so instead of "Pick a window…" (`present` puts it first); a capture macOS
+            // stopped (CaptureRestart): what Sill does about it, else the usual ask.
             let pick = recordingSubtitle(s) == nil ? "Pick a window on the device to start streaming." : nil
-            return ("\(connected) Connected", s.offConsoleView ? offConsoleViewSubtitle : pick)
+            return ("\(connected) Connected", s.offConsoleView ? offConsoleViewSubtitle : s.captureNote ?? pick)
         }
         if case .advertising(let name) = s.network {
             return ("Waiting for a Device", "Open Sill on your iPhone or iPad. This Mac appears as “\(name)”.")

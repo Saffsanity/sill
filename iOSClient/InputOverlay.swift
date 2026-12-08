@@ -118,6 +118,10 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// `keyRepeat`): a hardware keyboard's characters go to it as keys only then (KeyTyping), as a Mac that
     /// repeats none would type each once. Asked as each key goes down.
     var macRepeatsKeys: () -> Bool = { false }
+    /// Whether the session's Mac has the ISO keyboards' two extra keys (ISOKeys.macHasThem, its window list's
+    /// `keyRepeat` 2 or more): ⌥ with one of them goes to it as a key only then, and to a Mac before them
+    /// through iPadOS's text system (ForwardedKeys.isoTyped). Asked as each key goes down.
+    var macHasISOKeys: () -> Bool = { false }
     /// A three- or four-finger gesture this view decided, for the Mac (`StreamClient.sendGesture`,
     /// which checks this device's switch and the Mac's `gestures`, and shows the Desktop first while
     /// a window streams). True when it went.
@@ -1560,7 +1564,8 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     //     on the host) and its own layout and dead keys make the characters. Always: what the text path
     //     never delivers, the arrows, escape, the function keys, home/end/page up/down, forward delete, ⌘,
     //     ⌃ and ⌥ themselves, *any* key while command, control or option is held, because those
-    //     combinations are shortcuts (⌘S, ⌃A, ⌥←) and never reach `insertText`, and return and tab with
+    //     combinations are shortcuts (⌘S, ⌃A, ⌥←) and never reach `insertText` (but for ⌥ with an ISO
+    //     keyboard's extra key to a Mac without them, below: ForwardedKeys.isoTyped), and return and tab with
     //     shift, which the text path would hand over as a bare "\n" and "\t" (⇧Return a plain Return on
     //     the Mac). And while the Mac types the characters (`KeyTyping.keys`: it says it repeats held keys,
     //     the keyboard selected on the iPad types the Latin alphabet directly, nothing is composed and no
@@ -1574,7 +1579,9 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     //     iPadOS's text system types them (`KeyTyping.text`: a Mac from before key repeat, a keyboard in
     //     another script, an input method's, while the key row has a modifier latched), with or without
     //     shift, and return and tab without it, and the few character keys no Sill for Mac has (the
-    //     keypad, the ISO keyboards' extra keys) and Caps Lock whoever types. Those arrive already
+    //     keypad, the ISO keyboards' extra keys) and Caps Lock whoever types, and ⌥ with those ISO keys for
+    //     a Mac that has not said it has them (`macHasISOKeys`: a Spanish keyboard's ⌥º, the backslash,
+    //     which a Mac before them dropped as a key). Those arrive already
     //     composed — shifted, dead-keyed, chosen from an input method's candidates, dictated — which is
     //     exactly what we want to send as `.text`, as iPadOS types it: the Mac never repeats a key the
     //     text system takes (iPadOS types a held letter once, and repeats Delete and Space itself). While
@@ -1624,7 +1631,8 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
                 unhandled.insert(press)
                 continue
             }
-            let outcome = down ? forwarded.pressed(usage, modifiers: modifiers, at: press.timestamp, typing: typing)
+            let isoKeys = down && macHasISOKeys()
+            let outcome = down ? forwarded.pressed(usage, modifiers: modifiers, at: press.timestamp, typing: typing, macHasISOKeys: isoKeys)
                                : forwarded.released(usage)
             switch outcome {
             case .send(let event):
@@ -1635,7 +1643,8 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
             case .text:
                 unhandled.insert(press)
                 Self.hwkey(usage, down: down, via: channel, modifiers: modifiers, to: "the text system's",
-                           note: down ? typingNote(typing) : nil)
+                           note: !down ? nil : ForwardedKeys.isoTyped(usage, modifiers: modifiers, macHasISOKeys: isoKeys)
+                               ? "iPadOS types it: this Mac has no key for it (keyRepeat under 2)" : typingNote(typing))
             case .swallow:
                 Self.hwkey(usage, down: down, via: channel, modifiers: modifiers, to: "the key command sent it")
             }
@@ -2538,6 +2547,9 @@ struct InputOverlay: UIViewRepresentable {
     /// Whether the session's Mac takes a two-finger pinch and turn (`StreamClient.hostPinch`); see
     /// `InputOverlayView.macTakesPinch`. Before `readZoom`, so the stream screens' calls end as they did.
     var macTakesPinch: () -> Bool = { false }
+    /// Whether the session's Mac has the ISO keyboards' two extra keys (ISOKeys.macHasThem of
+    /// `StreamClient.hostKeyRepeat`); see `InputOverlayView.macHasISOKeys`.
+    var macHasISOKeys: () -> Bool = { false }
     /// The picture's zoom, kept by the stream screen (its StreamZoomModel, which ZoomedStreamView draws):
     /// read for every touch, written while two fingers pinch or move the picture. Nil keeps it in the
     /// view.
@@ -2560,6 +2572,7 @@ struct InputOverlay: UIViewRepresentable {
         uiView.sendGesture = sendGesture
         uiView.pen = pen
         uiView.macRepeatsKeys = macRepeatsKeys
+        uiView.macHasISOKeys = macHasISOKeys
         uiView.readZoom = readZoom
         uiView.writeZoom = writeZoom
         uiView.macTakesPinch = macTakesPinch

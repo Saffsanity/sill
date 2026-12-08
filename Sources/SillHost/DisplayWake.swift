@@ -31,6 +31,9 @@ import StreamProtocol
 ///   only wakes the display, as the PR has a click on a sleeping display at the Mac do. An Apple
 ///   Pencil's tip landing there is held back the same way (`pass(pen:)`), with its lift, so a stroke on
 ///   the black picture draws nothing either.
+/// - Not a device's message, but on its behalf: the host's own try at a capture macOS stopped (CaptureRestart) declares
+///   once before it when the display it starts on reads asleep, or none is on (`Activity.captureRestart`): the device
+///   that streamed lost its picture. Once per try, and six tries in a row at most.
 /// - A test host (`--synthetic`: it does not advertise, as `InputInjector.dryRun`) declares nothing:
 ///   it counts what it would declare (`dryKey` in the stats line), and the Mac's display is never
 ///   touched.
@@ -77,6 +80,10 @@ struct DisplayWake {
         case wakingPress
         /// Files sent from the device (an offer).
         case files
+        /// The host's own try at a capture macOS stopped (CaptureRestart), with the display it starts on asleep or
+        /// none on: the device that streamed lost its picture. Not a message: the coordinator declares it through
+        /// DisplayActivity before such a try, never through `decide` (a test host counts `dryKey` there instead).
+        case captureRestart
     }
 
     enum Decision: Equatable {
@@ -306,6 +313,7 @@ struct DisplayWake {
         case .nextDisplay: return "stepped the Desktop to the next display"
         case .wakingPress: return "clicked while the display was asleep; the click was held back"
         case .files: return "sent files"
+        case .captureRestart: return "lost its picture when the capture stopped"
         }
     }
 

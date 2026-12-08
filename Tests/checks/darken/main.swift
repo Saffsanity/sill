@@ -742,6 +742,91 @@ do {
     same(s.local(.key, tagged: false, at: 7), [.hint(.lock, until: 17)], "a key now: only the hint (one lock per confirmation)")
 }
 
+// MARK: - Rule 6, the Virtual Desktop first (2026-11-29: its wait, 5 s by default, ends with the dark's)
+//
+// Noah, 2026-11-29, about the Virtual Desktop's wait: "a choice in Settings of 5 or 30 seconds, with 5 as the default". With
+// Darken this Mac's screen on at its own 5 s, both waits start at the same departure; macOS dims the screens as it removes
+// a display. So the dark's end holds while Sill's own display goes (the coordinator's word, `sillDisplayGoes`), until the
+// displays have been still (`displaysSettling`), at most `displaysHold`: never for a display change alone.
+
+same(D.displaysHold, 5, "the dark holds at most 5 s past its wait for Sill's own display to go")
+same(D.displaysReport, 1, "macOS's changes of a display Sill made or removed are waited for a second")
+check(D.displaysHold >= 3 + D.displaysReport + D.displaysSettle, "the hold covers the Virtual Desktop's spacing (3 s), macOS's changes and the settle")
+same(W.holdingForDisplays, "Privacy: this Mac’s screen stays dark while the Virtual Desktop goes, until its displays settle.", "the hold's line")
+do {
+    // The last device leaves while it shows the Virtual Desktop: at the dark's end, its removal is due too.
+    var s = make(.any, wait: S)
+    _ = s.sessions(away: 0, home: 1, at: 1)
+    _ = s.sessions(away: 0, home: 0, at: 10)
+    same(s.tick(at: 14.5, lockHolds: false, sillDisplayGoes: true), [], "before the wait's end: dark, whatever Sill's display does")
+    same(s.tick(at: 15, lockHolds: false, sillDisplayGoes: true), [.line(W.holdingForDisplays)],
+         "the wait's end while Sill's display goes: still dark, and the line says why")
+    check(s.up && s.pending && s.displaysHoldSince == 15 && s.waitingSince == nil, "held since the wait's end, the tick still running")
+    same(s.tick(at: 15.5, lockHolds: false, sillDisplayGoes: true), [], "its removal under way: dark")
+    same(s.tick(at: 16, lockHolds: false, sillDisplayGoes: false, displaysSettling: true), [], "gone, macOS's changes still coming: dark")
+    same(s.tick(at: 16.5, lockHolds: false), [.line(W.lit), .lift], "gone and the displays still: lit")
+    check(!s.up && !s.pending && s.displaysHoldSince == nil, "down, nothing waits")
+}
+do {
+    // Nothing of Sill's going at the wait's end: lit as before, whatever the displays do.
+    var s = make(.any, wait: S)
+    _ = s.sessions(away: 0, home: 1, at: 1)
+    _ = s.sessions(away: 0, home: 0, at: 10)
+    same(s.tick(at: 15, lockHolds: false, sillDisplayGoes: false, displaysSettling: true), [.line(W.lit), .lift],
+         "a display change alone at the wait's end: lit as before")
+    // Bounded (R0): Sill's display still going 5 s past the wait: lit then.
+    var b = make(.any, wait: S)
+    _ = b.sessions(away: 0, home: 1, at: 1)
+    _ = b.sessions(away: 0, home: 0, at: 10)
+    _ = b.tick(at: 15, lockHolds: false, sillDisplayGoes: true)
+    same(b.tick(at: 19.9, lockHolds: false, sillDisplayGoes: true, displaysSettling: true), [], "4.9 s into the hold: dark")
+    same(b.tick(at: 20, lockHolds: false, sillDisplayGoes: true, displaysSettling: true), [.line(W.lit), .lift], "5 s into it: lit, whatever it says")
+}
+do {
+    // The lock's hold comes first: a departure that started the lock's wait holds for the lock, not the display.
+    var s = make(.any, lock: true, wait: S)
+    _ = s.sessions(away: 0, home: 1, at: 1)
+    _ = s.sessions(away: 0, home: 0, at: 10)
+    same(s.tick(at: 15, lockHolds: true, sillDisplayGoes: true), [.line(W.holding)], "the lock under way: its own hold and line")
+    check(s.holdingSince == 10 && s.displaysHoldSince == nil, "the lock's hold, not the display's")
+    var d = make(.any, lock: true, wait: S, lockGrace: 3)
+    _ = d.sessions(away: 0, home: 1, at: 1)
+    _ = d.sessions(away: 0, home: 0, at: 10)
+    same(d.tick(at: 15, lockHolds: false, sillDisplayGoes: true), [.line(W.holdingForDisplays)], "no lock under way by then: the display's hold")
+}
+do {
+    // During the hold: a key or click lights it at once and locks nothing; a device back keeps it dark; a change of the
+    // scope, or the Mac taken back, ends it.
+    var k = make(.any, wait: S)
+    _ = k.sessions(away: 0, home: 1, at: 1)
+    _ = k.sessions(away: 0, home: 0, at: 10)
+    _ = k.tick(at: 15, lockHolds: false, sillDisplayGoes: true)
+    check(k.lightsAtKey, "the hold, as the wait: a key lights it")
+    same(k.local(.key, tagged: false, at: 15.5), [.line(W.litByKey), .lift], "a key during the hold: lit at once, nothing locks")
+    check(!k.up && !k.pending && k.displaysHoldSince == nil && k.lastAsk == nil, "no hold, no lock asked")
+    var b = make(.any, wait: S)
+    _ = b.sessions(away: 0, home: 1, at: 1)
+    _ = b.sessions(away: 0, home: 0, at: 10)
+    _ = b.tick(at: 15, lockHolds: false, sillDisplayGoes: true)
+    same(b.sessions(away: 0, home: 1, at: 15.5), [.line(W.cameBack), .hint(.lock, until: 20)],
+         "a device back during the hold: its line, and the hint still showing says the Mac is in use")
+    check(b.up && b.displaysHoldSince == nil && !b.pending, "the hold over, the dark the device's")
+    var o = make(.any, wait: S)
+    _ = o.sessions(away: 0, home: 1, at: 1)
+    _ = o.sessions(away: 0, home: 0, at: 10)
+    _ = o.tick(at: 15, lockHolds: false, sillDisplayGoes: true)
+    same(o.switched(scope: .away, keysLock: true, lockAfterSession: false, at: 15.5), [.line(W.noneCounts), .lift],
+         "a change of scope during the hold: lit at once")
+    check(!o.pending && o.displaysHoldSince == nil, "and the hold forgotten")
+    var t = make(.any, wait: S)
+    _ = t.sessions(away: 0, home: 1, at: 1)
+    _ = t.sessions(away: 0, home: 0, at: 10)
+    _ = t.tick(at: 15, lockHolds: false, sillDisplayGoes: true)
+    _ = t.reading(.screenLocked, at: 15.5)
+    same(t.reading(.unlocked, at: 16), [.line(W.takenBack), .lift], "unlocked on this Mac during the hold: taken back, lit")
+    check(!t.pending && t.displaysHoldSince == nil, "and the hold forgotten")
+}
+
 // MARK: - Rule 15: the pointer (Noah, 2026-11-24: "The cursor is still shown when darkened")
 
 do {
@@ -1008,7 +1093,7 @@ do {
 
 do {
     let all: [String] = [W.dark(.away, screens: 1), W.dark(.any, screens: 2), W.lastLeft(5, keyLights: true), W.lastLeft(30, keyLights: false),
-                         W.cameBack, W.holding, W.litByKey, W.lit, W.switchedOff,
+                         W.cameBack, W.holding, W.holdingForDisplays, W.litByKey, W.lit, W.switchedOff,
                          W.noneCounts, W.noScreen, W.quitting, W.locking, W.couldNotLock("why"), W.lockScreenShows, W.takenBack,
                          W.deviceUnlocked("iPad"), W.watchdog, W.watchdogNoReopen, W.reopened, W.noAccessibility,
                          W.pointerHidden, W.pointerShown, W.pointerUnavailable, W.pointerRefused(1001), W.pointerShowFailed(1001),
