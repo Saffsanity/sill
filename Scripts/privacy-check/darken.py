@@ -705,12 +705,6 @@ def case_hiddenkey(out):
     verdict(len(line) == 1 and len(locks) == 1 and 7.5 <= locks[0][0] < 8.6, f"a person's key under secure input locks (dry), with its line: {[round(t, 2) for t, _, _ in locks]}")
 
 
-CASES = {"order": case_order, "home": case_home, "away": case_away, "wait": case_wait, "keys": case_keys, "pass": case_pass,
-         "takeback": case_takeback, "hold": case_hold, "quit": case_quit, "watchdog": case_watchdog, "switch": case_switch,
-         "pointer": case_pointer, "waits": case_waits, "keyleft": case_keyleft, "renew": case_renew,
-         "drop": case_drop, "rawunlock": case_rawunlock, "unlockhere": case_unlockhere, "clicks": case_clicks, "voiceover": case_voiceover,
-         "hiddenkey": case_hiddenkey, "speakers": case_speakers}
-
 def case_speakers(out):
     print("== speakers: Silence this Mac's speakers too, dry: silenced at the raise, back at the lift (run 9)", flush=True)
     silence = "Privacy (dry run): would silence this Mac’s speakers"
@@ -727,6 +721,13 @@ def case_speakers(out):
     co = client(o, "speakers-off", 3, 1.0)
     co.join(); o.at(11); o.stop()
     verdict(bool(o.find("Privacy (dry run): would darken")) and not o.find("speakers"), "off by default: never a word of the speakers")
+
+
+CASES = {"order": case_order, "home": case_home, "away": case_away, "wait": case_wait, "keys": case_keys, "pass": case_pass,
+         "takeback": case_takeback, "hold": case_hold, "quit": case_quit, "watchdog": case_watchdog, "switch": case_switch,
+         "pointer": case_pointer, "waits": case_waits, "keyleft": case_keyleft, "renew": case_renew,
+         "drop": case_drop, "rawunlock": case_rawunlock, "unlockhere": case_unlockhere, "clicks": case_clicks, "voiceover": case_voiceover,
+         "hiddenkey": case_hiddenkey, "speakers": case_speakers}
 
 
 if __name__ == "__main__":
