@@ -635,7 +635,7 @@ enum TourPolicy {
     /// a row about what they lack is left out or worded for that.
     ///
     /// Tour version 3 (0.7; Noah, 2026-11-29: "Want it to be sleeker"): one idea a card, at most four rows
-    /// on a basic and six on What's New, each in the words of the screen it is about (a control's name as
+    /// on a basic and five on What's New, each in the words of the screen it is about (a control's name as
     /// its button or row writes it). Gone from the basics, to their own rows' footnotes in Settings and the
     /// support page: the three-finger swipes, Virtual Display and Aa, Keyboard and a hardware keyboard, the
     /// clipboard, Send Audio and Mute, Reverse Scrolling, Hold to Show Window Controls, Larger Picture.
@@ -766,9 +766,9 @@ enum TourPolicy {
         }
     }
 
-    /// What's New in Sill 0.7: six rows at most, a release replaces them all (tour-pass, 2026-12-08; the six are the
-    /// orchestrator's pick, Noah's to confirm). In this order: the Virtual Desktop (#408, #395) with its apps (#452),
-    /// and how long it stays (vd-keep); this device's Touch Mode (#178), Hold to Lock Modifiers (#268) and App Icon
+    /// What's New in Sill 0.7: five rows at most, a release replaces them all (tour-pass, 2026-12-08; Noah the same
+    /// day: the row for the Virtual Desktop's 5 or 30 seconds out, so the card fits the open Duo held upright). In this order: the Virtual Desktop (#408, #395) with its apps (#452);
+    /// this device's Touch Mode (#178), Hold to Lock Modifiers (#268) and App Icon
     /// (#390); then, where those leave room (VoiceOver, an older Mac, no icons), set B's Start Recording (#284) and
     /// Send Files and Send Photos (#391); last, darkening the Mac's screen (#400). Each row names its feature as the
     /// screen does and says where its switch is: "in Settings" for this device's pane, Sill on ‹Mac› and its Settings
@@ -800,10 +800,6 @@ enum TourPolicy {
             rows.append(row("rectangle.dashed", [strong(vd), plain(": update Sill on \(mac) to make this \(device) another screen for it.")]))
         }
         let newMac = f.virtualDesktop != nil
-        // How long it stays once no device shows it (vd-keep): Sill for Mac's Settings › Displays, 5 seconds or 30.
-        if newMac {
-            rows.append(row("timer", [strong(vd), plain(" stays 5 or 30 seconds after you leave it: Sill on \(mac), Settings › \(macDisplaysTab).")]))
-        }
         // Touch Mode (#178): a touch on the picture, which VoiceOver has no way to make.
         if let trackpad = f.trackpadMode, !voiceOver {
             rows.append(trackpad
@@ -832,9 +828,9 @@ enum TourPolicy {
         let darken = newMac
             ? row("eye.slash", [strong("Darken"), plain(" \(mac)’s screen while you use it: Sill on \(mac), Settings › \(macDevicesTab).")])
             : nil
-        // Set B, where the six leave room: Start Recording (#284, every Mac), then Send Files and Send Photos (#391,
+        // Set B, where the five leave room: Start Recording (#284, every Mac), then Send Files and Send Photos (#391,
         // where this session may send).
-        var room = 6 - rows.count - (darken == nil ? 0 : 1)
+        var room = 5 - rows.count - (darken == nil ? 0 : 1)
         if room > 0 {
             rows.append(row("record.circle", [strong(startRecordingTitle), plain(", in Settings, records the picture to \(recordingsFolder).")]))
             room -= 1
@@ -855,7 +851,7 @@ enum TourPolicy {
     static let holdToLockAction = "Lock until released"
     static let startRecordingTitle = "Start Recording"
     static let recordingsFolder = "Files › Sill Recordings"
-    static let macDisplaysTab = "Displays", macDevicesTab = "Devices"
+    static let macDevicesTab = "Devices"
 
     /// Arrow Keys (PhoneKeyRow, #410), on the laptop card (`this row`, the one it lights) and What's New (`the
     /// key row`): off, where it is and what it adds; on, how to reach them. VoiceOver hears the arrows' names.

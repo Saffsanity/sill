@@ -168,7 +168,7 @@ MUTANTS = [
     ("the Virtual Desktop on worded as off", "        switch f.virtualDesktop {\n", "        switch f.virtualDesktop.map({ _ in false }) {\n"),
     ("a Mac without the Virtual Desktop worded as one with it off", "        switch f.virtualDesktop {\n", "        switch Optional(f.virtualDesktop ?? false) {\n"),
     ("the Virtual Desktop's tap under VoiceOver", '            rows.append(voiceOver\n                ? row("rectangle.dashed"', '            rows.append(false\n                ? row("rectangle.dashed"'),
-    # tour-pass (2026-12-08): Trackpad mode's picture card, and What's New's six.
+    # tour-pass (2026-12-08): Trackpad mode's picture card, and What's New's five.
     ("Trackpad mode's card never shown", "case .touch where features.trackpadMode == true:", "case .touch where false:"),
     ("Trackpad mode on unless chosen", "    var trackpadMode: Bool? = false\n", "    var trackpadMode: Bool? = true\n"),
     ("Trackpad mode's card keeps direct touch's title", "return TourCopy(title: trackpadCardTitle,", "return TourCopy(title: touch.title,"),
@@ -184,7 +184,6 @@ MUTANTS = [
     ("the Apps switch ignored", "let apps = f.virtualDesktopApps == true", "let apps = false"),
     ("a Mac without the Apps switch read as on", "let apps = f.virtualDesktopApps == true", "let apps = f.virtualDesktopApps != false"),
     ("the Mac's own rows for an older Mac", "let newMac = f.virtualDesktop != nil", "let newMac = true"),
-    ("the Virtual Desktop's wait never named", '        if newMac {\n            rows.append(row("timer"', '        if false {\n            rows.append(row("timer"'),
     ("Touch Mode under VoiceOver", "if let trackpad = f.trackpadMode, !voiceOver {", "if let trackpad = f.trackpadMode {"),
     ("Touch Mode where it is not offered", "if let trackpad = f.trackpadMode, !voiceOver {", "if let trackpad = Optional(f.trackpadMode ?? false), !voiceOver {"),
     ("Touch Mode's Trackpad worded as Direct Touch", "            rows.append(trackpad\n", "            rows.append(false\n"),
@@ -199,11 +198,11 @@ MUTANTS = [
     ("darkening never named", "        let darken = newMac\n", "        let darken = false\n"),
     ("darkening's room given to set B", "var room = 6 - rows.count - (darken == nil ? 0 : 1)", "var room = 6 - rows.count"),
     ("Start Recording never", '        if room > 0 {\n            rows.append(row("record.circle"', '        if false {\n            rows.append(row("record.circle"'),
-    ("Start Recording past six", '        if room > 0 {\n            rows.append(row("record.circle"', '        if true {\n            rows.append(row("record.circle"'),
+    ("Start Recording past five", '        if room > 0 {\n            rows.append(row("record.circle"', '        if true {\n            rows.append(row("record.circle"'),
     ("Send Files where the session cannot send", "if room > 0, f.files {", "if room > 0 {"),
-    ("Send Files past six", "if room > 0, f.files {", "if f.files {"),
+    ("Send Files past five", "if room > 0, f.files {", "if f.files {"),
     ("Start Recording not by its button's name", 'static let startRecordingTitle = "Start Recording"', 'static let startRecordingTitle = "Record"'),
-    ("Sill for Mac's tabs misnamed", 'static let macDisplaysTab = "Displays", macDevicesTab = "Devices"', 'static let macDisplaysTab = "Display", macDevicesTab = "Devices"'),
+    ("Sill for Mac's Devices tab misnamed", 'static let macDevicesTab = "Devices"', 'static let macDevicesTab = "Device"'),
 ]
 # Larger Picture only while a window streams (Noah, 2026-10-15): the rule is PhonePortraitLayout's
 # (compiled into this check), and the tour's targets, words and places follow it. Each of these
