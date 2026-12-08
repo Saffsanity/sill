@@ -60,8 +60,8 @@ import Foundation
 
 /// The settings a device sees and changes, as the Mac's menu and Settings show them: five for the
 /// stream, one (Direct Wireless) for how devices reach the Mac, one (Send Audio) for what they
-/// hear of it, and one (the Virtual Desktop) for a display of Sill's own. Plain values, never enums: an
-/// unknown case would fail an older reader's whole decode.
+/// hear of it, and two (the Virtual Desktop, and whether apps open on it) for a display of Sill's own. Plain values,
+/// never enums: an unknown case would fail an older reader's whole decode.
 public struct StreamSettings: Codable, Hashable, Sendable {
     /// Frame rate limit: a ceiling; each device still gets its own panel's rate below it.
     public var maxFPS: Int
@@ -92,13 +92,20 @@ public struct StreamSettings: Codable, Hashable, Sendable {
     /// connection's view of it is `HostSettingsState.virtualDesktopState`. Optional because it came eighth: nil is a host
     /// without it (the device shows no row and never sends it).
     public var virtualDesktop: Bool?
+    /// Open Apps on the Virtual Desktop (Noah, 2026-11-29; the host's VirtualDesktopApps): while the stream shows the
+    /// Virtual Desktop, an app picked from a device's Apps list opens there and nothing is picked, an app open already
+    /// moving its window over. On by default. A paired device sets it for every device, home or away, as the Virtual
+    /// Desktop's own switch (`HostSettingsChange.virtualDesktopApps`). Optional because it came ninth: nil is a host
+    /// without it (the device shows no row, never sends it, and its Apps list picks as before).
+    public var virtualDesktopApps: Bool?
 
-    /// `directWireless`, `sendAudio` and `virtualDesktop` have no default: every host must say, so the
-    /// compiler finds one that forgets.
+    /// `directWireless`, `sendAudio`, `virtualDesktop` and `virtualDesktopApps` have no default: every host must say, so
+    /// the compiler finds one that forgets.
     public init(maxFPS: Int, bitrate: Int, captureScale: Double, prioritizeSpeed: Bool, virtualDisplay: Bool,
-                directWireless: Bool?, sendAudio: Bool?, virtualDesktop: Bool?) {
+                directWireless: Bool?, sendAudio: Bool?, virtualDesktop: Bool?, virtualDesktopApps: Bool?) {
         self.maxFPS = maxFPS; self.bitrate = bitrate; self.captureScale = captureScale
         self.prioritizeSpeed = prioritizeSpeed; self.virtualDisplay = virtualDisplay
+        self.virtualDesktopApps = virtualDesktopApps
         self.virtualDesktop = virtualDesktop
         self.directWireless = directWireless
         self.sendAudio = sendAudio
@@ -312,12 +319,18 @@ public struct HostSettingsChange: Codable, Hashable, Sendable {
     /// keeping the Mac's value. A device sends it only to a host that reported it (`StreamSettings.virtualDesktop`
     /// non-nil); a host before 2b would drop it.
     public var virtualDesktop: Bool?
+    /// Open Apps on the Virtual Desktop from a device's Settings panel (2026-11-29), as `virtualDesktop` is: taken only
+    /// from a paired session, home or away, on or off, for every device; refused with a line from any other, its answer
+    /// keeping the Mac's value. A device sends it only to a host that reported it (`StreamSettings.virtualDesktopApps`
+    /// non-nil); a host before it would drop it.
+    public var virtualDesktopApps: Bool?
 
     public init(token: Int? = nil, maxFPS: Int? = nil, bitrate: Int? = nil, captureScale: Double? = nil,
                 prioritizeSpeed: Bool? = nil, virtualDisplay: Bool? = nil, directWireless: Bool? = nil,
-                sendAudio: Bool? = nil, virtualDesktop: Bool? = nil) {
+                sendAudio: Bool? = nil, virtualDesktop: Bool? = nil, virtualDesktopApps: Bool? = nil) {
         self.token = token; self.maxFPS = maxFPS; self.bitrate = bitrate; self.captureScale = captureScale
         self.prioritizeSpeed = prioritizeSpeed; self.virtualDisplay = virtualDisplay
+        self.virtualDesktopApps = virtualDesktopApps
         self.virtualDesktop = virtualDesktop
         self.directWireless = directWireless
         self.sendAudio = sendAudio
@@ -326,7 +339,7 @@ public struct HostSettingsChange: Codable, Hashable, Sendable {
     /// All setting fields nil (the token does not count).
     public var isEmpty: Bool {
         maxFPS == nil && bitrate == nil && captureScale == nil && prioritizeSpeed == nil && virtualDisplay == nil
-            && directWireless == nil && sendAudio == nil && virtualDesktop == nil
+            && directWireless == nil && sendAudio == nil && virtualDesktop == nil && virtualDesktopApps == nil
     }
 
     /// `s` with this change laid over it: the device's merge (its ledger, and the DEBUG mock's
@@ -343,6 +356,7 @@ public struct HostSettingsChange: Codable, Hashable, Sendable {
         if let v = directWireless { r.directWireless = v }
         if let v = sendAudio { r.sendAudio = v }
         if let v = virtualDesktop { r.virtualDesktop = v }
+        if let v = virtualDesktopApps { r.virtualDesktopApps = v }
         return r
     }
 }

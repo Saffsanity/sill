@@ -52,6 +52,8 @@ struct HostSettingsPanel: View {
     var pairThisDevice: () -> Void = {}
     /// Take the Tour: the stream screen puts the panel away and shows the tour of its layout.
     var takeTour: () -> Void = {}
+    /// What's New: the same, with What's New's one card (TourPolicy.whatsNewRun).
+    var whatsNew: () -> Void = {}
     /// Full Screen in This iPad (docs/full-screen-plan.md): the stream screen puts the panel away and hides
     /// its controls; nil where the panel shows no such row.
     var fullScreen: FullScreenRow? = nil
@@ -563,6 +565,20 @@ struct HostSettingsPanel: View {
                         .disabled(!paired || unavailable)
                         .accessibilityHint(!paired ? VirtualDesktopWords.unpaired(mac: mac) : unavailable ? (vstate?.note ?? "") : "")
                         .rowFrame()
+                        // Open Apps on the Virtual Desktop (2026-11-29), right under it and set the same way (the ledger's
+                        // rules 9 and 11): it means nothing while the Virtual Desktop is off, so it is disabled then, its
+                        // footnote saying so. No row for a Mac without it.
+                        if let apps = shown.virtualDesktopApps {
+                            RowDivider()
+                            Toggle(isOn: binding(apps) { HostSettingsChange(virtualDesktopApps: $0) }) {
+                                RowTitle(title: VirtualDesktopWords.appsRow, since: client.settings.pendingSince(.virtualDesktopApps))
+                            }
+                            .disabled(!paired || !vdesk)
+                            .accessibilityHint(!paired ? VirtualDesktopWords.unpaired(mac: mac)
+                                               : !vdesk ? VirtualDesktopWords.appsPanelFootnote(virtualDesktopOn: false) : "")
+                            .padding(.vertical, 6)          // two lines on the Duo's cover, a Slide Over and larger text
+                            .rowFrame()
+                        }
                     }
                     .id(Self.virtualDesktopID)
                     if !paired {
@@ -573,6 +589,9 @@ struct HostSettingsPanel: View {
                     Footnote(text: VirtualDesktopWords.panelFootnote(on: vdesk, mac: mac,
                                                                      size: vstate?.size.flatMap(VirtualDesktopState.parse).map { ($0.widthPt, $0.heightPt) },
                                                                      hz: vstate?.hz))
+                    if shown.virtualDesktopApps != nil {
+                        Footnote(text: VirtualDesktopWords.appsPanelFootnote(virtualDesktopOn: vdesk), top: 0)
+                    }
                 }
                 Footnote(text: "Applies to every device streaming from \(mac). The stream restarts for a moment.")
                 // Send Audio (docs/audio-plan.md §7.7): after the closing footer, whose "the stream restarts"
@@ -699,20 +718,27 @@ struct HostSettingsPanel: View {
     /// The last group: this device's, not the Mac's, so after everything about the Mac, and there
     /// whatever the Mac is (while settings load, and for a Mac without them). It sends nothing. It
     /// comes after This iPad's gestures, under their footnote, so it needs no space of its own above
-    /// it even while the Mac's settings load.
+    /// it even while the Mac's settings load. Take the Tour, then What's New (tour version 3), one
+    /// footnote for both.
     @ViewBuilder private var tour: some View {
         Rows {
-            Button(action: takeTour) {
-                Text(TourPolicy.takeTourTitle)
-                    .foregroundStyle(Palette.accent)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityHint(TourPolicy.takeTourHint(device: device))
-            .rowFrame()
+            tourButton(TourPolicy.takeTourTitle, hint: TourPolicy.takeTourHint(device: device), action: takeTour)
+            RowDivider()
+            tourButton(TourPolicy.whatsNewTitle, hint: TourPolicy.whatsNewHint, action: whatsNew)
         }
         Footnote(text: TourPolicy.takeTourFootnote(device: device))
+    }
+
+    private func tourButton(_ title: String, hint: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .foregroundStyle(Palette.accent)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(hint)
+        .rowFrame()
     }
 
     /// Full Screen (docs/full-screen-plan.md) and Shake to Show Controls, each with its words under it: the one

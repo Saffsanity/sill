@@ -600,6 +600,25 @@ runs its scenarios; `Tests/checks/virtual-desktop` checks its rules. The real
 trials (it makes a display) are Noah's, in the step file of 2026-11-18
 (`docs/steps/2026-11-18-virtual-desktop-2b.md`).
 
+Open Apps on the Virtual Desktop (2026-11-29; `VirtualDesktopApps`): while a device shows the Virtual Desktop, an app it
+picks from its Apps list opens there, and the device stays on it: nothing is picked. An app that was not running is opened
+as before (without taking focus) and its first standard window, within 30 s, is moved onto it; one open already has its
+main window (else its frontmost) moved over, made to fit the Virtual Desktop's visible area if it is larger, at the same
+share of the room as where it was; one on it already is brought forward. Either way its app is made active and the window
+key, so the device's keys go to it. The windows it brought over go back where they were when the Virtual Desktop goes, and
+come back with the others when it returns. A window in full screen on a real screen, a move Accessibility refuses, or no
+Accessibility at all: picked as before, one line. On by default; Settings › Displays' "Open apps on the Virtual Desktop"
+under its switch (disabled while it is off), a paired device's Settings (its row under the Virtual Desktop's), the CLI's
+`--no-virtual-desktop-apps` (`virtualDesktopApps` in `me.saffer.sill.mac`). A tapped thumbnail, or the Apps list anywhere
+else, picks as before. Sill.log: "Virtual Desktop: opening Notes there for iPad mini; its first window goes onto it when it
+appears.", "Virtual Desktop: Mail's window moved onto it for iPad mini, from (40,60,1600×1000) to (1512,25,1218×775), made
+to fit.", "Virtual Desktop: Mail's window is on it already; brought forward for iPad mini.", "Virtual Desktop: Keynote's
+window stays where it is (Accessibility did not move it there); picked it as before.", "Virtual Desktop: Pages showed no
+window within 30 s; …", "Virtual Desktop: 2 windows opened on it from a device went back where they were.". On test hosts
+only: `SILL_TEST_VD_APPS` (with `SILL_TEST_VIRTUAL_DESKTOP`) says its apps and their windows, and moves nothing;
+`Scripts/desktop-check/apps.py OUT` runs its scenarios; `Tests/checks/vd-apps` checks its rules. The real trial is
+Noah's, in its step file (`docs/steps/2026-11-29-vd-apps.md`).
+
 The gear at the end of the bar opens Settings: the Mac's streaming settings,
 changed from the device, and Disconnect at the bottom. After the Mac's settings
 come the device's own: This iPad (or iPhone), with Larger Picture on an iPhone
@@ -607,7 +626,7 @@ come the device's own: This iPad (or iPhone), with Larger Picture on an iPhone
 Hold to Show Window Controls (below, Holding a window's thumbnail; 0.5 s unless
 changed) and Three-Finger Gestures (below, Trackpad gestures; on unless turned
 off), then on an iPhone a Keys group with Arrow Keys (below; off unless turned
-on), none of them ever sent to the Mac, and last Take the Tour.
+on), none of them ever sent to the Mac, and last Take the Tour and What's New.
 
 On the iPhone Duo (docs/iphone-duo-plan.md) the layout follows the hinge,
 which iOS 27.1 reports with the fold's place. Open, Sill is on the inner
@@ -693,32 +712,37 @@ goes to the Mac meanwhile).
 
 The first time a Mac's picture shows on a device, and nothing is touched, sent,
 used (by any means, VoiceOver's double tap included) or opened in the second
-after it, a short tour dims the screen and lights one part at a time: the
-picture (tap, hold, drag, pinch, and three-finger swipes), the thumbnails with
-the Menus button and Aa (and Keyboard, sideways and on a phone upright), with a
-row on Virtual Display and one on a hardware keyboard, then the Settings button
-twice, for the clipboard and the Mac's sound and for Settings itself, and
-upright the key row and the trackpad. Rows about what is new since the tour was
-written start with "New:", in the accent; a row about what this Mac or this device lacks (an
-older Mac's clipboard and sound, the Menus button where there is none) is left
-out or reworded, and Aa is named only in the Virtual Display row. A card
-stays beside what it lights at every text size, its words scrolling there. Skip
-ends it for good on that device (in Take the Tour it only closes it); a step
-passed stays passed; the automatic reconnect's session keeps the decision the
-last one made; after a tour taken sideways, the upright card comes the first
-time the device is held upright and left alone for a second. Settings › Take
-the Tour, the panel's last row, shows it again. Nothing reaches the Mac while it shows, and it sends
-nothing. What it remembers is three keys in the app's own defaults,
-`Sill.tourSeen`, `Sill.tourSkipped` and `Sill.tourVersion`, the tour's version
-(2 since 0.6): a memory of an older version, or with none stored (0.5 and
-0.5.1 stored none), is cleared once, so the tour shows once more to everyone
-who launches 0.6, whether they finished or skipped it before (delete the app,
-or `xcrun simctl uninstall`, to see it afresh). Debug builds show it by
-themselves only with `-SillTourState`, and write the version only with
-`-SillTourState saved`, so a Debug build never uses up the once more that a
-TestFlight or App Store build gives (the harness below).
-docs/first-run-walkthrough-plan.md has the rules ("The tour once more, for
-0.6"); `iOSClient/TourPolicy.swift` is them, checked in `Tests/checks/tour`.
+after it, a short tour dims the screen and lights one part at a time, one card
+for each, each a few rows in the words of the screen: the picture (tap, hold,
+drag, pinch; on an iPad the Pencil), the bar from the windows to Desktop (a
+window's hold, Menus, and Desktop stepping through the Mac's screens to the
+Virtual Desktop), the Settings button (Full Screen and its way back, Disconnect,
+Take the Tour and What's New), and upright the key row and the trackpad (on an
+iPhone with Arrow Keys). Three cards sideways, four upright. A row about what
+this Mac or this device lacks is left out or reworded. A card stays beside what
+it lights at every text size, its words scrolling there. Skip ends it for good
+on that device (in Take the Tour it only closes it); a step passed stays passed;
+the automatic reconnect's session keeps the decision the last one made; after a
+tour taken sideways, the upright card comes the first time the device is held
+upright and left alone for a second. Settings › Take the Tour shows it again.
+
+After an update that brings one, a device that used an earlier Sill gets What's
+New instead, once, by the same rule: one card that lights the Settings button
+and says what the release adds and where each switch is (for 0.7 the Virtual
+Desktop, Hold, Then Drag, on an iPhone Arrow Keys and Hide Thumbnails While
+Typing, and what Sill on the Mac does with no screen and when the last device
+leaves), with Done and Open Settings; a fresh install, whose tour names what it
+needs, does not get it. Settings › What's New, under Take the Tour, shows it
+again. Nothing reaches the Mac while either shows, and they send nothing. What
+the tour remembers is three keys in the app's own defaults, `Sill.tourSeen`,
+`Sill.tourSkipped` and `Sill.tourVersion` (3 since 0.7): 0.6's memory keeps its
+basics and owes What's New; an older one, or none (0.5 and 0.5.1 stored none),
+shows the basics once more (delete the app, or `xcrun simctl uninstall`, to see
+it afresh). Debug builds show it by themselves only with `-SillTourState`, and
+write the version only with `-SillTourState saved`, so a Debug build never uses
+up the What's New that a TestFlight or App Store build shows once (the harness
+below). docs/first-run-walkthrough-plan.md has the rules ("The tour, sleeker,
+for 0.7"); `iOSClient/TourPolicy.swift` is them, checked in `Tests/checks/tour`.
 
 Every connection starts with the device's hello (its Sill version, build and
 name, sent only to the Mac it connects to). A later Mac that needs a newer Sill

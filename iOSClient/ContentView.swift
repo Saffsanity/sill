@@ -550,18 +550,20 @@ struct ContentView: View {
 /// * The first-run tour (TourPolicy, TourOverlay), in the mock, under `-SillLive 1` and in the
 ///   normal app. Without one of these no Debug build ever shows it by itself, so every other photo
 ///   and live test looks as it did; Release and TestFlight builds always follow its rule.
-///   `-SillTourState fresh|landscape|done|skipped|saved` turns the automatic tour on: `fresh` is
-///   nothing seen, `landscape` the sideways steps seen (an upright size shows the laptop card),
-///   `done` all of it, `skipped` Skip tapped, each for this run only and never written; `saved`
+///   `-SillTourState fresh|landscape|done|skipped|upgrade|saved` turns the automatic tour on: `fresh` is
+///   a fresh install (the basics owed, What's New not), `landscape` the sideways basics seen (an upright
+///   size shows the laptop card), `done` all of it, `skipped` Skip tapped, `upgrade` a device that saw
+///   0.6's whole tour (What's New alone owed), each for this run only and never written; `saved`
 ///   reads and writes `Sill.tourSeen`, `Sill.tourSkipped` and `Sill.tourVersion`, as a Release build
-///   does: a memory of an older tour version, or of none, is cleared once and stored with this one
-///   (TourPolicy.upgraded, the console's "tour: memory of … cleared"). Without `saved` no Debug build
-///   writes `Sill.tourVersion`, so none uses up the tour's showing once more that a TestFlight or
-///   App Store build gives. In the mock the picture counts from launch. Each card's rows, and what
+///   does: an older tour version's memory is read once as this one has it and stored with it
+///   (TourPolicy.upgraded, the console's "tour: memory of … read as version 3's"). Without `saved` no
+///   Debug build writes `Sill.tourVersion`, so none uses up the What's New that a TestFlight or App
+///   Store build shows once. In the mock the picture counts from launch. Each card's rows, and what
 ///   they looked at (TourFeatures), are a "tour: card …" line. `-SillTour
-///   touch|bar|sharing|settings|laptop` starts the tour
-///   at that step as Take the Tour shows it (every step of the layout, from that one; a step the
-///   layout lacks starts at the first), with no beat, at the first picture. Stand-ins for what the
+///   touch|bar|settings|laptop` starts the tour
+///   at that step as Take the Tour shows it (the layout's basics, from that one; a step the layout
+///   lacks starts at the first), and `-SillTour whatsNew` What's New as Settings › What's New shows
+///   it, with no beat, at the first picture. Stand-ins for what the
 ///   gates may not do: `-SillTourPress next@S|skip@S` presses Next (Done on the last card) S
 ///   seconds after each card appears, or Skip once; `-SillTourActivityAt S` is a touch S seconds
 ///   after the picture of the app run's first session (the automatic reconnect's session after
@@ -591,7 +593,9 @@ struct ContentView: View {
 ///   vdesk|vdeskon|vdeskunpaired|vdeskunavailable` its switch off, on and shown at 1218 × 800, 60 Hz, on a
 ///   session the Mac does not say is paired (disabled), or where the Mac cannot make it (disabled, the
 ///   Mac's note), with `-SillSettingsScroll vdesk` at its row; `-SillDesktopDisplays 3,3,v` the last
-///   stop the Virtual Desktop (the button's dashed screen over "Virtual").
+///   stop the Virtual Desktop (the button's dashed screen over "Virtual"). Open Apps on the Virtual Desktop
+///   (2026-11-29): its row under the switch in each of those cases (on, disabled while the Virtual Desktop is
+///   off), and `-SillSettingsCase vdeskappsoff` the Virtual Desktop on and shown, the row off.
 ///
 /// A fake screen too wide for the simulator but fitting on its side (1133×744 on an iPad Pro 13"
 /// held upright) is drawn a quarter turn clockwise: rotate the screenshot back

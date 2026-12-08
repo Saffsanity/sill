@@ -26,11 +26,13 @@ func dec<T: Decodable>(_ t: T.Type, _ d: Data) -> T? { try? decoder.decode(t, fr
 /// `Host.betaSound`), and Direct Wireless only from a paired session, on or off (2026-10-29, the
 /// security scan's finding 8; the hosts before took it from any session at home: `Host.anySession`).
 /// The Virtual Desktop (phase 2b): only from a session the Mac says is paired (`vdPaired`; never "any session": a Mac with it
-/// always says), home or away; on only while it can make it (`virtualDesktopAvailable`), off always.
+/// always says), home or away; on only while it can make it (`virtualDesktopAvailable`), off always. Open Apps on the
+/// Virtual Desktop (2026-11-29): only from such a session too, on or off, wherever the Virtual Desktop stands.
 func accepted(_ c: HostSettingsChange, virtualDisplayAvailable: Bool, paired: Bool = true, vdPaired: Bool = true,
               virtualDesktopAvailable: Bool = true) -> HostSettingsChange {
     var ok = HostSettingsChange(prioritizeSpeed: c.prioritizeSpeed, directWireless: paired ? c.directWireless : nil, sendAudio: c.sendAudio)
     if let v = c.virtualDesktop, vdPaired, !v || virtualDesktopAvailable { ok.virtualDesktop = v }
+    if let v = c.virtualDesktopApps, vdPaired { ok.virtualDesktopApps = v }
     if let v = c.maxFPS, SettingsChoices.maxFPS.contains(v) { ok.maxFPS = v }
     if let v = c.bitrate, SettingsChoices.bitrate.contains(v) { ok.bitrate = v }
     if let v = c.captureScale, SettingsChoices.captureScale.contains(v) { ok.captureScale = v }
@@ -41,7 +43,7 @@ func accepted(_ c: HostSettingsChange, virtualDisplayAvailable: Bool, paired: Bo
 // MARK: - Scenarios (deterministic)
 
 let base = StreamSettings(maxFPS: 120, bitrate: 15_000_000, captureScale: 2, prioritizeSpeed: false, virtualDisplay: false, directWireless: false,
-                          sendAudio: nil, virtualDesktop: nil)
+                          sendAudio: nil, virtualDesktop: nil, virtualDesktopApps: nil)
 func st(_ s: StreamSettings, answering: Int? = nil, vd: Bool = true, note: String? = nil) -> HostSettingsState {
     HostSettingsState(settings: s, persistent: true, virtualDisplayAvailable: vd, virtualDisplayNote: note, softwareEncoder: false,
                       stream: RunningStream(width: 3024, height: 1898, fps: 60, mbps: 15, onVirtualDisplay: false), answering: answering)
@@ -281,6 +283,69 @@ do {   // rule 11: only on a session the Mac says is paired; on at once and sett
           && accepted(HostSettingsChange(virtualDesktop: false), virtualDisplayAvailable: true, virtualDesktopAvailable: false) == HostSettingsChange(virtualDesktop: false),
           "the model host: refused unpaired, on refused where it cannot be made, off always taken")
 }
+// Open Apps on the Virtual Desktop, the ninth field (2026-11-29): optional (a host before it, 2b's among them, does not report
+// it), set as the Virtual Desktop's own switch (rules 9 and 11), and with the stream showing the Virtual Desktop it says the
+// Apps list opens apps there (`opensAppsOnVirtualDesktop`).
+do {   // rule 9: a host without it (a 2b host: the switch, not this) is never sent it
+    var vdOnly = base; vdOnly.virtualDesktop = true
+    var paired = st(vdOnly); paired.sessionPaired = true
+    paired.virtualDesktopState = VirtualDesktopState(available: true, shown: true)
+    var l = SettingsLedger(); _ = l.receive(dec(HostSettingsState.self, enc(paired))!)
+    check(l.pick(HostSettingsChange(virtualDesktopApps: false), token: 1, now: 0) == nil && l.pending.isEmpty && l.displayed?.virtualDesktopApps == nil,
+          "rule 9: pick(virtualDesktopApps: false) against a host of the Virtual Desktop before it sends nothing and shows nothing")
+    let mixed = l.pick(HostSettingsChange(maxFPS: 60, virtualDesktopApps: false), token: 2, now: 0)
+    check(mixed == HostSettingsChange(token: 2, maxFPS: 60) && l.pending[.virtualDesktopApps] == nil, "rule 9: a two-field pick sends the other alone")
+    check(l.host?.opensAppsOnVirtualDesktop == false, "a host before it never opens apps on its Virtual Desktop, shown or not: the Apps list picks as before")
+    let old = #"{"settings":{"maxFPS":120,"bitrate":15000000,"captureScale":2,"prioritizeSpeed":false,"virtualDisplay":false,"directWireless":false,"sendAudio":false,"virtualDesktop":true},"persistent":true,"virtualDisplayAvailable":true,"softwareEncoder":false,"sessionPaired":true,"virtualDesktopState":{"available":true,"shown":true}}"#
+    let o = dec(HostSettingsState.self, Data(old.utf8))
+    check(o?.settings.virtualDesktopApps == nil && o?.settings.virtualDesktop == true && o?.opensAppsOnVirtualDesktop == false,
+          "a 2b host's state decodes with it nil, the switch on, and no apps opened there")
+}
+do {   // rule 11: only on a session the Mac says is paired; on at once and settled by its answer; refused, back
+    var appsBase = base; appsBase.virtualDesktop = true; appsBase.virtualDesktopApps = true
+    var unpaired = st(appsBase); unpaired.sessionPaired = false
+    unpaired.virtualDesktopState = VirtualDesktopState(available: true, shown: true)
+    var u = SettingsLedger(); _ = u.receive(dec(HostSettingsState.self, enc(unpaired))!)
+    check(u.pick(HostSettingsChange(virtualDesktopApps: false), token: 1, now: 0) == nil && u.pending.isEmpty && u.displayed?.virtualDesktopApps == true,
+          "rule 11: an unpaired session sends no Open Apps on the Virtual Desktop pick")
+    check(u.host?.opensAppsOnVirtualDesktop == true, "…yet its Apps list opens apps there all the same (the Mac's switch, any device's launch)")
+    var none = st(appsBase); none.virtualDesktopState = VirtualDesktopState(available: true, shown: false)
+    var n = SettingsLedger(); _ = n.receive(none)
+    check(n.pick(HostSettingsChange(virtualDesktopApps: false), token: 1, now: 0) == nil, "rule 11: nor on a session the Mac does not say is paired")
+    none.sessionPaired = true
+    var l = SettingsLedger(); _ = l.receive(dec(HostSettingsState.self, enc(none))!)
+    let out = l.pick(HostSettingsChange(virtualDesktopApps: false), token: 4, now: 0)
+    check(out == HostSettingsChange(token: 4, virtualDesktopApps: false) && l.displayed?.virtualDesktopApps == false
+          && l.displayed?.virtualDesktop == true && l.pendingSince(.virtualDesktopApps) == 0,
+          "a paired session sends exactly its field, it shows at once, and the Virtual Desktop's switch stays")
+    let wire = String(data: enc(out!), encoding: .utf8)
+    check(wire == #"{"token":4,"virtualDesktopApps":false}"# || wire == #"{"virtualDesktopApps":false,"token":4}"#, "on the wire: {token, virtualDesktopApps}")
+    var h = none; h.settings.virtualDesktopApps = false; h.answering = 4
+    check(l.receive(h).isEmpty && l.pending.isEmpty && l.displayed?.virtualDesktopApps == false, "its answer settles it off")
+    var r = SettingsLedger(); _ = r.receive(none)
+    _ = r.pick(HostSettingsChange(virtualDesktopApps: false), token: 1, now: 0)
+    var refusedState = none; refusedState.answering = 1
+    check(r.receive(refusedState) == [.virtualDesktopApps] && r.displayed?.virtualDesktopApps == true, "refused: back to on, and reported")
+    var both = SettingsLedger(); _ = both.receive(none)
+    let two = both.pick(HostSettingsChange(virtualDesktop: false, virtualDesktopApps: false), token: 5, now: 0)
+    check(two == HostSettingsChange(token: 5, virtualDesktop: false, virtualDesktopApps: false) && both.pending.count == 2,
+          "both switches in one pick: each held apart")
+    check(accepted(HostSettingsChange(virtualDesktopApps: true), virtualDisplayAvailable: true, vdPaired: false) == HostSettingsChange()
+          && accepted(HostSettingsChange(virtualDesktopApps: true), virtualDisplayAvailable: true, virtualDesktopAvailable: false)
+             == HostSettingsChange(virtualDesktopApps: true),
+          "the model host: refused unpaired, taken wherever the Virtual Desktop stands")
+}
+do {   // the Apps list on the Virtual Desktop: the switch on and the stream showing it, both the Mac's word
+    var s = base; s.virtualDesktop = true
+    for (apps, shown, opens) in [(true, true, true), (false, true, false), (true, false, false), (nil, true, false), (false, false, false)] as [(Bool?, Bool, Bool)] {
+        s.virtualDesktopApps = apps
+        var state = st(s); state.virtualDesktopState = VirtualDesktopState(available: true, shown: shown)
+        check(dec(HostSettingsState.self, enc(state))?.opensAppsOnVirtualDesktop == opens,
+              "apps \(apps.map { $0 ? "on" : "off" } ?? "not said"), the Virtual Desktop \(shown ? "shown" : "not shown"): \(opens ? "opened there" : "picked as before")")
+    }
+    s.virtualDesktopApps = true
+    check(st(s).opensAppsOnVirtualDesktop == false, "no Virtual Desktop state at all: picked as before")
+}
 // Send Audio, the seventh field (optional: a host without sound does not report it; `base` is one).
 do {   // rule 9: a host without sound is never sent it
     var l = SettingsLedger(); _ = l.receive(st(base))
@@ -424,6 +489,9 @@ final class Host {
     /// A host with the Virtual Desktop (phase 2b): it reports the switch and its state, and takes it only from a paired
     /// session, on only while it can make it (`vdAvailable`, which its status may change).
     let vdHost: Bool
+    /// A host with Open Apps on the Virtual Desktop too (2026-11-29; only one with the Virtual Desktop): it reports it and takes
+    /// it only from a paired session, on or off.
+    let appsHost: Bool
     var vdAvailable = true
     var softwareEncoder = false
     var note: String?
@@ -446,16 +514,19 @@ final class Host {
     var answersQueued = 0
     var broadcasts = 0
 
-    init(target: StreamSettings, app: Bool, old: Bool, noSound: Bool, betaSound: Bool = false, anySession: Bool = false, vdHost: Bool = false) {
+    init(target: StreamSettings, app: Bool, old: Bool, noSound: Bool, betaSound: Bool = false, anySession: Bool = false, vdHost: Bool = false,
+         appsHost: Bool = false) {
         self.target = target
         self.old = old
         self.noSound = noSound || old
         self.betaSound = betaSound && !(noSound || old)
         self.anySession = anySession || old
         self.vdHost = vdHost && !(anySession || old)
+        self.appsHost = appsHost && self.vdHost
         if old { self.target.directWireless = nil }
         if self.noSound { self.target.sendAudio = nil }
         if !self.vdHost { self.target.virtualDesktop = nil }
+        if !self.appsHost { self.target.virtualDesktopApps = nil }
         persistent = app
         virtualDisplayAvailable = app   // the CLI in this model runs without --virtual-display
         if !app { self.target.virtualDisplay = false; note = "Start SillHost with --virtual-display to use it." }
@@ -512,6 +583,10 @@ final class Host {
         if vdHost, let v = change.virtualDesktop {
             if !sessionPaired(conn) { vdRefusedUnpaired += 1 } else if ok.virtualDesktop == v { vdTaken += 1 } else { vdRefusedUnavailable += 1 }
         }
+        if !appsHost { ok.virtualDesktopApps = nil }   // a host before it: the unknown key dropped
+        if appsHost, change.virtualDesktopApps != nil {
+            if sessionPaired(conn) { appsTaken += 1 } else { appsRefusedUnpaired += 1 }
+        }
         if old { ok.directWireless = nil }   // JSONDecoder dropped the unknown key
         if change.directWireless != nil, !old {
             if paired { if anySession { dwFromAnySession += 1 } else { dwFromPaired += 1 } } else { dwRefusedUnpaired += 1 }
@@ -531,7 +606,8 @@ final class Host {
         let named = Set(ok.fields)
         let t = HostSettingsChange(maxFPS: target.maxFPS, bitrate: target.bitrate, captureScale: target.captureScale,
                                    prioritizeSpeed: target.prioritizeSpeed, virtualDisplay: target.virtualDisplay,
-                                   directWireless: target.directWireless, sendAudio: target.sendAudio, virtualDesktop: target.virtualDesktop)
+                                   directWireless: target.directWireless, sendAudio: target.sendAudio, virtualDesktop: target.virtualDesktop,
+                                   virtualDesktopApps: target.virtualDesktopApps)
         for f in SettingsField.allCases where !named.contains(f) && t.only(f).applied(to: before) != before {
             fail("field \(f) changed by a change that does not name it")
         }
@@ -551,6 +627,7 @@ final class Host {
         if old { change.directWireless = nil }   // an older Mac has no such control
         if noSound { change.sendAudio = nil }
         if !vdHost { change.virtualDesktop = nil }   // nor this switch
+        if !appsHost { change.virtualDesktopApps = nil }   // nor this one
         if old, let b = change.bitrate, [QualityPreset.low, .ultra, .extreme].map(\.rawValue).contains(b) { change.bitrate = nil }   // nor these items
         guard !change.isEmpty else { return }
         for f in change.fields { intended[f] = change.only(f) }
@@ -585,7 +662,8 @@ final class Device {
 
 func randomChange(_ rng: inout RNG, validOnly: Bool) -> HostSettingsChange {
     var c = HostSettingsChange()
-    switch Int.random(in: 0..<8, using: &rng) {
+    switch Int.random(in: 0..<9, using: &rng) {
+    case 8: c.virtualDesktopApps = Bool.random(using: &rng)
     case 7: c.virtualDesktop = Bool.random(using: &rng)
     case 6: c.sendAudio = Bool.random(using: &rng)
     case 5: c.directWireless = Bool.random(using: &rng)
@@ -607,16 +685,19 @@ func run(seed: UInt64) -> (steps: Int, answers: Int, broadcasts: Int, expiries: 
     let betaSound = !noSound && Int.random(in: 0..<4, using: &rng) == 0
     let anySession = !old && Int.random(in: 0..<4, using: &rng) == 0
     let vdHost = !old && !anySession && Int.random(in: 0..<3, using: &rng) > 0
+    let appsHost = vdHost && Int.random(in: 0..<3, using: &rng) > 0
     let start = StreamSettings(maxFPS: 120, bitrate: [15_000_000, 12_000_000].randomElement(using: &rng)!,   // 12 = a Mac-side custom value
                                captureScale: 2, prioritizeSpeed: false, virtualDisplay: false,
                                directWireless: Bool.random(using: &rng), sendAudio: Bool.random(using: &rng),
-                               virtualDesktop: Bool.random(using: &rng))
-    let host = Host(target: start, app: app, old: old, noSound: noSound, betaSound: betaSound, anySession: anySession, vdHost: vdHost)
+                               virtualDesktop: Bool.random(using: &rng), virtualDesktopApps: Bool.random(using: &rng))
+    let host = Host(target: start, app: app, old: old, noSound: noSound, betaSound: betaSound, anySession: anySession, vdHost: vdHost,
+                    appsHost: appsHost)
     var intentBase = start
     if !app { intentBase.virtualDisplay = false }
     if old { intentBase.directWireless = nil }
     if noSound { intentBase.sendAudio = nil }
     if !host.vdHost { intentBase.virtualDesktop = nil }
+    if !host.appsHost { intentBase.virtualDesktopApps = nil }
     let devices = (0..<Int.random(in: 1...3, using: &rng)).map { Device(name: $0) }
     // Each device paired or not at the start (a door that lets any device in serves both).
     for d in devices where Int.random(in: 0..<3, using: &rng) > 0 { host.trusted.insert(d.name) }
@@ -700,6 +781,11 @@ func run(seed: UInt64) -> (steps: Int, answers: Int, broadcasts: Int, expiries: 
         if want.virtualDesktop == true, d.ledger.host?.virtualDesktopState?.available != true { return }
         if want.virtualDesktop != nil, d.ledger.host?.settings.virtualDesktop != nil, d.ledger.host?.sessionPaired != true,
            d.ledger.displayed.map({ want.only(.virtualDesktop).applied(to: $0) != $0 }) == true { rule11Held += 1 }
+        // Open Apps on the Virtual Desktop: its row disabled while the Virtual Desktop's switch shows off (rule 11 again the
+        // ledger's own).
+        if want.virtualDesktopApps != nil, d.ledger.displayed?.virtualDesktop != true { return }
+        if want.virtualDesktopApps != nil, d.ledger.host?.settings.virtualDesktopApps != nil, d.ledger.host?.sessionPaired != true,
+           d.ledger.displayed.map({ want.only(.virtualDesktopApps).applied(to: $0) != $0 }) == true { rule11AppsHeld += 1 }
         // Its Direct Wireless switch is disabled on a session the Mac says is not paired too, but the
         // model leaves that to the ledger's rule 10, so the rule itself is what keeps the pick back.
         let blocked = want.directWireless != nil && d.ledger.host?.sessionPaired == false
@@ -720,6 +806,12 @@ func run(seed: UInt64) -> (steps: Int, answers: Int, broadcasts: Int, expiries: 
         }
         if out.virtualDesktop != nil, d.ledger.host?.sessionPaired != true {
             fail("rule 11: device \(d.name) sent virtualDesktop on a session the Mac does not say is paired (seed \(seed))")
+        }
+        if out.virtualDesktopApps != nil, d.ledger.host?.settings.virtualDesktopApps == nil {
+            fail("rule 9: device \(d.name) sent virtualDesktopApps to a host without it (seed \(seed))")
+        }
+        if out.virtualDesktopApps != nil, d.ledger.host?.sessionPaired != true {
+            fail("rule 11: device \(d.name) sent virtualDesktopApps on a session the Mac does not say is paired (seed \(seed))")
         }
         let touched = out.fields
         for f in touched { d.picks[f] = (out.only(f), out.token!, now) }
@@ -793,7 +885,7 @@ func run(seed: UInt64) -> (steps: Int, answers: Int, broadcasts: Int, expiries: 
         let want = host.intended[f]?.applied(to: intentBase) ?? intentBase
         if HostSettingsChange(maxFPS: want.maxFPS, bitrate: want.bitrate, captureScale: want.captureScale, prioritizeSpeed: want.prioritizeSpeed,
                               virtualDisplay: want.virtualDisplay, directWireless: want.directWireless, sendAudio: want.sendAudio,
-                              virtualDesktop: want.virtualDesktop).only(f).applied(to: host.target) != host.target {
+                              virtualDesktop: want.virtualDesktop, virtualDesktopApps: want.virtualDesktopApps).only(f).applied(to: host.target) != host.target {
             fail("lost update: \(f) is not the last value anyone chose for it (seed \(seed))")
         }
     }
@@ -801,7 +893,9 @@ func run(seed: UInt64) -> (steps: Int, answers: Int, broadcasts: Int, expiries: 
     if old, host.target.directWireless != nil { fail("an older host ended up reporting directWireless (seed \(seed))") }
     if noSound, host.target.sendAudio != nil { fail("a host without sound ended up reporting sendAudio (seed \(seed))") }
     if !host.vdHost, host.target.virtualDesktop != nil { fail("a host before 2b ended up reporting virtualDesktop (seed \(seed))") }
+    if !host.appsHost, host.target.virtualDesktopApps != nil { fail("a host before it ended up reporting virtualDesktopApps (seed \(seed))") }
     if host.vdHost { vdHostRuns += 1 }
+    if host.appsHost { appsHostRuns += 1 }
     if old { oldHostRuns += 1 }
     if anySession { anySessionRuns += 1 }
     if noSound { noSoundRuns += 1 }
@@ -826,6 +920,10 @@ var vdTaken = 0
 var vdRefusedUnpaired = 0
 var vdRefusedUnavailable = 0
 var rule11Held = 0
+var appsHostRuns = 0
+var appsTaken = 0
+var appsRefusedUnpaired = 0
+var rule11AppsHeld = 0
 let runs = CommandLine.arguments.count > 1 ? Int(CommandLine.arguments[1]) ?? 5_000 : 5_000
 var totals = (steps: 0, answers: 0, broadcasts: 0, expiries: 0, refusals: 0)
 for seed in 1...runs {
@@ -852,4 +950,11 @@ print("ok   the Virtual Desktop (phase 2b): \(vdHostRuns) runs against a host wi
 if vdHostRuns == 0 || vdTaken == 0 || vdRefusedUnpaired == 0 || rule11Held == 0 || vdRefusedUnavailable == 0 {
     fail("the model lost a Virtual Desktop case: runs \(vdHostRuns), taken \(vdTaken), refused unpaired \(vdRefusedUnpaired), rule 11 \(rule11Held), "
          + "refused unavailable \(vdRefusedUnavailable)")
+}
+print("ok   Open Apps on the Virtual Desktop (2026-11-29): \(appsHostRuns) runs against a host with it, \(vdHostRuns - appsHostRuns) against one of the "
+      + "Virtual Desktop before it (rule 9); taken from a paired session \(appsTaken) times, refused from an unpaired one \(appsRefusedUnpaired) times "
+      + "(a test client's: rule 11 kept the ledger's \(rule11AppsHeld) picks from going); every run converged")
+if appsHostRuns == 0 || vdHostRuns == appsHostRuns || appsTaken == 0 || appsRefusedUnpaired == 0 || rule11AppsHeld == 0 {
+    fail("the model lost an Open Apps on the Virtual Desktop case: runs \(appsHostRuns) of \(vdHostRuns), taken \(appsTaken), refused unpaired "
+         + "\(appsRefusedUnpaired), rule 11 \(rule11AppsHeld)")
 }

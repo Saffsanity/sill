@@ -72,9 +72,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `virtualNumber` for `WindowList.desktopVirtual`), the stop streamed while its display is not made yet
   (`streamed`: the main display meanwhile) and its button (`rectangle.dashed`,
   "Virtual"); pure, `Tests/checks/desktop-displays`. `VirtualDesktopWords.swift` — every sentence that names the
-  Virtual Desktop to a person, for both apps (phase 2b; a rename is one edit there), and `note`, why a Mac
-  cannot make it now (kind 16's `virtualDesktopState.note`, Sill for Mac's Settings); pure,
-  `Tests/checks/virtual-desktop`. `Clipboard.swift` — `Clipboard` (kind 32, both ways: `text`,
+  Virtual Desktop to a person, for both apps (phase 2b; a rename is one edit there; Open Apps on the Virtual Desktop's
+  since 2026-11-29), and `note`, why a Mac cannot make it now (kind 16's `virtualDesktopState.note`, Sill for Mac's
+  Settings); pure, `Tests/checks/virtual-desktop` (Open Apps on it, `vd-apps`). `Clipboard.swift` — `Clipboard` (kind 32, both ways: `text`,
   `image` reserved for a later generation, a device's `stop`) and its 256 KB
   cap; `ClipboardPolicy.swift` — the clipboard's rules for both ends (what a
   device's message asks of the host and the rate, which a stop never meets;
@@ -331,7 +331,12 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   pure; its make's line, a test host's grace and the TEST ONLY hook SILL_TEST_VIRTUAL_DESKTOP) and
   `DesktopWindowLedger` (phase 2b: the windows on it moved to the main display as it goes
   and back as it returns, over WindowRestore's `Access`; on the Mac `WindowSizer.DesktopWindows`; pure; both
-  `Tests/checks/virtual-desktop`); the coordinator drives them (StreamCoordinator.swift's "The Virtual
+  `Tests/checks/virtual-desktop`), `VirtualDesktopApps` (Open Apps on the Virtual Desktop, 2026-11-29: where a launch
+  from a device's Apps list goes, `route`; which of the app's windows comes, `choose`; where, `placed`; its way over,
+  `bring`, and back where it was as the Virtual Desktop goes, `Homes`, `goHome`, `moveAllOut`; the wait for a first window,
+  `Waits`; the lines; TEST ONLY `TestApps` and `Said`, SILL_TEST_VD_APPS; pure, `Tests/checks/vd-apps`) and
+  `AppWindows.swift` (an app's windows on screen front to back, each with what Accessibility says of it, for `choose`;
+  an extension of WindowSizer); the coordinator drives them (StreamCoordinator.swift's "The Virtual
   Desktop": its stop, its make and removal through SillDisplays, its windows, following its device in
   place (`followVirtualDesktopInPlace`, `driveInPlace`; the device it is for kept as devices come and go,
   `adoptVirtualDesktopDevice`), the roles changing hands, kind 16's `virtualDesktopState`, Quit),
@@ -839,6 +844,12 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   its screen, pixel for pixel upright and on its side, and on a host whose said display refuses a short side, the
   make's and a follow's fall back to the size that works; a size of the person's own, held to an encoder said to take
   no more than 4096 pixels and to an iPhone SE's budget, and the CLI's refusal over the ceiling), a verdict per rule.
+  `Scripts/desktop-check/apps.py OUT` (TEST ONLY; Open Apps on the Virtual Desktop, 2026-11-29) runs it on three test
+  hosts with SILL_TEST_VD_APPS' said apps (nothing opened, moved, picked or activated; under a minute each): a launch from
+  the Apps list on the Virtual Desktop, opened there or moved over and made to fit, refused or in full screen picked as
+  before, on it already, a window that never comes; nothing picked; another stop picks as before; back where they were
+  as it goes, back on it as it returns; the CLI's `--no-virtual-desktop-apps`; the switch from a paired device and an
+  unpaired one; it imports live.py's host and client.
   `Scripts/privacy-check/live.py OUT [case…|all]` (TEST ONLY;
   docs/privacy-mode-plan.md, part 1) runs Lock this Mac when the last device leaves on
   synthetic test hosts on loopback (each under 60 s, the lock a dry run): the wait,
@@ -957,7 +968,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   result carried while the same browser lists it, forgotten once it leaves and when a browser is made
   again (`rowRecords`, `RowRecordKey`: the cable pulled, 2026-10-27); pure, checked with swiftc),
   `StreamScreen`
-  (landscape: top bar, thumbnails, drawer, Aa, Keyboard, Desktop; layout
+  (landscape: top bar, thumbnails, drawer, Aa, Keyboard, Desktop; the drawer's Apps list, which on the Mac's Virtual
+  Desktop sends every app as a launch and closes at once, `AppDrawer.opensThere`; layout
   selection by size incl. Duo outer display, and `DuoLayout.phoneArrangement`,
   the idiom: which arrangement `.outerPortrait` draws; `DuoLayout.isPortrait`,
   the laptop layouts, where the trackpad's pointer shows), `PortraitStreamScreen`
@@ -1132,16 +1144,17 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   (the site's addresses, written once; getsill.app is live since 2026-09-25;
   and the App Store address for a Mac's update notice, the App Store Connect
   record's since PR #27),
-  `MockCatalog` (harness data and the settings cases; the Virtual Desktop's `vdesk…`), `HostSettingsLedger`
-  (the Mac's settings with this device's unanswered picks, eight fields, the Virtual Desktop's only on a
-  session the Mac says is paired, rule 11; pure logic, checked with swiftc), `HostSettingsPanel` (Settings, a whole-screen pane over the
+  `MockCatalog` (harness data and the settings cases; the Virtual Desktop's `vdesk…`, `vdeskappsoff`), `HostSettingsLedger`
+  (the Mac's settings with this device's unanswered picks, nine fields, the Virtual Desktop's and Open Apps on the Virtual
+  Desktop's only on a session the Mac says is paired, rule 11; `opensAppsOnVirtualDesktop`, whether the Apps list opens an app
+  on the Mac's Virtual Desktop now; pure logic, checked with swiftc), `HostSettingsPanel` (Settings, a whole-screen pane over the
   stream screen on every device (2026-11-18, docs/settings-pane-plan.md):
   the pinned header with the Mac's name, the readout and route line, the away
   line and Done, then the Mac's part (`macPart`: the callouts, the link's callout
   and its button, the slow-link callout for older Macs, its groups (the Virtual
-  Desktop's switch after Virtual Display's, from VirtualDesktopWords), Away from
+  Desktop's switch after Virtual Display's, Open Apps on the Virtual Desktop under it, from VirtualDesktopWords), Away from
   home, the footnote) and this device's part (`devicePart`: This iPad's group,
-  Take the Tour, its last line this app's version, `VersionLine`), placed by
+  Take the Tour with What's New under it, its last line this app's version, `VersionLine`), placed by
   `SettingsPane.Layout`: in one column both in one scroll view with Disconnect
   under them (right under the rows where they all fit, else pinned at the
   foot), and around the iPhone Duo's fold each in a scroll view of its own
@@ -1223,22 +1236,26 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   (the chip and `ClipboardPasteButton`, the system's Paste control;
   AD64/FD64); StreamScreen places the chip, the Settings panel's This iPad
   group has Share Clipboard and Paste on ‹Mac›. The
-  first-run tour: `TourPolicy` (its steps and targets per layout, the halves,
-  a phone's rows and sideways; when it shows by itself, what it remembers and
-  the tour's version (`version`, 2 since 0.6; `upgraded`, an older memory
-  cleared once), what a session decided and the reconnect's, a rotation
-  mid-run, the crease, where the card goes, every word, with `TourFeatures`,
-  what this Mac and this device have, and "New:" (`newPrefix`, `TourSpan.isNew`);
-  pure, Foundation and CoreGraphics, `Tests/checks/tour`) and `TourOverlay`
-  (the dim with the lit cutout and its ring, the card placed by a Layout, the
-  "New:" drawn in the accent, the targets' preference in the stream screen's
-  named space `sill.screen`, `TourStore` for `Sill.tourSeen`,
-  `Sill.tourSkipped` and `Sill.tourVersion` (the upgrade, in Release and under
-  `-SillTourState saved` only), `TouchWatcher`, a recognizer on the window that counts
-  every touch and takes none, and DEBUG `TourDebug`); StreamScreen runs it
-  (targets, the rule's inputs, `tourFeatures`, the layer above the layouts and
-  under the pairing overlay, Take the Tour from the Settings panel's last row),
-  and MacMenuButton reports the Menus button as the target `menus`. The
+  first-run tour: `TourPolicy` (the basics' steps and targets per layout, the
+  halves, a phone's rows and sideways, and What's New, one card owed apart from
+  them, `whatsNewRun`, `whatsNewRows`, `whatsNewRelease`; when it shows by
+  itself, what it remembers and the tour's version (`version`, 3 since 0.7;
+  `basicsSince`, 2; `upgraded`: 0.6's memory keeps its basics and owes What's
+  New, an older one or none shows the basics once more), what a session decided
+  and the reconnect's, a rotation mid-run, the crease, where the card goes,
+  every word, with `TourFeatures`, what this Mac and this device have, the
+  switches' names taken from TouchHold, PhoneKeyRow, PhoneKeyboardLift and
+  FullScreenPolicy; pure, Foundation and CoreGraphics, `Tests/checks/tour`) and
+  `TourOverlay` (the dim with the lit cutout and its ring, the card placed by a
+  Layout, What's New's Open Settings where Skip would be, the targets'
+  preference in the stream screen's named space `sill.screen`, `TourStore` for
+  `Sill.tourSeen`, `Sill.tourSkipped` and `Sill.tourVersion` (the upgrade, in
+  Release and under `-SillTourState saved` only), `TouchWatcher`, a recognizer
+  on the window that counts every touch and takes none, and DEBUG `TourDebug`);
+  StreamScreen runs it (targets, the rule's inputs, `tourFeatures`, the layer
+  above the layouts and under the pairing overlay, Take the Tour and What's New
+  from Settings' tour group), the bars report the Desktop button as the target
+  `desktop`, and MacMenuButton reports the Menus button as the target `menus`. The
   connect screen's tiles and groups (issue #116, PR #117): `ConnectionList`
   (rows or tiles, `Sill.connectionStyle`, tiles by default since 2026-10-27
   (`defaultStyle`; a stored choice always wins); when a session's
