@@ -3,7 +3,8 @@ rule in PhonePortraitLayout.swift (docs/larger-picture-plan.md): each changes on
 with the check and the files it borrows words from, and must make it fail. Tour version 3 (0.7, "The tour,
 sleeker, for 0.7": the basics, What's New, the version rule, the words that follow TourFeatures and the switches'
 own titles) has its own below.
-usage: mutants.py WORKTREE"""
+usage: mutants.py WORKTREE [NAME …]: with names, only the mutants whose name holds one of them (a pass that adds
+cases runs its own and those it touches)."""
 import os, subprocess, sys, tempfile
 WT = sys.argv[1]; HERE = os.path.dirname(os.path.abspath(__file__))
 F = os.path.join(WT, "iOSClient/TourPolicy.swift")
@@ -11,7 +12,8 @@ LAYOUT = os.path.join(WT, "iOSClient/PhonePortraitLayout.swift")
 # Every file the check compiles but main.swift (run.sh's line).
 SOURCES = [F, LAYOUT] + [os.path.join(WT, p) for p in [
     "iOSClient/DuoPosture.swift", "iOSClient/TouchHold.swift", "iOSClient/PhoneKeyRow.swift", "iOSClient/PhoneKeyboardLift.swift",
-    "iOSClient/FullScreenPolicy.swift", "Sources/StreamProtocol/VirtualDesktopWords.swift"]]
+    "iOSClient/FullScreenPolicy.swift", "iOSClient/PointerPresence.swift", "iOSClient/AppIconChoice.swift",
+    "Sources/StreamProtocol/VirtualDesktopWords.swift"]]
 MUTANTS = [
     # When it shows by itself.
     ("the beat dropped", "if m.now < opens + beat { return .wait(until: opens + beat) }", "if false { return .wait(until: opens + beat) }"),
@@ -117,19 +119,24 @@ MUTANTS = [
     ("the halves' grown card standing on its targets", "let y = layout == .phone ? max(top, above - h) : top", "let y = max(top, above - h)"),
     ("a phone's card under a smaller room", "if h <= room || (room > above - top && room >= minimumRoom) {", "if h <= room || room >= minimumRoom {"),
     # The basics' words.
-    ("the Pencil row on iPhone", "if iPad { rows.append(row(\"applepencil\"", "if true { rows.append(row(\"applepencil\""),
+    ("the Pencil row on iPhone", "if iPad { rows.append(row(\"applepencil\", [strong(\"Apple Pencil\"), plain(\" works", "if true { rows.append(row(\"applepencil\", [strong(\"Apple Pencil\"), plain(\" works"),
     ("the upright row in portrait", "if layout == .landscape {\n                let turn = keysOnItsSide", "if true {\n                let turn = keysOnItsSide"),
     ("a gesture word in a VoiceOver row", "} else if voiceOver {\n                rows = [row(\"hand.point.up.left\"", "} else if false {\n                rows = [row(\"hand.point.up.left\""),
     ("the trackpad's rows under VoiceOver", 'if voiceOver {\n                rows = [row("command", [strong("cmd, opt, ctrl and shift"), plain(" stay on for the next key: cmd, then C, copies.")],',
      'if false {\n                rows = [row("command", [strong("cmd, opt, ctrl and shift"), plain(" stay on for the next key: cmd, then C, copies.")],'),
     ("laptop's subtitle on a card that is not the run's first", "subtitle: firstOfRun ? subtitle : nil", "subtitle: subtitle"),
-    ("one word of the copy changed", "plain(\" to scroll.\")", "plain(\" to scroll it.\")"),
+    ("one word of the copy changed", "[strong(\"Drag\"), plain(\" to scroll.\")]", "[strong(\"Drag\"), plain(\" to scroll it.\")]"),
     ("a phone's laptop hint as the halves'", 'case .phone: hint = thumbnails ? "Under the windows: the row of keys, then the trackpad." : "Under the buttons: the row of keys, then the trackpad."',
      'case .phone: hint = "Below the bar: the row of keys, then the trackpad."'),
     ("the caps not spoken by name", 'spoken: "Command, Option, Control and Shift stay on for the next key or click: tap Command, then C, to copy."),', "spoken: nil),"),
     ("Hold, Then Drag off unless set", "var holdThenDrag = true", "var holdThenDrag = false"),
     ("the hold's drag while Hold, Then Drag is off", 'features.holdThenDrag\n                            ? row("hand.draw"', 'true\n                            ? row("hand.draw"'),
     ("the hold's drag never", 'features.holdThenDrag\n                            ? row("hand.draw"', 'false\n                            ? row("hand.draw"'),
+    # Pinch's Zoom on ‹Mac› and Rotate on ‹Mac› (PR #261, in this tour since set-070-b).
+    ("Zoom on Mac on unless chosen", "    var pinchOnMac = false\n", "    var pinchOnMac = true\n"),
+    ("the Mac's pinch row never shown", "                        features.pinchOnMac\n", "                        false\n"),
+    ("the turn's words without Rotate on Mac", "                            ? row(\"plus.magnifyingglass\", features.rotateOnMac\n", "                            ? row(\"plus.magnifyingglass\", true\n"),
+    ("the Mac's pinch row says the picture's words", 'plain(" to zoom what’s under your fingers on \\(mac), as its trackpad would.")', 'plain(" to zoom in, up to 5×.")'),
     ("the Menus row without the button", "if features.menus {\n                rows.append(row(\"filemenu.and.selection\"", "if true {\n                rows.append(row(\"filemenu.and.selection\""),
     ("Desktop steps with one screen", "if features.desktopStops < 2 {", "if features.desktopStops < 1 {"),
     ("Desktop never steps", "if features.desktopStops < 2 {", "if true {"),
@@ -161,15 +168,41 @@ MUTANTS = [
     ("the Virtual Desktop on worded as off", "        switch f.virtualDesktop {\n", "        switch f.virtualDesktop.map({ _ in false }) {\n"),
     ("a Mac without the Virtual Desktop worded as one with it off", "        switch f.virtualDesktop {\n", "        switch Optional(f.virtualDesktop ?? false) {\n"),
     ("the Virtual Desktop's tap under VoiceOver", '            rows.append(voiceOver\n                ? row("rectangle.dashed"', '            rows.append(false\n                ? row("rectangle.dashed"'),
-    ("What's New's Hold, Then Drag under VoiceOver", "        if !voiceOver {\n            rows.append(f.holdThenDrag", "        if true {\n            rows.append(f.holdThenDrag"),
-    ("What's New's Hold, Then Drag off worded as on", '            rows.append(f.holdThenDrag\n                ? row("hand.draw", [strong(TouchHold.title)', '            rows.append(true\n                ? row("hand.draw", [strong(TouchHold.title)'),
-    ("Hold, Then Drag not by its switch's name", 'strong(TouchHold.title), plain(": hold the picture a moment', 'strong("Hold then drag"), plain(": hold the picture a moment'),
-    ("What's New's Arrow Keys where it is not offered", 'if let on = f.arrowKeys { rows.append(arrowKeysRow(on: on, voiceOver: voiceOver, in: "the key row")) }',
-     'rows.append(arrowKeysRow(on: f.arrowKeys ?? false, voiceOver: voiceOver, in: "the key row"))'),
-    ("What's New's Hide Thumbnails While Typing where it is not offered", "if let on = f.hideThumbnails {", "if let on = Optional(f.hideThumbnails ?? false) {"),
-    ("Hide Thumbnails While Typing on worded as off", '            rows.append(on\n                ? row("rectangle.compress.vertical"', '            rows.append(false\n                ? row("rectangle.compress.vertical"'),
-    ("Hide Thumbnails While Typing not by its switch's name", '[strong(PhoneKeyboardLift.Copy.title), plain(", in Settings, puts', '[strong("Hide Thumbnails"), plain(", in Settings, puts'),
-    ("the Mac's row for an older Mac as for a new one", "        rows.append(f.virtualDesktop != nil\n", "        rows.append(true\n"),
+    # tour-pass (2026-12-08): Trackpad mode's picture card, and What's New's five.
+    ("Trackpad mode's card never shown", "case .touch where features.trackpadMode == true:", "case .touch where false:"),
+    ("Trackpad mode on unless chosen", "    var trackpadMode: Bool? = false\n", "    var trackpadMode: Bool? = true\n"),
+    ("Trackpad mode's card keeps direct touch's title", "return TourCopy(title: trackpadCardTitle,", "return TourCopy(title: touch.title,"),
+    ("Trackpad mode's card with direct touch's pinch", "subtitle: touch.subtitle, rows: rows, hint: touch.hint)",
+     'subtitle: touch.subtitle, rows: rows + touch.rows.filter { $0.symbol == "plus.magnifyingglass" }, hint: touch.hint)'),
+    ("Trackpad mode's card with a hint of its own", "subtitle: touch.subtitle, rows: rows, hint: touch.hint)", 'subtitle: touch.subtitle, rows: rows, hint: "The trackpad.")'),
+    ("Trackpad mode's card without the Pencil on an iPad", 'if iPad { rows.append(row("applepencil", [strong("Apple Pencil"), plain(" still clicks',
+     'if false { rows.append(row("applepencil", [strong("Apple Pencil"), plain(" still clicks'),
+    ("Trackpad mode's Pencil row on an iPhone too", 'if iPad { rows.append(row("applepencil", [strong("Apple Pencil"), plain(" still clicks',
+     'if true { rows.append(row("applepencil", [strong("Apple Pencil"), plain(" still clicks'),
+    ("Trackpad mode's two-finger tap left out", 'row("hand.tap", [strong("Tap with two fingers"), plain(" to right-click, "), strong("drag with two fingers"), plain(" to scroll.")]),',
+     'row("hand.tap", [strong("Drag with two fingers"), plain(" to scroll.")]),'),
+    ("the Apps switch ignored", "let apps = f.virtualDesktopApps == true", "let apps = false"),
+    ("a Mac without the Apps switch read as on", "let apps = f.virtualDesktopApps == true", "let apps = f.virtualDesktopApps != false"),
+    ("the Mac's own rows for an older Mac", "let newMac = f.virtualDesktop != nil", "let newMac = true"),
+    ("Touch Mode under VoiceOver", "if let trackpad = f.trackpadMode, !voiceOver {", "if let trackpad = f.trackpadMode {"),
+    ("Touch Mode where it is not offered", "if let trackpad = f.trackpadMode, !voiceOver {", "if let trackpad = Optional(f.trackpadMode ?? false), !voiceOver {"),
+    ("Touch Mode's Trackpad worded as Direct Touch", "            rows.append(trackpad\n", "            rows.append(false\n"),
+    ("Touch Mode not by its row's name", 'static let touchModeTitle = "Touch Mode"', 'static let touchModeTitle = "Touch mode"'),
+    ("Hold to Lock on worded as off", "switch (f.holdToLock, voiceOver) {", "switch (false, voiceOver) {"),
+    ("Hold to Lock's hold under VoiceOver", "switch (f.holdToLock, voiceOver) {", "switch (f.holdToLock, false) {"),
+    ("Hold to Lock on unless set", "    var holdToLock = false\n", "    var holdToLock = true\n"),
+    ("Hold to Lock's caps read as cmd under VoiceOver", 'capsSpoken = "Command, Option, Control or Shift"', 'capsSpoken = "cmd, opt, ctrl or shift"'),
+    ("Hold to Lock not by its switch's name", 'static let holdToLockTitle = "Hold to Lock Modifiers"', 'static let holdToLockTitle = "Hold to Lock"'),
+    ("App Icon where it is not offered", "        if f.appIcon {\n", "        if true {\n"),
+    ("App Icon not by its group's name", "strong(AppIconChoice.Copy.title)", 'strong("Icon")'),
+    ("darkening never named", "        let darken = newMac\n", "        let darken = false\n"),
+    ("darkening's room given to set B", "var room = 6 - rows.count - (darken == nil ? 0 : 1)", "var room = 6 - rows.count"),
+    ("Start Recording never", '        if room > 0 {\n            rows.append(row("record.circle"', '        if false {\n            rows.append(row("record.circle"'),
+    ("Start Recording past five", '        if room > 0 {\n            rows.append(row("record.circle"', '        if true {\n            rows.append(row("record.circle"'),
+    ("Send Files where the session cannot send", "if room > 0, f.files {", "if room > 0 {"),
+    ("Send Files past five", "if room > 0, f.files {", "if f.files {"),
+    ("Start Recording not by its button's name", 'static let startRecordingTitle = "Start Recording"', 'static let startRecordingTitle = "Record"'),
+    ("Sill for Mac's Devices tab misnamed", 'static let macDevicesTab = "Devices"', 'static let macDevicesTab = "Device"'),
 ]
 # Larger Picture only while a window streams (Noah, 2026-10-15): the rule is PhonePortraitLayout's
 # (compiled into this check), and the tour's targets, words and places follow it. Each of these
@@ -195,6 +228,10 @@ MUTANTS += [
      'hint = "Under the windows: the row of keys, then the trackpad."'),
     ("the picture's room ignored", "let half = room ?? stream", "let half = stream"),
 ]
+ONLY = sys.argv[2:]
+if ONLY:
+    MUTANTS = [m for m in MUTANTS if any(o in m[0] for o in ONLY)]
+    LAYOUT_MUTANTS = [m for m in LAYOUT_MUTANTS if any(o in m[0] for o in ONLY)]
 caught = 0
 for (name, old, new), path in [(m, F) for m in MUTANTS] + [(m, LAYOUT) for m in LAYOUT_MUTANTS]:
     src = open(path, encoding="utf-8").read()

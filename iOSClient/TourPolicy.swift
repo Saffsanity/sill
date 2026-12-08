@@ -211,6 +211,24 @@ struct TourFeatures: Equatable {
     /// This iPhone's Hide Thumbnails While Typing (PhoneKeyboardLift, off unless turned on): nil where it is
     /// not offered (an iPad).
     var hideThumbnails: Bool? = nil
+    /// Pinch is Zoom on ‹Mac›, and the Mac takes the pinch (PinchRouting, PR #261): two fingers pinch what is under
+    /// them on the Mac, not the picture. Zoom Picture unless chosen.
+    var pinchOnMac = false
+    /// …and Rotate on ‹Mac› is on: they turn it too.
+    var rotateOnMac = false
+    /// This device's Touch Mode (TouchMode, #178): true for Trackpad, the whole picture a trackpad over direct touch,
+    /// whose own card the picture's step then shows; nil where it is not offered (the iPad app on a Mac). Direct
+    /// Touch unless chosen.
+    var trackpadMode: Bool? = false
+    /// This device's Hold to Lock Modifiers (ModifierLock, #268): off unless turned on.
+    var holdToLock = false
+    /// Settings offers the App Icon group here (AppIconChoice.offered).
+    var appIcon = true
+    /// The Mac's Open Apps on the Virtual Desktop (`StreamSettings.virtualDesktopApps`, on unless turned off): nil for
+    /// a Mac without it.
+    var virtualDesktopApps: Bool? = nil
+    /// This session may send files and photos to the Mac now (FilePolicy.deviceOffers: `.yes` or `.busy`).
+    var files = false
 }
 
 struct TourCopy: Equatable {
@@ -598,6 +616,9 @@ enum TourPolicy {
     /// brings a new What's New changes it, `whatsNewRows` and `version` together.
     static let whatsNewRelease = "0.7"
 
+    /// The picture's card in Trackpad mode (TouchMode.trackpad).
+    static let trackpadCardTitle = "The Picture Is a Trackpad"
+
     /// The title as VoiceOver reads it: its place in the run, when the run has more than one card.
     static func spokenTitle(_ copy: TourCopy, index: Int, count: Int) -> String {
         count > 1 ? "\(copy.title), step \(index + 1) of \(count)" : copy.title
@@ -614,7 +635,7 @@ enum TourPolicy {
     /// a row about what they lack is left out or worded for that.
     ///
     /// Tour version 3 (0.7; Noah, 2026-11-29: "Want it to be sleeker"): one idea a card, at most four rows
-    /// on a basic and six on What's New, each in the words of the screen it is about (a control's name as
+    /// on a basic and five on What's New, each in the words of the screen it is about (a control's name as
     /// its button or row writes it). Gone from the basics, to their own rows' footnotes in Settings and the
     /// support page: the three-finger swipes, Virtual Display and Aa, Keyboard and a hardware keyboard, the
     /// clipboard, Send Audio and Mute, Reverse Scrolling, Hold to Show Window Controls, Larger Picture.
@@ -626,6 +647,21 @@ enum TourPolicy {
         // The Settings button's place, which Settings and What's New light.
         let settingsHint = layout == .phone ? "The last button in the row under the picture." : "The last button in the bar."
         switch t {
+        case .touch where features.trackpadMode == true:
+            // Trackpad mode (TouchMode, #178; set A's card for the old tour, 7a9417cb, in this tour's four rows): the
+            // whole picture is a trackpad, so its card says what the trackpad does there, and the pinch, which zooms
+            // nothing while the trackpad lies over the picture, has no row. Each tap shares a row with its drag. On an
+            // iPad the Apple Pencil still clicks and drags where it touches (TouchMode.taker: only a finger is the
+            // trackpad's). The subtitle and the hint are direct touch's: the same picture.
+            var direct = features
+            direct.trackpadMode = false
+            let touch = copy(.touch, layout, mac: mac, device: device, voiceOver: voiceOver, firstOfRun: firstOfRun,
+                             keysOnItsSide: keysOnItsSide, thumbnails: thumbnails, features: direct)
+            var rows = [row("hand.point.up.left", [strong("Drag"), plain(" to move the pointer, "), strong("tap"), plain(" to click where it is.")]),
+                        row("hand.tap", [strong("Tap with two fingers"), plain(" to right-click, "), strong("drag with two fingers"), plain(" to scroll.")]),
+                        row("hand.draw", [strong("Touch and hold"), plain(", "), strong("then drag"), plain(", to move a window or select text.")])]
+            if iPad { rows.append(row("applepencil", [strong("Apple Pencil"), plain(" still clicks and drags where it touches.")])) }
+            return TourCopy(title: trackpadCardTitle, subtitle: touch.subtitle, rows: rows, hint: touch.hint)
         case .touch:
             // The hold's row follows this device's Hold, Then Drag (TouchHold, PR #292): on, the default since
             // Noah's 2026-11-20, the drag after the scroll; off, the drag's row is the scroll's alone.
@@ -633,8 +669,14 @@ enum TourPolicy {
                         features.holdThenDrag
                             ? row("hand.draw", [strong("Drag"), plain(" to scroll, or "), strong("hold, then drag"), plain(" to move a window or select text.")])
                             : row("hand.draw", [strong("Drag"), plain(" to scroll.")]),
-                        // Pinch to zoom (StreamZoom, PR #196): this device's alone, 1× to 5× about the pinch.
-                        row("plus.magnifyingglass", [strong("Pinch"), plain(" to zoom in, up to 5×.")])]
+                        // Pinch to zoom (StreamZoom, PR #196): this device's alone, 1× to 5× about the pinch. Under
+                        // Pinch's Zoom on ‹Mac› (PinchRouting, PR #261) the pinch is the Mac's instead, and with
+                        // Rotate on ‹Mac› a turn too.
+                        features.pinchOnMac
+                            ? row("plus.magnifyingglass", features.rotateOnMac
+                                ? [strong("Pinch"), plain(" or "), strong("turn two fingers"), plain(" to zoom or rotate what’s under them on \(mac), as its trackpad would.")]
+                                : [strong("Pinch"), plain(" to zoom what’s under your fingers on \(mac), as its trackpad would.")])
+                            : row("plus.magnifyingglass", [strong("Pinch"), plain(" to zoom in, up to 5×.")])]
             if iPad { rows.append(row("applepencil", [strong("Apple Pencil"), plain(" works as a mouse.")])) }
             let hint: String
             switch layout {
@@ -724,47 +766,92 @@ enum TourPolicy {
         }
     }
 
-    /// What's New in Sill 0.7 (#408, #395, #414, #410, #418, #402), in this order: what this device does, then
-    /// what the Mac does by itself. Each row names its feature as Settings writes it (the switches' own titles;
-    /// the Virtual Desktop's is StreamProtocol's `VirtualDesktopWords.name`, which the check holds this to), and
-    /// where its switch is when it is off. At most six; a release replaces them all. Two more are on their way,
-    /// each with a place: the Apps list's apps opened on the Virtual Desktop (a switch in the Mac's part) joins
-    /// the Virtual Desktop's row, and the app icon (this device's part, above the version) comes before the
-    /// Mac's row.
+    /// What's New in Sill 0.7: five rows at most, a release replaces them all (tour-pass, 2026-12-08; Noah the same
+    /// day: the row for the Virtual Desktop's 5 or 30 seconds out, so the card fits the open Duo held upright). In this order: the Virtual Desktop (#408, #395) with its apps (#452);
+    /// this device's Touch Mode (#178), Hold to Lock Modifiers (#268) and App Icon
+    /// (#390); then, where those leave room (VoiceOver, an older Mac, no icons), set B's Start Recording (#284) and
+    /// Send Files and Send Photos (#391); last, darkening the Mac's screen (#400). Each row names its feature as the
+    /// screen does and says where its switch is: "in Settings" for this device's pane, Sill on ‹Mac› and its Settings
+    /// tab for a Mac's own. A row about what this device or this Mac cannot use is left out: Touch Mode under
+    /// VoiceOver (the picture is no accessibility element) and where it is not offered, App Icon where iOS cannot
+    /// change it, the Mac's own rows for a Mac without the Virtual Desktop's setting (a Sill for Mac before 0.7, which
+    /// the Virtual Desktop's row tells to update), Send Files where this session cannot send. 0.7's earlier rows went
+    /// to the basics (Hold, Then Drag on the picture's card, Arrow Keys on an iPhone's keys card) or to their own
+    /// footnotes in Settings (Hide Thumbnails While Typing; Sill for Mac with no screen, and its lock when the last
+    /// device leaves).
     static func whatsNewRows(mac: String, device: String, voiceOver: Bool, features f: TourFeatures) -> [TourRow] {
         var rows: [TourRow] = []
-        // The Virtual Desktop (#408): this device as another screen for the Mac, the Desktop button's last stop.
+        // StreamProtocol's VirtualDesktopWords.name, which the check holds it to: the app's TourPolicy imports no StreamProtocol.
+        let vd = "Virtual Desktop"
+        // The Virtual Desktop (#408): this device as another screen for the Mac, the Desktop button's last stop. With
+        // Open Apps on the Virtual Desktop on (#452, the default), an app opened from the Apps list while there opens
+        // there (VirtualDesktopWords.appsFootnote).
         switch f.virtualDesktop {
         case true?:
+            let apps = f.virtualDesktopApps == true
             rows.append(voiceOver
-                ? row("rectangle.dashed", [strong("Virtual Desktop"), plain(" makes this \(device) another screen for \(mac): "), strong("Desktop"), plain(" reaches it.")])
-                : row("rectangle.dashed", [strong("Virtual Desktop"), plain(" makes this \(device) another screen for \(mac). Tap "), strong("Desktop"), plain(" to reach it.")]))
+                ? row("rectangle.dashed", [strong(vd), plain(" makes this \(device) another screen for \(mac): "), strong("Desktop"),
+                                           plain(apps ? " reaches it, and apps open there." : " reaches it.")])
+                : row("rectangle.dashed", [strong(vd), plain(" makes this \(device) another screen for \(mac). Tap "), strong("Desktop"),
+                                           plain(apps ? " to reach it; apps open there." : " to reach it.")]))
         case false?:
-            rows.append(row("rectangle.dashed", [strong("Virtual Desktop"), plain(", in Settings, makes this \(device) another screen for \(mac).")]))
+            rows.append(row("rectangle.dashed", [strong(vd), plain(", in Settings, makes this \(device) another screen for \(mac).")]))
         case nil:
-            rows.append(row("rectangle.dashed", [strong("Virtual Desktop"), plain(": update Sill on \(mac) to make this \(device) another screen for it.")]))
+            rows.append(row("rectangle.dashed", [strong(vd), plain(": update Sill on \(mac) to make this \(device) another screen for it.")]))
         }
-        // Hold, Then Drag (#414), on by default: a touch on the picture, which VoiceOver has no way to make.
-        if !voiceOver {
-            rows.append(f.holdThenDrag
-                ? row("hand.draw", [strong(TouchHold.title), plain(": hold the picture a moment, then drag a window or select text.")])
-                : row("hand.draw", [strong(TouchHold.title), plain(", in Settings: hold the picture a moment, then drag a window or select text.")]))
+        let newMac = f.virtualDesktop != nil
+        // Touch Mode (#178): a touch on the picture, which VoiceOver has no way to make.
+        if let trackpad = f.trackpadMode, !voiceOver {
+            rows.append(trackpad
+                ? row("hand.point.up.left", [strong(touchModeTitle), plain(" is \(TouchMode.trackpad.title): the picture works as \(mac)’s trackpad.")])
+                : row("hand.point.up.left", [strong(touchModeTitle), plain(", in Settings: choose \(TouchMode.trackpad.title) to use the picture as \(mac)’s trackpad.")]))
         }
-        // An iPhone's two (#410, #418), both off by default.
-        if let on = f.arrowKeys { rows.append(arrowKeysRow(on: on, voiceOver: voiceOver, in: "the key row")) }
-        if let on = f.hideThumbnails {
-            rows.append(on
-                ? row("rectangle.compress.vertical", [strong(PhoneKeyboardLift.Copy.title), plain(" is on: the thumbnails step aside while you type.")])
-                : row("rectangle.compress.vertical", [strong(PhoneKeyboardLift.Copy.title), plain(", in Settings, puts the thumbnails away while you type.")]))
+        // Hold to Lock Modifiers (#268), off by default; VoiceOver locks a cap with its action instead of a hold.
+        let caps = "cmd, opt, ctrl or shift", capsSpoken = "Command, Option, Control or Shift"
+        switch (f.holdToLock, voiceOver) {
+        case (true, false):
+            rows.append(row("lock.fill", [strong(holdToLockTitle), plain(" is on: hold \(caps) a second to keep it on.")],
+                            spoken: "\(holdToLockTitle) is on: hold \(capsSpoken) a second to keep it on."))
+        case (false, false):
+            rows.append(row("lock.fill", [strong(holdToLockTitle), plain(", in Settings: hold \(caps) a second to keep it on.")],
+                            spoken: "\(holdToLockTitle), in Settings: hold \(capsSpoken) a second to keep it on."))
+        case (true, true):
+            rows.append(row("lock.fill", [strong(holdToLockTitle), plain(" is on: \(capsSpoken) can lock with their \(holdToLockAction) action.")]))
+        case (false, true):
+            rows.append(row("lock.fill", [strong(holdToLockTitle), plain(", in Settings, lets \(capsSpoken) lock until released.")]))
         }
-        // Here, the app icon's row once the app-icons branch (#390) lands: this device's, so before the Mac's.
-        // What Sill for Mac does by itself (#395, #402): a Mac with no screen, and the lock when the last device
-        // leaves (Sill for Mac's Settings › Devices). A Mac with the Virtual Desktop's setting has both.
-        rows.append(f.virtualDesktop != nil
-            ? row("macmini", [strong("Sill on \(mac)"), plain(" now works with no screen attached, and can lock it when the last device leaves.")])
-            : row("macmini", [strong("Update Sill on \(mac)"), plain(" so it works with no screen attached, and can lock when the last device leaves.")]))
+        // App Icon (#390): where iOS can change it.
+        if f.appIcon {
+            rows.append(row("app.badge", [strong(AppIconChoice.Copy.title), plain(", in Settings, changes Sill’s icon on this \(device).")]))
+        }
+        // Darkening the Mac's screen (#400): Sill for Mac's Settings › Devices. Last; set B's rows go before it.
+        let darken = newMac
+            ? row("eye.slash", [strong("Darken"), plain(" \(mac)’s screen while you use it: Sill on \(mac), Settings › \(macDevicesTab).")])
+            : nil
+        // Set B, where the five leave room: Start Recording (#284, every Mac), then Send Files and Send Photos (#391,
+        // where this session may send).
+        var room = 5 - rows.count - (darken == nil ? 0 : 1)
+        if room > 0 {
+            rows.append(row("record.circle", [strong(startRecordingTitle), plain(", in Settings, records the picture to \(recordingsFolder).")]))
+            room -= 1
+        }
+        if room > 0, f.files {
+            rows.append(row("square.and.arrow.up", [strong("Send Files"), plain(" and "), strong("Send Photos"), plain(", in Settings, send them to \(mac).")]))
+        }
+        if let darken { rows.append(darken) }
         return rows
     }
+
+    /// Settings' and Sill for Mac's names What's New gives, each as its own screen writes it; the check holds them
+    /// to their sources' words (HostSettingsPanel's Touch Mode row, ModifierLock.Copy, RecordingPolicy.Copy, the Mac's
+    /// SettingsWindow tabs), which this file does not compile with.
+    static let touchModeTitle = "Touch Mode"
+    static let holdToLockTitle = "Hold to Lock Modifiers"
+    /// ModifierLock.Copy.lockAction: a cap's accessibility action with the switch on.
+    static let holdToLockAction = "Lock until released"
+    static let startRecordingTitle = "Start Recording"
+    static let recordingsFolder = "Files › Sill Recordings"
+    static let macDevicesTab = "Devices"
 
     /// Arrow Keys (PhoneKeyRow, #410), on the laptop card (`this row`, the one it lights) and What's New (`the
     /// key row`): off, where it is and what it adds; on, how to reach them. VoiceOver hears the arrows' names.

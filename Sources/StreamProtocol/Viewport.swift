@@ -187,6 +187,11 @@ public struct ClientStats: Codable, Hashable {
     public var frameAgeMaxMs: Int?
     /// The slowest round trip among that second's pongs, -1 when none came back. nil from an older client.
     public var rttMaxMs: Int?
+    /// This device records the stream (#284, docs/recording-plan.md): true in every report from the
+    /// recording's light ("Starting…" included) until its movie is closed, and left out otherwise, never
+    /// false. Display only: a host shows it in its menu and its log (RecordingNotice) and acts on nothing.
+    /// Nil from every device before it, and a host before it skips the key.
+    public var recording: Bool?
     /// The Mac's sound (kind 43): that second's median of how far the sound trailed the picture as the
     /// device sees it, in ms, -1 for a second in which no sound played. Nil from a device that has
     /// played none this session, and from an older client.
@@ -195,10 +200,12 @@ public struct ClientStats: Codable, Hashable {
     public var audioLate: Int?
 
     public init(fps: Int, frameAgeMs: Int, rttMs: Int, device: String,
-                frameAgeMaxMs: Int? = nil, rttMaxMs: Int? = nil, audioBehindMs: Int? = nil, audioLate: Int? = nil) {
+                frameAgeMaxMs: Int? = nil, rttMaxMs: Int? = nil, audioBehindMs: Int? = nil, audioLate: Int? = nil,
+                recording: Bool? = nil) {
         self.fps = fps; self.frameAgeMs = frameAgeMs; self.rttMs = rttMs; self.device = device
         self.frameAgeMaxMs = frameAgeMaxMs; self.rttMaxMs = rttMaxMs
         self.audioBehindMs = audioBehindMs; self.audioLate = audioLate
+        self.recording = recording
     }
 
     /// A host's count of the sound's late packets since its last stats line (StreamServer), with one
@@ -210,6 +217,17 @@ public struct ClientStats: Codable, Hashable {
         let more = max(0, late ?? 0)
         return count > Int.max - more ? Int.max : count + more
     }
+}
+
+/// Host → device (kind 50), sent just before each kind 14: whether that cursor is one of macOS's
+/// standard cursors (the arrow, the I-beam, a hand, a resize arrow…) or an app's own (a drawing app's
+/// brush outline, a tool's cursor). A device shows a hovering Apple Pencil's pointer only over an
+/// app's own, so a brush preview is under the Pencil and an arrow never is (PointerPresence). A
+/// device that gets no kind 50 before a kind 14 (a Mac from before it) takes that cursor as standard.
+/// Optional for later fields, as HostSettings.swift's rules say.
+public struct CursorKind: Codable, Equatable, Sendable {
+    public var standard: Bool?
+    public init(standard: Bool?) { self.standard = standard }
 }
 
 /// The Mac's current cursor, so the client can draw the same shape (arrow, I-beam, resize, hand…)

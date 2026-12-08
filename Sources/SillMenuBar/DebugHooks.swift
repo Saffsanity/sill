@@ -16,7 +16,7 @@ import StreamProtocol
 ///                                              awayBitrate, awayCaptureScale,
 ///                                              prioritizeSpeed, virtualDisplay, directWireless,
 ///                                              sendAudio, remoteAccess, remotePort, internetAccess,
-///                                              shareClipboard, offConsoleView, lockAfterSession,
+///                                              shareClipboard, shareClipboardImages, offConsoleView, lockAfterSession,
 ///                                              lockSleepsDisplay, lockOnlyAfterAway, lockWait=5|30,
 ///                                              darkenScreen=off|away|any, darkenKeysLock,
 ///                                              darkenHidesPointer, darkenWait=5|30,
@@ -379,6 +379,7 @@ enum DebugHooks {
         case "remotePort": if let v = Int(value) { config.remotePort = v }
         case "internetAccess": config.internetAccess = flag
         case "shareClipboard": config.shareClipboard = flag
+        case "shareClipboardImages": config.shareClipboardImages = flag
         case "offConsoleView": config.offConsoleView = flag
         case "lockAfterSession": config.lockAfterSession = flag
         case "lockSleepsDisplay": config.lockSleepsDisplay = flag
@@ -400,6 +401,7 @@ enum DebugHooks {
         case "darkenWait":
             if let wait = Int(value).flatMap(HostConfig.DarkenWait.init(rawValue:)) { config.darkenWait = wait } else { print("SillSetAfter: darkenWait=5 or 30") }
         case "virtualDesktopApps": config.virtualDesktopApps = flag
+        case "shareFiles": config.shareFiles = flag
         case "virtualDesktopWait":
             if let wait = Int(value).flatMap(HostConfig.VirtualDesktopWait.init(rawValue:)) { config.virtualDesktopWait = wait } else { print("SillSetAfter: virtualDesktopWait=5 or 30") }
         case "remoteAddressName": addressName = value
@@ -522,18 +524,30 @@ enum DebugHooks {
             }
         }
         // General's clipboard section in each of macOS's answers (ClipboardPolicy.MacAccess), and with
-        // the switch off, when it says nothing of them.
-        let clipboardSamples: [(String, Bool, ClipboardPolicy.MacAccess)] = [
-            ("allowed", true, .allowed), ("notasked", true, .notAsked), ("asks", true, .asks), ("denied", true, .denied),
-            ("off-denied", false, .denied),
+        // the switch off, when it says nothing of them; Include images on under it, and off
+        // ("images-off"), and dimmed with the switch off.
+        let clipboardSamples: [(String, Bool, Bool, ClipboardPolicy.MacAccess)] = [
+            ("allowed", true, true, .allowed), ("notasked", true, true, .notAsked), ("asks", true, true, .asks),
+            ("denied", true, true, .denied), ("off-denied", false, true, .denied), ("images-off", true, false, .allowed),
         ]
-        for (sampleName, on, access) in clipboardSamples {
-            let section = Form { ClipboardSection(shareClipboard: .constant(on), access: access) }
+        for (sampleName, on, images, access) in clipboardSamples {
+            let section = Form { ClipboardSection(shareClipboard: .constant(on), images: .constant(images), access: access) }
                 .formStyle(.grouped)
                 .frame(width: 520)
                 .background(Color(nsColor: .windowBackgroundColor))
             for (name, appearance) in appearances {
                 render(section, appearance: appearance, to: out.appendingPathComponent("pane-clipboard-\(sampleName)-\(name).png"))
+            }
+        }
+        // Files from devices (docs/files-plan.md §9): the switch on and off, the default folder and another.
+        let filesSamples: [(String, Bool, String?)] = [("on", true, nil), ("off", false, nil), ("folder", true, "/Volumes/Stick/From iPad")]
+        for (sampleName, on, folder) in filesSamples {
+            let section = Form { FilesSection(shareFiles: .constant(on), folderPath: .constant(folder)) }
+                .formStyle(.grouped)
+                .frame(width: 520)
+                .background(Color(nsColor: .windowBackgroundColor))
+            for (name, appearance) in appearances {
+                render(section, appearance: appearance, to: out.appendingPathComponent("pane-files-\(sampleName)-\(name).png"))
             }
         }
         for sample in updatePaneSamples() {
@@ -984,6 +998,14 @@ enum DebugHooks {
         var virtualDesktop = sillsDisplay
         virtualDesktop.sillDisplay?.virtualDesktop = true
         virtualDesktop.virtualDesktop = HostStatusSnapshot.VirtualDesktop(available: true, note: nil, shown: true)
+        // A device recording the stream (#284): the headline's subtitle says so and its row starts
+        // "Recording"; of two devices, only the one that records.
+        var recordingIPad = ipad
+        recordingIPad.recording = true
+        var recording = streaming
+        recording.devices = [recordingIPad]
+        var recordingTwo = two
+        recordingTwo.devices = [recordingIPad, iphone]
         return [
             Sample(name: "idle", snapshot: idle),
             Sample(name: "registering", snapshot: registering),
@@ -1005,6 +1027,8 @@ enum DebugHooks {
             Sample(name: "off-console-view", snapshot: offConsoleView),
             Sample(name: "sills-display", snapshot: sillsDisplay),
             Sample(name: "virtual-desktop", snapshot: virtualDesktop),
+            Sample(name: "recording", snapshot: recording),
+            Sample(name: "recording-two", snapshot: recordingTwo),
         ]
     }
 }

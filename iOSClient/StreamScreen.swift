@@ -161,7 +161,9 @@ final class DeviceIdleTimer {
             let front = window.windowScene?.activationState == .foregroundActive
             if !front { entries[i].frontSince = nil } else if entries[i].frontSince == nil { entries[i].frontSince = now }
             let used = DeviceIdlePolicy.lastUse(.init(input: client.lastPersonInputAt, control: client.lastActionAt,
-                                                      session: client.personSessionAt, front: entries[i].frontSince))
+                                                      session: client.personSessionAt, front: entries[i].frontSince,
+                                                      recording: client.recordingHoldsAwake(now: now),
+                                                      transfer: client.lastFileProgressAt))
             windows.append(DeviceIdlePolicy.Window(foregroundActive: front, streaming: streaming, lastUsedAt: used))
         }
         let ends = DeviceIdlePolicy.holdEnds(windows, now: now, limit: Self.limit)
@@ -331,6 +333,11 @@ struct StreamScreen: View {
     @AppStorage(StreamScreen.fullScreenHintsKey) private var hintsShown = 0
     /// Shake to Show Controls (Settings › This iPad): on unless turned off (FullScreenPolicy.shakeShows).
     @AppStorage(FullScreenPolicy.shakeKey) private var shakeShowsControls = true
+    /// Pinch (Settings › This iPad, PinchRouting, PR #261): Zoom Picture unless Zoom on ‹Mac› is chosen. Watched to
+    /// undo the picture's zoom as fingers' pinch changes hands (`fingersPinch`), and for the tour's pinch row.
+    @AppStorage(PinchRouting.zoomOnMacKey) private var pinchZoomsMac = PinchRouting.zoomOnMacDefault
+    /// Rotate on ‹Mac› (PinchRouting): off unless turned on; for the tour's pinch row.
+    @AppStorage(PinchRouting.rotateKey) private var rotateOnMac = PinchRouting.rotateDefault
     /// This screen turned iOS's Shake to Undo off for the app (FullScreenPolicy.shakeToUndoOff), so it is the
     /// one to turn it back on.
     @State private var shakeToUndoTurnedOff = false
@@ -459,11 +466,37 @@ struct StreamScreen: View {
                         .position(x: geo.size.width / 2, y: room.midY)
                         .transition(.opacity)
                 }
+                // Files and photos (FileChip, docs/files-plan.md §10): the clipboard chip's place and rules,
+                // and while it shows the clipboard's chip waits (files first: the overview's §2.3).
+                if fileChipAllowed, FileChip.shows(client), let panel = tourTargets[.stream] {
+                    let corner = ClipboardPolicy.chipCorner(landscape: layout == .landscape, linkLineShown: streamLine != nil)
+                    let widest = corner == .bottomTrailing ? DuoPosture.clipboardChipMaxWidth(panel: panel, toggle: keyboardToggleFrame)
+                                                           : max(0, panel.width - 16)
+                    FileChip(client: client)
+                        .frame(maxWidth: widest, alignment: .trailing)
+                        .padding(8)
+                        .frame(width: panel.width, height: panel.height,
+                               alignment: corner == .topTrailing ? .topTrailing : .bottomTrailing)
+                        .position(x: panel.midX, y: panel.midY)
+                        .transition(.opacity)
+                }
                 // The clipboard's chip (docs/clipboard-plan.md): a sibling after the layouts, so its
                 // Paste button and Dismiss take their touches over the stream's UIKit input view, and
                 // nothing else does (the frame around it is empty). Near the bar, off the link's line,
                 // inside the stream panel's corner; never while something is open over the stream.
-                if clipboardChipAllowed, client.clipboardChip || client.clipboardNote != nil, let panel = tourTargets[.stream] {
+                // A recording's note (#284) in the chip's corner; the chip waits while it shows.
+                if clipboardChipAllowed, let note = client.recordingNote, let panel = tourTargets[.stream] {
+                    let corner = ClipboardPolicy.chipCorner(landscape: layout == .landscape, linkLineShown: streamLine != nil)
+                    let widest = corner == .bottomTrailing ? DuoPosture.clipboardChipMaxWidth(panel: panel, toggle: keyboardToggleFrame)
+                                                           : max(0, panel.width - 16)
+                    RecordingNoteView(note: note)
+                        .frame(maxWidth: widest, alignment: .trailing)
+                        .padding(8)
+                        .frame(width: panel.width, height: panel.height,
+                               alignment: corner == .topTrailing ? .topTrailing : .bottomTrailing)
+                        .position(x: panel.midX, y: panel.midY)
+                        .transition(.opacity)
+                } else if clipboardChipAllowed, client.clipboardChip || client.clipboardNote != nil, let panel = tourTargets[.stream] {
                     let corner = ClipboardPolicy.chipCorner(landscape: layout == .landscape, linkLineShown: streamLine != nil)
                     // Never over the Keyboard toggle in the pane's other bottom corner (#215).
                     let widest = corner == .bottomTrailing ? DuoPosture.clipboardChipMaxWidth(panel: panel, toggle: keyboardToggleFrame)
@@ -495,7 +528,7 @@ struct StreamScreen: View {
                     // With Larger Picture no thumbnails: the bar card is about Apps, and the cards
                     // upright stand in the picture's whole room, the black under a short picture. The
                     // words follow what this Mac and this device have now (TourFeatures).
-                    let features = tourFeatures
+                    let features = withPinch(tourFeatures)
                     let copy = tourCopy(run, layout, keysOnItsSide: posture.onInnerDisplay,
                                         thumbnails: largerKeyboard == nil, features: features)
                     TourOverlay(run: run, copy: copy,
@@ -543,6 +576,8 @@ struct StreamScreen: View {
             .duoStatusBar(posture, size: geo.size)
             .modifier(FullScreenSystem(hidden: hidden))
             .environment(\.largerPictureOffered, offersLarger)
+            // Whether the Mac takes a pinch, for every trackpad on this screen (TrackpadView: Pinch's Zoom on ‹Mac›).
+            .environment(\.macTakesPinch, PinchRouting.macTakes(client.hostPinch))
             #if DEBUG
             // The console's line for the gates: what Larger Picture's rule made of the switch and of
             // what streams, on a phone held upright, each time one of them or the outcome changes.
@@ -609,6 +644,10 @@ struct StreamScreen: View {
         .onChange(of: client.connected) { _, up in
             if up { sendViewport() }
         }
+        // Who two fingers' pinch on the picture belongs to (PinchRouting): under Zoom on ‹Mac› the picture never
+        // zooms, so nothing could undo a zoom made before; it is the whole picture again as the choice changes,
+        // or as a Mac that takes the pinch comes or goes (the review of #261: a picture left stuck zoomed).
+        .onChange(of: fingersPinch) { _, _ in zoom.reset() }
         // A hardware keyboard (docs/hardware-keyboard-plan.md §2): the input view takes the keyboard by
         // itself while one is attached and nothing open takes it, never as the person's own.
         .onReceive(HardwareKeyboardMonitor.shared.$attached) { overlay.update(attached: $0) }
@@ -685,12 +724,16 @@ struct StreamScreen: View {
     private var linkLineAllowed: Bool { !settingsOpen && !drawerOpen && !overlayShown && !tourOnScreen }
 
     /// The clipboard's chip shows where the link's line may, and not over a thumbnail's lights or the
-    /// Aa ruler either (the Settings panel has its own Paste).
-    private var clipboardChipAllowed: Bool { linkLineAllowed && windowMenu == nil && !scaleOpen }
+    /// Aa ruler either (the Settings panel has its own Paste), nor while the files' chip shows in its place.
+    private var clipboardChipAllowed: Bool { fileChipAllowed && !FileChip.shows(client) }
+
+    /// The files' chip (FileChip): where the clipboard's may show (the Settings panel has the Files rows and
+    /// their line).
+    private var fileChipAllowed: Bool { linkLineAllowed && windowMenu == nil && !scaleOpen }
 
     /// The chip itself on screen, not its note in its place: its time runs only then.
     private var clipboardChipOnScreen: Bool {
-        clipboardChipAllowed && client.clipboardChip && client.clipboardNote == nil && tourTargets[.stream] != nil
+        clipboardChipAllowed && client.clipboardChip && client.clipboardNote == nil && client.recordingNote == nil && tourTargets[.stream] != nil
     }
 
     /// Runs LinkLine on the report and what is open, says the line once a spell, and looks again at
@@ -794,6 +837,13 @@ struct StreamScreen: View {
         let live = !client.mockDiscovery
         func after(_ seconds: Double, _ step: @escaping () -> Void) {
             DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: step)
+        }
+        // `-SillRecordFor S` (#284): Start Recording 3 s in (as Record Sound says), then its count, stopped S s after
+        // the light.
+        let recordFor = defaults.double(forKey: "SillRecordFor")
+        if recordFor > 0, live {
+            after(3) { client.startRecording() }
+            after(3 + Double(RecordingPolicy.countFrom) + recordFor) { client.stopRecording(.stop) }
         }
         if defaults.bool(forKey: "SillKeyboard"), live {
             after(0.5) {
@@ -1073,6 +1123,22 @@ struct StreamScreen: View {
 
     /// Pair This iPad…, or an outside link waiting for its confirmation.
     private var overlayShown: Bool { pairingOverlay || client.pendingLink != nil }
+
+    /// Who two fingers' pinch on the picture belongs to now: the picture's zoom, or the Mac's own pinch under
+    /// Zoom on ‹Mac› for a Mac that takes it (PinchRouting).
+    private var fingersPinch: PinchRouting.Owner {
+        PinchRouting.owner(.fingers, zoomOnMac: pinchZoomsMac, macTakesPinch: PinchRouting.macTakes(client.hostPinch))
+    }
+
+    /// The tour's features with Pinch and Rotate on ‹Mac› as fingers have them now (TourFeatures.pinchOnMac): the
+    /// picture's card says what a pinch does.
+    private func withPinch(_ features: TourFeatures) -> TourFeatures {
+        var f = features
+        f.pinchOnMac = fingersPinch == .mac
+        f.rotateOnMac = PinchRouting.turns(.fingers, zoomOnMac: pinchZoomsMac, rotate: rotateOnMac,
+                                           macTakesPinch: PinchRouting.macTakes(client.hostPinch))
+        return f
+    }
 
     /// What is open over the stream that takes the keyboard for itself or must keep keys from the Mac
     /// (HardwareKeyboardPolicy.Taker): while any is, a hardware keyboard's hold lets go, and it comes
@@ -1546,10 +1612,11 @@ struct StreamScreen: View {
 
     /// What the tour's words depend on now (TourFeatures): the Menus button on screen (its target
     /// reported), this device's Hold, Then Drag (TouchHold, PR #292), the Desktop button's stops and
-    /// whether the last is the Virtual Desktop (the window list's), the Mac's Virtual Desktop setting as
-    /// Settings shows it (nil from a Mac without it), whether Full Screen can hide the controls here
-    /// (Sill's window covers the screen), and on an iPhone its Arrow Keys and Hide Thumbnails While
-    /// Typing. The window list comes before the picture and kind 16 right after it, so a card sees them;
+    /// whether the last is the Virtual Desktop (the window list's), the Mac's Virtual Desktop setting and
+    /// its Open Apps on the Virtual Desktop as Settings shows them (nil from a Mac without them), whether
+    /// Full Screen can hide the controls here (Sill's window covers the screen), on an iPhone its Arrow
+    /// Keys and Hide Thumbnails While Typing, this device's Touch Mode and Hold to Lock Modifiers, whether
+    /// Settings offers App Icon, and whether this session may send files. The window list comes before the picture and kind 16 right after it, so a card sees them;
     /// a late change redraws its rows.
     private var tourFeatures: TourFeatures {
         let phone = DuoLayout.phoneArrangement
@@ -1568,19 +1635,30 @@ struct StreamScreen: View {
                             hideThumbnails: PhoneKeyboardLift.offered(phoneArrangement: phone)
                                 ? (defaults.object(forKey: PhoneKeyboardLift.switchKey) == nil ? PhoneKeyboardLift.defaultOn
                                                                                                : defaults.bool(forKey: PhoneKeyboardLift.switchKey))
-                                : nil)
+                                : nil,
+                            // Touch Mode (#178): Trackpad gives the picture its own card; none on a Mac (TouchMode.offered).
+                            trackpadMode: TouchMode.offered(isiOSAppOnMac: ProcessInfo.processInfo.isiOSAppOnMac)
+                                ? TouchMode.stored(touchModeRaw) == .trackpad : nil,
+                            holdToLock: holdToLock,
+                            appIcon: AppIconPicker.offered,
+                            virtualDesktopApps: client.settings.displayed?.virtualDesktopApps,
+                            files: client.filesOffering == .yes || client.filesOffering == .busy)
     }
 
     #if DEBUG
     /// "tour: card bar (Windows and Desktop): 3 rows; Menus button, hold then drag, 3 Desktop stops, the last the
-    /// Virtual Desktop, Virtual Desktop on, Full Screen, no Arrow Keys, no Hide Thumbnails".
+    /// Virtual Desktop, Virtual Desktop on, Full Screen, no Arrow Keys, no Hide Thumbnails, no Trackpad mode, no Hold
+    /// to Lock, App Icon, Virtual Desktop apps on, no files".
     static func tourRowsLine(_ run: TourRun, _ copy: TourCopy, _ f: TourFeatures) -> String {
         func has(_ on: Bool, _ name: String) -> String { on ? name : "no " + name }
         func offered(_ on: Bool?, _ name: String) -> String { on.map { has($0, name) } ?? name + " not offered" }
         let what = [has(f.menus, "Menus button"), has(f.holdThenDrag, "hold then drag"),
                     "\(f.desktopStops) Desktop stop\(f.desktopStops == 1 ? "" : "s")" + (f.virtualDesktopStop ? ", the last the Virtual Desktop" : ""),
                     f.virtualDesktop.map { "Virtual Desktop " + ($0 ? "on" : "off") } ?? "no Virtual Desktop setting",
-                    has(f.fullScreen, "Full Screen"), offered(f.arrowKeys, "Arrow Keys"), offered(f.hideThumbnails, "Hide Thumbnails")]
+                    has(f.fullScreen, "Full Screen"), offered(f.arrowKeys, "Arrow Keys"), offered(f.hideThumbnails, "Hide Thumbnails"),
+                    offered(f.trackpadMode, "Trackpad mode"), has(f.holdToLock, "Hold to Lock"), has(f.appIcon, "App Icon"),
+                    f.virtualDesktopApps.map { "Virtual Desktop apps " + ($0 ? "on" : "off") } ?? "no Virtual Desktop apps setting",
+                    has(f.files, "files")]
         return "tour: card \(run.at.rawValue) (\(copy.title)): \(copy.rows.count) rows; " + what.joined(separator: ", ")
     }
     #endif
@@ -1928,7 +2006,9 @@ struct StreamScreen: View {
                              lockedModifiers: ModifierLock.carried(locked, keyRowOnScreen: keys),
                              onModifiersConsumed: { latched = ModifierLock.spent(locked: locked) },
                              sendGesture: { client.sendGesture($0, fingers: $1) },
+                             pen: client.penLink,
                              macRepeatsKeys: { KeyTyping.macRepeats(keyRepeat: client.hostKeyRepeat) },
+                             macTakesPinch: { PinchRouting.macTakes(client.hostPinch) },
                              macHasISOKeys: { ISOKeys.macHasThem(keyRepeat: client.hostKeyRepeat) },
                              readZoom: { [zoom] in zoom.zoom },
                              writeZoom: { [zoom] in zoom.set($0) })
@@ -1946,13 +2026,17 @@ struct StreamScreen: View {
                                  verticalSpan: nil,
                                  sendGesture: { client.sendGesture($0, fingers: $1) },
                                  overPicture: true,
-                                 pointerTouch: { [overlay] in overlay.view?.takePointerTouch($0, $1, with: $2) })
+                                 pointerTouch: { [overlay] in overlay.view?.takePointerTouch($0, $1, with: $2) },
+                                 // A palm resting here while the Pencil draws on the picture under it (PenStrokes.Palm, #175) says nothing.
+                                 fingersSilent: { client.fingersSilent(strokeBeganAt: $0) })
                 }
             }
             // Full screen's letterbox is black, as a film's; the panel's own grey otherwise.
             .background(hidden ? Color.black : Palette.panel)
             // A locked Mac: its cover over the picture (LockedMac), under the link's line.
             .overlay { LockedMacShade(client: client) }
+            // A recording's count and light (#284), over the cover too: it records what the Mac sends.
+            .overlay { RecordingLight(client: client, linkLineShown: streamLine != nil) }
             .overlay(alignment: .top) { LinkLineView(text: streamLine, lines: streamLineLines) }
             // Full screen: the picture as one element for VoiceOver, Switch Control and Voice Control.
             .overlay { HiddenPictureElement(hidden: hidden, mac: client.macName.isEmpty ? "The Mac" : client.macName,

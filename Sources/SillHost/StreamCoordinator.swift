@@ -402,6 +402,9 @@ package final class StreamCoordinator {
     /// A device asks once per interruption, again only when the keyframe has not come in 4 s or more,
     /// 2 s apart at least (KeyframeRecovery), and each costs a keyframe to every device.
     private var keyframeRequestAt: [ObjectIdentifier: CFAbsoluteTime] = [:]
+    /// Each connected device's recording lines (#284, RecordingNotice): what the log last said of its
+    /// reports, at most a line every 10 s. Forgotten when its connection closes, after its last line.
+    private var recordingLines: [ObjectIdentifier: RecordingNotice.Lines] = [:]
     /// TEST ONLY. `SILL_TEST_KEYFRAME_IGNORE=<n>` on a --synthetic host: the first n keyframe requests
     /// it takes are ignored, with a line each, as a Mac from before kind 44 skips every one, so a
     /// device's ask again after its wait runs for real (`keyframeIgnoreHook`). Zero otherwise.
@@ -521,6 +524,26 @@ package final class StreamCoordinator {
     /// subscribed, while Share clipboard with devices (`HostConfig.shareClipboard`) is on. Looks at
     /// nothing while nobody subscribes.
     let clipboard: HostClipboard
+    /// Files from devices (kinds 34 and 49, FileHub; docs/files-plan.md): every transfer on its own queue,
+    /// `sill.files`. The main actor pushes what it knows (`pushFilesContext`) and stops a device's transfer
+    /// when it leaves or is cut off, and every transfer when the Mac locks.
+    let files: FileHub
+    /// This host has an identity (Sill.app, SillHost --pairing or --remote): only then does it take files,
+    /// which come only from a paired device; the CLI's plain door says nothing of files.
+    private let filesIdentity: Bool
+    /// A synthetic host's own folder for files (never ~/Downloads), or SILL_TEST_FILES_DIR's on a test host.
+    private let filesTestFolder: URL?
+    /// What `files` was last told.
+    private var filesContext: FileHub.Context?
+    /// The devices whose hello says they take files from the Mac (Hello.files; docs/files-plan.md §5.1).
+    private var filesTakers = Set<ObjectIdentifier>()
+    /// TEST ONLY (a test host): SILL_TEST_FILES_PICK's files, which answer a device's pick with no Open panel (the
+    /// list then says `files` 2), and SILL_TEST_FILES_OFFER's, offered on cue as Sill's menu would.
+    private let filesTestPick: [URL]?
+    private let filesTestOffer: (seconds: Double, urls: [URL])?
+    /// This host gives files to a device that asks (`WindowList.files` 2). Only a test host's TEST ONLY choice so far:
+    /// Sill.app's Open panel, shown in the stream, comes with the catalog's exception for it (docs/files-plan.md §7.5).
+    private var filesGives: Bool { filesTestPick != nil }
     /// The Mac's sound (kind 43, AudioPipeline): the sound of what streams, to the devices that play
     /// it, while Send Audio is on. It follows the source from `active`'s didSet, as the pointer and
     /// the menus do, so the picture always starts first, and nothing of it waits on the picture or the
@@ -569,6 +592,7 @@ package final class StreamCoordinator {
         let desktopFail = Self.desktopFailHook(synthetic: synthetic, environment: env)
         let displaysHook = DesktopDisplaysHook.read(testHost: DoorPolicy.isTestHost(advertises: !synthetic, bundled: !testHooks),
                                                     environment: env)
+        let penClock = PenClock.mode(environment: env)       // TEST ONLY, every host: the Pencil's stroke clock off
         pointer = PointerWatch(synthetic: synthetic, path: path.path)
         softwareOnly = software.on
         let userActive = DisplayWake.userActive(environment: env, testHost: synthetic)
@@ -602,9 +626,16 @@ package final class StreamCoordinator {
         firewallHook = firewallTest.hook
         firewallPaths = FirewallRule.paths(executable: FirewallCheck.executablePath())
         desktopStartsToFail = desktopFail.count
+        // Files (FileHub): a synthetic host keeps them in a folder of its own; the TEST ONLY hooks on a test host.
+        let fileHooks = FileHub.testHooks(testHost: DoorPolicy.isTestHost(advertises: !synthetic, bundled: !testHooks),
+                                          synthetic: synthetic, environment: env)
+        filesTestFolder = fileHooks.folder
+        filesTestPick = fileHooks.pick
+        filesTestOffer = fileHooks.offer
+        filesIdentity = remote?.identity != nil
         testHookLines = [path.line, software.line, inputLog.line, userActive.line, keyframeIgnore.line, desktopFail.line,
                          noScreen.line, firewallTest.line, displayAsleep.line, displaysHook.line, testHeadless.line,
-                         guardHook.line].compactMap { $0 } + vdHook.lines + [vdSteps.line, encoderHook.line, appsHook.line].compactMap { $0 }
+                         guardHook.line, penClock.line].compactMap { $0 } + vdHook.lines + [vdSteps.line, encoderHook.line, appsHook.line].compactMap { $0 } + fileHooks.lines
         status = HostStatus()
         privacy = PrivacyLock(on: config.lockAfterSession, sleeps: config.lockSleepsDisplay, onlyAway: config.lockOnlyAfterAway,
                               spares: Self.sparesUnlockHere(config), wait: config.lockWait.seconds,
@@ -637,7 +668,14 @@ package final class StreamCoordinator {
         let launch = UUID().uuidString
         launchID = launch
         // A synthetic host shares a pasteboard of its own, never this Mac's clipboard.
-        clipboard = HostClipboard(server: server, enabled: config.shareClipboard, launchID: launch, synthetic: synthetic)
+        clipboard = HostClipboard(server: server, enabled: config.shareClipboard, images: config.shareClipboardImages,
+                                  launchID: launch, synthetic: synthetic)
+        let fileServer = server
+        files = FileHub(gate: SessionLock.shared.gate, folder: fileHooks.folder ?? Self.filesFolder(config),
+                        testLog: fileHooks.log, testFree: fileHooks.free,
+                        send: { t, c in fileServer.sendFileMessage(t, to: c) },
+                        sendPart: { data, c in fileServer.sendFilePart(data, to: c) },
+                        lastInput: { c in fileServer.lastInput(from: ObjectIdentifier(c)) })
         let hook = Self.testMenuHook(synthetic: synthetic)
         testMenuPID = hook.pid
         testMenuLine = hook.line
@@ -653,6 +691,7 @@ package final class StreamCoordinator {
         injector.watch = pointer
         injector.dryRun = synthetic
         injector.testLog = synthetic && inputLog.on
+        injector.penClockArrival = penClock.arrival
         // A held key repeats (KeyRepeat) only while its device is heard from: a network can hold the
         // key's up back for seconds before the device is given up.
         injector.heardFrom = { [server] id in server.lastHeard(from: id) }
@@ -840,6 +879,9 @@ package final class StreamCoordinator {
                 if self.flipWait == id { self.flipWait = nil }
                 self.menus.clientLeft(connection)
                 self.clipboard.clientLeft(connection)
+                self.files.stop(connection: id, .lost, tellPeer: false)     // its partial files deleted
+                self.filesTakers.remove(id)
+                self.pushFilesContext()
                 self.displayWake.forget(id)
                 // Its keys go up, and its buttons when the Mac no longer served it (`revoked`, read before
                 // it is forgotten below). Its input still held for an activation is judged as a departed
@@ -847,6 +889,11 @@ package final class StreamCoordinator {
                 // takes is never revoked.
                 self.releaseKeys(of: id)
                 self.revoked.remove(id)
+                // Its last recording line (RecordingNotice): that it left while recording, or a stop the
+                // log held back. Before it leaves the snapshot, which names it.
+                if var lines = self.recordingLines.removeValue(forKey: id), let line = lines.closed() {
+                    print(RecordingNotice.text(line, device: self.deviceName(connection)))
+                }
                 self.status.update { $0.devices.removeAll { $0.id == id } }
                 // The last device at home left devices away behind: the away quality, at once.
                 let flipped = self.routesChanged(joined: nil, endpoint: nil)
@@ -897,9 +944,12 @@ package final class StreamCoordinator {
                 if count == 0 { self.lookAtVirtualDesktopEncoder() }
             }
         }
-        cursorShapes.onChange = { [weak self] blob in
-            self?.server.broadcast(StreamMessage(kind: .cursorShape, timestamp: Date().timeIntervalSince1970,
-                                                 isKeyframe: false, payload: blob))
+        cursorShapes.onChange = { [weak self] blob, standard in
+            // Whether it is a standard cursor goes first (kind 50), so a device applies both together.
+            let now = Date().timeIntervalSince1970
+            self?.server.broadcast(StreamMessage(kind: .cursorKind, timestamp: now, isKeyframe: false,
+                                                 payload: Wire.encode(CursorKind(standard: standard))))
+            self?.server.broadcast(StreamMessage(kind: .cursorShape, timestamp: now, isKeyframe: false, payload: blob))
         }
         catalog.onInstalledAppsReady = { [weak self] apps in
             guard let self else { return }
@@ -910,6 +960,30 @@ package final class StreamCoordinator {
         // restrictive of that and the reading when it is handled (LockPolicy.restrictive).
         server.onMessage = { [weak self] message, connection, arrived in
             Task { @MainActor in await self?.handle(message, from: connection, arrived: arrived) }
+        }
+        // Files go from the network queue straight to their own (FileHub), with the reading as they arrived.
+        server.onFileMessage = { [files] message, connection, arrived, done in
+            files.received(message, from: connection, arrived: arrived, done: done)
+        }
+        // A part of the Mac's file went to a device's connection: the next is read (FileHub, on its queue).
+        server.onFileRoom = { [files] connection in files.room(connection) }
+        // A device's pick (its Get Files): the Open panel. A test host answers it with SILL_TEST_FILES_PICK's files.
+        files.onPick = { [weak self] id, transfer in
+            Task { @MainActor in
+                guard let self, let connection = self.connections[id] else { return }
+                self.filesPicked(connection, transfer: transfer)
+            }
+        }
+        // Transfers running: the snapshot says how many, so Sill.app keeps the Mac awake meanwhile.
+        files.onRunning = { [weak self] count in
+            Task { @MainActor in self?.status.update { $0.fileTransfers = count } }
+        }
+        // A device's offer is a person at it: the display wakes as for a tap (DisplayWake).
+        files.onOffer = { [weak self] id in
+            Task { @MainActor in
+                guard let self, let connection = self.connections[id] else { return }
+                self.deviceActive(.files, connection)
+            }
         }
         catalog.onWindowsChanged = { [weak self] infos in
             Task { @MainActor in await self?.windowsChanged(infos) }
@@ -977,6 +1051,10 @@ package final class StreamCoordinator {
                     self.server.send(view, to: connection)
                 }
             }
+            // Files from the Mac go only to a device whose hello takes them (FileHub, docs/files-plan.md §5.1).
+            if (hello.files ?? 0) >= FilePolicy.deviceTakes {
+                Task { @MainActor in self?.filesHello(id) }
+            }
             let name = SafeText.label(hello.device ?? "")
             guard !name.isEmpty else { return }
             Task { @MainActor in
@@ -991,6 +1069,8 @@ package final class StreamCoordinator {
             let id = ObjectIdentifier(connection)
             // The device's own words, cleaned before the menu, Settings or a log line shows them.
             let name = SafeText.label(stats.device)
+            // Whether it records the stream (#284): shown in the menu and the log, never acted on.
+            let recording = stats.recording == true
             Task { @MainActor in
                 self?.status.update {
                     guard let i = $0.devices.firstIndex(where: { $0.id == id }) else { return }
@@ -998,9 +1078,11 @@ package final class StreamCoordinator {
                     $0.devices[i].fps = stats.fps
                     $0.devices[i].frameAgeMs = stats.frameAgeMs
                     $0.devices[i].rttMs = stats.rttMs
+                    $0.devices[i].recording = recording
                 }
                 // A name come (or changed) with the stats: Sill for Mac's list of the devices that said their screen.
                 self?.publishBudgetDevices()
+                self?.recordingReported(connection, recording)
                 // How long this device waits for a menu (the second's worst round trip; the median
                 // from an older device): a request whose turn comes later is not read.
                 self?.menus.clientStats(connection, rttMs: stats.rttMaxMs ?? stats.rttMs)
@@ -1206,6 +1288,8 @@ package final class StreamCoordinator {
         // Share clipboard with devices, at once rather than between pipelines: off must stop what goes
         // out now, not after a restart. The lists say `clipboard` again (or no longer).
         if clipboard.setEnabled(new.shareClipboard) { broadcastList() }
+        // Include images, the same way: the lists say 2 or 1 (ClipboardPolicy.hostGeneration).
+        if clipboard.setImages(new.shareClipboardImages) { broadcastList() }
         // Show this account while another user is on the screen (docs/off-console-plan.md), at once too: the
         // gate takes it now (off stops this session's pictures before the next frame), the stream follows.
         let view = lockGate.setOffConsoleView(new.offConsoleView)
@@ -1219,8 +1303,12 @@ package final class StreamCoordinator {
         // Darken this Mac's screen, at once too: off lifts the black now.
         darken.switched(new)
         guard new != target else { return false }
+        let filesWere = target.shareFiles
         pendingConfig = new
         publishSettings()
+        // Share files with devices, at once: off stops every transfer (FileHub), and the lists say files 0 or 1.
+        if new.shareFiles != filesWere { broadcastList() }
+        pushFilesContext()
         Task { @MainActor in await self.applyPending() }   // a burst before it runs is one restart
         return true
     }
@@ -1698,6 +1786,7 @@ package final class StreamCoordinator {
     /// change publishes, and each connection's state carries its own.
     private func linkChanged(_ id: ObjectIdentifier, _ v: LinkJudge.Verdict) {
         guard routes[id] != nil else { return }       // gone meanwhile
+        defer { pushFilesContext() }                  // the Mac's files to it go in a smaller window while it is behind
         let device = status.snapshot.devices.first { $0.id == id }
         let who = device?.name ?? device?.endpoint ?? "a device"
         switch v.state {
@@ -1742,6 +1831,9 @@ package final class StreamCoordinator {
     private func handle(_ message: StreamMessage, from connection: NWConnection, arrived: LockPolicy.Reading) async {
         // Input decoded once, for the display's rule and for its case below.
         let input = message.kind == .input ? Wire.decode(InputEvent.self, from: message.payload) : nil
+        // An Apple Pencil's message (kind 45), decoded once too: the lock and a revoked device judge it
+        // as they do kind 8, by what of it still lets its pen go (PenTablet.stillGoes).
+        let pen = message.kind == .pen ? Wire.decode(PenInput.self, from: message.payload)?.checked() : nil
         // A device the Mac no longer serves (`revoked`): only the up of a key or a button it holds down
         // on the Mac still goes, where the pointer is; nothing else of it acts, wakes the display or
         // raises a window. Its connection closes within 0.25 s.
@@ -1749,7 +1841,9 @@ package final class StreamCoordinator {
         if revoked.contains(sender) {
             if let input, injector.releasesWhatItHolds(input, from: sender) {
                 deliver(input, in: .null, from: sender)
-            } else if message.kind == .input || message.kind == .gesture {
+            } else if let pen, injector.penStillGoes(pen) {
+                deliver(pen: pen, in: .null, from: sender)
+            } else if message.kind == .input || message.kind == .gesture || message.kind == .pen {
                 Stats.shared.bump("in.revoked")
             }
             return
@@ -1761,13 +1855,17 @@ package final class StreamCoordinator {
         // paired session at a locked screen, nobody off console), and from any other only the up of what
         // it holds down, where the pointer is. What the lock refuses wakes nothing either.
         let reading = LockPolicy.restrictive(arrived, lockReading)
-        switch lockDecision(message, input: input, from: sender, arrived: arrived) {
+        // A device's clipboard decoded once, for the lock and for HostClipboard: an image's is up to 11 MB of
+        // JSON (#300's D7: it was decoded three times here, where every device's input is handled).
+        let clip = message.kind == .clipboard ? Wire.decode(Clipboard.self, from: message.payload) : nil
+        switch lockDecision(message, input: input, clip: clip, pen: pen, from: sender, arrived: arrived) {
         case .take:
             // Darken this Mac's screen (rule 8): a paired device's input taken at the locked screen makes the unlock
             // that follows the device's, so the screen stays dark; an unlock with none is the Mac's own.
             if reading == .screenLocked, input != nil { darken.deviceInputAtLockedScreen(deviceName(connection)) }
         case .letGo:
             if let input { deliver(input, in: .null, from: sender) }
+            if let pen { deliver(pen: pen, in: .null, from: sender) }
             return
         case .refuse(let why):
             refusedWhileLocked(why, message, from: connection)
@@ -1780,11 +1878,20 @@ package final class StreamCoordinator {
             displayWake.pass(event, from: sender, at: CFAbsoluteTimeGetCurrent(),
                              asleep: { pressLandsAsleep(event) })
         }
-        if passed?.waking == true { Stats.shared.bump(DisplayWake.heldKey) }
+        // An Apple Pencil's tip (kind 45) likewise: its down there wakes the display and goes no further,
+        // nor does its lift, and its stroke between them only moves the pointer: nothing is drawn out of
+        // sight (DisplayWake.pass(pen:)). The pointer event it amounts to says where it lands.
+        let penEvent = pen.flatMap { PenTablet.pointerEvent(for: $0) }
+        let penPassed = pen.map { p in
+            displayWake.pass(pen: p, from: sender, at: CFAbsoluteTimeGetCurrent(),
+                             asleep: { penEvent.map { pressLandsAsleep($0) } ?? false })
+        }
+        let waking = passed?.waking == true || penPassed?.waking == true
+        if waking { Stats.shared.bump(DisplayWake.heldKey) }
         // Every message goes to DisplayWake, which alone says which of them is a person at the device
-        // (a pick never is: the device asks for the Desktop by itself), issue #134; a press held back
-        // declares at once; at the lock's reading.
-        deviceActive(passed?.waking == true ? .wakingPress : .message(message.kind, input), connection, reading: reading)
+        // (a pick never is: the device asks for the Desktop by itself; a Pencil's leave never is either),
+        // issue #134; a press held back declares at once; at the lock's reading.
+        deviceActive(waking ? .wakingPress : .message(message.kind, input ?? penEvent), connection, reading: reading)
         switch message.kind {
         case .selectSource:
             guard let source = Wire.decode(StreamSource.self, from: message.payload) else { return }
@@ -1856,6 +1963,26 @@ package final class StreamCoordinator {
             if !synthetic { raiseIfInteracting(event) }
             deliver(event, in: rect, from: device)
             desktopInputMayActivate(event)
+        case .pen:
+            // An Apple Pencil as a pen (docs/pencil-pressure-plan.md §4.3): the mouse events of kind
+            // 8 with a tablet pen's pressure and tilt, so it goes through kind 8's rules as the
+            // pointer event it amounts to (PenTablet.pointerEvent): a down closes a gesture's view
+            // and brings the window forward, as a click does.
+            guard let pen = penPassed?.input else { return }     // it does not decode, or a lift held back
+            let device = ObjectIdentifier(connection)
+            guard let rect = currentSourceRect() else {
+                // Nowhere to land: the up of a button the Mac has down still goes, where the pointer
+                // is, and the pen's leave (PenTablet.stillGoes), as kind 8's ups do above.
+                if injector.penStillGoes(pen) { deliver(pen: pen, in: .null, from: device) }
+                return
+            }
+            let event = PenTablet.pointerEvent(for: pen)
+            if let event {
+                gestureChords.input(Self.gestureInput(event))
+                if !synthetic { raiseIfInteracting(event) }
+            }
+            deliver(pen: pen, in: rect, from: device)
+            if let event { desktopInputMayActivate(event) }
         case .gesture:
             // A three- or four-finger gesture (docs/trackpad-gestures-plan.md §7.4), which the Mac
             // turns into its own shortcut. At most `gesturesPerSecond` a second per connection: a
@@ -2009,11 +2136,12 @@ package final class StreamCoordinator {
             guard let r = Wire.decode(FetchMenu.self, from: message.payload) else { return }
             menus.fetch(r, from: connection, who: deviceName(connection))
         case .clipboard:
-            // The clipboard (HostClipboard): a subscription, a device's text, or its stop. No `await`:
-            // it reads and writes the pasteboard at once, and says nothing per copy. A text that came while
-            // this Mac read locked was refused above; one the gate turned locked since, HostClipboard
-            // drops itself (its own look at the gate), said here, a line a minute at most.
-            if !clipboard.received(message.payload, from: connection, who: deviceName(connection)) {
+            // The clipboard (HostClipboard): a subscription, a device's text or image, or its stop. No
+            // `await`: it reads and writes the pasteboard at once, and says nothing per copy. A text or an
+            // image that came while this Mac read locked was refused above (LockPolicy.clipboardRequest);
+            // one the gate turned locked since, HostClipboard drops itself (its own look at the gate), said
+            // here, a line a minute at most.
+            if !clipboard.received(clip, from: connection, who: deviceName(connection), away: routes[sender]?.isAway ?? false) {
                 refusedWhileLocked(.clipboard, message, from: connection)
             }
         case .pressMenuItem:
@@ -2145,6 +2273,7 @@ package final class StreamCoordinator {
             pendingLaunch = nil              // a launch asked for before the lock picks nothing now
             _ = desktopLaunches.clear()      // nor moves a window onto the Virtual Desktop
             injector.stopRepeating()         // a held key repeats no more
+            files.stopAll(.locked, tellPeer: true)   // every transfer, its partial files deleted
         }
         // Off console (another user, or the login window, on the screen): Sill's own Desktop display goes at once
         // (LockPolicy.makesDesktopDisplay: never off console).
@@ -2272,7 +2401,7 @@ package final class StreamCoordinator {
     /// What the lock makes of a device's message at `reading` (LockPolicy.decide). Unlocked, nothing is
     /// decoded or looked up; locked, whether the session is paired is (input comes up to 120 times a
     /// second, and only while locked does it matter).
-    private func lockDecision(_ message: StreamMessage, input: InputEvent?, from id: ObjectIdentifier,
+    private func lockDecision(_ message: StreamMessage, input: InputEvent?, clip: Clipboard?, pen: PenInput?, from id: ObjectIdentifier,
                               arrived: LockPolicy.Reading) -> LockPolicy.Decision {
         let now = lockReading
         guard arrived.locked || now.locked else { return .take }
@@ -2281,6 +2410,11 @@ package final class StreamCoordinator {
         case .input:
             guard let input else { return .take }    // one that does not decode is dropped below
             request = .input(letsGo: injector.releasesWhatItHolds(input, from: id))
+        case .pen:
+            // An Apple Pencil is input as kind 8 is: a paired session at a locked screen draws (taps),
+            // anyone else only lets its pen go.
+            guard let pen else { return .take }      // one that does not decode is dropped below
+            request = .input(letsGo: injector.penStillGoes(pen))
         case .selectSource:
             request = .pick(Wire.decode(StreamSource.self, from: message.payload) ?? .none)
         case .nextDisplay:
@@ -2296,7 +2430,7 @@ package final class StreamCoordinator {
         case .gesture:
             request = .gesture
         case .clipboard:
-            request = Wire.decode(Clipboard.self, from: message.payload)?.text != nil ? .clipboardText : .clipboardSubscription
+            request = LockPolicy.clipboardRequest(clip)
         default:
             return .take
         }
@@ -2610,6 +2744,8 @@ package final class StreamCoordinator {
                 if gone(device) { Stats.shared.bump("in.revoked"); continue }
                 if !lockAllowed.gestures { Stats.shared.bump("in.locked"); continue }
                 injector.chord(keyCode: keyCode, flags: flags)
+            case .pen(let pen, _, let device):
+                if injector.penStillGoes(pen) { injector.pen(pen, in: .null, from: device) }
             }
         }
         releaseKeysOfDevicesThatLeft()
@@ -3199,8 +3335,11 @@ package final class StreamCoordinator {
     /// sent it (its keys are its own, KeyStrokes); a gesture's chord that arrives meanwhile waits
     /// behind it, so a click just before the gesture lands first. A device the Mac no longer serves, or
     /// one that left while it waited (`gone`), gets only the up of what it holds down (RevokedInput)
-    /// and none of its chords.
-    private enum Held { case input(InputEvent, CGRect, KeyStrokes.Device), chord(keyCode: UInt16, flags: UInt64, device: KeyStrokes.Device) }
+    /// and none of its chords; of an Apple Pencil's, only what lets its pen go (PenTablet.stillGoes).
+    private enum Held {
+        case input(InputEvent, CGRect, KeyStrokes.Device), chord(keyCode: UInt16, flags: UInt64, device: KeyStrokes.Device)
+        case pen(PenInput, CGRect, KeyStrokes.Device)
+    }
     private var heldInput: [Held] = []
     private var holdUntil: CFAbsoluteTime = 0
     /// Devices that left while input was held: their keys go up after it (`releaseKeys`), and the
@@ -3214,6 +3353,13 @@ package final class StreamCoordinator {
         if !heldInput.isEmpty || CFAbsoluteTimeGetCurrent() < holdUntil { heldInput.append(.input(event, rect, device)); return }
         logClick(event, in: rect)
         injector.apply(event, in: rect, from: device)
+    }
+
+    /// The same for an Apple Pencil's message: held in order with the input around it.
+    private func deliver(pen: PenInput, in rect: CGRect, from device: KeyStrokes.Device) {
+        if !heldInput.isEmpty || CFAbsoluteTimeGetCurrent() < holdUntil { heldInput.append(.pen(pen, rect, device)); return }
+        if let event = PenTablet.pointerEvent(for: pen) { logClick(event, in: rect) }
+        injector.pen(pen, in: rect, from: device)
     }
 
     private func releaseHeldInput() {
@@ -3235,6 +3381,15 @@ package final class StreamCoordinator {
                 if gone(device) { Stats.shared.bump("in.revoked"); continue }
                 if !lockAllowed.gestures { Stats.shared.bump("in.locked"); continue }   // no gesture at a locked Mac
                 injector.chord(keyCode: keyCode, flags: flags)
+            case .pen(let pen, let rect, let device):
+                // As kind 8's above: only what lets its pen go, where the pointer is.
+                if gone(device) || lockReading.locked {
+                    if injector.penStillGoes(pen) { injector.pen(pen, in: .null, from: device) }
+                    else { Stats.shared.bump(gone(device) ? "in.revoked" : "in.locked") }
+                    continue
+                }
+                if let event = PenTablet.pointerEvent(for: pen) { logClick(event, in: rect) }
+                injector.pen(pen, in: rect, from: device)
             }
         }
         releaseKeysOfDevicesThatLeft()
@@ -3275,6 +3430,8 @@ package final class StreamCoordinator {
 
     private func markRevoked(_ id: ObjectIdentifier) {
         guard revoked.insert(id).inserted else { return }
+        // Its transfer stops, its partial files deleted (docs/files-plan.md §11).
+        files.stop(connection: id, .notPaired, tellPeer: true)
         // A menu choice or fetch of it still waiting for its turn is neither made nor read.
         menus.clientRevoked(id)
         // TEST ONLY (SILL_TEST_INPUT_LOG, a synthetic host): where its input stops landing, so a test
@@ -3325,6 +3482,7 @@ package final class StreamCoordinator {
         case .pointer(let action, _, _): guard action == .leftDown || action == .rightDown else { return }; needsFocus = true
         case .scroll: needsFocus = false
         case .scrollGesture(let phase, _, _): guard phase == .began else { return }; needsFocus = false
+        case .magnify(let phase, _, _, _), .rotate(let phase, _, _, _): guard phase == .began else { return }; needsFocus = false
         case .key(_, let down, _): guard down else { return }; needsFocus = true
         case .text: needsFocus = true
         }
@@ -3438,7 +3596,8 @@ package final class StreamCoordinator {
     private func injectorProbePoint(_ event: InputEvent) -> CGPoint? {
         guard let rect = currentSourceRect() else { return nil }
         switch event {
-        case .pointer(_, let x, let y), .scroll(let x, let y, _, _), .scrollGesture(_, let x, let y):
+        case .pointer(_, let x, let y), .scroll(let x, let y, _, _), .scrollGesture(_, let x, let y),
+             .magnify(_, let x, let y, _), .rotate(_, let x, let y, _):
             return InputLanding.point(x: x, y: y, in: rect, displayScale: streamDisplayScale)
         default: return nil
         }
@@ -4247,6 +4406,7 @@ package final class StreamCoordinator {
     package func shutdownForExit() {
         privacy.quit()       // nothing locks this Mac from here on (a wait under way says so)
         darken.quit()        // and its screen is lit at once
+        files.quit()                 // every transfer stopped, its partial files deleted
         injector.releaseAll()
         server.goodbyeAll(Goodbye(reason: Goodbye.quit), within: 0.1)
         shuttingDown = true
@@ -5384,6 +5544,7 @@ package final class StreamCoordinator {
     package func releaseKeysForExit() {
         privacy.quit()       // nothing locks this Mac from here on (a wait under way says so)
         darken.quit()        // and its screen is lit at once
+        files.quit()
         injector.releaseAll()
         restoreFits(keeping: nil)
     }
@@ -5853,7 +6014,7 @@ package final class StreamCoordinator {
             case .leftDown, .rightDown: return .buttonDown
             case .leftUp, .rightUp: return .buttonUp
             }
-        case .scroll, .scrollGesture: return .scroll
+        case .scroll, .scrollGesture, .magnify, .rotate: return .scroll
         case .key(_, let down, _): return down ? .keyDown : .keyUp
         case .text: return .text
         }
@@ -5898,13 +6059,25 @@ package final class StreamCoordinator {
     private func listMessage(offConsoleView: Bool = false) -> StreamMessage {
         var list = WindowList(macName: macName, windows: catalog.infos, active: active, launchID: launchID,
                               hostVersion: hostVersion, protocol: SillProtocol.current,
-                              gestures: TrackpadGesture.generation, clipboard: clipboard.advertised)
+                              gestures: TrackpadGesture.generation, clipboard: clipboard.advertised,
+                              pencil: PenInput.generation)
+        // This host takes a two-finger pinch and turn as the Mac's own trackpad gestures (PinchGestures), so a
+        // device whose Pinch is Zoom on ‹Mac› sends them.
+        list.pinch = Pinch.generation
         // This host repeats a device's held key (KeyRepeat), so a device sends it a hardware keyboard's
         // characters as keys.
         list.keyRepeat = KeyRepeat.generation
+        // This host shows a device's recording of the stream (#284) in its menu and its log, in every
+        // list (a locked Mac's too: LockPolicy.list keeps it), so the device's Settings can say so.
+        list.recordings = RecordingNotice.generation
         // The Desktop's stops (DesktopDisplays), with two or more: a device's button reads "Desktop 2" and
         // steps with kind 47, and VoiceOver names the stop. None from a synthetic host, whose Desktop is the
         // test pattern, but under SILL_TEST_DISPLAYS; none while locked or off console (LockPolicy.list).
+        // Files (docs/files-plan.md §5.1): 1 while Share files with devices is on, 0 while it is off, and nothing
+        // from a host without an identity (no device can pair with the CLI's plain door); none while locked or
+        // off console either (LockPolicy.list).
+        // 2 where the host also gives files to a device that asks (filesGives).
+        if filesIdentity { list.files = target.shareFiles ? (filesGives ? FilePolicy.gives : FilePolicy.takes) : 0 }
         let stops = catalog.desktopCandidates
         if !synthetic || catalog.testDisplays != nil, stops.count > 1 {
             list.desktopDisplays = stops.count
@@ -5947,6 +6120,7 @@ package final class StreamCoordinator {
         server.send(settingsMessage(state), to: connection)
         lastPublished[id] = state
         connections[id] = connection
+        pushFilesContext()       // before it can offer files: its name and its pairing (FileHub)
         // Who this Mac is and how to reach it from afar (kind 18, signed), on both doors, only from
         // a host with an identity. An older device skips it too.
         if let info = remote?.macInfoMessage() { server.send(info, to: connection) }
@@ -5962,8 +6136,11 @@ package final class StreamCoordinator {
             server.send(StreamMessage(kind: .appList, timestamp: now, isKeyframe: false,
                                       payload: Wire.encode(catalog.installedApps)), to: connection)
         }
-        // The cursor's shape says what is under it: none while locked (the gate withholds it too).
+        // The cursor's shape says what is under it: none while locked (the gate withholds it too), and
+        // whether it is a standard one (kind 50) just before it.
         if lockAllowed.pointer, let shape = cursorShapes.current {
+            server.send(StreamMessage(kind: .cursorKind, timestamp: now, isKeyframe: false,
+                                      payload: Wire.encode(CursorKind(standard: cursorShapes.currentIsStandard))), to: connection)
             server.send(StreamMessage(kind: .cursorShape, timestamp: now, isKeyframe: false, payload: shape), to: connection)
         }
     }
@@ -6042,6 +6219,48 @@ package final class StreamCoordinator {
         return state
     }
 
+    /// What FileHub knows (docs/files-plan.md §7.2): the switch on a host with an identity, the folder, its
+    /// words, and each connected session's name and pairing. Sent only when it changed, so it is cheap to call
+    /// at every publish.
+    private func pushFilesContext() {
+        var c = FileHub.Context()
+        c.share = filesIdentity && target.shareFiles
+        c.gives = c.share && filesGives
+        c.folder = filesTestFolder ?? Self.filesFolder(target)
+        c.place = filesTestFolder == nil && target.filesFolder == nil ? FilesCopy.defaultPlace : c.folder.lastPathComponent
+        for (id, connection) in connections {
+            c.peers[id] = FileHub.Peer(name: deviceName(connection), paired: sessionPaired(id), takesFiles: filesTakers.contains(id),
+                                       away: routes[id]?.isRemote == true, linkBehind: linkReports[id] != nil)
+        }
+        guard c != filesContext else { return }
+        filesContext = c
+        files.update(c)
+    }
+
+    /// A device's hello takes files from the Mac: FileHub may offer it files. TEST ONLY (SILL_TEST_FILES_OFFER, a test
+    /// host): its files offered on cue, as Sill's menu would.
+    private func filesHello(_ id: ObjectIdentifier) {
+        guard connections[id] != nil else { return }
+        filesTakers.insert(id)
+        pushFilesContext()
+        guard let cue = filesTestOffer else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + cue.seconds) { [weak self] in
+            guard let self, let connection = self.connections[id] else { return }
+            self.files.send(cue.urls, to: connection)
+        }
+    }
+
+    /// A device's pick (its Get Files from ‹Mac›…), which FileHub took: a test host answers it with
+    /// SILL_TEST_FILES_PICK's files at once, as if chosen in the Open panel; no other host gives files yet.
+    private func filesPicked(_ connection: NWConnection, transfer: UInt32) {
+        files.pickEnded(connection, transfer: transfer, urls: filesTestPick)
+    }
+
+    /// Where files from devices are kept: the folder chosen, else Downloads › Sill.
+    package static func filesFolder(_ config: HostConfig) -> URL {
+        config.filesFolder.map { URL(fileURLWithPath: $0, isDirectory: true) } ?? FileStore.defaultDestination
+    }
+
     /// Whether connection `id`'s key is on this Mac's trust list now, as the status snapshot lists it
     /// (RemoteAccess publishes every change of the list, and each change publishes the settings): the
     /// one judgement both of what the connection may set (Direct Wireless, `DeviceSettings.accepted`)
@@ -6074,6 +6293,7 @@ package final class StreamCoordinator {
     /// To every device whose catalog went out, its own state, when that differs from the last one
     /// it was sent. Prints nothing, so the CLI's output only changes when a device sends a change.
     private func publishSettings() {
+        pushFilesContext()       // the trust list and the devices' names, which every publish follows
         var messages: [(NWConnection, StreamMessage)] = []
         for (id, connection) in connections {
             let state = settingsState(for: id)
@@ -6087,6 +6307,20 @@ package final class StreamCoordinator {
     /// "iPad (iPad14,1)" once the device has sent its stats, its address until then.
     private func deviceName(_ connection: NWConnection) -> String {
         status.snapshot.devices.first { $0.id == ObjectIdentifier(connection) }?.name ?? "\(connection.endpoint)"
+    }
+
+    /// A device's report of whether it records the stream (`ClientStats.recording`, #284): its line in the
+    /// log when that changes, at most one per connection every `RecordingNotice.lineSpacing` (the changes
+    /// in between counted in the next). Only for a device still connected: a report handled after its
+    /// connection closed starts nothing.
+    private func recordingReported(_ connection: NWConnection, _ recording: Bool) {
+        let id = ObjectIdentifier(connection)
+        guard status.snapshot.devices.contains(where: { $0.id == id }) else { return }
+        var lines = recordingLines[id] ?? RecordingNotice.Lines()
+        if let line = lines.report(recording: recording, at: ProcessInfo.processInfo.systemUptime) {
+            print(RecordingNotice.text(line, device: deviceName(connection)))
+        }
+        recordingLines[id] = lines
     }
 }
 

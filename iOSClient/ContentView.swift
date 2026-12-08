@@ -228,12 +228,15 @@ struct ContentView: View {
 ///   short screen), `-SillSettingsScroll sound` at the Send Audio row, `-SillSettingsScroll mute` at
 ///   the Mute row under Send Audio, `-SillSettingsScroll reverse` at its Reverse Scrolling switch, and
 ///   `-SillSettingsScroll hold` at its Hold to Show Window Controls stepper.
+///   `-SillSettingsScroll clipboardgroup` at the clipboard group's first row (its switches, Include Images among them),
 ///   `-SillSettingsScroll clipboard` at the clipboard's Paste row (it and the group's footnote, which
 ///   a short screen's `gestures` leaves under the two switches above them).
 ///   `-SillSettingsScroll follow` at its Follow the Pointer switch and its footnote (PR #327).
 ///   `-SillSettingsScroll touch` at Touch Mode's row and its footnote (#178).
 ///   `-SillSettingsScroll pip` at the This iPad group's title over its first row, the Picture in Picture
 ///   switch and its footnote (#291).
+///   `-SillSettingsScroll pencil` at an iPad's Pencil Pressure and Tilt row and the rows under it
+///   (`-Sill.pencilPressure 1` turns it on for the run; the `legacy` case, a Mac that takes no pen).
 ///   `-SillSettingsScroll appicon` at the App Icon group's title, its categories, its footnote and the version
 ///   under it (docs/app-icons-plan.md).
 /// * `-SillAppIcon <choice>|<name>` — the App Icon group's stand-in for iOS's alternate icon name: a choice's raw
@@ -291,12 +294,35 @@ struct ContentView: View {
 ///   says so; `-Sill.holdThenDrag 1` turns it on for one run where it was turned off.
 ///   `-SillSettingsScroll holddrag` starts the panel at its switch and footnote.
 /// * `-Sill.shareClipboard 0` — not a harness argument either: this device's Share Clipboard (the
-///   Settings panel's This iPad group) off for one run, in the normal app too. The mock Mac shares its
-///   clipboard (`WindowList.clipboard` 1) in every settings case but `legacy`, whose group then has no
-///   clipboard rows. `-SillClipboardChip 1` offers the clipboard's chip over the mock's stream (as
-///   after a copy on this device; it stays; `-SillMockMacName <name>` gives the mock Mac another name), and `-SillClipboardNote sent|long|notsent|pasted` shows a
+///   Settings panel's This iPad group) off for one run, in the normal app too; `-Sill.clipboardImages 1`
+///   its Include Images on for one run (off unless turned on), in the normal app too. The mock Mac shares
+///   its clipboard (`WindowList.clipboard` 2, text and images) in every settings case but `legacy`, whose
+///   group then has no clipboard rows; `-SillMockClipboard 1` makes it a Mac that shares text alone (one
+///   before images, or with its Include images off: no Include Images row). `-SillClipboardChip 1` offers the clipboard's chip over the mock's stream (as
+///   after a copy on this device; it stays; `-SillMockMacName <name>` gives the mock Mac another name), and `-SillClipboardNote sent|long|notsent|pasted|sending|unreadable` shows a
 ///   Paste's note in its place and under the group's Paste (`pasted`: "Pasted on ‹Mac›.", the note
 ///   after ⌘V; docs/clipboard-plan.md).
+/// * `-SillRecording count|starting|on|low` — the mock's recording of the stream (#284, docs/recording-plan.md;
+///   no recorder runs): the count's "3", "Starting…", the light ("0:42 · 126 MB"), the light low on space ("1:42 ·
+///   230 MB · 4 min left"), each over the picture and, with `-SillSettings 1`, as the row pinned at the top of
+///   Settings; `-SillRecordingNote saved|parts|left|ended|space|failed|gaveup|nospace` the note after one, kept (over
+///   the stream in the clipboard chip's corner, in Settings' top row, on the connect screen); `-SillSettingsScroll
+///   recording` the panel at the This iPad group's recording rows (Start Recording, Record Sound, the footnote; the
+///   mock Mac says `recordings` 1 in every settings case but `legacy`, whose footnote says it runs an older Sill;
+///   `soundoff` dims Record Sound). Live (`-SillLive 1` or the normal app with `-SillConnect`): `-SillRecordFor S`
+///   taps Start Recording 3 s after the stream screen shows and Stop S s after the light (the movie in the simulated
+///   device's Documents/Sill Recordings; the console's "recording: …" lines say what happened), and
+///   `-SillRecordingSpace <bytes>` is the free space the recording's space rule reads (in the normal app too).
+/// * `-SillFilesHost off|old|none|gives` — files and photos (docs/files-plan.md): the mock Mac takes files
+///   (`WindowList.files` 1) in every settings case but `legacy` and `cli`; this says its switch is off (0),
+///   it is an older Sill (no `files`, a version: "update Sill"), it says nothing (the rows hidden), or it
+///   also gives files (2). `-SillFiles preparing|offering|sending|finishing|saved|saved3|cancelled|refused|
+///   lost|folder|ask` shows a transfer to the Mac in that state on the chip over the stream and on the
+///   line under the Settings panel's Files rows (`ask`: a file shared into Sill, "Send ‹name› to ‹Mac›?");
+///   `-SillFiles incoming|picking|receiving|received|received3|photosSaved|receiveStopped` a transfer from
+///   the Mac (its question, Get Files waiting, the percentage, the end with Show and Save to Photos, Photos'
+///   answer, a full device), the mock Mac then giving files (Get Files and the receiving switches show);
+///   neither goes away by itself. `-SillSettingsScroll files` starts the panel at the Files rows.
 /// * `-SillMacLocked 1|2|unlocking|view` — the mock Mac's screen is locked (1) or it is switched to another
 ///   user (2) (docs/locked-mac-plan.md): its list has no windows, apps or clipboard and says `locked` (and
 ///   `offConsole` for 2), its placeholder streams as the Desktop, the cover over the stream says why
@@ -402,7 +428,8 @@ struct ContentView: View {
 ///   (the mock never streams): `mac@0.40,0.30` (the Mac has the pointer, over the stream: its arrow
 ///   in every layout), `device@0.62,0.55` (this device's trackpad: its arrow in portrait only),
 ///   `hidden` (the Mac has it, off the stream: none) or `pencil@0.50,0.50` (this device's Pencil:
-///   none, unless `-SillPencilPointer 1`, Q2's flip, draws it in every layout). Ignored with
+///   none, unless `-SillPencilPointer 1`, Q2's flip, draws it in every layout), or `pen@0.50,0.50`
+///   (the Pencil hovering as a pen: its arrow in every layout). Ignored with
 ///   `-SillLive 1`, whose session shows the real thing.
 /// * `-SillZoom 'S@X,Y[; T S@X,Y …]'` — the picture's pinch zoom (StreamZoom, issue #65), in the mock
 ///   and live, and in the normal app: at T seconds (1 without one) one pinch step of factor S about that
@@ -438,7 +465,8 @@ struct ContentView: View {
 ///   X,Y` (a frame fraction) or `drag DX,DY` on the stream, `key USAGE` (a hardware key), `type TEXT`
 ///   (the on-screen keyboard's typing) or `row USAGE` (a key of the portrait key row), `esc [MODS]`,
 ///   `scroll DX,DY`, `wheel DX,DY`, `keyboard
-///   attach|detach` or `orient landscape|portrait` (InputScript has them all). The console says
+///   attach|detach`, `orient landscape|portrait`, or `pen hover|down|move|up,X,Y[,P[,ALT,AZ]]` and
+///   `pen away` (an Apple Pencil over the stream; InputScript has them all). The console says
 ///   "input script: …" at each.
 ///   It runs only when the session was dialled by `-SillConnect` to a loopback address and the
 ///   host's first window list has no version
@@ -969,7 +997,13 @@ struct LayoutHarness: View {
 /// * `wheel DX,DY` — a mouse's wheel: the same steps as plain deltas, no gesture, no coast (and, as a
 ///   trackpad's, never turned around);
 /// * `keyboard attach|detach` — a hardware keyboard attaching or going, as GameController says it;
-/// * `orient landscape|portrait` — the scene asked for that orientation (an iPhone's).
+/// * `orient landscape|portrait` — the scene asked for that orientation (an iPhone's);
+/// * `pen hover|down|move|up,X,Y[,P[,ALT,AZ]]` and `pen away` — an Apple Pencil over the stream at
+///   that fraction of the frame, with a pressure (0…1) and its altitude and azimuth in radians,
+///   through the overlay's own Pencil path under its touch callbacks (docs/pencil-pressure-plan.md
+///   §5.2): as a pen's (kind 45) or, with the switch off or a Mac that takes no pen, as the mouse
+///   events those callbacks send; `away` ends its hover. The console says which ("input script:
+///   t=… pen down,0.3,0.5,0.2: a pen's").
 /// The pad and the overlay register themselves as they join a window, and each step calls their
 /// own methods, so the feed, the anchor and the sprite get what a finger would give them. The
 /// console prints "input script: t=… <step>" as each runs. Once per launch.
@@ -988,6 +1022,8 @@ enum InputScript {
         case gesture(TrackpadGestures.Gesture, fingers: Int)
         case esc(modifiers: String), scroll(dx: Double, dy: Double), wheel(dx: Double, dy: Double)
         case keyboard(attached: Bool), orient(String)
+        /// hover, down, move, up or away, then X, Y and optionally P, ALT, AZ.
+        case pen(String, [Double])
 
         var description: String {
             switch self {
@@ -1009,6 +1045,7 @@ enum InputScript {
             case .wheel(let dx, let dy): return "wheel \(dx),\(dy)"
             case .keyboard(let attached): return "keyboard \(attached ? "attach" : "detach")"
             case .orient(let orientation): return "orient \(orientation)"
+            case .pen(let what, let values): return "pen \(([what] + values.map { "\($0)" }).joined(separator: ","))"
             }
         }
 
@@ -1072,6 +1109,12 @@ enum InputScript {
             case ("wheel", 3) where pair.count == 2: step = .wheel(dx: pair[0], dy: pair[1])
             case ("keyboard", 3) where words[2] == "attach" || words[2] == "detach": step = .keyboard(attached: words[2] == "attach")
             case ("orient", 3) where words[2] == "landscape" || words[2] == "portrait": step = .orient(words[2])
+            case ("pen", 3):
+                let parts = words[2].split(separator: ",").map(String.init)
+                let values = parts.dropFirst().compactMap { Double($0) }
+                guard let what = parts.first, ["hover", "down", "move", "up", "away"].contains(what), values.count == parts.count - 1,
+                      what == "away" ? values.isEmpty : [2, 3, 5].contains(values.count), values.allSatisfy(\.isFinite) else { return nil }
+                step = .pen(what, values)
             default: return nil
             }
             steps.append((at, step))
@@ -1155,6 +1198,12 @@ enum InputScript {
         case .row(let usage):
             client.sendFromKeyRow(.key(hidUsage: usage, down: true, modifiers: 0))
             client.sendFromKeyRow(.key(hidUsage: usage, down: false, modifiers: 0))
+        case .pen(let what, let v):
+            guard let overlay else { done = false; break }
+            let went = overlay.scriptPen(what, x: v.count > 1 ? v[0] : 0, y: v.count > 1 ? v[1] : 0, pressure: v.count > 2 ? v[2] : nil,
+                                         altitude: v.count > 4 ? v[3] : nil, azimuth: v.count > 4 ? v[4] : nil)
+            print(String(format: "input script: t=%.2f ", at) + "\(step): \(went)")
+            return
         case .gesture(let g, let fingers):
             let went = client.sendGesture(g, fingers: fingers)
             print(String(format: "input script: t=%.2f ", at) + "\(step): " + (went ? "sent" : "not sent (the switch is off, or the Mac takes none)"))
@@ -1395,6 +1444,15 @@ struct ConnectScreen: View {
             .duoLog(posture, size: geo.size, screen: "connect screen")
         }
         .ignoresSafeArea(.keyboard, edges: .bottom)
+        // After a session ended while this window recorded (#284): where the movie went, for a moment.
+        .overlay(alignment: .top) {
+            if let note = client.recordingNote {
+                RecordingNoteView(note: note)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 8)
+                    .transition(.opacity)
+            }
+        }
         .alert("New Group", isPresented: Binding(get: { newGroupFor != nil }, set: { if !$0 { newGroupFor = nil } })) {
             TextField("Name", text: $newGroupName)
             // A blank name, or Other (where the Macs with no group already are), names no group: Add
@@ -1560,6 +1618,25 @@ struct ConnectScreen: View {
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 10)
             .padding(.bottom, 4)
+
+        // A file shared into Sill (StreamClient+Files) waits for a session that takes files: once there is one,
+        // the stream's chip asks to send it; until then this line says so, with Cancel.
+        if let shared = client.filesShared, !client.connected {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: "square.and.arrow.up").foregroundStyle(Palette.muted).accessibilityHidden(true)
+                Text(DeviceFilesCopy.sharedWaits(shared.names))
+                    .font(.system(size: 13))
+                    .foregroundStyle(Palette.text)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 8)
+                Button(DeviceFilesCopy.cancel) { client.cancelShared() }
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Palette.accent)
+                    .accessibilityLabel("Don’t send \(DeviceFilesCopy.what(shared.names))")
+            }
+            .padding(.horizontal, 10)
+            .padding(.bottom, 6)
+        }
 
         // A Mac that no longer serves this version said so (GoodbyePolicy's "update", its words the
         // status line above): where to get the new one, while the status line still says why. Not

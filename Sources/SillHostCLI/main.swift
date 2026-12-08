@@ -42,6 +42,18 @@ config.directWireless = CommandLine.arguments.contains("--direct-wireless")
 // A --synthetic host shares a pasteboard of its own, never this Mac's clipboard.
 config.shareClipboard = !CommandLine.arguments.contains("--no-clipboard")
 
+// `SillHost --no-clipboard-images`: the clipboard's text alone for this run, as Sill.app's Include images
+// off (docs/clipboard-plan.md, "Generation 2"): the lists say `clipboard` 1, so devices offer no images,
+// and none is read, sent or taken here. Images on by default, as in Sill.app: an image copied here goes to
+// a device whose Include Images is on, made smaller to fit 8 MB (2 MB away from home). Without the flag
+// the output is what it always was.
+config.shareClipboardImages = !CommandLine.arguments.contains("--no-clipboard-images")
+
+// `SillHost --no-files`: take no files from devices for this run (kinds 34 and 49, docs/files-plan.md). On by
+// default, as in Sill.app, but only with an identity (--pairing or --remote): the plain door has no pairing, and
+// files come only from a paired device. A --synthetic host keeps them in a folder of its own, never ~/Downloads.
+config.shareFiles = !CommandLine.arguments.contains("--no-files")
+
 // `SillHost --audio`: Send Audio for this run, a beta (docs/audio-plan.md): every connected device that
 // plays the Mac's sound (its hello lists a codec) gets the streamed app's sound, or every app's for the
 // Desktop, or with --synthetic a test tone. Off by default, as in Sill.app: the Mac keeps playing its
@@ -291,6 +303,13 @@ if CommandLine.arguments.contains("--encoder-selftest") {
 // The "=" is needed: a bare argument is the window match above. Exits 0, or 1 when nothing was read.
 if let app = MenuSelfTest.requested(in: CommandLine.arguments) {
     MenuSelfTest.run(app: app)
+}
+
+// `SillHost --pen-selftest`: what AppKit reads from the tablet events Sill would post for an Apple
+// Pencil's pressure and tilt (docs/pencil-pressure-plan.md, H0). Builds and reads them back only:
+// nothing is posted and no permission is needed. Exits 0 when every reading is what was written.
+if CommandLine.arguments.contains("--pen-selftest") {
+    PenSelfTest.run()
 }
 
 // ScreenCaptureKit talks to the window server through CoreGraphics, which must be

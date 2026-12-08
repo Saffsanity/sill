@@ -137,7 +137,7 @@ enum MockCatalog {
             }
         }
         // The clipboard (docs/clipboard-plan.md): `-SillClipboardChip 1` offers the chip over the
-        // stream (as after a copy on this device), and `-SillClipboardNote sent|long|notsent|pasted` shows a
+        // stream (as after a copy on this device), and `-SillClipboardNote sent|long|notsent|pasted|sending|unreadable` shows a
         // Paste's note in its place and under the Settings group's Paste (`pasted`: with ⌘V, paste right
         // away); neither goes away by itself here.
         if ClipboardPolicy.hostTakes(client.hostClipboard) {
@@ -155,10 +155,21 @@ enum MockCatalog {
             case "pasted":
                 let note = ClipboardPolicy.receiptNote(pasted: true, mac: "Mac mini")
                 client.clipboardNote = ClipboardNote(text: note.text, spoken: note.spoken, warning: false, at: 0)
+            case "sending":
+                client.clipboardNote = ClipboardNote(text: ClipboardPolicy.Copy.sending(mac: "Mac mini"),
+                                                     spoken: ClipboardPolicy.Copy.sendingSpoken(mac: "Mac mini"), warning: false, at: 0)
+            case "unreadable":
+                client.clipboardNote = ClipboardNote(text: ClipboardPolicy.Copy.imageUnreadable, spoken: ClipboardPolicy.Copy.imageUnreadable,
+                                                     warning: true, at: 0)
             default:
                 break
             }
         }
+        // Recording the stream (#284): `-SillRecording count|starting|on|low` the mock's recording (its count, Starting…,
+        // the light, the light low on space; no recorder runs), `-SillRecordingNote saved|parts|left|ended|space|failed|
+        // gaveup|nospace` the note after one, kept.
+        client.mockRecording(UserDefaults.standard.string(forKey: "SillRecording"), note: UserDefaults.standard.string(forKey: "SillRecordingNote"))
+        seedFiles(client)
         // nil under `-SillLive 1`: the mock is never shown then, and must say nothing on the console. A
         // locked mock Mac has no app's menus (`-SillMacLocked 1`: an empty top level, no Menus button).
         if let menus { client.showMockMenus(macMenus(client.macLocked ? MenuCase.none : menus)) }   // the view too: no app's menus
@@ -166,12 +177,71 @@ enum MockCatalog {
         return client
     }
 
+    /// Files and photos (docs/files-plan.md §12.3): `-SillFilesHost off|old|none|gives` the Mac's `files` (its
+    /// switch off; an older Sill on the Mac, which says nothing of files but its version; nothing; it also gives
+    /// files); `-SillFiles preparing|offering|sending|finishing|saved|saved3|cancelled|refused|lost|folder|ask`
+    /// the chip over the stream (and the Settings panel's line under the Files rows) in that state, or a
+    /// file shared into Sill asking to be sent; `incoming|picking|receiving|received|received3|photosSaved|
+    /// receiveStopped` a transfer from the Mac (the Mac then gives files: Get Files and the receiving switches
+    /// show). Neither goes away by itself here.
+    private static func seedFiles(_ client: StreamClient) {
+        let defaults = UserDefaults.standard
+        switch defaults.string(forKey: "SillFilesHost") {
+        case "off"?: client.hostFiles = 0
+        case "old"?: client.hostFiles = nil; client.hostVersion = "0.6.3"
+        case "none"?: client.hostFiles = nil
+        case "gives"?: client.hostFiles = FilePolicy.gives
+        default: break
+        }
+        guard let state = defaults.string(forKey: "SillFiles") else { return }
+        let one = ["IMG_1204.heic"], three = ["IMG_1204.heic", "IMG_1205.mov", "Quarterly report.pdf"]
+        func shot(_ phase: OutgoingFiles.Phase, _ names: [String], acked: UInt64 = 0) -> OutgoingFiles {
+            OutgoingFiles(serial: 1, phase: phase, names: names, total: 48_000_000, acked: acked, since: 0)
+        }
+        let saved = FileTransfer.done(transfer: 1, kept: three, place: FilesCopy.defaultPlace)
+        switch state {
+        case "preparing": client.fileOut = shot(.preparing, three)
+        case "offering": client.fileOut = shot(.offering, one)
+        case "sending": client.fileOut = shot(.sending, one, acked: 20_160_000)
+        case "finishing": client.fileOut = shot(.finishing, three, acked: 47_900_000)
+        case "saved": client.fileOut = shot(.done(.done(transfer: 1, kept: one, place: FilesCopy.defaultPlace)), one, acked: 48_000_000)
+        case "saved3": client.fileOut = shot(.done(saved), three, acked: 48_000_000)
+        case "cancelled": client.fileOut = shot(.stopped(reason: FileReason.cancelled.rawValue, message: nil, byPeer: false, name: nil), one)
+        case "refused": client.fileOut = shot(.stopped(reason: FileReason.noRoom.rawValue, message: nil, byPeer: true, name: nil), three)
+        case "lost": client.fileOut = shot(.stopped(reason: FileReason.lost.rawValue, message: nil, byPeer: false, name: nil), one)
+        case "folder": client.fileOut = shot(.stopped(reason: DeviceFilesCopy.folderReason, message: nil, byPeer: false, name: "Holiday"), ["Holiday"])
+        case "ask":
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent("Quarterly report.pdf")
+            client.filesShared = FilesShared(sources: [DeviceFiles.Source(url: url, name: "Quarterly report.pdf", scoped: true)], at: 0)
+        // From the Mac (docs/files-plan.md §8.4): its question, Get Files waiting, receiving, received, saved to
+        // Photos, stopped. Nothing is written: the folder is named only, for Show and Save to Photos.
+        case "incoming", "picking", "receiving", "received", "received3", "photosSaved", "receiveStopped":
+            let folder = FileManager.default.temporaryDirectory.appendingPathComponent(DeviceFilesCopy.folderName(mac: client.macName))
+            func inc(_ phase: IncomingFiles.Phase, _ names: [String], written: UInt64 = 0) -> IncomingFiles {
+                IncomingFiles(serial: 1, phase: phase, names: names, total: 48_000_000, written: written, since: 0, asked: false, folder: folder)
+            }
+            if client.hostFiles == nil || client.hostFiles == FilePolicy.takes { client.hostFiles = FilePolicy.gives }
+            switch state {
+            case "incoming": client.fileIn = inc(.asking, one)
+            case "picking": client.fileIn = inc(.picking, [])
+            case "receiving": client.fileIn = inc(.receiving, one, written: 20_160_000)
+            case "received": client.fileIn = inc(.done(one), one, written: 48_000_000)
+            case "received3": client.fileIn = inc(.done(three), three, written: 48_000_000)
+            case "photosSaved": client.fileIn = inc(.done(three), three, written: 48_000_000); client.photosResult = .saved(2)
+            default: client.fileIn = inc(.stopped(reason: FileReason.noRoom.rawValue, message: nil, byPeer: false, name: one[0]), one)
+            }
+        default:
+            print("-SillFiles \(state): not a state (preparing, offering, sending, finishing, saved, saved3, cancelled, refused, lost, folder, ask, "
+                  + "incoming, picking, receiving, received, received3, photosSaved, receiveStopped)")
+        }
+    }
+
     /// `-SillPointer <state>`: the mock's pointer in one of the plan's states (see the harness's
     /// contract in ContentView and `StreamClient.debugSeedPointer`), over the mock's frame, which the
     /// display view is told of since no parameter sets ever arrive; `pencilPointer` is Q2's flip.
     private static func seedPointer(_ client: StreamClient, _ state: String, pencilPointer: Bool) {
         guard client.debugSeedPointer(state, pencilShows: pencilPointer) else {
-            print("-SillPointer \(state): not a state (mac@X,Y, device@X,Y, hidden or pencil@X,Y)")
+            print("-SillPointer \(state): not a state (mac@X,Y, device@X,Y, hidden, pencil@X,Y or pen@X,Y)")
             return
         }
         client.displayView.debugFrameSize(client.videoSize)
@@ -445,11 +515,23 @@ enum MockCatalog {
             client.route = nil
         default: client.route = .wifi
         }
-        // A Mac from this build takes the trackpad gestures (its window list says so); an older one
-        // does not, and its Settings panel says to update it.
+        // A Mac from this build takes the trackpad gestures and the Pencil as a pen (its window list
+        // says so); an older one does not, and its Settings panel says to update it.
         client.hostGestures = c == .legacy ? nil : TrackpadGesture.generation
-        // …and shares its clipboard (`WindowList.clipboard` 1): the Settings panel's Share Clipboard.
-        client.hostClipboard = c == .legacy ? nil : ClipboardPolicy.generation
+        client.hostPencil = c == .legacy ? nil : PenInput.generation
+        // …and shares its clipboard (`WindowList.clipboard` 2, text and images): the Settings panel's Share
+        // Clipboard and Include Images. `-SillMockClipboard 1`: a Mac that shares text alone (a Mac before
+        // images, or one whose Include images is off), with no Include Images row.
+        let defaults = UserDefaults.standard
+        let generation = defaults.object(forKey: "SillMockClipboard") != nil ? defaults.integer(forKey: "SillMockClipboard") : ClipboardPolicy.generation
+        client.hostClipboard = c == .legacy ? nil : generation
+        // …and a two-finger pinch and turn (`WindowList.pinch` 1): the Settings panel's Pinch row, which `legacy` dims.
+        client.hostPinch = c == .legacy ? nil : Pinch.generation
+        // …and shows in its menu that a device records the stream (`WindowList.recordings` 1, #284).
+        client.hostRecordings = c == .legacy ? nil : 1
+        // …and takes files (`WindowList.files` 1, docs/files-plan.md): the panel's Files rows. The CLI's plain
+        // door says nothing of files, and an older Mac neither.
+        client.hostFiles = c == .legacy || c == .cli ? nil : FilePolicy.takes
         guard c != .legacy else { return }
         var state = HostSettingsState(
             // A Mac with sound, Send Audio off, as Sill for Mac has it since the sound came: the panel's
@@ -803,6 +885,8 @@ enum MockCatalog {
             client.macPreviews = ["HOMEPAIRING8": thumbnail(seed: 0, size: size), "HOMEPAIRING6": thumbnail(seed: 1, size: size),
                                   "A3C5HR4RBV67YR21": thumbnail(seed: 2, size: size)]
         }
+        // `-SillRecordingNote ended|left|…`: the note after a session ended while it recorded (#284), kept.
+        client.mockRecording(nil, note: UserDefaults.standard.string(forKey: "SillRecordingNote"))
         return client
     }
 

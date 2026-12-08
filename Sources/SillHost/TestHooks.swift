@@ -30,6 +30,10 @@ enum TestHooks {
         // stamped, and the main thread stopped once for the watchdog's dry run. A test host draws nothing, watches
         // nothing and never quits for the watchdog anyway.
         "SILL_TEST_PRIVACY_INPUT", "SILL_TEST_PRIVACY_LOG", "SILL_TEST_PRIVACY_STALL",
+        // Files' (FileHub, docs/files-plan.md §7.6): the folder, each decision logged, the free space the rule reads.
+        "SILL_TEST_FILES_DIR", "SILL_TEST_FILES_LOG", "SILL_TEST_FILES_FREE",
+        // And the Mac's files to a device: a pick answered with these files (no Open panel), files offered on cue.
+        "SILL_TEST_FILES_PICK", "SILL_TEST_FILES_OFFER",
     ]
 
     /// One line for each such variable set on a host that does not honour them; nothing on a test

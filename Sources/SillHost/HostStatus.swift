@@ -49,13 +49,17 @@ package struct HostStatusSnapshot: Equatable {
         /// Its link while it does not keep up (LinkJudge, docs/remote-bundle-plan.md §6); nil while it
         /// does. The card names it.
         package var link: LinkStatus?
+        /// It records the stream, as its last report said (`ClientStats.recording`, #284). The menu's
+        /// headline and its row say so (StatusText); shown, never acted on (RecordingNotice).
+        package var recording: Bool
 
         package init(id: ObjectIdentifier, endpoint: String, name: String? = nil, fps: Int? = nil,
                      frameAgeMs: Int? = nil, rttMs: Int? = nil, route: ClientLink.Route? = nil, remoteRoute: String? = nil,
-                     link: LinkStatus? = nil) {
+                     link: LinkStatus? = nil, recording: Bool = false) {
             self.id = id; self.endpoint = endpoint; self.name = name
             self.fps = fps; self.frameAgeMs = frameAgeMs; self.rttMs = rttMs
             self.route = route; self.remoteRoute = remoteRoute; self.link = link
+            self.recording = recording
         }
     }
 
@@ -150,6 +154,9 @@ package struct HostStatusSnapshot: Equatable {
     /// The off-console view applies (docs/off-console-plan.md): another user is on this Mac's screen and devices
     /// see this session anyway, to look at. The card says so under its header.
     package var offConsoleView = false
+    /// Transfers of files from devices running now (FileHub, docs/files-plan.md §7.1): while any is, Sill.app
+    /// keeps the Mac from idle sleep, at home too, as for a device away (AppModel's App Nap hold).
+    package var fileTransfers = 0
     /// The Mac's sound while it is wanted (Send Audio on, something streams, a device plays it); nil
     /// otherwise.
     package var audio: Audio?
