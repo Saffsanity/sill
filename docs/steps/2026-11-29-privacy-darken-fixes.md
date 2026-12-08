@@ -118,3 +118,33 @@ when #400 lands. The darkening's own notes: docs/steps/2026-11-18-privacy-darken
   made a tap here: whether the speakers go quiet, and whether ScreenCaptureKit (Send Audio) still hears the apps a tap
   mutes, is `Scripts/privacy-probe/speakers.sh`, Noah's to run. (8) Sill's windows under the black: kept. (10) The
   watchdog's 10 s: kept.
+
+## 2026-12-08: the holds read, two mutants settled, main 1dcc3a16 merged
+
+- **Hold 2** (head 044223c9, before this merge): release build; both probes compile (`--build-only`, nothing run);
+  checks darken 711/0, privacy 255/0, lock-policy 1432/1432, away-quality all, sill-displays 65/0; 12 new previews from
+  the bare SillMenuBar binary; privacy live.py 48 of 48, desktop-check 106 of 106, headless-check 66 of 66; mutants
+  darken 271 of 272, privacy 100 of 101, lock-policy 4 of 4, away-quality 17 of 17. **Hold 3** (head 6a117489):
+  darken.py 95 of 95.
+- The darken mutant that was not caught, "no warning while not asked", did not compile: it took `.notAsked` out of the
+  warning's `switch`, which then was not exhaustive. Its rule is seen (the check reads the warning for every access, and
+  a person sees it under the switch until macOS has asked), so the mutant now answers nil for `.notAsked` in a case of its
+  own.
+- The privacy mutant missed, "the switch's change never kept" (`setSparesUnlockHere` not storing the switch), was not
+  equivalent: turned on or off between visits, the next visit unlocked here kept the old answer. No case read the switch
+  after a change outside a wait; one now turns it on, then off, between visits and reads the next departure.
+- **Main 1dcc3a16 merged** (0d2e311a; the merge commit names each conflicted file and how it was settled). StreamServer:
+  main's eviction (`evicts`, Backlog) replaced the send's not-draining check, so the Mac's own drop for a stuck link
+  marks its departure there (`.stalled`), and the silence drop keeps `.silent`. DarkenPolicy: the Virtual Desktop first
+  (#460) holds the black at the end of either wait, Settings' or a drop's 30 s, until Sill's display has gone and the
+  displays are still; an unlock here at the raw unlock now forgets that hold too (`decideUnlock`), as the settled one
+  does on main. The darken check's new cases: a drop's 30 s ending into the hold with the clicks taken through it and let
+  through before the lift, no hold when the Virtual Desktop went at its own 5 s, the raw unlock ending the hold and the
+  settled unlock told to the lock once; main's Virtual Desktop cases read `old()` (run 9's clicks and the told unlock
+  are read by their own cases). darken.py's `vddrop`: a drop while a device shows the test host's Virtual Desktop
+  (SILL_TEST_VIRTUAL_DESKTOP, nothing made), at its 5 s (removed 25 s before the drop's end: lit at 30 s, no hold) and at
+  30 s (both end together: the hold, lit a second after the removal).
+- Hold 4 (the merged head): `next/darken-fixes/hold4.sh` through tools/heavy.sh, output `next/darken-fixes/hold4.out`,
+  logs `logs/h4/`; the mutants run are those this run or the merge touched (darken 39, privacy 1, away-quality's AQ-D10,
+  D11, D20 to D23, D27 to D29, VA1 and AQ-W*); every pattern of darken (288), privacy (101), away-quality (142) and
+  lock-policy (197) found exactly once by a parse-only count.
