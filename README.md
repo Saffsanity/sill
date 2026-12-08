@@ -92,13 +92,20 @@ Sill has layouts of its own.
   your Mac has for them.
   Pinch the picture to zoom it, up to 5×, around the point between your
   fingers; two fingers move a zoomed picture, and a pinch all the way out
-  shows the whole picture again.
+  shows the whole picture again. Touch Mode, in the settings panel, makes the
+  whole picture your Mac's trackpad instead: drag to move the pointer, tap to
+  click, tap with two fingers to right-click, and drag two fingers to scroll;
+  Apple Pencil still clicks where it touches.
 - **On iPhone**, held upright, the picture is on top with buttons, keys and a
   trackpad below. Larger Picture, in the settings panel, gives a window's
   picture the room of the window thumbnails, down to where the keyboard comes
   up; the Desktop keeps the usual layout. With the virtual display (on unless
   you turn it off in Sill for Mac), your Mac makes a window fill the taller
   picture; with it off, once you set the window's text size with Aa.
+  With Follow the Pointer on, in the settings panel, moving the pointer with
+  the trackpad near an edge of a zoomed picture moves the picture to keep it in
+  view, and zooming in slows the trackpad’s pointer movement in proportion, for
+  finer control.
 - **The clipboard** goes both ways while Share Clipboard is on, in both apps:
   text you copy on your Mac is ready to paste on your device, and Paste in
   Sill pastes what you copied on your device where your Mac's cursor is (with
@@ -128,8 +135,9 @@ Sill has layouts of its own.
   your device until you remove it or forget the Mac. The button beside
   "Connect to a Mac" lists them instead, and Sill remembers which you chose.
 - **A short tour** shows Sill's controls the first time your device shows a
-  Mac's picture, and once more after an update that adds controls, with
-  what's new marked New; Take the Tour, in the settings panel, shows it again.
+  Mac's picture, one part of the screen at a time; after an update, What's New
+  shows once what it adds and where to turn it on. Take the Tour and What's New,
+  at the end of Settings, show them again.
 - **Nearby**, your device finds your Mac with Bonjour on your local network.
   Over a USB cable, your Mac shows as Wired and the connection uses the cable.
   With no shared network, Direct Wireless Connection (off by default) connects

@@ -1,0 +1,75 @@
+{
+  "fill": {
+    "linear-gradient": [
+      "srgb:0.25490,0.85882,0.70980,1.00000",
+      "srgb:0.07059,0.49804,0.58824,1.00000"
+    ]
+  },
+  "fill-specializations": [
+    {
+      "value": {
+        "linear-gradient": [
+          "srgb:0.25490,0.85882,0.70980,1.00000",
+          "srgb:0.07059,0.49804,0.58824,1.00000"
+        ]
+      }
+    },
+    {
+      "appearance": "dark",
+      "value": {
+        "linear-gradient": [
+          "srgb:0.10980,0.10980,0.11765,1.00000",
+          "srgb:0.00000,0.00000,0.00000,1.00000"
+        ]
+      }
+    }
+  ],
+  "groups": [
+    {
+      "name": "Window",
+      "layers": [
+        {
+          "name": "window",
+          "image-name": "window.svg",
+          "glass": false
+        }
+      ],
+      "specular": true,
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.5
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0
+      }
+    },
+    {
+      "name": "Phone",
+      "layers": [
+        {
+          "name": "island",
+          "image-name": "island.svg",
+          "glass": false
+        },
+        {
+          "name": "phone",
+          "image-name": "phone.svg",
+          "glass": true
+        }
+      ],
+      "specular": true,
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.5
+      },
+      "translucency": {
+        "enabled": true,
+        "value": 0.55
+      }
+    }
+  ],
+  "supported-platforms": {
+    "squares": "shared"
+  }
+}

@@ -560,8 +560,9 @@ private struct VirtualDisplayPane: View {
             // The Virtual Desktop (phase 2b of docs/virtual-desktop-plan.md as revised 2026-11-18; HostConfig.virtualDesktop, off
             // by default): a desktop of Sill's own after this Mac's screens, its size and rate by default the device's (Noah,
             // 2026-11-18), which the person may choose instead ("allow the user to select resolution"); its status.
-            VirtualDesktopSection(on: $settings.config.virtualDesktop, size: $settings.config.virtualDesktopSize,
-                                  hz: $settings.config.virtualDesktopHz, snapshot: snapshot,
+            VirtualDesktopSection(on: $settings.config.virtualDesktop, apps: $settings.config.virtualDesktopApps,
+                                  wait: $settings.config.virtualDesktopWait,
+                                  size: $settings.config.virtualDesktopSize, hz: $settings.config.virtualDesktopHz, snapshot: snapshot,
                                   accessibility: model.permissions.accessibility,
                                   tryAgain: model.coordinator.map { c in { c.tryDisplaysAgain() } },
                                   known: settings.knownDevices)
@@ -610,9 +611,15 @@ private struct VirtualDisplayPane: View {
 /// 2026-11-25; Noah, 2026-11-24: custom sizes and rates "up to 2x native resolution of device panel and 120Hz"): a width
 /// and a height in pixels, Retina or not, a rate of 24 to 120 Hz (none: the device's), refused with one sentence over the
 /// largest budget among the devices this Mac knows (VirtualDesktopBudget), each known device's line beside it (as it is,
-/// or scaled for it), and what this Mac's encoder carries of the size in use (`encoderNote`).
+/// or scaled for it), and what this Mac's encoder carries of the size in use (`encoderNote`). Under the switch, Open apps on
+/// the Virtual Desktop (HostConfig.virtualDesktopApps, on by default; Noah, 2026-11-29): disabled while the Virtual Desktop is
+/// off, which it needs, its footnote after the section's own. Under it, Keep it after no device shows it (HostConfig
+/// .virtualDesktopWait: 5 seconds by default, or 30; Noah, 2026-11-29), in the form of Settings › Devices' Stay dark after
+/// the last device leaves, disabled while the Virtual Desktop is off; the footnote and the status say the wait chosen.
 struct VirtualDesktopSection: View {
     @Binding var on: Bool
+    @Binding var apps: Bool
+    @Binding var wait: HostConfig.VirtualDesktopWait
     @Binding var size: String
     @Binding var hz: Int
     let snapshot: HostStatusSnapshot
@@ -634,10 +641,10 @@ struct VirtualDesktopSection: View {
 
     /// `draft`: Custom…'s fields as given (the previews: width, height, Retina, rate; "" for one not typed); nil: from the
     /// size in use when it is one typed, else empty.
-    init(on: Binding<Bool>, size: Binding<String>, hz: Binding<Int>, snapshot: HostStatusSnapshot, accessibility: Bool,
-         tryAgain: (() -> Void)?, known: [VirtualDesktopBudget.Device] = [],
+    init(on: Binding<Bool>, apps: Binding<Bool>, wait: Binding<HostConfig.VirtualDesktopWait>, size: Binding<String>, hz: Binding<Int>,
+         snapshot: HostStatusSnapshot, accessibility: Bool, tryAgain: (() -> Void)?, known: [VirtualDesktopBudget.Device] = [],
          draft: (width: String, height: String, retina: Bool, hz: String)? = nil) {
-        _on = on; _size = size; _hz = hz
+        _on = on; _apps = apps; _wait = wait; _size = size; _hz = hz
         self.snapshot = snapshot; self.accessibility = accessibility; self.tryAgain = tryAgain; self.known = known
         let typed = Self.isCustom(size.wrappedValue) ? VirtualDesktopBudget.fields(size.wrappedValue) : nil
         _customOpen = State(initialValue: draft != nil || typed != nil)
@@ -650,6 +657,14 @@ struct VirtualDesktopSection: View {
     var body: some View {
         Section {
             Toggle(VirtualDesktopWords.macSwitch, isOn: $on)
+            Toggle(VirtualDesktopWords.appsMacSwitch, isOn: $apps)
+                .disabled(!on)
+            Picker(VirtualDesktopWords.waitMacPicker, selection: $wait) {
+                ForEach(HostConfig.VirtualDesktopWait.allCases, id: \.self) { choice in
+                    Text(VirtualDesktopWords.waitChoice(seconds: choice.rawValue)).tag(choice)
+                }
+            }
+            .disabled(!on)
             Picker("Resolution", selection: resolution) {
                 ForEach(VirtualDesktopSize.choiceIDs, id: \.self) { id in
                     Text(Self.sizeTitle(id)).tag(id)
@@ -679,7 +694,8 @@ struct VirtualDesktopSection: View {
             Text(VirtualDesktopWords.name)
         } footer: {
             VStack(alignment: .leading, spacing: 6) {
-                Footnote(VirtualDesktopWords.macFootnote)
+                Footnote(VirtualDesktopWords.macFootnote(seconds: wait.rawValue))
+                Footnote(VirtualDesktopWords.appsMacFootnote)
                 Footnote(VirtualDesktopWords.pickersFootnote)
                 if !customOpen, Self.wide(size) { Footnote(VirtualDesktopWords.wideFootnote) }
             }
@@ -809,7 +825,8 @@ struct VirtualDesktopSection: View {
         if snapshot.displayMakeHeld { return StatusText.displayGuardHeld }
         if let note = vd.note { return note }
         if let d = snapshot.sillDisplay, d.virtualDesktop {
-            return VirtualDesktopWords.status(widthPt: d.widthPt, heightPt: d.heightPt, hz: d.hz, device: d.device, shown: vd.shown)
+            return VirtualDesktopWords.status(widthPt: d.widthPt, heightPt: d.heightPt, hz: d.hz, device: d.device, shown: vd.shown,
+                                              seconds: wait.rawValue)
         }
         if !accessibility { return VirtualDesktopWords.withoutAccessibility }
         return VirtualDesktopWords.available

@@ -116,6 +116,9 @@ package struct HostStatusSnapshot: Equatable {
     /// stuck, not busy, and the re-check has stopped probing it (a restart of the Mac fixes that).
     /// Cleared as soon as one of those frames comes back.
     package var hardwareEncoderStuck = false
+    /// A capture macOS stopped (CaptureRestart): what the host does about it while nothing streams ("macOS stopped the
+    /// capture. Starting it again…", "… Quit and reopen Sill to stream again."); nil while there is nothing to say.
+    package var captureNote: String?
     /// The virtual display setting as the host runs it.
     package var virtualDisplayOn = false
     /// Why the virtual display is off for this run: the private API is missing, or the system took
@@ -159,6 +162,9 @@ package struct HostStatusSnapshot: Equatable {
     /// Lock this Mac when the last device leaves (PrivacyLock; docs/privacy-mode-plan.md, part 1): Settings › Devices'
     /// warning under the switch, and whether a wait runs, for Sill.app's App Nap hold.
     package var privacyLock = PrivacyLockStatus()
+    /// Darken this Mac's screen (PrivacyScreen; docs/privacy-mode-plan.md, part 2): its black windows are up. Sill.app's
+    /// App Nap hold reads it, so the wait's ticks and the watchdog's beats keep their time with no device left.
+    package var privacyDark = false
 
     /// Sill's own display for the Desktop, as the card and Settings show it: a Mac with no working screen's, or the Virtual
     /// Desktop (one display in two roles, docs/virtual-desktop-plan.md §1; `virtualDesktop`).

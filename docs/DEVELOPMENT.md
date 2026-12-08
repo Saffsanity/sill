@@ -56,7 +56,8 @@ Scripts/make-app.sh --install --open
 
 That builds the `SillMenuBar` executable with SwiftPM, wraps it into
 `Sill.app` (bundle ID `me.saffer.sill.mac`, the icon compiled from
-`design/AppIcon.svg`), signs it with your Apple Development identity, quits a
+`Packaging/AppIcon.icon`, the Icon Composer document the iOS app's primary icon
+is too), signs it with your Apple Development identity, quits a
 running Sill (its streamed window goes home first), replaces
 `/Applications/Sill.app` and opens it. Run the same command after every change.
 Without `--install` it only builds `.build/Sill.app`. It will not replace an
@@ -559,7 +560,8 @@ Retina, 24 to 120 Hz, up to the largest budget of the devices this Mac knows,
 twice a device's screen each way at 120 Hz; a device with a smaller budget gets
 the picture scaled, and a picture wider than this Mac's encoder takes is scaled
 to fit it) (taken the next time it is made); kept while a device shows it and
-30 s after, while locked until the
+5 s after (Settings › Displays' Keep it after no device shows it: 5 or 30 seconds,
+5 by default; the CLI's --virtual-desktop-wait=5|30), while locked until the
 unlock; removed at once off console or when turned off; at most one make or
 removal every 3 s and ten a minute; never the main display beside a real
 screen. The windows on it move to the main display as it goes and come back as
@@ -585,14 +587,14 @@ mini turned; followed in place in 650 ms: 800×1218 pt @2× at 60 Hz." (with a
 detail line of its steps before it), "…showed its controls; …", "Virtual
 Desktop: iPhone shows it now; …", "…; not followed in place: macOS
 refused the switch to its 2x mode (complete 1001); back at 1218×800 pt @2× in
-980 ms; the next one is made at 800×1218 pt.", "Virtual Desktop: no device has shown it for 30 s; moved 3
+980 ms; the next one is made at 800×1218 pt.", "Virtual Desktop: no device has shown it for 5 s; moved 3
 windows to Built-in Retina Display and removed it.", "Virtual Desktop: 2 of 3
 windows back in their places (1 was moved on the Mac).", "Virtual Desktop: kept
 while this Mac is locked; …", "Virtual Desktop: waited 2.1 s before making it (3
 s since the last change).", "Settings from iPad mini: virtual desktop off → on".
 On test hosts only: `SILL_TEST_VIRTUAL_DESKTOP=1` with `SILL_TEST_DISPLAYS` (its
 screens) says it makes it, as one more stop, and makes none;
-`SILL_TEST_VD_GRACE=<s>` shortens its 30 s; `SILL_TEST_VD_STEPS` makes its said
+`SILL_TEST_VD_GRACE=<s>` replaces Settings' 5 or 30 s; `SILL_TEST_VD_STEPS` makes its said
 display refuse a switch or never land, or draw its line at 744 points (`short-1x`);
 `SILL_TEST_ENCODER=widest=4096,fps=31` says what its encoder carries;
 `Scripts/desktop-check/live.py OUT`
@@ -600,14 +602,38 @@ runs its scenarios; `Tests/checks/virtual-desktop` checks its rules. The real
 trials (it makes a display) are Noah's, in the step file of 2026-11-18
 (`docs/steps/2026-11-18-virtual-desktop-2b.md`).
 
+Open Apps on the Virtual Desktop (2026-11-29; `VirtualDesktopApps`): while a device shows the Virtual Desktop, an app it
+picks from its Apps list opens there, and the device stays on it: nothing is picked. An app that was not running is opened
+as before (without taking focus) and its first standard window, within 30 s, is moved onto it; one open already has its
+main window (else its frontmost) moved over, made to fit the Virtual Desktop's visible area if it is larger, at the same
+share of the room as where it was; one on it already is brought forward. Either way its app is made active and the window
+key, so the device's keys go to it. The windows it brought over go back where they were when the Virtual Desktop goes, and
+come back with the others when it returns. A window in full screen on a real screen, a move Accessibility refuses, or no
+Accessibility at all: picked as before, one line. On by default; Settings › Displays' "Open apps on the Virtual Desktop"
+under its switch (disabled while it is off), a paired device's Settings (its row under the Virtual Desktop's), the CLI's
+`--no-virtual-desktop-apps` (`virtualDesktopApps` in `me.saffer.sill.mac`). A tapped thumbnail, or the Apps list anywhere
+else, picks as before. Sill.log: "Virtual Desktop: opening Notes there for iPad mini; its first window goes onto it when it
+appears.", "Virtual Desktop: Mail's window moved onto it for iPad mini, from (40,60,1600×1000) to (1512,25,1218×775), made
+to fit.", "Virtual Desktop: Mail's window is on it already; brought forward for iPad mini.", "Virtual Desktop: Keynote's
+window stays where it is (Accessibility did not move it there); picked it as before.", "Virtual Desktop: Pages showed no
+window within 30 s; …", "Virtual Desktop: 2 windows opened on it from a device went back where they were.". On test hosts
+only: `SILL_TEST_VD_APPS` (with `SILL_TEST_VIRTUAL_DESKTOP`) says its apps and their windows, and moves nothing;
+`Scripts/desktop-check/apps.py OUT` runs its scenarios; `Tests/checks/vd-apps` checks its rules. The real trial is
+Noah's, in its step file (`docs/steps/2026-11-29-vd-apps.md`).
+
 The gear at the end of the bar opens Settings: the Mac's streaming settings,
 changed from the device, and Disconnect at the bottom. After the Mac's settings
 come the device's own: This iPad (or iPhone), with Larger Picture on an iPhone
-(below; off unless turned on), Reverse Scrolling (below; off unless turned on),
-Hold to Show Window Controls (below, Holding a window's thumbnail; 0.5 s unless
-changed) and Three-Finger Gestures (below, Trackpad gestures; on unless turned
-off), then on an iPhone a Keys group with Arrow Keys (below; off unless turned
-on), none of them ever sent to the Mac, and last Take the Tour.
+(below; off unless turned on), then the rows about touch: Touch Mode (below;
+Direct Touch unless Trackpad is chosen), Hold, Then Drag (on unless turned off),
+Reverse Scrolling (below; off unless turned on), Follow the Pointer (below, Pinch
+zoom; off unless turned on), Hold to Show Window Controls (below, Holding a
+window's thumbnail; 0.5 s unless changed) and Three-Finger Gestures (below,
+Trackpad gestures; on unless turned off); then a Keys group: Arrow Keys on an
+iPhone (below; off unless turned on), Hold to Lock Modifiers (below; off unless
+turned on) and, on a Mac running the iPad app, Send ⌘ Shortcuts (below; on
+unless turned off). None of them is ever sent to the Mac, and last come Take
+the Tour and What's New.
 
 On the iPhone Duo (docs/iphone-duo-plan.md) the layout follows the hinge,
 which iOS 27.1 reports with the fold's place. Open, Sill is on the inner
@@ -693,32 +719,37 @@ goes to the Mac meanwhile).
 
 The first time a Mac's picture shows on a device, and nothing is touched, sent,
 used (by any means, VoiceOver's double tap included) or opened in the second
-after it, a short tour dims the screen and lights one part at a time: the
-picture (tap, hold, drag, pinch, and three-finger swipes), the thumbnails with
-the Menus button and Aa (and Keyboard, sideways and on a phone upright), with a
-row on Virtual Display and one on a hardware keyboard, then the Settings button
-twice, for the clipboard and the Mac's sound and for Settings itself, and
-upright the key row and the trackpad. Rows about what is new since the tour was
-written start with "New:", in the accent; a row about what this Mac or this device lacks (an
-older Mac's clipboard and sound, the Menus button where there is none) is left
-out or reworded, and Aa is named only in the Virtual Display row. A card
-stays beside what it lights at every text size, its words scrolling there. Skip
-ends it for good on that device (in Take the Tour it only closes it); a step
-passed stays passed; the automatic reconnect's session keeps the decision the
-last one made; after a tour taken sideways, the upright card comes the first
-time the device is held upright and left alone for a second. Settings › Take
-the Tour, the panel's last row, shows it again. Nothing reaches the Mac while it shows, and it sends
-nothing. What it remembers is three keys in the app's own defaults,
-`Sill.tourSeen`, `Sill.tourSkipped` and `Sill.tourVersion`, the tour's version
-(2 since 0.6): a memory of an older version, or with none stored (0.5 and
-0.5.1 stored none), is cleared once, so the tour shows once more to everyone
-who launches 0.6, whether they finished or skipped it before (delete the app,
-or `xcrun simctl uninstall`, to see it afresh). Debug builds show it by
-themselves only with `-SillTourState`, and write the version only with
-`-SillTourState saved`, so a Debug build never uses up the once more that a
-TestFlight or App Store build gives (the harness below).
-docs/first-run-walkthrough-plan.md has the rules ("The tour once more, for
-0.6"); `iOSClient/TourPolicy.swift` is them, checked in `Tests/checks/tour`.
+after it, a short tour dims the screen and lights one part at a time, one card
+for each, each a few rows in the words of the screen: the picture (tap, hold,
+drag, pinch; on an iPad the Pencil), the bar from the windows to Desktop (a
+window's hold, Menus, and Desktop stepping through the Mac's screens to the
+Virtual Desktop), the Settings button (Full Screen and its way back, Disconnect,
+Take the Tour and What's New), and upright the key row and the trackpad (on an
+iPhone with Arrow Keys). Three cards sideways, four upright. A row about what
+this Mac or this device lacks is left out or reworded. A card stays beside what
+it lights at every text size, its words scrolling there. Skip ends it for good
+on that device (in Take the Tour it only closes it); a step passed stays passed;
+the automatic reconnect's session keeps the decision the last one made; after a
+tour taken sideways, the upright card comes the first time the device is held
+upright and left alone for a second. Settings › Take the Tour shows it again.
+
+After an update that brings one, a device that used an earlier Sill gets What's
+New instead, once, by the same rule: one card that lights the Settings button
+and says what the release adds and where each switch is (for 0.7 the Virtual
+Desktop, Hold, Then Drag, on an iPhone Arrow Keys and Hide Thumbnails While
+Typing, and what Sill on the Mac does with no screen and when the last device
+leaves), with Done and Open Settings; a fresh install, whose tour names what it
+needs, does not get it. Settings › What's New, under Take the Tour, shows it
+again. Nothing reaches the Mac while either shows, and they send nothing. What
+the tour remembers is three keys in the app's own defaults, `Sill.tourSeen`,
+`Sill.tourSkipped` and `Sill.tourVersion` (3 since 0.7): 0.6's memory keeps its
+basics and owes What's New; an older one, or none (0.5 and 0.5.1 stored none),
+shows the basics once more (delete the app, or `xcrun simctl uninstall`, to see
+it afresh). Debug builds show it by themselves only with `-SillTourState`, and
+write the version only with `-SillTourState saved`, so a Debug build never uses
+up the What's New that a TestFlight or App Store build shows once (the harness
+below). docs/first-run-walkthrough-plan.md has the rules ("The tour, sleeker,
+for 0.7"); `iOSClient/TourPolicy.swift` is them, checked in `Tests/checks/tour`.
 
 Every connection starts with the device's hello (its Sill version, build and
 name, sent only to the Mac it connects to). A later Mac that needs a newer Sill
@@ -1072,6 +1103,39 @@ logs the shortcut it would post with "(not posted: a test host)", so
 without touching the Mac, and `SILL_TEST_HOTKEYS=108=off` (or `defaults`) gives
 such a host a table of its own instead of this Mac's shortcuts.
 
+## Touch Mode
+
+A finger on the picture is the pointer where it touches: a tap clicks there, a
+drag scrolls, a hold right-clicks or drags (Direct Touch). Touch Mode, in Settings ›
+This iPad (This iPhone on a phone), the first of the rows about touch (issue
+#178, contributed in #222; not on a Mac running the iPad app, which has no touch
+screen, `TouchMode.offered`), offers Trackpad instead: the whole picture works as the Mac's trackpad,
+the portrait trackpad's own surface laid over it (`TrackpadView`'s
+`overPicture`). Drag to move the pointer, tap to click, tap with two fingers to
+right-click, touch and hold then drag to drag, drag two fingers to scroll; three
+fingers make the Mac's gestures as on the portrait trackpad. This device's own
+arrow shows in every layout, full screen included, and the tour's picture card
+says what the trackpad does. In the layouts that already have a trackpad below
+the picture, the picture is a second one. A pinch does not zoom the picture in
+Trackpad mode (the zoom goes back to the whole picture when the mode changes);
+the Apple Pencil, and a trackpad or mouse connected to an iPad, still click,
+drag, hover and scroll where they point, as in Direct Touch
+(`TouchMode.taker`). It is Direct Touch unless Trackpad is chosen
+(`Sill.touchMode`), the device's own, never sent to the Mac: nothing goes out
+that the portrait trackpad does not already send, so it works with every Sill
+for Mac. `iOSClient/PointerPresence.swift`'s `TouchMode` is the rule, checked in
+`Tests/checks/pointer-presence`, and `Tests/touchrig` (`RIG_ONLY=pad`) drives
+the pad over the picture with full screen's swipe in listening.
+
+Hold, Then Drag and Follow the Pointer are Direct Touch's
+(`TouchMode.directTouchRowsAct`): in Trackpad mode the pad over the picture takes
+every finger, with a trackpad's own touch and hold, then drag, and no pinch
+reaches the picture, so neither switch has anything to do there. Settings dims
+both while Trackpad is chosen, each keeping its value and its footnote saying
+why. The pad over the picture carries what the key row latched and locked as the
+picture's input view does: upright, while the row shows them; on the device's
+side, nothing (`ModifierLock.carried`).
+
 ## Reverse Scrolling
 
 A finger dragged over the picture scrolls the Mac's content the way it moves,
@@ -1152,6 +1216,24 @@ the other layout, Split View or a fold keeps the zoom on the same point of the
 picture; another window or the Desktop gives the whole picture again.
 `iOSClient/StreamZoom.swift` is the rule, checked in `Tests/checks/stream-zoom`.
 
+Follow the Pointer, in Settings › This iPad (This iPhone on a phone), after
+Reverse Scrolling (PR #327 by wedi-dev, for issue #311), is off unless turned on
+(`Sill.followPointer`, `StreamZoom.FollowPointer`), the device's own, never sent
+to the Mac. On, while the picture is zoomed, the portrait trackpad's pointer
+moves it: a pointer within 44 pt of the pane's edge (a quarter of a small pane)
+moves the picture just far enough to bring it back inside, stopping at the
+picture's own edges, and the pad's travel is divided by the zoom, so the pointer
+moves as far on screen at 5× as at 1× (a held button's drag too; the pad's
+two-finger scroll is the same either way). Off, both are as before: the picture
+moves only under two fingers, and the pad moves the pointer as far across the
+frame at any zoom. Nothing else moves the picture by itself: a finger on it, the
+Pencil, the iPad's own pointer and the Mac's pointer (kind 26) never do. The
+portrait stream screen gives every trackpad on it the picture's zoom and follow
+(`TrackpadFollow`, in the environment), which `TrackpadSurface.moveCursor` reads
+at each move and follows only with the switch on: the upright pad, and Trackpad
+mode's pad over the picture, which has nothing to follow (no pinch reaches the
+picture there), so Trackpad mode dims the switch.
+
 ## Picture in Picture
 
 Settings › This iPad (This iPhone) › Picture in Picture (issue #291, off by
@@ -1211,6 +1293,24 @@ automatic hold is not yours, so the first-run tour still shows to someone with
 a keyboard. `iOSClient/HardwareKeyboardPolicy.swift` is the rule, checked in
 `Tests/checks/hardware-keyboard`; docs/hardware-keyboard-plan.md has the rest.
 
+The iPad app on a Mac with Apple silicon (#129) counts as having a keyboard
+attached from its launch (`HardwareKeyboardPolicy.isAttached`), so the stream
+takes the keyboard there as it does on an iPad with one. There the input view
+also claims ⌘W, ⌘C, ⌘V, ⌘X, ⌘Z, ⌘A and the other shortcuts of
+`ForwardedKeys.shortcutCommandKeys` (each with ⇧, ⌃ and ⌥, never ⌘Q) with key
+commands, in case the Mac's own menu bar takes them before `pressesBegan`: a
+key command names a character, so the shortcut goes to the Mac as the key a US
+keyboard types that character with, and on a layout that types it with another
+key (AZERTY, QWERTZ) the Mac reads another shortcut. Which takes each shortcut
+on a Mac (the key commands, the menu bar or `pressesBegan`) is for a Debug build
+there to show: the `hwkey:` lines, with the key commands and without them
+(`-SillMacKeyCommands 0`, or the switch below); docs/steps/2026-11-18-pr263-ready.md
+has what to try. The key commands are behind a switch of their own, Send ⌘
+Shortcuts to ‹Mac› (Settings › This iPad › Keys, shown on a Mac alone; on
+unless turned off, `MacKeyCommands`, `-Sill.macKeyCommands 0` for one run),
+read at each ask, so turning it off gives the shortcuts back to whatever takes
+them first on that Mac; its footnote says the layout it is made for.
+
 Esc reaches the Mac from `pressesBegan`, as every other key, and also through key
 commands for Esc with each combination of ⌃, ⌥, ⇧ and ⌘ that ask for priority
 over iPadOS's text and focus systems, since an iPad has been seen keeping a
@@ -1225,6 +1325,26 @@ line in a chat box that sends on Return, and Shift-Tab moves focus back
 (`ForwardedKeys.shiftedKeyUsages`); alone they go through iPadOS's text system,
 as every typed character does. The key row's shift, latched, does the same for
 the on-screen keyboard's return and tab.
+
+The key row's ctrl, opt, cmd and shift latch for the next key, character or
+click, and the use spends them. With Hold to Lock Modifiers on (Settings ›
+This iPad › Keys; off unless turned on, `-Sill.holdToLockModifiers 1` for one
+run), a finger held on one for a second (`ModifierLock.holdSeconds`, #268)
+locks it instead: it stays on through every use until its cap is tapped again,
+so ⌘ locked and Z typed three times is three undos. A small lock marks the cap;
+where a long press shows a cap large (the accessibility text sizes) the lock is
+the "Lock until released" accessibility action instead. Each cap's hold is its
+own (`ModifierHold`), so ⌘ held while another finger taps ⇧ still locks.
+`latched` is still what every sender reads; `locked` (StreamScreen keeps both,
+so a turn of the device drops neither) is the part of it a use leaves, and a
+spent latch goes back to it. Only while a key row is on screen to show them do
+they ride anything (`ModifierLock.carried`): on the device's side, in full
+screen and under the laptop pose's Keyboard toggle nothing typed or clicked
+carries them (before, ⌘ locked upright and "quit" typed sideways went out as
+⌘Q), and upright again the row shows them as they were. Turning the switch off
+lets every lock go. Nothing is held down on the Mac meanwhile, since a modifier
+goes out around the key or click that uses it, so a lock left on when the
+stream ends leaves nothing set there.
 
 A key held down repeats on the Mac as a key of the Mac's own keyboard does
 (#162). Sill for Mac repeats it: an event it posts never repeats by itself (the
@@ -2453,7 +2573,9 @@ simulator:
   prints `keyboard: …` for what the rule does and `hwkey: …` for every key.
   `-SillKeyProbe 1` adds GameController's own view of each key,
   `-SillEscViaCommand 1` hands Esc on from `pressesBegan` so its key commands
-  take it, and `-SillTurnAt 6,12` turns an iPhone's scene at those seconds.
+  take it, `-SillMacKeyCommands 0` or `1` turns the ⌘ shortcuts' key commands
+  off or on (on by default only on a Mac running the iPad app, #129), and
+  `-SillTurnAt 6,12` turns an iPhone's scene at those seconds.
 - `-SillInputTest 1`, with `-SillConnect` on this Mac's loopback: the portrait
   key row taps cmd, esc, shift and ctrl and the trackpad strokes, taps and
   scrolls, through their own code, once; in every layout the stream's input
@@ -2500,6 +2622,10 @@ simulator:
   shift; `-SillKeyScroll end` starts it scrolled to them, and `-SillSettings 1
   -SillSettingsScroll keys` shows the switch in its Keys group. The pure rule,
   `PhoneKeyRow`, is checked by `Tests/checks/phone-key-row`.
+- Send ⌘ Shortcuts: `-SillSettingsMac 1` shows its row in the Keys group, and no
+  Touch Mode, on a simulator as on a Mac running the iPad app (nothing else acts as on a Mac),
+  `-SillSettingsScroll commands` opens Settings at it, and `-Sill.macKeyCommands 0`
+  turns it off for one run (in the normal app too).
 - Larger Picture: `-Sill.largerPicture 1` turns the device's switch on for
   one run (in the normal app too); it acts while a window streams, which the
   mock does unless `-SillActive desktop` (or `none`) says otherwise, and the
@@ -2571,6 +2697,9 @@ simulator:
   fraction of the frame (where the zoom shows it), only to a test host on this
   Mac. `-SillHitTest '6 500,40; 500,300'` prints what UIKit's hit test finds at
   those window points at 6 s (the zoomed picture is never a touch's target).
+- `-Sill.touchMode trackpad` sets the device's Touch Mode to Trackpad for one
+  run (in the normal app too), and `-SillSettingsScroll touch` opens the
+  Settings panel at its row.
 - `-Sill.reverseScroll 1` turns the device's Reverse Scrolling on for one run
   (in the normal app too), and `-SillSettingsScroll reverse` opens the Settings
   panel at its switch. Under `-SillLive 1`, in a layout with the portrait
@@ -2582,6 +2711,12 @@ simulator:
   and `SILL_TEST_POINTER_PATH` prints each scroll's deltas, so the switch shows
   in their sign: the drag's and the pad's turn around, the trackpad's and the
   wheel's never.
+- `-Sill.followPointer 1` turns the device's Follow the Pointer on for one run
+  (in the normal app too), and `-SillSettingsScroll follow` opens the Settings
+  panel at its switch. Following itself needs the portrait trackpad's pointer to
+  move over a zoomed picture (`-SillZoom`), which the pad's DEBUG input script
+  does only in a session with a test host on this Mac (`-SillLive 1` or
+  `-SillConnect`, then `-SillInputScript '3 pad 120,0'`).
 - `-Sill.thumbnailHold 0.3` holds the thumbnails' hold at 0.3 s for one run
   (in the normal app too; the stepper's changes are saved for the next run,
   this one keeps 0.3), and `-SillSettingsScroll hold` opens the Settings panel

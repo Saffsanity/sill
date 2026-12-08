@@ -524,6 +524,19 @@ eq(W.wokeLine(device: "iPad (iPad14,1)", activity: .wakingPress),
    "Woke the display for iPad (iPad14,1), which clicked while the display was asleep; the click was held back.",
    "the woke line for a press held back")
 
+// The host's own try at a capture macOS stopped (CaptureRestart): an activity of its own, which the coordinator declares
+// through DisplayActivity before such a try when the display reads asleep or none is on; never a message's.
+check(W.Activity.allCases.contains(.captureRestart), "a capture started again is an activity of its own")
+eq(W.why(.captureRestart), "lost its picture when the capture stopped", "why: a capture the host starts again")
+eq(W.wokeLine(device: "iPad (iPad15,3)", activity: .captureRestart),
+   "Woke the display for iPad (iPad15,3), which lost its picture when the capture stopped.", "the woke line for a capture started again")
+eq(W.declaredLine(device: "iPad (iPad15,3)", activity: .captureRestart, asleepNow: true),
+   "Declared activity for iPad (iPad15,3), which lost its picture when the capture stopped, but the display read asleep 0.5 s later.",
+   "the declaration's line for a capture started again, the display asleep at the second look")
+check((0...255).compactMap { Kind(rawValue: UInt8($0)) }.allSatisfy { fresh.activity(msg($0, $0 == .input ? tap : nil), at: 100) != .captureRestart }
+      && fresh.activity(.connect, at: 100) != .captureRestart && fresh.activity(.wakingPress, at: 100) != .captureRestart,
+      "no message, connect or press is a capture started again")
+
 // The TEST ONLY display of a test host.
 eq(W.displayAsleepVariable, "SILL_TEST_DISPLAY_ASLEEP", "the TEST ONLY display's variable")
 do {

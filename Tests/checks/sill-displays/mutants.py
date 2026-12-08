@@ -9,6 +9,8 @@ ROLE = "Sources/SillHost/SillDisplayRole.swift"
 MANAGER = "Sources/SillHost/SillDisplays.swift"
 STAGE = "Sources/SillHost/VirtualStage.swift"
 COORD = "Sources/SillHost/StreamCoordinator.swift"
+SCREEN = "Sources/SillHost/PrivacyScreen.swift"
+CURTAIN = "Sources/SillHost/PrivacyCurtain.swift"
 MUTANTS = [
     # The roles' identities (macOS remembers a display by them; DesktopDisplays.role reads them)
     (ROLE, "R1 the stage's display with the Desktop's product", "case .stage: return DesktopDisplays.stageProduct",
@@ -70,6 +72,20 @@ MUTANTS = [
     (MANAGER, "W25 a change's beginning taken for a change", "guard !flags.contains(.beginConfigurationFlag), let context else { return }",
      "guard let context else { return }"),
     (MANAGER, "W26 registered at every call", "        guard onReconfigured == nil else { return }\n", ""),
+    # The darkening (PR #400, rule 13): Sill.app's display watch hears macOS's changes through SillDisplays' callback.
+    (CURTAIN, "W46 the darkening's display watch registers its own callback again", "        Self.current = self\n        if observer == nil {\n",
+     "        Self.current = self\n        _ = CGDisplayRegisterReconfigurationCallback({ _, _, _ in }, nil)\n        if observer == nil {\n"),
+    (COORD, "W47 the darkening never hears SillDisplays' changes", "            self.darken.displaysReconfigured()\n", ""),
+    (COORD, "W48 the darkening hears them after the coordinator's look and wait",
+     "            self.darken.displaysReconfigured()\n            self.lookAtDisplays(changed: true)\n"
+     "            self.lookAtVirtualDesktop()             // its role, the never-main rule (VirtualDesktopLife)\n"
+     "            self.releaseHeadlessDisplayIfDone()\n            await self.followDesktopDisplay(look: true)\n",
+     "            self.lookAtDisplays(changed: true)\n"
+     "            self.lookAtVirtualDesktop()             // its role, the never-main rule (VirtualDesktopLife)\n"
+     "            self.releaseHeadlessDisplayIfDone()\n            await self.followDesktopDisplay(look: true)\n"
+     "            self.darken.displaysReconfigured()\n"),
+    (SCREEN, "W49 PrivacyScreen drops the change", "    func displaysReconfigured() {\n        displays?.reconfigured()\n    }\n",
+     "    func displaysReconfigured() {\n    }\n"),
     # The Virtual Desktop (phase 2b's commit 8): the Desktop's role's display, through SillDisplays
     (COORD, "W27 the coordinator makes the Virtual Desktop itself", "newDisplay = try displays.make(.desktop, widthPt:",
      "newDisplay = try VirtualDisplay(name: \"Sill Desktop\", widthPt:"),
