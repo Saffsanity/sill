@@ -954,6 +954,14 @@ enum DebugHooks {
         var virtualDesktop = sillsDisplay
         virtualDesktop.sillDisplay?.virtualDesktop = true
         virtualDesktop.virtualDesktop = HostStatusSnapshot.VirtualDesktop(available: true, note: nil, shown: true)
+        // A device recording the stream (#284): the headline's subtitle says so and its row starts
+        // "Recording"; of two devices, only the one that records.
+        var recordingIPad = ipad
+        recordingIPad.recording = true
+        var recording = streaming
+        recording.devices = [recordingIPad]
+        var recordingTwo = two
+        recordingTwo.devices = [recordingIPad, iphone]
         return [
             Sample(name: "idle", snapshot: idle),
             Sample(name: "registering", snapshot: registering),
@@ -975,6 +983,8 @@ enum DebugHooks {
             Sample(name: "off-console-view", snapshot: offConsoleView),
             Sample(name: "sills-display", snapshot: sillsDisplay),
             Sample(name: "virtual-desktop", snapshot: virtualDesktop),
+            Sample(name: "recording", snapshot: recording),
+            Sample(name: "recording-two", snapshot: recordingTwo),
         ]
     }
 }

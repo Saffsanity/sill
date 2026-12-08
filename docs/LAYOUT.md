@@ -29,14 +29,16 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   is on, its pixels held upright, its pixels a point and whether it is an iPhone's, from which a Mac makes an
   iPhone's Virtual Desktop pixel for pixel),
   `ClientStats` (with `lateSince`, a host's count of a device's late sound
-  packets, which never traps), `CursorShapeBlob`, and `ViewportBounds` (what a
+  packets, which never traps, and `recording`, true while the device records the
+  stream, display only, #284), `CursorShapeBlob`, and `ViewportBounds` (what a
   host takes of a viewport: each side 1 to 16384 points, a scale 0.25 to 4 or
   none, a room's sides as the panel's, any other refused; a screen within 1 to 32768 pixels a side and 1 to 4
   pixels a point, else none, never a refusal (`screen`); what a device sends, `held`; and `whole`, a number
   for a log line as Int() printed it, without its trap; pure,
   `Tests/checks/viewport-bounds`).
   (`WindowList`, with the host's per-launch `launchID` and what it takes and does:
-  `gestures`, `clipboard`, `keyRepeat`; `WindowInfo`, `AppInfo`, `StreamSource`) and
+  `gestures`, `clipboard`, `keyRepeat`, `recordings` (1: its menu and log say that
+  a device records the stream, #284); `WindowInfo`, `AppInfo`, `StreamSource`) and
   image blob framing.
   `HostSettings.swift` — the host settings a device sees and changes (kinds 16
   and 17): `StreamSettings`, `RunningStream`, `HostSettingsState`,
@@ -128,7 +130,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   keyframe request (kind 44) with `HEVCEncoder.requestKeyframe`, at most one a
   second per connection, never a restart (a synthetic host ignores the first n
   with the TEST ONLY SILL_TEST_KEYFRAME_IGNORE=<n>, as a Mac from before kind 44
-  ignores every one), and writes `HostStatus`),
+  ignores every one), shows a device recording the stream (#284: its
+  `ClientStats.recording` into its `HostStatus` device, the log's lines by
+  `RecordingNotice`, `recordings` in every window list), and writes `HostStatus`),
   `HostConfig` (the knobs: maxFPS, captureScale, bitrate per 60 fps, the
   away pair awayBitrate and awayCaptureScale, prioritizeSpeed, virtualDisplay,
   directWireless, remoteAccess, remotePort, internetAccess, requirePairing,
@@ -421,8 +425,17 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   words; pure, `Tests/checks/privacy`; who acts: Sill.app itself alone), `PrivacyLock`
   (main actor: the rule's state and tick, the status) and `ScreenLocker`
   (SACLockScreenImmediate and `pmset displaysleepnow` on `sill.privacy.lock` in Sill.app
-  itself; the dry run anywhere else),
-  `StillCapture` (SyntheticCapture.swift:
+  itself; the dry run anywhere else), `RecordingNotice` (#284,
+  docs/recording-plan.md: a device recording the stream, as the Mac says it;
+  `generation`, said in every window list as `recordings`, a locked Mac's too;
+  each connection's log lines from its device's `ClientStats.recording`,
+  "Recording: ‹device› started recording the stream." and its stop, at most one
+  every 10 s with the changes in between counted in the next, and "left while
+  recording" as the connection closes; a courtesy the host acts on nothing for;
+  pure, `Tests/checks/recording-notice`; the menu's words are StatusText's:
+  the headline's subtitle "‹iPad› is recording the stream." and the device's row
+  starting "Recording · ", the bare app's preview samples `recording` and
+  `recording-two`), `StillCapture` (SyntheticCapture.swift:
   a locked Mac's placeholder, one black frame, no ScreenCaptureKit), `TestHooks` (the door and pairing hooks a host that
   is not a test host ignores, one line each), `AskLimits` (PairingWindow.swift:
   one device-opened window at a time, three in 10 minutes, the quiet after
@@ -746,7 +759,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `--expect=K=V[,…]` against the last kind 16, which it prints one per line,
   and each second's frames with their kB (the encoder's output);
   `--host`, `--device`, `--big-payload`, `--flood`, `--stop-ping@T`,
-  `--stop-read@T`, `--pairing-wanted@T`, `--keyframe@T` (kind 44); the remote door with `--tls
+  `--stop-read@T`, `--pairing-wanted@T`, `--keyframe@T` (kind 44), `--recording@T` and
+  `--recording-off@T` (its stats' `recording`, #284, a report at once; each list's `recordings=`,
+  `--expect=recordings=N`); the remote door with `--tls
   --identity=DIR`, `--pair-url`, `--pair-code`, `--pin=FP|none` and
   `--expect-tls-fail`, printing kinds 18, 20 and 22; pairing at home with
   `--pair-ask[=cable]`, `--then-code=FILE`, `--pair-hold=S`, `--pair-cancel`,
@@ -865,7 +880,14 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   synthetic test hosts on loopback (each under 60 s, the lock a dry run): the wait,
   a return, a move, locked already, another user, no display, no lock call, a quit,
   a crash, a pairing connection, a refused device, its display left on, only after a
-  device away from home. `Scripts/sillrelay.py` is a
+  device away from home. `Scripts/recording-check/` (docs/recording-plan.md, gate G3): the recording rig,
+  the device's recorder without a device. `build.sh` makes `recordcheck` (recordcheck.swift with
+  StreamProtocol, SillAudio's AudioDecoder, KeyframeRecovery, the three rules and StreamRecorder as one
+  module; refused if it links a VTCompressionSession symbol) and `moviecheck` (AVFoundation reading
+  only: the tracks, the edits, every picture's time and sync mark, the sound decoded to find the test
+  tone's clicks) into `.build/recording-check`; `run.sh [case …]` runs `run.py`'s ten cases on
+  synthetic test hosts on loopback (each under a minute: plain, still, still-sound, parts, oldmac-still,
+  oldmac-gaveup, oldmac-moving, kill, full, lock) and checks their gates. `Scripts/sillrelay.py` is a
   shaping passthrough relay (`--listen 0 --to HOST:PORT [--delay-ms N]
   [--rate-mbps R] [--blackhole-after S] [--record PREFIX]`; TLS passes
   through). `Scripts/pacing/` is the remote pacing harness
@@ -1357,6 +1379,43 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   (AA01 and AA02 were the decoder's and the playout's). The Settings panel (`HostSettingsPanel`)
   holds the sound's two switches: the Mac's group's Send Audio (for every device, with a "Beta"
   tag) and Mute right under it; no bar has a Sound button (Noah, 2026-10-27).
+  Recording the stream (#284, docs/recording-plan.md; addhumal's #303 began it): `StreamRecorder`
+  (pbxproj AE90/FE90, #303's) records the stream as it came, never re-encoded, into a movie per
+  picture size in Documents/Sill Recordings, which Files shows as On My iPad › Sill › Sill Recordings
+  (both Info.plists' `UIFileSharingEnabled` and `LSSupportsOpeningDocumentsInPlace`): taps on `sill.net`
+  before the display (the pre-roll from "1", then every frame, parameter set and sound message, at most
+  32 MB of frames queued), its own queue `sill.recorder` carrying out `RecordingTimeline`'s actions
+  (AVAssetWriter, its own samples with deltas marked not sync, the Mac's sound through its own
+  AudioDecoder to AAC at 160 kbps, fragments every 4 s, each picture held until the next gives its duration and the
+  last until the part's end at the stop's time, the
+  writer's status, the light's numbers and space once a second); AVFoundation, CoreMedia and
+  AudioToolbox only, its folder, protection and free space from its caller, so the rig compiles it on
+  the Mac. `StreamClient+Recording` (A287/F287): Start (space first), the count, the keyframe ask at
+  "1" kept a second from every other kind 44 on the connection (`sendKeyframeRequest`,
+  `lastKeyframeAskAt`) or the picture recovery's awaited, the light, "Starting…"'s asks and give-up,
+  every ending (Stop, Cancel, the session's end in `tearDown`, the app or this window's scene to the
+  background, the device's lock, space, the writer), the finish in a background task, the note
+  (`recordingNote`, its own), `RecordingStatus` for the views, `recordingHoldsAwake` for
+  DeviceIdleTimer; StreamClient's `handle` and `receiveAudio` hand each message to `recordingTap`, the
+  kept keyframe carries its stamp and arrival, and `hostRecordings` is the Mac's
+  `WindowList.recordings`; ClientStatsReporter sends `recording` from the light until the movie is
+  closed. `RecordingLight` (A288/F288): the count and the light over both stream screens (Full Screen
+  too), `RecordingNoteView` in the clipboard chip's corner and on the connect screen. The Settings
+  panel: Start Recording (Cancel, Stop), Record Sound (`Sill.recordSound`, #303's key, on) and the
+  footnote as This iPad's first rows, and Stop pinned under the header while it records (into the
+  whole-screen pane's device part and header when draft #393 lands). DEBUG: `-SillRecording`,
+  `-SillRecordingNote`, `-SillRecordingSpace`, `-SillRecordFor S`, `-SillSettingsScroll recording`.
+  The recording's rules, pure (Foundation only) and checked together by `Tests/checks/recording`
+  with mutants: `RecordingPolicy` (what is offered, the count and the keyframe ask, where the movie
+  starts and the pre-roll, the picture's chain, parts and names, what ends it, space, the light, what
+  the Mac is told, and every sentence in `Copy`; A284/F284), `RecordingClock` (the movie's timeline
+  from the Mac's stamps: the floor, the anchor, the Mac clock's steps, the stop) with
+  `RecordingTimeline` (the recorder's order of things: parts, the chain, the clock and the sound
+  together, as actions StreamRecorder carries out; A285/F285) and `RecordedSound` (the movie's sound
+  track from the Mac's packets: segments, joins, gaps, overlaps, silence; A286/F286).
+  `SillDocuments` is the one owner of Documents, which Files shows (Sill Recordings,
+  `completeUnlessOpen`; the files work adds its folder there): no other file of the app names the
+  Documents directory, and `Tests/checks/recording` fails if one does (A289/F289).
   `Info-Debug.plist` is the Debug configuration's Info.plist: Info.plist's
   keys, with `_silltest._tcp` beside `_sill._tcp` for the harness's
   `-SillServiceType` (Release declares `_sill._tcp` alone).
@@ -1364,7 +1423,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   it declares UserDefaults (CA92.1), `systemUptime` (35F9.1) and the active
   keyboards (54BD.1: `UITextInputMode.activeInputModes`, which decides whether ⌃Space is
   iPadOS's keyboard switch or the Mac's, #138; found by release-ios.sh's check on 2026-10-29,
-  which refuses an export App Store Connect would refuse, ITMS-91053), and any new use of a
+  which refuses an export App Store Connect would refuse, ITMS-91053) and the disk space (E174.1 and
+  85F4.1: the recording's space rule, `SillDocuments.availableCapacity`, #284), and any new use of a
   required-reason API (file dates, disk space, `mach_absolute_time`) must add its category
   and reason there before the next upload. New files need their four pbxproj entries by hand.
   Swift 5 language mode.
@@ -1529,7 +1589,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   takes a photo per case (a name and launch arguments a line, `example.cases`; a case's `--appearance=light|dark`
   sets the simulator's appearance for it and the cases after it, and the one it had is put back at the end;
   `SILL_DISK_FLOOR_GB=N` gives the day's disk floor in place of 25 GB; `clipboard-images-duo.cases` and
-  `clipboard-images-ipad.cases`, the Share Clipboard group with Include Images), compares a baseline's
+  `clipboard-images-ipad.cases`, the Share Clipboard group with Include Images; `recording.cases` the recording's), compares a baseline's
   pixel for pixel (`pixeldiff.swift`: how many pixels, by how much, where; a picture of the
   differences) and shuts it down. It refuses another name than "Sill agents …", any other booted
   simulator, a case without `-SillLayout` or with `-SillLive` or anything that dials or sends input,

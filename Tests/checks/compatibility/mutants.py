@@ -80,6 +80,12 @@ MUTANTS = [
     ("the screen's kind never kept", "Viewport.swift",
      "        self.pixelWidth = pixelWidth; self.pixelHeight = pixelHeight; self.scale = scale; self.phone = phone\n",
      "        self.pixelWidth = pixelWidth; self.pixelHeight = pixelHeight; self.scale = scale; self.phone = nil\n"),
+    # Recording the stream (#284): ClientStats' `recording` and the window list's `recordings`.
+    ("recording never kept", "Viewport.swift", "        self.recording = recording\n", "        self.recording = nil\n"),
+    ("recording true by default", "Viewport.swift", "                recording: Bool? = nil) {", "                recording: Bool? = true) {"),
+    ("recording false by default (a device not recording sends no key)", "Viewport.swift", "                recording: Bool? = nil) {",
+     "                recording: Bool? = false) {"),
+    ("recordings not on the wire", "Switcher.swift", "    public var recordings: Int?\n", "    public var recordings: Int? { get { nil } set {} }\n"),
 ]
 caught = 0
 for name, file, old, new in MUTANTS:
