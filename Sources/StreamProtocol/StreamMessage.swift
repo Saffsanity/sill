@@ -91,16 +91,26 @@ public enum StreamMessageKind: UInt8 {
                              // From the device once per interruption while its keyframe is due, again when it
                              // has not come in 4 s (or four round trips), 2 s apart at least (KeyframeRecovery);
                              // at most one a second per connection on the host
-    // The Desktop's displays (DesktopDisplays.swift, issue #91), after 45 and 46, which are held for the pen
-    // and the camera (the list below). Older hosts map it to `.unknown` and skip it. In the compatibility
-    // floor since both apps' 0.6.2, with the window list's `desktopDisplays`, `desktopDisplay` and
-    // `desktopDisplayNames`.
+    // Apple Pencil pressure and tilt (Pen.swift; issue #81), after the sound's 43 and the picture's recovery's 44.
+    // Older hosts map it to `.unknown` and skip it.
+    case pen = 45            // device → host: JSON PenInput — an Apple Pencil on the stream as a pen: one phase of a
+                             // stroke with its samples (position, pressure, tilt), which the Mac posts as the mouse
+                             // events of kind 8 carrying a tablet pen's fields. Only to a host whose window list says
+                             // `pencil` 1 or more; any other host gets the Pencil as kind 8
+    // The Desktop's displays (DesktopDisplays.swift, issue #91), after the pen's 45 and 46, which is held for the
+    // camera (the list below). Older hosts map it to `.unknown` and skip it. In the compatibility floor since both
+    // apps' 0.6.2, with the window list's `desktopDisplays`, `desktopDisplay` and `desktopDisplayNames`.
     case nextDisplay = 47    // device → host, empty payload: the Desktop button tapped while the Desktop
                              // streams, so the Desktop moves to the Mac's next stop (DesktopDisplays: the
                              // main display first, then each display to its right, wrapping). Only to a host
                              // whose window list says `desktopDisplays` 2 or more; ignored unless the Desktop
                              // streams, refused while the Mac is locked. A person at the device (DisplayWake).
                              // `{"number": n}` is kept for PR #296's list
+    // A hovering Pencil's pointer over an app's own cursor (Viewport.swift's CursorKind). 50, not the 46 it was
+    // written with: 46 is held for the camera, 48 for the microphone and 49 for files (2026-11-18, the plans'
+    // overview, §1.1).
+    case cursorKind = 50     // host → client: JSON CursorKind — whether the cursor of the kind 14 that follows it is one
+                             // of macOS's standard ones or an app's own (a brush outline). Older devices skip it
     // The numbers held for work being built (2026-11-18), so that no two branches take one. None is a case
     // here yet: this build maps each to `.unknown` and skips it, and each joins the compatibility floor once
     // a public build carries it. A number becomes a case only in the work named for it, which takes its line
@@ -109,13 +119,11 @@ public enum StreamMessageKind: UInt8 {
     //                     (`editableFocus`): for #158 and #66 to settle
     //   34        files' bytes, both ways (#189): `FileChunk` in #66's layout, which #66 then shares, as it
     //             shares the clipboard's 32
-    //   45        the pen: an Apple Pencil's strokes with pressure and tilt, device → host (#175, #381, #382)
     //   46        the camera (#193): types 1 and 2 device → host (`CameraFormat`, `CameraFrame`), type 3
     //             host → device (`CameraDemand`)
     //   48        the microphone (#191, redone): device → host, type 1 its format and type 2 its packets (kind
     //             43's `AudioFormat` and `AudioPackets`), type 3 its end
     //   49        files (#189): JSON `FileTransfer`, both ways, everything but the bytes (its `op` says which)
-    //   50        #175's `cursorKind`, host → device, in place of its 46
     //   51–59     free
     //   60, 61    pull request #195's relay (`relayInvite`, `relayJoin`)
     //   62–249    free

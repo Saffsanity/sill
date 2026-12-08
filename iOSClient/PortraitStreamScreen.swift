@@ -676,6 +676,7 @@ struct PortraitStreamScreen: View {
                          lockedModifiers: ModifierLock.carried(locked, keyRowOnScreen: keys),
                          onModifiersConsumed: { latched = ModifierLock.spent(locked: locked) },
                          sendGesture: { client.sendGesture($0, fingers: $1) },
+                         pen: client.penLink,
                          macRepeatsKeys: { KeyTyping.macRepeats(keyRepeat: client.hostKeyRepeat) },
                          macTakesPinch: { PinchRouting.macTakes(client.hostPinch) },
                          readZoom: { [zoom] in zoom.zoom },
@@ -696,7 +697,9 @@ struct PortraitStreamScreen: View {
                              verticalSpan: nil,
                              sendGesture: { client.sendGesture($0, fingers: $1) },
                              overPicture: true,
-                             pointerTouch: { [overlay] in overlay.view?.takePointerTouch($0, $1, with: $2) })
+                             pointerTouch: { [overlay] in overlay.view?.takePointerTouch($0, $1, with: $2) },
+                             // A palm resting here while the Pencil draws on the picture under it (PenStrokes.Palm, #175) says nothing.
+                             fingersSilent: { client.fingersSilent(strokeBeganAt: $0) })
             }
         }
         // Full screen's letterbox is black, as a film's; the panel's own grey otherwise.
@@ -752,7 +755,8 @@ struct PortraitStreamScreen: View {
                  onModifiersConsumed: { latched = ModifierLock.spent(locked: locked) },
                  locked: locked,
                  verticalSpan: verticalSpan,
-                 sendGesture: { client.sendGesture($0, fingers: $1) })
+                 sendGesture: { client.sendGesture($0, fingers: $1) },
+                 fingersSilent: { client.fingersSilent(strokeBeganAt: $0) })
             .tourTarget(.trackpad)
     }
 
