@@ -38,8 +38,11 @@ and is killed at the end. One verdict per rule:
             hide made again after each, whatever the dry run reads, each cause's line once per read; with `pointer
             showing` the look hides it again twice and then says once that it still shows; nothing with the pointer
             shown (--darken-pointer=show), and nothing after the black comes down
-  drop      run 9 (PR #400's known defect 1), no SILL_TEST_PRIVACY_GRACE: a device that stops reading is dropped by the
-            Mac (not draining), and the black stays the drop's 30 s, said so; with --darken-drops=wait it waits 5 s
+  drop      run 9 (PR #400's known defect 1), no SILL_TEST_PRIVACY_GRACE: a device silent for 4 s before its connection
+            ends (it stopped pinging and reading, then closed: an end after silence) is a drop, and the black stays the
+            drop's 30 s, said so; with --darken-drops=wait it waits 5 s, said as a leave. (The Mac's own drops, silent
+            away or not draining at home, are DarkenPolicy's check's: on loopback the kernel's buffers take a stopped
+            reader's frames for minutes, so a test host never finds it not draining.)
   rawunlock run 9 (defect 7): unlocked at the Mac (the lock file): lit at the raw unlock, before the gate's settled
             "Unlocked" line; locked again before it settled (written as soon as the lift is seen): dark again, said so
   unlockhere run 9 (defect 3), with --lock-after-session: a visit unlocked at the Mac is not locked when the last device
@@ -571,24 +574,24 @@ def case_renew(out):
 
 
 def case_drop(out):
-    print("== drop: a device the Mac drops (it stopped reading) keeps the 30 s cover; --darken-drops=wait waits 5 s (run 9)", flush=True)
+    print("== drop: a device silent 4 s before its end keeps the 30 s cover; --darken-drops=wait waits 5 s (run 9)", flush=True)
     h = Host(out, "drop", {}, ["--darken=any"])
-    c = client(h, "drop", 20, 1.0, ["--stop-read@9"])
-    h.at(47); h.stop(); c.join()
-    _, _, gone = h.first("Client not draining for")
+    c = client(h, "drop", 6, 1.0, ["--stop-ping@2", "--stop-read@2"])
+    h.at(40); h.stop(); c.join()
+    _, _, gone = h.first("Client left:")
     dropped = h.find(DROPPED)
     lit = h.find("Privacy: this Mac’s screen is lit again.")
-    verdict(gone is not None and len(dropped) == 1, f"the Mac dropped it (not draining) and the darkening said a drop: {gone!r}, {len(dropped)}")
+    verdict(gone is not None and len(dropped) == 1, f"its end after 4 s of silence and the darkening said a drop: {gone!r}, {len(dropped)}")
     verdict(not h.find("Privacy: the last device left;"), "never said as a leave")
     gap = round(lit[0][0] - dropped[0][0], 2) if lit and dropped else None
     verdict(len(lit) == 1 and gap is not None and 29.9 <= gap <= 31.0, f"lit 30 s after the drop: {gap} s")
     w = Host(out, "drop-wait", {}, ["--darken=any", "--darken-drops=wait"])
-    cw = client(w, "drop-wait", 20, 1.0, ["--stop-read@9"])
-    w.at(28); w.stop(); cw.join()
+    cw = client(w, "drop-wait", 6, 1.0, ["--stop-ping@2", "--stop-read@2"])
+    w.at(15); w.stop(); cw.join()
     wleft = w.find("Privacy: the last device left; this Mac’s screen stays dark for 5 s")
     wlit = w.find("Privacy: this Mac’s screen is lit again.")
     wgap = round(wlit[0][0] - wleft[0][0], 2) if wlit and wleft else None
-    verdict(bool(w.find("Client not draining for")) and len(wleft) == 1 and not w.find(DROPPED) and wgap is not None and 4.9 <= wgap <= 6.0,
+    verdict(bool(w.find("Client left:")) and len(wleft) == 1 and not w.find(DROPPED) and wgap is not None and 4.9 <= wgap <= 6.0,
             f"--darken-drops=wait: the same drop waits 5 s, said as a leave: {wgap} s")
 
 
@@ -662,7 +665,10 @@ def case_clicks(out):
 def case_voiceover(out):
     print("== voiceover: VoiceOver turning on while dark locks (dry), not after a device's input, not with pass (run 9)", flush=True)
     f = os.path.join(out, "voiceover.input")
-    h = Host(out, "voiceover", {"SILL_TEST_PRIVACY_INPUT": f}, ["--darken=any"])
+    # A synthetic host's Desktop takes a device's input only with a scripted pointer to land on (currentSourceRect):
+    # without one the device's key is dropped before InputInjector, so it is never Sill's own (run 9's first try).
+    path = os.path.join(out, "voiceover.path"); write(path, "0.0 300 200\n")
+    h = Host(out, "voiceover", {"SILL_TEST_PRIVACY_INPUT": f, "SILL_TEST_POINTER_PATH": path, "SILL_TEST_INPUT_LOG": "1"}, ["--darken=any"])
     # A device's key at 2.5 s (the client's 1.5 s in), VoiceOver on 0.2 s later: the device's doing; again at 5.0 s: a person's.
     c = client(h, "voiceover", 8, 1.0, ["--key=4@1.5"])
     h.at(2.7); write(f, "voiceover on")
@@ -671,6 +677,7 @@ def case_voiceover(out):
     locking = h.find("Privacy: locking this Mac: VoiceOver started on it, and it would read the covered windows aloud.")
     locks = h.find(LOCK_DRY)
     seen = h.find("VoiceOver turned on")
+    verdict(bool(h.find("Test input: key")), "the device's key reached InputInjector (dry), as Sill's own post")
     verdict(len(seen) == 2 and not [x for x in locking if x[0] < 5.0], f"VoiceOver on just after a device's key: no lock (the device turned it on), {len(seen)} read")
     verdict(len(locking) == 1 and 5.0 <= locking[0][0] < 6.0 and len(locks) == 1, f"VoiceOver on while dark, no input of Sill's just before: locks (dry): {[round(t, 2) for t, _, _ in locking]}")
     p = Host(out, "voiceover-pass", {"SILL_TEST_PRIVACY_INPUT": f + "-pass"}, ["--darken=any", "--darken-voiceover=pass"])
