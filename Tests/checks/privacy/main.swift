@@ -19,13 +19,17 @@
 // away session in the visit is enough, also one before a return within the wait; each visit starts afresh; turned on
 // during a wait it ends a wait with none away, keeps one with one; turned off it starts none); what the last attempt
 // left for Settings (`failure`, `warning`); a quit and a crash (a new launch's state never locks without a departure
-// it saw); the TEST ONLY hooks; every word; then the rule driven as the coordinator's glue drives it (the server's
-// count of registered sessions, each session's route after its count, the switches, the reading, the call answered
+// it saw); Wait before locking (2026-12-08: 30 s by default, 5 s after a device that left, a drop's 30 s whatever the
+// choice, a departure not told taken as a drop, each told departure its own count's, a change during a wait the next
+// one's, a test host's wait both, the words); the TEST ONLY hooks; every word; then the rule driven as the coordinator's
+// glue drives it (the server's count of registered sessions, each departure told before its count as a drop, a leave
+// or not at all, each session's route after its count, the switches and the choice, the reading, the call answered
 // later, macOS's lock showing late or never, ticks exactly while pending) through 20,000 seeded random sessions
 // against the rule's invariants:
 //   I1 a lock only at a wait's end: the switch on since the last departure (with Only after a device away from home,
 //      a session of that visit away), no session since, not quitting, the Mac reading unlocked with a display, at
-//      least `grace` and at most `grace` + a tick after that departure;
+//      least the wait's length and at most it + a tick after that departure (the choice at that departure, at least
+//      `grace` after a drop or a departure not told);
 //   I2 at most one lock per departure, and never one with a lock still unconfirmed;
 //   I3 every lock is followed by exactly one outcome (locked, or couldn't lock) within `lockConfirm` + a tick, unless
 //      Sill quits first, its line as the reading, the sessions and Turn off its display too say;
@@ -471,6 +475,135 @@ do {
     check(!j.awaySeen, "sessions at home never count as away")
 }
 
+// MARK: - Not if you unlocked it here meanwhile (run 9 of PR #400, the darkening's known defect 3)
+
+do {
+    var s = P.State(on: true, sparesUnlockHere: true)
+    _ = s.sessions(1, at: 1)
+    same(s.unlocked(here: true, at: 5), [], "unlocked at the Mac during the visit: nothing yet")
+    check(s.unlockedHere, "but remembered")
+    let a = s.sessions(0, at: 10)
+    same(lines(a), [W.notAfterUnlockHere], "the last device leaves: no wait, its line says why")
+    check(!s.pending && !s.unlockedHere, "nothing waits, the visit over")
+    same(s.tick(at: 45, mac: .unlocked, display: true), [], "and no lock comes")
+}
+do {
+    var s = P.State(on: true, sparesUnlockHere: false)
+    _ = s.sessions(1, at: 1)
+    _ = s.unlocked(here: true, at: 5)
+    same(lines(s.sessions(0, at: 10)), [W.lastLeft(G)], "the switch off (or darkening off): the wait as before")
+    check(has(s.tick(at: 40, mac: .unlocked, display: true), .lock), "and the lock")
+}
+do {
+    var s = P.State(on: true, sparesUnlockHere: true)
+    _ = s.sessions(1, at: 1)
+    _ = s.unlocked(here: true, at: 5)
+    _ = s.unlocked(here: false, at: 8)
+    same(lines(s.sessions(0, at: 10)), [W.lastLeft(G)], "the visit's last unlock was a device's: the wait")
+    check(has(s.tick(at: 40, mac: .unlocked, display: true), .lock), "and the lock")
+}
+do {
+    var s = P.State(on: true, sparesUnlockHere: true)
+    _ = s.sessions(1, at: 1)
+    _ = s.sessions(0, at: 10)
+    check(s.pending, "the wait under way")
+    same(s.unlocked(here: false, at: 12), [], "a device's unlock during the wait: the wait goes on")
+    check(s.pending, "still waiting")
+    same(lines(s.unlocked(here: true, at: 15)), [W.unlockedHereInWait], "unlocked at the Mac during the wait: it ends, with its line")
+    check(!s.pending, "nothing waits")
+    same(s.tick(at: 45, mac: .unlocked, display: true), [], "no lock")
+}
+do {
+    var s = P.State(on: true, sparesUnlockHere: false)
+    _ = s.sessions(1, at: 1)
+    _ = s.sessions(0, at: 10)
+    same(s.unlocked(here: true, at: 15), [], "the switch off: an unlock here during the wait ends nothing")
+    check(has(s.tick(at: 40, mac: .unlocked, display: true), .lock), "the lock, as main's")
+}
+do {
+    var s = P.State(on: true, sparesUnlockHere: true)
+    same(s.unlocked(here: true, at: 1), [], "an unlock with no visit: nothing")
+    check(!s.unlockedHere, "and not counted")
+    _ = s.sessions(1, at: 2)
+    same(lines(s.sessions(0, at: 10)), [W.lastLeft(G)], "the visit after it: the wait")
+}
+do {
+    var s = P.State(on: true, sparesUnlockHere: true)
+    _ = s.sessions(1, at: 1)
+    _ = s.unlocked(here: true, at: 2)
+    _ = s.sessions(0, at: 3)
+    _ = s.sessions(1, at: 20)
+    check(!s.unlockedHere, "a new visit after a spared one starts with no unlock here")
+    same(lines(s.sessions(0, at: 30)), [W.lastLeft(G)], "so its departure waits")
+}
+do {
+    var s = P.State(on: true, sparesUnlockHere: false)
+    _ = s.sessions(1, at: 1)
+    _ = s.unlocked(here: true, at: 5)
+    _ = s.sessions(0, at: 10)
+    same(lines(s.setSparesUnlockHere(true, at: 12)), [W.unlockedHereInWait], "the switch turned on during the wait of a visit unlocked here: it ends")
+    check(!s.pending, "nothing waits")
+    var t = P.State(on: true, sparesUnlockHere: true)
+    _ = t.sessions(1, at: 1)
+    _ = t.sessions(0, at: 10)
+    same(t.setSparesUnlockHere(false, at: 12), [], "turned off: nothing")
+    same(t.setSparesUnlockHere(false, at: 13), [], "and again: nothing")
+    check(t.pending, "the wait goes on")
+}
+do {
+    // The switch's change is kept for the visits after it (the mutant "the switch's change never kept", 2026-12-08).
+    var s = P.State(on: true, sparesUnlockHere: false)
+    same(s.setSparesUnlockHere(true, at: 0), [], "turned on between visits: nothing yet")
+    _ = s.sessions(1, at: 1)
+    _ = s.unlocked(here: true, at: 2)
+    same(lines(s.sessions(0, at: 3)), [W.notAfterUnlockHere], "turned on between visits: the next visit unlocked here is spared")
+    var t = P.State(on: true, sparesUnlockHere: true)
+    same(t.setSparesUnlockHere(false, at: 0), [], "turned off between visits: nothing yet")
+    _ = t.sessions(1, at: 1)
+    _ = t.unlocked(here: true, at: 2)
+    same(lines(t.sessions(0, at: 3)), [W.lastLeft(G)], "turned off between visits: the next visit unlocked here waits")
+}
+do {
+    var s = P.State(on: true, onlyAway: true, sparesUnlockHere: true)
+    _ = s.sessions(1, at: 1)
+    s.joined(away: true)
+    _ = s.unlocked(here: true, at: 2)
+    same(lines(s.sessions(0, at: 3)), [W.notAfterUnlockHere], "a visit away spared")
+    _ = s.sessions(1, at: 5)
+    s.joined(away: false)
+    same(lines(s.sessions(0, at: 8)), [W.notAway], "the next visit, at home only under only away: no wait (the spared visit's away session forgotten)")
+}
+do {
+    var s = P.State(on: true, sparesUnlockHere: true)
+    _ = s.sessions(1, at: 1)
+    _ = s.quit()
+    same(s.unlocked(here: true, at: 2), [], "quitting: nothing")
+}
+do {
+    var s = P.State(on: true, sparesUnlockHere: false)
+    _ = s.sessions(1, at: 1)
+    _ = s.unlocked(here: true, at: 2)
+    _ = s.sessions(0, at: 3)
+    _ = s.tick(at: 33, mac: .unlocked, display: true)
+    _ = s.setSparesUnlockHere(true, at: 40)
+    _ = s.sessions(1, at: 41)
+    check(!s.unlockedHere, "an unlock here in an earlier visit (the switch off then): a new visit starts with none")
+    same(lines(s.sessions(0, at: 50)), [W.lastLeft(G)], "so this visit waits, the switch on since")
+}
+do {
+    var s = P.State(on: true, onlyAway: true, sparesUnlockHere: true)
+    _ = s.sessions(1, at: 1)
+    s.joined(away: true)
+    same(lines(s.sessions(0, at: 3)), [W.lastLeft(G)], "only away: a visit away leaves, the wait")
+    same(lines(s.unlocked(here: true, at: 5)), [W.unlockedHereInWait], "unlocked here in it: it ends")
+    _ = s.sessions(1, at: 8)
+    s.joined(away: false)
+    same(lines(s.sessions(0, at: 9)), [W.notAway], "the next visit, at home only: no wait (the ended wait's visit and its away session over)")
+}
+same(W.notAfterUnlockHere, "Privacy: the last device left; this Mac was unlocked here at the Mac meanwhile, so it won’t be locked.", "the departure's line")
+same(W.unlockedHereInWait, "Privacy: this Mac was unlocked here at the Mac after the last device left; it won’t be locked.", "the wait's line")
+same(W.unlockHereToggle, "Not if you unlocked it here meanwhile", "its switch")
+
 // MARK: - Settings' warning
 
 same(P.warning(on: false, noDisplay: true, failure: "x"), nil, "the switch off: no warning")
@@ -510,6 +643,127 @@ do {
     var all: [A] = s.sessions(0, at: 0)
     for t in stride(from: 0.5, through: 120, by: 0.5) { all += s.tick(at: t, mac: .unlocked, display: true) }
     check(all.isEmpty, "a new launch with no device: no lock in two minutes (it locks only after a departure it saw)")
+}
+
+// MARK: - Wait before locking: 5 or 30 s, and a drop's 30 s (Noah, 2026-12-08: "Make it a choice of 5 or 30 like darkening has")
+
+do {
+    let S = 5.0
+    // The default is the lock's old wait: nothing changes by itself.
+    var d = P.State(on: true)
+    same(d.wait, G, "a State made without a choice waits 30 s, as before")
+    _ = d.sessions(1, at: 0)
+    d.departed(dropped: false)
+    same(d.sessions(0, at: 1), [.line(W.lastLeft(G))], "30 s chosen, a device that left: the old line")
+    same(d.tick(at: 30.9, mac: .unlocked, display: true), [], "…nothing 29.9 s in")
+    same(d.tick(at: 31, mac: .unlocked, display: true), [.line(W.locking(G)), .lock], "…and the lock at 30 s")
+    var d2 = P.State(on: true)
+    _ = d2.sessions(1, at: 0)
+    d2.departed(dropped: true)
+    same(d2.sessions(0, at: 1), [.line(W.lastLeft(G))], "30 s chosen, a drop: the same line (nothing longer to say)")
+
+    // 5 s chosen, a device that left on purpose: 5 s, said so.
+    var l = P.State(on: true, wait: S)
+    same(l.wait, S, "the choice kept")
+    _ = l.sessions(1, at: 0)
+    l.departed(dropped: false)
+    same(l.sessions(0, at: 10), [.line("Privacy: the last device left; this Mac locks in 5 s unless one connects again.")],
+         "5 s chosen, a device that left: locks in 5 s")
+    same(l.tick(at: 14.9, mac: .unlocked, display: true), [], "…nothing 4.9 s in")
+    same(l.tick(at: 15, mac: .unlocked, display: true), [.line("Privacy: locking this Mac: the last device left 5 s ago."), .lock],
+         "…and the lock at 5 s, its line saying 5 s")
+    // A return within those 5 s.
+    var r = P.State(on: true, wait: S)
+    _ = r.sessions(1, at: 0)
+    r.departed(dropped: false)
+    _ = r.sessions(0, at: 1)
+    same(r.sessions(1, at: 4), [.line("Privacy: a device connected again within 5 s; this Mac won’t be locked.")], "back within 5 s: no lock, said in 5 s")
+
+    // 5 s chosen, a dropped connection: the drop's 30 s, said so, and a return within it never locks.
+    var x = P.State(on: true, wait: S)
+    _ = x.sessions(1, at: 0)
+    x.departed(dropped: true)
+    same(x.sessions(0, at: 1), [.line("Privacy: the last device’s connection dropped; this Mac locks in 30 s unless one connects again.")],
+         "5 s chosen, a drop: locks in 30 s, said as a drop")
+    same(x.tick(at: 6, mac: .unlocked, display: true), [], "…nothing at 5 s")
+    same(x.tick(at: 30.9, mac: .unlocked, display: true), [], "…nor 29.9 s in")
+    same(x.tick(at: 31, mac: .unlocked, display: true), [.line(W.locking(G)), .lock], "…the lock at 30 s, said in 30 s")
+    var xb = P.State(on: true, wait: S)
+    _ = xb.sessions(1, at: 0)
+    xb.departed(dropped: true)
+    _ = xb.sessions(0, at: 1)
+    _ = xb.tick(at: 6, mac: .unlocked, display: true)
+    same(xb.sessions(1, at: 21), [.line(W.cameBack(G))], "a drop back 20 s later, with 5 s chosen: not locked, said in 30 s")
+    for t in stride(from: 21.5, through: 80, by: 0.5) where !xb.tick(at: t, mac: .unlocked, display: true).isEmpty {
+        check(false, "a drop that came back: nothing after (at \(t))")
+    }
+
+    // The glue tells each departure before its count; a count with none told is a drop (never sooner than 30 s).
+    var u = P.State(on: true, wait: S)
+    _ = u.sessions(1, at: 0)
+    same(u.sessions(0, at: 1), [.line(W.lastDropped(G))], "5 s chosen, a departure not told: the drop's 30 s")
+    // Two devices: the first one's departure is its count's alone.
+    var two = P.State(on: true, wait: S)
+    _ = two.sessions(1, at: 0)
+    _ = two.sessions(2, at: 0.5)
+    two.departed(dropped: true)
+    same(two.sessions(1, at: 1), [], "one of two dropped: no wait")
+    two.departed(dropped: false)
+    same(two.sessions(0, at: 2), [.line(W.lastLeft(S))], "…then the other left: 5 s, the first's drop not carried over")
+    var two2 = P.State(on: true, wait: S)
+    _ = two2.sessions(2, at: 0)
+    two2.departed(dropped: false)
+    _ = two2.sessions(1, at: 1)
+    same(two2.sessions(0, at: 2), [.line(W.lastDropped(G))], "one of two left, the other's departure not told: 30 s, the first's leave not carried over")
+    var reg = P.State(on: true, wait: S)
+    reg.departed(dropped: false)
+    _ = reg.sessions(1, at: 0)
+    same(reg.sessions(0, at: 1), [.line(W.lastDropped(G))], "a departure told before a registration's count is that count's, gone after it")
+
+    // The choice changed during a wait: the wait under way keeps its length; the next departure has the new one.
+    var c = P.State(on: true)
+    _ = c.sessions(1, at: 0)
+    c.departed(dropped: false)
+    _ = c.sessions(0, at: 1)
+    c.setWait(S)
+    same(c.tick(at: 11, mac: .unlocked, display: true), [], "5 s picked 10 s into a 30 s wait: no lock at once (the person is at the Mac)")
+    same(c.tick(at: 31, mac: .unlocked, display: true), [.line(W.locking(G)), .lock], "…the lock at its 30 s")
+    _ = c.called(.made, at: 31)
+    _ = c.tick(at: 31.5, mac: .screenLocked, display: true)
+    _ = c.sessions(1, at: 40)
+    c.departed(dropped: false)
+    same(c.sessions(0, at: 50), [.line(W.lastLeft(S))], "…and the next departure waits the 5 s")
+    c.setWait(G)
+    same(c.tick(at: 55, mac: .unlocked, display: true), [.line(W.locking(S)), .lock], "30 s picked during a 5 s wait: it still ends at 5 s")
+
+    // A test host's wait (SILL_TEST_PRIVACY_GRACE) is both: a drop waits it too.
+    var h = P.State(on: true, grace: 2, wait: 2)
+    _ = h.sessions(1, at: 0)
+    h.departed(dropped: true)
+    same(h.sessions(0, at: 1), [.line(W.lastLeft(2))], "a test host's 2 s: a drop waits 2 s, said as ever")
+    // A choice longer than a drop's wait: the drop waits the choice (at least the drop's, never less than chosen).
+    var long = P.State(on: true, grace: 2, wait: S)
+    _ = long.sessions(1, at: 0)
+    long.departed(dropped: true)
+    same(long.sessions(0, at: 1), [.line(W.lastLeft(S))], "a drop under a longer choice waits the choice")
+
+    // Its words.
+    same(W.waitPicker, "Wait before locking", "the picker's words")
+    same(W.seconds(S), "5 seconds", "its short choice")
+    same(W.seconds(G), "30 seconds", "its long choice")
+    same(W.lastDropped(G), "Privacy: the last device’s connection dropped; this Mac locks in 30 s unless one connects again.", "the drop's line")
+    same(W.footnoteOn(G, drop: G), W.footnoteOn(G), "30 s chosen: the footnote as it was")
+    same(W.footnoteOn(S, drop: G),
+         "This Mac locks 5 seconds after the last iPhone or iPad leaves (30 seconds if its connection drops, so one that comes back by then doesn’t lock it), and its display goes to sleep. A paired device can unlock it again with your password.",
+         "5 s chosen: the footnote says 5 seconds, and a drop's 30")
+    check(W.footnoteOn(S).contains("5 seconds") && !W.footnoteOn(S).contains("30 seconds"), "no drop given: no drop's wait said")
+    same(W.startLine(G, drop: G), W.startLine(G), "30 s chosen: the start line as it was")
+    same(W.startLine(S, drop: G),
+         "Privacy: Lock this Mac when the last device leaves is on: 5 s after the last device leaves (30 s after a dropped connection), Sill locks this Mac and puts its display to sleep.",
+         "5 s chosen: the start line says both")
+    same(W.startLine(S, drop: G, sleeps: false, onlyAway: true, dry: true),
+         "Privacy: Lock this Mac when the last device leaves is on: 5 s after the last device leaves (30 s after a dropped connection), when one connected from away from home, Sill locks this Mac. A dry run here (only Sill.app itself locks a Mac): it says what it would do.",
+         "and with the other switches")
 }
 
 // MARK: - The TEST ONLY hooks
@@ -558,7 +812,8 @@ do {
 let logLines = [W.startLine(G), W.lastLeft(G), W.cameBack(G), W.switchedOff, W.locking(G), W.lockedAndSleeps, W.lockedDeviceBack,
                 W.locked, W.alreadyLocked, W.notOnConsole, W.unknownReading, W.noDisplay, W.lockUnderWay(G),
                 W.couldNotLock(W.unavailableLog, sleeps: true), W.couldNotLock(W.stillUnlockedLog, sleeps: false), W.quitting,
-                W.notAway, W.nowOnlyAway, W.startLine(G, sleeps: false, onlyAway: true, dry: true)]
+                W.notAway, W.nowOnlyAway, W.startLine(G, sleeps: false, onlyAway: true, dry: true), W.lastDropped(G),
+                W.startLine(5, drop: G)]
 check(logLines.allSatisfy { $0.hasPrefix("Privacy: ") && $0.hasSuffix(".") && !$0.contains("  ") }, "every log line starts with \"Privacy: \" and ends with a full stop")
 check(Set(logLines).count == logLines.count, "no two log lines alike")
 check([W.dryLock, W.drySleep].allSatisfy { $0.hasPrefix("Privacy (dry run): would ") && $0.contains("nothing") },
@@ -638,7 +893,7 @@ func violated(_ what: String, _ detail: String) {
 let endLines: (Double) -> [String] = { g in [W.locking(g), W.alreadyLocked, W.notOnConsole, W.unknownReading, W.noDisplay, W.lockUnderWay(g)] }
 var runs = 0, locks = 0, outcomes = 0, waitsEnded = 0, returns = 0, quits = 0, sleeps = 0, neverOnRuns = 0
 var unavailable = 0, failedConfirm = 0, deviceBackOutcomes = 0, lockedNoSleep = 0, notAwayLines = 0, nowOnlyAwayLines = 0
-var awayLocks = 0, failuresNoSleepSwitch = 0
+var awayLocks = 0, failuresNoSleepSwitch = 0, shortLocks = 0, dropLonger = 0, waitChanges = 0
 let eps = 1e-9
 for run in 0..<20_000 {
     runs += 1
@@ -647,7 +902,9 @@ for run in 0..<20_000 {
     var sleepsOn = rng.below(3) != 0
     var onlyAway = rng.below(3) == 0
     let grace = [P.grace, 1, 2, 5][rng.below(4)]
-    var s = P.State(on: on, sleeps: sleepsOn, onlyAway: onlyAway, grace: grace)
+    // Wait before locking (2026-12-08): the drop's own, Settings' 5 s, or another; changed during the run below.
+    var wait = [grace, grace, 5, 1, 0.5][rng.below(5)]
+    var s = P.State(on: on, sleeps: sleepsOn, onlyAway: onlyAway, grace: grace, wait: wait)
     var server = Sessions()
     var mac = P.Mac.unlocked
     var display = true
@@ -656,6 +913,7 @@ for run in 0..<20_000 {
     // departure under the switch and whether its wait ended, the lock asked and not yet decided, the quit.
     var visitAway = false
     var dep: Double?
+    var depLen = 0.0                // the wait under way's length: the choice, or at least the drop's after a drop
     var depEnded = false
     var lockedFor: Double?          // the departure the last lock was for
     var unconfirmed: Double?
@@ -684,9 +942,10 @@ for run in 0..<20_000 {
                     violated("I1", "run \(run): a lock with on \(on), \(server.away.count) sessions, quit \(quit), \(mac), display \(display)")
                 }
                 if let d = dep {
-                    if now - d < grace - eps || now - d > grace + P.tick + eps {
-                        violated("I1", "run \(run): a lock \(now - d) s after the departure (wait \(grace))")
+                    if now - d < depLen - eps || now - d > depLen + P.tick + eps {
+                        violated("I1", "run \(run): a lock \(now - d) s after the departure (wait \(depLen))")
                     }
+                    if depLen < grace { shortLocks += 1 }
                     if lockedFor == d { violated("I2", "run \(run): a second lock for the departure at \(d)") }
                     lockedFor = d
                 } else {
@@ -730,16 +989,16 @@ for run in 0..<20_000 {
                     if l.contains(W.unavailableLog) { unavailable += 1 }
                     unconfirmed = nil
                     callAnswerAt = nil
-                } else if endLines(grace).contains(l) {
+                } else if endLines(depLen).contains(l) {
                     waitsEnded += 1
                     guard let d = dep, !depEnded else { violated("I6", "run \(run): '\(l)' with no wait at \(now)"); break }
-                    if now - d < grace - eps || now - d > grace + P.tick + eps { violated("I6", "run \(run): a wait ended \(now - d) s in (wait \(grace))") }
+                    if now - d < depLen - eps || now - d > depLen + P.tick + eps { violated("I6", "run \(run): a wait ended \(now - d) s in (wait \(depLen))") }
                     let want: String
                     switch mac {
                     case .screenLocked: want = W.alreadyLocked
                     case .offConsole: want = W.notOnConsole
                     case .unknown: want = W.unknownReading
-                    case .unlocked: want = !display ? W.noDisplay : unconfirmed != nil ? W.lockUnderWay(grace) : W.locking(grace)
+                    case .unlocked: want = !display ? W.noDisplay : unconfirmed != nil ? W.lockUnderWay(depLen) : W.locking(depLen)
                     }
                     if l != want { violated("I6", "run \(run): the wait ended with '\(l)', the Mac \(mac), display \(display): want '\(want)'") }
                     depEnded = true
@@ -756,15 +1015,20 @@ for run in 0..<20_000 {
         if s.pending { if nextTick == nil { nextTick = now + P.tick } } else { nextTick = nil }
     }
 
-    func countChanged(_ count: Int) {
+    /// `told`: the departure the glue told just before this count (a drop or not), nil for none (a registration's, or
+    /// one left untold: a drop).
+    func countChanged(_ count: Int, told: Bool? = nil) {
         let before = s.sessions
         var expect: [String] = []
         if !quit {
-            if count > 0, dep != nil, !depEnded { expect = [W.cameBack(grace)]; returns += 1 }
+            if count > 0, dep != nil, !depEnded { expect = [W.cameBack(depLen)]; returns += 1 }
             if count > 0 { dep = nil; depEnded = false }
             if count == 0, before > 0 {
                 if on, !onlyAway || visitAway {
-                    dep = t; depEnded = false; expect = [W.lastLeft(grace)]
+                    let dropped = told ?? true
+                    depLen = dropped ? max(wait, grace) : wait
+                    if dropped && depLen > wait { dropLonger += 1 }
+                    dep = t; depEnded = false; expect = [dropped && depLen > wait ? W.lastDropped(depLen) : W.lastLeft(depLen)]
                 } else {
                     // No wait: the visit is over (said only with the switch on).
                     if on { expect = [W.notAway]; notAwayLines += 1 }
@@ -809,7 +1073,7 @@ for run in 0..<20_000 {
         step += 1
         t = at
         // The model's own deadlines: a wait or a lock left undecided past its time.
-        if let d = dep, !depEnded, t > d + grace + P.tick + eps, !quit { violated("I6", "run \(run): the wait from \(d) never ended (now \(t))") }
+        if let d = dep, !depEnded, t > d + depLen + P.tick + eps, !quit { violated("I6", "run \(run): the wait from \(d) never ended (now \(t))") }
         if let u = unconfirmed, t > u + P.lockConfirm + P.tick + eps, !quit { violated("I3", "run \(run): the lock at \(u) never decided (now \(t))") }
         if quit { continue }
         switch rng.below(20) {
@@ -821,7 +1085,13 @@ for run in 0..<20_000 {
             s.joined(away: away)
             if away { visitAway = true }
         case 6...11:
-            if !server.away.isEmpty { countChanged(server.leave(rng.below(server.away.count))) }
+            // A departure: the glue tells it first (a drop one time in four, untold one in four), then its count.
+            if !server.away.isEmpty {
+                let kind = rng.below(4)
+                let told: Bool? = kind == 0 ? nil : kind == 1
+                if let told { s.departed(dropped: told) }
+                countChanged(server.leave(rng.below(server.away.count)), told: told)
+            }
         case 12:
             // Turn off its display too, changed: read at the next confirmed lock.
             sleepsOn.toggle()
@@ -832,7 +1102,14 @@ for run in 0..<20_000 {
             // The glue's lockChanged: a tick only while pending.
             if mac != was, s.pending { judge(s.tick(at: t, mac: mac, display: display), at: t) }
         case 15:
-            display = rng.below(4) != 0
+            if rng.below(3) != 0 {
+                display = rng.below(4) != 0
+            } else {
+                // Wait before locking changed: the next departure's (a wait under way keeps its own).
+                wait = [grace, 5, 1, 0.5][rng.below(4)]
+                s.setWait(wait)
+                waitChanges += 1
+            }
         case 16, 17:
             guard everOn else { break }
             on.toggle()
@@ -863,6 +1140,11 @@ for run in 0..<20_000 {
     if quit {
         let after = s.sessions(server.register(away: true), at: t + 1) + s.sessions(0, at: t + 2) + s.tick(at: t + 100, mac: .unlocked, display: true)
             + s.called(.unavailable("x"), at: t + 101) + s.switched(!on, at: t + 102) + s.setOnlyAway(!onlyAway, at: t + 103) + s.quit()
+        s.departed(dropped: false)
+        s.setWait(1)
+        if !(s.sessions(0, at: t + 104) + s.tick(at: t + 200, mac: .unlocked, display: true)).isEmpty {
+            violated("I8", "run \(run): a departure or a new wait after the quit acted")
+        }
         if !after.isEmpty { violated("I8", "run \(run): actions after the quit: \(after)") }
     }
     if !everOn { neverOnRuns += 1 }
@@ -872,12 +1154,13 @@ for name in ["I1", "I2", "I3", "I4", "I5", "I6", "I7", "I8"] {
 }
 check(locks > 2_000 && outcomes > 1_500 && waitsEnded > 3_000 && returns > 1_000 && quits > 500 && sleeps > 1_000 && neverOnRuns > 1_000
       && unavailable > 100 && failedConfirm > 100 && deviceBackOutcomes > 10 && lockedNoSleep > 100 && notAwayLines > 500
-      && nowOnlyAwayLines > 50 && awayLocks > 200 && failuresNoSleepSwitch > 20,
+      && nowOnlyAwayLines > 50 && awayLocks > 200 && failuresNoSleepSwitch > 20 && shortLocks > 300 && dropLonger > 300 && waitChanges > 1_000,
       "the random sessions reach what they test: \(locks) locks (\(awayLocks) only after a device away), \(outcomes) outcomes "
       + "(\(unavailable) unavailable, \(failedConfirm) unconfirmed, \(deviceBackOutcomes) with a device back, \(lockedNoSleep) locked with the "
       + "display left on, \(failuresNoSleepSwitch) failures with it left on), \(waitsEnded) waits ended, \(returns) returns, \(notAwayLines) "
       + "visits at home alone, \(nowOnlyAwayLines) waits ended by the scope's switch, \(quits) quits, \(sleeps) display sleeps, "
-      + "\(neverOnRuns) runs never on")
+      + "\(neverOnRuns) runs never on, \(shortLocks) locks sooner than a drop's wait, \(dropLonger) drops that waited longer than the "
+      + "choice, \(waitChanges) changes of the choice")
 
 print("privacy: \(checks) checks, \(failures) failed")
 exit(failures == 0 ? 0 : 1)

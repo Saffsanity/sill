@@ -930,6 +930,14 @@ private struct PermissionsPane: View {
                               button: model.settings.askedAccessibility ? "Open System Settings…" : "Allow…") {
                     permissions.requestAccessibility()
                 }
+                // Run 9 of PR #400 (AGENT-RULES rule 16): Silence this Mac's speakers too's, where it is offered (14.2 on).
+                if DarkenPolicy.Speakers.offered(permissions.systemAudio) {
+                    PermissionRow(title: DarkenPolicy.Speakers.rowTitle, allowed: DarkenPolicy.Speakers.rowAllowed(permissions.systemAudio),
+                                  explanation: DarkenPolicy.Speakers.rowExplanation,
+                                  button: DarkenPolicy.Speakers.rowButton(permissions.systemAudio)) {
+                        permissions.requestSystemAudio()
+                    }
+                }
             } footer: {
                 Footnote("Access belongs to Sill itself. Access you gave Terminal for the SillHost command-line tool doesn’t carry over.")
             }
@@ -966,7 +974,8 @@ private struct PermissionsPane: View {
     }
 }
 
-private struct PermissionRow: View {
+/// One permission's row (Settings › Permissions; DebugHooks draws System Audio Recording's in each state).
+struct PermissionRow: View {
     let title: String
     let allowed: Bool
     let explanation: String

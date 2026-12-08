@@ -16,10 +16,12 @@ import StreamProtocol
 ///                                              awayBitrate, awayCaptureScale,
 ///                                              prioritizeSpeed, virtualDisplay, directWireless,
 ///                                              sendAudio, remoteAccess, remotePort, internetAccess,
-///                                              shareClipboard, shareClipboardImages, offConsoleView,
-///                                              lockAfterSession, lockSleepsDisplay, lockOnlyAfterAway,
+///                                              shareClipboard, shareClipboardImages, offConsoleView, lockAfterSession,
+///                                              lockSleepsDisplay, lockOnlyAfterAway, lockWait=5|30,
 ///                                              darkenScreen=off|away|any, darkenKeysLock,
-///                                              darkenHidesPointer, darkenWait=5|30 (the bare
+///                                              darkenHidesPointer, darkenWait=5|30,
+///                                              darkenCoversDrops, darkenVoiceOverLocks,
+///                                              lockNotAfterUnlockHere, darkenSilencesSpeakers (the bare
 ///                                              binary only ever says what it would darken),
 ///                                              headlessDisplay, virtualDesktop,
 ///                                              virtualDesktopSize=device|main|WxH@S, virtualDesktopHz=0|30|60|120,
@@ -382,6 +384,8 @@ enum DebugHooks {
         case "lockAfterSession": config.lockAfterSession = flag
         case "lockSleepsDisplay": config.lockSleepsDisplay = flag
         case "lockOnlyAfterAway": config.lockOnlyAfterAway = flag
+        case "lockWait":
+            if let wait = Int(value).flatMap(HostConfig.LockWait.init(rawValue:)) { config.lockWait = wait } else { print("SillSetAfter: lockWait=5 or 30") }
         case "darkenScreen":
             if let scope = HostConfig.Darken(rawValue: value) { config.darkenScreen = scope } else { print("SillSetAfter: darkenScreen=off, away or any") }
         case "darkenKeysLock": config.darkenKeysLock = flag
@@ -390,6 +394,10 @@ enum DebugHooks {
         case "virtualDesktopSize": config.virtualDesktopSize = value
         case "virtualDesktopHz": if let v = Int(value) { config.virtualDesktopHz = v }
         case "darkenHidesPointer": config.darkenHidesPointer = flag
+        case "darkenCoversDrops": config.darkenCoversDrops = flag
+        case "darkenVoiceOverLocks": config.darkenVoiceOverLocks = flag
+        case "darkenSilencesSpeakers": config.darkenSilencesSpeakers = flag
+        case "lockNotAfterUnlockHere": config.lockNotAfterUnlockHere = flag
         case "darkenWait":
             if let wait = Int(value).flatMap(HostConfig.DarkenWait.init(rawValue:)) { config.darkenWait = wait } else { print("SillSetAfter: darkenWait=5 or 30") }
         case "virtualDesktopApps": config.virtualDesktopApps = flag
@@ -432,11 +440,17 @@ enum DebugHooks {
                                    lockAfterSession: .constant(sample.lockAfterSession),
                                    lockSleepsDisplay: .constant(sample.lockSleepsDisplay),
                                    lockOnlyAfterAway: .constant(sample.lockOnlyAfterAway),
+                                   lockWait: .constant(sample.lockWait),
                                    darkenScreen: .constant(sample.darkenScreen),
                                    darkenOnlyAway: .constant(sample.darkenOnlyAway),
                                    darkenKeysLock: .constant(sample.darkenKeysLock),
                                    darkenHidesPointer: .constant(sample.darkenHidesPointer),
                                    darkenWait: .constant(sample.darkenWait),
+                                   darkenCoversDrops: .constant(sample.darkenCoversDrops),
+                                   darkenVoiceOverLocks: .constant(sample.darkenVoiceOverLocks),
+                                   lockNotAfterUnlockHere: .constant(sample.lockNotAfterUnlockHere),
+                                   darkenSilencesSpeakers: .constant(sample.darkenSilencesSpeakers),
+                                   systemAudio: sample.systemAudio,
                                    requirePairingProblem: nil, privacyLock: sample.privacyLock,
                                    accessibility: sample.accessibility,
                                    actions: DevicesPane.Actions(), now: previewNow)
@@ -445,6 +459,19 @@ enum DebugHooks {
                 .background(Color(nsColor: .windowBackgroundColor))
             for (name, appearance) in appearances {
                 render(pane, appearance: appearance, to: out.appendingPathComponent("pane-devices-\(sample.name)-\(name).png"))
+            }
+        }
+        // Run 9 of PR #400 (AGENT-RULES rule 16): System Audio Recording's row in each state it shows
+        // (pane-permissions-audio-<state>); the live pane shows this Mac's own.
+        for (state, access) in [("allowed", DarkenPolicy.Speakers.Access.allowed), ("notasked", .notAsked), ("denied", .denied),
+                                ("unknown", .unknown)] {
+            for (name, appearance) in appearances {
+                render(Form {
+                    PermissionRow(title: DarkenPolicy.Speakers.rowTitle, allowed: DarkenPolicy.Speakers.rowAllowed(access),
+                                  explanation: DarkenPolicy.Speakers.rowExplanation, button: DarkenPolicy.Speakers.rowButton(access)) {}
+                }
+                .formStyle(.grouped).frame(width: 520).background(Color(nsColor: .windowBackgroundColor)),
+                       appearance: appearance, to: out.appendingPathComponent("pane-permissions-audio-\(state)-\(name).png"))
             }
         }
         // Virtual Display while Sill's own display shows on a Mac with no working screen (PR #200), and while the
@@ -1188,6 +1215,7 @@ extension DebugHooks {
         var lockAfterSession = false
         var lockSleepsDisplay = true
         var lockOnlyAfterAway = false
+        var lockWait = HostConfig.LockWait.long
         var privacyLock = PrivacyLockStatus()
         var darkenScreen = false
         var darkenOnlyAway = true
@@ -1195,13 +1223,20 @@ extension DebugHooks {
         var darkenHidesPointer = true
         var darkenWait = HostConfig.DarkenWait.short
         var accessibility = true
+        var darkenCoversDrops = true
+        var darkenVoiceOverLocks = true
+        var lockNotAfterUnlockHere = true
+        var darkenSilencesSpeakers = false
+        var systemAudio = DarkenPolicy.Speakers.Access.notAsked
     }
 
-    /// pane-devices-{darken,darkenany,darkenpass,darkennoaccessibility,darkenlong,darkenlock}: Darken this Mac's screen
-    /// on (docs/privacy-mode-plan.md, part 2) as it is (only while a device is away from home, a key or click locking the
-    /// Mac, the pointer hidden, dark 5 seconds after the last device leaves); whenever a device is connected; keys and
-    /// clicks passing; without Accessibility (its warning); dark 30 seconds after, the pointer shown; and with Lock this
-    /// Mac when the last device leaves on below it (the footnote's lock).
+    /// pane-devices-{darken,darkenany,darkenpass,darkennoaccessibility,darkenlong,darkenlock,darkendrops}: Darken this
+    /// Mac's screen on (docs/privacy-mode-plan.md, part 2) as it is (only while a device is away from home, a key or click
+    /// locking the Mac, VoiceOver locking it too, the pointer hidden, dark 5 seconds after the last device leaves and 30
+    /// after a dropped connection); whenever a device is connected; keys and clicks passing; without Accessibility (its
+    /// warning); dark 30 seconds after, the pointer shown; with Lock this Mac when the last device leaves on below it
+    /// (the footnote's lock, and Not if you unlocked it here meanwhile under it); and (run 9) the drop's switch, the
+    /// VoiceOver switch and the lock's off.
     static func darkenSamples() -> [DevicesPaneSample] {
         let status = RemoteStatus(homeDoor: .pairingRequired)
         var lockOn = PrivacyLockStatus()
@@ -1213,13 +1248,20 @@ extension DebugHooks {
             DevicesPaneSample(name: "darkennoaccessibility", status: status, darkenScreen: true, accessibility: false),
             DevicesPaneSample(name: "darkenlong", status: status, darkenScreen: true, darkenHidesPointer: false, darkenWait: .long),
             DevicesPaneSample(name: "darkenlock", status: status, lockAfterSession: true, privacyLock: lockOn, darkenScreen: true),
+            DevicesPaneSample(name: "darkendrops", status: status, lockAfterSession: true, privacyLock: lockOn, darkenScreen: true,
+                              darkenCoversDrops: false, darkenVoiceOverLocks: false, lockNotAfterUnlockHere: false),
+            // Run 9 (known defect 2): Silence this Mac's speakers too on and allowed, on and not allowed yet (its warning).
+            DevicesPaneSample(name: "darkenspeakers", status: status, darkenScreen: true, darkenSilencesSpeakers: true, systemAudio: .allowed),
+            DevicesPaneSample(name: "darkenspeakersnoaccess", status: status, darkenScreen: true, darkenSilencesSpeakers: true,
+                              systemAudio: .denied),
         ]
     }
 
-    /// pane-devices-{lock,lockaway,locknodisplay,lockfailed}: Lock this Mac when the last device leaves on
-    /// (docs/privacy-mode-plan.md, part 1), as it is (its display off with the lock, every session counting); with its
-    /// display left on and only after a device away from home; with this Mac's displays none a lock screen could take
-    /// a password at (#298); after a lock macOS did not let Sill make.
+    /// pane-devices-{lock,lockaway,locknodisplay,lockfailed,lockshort}: Lock this Mac when the last device leaves on
+    /// (docs/privacy-mode-plan.md, part 1), as it is (its display off with the lock, every session counting, 30 seconds);
+    /// with its display left on and only after a device away from home; with this Mac's displays none a lock screen could
+    /// take a password at (#298); after a lock macOS did not let Sill make; Wait before locking at 5 seconds (2026-12-08:
+    /// the footnote says a drop's 30).
     static func privacyLockSamples() -> [(name: String, status: PrivacyLockStatus, sleeps: Bool, onlyAway: Bool)] {
         var on = PrivacyLockStatus()
         on.on = true
@@ -1228,7 +1270,7 @@ extension DebugHooks {
         var failed = on
         failed.failure = PrivacyPolicy.Words.unavailableReason
         return [("lock", on, true, false), ("lockaway", on, false, true), ("locknodisplay", noDisplay, true, false),
-                ("lockfailed", failed, true, false)]
+                ("lockfailed", failed, true, false), ("lockshort", on, true, false)]
     }
 
     /// pane-devices-{required,off,empty,screensharing,unavailable}: three devices, one paired over
@@ -1255,7 +1297,8 @@ extension DebugHooks {
             DevicesPaneSample(name: "offconsoleview", status: RemoteStatus(homeDoor: .pairingRequired), offConsoleView: true),
         ] + privacyLockSamples().map {
             DevicesPaneSample(name: $0.name, status: RemoteStatus(homeDoor: .pairingRequired), lockAfterSession: true,
-                              lockSleepsDisplay: $0.sleeps, lockOnlyAfterAway: $0.onlyAway, privacyLock: $0.status)
+                              lockSleepsDisplay: $0.sleeps, lockOnlyAfterAway: $0.onlyAway,
+                              lockWait: $0.name == "lockshort" ? .short : .long, privacyLock: $0.status)
         } + darkenSamples() + [
             DevicesPaneSample(name: "unavailable",
                               status: RemoteStatus(identityProblem: keychainProblem,

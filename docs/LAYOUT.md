@@ -475,9 +475,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   the coordinator's `lockChanged`, `enforceLock`, `afterUnlock`,
   `lockedMidSwitch` and `lockDecision`), Lock this Mac when the last device leaves
   (docs/privacy-mode-plan.md, part 1): `PrivacyPolicy` (which departures count, the
-  30 s wait, its end, the lock's confirmation, its two switches, rule 10's displays, the
-  words; pure, `Tests/checks/privacy`; who acts: Sill.app itself alone), `PrivacyLock`
-  (main actor: the rule's state and tick, the status) and `ScreenLocker`
+  wait, Wait before locking's 5 or 30 s (HostConfig.lockWait, 30 by default; 2026-12-08)
+  and a dropped connection's 30 s whatever it says, its end, the lock's confirmation,
+  its two switches, rule 10's displays, the words; pure, `Tests/checks/privacy`; who
+  acts: Sill.app itself alone), `PrivacyLock` (main actor: the rule's state and tick,
+  each departure told before its count, the status) and `ScreenLocker`
   (SACLockScreenImmediate and `pmset displaysleepnow` on `sill.privacy.lock` in Sill.app
   itself; the dry run anywhere else), `RecordingNotice` (#284,
   docs/recording-plan.md: a device recording the stream, as the Mac says it;
@@ -618,7 +620,26 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `PrivacyWatchdog` (a hung Sill.app
   ends itself after 10 s without a beat while dark and opens again once in 10
   minutes; elsewhere a dry run). InputInjector's event source carries
-  `DarkenPolicy.eventTag`.
+  `DarkenPolicy.eventTag`, and its one post function notes each post in
+  `OwnPosts` (when Sill last posted anything and a key down, read from any
+  thread). Run 9 of PR #400 (draft #459, docs/steps/2026-11-29-privacy-darken-fixes.md):
+  StreamServer hands each departure's `DarkenPolicy.Departure` (who closed it,
+  when it was last heard, how long its sends were stuck) and `DarkenPolicy.dropped`
+  keeps a dropped connection's 30 s cover; the black windows are
+  non-activating panels (`BlackPanel`) that take the Mac's own clicks while no
+  device is connected (`takesClicks`); the darkening hears SessionLock's raw
+  unlock (`LockGate.unlocking`, `onUnlocking`) and tells #402's lock each
+  settled unlock (`unlockedHere`); PrivacyScreen's third seam, `QuietSigns`
+  (`SystemSigns` in Sill.app: secure input, the window server's key count,
+  VoiceOver; a test host's `FileSigns`), and the look at the pointer every
+  0.1 s on a task of its own. Silence this Mac's speakers too (run 9, known
+  defect 2, off by default): `DarkenPolicy.Speakers` (the rule and its words,
+  the Permissions row's included, in the darken check) and
+  `SpeakerTap.swift` (PrivacyScreen's fourth seam, `SpeakerSeam`: `SpeakerTap`
+  in Sill.app on macOS 14.2 and later, a muted process tap of every app's
+  sound read and dropped in a private aggregate device; `DrySpeakers`
+  elsewhere; `AudioCaptureAccess`, System Audio Recording read from TCC's
+  preflight, never prompting, and asked once).
   The Apple Pencil as a pen (docs/pencil-pressure-plan.md §4): `PenTablet`
   (kind 45's messages as what the Mac posts: the pen entering range before its
   first point and leaving at a device's leave, 1 s after an up with no hover
@@ -651,8 +672,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `NSApplication.run`, the Terminal permission hint; `--pairing` (the home
   door's TLS with pairing required, a throwaway identity, the code and link
   on its own stdout), `--print-cable`, `--no-clipboard`, `--no-clipboard-images`, `--no-headless-display`,
-  `--lock-after-session[=away][,nosleep]` and `--darken=away|any` with `--darken-keys=lock|pass`,
-  `--darken-wait=5|30` and `--darken-pointer=hide|show` (with `--synthetic` only: a dry run);
+  `--lock-after-session[=away][,nosleep][,afterunlock]` and `--darken=away|any` with `--darken-keys=lock|pass`,
+  `--darken-wait=5|30`, `--darken-pointer=hide|show`, `--darken-drops=cover|wait` and
+  `--darken-voiceover=lock|pass` and `--darken-speakers=silence|play` (with `--synthetic` only: a dry run);
   `--virtual-desktop-wait=5|30` (the Virtual Desktop's wait, any host).
 - `Sources/SillMenuBar/` — the app: `main.swift` (AppKit lifecycle, accessory
   policy), `AppDelegate` (launch order, Quit, the modal-loop rule), `AppModel`
@@ -932,12 +954,27 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   told apart, black on every screen (Noah ran it on 2026-11-23; its numbers
   are in docs/privacy-mode-plan.md, G0's results); `--build-only` compiles it
   and runs nothing; S5 is Sill's own level, for a step re-run with
-  `--candidate S5`. `Scripts/privacy-check/darken.py OUT [case…|all]` (TEST
+  `--candidate S5`. `Scripts/privacy-probe/run9.sh [REPORT]` (TEST ONLY, run 9
+  of PR #400; Noah's to run from Terminal.app, refused without a terminal and
+  while any Sill runs): whether the window server's key count rises while a
+  password field has the keyboard (and for keys posted as Sill posts them),
+  and how long a screen plugged in while black takes to get its black window;
+  `--build-only` compiles it. `Scripts/privacy-probe/speakers.sh [REPORT]`
+  (TEST ONLY, Noah's alone, the same refusals): a muted tap's spell of 4 s
+  between two without, while a system sound plays, ScreenCaptureKit's
+  loudness in each (does a device still hear what the tap silences?) and
+  whether the speakers went quiet; `--build-only` compiles it. `Scripts/privacy-check/darken.py OUT [case…|all]` (TEST
   ONLY) runs darkening's dry run on synthetic test hosts on loopback, the
   watchdog's, the pointer's, Settings' two waits', a key after the last
   device left and the pointer's hide made again (`renew`: the test host's
   screens changed and a step between SILL_TEST_DISPLAYS' stops while dark)
-  among its cases, every time counted from the host's first line, and in
+  and, since run 9, a dropped connection's 30 s cover (`drop`), the lift at the
+  raw unlock and its undoing (`rawunlock`), #402's lock sparing a visit
+  unlocked at the Mac (`unlockhere`), an unlock at the Mac with no device
+  connected keeping nothing for the next (`unlockcarry`), the clicks the black takes (`clicks`),
+  VoiceOver's lock (`voiceover`) and the key a password field keeps from the
+  observer (`hiddenkey`), and since main's #460 a drop beside the Virtual Desktop's
+  5 or 30 s, the black lifting only once it has gone (`vddrop`), among its cases, every time counted from the host's first line, and in
   `switch` Sill.app's own code for the
   switches and its Quit in the bare SillMenuBar binary as one (`-SillSetAfter`,
   `-SillQuitAfter`; the five keys it saves in the bare binary's defaults are
@@ -971,7 +1008,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   synthetic test hosts on loopback (each under 60 s, the lock a dry run): the wait,
   a return, a move, locked already, another user, no display, no lock call, a quit,
   a crash, a pairing connection, a refused device, its display left on, only after a
-  device away from home. `Scripts/recording-check/` (docs/recording-plan.md, gate G3): the recording rig,
+  device away from home, and (2026-12-08) Wait before locking at 5 s with no wait hook:
+  a leave locked 5 s after, a drop's 30 s with a device back inside it, the default. `Scripts/recording-check/` (docs/recording-plan.md, gate G3): the recording rig,
   the device's recorder without a device. `build.sh` makes `recordcheck` (recordcheck.swift with
   StreamProtocol, SillAudio's AudioDecoder, KeyframeRecovery, the three rules and StreamRecorder as one
   module; refused if it links a VTCompressionSession symbol) and `moviecheck` (AVFoundation reading

@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import CoreGraphics
 import Darwin
 
@@ -18,10 +19,15 @@ import Darwin
 /// Sill and without animation. At DarkenPolicy.windowLevel: above everything G0 saw stay hidden and every named level
 /// under the lock screen, under the lock screen itself, so a lock shows over them. Every capture of Sill already leaves
 /// Sill's own windows out, so no device ever sees them. They go with the process when Sill ends (G0: 14 and 16 ms).
+/// Since run 9 they are non-activating panels (`BlackPanel`), never hidden when Sill is not in front, so that while no
+/// device is connected they can take the Mac's own clicks (`clicks`) without bringing Sill to the front; otherwise
+/// they ignore the mouse, as before, and every click reaches what is under them.
 @MainActor
 final class WindowCurtain: Curtain {
     private var windows: [UInt32: NSWindow] = [:]
     private var raised = false
+    /// Rule 7 (run 9): the black takes the Mac's own clicks (a window made meanwhile takes them too).
+    private var clicksTaken = false
     /// The hint's wording and when it fades: a window made meanwhile (a screen plugged in) shows it too.
     private var hint: DarkenPolicy.Hint = .lock
     private var hintUntil: Date?
@@ -46,6 +52,7 @@ final class WindowCurtain: Curtain {
 
     func lift() {
         raised = false
+        clicksTaken = false
         // The rule shows the pointer before every lift; this is the floor under it: never a pointer left hidden.
         hider.show()
         for observer in wakeObservers { NSWorkspace.shared.notificationCenter.removeObserver(observer) }
@@ -69,6 +76,11 @@ final class WindowCurtain: Curtain {
 
     var pointerHeld: Bool { hider.hidden }
 
+    func clicks(taken: Bool) {
+        clicksTaken = taken && raised
+        for window in windows.values { window.ignoresMouseEvents = !clicksTaken }
+    }
+
     func hint(_ hint: DarkenPolicy.Hint, for seconds: Double) {
         guard raised else { return }
         self.hint = hint
@@ -89,6 +101,7 @@ final class WindowCurtain: Curtain {
         guard raised else { return }
         for id in screens where windows[id] == nil {
             let window = Self.makeWindow(on: id)
+            window.ignoresMouseEvents = !clicksTaken
             if let until = hintUntil, until > Date() { (window.contentView as? CurtainView)?.showHint(hint) }
             window.orderFrontRegardless()
             windows[id] = window
@@ -106,7 +119,12 @@ final class WindowCurtain: Curtain {
 
     private static func makeWindow(on display: UInt32) -> NSWindow {
         let rect = Self.frame(of: display)
-        let window = NSWindow(contentRect: rect, styleMask: [.borderless], backing: .buffered, defer: false)
+        // A non-activating panel (run 9): a click on it while it takes the mouse never brings Sill to the front, so the
+        // app in front stays in front; never hidden when Sill is not active (Sill is always in the background).
+        let window = BlackPanel(contentRect: rect, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        window.hidesOnDeactivate = false
+        window.becomesKeyOnlyIfNeeded = true
+        window.isFloatingPanel = false
         window.isReleasedWhenClosed = false
         window.backgroundColor = .black
         window.isOpaque = DarkenPolicy.windowOpaque
@@ -131,6 +149,13 @@ final class WindowCurtain: Curtain {
         let main = CGDisplayBounds(CGMainDisplayID())
         return NSRect(x: bounds.minX, y: main.height - bounds.maxY, width: bounds.width, height: bounds.height)
     }
+}
+
+/// The black window's class (run 9): a panel that never becomes key or main, so taking a click never moves the keyboard
+/// from the app in front.
+final class BlackPanel: NSPanel {
+    override var canBecomeKey: Bool { false }
+    override var canBecomeMain: Bool { false }
 }
 
 /// What each black window shows: black, and while the hint shows its two lines in the middle (15 pt, 35 % white,
@@ -356,6 +381,30 @@ enum PointerCalls {
         }
         return nil
     }()
+}
+
+/// Sill.app's QuietSigns (run 9 of PR #400): what Sill learns of input it cannot observe, read only. Secure input
+/// (Carbon's IsSecureEventInputEnabled: any process's), the window server's count of key downs in the HID system's state
+/// (CGEventSourceCounterForEventType: a count, never which key; readable with no permission), and VoiceOver
+/// (NSWorkspace.isVoiceOverEnabled, observed by key-value observing while the black is up). Nothing here touches
+/// VoiceOver or any input.
+@MainActor
+final class SystemSigns: QuietSigns {
+    private var observation: NSKeyValueObservation?
+
+    func secureInput() -> Bool { IsSecureEventInputEnabled() }
+
+    func keyCount() -> UInt32 { CGEventSource.counterForEventType(.hidSystemState, eventType: .keyDown) }
+
+    func watchVoiceOver(_ handler: (@MainActor (Bool) -> Void)?) {
+        observation?.invalidate()
+        observation = nil
+        guard let handler else { return }
+        observation = NSWorkspace.shared.observe(\.isVoiceOverEnabled, options: [.new]) { workspace, _ in
+            let on = workspace.isVoiceOverEnabled
+            Task { @MainActor in handler(on) }
+        }
+    }
 }
 
 /// This Mac's own keys, clicks and pointer while it is dark (DarkenPolicy rule 7): NSEvent's global monitor (events on

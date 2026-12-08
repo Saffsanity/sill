@@ -38,12 +38,32 @@ and is killed at the end. One verdict per rule:
             hide made again after each, whatever the dry run reads, each cause's line once per read; with `pointer
             showing` the look hides it again twice and then says once that it still shows; nothing with the pointer
             shown (--darken-pointer=show), and nothing after the black comes down
+  drop      run 9 (PR #400's known defect 1), no SILL_TEST_PRIVACY_GRACE: a device silent for 4 s before its connection
+            ends (it stopped pinging and reading, then closed: an end after silence) is a drop, and the black stays the
+            drop's 30 s, said so; with --darken-drops=wait it waits 5 s, said as a leave. (The Mac's own drops, silent
+            away or not draining at home, are DarkenPolicy's check's: on loopback the kernel's buffers take a stopped
+            reader's frames for minutes, so a test host never finds it not draining.)
+  rawunlock run 9 (defect 7): unlocked at the Mac (the lock file): lit at the raw unlock, before the gate's settled
+            "Unlocked" line; locked again before it settled (written as soon as the lift is seen): dark again, said so
+  unlockhere run 9 (defect 3), with --lock-after-session: a visit unlocked at the Mac is not locked when the last device
+            leaves (its line, no "would lock"); with --lock-after-session=afterunlock it is, as main's
+  unlockcarry (Noah's test of 2026-12-08), with --lock-after-session: locked and unlocked at the Mac in the wait after
+            the last device left: lit, said with no device kept, and the next device to connect darkens the screen again
+  clicks    run 9 (defect 6): the black would take the Mac's own clicks once no device is connected (the wait), would let
+            them through again when one comes back, and a click in the wait lights the screen
+  voiceover run 9 (defect 12): VoiceOver turning on while dark (the input file's `voiceover on`) locks (dry), not when a
+            device's input came just before (a test client's key), not with --darken-voiceover=pass
+  hiddenkey run 9 (defect 5): with secure input on (`secure on`), a rise of the key count no observer saw (`hidden key`)
+            locks (dry), with its line; Sill's own (`hidden key tagged`) and one with secure input off do nothing
+  speakers  run 9 (defect 2): with --darken-speakers=silence, the speakers would be silenced at the raise and play again at
+            the lift, each said once (dry: no tap is ever made); without it, never a word of them
 
 Every time is counted from the host's first line on its stdout (run 7): the bare SillMenuBar binary's -SillSetAfter and
 -SillQuitAfter count from its launch, which can come 1.6 s after the spawn while other work runs on this Mac (2026-11-25:
 three verdicts of `switch` failed for that alone), and a test's own writes and clients wait on the same clock.
 
-    Scripts/privacy-check/darken.py OUT [order|home|away|wait|keys|pass|takeback|hold|quit|watchdog|switch|pointer|waits|keyleft|renew|all]
+    Scripts/privacy-check/darken.py OUT [order|home|away|wait|keys|pass|takeback|hold|quit|watchdog|switch|pointer|waits|keyleft|renew|
+                                         drop|rawunlock|unlockhere|unlockcarry|clicks|voiceover|hiddenkey|speakers|vddrop|all]
 
 Needs .build/release/SillHost (and .build/release/SillMenuBar for switch). Exits 1 when a verdict fails."""
 import os, re, signal, subprocess, sys, threading, time
@@ -71,6 +91,12 @@ STOPS = "Built-in Retina Display:1512x982@2:60:0,0;Virtual Desktop:1920x1080@2:6
 DISPLAYS_SETTLE = 0.25   # DarkenPolicy.displaysSettle
 POINTER_SHOW = "Privacy (dry run): would show this Mac’s pointer again; it was never hidden."
 LIT_KEY = "Privacy: someone pressed a key or clicked on this Mac after the last device left; its screen is lit again, and nothing locks."
+UNLOCKED = "Unlocked: this Mac's screen is unlocked; devices see its windows again."
+TAKEN_BACK = "Privacy: unlocked on this Mac itself; its screen stays lit until every device has left."
+TAKEN_BACK_NONE = "Privacy: unlocked on this Mac itself with no device connected; its screen is lit again."
+CLICKS_TAKEN = "Privacy (dry run): would take this Mac’s own clicks on the black, so none reaches an app; nothing is drawn."
+CLICKS_LET = "Privacy (dry run): would let clicks through the black again; nothing is drawn."
+DROPPED = "Privacy: the last device’s connection dropped; this Mac’s screen stays dark for 30 s in case it comes back, or until a key or click on it."
 WATCHDOG_DRY = ("Privacy (dry run): Sill’s main thread hasn’t answered for 10 s while this Mac’s screen was dark; would quit Sill and open "
                 "it again; nothing quits.")
 
@@ -173,8 +199,8 @@ def case_home(out):
     h = Host(out, "home", {}, ["--darken=away"])
     c = client(h, "home", 3, 1.0)
     c.join(); h.at(5); h.stop()
-    start = h.find("Privacy: Darken this Mac’s screen is on: while a device away from home is connected and for 5 s after the last one leaves; "
-                   "a key or click on this Mac locks it; the pointer is hidden on the black.")
+    start = h.find("Privacy: Darken this Mac’s screen is on: while a device away from home is connected and for 5 s after the last one leaves "
+                   "(30 s after a dropped connection); a key or click on this Mac locks it, and so does starting VoiceOver; the pointer is hidden on the black.")
     verdict(bool(start), "the start line says the switch")
     verdict(len(start) == 1 and start[0][2].endswith(DRY_START), "and that it is a dry run here (only Sill.app itself darkens a Mac's screen)")
     dark = [x for p in DRY_CURTAIN for x in h.find(p)]
@@ -233,7 +259,7 @@ def case_pass(out):
     c = client(h, "pass", 6, 1.0)
     h.at(4.0); write(f, "key")
     c.join(); h.at(8); h.stop()
-    verdict(bool(h.find("; keys and clicks on this Mac reach its apps;")), "the start line says keys pass")
+    verdict(bool(h.find("; keys and clicks on this Mac reach its apps, and starting VoiceOver locks it;")), "the start line says keys pass (and VoiceOver locks)")
     verdict(bool(h.find(HINT_PASS, after=3.9)) and not h.find(LOCK_DRY), "a key only shows the ⌃⌘Q hint, no lock")
 
 
@@ -248,7 +274,11 @@ def case_takeback(out):
     lifts = h.find(LIGHT)
     verdict(not [x for x in lifts if x[0] < 6.0], "the lock alone lifts nothing (the black sits under the lock screen)")
     back = h.find("Privacy: unlocked on this Mac itself; its screen stays lit until every device has left.")
-    verdict(len(back) == 1 and back[0][0] >= 6.0, f"the unlock (after its settle) is the Mac's own: {[round(t, 2) for t, _, _ in back]}")
+    verdict(len(back) == 1 and back[0][0] >= 6.0, f"the unlock is the Mac's own: {[round(t, 2) for t, _, _ in back]}")
+    unlocked = h.find(UNLOCKED, after=6.0)
+    verdict(bool(lifts) and bool(unlocked) and 6.0 <= lifts[0][0] <= 7.6 and lifts[0][0] < unlocked[0][0] - 1.5,
+            f"lit at the raw unlock (run 9), {round(lifts[0][0] - 6.0, 2) if lifts else None} s after it was written, "
+            f"{round(unlocked[0][0] - lifts[0][0], 2) if lifts and unlocked else None} s before the gate's settled unlock")
     verdict(len(lifts) == 1 and len(h.find(DARK)) == 1, f"lit once, and not darkened again while the device stays ({len(lifts)} lifts)")
 
 
@@ -432,7 +462,7 @@ def case_waits(out):
         left = h.find(f"Privacy: the last device left; this Mac’s screen stays dark for {wait} s in case it comes back, or until a key or click on it.")
         hint = h.find(f"Privacy (dry run): would show “This Mac’s screen comes back within {wait} seconds. Press any key or click to bring it back now.”")
         lit = h.find("Privacy: this Mac’s screen is lit again.")
-        start = h.find(f"while a device is connected and for {wait} s after the last one leaves;")
+        start = h.find(f"while a device is connected and for {wait} s after the last one leaves" + (" (30 s after a dropped connection);" if wait == 5 else ";"))
         verdict(len(start) == 1, f"{wait} s: the start line says the wait")
         verdict(len(left) == 1 and len(hint) == 1 and hint[0][0] >= left[0][0], f"{wait} s: the departure's line, then the wait's hint, say it")
         gap = round(lit[0][0] - left[0][0], 2) if lit and left else None
@@ -513,11 +543,11 @@ def case_renew(out):
             f"the first step: hidden again {round(s1[0][0] - steps[0][0], 2) if s1 and steps else None} s after it, its line once")
     ts, _, _ = h.first("Test privacy: this Mac’s pointer reads as showing from now on")
     look = h.find(renew_line("look", True))
-    verdict(ts is not None and len(look) == 1 and 0 <= look[0][0] - ts <= 1.5,
-            f"reading as showing: the look hides it again within a beat ({round(look[0][0] - ts, 2) if look and ts else None} s), its line once")
+    verdict(ts is not None and len(look) == 1 and 0 <= look[0][0] - ts <= 0.5,
+            f"reading as showing: the look hides it again within a tenth of a second and the file's read ({round(look[0][0] - ts, 2) if look and ts else None} s), its line once")
     still = h.find("Privacy: this Mac’s pointer still showed after Sill hid it again twice; it may stay visible on the black.")
-    verdict(len(still) == 1 and bool(look) and 1.6 <= still[0][0] - look[0][0] <= 2.6,
-            f"two looks later, once, that it still shows ({round(still[0][0] - look[0][0], 2) if still and look else None} s after)")
+    verdict(len(still) == 1 and bool(look) and 0.1 <= still[0][0] - look[0][0] <= 1.0,
+            f"two looks later (ten a second since run 9), once, that it still shows ({round(still[0][0] - look[0][0], 2) if still and look else None} s after)")
     s2 = h.find(renew_line("step", True))
     verdict(len(steps) >= 2 and len(s2) == 1 and 0 <= s2[0][0] - steps[1][0] < 1.0,
             "the second step while it reads showing: its line says it was showing")
@@ -548,9 +578,217 @@ def case_renew(out):
             "with Hide the pointer too off: dark, a step and a display change, and the pointer never touched")
 
 
+def case_drop(out):
+    print("== drop: a device silent 4 s before its end keeps the 30 s cover; --darken-drops=wait waits 5 s (run 9)", flush=True)
+    h = Host(out, "drop", {}, ["--darken=any"])
+    c = client(h, "drop", 6, 1.0, ["--stop-ping@2", "--stop-read@2"])
+    h.at(40); h.stop(); c.join()
+    _, _, gone = h.first("Client left:")
+    dropped = h.find(DROPPED)
+    lit = h.find("Privacy: this Mac’s screen is lit again.")
+    verdict(gone is not None and len(dropped) == 1, f"its end after 4 s of silence and the darkening said a drop: {gone!r}, {len(dropped)}")
+    verdict(not h.find("Privacy: the last device left;"), "never said as a leave")
+    gap = round(lit[0][0] - dropped[0][0], 2) if lit and dropped else None
+    verdict(len(lit) == 1 and gap is not None and 29.9 <= gap <= 31.0, f"lit 30 s after the drop: {gap} s")
+    w = Host(out, "drop-wait", {}, ["--darken=any", "--darken-drops=wait"])
+    cw = client(w, "drop-wait", 6, 1.0, ["--stop-ping@2", "--stop-read@2"])
+    w.at(15); w.stop(); cw.join()
+    wleft = w.find("Privacy: the last device left; this Mac’s screen stays dark for 5 s")
+    wlit = w.find("Privacy: this Mac’s screen is lit again.")
+    wgap = round(wlit[0][0] - wleft[0][0], 2) if wlit and wleft else None
+    verdict(bool(w.find("Client left:")) and len(wleft) == 1 and not w.find(DROPPED) and wgap is not None and 4.9 <= wgap <= 6.0,
+            f"--darken-drops=wait: the same drop waits 5 s, said as a leave: {wgap} s")
+
+
+def case_rawunlock(out):
+    print("== rawunlock: lit at the raw unlock; locked again before the settle: dark again (run 9)", flush=True)
+    lock = os.path.join(out, "rawunlock.lock"); write(lock, "0")
+    h = Host(out, "rawunlock", {"SILL_TEST_LOCKED_FILE": lock}, ["--darken=any"])
+    c = client(h, "rawunlock", 16, 1.0)
+    h.at(3.5); write(lock, "1")
+    h.at(5.0); write(lock, "0")
+    # Locked again as soon as the lift is seen: within the gate's 2 s settle, whatever the poll's phase.
+    seen = None
+    for _ in range(80):
+        if h.find(LIGHT): seen = time.time() - h.start; break
+        time.sleep(0.05)
+    write(lock, "1")
+    h.at(11.0); write(lock, "0")
+    c.join(); h.at(18.5); h.stop()
+    lifts = h.find(LIGHT)
+    darks = h.find(DARK)
+    again = h.find("Privacy: this Mac locked again right after it was unlocked; its screen is dark again.")
+    verdict(seen is not None and 5.0 <= seen <= 6.7, f"lit at the raw unlock: {round(seen, 2) if seen else None} s (written at 5.0)")
+    verdict(len(again) == 1 and len(darks) == 2 and darks[1][0] > lifts[0][0], f"locked again before the settle: dark again, said so ({len(again)}, {len(darks)} raises)")
+    first_unlocked = h.find(UNLOCKED, after=4.0)
+    verdict(not [x for x in first_unlocked if x[0] < 11.0], "the gate never settled on the first unlock (the devices' view never moved)")
+    verdict(len(lifts) == 2 and lifts[1][0] >= 11.0 and bool(first_unlocked) and lifts[1][0] < first_unlocked[0][0],
+            f"the next unlock: lit again at its raw moment, before its settled line ({[round(t, 2) for t, _, _ in lifts]})")
+
+
+def case_unlockhere(out):
+    print("== unlockhere: a visit unlocked at the Mac is not locked when the last device leaves (run 9)", flush=True)
+    for args, spared in ((["--lock-after-session"], True), (["--lock-after-session=afterunlock"], False)):
+        label = "unlockhere" if spared else "unlockhere-off"
+        lock = os.path.join(out, label + ".lock"); write(lock, "0")
+        h = Host(out, label, {"SILL_TEST_LOCKED_FILE": lock, "SILL_TEST_PRIVACY_GRACE": "3"}, ["--darken=any", *args])
+        c = client(h, label, 8, 1.0)
+        h.at(3.0); write(lock, "1")
+        h.at(4.5); write(lock, "0")
+        c.join(); h.at(17); h.stop()
+        spare = h.find("Privacy: the last device left; this Mac was unlocked here at the Mac meanwhile, so it won’t be locked.")
+        would = h.find(LOCK_DRY)
+        if spared:
+            verdict(bool(h.find(TAKEN_BACK)) and len(spare) == 1 and not would, f"unlocked at the Mac during the visit: no lock at its end ({len(spare)}, {len(would)})")
+        else:
+            verdict(not spare and len(would) == 1, f"--lock-after-session=afterunlock: locked as main's ({len(would)} would lock)")
+
+
+def case_unlockcarry(out):
+    print("== unlockcarry: an unlock at the Mac with no device connected keeps nothing for the next one (2026-12-08)", flush=True)
+    lock = os.path.join(out, "unlockcarry.lock"); write(lock, "0")
+    # With no device connected nothing polls the lock file: loginwindow's notifications, delivered on cue, make the looks.
+    h = Host(out, "unlockcarry", {"SILL_TEST_LOCKED_FILE": lock, "SILL_TEST_LOCK_NOTE": "5.6 screenIsLocked; 7.1 screenIsUnlocked"},
+             ["--darken=any", "--lock-after-session"])
+    c = client(h, "unlockcarry", 3, 1.0)
+    c.join()
+    h.at(5.5); write(lock, "1")
+    h.at(7.0); write(lock, "0")
+    c2 = client(h, "unlockcarry-2", 3, 11.0)
+    c2.join(); h.at(16); h.stop()
+    gone = h.find("Client left:")
+    none = h.find(TAKEN_BACK_NONE)
+    darks = h.find(DARK)
+    locked = h.find("Locked: this Mac's screen is locked")
+    verdict(bool(locked) and 5.5 <= locked[0][0] <= 6.5, f"locked by the file and the note: {[round(t, 2) for t, _, _ in locked]}")
+    verdict(bool(gone) and gone[0][0] < 5.5 and len(none) == 1 and none[0][0] >= 7.0 and not h.find(TAKEN_BACK),
+            f"unlocked at the Mac in the wait, no device connected: said so, nothing kept ({len(none)}, {bool(h.find(TAKEN_BACK))})")
+    verdict(len(darks) == 2 and darks[1][0] >= 11.0, f"the next device darkens the screen again: raises at {[round(t, 2) for t, _, _ in darks]}")
+
+
+def case_clicks(out):
+    print("== clicks: the black would take the Mac's own clicks once no device is connected (run 9)", flush=True)
+    f = os.path.join(out, "clicks.input")
+    h = Host(out, "clicks", {"SILL_TEST_PRIVACY_INPUT": f}, ["--darken=any"])
+    c1 = client(h, "clicks-1", 2, 1.0)
+    c1.join()
+    c2 = client(h, "clicks-2", 2, 4.5)
+    c2.join()
+    h.at(8.0); write(f, "click")
+    h.at(10.5); h.stop()
+    taken = h.find(CLICKS_TAKEN)
+    let = h.find(CLICKS_LET)
+    left = h.find("Privacy: the last device left;")
+    verdict(len(taken) == 2 and len(left) == 2 and all(abs(t - l) < 0.5 for (t, _, _), (l, _, _) in zip(taken, left)),
+            f"taken at each departure: {[round(t, 2) for t, _, _ in taken]}")
+    verdict(not [x for x in taken if x[0] < 2.9], "never while the device was connected")
+    verdict(len(let) == 2 and let[0][0] >= 4.4, f"let through when a device came back, and before the lift: {[round(t, 2) for t, _, _ in let]}")
+    lit_key = h.find(LIT_KEY)
+    _, light_i, _ = h.first(LIGHT, after=8.0)
+    verdict(len(lit_key) == 1 and lit_key[0][0] >= 8.0 and bool(let) and light_i is not None and lit_key[0][1] < let[-1][1] < light_i,
+            "a click in the wait lights the screen, the clicks let through before the black comes down")
+
+
+def case_voiceover(out):
+    print("== voiceover: VoiceOver turning on while dark locks (dry), not after a device's input, not with pass (run 9)", flush=True)
+    f = os.path.join(out, "voiceover.input")
+    # A synthetic host's Desktop takes a device's input only with a scripted pointer to land on (currentSourceRect):
+    # without one the device's key is dropped before InputInjector, so it is never Sill's own (run 9's first try).
+    path = os.path.join(out, "voiceover.path"); write(path, "0.0 300 200\n")
+    h = Host(out, "voiceover", {"SILL_TEST_PRIVACY_INPUT": f, "SILL_TEST_POINTER_PATH": path, "SILL_TEST_INPUT_LOG": "1"}, ["--darken=any"])
+    # A device's key at 2.5 s (the client's 1.5 s in), VoiceOver on 0.2 s later: the device's doing; again at 5.0 s: a person's.
+    c = client(h, "voiceover", 8, 1.0, ["--key=4@1.5"])
+    h.at(2.7); write(f, "voiceover on")
+    h.at(5.0); write(f, "voiceover on")
+    c.join(); h.at(10); h.stop()
+    locking = h.find("Privacy: locking this Mac: VoiceOver started on it, and it would read the covered windows aloud.")
+    locks = h.find(LOCK_DRY)
+    seen = h.find("VoiceOver turned on")
+    verdict(bool(h.find("Test input: key")), "the device's key reached InputInjector (dry), as Sill's own post")
+    verdict(len(seen) == 2 and not [x for x in locking if x[0] < 5.0], f"VoiceOver on just after a device's key: no lock (the device turned it on), {len(seen)} read")
+    verdict(len(locking) == 1 and 5.0 <= locking[0][0] < 6.0 and len(locks) == 1, f"VoiceOver on while dark, no input of Sill's just before: locks (dry): {[round(t, 2) for t, _, _ in locking]}")
+    p = Host(out, "voiceover-pass", {"SILL_TEST_PRIVACY_INPUT": f + "-pass"}, ["--darken=any", "--darken-voiceover=pass"])
+    cp = client(p, "voiceover-pass", 4, 1.0)
+    p.at(3.0); write(f + "-pass", "voiceover on")
+    cp.join(); p.at(6); p.stop()
+    verdict(bool(p.find("VoiceOver turned on")) and not p.find(LOCK_DRY), "--darken-voiceover=pass: nothing")
+
+
+def case_hiddenkey(out):
+    print("== hiddenkey: a key a password field kept from the observer, from the key count (run 9)", flush=True)
+    f = os.path.join(out, "hiddenkey.input")
+    h = Host(out, "hiddenkey", {"SILL_TEST_PRIVACY_INPUT": f}, ["--darken=any"])
+    c = client(h, "hiddenkey", 14, 1.0)
+    h.at(2.5); write(f, "hidden key")
+    h.at(3.5); write(f, "secure on")
+    h.at(4.5); write(f, "hidden key tagged")
+    h.at(7.5); write(f, "hidden key")
+    c.join(); h.at(16); h.stop()
+    line = h.find("Privacy: a key was pressed on this Mac while a password field had the keyboard")
+    locks = h.find(LOCK_DRY)
+    verdict(not [x for x in locks if x[0] < 7.5], "secure input off, and Sill's own key under it: nothing")
+    verdict(len(line) == 1 and len(locks) == 1 and 7.5 <= locks[0][0] < 8.6, f"a person's key under secure input locks (dry), with its line: {[round(t, 2) for t, _, _ in locks]}")
+
+
+def case_speakers(out):
+    print("== speakers: Silence this Mac's speakers too, dry: silenced at the raise, back at the lift (run 9)", flush=True)
+    silence = "Privacy (dry run): would silence this Mac’s speakers"
+    play = "Privacy (dry run): would let this Mac’s speakers play again"
+    h = Host(out, "speakers", {}, ["--darken=any", "--darken-speakers=silence"])
+    c = client(h, "speakers", 3, 1.0)
+    c.join(); h.at(11); h.stop()
+    _, raise_i, _ = h.first("Privacy (dry run): would darken")
+    _, lift_i, _ = h.first("Privacy (dry run): would light this Mac’s screen again")
+    s, p = h.find(silence), h.find(play)
+    verdict(len(s) == 1 and len(p) == 1 and raise_i is not None and lift_i is not None and raise_i < s[0][1] < lift_i < p[0][1],
+            f"silenced once at the raise, back once at the lift: {len(s)}, {len(p)}")
+    o = Host(out, "speakers-off", {}, ["--darken=any"])
+    co = client(o, "speakers-off", 3, 1.0)
+    co.join(); o.at(11); o.stop()
+    verdict(bool(o.find("Privacy (dry run): would darken")) and not o.find("speakers"), "off by default: never a word of the speakers")
+
+
+VD_STOPS = "Built-in Retina Display:1512x982@2:120:0,0;DELL U2723QE:2560x1440@1:60:1512,0"   # desktop-check's
+VD_HOLD = "Privacy: this Mac’s screen stays dark while the Virtual Desktop goes, until its displays settle."
+
+
+def case_vddrop(out):
+    print("== vddrop: the Virtual Desktop first (#460) after a drop's 30 s: lit only once it has gone (run 9, 2026-12-08)", flush=True)
+    env = {"SILL_TEST_DISPLAYS": VD_STOPS, "SILL_TEST_VIRTUAL_DESKTOP": "1"}
+    for vd in (5, 30):
+        label = f"vddrop-{vd}"
+        h = Host(out, label, env, ["--virtual-desktop", "--darken=any", f"--virtual-desktop-wait={vd}"])
+        # Onto the Virtual Desktop (two steps), then silent from 4.5 s and gone at 8: a drop, 3.5 s unheard at its end.
+        c = client(h, label, 8, 1.0, ["--fps=60", "--panel=1133x744", "--room=1133x744", "--device=iPad mini",
+                                      "--next-display@1", "--next-display@2.5", "--stop-ping@4.5", "--stop-read@4.5"])
+        c.join(); h.at(46); h.stop()
+        made = [(t, l) for t, _, l in h.find("Virtual Desktop ") if "said, never made" in l]
+        gone = [(t, l) for t, _, l in h.find("Virtual Desktop: ") if re.search(r"removed it", l)]
+        dropped = h.find(DROPPED)
+        hold = h.find(VD_HOLD)
+        lit = h.find(LIGHT)
+        verdict(len(made) == 1 and len(dropped) == 1 and not h.find("Privacy: the last device left;"),
+                f"{vd} s: made when stepped onto, and the end a drop: {len(made)} made, {len(dropped)} drop lines")
+        d = dropped[0][0] if dropped else None
+        g = round(gone[0][0] - d, 2) if gone and d is not None else None
+        verdict(len(gone) == 1 and g is not None and vd - 0.6 <= g <= vd + 1.6, f"{vd} s: the Virtual Desktop removed {vd} s after the drop: {g} s")
+        gap = round(lit[0][0] - d, 2) if lit and d is not None else None
+        if vd == 5:
+            verdict(len(lit) == 1 and gap is not None and 29.9 <= gap <= 31.0 and not hold,
+                    f"5 s: gone 25 s before the drop's 30 s end: lit at it, with no hold: {gap} s, {len(hold)} hold lines")
+        else:
+            after = round(lit[0][0] - gone[0][0], 2) if lit and gone else None
+            verdict(len(hold) == 1 and len(lit) == 1 and after is not None and 0.9 <= after <= 2.1 and gap is not None and gap <= 33.5,
+                    f"30 s: both end together: the dark holds while it goes and lights a second after, never before: "
+                    f"{len(hold)} hold lines, lit {after} s after the removal, {gap} s after the drop")
+
+
 CASES = {"order": case_order, "home": case_home, "away": case_away, "wait": case_wait, "keys": case_keys, "pass": case_pass,
          "takeback": case_takeback, "hold": case_hold, "quit": case_quit, "watchdog": case_watchdog, "switch": case_switch,
-         "pointer": case_pointer, "waits": case_waits, "keyleft": case_keyleft, "renew": case_renew}
+         "pointer": case_pointer, "waits": case_waits, "keyleft": case_keyleft, "renew": case_renew,
+         "drop": case_drop, "rawunlock": case_rawunlock, "unlockhere": case_unlockhere, "unlockcarry": case_unlockcarry, "clicks": case_clicks, "voiceover": case_voiceover,
+         "hiddenkey": case_hiddenkey, "speakers": case_speakers, "vddrop": case_vddrop}
+
 
 if __name__ == "__main__":
     if len(sys.argv) < 2: raise SystemExit(__doc__)

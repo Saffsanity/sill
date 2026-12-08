@@ -137,7 +137,9 @@ glue.
    (⌃⌘Q, macOS's own lock, which an observer never stops), and the line says so.
 8. **Taken back (`takenBack`).** An unlock while dark (the reading becomes unlocked after screen locked or off
    console) is the Mac's own when no device input was posted at the locked screen in the `remoteUnlockWindow`
-   (10 s) before it: `lift`, and the windows stay down until no session at all is connected, or a switch changes. An
+   (10 s) before it: `lift`, and the windows stay down until no session at all is connected, or a switch changes; with
+   no session connected at that unlock (the wait or the hold after the last device left) the waits end and nothing is
+   kept, so the next device to connect darkens as usual (Noah's test, 2026-12-08). An
    unlock right after a paired device typed at the lock screen (LockPolicy posts only a paired session's input there)
    is the device's: the windows stay. Off console nothing is posted for anyone, so a return to the console is always
    the Mac's own. Touch ID and an Apple Watch unlock are the Mac's own: the owner is at it.
@@ -339,7 +341,8 @@ Sill.log ("Privacy:" lines, one per change):
   instead." / "… (it still read unlocked 3 s later) …". At a key or click on the Mac: "Privacy: couldn’t lock this Mac
   (‹why›); its screen now says to press Control-Command-Q." (no display sleep: a session still streams).
 - "Privacy: not locking this Mac: it has no display to type its password at (issue #298)."
-- "Privacy: unlocked on this Mac itself; its screen stays lit until every device has left." / "Privacy: unlocked from
+- "Privacy: unlocked on this Mac itself; its screen stays lit until every device has left." (with no device connected:
+  "Privacy: unlocked on this Mac itself with no device connected; its screen is lit again.") / "Privacy: unlocked from
   iPad (iPad14,1); this Mac’s screen stays dark."
 - "Privacy: Sill’s main thread hasn’t answered for 10 s while this Mac’s screen was dark; Sill quits so the screen
   isn’t left black, and opens again." / at the next launch: "Privacy: Sill opened again after it quit with this Mac’s
