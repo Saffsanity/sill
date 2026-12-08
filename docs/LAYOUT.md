@@ -518,13 +518,26 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `PrivacyWatchdog` (a hung Sill.app
   ends itself after 10 s without a beat while dark and opens again once in 10
   minutes; elsewhere a dry run). InputInjector's event source carries
-  `DarkenPolicy.eventTag`.
+  `DarkenPolicy.eventTag`, and its one post function notes each post in
+  `OwnPosts` (when Sill last posted anything and a key down, read from any
+  thread). Run 9 of PR #400 (draft #459, docs/steps/2026-11-29-privacy-darken-fixes.md):
+  StreamServer hands each departure's `DarkenPolicy.Departure` (who closed it,
+  when it was last heard, how long its sends were stuck) and `DarkenPolicy.dropped`
+  keeps a dropped connection's 30 s cover; the black windows are
+  non-activating panels (`BlackPanel`) that take the Mac's own clicks while no
+  device is connected (`takesClicks`); the darkening hears SessionLock's raw
+  unlock (`LockGate.unlocking`, `onUnlocking`) and tells #402's lock each
+  settled unlock (`unlockedHere`); PrivacyScreen's third seam, `QuietSigns`
+  (`SystemSigns` in Sill.app: secure input, the window server's key count,
+  VoiceOver; a test host's `FileSigns`), and the look at the pointer every
+  0.1 s on a task of its own.
 - `Sources/SillHostCLI/main.swift` — the CLI: flags, `dispatchMain` vs
   `NSApplication.run`, the Terminal permission hint; `--pairing` (the home
   door's TLS with pairing required, a throwaway identity, the code and link
   on its own stdout), `--print-cable`, `--no-clipboard`, `--no-headless-display`,
-  `--lock-after-session[=away][,nosleep]` and `--darken=away|any` with `--darken-keys=lock|pass`,
-  `--darken-wait=5|30` and `--darken-pointer=hide|show` (with `--synthetic` only: a dry run).
+  `--lock-after-session[=away][,nosleep][,afterunlock]` and `--darken=away|any` with `--darken-keys=lock|pass`,
+  `--darken-wait=5|30`, `--darken-pointer=hide|show`, `--darken-drops=cover|wait` and
+  `--darken-voiceover=lock|pass` (with `--synthetic` only: a dry run).
 - `Sources/SillMenuBar/` — the app: `main.swift` (AppKit lifecycle, accessory
   policy), `AppDelegate` (launch order, Quit, the modal-loop rule), `AppModel`
   (owns the coordinator, presentation, App Nap guard, onboarding), `AppIdentity`
@@ -789,12 +802,21 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   told apart, black on every screen (Noah ran it on 2026-11-23; its numbers
   are in docs/privacy-mode-plan.md, G0's results); `--build-only` compiles it
   and runs nothing; S5 is Sill's own level, for a step re-run with
-  `--candidate S5`. `Scripts/privacy-check/darken.py OUT [case…|all]` (TEST
+  `--candidate S5`. `Scripts/privacy-probe/run9.sh [REPORT]` (TEST ONLY, run 9
+  of PR #400; Noah's to run from Terminal.app, refused without a terminal and
+  while any Sill runs): whether the window server's key count rises while a
+  password field has the keyboard (and for keys posted as Sill posts them),
+  and how long a screen plugged in while black takes to get its black window;
+  `--build-only` compiles it. `Scripts/privacy-check/darken.py OUT [case…|all]` (TEST
   ONLY) runs darkening's dry run on synthetic test hosts on loopback, the
   watchdog's, the pointer's, Settings' two waits', a key after the last
   device left and the pointer's hide made again (`renew`: the test host's
   screens changed and a step between SILL_TEST_DISPLAYS' stops while dark)
-  among its cases, every time counted from the host's first line, and in
+  and, since run 9, a dropped connection's 30 s cover (`drop`), the lift at the
+  raw unlock and its undoing (`rawunlock`), #402's lock sparing a visit
+  unlocked at the Mac (`unlockhere`), the clicks the black takes (`clicks`),
+  VoiceOver's lock (`voiceover`) and the key a password field keeps from the
+  observer (`hiddenkey`) among its cases, every time counted from the host's first line, and in
   `switch` Sill.app's own code for the
   switches and its Quit in the bare SillMenuBar binary as one (`-SillSetAfter`,
   `-SillQuitAfter`; the five keys it saves in the bare binary's defaults are

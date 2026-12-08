@@ -80,6 +80,11 @@ let S = HostConfig.DarkenWait.short.seconds
 func lines(_ a: [A]) -> [String] { a.compactMap { if case .line(let l) = $0 { return l } else { return nil } } }
 func hints(_ a: [A]) -> [D.Hint] { a.compactMap { if case .hint(let h, _) = $0 { return h } else { return nil } } }
 func pointers(_ a: [A]) -> [Bool] { a.compactMap { if case .pointer(let h) = $0 { return h } else { return nil } } }
+/// The cases written before run 9 (2026-11-29) without run 9's two actions, the clicks the black takes and the unlock told to
+/// #402's lock, which run 9's own cases check: their expectations stay as they were written.
+func old(_ a: [A]) -> [A] {
+    a.filter { if case .clicks = $0 { return false }; if case .unlockedHere = $0 { return false }; return true }
+}
 
 /// A state with `screens` screens and the Mac read unlocked, nothing connected. The cases written before run 6 run with
 /// the long wait and the pointer's switch off (their actions as they were); `pointer` and `wait` choose.
@@ -480,7 +485,7 @@ do {
     same(s.local(.key, tagged: false, at: 31), [.line(W.locking), .lock, .hint(.lock, until: 41)], "a key half a second before the wait ends")
     same(s.tick(at: 31.5, lockHolds: false), [.look], "the wait over, its lock still being confirmed: still dark")
     check(s.up && s.waitingSince == nil && s.askedAt == 31, "held by that lock alone")
-    same(s.tick(at: 34, lockHolds: false), [.line(W.couldNotLock(W.stillUnlocked)), .line(W.lit), .lift],
+    same(old(s.tick(at: 34, lockHolds: false)), [.line(W.couldNotLock(W.stillUnlocked)), .line(W.lit), .lift],
          "the lock did not show within 3 s: its line, lit")
 }
 do {
@@ -501,7 +506,7 @@ do {
     var s = make(.away)
     _ = s.sessions(away: 1, home: 0, at: 1)
     _ = s.reading(.screenLocked, at: 5)
-    same(s.reading(.unlocked, at: 8), [.line("Privacy: unlocked on this Mac itself; its screen stays lit until every device has left."), .lift],
+    same(old(s.reading(.unlocked, at: 8)), [.line("Privacy: unlocked on this Mac itself; its screen stays lit until every device has left."), .lift],
          "unlocked with nothing typed from a device (Touch ID, the password at the Mac): the Mac's own, lit")
     check(s.takenBack && !s.up, "taken back")
     same(s.sessions(away: 2, home: 0, at: 9), [], "another device away connects: still lit")
@@ -516,18 +521,18 @@ do {
     _ = s.sessions(away: 1, home: 0, at: 1)
     _ = s.reading(.screenLocked, at: 5)
     s.deviceInputAtLockedScreen("iPad (iPad14,1)", at: 6)
-    same(s.reading(.unlocked, at: 16), [.line("Privacy: unlocked from iPad (iPad14,1); this Mac’s screen stays dark.")],
+    same(old(s.reading(.unlocked, at: 16)), [.line("Privacy: unlocked from iPad (iPad14,1); this Mac’s screen stays dark.")],
          "unlocked 10 s after the device typed: the device's, dark")
     _ = s.reading(.screenLocked, at: 20)
     s.deviceInputAtLockedScreen("iPad", at: 21)
-    same(s.reading(.unlocked, at: 31.01), [.line(W.takenBack), .lift], "more than 10 s after: the Mac's own")
+    same(old(s.reading(.unlocked, at: 31.01)), [.line(W.takenBack), .lift], "more than 10 s after: the Mac's own")
 }
 do {
     var s = make(.away)
     _ = s.sessions(away: 1, home: 0, at: 1)
     s.deviceInputAtLockedScreen("iPad", at: 2)
     _ = s.reading(.screenLocked, at: 3)
-    same(s.reading(.unlocked, at: 4), [.line(W.takenBack), .lift], "input from a device while unlocked is no witness for a later unlock")
+    same(old(s.reading(.unlocked, at: 4)), [.line(W.takenBack), .lift], "input from a device while unlocked is no witness for a later unlock")
 }
 do {
     var s = make(.away)
@@ -535,7 +540,7 @@ do {
     _ = s.reading(.screenLocked, at: 2)
     s.deviceInputAtLockedScreen("iPad", at: 3)
     _ = s.reading(.offConsole, at: 4)
-    same(s.reading(.unlocked, at: 5), [.line(W.takenBack), .lift], "back to the console from another user: always the Mac's own")
+    same(old(s.reading(.unlocked, at: 5)), [.line(W.takenBack), .lift], "back to the console from another user: always the Mac's own")
 }
 do {
     var s = make(.away)
@@ -544,7 +549,7 @@ do {
     s.deviceInputAtLockedScreen("iPad", at: 3)
     _ = s.reading(.unlocked, at: 4)
     _ = s.reading(.screenLocked, at: 5)
-    same(s.reading(.unlocked, at: 6), [.line(W.takenBack), .lift], "a device's input is used once: the next unlock is judged afresh")
+    same(old(s.reading(.unlocked, at: 6)), [.line(W.takenBack), .lift], "a device's input is used once: the next unlock is judged afresh")
 }
 do {
     var s = make(.away)
@@ -560,14 +565,14 @@ do {
     _ = s.sessions(away: 1, home: 0, at: 1)
     _ = s.sessions(away: 0, home: 0, at: 2)
     _ = s.reading(.screenLocked, at: 3)
-    same(s.reading(.unlocked, at: 4), [.line(W.takenBack), .lift], "taken back during the wait: lit at once")
+    same(old(s.reading(.unlocked, at: 4)), [.line(W.takenBack), .lift], "taken back during the wait: lit at once")
     check(!s.pending, "the wait is over")
     same(s.tick(at: 40, lockHolds: true), [], "and its end does nothing")
 }
 do {
     var s = make(.away)
     _ = s.reading(.screenLocked, at: 1)
-    same(s.reading(.unlocked, at: 2), [], "an unlock while not dark: nothing")
+    same(old(s.reading(.unlocked, at: 2)), [], "an unlock while not dark: nothing")
     check(!s.takenBack, "and nothing is taken back")
     same(W.deviceUnlocked("iPad\nPrivacy: forged"), "Privacy: unlocked from iPad Privacy: forged; this Mac’s screen stays dark.",
          "a device's name is one line (SafeText)")
@@ -587,7 +592,7 @@ do {
     var s = make(.away)
     _ = s.sessions(away: 1, home: 0, at: 1)
     _ = s.sessions(away: 0, home: 0, at: 2)
-    same(s.switched(scope: .off, keysLock: true, lockAfterSession: false, at: 3), [.line(W.switchedOff), .lift], "off during the wait: lit at once")
+    same(old(s.switched(scope: .off, keysLock: true, lockAfterSession: false, at: 3)), [.line(W.switchedOff), .lift], "off during the wait: lit at once")
     check(!s.pending, "the wait cancelled")
 }
 do {
@@ -611,7 +616,7 @@ do {
     var s = make(.away, lock: true)
     _ = s.sessions(away: 1, home: 0, at: 1)
     _ = s.sessions(away: 0, home: 0, at: 2)
-    same(s.switched(scope: .away, keysLock: false, lockAfterSession: true, at: 3), [.hint(.pass, until: 13)],
+    same(old(s.switched(scope: .away, keysLock: false, lockAfterSession: true, at: 3)), [.hint(.pass, until: 13)],
          "keys passing during the wait: the hint's new wording, and the wait goes on")
     check(s.pending && s.lockFollows, "still waiting, the lock still following")
     _ = s.switched(scope: .away, keysLock: false, lockAfterSession: false, at: 4)
@@ -627,10 +632,10 @@ do {
     _ = s.screens(1, at: 0)
     _ = s.reading(.unlocked, at: 0)
     _ = s.sessions(away: 1, home: 0, at: 1)
-    same(s.sessions(away: 0, home: 0, at: 10), [.line(W.lastLeft(5, keyLights: true)), .hint(.left(5), until: 20)],
+    same(old(s.sessions(away: 0, home: 0, at: 10)), [.line(W.lastLeft(5, keyLights: true)), .hint(.left(5), until: 20)],
          "the last device leaves: dark 5 s by default, its line and the hint say so")
     same(s.tick(at: 14.9, lockHolds: false), [], "4.9 s later: still dark")
-    same(s.tick(at: 15, lockHolds: false), [.line(W.lit), .lift], "5 s later: lit")
+    same(old(s.tick(at: 15, lockHolds: false)), [.line(W.lit), .lift], "5 s later: lit")
 }
 do {
     // Settings' long wait chosen while dark, then the short one during the wait.
@@ -641,7 +646,7 @@ do {
     _ = s.sessions(away: 0, home: 0, at: 10)
     same(s.tick(at: 15, lockHolds: false), [], "30 s chosen: still dark 5 s after the departure")
     same(s.switched(scope: .away, keysLock: true, lockAfterSession: false, wait: S, at: 16), [], "switched to 5 s, 6 s into the wait: nothing at once")
-    same(s.tick(at: 16.5, lockHolds: false), [.line(W.lit), .lift], "lit at the next tick: the wait ends by the new choice")
+    same(old(s.tick(at: 16.5, lockHolds: false)), [.line(W.lit), .lift], "lit at the next tick: the wait ends by the new choice")
     var l = make(.away, wait: S)
     _ = l.sessions(away: 1, home: 0, at: 1)
     _ = l.sessions(away: 0, home: 0, at: 10)
@@ -658,7 +663,7 @@ do {
     same(s.local(.move, tagged: false, at: 10.5), [], "a move half a second after the departure's hint: nothing new")
     same(s.local(.move, tagged: false, at: 11.5), [.hint(.left(5), until: 21.5)], "a move a second later: the wait's hint again, never a light")
     same(s.local(.key, tagged: true, at: 12), [], "a key Sill posted: nothing")
-    same(s.local(.key, tagged: false, at: 12.5), [.line(W.litByKey), .lift], "a person's key: lit at once, nothing locks")
+    same(old(s.local(.key, tagged: false, at: 12.5)), [.line(W.litByKey), .lift], "a person's key: lit at once, nothing locks")
     check(!s.up && !s.pending && s.lastAsk == nil && !s.takenBack, "no wait, no lock asked, not taken back")
     same(s.tick(at: 15, lockHolds: false), [], "the wait's old end does nothing")
     let back = s.sessions(away: 1, home: 0, at: 16)
@@ -667,11 +672,11 @@ do {
     var c = make(.away, wait: S)
     _ = c.sessions(away: 1, home: 0, at: 1)
     _ = c.sessions(away: 0, home: 0, at: 10)
-    same(c.local(.click, tagged: false, at: 11), [.line(W.litByKey), .lift], "a click: the same")
+    same(old(c.local(.click, tagged: false, at: 11)), [.line(W.litByKey), .lift], "a click: the same")
     var p = make(.away, keysLock: false, wait: S)
     _ = p.sessions(away: 1, home: 0, at: 1)
     _ = p.sessions(away: 0, home: 0, at: 10)
-    same(p.local(.key, tagged: false, at: 11), [.line(W.litByKey), .lift], "keys passing: a key after the last device left lights it too")
+    same(old(p.local(.key, tagged: false, at: 11)), [.line(W.litByKey), .lift], "keys passing: a key after the last device left lights it too")
     var k = make(.away, wait: S)
     _ = k.sessions(away: 1, home: 0, at: 1)
     _ = k.sessions(away: 0, home: 0, at: 10)
@@ -683,7 +688,7 @@ do {
     // wait, and a key or click in that wait, or during the hold, locks at once.
     var s = make(.away, lock: true, wait: S)
     _ = s.sessions(away: 1, home: 0, at: 1)
-    same(s.sessions(away: 0, home: 0, at: 10), [.line(W.lastLeft(5, keyLights: false))], "no hint: a key locks")
+    same(old(s.sessions(away: 0, home: 0, at: 10)), [.line(W.lastLeft(5, keyLights: false))], "no hint: a key locks")
     check(!s.lightsAtKey, "a lock follows")
     same(s.local(.key, tagged: false, at: 12), [.line(W.locking), .lock, .hint(.lock, until: 22)], "a key in the wait locks at once, as before")
     var h = make(.away, lock: true, wait: S)
@@ -696,29 +701,29 @@ do {
     _ = b.sessions(away: 0, home: 0, at: 10)
     _ = b.tick(at: 15, lockHolds: true)
     same(b.tick(at: 43.9, lockHolds: true), [], "held up to the lock's bound (its own 30 s), not the dark's 5 s")
-    same(b.tick(at: 10 + D.lockGrace + D.lockConfirm + D.holdSlack, lockHolds: true), [.line(W.lit), .lift], "lit at it, whatever the lock says (R0)")
+    same(old(b.tick(at: 10 + D.lockGrace + D.lockConfirm + D.holdSlack, lockHolds: true)), [.line(W.lit), .lift], "lit at it, whatever the lock says (R0)")
     var o = make(.away, lock: true, wait: S)
     _ = o.sessions(away: 1, home: 0, at: 1)
     _ = o.sessions(away: 0, home: 0, at: 10)
     _ = o.tick(at: 15, lockHolds: true)
-    same(o.tick(at: 40.5, lockHolds: false), [.line(W.lit), .lift], "lit at the lock's outcome")
+    same(old(o.tick(at: 40.5, lockHolds: false)), [.line(W.lit), .lift], "lit at the lock's outcome")
     var g = make(.away, lock: true, wait: S, lockGrace: 3)
     _ = g.sessions(away: 1, home: 0, at: 1)
     _ = g.sessions(away: 0, home: 0, at: 10)
-    same(g.tick(at: 15, lockHolds: false), [.line(W.lit), .lift], "a lock's wait shorter than the dark's (a test host's), decided by then: lit at the dark's end")
+    same(old(g.tick(at: 15, lockHolds: false)), [.line(W.lit), .lift], "a lock's wait shorter than the dark's (a test host's), decided by then: lit at the dark's end")
 }
 do {
     // A device back inside the wait: dark goes on, and the wait's hint, still showing, says the Mac is in use again.
     var s = make(.away, wait: S)
     _ = s.sessions(away: 1, home: 0, at: 1)
     _ = s.sessions(away: 0, home: 0, at: 10)
-    same(s.sessions(away: 1, home: 0, at: 12), [.line(W.cameBack), .hint(.lock, until: 20)], "a device back after 2 s: the line, the hint's words until it fades")
+    same(old(s.sessions(away: 1, home: 0, at: 12)), [.line(W.cameBack), .hint(.lock, until: 20)], "a device back after 2 s: the line, the hint's words until it fades")
     check(s.up && !s.pending && !s.lightsAtKey, "no wait")
     same(s.local(.key, tagged: false, at: 13), [.line(W.locking), .lock, .hint(.lock, until: 23)], "a key now locks: a device is connected")
     var l = make(.away, lock: true, wait: S)
     _ = l.sessions(away: 1, home: 0, at: 1)
     _ = l.sessions(away: 0, home: 0, at: 5)
-    same(l.sessions(away: 1, home: 0, at: 7), [.line(W.cameBack)],
+    same(old(l.sessions(away: 1, home: 0, at: 7)), [.line(W.cameBack)],
          "with a lock to follow (no wait's hint): the line alone, the connect's hint left as it is")
 }
 do {
@@ -741,7 +746,7 @@ do {
     var s = make(.away, wait: S)
     _ = s.sessions(away: 1, home: 0, at: 1)
     _ = s.local(.key, tagged: false, at: 5)
-    same(s.sessions(away: 0, home: 0, at: 6), [.line(W.lastLeft(5, keyLights: false))], "no hint: a lock is under way")
+    same(old(s.sessions(away: 0, home: 0, at: 6)), [.line(W.lastLeft(5, keyLights: false))], "no hint: a lock is under way")
     check(!s.lightsAtKey, "a key does not light it while that lock is confirmed")
     same(s.local(.key, tagged: false, at: 7), [.hint(.lock, until: 17)], "a key now: only the hint (one lock per confirmation)")
 }
@@ -759,9 +764,9 @@ do {
     same(pointers(s.local(.move, tagged: false, at: 4)), [], "a person's move only shows the hint: the pointer stays hidden")
     same(s.reading(.screenLocked, at: 5), [.pointer(hidden: false)], "the lock screen over the black: the pointer shown for it")
     s.deviceInputAtLockedScreen("iPad", at: 6)
-    same(s.reading(.unlocked, at: 7), [.line(W.deviceUnlocked("iPad")), .pointer(hidden: true)], "the device's unlock: dark goes on, hidden again")
+    same(old(s.reading(.unlocked, at: 7)), [.line(W.deviceUnlocked("iPad")), .pointer(hidden: true)], "the device's unlock: dark goes on, hidden again")
     same(s.reading(.offConsole, at: 8), [.pointer(hidden: false)], "another user on the console: shown")
-    same(s.reading(.unlocked, at: 9), [.line(W.takenBack), .lift], "back at the console (the Mac's own): lit, the pointer already shown")
+    same(old(s.reading(.unlocked, at: 9)), [.line(W.takenBack), .lift], "back at the console (the Mac's own): lit, the pointer already shown")
     check(!s.pointerHidden && !s.up, "shown, lit")
 }
 do {
@@ -769,10 +774,10 @@ do {
     _ = s.sessions(away: 1, home: 0, at: 1)
     _ = s.sessions(away: 0, home: 0, at: 10)
     check(s.pointerHidden, "hidden through the wait")
-    same(s.tick(at: 15, lockHolds: false), [.line(W.lit), .pointer(hidden: false), .lift], "the wait's end: shown before the black comes down")
+    same(old(s.tick(at: 15, lockHolds: false)), [.line(W.lit), .pointer(hidden: false), .lift], "the wait's end: shown before the black comes down")
     _ = s.sessions(away: 1, home: 0, at: 20)
     _ = s.sessions(away: 0, home: 0, at: 21)
-    same(s.local(.key, tagged: false, at: 22), [.line(W.litByKey), .pointer(hidden: false), .lift], "a key after the last device left: shown, then lit")
+    same(old(s.local(.key, tagged: false, at: 22)), [.line(W.litByKey), .pointer(hidden: false), .lift], "a key after the last device left: shown, then lit")
     same(s.sessions(away: 1, home: 0, at: 23).last, .pointer(hidden: true), "a device back: up, then hidden")
     same(s.switched(scope: .off, keysLock: true, lockAfterSession: false, at: 24), [.line(W.switchedOff), .pointer(hidden: false), .lift],
          "darkening off: shown, then lit")
@@ -898,7 +903,7 @@ do {
     same(s.pointerCheck(.look, showing: true), [.line(W.pointerStillShows)], "three looks that read showing")
     check(s.saidStillShows && s.renewalsSaid.count == 2, "two lines said and the one that it still shows")
     _ = s.sessions(away: 0, home: 0, at: 2)
-    same(s.tick(at: 7, lockHolds: false), [.line(W.lit), .pointer(hidden: false), .lift], "the wait's end: shown, lit")
+    same(old(s.tick(at: 7, lockHolds: false)), [.line(W.lit), .pointer(hidden: false), .lift], "the wait's end: shown, lit")
     check(s.renewalsSaid.isEmpty && !s.saidStillShows, "the black down: nothing said any more")
     same(s.pointerCheck(.step, showing: true), [], "a step with the black down: nothing")
     _ = s.sessions(away: 1, home: 0, at: 8)
@@ -1126,7 +1131,8 @@ do {
     _ = s.raw(unlocking: true, at: 5)
     check(!s.up, "lit at the raw unlock")
     let a = s.raw(unlocking: false, at: 6)
-    same(lines(a), [W.lockedAgain], "locked again before the settle ended (macOS's own lock after a return to the console): said")
+    same(lines(a), [W.lockedAgain, W.dark(.away, screens: 1)],
+         "locked again before the settle ended (macOS's own lock after a return to the console): said, and the dark's line again")
     same(a.first(where: { $0 == .raise }), .raise, "and the black up again (under the lock screen that shows)")
     check(s.up && !s.takenBack && !s.provisional, "the takeback undone")
     same(toldHere(s.reading(.unlocked, at: 9)), [true], "a later unlock decided anew, at the settled reading (no raw this time)")
@@ -2162,8 +2168,9 @@ for run in 0..<runs {
             screens = rng.below(4) == 0 ? 0 : 1 + rng.below(3)
             apply(d.screens(screens, at: t), from: "screens")
             invariants("screens")
-        case 14, 15:
-            // Rule 15, renewed (run 7): the displays changed, a step, Sill's warp or the look, with what the pointer reads.
+        case 14, 15, 19, 20:
+            // Rule 15, renewed (run 7): the displays changed, a step, Sill's warp or the look, with what the pointer reads
+            // (four of the 23 draws since run 9, so that streaks of looks still reach the line that it still shows).
             let cause = DarkenPolicy.PointerCause.allCases[rng.below(4)]
             let reads: [Bool?] = [true, false, nil]
             let read = reads[rng.below(3)]

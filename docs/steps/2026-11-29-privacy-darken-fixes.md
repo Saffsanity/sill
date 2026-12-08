@@ -1,0 +1,99 @@
+**Privacy, run 9: the darkening's 14 known defects (PR #400), each fixed, reduced, or explained (2026-11-29, branch `privacy-darken-fixes` from `privacy-darken` at 481a129e; draft PR #459, which sits on #400).**
+
+Noah, 2026-11-29, after reading #400's list of known defects: "Deploy an agent to fix the 14 known defects in the
+meantime". #400 itself is untouched (he may merge it as it is); this branch is made from its head and merges main in
+when #400 lands. The darkening's own notes: docs/steps/2026-11-18-privacy-darken.md (runs 1 to 8).
+
+- **The verdicts, decided from the code and the system before building** (sill-handoff's next/darken-fixes/VERDICTS.md
+  has each one's evidence):
+  1. A dropped connection showed the desktop after 5 s: **fixed** (host only). 2. The Mac's speakers keep playing:
+  **Noah's** (a new macOS permission). 3. #402's lock locked a Mac unlocked at the desk: **fixed**. 4. A display
+  plugged in while dark: **stays** (macOS's own order; a probe step measures it). 5. A key under secure input went
+  unnoticed: **reduced** (noticed; it still reaches the field). 6. The key or click that locks reached the app:
+  **reduced** (a click while no device is connected is taken by the black). 7. The black lifted 2 s after an unlock:
+  **fixed**. 8. Sill's own windows under the black: **Noah's** (a safety choice; kept). 9. A window above 1501: **stays**
+  (a limit of the window levels). 10. The watchdog's quit: **Noah's** (a safety choice; kept). 11. A Touch Bar: **stays**.
+  12. VoiceOver read the covered windows: **fixed**. 13. The pointer up to a second on the black: **reduced** (a tenth).
+  14. A one-frame flash at a renewal: **stays**.
+- **Defect 1, a dropped connection keeps the 30 s cover.** What the Mac can tell, read in StreamServer and measured on
+  loopback: the Mac itself drops a device it stopped hearing (away from home, "Client silent for N s, dropping" after
+  8 s; at home, "Client not draining for 4 s, dropping"), TCP's keepalive ends one that went quiet, and a device that
+  ends its own session (Disconnect, Sill closed on it, Picture in Picture ending in the background) does it while it
+  still pings four times a second (StreamClient.pingInterval, 0.25 s) and reads. How the connection ends says nothing: a
+  plain close with frames still unread is a reset on macOS (a loopback experiment here: "Connection reset by peer" for a
+  close with unread data and for SO_LINGER 0; an end of stream only after reading everything), so a Disconnect reaches
+  the Mac as a reset, as a crash does. Noah's own Sill.log (read only) agrees: every departure of his trials came 70 to
+  170 ms after "Keyframe for …: its picture was interrupted." (Disconnect's fresh-picture ask) with no drop line, and
+  the one drop that day said "Client not draining for 4 s, dropping". So StreamServer now records, for each session it
+  forgets (`unregister`), who closed it (`Departure.byMac`: `.silent`, `.stalled`, `.cutOff` for the Mac's own user's
+  Remove, Require pairing or Remote Access, or a broken message; nil for the device or the network), how long ago the
+  device was last heard, and how long the Mac's sends to it had been stuck (`lastProgressAt`, stamped at each send taken
+  and at a send queued with nothing waiting; a send that failed at the end is no progress, `sendFailed`, so a link
+  stuck before a reset still reads stuck). DarkenPolicy.dropped: the Mac's own drop is a drop, its user's cut a leave,
+  and otherwise a leave only when the device was heard within `leftWithin` (2 s, eight of its pings) and its link was
+  not stuck that long (a device ends its session for silence, its liveness check, only when the Mac's sends stopped
+  reaching it). A drop's wait is `dropWait`, the lock's own 30 s (a test host's SILL_TEST_PRIVACY_GRACE shortens it as
+  the lock's), with its own line ("the last device's connection dropped; … 30 s"), when Settings' Stay dark 30 seconds
+  if a connection drops is on (`HostConfig.darkenCoversDrops`, on; shown under the wait while it is 5 seconds). A leave
+  keeps Settings' 5 s. The coordinator hands each departure's record to the darkening (`onClientDisconnected` now
+  carries it). Not built: a goodbye from the device (a new kind older hosts would skip): it would need an iOS build and
+  adds little, since a device that leaves on purpose is already told by talking until its end.
+- **Defect 3, #402's lock spares a visit unlocked at the Mac.** The darkening already tells the Mac's own unlock from a
+  paired device's (rule 8's witness: the device's input at the locked screen in the 10 s before). Now every settled
+  unlock while darkening is on is told to the lock (`.unlockedHere(own)`, last in `reading`'s actions;
+  `PrivacyLock.unlocked(here:)`), and PrivacyPolicy, with Not if you unlocked it here meanwhile on
+  (`HostConfig.lockNotAfterUnlockHere`, on; the coordinator gives it to the lock only while Darken this Mac's screen is
+  on, `sparesUnlockHere`), starts no wait for a visit whose last unlock was here ("this Mac was unlocked here at the Mac
+  meanwhile, so it won't be locked") and ends a wait such an unlock comes in. An unlock before the visit's first session
+  does not count; a device's unlock after it does (the lock comes). With darkening off nothing is told, so the lock alone
+  is main's, line for line.
+- **Defect 7, lit at the raw unlock.** The 2 s were LockPolicy.Reader.settle, kept for the devices (macOS locks itself
+  again 1 to 1.6 s after a return to the console). The reader's `unlocking` (every witness unlocked, the session
+  dictionary included, while the reading is still locked) is now carried by the gate (`LockGate.unlocking`) and told by
+  SessionLock (`onUnlocking`); the darkening decides rule 8 there (`raw`), with the same witness, and lifts then. If the
+  witnesses say locked again before the settle ends, a takeback made then is undone ("this Mac locked again right after
+  it was unlocked; its screen is dark again", the black up under the lock screen that shows); the settled unlock that
+  follows never decides twice. Everything the devices see keeps the settle.
+- **Defect 6, the black takes the Mac's own clicks while no device is connected.** Only an active event tap can keep an
+  event from its app, and an active tap freezes all of the Mac's input when Accessibility is revoked while it is active,
+  a forced restart the only way out (Apple developer forums thread 844416, FB24619068, on macOS 15, 26 and 27; thread
+  735204): ruled out. Without a tap: while no session at all is connected (the wait after the last device leaves, and the
+  hold for #402's lock), nothing of a device's can land on the black, so the black windows, now non-activating panels
+  (`BlackPanel`: never key or main, never hidden when Sill is not in front), stop ignoring the mouse
+  (`DarkenPolicy.takesClicks`, `.clicks(taken:)`), and the click that lights or locks reaches no app. With keys passing
+  in the hold clicks go through, as that switch says; a device back lets them through before its input can arrive.
+  Keys always go to the app in front, and every click while a device is connected reaches what is under it.
+- **Defect 5, a key under secure input is noticed.** Carbon's EnableSecureEventInput keeps keys from every observer
+  ("will not be echoed to other applications that might be using the event monitor target"), but the window server's
+  count of key downs (CGEventSourceCounterForEventType, the HID system's state, readable with no permission: read here
+  from an unprivileged process) still counts them. While the black is up the glue reads it four times a second; a rise
+  while IsSecureEventInputEnabled with no key of Sill's own posted in the 2 s before (`OwnPosts`, which InputInjector
+  notes at its one post function, a dry run too) is a person's key (`DarkenPolicy.hiddenKey`), for the rule as any
+  other. It fails safe: InputInjector's source is the HID system's state, so its posts are counted too, and a rise near
+  one is never judged. Whether the count rises under secure input only Noah's Mac can show (the probe's step below).
+  The key itself still reaches the field.
+- **Defect 12, VoiceOver locks the dark Mac.** NSWorkspace.isVoiceOverEnabled, observed while the black is up: turning
+  on with no input of Sill's own in the 2 s before (a device that turned it on) locks the Mac, keys locking or passing,
+  with Starting VoiceOver on this Mac locks it on (`HostConfig.darkenVoiceOverLocks`, on). VoiceOver already running when
+  the screens darken is the owner's own setup and is left as it is.
+- **Defect 13, the look ten times a second.** The look reads CGCursorIsVisible (the window server's shared state, no
+  message) every `lookEvery` (0.1 s) on a task of its own while Sill holds a hide, instead of at the watchdog's beat (1
+  s); a read of hidden does nothing more (no status update). After a display change the renewal still waits for the burst
+  to settle (0.25 s).
+- **What stays, and why** (one sentence each in the pull request): 4, macOS tells apps of a display only once it is
+  configured, and the black window follows on the first main-actor turn after that; 9, the black must stay under the
+  lock screen (2001), and the levels an app takes to be above everything are above the lock screen too; 11, no public API
+  lets another app change the front app's Touch Bar; 14, re-applying a hide needs a show and a hide back to back, which
+  Noah's trial verified, and a frame between them cannot be measured without a camera. Noah's (options in the pull
+  request, mine first, nothing changed): 2 (a Core Audio process tap with `CATapMutedWhenTapped` would silence the
+  speakers only while Sill reads it, back by itself when Sill stops or ends, but needs System Audio Recording, a new
+  permission), 8 (Sill's windows under the black: a pairing code over it could let a stranger at the Mac pair), 10 (the
+  watchdog's 10 s and its reopening).
+- **The switches** (Settings › Devices; saved in me.saffer.sill.mac; `-SillSetAfter` takes each; the CLI's dry runs
+  take `--darken-drops=cover|wait`, `--darken-voiceover=lock|pass` and `--lock-after-session=…,afterunlock`; no device
+  sets them, away-quality AQ-D21 to D34): **Stay dark 30 seconds if a connection drops** (`darkenCoversDrops`, on),
+  **Starting VoiceOver on this Mac locks it** (`darkenVoiceOverLocks`, on), and under Lock this Mac when the last device
+  leaves, while Darken this Mac's screen is on, **Not if you unlocked it here meanwhile** (`lockNotAfterUnlockHere`, on).
+  No switch for 6, 7 and 13 (each makes what the darkening already does happen sooner or reach no app; nobody would turn
+  that off). The start line and the footnotes say the new behaviour.
+- **Nothing on the wire**: no kind, field or case (Sources/StreamProtocol untouched); nothing on the device.
