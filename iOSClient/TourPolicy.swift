@@ -781,7 +781,8 @@ enum TourPolicy {
     /// device leaves).
     static func whatsNewRows(mac: String, device: String, voiceOver: Bool, features f: TourFeatures) -> [TourRow] {
         var rows: [TourRow] = []
-        let vd = VirtualDesktopWords.name
+        // StreamProtocol's VirtualDesktopWords.name, which the check holds it to: the app's TourPolicy imports no StreamProtocol.
+        let vd = "Virtual Desktop"
         // The Virtual Desktop (#408): this device as another screen for the Mac, the Desktop button's last stop. With
         // Open Apps on the Virtual Desktop on (#452, the default), an app opened from the Apps list while there opens
         // there (VirtualDesktopWords.appsFootnote).
