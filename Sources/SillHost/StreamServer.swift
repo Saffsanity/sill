@@ -1419,13 +1419,14 @@ final class StreamServer {
         // typed. So the sweep asks too, on the same terms (its queue idle, the request due); the
         // encoder then encodes the still window's last frame again (HEVCEncoder.requestKeyframe).
         // While frames come, whichever looks first asks, once.
-        // At home each waiting client by its own terms (HomePacing.Requests.due): a one-off at once, a
-        // client that keeps losing frames spaced, later beside one that keeps up; one request serves all.
+        // At home each waiting client by its own terms (HomePacing.Requests.due): a one-off at once (and
+        // its quick repeat 0.25 s later), a client that keeps losing frames spaced, later beside one that
+        // keeps up; one request serves all.
         var ask = false
         if homeWaiting.contains(where: { c in
             homeKeyframeRequests.due(now: uptime, otherHomeKeyframeInFlight: otherHomeKeyframeInFlight,
                                      besideCalm: calmHome - (c.homePacing.calm(now: uptime) ? 1 : 0) > 0,
-                                     oneOff: c.homePacing.oneOff)
+                                     oneOff: c.homePacing.asksSoon)
         }) {
             homeKeyframeRequests.recordRequest(now: uptime)
             for c in homeWaiting { c.homePacing.requested() }
@@ -1731,7 +1732,7 @@ final class StreamServer {
                     let mayAsk = homeKeyframeRequests.due(
                         now: uptime, otherHomeKeyframeInFlight: otherHomeInFlight,
                         besideCalm: calmHome - (client.homePacing.calm(now: uptime) ? 1 : 0) > 0,
-                        oneOff: client.homePacing.oneOff)
+                        oneOff: client.homePacing.asksSoon)
                     switch client.homePacing.decide(
                         isKeyframe: message.isKeyframe,
                         hasParameterSets: lastParameterSets != nil,

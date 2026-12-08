@@ -31,6 +31,7 @@ eq(HomePacing.homeLate, 1.0, "the time cap at home: a frame waiting over 1 s is 
 eq(HomePacing.calmAfter, 2.0, "a device that lost nothing for 2 s keeps up")
 eq(HomePacing.repeatSpacing, 2.0, "a device that keeps losing frames asks at most every 2 s")
 eq(HomePacing.calmSpacing, 4.0, "beside a device that keeps up: 4 s, the encoder's own interval")
+eq(HomePacing.quickRepeats, 1, "a one-off may ask once more at 0.25 s before the spacing applies")
 
 // MARK: Requests spacing and sibling in-flight wait
 
@@ -118,6 +119,51 @@ do {
     check(n3 && r.oneOff && r.lastLossAt == 70, "a keyframe without parameter sets starts a one-off wait")
 }
 
+// MARK: The quick repeat: the keyframe asked for after a pause, lost behind what the path still holds
+
+do {
+    var p = HomePacing(); var needs = false, first = false
+    func frame(_ key: Bool, _ inflight: Int, _ pending: Int, _ mayAsk: Bool, _ t: Double) -> HomePacing.Decision {
+        p.decide(isKeyframe: key, hasParameterSets: true, needsKeyframe: &needs, awaitingFirstKeyframe: &first,
+                 inflight: inflight, inflightFrames: inflight, pendingBytes: pending, mayAskKeyframe: mayAsk, now: t)
+    }
+    check(!p.asksSoon && p.quickLeft == 0, "a new client owes no request and has no quick repeat")
+    eq(frame(false, 3, 400_000, true, 20), .drop, "a pause: a delta at inflight == 3 is dropped")
+    check(p.oneOff && p.quickLeft == 1 && p.asksSoon, "a loss after keeping up: a one-off, with one quick repeat")
+    eq(frame(false, 0, 0, true, 20.2), .waitKey(countWithheld: true, askKeyframe: true), "drained: it asks")
+    check(!p.oneOff && p.quickLeft == 1 && p.asksSoon,
+          "its first request made: the quick repeat kept, in case that keyframe does not get through")
+    eq(frame(true, 0, 0, false, 20.21), .send(sendParameterSets: true), "its keyframe goes")
+    p.keyframeSent(bytes: 2_000_000)
+    check(!needs && p.quickLeft == 1, "the keyframe that ends its wait keeps the quick repeat: its followers may be lost yet")
+    eq(frame(false, 5, 2_600_000, true, 20.25), .drop, "the path still full from the pause: a follower past the hold cap")
+    check(needs && !p.oneOff && p.asksSoon,
+          "a follower lost 50 ms after its last loss: no one-off, but it may ask again at 0.25 s")
+    p.keyframeTaken(bytes: 2_000_000, pendingBytes: 0)
+    var req = HomePacing.Requests(); req.recordRequest(now: 20.2)
+    check(!req.due(now: 20.449, oneOff: p.asksSoon) && req.due(now: 20.45, oneOff: p.asksSoon),
+          "its repeat due 0.25 s after its first request, not 2 s")
+    eq(frame(false, 0, 0, true, 20.45), .waitKey(countWithheld: true, askKeyframe: true), "drained: it asks again")
+    check(p.quickLeft == 0 && !p.asksSoon, "the quick repeat spent: its next request waits out repeatSpacing")
+    eq(frame(true, 0, 0, false, 20.46), .send(sendParameterSets: true), "the second keyframe goes")
+    p.keyframeSent(bytes: 2_000_000)
+    eq(frame(false, 5, 2_600_000, true, 20.5), .drop, "and is lost behind the path too")
+    check(!p.asksSoon && p.quickLeft == 0, "a further loss before it keeps up again brings no new quick repeat")
+    p.keyframeTaken(bytes: 2_000_000, pendingBytes: 0)
+    eq(frame(true, 0, 0, false, 21), .send(sendParameterSets: true), "a keyframe ends that wait")
+    p.keyframeTaken(bytes: 2_000_000, pendingBytes: 0)
+    eq(frame(false, 3, 400_000, true, 23.5), .drop, "the next pause, 3 s after its last loss")
+    check(p.oneOff && p.quickLeft == 1, "kept up for 2 s: the next loss brings a one-off and a quick repeat again")
+    // The sweep's requests spend them the same way.
+    var s = HomePacing(); var n = false, f = false
+    _ = s.decide(isKeyframe: false, hasParameterSets: true, needsKeyframe: &n, awaitingFirstKeyframe: &f,
+                 inflight: 3, inflightFrames: 3, pendingBytes: 24_000, mayAskKeyframe: false, now: 5)
+    s.requested()
+    check(!s.oneOff && s.asksSoon, "the sweep's first request spends the one-off, not the quick repeat")
+    s.requested()
+    check(!s.asksSoon && s.quickLeft == 0, "the sweep's second request spends the quick repeat")
+}
+
 // MARK: The time cap: a frame dropped once the oldest frame not taken has waited past 1 s
 
 do {
@@ -202,7 +248,7 @@ func slowDevice(besideCalm: Bool, gopFrames: Int) -> (requests: [Double], keyfra
         let asked = requests.last.map { t > $0 && t - $0 < 0.02 } ?? false
         let key = i % gopFrames == 0 || asked
         if key { req.recordKeyframe(now: t); keyframes.append(t) }
-        let mayAsk = req.due(now: t, besideCalm: besideCalm, oneOff: slow.oneOff)
+        let mayAsk = req.due(now: t, besideCalm: besideCalm, oneOff: slow.asksSoon)
         let d = slow.decide(isKeyframe: key, hasParameterSets: true, needsKeyframe: &needs, awaitingFirstKeyframe: &first,
                             inflight: key ? 1 : (needs ? 0 : 3), inflightFrames: key ? 1 : (needs ? 0 : 3),
                             pendingBytes: key ? 40_000 : 0, mayAskKeyframe: mayAsk, now: t)
@@ -214,13 +260,15 @@ func slowDevice(besideCalm: Bool, gopFrames: Int) -> (requests: [Double], keyfra
 do {
     for gop in [240, 480] {
         let (requests, keyframes) = slowDevice(besideCalm: true, gopFrames: gop)
-        let gaps = zip(requests, requests.dropFirst()).map { $1 - $0 }
-        let afterKey = requests.dropFirst().map { r in r - (keyframes.last(where: { $0 < r }) ?? -100) }
-        check(!requests.isEmpty && gaps.allSatisfy { $0 >= 4 - 1e-9 } && afterKey.allSatisfy { $0 >= 4 - 1e-9 },
-              "beside a calm device (the encoder's own keyframe every \(gop / 60) s), the slow one's requests come 4 s apart "
-              + "and 4 s after any keyframe (\(requests.count) in 60 s)")
-        check(Double(keyframes.count - 1) / 60 <= 0.25 + 1e-9 || gop == 480,
-              "with the encoder's own every 4 s, the calm device gets only those, and one for the slow one's one-off "
+        // Its one-off's first request, then its quick repeat 0.25 s later (the keyframe it asked for was withheld).
+        let quick = requests.count >= 2 && requests[1] - requests[0] >= 0.25 - 1e-9 && requests[1] - requests[0] < 0.27
+        let gaps = zip(requests.dropFirst(), requests.dropFirst(2)).map { $1 - $0 }
+        let afterKey = requests.dropFirst(2).map { r in r - (keyframes.last(where: { $0 < r }) ?? -100) }
+        check(quick && gaps.allSatisfy { $0 >= 4 - 1e-9 } && afterKey.allSatisfy { $0 >= 4 - 1e-9 },
+              "beside a calm device (the encoder's own keyframe every \(gop / 60) s), after its one-off and quick repeat the "
+              + "slow one's requests come 4 s apart and 4 s after any keyframe (\(requests.count) in 60 s)")
+        check(Double(keyframes.count - 2) / 60 <= 0.25 + 1e-9 || gop == 480,
+              "with the encoder's own every 4 s, the calm device gets only those, and two for the slow one's one-off "
               + "(\(keyframes.count) in 60 s)")
         if gop == 480 {
             check(requests.count >= 8 && Double(keyframes.count) / 60 <= 0.5 + 1e-9,
@@ -229,9 +277,10 @@ do {
         }
     }
     let (alone, _) = slowDevice(besideCalm: false, gopFrames: 240)
-    let gaps = zip(alone, alone.dropFirst()).map { $1 - $0 }
-    check(alone.count >= 25 && gaps.allSatisfy { $0 >= 2 - 1e-9 },
-          "alone, the slow one asks again every 2 s, whatever the encoder's own did (\(alone.count) requests in 60 s)")
+    let gaps = zip(alone.dropFirst(), alone.dropFirst(2)).map { $1 - $0 }
+    check(alone.count >= 25 && alone[1] - alone[0] >= 0.25 - 1e-9 && alone[1] - alone[0] < 0.27 && gaps.allSatisfy { $0 >= 2 - 1e-9 },
+          "alone, after its one-off and quick repeat, the slow one asks again every 2 s, whatever the encoder's own did "
+          + "(\(alone.count) requests in 60 s)")
 }
 
 // MARK: First keyframe and pre-keyframe accounting
@@ -621,7 +670,7 @@ func simulateHotspot(useNewPacing: Bool) -> (keyframesSent: Int, maxPendingBytes
             }
         } else {
             if isKey { requests.recordKeyframe(now: t) }
-            let mayAsk = requests.due(now: t, oneOff: pacing.oneOff)
+            let mayAsk = requests.due(now: t, oneOff: pacing.asksSoon)
             switch pacing.decide(
                 isKeyframe: isKey,
                 hasParameterSets: true,
@@ -1046,7 +1095,7 @@ final class SimHost {
                 continue
             }
             let mayAsk = requests.due(now: t, otherHomeKeyframeInFlight: otherInFlight,
-                                      besideCalm: calm - (d.pacing.calm(now: t) ? 1 : 0) > 0, oneOff: d.pacing.oneOff)
+                                      besideCalm: calm - (d.pacing.calm(now: t) ? 1 : 0) > 0, oneOff: d.pacing.asksSoon)
             let decision = d.pacing.decide(isKeyframe: key, hasParameterSets: true, needsKeyframe: &d.needs,
                                            awaitingFirstKeyframe: &d.first, inflight: d.inflight, inflightFrames: d.frames,
                                            pendingBytes: d.pending, mayAskKeyframe: mayAsk, now: t, lateWait: d.times.lateWait(now: t))
@@ -1078,7 +1127,7 @@ final class SimHost {
                                            pendingBytes: d.pending) { waiting.append(d) }
         }
         if waiting.contains(where: { requests.due(now: t, otherHomeKeyframeInFlight: otherInFlight,
-                                                  besideCalm: calm - ($0.pacing.calm(now: t) ? 1 : 0) > 0, oneOff: $0.pacing.oneOff) }) {
+                                                  besideCalm: calm - ($0.pacing.calm(now: t) ? 1 : 0) > 0, oneOff: $0.pacing.asksSoon) }) {
             requests.recordRequest(now: t); asks.append(t); askPending = true
             for d in waiting { d.pacing.requested() }
         }
@@ -1170,6 +1219,21 @@ do {
           + "\(String(format: "%.0f", m.keyframesPerSecond(35, 60) * 60)) keyframes a minute")
     check(d.worstAge(35, 60) < 0.1 && d.fps(35, 60) > 59 && m.keyframesPerSecond(35, 60) <= 0.3 && d.evicted == nil,
           "model, one 1.5 s stall: current again within 3.5 s, at 60 fps, the encoder's own keyframes after")
+}
+do {
+    // The pacing harness's gpause300x120 (docs/steps/2026-11-29-home-pacing.md, "The quick repeat"): 150 Mbit/s of
+    // video at 120 fps (2 MB keyframes, 156 KB deltas) on 300 Mbit/s, the link stopped for 0.1, 0.2, 0.3 and 0.15 s.
+    // The keyframe asked for once Sill's queue drains goes out behind what the path still holds from the pause, and its
+    // fifth follower passes the hold cap; without the quick repeat the next request waits 2 s, a second without a frame.
+    let pauses: [(t: Double, mbps: Double)] = [(10, 0), (10.1, 300), (20, 0), (20.2, 300), (30, 0), (30.3, 300),
+                                               (40, 0), (40.15, 300)]
+    let m = SimHost([SimDevice(mbps: 300, changes: pauses)], fps: 120, kf: 2_000_000, delta: 156_000).run(48)
+    let d = m.devices[0]
+    let dark = (5..<48).filter { s in !d.shown.contains { $0.t >= Double(s) && $0.t < Double(s + 1) } }.count
+    print("   model, pauses of 0.1 to 0.3 s at 120 fps on 300 Mbit/s: \(String(format: "%.1f", d.fps(5, 48))) fps, "
+          + "\(dark) s without a frame, \(m.asks.count) asked, \(d.dropped) dropped")
+    check(dark == 0 && d.fps(5, 48) >= 112 && d.evicted == nil,
+          "model, short pauses at 120 fps: no second without a frame (a keyframe lost behind the path asked for again at 0.25 s)")
 }
 do {
     // A slow device beside a fast one: the fast one gets no more keyframes than the encoder's own interval.

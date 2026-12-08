@@ -44,6 +44,10 @@ import Foundation
 ///   has drained; a device that keeps losing frames asks at most every `repeatSpacing`, and beside a
 ///   home device that has lost nothing for `calmAfter` (`calm`) only once `calmSpacing` has passed
 ///   since the last request and since the last keyframe of any kind, the encoder's own interval.
+///   Since 2026-12-07 a one-off also brings `quickRepeats` (docs/steps/2026-11-29-home-pacing.md, "The
+///   quick repeat"): the keyframe asked for right after a pause can be lost behind what the path still
+///   holds from it (its followers dropped past `holdCap` while the kernel takes it), and a device that
+///   was keeping up then asks again at `keyframeSpacing` instead of waiting out `repeatSpacing`, once.
 /// - A periodic keyframe is not dropped for messages that are not frames (a thumbnail pass is 11
 ///   at once): it counts `inflightFrames` against `maxInflight`, and the bytes against
 ///   `backlogBudget` as before.
@@ -69,6 +73,9 @@ package struct HomePacing: Equatable {
     /// encoder's own interval (HEVCEncoder's `fps * 4` frames), as away beside a home device
     /// since PR #34.
     package static let calmSpacing: TimeInterval = 4.0
+    /// A one-off's requests after its first that may still go at `keyframeSpacing` (`asksSoon`), until it
+    /// keeps up again: one, for a keyframe lost behind the path after a pause.
+    package static let quickRepeats = 1
 
     /// Shared monotonic spacing across home clients for encoder keyframe requests (`onKeyframeNeeded`).
     package struct Requests: Equatable {
@@ -133,10 +140,17 @@ package struct HomePacing: Equatable {
     /// its first keyframe), by the requests' clock; nil while it has lost none.
     package private(set) var lastLossAt: TimeInterval?
     /// Its wait began after `calmAfter` without a loss and no request was made for it since: its
-    /// first request goes as soon as its queue has drained (`Requests.due`'s `oneOff`).
+    /// first request goes as soon as its queue has drained (`asksSoon`, `Requests.due`'s `oneOff`).
     package private(set) var oneOff = false
+    /// What is left of the one-off's `quickRepeats`: requests after its first that may still go at
+    /// `keyframeSpacing`. Kept when a keyframe ends the wait, since what is lost next may be its followers.
+    package private(set) var quickLeft = 0
 
     package init() {}
+
+    /// Its next request may go at `keyframeSpacing` (`Requests.due`'s `oneOff`): its wait began as a
+    /// one-off, or the keyframe asked for then did not get through and a quick repeat is left.
+    package var asksSoon: Bool { oneOff || quickLeft > 0 }
 
     /// It has lost no frame for `calmAfter` (or never): it keeps up.
     package func calm(now: TimeInterval) -> Bool {
@@ -166,7 +180,7 @@ package struct HomePacing: Equatable {
                     && inflightFrames == 0
                     && pendingBytes <= Self.idleBytes
                     && mayAskKeyframe
-                if ask { oneOff = false }
+                if ask { spend() }
                 return .waitKey(countWithheld: countWithheld, askKeyframe: ask)
             }
             guard hasParameterSets else {
@@ -216,8 +230,20 @@ package struct HomePacing: Equatable {
     /// Its wait for a keyframe begins with this loss: a one-off when it had lost nothing for
     /// `calmAfter` before it.
     private mutating func lost(now: TimeInterval) {
-        if calm(now: now) { oneOff = true }
+        if calm(now: now) {
+            oneOff = true
+            quickLeft = Self.quickRepeats
+        }
         lastLossAt = now
+    }
+
+    /// A request was made on its behalf: its first (`oneOff`), else one of its quick repeats.
+    private mutating func spend() {
+        if oneOff {
+            oneOff = false
+        } else if quickLeft > 0 {
+            quickLeft -= 1
+        }
     }
 
     /// Whether the 1 s sweep should ask for a recovery keyframe on this home client's behalf once
@@ -233,9 +259,9 @@ package struct HomePacing: Equatable {
     }
 
     /// The sweep asked for a keyframe on its behalf (`canAskOnSweep`, `Requests.due`): its next
-    /// request is a repeated one.
+    /// request is a repeated one (a quick repeat while one is left).
     package mutating func requested() {
-        oneOff = false
+        spend()
     }
 
     /// Records a sent keyframe on the network queue.
