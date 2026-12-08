@@ -8,7 +8,7 @@ folder under OUT), pairs a test client by the host's link, and drives Scripts/si
 SILL_TEST_FILES_PICK on the host with the client's --accept-files, --decline-files, --pick-files, --cancel-receive and
 --receive-pace. Every host runs under a minute. Prints a verdict per rule; exits 1 on any FAIL.
 
-    python3 Scripts/files-check/live.py OUT [send|refuse|hostile|lock|give|all]
+    python3 Scripts/files-check/live.py OUT [send|refuse|hostile|lock|give|all]   OUT new or empty, else refused
     python3 Scripts/files-check/live.py OUT h2 --base=MAIN_SILLHOST   H2: the CLI's stdout against main's (about 75 s)
     python3 Scripts/files-check/live.py OUT h2 --logs=DIR             H2 judged again on the logs a run saved in DIR"""
 import hashlib, json, os, plistlib, random, re, shutil, signal, subprocess, sys, threading, time
@@ -454,6 +454,10 @@ def main():
         print(f"files-check: {len(verdicts) - len(failed)} of {len(verdicts)} rules hold")
         sys.exit(1 if failed else 0)
     if not os.path.exists(HOST): raise SystemExit(f"no {HOST}: swift build -c release first")
+    if which != "h2" and os.listdir(out):
+        # An earlier run's files in OUT would count as this run's: its kept files turn this run's into "name 2", its
+        # send.many holds 501 files (set-070-b, 2026-12-08: a second run into the same OUT read 49 of 56).
+        raise SystemExit(f"{out} is not empty: give the gate a new folder")
     for name, case in [("send", case_send), ("refuse", case_refuse), ("hostile", case_hostile), ("lock", case_lock), ("give", case_give)]:
         if which in (name, "all"): case(out)
     if which == "h2": case_h2(out, base)

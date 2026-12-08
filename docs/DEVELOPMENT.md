@@ -1919,7 +1919,8 @@ pick answered with these files and no Open panel (the list then says `files` 2),
 (`--accept-files=DIR`, `--decline-files`, `--ignore-files`, `--pick-files@T`, `--cancel-receive@T`,
 `--receive-pace=B`, `--expect-received=N`; any of them makes its hello say `files` 1) and prints each kind 49 but the
 acknowledgements. `python3 Scripts/files-check/live.py OUT [send|refuse|hostile|lock|give|all]` runs the gates
-(docs/files-plan.md §12.2, H3 to H6) against synthetic `--pairing` hosts on loopback, each under a minute;
+(docs/files-plan.md §12.2, H3 to H6) against synthetic `--pairing` hosts on loopback, each under a minute, into a
+new or empty OUT (it refuses one an earlier run filled, whose files would count as this run's);
 `live.py OUT h2 --base=MAIN_SILLHOST` compares the CLI's stdout with main's (H2: every line masked, the per-second
 counters by name), and `h2 --logs=DIR` judges the logs a run saved again.
 `Tests/checks/device-files/run.sh` runs the device's sender against the Mac's own FileHub over loopback, with no host
