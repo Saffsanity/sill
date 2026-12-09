@@ -32,7 +32,7 @@ MUTANTS = [
     (S, "a failure's errors not annotated", '    annotate error "$what failed: $(printf', '    true "$what failed: $(printf'),
     # The workflows' limits above the script's worst case.
     (N, "the nightly's upload step limit under the worst case", "        if: steps.mode.outputs.mode == 'upload'\n        timeout-minutes: 75\n", "        if: steps.mode.outputs.mode == 'upload'\n        timeout-minutes: 45\n"),
-    (N, "the nightly's export step without a limit", "        its own words end a step that runs out (Tests/checks/release-ios).\n        timeout-minutes: 40\n", "        its own words end a step that runs out (Tests/checks/release-ios).\n"),
+    (N, "the nightly's export step without a limit", "end a step that runs out (Tests/checks/release-ios).\n        timeout-minutes: 40\n", "end a step that runs out (Tests/checks/release-ios).\n"),
     (N, "the nightly's job limit as it was", "    timeout-minutes: 200\n", "    timeout-minutes: 150\n"),
     (N, "the nightly's upload without --asc", '-v --asc "$RUNNER_TEMP/asc" --api-key', "-v --api-key"),
     (T, "testflight's job limit as it was", "    timeout-minutes: 90\n", "    timeout-minutes: 40\n"),
