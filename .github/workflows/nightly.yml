@@ -438,8 +438,9 @@ jobs:
     # The environment nightly, as the Mac job: the App Store Connect key below is its own.
     environment: nightly
     runs-on: xcode-27
-    # The upload, then up to 90 minutes of App Store Connect's processing (Scripts/asc.swift's wait).
-    timeout-minutes: 150
+    # The upload step (75 minutes at most, below), then up to 90 minutes of App Store Connect's
+    # processing (the distribute step's 110), and the rest. Tests/checks/release-ios keeps it above both.
+    timeout-minutes: 200
     permissions:
       contents: read
     env:
@@ -548,6 +549,9 @@ jobs:
 
       - name: Archive, sign through the API key, export and check (Scripts/release-ios.sh --sign-at-export)
         if: steps.mode.outputs.mode == 'export'
+        # Above release-ios.sh's worst case (the archive, then the export: 10 minutes at most, twice), so
+        # its own words end a step that runs out (Tests/checks/release-ios).
+        timeout-minutes: 40
         env:
           SILL_TESTFLIGHT_KEY_ID: ${{ secrets.SILL_TESTFLIGHT_KEY_ID }}
           SILL_TESTFLIGHT_ISSUER_ID: ${{ secrets.SILL_TESTFLIGHT_ISSUER_ID }}
@@ -563,9 +567,17 @@ jobs:
       # It can also be one uploaded by hand from this commit with What to Test of its own (build 1304,
       # 2026-11-09): the step says whether this run uploaded (uploaded=true), and only then does the
       # next step replace the build's What to Test.
+      #
+      # release-ios.sh stops the export past 10 minutes and the upload past 15, and tries each once more
+      # when it hung or Apple's service failed (the night of 2026-12-09: an export silent for 76 minutes,
+      # then "Account credentials have expired"). Before an upload's second try it asks App Store
+      # Connect whether the first arrived (--asc: the tool built above), and never sends it twice.
+      # The step's limit stays above the script's worst case (Tests/checks/release-ios), so the
+      # script's own words, also as annotations, head the run's summary.
       - name: Archive, sign, export, check and upload (Scripts/release-ios.sh --sign-at-export --upload)
         id: upload
         if: steps.mode.outputs.mode == 'upload'
+        timeout-minutes: 75
         env:
           SILL_TESTFLIGHT_KEY_ID: ${{ secrets.SILL_TESTFLIGHT_KEY_ID }}
           SILL_TESTFLIGHT_ISSUER_ID: ${{ secrets.SILL_TESTFLIGHT_ISSUER_ID }}
@@ -575,7 +587,7 @@ jobs:
           state="$("$RUNNER_TEMP/asc" build-state --key-file "$SILL_TESTFLIGHT_KEY_FILE" --key-id "$SILL_TESTFLIGHT_KEY_ID" \
             --issuer "$SILL_TESTFLIGHT_ISSUER_ID" --version "$VERSION" --build "$BUILD_NUMBER")"
           if [ "$state" = missing ]; then
-            Scripts/release-ios.sh --sign-at-export --upload --build-number "$BUILD_NUMBER" -v --api-key "$SILL_TESTFLIGHT_KEY_FILE" \
+            Scripts/release-ios.sh --sign-at-export --upload --build-number "$BUILD_NUMBER" -v --asc "$RUNNER_TEMP/asc" --api-key "$SILL_TESTFLIGHT_KEY_FILE" \
               --api-key-id "$SILL_TESTFLIGHT_KEY_ID" --api-issuer "$SILL_TESTFLIGHT_ISSUER_ID"
             echo "uploaded=true" >> "$GITHUB_OUTPUT"
           else

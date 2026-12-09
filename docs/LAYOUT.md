@@ -777,7 +777,12 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `CURRENT_PROJECT_VERSION=N` for the run, never written to the project: the
   nightly's and testflight.yml's commit count) and `--whats-new FILE` (with
   `--upload` and `--api-key`, What to Test once processed, through
-  `Scripts/asc.swift`); it refuses any Xcode before 27.1
+  `Scripts/asc.swift`); the export and the upload stopped past 10 and 15
+  minutes with everything xcodebuild started and tried once more when they
+  hung or Apple's service failed, an upload's second try only after asking App
+  Store Connect whether it lists the build (`--asc PATH`, a compiled
+  `Scripts/asc.swift`; checked by `Tests/checks/release-ios`, with the
+  workflows' step limits); it refuses any Xcode before 27.1
   or after 27 (the iOS 27.1 SDK the iPhone Duo's layouts need; the app it
   checks must say DTPlatformVersion 27.1 or later),
   with `--bump` or `--upload` a working tree with changes (new files in
