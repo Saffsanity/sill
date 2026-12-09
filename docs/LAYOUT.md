@@ -1682,7 +1682,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   source in brief,
   contributing, the license. `LICENSE` — the Apache License 2.0.
   `design/screenshots/` — the README's screenshots: the App Store's iPad set at
-  half size. Their raw URLs go to open-source app lists: keep the names.
+  half size. Their raw URLs go to open-source app lists: keep the names. `ipad-3.jpg` ("Sharp and
+  smooth", the settings panel) is out of the README and the App Store since 0.7.0, kept for its URL.
   `.github/FUNDING.yml` — the Sponsor button: GitHub Sponsors (a `ko_fi:`
   line joins it once there is a Ko-fi handle). Tip links live there, in the
   README's Tips and on the site, never in the iOS app. `SECURITY.md` — how to
