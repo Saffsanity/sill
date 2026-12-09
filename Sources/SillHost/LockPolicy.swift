@@ -405,7 +405,7 @@ enum LockPolicy {
             case .display: return !allowed(r).display
             case .window: return true
             }
-        case .thumbnail, .appIcon, .appList, .audio, .clipboard, .cursorShape, .cursorKind, .macPointer, .fileChunk, .fileTransfer:
+        case .thumbnail, .appIcon, .appList, .audio, .clipboard, .cursorShape, .cursorKind, .macPointer, .textFocus, .fileChunk, .fileTransfer:
             return true
         default:
             return false
@@ -428,7 +428,7 @@ enum LockPolicy {
     /// the display's, the placeholder's) and the catalog go.
     static func viewWithholds(_ kind: StreamMessageKind) -> Bool {
         switch kind {
-        case .audio, .clipboard, .cursorShape, .cursorKind, .macPointer, .fileChunk, .fileTransfer: return true
+        case .audio, .clipboard, .cursorShape, .cursorKind, .macPointer, .textFocus, .fileChunk, .fileTransfer: return true
         default: return false
         }
     }

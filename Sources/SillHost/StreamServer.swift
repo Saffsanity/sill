@@ -188,6 +188,9 @@ final class StreamServer {
         /// Its hello said it takes files from the Mac (`Hello.files`; docs/files-plan.md §5.1): FileHub may offer
         /// it files and answer its pick. Read by the coordinator through the hello itself.
         var takesFiles = false
+        /// Only the first hello can opt this connection into kind 64. Network queue only.
+        var takesTextFocus = false
+        var lastTextFocus: TextFocus?
         /// One part of a file of the Mac's on its way to it (kind 34, from FileHub): it waits here, never more
         /// than one, until the connection holds little and the picture needs nothing (`pumpFileSlot`).
         var fileSlot: Data?
@@ -1370,6 +1373,7 @@ final class StreamServer {
         client.audioCodec = AudioCodec.choose(offered: hello.audio)
         client.viewsOffConsole = (hello.offConsoleView ?? 0) >= LockedMac.viewGeneration
         client.takesFiles = (hello.files ?? 0) >= FilePolicy.deviceTakes
+        client.takesTextFocus = TextFocusPolicy.takesTextFocus(hello)
         updateAudioListeners()
         onClientHello?(c, hello)
     }
@@ -1597,6 +1601,7 @@ final class StreamServer {
             for (id, kind, data) in items {
                 guard let client = clients[id], client.connection.state == .ready else { continue }
                 if lockGate.withholds(kind) { withheld(kind, for: id); continue }   // a locked Mac (LockPolicy)
+                if kind == .textFocus && !client.takesTextFocus { continue }
                 send(data, to: client)
             }
         }
@@ -1612,7 +1617,32 @@ final class StreamServer {
                 return
             }
             if lockGate.withholds(kind) { withheld(kind, for: ObjectIdentifier(connection)); return }   // a locked Mac (LockPolicy)
+            if kind == .textFocus && !client.takesTextFocus { return }
             send(data, to: client)
+        }
+    }
+
+    /// A stable focus change, or the current state for a newly opted-in connection. Thread-safe.
+    /// Recheck the live lock gate here, after the main-actor hop; never send even a reset while withheld.
+    func sendTextFocus(_ focus: TextFocus, to connection: NWConnection? = nil) {
+        let target = connection.map(ObjectIdentifier.init)
+        let data = StreamMessage(kind: .textFocus, timestamp: Date().timeIntervalSince1970,
+                                 isKeyframe: false, payload: Wire.encode(focus)).serialized()
+        queue.async { [self] in
+            guard !lockGate.withholds(.textFocus) else {
+                for client in clients.values { client.lastTextFocus = nil }
+                return
+            }
+            var sent = false
+            for (id, client) in clients where target == nil || target == id {
+                guard client.takesTextFocus, !client.revoked, !client.evicted,
+                      client.connection.state == .ready, client.lastTextFocus != focus else { continue }
+                client.lastTextFocus = focus
+                send(data, to: client)
+                sent = true
+            }
+            // Log only: adding keyboard hints must not add bytes to the CLI's stdout.
+            if sent { HostLog.shared.append(focus.editable ? "Text focus: editable" : "Text focus: none") }
         }
     }
 
@@ -1944,6 +1974,7 @@ final class StreamServer {
                 if wantKeyframe { onKeyframeNeeded?() }
             }
             for client in clients.values where client.connection.state == .ready && !client.evicted {
+                if message.kind == .textFocus && !client.takesTextFocus { continue }
                 if message.kind == .parameterSets, !client.route.isRemote {
                     // Every admitted home keyframe sends `lastParameterSets` right ahead of itself,
                     // so parameter sets never raise `inflight` before `decide` or go out alone.
