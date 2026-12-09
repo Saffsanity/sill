@@ -82,9 +82,11 @@ final class Mac {
     var picks: [(ObjectIdentifier, UInt32)] { lock.lock(); defer { lock.unlock() }; return pickList }
     /// The Mac's parts handed to a connection.
     private(set) var partsSent = 0
-    /// The parts from a device the Mac may still read (nil: no limit): a part beyond them waits until the check allows
-    /// more (`allowParts`), so a transfer cannot end while the check still needs it running, however slow its runner.
-    private var partsAllowed: Int?
+    /// The parts from a device the Mac may still read, and the rooms after its own parts it may still give: a part or
+    /// a room beyond them waits until the check allows more, so a transfer cannot end while the check still needs it
+    /// running (for a Cancel, a lock, a hold, a move), however slow or fast its runner.
+    let parts = Allowance()
+    let rooms = Allowance()
     /// The transfers the hub runs (its `onRunning`): 0 once it has let a stopped or finished one go.
     private var hubRunning = 0
     var hubIdle: Bool { lock.lock(); defer { lock.unlock() }; return hubRunning == 0 }
@@ -103,9 +105,7 @@ final class Mac {
             // As StreamServer's slot: the part handed to the connection, then the hub told there is room.
             ref.mac?.countPart()
             c.send(content: data, completion: .contentProcessed { _ in })
-            let delay = ref.mac?.roomDelay ?? 0
-            if delay > 0 { DispatchQueue.global().asyncAfter(deadline: .now() + delay) { ref.mac?.hub.room(c) } }
-            else { ref.mac?.hub.room(c) }
+            ref.mac?.giveRoom(c)
         })
         ref.mac = self
         hub.onRunning = { [weak self] n in
@@ -124,14 +124,14 @@ final class Mac {
     }
 
     func countPart() { lock.lock(); partsSent += 1; lock.unlock() }
-    /// `n` more parts may be read; nil lifts the limit.
-    func allowParts(_ n: Int?) { lock.lock(); partsAllowed = n.map { (partsAllowed ?? 0) + $0 }; lock.unlock() }
-    private func takePart() -> Bool {
-        lock.lock(); defer { lock.unlock() }
-        guard let n = partsAllowed else { return true }
-        guard n > 0 else { return false }
-        partsAllowed = n - 1
-        return true
+    /// The room after one of the Mac's parts (StreamServer's slot): once `rooms` allows it, `roomDelay` later.
+    func giveRoom(_ c: NWConnection) {
+        guard rooms.take() else {
+            DispatchQueue.global().asyncAfter(deadline: .now() + 0.001) { [weak self] in self?.giveRoom(c) }
+            return
+        }
+        if roomDelay > 0 { DispatchQueue.global().asyncAfter(deadline: .now() + roomDelay) { [weak self] in self?.hub.room(c) } }
+        else { hub.room(c) }
     }
     var port: NWEndpoint.Port { listener.port! }
     var connections: [NWConnection] { lock.lock(); defer { lock.unlock() }; return conns }
@@ -168,7 +168,7 @@ final class Mac {
 
     private func got(_ h: StreamHeader, _ payload: Data, _ c: NWConnection, _ n: Int) {
         lock.lock(); read.append((h.kind, payload.count, n, now())); lock.unlock()
-        if h.kind == .fileChunk { while !takePart() { usleep(200) } }
+        if h.kind == .fileChunk { while !parts.take() { usleep(200) } }
         if h.kind == .fileChunk, partDelay > 0 { usleep(partDelay) }
         if h.kind == .fileChunk || h.kind == .fileTransfer {
             hub.received(StreamMessage(kind: h.kind, timestamp: h.timestamp, isKeyframe: h.isKeyframe, payload: payload), from: c,
@@ -183,6 +183,21 @@ final class Mac {
 }
 
 final class HubRef { weak var mac: Mac? }
+
+/// How many more of something the stand-in may do; nil: no limit.
+final class Allowance {
+    private let lock = NSLock()
+    private var left: Int?
+    func set(_ n: Int?) { lock.lock(); left = n; lock.unlock() }
+    func add(_ n: Int) { lock.lock(); left = (left ?? 0) + n; lock.unlock() }
+    func take() -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        guard let n = left else { return true }
+        guard n > 0 else { return false }
+        left = n - 1
+        return true
+    }
+}
 
 /// The device: a SessionLink and its DeviceFiles, a connection to the stand-in read by MessageReader.
 final class Device {
@@ -380,10 +395,12 @@ do {
     let src = scratch.appendingPathComponent("src-cancel")
     let big = make(src, "big.bin", 40_000_000)
     dev.files.windowOverride = 64 * 1024
+    mac.parts.set(40)   // 2.6 MB of 40: it cannot end before what this part does to it
     dev.send([DeviceFiles.Source(url: big, name: "big.bin")])
     check(waitFor(20) { (dev.last?.acked ?? 0) >= 1_000_000 }, "under way: \(String(describing: dev.last?.acked))")
     dev.files.cancel()
     let end = dev.end(10)
+    mac.parts.set(nil)
     check(stopped(end).map { $0.reason == "cancelled" && !$0.byPeer } == true, "the person's Cancel: stopped cancelled: \(String(describing: end?.phase))")
     _ = waitFor(5) { mac.messages.last?.kind == .fileTransfer }
     usleep(300_000)
@@ -393,10 +410,12 @@ do {
     mac.hub.queue.sync {}
     check(listing(mac.folder).isEmpty && staged(mac.folder).isEmpty, "the Mac kept nothing and deleted its partial")
     // The Mac stops the next one (it locked).
+    mac.parts.set(40)   // 2.6 MB of 40: it cannot end before what this part does to it
     dev.send([DeviceFiles.Source(url: big, name: "big.bin")])
     check(waitFor(20) { dev.last?.phase == .sending && (dev.last?.acked ?? 0) >= 500_000 }, "the next one under way")
     mac.hub.stopAll(.locked, tellPeer: true)
     let locked = dev.end(10)
+    mac.parts.set(nil)
     check(stopped(locked).map { $0.reason == "locked" && $0.byPeer } == true, "the Mac locked: stopped locked, by the Mac: \(String(describing: locked?.phase))")
     mac.hub.queue.sync {}
     check(staged(mac.folder).isEmpty, "its partial deleted")
@@ -424,9 +443,11 @@ do {
     let src = scratch.appendingPathComponent("src-hold")
     let big = make(src, "big.bin", 30_000_000)
     dev.files.windowOverride = 64 * 1024
+    mac.parts.set(40)   // 2.6 MB of 40: it cannot end before what this part does to it
     dev.send([DeviceFiles.Source(url: big, name: "big.bin")])
     check(waitFor(20) { (dev.last?.acked ?? 0) >= 1_000_000 }, "under way")
     check(dev.link.hold(dev.connection), "the session's connection held (its path gone)")
+    mac.parts.set(nil)   // held now: whatever the Mac reads from here was handed before the hold, or is a defect
     // Two of the clock's looks before the inputs: a part it handed while held would go out ahead of them.
     usleep(600_000)
     let partsAtHold = mac.count(.fileChunk)
@@ -443,9 +464,11 @@ do {
     let after = mac.messages.filter { $0.at >= released }
     check(after.prefix(5).allSatisfy { $0.kind == .input }, "after the hold the inputs first, then the file: \(after.prefix(6).map { $0.kind.rawValue })")
     // A hold with nothing else sent: no completion calls the file back, so the clock's look resumes it.
+    mac.parts.set(40)   // 2.6 MB of 40: it cannot end before what this part does to it
     dev.send([DeviceFiles.Source(url: big, name: "again.bin")])
     check(waitFor(20) { dev.snapshots.count > 0 && dev.last?.names == ["again.bin"] && (dev.last?.acked ?? 0) >= 1_000_000 }, "the next under way")
     _ = dev.link.hold(dev.connection)
+    mac.parts.set(nil)
     usleep(500_000)
     _ = dev.link.unhold(dev.connection)
     let again = dev.end(20)
@@ -463,20 +486,20 @@ do {
     mac.partDelay = 1_500   // about 40 MB/s at the home window, so parts keep coming while the inputs go
     // And never more than 5 parts an input (610 in all, 508 allowed by the last input): the transfer outlasts the
     // inputs on a runner of any speed, where the delay alone lost the race to a slow input loop.
-    mac.allowParts(8)
+    mac.parts.set(8)
     dev.files.windowOverride = nil   // FileFlow's own: home, idle, then active as inputs go
     dev.send([DeviceFiles.Source(url: big, name: "big.bin")])
     check(waitFor(20) { dev.last?.phase == .sending }, "under way")
     let idle = dev.files.progress?.window
     var most = 0, windows = Set<Int>(), during = 0
     for i in 0..<100 {
-        mac.allowParts(5)
+        mac.parts.add(5)
         most = max(most, dev.link.pendingBytes[.files] ?? 0)
         dev.link.send(input(i))
         if let p = dev.files.progress { windows.insert(p.window); during += 1 }
         usleep(3_000)
     }
-    mac.allowParts(nil)
+    mac.parts.set(nil)
     check(during == 100, "the inputs went while the file did: \(during) of 100")
     check(most <= FileFlow.chunkBytes + FileChunk.headerBytes + StreamMessage.headerLength,
           "at an input, at most one part's message pending ahead of it: \(most)")
@@ -496,11 +519,13 @@ do {
     let src = scratch.appendingPathComponent("src-lost")
     let big = make(src, "big.bin", 30_000_000)
     dev.files.windowOverride = 64 * 1024
+    mac.parts.set(40)   // 2.6 MB of 40: it cannot end before what this part does to it
     dev.send([DeviceFiles.Source(url: big, name: "big.bin")])
     check(waitFor(20) { (dev.last?.acked ?? 0) >= 500_000 }, "under way")
     let old = dev.connection!
     let other = dev.dial(mac) { dev.link.connection = $0 }   // a move without a fence: the session's connection is another
     let end = dev.end(5)
+    mac.parts.set(nil)
     check(stopped(end).map { $0.reason == "lost" && !$0.byPeer } == true, "stopped lost: \(String(describing: end?.phase))")
     old.cancel()
     if let first = mac.connections.first { mac.hub.stop(connection: ObjectIdentifier(first), .lost, tellPeer: false) }
@@ -517,6 +542,7 @@ do {
     let src = scratch.appendingPathComponent("src-fence")
     let big = make(src, "big.bin", 30_000_000)
     dev.files.windowOverride = 64 * 1024
+    mac.parts.set(40)   // 2.6 MB of 40: it cannot end before what this part does to it
     dev.send([DeviceFiles.Source(url: big, name: "big.bin")])
     check(waitFor(20) { (dev.last?.acked ?? 0) >= 500_000 }, "under way")
     let old = dev.connection!
@@ -528,6 +554,7 @@ do {
     }
     for i in 0..<3 { dev.link.send(input(i)) }
     let end = dev.end(5)
+    mac.parts.set(nil)
     check(stopped(end).map { $0.reason == "lost" && !$0.byPeer } == true, "the session moved: stopped lost: \(String(describing: end?.phase))")
     usleep(300_000)
     check(mac.messages.filter { $0.conn == 2 && ($0.kind == .fileChunk || $0.kind == .fileTransfer) }.isEmpty,
@@ -567,11 +594,13 @@ do {
     let shrink = make(src, "shrink.bin", 30_000_000)
     dev.files.windowOverride = 64 * 1024
     let k = dev.snapshots.count
+    mac.parts.set(40)   // 2.6 MB of 40: it cannot end before what this part does to it
     dev.send([DeviceFiles.Source(url: shrink, name: "shrink.bin")])
     check(waitFor(20) { dev.snapshots.count > k && (dev.last?.acked ?? 0) >= 300_000 }, "under way")
     // Ten bytes short of its size: every part reads whole but the last, which comes up short. A short part
     // sent anyway would end at the Mac (`damaged`, by the Mac) instead of here.
     let h = try! FileHandle(forWritingTo: shrink); try! h.truncate(atOffset: 30_000_000 - 10); try! h.close()
+    mac.parts.set(nil)
     let s = dev.end(20)
     check(stopped(s).map { $0.reason == "cantRead" && $0.name == "shrink.bin" && !$0.byPeer } == true,
           "a file that shrank: cantRead here, never a short part sent: \(String(describing: s?.phase))")
@@ -596,6 +625,7 @@ do {
     let src = scratch.appendingPathComponent("src-copies")
     let big = make(src, "big.bin", 20_000_000)
     dev.files.windowOverride = 64 * 1024
+    mac.parts.set(40)   // 2.6 MB of 40: it cannot end before what this part does to it
     dev.send([DeviceFiles.Source(url: big, name: "big.bin")])
     check(waitFor(20) { dev.last?.phase == .sending }, "under way")
     let pick2 = DeviceFiles.outbox.appendingPathComponent("check-\(getpid())-\(UUID().uuidString)", isDirectory: true)
@@ -604,6 +634,7 @@ do {
     usleep(300_000)
     check(waitFor(10) { !fm.fileExists(atPath: copy2.path) } && dev.snapshots.allSatisfy { $0.names != ["IMG_0002.heic"] },
           "a second send while one runs: dropped, its copy deleted")
+    mac.parts.set(nil)
     let end2 = dev.end(60)
     if case .done? = end2?.phase {} else { check(false, "the running one finishes: \(String(describing: end2?.phase))") }
     dev.stop(); mac.stop()
@@ -739,10 +770,12 @@ do {
     let dev = Device(mac, askBefore: false)
     let src = mac.folder.appendingPathComponent("mac-src")
     let big = make(src, "big.bin", 40_000_000)
+    mac.rooms.set(40)   // 2.6 MB of 40: it cannot end before what this part does to it
     macOffers(mac, [big])
     check(waitFor(20) { (dev.lastIn?.written ?? 0) >= 1_000_000 }, "under way")
     dev.files.cancelIncoming()
     let cancelled = dev.inEnd(10)
+    mac.rooms.set(nil)
     if case .stopped(let r, _, let byPeer, _)? = cancelled?.phase { check(r == "cancelled" && !byPeer, "the device's Cancel") }
     else { check(false, "cancelled: \(String(describing: cancelled?.phase))") }
     check(((try? fm.contentsOfDirectory(atPath: dev.staging.path)) ?? []).isEmpty && listing(dev.fromMac).isEmpty, "its partial deleted, nothing kept")
@@ -751,10 +784,12 @@ do {
     let partsAtCancel = mac.partsSent
     usleep(300_000)
     check(mac.partsSent <= partsAtCancel + 1, "the Mac stops sending (\(partsAtCancel) → \(mac.partsSent))")
+    mac.rooms.set(40)   // 2.6 MB of 40: it cannot end before what this part does to it
     macOffers(mac, [big])
     check(waitFor(20) { (dev.lastIn?.written ?? 0) >= 1_000_000 && dev.lastIn?.phase == .receiving }, "a second one under way")
     mac.hub.stopAll(.locked, tellPeer: true)
     let locked = dev.inEnd(10)
+    mac.rooms.set(nil)
     if case .stopped(let r, _, let byPeer, _)? = locked?.phase { check(r == "locked" && byPeer, "the Mac locked: said by the Mac") }
     else { check(false, "locked: \(String(describing: locked?.phase))") }
     check(((try? fm.contentsOfDirectory(atPath: dev.staging.path)) ?? []).isEmpty, "its partial deleted")
@@ -770,6 +805,7 @@ do {
     check(!listing(dev.fromMac).contains("bad.bin") && ((try? fm.contentsOfDirectory(atPath: dev.staging.path)) ?? []).isEmpty, "nothing kept, nothing left")
     // A lost connection mid-file.
     check(waitFor(10) { mac.hubIdle }, "the Mac's hub let the locked one go")
+    mac.rooms.set(40)   // 2.6 MB of 40: it cannot end before what this part does to it
     macOffers(mac, [big])
     check(waitFor(20) { (dev.lastIn?.written ?? 0) >= 1_000_000 && dev.lastIn?.phase == .receiving }, "a third one under way")
     // A second offer while one runs: refused here, the running one goes on.
@@ -781,6 +817,7 @@ do {
     let other = NWConnection(host: "127.0.0.1", port: mac.port, using: .tcp)
     dev.link.connection = other
     let lost = dev.inEnd(10)
+    mac.rooms.set(nil)
     if case .stopped(let r, _, let byPeer, _)? = lost?.phase { check(r == "lost" && !byPeer, "the session's connection changed: lost") }
     else { check(false, "lost: \(String(describing: lost?.phase))") }
     check(((try? fm.contentsOfDirectory(atPath: dev.staging.path)) ?? []).isEmpty, "its partial deleted")
