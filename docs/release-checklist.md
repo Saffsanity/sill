@@ -882,6 +882,23 @@ Scripts/release-ios.sh --privacy-report   # what the archive's privacy manifest 
   warns when the binary uses a required-reason API the manifest doesn't declare, which App Store
   Connect refuses (ITMS-91053). A failure names what usually fixes it: an account to add, the app
   record to create, `--bump`.
+- The two calls that talk to Apple, the export (Apple signs it) and the upload, each have a time
+  limit and one more try (since 2026-12-08, after the night of 2026-12-09 UTC: an export silent for
+  76 minutes until cancelled by hand, then an upload refused with "Account credentials have
+  expired" by a key that had just signed; the same build uploaded from this Mac two minutes later).
+  Past 10 minutes for the export and 15 for the upload (they take about 1 and 2 to 4) the call is
+  stopped with everything xcodebuild started, and the script says which call and how long. A call
+  that hung, or whose log shows Apple's service failing (a lost connection, a server error,
+  "credentials have expired"), is tried once more after 30 s, the first try's log kept as
+  `.build/ios/<call>-first-try.log`; a signing, role, app record, build number or validation error
+  never is. An upload is never sent twice as a failure: before its second try the script asks App
+  Store Connect through the API key whether it lists the build (`Scripts/asc.swift build-state`;
+  `--asc PATH` gives one compiled, else it compiles its own), and a listed build counts as
+  uploaded; a second try refused as a build App Store Connect has counts as the first one's
+  arrival too. Without an API key it can't ask, and only that refusal rule keeps it safe. In
+  GitHub Actions the retry is a warning, the failure an error and a first try found arrived a
+  notice, so the script's words head the run's summary. Worst case about 55 minutes past the
+  archive; the workflows' step limits stay above it (`Tests/checks/release-ios`).
 - Build numbers: App Store Connect takes each number once per version, and the export keeps the
   project's (`manageAppVersionAndBuildNumber` NO in `Packaging/ExportOptions-appstore.plist`), so
   every build there names one commit. `--bump` and `--upload` refuse a working tree with changes
@@ -1066,7 +1083,9 @@ What a nightly is:
 - Sill for iPhone and iPad: the same commit; `Scripts/asc.swift groups` lists the app's TestFlight
   groups through the App Store Connect key (reads only, in a verify-only run too), then
   `release-ios.sh --sign-at-export --upload --build-number <commit count>` through the key (cloud
-  signing, as TestFlight from GitHub Actions above), then `Scripts/asc.swift distribute`: it waits for App Store Connect to process
+  signing, as TestFlight from GitHub Actions above; the export and the upload each stopped past 10
+  and 15 minutes and tried once more, §4 of TestFlight; the step's limit 75 minutes and the job's
+  200, above the script's worst case and distribute's 110), then `Scripts/asc.swift distribute`: it waits for App Store Connect to process
   the build (a look a minute, 90 minutes at most), gives it What to Test, and gives it to TestFlight's
   groups (below). A night run again by hand finds its build in App Store Connect and only gives it its
   groups again.
