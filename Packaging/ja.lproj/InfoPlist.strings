@@ -3,3 +3,5 @@
 /* The removable volumes prompt. */
 "NSRemovableVolumesUsageDescription" = "Sillは、外部ドライブにあるAppをiPhoneとiPadの「App」の一覧に表示します。";
 "NSHumanReadableCopyright" = "Sillは無料のオープンソースソフトウェアです。";
+/* The System Audio Recording prompt (silencing the speakers while the screen is dark). */
+"NSAudioCaptureUsageDescription" = "Sillは、「このMacのスピーカーも消音する」がオンのとき、画面が暗いあいだこのMacのスピーカーを消音します。何も録音・保存されません。";

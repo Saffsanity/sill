@@ -22,6 +22,17 @@
           }
         }
       }
+    },
+    "NSPhotoLibraryAddUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sillは、Macからの写真とビデオをライブラリに保存します。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

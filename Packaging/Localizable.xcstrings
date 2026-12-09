@@ -140,6 +140,56 @@
         }
       }
     },
+    "%@ couldn’t save the files." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@がファイルを保存できませんでした。"
+          }
+        }
+      }
+    },
+    "%@ couldn’t save “%@”." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@が「%2$@」を保存できませんでした。"
+          }
+        }
+      }
+    },
+    "%@ couldn’t take the files." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@がファイルを受け取れませんでした。"
+          }
+        }
+      }
+    },
+    "%@ declined the files." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@がファイルを断りました。"
+          }
+        }
+      }
+    },
+    "%@ didn’t arrive whole. Send it again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@が完全には届きませんでした。もう一度送ってください。"
+          }
+        }
+      }
+    },
     "%@ didn’t start, so %@ is back." : {
       "localizations" : {
         "en" : {
@@ -152,6 +202,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@が起動しなかったため、%2$@に戻しました。"
+          }
+        }
+      }
+    },
+    "%@ doesn’t take files now." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@は現在ファイルを受け付けていません。"
           }
         }
       }
@@ -176,12 +236,32 @@
         }
       }
     },
+    "%@ is locked. Unlock it to send files." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@はロックされています。ファイルを送るにはロックを解除してください。"
+          }
+        }
+      }
+    },
     "%@ is paired with this Mac." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@はこのMacとペアリングされています。"
+          }
+        }
+      }
+    },
+    "%@ is recording the stream." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@がストリームを録画しています。"
           }
         }
       }
@@ -348,28 +428,22 @@
         }
       }
     },
-    "%@, for %@, until no device has shown it for 30 seconds" : {
+    "%@, for %@, until no device has shown it for %@" : {
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@, for %2$@, until no device has shown it for 30 seconds"
-          }
-        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@、%2$@用。どのデバイスにも30秒間表示されなくなるまで"
+            "value" : "%1$@、%2$@用。どのデバイスにも%3$@間表示されなくなるまで"
           }
         }
       }
     },
-    "%@, until no device has shown it for 30 seconds" : {
+    "%@, until no device has shown it for %@" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@。どのデバイスにも30秒間表示されなくなるまで"
+            "value" : "%1$@。どのデバイスにも%2$@間表示されなくなるまで"
           }
         }
       }
@@ -407,6 +481,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld台のデバイス"
+          }
+        }
+      }
+    },
+    "%lld devices are recording the stream." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld台のデバイスがストリームを録画しています。"
           }
         }
       }
@@ -490,6 +574,16 @@
         }
       }
     },
+    "%lld seconds" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld秒"
+          }
+        }
+      }
+    },
     ", " : {
       "comment" : "Between the items of a list but the last two",
       "localizations" : {
@@ -507,6 +601,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "最初に見つけてから1分後"
+          }
+        }
+      }
+    },
+    "1 second" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1秒"
           }
         }
       }
@@ -563,6 +667,16 @@
         }
       }
     },
+    "A key or click on this Mac locks it" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacでキーやクリックがあるとロックする"
+          }
+        }
+      }
+    },
     "A new size or rate applies the next time the Virtual Desktop is made. Larger sizes and 120 Hz may not keep their full frame rate on every Mac: Sill drops frames rather than letting the picture fall behind. 120 Hz needs a ProMotion iPhone or iPad." : {
       "localizations" : {
         "ja" : {
@@ -589,6 +703,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ペアリングしたデバイスは、このMacを表示・操作できます。"
+          }
+        }
+      }
+    },
+    "A paired device can unlock it again with your password." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ペアリングしたデバイスから、パスワードでもう一度ロックを解除できます。"
           }
         }
       }
@@ -825,6 +949,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "別のSillが実行中です。先にそれを終了してから、アップデートしてください。"
+          }
+        }
+      }
+    },
+    "Another transfer with %@ is still going. Try again when it’s done." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@との別の転送がまだ続いています。終わってからもう一度お試しください。"
           }
         }
       }
@@ -1187,12 +1321,52 @@
         }
       }
     },
+    "Choose" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選択"
+          }
+        }
+      }
+    },
+    "Choose a folder." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フォルダを選んでください。"
+          }
+        }
+      }
+    },
     "Choose a port from 1024 to 65535." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "1024〜65535のポートを選んでください。"
+          }
+        }
+      }
+    },
+    "Choose the folder itself, not an alias or a link to it." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "エイリアスやリンクではなく、フォルダそのものを選んでください。"
+          }
+        }
+      }
+    },
+    "Choose where Sill saves files from your iPhone and iPad." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhoneやiPadからのファイルをSillが保存する場所を選んでください。"
           }
         }
       }
@@ -1207,12 +1381,12 @@
         }
       }
     },
-    "Click Allow in System Settings: macOS asks about Sill once, then Privacy & Security opens, where you set Sill to Allow under Paste from Other Apps. Text a device sends with Paste still arrives." : {
+    "Click Allow in System Settings: macOS asks about Sill once, then Privacy & Security opens, where you set Sill to Allow under Paste from Other Apps. What a device sends with Paste still arrives." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "システム設定で「許可」をクリックしてください：macOSがSillについて一度確認したあと「プライバシーとセキュリティ」が開くので、「他のAppからのペースト」でSillを「許可」にしてください。デバイスから「ペースト」で送られたテキストは引き続き届きます。"
+            "value" : "システム設定で「許可」をクリックしてください：macOSがSillについて一度確認したあと「プライバシーとセキュリティ」が開くので、「他のAppからのペースト」でSillを「許可」にしてください。デバイスから「ペースト」で送られたものは引き続き届きます。"
           }
         }
       }
@@ -1397,6 +1571,16 @@
         }
       }
     },
+    "Couldn’t send the image you copied: it couldn’t be read." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コピーした画像を送れませんでした：読み込めませんでした。"
+          }
+        }
+      }
+    },
     "Couldn’t start; trying again" : {
       "localizations" : {
         "ja" : {
@@ -1449,6 +1633,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "切り取り"
+          }
+        }
+      }
+    },
+    "Darken this Mac’s screen" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacの画面を暗くする"
           }
         }
       }
@@ -1655,6 +1849,16 @@
         }
       }
     },
+    "Downloads › Sill" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ダウンロード › Sill"
+          }
+        }
+      }
+    },
     "Each device asks for its own screen’s rate, up to this limit. Quality is per 60 fps; a 120 fps stream gets twice as much. %@ Changes apply at once: the current stream restarts for a moment." : {
       "localizations" : {
         "ja" : {
@@ -1705,6 +1909,16 @@
         }
       }
     },
+    "Files go only between paired devices." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファイルはペアリングしたデバイスとのあいだでのみ送受信できます。"
+          }
+        }
+      }
+    },
     "Find" : {
       "localizations" : {
         "ja" : {
@@ -1751,6 +1965,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ファイアウォール"
+          }
+        }
+      }
+    },
+    "For a Mac you use from afar: its displays stay black while you use it, so people near it see nothing." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "離れた場所から使うMac向け：使っているあいだディスプレイが黒いままになるので、近くの人には何も見えません。"
+          }
+        }
+      }
+    },
+    "For a Mac you use from afar: once you’re done, it locks itself, so whoever walks up to it finds its lock screen." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "離れた場所から使うMac向け：使い終わると自動的にロックされるので、近づいた人にはロック画面しか見えません。"
           }
         }
       }
@@ -1911,6 +2145,16 @@
         }
       }
     },
+    "Hide the pointer too" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ポインタも隠す"
+          }
+        }
+      }
+    },
     "High" : {
       "localizations" : {
         "ja" : {
@@ -1923,6 +2167,16 @@
     },
     "Hz" : {},
     "IPv6" : {},
+    "If this folder is on an external drive, Sill can’t save files there. Allow Removable Volumes in Settings › Permissions." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このフォルダが外部ドライブにある場合、Sillはそこにファイルを保存できません。設定 › アクセス権で「リムーバブルボリューム」を許可してください。"
+          }
+        }
+      }
+    },
     "If your iPhone or iPad can’t find this Mac, allow Sill in Privacy & Security › Local Network." : {
       "localizations" : {
         "ja" : {
@@ -1943,12 +2197,52 @@
         }
       }
     },
+    "Images copied here go to iPhones and iPads that take them, up to 8 MB each, or 2 MB away from home (a bigger one is made smaller), and an image a device sends with Paste becomes this Mac’s." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ここでコピーした画像は、受け取れるiPhoneやiPadに1枚8 MBまで（外出先では2 MBまで。それより大きい画像は縮小されます）届き、デバイスから「ペースト」で送られた画像はこのMacのものになります。"
+          }
+        }
+      }
+    },
+    "Images you copy on %@ come to this %@ too, and Paste can send an image you copied here. A big one is made smaller to fit 8 MB (2 MB away from home) and takes a moment to arrive." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@でコピーした画像もこの%2$@に届き、ここでコピーした画像も「ペースト」で送れます。大きな画像は8 MB（外出先では2 MB）に収まるよう縮小され、届くまで少し時間がかかります。"
+          }
+        }
+      }
+    },
     "In Sill on your iPhone or iPad, tap this Mac, or tap Add a Mac… when you’re away, then point it at this code." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "iPhoneやiPadのSillで、このMacをタップしてください。外出先では「Macを追加…」をタップしてから、このコードにカメラを向けてください。"
+          }
+        }
+      }
+    },
+    "Include Images" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画像も含める"
+          }
+        }
+      }
+    },
+    "Include images" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画像も含める"
           }
         }
       }
@@ -2025,6 +2319,16 @@
         }
       }
     },
+    "Keep it after no device shows it" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デバイスに表示されなくなったあとも残す"
+          }
+        }
+      }
+    },
     "Last checked %@." : {
       "localizations" : {
         "ja" : {
@@ -2075,6 +2379,26 @@
         }
       }
     },
+    "Lets Sill show the apps on your external drives on your iPhone or iPad, and save files from devices to a folder on one. macOS asks the first time Sill needs it." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外部ドライブにあるAppをiPhoneやiPadに表示したり、デバイスからのファイルを外部ドライブのフォルダに保存したりできるようにします。初めて必要になったときにmacOSが確認します。"
+          }
+        }
+      }
+    },
+    "Lets Sill silence this Mac’s speakers while its screen is dark, when Silence this Mac’s speakers too is on. Nothing is recorded or saved." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「このMacのスピーカーも消音する」がオンのとき、画面が暗いあいだSillがこのMacのスピーカーを消音できるようにします。何も録音・保存されません。"
+          }
+        }
+      }
+    },
     "Lets the iPhone and iPad you pair connect to this Mac from other networks: through a VPN such as Tailscale, or through a port you forward on your router. Sill turns away every device you haven’t paired, and encrypts everything the paired ones send and receive." : {
       "localizations" : {
         "ja" : {
@@ -2111,6 +2435,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ローカルネットワーク"
+          }
+        }
+      }
+    },
+    "Lock this Mac when the last device leaves" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最後のデバイスが離れたらこのMacをロック"
           }
         }
       }
@@ -2245,6 +2579,26 @@
         }
       }
     },
+    "No display is on. The desktop streams again when one is." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オンになっているディスプレイがありません。ディスプレイがオンになると、デスクトップのストリーミングを再開します。"
+          }
+        }
+      }
+    },
+    "No files were chosen on %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@でファイルが選ばれませんでした。"
+          }
+        }
+      }
+    },
     "No paired devices yet." : {
       "localizations" : {
         "ja" : {
@@ -2261,6 +2615,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "共通のネットワークは不要。Wi‑Fiのストリーミングが途切れることがあります"
+          }
+        }
+      }
+    },
+    "Nobody answered on %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@で誰も応答しませんでした。"
           }
         }
       }
@@ -2305,6 +2669,16 @@
         }
       }
     },
+    "Not asked yet" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "まだ確認していません"
+          }
+        }
+      }
+    },
     "Not available on this version of macOS: %@" : {
       "localizations" : {
         "ja" : {
@@ -2341,12 +2715,32 @@
         }
       }
     },
+    "Not if you unlocked it here meanwhile" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "そのあいだにここでロックを解除した場合は除く"
+          }
+        }
+      }
+    },
     "Not visible (the listener failed)" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "見えません（リスナーが失敗しました）"
+          }
+        }
+      }
+    },
+    "Not when you unlocked it here at the Mac while one was connected: you’re at it." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デバイスの接続中にこのMacの前でロックを解除した場合は除きます：あなたがそこにいるからです。"
           }
         }
       }
@@ -2474,12 +2868,42 @@
         }
       }
     },
+    "Only after a device away from home" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外出先のデバイスのあとだけ"
+          }
+        }
+      }
+    },
     "Only needed for a port forward on your router. A VPN is simpler and keeps this Mac off the open internet." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "ルーターでポート転送をする場合にだけ必要です。VPNのほうが簡単で、このMacをインターネットにさらさずに済みます。"
+          }
+        }
+      }
+    },
+    "Only when one of them connected from away from home, through a VPN or over the internet: devices used only at home leave it as it is." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ただし、いずれかが外出先から（VPNやインターネット経由で）接続した場合だけです：自宅だけで使ったデバイスではそのままです。"
+          }
+        }
+      }
+    },
+    "Only while a device is away from home" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デバイスが外出先にあるときだけ"
           }
         }
       }
@@ -2560,6 +2984,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "仮想デスクトップでAppを開く"
+          }
+        }
+      }
+    },
+    "Other Folder…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "その他のフォルダ…"
           }
         }
       }
@@ -2740,6 +3174,16 @@
         }
       }
     },
+    "Paste on %@. Pastes the text or image you copied on this %@ where %@’s cursor is." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@でペースト。この%2$@でコピーしたテキストや画像を、%3$@のカーソル位置にペーストします。"
+          }
+        }
+      }
+    },
     "Paste on %@. Pastes the text you copied on this %@ where %@’s cursor is." : {
       "localizations" : {
         "en" : {
@@ -2752,6 +3196,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@でペースト。この%2$@でコピーしたテキストを、%3$@のカーソル位置にペーストします。"
+          }
+        }
+      }
+    },
+    "Paste on %@. Sends the text or image you copied on this %@ to %@’s clipboard. Then press Command-V there." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@でペースト。この%2$@でコピーしたテキストや画像を%3$@のクリップボードに送ります。そのあと、そちらでCommand-Vを押してください。"
           }
         }
       }
@@ -2778,6 +3232,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@でペーストしました。"
+          }
+        }
+      }
+    },
+    "Pastes the text or image you copied on this %@ where %@’s cursor is." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この%1$@でコピーしたテキストや画像を、%2$@のカーソル位置にペーストします。"
           }
         }
       }
@@ -2959,6 +3423,16 @@
       }
     },
     "RTT %@" : {},
+    "Recording" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "録画中"
+          }
+        }
+      }
+    },
     "Redo" : {
       "localizations" : {
         "ja" : {
@@ -3079,6 +3553,16 @@
         }
       }
     },
+    "Removable Volumes" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リムーバブルボリューム"
+          }
+        }
+      }
+    },
     "Remove" : {
       "localizations" : {
         "ja" : {
@@ -3180,6 +3664,16 @@
         }
       }
     },
+    "Save files from devices in" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デバイスからのファイルの保存先"
+          }
+        }
+      }
+    },
     "Screen Recording" : {
       "localizations" : {
         "ja" : {
@@ -3230,6 +3724,16 @@
         }
       }
     },
+    "Screen sharing was stopped on this Mac. Pick a window on the device to stream again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacで画面共有が停止されました。ストリーミングを再開するには、デバイスでウインドウを選んでください。"
+          }
+        }
+      }
+    },
     "Select All" : {
       "localizations" : {
         "ja" : {
@@ -3256,6 +3760,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "オーディオを送信（ベータ）"
+          }
+        }
+      }
+    },
+    "Sending stopped when Sill left the screen. Send it again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sillが画面から離れたため、送信が止まりました。もう一度送ってください。"
+          }
+        }
+      }
+    },
+    "Sending to %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@に送信中。"
+          }
+        }
+      }
+    },
+    "Sending to %@…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@に送信中…"
+          }
+        }
+      }
+    },
+    "Sends the text or image you copied on this %@ to %@’s clipboard." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この%1$@でコピーしたテキストや画像を%2$@のクリップボードに送ります。"
           }
         }
       }
@@ -3296,12 +3840,30 @@
         }
       }
     },
-    "Set Sill to Allow under Paste from Other Apps in Privacy & Security. Text a device sends with Paste still arrives." : {
+    "SentenceGap" : {
+      "comment" : "Between two sentences joined into one footnote: a space in English; empty in Chinese.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : " "
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ""
+          }
+        }
+      }
+    },
+    "Set Sill to Allow under Paste from Other Apps in Privacy & Security. What a device sends with Paste still arrives." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "「プライバシーとセキュリティ」の「他のAppからのペースト」で、Sillを「許可」にしてください。デバイスから「ペースト」で送られたテキストは引き続き届きます。"
+            "value" : "「プライバシーとセキュリティ」の「他のAppからのペースト」で、Sillを「許可」にしてください。デバイスから「ペースト」で送られたものは引き続き届きます。"
           }
         }
       }
@@ -3336,6 +3898,16 @@
         }
       }
     },
+    "Share files with devices" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デバイスとファイルを共有"
+          }
+        }
+      }
+    },
     "Show Devices…" : {
       "localizations" : {
         "ja" : {
@@ -3352,6 +3924,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ログを表示…"
+          }
+        }
+      }
+    },
+    "Show in Finder" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finderに表示"
           }
         }
       }
@@ -3438,6 +4020,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "次のディスプレイを表示します。"
+          }
+        }
+      }
+    },
+    "Silence this Mac’s speakers too" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacのスピーカーも消音する"
           }
         }
       }
@@ -3580,12 +4172,42 @@
         }
       }
     },
+    "Sill can’t record the screen. Allow it in System Settings › Privacy & Security › Screen & System Audio Recording." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sillは画面を収録できません。システム設定 › プライバシーとセキュリティ › 画面収録とシステムオーディオ録音で許可してください。"
+          }
+        }
+      }
+    },
+    "Sill can’t save files in that folder." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sillはそのフォルダにファイルを保存できません。"
+          }
+        }
+      }
+    },
     "Sill changed on disk since it started. Quit Sill and open it again, then update." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sillが起動後にディスク上で変更されました。Sillを終了して開き直してから、アップデートしてください。"
+          }
+        }
+      }
+    },
+    "Sill couldn’t lock this Mac the last time: %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "前回、SillはこのMacをロックできませんでした：%@。"
           }
         }
       }
@@ -3616,12 +4238,32 @@
         }
       }
     },
+    "Sill couldn’t read the file on this %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sillはこの%@のファイルを読み込めませんでした。"
+          }
+        }
+      }
+    },
     "Sill couldn’t read what it keeps for this setting, so it is off. Turning it on starts it afresh." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sillがこの設定の保存内容を読み込めなかったため、オフになっています。オンにすると最初からやり直します。"
+          }
+        }
+      }
+    },
+    "Sill couldn’t read “%@” on this %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sillはこの%2$@の「%1$@」を読み込めませんでした。"
           }
         }
       }
@@ -3790,6 +4432,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sillは選んだウインドウを、デバイス用に作った見えないディスプレイに移します。そのため、ほかのウインドウに隠れても更新が続き、文字はデバイスの倍率で描かれます。ウインドウはストリーミング中はこの画面から離れ、ストリーミングを止めるかSillを終了すると戻ります。"
+          }
+        }
+      }
+    },
+    "Sill needs Accessibility to notice a key pressed on this Mac; a click still locks it. Allow it in Settings › Permissions." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacで押されたキーに気づくには、Sillにアクセシビリティが必要です（クリックではロックされます）。設定 › アクセス権で許可してください。"
+          }
+        }
+      }
+    },
+    "Sill needs System Audio Recording to silence this Mac’s speakers. Allow it in Settings › Permissions." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacのスピーカーを消音するには、Sillにシステムオーディオ録音が必要です。設定 › アクセス権で許可してください。"
           }
         }
       }
@@ -3999,6 +4661,16 @@
         }
       }
     },
+    "Starting VoiceOver on this Mac locks it" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacでVoiceOverを起動するとロックする"
+          }
+        }
+      }
+    },
     "Starting…" : {
       "localizations" : {
         "ja" : {
@@ -4015,6 +4687,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "状況"
+          }
+        }
+      }
+    },
+    "Stay dark 30 seconds if a connection drops" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接続が切れたときは30秒間暗いままにする"
+          }
+        }
+      }
+    },
+    "Stay dark after the last device leaves" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最後のデバイスが離れたあとも暗いままにする"
           }
         }
       }
@@ -4075,6 +4767,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ソフトウェアエンコーダで最大60 fpsでストリーミングしています。Macを再起動すると直ります。"
+          }
+        }
+      }
+    },
+    "System Audio Recording" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "システムオーディオ録音"
           }
         }
       }
@@ -4171,6 +4873,36 @@
         }
       }
     },
+    "That folder can’t be found." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "そのフォルダが見つかりません。"
+          }
+        }
+      }
+    },
+    "That’s more than %lld files. Send fewer at a time." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld個を超えるファイルです。一度に送る数を減らしてください。"
+          }
+        }
+      }
+    },
+    "That’s more than %llu GB. Send less at a time." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%llu GBを超えています。一度に送る量を減らしてください。"
+          }
+        }
+      }
+    },
     "The Mac" : {
       "localizations" : {
         "ja" : {
@@ -4191,12 +4923,42 @@
         }
       }
     },
+    "The capture couldn’t start again. Pick a window on the device to try again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画面収録を再開できませんでした。もう一度試すには、デバイスでウインドウを選んでください。"
+          }
+        }
+      }
+    },
+    "The connection to %@ ended. Send it again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@との接続が切れました。もう一度送ってください。"
+          }
+        }
+      }
+    },
     "The devices you pair in Devices can connect from afar while Remote Access is on." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "「デバイス」でペアリングしたデバイスは、リモートアクセスがオンのあいだ、離れた場所から接続できます。"
+          }
+        }
+      }
+    },
+    "The file" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファイル"
           }
         }
       }
@@ -4291,6 +5053,26 @@
         }
       }
     },
+    "The transfer stopped moving. Send it again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "転送が進まなくなりました。もう一度送ってください。"
+          }
+        }
+      }
+    },
+    "The transfer was stopped." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "転送が止められました。"
+          }
+        }
+      }
+    },
     "Then press ⌘V there." : {
       "localizations" : {
         "ja" : {
@@ -4301,12 +5083,132 @@
         }
       }
     },
+    "There isn’t enough room on %@ for these files." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@にこれらのファイルを保存する空き容量がありません。"
+          }
+        }
+      }
+    },
+    "They come back %@ after the last one leaves (%@ if its connection drops), or at once with a key or click on this Mac." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最後のデバイスが離れてから%1$@後（接続が切れた場合は%2$@後）、またはこのMacでキーを押すかクリックするとすぐに戻ります。"
+          }
+        }
+      }
+    },
+    "They come back %@ after the last one leaves (%@ if its connection drops), or, when this Mac locks then, once its lock screen shows." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最後のデバイスが離れてから%1$@後（接続が切れた場合は%2$@後）に戻ります。そのときこのMacがロックされる場合は、ロック画面が表示されたときに戻ります。"
+          }
+        }
+      }
+    },
+    "They come back %@ after the last one leaves, or at once with a key or click on this Mac." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最後のデバイスが離れてから%@後、またはこのMacでキーを押すかクリックするとすぐに戻ります。"
+          }
+        }
+      }
+    },
+    "They come back %@ after the last one leaves, or, when this Mac locks then, once its lock screen shows." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最後のデバイスが離れてから%@後に戻ります。そのときこのMacがロックされる場合は、ロック画面が表示されたときに戻ります。"
+          }
+        }
+      }
+    },
     "This Mac can’t be reached while it’s asleep. While a device is connected from away, Sill keeps it from going to sleep by itself." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "スリープ中のこのMacには接続できません。外出先からデバイスが接続しているあいだは、このMacが自動でスリープしないようにSillが防ぎます。"
+          }
+        }
+      }
+    },
+    "This Mac has no display to show its lock screen on, so Sill won’t lock it: you couldn’t type its password from a device." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacにはロック画面を表示するディスプレイがないため、Sillはロックしません：デバイスからパスワードを入力できなくなるためです。"
+          }
+        }
+      }
+    },
+    "This Mac locks %@ after the last iPhone or iPad leaves (%@ if its connection drops, so one that comes back by then doesn’t lock it), and its display goes to sleep." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacは、最後のiPhoneやiPadが離れてから%1$@後にロックされ（接続が切れた場合は%2$@後。それまでに戻ればロックされません）、ディスプレイがスリープします。"
+          }
+        }
+      }
+    },
+    "This Mac locks %@ after the last iPhone or iPad leaves (%@ if its connection drops, so one that comes back by then doesn’t lock it)." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacは、最後のiPhoneやiPadが離れてから%1$@後にロックされます（接続が切れた場合は%2$@後。それまでに戻ればロックされません）。"
+          }
+        }
+      }
+    },
+    "This Mac locks %@ after the last iPhone or iPad leaves (a connection that drops and comes back within that time doesn’t lock it), and its display goes to sleep." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacは、最後のiPhoneやiPadが離れてから%@後にロックされ（接続が切れてもその時間内に戻ればロックされません）、ディスプレイがスリープします。"
+          }
+        }
+      }
+    },
+    "This Mac locks %@ after the last iPhone or iPad leaves (a connection that drops and comes back within that time doesn’t lock it)." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacは、最後のiPhoneやiPadが離れてから%@後にロックされます（接続が切れてもその時間内に戻ればロックされません）。"
+          }
+        }
+      }
+    },
+    "This Mac’s displays turn black while an iPhone or iPad is connected, so people near it see nothing." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhoneやiPadが接続しているあいだ、このMacのディスプレイは黒くなり、近くの人には何も見えません。"
+          }
+        }
+      }
+    },
+    "This Mac’s displays turn black while an iPhone or iPad uses it from away from home (through a VPN or over the internet), so people near it see nothing." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhoneやiPadが外出先から（VPNやインターネット経由で）このMacを使っているあいだ、このMacのディスプレイは黒くなり、近くの人には何も見えません。"
           }
         }
       }
@@ -4411,6 +5313,26 @@
         }
       }
     },
+    "Too big to send: %@ takes images up to 2 MB away from home." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "大きすぎて送れません：外出先では、%@が受け取れる画像は2 MBまでです。"
+          }
+        }
+      }
+    },
+    "Too big to send: %@ takes images up to 8 MB." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "大きすぎて送れません：%@が受け取れる画像は8 MBまでです。"
+          }
+        }
+      }
+    },
     "Too long to send: %@ takes up to %@ of text." : {
       "localizations" : {
         "en" : {
@@ -4423,6 +5345,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "長すぎて送れません：%1$@が受け取れるテキストは%2$@までです。"
+          }
+        }
+      }
+    },
+    "Too many at once. Try again in a moment." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一度に多すぎます。少し待ってからもう一度お試しください。"
           }
         }
       }
@@ -4453,6 +5385,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "システム設定 › ネットワーク › ファイアウォール › オプションで、「外部からの接続をすべてブロック」をオフにしてください。"
+          }
+        }
+      }
+    },
+    "Turn off its display too" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ディスプレイもオフにする"
           }
         }
       }
@@ -4547,6 +5489,16 @@
         }
       }
     },
+    "Use %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@を使用"
+          }
+        }
+      }
+    },
     "Use This Size" : {
       "localizations" : {
         "ja" : {
@@ -4633,6 +5585,16 @@
         }
       }
     },
+    "Wait before locking" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ロックまでの待ち時間"
+          }
+        }
+      }
+    },
     "Waiting for a Device" : {
       "localizations" : {
         "ja" : {
@@ -4683,6 +5645,26 @@
         }
       }
     },
+    "While a device is connected, a key or click on this Mac locks it; unlock it here with your password or Touch ID and its displays stay lit until every device has left." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デバイスが接続しているあいだは、このMacでキーを押すかクリックするとロックされます。ここでパスワードかTouch IDでロックを解除すると、すべてのデバイスが離れるまでディスプレイは点いたままになります。"
+          }
+        }
+      }
+    },
+    "While a device is connected, keys and clicks on this Mac still reach its apps, unseen. To use it here, press Control-Command-Q, then unlock it." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デバイスが接続しているあいだも、このMacでのキー入力やクリックは、見えないままAppに届きます。ここで使うには、Control-Command-Qを押してからロックを解除してください。"
+          }
+        }
+      }
+    },
     "While a device shows the Virtual Desktop, an app opened from the device’s Apps list opens there and the device stays on it. A window already open on this Mac’s screens moves over, and back where it was when the Virtual Desktop goes. A window picked from the device’s thumbnails streams alone, as always." : {
       "localizations" : {
         "ja" : {
@@ -4729,6 +5711,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "有線"
+          }
+        }
+      }
+    },
+    "With Include Images on, images you copy on %@ come to this %@ too, and Paste can send an image you copied here." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「画像も含める」がオンのときは、%1$@でコピーした画像もこの%2$@に届き、ここでコピーした画像も「ペースト」で送れます。"
           }
         }
       }
@@ -4830,12 +5822,12 @@
         }
       }
     },
-    "Your iPhone or iPad gets a desktop of its own after this Mac’s screens: tap Desktop on the device to step to it. It is the size of the device that shows it, unless you choose another, and is here only while a device shows it. Windows you leave on it move to your main screen 30 seconds after no device shows it, and go back when it returns. Your devices can turn it on from their Settings too." : {
+    "Your iPhone or iPad gets a desktop of its own after this Mac’s screens: tap Desktop on the device to step to it. It is the size of the device that shows it, unless you choose another, and is here only while a device shows it. Windows you leave on it move to your main screen %@ after no device shows it, and go back when it returns. Your devices can turn it on from their Settings too." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iPhoneやiPadに、このMacの画面の後ろに専用のデスクトップができます：デバイスで「デスクトップ」をタップすると移動します。サイズは、別のサイズを選ばない限り表示しているデバイスと同じで、デバイスが表示しているあいだだけ存在します。そこに残したウインドウは、どのデバイスにも表示されなくなってから30秒後にメインの画面へ移り、再び表示されると戻ります。デバイスの設定からもオンにできます。"
+            "value" : "iPhoneやiPadに、このMacの画面の後ろに専用のデスクトップができます：デバイスで「デスクトップ」をタップすると移動します。サイズは、別のサイズを選ばない限り表示しているデバイスと同じで、デバイスが表示しているあいだだけ存在します。そこに残したウインドウは、どのデバイスにも表示されなくなってから%@後にメインの画面へ移り、再び表示されると戻ります。デバイスの設定からもオンにできます。"
           }
         }
       }
@@ -5011,6 +6003,16 @@
         }
       }
     },
+    "it was still unlocked %@ after Sill asked" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sillが要求してから%@後もロックされていませんでした"
+          }
+        }
+      }
+    },
     "its signature is dated later than this Mac’s clock" : {
       "localizations" : {
         "ja" : {
@@ -5093,6 +6095,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "macOSはSillを一時的なコピーから実行しています。Sillをアプリケーションフォルダに移動し、そこから開いてからアップデートしてください。"
+          }
+        }
+      }
+    },
+    "macOS keeps stopping the capture. Pick a window on the device to try again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOSが画面収録を止め続けています。もう一度試すには、デバイスでウインドウを選んでください。"
+          }
+        }
+      }
+    },
+    "macOS stopped the capture. Starting it again…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOSが画面収録を止めました。再開しています…"
+          }
+        }
+      }
+    },
+    "macOS’s screen capture isn’t answering. Quit and reopen Sill to stream again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOSの画面収録が応答していません。ストリーミングを再開するには、Sillを終了してもう一度開いてください。"
+          }
+        }
+      }
+    },
+    "macOS’s screen capture was interrupted. Starting it again…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOSの画面収録が中断されました。再開しています…"
           }
         }
       }
@@ -5689,6 +6731,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "このSillには使えるアップデート鍵がありません"
+          }
+        }
+      }
+    },
+    "this version of macOS doesn’t let Sill lock it" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このバージョンのmacOSではSillがロックできません"
           }
         }
       }

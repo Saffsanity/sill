@@ -2,6 +2,56 @@
   "sourceLanguage" : "en",
   "strings" : {
     "" : {},
+    " %@’s screen while you use it: Sill on %@, Settings › %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "：使っているあいだ、%1$@の画面を暗くします（%2$@のSill、設定 › %3$@）。"
+          }
+        }
+      }
+    },
+    " Files %@ sends you are saved without asking." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@から送られたファイルは確認なしで保存されます。"
+          }
+        }
+      }
+    },
+    " Photos and videos from %@ go to your Photos library." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@からの写真とビデオは「写真」ライブラリに入ります。"
+          }
+        }
+      }
+    },
+    " Sill asks before saving files %@ sends you; files you get with Get Files come at once." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sillは、%@から送られたファイルを保存する前に確認します。「ファイルを取得」で取得したファイルはすぐに届きます。"
+          }
+        }
+      }
+    },
+    " Update Sill on %@, then try again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@のSillをアップデートしてから、もう一度お試しください。"
+          }
+        }
+      }
+    },
     " a window to close, minimize or move it." : {
       "localizations" : {
         "ja" : {
@@ -72,12 +122,42 @@
         }
       }
     },
+    " is %@: the picture works as %@’s trackpad." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "は%1$@：映像全体が%2$@のトラックパッドになります。"
+          }
+        }
+      }
+    },
     " is at the bottom of Settings." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "は設定のいちばん下にあります。"
+          }
+        }
+      }
+    },
+    " is on: %@ can lock with their %@ action." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "がオン：%1$@は「%2$@」アクションで固定できます。"
+          }
+        }
+      }
+    },
+    " is on: hold %@ a second to keep it on." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "がオン：%@を1秒長押しするとオンのままになります。"
           }
         }
       }
@@ -104,16 +184,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "がオン：%@では、矢印キーがshiftの後ろに並びます。"
-          }
-        }
-      }
-    },
-    " is on: the thumbnails step aside while you type." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "がオン：入力中はサムネールがよけます。"
           }
         }
       }
@@ -170,22 +240,32 @@
         }
       }
     },
-    " now works with no screen attached, and can lock it when the last device leaves." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "は、画面がつながっていなくても動作し、最後のデバイスが離れるとMacをロックできるようになりました。"
-          }
-        }
-      }
-    },
     " on the trackpad to right-click." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "（トラックパッド上）で右クリック。"
+          }
+        }
+      }
+    },
+    " or " : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "または"
+          }
+        }
+      }
+    },
+    " reaches it, and apps open there." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "でそこへ移動し、Appもそこで開きます。"
           }
         }
       }
@@ -250,16 +330,6 @@
         }
       }
     },
-    " so it works with no screen attached, and can lock when the last device leaves." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "すると、画面がつながっていなくても動作し、最後のデバイスが離れるとロックできるようになります。"
-          }
-        }
-      }
-    },
     " stay on for the next key or click: tap cmd, then C, to copy." : {
       "localizations" : {
         "ja" : {
@@ -280,12 +350,32 @@
         }
       }
     },
+    " still clicks and drags where it touches." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "は、触れた位置でそのままクリックやドラッグができます。"
+          }
+        }
+      }
+    },
     " the trackpad, " : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "（トラックパッド上）して、"
+          }
+        }
+      }
+    },
+    " to click where it is." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "でその位置をクリック。"
           }
         }
       }
@@ -310,12 +400,42 @@
         }
       }
     },
+    " to move the pointer, " : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "でポインタを移動、"
+          }
+        }
+      }
+    },
     " to reach it." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "をタップするとそこへ移動します。"
+          }
+        }
+      }
+    },
+    " to reach it; apps open there." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "をタップするとそこへ移動し、Appもそこで開きます。"
+          }
+        }
+      }
+    },
+    " to right-click, " : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "で右クリック、"
           }
         }
       }
@@ -356,6 +476,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "で最大5倍まで拡大。"
+          }
+        }
+      }
+    },
+    " to zoom or rotate what’s under them on %@, as its trackpad would." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "と、%@のトラックパッドと同じように、指の下にあるものを拡大・回転します。"
+          }
+        }
+      }
+    },
+    " to zoom what’s under your fingers on %@, as its trackpad would." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すると、%@のトラックパッドと同じように、指の下にあるものを拡大します。"
           }
         }
       }
@@ -445,6 +585,50 @@
         }
       }
     },
+    "%@ couldn’t save the files." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@がファイルを保存できませんでした。"
+          }
+        }
+      }
+    },
+    "%@ couldn’t save “%@”." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@が「%2$@」を保存できませんでした。"
+          }
+        }
+      }
+    },
+    "%@ couldn’t take the files." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@がファイルを受け取れませんでした。"
+          }
+        }
+      }
+    },
+    "%@ declined the files." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@がファイルを断りました。"
+          }
+        }
+      }
+    },
     "%@ didn’t answer at %@. If your home’s internet address changed, connect at home once to update it, or add an address name on the Mac." : {
       "localizations" : {
         "en" : {
@@ -517,6 +701,27 @@
         }
       }
     },
+    "%@ didn’t arrive whole." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@が完全には届きませんでした。"
+          }
+        }
+      }
+    },
+    "%@ didn’t arrive whole. Send it again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@が完全には届きませんでした。もう一度送ってください。"
+          }
+        }
+      }
+    },
     "%@ didn’t show a code by itself. On the Mac, choose Pair iPhone or iPad… in the Sill menu." : {
       "localizations" : {
         "ja" : {
@@ -563,6 +768,37 @@
         }
       }
     },
+    "%@ doesn’t share files now." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@は現在ファイルを共有していません。"
+          }
+        }
+      }
+    },
+    "%@ doesn’t take files now." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@は現在ファイルを受け付けていません。"
+          }
+        }
+      }
+    },
+    "%@ doesn’t take files now. Turn on Share files with devices in Sill’s Settings on %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@は現在ファイルを受け付けていません。%2$@のSillの設定で「デバイスとファイルを共有」をオンにしてください。"
+          }
+        }
+      }
+    },
     "%@ has a new key since this %@ paired. Tap it to pair again." : {
       "localizations" : {
         "en" : {
@@ -575,6 +811,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "この%2$@がペアリングしたあと、%1$@の鍵が変わりました。タップしてもう一度ペアリングしてください。"
+          }
+        }
+      }
+    },
+    "%@ icon" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@アイコン"
+          }
+        }
+      }
+    },
+    "%@ icon, by %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@アイコン、作：%2$@"
           }
         }
       }
@@ -607,6 +863,27 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@はロックされています。ウインドウを見るにはロックを解除してください。"
+          }
+        }
+      }
+    },
+    "%@ is locked. Unlock it to send files." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@はロックされています。ファイルを送るにはロックを解除してください。"
+          }
+        }
+      }
+    },
+    "%@ is on: hold %@ a second to keep it on." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@がオン：%2$@を1秒長押しするとオンのままになります。"
           }
         }
       }
@@ -719,6 +996,16 @@
         }
       }
     },
+    "%@ locked, so the transfer stopped." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@がロックされたため、転送が止まりました。"
+          }
+        }
+      }
+    },
     "%@ looks off on this %@ or on %@. Turn it on for both, then tap %@." : {
       "localizations" : {
         "en" : {
@@ -751,6 +1038,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@のメニュー"
+          }
+        }
+      }
+    },
+    "%@ min left" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "残り%@分"
           }
         }
       }
@@ -835,6 +1132,16 @@
         }
       }
     },
+    "%@ runs an older Sill, so its menu won’t say that this %@ is recording." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@のSillは古いため、この%2$@が録画中であることはメニューに表示されません。"
+          }
+        }
+      }
+    },
     "%@ runs an older Sill. Update Sill on the Mac to connect." : {
       "localizations" : {
         "ja" : {
@@ -901,6 +1208,16 @@
         }
       }
     },
+    "%@ stopped the transfer." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@が転送を止めました。"
+          }
+        }
+      }
+    },
     "%@ times" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -918,6 +1235,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@がリモートアクセスをオフにしました。"
+          }
+        }
+      }
+    },
+    "%@ wants to send you %@ (%@)." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@が%2$@（%3$@）を送ろうとしています。"
+          }
+        }
+      }
+    },
+    "%@ wants to send you %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@が%2$@を送ろうとしています。"
           }
         }
       }
@@ -1034,29 +1371,13 @@
         }
       }
     },
-    "%@, for %@, until no device has shown it for 30 seconds" : {
+    "%@, for %@, until no device has shown it for %@" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@, for %2$@, until no device has shown it for 30 seconds"
-          }
-        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@、%2$@用。どのデバイスにも30秒間表示されなくなるまで"
-          }
-        }
-      }
-    },
-    "%@, held. Tap to release." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@、固定中。タップで解除。"
+            "value" : "%1$@、%2$@用。どのデバイスにも%3$@間表示されなくなるまで"
           }
         }
       }
@@ -1087,12 +1408,42 @@
         }
       }
     },
+    "%@, in Settings: hold %@ a second to keep it on." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@（設定）：%2$@を1秒長押しするとオンのままになります。"
+          }
+        }
+      }
+    },
+    "%@, locked. Tap to release." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@、固定中。タップで解除。"
+          }
+        }
+      }
+    },
     "%@, not paired" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@、未ペアリング"
+          }
+        }
+      }
+    },
+    "%@, on for the next key." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@、次のキーまでオン。"
           }
         }
       }
@@ -1113,13 +1464,23 @@
         }
       }
     },
-    "%@, until no device has shown it for 30 seconds" : {
+    "%@, until no device has shown it for %@" : {
       "extractionState" : "manual",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@。どのデバイスにも30秒間表示されなくなるまで"
+            "value" : "%1$@。どのデバイスにも%2$@間表示されなくなるまで"
+          }
+        }
+      }
+    },
+    "%@.%@ gigabytes" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@.%2$@ギガバイト"
           }
         }
       }
@@ -1176,6 +1537,56 @@
         }
       }
     },
+    "%lld files" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld個のファイル"
+          }
+        }
+      }
+    },
+    "%lld files from %@ are in Files › Sill." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@からの%1$lld個のファイルは「ファイル › Sill」にあります。"
+          }
+        }
+      }
+    },
+    "%lld hours" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld時間"
+          }
+        }
+      }
+    },
+    "%lld megabytes" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lldメガバイト"
+          }
+        }
+      }
+    },
+    "%lld minutes" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld分"
+          }
+        }
+      }
+    },
     "%lld more on the Mac" : {
       "localizations" : {
         "ja" : {
@@ -1192,6 +1603,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld個のウインドウ"
+          }
+        }
+      }
+    },
+    ", " : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "、"
           }
         }
       }
@@ -1288,6 +1709,26 @@
         }
       }
     },
+    ", in Settings, changes Sill’s icon on this %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "（設定）で、この%@のSillのアイコンを変更できます。"
+          }
+        }
+      }
+    },
+    ", in Settings, lets %@ lock until released." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "（設定）で、%@を解除するまで固定できます。"
+          }
+        }
+      }
+    },
     ", in Settings, makes this %@ another screen for %@." : {
       "localizations" : {
         "en" : {
@@ -1304,22 +1745,42 @@
         }
       }
     },
-    ", in Settings, puts the thumbnails away while you type." : {
+    ", in Settings, records the picture to %@." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "（設定）をオンにすると、入力中はサムネールが隠れます。"
+            "value" : "（設定）で、映像を%@に録画します。"
           }
         }
       }
     },
-    ", in Settings: hold the picture a moment, then drag a window or select text." : {
+    ", in Settings, send them to %@." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "（設定）：画面を少し押さえてから、ウインドウをドラッグしたりテキストを選択したりします。"
+            "value" : "（設定）で、%@に送れます。"
+          }
+        }
+      }
+    },
+    ", in Settings: choose %@ to use the picture as %@’s trackpad." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "（設定）：%1$@を選ぶと、映像を%2$@のトラックパッドとして使えます。"
+          }
+        }
+      }
+    },
+    ", in Settings: hold %@ a second to keep it on." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "（設定）：%@を1秒長押しするとオンのままになります。"
           }
         }
       }
@@ -1330,6 +1791,47 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "すると、ウインドウの移動やテキストの選択ができます。"
+          }
+        }
+      }
+    },
+    "1 hour" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1時間"
+          }
+        }
+      }
+    },
+    "1 megabyte" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1メガバイト"
+          }
+        }
+      }
+    },
+    "1 minute" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1分"
+          }
+        }
+      }
+    },
+    "1 second" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1秒"
           }
         }
       }
@@ -1347,16 +1849,6 @@
     "100.101.102.103 or mac.example.net" : {},
     "120 fps" : {},
     "60 fps" : {},
-    ": hold the picture a moment, then drag a window or select text." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "：画面を少し押さえてから、ウインドウをドラッグしたりテキストを選択したりします。"
-          }
-        }
-      }
-    },
     ": update Sill on %@ to make this %@ another screen for it." : {
       "localizations" : {
         "en" : {
@@ -1459,6 +1951,16 @@
       }
     },
     "Aa" : {},
+    "Accept" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "受け入れる"
+          }
+        }
+      }
+    },
     "Add" : {
       "localizations" : {
         "ja" : {
@@ -1572,6 +2074,17 @@
         }
       }
     },
+    "Another transfer with %@ is still going. Try again when it’s done." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@との別の転送がまだ続いています。終わってからもう一度お試しください。"
+          }
+        }
+      }
+    },
     "Another user is on this Mac’s screen. You’re seeing your account’s own desktop and windows, not the screen. Taps, keys and opening apps wait until your account is back on it." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1606,7 +2119,37 @@
       }
     },
     "App Exposé" : {},
+    "App Icon" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appアイコン"
+          }
+        }
+      }
+    },
     "Apple Pencil" : {},
+    "Apple Pencil draws with pressure and tilt in Mac apps that support drawing tablets." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ペンタブレットに対応したMacのAppで、Apple Pencilの筆圧と傾きを使って描けます。"
+          }
+        }
+      }
+    },
+    "Apple Pencil works as a mouse while this is off." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "これがオフのあいだ、Apple Pencilはマウスとして使えます。"
+          }
+        }
+      }
+    },
     "Applies to every device streaming from %@. The stream restarts for a moment." : {
       "localizations" : {
         "ja" : {
@@ -1633,6 +2176,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "矢印キー"
+          }
+        }
+      }
+    },
+    "Ask Before Receiving Files" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファイルを受け取る前に確認"
           }
         }
       }
@@ -1873,6 +2426,16 @@
         }
       }
     },
+    "Brush Outline While Hovering" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ホバー中にブラシの輪郭を表示"
+          }
+        }
+      }
+    },
     "Camera. Point it at the code on %@." : {
       "localizations" : {
         "ja" : {
@@ -1903,6 +2466,36 @@
         }
       }
     },
+    "Cancel Recording" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "録画をキャンセル"
+          }
+        }
+      }
+    },
+    "Cancel receiving" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "受信をキャンセル"
+          }
+        }
+      }
+    },
+    "Cancel sending" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "送信をキャンセル"
+          }
+        }
+      }
+    },
     "Change this on %@, or from a device near it." : {
       "localizations" : {
         "ja" : {
@@ -1923,13 +2516,43 @@
         }
       }
     },
-    "Click Allow in System Settings: macOS asks about Sill once, then Privacy & Security opens, where you set Sill to Allow under Paste from Other Apps. Text a device sends with Paste still arrives." : {
+    "Changes Sill’s icon on the Home Screen to this one." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ホーム画面のSillのアイコンをこれに変更します。"
+          }
+        }
+      }
+    },
+    "Choose files on %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@でファイルを選択"
+          }
+        }
+      }
+    },
+    "Choose files on %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@でファイルを選択してください。"
+          }
+        }
+      }
+    },
+    "Click Allow in System Settings: macOS asks about Sill once, then Privacy & Security opens, where you set Sill to Allow under Paste from Other Apps. What a device sends with Paste still arrives." : {
       "extractionState" : "manual",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "システム設定で「許可」をクリックしてください：macOSがSillについて一度確認したあと「プライバシーとセキュリティ」が開くので、「他のAppからのペースト」でSillを「許可」にしてください。デバイスから「ペースト」で送られたテキストは引き続き届きます。"
+            "value" : "システム設定で「許可」をクリックしてください：macOSがSillについて一度確認したあと「プライバシーとセキュリティ」が開くので、「他のAppからのペースト」でSillを「許可」にしてください。デバイスから「ペースト」で送られたものは引き続き届きます。"
           }
         }
       }
@@ -2015,6 +2638,26 @@
         }
       }
     },
+    "Command, Option, Control or Shift" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Command、Option、Control、Shiftのいずれか"
+          }
+        }
+      }
+    },
+    "Community" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コミュニティ"
+          }
+        }
+      }
+    },
     "Connect" : {
       "localizations" : {
         "ja" : {
@@ -2041,6 +2684,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Macに接続"
+          }
+        }
+      }
+    },
+    "Connect to a Mac to send %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@を送るには、Macに接続してください。"
           }
         }
       }
@@ -2178,6 +2831,37 @@
         }
       }
     },
+    "Couldn’t save the recording: %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "録画を保存できませんでした：%@。"
+          }
+        }
+      }
+    },
+    "Couldn’t send the image you copied: it couldn’t be read." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コピーした画像を送れませんでした：読み込めませんでした。"
+          }
+        }
+      }
+    },
+    "Couldn’t start recording: %@ didn’t send a full picture." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "録画を開始できませんでした：%@から完全な映像が届きませんでした。"
+          }
+        }
+      }
+    },
     "Custom — %@ Mbps" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2185,6 +2869,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "カスタム — %@ Mbps"
+          }
+        }
+      }
+    },
+    "Darken" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暗くする"
+          }
+        }
+      }
+    },
+    "Decline" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "断る"
           }
         }
       }
@@ -2211,6 +2915,16 @@
         }
       }
     },
+    "Devices" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デバイス"
+          }
+        }
+      }
+    },
     "Didn’t reach %@. Try Paste again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2228,6 +2942,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ダイレクト"
+          }
+        }
+      }
+    },
+    "Direct Touch" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ダイレクトタッチ"
+          }
+        }
+      }
+    },
+    "Direct Touch: tap what you want to click. Trackpad: the whole picture works as %@’s trackpad. Drag to move the pointer, tap to click, tap with two fingers to right-click, touch and hold then drag to drag, and drag two fingers to scroll." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ダイレクトタッチ：クリックしたいものをタップします。トラックパッド：映像全体が%@のトラックパッドになります。ドラッグでポインタを移動、タップでクリック、2本指でタップで右クリック、長押ししてからドラッグでドラッグ、2本指でドラッグでスクロールします。"
           }
         }
       }
@@ -2317,12 +3051,33 @@
         }
       }
     },
+    "Don’t send %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@を送らない"
+          }
+        }
+      }
+    },
     "Down arrow" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "下矢印"
+          }
+        }
+      }
+    },
+    "Downloads › Sill" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ダウンロード › Sill"
           }
         }
       }
@@ -2419,6 +3174,77 @@
         }
       }
     },
+    "Files and photos you send go to %@ on %@, or to the folder chosen in Sill’s Settings there. They go as they are: photos and videos as originals." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "送ったファイルや写真は、%2$@の%1$@、またはそちらのSillの設定で選んだフォルダに入ります。そのままの形で送られ、写真とビデオはオリジナルのままです。"
+          }
+        }
+      }
+    },
+    "Files from %@ are in the Files app, in On My %@ › Sill." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@からのファイルは、「ファイル」Appの「この%2$@内」› Sillにあります。"
+          }
+        }
+      }
+    },
+    "Files go only between paired devices." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファイルはペアリングしたデバイスとのあいだでのみ送受信できます。"
+          }
+        }
+      }
+    },
+    "Files go only between paired devices. Pair this %@ with %@ to send files." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファイルはペアリングしたデバイスとのあいだでのみ送受信できます。ファイルを送るには、この%1$@を%2$@とペアリングしてください。"
+          }
+        }
+      }
+    },
+    "Files › Sill Recordings" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファイル › Sill Recordings"
+          }
+        }
+      }
+    },
+    "Files › Sill › %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファイル › Sill › %@"
+          }
+        }
+      }
+    },
+    "Follow the Pointer" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ポインタを追う"
+          }
+        }
+      }
+    },
     "Forget %@" : {
       "localizations" : {
         "ja" : {
@@ -2495,6 +3321,16 @@
         }
       }
     },
+    "Get Files from %@…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@からファイルを取得…"
+          }
+        }
+      }
+    },
     "Get it at %@" : {
       "localizations" : {
         "ja" : {
@@ -2505,6 +3341,17 @@
         }
       }
     },
+    "Getting %@ ready…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@を準備中…"
+          }
+        }
+      }
+    },
+    "Glass Phone" : {},
     "Group" : {
       "localizations" : {
         "ja" : {
@@ -2596,6 +3443,16 @@
         }
       }
     },
+    "Hold to Lock Modifiers" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "長押しで修飾キーを固定"
+          }
+        }
+      }
+    },
     "Hold to Show Window Controls" : {
       "localizations" : {
         "ja" : {
@@ -2656,12 +3513,75 @@
         }
       }
     },
+    "Houseplant" : {},
     "How long to hold a window’s thumbnail before its close, minimize and full-screen controls appear, and before it can be dragged to another place." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "ウインドウのサムネールを押さえてから、閉じる・しまう・フルスクリーンのコントロールが表示され、別の場所にドラッグできるようになるまでの時間。"
+          }
+        }
+      }
+    },
+    "Ignore Fingers While Drawing" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "描画中は指を無視"
+          }
+        }
+      }
+    },
+    "Images copied here go to iPhones and iPads that take them, up to 8 MB each, or 2 MB away from home (a bigger one is made smaller), and an image a device sends with Paste becomes this Mac’s." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ここでコピーした画像は、受け取れるiPhoneやiPadに1枚8 MBまで（外出先では2 MBまで。それより大きい画像は縮小されます）届き、デバイスから「ペースト」で送られた画像はこのMacのものになります。"
+          }
+        }
+      }
+    },
+    "Images you copy on %@ come to this %@ too, and Paste can send an image you copied here. A big one is made smaller to fit 8 MB (2 MB away from home) and takes a moment to arrive." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@でコピーした画像もこの%2$@に届き、ここでコピーした画像も「ペースト」で送れます。大きな画像は8 MB（外出先では2 MB）に収まるよう縮小され、届くまで少し時間がかかります。"
+          }
+        }
+      }
+    },
+    "In Trackpad mode, a pinch doesn’t zoom the picture, so it has nothing to follow." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "トラックパッドモードではピンチで映像が拡大しないため、追いかけるものがありません。"
+          }
+        }
+      }
+    },
+    "In Trackpad mode, a pinch doesn’t zoom the picture." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "トラックパッドモードでは、ピンチで映像は拡大しません。"
+          }
+        }
+      }
+    },
+    "In Trackpad mode, touch and hold, then drag, always drags, as on a trackpad." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "トラックパッドモードでは、トラックパッドと同じように、長押ししてからドラッグすると常にドラッグになります。"
           }
         }
       }
@@ -2682,6 +3602,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "映像の下のバーの、ウインドウからデスクトップまで。"
+          }
+        }
+      }
+    },
+    "Include Images" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画像も含める"
+          }
+        }
+      }
+    },
+    "Include images" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画像も含める"
           }
         }
       }
@@ -2731,6 +3673,17 @@
         }
       }
     },
+    "Keep it after no device shows it" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デバイスに表示されなくなったあとも残す"
+          }
+        }
+      }
+    },
     "Keyboard" : {
       "localizations" : {
         "ja" : {
@@ -2761,6 +3714,7 @@
         }
       }
     },
+    "Laptop Fold" : {},
     "Larger Picture" : {
       "localizations" : {
         "ja" : {
@@ -2801,12 +3755,23 @@
         }
       }
     },
+    "Lifted" : {},
     "Loading settings…" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "設定を読み込み中…"
+          }
+        }
+      }
+    },
+    "Lock until released" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "解除するまで固定"
           }
         }
       }
@@ -2879,6 +3844,7 @@
         }
       }
     },
+    "Mac in Hand" : {},
     "Menus" : {
       "localizations" : {
         "ja" : {
@@ -3016,12 +3982,34 @@
         }
       }
     },
+    "No files were chosen on %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@でファイルが選ばれませんでした。"
+          }
+        }
+      }
+    },
     "No items" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "項目なし"
+          }
+        }
+      }
+    },
+    "Nobody answered on %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@で誰も応答しませんでした。"
           }
         }
       }
@@ -3072,6 +4060,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@で応答がありませんでした。アドレスと、MacでSillが開いているかを確認してください。"
+          }
+        }
+      }
+    },
+    "Nothing was recorded." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "何も録画されませんでした。"
           }
         }
       }
@@ -3245,6 +4243,7 @@
       }
     },
     "Option" : {},
+    "Original" : {},
     "Other" : {
       "localizations" : {
         "ja" : {
@@ -3470,6 +4469,17 @@
         }
       }
     },
+    "Paste on %@. Pastes the text or image you copied on this %@ where %@’s cursor is." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@でペースト。この%2$@でコピーしたテキストや画像を、%3$@のカーソル位置にペーストします。"
+          }
+        }
+      }
+    },
     "Paste on %@. Pastes the text you copied on this %@ where %@’s cursor is." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3483,6 +4493,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@でペースト。この%2$@でコピーしたテキストを、%3$@のカーソル位置にペーストします。"
+          }
+        }
+      }
+    },
+    "Paste on %@. Sends the text or image you copied on this %@ to %@’s clipboard. Then press Command-V there." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@でペースト。この%2$@でコピーしたテキストや画像を%3$@のクリップボードに送ります。そのあと、そちらでCommand-Vを押してください。"
           }
         }
       }
@@ -3515,6 +4536,17 @@
         }
       }
     },
+    "Pastes the text or image you copied on this %@ where %@’s cursor is." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この%1$@でコピーしたテキストや画像を、%2$@のカーソル位置にペーストします。"
+          }
+        }
+      }
+    },
     "Pastes the text you copied on this %@ where %@’s cursor is." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3532,12 +4564,42 @@
         }
       }
     },
+    "Pencil Pressure and Tilt" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pencilの筆圧と傾き"
+          }
+        }
+      }
+    },
     "Personal" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "個人"
+          }
+        }
+      }
+    },
+    "Photos couldn’t take “%@”." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「写真」に「%@」を追加できませんでした。"
+          }
+        }
+      }
+    },
+    "Pick a window or the Desktop first." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先にウインドウかデスクトップを選んでください。"
           }
         }
       }
@@ -3562,6 +4624,17 @@
         }
       }
     },
+    "Playful" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "遊び心"
+          }
+        }
+      }
+    },
+    "Point and Touch" : {},
     "Point at the code on %@" : {
       "localizations" : {
         "ja" : {
@@ -3633,6 +4706,56 @@
         }
       }
     },
+    "Reading the files…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファイルを読み込み中…"
+          }
+        }
+      }
+    },
+    "Receiving %@ from %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@から%1$@を受信中"
+          }
+        }
+      }
+    },
+    "Receiving %@ from %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@から%1$@を受信中。"
+          }
+        }
+      }
+    },
+    "Receiving stopped when Sill left the screen." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sillが画面から離れたため、受信が止まりました。"
+          }
+        }
+      }
+    },
+    "Receiving stopped." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "受信が止まりました。"
+          }
+        }
+      }
+    },
     "Reconnecting to %@ directly…" : {
       "localizations" : {
         "ja" : {
@@ -3659,6 +4782,96 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@に再接続中…"
+          }
+        }
+      }
+    },
+    "Record Sound" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サウンドを録音"
+          }
+        }
+      }
+    },
+    "Recording" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "録画中"
+          }
+        }
+      }
+    },
+    "Recording in %lld" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld秒後に録画開始"
+          }
+        }
+      }
+    },
+    "Recording stopped: %@. What was recorded is in %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "録画が止まりました：%1$@。録画した分は%2$@にあります。"
+          }
+        }
+      }
+    },
+    "Recording stopped: this %@ is almost out of space. What was recorded is in %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "録画が止まりました：この%1$@の空き容量がほとんどありません。録画した分は%2$@にあります。"
+          }
+        }
+      }
+    },
+    "Recording · %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "録画中 · %@"
+          }
+        }
+      }
+    },
+    "Recording, %@, %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "録画中、%1$@、%2$@"
+          }
+        }
+      }
+    },
+    "Recording, %@, %@, space for about %@ minutes" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "録画中、%1$@、%2$@、残り約%3$@分ぶんの空き"
+          }
+        }
+      }
+    },
+    "Recording, %@, %@, space for about 1 minute" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "録画中、%1$@、%2$@、残り約1分ぶんの空き"
           }
         }
       }
@@ -3704,6 +4917,16 @@
       }
     },
     "Retina" : {},
+    "Retro" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "レトロ"
+          }
+        }
+      }
+    },
     "Reverse Scrolling" : {
       "localizations" : {
         "ja" : {
@@ -3720,6 +4943,116 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "右矢印"
+          }
+        }
+      }
+    },
+    "Rotate on %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@で回転"
+          }
+        }
+      }
+    },
+    "Save %lld to Photos" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld件を「写真」に保存"
+          }
+        }
+      }
+    },
+    "Save Photos and Videos to Photos" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写真とビデオを「写真」に保存"
+          }
+        }
+      }
+    },
+    "Save to Photos" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「写真」に保存"
+          }
+        }
+      }
+    },
+    "Saved %lld files in %@ on %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%3$@の%2$@に%1$lld個のファイルを保存しました。"
+          }
+        }
+      }
+    },
+    "Saved %lld movies to %@, one for each picture size." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "映像のサイズごとに1本ずつ、%2$@に%1$lld本のムービーを保存しました。"
+          }
+        }
+      }
+    },
+    "Saved %lld to Photos." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld件を「写真」に保存しました。"
+          }
+        }
+      }
+    },
+    "Saved in %@ on %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@の%1$@に保存しました。"
+          }
+        }
+      }
+    },
+    "Saved to %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@に保存しました。"
+          }
+        }
+      }
+    },
+    "Saved to Photos." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「写真」に保存しました。"
+          }
+        }
+      }
+    },
+    "Saves what %@ shows as a movie in Files › On My %@ › Sill › Sill Recordings, without Sill’s controls or %@’s pointer, until you delete it or Sill. Everything on the screen is recorded, its lock screen and what you type included." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@に表示されているものを、Sillのコントロールや%3$@のポインタなしでムービーとして「ファイル › この%2$@内 › Sill › Sill Recordings」に保存します。ムービーかSillを削除するまで残ります。ロック画面や入力した内容も含め、画面上のすべてが録画されます。"
           }
         }
       }
@@ -3774,6 +5107,26 @@
         }
       }
     },
+    "Send" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "送信"
+          }
+        }
+      }
+    },
+    "Send %@ to %@?" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@を%2$@に送りますか？"
+          }
+        }
+      }
+    },
     "Send Audio" : {
       "localizations" : {
         "ja" : {
@@ -3790,6 +5143,130 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "オーディオを送信、ベータ"
+          }
+        }
+      }
+    },
+    "Send Files" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファイルを送信"
+          }
+        }
+      }
+    },
+    "Send Files to %@…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@にファイルを送信…"
+          }
+        }
+      }
+    },
+    "Send Photos" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写真を送信"
+          }
+        }
+      }
+    },
+    "Send Photos to %@…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@に写真を送信…"
+          }
+        }
+      }
+    },
+    "Send ⌘ Shortcuts to %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌘ショートカットを%@に送る"
+          }
+        }
+      }
+    },
+    "Sending %@ to %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@を%2$@に送信中"
+          }
+        }
+      }
+    },
+    "Sending %@ to %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@を%2$@に送信中。"
+          }
+        }
+      }
+    },
+    "Sending stopped when Sill left the screen. Send it again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sillが画面から離れたため、送信が止まりました。もう一度送ってください。"
+          }
+        }
+      }
+    },
+    "Sending stopped." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "送信が止まりました。"
+          }
+        }
+      }
+    },
+    "Sending to %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@に送信中。"
+          }
+        }
+      }
+    },
+    "Sending to %@…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@に送信中…"
+          }
+        }
+      }
+    },
+    "Sends the text or image you copied on this %@ to %@’s clipboard." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この%1$@でコピーしたテキストや画像を%2$@のクリップボードに送ります。"
           }
         }
       }
@@ -3851,13 +5328,13 @@
         }
       }
     },
-    "Set Sill to Allow under Paste from Other Apps in Privacy & Security. Text a device sends with Paste still arrives." : {
+    "Set Sill to Allow under Paste from Other Apps in Privacy & Security. What a device sends with Paste still arrives." : {
       "extractionState" : "manual",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "「プライバシーとセキュリティ」の「他のAppからのペースト」で、Sillを「許可」にしてください。デバイスから「ペースト」で送られたテキストは引き続き届きます。"
+            "value" : "「プライバシーとセキュリティ」の「他のAppからのペースト」で、Sillを「許可」にしてください。デバイスから「ペースト」で送られたものは引き続き届きます。"
           }
         }
       }
@@ -3924,6 +5401,16 @@
       }
     },
     "Shift" : {},
+    "Show" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "表示"
+          }
+        }
+      }
+    },
     "Show Controls" : {
       "localizations" : {
         "ja" : {
@@ -4105,6 +5592,17 @@
         }
       }
     },
+    "Sill Blue" : {},
+    "Sill can’t add to Photos. Allow it in Settings › Privacy & Security › Photos." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sillは「写真」に追加できません。設定 › プライバシーとセキュリティ › 写真で許可してください。"
+          }
+        }
+      }
+    },
     "Sill can’t use the camera. Enter the code instead, or allow the camera in Settings." : {
       "localizations" : {
         "ja" : {
@@ -4115,12 +5613,34 @@
         }
       }
     },
-    "Sill on %@" : {
+    "Sill couldn’t read the file on this %@." : {
+      "extractionState" : "manual",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@のSill"
+            "value" : "Sillはこの%@のファイルを読み込めませんでした。"
+          }
+        }
+      }
+    },
+    "Sill couldn’t read “%@” on this %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sillはこの%2$@の「%1$@」を読み込めませんでした。"
+          }
+        }
+      }
+    },
+    "Sill couldn’t save %@ on this %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sillはこの%2$@に%1$@を保存できませんでした。"
           }
         }
       }
@@ -4155,12 +5675,42 @@
         }
       }
     },
+    "Sill’s icon didn’t change. Try again in a moment." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sillのアイコンを変更できませんでした。少し待ってからもう一度お試しください。"
+          }
+        }
+      }
+    },
+    "Sill’s icon now." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "現在のSillのアイコン。"
+          }
+        }
+      }
+    },
     "Skip" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "スキップ"
+          }
+        }
+      }
+    },
+    "Smooth Pencil Lines" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pencilの線を滑らかにする"
           }
         }
       }
@@ -4202,6 +5752,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ヘッドフォンが外れたため消音しました。"
+          }
+        }
+      }
+    },
+    "Space for about %lld more minutes of recording." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "あと約%lld分ぶん録画できる空きがあります。"
+          }
+        }
+      }
+    },
+    "Space for about 1 more minute of recording." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "あと約1分ぶん録画できる空きがあります。"
           }
         }
       }
@@ -4257,6 +5827,76 @@
         }
       }
     },
+    "Start Recording" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "録画を開始"
+          }
+        }
+      }
+    },
+    "Starting the recording" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "録画を開始中"
+          }
+        }
+      }
+    },
+    "Starting…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開始中…"
+          }
+        }
+      }
+    },
+    "Steadies slow, shaky lines before they reach the Mac. The line follows the tip a little behind." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ゆっくり描いた震える線を、Macに届く前に整えます。線はペン先から少し遅れてついてきます。"
+          }
+        }
+      }
+    },
+    "Stop Recording" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "録画を停止"
+          }
+        }
+      }
+    },
+    "Stop Sending" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "送信を中止"
+          }
+        }
+      }
+    },
+    "Stop asking for files" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファイルの要求をやめる"
+          }
+        }
+      }
+    },
     "Stopped trying to reach %@. Tap it to try again." : {
       "localizations" : {
         "ja" : {
@@ -4299,6 +5939,7 @@
         }
       }
     },
+    "Sunshine" : {},
     "Support" : {
       "localizations" : {
         "ja" : {
@@ -4547,6 +6188,38 @@
         }
       }
     },
+    "That is a folder. Sill sends files, not folders." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "それはフォルダです。Sillが送れるのはファイルで、フォルダは送れません。"
+          }
+        }
+      }
+    },
+    "That’s more than %lld files. Send fewer at a time." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld個を超えるファイルです。一度に送る数を減らしてください。"
+          }
+        }
+      }
+    },
+    "That’s more than %llu GB. Send less at a time." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%llu GBを超えています。一度に送る量を減らしてください。"
+          }
+        }
+      }
+    },
     "That’s not a Sill code." : {
       "localizations" : {
         "ja" : {
@@ -4563,6 +6236,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "「%@」アクションかエスケープジェスチャで戻ります。"
+          }
+        }
+      }
+    },
+    "The Apple Pencil and a connected trackpad still click where they point." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Pencilと接続したトラックパッドは、引き続き指した位置をクリックします。"
           }
         }
       }
@@ -4608,12 +6291,64 @@
         }
       }
     },
+    "The Picture Is a Trackpad" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "映像がトラックパッドに"
+          }
+        }
+      }
+    },
     "The app isn’t responding." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Appが応答していません。"
+          }
+        }
+      }
+    },
+    "The connection to %@ ended before %@ came." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@が届く前に、%1$@との接続が切れました。"
+          }
+        }
+      }
+    },
+    "The connection to %@ ended. Send it again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@との接続が切れました。もう一度送ってください。"
+          }
+        }
+      }
+    },
+    "The file" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファイル"
+          }
+        }
+      }
+    },
+    "The icon Sill shows on this %@’s Home Screen. You can switch back to %@ here whenever you’re connected to a Mac." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この%1$@のホーム画面に表示されるSillのアイコンです。Macに接続しているときなら、いつでもここで%2$@に戻せます。"
           }
         }
       }
@@ -4750,6 +6485,38 @@
         }
       }
     },
+    "The transfer from %@ stopped moving." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@からの転送が進まなくなりました。"
+          }
+        }
+      }
+    },
+    "The transfer stopped moving. Send it again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "転送が進まなくなりました。もう一度送ってください。"
+          }
+        }
+      }
+    },
+    "The transfer was stopped." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "転送が止められました。"
+          }
+        }
+      }
+    },
     "The window you pick moves onto an invisible display on %@ while it streams, so it keeps updating when covered." : {
       "localizations" : {
         "ja" : {
@@ -4767,6 +6534,37 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "そのあと、そちらで⌘Vを押してください。"
+          }
+        }
+      }
+    },
+    "There isn’t enough room on %@ for these files." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@にこれらのファイルを保存する空き容量がありません。"
+          }
+        }
+      }
+    },
+    "There isn’t enough room on this %@ for %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この%1$@に%2$@を保存する空き容量がありません。"
+          }
+        }
+      }
+    },
+    "There isn’t enough space on this %@ to record. Free up some space first." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この%@には録画するための空き容量がありません。先に空き容量を増やしてください。"
           }
         }
       }
@@ -4967,6 +6765,16 @@
         }
       }
     },
+    "To send files, update Sill on %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファイルを送るには、%@のSillをアップデートしてください。"
+          }
+        }
+      }
+    },
     "To unlock it from here, type its password and press Return. Its windows come back once it is unlocked." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4974,6 +6782,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ここからロックを解除するには、パスワードを入力してreturnキーを押してください。ロックが解除されると、ウインドウが戻ります。"
+          }
+        }
+      }
+    },
+    "Too big to send: %@ takes images up to 2 MB away from home." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "大きすぎて送れません：外出先では、%@が受け取れる画像は2 MBまでです。"
+          }
+        }
+      }
+    },
+    "Too big to send: %@ takes images up to 8 MB." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "大きすぎて送れません：%@が受け取れる画像は8 MBまでです。"
           }
         }
       }
@@ -4995,6 +6825,27 @@
         }
       }
     },
+    "Too many at once. Try again in a moment." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一度に多すぎます。少し待ってからもう一度お試しください。"
+          }
+        }
+      }
+    },
+    "Touch Mode" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タッチモード"
+          }
+        }
+      }
+    },
     "Touch and hold" : {
       "localizations" : {
         "ja" : {
@@ -5011,6 +6862,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "少し長押ししてから指を動かすと、その下にあるもの（ウインドウ、スライダ、選択範囲）をドラッグできます。動かさずに指を離すと右クリックになります。オフのときは、長押しですぐに右クリックします。"
+          }
+        }
+      }
+    },
+    "Touch and hold ctrl, opt, cmd or shift for a second to keep it on for every key and click, until you tap it again. A locked key shows a lock." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ctrl、opt、cmd、shiftを1秒長押しすると、もう一度タップするまで、すべてのキーとクリックでオンのままになります。固定したキーには錠前が表示されます。"
+          }
+        }
+      }
+    },
+    "Trackpad" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "トラックパッド"
+          }
+        }
+      }
+    },
+    "Turn on Send Audio above to record %@’s sound." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@のサウンドを録音するには、上の「オーディオを送信」をオンにしてください。"
+          }
+        }
+      }
+    },
+    "Turn two fingers to rotate what’s under them in apps that rotate, such as Preview, Photos and Maps." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2本指をひねると、プレビュー、写真、マップなど回転できるAppで、指の下にあるものを回転します。"
           }
         }
       }
@@ -5213,22 +7104,22 @@
         }
       }
     },
-    "Update Sill on %@" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@のSillをアップデート"
-          }
-        }
-      }
-    },
     "Update Sill on %@ to change these from here." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "ここから変更するには、%@のSillをアップデートしてください。"
+          }
+        }
+      }
+    },
+    "Update Sill on %@ to send pinches to its apps." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ピンチをAppに送るには、%@のSillをアップデートしてください。"
           }
         }
       }
@@ -5415,6 +7306,26 @@
         }
       }
     },
+    "While Apple Pencil hovers, shows the drawing app’s own brush outline under it." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Pencilをかざしているあいだ、描画App自体のブラシの輪郭をその下に表示します。"
+          }
+        }
+      }
+    },
+    "While Apple Pencil touches the screen, and for half a second after it lifts, your hand and fingers send nothing to the Mac." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Pencilが画面に触れているあいだと離れてから0.5秒間は、手や指の操作はMacに送られません。"
+          }
+        }
+      }
+    },
     "While a device shows the Virtual Desktop, an app opened from the device’s Apps list opens there and the device stays on it. A window already open on this Mac’s screens moves over, and back where it was when the Virtual Desktop goes. A window picked from the device’s thumbnails streams alone, as always." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5436,6 +7347,26 @@
         }
       }
     },
+    "While it records, Sill’s menu on %@ says so." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "録画中は、%@のSillのメニューにそのことが表示されます。"
+          }
+        }
+      }
+    },
+    "While the picture is zoomed, it moves to keep the pointer in view as the pointer nears an edge, and the trackpad moves the pointer more slowly the further you zoom in." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "映像を拡大しているあいだ、ポインタが端に近づくと見えるように映像が動き、拡大するほどトラックパッドでのポインタの動きがゆっくりになります。"
+          }
+        }
+      }
+    },
     "Windows and Desktop" : {
       "localizations" : {
         "ja" : {
@@ -5446,12 +7377,24 @@
         }
       }
     },
+    "Windowsill" : {},
     "Wired" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "有線"
+          }
+        }
+      }
+    },
+    "With Include Images on, images you copy on %@ come to this %@ too, and Paste can send an image you copied here." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「画像も含める」がオンのときは、%1$@でコピーした画像もこの%2$@に届き、ここでコピーした画像も「ペースト」で送れます。"
           }
         }
       }
@@ -5519,13 +7462,83 @@
         }
       }
     },
-    "Your iPhone or iPad gets a desktop of its own after this Mac’s screens: tap Desktop on the device to step to it. It is the size of the device that shows it, unless you choose another, and is here only while a device shows it. Windows you leave on it move to your main screen 30 seconds after no device shows it, and go back when it returns. Your devices can turn it on from their Settings too." : {
+    "Your iPhone or iPad gets a desktop of its own after this Mac’s screens: tap Desktop on the device to step to it. It is the size of the device that shows it, unless you choose another, and is here only while a device shows it. Windows you leave on it move to your main screen %@ after no device shows it, and go back when it returns. Your devices can turn it on from their Settings too." : {
       "extractionState" : "manual",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iPhoneやiPadに、このMacの画面の後ろに専用のデスクトップができます：デバイスで「デスクトップ」をタップすると移動します。サイズは、別のサイズを選ばない限り表示しているデバイスと同じで、デバイスが表示しているあいだだけ存在します。そこに残したウインドウは、どのデバイスにも表示されなくなってから30秒後にメインの画面へ移り、再び表示されると戻ります。デバイスの設定からもオンにできます。"
+            "value" : "iPhoneやiPadに、このMacの画面の後ろに専用のデスクトップができます：デバイスで「デスクトップ」をタップすると移動します。サイズは、別のサイズを選ばない限り表示しているデバイスと同じで、デバイスが表示しているあいだだけ存在します。そこに残したウインドウは、どのデバイスにも表示されなくなってから%@後にメインの画面へ移り、再び表示されると戻ります。デバイスの設定からもオンにできます。"
+          }
+        }
+      }
+    },
+    "Your recording was saved when Sill left the screen. It’s in %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sillが画面から離れたため、録画を保存しました。%@にあります。"
+          }
+        }
+      }
+    },
+    "Your recording was saved when the session ended. It’s in %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "セッションが終わったため、録画を保存しました。%@にあります。"
+          }
+        }
+      }
+    },
+    "Zoom Picture" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "映像を拡大"
+          }
+        }
+      }
+    },
+    "Zoom Picture magnifies the picture on this %@, up to 5×, and sends nothing. Zoom on %@ sends the pinch to the app under your fingers, as %@’s trackpad would, so Maps, Safari or Preview zoom their own content. On a trackpad, it goes where the pointer is." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「映像を拡大」は、この%1$@上で映像を最大5倍まで拡大し、何も送りません。「%2$@で拡大」は、%3$@のトラックパッドと同じように指の下のAppにピンチを送るので、マップ、Safari、プレビューなどが自身の内容を拡大します。トラックパッドでは、ポインタの位置に送られます。"
+          }
+        }
+      }
+    },
+    "Zoom on %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@で拡大"
+          }
+        }
+      }
+    },
+    "Zoom on the Mac" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macで拡大"
+          }
+        }
+      }
+    },
+    "by %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "作：%@"
           }
         }
       }
@@ -5550,6 +7563,26 @@
         }
       }
     },
+    "cmd, opt, ctrl or shift" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cmd、opt、ctrl、shiftのいずれか"
+          }
+        }
+      }
+    },
+    "drag with two fingers" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2本指でドラッグ"
+          }
+        }
+      }
+    },
     "hold, then drag" : {
       "localizations" : {
         "ja" : {
@@ -5560,6 +7593,7 @@
         }
       }
     },
+    "iPad Desktop" : {},
     "its address" : {
       "localizations" : {
         "ja" : {
@@ -5642,6 +7676,16 @@
         }
       }
     },
+    "tap" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タップ"
+          }
+        }
+      }
+    },
     "the Keychain didn’t answer: %lld" : {
       "localizations" : {
         "ja" : {
@@ -5702,12 +7746,12 @@
         }
       }
     },
-    "the key row" : {
+    "the movie couldn’t be written" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "キーの列"
+            "value" : "ムービーを書き込めませんでした"
           }
         }
       }
@@ -5718,6 +7762,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "そのままドラッグ"
+          }
+        }
+      }
+    },
+    "this %@ ran out of space" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この%@の空き容量がなくなりました"
           }
         }
       }
@@ -5762,12 +7816,52 @@
         }
       }
     },
+    "turn two fingers" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2本指をひねる"
+          }
+        }
+      }
+    },
     "your Mac" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "あなたのMac"
+          }
+        }
+      }
+    },
+    "“%@” from %@ is in Files › Sill." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@からの「%1$@」は「ファイル › Sill」にあります。"
+          }
+        }
+      }
+    },
+    "“%@” is a folder. Sill sends files, not folders." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」はフォルダです。Sillが送れるのはファイルで、フォルダは送れません。"
+          }
+        }
+      }
+    },
+    "⌘W, ⌘C, ⌘V and the other ⌘ shortcuts you type go to %@ while its picture has the keyboard, not to Sill on this Mac. ⌘Q still quits Sill. Made for a US keyboard layout: with another, a shortcut can arrive as a different one, so turn this off." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "映像がキーボード入力を受けているあいだ、入力した⌘W、⌘C、⌘Vなどの⌘ショートカットは、このMacのSillではなく%@に送られます。⌘Qでは引き続きSillが終了します。USキーボード配列向けです。ほかの配列では別のショートカットとして届くことがあるので、これをオフにしてください。"
           }
         }
       }

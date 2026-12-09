@@ -37,6 +37,9 @@ that whichever of the two merges first, the other only adds its language.
   The mutants of the 16 checks whose patterns quoted those lines (app-icon, clipboard, darken, file-store, files,
   key-strokes, pen, permission-rows, pinch-routing, pointer-presence, privacy, recording, stream-zoom, tour,
   update-install, virtual-desktop) were matched to the new text; the ten patterns found nowhere are the same as on main.
+  The 291 new keys are translated (the app icons' own names stay English), the keys main removed are gone from both
+  catalogs, and the new prompts have Japanese too: the device's Save to Photos (`NSPhotoLibraryAddUsageDescription`)
+  and the Mac's System Audio Recording (`NSAudioCaptureUsageDescription`).
 
 Learned:
 - A word localized for the screen can also land in a log line: `UpdateInstallPolicy.words(Refusal)` inside `logText`, and
