@@ -7756,6 +7756,26 @@
         }
       }
     },
+    "the picture couldn’t be added to the movie" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "映像をムービーに追加できませんでした"
+          }
+        }
+      }
+    },
+    "the picture’s format couldn’t be read" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "映像の形式を読み込めませんでした"
+          }
+        }
+      }
+    },
     "then drag" : {
       "localizations" : {
         "ja" : {

@@ -717,6 +717,16 @@
         }
       }
     },
+    "A paired iPhone or iPad can send files to this Mac. Files from devices are marked as downloaded, so macOS checks them before they open. Never while this Mac is locked." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ペアリングしたiPhoneやiPadから、このMacにファイルを送れます。デバイスからのファイルはダウンロードしたものとして扱われるので、開く前にmacOSが確認します。このMacがロックされているあいだは受け取りません。"
+          }
+        }
+      }
+    },
     "A stop signed with Sill’s update key names Sill %@, so Sill won’t install it." : {
       "localizations" : {
         "ja" : {
@@ -1965,6 +1975,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ファイアウォール"
+          }
+        }
+      }
+    },
+    "For a Mac you reach only through Sill. While another user, or the login window, is on this Mac’s screen, devices see this account’s own desktop and windows instead of nothing: not what the screen shows, and nothing they tap or type reaches this account until it’s back on the screen." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sillからしか使わないMac向け：ほかのユーザやログインウインドウがこのMacの画面に出ているあいだ、デバイスには何も映らない代わりに、画面に映っているものではなく、このアカウント自体のデスクトップとウインドウが表示されます。このアカウントが画面に戻るまで、デバイスでのタップや入力はこのアカウントに届きません。"
           }
         }
       }
