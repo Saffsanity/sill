@@ -79,5 +79,29 @@ compatibility, text-focus and repo-rules. The focused mutants caught 9/9 and the
 2/2. Final `git diff --check` is clean. Logs are under `.build/text-focus-*.log`; full per-check logs
 are under `.build/checks/<name>/run.log`.
 
-Not DONE: rerun the nine failed suites in an environment with loopback, identity/system-service access
-and a correct capacity/type report, then stage and commit on this same branch with writable Git metadata.
+Those nine failed only inside the build agent's sandbox. Outside it, `swift build -c release` and the
+whole `Tests/checks/run-all.sh` passed (every check, 2026-12-09).
+
+## Review fixes (2026-12-09)
+
+A second review found four things, fixed before the live run:
+- No owner-pid check on the focused element: a web field's element can come from a WebKit helper
+  process with another pid, and the app's own focused element is the source's anyway.
+- A poll that finds the lock gate closed reads nothing and reports none, but keeps the watcher
+  running: a lock that settles back before `lockChanged` runs may never call `textFocusFollow` again.
+- Not while the lock's placeholder streams (`placeholderStreams`): the app behind it is not what the
+  device sees.
+- A source change forgets the old source's state, so a device joining in the next 120 ms is not told
+  the previous window's field.
+
+## Live (2026-12-09)
+
+`.build/release/SillHost --remote=7465` (a throwaway identity, beside the installed Sill.app),
+paired from a Galaxy Tab S11 Ultra running the Android client with `textFocus` 1 in its hello, the
+Desktop streaming. The tablet's `dumpsys input_method` `mInputShown`: a new TextEdit document → true;
+Finder in front → false; TextEdit again → true; a new Safari window (its address bar focused) → true;
+Finder → false. Screenshots and a screen recording were kept outside the repository.
+
+Not verified: web-page fields (an `<input>` in Safari's content, contenteditable editors), Chromium and
+Electron apps (they build their web tree only once asked, `AXManualAccessibility`), password fields'
+`secure`, a streamed window rather than the Desktop, and Sill.app (the run was the CLI).
