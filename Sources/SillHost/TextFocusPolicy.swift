@@ -7,7 +7,10 @@ enum TextFocusPolicy {
         guard belongsToSource else { return TextFocus(editable: false) }
         let secure = subrole == "AXSecureTextField"
         let textRole = ["AXTextField", "AXTextArea", "AXComboBox", "AXSearchField"].contains(role ?? "")
-        let editable = secure || textRole || subrole == "AXSearchField" || (valueSettable && axEditable == true)
+        // A text role still has to take text: a read-only field (an aria-readonly input, a read-only
+        // NSTextView) keeps its role but says AXEditable false or that its value cannot be set.
+        let takesText = axEditable != false && (valueSettable || axEditable == true)
+        let editable = takesText && (secure || textRole || subrole == "AXSearchField" || (valueSettable && axEditable == true))
         return TextFocus(editable: editable, secure: secure)
     }
 

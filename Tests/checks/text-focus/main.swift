@@ -16,13 +16,17 @@ func focus(_ role: String?, _ subrole: String? = nil, settable: Bool = false,
                             axEditable: editable, belongsToSource: belongs)
 }
 for role in ["AXTextField", "AXTextArea", "AXComboBox", "AXSearchField"] {
-    check(focus(role) == text, "\(role) is editable without optional AXEditable")
-    check(focus(role, belongs: false) == none, "\(role) in another app is none")
+    check(focus(role, settable: true) == text, "\(role) with a settable value is editable without optional AXEditable")
+    check(focus(role, editable: true) == text, "\(role) saying AXEditable is editable though its value is not settable")
+    check(focus(role) == none, "\(role) whose value cannot be set is read-only")
+    check(focus(role, settable: true, editable: false) == none, "\(role) saying AXEditable false is read-only")
+    check(focus(role, settable: true, belongs: false) == none, "\(role) in another app is none")
 }
-check(focus("AXGroup", "AXSearchField") == text, "search subrole is editable")
-check(focus(nil, "AXSecureTextField") == secure, "secure subrole forces editable")
-check(focus("AXTextField", "AXSecureTextField") == secure, "secure text field")
-check(focus(nil, "AXSecureTextField", belongs: false) == none, "other-app secure field is neither editable nor secure")
+check(focus("AXGroup", "AXSearchField", settable: true) == text, "search subrole is editable")
+check(focus(nil, "AXSecureTextField", settable: true) == secure, "secure subrole forces editable")
+check(focus("AXTextField", "AXSecureTextField", settable: true) == secure, "secure text field")
+check(focus("AXTextField", "AXSecureTextField") == none, "a read-only secure field is neither editable nor secure")
+check(focus(nil, "AXSecureTextField", settable: true, belongs: false) == none, "other-app secure field is neither editable nor secure")
 for role in ["AXButton", "AXGroup", "AXStaticText", "AXWebArea", "future-role"] {
     check(focus(role) == none, "\(role) alone is none")
     check(focus(role, settable: true) == none, "\(role) settable without AXEditable is none")

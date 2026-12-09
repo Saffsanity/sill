@@ -6,6 +6,8 @@ mutants = [
     ("other app leaks", p, "guard belongsToSource else", "guard true else"),
     ("settable alone", p, "valueSettable && axEditable == true", "valueSettable"),
     ("editable alone", p, "valueSettable && axEditable == true", "axEditable == true"),
+    ("read-only text role editable", p, "let takesText = axEditable != false && (valueSettable || axEditable == true)", "let takesText = true"),
+    ("AXEditable false ignored", p, "let takesText = axEditable != false && ", "let takesText = "),
     ("secure ignored", p, 'subrole == "AXSecureTextField"', 'subrole == "never-secure"'),
     ("old device opted in", p, "(hello.textFocus ?? 0)", "(hello.textFocus ?? 1)"),
     ("future opt-in refused", p, ">= TextFocus.generation", "== TextFocus.generation"),
