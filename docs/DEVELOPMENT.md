@@ -785,6 +785,12 @@ the package reference. Nothing else. A new source file needs its four
   shows each system alert only once and remembers that it did, so without it
   Allow… only opens System Settings, where the reset has removed Sill from both
   lists. (Adding /Applications/Sill.app to both lists with + works too.)
+- Removable Volumes (Privacy & Security › Files & Folders) has its row too: the
+  Apps list reads external drives when a device connects, and a files folder
+  can be on one. Sill never asks for it; macOS asks the first time Sill reads
+  such a drive, so until then the row says "Not asked yet" and Sill is not in
+  Files & Folders. `tccutil reset SystemPolicyRemovableVolumes
+  me.saffer.sill.mac` makes macOS ask again.
 
 ## Settings from a device
 

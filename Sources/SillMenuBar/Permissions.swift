@@ -20,6 +20,9 @@ final class PermissionsModel {
     /// A Screen Recording request was made. A grant reaches ScreenCaptureKit only in a new
     /// process, so the pane offers Relaunch Sill (macOS itself offers Quit & Reopen).
     private(set) var relaunchSuggested = false
+    /// Removable Volumes, for the Apps list's external drives and a files folder on one: its row in Settings ›
+    /// Permissions (AGENT-RULES rule 16), read with the rest (RemovableVolumesAccess, which never prompts).
+    private(set) var removableVolumes = RemovableVolumesAccess.read()
     /// What macOS lets Sill do with the clipboard (ClipboardPolicy.MacAccess, macOS 15.4 and later):
     /// Settings › General's clipboard section says so while it does not allow every read. Read with
     /// the rest (MacClipboard.access), which never reads the clipboard itself; `.allowed` until then.
@@ -43,6 +46,8 @@ final class PermissionsModel {
         let sr = CGPreflightScreenCaptureAccess(), ax = AXIsProcessTrusted()
         if sr != screenRecording { screenRecording = sr }
         if ax != accessibility { accessibility = ax }
+        let volumes = RemovableVolumesAccess.read()
+        if volumes != removableVolumes { removableVolumes = volumes }
         let clipboard = MacClipboard.access()
         if clipboard != clipboardAccess { clipboardAccess = clipboard }
         let audio = AudioCaptureAccess.read()

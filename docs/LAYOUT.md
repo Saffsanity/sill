@@ -693,7 +693,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   the devices this Mac knows, each known device's line, this Mac's encoder's note), its status, Try Again for the
   guard; HostSettings keeps the known devices, `knownDevices`, under `virtualDesktopDevices`),
   `SettingsWindowFit` (how tall Settings may be on its screen and where it
-  goes; pure, `Tests/checks/settings-window`), `Permissions`, `LoginItem`,
+  goes; pure, `Tests/checks/settings-window`), `Permissions` (Screen Recording, Accessibility, the clipboard's
+  answer, System Audio Recording and Removable Volumes, read on demand), `RemovableVolumesPermission` (Removable Volumes' row in Settings ›
+  Permissions in each of macOS's answers, and the files section's warning while it is refused; pure,
+  `Tests/checks/permission-rows`) + `RemovableVolumesAccess` (its reader: TCC.framework's preflight, which never
+  prompts; `unknown` where it is not found), `LoginItem`,
   `LogWindow`, `MainMenu` (key
   equivalents), `DebugHooks`, `AppLog` (its print shadow), `DevicesPane`
   (Settings › Devices: Require pairing, Show the pairing window to screen
