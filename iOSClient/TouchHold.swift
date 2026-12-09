@@ -36,9 +36,9 @@ struct TouchHold {
     // MARK: Words
 
     /// The switch's title in the Settings panel.
-    static let title = "Hold, Then Drag"
+    static var title: String { String(localized: "Hold, Then Drag") }
     /// Under the switch, on or off.
-    static let footnote = "Touch and hold a moment, then move your finger to drag what’s under it: a window, a slider or a selection. Lift without moving to right-click. Off, touch and hold right-clicks at once."
+    static var footnote: String { String(localized: "Touch and hold a moment, then move your finger to drag what’s under it: a window, a slider or a selection. Lift without moving to right-click. Off, touch and hold right-clicks at once.") }
 
     /// What goes to the Mac, in the overlay's points.
     enum Send: Equatable {

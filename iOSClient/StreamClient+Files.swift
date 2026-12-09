@@ -26,7 +26,7 @@ struct FilesShared: Equatable {
 //
 // Everything here is main thread.
 extension StreamClient {
-    private var macWord: String { macName.isEmpty ? "the Mac" : macName }
+    private var macWord: String { macName.isEmpty ? String(localized: "the Mac") : macName }
 
     /// What the Files rows and the share sheet's question offer now.
     var filesOffering: FilePolicy.Offering { filesOffering(ignoringLocal: false) }

@@ -55,7 +55,7 @@ MUTANTS = [
      "static func follows(zoom: StreamZoom, on: Bool) -> Bool { false }"),
     ("P9 the picture follows at 1× too", "static func follows(zoom: StreamZoom, on: Bool) -> Bool { on && zoom.isZoomed }",
      "static func follows(zoom: StreamZoom, on: Bool) -> Bool { on }"),
-    ("P10 the switch's other name", "static let title = \"Follow the Pointer\"", "static let title = \"Follow Pointer\""),
+    ("P10 the switch's other name", 'static let title = String(localized: "Follow the Pointer")', 'static let title = String(localized: "Follow Pointer")'),
     ("P11 the words without the slower pointer", "and the trackpad moves the pointer more slowly the further you zoom in.",
      "and the trackpad moves the pointer as before."),
     # The stroke.

@@ -198,8 +198,8 @@ extension StreamZoom {
         static func follows(zoom: StreamZoom, on: Bool) -> Bool { on && zoom.isZoomed }
 
         /// The switch's name, and the words under it (the review's).
-        static let title = "Follow the Pointer"
-        static let footnote = "While the picture is zoomed, it moves to keep the pointer in view as the pointer nears an edge, and the trackpad moves the pointer more slowly the further you zoom in."
+        static let title = String(localized: "Follow the Pointer")
+        static let footnote = String(localized: "While the picture is zoomed, it moves to keep the pointer in view as the pointer nears an edge, and the trackpad moves the pointer more slowly the further you zoom in.")
     }
 }
 

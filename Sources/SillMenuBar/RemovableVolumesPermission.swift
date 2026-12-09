@@ -42,11 +42,11 @@ enum RemovableVolumesPermission {
     }
 
     // Settings › Permissions, the row in the form of Screen Recording's and Accessibility's
-    static let title = "Removable Volumes"
-    static let explanation = "Lets Sill show the apps on your external drives on your iPhone or iPad, and save files from devices to a folder on one. macOS asks the first time Sill needs it."
-    static let allowed = "Allowed"
-    static let openSettings = "Open System Settings…"
-    static let notAsked = "Not asked yet"
+    static let title = String(localized: "Removable Volumes")
+    static let explanation = String(localized: "Lets Sill show the apps on your external drives on your iPhone or iPad, and save files from devices to a folder on one. macOS asks the first time Sill needs it.")
+    static let allowed = String(localized: "Allowed")
+    static let openSettings = String(localized: "Open System Settings…")
+    static let notAsked = String(localized: "Not asked yet")
     /// Privacy & Security › Files & Folders (PermissionsModel.openPrivacyPane).
     static let anchor = "Privacy_FilesAndFolders"
 
@@ -63,5 +63,5 @@ enum RemovableVolumesPermission {
         guard access == .denied, onAnotherDisk(folderPath) else { return nil }
         return filesRefused
     }
-    static let filesRefused = "If this folder is on an external drive, Sill can’t save files there. Allow Removable Volumes in Settings › Permissions."
+    static let filesRefused = String(localized: "If this folder is on an external drive, Sill can’t save files there. Allow Removable Volumes in Settings › Permissions.")
 }

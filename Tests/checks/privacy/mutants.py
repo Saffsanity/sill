@@ -52,8 +52,8 @@ M = [
      "            if !onlyAway, sessions == 0 { waitingSince = now; return [] }\n            guard onlyAway, !awaySeen, waitingSince != nil else { return [] }"),
     ("the scope on ends the wait silently", F, "            return [.line(Words.nowOnlyAway)]", "            return []"),
     # Their words.
-    ("the footnote says the display sleeps whatever its switch", F, '(sleeps ? ", and its display goes to sleep." : ".")', '", and its display goes to sleep."'),
-    ("the footnote never says away from home", F, '+ (onlyAway ? " Only when one of them', '+ (false ? " Only when one of them'),
+    ("the footnote says the display sleeps whatever its switch", F, '            } else {\n                text = sleeps\n', '            } else {\n                text = true\n'),
+    ("the footnote never says away from home", F, 'if onlyAway { text += sentenceGap', 'if false { text += sentenceGap'),
     ("a dry run's start line says nothing of it", F, '+ (dry ? " A dry run here', '+ (false ? " A dry run here'),
     ("the dry run unnamed", F, '"Privacy (dry run): would lock this Mac now; nothing is locked."', '"Privacy: would lock this Mac now; nothing is locked."'),
     # Which departures count, and the wait.
@@ -91,7 +91,7 @@ M = [
      "        mutating func setWait(_ wait: Double) {\n"),
     ("a new choice cuts the wait under way", F, "        mutating func setWait(_ wait: Double) {\n            self.wait = wait\n",
      "        mutating func setWait(_ wait: Double) {\n            self.wait = wait\n            if waitingSince != nil { waitingFor = wait }\n"),
-    ("the footnote never says a drop's wait", F, 'longer(drop, than: wait).map { " (\\(seconds(', 'longer(nil, than: wait).map { " (\\(seconds('),
+    ("the footnote never says a drop's wait", F, 'if let d = longer(drop, than: wait).map(seconds)', 'if let d = longer(nil, than: wait).map(seconds)'),
     ("the start line never says a drop's wait", F, 'longer(drop, than: wait).map { " (\\(number(', 'longer(nil, than: wait).map { " (\\(number('),
     ("a drop's wait said when it is no longer", F, "drop.flatMap { $0 > wait ? $0 : nil }", "drop.flatMap { $0 >= wait ? $0 : nil }"),
     # Its end.
@@ -156,9 +156,8 @@ M = [
     ("17 displays taken", F, "if let n = Int(raw), (0...16).contains(n) {", "if let n = Int(raw), (0...17).contains(n) {"),
     ("any value turns the call off", F, 'if env["SILL_TEST_PRIVACY_NO_SYMBOL"] == "1" {', 'if env["SILL_TEST_PRIVACY_NO_SYMBOL"] != nil {'),
     # Words.
-    ("the footnote in seconds as a number", F, '"This Mac locks \\(seconds(wait)) after', '"This Mac locks \\(number(wait)) s after'),
-    ("seconds always plural", F, 'package static func seconds(_ s: Double) -> String { "\\(number(s)) second\\(s == 1 ? "" : "s")" }',
-     'package static func seconds(_ s: Double) -> String { "\\(number(s)) seconds" }'),
+    ("the footnote in seconds as a number", F, '            let w = seconds(wait)\n', '            let w = number(wait) + " s"\n'),
+    ("seconds always plural", F, 's == 1 ? String(localized: "1 second") : String(localized: "\\(number(s)) seconds")', 'String(localized: "\\(number(s)) seconds")'),
     ("the failure's display sleep said with a device back", F, '(sleeps ? "; its display sleeps instead." : ".")', '"; its display sleeps instead."'),
     ("rule 10's line without #298", F, "it has no display to type its password at (issue #298).", "it has no display to type its password at."),
     # Not if you unlocked it here meanwhile (run 9 of PR #400, the darkening's known defect 3).

@@ -300,7 +300,7 @@ final class StreamRecorder: @unchecked Sendable {
     private func open(_ n: Int, sets: Data) {
         guard failure == nil else { return }
         guard let ps = ParameterSets(encoded: sets), let format = Self.formatDescription(ps) else {
-            fail("the picture’s format couldn’t be read")
+            fail(String(localized: "the picture’s format couldn’t be read"))
             return
         }
         let fm = FileManager.default
@@ -315,7 +315,7 @@ final class StreamRecorder: @unchecked Sendable {
             writer.movieFragmentInterval = CMTime(seconds: setup.fragmentInterval, preferredTimescale: 600)
             let video = AVAssetWriterInput(mediaType: .video, outputSettings: nil, sourceFormatHint: format)
             video.expectsMediaDataInRealTime = true
-            guard writer.canAdd(video) else { fail("the picture couldn’t be added to the movie"); return }
+            guard writer.canAdd(video) else { fail(String(localized: "the picture couldn’t be added to the movie")); return }
             writer.add(video)
             var audio: AVAssetWriterInput?
             if setup.withSound {

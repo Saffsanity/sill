@@ -208,20 +208,20 @@ public enum LockedMac {
 
     /// The line over the stream while the off-console view lasts (where the link's line goes), three lines at
     /// most; VoiceOver hears it once as it comes.
-    public static let viewLine = "Your account’s own desktop, not this Mac’s screen. Taps and keys reach it once your account is back on the screen."
+    public static var viewLine: String { String(localized: "Your account’s own desktop, not this Mac’s screen. Taps and keys reach it once your account is back on the screen.") }
 
     /// The Settings panel's header and the Apps drawer, above its open apps, in the off-console view.
-    public static let viewPanelLine = "Another user is on this Mac’s screen. You’re seeing your account’s own desktop and windows, not the screen. Taps, keys and opening apps wait until your account is back on it."
+    public static var viewPanelLine: String { String(localized: "Another user is on this Mac’s screen. You’re seeing your account’s own desktop and windows, not the screen. Taps, keys and opening apps wait until your account is back on it.") }
 
     /// What VoiceOver hears after a dimmed Aa's name and value in the off-console view (no window is sized).
-    public static let viewTextScaleHint = "Available once your account is back on this Mac’s screen."
+    public static var viewTextScaleHint: String { String(localized: "Available once your account is back on this Mac’s screen.") }
 
     /// The Apps drawer's and the Settings panel's line, where the Mac's windows would be. Another user's
     /// is the cover's title and line together, in Noah's words (2026-11-02), with no Mac's name in them.
     public static func line(mac: String, why: Why) -> String {
         switch why {
-        case .screenLocked: return "\(name(mac)) is locked. Unlock it to see its windows."
-        case .otherUser: return "Another user started controlling this Mac. Log in to your account to reactivate screen sharing with Sill."
+        case .screenLocked: return String(localized: "\(name(mac)) is locked. Unlock it to see its windows.")
+        case .otherUser: return String(localized: "Another user started controlling this Mac. Log in to your account to reactivate screen sharing with Sill.")
         }
     }
 
@@ -229,9 +229,9 @@ public enum LockedMac {
     /// text to …"), with no Mac's name in them.
     public static func title(mac: String, shade: Shade) -> String {
         switch shade {
-        case .locked(.screenLocked): return "\(name(mac)) is locked"
-        case .locked(.otherUser): return "Another user started controlling this Mac."
-        case .unlocking: return "Unlocking…"
+        case .locked(.screenLocked): return String(localized: "\(name(mac)) is locked")
+        case .locked(.otherUser): return String(localized: "Another user started controlling this Mac.")
+        case .unlocking: return String(localized: "Unlocking…")
         }
     }
 
@@ -241,16 +241,16 @@ public enum LockedMac {
     public static func detail(shade: Shade, paired: Bool?) -> String? {
         switch shade {
         case .locked(.screenLocked):
-            return paired == true ? "To unlock it from here, type its password and press Return. Its windows come back once it is unlocked."
-                                  : "Its windows come back once it is unlocked."
+            return paired == true ? String(localized: "To unlock it from here, type its password and press Return. Its windows come back once it is unlocked.")
+                                  : String(localized: "Its windows come back once it is unlocked.")
         case .locked(.otherUser):
-            return "Log in to your account to reactivate screen sharing with Sill."
+            return String(localized: "Log in to your account to reactivate screen sharing with Sill.")
         case .unlocking:
             return nil
         }
     }
 
-    private static func name(_ mac: String) -> String { mac.isEmpty ? "The Mac" : mac }
+    private static func name(_ mac: String) -> String { mac.isEmpty ? String(localized: "The Mac") : mac }
 }
 
 public struct LaunchApp: Codable {

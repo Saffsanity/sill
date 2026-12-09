@@ -77,9 +77,9 @@ MUTANTS = [
     ("a trackpad's pinch kept by the trackpad", "arrival == .finger ? .trackpad : .picture", "arrival == .finger || arrival == .transform ? .trackpad : .picture"),
     ("a finger handed on to the picture", "arrival == .finger ? .trackpad : .picture", "arrival == .pencil ? .trackpad : .picture"),
     # The Settings panel's words
-    ("the footnote's iPad sentence on an iPhone", '(device == "iPad" ? " The Apple Pencil', '(device != "" ? " The Apple Pencil'),
-    ("the footnote's iPad sentence on no device", '(device == "iPad" ? " The Apple Pencil', '(device == "iPadOS" ? " The Apple Pencil'),
-    ("the footnote without the pinch", '            + " In Trackpad mode, a pinch doesn’t zoom the picture."\n', ""),
+    ("the footnote's iPad sentence on an iPhone", '(device == "iPad" ? sentenceGap + String(localized: "The Apple Pencil', '(device != "" ? sentenceGap + String(localized: "The Apple Pencil'),
+    ("the footnote's iPad sentence on no device", '(device == "iPad" ? sentenceGap + String(localized: "The Apple Pencil', '(device == "iPadOS" ? sentenceGap + String(localized: "The Apple Pencil'),
+    ("the footnote without the pinch", '            + sentenceGap + String(localized: "In Trackpad mode, a pinch doesn’t zoom the picture.")\n', ''),
     ("the footnote without the Mac's name", "works as \\(mac)’s trackpad", "works as the Mac’s trackpad"),
     ("the footnote's two-finger tap left out", "tap to click, tap with two fingers to right-click, touch", "tap to click, touch"),
     # Where Touch Mode meets a Mac (2026-11-30): not offered there

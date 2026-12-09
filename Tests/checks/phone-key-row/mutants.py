@@ -69,11 +69,11 @@ MUTANTS = [
         "static func voiceOverFocus(atEnd: Bool) -> Int { atEnd ? 0 : firstArrow + arrows - 1 }"),
     ("M34 the action's words swapped", "static func scrollAction(atEnd: Bool) -> String { atEnd ? showModifiers : showArrows }",
         "static func scrollAction(atEnd: Bool) -> String { atEnd ? showArrows : showModifiers }"),
-    ("M35 the action's words changed", "static let showArrows = \"Show the arrow keys\"", "static let showArrows = \"Show arrows\""),
+    ("M35 the action's words changed", "static var showArrows: String { String(localized: \"Show the arrow keys\") }", "static var showArrows: String { String(localized: \"Show arrows\") }"),
     # K7 the words.
-    ("M36 the switch named otherwise", "static let title = \"Arrow Keys\"", "static let title = \"Arrows\""),
-    ("M37 the group named otherwise", "static let group = \"Keys\"", "static let group = \"Key Row\""),
-    ("M38 the footnote without the swipe", " Swipe the row to reach them.\"", "\""),
+    ("M36 the switch named otherwise", "static var title: String { String(localized: \"Arrow Keys\") }", "static var title: String { String(localized: \"Arrows\") }"),
+    ("M37 the group named otherwise", "static var group: String { String(localized: \"Keys\") }", "static var group: String { String(localized: \"Key Row\") }"),
+    ("M38 the footnote without the swipe", " Swipe the row to reach them.\")", "\")"),
 ]
 # The check must pass on the rule as it is first: a check that fails anyway catches every mutant for nothing.
 base = os.path.join(OUT, "unmutated")

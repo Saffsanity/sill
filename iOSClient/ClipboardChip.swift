@@ -14,7 +14,7 @@ struct ClipboardChip: View {
     /// Include Images (StreamClient.clipboardImagesOn), for the words.
     @AppStorage(StreamClient.clipboardImagesKey) private var imagesOn = false
 
-    private var mac: String { client.macName.isEmpty ? "the Mac" : client.macName }
+    private var mac: String { client.macName.isEmpty ? String(localized: "the Mac") : client.macName }
 
     var body: some View {
         ZStack(alignment: .trailing) {
@@ -123,7 +123,7 @@ struct ClipboardPasteButton: View {
         .buttonBorderShape(.capsule)
         .labelStyle(.titleAndIcon)
         .tint(Palette.accent)
-        .accessibilityHint(ClipboardPolicy.Copy.pasteHint(mac: client.macName.isEmpty ? "the Mac" : client.macName,
+        .accessibilityHint(ClipboardPolicy.Copy.pasteHint(mac: client.macName.isEmpty ? String(localized: "the Mac") : client.macName,
                                                           device: StreamClient.deviceWord, rightAway: pasteRightAway, images: images))
     }
 

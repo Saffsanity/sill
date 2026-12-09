@@ -44,8 +44,8 @@ MUTANTS = [
      "guard drags else { start = point; last = point; return [.rightClick(point)] }"),
     ("G6 on: a right click at the hold too", "        last = point\n        return []\n", "        last = point\n        return [.rightClick(point)]\n"),
     # The words.
-    ("W1 the title", 'static let title = "Hold, Then Drag"', 'static let title = "Hold Then Drag"'),
-    ("W2 the footnote's last sentence gone", " Off, touch and hold right-clicks at once.\"", "\""),
+    ("W1 the title", 'static var title: String { String(localized: "Hold, Then Drag") }', 'static var title: String { String(localized: "Hold Then Drag") }'),
+    ("W2 the footnote's last sentence gone", " Off, touch and hold right-clicks at once.\")", "\")"),
 ]
 caught = 0
 for name, old, new in MUTANTS:

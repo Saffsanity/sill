@@ -69,13 +69,22 @@ enum UpdateAutoPolicy {
     /// A wait in Settings' words: "two days after it first finds it", "12 hours after it first finds it", "an hour
     /// after it first finds it", or "once it finds it" for none.
     static func waitWords(_ wait: TimeInterval) -> String {
-        guard wait > 0 else { return "once it finds it" }
+        guard wait > 0 else { return String(localized: "once it finds it") }
         let minutes = Int((wait / 60).rounded())
-        if minutes < 60 { return "\(max(minutes, 1)) minute\(minutes > 1 ? "s" : "") after it first finds it" }
+        if minutes < 60 { return minutes > 1 ? String(localized: "\(minutes) minutes after it first finds it") : String(localized: "1 minute after it first finds it") }
         let hours = Int((wait / 3600).rounded())
-        let small = ["a", "two", "three", "four", "five", "six", "seven"]
-        if hours % 24 == 0, (1...7).contains(hours / 24) { return "\(small[hours / 24 - 1]) day\(hours == 24 ? "" : "s") after it first finds it" }
-        return hours == 1 ? "an hour after it first finds it" : "\(hours) hours after it first finds it"
+        if hours % 24 == 0, (1...7).contains(hours / 24) {
+            switch hours / 24 {
+            case 1: return String(localized: "a day after it first finds it")
+            case 2: return String(localized: "two days after it first finds it")
+            case 3: return String(localized: "three days after it first finds it")
+            case 4: return String(localized: "four days after it first finds it")
+            case 5: return String(localized: "five days after it first finds it")
+            case 6: return String(localized: "six days after it first finds it")
+            default: return String(localized: "seven days after it first finds it")
+            }
+        }
+        return hours == 1 ? String(localized: "an hour after it first finds it") : String(localized: "\(hours) hours after it first finds it")
     }
 
     // MARK: What Sill remembers
@@ -207,7 +216,7 @@ enum UpdateAutoPolicy {
     }
 
     /// Why a nightly is never begun or installed by itself (the log's words).
-    static let nightlyNever = "a nightly build installs only through Update Now, never by itself (Noah’s decision of 2026-11-12)"
+    static var nightlyNever: String { String(localized: "a nightly build installs only through Update Now, never by itself (Noah’s decision of 2026-11-12)") }
 
     /// Two attempts at most, a day apart (by `key`: a release's version).
     private static func attemptsAllow(_ m: Memory, _ key: String, now: Date) -> Start {
@@ -253,13 +262,13 @@ enum UpdateAutoPolicy {
     static func dates(signedAt: Date, firstSeen: Date, now: Date, nightly: Bool = false,
                       github: GitHubClock = GitHubClock()) -> DateVerdict {
         if nightly { return .refuse(nightlyNever) }
-        if signedAt.timeIntervalSince(now) > clockSkew { return .refuse("its signature is dated later than this Mac’s clock") }
+        if signedAt.timeIntervalSince(now) > clockSkew { return .refuse(String(localized: "its signature is dated later than this Mac’s clock")) }
         let age = now.timeIntervalSince(signedAt)
-        if age > maxAge { return .refuse("it was signed more than \(Int(maxAge / 86400)) days ago") }
+        if age > maxAge { return .refuse(String(localized: "it was signed more than \(Int(maxAge / 86400)) days ago")) }
         let wait = coolingOff
         guard wait > 0 else { return .go }
-        if github.published == nil { return .refuse("GitHub’s answer doesn’t say when the release was published") }
-        if github.release == nil { return .refuse("GitHub’s answer doesn’t say which release it is") }
+        if github.published == nil { return .refuse(String(localized: "GitHub’s answer doesn’t say when the release was published")) }
+        if github.release == nil { return .refuse(String(localized: "GitHub’s answer doesn’t say which release it is")) }
         let localEnd = max(signedAt, firstSeen).addingTimeInterval(wait)
         guard let ghNow = github.now, let ghFirst = github.firstSeen else { return .waitUntil(now < localEnd ? localEnd : nil) }
         let ghEnd = max(ghFirst, github.published ?? ghFirst).addingTimeInterval(wait)
@@ -507,7 +516,7 @@ enum UpdateAutoPolicy {
         if !canKeep {
             s.note = canKeepNote
         } else if !checkOn {
-            s.note = "Works while Check for updates automatically is on."
+            s.note = String(localized: "Works while Check for updates automatically is on.")
         } else {
             s.note = refusal.map(UpdateInstallPolicy.words) ?? (unreadable && !on ? unreadableNote : nil)
             s.enabled = true
@@ -519,9 +528,9 @@ enum UpdateAutoPolicy {
 
     /// Why a copy without Sill's keychain group can't keep the switch (the second pass's N9: a notarized build
     /// can lack the group too).
-    static let canKeepNote = "This copy of Sill can’t keep this setting: only Sill’s releases from GitHub can."
+    static var canKeepNote: String { String(localized: "This copy of Sill can’t keep this setting: only Sill’s releases from GitHub can.") }
     /// Under the switch while Sill's keychain item couldn't be read (A3).
-    static let unreadableNote = "Sill couldn’t read what it keeps for this setting, so it is off. Turning it on starts it afresh."
+    static var unreadableNote: String { String(localized: "Sill couldn’t read what it keeps for this setting, so it is off. Turning it on starts it afresh.") }
 
     /// A release beside a nightly in the pane: what the automatic update would install by itself meanwhile.
     struct Alongside: Equatable, Sendable {
@@ -553,54 +562,57 @@ enum UpdateAutoPolicy {
     /// this nightly waits for a click on Update Now; and the release it would install by itself meanwhile, when there
     /// is one it would (not stopped, not below the release floor, not tried twice).
     static func nightlyOfferNote(_ m: Memory, release: Alongside?, now: Date) -> String {
-        let click = "This nightly installs only when you click Update Now."
+        let click = String(localized: "This nightly installs only when you click Update Now.")
         guard let r = release, !isStopped(m, tag: r.tag),
               m.highestSigned.flatMap(UpdateInstallPolicy.strictVersion).map({ r.version >= $0 }) ?? true,
               (m.attempts[r.version.description]?.count ?? 0) < maxAttempts else {
-            return "Automatically update Sill installs releases only. \(click)"
+            return String(localized: "Automatically update Sill installs releases only. \(click)")
         }
-        let timing: String
-        if let w = r.waitUntil, now < w { timing = " \(when(w, now: now, future: true)) or later" }
-        else if r.waitUntil == nil, coolingOff > 0 { timing = " \(coolingOffWords)" }
-        else { timing = "" }
-        return "Automatically update Sill installs releases only: it installs Sill \(r.version) by itself\(timing), once no device has been connected for \(quietMinutes) minutes. \(click)"
+        let version = String(describing: r.version)
+        if let w = r.waitUntil, now < w {
+            return String(localized: "Automatically update Sill installs releases only: it installs Sill \(version) by itself \(when(w, now: now, future: true)) or later, once no device has been connected for \(quietMinutes) minutes. \(click)")
+        }
+        if r.waitUntil == nil, coolingOff > 0 {
+            return String(localized: "Automatically update Sill installs releases only: it installs Sill \(version) by itself \(coolingOffWords), once no device has been connected for \(quietMinutes) minutes. \(click)")
+        }
+        return String(localized: "Automatically update Sill installs releases only: it installs Sill \(version) by itself, once no device has been connected for \(quietMinutes) minutes. \(click)")
     }
 
     /// While a release is offered and the switch is on: when Sill installs it by itself, or why it won't.
     static func offerNote(_ m: Memory, offered: SillVersion, offeredTag: String?, waitUntil: Date?, now: Date) -> String {
         if let offeredTag, isStopped(m, tag: offeredTag) {
-            return "A stop signed with Sill’s update key names Sill \(offered), so Sill won’t install it."
+            return String(localized: "A stop signed with Sill’s update key names Sill \(String(describing: offered)), so Sill won’t install it.")
         }
         if let highest = m.highestSigned.flatMap(UpdateInstallPolicy.strictVersion), offered < highest {
-            return "Sill won’t install \(offered) by itself: Sill \(highest) was out before it. Update Now still can."
+            return String(localized: "Sill won’t install \(String(describing: offered)) by itself: Sill \(String(describing: highest)) was out before it. Update Now still can.")
         }
         if let a = m.attempts[offered.description], a.count >= maxAttempts {
-            return "Sill won’t install \(offered) by itself again; Update Now still can."
+            return String(localized: "Sill won’t install \(String(describing: offered)) by itself again; Update Now still can.")
         }
         if let waitUntil {
             if now < waitUntil {
-                return "Sill installs it by itself \(when(waitUntil, now: now, future: true)) or later, once no device has been connected for \(quietMinutes) minutes."
+                return String(localized: "Sill installs it by itself \(when(waitUntil, now: now, future: true)) or later, once no device has been connected for \(quietMinutes) minutes.")
             }
         } else if coolingOff > 0 {
             // Not read yet: the wait starts when this Sill first reads its signed release (A1).
-            return "Sill installs it by itself \(coolingOffWords), once no device has been connected for \(quietMinutes) minutes."
+            return String(localized: "Sill installs it by itself \(coolingOffWords), once no device has been connected for \(quietMinutes) minutes.")
         }
-        return "Sill installs it by itself once no device has been connected for \(quietMinutes) minutes."
+        return String(localized: "Sill installs it by itself once no device has been connected for \(quietMinutes) minutes.")
     }
 
     /// The pane's note after Sill updated itself (this launch runs that version), for `updatedShown`.
     static func updatedLine(_ m: Memory, running: SillVersion?, now: Date, runningBuild: Int? = nil) -> String? {
         guard let to = m.updatedTo, let at = m.updatedAt, let running, key(running, build: runningBuild) == to || running.description == to,
               now.timeIntervalSince(at) < updatedShown, at.timeIntervalSince(now) < clockSkew else { return nil }
-        return "Sill updated itself to \(to) \(when(at, now: now))."
+        return String(localized: "Sill updated itself to \(String(describing: to)) \(when(at, now: now)).")
     }
 
     /// What follows a failed automatic attempt's line.
     static func afterFailure(_ m: Memory, version: SillVersion) -> String {
         if let a = m.attempts[version.description], a.count >= maxAttempts {
-            return "Sill won’t install \(version) by itself again; Update Now still can."
+            return String(localized: "Sill won’t install \(String(describing: version)) by itself again; Update Now still can.")
         }
-        return "Sill tries again after its next daily check."
+        return String(localized: "Sill tries again after its next daily check.")
     }
 
     /// "today at 03:12", "yesterday at 21:40", "on 12 Nov 2026 at 03:12" (this Mac's zone and format);
@@ -608,11 +620,11 @@ enum UpdateAutoPolicy {
     static func when(_ date: Date, now: Date, future: Bool = false) -> String {
         let calendar = Calendar.current
         let time = DateFormatter.localizedString(from: date, dateStyle: .none, timeStyle: .short)
-        if calendar.isDate(date, inSameDayAs: now) { return "today at \(time)" }
+        if calendar.isDate(date, inSameDayAs: now) { return String(localized: "today at \(time)") }
         if let other = calendar.date(byAdding: .day, value: future ? 1 : -1, to: now), calendar.isDate(date, inSameDayAs: other) {
-            return "\(future ? "tomorrow" : "yesterday") at \(time)"
+            return future ? String(localized: "tomorrow at \(time)") : String(localized: "yesterday at \(time)")
         }
         let day = DateFormatter.localizedString(from: date, dateStyle: .medium, timeStyle: .none)
-        return "on \(day) at \(time)"
+        return String(localized: "on \(day) at \(time)")
     }
 }

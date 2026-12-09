@@ -389,8 +389,8 @@ enum TouchMode: String, CaseIterable, Equatable, Sendable {
     /// The segmented control's words.
     var title: String {
         switch self {
-        case .direct: "Direct Touch"
-        case .trackpad: "Trackpad"
+        case .direct: String(localized: "Direct Touch")
+        case .trackpad: String(localized: "Trackpad")
         }
     }
 
@@ -431,9 +431,9 @@ enum TouchMode: String, CaseIterable, Equatable, Sendable {
     /// while the trackpad lies over the picture; and on an iPad, that the Pencil and a connected trackpad keep
     /// clicking where they point (`taker`).
     static func footnote(mac: String, device: String) -> String {
-        "Direct Touch: tap what you want to click. Trackpad: the whole picture works as \(mac)’s trackpad. Drag to move the pointer, tap to click, tap with two fingers to right-click, touch and hold then drag to drag, and drag two fingers to scroll."
-            + " In Trackpad mode, a pinch doesn’t zoom the picture."
-            + (device == "iPad" ? " The Apple Pencil and a connected trackpad still click where they point." : "")
+        String(localized: "Direct Touch: tap what you want to click. Trackpad: the whole picture works as \(mac)’s trackpad. Drag to move the pointer, tap to click, tap with two fingers to right-click, touch and hold then drag to drag, and drag two fingers to scroll.")
+            + sentenceGap + String(localized: "In Trackpad mode, a pinch doesn’t zoom the picture.")
+            + (device == "iPad" ? sentenceGap + String(localized: "The Apple Pencil and a connected trackpad still click where they point.") : "")
     }
 
     /// Whether Settings offers Touch Mode: on an iPhone and an iPad, never on a Mac running the iPad app, which has no
@@ -451,7 +451,13 @@ enum TouchMode: String, CaseIterable, Equatable, Sendable {
     static func directTouchRowsAct(_ mode: TouchMode) -> Bool { mode == .direct }
 
     /// After Hold, Then Drag's footnote, in Trackpad mode (`directTouchRowsAct`).
-    static let holdThenDragInTrackpadMode = "In Trackpad mode, touch and hold, then drag, always drags, as on a trackpad."
+    static let holdThenDragInTrackpadMode = String(localized: "In Trackpad mode, touch and hold, then drag, always drags, as on a trackpad.")
     /// After Follow the Pointer's footnote, in Trackpad mode.
-    static let followPointerInTrackpadMode = "In Trackpad mode, a pinch doesn’t zoom the picture, so it has nothing to follow."
+    static let followPointerInTrackpadMode = String(localized: "In Trackpad mode, a pinch doesn’t zoom the picture, so it has nothing to follow.")
+}
+
+/// Between two sentences joined into one footnote: a space in English, none in Japanese or Chinese (the same key as
+/// HostSettingsPanel's).
+private var sentenceGap: String {
+    String(localized: "SentenceGap", defaultValue: " ", comment: "Between two sentences joined into one footnote: a space in English; empty in Chinese.")
 }
