@@ -129,11 +129,7 @@ serves the root or `/docs`, never `/site`. So:
       after the release whose builds the change describes (part 2, the last item):
 - Words on main for a release not out yet are marked: each block sits between `<!-- Name: …`
   and `<!-- /Name -->` (the Remote Access markers are another matter: they stay, for a build
-  without it). Open now: the Apple Pencil's (issue #81, PR #175: privacy.html's stroke and Pencil
-  items), between `<!-- Pencil` and `<!-- /Pencil -->`, whose perl line is below, and after it
-  `grep -n -i pencil ../sill-site/*.html` prints only the lines that were there before (index.html's
-  intro, terms.html's trademarks), and the items marked "Open:" below. Before them none was open since
-  0.6.2: 0.6.0 (2026-11-02) shipped the words of the Clipboard,
+  without it). None is open since 0.7.0: 0.6.0 (2026-11-02) shipped the words of the Clipboard,
   Keyframe, Display wake, Other languages, Sound, Tiles, Reverse Scrolling, Pairing window,
   Virtual Display, Aa Off, Thumbnail hold, Firewall, Tour 0.6, Locked Mac and Pinch zoom markers,
   and its words commit (7871d5c) took their marker lines out of `site/` and kept the words; 0.6.1
@@ -142,8 +138,14 @@ serves the root or `/docs`, never `/site`. So:
   `Desktop displays` (PR #355, with README's bullet), `Update Now` and `Nightly Update Now` (PR #354, the
   first release whose Sill carries both keys; README's two blocks shown, and the sentences that said Sill
   never offers a nightly gone from download.html and README.md) in its own, and added support.html's
-  "Hiding Sill’s controls" and "Watching your Mac while you use another app" unmarked, with the release.
-  A republish before a release whose words
+  "Hiding Sill’s controls" and "Watching your Mac while you use another app" unmarked, with the release;
+  0.7.0 shipped `Hold drag` (PR #414), `Tour 0.7` (with the two 0.6 paragraphs above it deleted),
+  `Clipboard images` (#300) and `Pencil` (#175, privacy.html's stroke and Pencil items) in its release pull
+  request, and added unmarked support.html's sections on the Virtual Desktop, a Mac with no screen, files
+  and photos to the Mac, recording, Apple Pencil, keeping the Mac private and the icon, with the keys' and
+  the pinch's paragraphs, privacy.html's lines for what those send and keep and its two new Mac
+  permissions, index.html's paragraph and contribute.html's credits; and "settings panel" became "Settings"
+  everywhere (the whole-screen page, #393). A republish before a release whose words
   are marked (for words that hold for the builds already out, such as support.html's on a Mac
   asleep or restarted, or on a black picture) deletes each such block in the sill-site copy after
   the rsync below, one line a marker,
@@ -152,17 +154,6 @@ serves the root or `/docs`, never `/site`. So:
   `grep -n` of a phrase from each block that nothing of it is left. Add the marker's line and its
   grep here when a pull request marks words; the release that ships them deletes its markers in
   `site/`, keeps the words, and takes its lines out of here.
-- Open: `Hold drag` (Hold, Then Drag on the picture, on by default from the release that ships it: PR #414,
-  on #292), support.html's "Dragging with your finger on the picture". README's sentence about it sits inside
-  a paragraph and carries no marker lines (README is not republished). After the perl,
-  `grep -n "Dragging with your finger" ../sill-site/*.html` finds nothing.
-- Open: `Tour 0.7` (the tour's basics and What's New, tour version 3: branch tour-070), support.html's two
-  paragraphs under "The tour of Sill’s controls"; the release that ships it also deletes the two paragraphs above
-  the block (0.6's "…the settings panel…" and "…with what’s new marked New…"). After the perl,
-  `grep -n "What’s New shows once instead" ../sill-site/*.html` finds nothing.
-- Open: `Clipboard images` (#300 finished, branch `ready-300`): privacy.html's three items and
-  support.html's paragraph and item; `grep -n 'Include Images' ../sill-site/*.html` finds nothing after
-  the cut (the item before the image's says "Text goes up to 256 KB…", true either way).
 - Held back from the support page in 0.6.1, until a test shows it true: #228's tap sentence. The
   page says "To wake it again, move the pointer, scroll, or press the Command key on a keyboard
   attached to your iPhone or iPad; Shift alone doesn’t reach your Mac." With the sentence it would
@@ -181,7 +172,6 @@ serves the root or `/docs`, never `/site`. So:
 ```
 git clone https://github.com/Saffsanity/sill-site.git ../sill-site     # once
 rsync -a --delete --exclude .git --exclude .github --exclude .nojekyll site/ ../sill-site/   # when the site changes
-perl -0pi -e 's/[ \t]*<!-- Pencil:.*?<!-- \/Pencil -->\n//gs' ../sill-site/*.html   # only before the Apple Pencil's release
 git -C ../sill-site add -A && git -C ../sill-site commit -m "Update the site" && git -C ../sill-site push
 ```
 
@@ -653,8 +643,9 @@ with no reviewer), so this key is what tells a release Noah made from a build CI
 - [ ] If what Sill does or keeps changed, update `site/` too, with the privacy policy's date, and
       republish it (part 1 §3) right after the release is published: the pages describe the builds
       people can download, so words for a newer build wait for it, and words for the old one go
-      with it. The published pages are the newest release's `site/` (0.6.0's since
-      2026-11-02, with its markers' words in and the privacy page dated November 2, 2026);
+      with it. The published pages are the newest release's `site/` (0.6.2's since
+      2026-11-16, the privacy page dated November 16, 2026; 0.7.0's from its release, the privacy page
+      dated the day the site goes out);
       words marked for a release not out yet stay out of them (part 1 §3).
 - [ ] `site/contribute.html` with it: refresh its "As of" month, its sponsors (the public ones on
       github.com/sponsors/Saffsanity as a visitor sees them, by the name shown there; the private
