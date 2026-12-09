@@ -266,6 +266,10 @@ final class Device {
         return last
     }
     func send(_ sources: [DeviceFiles.Source]) { files.send(sources, on: connection) }
+    /// The running transfer's bytes acknowledged, from its sender. Not the last snapshot's: a snapshot goes out at most
+    /// every 0.1 s and the clock's look publishes only a count it has not stored yet, so acknowledgements that came in a
+    /// burst and then stopped (the stand-in holding its parts) may never show in one.
+    var acked: UInt64 { files.progress?.acked ?? 0 }
     func stop() { connection.cancel() }
 }
 
@@ -397,7 +401,7 @@ do {
     dev.files.windowOverride = 64 * 1024
     mac.parts.set(40)   // 2.6 MB of 40: it cannot end before what this part does to it
     dev.send([DeviceFiles.Source(url: big, name: "big.bin")])
-    check(waitFor(20) { (dev.last?.acked ?? 0) >= 1_000_000 }, "under way: \(String(describing: dev.last?.acked))")
+    check(waitFor(20) { dev.acked >= 1_000_000 }, "under way: \(dev.acked)")
     dev.files.cancel()
     let end = dev.end(10)
     mac.parts.set(nil)
@@ -412,7 +416,7 @@ do {
     // The Mac stops the next one (it locked).
     mac.parts.set(40)   // 2.6 MB of 40: it cannot end before what this part does to it
     dev.send([DeviceFiles.Source(url: big, name: "big.bin")])
-    check(waitFor(20) { dev.last?.phase == .sending && (dev.last?.acked ?? 0) >= 500_000 }, "the next one under way")
+    check(waitFor(20) { dev.last?.phase == .sending && dev.acked >= 500_000 }, "the next one under way")
     mac.hub.stopAll(.locked, tellPeer: true)
     let locked = dev.end(10)
     mac.parts.set(nil)
@@ -445,7 +449,7 @@ do {
     dev.files.windowOverride = 64 * 1024
     mac.parts.set(40)   // 2.6 MB of 40: it cannot end before what this part does to it
     dev.send([DeviceFiles.Source(url: big, name: "big.bin")])
-    check(waitFor(20) { (dev.last?.acked ?? 0) >= 1_000_000 }, "under way")
+    check(waitFor(20) { dev.acked >= 1_000_000 }, "under way")
     check(dev.link.hold(dev.connection), "the session's connection held (its path gone)")
     mac.parts.set(nil)   // held now: whatever the Mac reads from here was handed before the hold, or is a defect
     // Two of the clock's looks before the inputs: a part it handed while held would go out ahead of them.
@@ -466,7 +470,7 @@ do {
     // A hold with nothing else sent: no completion calls the file back, so the clock's look resumes it.
     mac.parts.set(40)   // 2.6 MB of 40: it cannot end before what this part does to it
     dev.send([DeviceFiles.Source(url: big, name: "again.bin")])
-    check(waitFor(20) { dev.snapshots.count > 0 && dev.last?.names == ["again.bin"] && (dev.last?.acked ?? 0) >= 1_000_000 }, "the next under way")
+    check(waitFor(20) { dev.snapshots.count > 0 && dev.last?.names == ["again.bin"] && dev.acked >= 1_000_000 }, "the next under way")
     _ = dev.link.hold(dev.connection)
     mac.parts.set(nil)
     usleep(500_000)
@@ -521,7 +525,7 @@ do {
     dev.files.windowOverride = 64 * 1024
     mac.parts.set(40)   // 2.6 MB of 40: it cannot end before what this part does to it
     dev.send([DeviceFiles.Source(url: big, name: "big.bin")])
-    check(waitFor(20) { (dev.last?.acked ?? 0) >= 500_000 }, "under way")
+    check(waitFor(20) { dev.acked >= 500_000 }, "under way")
     let old = dev.connection!
     let other = dev.dial(mac) { dev.link.connection = $0 }   // a move without a fence: the session's connection is another
     let end = dev.end(5)
@@ -544,7 +548,7 @@ do {
     dev.files.windowOverride = 64 * 1024
     mac.parts.set(40)   // 2.6 MB of 40: it cannot end before what this part does to it
     dev.send([DeviceFiles.Source(url: big, name: "big.bin")])
-    check(waitFor(20) { (dev.last?.acked ?? 0) >= 500_000 }, "under way")
+    check(waitFor(20) { dev.acked >= 500_000 }, "under way")
     let old = dev.connection!
     // The stand-in never echoes pings, so this fence stays up: what is sent from now waits for it.
     let nonce = Data((0..<8).map { _ in UInt8.random(in: 0 ... 255) })
@@ -596,7 +600,7 @@ do {
     let k = dev.snapshots.count
     mac.parts.set(40)   // 2.6 MB of 40: it cannot end before what this part does to it
     dev.send([DeviceFiles.Source(url: shrink, name: "shrink.bin")])
-    check(waitFor(20) { dev.snapshots.count > k && (dev.last?.acked ?? 0) >= 300_000 }, "under way")
+    check(waitFor(20) { dev.snapshots.count > k && dev.acked >= 300_000 }, "under way")
     // Ten bytes short of its size: every part reads whole but the last, which comes up short. A short part
     // sent anyway would end at the Mac (`damaged`, by the Mac) instead of here.
     let h = try! FileHandle(forWritingTo: shrink); try! h.truncate(atOffset: 30_000_000 - 10); try! h.close()
