@@ -101,6 +101,9 @@ These texts are only true once these are:
   `version-0-7-0`), so the nightlies' and the public beta's builds go to 0.7.0 from then on. TestFlight makes
   the 0.7.0 train at its first upload, and its first build for the public beta group goes through Beta App
   Review in full; the 0.6.3 builds already there stay installable until they expire.
+  The seventh is 0.7.1, which main says since 2026-12-09 (branch `version-0-7-1`): 0.7.0 (2298) went to App
+  Review that day, and once a version is approved its train takes no more uploads, so the nightlies' and the
+  public beta's builds go to 0.7.1, whose first build for the public beta group goes through Beta App Review.
 - Every claim in the description has been seen working on a device. Still
   open: pairing at home (PR #37's P1 to P16: the code over Wi-Fi, the cable
   pairing by itself, Remove), three-finger gestures (PR #38's P1 to P13), the
