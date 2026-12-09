@@ -1,0 +1,18 @@
+**Retry a missed window resize after rotation (2026-12-09, branch `fix/window-resize-on-rotation` from main at `2870b67`).**
+
+With Virtual Display enabled, rotating a connected Fold7 back to portrait could request
+750 × 832 points while Sill continued to capture the old landscape-sized Mac window. Finder
+also once settled at 793 × 790 points before capturing.
+
+When a staged window's requested size changes, accept the target frame as soon as the window
+server reports it. Give other frames 160 ms to settle, then retry an off-target frame once.
+The retry writes size and position separately. If the window enforces a size limit, keep the
+resulting frame and let the existing display-fit logic handle it. Initial placement and
+restarts at the same size keep their existing settling behavior. If a stream fell back
+to the real window, a later panel size change gives virtual placement another chance.
+An identical viewport does not retry the fallback.
+
+**Verified.** The Mac release build passed. A simulated window-server sequence exercised
+delayed resizing, the intermediate Finder frame, a stable size constraint, ordinary
+placement and a disappearing window. The earlier v0.6.2-based build was tested on a Fold7.
+The port to main still needs a Fold7 before-and-after check.

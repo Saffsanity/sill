@@ -295,6 +295,17 @@ final class WindowSizer {
         return first
     }
 
+    /// Repeat the size and position writes separately when a staged resize did not land.
+    func retrySize(_ p: Placement, to size: CGSize) {
+        guard Self.liveBounds(of: p.windowID) != nil else { return }
+        _ = Self.set(p.element, size: size)
+    }
+
+    func retryPosition(_ p: Placement, to position: CGPoint) {
+        guard Self.liveBounds(of: p.windowID) != nil else { return }
+        _ = Self.set(p.element, position: position)
+    }
+
     /// Puts the window back where `placement(for:)` found it. True when it is back, or there is
     /// nothing left to restore (window closed, app quit). Never leaves a live window off every
     /// real display: if its original display has gone meanwhile, it is nudged onto the main one.
