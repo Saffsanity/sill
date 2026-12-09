@@ -26,6 +26,17 @@ that whichever of the two merges first, the other only adds its language.
   (log only), `VersionLabel.spoken`, `ThumbnailHold.titleLines`, the DEBUG mock statuses.
 - **Mutants.** The checks whose patterns quote changed lines (tour, phone-key-row, picture-in-picture, touch-hold) were
   matched to the new text; no pattern that applied on main goes unapplied.
+- **Main merged, 2026-12-09.** Main's work since 16a7d44 (files, recordings, darkening and Lock This Mac, app icons, the
+  key row's Hold to Lock, pinch routing, Touch Mode, Follow the Pointer, the clipboard's images, removable volumes) was
+  converted the same way, with whole sentences where a sentence was built from parts (`ClipboardPolicy.Copy`'s
+  text-or-image lines, the darkening and lock footnotes, the recording light's spoken line, the Virtual Desktop's
+  status). Footnotes made of several sentences join them with `sentenceGap` (" " in English, nothing in Japanese).
+  The first pass had missed the toggles' titles in `DarkenPolicy.Words`, `PrivacyPolicy.Words` and the removable-volume
+  row, which reach SwiftUI as Strings; they are converted too. The tour's words that checks compare with source text
+  (`touchModeTitle`, `holdToLockTitle` …) stay English constants and are localized where they are shown (`word(_:)`).
+  The mutants of the 16 checks whose patterns quoted those lines (app-icon, clipboard, darken, file-store, files,
+  key-strokes, pen, permission-rows, pinch-routing, pointer-presence, privacy, recording, stream-zoom, tour,
+  update-install, virtual-desktop) were matched to the new text; the ten patterns found nowhere are the same as on main.
 
 Learned:
 - A word localized for the screen can also land in a log line: `UpdateInstallPolicy.words(Refusal)` inside `logText`, and

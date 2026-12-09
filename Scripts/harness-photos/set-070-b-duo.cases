@@ -1,0 +1,17 @@
+# set-070-b (PR #487): the screens its merges changed, on the agents' Duo (iOS 27.1). The Pencil's rows
+# (`-SillSettingsScroll pencil`) show on an iPad alone: pencil-ipad.cases, no iPad simulator on this Mac since 2026-12-08.
+settings-pinch-rotate   -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillSettingsScroll pinch -Sill.pinchZoomsMac 1 -Sill.rotateOnMac 1
+settings-pinch-upright  -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsScroll pinch -Sill.pinchZoomsMac 1
+tour-pinch-mac          -SillLayout 951x669 -SillHinge flat -SillTourState fresh -SillTour touch -Sill.pinchZoomsMac 1 --wait=6
+tour-pinch-rotate       -SillLayout 951x669 -SillHinge flat -SillTourState fresh -SillTour touch -Sill.pinchZoomsMac 1 -Sill.rotateOnMac 1 --wait=6
+settings-recording      -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillSettingsScroll recording --wait=5
+settings-stop-row       -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillRecording on --wait=5
+settings-stop-upright   -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillRecording on --wait=5
+settings-cancel-row     -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillRecording count --wait=5
+light-duo-flat          -SillLayout 951x669 -SillHinge flat -SillRecording on
+settings-files          -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillSettingsScroll files -SillFilesHost gives --wait=5
+files-sending           -SillLayout 951x669 -SillHinge flat -SillFiles sending
+files-incoming          -SillLayout 951x669 -SillHinge flat -SillFiles incoming
+files-received          -SillLayout 951x669 -SillHinge flat -SillFiles received3
+settings-clipboard      -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillSettingsScroll clipboardgroup -Sill.clipboardImages 1 --wait=5
+settings-touch-trackpad -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillSettingsScroll touch -Sill.touchMode trackpad -Sill.pinchZoomsMac 1

@@ -1,7 +1,7 @@
 #!/bin/bash
-# The pacing harness (docs/remote-bundle-plan.md §3 and §11, H3): the host's remote pacing, base
-# against new, with no encoder, no Screen Recording and no device. Each case runs a host, a shaped
-# path and a device, all on loopback:
+# The pacing harness (docs/remote-bundle-plan.md §3 and §11, H3): the host's pacing away from home
+# and at home (HomePacing), base against new, with no encoder, no Screen Recording and no device.
+# Each case runs a host, a shaped path and a device (or several), all on loopback:
 #   - the host (main.swift, built by build.sh): StreamServer.swift as it is at BASE (base) and in
 #     the working tree (new), serving a remote session over RemoteTLS's TLS 1.3 parameters (home: a
 #     home client over plain TCP), fed fake frames of the case's sizes (a keyframe when asked for
@@ -9,7 +9,8 @@
 #   - bottleneck.py: a downlink of R Mbit/s behind a Q-byte queue, D ms of round trip (or, for the
 #     remote door's slow-link cases, Scripts/sillrelay.py: R Mbit/s read from the host through a
 #     64 KB buffer, D ms of round trip, a blackhole after S s);
-#   - device.py: the iPad's reader, pings, stats and liveness (--liveness-bytes: MessageReader's).
+#   - device.py: the iPad's reader, pings, stats and liveness (--liveness-bytes: MessageReader's);
+#     several at once for a case that names them (run.py's DEVICES), or one behind each of two relays.
 # Then summarize.py's table: every run, and each case's base and new side by side with the new
 # build's gate. Its exit status is the number of runs that could not run, plus one if a gate
 # failed. A run starts only while the load average is under 20 (it waits up to 20 minutes), and one
@@ -26,7 +27,11 @@
 #                                          the working tree without the Mac's sound (as "base") against
 #                                          the same with it (as "new": the host's and device.py's --audio;
 #                                          docs/audio-plan.md H6), so the gates judge the run with sound
+#   Scripts/pacing/run.sh --home           every case at home (the four gates below and the rest of
+#                                          docs/steps/2026-11-29-home-pacing.md's, about 30 minutes)
 #   Scripts/pacing/run.sh --list           the cases and their arguments
+#   Scripts/pacing/run.sh --max-seconds 53 every case at most 53 s, so no host runs a minute (run.py gives
+#                                          it 6 s more); gates that count a minute count what ran
 #   Scripts/pacing/summarize.py DIR        the table again, from a finished matrix
 # Everything goes to .build/pacing (git-ignored): the two packages, the device's key, and each
 # matrix's runs in .build/pacing/runs/<date-time>/.
@@ -71,14 +76,53 @@
 #   8 Mbit/s, Low suggested for Pro), dip (behind within 3 s of the end of the host's first second
 #   withholding frames, which waits for the dip's 1 MB queue to fill; fine within 10 s of its end),
 #   slowkfB (never behind or stalled after the first keyframe) and home (never behind)
+#   At home (docs/steps/2026-11-24-home-backlog.md and 2026-11-29-home-pacing.md; issues #359 and
+#   #442: a home client that reads slower than the stream, and one whose link carries the stream but
+#   takes a Retina keyframe slowly; every run's host memory is sampled, NAME.rss.txt, and stops at
+#   400 MB), in the default set:
+#   homeslow  Balanced-sized frames (100 KB keyframes, 25 KB deltas at 60 fps) on a 6 Mbit/s home
+#            link, the path dead both ways from 35 s: the frame age settles and the host's memory
+#            stays flat (main: both grow, half the frames keyframes), then one "dropping" line
+#   homefive  the same with five connections from one device (DEVICES=5, the iPad app on a Mac with
+#            five windows), the path dead from 22 s: each settles, the stream stays deltas
+#   homecable Pro · Retina-sized frames (1.5 MB keyframes, 83 KB deltas) on a 400 Mbit/s cable:
+#            nothing dropped, the same as base
+#   homestall Balanced-sized frames (250 KB keyframes, 31 KB deltas) on a 50 Mbit/s Wi-Fi that stalls
+#            for 1.5 s at 12 s: the frame age back at 45 ms within 5 s (main: the storm the stall
+#            starts, a keyframe every other frame, outlives it)
+#   and with --home (or --full) the rest, named as the comparison of #432 and #443 named them
+#   (sill-handoff/next/home-backlog/compare-443; their gates are summarize.py's):
+#   r359at4, r359at6, r359at9  issue #359's stream (a 1710x1106 Desktop at 15 Mbit/s: 250 KB keyframes,
+#            31 KB deltas) through 4, 6 and 9 Mbit/s: bounded, the host's memory flat
+#   r359five6  five connections of it, each on its own 6 Mbit/s
+#   h442k25at20low, h442k15at30mid, h442k25at40mid  issue #442's case: the connect burst (190 icons)
+#            then 2.5 MB keyframes with Low's 8 KB deltas on 20 Mbit/s, 1.5 MB and 31 KB on 30, 2.5 MB
+#            and 31 KB on 40: a link that carries the stream but takes a Retina keyframe slowly
+#   h442k05at20mid, h442k05at40low, h442pause30mid, h442pause20low  the same with smaller keyframes,
+#            and with the link paused 0.3 s and 1 s
+#   h442fps120at40  1.5 MB keyframes and 15.6 KB deltas at 120 fps on 40 Mbit/s
+#   good300fps60, good300fps120, loopfps60, loopfps120  good links (300 Mbit/s; unshaped loopback),
+#            Retina keyframes at 60 and 120 fps: no worse than base, nothing new named
+#   gpause300, gpause50, gpause300x120, gpause600x120  pauses of 0.1-0.3 s on good links at 60 and
+#            120 fps (only the 120 fps ones overflow the loopback's own buffers)
+#   two6and300, two6and300ret  two devices, each behind its own relay: one on 6 Mbit/s, one on 300
+#            (Balanced and Retina sizes): the one that keeps up gets no more keyframes than the
+#            encoder's own (one every 4 s), the slow one stays bounded
+#   snd6, snd20, sndstill6  the Mac's sound on (the host's and the device's --audio) on 6 Mbit/s, on
+#            20 Mbit/s with 1.5 MB keyframes and two 0.5 s pauses, and with the window still: the
+#            sound skipped (aud.drop) stays near none
+#   still6     the window still for 8 s twice right after losses on 6 Mbit/s: the last frame shown
+#   restart6   the stream restarting three times on 6 Mbit/s with a backlog queued
 #   --full adds ext60 (Extreme at 60 fps, 400 Mbit/s), fastbig (150 KB deltas on 100 Mbit/s),
 #   low, switch (Pro-sized to Low-sized at 30 s), over8 (a stream bigger than the link), slowkf
-#   (the old device's liveness: whole messages) and home (a home client, plain TCP: unchanged).
+#   (the old device's liveness: whole messages), home (a home client, plain TCP: unchanged),
+#   homeext (Extreme at 120 fps at home, 2 MB keyframes and 312.5 KB deltas, on 600 Mbit/s) and the
+#   home cases above.
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/../.." && pwd)"
 out="$root/.build/pacing"
-base=origin/main full=0 repeat=1 only="" list=0 sound=0
+base=origin/main full=0 repeat=1 only="" list=0 sound=0 cap=0 homeonly=0
 while [ $# -gt 0 ]; do
     case "$1" in
         --base) base="$2"; shift 2 ;;
@@ -87,13 +131,16 @@ while [ $# -gt 0 ]; do
         --cases) only="$2"; shift 2 ;;
         --list) list=1; shift ;;
         --sound) sound=1; shift ;;
-        -h|--help) sed -n '2,76p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
-        *) echo "usage: Scripts/pacing/run.sh [--full] [--cases a,b] [--repeat N] [--base REF] [--sound] [--list]" >&2; exit 2 ;;
+        --home) homeonly=1; shift ;;
+        --max-seconds) cap="$2"; shift 2 ;;
+        -h|--help) sed -n '2,120p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        *) echo "usage: Scripts/pacing/run.sh [--full | --home] [--cases a,b] [--repeat N] [--base REF] [--sound] [--max-seconds S] [--list]" >&2; exit 2 ;;
     esac
 done
 
-# name|seconds|repeats in --full|DOOR|RELAY|host args -- relay args -- device args
-# (DOOR: the host's door run.py waits for; RELAY: bottleneck.py or Scripts/sillrelay.py)
+# name|seconds|repeats in --full|DOOR|RELAY|host args -- relay args [-- relay B args] -- device args
+# (DOOR: the host's door run.py waits for; RELAY: bottleneck.py or Scripts/sillrelay.py; a relay B
+# puts a second device behind a relay of its own)
 cases=(
   "real24|45|3|Remote|bottleneck|--kf 1500000 --delta 30000 -- --rate-mbps 24 --delay-ms 70 --queue-bytes 262144 -- --reconnect"
   "kf25m32|40|3|Remote|bottleneck|--kf 2500000 --delta 20000 -- --rate-mbps 32 --delay-ms 70 --queue-bytes 262144 -- --reconnect"
@@ -109,6 +156,40 @@ cases=(
   "linkdead|35|1|Remote|bottleneck|--kf 150000 --delta 8000 -- --rate-mbps 8 --delay-ms 70 --queue-bytes 262144 --blackhole-at 20 -- --reconnect --liveness-bytes"
   "linkdown|35|1|Remote|bottleneck|--kf 150000 --delta 8000 -- --rate-mbps 8 --delay-ms 70 --queue-bytes 262144 --rate-at 20:0 -- --reconnect --liveness-bytes"
   "linkrestart|45|1|Remote|bottleneck|--kf 1500000 --delta 60000 --bitrate 40000000 --restart-at 20:0.1,30:0.1 -- --rate-mbps 8 --delay-ms 70 --queue-bytes 262144 -- --reconnect"
+  "homeslow|45|1|Home|bottleneck|--kf 100000 --delta 25000 --home -- --rate-mbps 6 --delay-ms 10 --queue-bytes 262144 --blackhole-at 35 -- --plain --reconnect"
+  "homefive|30|1|Home|bottleneck|--kf 100000 --delta 25000 --home -- --rate-mbps 6 --delay-ms 10 --queue-bytes 262144 --blackhole-at 22 -- --plain --reconnect"
+  "homecable|30|1|Home|bottleneck|--kf 1500000 --delta 83000 --home -- --rate-mbps 400 --delay-ms 2 --queue-bytes 262144 -- --plain"
+  "homestall|30|1|Home|bottleneck|--kf 250000 --delta 31000 --home -- --rate-mbps 50 --delay-ms 5 --queue-bytes 262144 --rate-at 12:0,13.5:50 -- --plain --reconnect"
+)
+# At home, with --home or --full (the comparison of #432 and #443, sill-handoff/next/home-backlog/compare-443).
+home_cases=(
+  "r359at4|45|1|Home|bottleneck|--kf 250000 --delta 31000 --home -- --rate-mbps 4 --delay-ms 10 --queue-bytes 262144 -- --plain --reconnect"
+  "r359at6|45|1|Home|bottleneck|--kf 250000 --delta 31000 --home -- --rate-mbps 6 --delay-ms 10 --queue-bytes 262144 -- --plain --reconnect"
+  "r359at9|45|1|Home|bottleneck|--kf 250000 --delta 31000 --home -- --rate-mbps 9 --delay-ms 10 --queue-bytes 262144 -- --plain --reconnect"
+  "r359five6|40|1|Home|bottleneck|--kf 250000 --delta 31000 --home -- --rate-mbps 6 --delay-ms 10 --queue-bytes 262144 -- --plain --reconnect"
+  "h442k25at20low|40|1|Home|bottleneck|--kf 2500000 --delta 8000 --icons 190 --home -- --rate-mbps 20 --delay-ms 5 --queue-bytes 262144 -- --plain --reconnect"
+  "h442k05at20mid|40|1|Home|bottleneck|--kf 500000 --delta 31000 --icons 190 --home -- --rate-mbps 20 --delay-ms 5 --queue-bytes 262144 -- --plain --reconnect"
+  "h442k15at30mid|40|1|Home|bottleneck|--kf 1500000 --delta 31000 --icons 190 --home -- --rate-mbps 30 --delay-ms 5 --queue-bytes 262144 -- --plain --reconnect"
+  "h442k05at40low|40|1|Home|bottleneck|--kf 500000 --delta 8000 --icons 190 --home -- --rate-mbps 40 --delay-ms 5 --queue-bytes 262144 -- --plain --reconnect"
+  "h442k25at40mid|40|1|Home|bottleneck|--kf 2500000 --delta 31000 --icons 190 --home -- --rate-mbps 40 --delay-ms 5 --queue-bytes 262144 -- --plain --reconnect"
+  "h442pause30mid|45|1|Home|bottleneck|--kf 1500000 --delta 31000 --icons 190 --home -- --rate-mbps 30 --delay-ms 5 --queue-bytes 262144 --rate-at 15:0,15.3:30,30:0,31:30 -- --plain --reconnect"
+  "h442pause20low|45|1|Home|bottleneck|--kf 500000 --delta 8000 --icons 190 --home -- --rate-mbps 20 --delay-ms 5 --queue-bytes 262144 --rate-at 15:0,15.3:20,30:0,31:20 -- --plain --reconnect"
+  "h442fps120at40|40|1|Home|bottleneck|--kf 1500000 --delta 15600 --fps 120 --icons 190 --home -- --rate-mbps 40 --delay-ms 5 --queue-bytes 262144 -- --plain --reconnect"
+  "good300fps60|40|1|Home|bottleneck|--kf 1500000 --delta 83000 --home -- --rate-mbps 300 --delay-ms 4 --queue-bytes 262144 -- --plain"
+  "good300fps120|40|1|Home|bottleneck|--kf 2000000 --delta 156000 --fps 120 --home -- --rate-mbps 300 --delay-ms 4 --queue-bytes 262144 -- --plain"
+  "loopfps60|40|1|Home|bottleneck|--kf 1500000 --delta 83000 --home -- --rate-mbps 10000 --delay-ms 0 --queue-bytes 262144 -- --plain"
+  "loopfps120|40|1|Home|bottleneck|--kf 2000000 --delta 312500 --fps 120 --home -- --rate-mbps 10000 --delay-ms 0 --queue-bytes 262144 -- --plain"
+  "gpause300|48|1|Home|bottleneck|--kf 1500000 --delta 83000 --home -- --rate-mbps 300 --delay-ms 4 --queue-bytes 262144 --rate-at 10:0,10.1:300,20:0,20.2:300,30:0,30.3:300,40:0,40.15:300 -- --plain --reconnect"
+  "gpause50|48|1|Home|bottleneck|--kf 250000 --delta 31000 --home -- --rate-mbps 50 --delay-ms 5 --queue-bytes 262144 --rate-at 10:0,10.1:50,20:0,20.2:50,30:0,30.3:50,40:0,40.15:50 -- --plain --reconnect"
+  "gpause300x120|48|1|Home|bottleneck|--kf 2000000 --delta 156000 --fps 120 --home -- --rate-mbps 300 --delay-ms 4 --queue-bytes 262144 --rate-at 10:0,10.1:300,20:0,20.2:300,30:0,30.3:300,40:0,40.15:300 -- --plain --reconnect"
+  "gpause600x120|48|1|Home|bottleneck|--kf 2000000 --delta 312500 --fps 120 --home -- --rate-mbps 600 --delay-ms 2 --queue-bytes 262144 --rate-at 10:0,10.1:600,20:0,20.2:600,30:0,30.3:600,40:0,40.15:600 -- --plain --reconnect"
+  "two6and300|45|1|Home|bottleneck|--kf 250000 --delta 31000 --home -- --rate-mbps 6 --delay-ms 10 --queue-bytes 262144 -- --rate-mbps 300 --delay-ms 4 --queue-bytes 262144 -- --plain --reconnect"
+  "two6and300ret|45|1|Home|bottleneck|--kf 1500000 --delta 83000 --home -- --rate-mbps 6 --delay-ms 10 --queue-bytes 262144 -- --rate-mbps 300 --delay-ms 4 --queue-bytes 262144 -- --plain --reconnect"
+  "snd6|45|1|Home|bottleneck|--audio --kf 250000 --delta 31000 --home -- --rate-mbps 6 --delay-ms 10 --queue-bytes 262144 -- --plain --reconnect --audio"
+  "snd20|45|1|Home|bottleneck|--audio --kf 1500000 --delta 31000 --home -- --rate-mbps 20 --delay-ms 5 --queue-bytes 262144 --rate-at 15:0,15.5:20,30:0,30.5:20 -- --plain --reconnect --audio"
+  "still6|45|1|Home|bottleneck|--kf 250000 --delta 31000 --still-at 15:8,30:8 --home -- --rate-mbps 6 --delay-ms 10 --queue-bytes 262144 -- --plain --reconnect"
+  "sndstill6|45|1|Home|bottleneck|--audio --kf 250000 --delta 31000 --still-at 15:8,30:8 --home -- --rate-mbps 6 --delay-ms 10 --queue-bytes 262144 -- --plain --reconnect --audio"
+  "restart6|40|1|Home|bottleneck|--kf 250000 --delta 31000 --restart-at 10:0.1,20:0.1,30:0.1 --home -- --rate-mbps 6 --delay-ms 10 --queue-bytes 262144 -- --plain --reconnect"
 )
 full_cases=(
   "ext60|25|1|Remote|bottleneck|--kf 2000000 --delta 312500 --fps 60 -- --rate-mbps 400 --delay-ms 6 --queue-bytes 262144 -- --reconnect"
@@ -118,8 +199,11 @@ full_cases=(
   "over8|45|1|Remote|bottleneck|--kf 1500000 --delta 60000 --bitrate 40000000 -- --rate-mbps 8 --delay-ms 70 --queue-bytes 262144 -- --reconnect"
   "slowkf|50|1|Remote|bottleneck|--kf 1600000 --delta 1000 --gop 30 --icons 20 -- --rate-mbps 2 --delay-ms 70 --queue-bytes 262144 -- --reconnect"
   "home|30|1|Home|bottleneck|--kf 150000 --delta 8000 --home -- --rate-mbps 20 --delay-ms 10 --queue-bytes 262144 -- --plain"
+  "homeext|25|1|Home|bottleneck|--kf 2000000 --delta 312500 --fps 120 --home -- --rate-mbps 600 --delay-ms 2 --queue-bytes 262144 -- --plain"
 )
-all=("${cases[@]}" "${full_cases[@]}")
+# How many devices a case runs at once behind its one relay (run.py's DEVICES); one unless named here.
+devices_for() { case "$1" in homefive|r359five6) echo 5 ;; *) echo 1 ;; esac; }
+all=("${cases[@]}" "${home_cases[@]}" "${full_cases[@]}")
 if [ "$list" = 1 ]; then
     for c in "${all[@]}"; do IFS='|' read -r name secs reps door relay rest <<< "$c"; printf '%-9s %3s s  %-6s %-10s %s\n' "$name" "$secs" "$door" "$relay" "$rest"; done
     exit 0
@@ -135,6 +219,8 @@ if [ -n "$only" ]; then
     done
 elif [ "$full" = 1 ]; then
     selected=("${all[@]}")
+elif [ "$homeonly" = 1 ]; then
+    for c in "${all[@]}"; do IFS='|' read -r _ _ _ door _ <<< "$c"; [ "$door" = Home ] && selected+=("$c"); done
 else
     selected=("${cases[@]}")
 fi
@@ -166,6 +252,7 @@ missed=0
 trap 'exit 130' INT TERM
 for c in "${selected[@]}"; do
     IFS='|' read -r name secs reps door relay rest <<< "$c"
+    if [ "$cap" -gt 0 ] && [ "$secs" -gt "$cap" ]; then secs="$cap"; fi
     n="$repeat"; if [ "$full" = 1 ] && [ -z "$only" ]; then n="$reps"; fi
     read -r -a argv <<< "$rest"
     for i in $(seq 1 "$n"); do
@@ -181,7 +268,8 @@ for c in "${selected[@]}"; do
                 fi
                 start="$(load1)"
                 echo "$(date +%T) $run (${secs} s, load $start)" | tee -a "$runs/load.txt"
-                if ! DOOR="$door" RELAY="$relay" python3 "$here/run.py" "$run" "$build" "$secs" "${args[@]}" > "$runs/$run.run.txt" 2>&1; then
+                if ! DOOR="$door" RELAY="$relay" DEVICES="$(devices_for "$name")" RSS_STOP_MB=400 \
+                     python3 "$here/run.py" "$run" "$build" "$secs" "${args[@]}" > "$runs/$run.run.txt" 2>&1; then
                     echo "    $run did not run: $(tail -n 1 "$runs/$run.run.txt")" | tee -a "$runs/load.txt"
                     missed=$((missed + 1)); break
                 fi

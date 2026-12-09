@@ -14,11 +14,15 @@ device keeps working with Macs from the first public build on, or each says why
   the plain-TCP `_sill._tcp` door, which only development builds and the CLI without `--pairing`
   keep; the ALPNs `sill/1` and `sill-pair/1`, which every host offers for good at both doors
   (`RemoteTLS.serverALPNs`: a later generation's `sill/2` only ever goes beside them); the 14-byte
-  header; kinds 0–28, 32 and 44 and their payloads (HEVC with ParameterSets; the JSON of Switcher,
-  Input, Viewport, HostSettings, Remote, Compatibility, Pointer, MacMenu, Gesture and Clipboard;
-  44, a device's keyframe request after its picture was interrupted, empty, which a host from
-  before skips; 29 to 31 and 33 to 42 stay free, pull request #66's, and 43 is the Mac's sound's,
-  below), inside `sill/1` at both doors (19 and 20 on their own `sill-pair/1` connection, the
+  header; kinds 0–28, 32, 44 and 47 and their payloads (HEVC with ParameterSets; the JSON of
+  Switcher, Input, Viewport, HostSettings, Remote, Compatibility, Pointer, MacMenu, Gesture and
+  Clipboard; 44, a device's keyframe request after its picture was interrupted, empty, which a host
+  from before skips; 47, the Desktop's next stop, empty, below; 45, an Apple Pencil's, and 50, the cursor's kind, with Pen.swift's JSON, once a
+  public build carries them, below; 29 to 31, 33 and 35 to 42 stay
+  free, pull request #66's; 46, 48, 60 and 61 are held for work being built, as the
+  list of held numbers in StreamMessage.swift says, where every new kind's number is claimed
+  first; and 43 is the Mac's sound's, below), inside `sill/1` at both doors (19 and 20 on their own
+  `sill-pair/1` connection, the
   next bullet); the ping echo; a viewport (kind 9) within `ViewportBounds`, each side 1 to
   16384 points and a text scale 0.25 to 4 or none: every device build's is, a host from
   2026-10-29 on refuses any other whole (security scan, finding 4), so a later device keeps
@@ -51,7 +55,10 @@ device keeps working with Macs from the first public build on, or each says why
   subscription carries a later field saying it takes images (`"accepts":2`, say), never to one that
   sent `{}`; a hardware keyboard's characters (letters, digits, Space, Delete…) go to a host as keys
   only when its window list says `keyRepeat` 1 or more (it repeats a key held between its down and its
-  up, #162), to any other through iPadOS's text system as they always did; a locked Mac's window list
+  up, #162), to any other through iPadOS's text system as they always did; the ISO keyboards' two extra
+  keys (Non-US \ and #, `ISOKeys`) with ⌥ and neither ⌘ nor ⌃ go to a host as keys only when it says
+  `keyRepeat` 2 or more (it has them: KeyStrokes.virtualKeys, 2026-11-29), to any other, which drops
+  them, through iPadOS's text system, and a device from before reads 2 as 1; a locked Mac's window list
   (docs/locked-mac-plan.md): `locked` true with no windows and no `clipboard` while the Mac is locked or
   another user, the login window or nobody is on its console, and `offConsole` true in that second case,
   both left out otherwise, so an unlocked list is what it was; a device that knows them says why the list
@@ -59,13 +66,31 @@ device keeps working with Macs from the first public build on, or each says why
   replaces the last picture of a device from before them, but off console with its user's switch on (Show this
   account while another user is on the screen, docs/off-console-plan.md), when it streams this session's own desktop
   and windows to every device and sends a device whose hello says `offConsoleView` 1 the list with its windows and
-  `offConsoleView` true (every other device the locked list: a later host keeps both keys' meanings); the Mac's sound (kind 43, Audio.swift), once a public build ships it, a beta or not:
+  `offConsoleView` true (every other device the locked list: a later host keeps both keys' meanings); the
+  Desktop's stops (DesktopDisplays.swift, issue #91; public since both apps' 0.6.2): the window list's
+  `desktopDisplays` (how many stops the Desktop has, 2 or more), `desktopDisplay` (the one it shows, or
+  comes back to while a window streams, counting from 1 in the order a step goes through them) and
+  `desktopDisplayNames` (each stop's name in that order, empty when it has none), all three left out
+  with one stop, while the Mac is locked or another user is on its console, and by every host before
+  them; kind 47, empty, goes from a device only to a host whose list says `desktopDisplays` 2 or more
+  and asks for the next stop, and since a host from 0.6.2 reads no payload, a later device sends one
+  (pull request #296's `{"number": n}`, a stop chosen by name) only to a host that says it takes it;
+  the Mac's sound (kind 43, Audio.swift), once a public build ships it, a beta or not:
   its two types (a JSON AudioFormat, then packets whose layout never changes: a new layout is a new
   type), AudioFormat's fields, the hello's `audio`, `sendAudio` and `audioNote`, kind 43 only to a
   device whose hello lists a codec the host makes, and the reader's caps, which a later host keeps
   within (a device drops a message past them whole): a format at most 4 KB, a packets message at
   most 16 KB (`AudioMessage.parse`), so a host that batches packets never puts more than 16 KB in
-  one message.
+  one message; an
+  Apple Pencil as a pen (kind 45, Pen.swift; PR #175), once a public build carries it: it goes only
+  to a host whose window list says `pencil` 1 or more, as the phases `hover`, `down`, `move`, `up`,
+  `cancel` and `leave` with at most 32 samples (`PenInput.checked()` is what a host acts on), each
+  sample's `t` the milliseconds since its stroke's down (none on the down or a hover; the host's
+  stroke clock times the stroke by it, never after now), and a later generation says 2; kind 26's
+  `seen` counts every input message the host read on that connection, kinds 8 and 45 (SessionLink's
+  `inputsOnSession` counts the same on the device); kind 50 (Viewport.swift's CursorKind,
+  `standard`; 46 when it was written, now the camera's) goes just before the kind 14 it describes,
+  and a device that gets none takes the cursor as standard.
 - Pairing as 1.0 does it (docs/home-pairing-plan.md §3): the Bonjour TXT keys `r` (the recognition
   tag) and `p` ("1" pairing required, "0" open, no `p` a plain door, any other value read as "1");
   a `sill-pair/1` connection is exactly one kind 19, with no hello (the device gate judges sessions
@@ -82,7 +107,9 @@ device keeps working with Macs from the first public build on, or each says why
   three cases (a new source goes in an optional field, with `active` still one of the three). A new
   `InputEvent` case, scroll phase or window command goes only to a host that said it takes it (a
   kind or a field only newer hosts send), and a gesture ends with a scroll phase the first build
-  knows.
+  knows. So a two-finger pinch and turn (`InputEvent.magnify` and `.rotate` with their `PinchPhase`,
+  PR #261) go only to a host whose window list says `pinch` 1 or more, and a device whose Mac does not
+  say it zooms its picture instead; they join the list above once a public build carries them.
 - A device is refused, never served wrong. A host that can no longer serve older devices raises
   `DeviceGate.minimumDeviceVersion` ("0" today) by the plan's §4.6, and they get kind 22 "update"
   before anything else. A device from 2026-09-25 on that receives it shows the host's message word

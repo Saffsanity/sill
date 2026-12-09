@@ -56,7 +56,8 @@ Scripts/make-app.sh --install --open
 
 That builds the `SillMenuBar` executable with SwiftPM, wraps it into
 `Sill.app` (bundle ID `me.saffer.sill.mac`, the icon compiled from
-`design/AppIcon.svg`), signs it with your Apple Development identity, quits a
+`Packaging/AppIcon.icon`, the Icon Composer document the iOS app's primary icon
+is too), signs it with your Apple Development identity, quits a
 running Sill (its streamed window goes home first), replaces
 `/Applications/Sill.app` and opens it. Run the same command after every change.
 Without `--install` it only builds `.build/Sill.app`. It will not replace an
@@ -559,7 +560,8 @@ Retina, 24 to 120 Hz, up to the largest budget of the devices this Mac knows,
 twice a device's screen each way at 120 Hz; a device with a smaller budget gets
 the picture scaled, and a picture wider than this Mac's encoder takes is scaled
 to fit it) (taken the next time it is made); kept while a device shows it and
-30 s after, while locked until the
+5 s after (Settings › Displays' Keep it after no device shows it: 5 or 30 seconds,
+5 by default; the CLI's --virtual-desktop-wait=5|30), while locked until the
 unlock; removed at once off console or when turned off; at most one make or
 removal every 3 s and ten a minute; never the main display beside a real
 screen. The windows on it move to the main display as it goes and come back as
@@ -585,14 +587,14 @@ mini turned; followed in place in 650 ms: 800×1218 pt @2× at 60 Hz." (with a
 detail line of its steps before it), "…showed its controls; …", "Virtual
 Desktop: iPhone shows it now; …", "…; not followed in place: macOS
 refused the switch to its 2x mode (complete 1001); back at 1218×800 pt @2× in
-980 ms; the next one is made at 800×1218 pt.", "Virtual Desktop: no device has shown it for 30 s; moved 3
+980 ms; the next one is made at 800×1218 pt.", "Virtual Desktop: no device has shown it for 5 s; moved 3
 windows to Built-in Retina Display and removed it.", "Virtual Desktop: 2 of 3
 windows back in their places (1 was moved on the Mac).", "Virtual Desktop: kept
 while this Mac is locked; …", "Virtual Desktop: waited 2.1 s before making it (3
 s since the last change).", "Settings from iPad mini: virtual desktop off → on".
 On test hosts only: `SILL_TEST_VIRTUAL_DESKTOP=1` with `SILL_TEST_DISPLAYS` (its
 screens) says it makes it, as one more stop, and makes none;
-`SILL_TEST_VD_GRACE=<s>` shortens its 30 s; `SILL_TEST_VD_STEPS` makes its said
+`SILL_TEST_VD_GRACE=<s>` replaces Settings' 5 or 30 s; `SILL_TEST_VD_STEPS` makes its said
 display refuse a switch or never land, or draw its line at 744 points (`short-1x`);
 `SILL_TEST_ENCODER=widest=4096,fps=31` says what its encoder carries;
 `Scripts/desktop-check/live.py OUT`
@@ -622,11 +624,17 @@ Noah's, in its step file (`docs/steps/2026-11-29-vd-apps.md`).
 The gear at the end of the bar opens Settings: the Mac's streaming settings,
 changed from the device, and Disconnect at the bottom. After the Mac's settings
 come the device's own: This iPad (or iPhone), with Larger Picture on an iPhone
-(below; off unless turned on), Reverse Scrolling (below; off unless turned on),
-Hold to Show Window Controls (below, Holding a window's thumbnail; 0.5 s unless
-changed) and Three-Finger Gestures (below, Trackpad gestures; on unless turned
-off), then on an iPhone a Keys group with Arrow Keys (below; off unless turned
-on), none of them ever sent to the Mac, and last Take the Tour and What's New.
+(below; off unless turned on), then the rows about touch: Touch Mode (below;
+Direct Touch unless Trackpad is chosen), Hold, Then Drag (on unless turned off),
+Reverse Scrolling (below; off unless turned on), Follow the Pointer (below, Pinch
+zoom; off unless turned on), Hold to Show Window Controls (below, Holding a
+window's thumbnail; 0.5 s unless changed) and Three-Finger Gestures (below,
+Trackpad gestures; on unless turned off), on an iPad Pencil Pressure and Tilt (below, Apple Pencil;
+off unless turned on) with the three switches under it; then a Keys group: Arrow Keys on an
+iPhone (below; off unless turned on), Hold to Lock Modifiers (below; off unless
+turned on) and, on a Mac running the iPad app, Send ⌘ Shortcuts (below; on
+unless turned off). None of them is ever sent to the Mac, and last come Take
+the Tour and What's New.
 
 On the iPhone Duo (docs/iphone-duo-plan.md) the layout follows the hinge,
 which iOS 27.1 reports with the fold's place. Open, Sill is on the inner
@@ -777,6 +785,12 @@ the package reference. Nothing else. A new source file needs its four
   shows each system alert only once and remembers that it did, so without it
   Allow… only opens System Settings, where the reset has removed Sill from both
   lists. (Adding /Applications/Sill.app to both lists with + works too.)
+- Removable Volumes (Privacy & Security › Files & Folders) has its row too: the
+  Apps list reads external drives when a device connects, and a files folder
+  can be on one. Sill never asks for it; macOS asks the first time Sill reads
+  such a drive, so until then the row says "Not asked yet" and Sill is not in
+  Files & Folders. `tccutil reset SystemPolicyRemovableVolumes
+  me.saffer.sill.mac` makes macOS ask again.
 
 ## Settings from a device
 
@@ -1096,6 +1110,39 @@ logs the shortcut it would post with "(not posted: a test host)", so
 without touching the Mac, and `SILL_TEST_HOTKEYS=108=off` (or `defaults`) gives
 such a host a table of its own instead of this Mac's shortcuts.
 
+## Touch Mode
+
+A finger on the picture is the pointer where it touches: a tap clicks there, a
+drag scrolls, a hold right-clicks or drags (Direct Touch). Touch Mode, in Settings ›
+This iPad (This iPhone on a phone), the first of the rows about touch (issue
+#178, contributed in #222; not on a Mac running the iPad app, which has no touch
+screen, `TouchMode.offered`), offers Trackpad instead: the whole picture works as the Mac's trackpad,
+the portrait trackpad's own surface laid over it (`TrackpadView`'s
+`overPicture`). Drag to move the pointer, tap to click, tap with two fingers to
+right-click, touch and hold then drag to drag, drag two fingers to scroll; three
+fingers make the Mac's gestures as on the portrait trackpad. This device's own
+arrow shows in every layout, full screen included, and the tour's picture card
+says what the trackpad does. In the layouts that already have a trackpad below
+the picture, the picture is a second one. A pinch does not zoom the picture in
+Trackpad mode (the zoom goes back to the whole picture when the mode changes);
+the Apple Pencil, and a trackpad or mouse connected to an iPad, still click,
+drag, hover and scroll where they point, as in Direct Touch
+(`TouchMode.taker`). It is Direct Touch unless Trackpad is chosen
+(`Sill.touchMode`), the device's own, never sent to the Mac: nothing goes out
+that the portrait trackpad does not already send, so it works with every Sill
+for Mac. `iOSClient/PointerPresence.swift`'s `TouchMode` is the rule, checked in
+`Tests/checks/pointer-presence`, and `Tests/touchrig` (`RIG_ONLY=pad`) drives
+the pad over the picture with full screen's swipe in listening.
+
+Hold, Then Drag and Follow the Pointer are Direct Touch's
+(`TouchMode.directTouchRowsAct`): in Trackpad mode the pad over the picture takes
+every finger, with a trackpad's own touch and hold, then drag, and no pinch
+reaches the picture, so neither switch has anything to do there. Settings dims
+both while Trackpad is chosen, each keeping its value and its footnote saying
+why. The pad over the picture carries what the key row latched and locked as the
+picture's input view does: upright, while the row shows them; on the device's
+side, nothing (`ModifierLock.carried`).
+
 ## Reverse Scrolling
 
 A finger dragged over the picture scrolls the Mac's content the way it moves,
@@ -1176,6 +1223,24 @@ the other layout, Split View or a fold keeps the zoom on the same point of the
 picture; another window or the Desktop gives the whole picture again.
 `iOSClient/StreamZoom.swift` is the rule, checked in `Tests/checks/stream-zoom`.
 
+Follow the Pointer, in Settings › This iPad (This iPhone on a phone), after
+Reverse Scrolling (PR #327 by wedi-dev, for issue #311), is off unless turned on
+(`Sill.followPointer`, `StreamZoom.FollowPointer`), the device's own, never sent
+to the Mac. On, while the picture is zoomed, the portrait trackpad's pointer
+moves it: a pointer within 44 pt of the pane's edge (a quarter of a small pane)
+moves the picture just far enough to bring it back inside, stopping at the
+picture's own edges, and the pad's travel is divided by the zoom, so the pointer
+moves as far on screen at 5× as at 1× (a held button's drag too; the pad's
+two-finger scroll is the same either way). Off, both are as before: the picture
+moves only under two fingers, and the pad moves the pointer as far across the
+frame at any zoom. Nothing else moves the picture by itself: a finger on it, the
+Pencil, the iPad's own pointer and the Mac's pointer (kind 26) never do. The
+portrait stream screen gives every trackpad on it the picture's zoom and follow
+(`TrackpadFollow`, in the environment), which `TrackpadSurface.moveCursor` reads
+at each move and follows only with the switch on: the upright pad, and Trackpad
+mode's pad over the picture, which has nothing to follow (no pinch reaches the
+picture there), so Trackpad mode dims the switch.
+
 ## Picture in Picture
 
 Settings › This iPad (This iPhone) › Picture in Picture (issue #291, off by
@@ -1212,6 +1277,67 @@ docs/picture-in-picture-plan.md has the plan, what Apple documents and does not,
 the open questions and the device tests. Its console lines (DEBUG) start with
 `pip:`.
 
+## A pinch and a turn for the Mac
+
+Settings › This iPad (This iPhone) › Pinch (issue #260, PR #261 by mrandika, and
+its review of 2026-11-18): Zoom Picture, the default, is the pinch zoom above,
+and nothing goes to the Mac. Zoom on ‹Mac› sends a pinch to the Mac as its own
+trackpad's magnify gesture, so Maps, Safari or Preview zoom their own content:
+fingers on the picture at the point where they landed (the Mac's pointer goes
+there first, as apps zoom about it), two fingers on the on-screen trackpad and
+a trackpad connected to an iPad where the pointer is. Rotate on ‹Mac›, a switch
+under it, off unless turned on, sends two fingers turning as the Mac's rotate
+gesture too (Preview, Photos, Maps). Both are the device's own, never sent.
+Under Zoom on ‹Mac› the picture never zooms; a zoom made before is undone as the
+choice changes. Who a stroke of fingers belongs to is the pinch zoom's one rule:
+two fingers scroll unless they pinch (or, with the turn on, turn) first, and a
+stroke is the Mac's scroll or its pinch, never both. A connected trackpad's pinch
+and turn are iPadOS's transform events, which carry no touch, so its clicks and
+the Apple Pencil are never held back by them.
+
+The Mac gets `InputEvent.magnify` and `InputEvent.rotate` (kind 8) only when its
+window list says `pinch` 1 or more; a Mac before it shows the row dimmed, the
+picture zooming there whatever is stored, with "Update Sill on ‹Mac› to send
+pinches to its apps." On the Mac each is the window server's gesture event (type
+29; subtype 8 with the magnification in field 113, subtype 5 with the degrees in
+field 114; the phase in field 132), private numbers that AppKit reads: the
+magnify's were tried on macOS 27.2 by the PR's author, the rotate's wait for a
+device test. A gesture left open (a device that dropped off) ends after a
+second, and at the host's end.
+
+`iOSClient/PinchRouting.swift` (who a pinch belongs to, the switches, the rows'
+words, `MacPinchSent`) is checked in `Tests/checks/pinch-routing`; the stroke's
+rule for the Mac (`StreamZoom.Stroke.Target.mac`) in `Tests/checks/stream-zoom`;
+the Mac's side, `Sources/SillHost/PinchGestures.swift`, in
+`Tests/checks/pinch-gestures`. `-Sill.pinchZoomsMac 1` and `-Sill.rotateOnMac 1`
+set the switches for one run, `-SillSettingsScroll pinch` opens the panel at
+them, and a synthetic host's input log (`SILL_TEST_INPUT_LOG=1`) prints each
+gesture event it would post: `Test input: magnify 0.05 (phase 2) at 756,474`.
+
+## Recording the stream
+
+Settings › This iPad (This iPhone) › Start Recording (issue #284, built on #303; docs/recording-plan.md): Settings
+closes, 3, 2, 1 counts over the picture, and a red light shows the movie's time and size ("0:42 · 126 MB", "· 4
+min left" when space is low). The movie is the stream as it came, never re-encoded (the Mac's HEVC frames, its
+sound decoded on the device and written as AAC when Send Audio and Record Sound are on), in Files › On My iPad ›
+Sill › Sill Recordings: a new movie for each picture size, "Sill 2026-11-18 at 14.03.12.mov", " (2)" and so on.
+It stops at Stop (pinned at the top of Settings while it records), when the session ends, when Sill or its window
+leaves the screen (Picture in Picture too), at the device's lock, when space falls under 1 GB, or when the writer
+fails; the note after it says where the movie went. The Mac's menu and Sill.log say that a device records
+(`ClientStats.recording`, `RecordingNotice`). `iOSClient/RecordingPolicy.swift`, `RecordingClock.swift` (with
+`RecordingTimeline`) and `RecordedSound.swift` are the rules, checked in `Tests/checks/recording`;
+`StreamRecorder.swift` carries them out and `StreamClient+Recording.swift` runs a recording; `SillDocuments.swift`
+is the one owner of Documents. Its console lines (DEBUG) start with `recording:`.
+
+`Scripts/recording-check/run.sh` is the recording rig: after `swift build -c release`, the app's own
+StreamRecorder records a synthetic test host's stream on 127.0.0.1 (no encoder of the Mac's: the host's software
+encoder, and the recorder writes the frames as they came) in ten cases of under a minute each (the test tone's
+clicks within 5 ms, a still window lasting to the stop, a new size making a second movie, a Mac that skips the
+keyframe asks, a killed device's movie still opening, the space rule stopping it, a locked Mac's placeholder in a
+movie of its own), and `moviecheck` reads every movie with AVFoundation. The harness's recording arguments
+(`-SillRecording`, `-SillRecordingNote`, `-SillRecordingSpace`, `-SillRecordFor`) are in docs/BUILD-AND-RUN.md,
+and `Scripts/harness-photos/recording.cases` photographs them.
+
 ## A hardware keyboard and trackpad on the device
 
 With a keyboard attached to the iPhone or iPad (a Magic Keyboard, a Smart
@@ -1235,6 +1361,24 @@ automatic hold is not yours, so the first-run tour still shows to someone with
 a keyboard. `iOSClient/HardwareKeyboardPolicy.swift` is the rule, checked in
 `Tests/checks/hardware-keyboard`; docs/hardware-keyboard-plan.md has the rest.
 
+The iPad app on a Mac with Apple silicon (#129) counts as having a keyboard
+attached from its launch (`HardwareKeyboardPolicy.isAttached`), so the stream
+takes the keyboard there as it does on an iPad with one. There the input view
+also claims ⌘W, ⌘C, ⌘V, ⌘X, ⌘Z, ⌘A and the other shortcuts of
+`ForwardedKeys.shortcutCommandKeys` (each with ⇧, ⌃ and ⌥, never ⌘Q) with key
+commands, in case the Mac's own menu bar takes them before `pressesBegan`: a
+key command names a character, so the shortcut goes to the Mac as the key a US
+keyboard types that character with, and on a layout that types it with another
+key (AZERTY, QWERTZ) the Mac reads another shortcut. Which takes each shortcut
+on a Mac (the key commands, the menu bar or `pressesBegan`) is for a Debug build
+there to show: the `hwkey:` lines, with the key commands and without them
+(`-SillMacKeyCommands 0`, or the switch below); docs/steps/2026-11-18-pr263-ready.md
+has what to try. The key commands are behind a switch of their own, Send ⌘
+Shortcuts to ‹Mac› (Settings › This iPad › Keys, shown on a Mac alone; on
+unless turned off, `MacKeyCommands`, `-Sill.macKeyCommands 0` for one run),
+read at each ask, so turning it off gives the shortcuts back to whatever takes
+them first on that Mac; its footnote says the layout it is made for.
+
 Esc reaches the Mac from `pressesBegan`, as every other key, and also through key
 commands for Esc with each combination of ⌃, ⌥, ⇧ and ⌘ that ask for priority
 over iPadOS's text and focus systems, since an iPad has been seen keeping a
@@ -1249,6 +1393,26 @@ line in a chat box that sends on Return, and Shift-Tab moves focus back
 (`ForwardedKeys.shiftedKeyUsages`); alone they go through iPadOS's text system,
 as every typed character does. The key row's shift, latched, does the same for
 the on-screen keyboard's return and tab.
+
+The key row's ctrl, opt, cmd and shift latch for the next key, character or
+click, and the use spends them. With Hold to Lock Modifiers on (Settings ›
+This iPad › Keys; off unless turned on, `-Sill.holdToLockModifiers 1` for one
+run), a finger held on one for a second (`ModifierLock.holdSeconds`, #268)
+locks it instead: it stays on through every use until its cap is tapped again,
+so ⌘ locked and Z typed three times is three undos. A small lock marks the cap;
+where a long press shows a cap large (the accessibility text sizes) the lock is
+the "Lock until released" accessibility action instead. Each cap's hold is its
+own (`ModifierHold`), so ⌘ held while another finger taps ⇧ still locks.
+`latched` is still what every sender reads; `locked` (StreamScreen keeps both,
+so a turn of the device drops neither) is the part of it a use leaves, and a
+spent latch goes back to it. Only while a key row is on screen to show them do
+they ride anything (`ModifierLock.carried`): on the device's side, in full
+screen and under the laptop pose's Keyboard toggle nothing typed or clicked
+carries them (before, ⌘ locked upright and "quit" typed sideways went out as
+⌘Q), and upright again the row shows them as they were. Turning the switch off
+lets every lock go. Nothing is held down on the Mac meanwhile, since a modifier
+goes out around the key or click that uses it, so a lock left on when the
+stream ends leaves nothing set there.
 
 A key held down repeats on the Mac as a key of the Mac's own keyboard does
 (#162). Sill for Mac repeats it: an event it posts never repeats by itself (the
@@ -1353,7 +1517,11 @@ on the device and that script's input source on the Mac. While a modifier is
 latched on the key row a hardware key goes through iPadOS's text system as
 before, so the latched shortcut is made. The keypad and the two extra keys of
 ISO keyboards (Non-US `\` and Non-US #) also stay iPadOS's whoever types: no Sill
-for Mac before this one has them as keys. With no keyboard selected (iPadOS
+for Mac before 2026-11-29 has the last two as keys. With ⌥ (a Spanish keyboard's
+backslash is ⌥ with the key left of 1, Non-US `\` on Apple's ISO keyboards) they go
+to the Mac as keys only when its window list says `keyRepeat` 2 or more, so its own
+layout types them; to a Mac before, iPadOS types them (`ISOKeys`,
+`ForwardedKeys.isoTyped`); with ⌘ or ⌃ they are shortcuts, keys to every Mac. With no keyboard selected (iPadOS
 gives none), the Mac types only if every keyboard set up would have it type.
 Debug builds say which way each key went and why:
 `hwkey: usage 19 down via pressesBegan (none): to the Mac; the Mac types: en-US`,
@@ -1633,6 +1801,142 @@ input only with a scripted pointer) the host prints the ⌘V it would post, and
 DEBUG `-SillPasteDelay <s>` moves it after the receipt (0: right behind it);
 `-SillSettings 1 -SillSettingsCloseAt <s>` holds the Settings panel over the
 chip until then; the console's "clipboard: …" lines say what happened.
+
+Images (generation 2, #300 finished; docs/clipboard-plan.md, "Generation 2: images"). On the Mac,
+Include images under Share clipboard with devices (saved as `shareClipboardImages`, on by default,
+applied at once; `-SillSetAfter '<s> shareClipboardImages=0'` in the bare app) and the CLI's
+`--no-clipboard-images`: off, the lists say `clipboard` 1 and no image is read, sent or taken. On the
+device, Include Images under Paste on ‹Mac› Right Away (`Sill.clipboardImages`, off unless turned on,
+`-Sill.clipboardImages 1` for one run), shown while the Mac says 2: on, the subscription says
+`{"accepts":2}`, the Paste control takes an image too (text wins), the chip lights for one, and the
+Mac's copied image (a screenshot, an image copied in any app; never a Finder copy's icon) is written
+to the device's clipboard as its text is. Images go as they are when PNG or JPEG within 8 MB, else
+made smaller to fit (upright, photographs as JPEG), and 2 MB away from home. An image is one message:
+while it crosses, the device's picture waits and comes back with a keyframe. A Paste over 256 KB says
+"Sending to ‹Mac›…" until its receipt, which waits for its bytes at 2 Mbit/s too. The log says
+"Clipboard: iPad (iPad14,1) shares the clipboard, images too." and "Clipboard: … takes no images
+now." when its switch moves. `sillclient.py --clipboard-images` subscribes taking images and prints
+each image's size and type, `--copy-image=FILE@T` sends a file's bytes as a device's Paste of an image;
+in the harness `-SillMockClipboard 1` is a Mac that shares text alone (no Include Images row) and
+`-SillClipboardNote sending|unreadable` the image's notes.
+
+## Apple Pencil
+
+An Apple Pencil on the stream draws in a Mac app as a drawing tablet's pen does
+(docs/pencil-pressure-plan.md): a harder press gives a heavier line, and a
+tilted Pencil shades, in apps that read pressure and tilt from macOS's tablet
+events (`NSEvent.pressure` and `tilt`). An app that talks to a tablet driver of
+its own may not. Everywhere else the Pencil is the mouse, as it always was: it
+clicks, drags, selects and hovers. The device sends each stroke as kind 45, every
+reading the Pencil gives (up to 240 a second), and the Mac posts the mouse
+events it would post anyway with the tablet fields on them, and tells apps the
+pen came into range before its first point and left after its last. On an
+iPad and Pencil that support hover, the Pencil moves the pointer while it
+hovers, with the Mac cursor under it when that is an app's own, a drawing app's brush
+outline (never a standard arrow, I-beam or hand; hidden while the tip draws), with
+Brush Outline While Hovering on (below), and leaves range a tenth of a second after it is neither touching nor
+hovering, however long it is held still; one that cannot hover leaves a second
+after its last stroke. The Pencil's button is its own: a stroke draws while
+another pointer holds the Mac's button (the Mac's trackpad, the portrait
+trackpad's press-and-hold), goes on when that pointer lets go, and ends at the
+Pencil's own lift; mouse input never takes the pen out of range.
+
+Each point of a stroke reaches the Mac timed by the Pencil's own clock: the
+device sends how many milliseconds after the stroke's start each point came,
+and the Mac times the stroke's events by that, never later than now. So a stroke
+whose points crossed Wi-Fi in a burst keeps the spacing it was drawn with, for
+an app that reads a stroke's speed from its events' times (pull request #381's
+idea). `SILL_TEST_PEN_CLOCK=arrival` on the Mac times each event as it is posted
+instead, to compare the two in a drawing app.
+
+A Pencil's down on a sleeping display only wakes it, as a click does: the
+pointer moves there, the stroke draws nothing, and its lift is held back too.
+
+It is all off until Settings › This iPad › Pencil Pressure and Tilt
+(`Sill.pencilPressure`, never sent to the Mac) is turned on; off, the Pencil is
+the mouse, the way out for a Mac app that mishandles tablet events. A stroke
+keeps the way it began. A Mac from before it gets the mouse, and the switch's
+footnote says to update Sill on it. Under it, while it is on and the Mac takes
+a pen, each only for a stroke or a hover that goes as a pen's:
+
+- Ignore Fingers While Drawing (`Sill.pencilIgnoreFingers`, on unless turned
+  off): while the Pencil's tip is on the glass, and for half a second after it
+  lifts, a finger stroke on the stream or the portrait trackpad sends nothing,
+  so a palm resting on the glass neither clicks nor scrolls nor ends the stroke.
+  A palm already resting for a moment before the tip first lands is a long
+  press, a right-click, before Sill can know a Pencil is coming.
+- Smooth Pencil Lines (`Sill.pencilSmoothing`, off unless turned on): a stroke's
+  moves go through a 1€ filter (#381's) before they reach the Mac, which
+  steadies a slow, shaky line; the line then follows the tip about a tenth of a
+  second behind on a slow stroke and under 20 ms on a fast one. Never a tap: a
+  stroke's down and its lift go where the tip touched and lifted.
+- Brush Outline While Hovering (`Sill.pencilBrushOutline`, off unless turned
+  on): while the Pencil hovers, the Mac cursor shows under it when it is an
+  app's own (above).
+
+The Mac's log has no line of the Pencil's own: a pen's down in a
+streamed window is a "Click at …" line as a finger's tap is, and the stats lines
+count the Pencil's events (`in.pen`, `in.penProximity`).
+
+`swift run -c release SillHost --pen-selftest` builds the events the host
+would post, turns each into the `NSEvent` an app would get and prints what
+AppKit reads, posting nothing; its "Event clock" lines show the unit the stroke
+clock writes (nanoseconds since the Mac started, CLOCK_UPTIME_RAW's). `PenProbe` is the probe that settled whether
+apps take synthesized tablet events: `--canvas` is a window that draws what it
+receives and prints its readings, and `--post-to-this-mac` posts three test
+strokes where the pointer is after a countdown (it moves your pointer and
+draws, so run it by hand over an empty canvas; the terminal needs
+Accessibility). A synthetic host posts none of it: with `SILL_TEST_INPUT_LOG=1`
+it prints the pen entering, each point's pressure and tilt, and the pen
+leaving.
+
+## Files and photos
+
+Files go between a paired iPhone or iPad and the Mac (kinds 34 and 49; the plan is docs/files-plan.md: the Mac's
+receiving, the protocol and the device's sending are in, and on the branch `files-to-device` the Mac's files to the
+device; the drop on the picture and the Mac's Open panel in the stream come next). On the device, Settings › This iPad has Send Files to ‹Mac›… (the system's Files picker) and Send Photos
+to ‹Mac›… (the Photos picker, originals, no library access), and Sill is in other apps' share sheets for any file;
+the chip over the stream follows the transfer, with Cancel. The device's sender (`DeviceFiles`) reads each file in
+place 64 KiB at a time, and SessionLink hands a file's parts to the connection only into what the person's input,
+pings and stats leave. On the Mac, Settings › General's "Share files with devices" (saved as `shareFiles`, on by
+default, applied at once; `-SillSetAfter '<s> shareFiles=0'` in the bare app) and the CLI's `--no-files`; the CLI
+takes files only with an identity (`--pairing` or `--remote`), since files come only from a paired session. A
+device offers its files (kind 49 `offer`: names and sizes before any byte); the Mac answers by FilePolicy (off,
+not paired, locked, two offers a second, one transfer a device and four in all, 500 files, 100 GB, 2 GB left
+free); the device then sends 64 KiB parts (kind 34, #66's `FileChunk`) within a window of acknowledged bytes
+(512 KiB at home while idle, less while the person uses the stream or is away), each file's `end` with its
+SHA-256, and the Mac answers `done` once every file is kept. Kept files land in Downloads › Sill (`filesFolder`
+another folder), written first under a name of Sill's own in the hidden `.Sill Incoming` beside them, then
+quarantined with Sill as the agent, given a Where from, made 0644 and moved into place without replacing
+anything; nothing partial survives a cancel, a lock, a cut-off, the device leaving or a quit. Logs say counts and
+sizes ("Files: saved 2 files (12 MB) from iPad in Downloads/Sill in 4.1 s."), never a name.
+
+The other way: a device's hello says `files` 1, and the Mac offers it files its person chose (Sill's menu) or answers
+its Get Files from ‹Mac›… (a `pick`: the Mac's Open panel, so the window list says `files` 2 where the Mac answers
+picks). The device asks before taking files it did not ask for while Ask Before Receiving Files is on (its switch,
+on by default), takes the answer to its own pick at once, writes each 64 KiB part as it comes, acknowledges it (the
+Mac sends within that window, one part at a time on a send path of the server's own that waits while the picture
+needs the link: never ahead of a keyframe, never more than 64 KiB waiting), and keeps each file, checked, in
+Documents › From ‹Mac› (On My iPad › Sill in the Files app). The chip ends with Show and, for photos and videos,
+Save to Photos (add-only access); Save Photos and Videos to Photos (off by default) does it by itself.
+
+Headless (TEST ONLY, on a test host): a synthetic host keeps files in `$TMPDIR/sill-test-files-<pid>`, never
+~/Downloads; `SILL_TEST_FILES_DIR=<dir>` another folder, `SILL_TEST_FILES_LOG=1` each decision with its sizes,
+`SILL_TEST_FILES_FREE=<bytes>` the free space the rule reads, `SILL_TEST_FILES_PICK=<path>[:<path>…]` a device's
+pick answered with these files and no Open panel (the list then says `files` 2), `SILL_TEST_FILES_OFFER='<s>
+<path>[:<path>…]'` these files offered s seconds after a device that takes files connects, as Sill's menu would.
+`sillclient.py` sends files as a device does (`--send-file=PATH[,X,Y]@T`, a folder's files as one transfer;
+`--files-window`, `--files-pace`, `--cancel-files@T`, `--raw49`, `--raw34`, `--expect-files=OP[:REASON]`), takes them
+(`--accept-files=DIR`, `--decline-files`, `--ignore-files`, `--pick-files@T`, `--cancel-receive@T`,
+`--receive-pace=B`, `--expect-received=N`; any of them makes its hello say `files` 1) and prints each kind 49 but the
+acknowledgements. `python3 Scripts/files-check/live.py OUT [send|refuse|hostile|lock|give|all]` runs the gates
+(docs/files-plan.md §12.2, H3 to H6) against synthetic `--pairing` hosts on loopback, each under a minute, into a
+new or empty OUT (it refuses one an earlier run filled, whose files would count as this run's);
+`live.py OUT h2 --base=MAIN_SILLHOST` compares the CLI's stdout with main's (H2: every line masked, the per-second
+counters by name), and `h2 --logs=DIR` judges the logs a run saved again.
+`Tests/checks/device-files/run.sh` runs the device's sender against the Mac's own FileHub over loopback, with no host
+and no simulator. In the app's layout harness, `-SillFilesHost` and `-SillFiles` show the rows and the chip in each
+state (docs/BUILD-AND-RUN.md).
 
 ## The Mac's menus on the device
 
@@ -2196,6 +2500,15 @@ host on this Mac, which posts nothing. The clipboard's flags (`--clipboard`,
 `--copy`, `--copy-bytes`, `--raw32`, `--expect=clipboard=`) are under The
 clipboard, above: with `SILL_TEST_PASTEBOARD` the host's pasteboard is a
 private one, never this Mac's clipboard.
+
+`--pen=PHASE[,X,Y[,P[,ALT,AZ]]]@T` (or `--raw45=JSON@T`) sends an Apple
+Pencil's message (kind 45), like the input flags only to a `--synthetic` host
+on this Mac, which posts nothing:
+
+```
+python3 Scripts/sillclient.py PORT 5 desktop --pen=hover,0.3,0.5@1.5 --pen=down,0.3,0.5,0.2@2 \
+    --pen=move,0.4,0.5,0.8,1.0,0@2.2 --pen=up,0.4,0.5@2.4 --pen=leave@2.6
+```
 `SILL_TEST_DESKTOP_FAIL=<n>` (a `--synthetic` host only) makes the first n starts of the Desktop's capture fail where the capture would start, as ScreenCaptureKit's "Start stream failed … The stream is nil" did on 2026-10-28: with 1 the host's one more try streams it; with 2 that try fails too, nothing streams, and a device asks for the Desktop again when its 10 s spacing ends (the console's `session: … asking for it again`).
 `SILL_TEST_NO_SCREEN=1` (a `--synthetic` host only) keeps the window catalog off ScreenCaptureKit altogether: the window list stays empty and no thumbnail is taken, so a headless test host asks macOS for no screen recording, which otherwise counts against the grant of whatever launched it and brings up macOS's reminder after every rebuilt binary.
 
@@ -2512,7 +2825,9 @@ simulator:
   prints `keyboard: …` for what the rule does and `hwkey: …` for every key.
   `-SillKeyProbe 1` adds GameController's own view of each key,
   `-SillEscViaCommand 1` hands Esc on from `pressesBegan` so its key commands
-  take it, and `-SillTurnAt 6,12` turns an iPhone's scene at those seconds.
+  take it, `-SillMacKeyCommands 0` or `1` turns the ⌘ shortcuts' key commands
+  off or on (on by default only on a Mac running the iPad app, #129), and
+  `-SillTurnAt 6,12` turns an iPhone's scene at those seconds.
 - `-SillInputTest 1`, with `-SillConnect` on this Mac's loopback: the portrait
   key row taps cmd, esc, shift and ctrl and the trackpad strokes, taps and
   scrolls, through their own code, once; in every layout the stream's input
@@ -2559,6 +2874,10 @@ simulator:
   shift; `-SillKeyScroll end` starts it scrolled to them, and `-SillSettings 1
   -SillSettingsScroll keys` shows the switch in its Keys group. The pure rule,
   `PhoneKeyRow`, is checked by `Tests/checks/phone-key-row`.
+- Send ⌘ Shortcuts: `-SillSettingsMac 1` shows its row in the Keys group, and no
+  Touch Mode, on a simulator as on a Mac running the iPad app (nothing else acts as on a Mac),
+  `-SillSettingsScroll commands` opens Settings at it, and `-Sill.macKeyCommands 0`
+  turns it off for one run (in the normal app too).
 - Larger Picture: `-Sill.largerPicture 1` turns the device's switch on for
   one run (in the normal app too); it acts while a window streams, which the
   mock does unless `-SillActive desktop` (or `none`) says otherwise, and the
@@ -2621,6 +2940,12 @@ simulator:
   one run, `-SillSettingsScroll gestures` opens the Settings panel at that
   group, and `-SillVoiceOver 1` shows it as with VoiceOver on. Under `-SillLive 1`, `-SillInputScript '3 gesture swipeUp'` sends a
   gesture through the app's own path, only to a test host on this Mac.
+- `-Sill.pencilPressure 0` turns Pencil Pressure off for one run, and
+  `-SillSettingsScroll pencil` opens the Settings panel at it (an iPad's).
+  Under `-SillLive 1`, `-SillInputScript` takes `pen hover|down|move|up,X,Y[,P[,ALT,AZ]]`
+  and `pen away`: an Apple Pencil over the stream, with no Pencil, through the
+  app's own path (as a pen's, or the mouse's with the switch off or a Mac that
+  takes no pen), only to a test host on this Mac.
 - `-SillZoom '2.5@0.3,0.4; 3 0.1'` zooms the picture (in the mock, live and in
   the normal app): at 1 s by 2.5 about that fraction of its pane, at 3 s by 0.1,
   a pinch all the way out, each as a pinch's step and the lift's settle. Under
@@ -2630,6 +2955,9 @@ simulator:
   fraction of the frame (where the zoom shows it), only to a test host on this
   Mac. `-SillHitTest '6 500,40; 500,300'` prints what UIKit's hit test finds at
   those window points at 6 s (the zoomed picture is never a touch's target).
+- `-Sill.touchMode trackpad` sets the device's Touch Mode to Trackpad for one
+  run (in the normal app too), and `-SillSettingsScroll touch` opens the
+  Settings panel at its row.
 - `-Sill.reverseScroll 1` turns the device's Reverse Scrolling on for one run
   (in the normal app too), and `-SillSettingsScroll reverse` opens the Settings
   panel at its switch. Under `-SillLive 1`, in a layout with the portrait
@@ -2641,6 +2969,12 @@ simulator:
   and `SILL_TEST_POINTER_PATH` prints each scroll's deltas, so the switch shows
   in their sign: the drag's and the pad's turn around, the trackpad's and the
   wheel's never.
+- `-Sill.followPointer 1` turns the device's Follow the Pointer on for one run
+  (in the normal app too), and `-SillSettingsScroll follow` opens the Settings
+  panel at its switch. Following itself needs the portrait trackpad's pointer to
+  move over a zoomed picture (`-SillZoom`), which the pad's DEBUG input script
+  does only in a session with a test host on this Mac (`-SillLive 1` or
+  `-SillConnect`, then `-SillInputScript '3 pad 120,0'`).
 - `-Sill.thumbnailHold 0.3` holds the thumbnails' hold at 0.3 s for one run
   (in the normal app too; the stepper's changes are saved for the next run,
   this one keeps 0.3), and `-SillSettingsScroll hold` opens the Settings panel
@@ -3115,9 +3449,9 @@ only if it has none; `asc.swift whats-new` always replaces.
 127.0.0.1 (throwaway keys, every run sandboxed to loopback).
 `Scripts/nightly-notes.sh` writes both apps' words from the pull requests
 merged since the last release tag. A nightly says the version main says, the
-version of main's next release (0.6.3 since App Review approved 0.6.2, on the App Store since 2026-11-17; 0.6.2
+version of main's next release (0.7.0 since 2026-12-08; 0.6.3 from App Review's approval of 0.6.2, on the App Store since 2026-11-17, until then; 0.6.2
 from 0.6.1's approval on 2026-11-12 until then; 0.6.1 from 0.6.0's approval until then; 0.6.0 from 2026-10-31, 0.5.5 the pre-release number before), with the commit
-count as its build, as in "Sill nightly 0.6.3 (1614)"; the update check never offers a nightly (Update Now
+count as its build, as in "Sill nightly 0.7.0 (2290)"; the update check never offers a nightly (Update Now
 does, with Use nightly builds on: above), and offers one nothing until a release newer than its version exists. A nightly reads the
 release's data-protection keychain items, so a device paired with one stays
 paired with the other. `swift Scripts/asc.swift groups --key-file … --key-id …
@@ -3145,7 +3479,7 @@ paired with the other. `swift Scripts/asc.swift groups --key-file … --key-id �
 
 - `Sources/`: the Swift package. `StreamProtocol` (the wire format, shared
   with the iOS app), `SillHost` (the host library), `SillHostCLI` (the
-  `SillHost` command), `SillMenuBar` (Sill.app) and two probes.
+  `SillHost` command), `SillMenuBar` (Sill.app) and three probes.
 - `iOSClient/`: the iPhone and iPad app, `Sill.xcodeproj`.
 - `Packaging/`: Sill.app's Info.plist and entitlements, and the iOS app's
   export options for App Store Connect.

@@ -42,6 +42,18 @@ config.directWireless = CommandLine.arguments.contains("--direct-wireless")
 // A --synthetic host shares a pasteboard of its own, never this Mac's clipboard.
 config.shareClipboard = !CommandLine.arguments.contains("--no-clipboard")
 
+// `SillHost --no-clipboard-images`: the clipboard's text alone for this run, as Sill.app's Include images
+// off (docs/clipboard-plan.md, "Generation 2"): the lists say `clipboard` 1, so devices offer no images,
+// and none is read, sent or taken here. Images on by default, as in Sill.app: an image copied here goes to
+// a device whose Include Images is on, made smaller to fit 8 MB (2 MB away from home). Without the flag
+// the output is what it always was.
+config.shareClipboardImages = !CommandLine.arguments.contains("--no-clipboard-images")
+
+// `SillHost --no-files`: take no files from devices for this run (kinds 34 and 49, docs/files-plan.md). On by
+// default, as in Sill.app, but only with an identity (--pairing or --remote): the plain door has no pairing, and
+// files come only from a paired device. A --synthetic host keeps them in a folder of its own, never ~/Downloads.
+config.shareFiles = !CommandLine.arguments.contains("--no-files")
+
 // `SillHost --audio`: Send Audio for this run, a beta (docs/audio-plan.md): every connected device that
 // plays the Mac's sound (its hello lists a codec) gets the streamed app's sound, or every app's for the
 // Desktop, or with --synthetic a test tone. Off by default, as in Sill.app: the Mac keeps playing its
@@ -58,20 +70,35 @@ config.offConsoleView = CommandLine.arguments.contains("--off-console-view")
 
 // `SillHost --lock-after-session[=away][,nosleep]`, with --synthetic only: Lock this Mac when the last device leaves for
 // this run, as a dry run (docs/privacy-mode-plan.md, part 1): 30 s after the last session ends the host says it would
-// lock this Mac and put its display to sleep, and does neither. `away`: only after a device away from home; `nosleep`:
-// Turn off its display too off. The switches are Sill.app's (Settings › Devices), whose lock is the only one that locks
+// lock this Mac and put its display to sleep, and does neither (--lock-wait=5: 5 s after a device that left). `away`: only after a device away from home; `nosleep`:
+// Turn off its display too off; `afterunlock` (run 9 of PR #400): Not if you unlocked it here meanwhile off (it counts only
+// with --darken, which tells the lock each unlock). The switches are Sill.app's (Settings › Devices), whose lock is the only one that locks
 // a Mac (PrivacyPolicy.locksForReal: the CLI's never does); without --synthetic this run ignores the flag with one line,
 // and a value it doesn't know too. Without it the output is what it always was.
 if let lockFlag = CommandLine.arguments.first(where: { $0 == "--lock-after-session" || $0.hasPrefix("--lock-after-session=") }) {
     let values = lockFlag.split(separator: "=", maxSplits: 1).dropFirst().first.map { $0.split(separator: ",").map(String.init) } ?? []
     if !synthetic {
         print("--lock-after-session ignored: it is Sill.app's (Settings › Devices). SillHost takes it only with --synthetic, where it locks nothing and says what it would do.")
-    } else if values.allSatisfy({ $0 == "away" || $0 == "nosleep" }) {
+    } else if values.allSatisfy({ $0 == "away" || $0 == "nosleep" || $0 == "afterunlock" }) {
         config.lockAfterSession = true
         config.lockOnlyAfterAway = values.contains("away")
         config.lockSleepsDisplay = !values.contains("nosleep")
+        config.lockNotAfterUnlockHere = !values.contains("afterunlock")
     } else {
-        print("\(lockFlag) ignored: --lock-after-session takes away and nosleep (--lock-after-session=away,nosleep).")
+        print("\(lockFlag) ignored: --lock-after-session takes away, nosleep and afterunlock (--lock-after-session=away,nosleep,afterunlock).")
+    }
+}
+
+// `SillHost --lock-wait=5|30`, with --synthetic only, as --lock-after-session: Wait before locking for this run (30 s by
+// default, as Sill.app's; Noah, 2026-12-08). A dropped connection still waits 30 s. Without it the output is what it was.
+if let raw = CommandLine.arguments.first(where: { $0.hasPrefix("--lock-wait") }) {
+    let value = raw.hasPrefix("--lock-wait=") ? Int(raw.dropFirst("--lock-wait=".count)) : nil
+    if !synthetic {
+        print("\(raw) ignored: SillHost takes it only with --synthetic, where it locks nothing and says what it would do.")
+    } else if let wait = value.flatMap(HostConfig.LockWait.init(rawValue:)) {
+        config.lockWait = wait
+    } else {
+        print("\(raw) ignored: --lock-wait=5 or --lock-wait=30 (seconds after the last device leaves before this Mac locks).")
     }
 }
 
@@ -122,6 +149,39 @@ if let raw = CommandLine.arguments.first(where: { $0.hasPrefix("--darken-pointer
         print("\(raw) ignored: --darken-pointer=hide (the pointer hidden on the dark screen) or --darken-pointer=show.")
     }
 }
+// Run 9 of PR #400, with --synthetic only, as those above: `--darken-drops=cover|wait` (Stay dark 30 seconds if a
+// connection drops: on, `cover`, by default; `wait`: every departure waits --darken-wait's) and
+// `--darken-voiceover=lock|pass` (Starting VoiceOver on this Mac locks it: on, `lock`, by default; a test host hears
+// VoiceOver only from its input file, `voiceover on`).
+if let raw = CommandLine.arguments.first(where: { $0.hasPrefix("--darken-drops") }) {
+    if !synthetic {
+        print("\(raw) ignored: SillHost takes it only with --synthetic, where it darkens nothing and says what it would do.")
+    } else if raw == "--darken-drops=cover" || raw == "--darken-drops=wait" {
+        config.darkenCoversDrops = raw == "--darken-drops=cover"
+    } else {
+        print("\(raw) ignored: --darken-drops=cover (dark 30 s after a dropped connection) or --darken-drops=wait.")
+    }
+}
+if let raw = CommandLine.arguments.first(where: { $0.hasPrefix("--darken-voiceover") }) {
+    if !synthetic {
+        print("\(raw) ignored: SillHost takes it only with --synthetic, where it darkens nothing and says what it would do.")
+    } else if raw == "--darken-voiceover=lock" || raw == "--darken-voiceover=pass" {
+        config.darkenVoiceOverLocks = raw == "--darken-voiceover=lock"
+    } else {
+        print("\(raw) ignored: --darken-voiceover=lock (VoiceOver starting on the dark Mac locks it) or --darken-voiceover=pass.")
+    }
+}
+// Run 9, known defect 2, with --synthetic only: `--darken-speakers=silence|play` (Silence this Mac's speakers too: off,
+// `play`, by default; a test host only says what it would silence, and takes System Audio Recording as allowed).
+if let raw = CommandLine.arguments.first(where: { $0.hasPrefix("--darken-speakers") }) {
+    if !synthetic {
+        print("\(raw) ignored: SillHost takes it only with --synthetic, where it darkens nothing and says what it would do.")
+    } else if raw == "--darken-speakers=silence" || raw == "--darken-speakers=play" {
+        config.darkenSilencesSpeakers = raw == "--darken-speakers=silence"
+    } else {
+        print("\(raw) ignored: --darken-speakers=silence (this Mac's speakers silent while it is dark) or --darken-speakers=play.")
+    }
+}
 
 // `SillHost --no-headless-display`: with --virtual-display, make no display of Sill's own when this Mac has no working
 // screen (PR #200, issues #61 and #298; HostConfig.headlessDisplay). On by default, as in Sill.app (Settings › Virtual
@@ -132,7 +192,7 @@ config.headlessDisplay = !CommandLine.arguments.contains("--no-headless-display"
 // `SillHost --virtual-desktop[=device|main|WxH@S[:HZ]]` (WxH@S: one of Sill for Mac's sizes, or since 2026-11-25 one of your
 // own, in points at 1x or 2x; HZ 24 to 120): the Virtual Desktop for this run (phase 2b of
 // docs/virtual-desktop-plan.md; HostConfig.virtualDesktop): a desktop of Sill's own after this Mac's screens, the Desktop
-// button's last stop, made while a device shows it and 30 s after. By default the size and rate of the device that shows it
+// button's last stop, made while a device shows it and 5 s after (--virtual-desktop-wait). By default the size and rate of the device that shows it
 // (`device`); `main` the main display's mode, or a size from Sill for Mac's list ("1920x1080@2"), and a rate after a colon
 // (30, 60, 120). Off by default, as in Sill.app (Settings › Displays). Runs the AppKit loop as --virtual-display does (every
 // display Sill makes needs it). A paired device can turn it off and on for the run. Without it the output is as it was.
@@ -161,6 +221,19 @@ let appKitLoop = virtualDisplay || virtualDesktopFlag != nil
 // devices stay there. A paired device can turn it off and on for the run. Without it the output is as it was.
 let noVirtualDesktopApps = CommandLine.arguments.contains("--no-virtual-desktop-apps")
 if noVirtualDesktopApps { config.virtualDesktopApps = false }
+
+// `SillHost --virtual-desktop-wait=5|30`: how long the Virtual Desktop stays once no device shows it, for this run
+// (HostConfig.virtualDesktopWait, VirtualDesktopLife's grace): 5 s by default, as in Sill.app (Settings › Displays, Keep it
+// after no device shows it; Noah, 2026-11-29), or 30 s. A test host's SILL_TEST_VD_GRACE still wins over it. A value it
+// doesn't know is ignored with one line. Without it the wait is 5 s.
+if let raw = CommandLine.arguments.first(where: { $0.hasPrefix("--virtual-desktop-wait") }) {
+    let value = raw.hasPrefix("--virtual-desktop-wait=") ? Int(raw.dropFirst("--virtual-desktop-wait=".count)) : nil
+    if let wait = value.flatMap(HostConfig.VirtualDesktopWait.init(rawValue:)) {
+        config.virtualDesktopWait = wait
+    } else {
+        print("\(raw) ignored: --virtual-desktop-wait=5 or --virtual-desktop-wait=30 (seconds the Virtual Desktop stays once no device shows it).")
+    }
+}
 
 // `SillHost --remote[=PORT]`: the remote door for this run (TLS 1.3, paired devices only), on
 // PORT or any free port, so it never collides with Sill.app's 7455. A new in-memory identity and
@@ -230,6 +303,13 @@ if CommandLine.arguments.contains("--encoder-selftest") {
 // The "=" is needed: a bare argument is the window match above. Exits 0, or 1 when nothing was read.
 if let app = MenuSelfTest.requested(in: CommandLine.arguments) {
     MenuSelfTest.run(app: app)
+}
+
+// `SillHost --pen-selftest`: what AppKit reads from the tablet events Sill would post for an Apple
+// Pencil's pressure and tilt (docs/pencil-pressure-plan.md, H0). Builds and reads them back only:
+// nothing is posted and no permission is needed. Exits 0 when every reading is what was written.
+if CommandLine.arguments.contains("--pen-selftest") {
+    PenSelfTest.run()
 }
 
 // ScreenCaptureKit talks to the window server through CoreGraphics, which must be

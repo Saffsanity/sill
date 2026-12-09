@@ -4,9 +4,16 @@ Where everything is, file by file: CLAUDE.md's "Layout" until 2026-11-18, moved 
 Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-AND-RUN.md.
 
 - `Package.swift` — SwiftPM. Products: `StreamProtocol` (shared wire format,
-  iOS + macOS), `SillHost` (the CLI, target `SillHostCLI`) and `SillMenuBar`
+  iOS + macOS), `SillAudio` (the sound's shared code, iOS + macOS), `SillHost` (the CLI, target `SillHostCLI`) and `SillMenuBar`
   (Sill.app's executable). `SillHostCore` (the host, folder `Sources/SillHost`)
   is a library target with no product, so the iOS project never sees it.
+- `Sources/SillAudio/` — the sound's code both apps link (AudioToolbox and Foundation only, public, nothing of
+  the wire; #394): `AudioEncoder` (AAC-ELD, 48 kHz stereo in, a packet a block; `Tests/checks/audio-codec`),
+  `AudioDecoder` (AAC-ELD to a buffer per channel, one packet at a time; the `audio-codec` check and the sound
+  harness's device compile it too), `AudioPacketizer` (`PCMChunk` in, `AudioBlock`s out: blocks, stamps and
+  segments; `Tests/checks/audio-packetizer`) and `AudioPlayout` (the device's timing of the Mac's sound; pure,
+  `Tests/checks/audio-playout`); SillHostCore depends on it and the iOS project links its product (pbxproj
+  AA05, DA01).
 - `Sources/StreamProtocol/StreamMessage.swift` — 14-byte header + payload framing,
   message kinds in both directions, HEVC parameter set encoding. Shared by both
   sides. Change it in one place. `Switcher.swift` — the catalog types
@@ -22,14 +29,16 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   is on, its pixels held upright, its pixels a point and whether it is an iPhone's, from which a Mac makes an
   iPhone's Virtual Desktop pixel for pixel),
   `ClientStats` (with `lateSince`, a host's count of a device's late sound
-  packets, which never traps), `CursorShapeBlob`, and `ViewportBounds` (what a
+  packets, which never traps, and `recording`, true while the device records the
+  stream, display only, #284), `CursorShapeBlob`, and `ViewportBounds` (what a
   host takes of a viewport: each side 1 to 16384 points, a scale 0.25 to 4 or
   none, a room's sides as the panel's, any other refused; a screen within 1 to 32768 pixels a side and 1 to 4
   pixels a point, else none, never a refusal (`screen`); what a device sends, `held`; and `whole`, a number
   for a log line as Int() printed it, without its trap; pure,
   `Tests/checks/viewport-bounds`).
   (`WindowList`, with the host's per-launch `launchID` and what it takes and does:
-  `gestures`, `clipboard`, `keyRepeat`; `WindowInfo`, `AppInfo`, `StreamSource`) and
+  `gestures`, `clipboard`, `keyRepeat`, `recordings` (1: its menu and log say that
+  a device records the stream, #284); `WindowInfo`, `AppInfo`, `StreamSource`) and
   image blob framing.
   `HostSettings.swift` — the host settings a device sees and changes (kinds 16
   and 17): `StreamSettings`, `RunningStream`, `HostSettingsState`,
@@ -75,13 +84,29 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Virtual Desktop to a person, for both apps (phase 2b; a rename is one edit there; Open Apps on the Virtual Desktop's
   since 2026-11-29), and `note`, why a Mac cannot make it now (kind 16's `virtualDesktopState.note`, Sill for Mac's
   Settings); pure, `Tests/checks/virtual-desktop` (Open Apps on it, `vd-apps`). `Clipboard.swift` — `Clipboard` (kind 32, both ways: `text`,
-  `image` reserved for a later generation, a device's `stop`) and its 256 KB
-  cap; `ClipboardPolicy.swift` — the clipboard's rules for both ends (what a
+  `image` (generation 2: PNG or JPEG, 8 MiB), a device's `stop` and `accepts`) and its caps;
+  `ClipboardPolicy.swift` — the clipboard's rules for both ends (what a
   device's message asks of the host and the rate, which a stop never meets;
   which change of the Mac's pasteboard the host sends and to whom, and only
-  while macOS allows every read (`MacAccess`); the device's subscription,
-  which text from the Mac it writes, a Paste's receipt, the chip and its time,
-  every word; pure, `Tests/checks/clipboard`). `Audio.swift` — the Mac's sound
+  while macOS allows every read (`MacAccess`); the generation a host says
+  (`hostGeneration`), what each subscriber takes (`subscriberTakesImages`), the
+  caps at home and away (`imageCap`), the image path's start and backstops; the
+  device's subscription, which text and image from the Mac it writes, a Paste's
+  receipt and its wait, the chip and its time, every word; pure,
+  `Tests/checks/clipboard`). `ClipboardImage.swift` — an image as the clipboard
+  sends it (`fitted`: as it is within the cap, else upright, photographs as JPEG,
+  others as PNG while that fits, on white, scaled down; ImageIO; both ends; pure,
+  `Tests/checks/clipboard`). `Files.swift` — files and photos
+  (docs/files-plan.md; kind 34 `FileChunk`, #66's layout, and kind 49
+  `FileTransfer`); `FilePolicy.swift` — their rules both ends (FilePolicy,
+  FileNames, FileFlow, the ledgers FileReceiver and FileSender, FilesCopy; pure,
+  `Tests/checks/files`). `ISOKeys.swift` — the ISO keyboards'
+  two extra keys (asked for by mail, 2026-11-29: Non-US \ and #, HID 0x64 and 0x32;
+  0x64 is Apple's ISO keyboards' key left of 1, º on a Spanish one, whose ⌥ is the
+  backslash): their usages, the window list's `keyRepeat` from which a Mac has them
+  (`generation` 2, `macHasThem`), and why a device's 0x64 is the Mac's key 10 and
+  0x32 its 42 (IOHIDFamily's table, Linux's iso_layout, macOS's layouts); pure,
+  checked by `Tests/checks/key-strokes` and `key-repeat`. `Audio.swift` — the Mac's sound
   (kind 43, host → device; 29 to 31 and 33 to 42 are PR #66's):
   `AudioMessage`, type 1 a JSON `AudioFormat` (codec, rate, channels, packet
   size, priming, bitrate, epoch, cookie, what it is of), type 2 binary
@@ -96,6 +121,14 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `Tests/checks/protocol`. Kind 44, `keyframeRequest` (device → host, no
   payload: this device's picture was interrupted and waits for a keyframe;
   issue #101), has no type of its own.
+  `Pen.swift` — `PenInput` and
+  `PenSample` (kind 45, device → host: an Apple Pencil on the stream as a pen,
+  one phase of a stroke with its samples' position, pressure, tilt and `t`, the
+  milliseconds since the stroke's down, which the Mac times the stroke by;
+  `checked()`, what a host acts on), sent only to a host whose
+  `WindowList.pencil` is 1 or more (docs/pencil-pressure-plan.md). Viewport.swift's
+  `CursorKind` is kind 50 (host → device, just before each kind 14: whether the
+  cursor is one of macOS's standard ones; 50, not 46, which the camera holds).
 - `Sources/SillHost/` — the `SillHostCore` library. `StreamCoordinator` (main
   actor; owns the pipeline, switches sources on client request, raises the
   picked window in regular mode (never on the virtual display), applies
@@ -115,19 +148,31 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   keyframe request (kind 44) with `HEVCEncoder.requestKeyframe`, at most one a
   second per connection, never a restart (a synthetic host ignores the first n
   with the TEST ONLY SILL_TEST_KEYFRAME_IGNORE=<n>, as a Mac from before kind 44
-  ignores every one), and writes `HostStatus`),
+  ignores every one), shows a device recording the stream (#284: its
+  `ClientStats.recording` into its `HostStatus` device, the log's lines by
+  `RecordingNotice`, `recordings` in every window list), and writes `HostStatus`),
   `HostConfig` (the knobs: maxFPS, captureScale, bitrate per 60 fps, the
   away pair awayBitrate and awayCaptureScale, prioritizeSpeed, virtualDisplay,
   directWireless, remoteAccess, remotePort, internetAccess, requirePairing,
-  sendAudio, shareClipboard; `standard` is the CLI's values, `app` Sill.app's
+  sendAudio, shareClipboard, shareClipboardImages; `standard` is the CLI's values, `app` Sill.app's
   defaults, the same with the virtual display and Send Audio on (2026-10-27); `effective(away:)`), `HostClipboard` (the clipboard's host side: who
   subscribed, the look at the pasteboard's change count four times a second
-  while one has and macOS allows every read, a device's text written
+  while one has and macOS allows every read, a device's text or image written
   `.currentHostOnly` with this launch's marker and passed to the others, one
-  line a subscription and none per copy; a synthetic host's own pasteboard,
+  line a subscription and none per copy; images read only for a subscriber that
+  takes them and fitted on a queue of their own, then sent on the server's image
+  path (`StreamServer.sendClipboardImage`); a synthetic host's own pasteboard,
   the TEST ONLY SILL_TEST_PASTEBOARD, SILL_TEST_CLIPBOARD_LOG and
   SILL_TEST_CLIPBOARD_ACCESS; `MacClipboard`, macOS's paste privacy for the
-  look and for Settings › General's `ClipboardSection`),
+  look and for Settings › General's `ClipboardSection`), `FileHub` (files
+  between devices and the Mac on `sill.files`, both ways: a device's offers
+  answered and kept; the Mac's offers to a device whose hello takes files and
+  the answer to a device's pick, read in parts within its acknowledgement
+  window and handed to StreamServer's `sendFilePart` one at a time; stops at
+  a lock, a cut-off, a leave and a quit; the TEST ONLY SILL_TEST_FILES_DIR,
+  _LOG, _FREE, _PICK and _OFFER) and
+  `FileStore` (Downloads › Sill and its hidden staging folder, quarantine,
+  `renamex_np(RENAME_EXCL)`; `Tests/checks/file-store`),
   `AwayPolicy` (who counts as away, when the away quality is the target, its
   two lines; pure, `Tests/checks/away-quality`), `LinkJudge` (each device's
   link judged once a second from the sweep: fine, behind, stalled, the carried
@@ -187,7 +232,20 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   folder (Downloads, iCloud Drive: macOS may ask); `secondLookDue`, when the look with the volumes runs: while a device
   is connected, so macOS's question about a removable volume never comes at
   launch, and only when they changed; pure, `Tests/checks/installed-apps`),
-  `WindowCapture` (ScreenCaptureKit; its line names the scale it captures at),
+  `WindowCapture` (ScreenCaptureKit; its line names the scale it captures at;
+  a start and a stop waited for at most 5 and 3 s, a stop during a start failing
+  that start, no frame of a stream given up on used), `CaptureRestart` (when
+  macOS stops the capture by itself, the host starts again what streamed: which
+  stops, by ScreenCaptureKit's code, the tries 0.25, 1, 2, 4, 8 and 15 s apart,
+  a new count after a stream that ran 10 s, giving up after six with words by
+  reason (quit and reopen Sill for a capture service that stops answering),
+  never while locked, with no device or for a person's stop, the menu's words,
+  and the TEST ONLY SILL_TEST_CAPTURE_STOP script; pure, `Tests/checks/capture-restart`;
+  a report by mail and #318's comment of 2026-11-29; the coordinator's `captureStopped`
+  and `makeCaptureTry` carry it out), `AnswerWithin` (a call that answers through a
+  callback, waited for at most so long, a late answer said once; pure, the same
+  check; WindowCatalog's look at the windows is waited for 5 s, and none but a
+  try's asked for 30 s while one is unanswered),
   `CaptureScale` (the pixel scale a capture runs at: the Resolution knob held to
   the display's own, ScreenCaptureKit's `pointPixelScale` for the filter, so a
   window on a 1x display fills its picture and nothing is upscaled; and
@@ -217,9 +275,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   the rate a return needs), `EncoderSelfTest`
   (`--encoder-selftest`), `CursorShapeWatcher` (NSCursor.currentSystem →
   `.cursorShape`), `StreamServer` (Network.framework + Bonjour `_sill._tcp`, both
-  directions, keepalive, dead-client eviction, ping echo, client-stats print;
-  a remote client's frames paced by the bytes its connection has not taken
-  (`paceRemote`, docs/remote-bundle-plan.md §3); one sweep a second closing
+  directions, keepalive, ping echo, client-stats print; a client too far
+  behind or no longer reading dropped once, with one line, before a frame and
+  at the sweep, nothing more queued for it (`evicts`, Backlog); a home client's
+  frames paced by HomePacing, a remote client's by the bytes its connection
+  has not taken (`paceRemote`, docs/remote-bundle-plan.md §3); one sweep a second closing
   every client's second into its LinkJudge (`onClientLinkChanged`), the judges
   reset only at another quality (`resetLinks`, apart from `resetForNewStream`);
   `send(each:)`, kind 16 per connection; a session `closeSessions` cuts off
@@ -232,7 +292,17 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   the listener built with or without peer-to-peer and replaced live when Direct
   Wireless changes, and turned off, the devices on peer-to-peer Wi-Fi
   disconnected; the test-only SILL_TEST_SERVICE_TYPE, SILL_TEST_SWAP_FAIL,
-  SILL_TEST_PEER_TO_PEER_INTERFACE and SILL_TEST_LOOPBACK), `ClientLink`
+  SILL_TEST_PEER_TO_PEER_INTERFACE and SILL_TEST_LOOPBACK), `HomePacing`
+  (a home client's frame pacing, in-flight keyframe hold and deferred recovery
+  keyframe requests, since 2026-11-29 spaced 2 s for a device that keeps losing
+  frames and 4 s beside one that keeps up, a 1 s time cap on what waits and the
+  encoder's own keyframe not dropped for a thumbnail pass; pure,
+  `Tests/checks/home-pacing`, with a model of a connection in virtual time;
+  docs/steps/2026-11-29-home-pacing.md), `Backlog` (what each connection has
+  not taken, on every route: when each frame was handed over, `FrameTimes`,
+  and who is too far behind and dropped once with one line, 64 MiB queued or
+  the oldest frame waiting 10 s at home and 30 s away, beside the drain
+  backstop; pure, `Tests/checks/home-pacing`), `ClientLink`
   (which route a client came by, from its endpoint's scope, and the menu card's
   word for it: Wired, Wi-Fi, Direct or none; pure, checked on its own with
   `swiftc -package-name sill`, which its `package` access needs),
@@ -241,7 +311,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   events and Spotlight ignored them), HID keys as KeyStrokes gives them, each
   device's keys let go when it leaves (and a cut-off device's buttons) and every
   key and button at the host's end, the check after each key's up, a button's
-  up with nowhere to land where the pointer is; the TEST ONLY input log),
+  up with nowhere to land where the pointer is; a device's two-finger pinch and
+  turn as the Mac's gesture events, PinchGestures's posts and its watchdog; the
+  TEST ONLY input log),
   `TypedText` (a device's text as InputInjector types it, one step a character,
   #436: a line break, `"\n"`, `"\r"` (a third-party keyboard's Return) or `"\r\n"`
   (one character to Swift), one Return, as `TextInputRules.endOfReturnOrTab`
@@ -263,8 +335,16 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   only once the device is heard no earlier than `firstWord` (0.3 s) before it
   (a key only tapped whose up a stall holds back never repeats); `generation`, said
   in every window list as `keyRepeat`, so a device sends a hardware keyboard's
-  characters as keys; pure, `Tests/checks/key-repeat`), `KeyStrokes` (a device's key as the
-  Mac's: its virtual key, and the flags each event carries from the modifier
+  characters as keys (1), and ⌥ with the ISO keyboards' two extra keys too (2,
+  `ISOKeys`); pure, `Tests/checks/key-repeat`), `PinchGestures` (a device's
+  two-finger pinch and turn, `InputEvent.magnify` and `.rotate`, as the Mac's own
+  trackpad's magnify and rotate gestures, PR #261: the pointer where a gesture
+  begins, every event of it there, a began over an open one ending it, the values
+  bounded, the watchdog's second and the host's end ending what is open; `pinch`
+  in every window list (`Pinch.generation`); pure, `Tests/checks/pinch-gestures`),
+  `KeyStrokes` (a device's key as the
+  Mac's: its virtual key (`virtualKeys`, the ISO keyboards' two extra keys among
+  them since 2026-11-29, `ISOKeys`), and the flags each event carries from the modifier
   keys the devices hold down, so a key's up leaves only what is held;
   `KeyUpCheck`, whether an up took its modifiers out of the HID state table;
   `DroppedInput`, what of input with nowhere to land still goes;
@@ -328,6 +408,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `Tests/checks/virtual-desktop`),
   `VirtualDesktopLife` (phase 2b: when the Virtual Desktop exists, made, kept, spaced and removed,
   the roles changing hands with the headless display, never the main display beside a real screen;
+  its grace Settings' wait, HostConfig.virtualDesktopWait (5 or 30 s, 2026-11-29), set again when it changes;
   pure; its make's line, a test host's grace and the TEST ONLY hook SILL_TEST_VIRTUAL_DESKTOP) and
   `DesktopWindowLedger` (phase 2b: the windows on it moved to the main display as it goes
   and back as it returns, over WindowRestore's `Access`; on the Mac `WindowSizer.DesktopWindows`; pure; both
@@ -394,12 +475,23 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   the coordinator's `lockChanged`, `enforceLock`, `afterUnlock`,
   `lockedMidSwitch` and `lockDecision`), Lock this Mac when the last device leaves
   (docs/privacy-mode-plan.md, part 1): `PrivacyPolicy` (which departures count, the
-  30 s wait, its end, the lock's confirmation, its two switches, rule 10's displays, the
-  words; pure, `Tests/checks/privacy`; who acts: Sill.app itself alone), `PrivacyLock`
-  (main actor: the rule's state and tick, the status) and `ScreenLocker`
+  wait, Wait before locking's 5 or 30 s (HostConfig.lockWait, 30 by default; 2026-12-08)
+  and a dropped connection's 30 s whatever it says, its end, the lock's confirmation,
+  its two switches, rule 10's displays, the words; pure, `Tests/checks/privacy`; who
+  acts: Sill.app itself alone), `PrivacyLock` (main actor: the rule's state and tick,
+  each departure told before its count, the status) and `ScreenLocker`
   (SACLockScreenImmediate and `pmset displaysleepnow` on `sill.privacy.lock` in Sill.app
-  itself; the dry run anywhere else),
-  `StillCapture` (SyntheticCapture.swift:
+  itself; the dry run anywhere else), `RecordingNotice` (#284,
+  docs/recording-plan.md: a device recording the stream, as the Mac says it;
+  `generation`, said in every window list as `recordings`, a locked Mac's too;
+  each connection's log lines from its device's `ClientStats.recording`,
+  "Recording: ‹device› started recording the stream." and its stop, at most one
+  every 10 s with the changes in between counted in the next, and "left while
+  recording" as the connection closes; a courtesy the host acts on nothing for;
+  pure, `Tests/checks/recording-notice`; the menu's words are StatusText's:
+  the headline's subtitle "‹iPad› is recording the stream." and the device's row
+  starting "Recording · ", the bare app's preview samples `recording` and
+  `recording-two`), `StillCapture` (SyntheticCapture.swift:
   a locked Mac's placeholder, one black frame, no ScreenCaptureKit), `TestHooks` (the door and pairing hooks a host that
   is not a test host ignores, one line each), `AskLimits` (PairingWindow.swift:
   one device-opened window at a time, three in 10 minutes, the quiet after
@@ -467,25 +559,28 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `SyntheticAudio` (a synthetic host's test tone; the TEST ONLY
   `SILL_TEST_AUDIO_CHUNK`, `SILL_TEST_AUDIO_PAUSE` and `SILL_TEST_AUDIO_END`, a
   start that ends by itself or fails), `TestTone` (440 Hz and a
-  click at each whole second of the stamps' clock; pure), `AudioPacketizer`
-  (blocks, stamps and segments, `AudioSourceRule` with the retry's wait,
-  `PCMLayout`, `AudioBufferTally`; pure, `Tests/checks/audio-packetizer`) and `AudioEncoder`
-  (AAC-ELD, AudioToolbox only; `Tests/checks/audio-codec`). StreamServer sends
+  click at each whole second of the stamps' clock; pure) and `AudioSourceRule`
+  (`AudioKey`, `AudioSourceRule` with the retry's wait, `PCMLayout`,
+  `AudioBufferTally`: the host's rules around SillAudio's `AudioPacketizer` and
+  `AudioEncoder`; pure, `Tests/checks/audio-packetizer`). StreamServer sends
   kind 43 to the devices that play it on a send path of its own
   (`broadcastAudio`: never `inflight`; its bytes in every client's `pendingBytes`
   and `takenThisSecond`, so each device's LinkJudge sees them; `paceRemote`
   drops only frames).
   A sleeping display (issue #134): `DisplayWake` (which of a device's messages
   are a person at it, so the host declares user activity on the Mac for it, as
-  a key press would: a session's connect every time, kinds 7, 8, 15, 25 and 28
+  a key press would: a session's connect every time, kinds 7, 8, 15, 25, 28, 45
+  (an Apple Pencil with a place, never its leave) and 47
   only 5 s or more after the last declaration, never a pick or any other kind,
   nor a bare pointer move within 2 s after the host's own stream restart or new
   frame size (`streamChanged`); a test host counts `disp.wakeDry` instead; what
   DisplayActivity says, `Report`: "Woke the display for …" only when the
   display read asleep before and on 0.5 s after, once for one wake, else
   "Declared activity for …" once a minute at most, and the refusal's, once; the
-  TEST ONLY `SILL_TEST_USER_ACTIVE`; pure, with StreamMessage.swift and
-  Input.swift, `Tests/checks/display-wake`) and `DisplayActivity`
+  TEST ONLY `SILL_TEST_USER_ACTIVE`; the waking click, `pass` (PR #228), and an
+  Apple Pencil's down the same way, `pass(pen:)`: a move to its spot without
+  pressure, its up held back, its tip a button of its own; pure, with
+  StreamMessage.swift, Input.swift and Pen.swift, `Tests/checks/display-wake`) and `DisplayActivity`
   (IOPMAssertionDeclareUserActivity with kIOPMUserActiveLocal, or Remote under
   the TEST ONLY switch, on its own queue, the main display's sleep state read
   just before it and 0.5 s after, `disp.wake`; nothing held: the display sleeps
@@ -494,7 +589,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   changes.
   Darken this Mac's screen (docs/privacy-mode-plan.md, part 2): `DarkenPolicy` (which sessions darken, the
   dark and its raise before the wake, the wait (Settings' 5 or 30 s) and the hold for
-  the lock, a key after the last device left lighting it, the pointer hidden while
+  the lock, and at its end the hold while Sill's own display goes (the Virtual Desktop first, 2026-11-29: until
+  the displays settle, at most 5 s), a key after the last device left lighting it, the pointer hidden while
   dark (rule 15), under
   the lock screen, a key on the dark Mac, taken back, the switches, the
   watchdog's decisions, the screens, who darkens: only Sill.app itself, the
@@ -504,6 +600,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   beside the lock's rule with part 1's switches and each session's route),
   `PrivacyScreen` (main actor: the rule's state and tick, the watchdog's
   beats and the pointer's look at each, the display watch and its settle, the
+  coordinator's word at each tick that Sill's own display goes (`sillDisplayGoes`), the
   coordinator's step and the stage's warp for the pointer's renewal; its seams
   `Curtain` and `LocalInput`: the dry run's `DryCurtain` and a test host's
   `FileInput`, whose file also takes `displays N` and `pointer showing|hidden`,
@@ -523,13 +620,62 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `PrivacyWatchdog` (a hung Sill.app
   ends itself after 10 s without a beat while dark and opens again once in 10
   minutes; elsewhere a dry run). InputInjector's event source carries
-  `DarkenPolicy.eventTag`.
+  `DarkenPolicy.eventTag`, and its one post function notes each post in
+  `OwnPosts` (when Sill last posted anything and a key down, read from any
+  thread). Run 9 of PR #400 (draft #459, docs/steps/2026-11-29-privacy-darken-fixes.md):
+  StreamServer hands each departure's `DarkenPolicy.Departure` (who closed it,
+  when it was last heard, how long its sends were stuck) and `DarkenPolicy.dropped`
+  keeps a dropped connection's 30 s cover; the black windows are
+  non-activating panels (`BlackPanel`) that take the Mac's own clicks while no
+  device is connected (`takesClicks`); the darkening hears SessionLock's raw
+  unlock (`LockGate.unlocking`, `onUnlocking`) and tells #402's lock each
+  settled unlock (`unlockedHere`); PrivacyScreen's third seam, `QuietSigns`
+  (`SystemSigns` in Sill.app: secure input, the window server's key count,
+  VoiceOver; a test host's `FileSigns`), and the look at the pointer every
+  0.1 s on a task of its own. Silence this Mac's speakers too (run 9, known
+  defect 2, off by default): `DarkenPolicy.Speakers` (the rule and its words,
+  the Permissions row's included, in the darken check) and
+  `SpeakerTap.swift` (PrivacyScreen's fourth seam, `SpeakerSeam`: `SpeakerTap`
+  in Sill.app on macOS 14.2 and later, a muted process tap of every app's
+  sound read and dropped in a private aggregate device; `DrySpeakers`
+  elsewhere; `AudioCaptureAccess`, System Audio Recording read from TCC's
+  preflight, never prompting, and asked once).
+  The Apple Pencil as a pen (docs/pencil-pressure-plan.md §4): `PenTablet`
+  (kind 45's messages as what the Mac posts: the pen entering range before its
+  first point and leaving at a device's leave, 1 s after an up with no hover
+  since, the device leaving and the host's end, never for mouse input;
+  the tip as the left button, its own (InputInjector's `penButton`, apart
+  from kind 8's), a down it posted getting exactly one up; a
+  sample's pressure, 0.01 at least while the tip is down, and its angles as
+  macOS's tilt; the pointer event a message amounts to for kind 8's rules,
+  and what still goes with nowhere to land; pure, `Tests/checks/pen`), `PenClock`
+  (PenTablet.swift: the stroke clock, pull request #381's idea: a stroke's down
+  timed as it is posted and every later point at the down's time plus its own
+  `t`, never after now, never back; seconds on the event clock, whose CGEvent
+  timestamps AppKit reads as CLOCK_UPTIME_RAW's nanoseconds; the TEST ONLY
+  `SILL_TEST_PEN_CLOCK=arrival`, read by every host; pure, `Tests/checks/pen`) and
+  `PenEvents` (the tablet fields of a pen's point on a mouse event, the
+  pressure in the tablet point alone, and the proximity event; building only).
+  `InputInjector.pen` posts what PenTablet says through its pointer path
+  (`in.pen`, `in.penProximity`), each point of a stroke timed by PenClock, so the
+  dry run is kind 8's and the click count works as kind 8's, on the pen's own
+  button; StreamServer counts kind 45 as input (the ticks, kind 26's
+  `seen`, the pointer's hand-over); the coordinator puts it through the waking
+  Pencil's rule (DisplayWake.pass(pen:)) and kind 8's rules as the pointer event it
+  amounts to, and holds it in order with the input around it (`Held.pen`); the
+  window list says `pencil` 1, locked or not (as `gestures` and `keyRepeat`: the
+  lock refuses the Pencil as it refuses kind 8, and a list without it would have a
+  device say "Update Sill"). `CursorClass` (whether the Mac's cursor is one of
+  AppKit's standard ones, by its fingerprint or its 1×–10× images; pure,
+  `Tests/checks/pen`), which `CursorShapeWatcher` asks of each new shape for kind 50.
 - `Sources/SillHostCLI/main.swift` — the CLI: flags, `dispatchMain` vs
   `NSApplication.run`, the Terminal permission hint; `--pairing` (the home
   door's TLS with pairing required, a throwaway identity, the code and link
-  on its own stdout), `--print-cable`, `--no-clipboard`, `--no-headless-display`,
-  `--lock-after-session[=away][,nosleep]` and `--darken=away|any` with `--darken-keys=lock|pass`,
-  `--darken-wait=5|30` and `--darken-pointer=hide|show` (with `--synthetic` only: a dry run).
+  on its own stdout), `--print-cable`, `--no-clipboard`, `--no-clipboard-images`, `--no-headless-display`,
+  `--lock-after-session[=away][,nosleep][,afterunlock]` and `--darken=away|any` with `--darken-keys=lock|pass`,
+  `--darken-wait=5|30`, `--darken-pointer=hide|show`, `--darken-drops=cover|wait` and
+  `--darken-voiceover=lock|pass` and `--darken-speakers=silence|play` (with `--synthetic` only: a dry run);
+  `--virtual-desktop-wait=5|30` (the Virtual Desktop's wait, any host).
 - `Sources/SillMenuBar/` — the app: `main.swift` (AppKit lifecycle, accessory
   policy), `AppDelegate` (launch order, Quit, the modal-loop rule), `AppModel`
   (owns the coordinator, presentation, App Nap guard, onboarding), `AppIdentity`
@@ -540,13 +686,18 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `QualityPreset`), `StatusItemController` (+ `MenuBuilder`), `StatusText`
   (all status copy; the Virtual Desktop's card row and menu subtitle from VirtualDesktopWords), `StatusCard`,
   `StatusGlyph`, `SettingsWindow` (its height capped to the screen, issue #59; the fourth tab "Displays", raw
-  value `virtualDisplay`) + `SettingsPanes` (Displays' `VirtualDesktopSection`: the switch, Resolution and
+  value `virtualDisplay`) + `SettingsPanes` (Displays' `VirtualDesktopSection`: the switch, Open apps on the Virtual
+  Desktop, Keep it after no device shows it (5 or 30 seconds, 2026-11-29; greyed while off), Resolution and
   Refresh Rate from VirtualDesktopSize's choices, Resolution's Custom… (part B, 2026-11-25: a width and a height in
   pixels, Retina, a rate of 24 to 120 Hz, refused with VirtualDesktopBudget's sentence over the largest budget among
   the devices this Mac knows, each known device's line, this Mac's encoder's note), its status, Try Again for the
   guard; HostSettings keeps the known devices, `knownDevices`, under `virtualDesktopDevices`),
   `SettingsWindowFit` (how tall Settings may be on its screen and where it
-  goes; pure, `Tests/checks/settings-window`), `Permissions`, `LoginItem`,
+  goes; pure, `Tests/checks/settings-window`), `Permissions` (Screen Recording, Accessibility, the clipboard's
+  answer, System Audio Recording and Removable Volumes, read on demand), `RemovableVolumesPermission` (Removable Volumes' row in Settings ›
+  Permissions in each of macOS's answers, and the files section's warning while it is refused; pure,
+  `Tests/checks/permission-rows`) + `RemovableVolumesAccess` (its reader: TCC.framework's preflight, which never
+  prompts; `unknown` where it is not found), `LoginItem`,
   `LogWindow`, `MainMenu` (key
   equivalents), `DebugHooks`, `AppLog` (its print shadow), `DevicesPane`
   (Settings › Devices: Require pairing, Show the pairing window to screen
@@ -609,7 +760,16 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `com.apple.application-identifier`, the team and the keychain group, signed
   in only with `embedded.provisionprofile`, the Developer ID profile, which is
   git-ignored; docs/keychain-plan.md), and `ExportOptions-appstore.plist`, how
-  the iOS app's archive is exported for App Store Connect. `Scripts/release-ios.sh`
+  the iOS app's archive is exported for App Store Connect. `AppIcon.icon`, the
+  original icon as an Icon Composer document (Liquid Glass; both apps' primary
+  icon, make-app.sh's and the iOS project's, A1C0/F1C0), and the iOS app's ten
+  alternates, each `AppIcon<Name>.icon`: the community's, `AppIconCommunity.icon` and
+  `AppIconCommunity2.icon` (grub-basket's two from #386, A1C1/F1C1 and A1C5/F1C5) and
+  `AppIconWindowsill.icon` (joannou's, #430, A1C4/F1C4); Sill's own, `AppIconIPadDesktop`,
+  `AppIconLaptopFold`, `AppIconGlassPhone`, `AppIconRetroBlue`, `AppIconRetroSunshine`,
+  `AppIconHouseplant` and `AppIconPointAndTouch` (A1C6/F1C6 to A1CC/F1CC, in that order);
+  `Scripts/app-icon-previews.sh` renders Settings' pictures of them, each one's Default look
+  (docs/app-icons-plan.md). `Scripts/release-ios.sh`
   makes the iOS app's build: the Release archive (automatic signing on team
   9B2KKVM937, or none with `--sign-at-export` and `--unsigned`), the export
   (destination export; `--upload` adds a second one whose destination is
@@ -718,7 +878,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `--expect=K=V[,…]` against the last kind 16, which it prints one per line,
   and each second's frames with their kB (the encoder's output);
   `--host`, `--device`, `--big-payload`, `--flood`, `--stop-ping@T`,
-  `--stop-read@T`, `--pairing-wanted@T`, `--keyframe@T` (kind 44); the remote door with `--tls
+  `--stop-read@T`, `--pairing-wanted@T`, `--keyframe@T` (kind 44), `--recording@T` and
+  `--recording-off@T` (its stats' `recording`, #284, a report at once; each list's `recordings=`,
+  `--expect=recordings=N`); the remote door with `--tls
   --identity=DIR`, `--pair-url`, `--pair-code`, `--pin=FP|none` and
   `--expect-tls-fail`, printing kinds 18, 20 and 22; pairing at home with
   `--pair-ask[=cable]`, `--then-code=FILE`, `--pair-hold=S`, `--pair-cancel`,
@@ -727,7 +889,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   and `--input=JSON@T` (a literal kind 8), the input flags only to a
   `--synthetic` host on this Mac (lsof and ps); trackpad gestures with
   `--gesture=NAME[,FINGERS]@T` and `--raw28=JSON@T` (kind 28), likewise only to
-  a `--synthetic` host on this Mac; the Mac's menus with
+  a `--synthetic` host on this Mac; the Apple Pencil with
+  `--pen=PHASE[,X,Y[,P[,ALT,AZ]]]@T` and `--raw45=JSON@T` (kind 45), likewise;
+  the Mac's menus with
   `--menus` (the subscription; each kind 24 on one line),
   `--fetch=ID[xN][,TITLE]@T` (the title the menu was shown under, by default
   the one listed for the id), `--press=ID[,TITLE]@T`, `--raw25=JSON@T`,
@@ -756,7 +920,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `.build/audio/host` (the working tree's StreamServer and the sound's host
   files with `main.swift`: fake frames, the test tone, both doors on
   127.0.0.1) and `.build/audio/audiocheck` (`Scripts/audiocheck.swift`, the
-  harness's device: every kind 43 decoded with iOSClient/AudioDecoder.swift and
+  harness's device: every kind 43 decoded with Sources/SillAudio/AudioDecoder.swift and
   each click found at its stamp), refusing a binary that links a media
   framework but AudioToolbox; `run.sh [--cases a,b]` runs the gate cases and
   `summarize.py` judges them.
@@ -798,12 +962,27 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   told apart, black on every screen (Noah ran it on 2026-11-23; its numbers
   are in docs/privacy-mode-plan.md, G0's results); `--build-only` compiles it
   and runs nothing; S5 is Sill's own level, for a step re-run with
-  `--candidate S5`. `Scripts/privacy-check/darken.py OUT [case…|all]` (TEST
+  `--candidate S5`. `Scripts/privacy-probe/run9.sh [REPORT]` (TEST ONLY, run 9
+  of PR #400; Noah's to run from Terminal.app, refused without a terminal and
+  while any Sill runs): whether the window server's key count rises while a
+  password field has the keyboard (and for keys posted as Sill posts them),
+  and how long a screen plugged in while black takes to get its black window;
+  `--build-only` compiles it. `Scripts/privacy-probe/speakers.sh [REPORT]`
+  (TEST ONLY, Noah's alone, the same refusals): a muted tap's spell of 4 s
+  between two without, while a system sound plays, ScreenCaptureKit's
+  loudness in each (does a device still hear what the tap silences?) and
+  whether the speakers went quiet; `--build-only` compiles it. `Scripts/privacy-check/darken.py OUT [case…|all]` (TEST
   ONLY) runs darkening's dry run on synthetic test hosts on loopback, the
   watchdog's, the pointer's, Settings' two waits', a key after the last
   device left and the pointer's hide made again (`renew`: the test host's
   screens changed and a step between SILL_TEST_DISPLAYS' stops while dark)
-  among its cases, every time counted from the host's first line, and in
+  and, since run 9, a dropped connection's 30 s cover (`drop`), the lift at the
+  raw unlock and its undoing (`rawunlock`), #402's lock sparing a visit
+  unlocked at the Mac (`unlockhere`), an unlock at the Mac with no device
+  connected keeping nothing for the next (`unlockcarry`), the clicks the black takes (`clicks`),
+  VoiceOver's lock (`voiceover`) and the key a password field keeps from the
+  observer (`hiddenkey`), and since main's #460 a drop beside the Virtual Desktop's
+  5 or 30 s, the black lifting only once it has gone (`vddrop`), among its cases, every time counted from the host's first line, and in
   `switch` Sill.app's own code for the
   switches and its Quit in the bare SillMenuBar binary as one (`-SillSetAfter`,
   `-SillQuitAfter`; the five keys it saves in the bare binary's defaults are
@@ -837,24 +1016,58 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   synthetic test hosts on loopback (each under 60 s, the lock a dry run): the wait,
   a return, a move, locked already, another user, no display, no lock call, a quit,
   a crash, a pairing connection, a refused device, its display left on, only after a
-  device away from home. `Scripts/sillrelay.py` is a
+  device away from home, and (2026-12-08) Wait before locking at 5 s with no wait hook:
+  a leave locked 5 s after, a drop's 30 s with a device back inside it, the default. `Scripts/recording-check/` (docs/recording-plan.md, gate G3): the recording rig,
+  the device's recorder without a device. `build.sh` makes `recordcheck` (recordcheck.swift with
+  StreamProtocol, SillAudio's AudioDecoder, KeyframeRecovery, the three rules and StreamRecorder as one
+  module; refused if it links a VTCompressionSession symbol) and `moviecheck` (AVFoundation reading
+  only: the tracks, the edits, every picture's time and sync mark, the sound decoded to find the test
+  tone's clicks) into `.build/recording-check`; `run.sh [case …]` runs `run.py`'s ten cases on
+  synthetic test hosts on loopback (each under a minute: plain, still, still-sound, parts, oldmac-still,
+  oldmac-gaveup, oldmac-moving, kill, full, lock) and checks their gates. `Scripts/iso-keys-check/live.py OUT` (TEST ONLY;
+  docs/steps/2026-11-29-iso-keys.md) runs one synthetic test host on loopback
+  (about 10 s) with the dry run's input log: ⌥ with the ISO keyboards' Non-US \
+  as a device of 0.6.2 sends it, ⌘ with it, ⌥ with Non-US #, and a backslash
+  typed as text with ⌥ held, a verdict for each as it would be posted, and the
+  window lists' `keyRepeat` 2. `Scripts/sillrelay.py` is a
   shaping passthrough relay (`--listen 0 --to HOST:PORT [--delay-ms N]
   [--rate-mbps R] [--blackhole-after S] [--record PREFIX]`; TLS passes
-  through). `Scripts/pacing/` is the remote pacing harness
-  (docs/remote-bundle-plan.md §3 and §11): `build.sh [BASE]` makes two
+  through). `Scripts/pacing/` is the pacing harness, away and at home
+  (docs/remote-bundle-plan.md §3 and §11; at home, docs/steps/2026-11-24-home-backlog.md
+  and 2026-11-29-home-pacing.md): `build.sh [BASE]` makes two
   throwaway packages under `.build/pacing`, BASE's StreamServer.swift (default
   origin/main) and the working tree's, each with its neighbours (the Door's
-  files too since pairing at home, and `PACING_SERVE_BEFORE_HOME_PAIRING` for a
-  BASE from before it, whose `serve` takes no hello) and fed fake
+  files too since pairing at home, HomePacing and Backlog where the side has
+  them, and `PACING_SERVE_BEFORE_HOME_PAIRING` for a
+  BASE from before it, whose `serve` takes no hello), each copy of
+  StreamServer.swift given the harness's queue line (`instrument.py`: the
+  largest queue each client reached, printed at each sweep as "HXQ …"; never in
+  the repository), and fed fake
   frames by `main.swift` (no encoder: a binary that links a media framework is
-  refused; on cue, new sizes, a still window or a restart); `run.sh [--full]
-  [--cases a,b] [--repeat N] [--base REF] [--list]`
+  refused; on cue, new sizes, a still window or a restart; its own `hx.ask` and
+  `hx.key` statistics, the keyframes asked for and made); `run.sh [--full |
+  --home] [--cases a,b] [--repeat N] [--base REF] [--max-seconds S] [--list]`
   runs each case on both, host → `bottleneck.py` (a downlink rate on a virtual
   clock, a delay, a finite queue, rate changes) or `Scripts/sillrelay.py` →
   `device.py` (the device's reader, pings, stats and liveness;
-  `--liveness-bytes` for MessageReader's rule), everything on 127.0.0.1 and
+  `--liveness-bytes` for MessageReader's rule), several at once for a case
+  that asks (`run.py`'s DEVICES, five connections from one device) or one
+  behind each of two relays (a fourth part of a case's arguments: a slow
+  device beside one that keeps up), the host's own resident memory sampled
+  each second (`NAME.rss.txt`, a run stopped past `RSS_STOP_MB`, 400 from
+  run.sh), everything on 127.0.0.1 and
   each run only while the load average is under 20; `summarize.py` prints the
+  table and each case's gate, and for the cases at home the host's memory, the
+  largest queue, the keyframes asked for, the sound skipped, each device's
+  frame age while the path lives, the lines that dropped a device and the
+  statistics the [1s] lines named, base against new.
   table and each case's gate.
+  `Scripts/capture-check/live.py OUT [case…|all]` (TEST ONLY; CaptureRestart) runs
+  synthetic test hosts on loopback (each under 60 s) whose test pattern's starts follow
+  SILL_TEST_CAPTURE_STOP: a stop the host starts again in place, a person's stop and a
+  pick, a capture that keeps stopping and the six tries' spacing, starts that never
+  answer and the quit-and-reopen words, a failed try then one that streams, a display
+  read asleep, a lock between tries; a verdict per rule.
   `Scripts/encoder-check/` holds the encoder's checks ("The 33 fps plateau"):
   `run.sh` builds and runs those that never touch an encoder (the probe and
   encoder checks, which run in real time with tight bounds and so stay out of
@@ -911,6 +1124,12 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   without it. `docs/release-checklist.md` is the order of work: the one-time
   setup (Developer ID, notary credentials, hosting and DNS, the App Store
   Connect record) and every release's steps.
+- `Sources/PenProbe/` — step 0 of docs/pencil-pressure-plan.md, not shipped: posts three test
+  strokes of synthesized tablet events where the pointer is (only with `--post-to-this-mac`), to
+  see whether drawing apps take pressure and tilt; `--canvas` is a window that draws and prints
+  what it receives. It builds its events with the host's `PenEvents` (`Sources/SillHost/`: the
+  tablet fields of a pen's point and the proximity event, building only), which `PenSelfTest`
+  (`SillHost --pen-selftest`) reads back through AppKit without posting.
 - `Sources/VirtualDisplayProbe/` — CLI experiment for milestone 3; run it from
   Terminal (needs Screen Recording + Accessibility): `.build/release/VirtualDisplayProbe "Activity Monitor" --seconds 20`.
 - `iOSClient/` — `Sill.xcodeproj` and its sources: `StreamClient` (Bonjour: a
@@ -926,7 +1145,12 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   to the Mac; the moves' fenced hand-overs, which chain, and the hold of a move
   off a lost path: `handOver`, `hold`, `adopt`, `unhold`; the input messages
   counted for the session's connection, `inputsOnSession`, which a kind 26's
-  `seen` is judged against; Foundation and Network only, checked with swiftc),
+  `seen` is judged against; the uplink ledger, `UplinkLedger`: what the
+  connection was handed and has not taken, by lane, `send` at once and a file's
+  messages only through `sendFile`, into what the rest leaves, never while a
+  fence or hold stands, never into `waiting`; Foundation and Network only,
+  checked with swiftc: `Tests/checks/fence`, and `Tests/checks/device-files`
+  for the ledger),
   `MessageReader` (the session's reader: each header, then the payload in
   pieces of at most 256 KB, every piece a sign of life for the liveness check;
   Network and StreamProtocol only, checked with swiftc),
@@ -959,7 +1183,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   the key row and the trackpad, at the inner display's size and, for an iPad
   window narrower than 600 pt, the compact one with the key row in two lines;
   and a phone held upright, from `PhonePortraitLayout`; the key row's two sets,
-  twelve and six), `PhonePortraitLayout` (a phone upright, `.outerPortrait` on
+  twelve and six; its modifier caps' hold to lock and their timers, and the
+  picture's input view given the key row's modifiers only while a key row is
+  on screen, ModifierLock), `PhonePortraitLayout` (a phone upright, `.outerPortrait` on
   an iPhone, as rects from the stream screen's size: the picture's fixed 16:10
   pane, row 1's five buttons in their band, the strip, six caps, the trackpad
   and its vertical span, the Aa ruler, the drawer across row 1, and the dim,
@@ -999,7 +1225,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `InputOverlay` (direct touch, Pencil, keyboard, scroll momentum; each input
   says what drew this device's pointer; hardware keys through `ForwardedKeys`,
   the characters too while `KeyTyping` says the Mac types them, let go when the
-  overlay stops taking keys; Esc's key commands; the iPad's
+  overlay stops taking keys; Esc's key commands, and on a Mac running the iPad
+  app the ⌘ shortcuts' (#129); the iPad's
   trackpad's and a wheel's scroll pans beside the finger pan, one scroll path
   (`scroll(_:at:translation:velocity:from:)`, a finger's drag in Reverse
   Scrolling's direction, `ScrollDirection`); a `UITextInput` since #138: an
@@ -1009,7 +1236,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Mac's caret may move (`forgetTyped`, from `StreamClient.onCaretMayMove`, before
   it goes out: a pick, a launch, a window's button and a menu item follow the
   queued input, `sendAfterInput`), and what came before a Return or a Tab it types
-  made final (`TextComposition.fence`), what was typed kept;
+  made final (`TextComposition.fence`), what was typed kept; in Trackpad mode (#178)
+  the Pencil's touches and a connected trackpad's clicks the pad over the picture
+  hands on, taken where they point as its own (`takePointerTouch`);
   `InputOverlayProxy`, who holds
   the keyboard, carrying out `HardwareKeyboardPolicy`; `HardwareKeyboardMonitor`,
   GameController's keyboard), `TextComposition` (what the input view holds for
@@ -1026,19 +1255,32 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   method composes nothing (`composingLatin`: Vietnamese, Hawaiian) with
   nothing composed or latched, else iPadOS's text system (#162's letters); pure,
   `Tests/checks/text-composition`; pbxproj AC0138/FC0138), `HardwareKeyboardPolicy` (when the stream's input
-  view holds the keyboard for a hardware keyboard and when it is the person's
-  own; and `PointerScroll`, where a trackpad's or a wheel's scroll goes, the
-  pointer's place as it began, and its readings added up; pure,
+  view holds the keyboard for a hardware keyboard, a Mac running the iPad app
+  counting as one attached (`isAttached`, #129), and when it is the person's
+  own; `PointerScroll`, where a trackpad's or a wheel's scroll goes, the
+  pointer's place as it began, and its readings added up; and `MacKeyCommands`,
+  Send ⌘ Shortcuts to ‹Mac› (#129's key commands behind a switch: Settings ›
+  This iPad › Keys, a Mac running the iPad app alone, on unless turned off,
+  `Sill.macKeyCommands`, never sent; `claims`, the input view's key commands on a
+  Mac with it on, DEBUG `-SillMacKeyCommands` over both; its words); pure,
   `Tests/checks/hardware-keyboard`; pbxproj AC01/FC01), `DeviceIdlePolicy` (when Sill
   holds the device's own auto-lock off: while a window the person can see streams,
   until 10 minutes after the person last used it, and what counts as the person's
-  use; pure, `Tests/checks/device-idle`; pbxproj AE30/FE30; StreamScreen's
+  use, a transfer of files' progress among it; pure, `Tests/checks/device-idle`; pbxproj AE30/FE30; StreamScreen's
   `DeviceIdleTimer` carries it out, PR #230), `PictureInPicturePolicy` (Picture in Picture,
   #291: when a window's picture is offered and which window, what counts as watched, heard and
   running while it shows, the pause, what ends it, the session's end when it ends with Sill in the
   background (#379), the Lifecycle; pure,
   `Tests/checks/picture-in-picture`; pbxproj A291/F291) and `PictureInPicture` (AVKit's
   controller on the display layer, its delegates, `PictureInPictureHub`; A29A/F29A),
+  `PinchRouting` (who a two-finger pinch belongs to, PR #261 and its review: the picture's
+  zoom, the Mac's own pinch or nobody's, from fingers on the picture, a trackpad of Sill's
+  own or one connected to an iPad; the Settings panel's Pinch, Zoom Picture or Zoom on
+  ‹Mac›, and Rotate on ‹Mac›, their keys, defaults and words; `MacPinchSent`, what a
+  surface has open on the Mac; pure, `Tests/checks/pinch-routing`; pbxproj AC12/FC12;
+  StreamZoom.Stroke's `Target.mac` is its rule for fingers, the input view's
+  `pointerPinch` and `pointerRotation` take a connected trackpad's, and TrackpadSurface's
+  `pinchStroke` the on-screen trackpad's, at the pointer),
   `FullScreenPolicy` (full screen, docs/full-screen-plan.md: Sill's controls hidden from Settings › Full
   Screen, the picture in the screen's room; the swipe in from the left edge, `EdgeSwipe` (a finger landing
   within max(24 pt, the left safe-area inset), judged after 8 pt: right and no steeper than 45°, let go by
@@ -1063,18 +1305,45 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   ⌘Space, the trackpad's modifier keys around a click; `ForwardedKeys`, a
   hardware key's up after its down, its way (a key, or the text system's)
   decided at the down by `KeyTyping` (`characterUsages`; a letter with Caps Lock
-  on carries Shift, `carried`), and Esc's key command sent once beside
+  on carries Shift, `carried`) and, for ⌥ with an ISO keyboard's extra key, by
+  whether the Mac has them (`isoTyped`: iPadOS types it for a Mac before them), and Esc's key command sent once beside
   pressesBegan; `HeldCap`, the portrait key row's esc, tab and arrows down from
   a finger's touch to its release, so the Mac repeats them (#162); pure,
+  on carries Shift, `carried`), and Esc's key command sent once beside
+  pressesBegan, and on a Mac running the iPad app the ⌘ shortcuts' (#129:
+  `shortcutCommandKeys`, each character as the key a US keyboard types it with,
+  never ⌘Q); `HeldCap`, the portrait key row's esc, tab and arrows down from
+  a finger's touch to its release, so the Mac repeats them (#162); `ModifierLock`,
+  the key row's modifier caps (#268, PR #276): a tap latches one for one use,
+  and with Hold to Lock Modifiers on (`switchKey`, `Sill.holdToLockModifiers`,
+  off unless turned on: Settings › This ‹device› › Keys) a finger held a second
+  locks it until it is tapped again; what is latched or locked rides a key, a
+  character or a click only while a key row is on screen to show it
+  (`keyRowOnScreen`, `carried`: none on the device's side, in full screen or
+  under the laptop pose's Keyboard toggle, where it is set aside, not
+  forgotten); `used`, what the input view and the trackpad spend; the switch
+  turned off lets every lock go (`switchedOff`); the words, `Copy`;
+  `ModifierHold`, each cap's hold under a finger on its own (its timer, and
+  whether the action at its lift is a tap); pure,
   `Tests/checks/key-strokes` with the
   host's KeyStrokes), `TrackpadView` (the relative pad: its
-  cursor a `PadCursor`, from the anchor; a recognizer that only counts fingers;
-  `verticalSpan`, a phone's width ÷ 1.6; its two-finger scroll and coast in
-  Reverse Scrolling's direction, `ScrollDirection`; and the DEBUG input test), `StreamZoom` (pinch to zoom on
+  cursor a `PadCursor`, from the anchor; a recognizer that only counts fingers,
+  `WatchesTouchesOnly`; `verticalSpan`, a phone's width ÷ 1.6; its two-finger scroll and coast in
+  Reverse Scrolling's direction, `ScrollDirection`; and the DEBUG input test; in Trackpad mode, #178, the
+  same pad laid over the picture, `overPicture`: its recognizers take fingers alone, it hands the Apple
+  Pencil's touches and a connected trackpad's or mouse's clicks on to the picture's input view
+  (`pointerTouch`) and lets their hover, scrolls and pinch through to it (`point(inside:with:)`), all by
+  `TouchMode.taker`, and a stroke full screen's swipe in held carries its travel, `heldLanding`), `StreamZoom` (pinch to zoom on
   the picture, 1× to 5× around the point between the fingers, Photos-like, and `StreamZoom.Stroke`, which two
   fingers belong to; pure, `Tests/checks/stream-zoom`; `StreamZoomModel` and `ZoomedStreamView` in
   HEVCDisplayView.swift scale the picture inside the pane's clip; StrokeObserver's `onTouch` feeds it; every
-  touch and scroll lands through it: PR #196, issue #65), `ThumbnailHold` (how long a window's thumbnail is
+  touch and scroll lands through it: PR #196, issue #65; `StreamZoom.FollowPointer`, Follow the Pointer, PR #327:
+  this device's switch, Settings › This iPad (This iPhone), after Reverse Scrolling, dimmed in Trackpad mode, off unless
+  turned on, `Sill.followPointer`, never sent, over the trackpad's pointer moving a
+  zoomed picture near the pane's edges, `followTrackpadPointer`, and its step undone by the zoom, `padStep`; the
+  portrait stream screen gives every trackpad on it the picture's zoom and follow, `TrackpadFollow` in
+  TrackpadView.swift, through the environment, which `TrackpadSurface.moveCursor` reads at each move and follows
+  only with the switch on), `ThumbnailHold` (how long a window's thumbnail is
   held before its lights show and its drag can start: 0.2 to 2 s in tenths, 0.5 s unless changed, the words
   of the Settings panel's stepper; pure, `Tests/checks/thumbnail-hold`; WindowStrip and HoldDragOverlay
   in StreamScreen.swift take it, issue #113), `PhoneKeyRow` (a phone's key row upright and its switch, Arrow
@@ -1088,6 +1357,12 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   them, CFBundleShortVersionString and CFBundleVersion cleaned: "Sill 0.6.2 (1400)", spoken "Sill version 0.6.2,
   build 1400"; pure, `Tests/checks/version-label`; pbxproj AE01/FE01; `VersionLine` in ContentView.swift shows it,
   with Copy on a long press, at the bottom of the connect screen's footer and as the Settings panel's last line),
+  `AppIconChoice` (the Home Screen icon, the person's choice: the original, the primary, or one of ten alternates,
+  the community's three and Sill's own seven; their categories, Sill, Community, Devices, Retro and Playful; which
+  shows for any name iOS keeps, what a tap asks; pure, `Tests/checks/app-icon`, which checks the project's icon
+  wiring and the previews too; pbxproj A1C2/F1C2; docs/app-icons-plan.md) and `AppIconPicker` (Settings' App Icon
+  group beside the version: a row of icons a category, each row scrolling sideways when they do not fit, each icon's
+  Default look as the system draws it, `setAlternateIconName`; A1C3/F1C3),
   `PictureFit` (where the picture is drawn in its pane: aspect-fit in its middle, but one for one from its top-left
   pixel where the picture is the pane's own pixels less at most two a side, so an iPhone's pixel-for-pixel Virtual
   Desktop is never scaled by a hair; the stream view's frame, the pointer sprite and every touch ask it; pure,
@@ -1196,7 +1471,14 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   arrow while the Mac or another device moved it last, this device's own only
   for the portrait trackpad; a kind 26's freshness; the network queue's feed
   with a hand-over's carry-over; the key row keeping what shows; the portrait
-  pad's cursor; pure, `Tests/checks/pointer-presence`; pbxproj A301/F301),
+  pad's cursor; `TouchMode` (Touch Mode, #178: Direct Touch or the whole picture as
+  the Mac's trackpad, `Sill.touchMode`, never sent; the pad's arrow in every layout
+  in Trackpad mode, `showsPointer`; who takes what lands on the picture there,
+  `taker`: a finger the pad, the Pencil, a connected trackpad's clicks, hover and
+  scrolls and a pinch the picture; offered on an iPhone and an iPad, never on a Mac,
+  `offered`; Hold, Then Drag and Follow the Pointer Direct Touch's, dimmed in Trackpad
+  mode, `directTouchRowsAct`; Settings' words); pure,
+  `Tests/checks/pointer-presence`; pbxproj A301/F301),
   `TrackpadGestures` (which stroke on the glass goes silent and which arms,
   the gesture decided as one of its three fingers lifts, and whether it goes
   to the Mac; pure, `Tests/checks/gestures`; pbxproj A701/F701), `TouchHold` (the
@@ -1207,17 +1489,76 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   button up; off, a right click at once, as before; the switch's words; pure,
   `Tests/checks/touch-hold`;
   InputOverlay's long press feeds it, `StreamClient.holdThenDragOn` as each hold
-  begins; the Settings panel's row before Reverse Scrolling; pbxproj A178/F178) and, in
+  begins; Settings' row after Touch Mode, dimmed in Trackpad mode; pbxproj A178/F178) and, in
   InputOverlay.swift, `StrokeObserver` (the recognizer on both surfaces that
   feeds it every direct touch and takes none). The clipboard:
   `StreamClient+Clipboard` (the subscription at the first window list that
-  says `clipboard` and on a move's new connection, `stop` when the switch goes
-  off, the Mac's text written `.localOnly` for 10 minutes, the chip's look when
-  Sill becomes active and its time while it shows, Paste's send and its
+  says `clipboard` and on a move's new connection, saying `accepts` 2 with
+  Include Images on, `stop` when the switch goes off, the Mac's text or image
+  (decoded off the main thread) written `.localOnly` for 10 minutes, the chip's
+  look when Sill becomes active and its time while it shows, Paste's send and its
   receipt, a ping whose pong says the Mac read it; pbxproj AC64/FC64) and `ClipboardChip`
-  (the chip and `ClipboardPasteButton`, the system's Paste control;
-  AD64/FD64); StreamScreen places the chip, the Settings panel's This iPad
-  group has Share Clipboard and Paste on ‹Mac›. The
+  (the chip and `ClipboardPasteButton`, the system's Paste control, an image
+  fitted to 8 MB, 2 MB away; AD64/FD64); StreamScreen places the chip, the
+  Settings panel's This iPad group has Share Clipboard, Paste on ‹Mac› Right
+  Away, Include Images (`Sill.clipboardImages`) and Paste on ‹Mac›. Files and photos, the
+  device's sending (docs/files-plan.md §8): `DeviceFiles` (the session's one
+  outgoing transfer on `sill.files`: the sources' sizes read off its queue
+  under NSFileCoordinator, the offer, parts of 64 KiB read in place and
+  hashed, within FileFlow's window, through SessionLink's `sendFile`; a
+  transfer belongs to the connection it was offered on; Foundation, Network
+  and CryptoKit only, checked against the Mac's own FileHub on loopback,
+  `Tests/checks/device-files`; pbxproj A188/F188), `FilesCopy+Device`
+  (`DeviceFilesCopy`, the Files rows' words, which show and which are
+  enabled, the chip's lines; `OutgoingFiles`, a transfer as the chip shows
+  it, and `holdsMoves`; pure, `Tests/checks/files`; A189/F189),
+  `StreamClient+Files` (the window list's `files` and kind 16's pairing to
+  the rows, the sources to DeviceFiles, its snapshots to the chip, VoiceOver,
+  the background task, auto-lock and the moves a transfer holds; a file
+  shared into Sill and its question; A18A/F18A), `FilePickers` (the Files
+  picker's URLs as sources, `PhotosPickerSheet`, PHPicker's originals copied
+  into the outbox; A18B/F18B) and `FileChip` (the chip over the stream, in
+  the clipboard chip's corner, which waits while it shows, and a transfer from
+  the Mac: its question, Get Files waiting, the end with Show and Save to
+  Photos; A18C/F18C). Files from the Mac (docs/files-plan.md §8.4): the hello
+  says `files` 1; `DeviceFiles`' incoming side (asked about, or taken at once
+  for this device's own pick; parts written as they come and acknowledged)
+  and `DeviceInbox` (in DeviceFiles.swift: staging, the checks, 0644,
+  protection, the move into place; no stat-family call),
+  `SillDocuments` (the one owner of Documents: From ‹Mac›, the staging folder
+  in Library/Application Support/Sill/Incoming, the share sheet's Inbox;
+  A18D/F18D) and `PhotoSaver` (Save to Photos, add-only access; A18E/F18E).
+  The Settings panel's This ‹device› group has Send Files and Send Photos
+  before the clipboard's rows, and, where the Mac gives files, Get Files
+  from ‹Mac›…, Ask Before Receiving Files and Save Photos and Videos to
+  Photos; both Info.plists declare one document type (`public.item`,
+  Alternate), open documents in place, share Documents in the Files app
+  (UIFileSharingEnabled) and ask for add-only Photos access. The Apple Pencil as a pen
+  (docs/pencil-pressure-plan.md §5): `PenStrokes` (whether a stroke goes to the
+  Mac as a pen's, kind 45, or the mouse's, kind 8, fixed as the tip lands: this
+  device's switch `Sill.pencilPressure` and the Mac's `pencil`; a touch's force
+  and angles as the wire's samples, every reading of a callback in messages of
+  32 at most, each with its time since the stroke's down (`strokeBegan`); the
+  leave, only when a Pencil that can hover is neither touching
+  nor hovering 0.1 s later; `Palm`, the finger strokes that say nothing while
+  the tip is on the glass, to their end, and for 0.5 s after it lifts;
+  `PenSmoothing`, Smooth Pencil Lines' 1€ filter, #381's with its numbers, over a
+  pen stroke's moves only; `PencilSettings`, this iPad's four switches (Pencil
+  Pressure and Tilt `Sill.pencilPressure`, off unless turned on; under it, while
+  it is on and the Mac takes a pen, Ignore Fingers While Drawing
+  `Sill.pencilIgnoreFingers` (on), Smooth Pencil Lines `Sill.pencilSmoothing` and
+  Brush Outline While Hovering `Sill.pencilBrushOutline` (off), each only for a
+  pen's stroke or hover), their rows and words; pure,
+  `Tests/checks/pen` with the host's PenTablet; pbxproj A045/F045).
+  InputOverlayView feeds it its Pencil touches (every coalesced reading) and
+  hover and sends what it says through `PenLink` (`StreamClient.penLink`:
+  `sendPen`, which counts as input and sends a hover as pointer moves go, the
+  newest only; `pencilTouching` and `fingersSilent`, the palm rule shared with
+  the portrait trackpad under the picture, where the hand rests, while Ignore
+  Fingers While Drawing is on; `settings`, the four switches); a palm's
+  taps, long presses, scrolls and gestures are dropped on both surfaces (never
+  the trackpad's press-and-hold drag, whose button must come up).
+  `SessionLink` counts kind 45 as input, as the Mac does. The
   first-run tour: `TourPolicy` (the basics' steps and targets per layout, the
   halves, a phone's rows and sideways, and What's New, one card owed apart from
   them, `whatsNewRun`, `whatsNewRows`, `whatsNewRelease`; when it shows by
@@ -1226,8 +1567,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   New, an older one or none shows the basics once more), what a session decided
   and the reconnect's, a rotation mid-run, the crease, where the card goes,
   every word, with `TourFeatures`, what this Mac and this device have, the
-  switches' names taken from TouchHold, PhoneKeyRow, PhoneKeyboardLift and
-  FullScreenPolicy; pure, Foundation and CoreGraphics, `Tests/checks/tour`) and
+  switches' names taken from TouchHold, PhoneKeyRow, PhoneKeyboardLift,
+  FullScreenPolicy, TouchMode and AppIconChoice, Trackpad mode's picture card
+  (`trackpadCardTitle`) and What's New's six for 0.7 (tour-pass); pure,
+  Foundation and CoreGraphics, `Tests/checks/tour`) and
   `TourOverlay` (the dim with the lit cutout and its ring, the card placed by a
   Layout, What's New's Open Settings where Skip would be, the targets'
   preference in the stream screen's named space `sill.screen`, `TourStore` for
@@ -1266,15 +1609,50 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   black where the video is; Disconnect waits up to 300 ms for a fresh keyframe
   first (kind 44, every Mac; one that skips it, Sill for Mac 0.5.1, costs that
   pause, its picture the keyframe kept).
-  `AudioDecoder` (AAC-ELD to a buffer per channel, one packet at a time;
-  AudioToolbox only), `AudioPlayout` (the sound's timing; pure,
-  `Tests/checks/audio-playout`), `AudioOutput` (its queue, the decoder and the
+  `AudioOutput` (its queue, SillAudio's `AudioDecoder` and `AudioPlayout`, and the
   engine; no video frame handed to its queue before the session's first format, the last 32 kept
   for the guard) and `StreamClient+Audio` (this device's mute, `soundMuted`, the Settings panel's
-  Mute; `macHasSound`, whether it shows): pbxproj AA01–AA04; the host's `audio-codec` check and
-  the sound harness's device compile AudioDecoder too. The Settings panel (`HostSettingsPanel`)
+  Mute; `macHasSound`, whether it shows): pbxproj AA03–AA04, and AA05/DA01 for SillAudio's product
+  (AA01 and AA02 were the decoder's and the playout's). The Settings panel (`HostSettingsPanel`)
   holds the sound's two switches: the Mac's group's Send Audio (for every device, with a "Beta"
   tag) and Mute right under it; no bar has a Sound button (Noah, 2026-10-27).
+  Recording the stream (#284, docs/recording-plan.md; addhumal's #303 began it): `StreamRecorder`
+  (pbxproj AE90/FE90, #303's) records the stream as it came, never re-encoded, into a movie per
+  picture size in Documents/Sill Recordings, which Files shows as On My iPad › Sill › Sill Recordings
+  (both Info.plists' `UIFileSharingEnabled` and `LSSupportsOpeningDocumentsInPlace`): taps on `sill.net`
+  before the display (the pre-roll from "1", then every frame, parameter set and sound message, at most
+  32 MB of frames queued), its own queue `sill.recorder` carrying out `RecordingTimeline`'s actions
+  (AVAssetWriter, its own samples with deltas marked not sync, the Mac's sound through its own
+  AudioDecoder to AAC at 160 kbps, fragments every 4 s, each picture held until the next gives its duration and the
+  last until the part's end at the stop's time, the
+  writer's status, the light's numbers and space once a second); AVFoundation, CoreMedia and
+  AudioToolbox only, its folder, protection and free space from its caller, so the rig compiles it on
+  the Mac. `StreamClient+Recording` (A287/F287): Start (space first), the count, the keyframe ask at
+  "1" kept a second from every other kind 44 on the connection (`sendKeyframeRequest`,
+  `lastKeyframeAskAt`) or the picture recovery's awaited, the light, "Starting…"'s asks and give-up,
+  every ending (Stop, Cancel, the session's end in `tearDown`, the app or this window's scene to the
+  background, the device's lock, space, the writer), the finish in a background task, the note
+  (`recordingNote`, its own), `RecordingStatus` for the views, `recordingHoldsAwake` for
+  DeviceIdleTimer; StreamClient's `handle` and `receiveAudio` hand each message to `recordingTap`, the
+  kept keyframe carries its stamp and arrival, and `hostRecordings` is the Mac's
+  `WindowList.recordings`; ClientStatsReporter sends `recording` from the light until the movie is
+  closed. `RecordingLight` (A288/F288): the count and the light over both stream screens (Full Screen
+  too), `RecordingNoteView` in the clipboard chip's corner and on the connect screen. The Settings
+  panel: Start Recording (Cancel, Stop), Record Sound (`Sill.recordSound`, #303's key, on) and the
+  footnote as This iPad's first rows, and Stop pinned under the header while it records (into the
+  whole-screen pane's device part and header when draft #393 lands). DEBUG: `-SillRecording`,
+  `-SillRecordingNote`, `-SillRecordingSpace`, `-SillRecordFor S`, `-SillSettingsScroll recording`.
+  The recording's rules, pure (Foundation only) and checked together by `Tests/checks/recording`
+  with mutants: `RecordingPolicy` (what is offered, the count and the keyframe ask, where the movie
+  starts and the pre-roll, the picture's chain, parts and names, what ends it, space, the light, what
+  the Mac is told, and every sentence in `Copy`; A284/F284), `RecordingClock` (the movie's timeline
+  from the Mac's stamps: the floor, the anchor, the Mac clock's steps, the stop) with
+  `RecordingTimeline` (the recorder's order of things: parts, the chain, the clock and the sound
+  together, as actions StreamRecorder carries out; A285/F285) and `RecordedSound` (the movie's sound
+  track from the Mac's packets: segments, joins, gaps, overlaps, silence; A286/F286).
+  `SillDocuments` is the one owner of Documents, which Files shows (Sill Recordings,
+  `completeUnlessOpen`; the files work adds its folder there): no other file of the app names the
+  Documents directory, and `Tests/checks/recording` fails if one does (A289/F289).
   `Info-Debug.plist` is the Debug configuration's Info.plist: Info.plist's
   keys, with `_silltest._tcp` beside `_sill._tcp` for the harness's
   `-SillServiceType` (Release declares `_sill._tcp` alone).
@@ -1282,7 +1660,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   it declares UserDefaults (CA92.1), `systemUptime` (35F9.1) and the active
   keyboards (54BD.1: `UITextInputMode.activeInputModes`, which decides whether ⌃Space is
   iPadOS's keyboard switch or the Mac's, #138; found by release-ios.sh's check on 2026-10-29,
-  which refuses an export App Store Connect would refuse, ITMS-91053), and any new use of a
+  which refuses an export App Store Connect would refuse, ITMS-91053) and the disk space (E174.1 and
+  85F4.1: the recording's space rule, `SillDocuments.availableCapacity`, #284), and any new use of a
   required-reason API (file dates, disk space, `mach_absolute_time`) must add its category
   and reason there before the next upload. New files need their four pbxproj entries by hand.
   Swift 5 language mode.
@@ -1380,7 +1759,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `.build/checks/<name>/` and runs; `--mutants` runs `mutants.py`, passing only when every mutant is
   caught), and `build.sh` where a check compiles a module (StreamProtocol's sources with `import
   StreamProtocol` stripped), or a `module.txt` naming the files `module.py` compiles as one module.
-  `list.sh` prints every check with what it checks (no table is kept by hand); `run-all.sh
+  `module.py` gives each run of such a check a scratch folder (`SILL_CHECK_SCRATCH`,
+  `.build/checks/<name>/scratch-<pid>`) and removes it however the run ends (a crash, its 300 s limit, a
+  signal), and at the next run any such folder whose process is gone; a check that writes files writes
+  only there (file-store, file-hub, device-files). `list.sh` prints every check with what it checks (no table is kept by hand); `run-all.sh
   [--mutants] [-v] [name…]` runs them and exits with the number that failed (a folder whose `run.sh`
   is not executable fails); `common.sh` is sourced by each `run.sh`; `mutant-checks.py` gives CI the
   checks with mutants, read from the folders; `repo-rules` fails a check folder without its
@@ -1413,9 +1795,13 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   controls shown, every stroke main's exactly; hidden, a swipe in from the
   band brings them and sends nothing, anything else goes on whole and in order
   (`RIG_ONLY=reveal RIG_ORIENT=landscape`: the hidden strokes with the scene
-  on its side, on an iPhone-idiom simulator); `RIG_TRACE=1` logs every
+  on its side, on an iPhone-idiom simulator); `RIG_ONLY=pad` and `compare.py --pad
+  NEW.log`: Trackpad mode's pad laid over the picture (#178) at the left edge, the
+  swipe in listening and not: a swipe in sends nothing, every other stroke what it
+  sends unheld (its pointer's travel too), the pad still answers after a stroke the
+  swipe in held, and nothing reaches the picture under it; `RIG_TRACE=1` logs every
   recognizer's state (and the swipe in's trace). It compiles StreamProtocol
-  whole, and DuoPosture.swift, as the surfaces need.
+  whole, and DuoPosture.swift and PinchRouting.swift, as the surfaces need.
 - `Tests/duorig/` — TEST ONLY, private interfaces, simulator only: folds and
   turns the iPhone Duo simulator with Device Hub's own events (usage page
   0xFF61, usage 0x5B, an IOCFSerialize dictionary from
@@ -1440,9 +1826,13 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `Scripts/harness-photos.sh CASES [--commit REV] [--baseline REV] [--device duo|ipad] [--repo DIR]`
   builds each commit's committed tree once (cached by commit and Xcode build in
   `~/Library/Caches/SillAgents`, one shared DerivedData), boots one of them inside the heavy lock,
-  takes a photo per case (a name and launch arguments a line, `example.cases`), compares a baseline's
+  takes a photo per case (a name and launch arguments a line, `example.cases`; a case's `--appearance=light|dark`
+  sets the simulator's appearance for it and the cases after it, and the one it had is put back at the end;
+  `SILL_DISK_FLOOR_GB=N` gives the day's disk floor in place of 25 GB; `clipboard-images-duo.cases` and
+  `clipboard-images-ipad.cases`, the Share Clipboard group with Include Images; `recording.cases` the recording's), compares a baseline's
   pixel for pixel (`pixeldiff.swift`: how many pixels, by how much, where; a picture of the
   differences) and shuts it down. It refuses another name than "Sill agents …", any other booted
   simulator, a case without `-SillLayout` or with `-SillLive` or anything that dials or sends input,
-  a Duo size or `-SillHinge` on the iPad, and building or a first boot under 25 GB free; it never
+  a Duo size or `-SillHinge` on the iPad, and building or a first boot under 25 GB free
+  (`SILL_DISK_FLOOR_GB`, the day's floor from DISK-FLOOR.txt, in its place); it never
   taps or types and needs no `no-device.sh` (no host, no encoder, stills only).

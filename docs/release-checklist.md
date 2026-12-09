@@ -129,7 +129,11 @@ serves the root or `/docs`, never `/site`. So:
       after the release whose builds the change describes (part 2, the last item):
 - Words on main for a release not out yet are marked: each block sits between `<!-- Name: …`
   and `<!-- /Name -->` (the Remote Access markers are another matter: they stay, for a build
-  without it). Two are open now, `Hold drag` and `Tour 0.7` (below); before them none was open since 0.6.2: 0.6.0 (2026-11-02) shipped the words of the Clipboard,
+  without it). Open now: the Apple Pencil's (issue #81, PR #175: privacy.html's stroke and Pencil
+  items), between `<!-- Pencil` and `<!-- /Pencil -->`, whose perl line is below, and after it
+  `grep -n -i pencil ../sill-site/*.html` prints only the lines that were there before (index.html's
+  intro, terms.html's trademarks), and the items marked "Open:" below. Before them none was open since
+  0.6.2: 0.6.0 (2026-11-02) shipped the words of the Clipboard,
   Keyframe, Display wake, Other languages, Sound, Tiles, Reverse Scrolling, Pairing window,
   Virtual Display, Aa Off, Thumbnail hold, Firewall, Tour 0.6, Locked Mac and Pinch zoom markers,
   and its words commit (7871d5c) took their marker lines out of `site/` and kept the words; 0.6.1
@@ -156,6 +160,9 @@ serves the root or `/docs`, never `/site`. So:
   paragraphs under "The tour of Sill’s controls"; the release that ships it also deletes the two paragraphs above
   the block (0.6's "…the settings panel…" and "…with what’s new marked New…"). After the perl,
   `grep -n "What’s New shows once instead" ../sill-site/*.html` finds nothing.
+- Open: `Clipboard images` (#300 finished, branch `ready-300`): privacy.html's three items and
+  support.html's paragraph and item; `grep -n 'Include Images' ../sill-site/*.html` finds nothing after
+  the cut (the item before the image's says "Text goes up to 256 KB…", true either way).
 - Held back from the support page in 0.6.1, until a test shows it true: #228's tap sentence. The
   page says "To wake it again, move the pointer, scroll, or press the Command key on a keyboard
   attached to your iPhone or iPad; Shift alone doesn’t reach your Mac." With the sentence it would
@@ -174,6 +181,7 @@ serves the root or `/docs`, never `/site`. So:
 ```
 git clone https://github.com/Saffsanity/sill-site.git ../sill-site     # once
 rsync -a --delete --exclude .git --exclude .github --exclude .nojekyll site/ ../sill-site/   # when the site changes
+perl -0pi -e 's/[ \t]*<!-- Pencil:.*?<!-- \/Pencil -->\n//gs' ../sill-site/*.html   # only before the Apple Pencil's release
 git -C ../sill-site add -A && git -C ../sill-site commit -m "Update the site" && git -C ../sill-site push
 ```
 
@@ -480,7 +488,10 @@ with no reviewer), so this key is what tells a release Noah made from a build CI
       never a Sill for Mac 0.4.1). A release that changes only one app is Noah's call: both at
       the new number, or the other left at its last (nothing in the code compares the two).
       main carries the next release's number, both apps together, from soon after the last
-      release on: 0.6.3 since App Review approved 0.6.2 (branch `version-0-6-3`: the approval closed
+      release on, or the release's own number once its release starts: 0.7.0 since 2026-12-08 (branch
+      `version-0-7-0`: the feature release after 0.6.2, whose 0.6.3 train was never released; 0.6.3's
+      TestFlight builds, the public beta's 0.6.3 (1731) among them, stay under 0.6.3 until they expire), and
+      0.6.3 from App Review's approval of 0.6.2 until then (branch `version-0-6-3`: the approval closed
       0.6.2's train; no nightly's upload was refused, since the scheduled nightly of 2026-11-17 built
       nothing, main being still the last nightly's commit), ahead of 0.6.2 on GitHub (2026-11-16) and on
       the App Store (2026-11-17); 0.6.2 from App Review's approval of 0.6.1 (2026-11-12, branch `version-0-6-2`: the
@@ -491,7 +502,7 @@ with no reviewer), so this key is what tells a release Noah made from a build CI
       #244), the pre-release number its TestFlight builds and nightlies carried. App Store Connect takes no new build of a version it has
       released (its train is closed), so every build of main for TestFlight needs the next
       number; and Sill.app's update check compares only release tags with the version it runs,
-      so a build of main saying 0.6.3 is offered nothing until a release newer than 0.6.3 exists.
+      so a build of main saying 0.7.0 is offered nothing until a release newer than 0.7.0 exists.
       The release's tag then names a commit of main that already says its number.
 - [ ] A Mac release and a device build that need each other (a change to the home door or the wire
       that older builds on the other side can't follow): the release notes say which versions go
@@ -1077,8 +1088,8 @@ What a nightly is:
   words afterwards: `asc.swift whats-new` (it always replaces) or TestFlight › the build › Test
   Details. `asc.swift distribute` by hand keeps a build's words too unless given
   `--replace-whats-new` (docs/nightly-whats-new-plan.md).
-- Versions: what main says (0.6.3 since App Review approved 0.6.2, part 2's first item; 0.6.2 from App Review's approval of 0.6.1 until then; 0.6.1 from App Review's approval of 0.6.0 until then; 0.6.0 from 2026-10-31, its release builds 0.6.0 (1276), and 0.5.5 the pre-release number from 2026-10-29), with the commit count as
-  the build number on both apps, as in "Sill 0.6.3 (1614)". The store release's own build is uploaded with the same number
+- Versions: what main says (0.7.0 since 2026-12-08, the 0.7 release's number; 0.6.3 from App Review's approval of 0.6.2 until then, part 2's first item; 0.6.2 from App Review's approval of 0.6.1 until then; 0.6.1 from App Review's approval of 0.6.0 until then; 0.6.0 from 2026-10-31, its release builds 0.6.0 (1276), and 0.5.5 the pre-release number from 2026-10-29), with the commit count as
+  the build number on both apps, as in "Sill 0.7.0 (2290)". The store release's own build is uploaded with the same number
   (`Scripts/release-ios.sh --build-number "$(git rev-list --count HEAD)" --upload`), never `--bump`: App Store Connect wants a
   version's build numbers to rise, and the nightlies have already used the commit counts under that version. Never committed: make-app.sh has always
   stamped the count into the Mac's bundle, and `--build-number` gives it to xcodebuild for the run.
@@ -1149,7 +1160,7 @@ For a nightly tester:
 - The update check never offers a nightly: it reads only
   `https://api.github.com/repos/Saffsanity/sill/releases/latest`, which never lists a pre-release
   (`UpdatePolicy.feed`), refuses an answer that says `prerelease` anyway (`UpdatePolicy.release`), and
-  "nightly" is no version. A nightly Sill.app says main's version with its build number (0.5.5 until 2026-10-31, 0.6.0 until App Review approved 0.6.0, 0.6.1 until it approved 0.6.1, 0.6.2 until it approved 0.6.2, 0.6.3 since), so the update check offered a nightly that said 0.5.5 the 0.6.0 release once that was published, like everyone else's. A nightly from before 0.6.2 is never offered the release of the version it says: its check offers only a higher version and build numbers don't count (`UpdatePolicy`: `version > running`), so the nightlies saying 0.6.1 were not offered the 0.6.1 release, and whoever runs one swaps it for the download by hand (settings, permissions and pairings carry over). A nightly with Update Now (from 2026-11-15 on, the candidate of 0.6.2 first) is offered the release of its own version when that release was built from its commit or a later one (the plan's §16.3: tag the candidate's commit or a later one). Say which holds wherever a nightly is offered to someone (found 2026-11-11, while writing to reporters).
+  "nightly" is no version. A nightly Sill.app says main's version with its build number (0.5.5 until 2026-10-31, 0.6.0 until App Review approved 0.6.0, 0.6.1 until it approved 0.6.1, 0.6.2 until it approved 0.6.2, 0.6.3 until 2026-12-08, 0.7.0 since), so the update check offered a nightly that said 0.5.5 the 0.6.0 release once that was published, like everyone else's. A nightly from before 0.6.2 is never offered the release of the version it says: its check offers only a higher version and build numbers don't count (`UpdatePolicy`: `version > running`), so the nightlies saying 0.6.1 were not offered the 0.6.1 release, and whoever runs one swaps it for the download by hand (settings, permissions and pairings carry over). A nightly with Update Now (from 2026-11-15 on, the candidate of 0.6.2 first) is offered the release of its own version when that release was built from its commit or a later one (the plan's §16.3: tag the candidate's commit or a later one). Say which holds wherever a nightly is offered to someone (found 2026-11-11, while writing to reporters).
 - Going back: on the Mac, quit Sill, download the release from https://getsill.app/download and
   replace Sill in Applications; nothing to set up again. On a device, TestFlight › Sill › Previous
   Builds installs an earlier build, and the App Store installs the release over a TestFlight build

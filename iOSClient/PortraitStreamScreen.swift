@@ -157,6 +157,8 @@ struct PortraitStreamScreen: View {
     @Binding var scaleOpen: Bool
     @Binding var windowMenu: UInt32?
     @Binding var latched: KeyModifiers
+    /// The part of `latched` a use does not spend: a modifier locked by a long press on its cap (ModifierLock).
+    @Binding var locked: KeyModifiers
     let overlay: InputOverlayProxy
     /// Settings, the whole-screen pane `StreamScreen` owns and draws (see its `openSettings`): open lights
     /// the Settings button, which opens it.
@@ -177,6 +179,8 @@ struct PortraitStreamScreen: View {
     /// switch on: `PhonePortraitLayout.largerPicture(switchOn:streaming:)`); nil for the phone's usual
     /// arrangement (the switch off, the Desktop or nothing streaming), and in the halves.
     var largerKeyboard: CGFloat? = nil
+    /// This device's touch mode on the stream picture (`TouchMode`, issue #178).
+    @AppStorage(TouchMode.defaultsKey) private var touchModeRaw = TouchMode.direct.rawValue
     /// The picture's pinch zoom (StreamScreen's; StreamZoom): not watched here, only by the picture's
     /// own view, so a pinch redraws nothing else.
     let zoom: StreamZoomModel
@@ -202,6 +206,8 @@ struct PortraitStreamScreen: View {
     @ObservedObject private var keyboardFrame = KeyboardFrameMonitor.shared
     /// Hide Thumbnails While Typing (PhoneKeyboardLift.switchKey): off unless turned on, never sent.
     @AppStorage(PhoneKeyboardLift.switchKey) private var hideThumbnailsWhileTyping = PhoneKeyboardLift.defaultOn
+    /// The screen's pixels a point: Follow the Pointer finds the picture where PictureFit draws it (#408's one for one).
+    @Environment(\.displayScale) private var displayScale
 
     var body: some View {
         GeometryReader { geo in
@@ -211,6 +217,14 @@ struct PortraitStreamScreen: View {
                 halves(geo.size, origin: geo.frame(in: .global).origin)
             }
         }
+        // Follow the Pointer (StreamZoom.FollowPointer, PR #327; off unless turned on), for every trackpad on
+        // this screen (TrackpadFollow): each reads the picture's zoom at each move of its pointer and, with the
+        // switch on, the zoomed picture follows that pointer near the pane's edges.
+        .environment(\.trackpadFollow, TrackpadFollow(
+            zoom: { [zoom] in zoom.zoom },
+            follow: { [zoom, client, displayScale] point in
+                zoom.followTrackpadPointer(point, videoSize: client.videoSize, screenScale: displayScale)
+            }))
     }
 
     // MARK: Two halves: the inner display, an iPad window
@@ -226,6 +240,9 @@ struct PortraitStreamScreen: View {
         // above the keyboard's glass, or for a keyboard that leaves it no room (or whose glass Sill cannot
         // know) the Keyboard toggle on the picture's corner (#215).
         let standIn = keyboardStandIn(size, origin: origin, split: split)
+        // What the picture's input view carries of the key row's modifiers: nothing while no key row is on
+        // screen to show them (full screen; the toggle, or nothing yet, in the row's place), #268.
+        let keys = ModifierLock.keyRowOnScreen(upright: true, controlsHidden: hidden, rowDisplaced: standIn.map { $0.row == nil } ?? false)
         return ZStack(alignment: .topLeading) {
             // The swipe in's preview draws the controls with the black they sit on and nothing of the picture's
             // place (RevealCut.halves): the black only behind the controls' block, its top margin included.
@@ -237,7 +254,7 @@ struct PortraitStreamScreen: View {
 
             VStack(spacing: split.controls - half) {
                 // Full screen: the room, with no margin (the pane's padding is the room's place in this screen).
-                picturePane(measured: true)
+                picturePane(measured: true, keys: keys)
                     .padding(hidden ? EdgeInsets(top: room.minY, leading: room.minX, bottom: max(0, size.height - room.maxY),
                                                  trailing: max(0, size.width - room.maxX))
                                     : EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
@@ -338,9 +355,11 @@ struct PortraitStreamScreen: View {
     }
 
     /// The key row's caps as they are, the Keyboard cap among them (lit while the keyboard is up, a tap
-    /// takes it down), at the row's height and gaps. No tour target: the tour takes the keyboard down.
+    /// takes it down), at the row's height and gaps, with what is latched and locked. No tour target: the
+    /// tour takes the keyboard down.
     private func rowAlone(_ rect: CGRect) -> some View {
-        KeyRow(metrics: metrics.keyboardRow(caps: rect.height), keys: .full, latched: $latched, keyboardShown: keyboardShown,
+        KeyRow(metrics: metrics.keyboardRow(caps: rect.height), keys: .full, latched: $latched, locked: $locked,
+               keyboardShown: keyboardShown,
                send: { client.sendFromKeyRow($0) },
                toggleKeyboard: { overlay.toggleKeyboard() },
                showSpotlight: client.active == .desktop)
@@ -521,7 +540,8 @@ struct PortraitStreamScreen: View {
             // the strip but for its first thumbnail's badge, which sticks out past row 1's leading
             // edge; the strip goes while it is open, so nothing cut shows beside it.
             PhoneRows(size: layout.size, rects: rects) {
-                picturePane(measured: false).accessibilityHidden(drawerOpen)
+                picturePane(measured: false, keys: ModifierLock.keyRowOnScreen(upright: true, controlsHidden: hidden, rowDisplaced: false))
+                    .accessibilityHidden(drawerOpen)
                 if !hidden {
                     phoneRow1(layout, menus: larger && client.menus.hasMenus)
                         .transition(chromeTransition)
@@ -632,16 +652,18 @@ struct PortraitStreamScreen: View {
     /// the room this pane sits at the top of.
     /// In the swipe in's preview, nothing at all: the picture's place (RevealCut), so no pane, panel, rim, cover
     /// or line can come in with the controls, by construction (there is one picture view, the hidden one).
+    /// `keys`: a key row is on screen (ModifierLock.keyRowOnScreen), so what it latched and locked rides the
+    /// keyboard's characters; none is, and nothing does (ModifierLock.carried, #268).
     @ViewBuilder
-    private func picturePane(measured: Bool) -> some View {
+    private func picturePane(measured: Bool, keys: Bool) -> some View {
         if preview {
             Color.clear
         } else {
-            livePicturePane(measured: measured)
+            livePicturePane(measured: measured, keys: keys)
         }
     }
 
-    private func livePicturePane(measured: Bool) -> some View {
+    private func livePicturePane(measured: Bool, keys: Bool) -> some View {
         ZStack {
             // Scaled and moved by the picture's zoom, inside the clip below.
             ZoomedStreamView(client: client, zoom: zoom, videoSize: client.videoSize)
@@ -650,17 +672,43 @@ struct PortraitStreamScreen: View {
                          setOwnPointer: { client.setOwnPointer($0, from: $1) },
                          proxy: overlay,
                          isKeyboardShown: $keyboardShown,
-                         latchedModifiers: latched,
-                         onModifiersConsumed: { latched = [] },
+                         latchedModifiers: ModifierLock.carried(latched, keyRowOnScreen: keys),
+                         lockedModifiers: ModifierLock.carried(locked, keyRowOnScreen: keys),
+                         onModifiersConsumed: { latched = ModifierLock.spent(locked: locked) },
                          sendGesture: { client.sendGesture($0, fingers: $1) },
+                         pen: client.penLink,
                          macRepeatsKeys: { KeyTyping.macRepeats(keyRepeat: client.hostKeyRepeat) },
+                         macTakesPinch: { PinchRouting.macTakes(client.hostPinch) },
+                         macHasISOKeys: { ISOKeys.macHasThem(keyRepeat: client.hostKeyRepeat) },
                          readZoom: { [zoom] in zoom.zoom },
                          writeZoom: { [zoom] in zoom.set($0) })
+            // Trackpad mode (TouchMode, #178): the whole picture is the Mac's trackpad, as StreamScreen's is, over
+            // the one below it in the halves and on a phone upright. Its clicks carry the key row's latch and lock
+            // as the input view's touches do, only while the row shows them (`keys`, #268); and it takes this
+            // screen's Follow the Pointer link as the pad below does, with nothing to follow: no pinch reaches
+            // the picture in Trackpad mode, and the mode's change gave back the whole picture (#327).
+            if TouchMode.stored(touchModeRaw) == .trackpad {
+                TrackpadView(send: { client.sendInput($0) },
+                             setPointer: { client.setOwnPointer($0, from: .trackpad) },
+                             feed: { let f = client.pointerFeedState; return (f.anchor, f.reseeds) },
+                             onFingers: { client.trackpadFingers($0) },
+                             latched: ModifierLock.carried(latched, keyRowOnScreen: keys),
+                             onModifiersConsumed: { latched = ModifierLock.spent(locked: locked) },
+                             locked: ModifierLock.carried(locked, keyRowOnScreen: keys),
+                             verticalSpan: nil,
+                             sendGesture: { client.sendGesture($0, fingers: $1) },
+                             overPicture: true,
+                             pointerTouch: { [overlay] in overlay.view?.takePointerTouch($0, $1, with: $2) },
+                             // A palm resting here while the Pencil draws on the picture under it (PenStrokes.Palm, #175) says nothing.
+                             fingersSilent: { client.fingersSilent(strokeBeganAt: $0) })
+            }
         }
         // Full screen's letterbox is black, as a film's; the panel's own grey otherwise.
         .background(hidden ? Color.black : Palette.panel)
         // A locked Mac: its cover over the picture (LockedMac), under the link's line.
         .overlay { LockedMacShade(client: client) }
+        // A recording's count and light (#284), over the cover too: it records what the Mac sends.
+        .overlay { RecordingLight(client: client, linkLineShown: linkLine != nil) }
         .overlay(alignment: .top) { LinkLineView(text: linkLine, lines: linkLineLines) }
         // Full screen: the picture as one element for VoiceOver, Switch Control and Voice Control.
         .overlay { HiddenPictureElement(hidden: hidden, mac: client.macName.isEmpty ? String(localized: "The Mac") : client.macName, show: showChrome) }
@@ -680,7 +728,7 @@ struct PortraitStreamScreen: View {
 
     /// A key row key keeps what the sprite shows (StreamClient.sendFromKeyRow).
     private func keyRow(_ keys: KeyRow.Keys, hidden: Bool = false) -> some View {
-        KeyRow(metrics: metrics, keys: keys, latched: $latched, keyboardShown: keyboardShown,
+        KeyRow(metrics: metrics, keys: keys, latched: $latched, locked: $locked, keyboardShown: keyboardShown,
                send: { client.sendFromKeyRow($0) },
                toggleKeyboard: { overlay.toggleKeyboard() },
                showSpotlight: client.active == .desktop, hidden: hidden)
@@ -705,9 +753,11 @@ struct PortraitStreamScreen: View {
                  feed: { let f = client.pointerFeedState; return (f.anchor, f.reseeds) },
                  onFingers: { client.trackpadFingers($0) },
                  latched: latched,
-                 onModifiersConsumed: { latched = [] },
+                 onModifiersConsumed: { latched = ModifierLock.spent(locked: locked) },
+                 locked: locked,
                  verticalSpan: verticalSpan,
-                 sendGesture: { client.sendGesture($0, fingers: $1) })
+                 sendGesture: { client.sendGesture($0, fingers: $1) },
+                 fingersSilent: { client.fingersSilent(strokeBeganAt: $0) })
             .tourTarget(.trackpad)
     }
 
@@ -992,6 +1042,8 @@ private struct KeyRow: View {
     let metrics: PortraitMetrics
     let keys: Keys
     @Binding var latched: KeyModifiers
+    /// The part of `latched` a use does not spend (ModifierLock).
+    @Binding var locked: KeyModifiers
     let keyboardShown: Bool
     let send: (InputEvent) -> Void
     let toggleKeyboard: () -> Void
@@ -1004,6 +1056,15 @@ private struct KeyRow: View {
     var hidden: Bool = false
     /// Escape, tab or an arrow held down (HeldCap): its key is down on the Mac until the finger leaves.
     @State private var heldCap = HeldCap()
+    /// Hold to Lock Modifiers (Settings › This iPad › Keys; ModifierLock.switchKey): off unless turned on.
+    /// Off, the modifiers' caps act on their tap alone, as before the lock, and VoiceOver offers no lock.
+    @AppStorage(ModifierLock.switchKey) private var holdToLock = ModifierLock.defaultOn
+    /// The fingers on the modifiers' caps (ModifierHold): whether a hold locked, so the action as its finger
+    /// lifts is the hold's end and not a tap, each cap on its own.
+    @State private var modifierHold = ModifierHold()
+    /// Each modifier's hold timer (by its raw value), started as a finger lands on its cap and cancelled as
+    /// it leaves: at `ModifierLock.holdSeconds` it locks the modifier, if that finger is still on the cap.
+    @State private var lockTimers: [UInt64: Task<Void, Never>] = [:]
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// Whether escape, tab and the arrows are held from the touch to the release: everywhere but where a
     /// long press shows a cap large (the phone's caps at the accessibility text sizes), so that long press
@@ -1069,9 +1130,10 @@ private struct KeyRow: View {
         .onChange(of: arrowKeys) { _, _ in heldCap.releaseAll().forEach(send) }
         .frame(height: metrics.keyBlockHeight)
         // Gone from the screen (a turn, the stream's end) with a cap held: no release comes, so it
-        // comes up here; and hidden under the key row alone, whose caps are now the ones to touch.
-        .onDisappear { heldCap.releaseAll().forEach(send) }
-        .onChange(of: hidden) { _, now in if now { heldCap.releaseAll().forEach(send) } }
+        // comes up here, and a modifier's hold under way locks nothing; and hidden under the key row
+        // alone, whose caps are now the ones to touch.
+        .onDisappear { heldCap.releaseAll().forEach(send); stopHolds() }
+        .onChange(of: hidden) { _, now in if now { heldCap.releaseAll().forEach(send); stopHolds() } }
         #if DEBUG
         .onAppear(perform: runInputTest)
         #endif
@@ -1114,7 +1176,7 @@ private struct KeyRow: View {
         guard down else { heldCap.touchUp(usage, at: now).forEach(send); return }
         let events = heldCap.touchDown(usage, latched: latched, at: now)
         events.forEach(send)
-        if HeldCap.spendsLatch(events) { latched = [] }
+        if HeldCap.spendsLatch(events) { spendLatch() }
     }
 
     /// Escape's, tab's or an arrow's action: nothing after a finger's touch (its key went down and up
@@ -1123,7 +1185,7 @@ private struct KeyRow: View {
     private func activate(_ usage: UInt16) {
         let events = heldCap.activated(usage, latched: latched, at: ProcessInfo.processInfo.systemUptime)
         events.forEach(send)
-        if HeldCap.spendsLatch(events) { latched = [] }
+        if HeldCap.spendsLatch(events) { spendLatch() }
     }
 
     /// What a tap on each cap does (escape, tab and the arrows: a whole press at once, as an assistive
@@ -1133,13 +1195,15 @@ private struct KeyRow: View {
         case .press(_, let usage, _), .arrow(_, let usage, _):
             press(usage)
         case .modifier(_, let flag, _):
-            latched.formSymmetricDifference(flag)
+            // The release after a hold that locked the cap is the hold's own, not a tap (ModifierHold).
+            guard modifierHold.activated(flag, at: ProcessInfo.processInfo.systemUptime) else { return }
+            (latched, locked) = ModifierLock.tapped(flag, latched: latched, locked: locked)
         case .keyboard:
             toggleKeyboard()
         case .spotlight:
             // Latched modifiers do not join ⌘Space, but the tap still spends them.
             Spotlight.press(send: send)
-            latched = []
+            spendLatch()
         }
     }
 
@@ -1181,24 +1245,77 @@ private struct KeyRow: View {
             .foregroundStyle(Palette.text)
     }
 
-    /// A latching modifier: it stays lit until something uses it, or until it is tapped again.
+    /// A latching modifier: it stays lit until something uses it, or until it is tapped again. With Hold
+    /// to Lock Modifiers on (`holdToLock`), held for `ModifierLock.holdSeconds` it locks (a small lock on
+    /// the cap) and stays lit through every use until it is tapped (#268). Where a long press shows the
+    /// cap large (`capsHold`) the hold is that look's; the lock is then the accessibility action, as it is
+    /// for anyone who cannot hold a cap. With the switch off the cap is a tap alone, as before the lock.
     private func latchKey(_ key: Key, _ title: String, _ flag: KeyModifiers, label: String) -> some View {
+        let isLocked = locked.contains(flag)
         let on = latched.contains(flag)
         return cap(open: on,
-                   label: on ? String(localized: "\(label), held. Tap to release.") : String(localized: "\(label), hold for the next key"),
-                   largeContent: title, action: { tap(key) }) {
+                   label: ModifierLock.Copy.capLabel(label, latched: on, locked: isLocked),
+                   largeContent: title, held: holdToLock && capsHold ? { modifierTouch(flag, down: $0) } : nil,
+                   action: { tap(key) }) {
             Text(title)
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(on ? Palette.accent : Palette.text)
+                .overlay(alignment: .topTrailing) {
+                    if isLocked {
+                        Image(systemName: "lock.fill")
+                            .font(.system(size: 8, weight: .bold))
+                            .foregroundStyle(Palette.accent)
+                            .offset(x: 9, y: -6)
+                            .accessibilityHidden(true)
+                    }
+                }
         }
+        .accessibilityActions {
+            if holdToLock, !isLocked { Button(ModifierLock.Copy.lockAction) { lock(flag) } }
+        }
+    }
+
+    /// A finger landed on a modifier's cap, or left it (ModifierHold): landed, its hold's timer starts, and
+    /// locks the modifier at `ModifierLock.holdSeconds` if that finger is still on the cap; left, the timer
+    /// stops. Each cap's timer on its own, so a finger on another cap neither stops nor ends this one's.
+    private func modifierTouch(_ flag: KeyModifiers, down: Bool) {
+        lockTimers[flag.rawValue]?.cancel()
+        lockTimers[flag.rawValue] = nil
+        guard down else {
+            modifierHold.touchUp(flag, at: ProcessInfo.processInfo.systemUptime)
+            return
+        }
+        let touch = modifierHold.touchDown(flag)
+        lockTimers[flag.rawValue] = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(ModifierLock.holdSeconds))
+            guard !Task.isCancelled, modifierHold.holdElapsed(flag, touch: touch) else { return }
+            lock(flag)
+        }
+    }
+
+    /// Every hold under way stopped (the row gone from the screen, or hidden under the row alone): none
+    /// locks, and a finger still on a cap there is no longer one this row hears lift.
+    private func stopHolds() {
+        lockTimers.values.forEach { $0.cancel() }
+        lockTimers = [:]
+        modifierHold = ModifierHold()
+    }
+
+    /// `flag` locked, with a tap of the Taptic Engine where there is one (an iPhone's) the first time.
+    private func lock(_ flag: KeyModifiers) {
+        if !locked.contains(flag) { UIImpactFeedbackGenerator(style: .medium).impactOccurred() }
+        (latched, locked) = ModifierLock.held(flag, latched: latched, locked: locked)
     }
 
     /// escape, tab and the arrows: down and up, carrying whatever is latched, and the latch is
     /// spent — ⌥← is one tap on opt then one on the left arrow.
     private func press(_ usage: UInt16) {
         KeyChord.press(usage, with: latched).forEach(send)
-        latched = []
+        spendLatch()
     }
+
+    /// A key has used what is latched: a tapped modifier is gone, a locked one stays (ModifierLock).
+    private func spendLatch() { latched = ModifierLock.spent(locked: locked) }
 
     #if DEBUG
     /// DEBUG `-SillInputTest 1` (ContentView's contract), the key row's half: once per launch, taps

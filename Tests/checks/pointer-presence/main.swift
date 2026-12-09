@@ -29,7 +29,7 @@ let layouts = [(false, "landscape"), (true, "portrait")]
 // The Mac (or another device) moved it last: the Mac's pointer while it is over the stream, in every
 // layout, whatever drew this device's own pointer before.
 for (portrait, layout) in layouts {
-    for origin in [P.Origin.trackpad, .pencil, .none] {
+    for origin in [P.Origin.trackpad, .pencil, .penHover, .none] {
         check(presence(.elsewhere, mac: macAt, inside: true, own: ownAt, origin: origin, portrait: portrait).sprite(now: 0) == macAt,
               "the Mac has it, over the stream: its pointer (\(layout), own from \(origin))")
         check(presence(.elsewhere, mac: macAt, inside: false, own: ownAt, origin: origin, portrait: portrait).sprite(now: 0) == nil,
@@ -58,9 +58,29 @@ for (portrait, layout) in layouts {
     check(p.sprite(now: 0) == ownAt, "the Pencil with Q2's flip: shown (\(layout))")
 }
 check(P.pencilShowsPointerByDefault == false && P().pencilShowsPointer == false, "Q2's default: no Pencil arrow")
+// This device, the Pencil hovering as a pen (kind 29): shown in every layout, Q2's flip or not, while
+// the Mac's cursor is an app's own (kind 50), so a drawing app's brush outline is under it; hidden
+// over a standard cursor, and when no kind 50 said (an older Mac); the tip landing makes it
+// `.pencil` again, hidden.
+check(P().cursorIsAppOwn == false, "no kind 50 yet: a standard cursor, as far as the Pencil goes")
+for (portrait, layout) in layouts {
+    for flip in [false, true] {
+        var p = presence(.here, own: ownAt, origin: .penHover, portrait: portrait)
+        p.pencilShowsPointer = flip
+        check(p.sprite(now: 0) == nil, "a pen's hover over a standard cursor: hidden (\(layout), flip \(flip))")
+        p.cursorIsAppOwn = true
+        check(p.sprite(now: 0) == ownAt, "a pen's hover over an app's own cursor: shown (\(layout), flip \(flip))")
+        p.setOwn(ownAt, from: .pencil)
+        check(p.sprite(now: 0) == (flip ? ownAt : nil), "its tip landing: hidden again unless flipped (\(layout), flip \(flip))")
+    }
+    var moved = presence(.elsewhere, mac: macAt, inside: true, own: ownAt, origin: .penHover, portrait: portrait)
+    check(moved.sprite(now: 0) == macAt, "a pen's hover, then the Mac moved it: the Mac's (\(layout))")
+    moved.cursorIsAppOwn = true
+    check(moved.sprite(now: 0) == macAt, "the Mac's over an app's own cursor too (\(layout))")
+}
 // Nothing streams: nothing shows, in any row.
 for (portrait, layout) in layouts {
-    for (control, origin) in [(P.Control.elsewhere, P.Origin.none), (.here, .trackpad), (.here, .pencil), (.here, .none)] {
+    for (control, origin) in [(P.Control.elsewhere, P.Origin.none), (.here, .trackpad), (.here, .pencil), (.here, .penHover), (.here, .none)] {
         var p = presence(control, mac: macAt, inside: true, own: ownAt, origin: origin, portrait: portrait, streaming: false)
         p.pencilShowsPointer = true
         check(p.sprite(now: 0) == nil, "nothing streams: hidden (\(control), \(origin), \(layout))")
@@ -159,7 +179,7 @@ do {
     let unknown = presence(.elsewhere, mac: nil, inside: true, own: ownAt, origin: .trackpad, portrait: true).ownForKeyRow()
     check(unknown != nil && unknown?.own == nil, "the Mac's, inside but no position: none either")
     // This device has it already: its own stays as it is (shown or not).
-    for origin in [P.Origin.trackpad, .pencil, .none] {
+    for origin in [P.Origin.trackpad, .pencil, .penHover, .none] {
         check(presence(.here, own: ownAt, origin: origin, portrait: true).ownForKeyRow() == nil,
               "the key row while this device has the pointer (\(origin)): unchanged")
     }
@@ -177,6 +197,9 @@ do {
     check(!pencil.recentresOnNewFrame(now: 0), "the Pencil's, hidden by default: not")
     pencil.pencilShowsPointer = true
     check(pencil.recentresOnNewFrame(now: 0), "…shown with Q2's flip: re-centred")
+    var hovering = presence(.here, own: ownAt, origin: .penHover, portrait: true)
+    hovering.cursorIsAppOwn = true
+    check(hovering.sprite(now: 0) != nil && !hovering.recentresOnNewFrame(now: 0), "a hovering Pencil's, shown: not (its next hover says where it is)")
     check(!presence(.here, own: ownAt, origin: .trackpad, portrait: true, streaming: false).recentresOnNewFrame(now: 0),
           "nothing streams: not")
     var lingered = presence(.here, own: ownAt, origin: .trackpad, portrait: true)
@@ -502,6 +525,78 @@ do {
     pad3.catchUp(anchor: feed3.anchor, reseeds: feed3.reseeds)
     check(pad3.cursor == pt(0.50, 0.40), "rest: another device driving on, the finger's move goes on from its latest position")
 }
+
+// MARK: TouchMode (issue #178: Direct Touch, or the whole picture as the Mac's trackpad)
+
+check(TouchMode.defaultsKey == "Sill.touchMode", "TouchMode defaults key")
+check(TouchMode.allCases == [.direct, .trackpad], "TouchMode cases")
+check(TouchMode.direct.rawValue == "direct" && TouchMode.trackpad.rawValue == "trackpad", "what Sill.touchMode holds (`-Sill.touchMode trackpad`)")
+check(TouchMode.direct.title == "Direct Touch" && TouchMode.trackpad.title == "Trackpad", "TouchMode titles")
+check(TouchMode.stored(nil) == .direct && TouchMode.stored("unknown") == .direct && TouchMode.stored("") == .direct
+      && TouchMode.stored("Trackpad") == .direct && TouchMode.stored("direct") == .direct && TouchMode.stored("trackpad") == .trackpad,
+      "TouchMode.stored: Trackpad only for \"trackpad\"; nothing, or anything else, is Direct Touch")
+check(TouchMode.showsPointer(isPortrait: true, mode: .direct) == true
+      && TouchMode.showsPointer(isPortrait: false, mode: .direct) == false
+      && TouchMode.showsPointer(isPortrait: false, mode: .trackpad) == true
+      && TouchMode.showsPointer(isPortrait: true, mode: .trackpad) == true,
+      "TouchMode.showsPointer: the trackpad's arrow in the laptop layouts, and in every layout in Trackpad mode")
+// What the sprite then shows: the picture's trackpad's own pointer in every layout, as the on-screen one's in
+// portrait (StreamScreen hands `showsPointer` to `PointerPresence.portrait`); Direct Touch sideways hides it.
+for (portrait, mode, shows) in [(false, TouchMode.trackpad, true), (true, .trackpad, true), (true, .direct, true), (false, .direct, false)] {
+    let p = presence(.here, own: ownAt, origin: .trackpad, portrait: TouchMode.showsPointer(isPortrait: portrait, mode: mode))
+    check((p.sprite(now: 0) == ownAt) == shows, "the trackpad's pointer with \(mode) \(portrait ? "upright" : "sideways"): \(shows ? "shown" : "hidden")")
+    // The Pencil and a finger elsewhere hide it, as in Direct Touch.
+    check(presence(.here, own: ownAt, origin: .pencil, portrait: TouchMode.showsPointer(isPortrait: portrait, mode: mode)).sprite(now: 0) == nil,
+          "the Pencil's pointer with \(mode): hidden (Q2)")
+}
+
+// Who takes what lands on the picture in Trackpad mode (the review's decision 4): a finger is the trackpad's;
+// the Apple Pencil and a connected trackpad's or mouse's click, hover and scroll, and a trackpad's pinch or
+// rotation, are the picture's own, as in Direct Touch.
+check(TouchMode.Arrival.allCases == [.finger, .pencil, .pointerClick, .hover, .scroll, .transform], "every arrival")
+check(TouchMode.taker(.finger) == .trackpad, "a finger: the trackpad's")
+for arrival in [TouchMode.Arrival.pencil, .pointerClick, .hover, .scroll, .transform] {
+    check(TouchMode.taker(arrival) == .picture, "\(arrival): the picture's, where it points")
+}
+check(TouchMode.Arrival.allCases.filter { TouchMode.taker($0) == .trackpad } == [.finger], "only a finger is the trackpad's")
+
+// The Settings panel's words under Touch Mode (the review's, 2026-11-18), for an iPad and an iPhone.
+let touchWords = "Direct Touch: tap what you want to click. Trackpad: the whole picture works as Mac mini’s trackpad. Drag to move the pointer, tap to click, tap with two fingers to right-click, touch and hold then drag to drag, and drag two fingers to scroll."
+let noPinch = " In Trackpad mode, a pinch doesn’t zoom the picture."
+let pencilAndTrackpad = " The Apple Pencil and a connected trackpad still click where they point."
+check(TouchMode.footnote(mac: "Mac mini", device: "iPad") == touchWords + noPinch + pencilAndTrackpad, "the footnote on an iPad: \(TouchMode.footnote(mac: "Mac mini", device: "iPad"))")
+check(TouchMode.footnote(mac: "Mac mini", device: "iPhone") == touchWords + noPinch, "the footnote on an iPhone: no Pencil, no connected trackpad")
+check(TouchMode.footnote(mac: "the Mac", device: "iPhone").contains("works as the Mac’s trackpad."), "the panel's “the Mac” fallback")
+check(TouchMode.footnote(mac: "Studio", device: "iPad").contains("as Studio’s trackpad") && !TouchMode.footnote(mac: "Studio", device: "iPad").contains("Mac mini"),
+      "the Mac's own name")
+
+// Where Touch Mode meets #404's Mac (2026-11-30): a Mac running the iPad app has no touch screen, and its mouse's and
+// trackpad's clicks are iPadOS's pointer, which the pad over the picture hands on (`taker`), so Settings offers Touch
+// Mode on an iPhone and an iPad alone.
+check(TouchMode.offered(isiOSAppOnMac: false) && !TouchMode.offered(isiOSAppOnMac: true), "Touch Mode offered on an iPhone and an iPad, never on a Mac")
+check(TouchMode.taker(.pointerClick) == .picture && TouchMode.taker(.scroll) == .picture,
+      "on a Mac every click and scroll is the pointer's, which Trackpad mode would hand on to the picture anyway")
+
+// Where Touch Mode meets Hold, Then Drag (TouchHold, #292) and Follow the Pointer (#327), settled 2026-11-30: both
+// are Direct Touch's. In Trackpad mode a finger is the pad's (above), with a trackpad's own touch and hold, then
+// drag, so the picture's hold never runs; and no pinch reaches the picture (a pinch is a finger's: the pad's), so
+// the picture stays whole and the pointer has nothing to follow or slow down for. Settings dims both switches
+// then, each keeping its value, its footnote saying why.
+check(TouchMode.directTouchRowsAct(.direct) && !TouchMode.directTouchRowsAct(.trackpad),
+      "Hold, Then Drag and Follow the Pointer act in Direct Touch alone")
+check(TouchMode.allCases.allSatisfy { TouchMode.directTouchRowsAct($0) == (TouchMode.taker(.finger) == .picture || $0 == .direct) },
+      "they act exactly where a finger on the picture is the picture's own")
+check(TouchMode.directTouchRowsAct(TouchMode.stored(nil)) && TouchMode.directTouchRowsAct(TouchMode.stored("Trackpad"))
+      && !TouchMode.directTouchRowsAct(TouchMode.stored("trackpad")),
+      "a device that never chose, or holds a stray value, has them acting: Direct Touch")
+check(TouchMode.holdThenDragInTrackpadMode == "In Trackpad mode, touch and hold, then drag, always drags, as on a trackpad.",
+      "Hold, Then Drag's line in Trackpad mode: \(TouchMode.holdThenDragInTrackpadMode)")
+check(TouchMode.followPointerInTrackpadMode == "In Trackpad mode, a pinch doesn’t zoom the picture, so it has nothing to follow.",
+      "Follow the Pointer's line in Trackpad mode: \(TouchMode.followPointerInTrackpadMode)")
+// The pinch's word is the same as in Touch Mode's own footnote, so the two never tell it two ways.
+check(TouchMode.footnote(mac: "Mac mini", device: "iPhone").contains("In Trackpad mode, a pinch doesn’t zoom the picture")
+      && TouchMode.followPointerInTrackpadMode.hasPrefix("In Trackpad mode, a pinch doesn’t zoom the picture"),
+      "Follow the Pointer's line says the pinch as Touch Mode's footnote does")
 
 print("\(checks) checks, \(failures) failed")
 exit(failures == 0 ? 0 : 1)

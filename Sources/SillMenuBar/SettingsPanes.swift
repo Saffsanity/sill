@@ -162,8 +162,12 @@ private struct GeneralPane: View {
             // switch too. macOS's answer is read with the permissions (once a second while this pane
             // shows, and when Sill becomes active), never in a preview.
             ClipboardSection(shareClipboard: $settings.config.shareClipboard,
+                             images: $settings.config.shareClipboardImages,
                              access: previewClipboardAccess ?? model.permissions.clipboardAccess,
                              allow: { model.permissions.allowClipboard() })
+            // Files from devices (FileHub, docs/files-plan.md §9): at once, no restart; off stops every transfer.
+            FilesSection(shareFiles: $settings.config.shareFiles, folderPath: $settings.config.filesFolder,
+                         removableVolumes: model.permissions.removableVolumes)
             if let preview = previewUpdates {
                 UpdatesSection(pane: preview, automatic: .constant(true))
             } else {
@@ -264,17 +268,26 @@ struct FirewallSection: View {
 // MARK: Clipboard
 
 /// Share clipboard with devices (HostClipboard, docs/clipboard-plan.md): the switch and its footnote,
-/// and while the switch is on and macOS does not allow every read Sill makes on its own
-/// (ClipboardPolicy.MacAccess), why what is copied here stays on this Mac and the way to allow it.
-/// Drawn alone in the previews in each of macOS's answers (DebugHooks).
+/// Include images under it (`HostConfig.shareClipboardImages`, the Mac owner's say on images: indented,
+/// with its words, dimmed while the switch above is off), and while the switch is on and macOS does not
+/// allow every read Sill makes on its own (ClipboardPolicy.MacAccess), why what is copied here stays on
+/// this Mac and the way to allow it. Drawn alone in the previews in each of macOS's answers (DebugHooks).
 struct ClipboardSection: View {
     @Binding var shareClipboard: Bool
+    @Binding var images: Bool
     let access: ClipboardPolicy.MacAccess
     var allow: () -> Void = {}
 
     var body: some View {
         Section {
             Toggle("Share clipboard with devices", isOn: $shareClipboard)
+            // The form draws the second line as the switch's description, under its title.
+            Toggle(isOn: $images) {
+                Text(ClipboardPolicy.Copy.macImagesTitle)
+                Text(ClipboardPolicy.Copy.macImagesFootnote)
+            }
+            .padding(.leading, 18)
+            .disabled(!shareClipboard)
             if shareClipboard, let warning = ClipboardPolicy.Copy.macAccessWarning(access) {
                 VStack(alignment: .leading, spacing: 6) {
                     Warning(warning)
@@ -289,6 +302,71 @@ struct ClipboardSection: View {
             }
         } footer: {
             Footnote(ClipboardPolicy.Copy.macFootnote)
+        }
+    }
+}
+
+// MARK: Files
+
+/// Share files with devices (FileHub, docs/files-plan.md §9): the switch, where files from devices are kept
+/// (Downloads › Sill unless another folder is chosen), Show in Finder, Other Folder… and, with another folder,
+/// the way back to Downloads › Sill, and the footnote. Sill never opens or reveals a file by itself; Show in
+/// Finder is the Mac's person's own click. The Open panel is `begin`, never `runModal` (the modal-loop rule),
+/// and a folder that is a link or that Sill cannot write is refused here, its reason inline (never an alert).
+struct FilesSection: View {
+    @Binding var shareFiles: Bool
+    /// `HostConfig.filesFolder`: a folder's path, nil for Downloads › Sill.
+    @Binding var folderPath: String?
+    /// Removable Volumes as last read (PermissionsModel): while it is refused, a folder on another disk says so.
+    var removableVolumes = RemovableVolumesPermission.Access.allowed
+    @State private var refusal: String?
+
+    private var folder: URL { folderPath.map { URL(fileURLWithPath: $0, isDirectory: true) } ?? FileStore.defaultDestination }
+
+    var body: some View {
+        Section {
+            Toggle("Share files with devices", isOn: $shareFiles)
+            LabeledContent("Save files from devices in") {
+                Text(folderPath == nil ? FilesCopy.defaultPlace : folder.lastPathComponent)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+            HStack(spacing: 8) {
+                Button("Show in Finder") {
+                    try? FileStore(destination: folder).prepare()
+                    NSWorkspace.shared.activateFileViewerSelecting([folder])
+                }
+                Button("Other Folder…") { chooseFolder() }
+                if folderPath != nil {
+                    Button("Use \(FilesCopy.defaultPlace)") { folderPath = nil; refusal = nil }
+                }
+            }
+            if let refusal { Warning(refusal) }
+            if let refused = RemovableVolumesPermission.filesWarning(folderPath: folderPath, access: removableVolumes) {
+                Warning(refused)
+            }
+        } footer: {
+            Footnote("A paired iPhone or iPad can send files to this Mac. Files from devices are marked as downloaded, so macOS checks them before they open. Never while this Mac is locked.")
+        }
+    }
+
+    /// The Mac's person picks the folder: their choice is what lets Sill write there.
+    private func chooseFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.resolvesAliases = false
+        panel.prompt = String(localized: "Choose")
+        panel.message = String(localized: "Choose where Sill saves files from your iPhone and iPad.")
+        panel.directoryURL = folder.deletingLastPathComponent()
+        panel.begin { response in
+            guard response == .OK, let url = panel.url else { return }
+            if let why = FileStore.refusal(forFolder: url) { refusal = why; return }
+            refusal = nil
+            folderPath = url.standardizedFileURL == FileStore.defaultDestination.standardizedFileURL ? nil : url.path
         }
     }
 }
@@ -562,6 +640,7 @@ private struct VirtualDisplayPane: View {
             // by default): a desktop of Sill's own after this Mac's screens, its size and rate by default the device's (Noah,
             // 2026-11-18), which the person may choose instead ("allow the user to select resolution"); its status.
             VirtualDesktopSection(on: $settings.config.virtualDesktop, apps: $settings.config.virtualDesktopApps,
+                                  wait: $settings.config.virtualDesktopWait,
                                   size: $settings.config.virtualDesktopSize, hz: $settings.config.virtualDesktopHz, snapshot: snapshot,
                                   accessibility: model.permissions.accessibility,
                                   tryAgain: model.coordinator.map { c in { c.tryDisplaysAgain() } },
@@ -613,10 +692,13 @@ private struct VirtualDisplayPane: View {
 /// largest budget among the devices this Mac knows (VirtualDesktopBudget), each known device's line beside it (as it is,
 /// or scaled for it), and what this Mac's encoder carries of the size in use (`encoderNote`). Under the switch, Open apps on
 /// the Virtual Desktop (HostConfig.virtualDesktopApps, on by default; Noah, 2026-11-29): disabled while the Virtual Desktop is
-/// off, which it needs, its footnote after the section's own.
+/// off, which it needs, its footnote after the section's own. Under it, Keep it after no device shows it (HostConfig
+/// .virtualDesktopWait: 5 seconds by default, or 30; Noah, 2026-11-29), in the form of Settings › Devices' Stay dark after
+/// the last device leaves, disabled while the Virtual Desktop is off; the footnote and the status say the wait chosen.
 struct VirtualDesktopSection: View {
     @Binding var on: Bool
     @Binding var apps: Bool
+    @Binding var wait: HostConfig.VirtualDesktopWait
     @Binding var size: String
     @Binding var hz: Int
     let snapshot: HostStatusSnapshot
@@ -638,10 +720,10 @@ struct VirtualDesktopSection: View {
 
     /// `draft`: Custom…'s fields as given (the previews: width, height, Retina, rate; "" for one not typed); nil: from the
     /// size in use when it is one typed, else empty.
-    init(on: Binding<Bool>, apps: Binding<Bool>, size: Binding<String>, hz: Binding<Int>, snapshot: HostStatusSnapshot,
-         accessibility: Bool, tryAgain: (() -> Void)?, known: [VirtualDesktopBudget.Device] = [],
+    init(on: Binding<Bool>, apps: Binding<Bool>, wait: Binding<HostConfig.VirtualDesktopWait>, size: Binding<String>, hz: Binding<Int>,
+         snapshot: HostStatusSnapshot, accessibility: Bool, tryAgain: (() -> Void)?, known: [VirtualDesktopBudget.Device] = [],
          draft: (width: String, height: String, retina: Bool, hz: String)? = nil) {
-        _on = on; _apps = apps; _size = size; _hz = hz
+        _on = on; _apps = apps; _wait = wait; _size = size; _hz = hz
         self.snapshot = snapshot; self.accessibility = accessibility; self.tryAgain = tryAgain; self.known = known
         let typed = Self.isCustom(size.wrappedValue) ? VirtualDesktopBudget.fields(size.wrappedValue) : nil
         _customOpen = State(initialValue: draft != nil || typed != nil)
@@ -656,6 +738,12 @@ struct VirtualDesktopSection: View {
             Toggle(VirtualDesktopWords.macSwitch, isOn: $on)
             Toggle(VirtualDesktopWords.appsMacSwitch, isOn: $apps)
                 .disabled(!on)
+            Picker(VirtualDesktopWords.waitMacPicker, selection: $wait) {
+                ForEach(HostConfig.VirtualDesktopWait.allCases, id: \.self) { choice in
+                    Text(VirtualDesktopWords.waitChoice(seconds: choice.rawValue)).tag(choice)
+                }
+            }
+            .disabled(!on)
             Picker("Resolution", selection: resolution) {
                 ForEach(VirtualDesktopSize.choiceIDs, id: \.self) { id in
                     Text(Self.sizeTitle(id)).tag(id)
@@ -685,7 +773,7 @@ struct VirtualDesktopSection: View {
             Text(VirtualDesktopWords.name)
         } footer: {
             VStack(alignment: .leading, spacing: 6) {
-                Footnote(VirtualDesktopWords.macFootnote)
+                Footnote(VirtualDesktopWords.macFootnote(seconds: wait.rawValue))
                 Footnote(VirtualDesktopWords.appsMacFootnote)
                 Footnote(VirtualDesktopWords.pickersFootnote)
                 if !customOpen, Self.wide(size) { Footnote(VirtualDesktopWords.wideFootnote) }
@@ -816,7 +904,8 @@ struct VirtualDesktopSection: View {
         if snapshot.displayMakeHeld { return StatusText.displayGuardHeld }
         if let note = vd.note { return note }
         if let d = snapshot.sillDisplay, d.virtualDesktop {
-            return VirtualDesktopWords.status(widthPt: d.widthPt, heightPt: d.heightPt, hz: d.hz, device: d.device, shown: vd.shown)
+            return VirtualDesktopWords.status(widthPt: d.widthPt, heightPt: d.heightPt, hz: d.hz, device: d.device, shown: vd.shown,
+                                              seconds: wait.rawValue)
         }
         if !accessibility { return VirtualDesktopWords.withoutAccessibility }
         return VirtualDesktopWords.available
@@ -847,6 +936,18 @@ private struct PermissionsPane: View {
                               explanation: String(localized: "Lets your iPhone or iPad click, scroll and type on this Mac, and lets Sill move and size the window it streams, and move windows off the Virtual Desktop and back."),
                               button: model.settings.askedAccessibility ? String(localized: "Open System Settings…") : String(localized: "Allow…")) {
                     permissions.requestAccessibility()
+                }
+                // Run 9 of PR #400 (AGENT-RULES rule 16): Silence this Mac's speakers too's, where it is offered (14.2 on).
+                if DarkenPolicy.Speakers.offered(permissions.systemAudio) {
+                    PermissionRow(title: DarkenPolicy.Speakers.rowTitle, allowed: DarkenPolicy.Speakers.rowAllowed(permissions.systemAudio),
+                                  explanation: DarkenPolicy.Speakers.rowExplanation,
+                                  button: DarkenPolicy.Speakers.rowButton(permissions.systemAudio)) {
+                        permissions.requestSystemAudio()
+                    }
+                }
+                // AGENT-RULES rule 16: Removable Volumes, for the Apps list's external drives (#370) and a files folder on one (#391).
+                RemovableVolumesRow(access: permissions.removableVolumes) {
+                    permissions.openPrivacyPane(RemovableVolumesPermission.anchor)
                 }
             } footer: {
                 Footnote(String(localized: "Access belongs to Sill itself. Access you gave Terminal for the SillHost command-line tool doesn’t carry over."))
@@ -884,7 +985,8 @@ private struct PermissionsPane: View {
     }
 }
 
-private struct PermissionRow: View {
+/// One permission's row (Settings › Permissions; DebugHooks draws System Audio Recording's in each state).
+struct PermissionRow: View {
     let title: String
     let allowed: Bool
     let explanation: String
@@ -906,6 +1008,38 @@ private struct PermissionRow: View {
         } label: {
             Text(title)
             Text(explanation)
+        }
+    }
+}
+
+/// Removable Volumes' row (Settings › Permissions; AGENT-RULES rule 16) in the form of PermissionRow, with a third
+/// state: plain words while macOS has not asked, when Sill is not yet listed in Files & Folders
+/// (RemovableVolumesPermission.status). DebugHooks draws it in each state.
+struct RemovableVolumesRow: View {
+    let access: RemovableVolumesPermission.Access
+    let open: () -> Void
+
+    var body: some View {
+        LabeledContent {
+            switch RemovableVolumesPermission.status(access) {
+            case .allowed:
+                Label(RemovableVolumesPermission.allowed, systemImage: "checkmark.circle.fill")
+                    .foregroundStyle(.green)
+            case .button(let title, let warning):
+                HStack(spacing: 6) {
+                    if warning {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.orange)
+                    }
+                    Button(title, action: open)
+                }
+            case .words(let words):
+                Text(words)
+                    .foregroundStyle(.secondary)
+            }
+        } label: {
+            Text(RemovableVolumesPermission.title)
+            Text(RemovableVolumesPermission.explanation)
         }
     }
 }

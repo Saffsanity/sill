@@ -87,7 +87,8 @@ public struct StreamSettings: Codable, Hashable, Sendable {
     public var sendAudio: Bool?
     /// The Virtual Desktop (phase 2b of docs/virtual-desktop-plan.md as revised 2026-11-18): a display of Sill's own, the
     /// last of the Desktop's stops after the Mac's screens, by default the size and refresh rate of the device that shows
-    /// it (Noah, 2026-11-18), there only while a device shows it and 30 s after. Off by default. A paired device sets it
+    /// it (Noah, 2026-11-18), there only while a device shows it and the Mac's own wait after (5 s, or 30: its Settings
+    /// alone, never sent). Off by default. A paired device sets it
     /// for every device, home or away (`HostSettingsChange.virtualDesktop`), as the Mac's Settings and menu do; the
     /// connection's view of it is `HostSettingsState.virtualDesktopState`. Optional because it came eighth: nil is a host
     /// without it (the device shows no row and never sends it).

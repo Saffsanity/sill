@@ -340,7 +340,7 @@ enum TextInputRules {
         switch event {
         case .pointer(let action, _, _): return action == .leftDown || action == .rightDown
         case .key(_, let down, _): return down
-        case .text, .scroll, .scrollGesture: return false
+        case .text, .scroll, .scrollGesture, .magnify, .rotate: return false
         }
     }
 
@@ -413,7 +413,8 @@ enum KeyTyping: Equatable {
     /// composes or may (Chinese, Japanese, Korean, Vietnamese, Hawaiian: its first letter has to reach it),
     /// for one it cannot tell, and while the key row has a modifier latched (the character then makes the
     /// latched shortcut, as it always has: `InputOverlayView.insertText`). The keys the text system never
-    /// delivers still go to the Mac as keys (ForwardedKeys.keyUsages, and any key with ⌘, ⌃ or ⌥ held).
+    /// delivers still go to the Mac as keys (ForwardedKeys.keyUsages, and any key with ⌘, ⌃ or ⌥ held, but ⌥
+    /// with an ISO keyboard's extra key to a Mac without them: ForwardedKeys.isoTyped).
     case text
     /// The Mac types them: the keyboard chosen on the iPad types the Latin alphabet directly (English,
     /// French, German, Spanish…). Letters, digits, punctuation, Space, Delete, Return, Tab and Shift reach

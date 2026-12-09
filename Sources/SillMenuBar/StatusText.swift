@@ -71,7 +71,11 @@ enum StatusText {
     /// `virtualDesktopOn`: the Virtual Desktop's switch (HostConfig.virtualDesktop), for its menu item's subtitle.
     static func present(snapshot s: HostStatusSnapshot, permissions: PermissionState,
                         startupError: String?, hasCoordinator: Bool, now: Date = Date(), virtualDesktopOn: Bool = false) -> StatusPresentation {
-        let (header, subtitle) = headline(s, permissions, startupError, hasCoordinator)
+        let (header, explanation) = headline(s, permissions, startupError, hasCoordinator)
+        // A device recording the stream (#284) is said first, whatever else the headline says (test
+        // pattern mode and Screen Recording off included): the one thing #284 asks the Mac to say.
+        let notes = [recordingSubtitle(s), explanation].compactMap { $0 }
+        let subtitle = notes.isEmpty ? nil : notes.joined(separator: " ")
 
         var attention: [StatusPresentation.Attention] = []
         if !permissions.screenRecording {
@@ -232,7 +236,10 @@ enum StatusText {
             // The off-console view (docs/off-console-plan.md): what the devices see is not this Mac's screen.
             if s.stream != nil { return (String(localized: "Streaming to \(who)"), s.offConsoleView ? offConsoleViewSubtitle : nil) }
             let connected = count == 1 ? (s.devices[0].name.map(shortName) ?? String(localized: "Device")) : String(localized: "\(count) Devices")
-            return (String(localized: "\(connected) Connected"), s.offConsoleView ? offConsoleViewSubtitle : String(localized: "Pick a window on the device to start streaming."))
+            // A device recording says so instead of "Pick a window…" (`present` puts it first); a capture macOS
+            // stopped (CaptureRestart): what Sill does about it, else the usual ask.
+            let pick = recordingSubtitle(s) == nil ? String(localized: "Pick a window on the device to start streaming.") : nil
+            return (String(localized: "\(connected) Connected"), s.offConsoleView ? offConsoleViewSubtitle : s.captureNote ?? pick)
         }
         if case .advertising(let name) = s.network {
             return (String(localized: "Waiting for a Device"), String(localized: "Open Sill on your iPhone or iPad. This Mac appears as “\(name)”."))
@@ -242,6 +249,20 @@ enum StatusText {
 
     /// Under the header while the off-console view applies (HostStatusSnapshot.offConsoleView).
     static var offConsoleViewSubtitle: String { String(localized: "Another user is on this Mac’s screen. Devices see this account, and can’t click or type in it.") }
+
+    /// Under the header while devices record the stream (#284; their reports, `Device.recording`):
+    /// "iPad is recording the stream.", "2 devices are recording the stream."; nil while none does.
+    /// A courtesy (RecordingNotice): Sill shows it and forbids nothing.
+    static func recordingSubtitle(_ s: HostStatusSnapshot) -> String? {
+        let recording = s.devices.filter(\.recording)
+        switch recording.count {
+        case 0: return nil
+        case 1:
+            let name = recording[0].name.map(shortName) ?? String(localized: "A device")
+            return String(localized: "\(name) is recording the stream.")
+        default: return String(localized: "\(recording.count) devices are recording the stream.")
+        }
+    }
 
     private static func isFailed(_ n: HostStatusSnapshot.Network) -> Bool {
         if case .failed = n { return true }
@@ -330,11 +351,13 @@ enum StatusText {
     /// (ScreenCaptureKit delivers only repaints), and a second can pass without a pong. While its
     /// link does not keep up (docs/remote-bundle-plan.md §6.6) the numbers give way to it, the frame
     /// age dropping out to keep the row short: "3 fps, the link can’t carry Pro · RTT 531 ms ·
-    /// through Tailscale", or "Nothing is getting through · through Tailscale".
+    /// through Tailscale", or "Nothing is getting through · through Tailscale". What the device is
+    /// doing comes first: "Recording · 118 fps · …" while it records the stream (#284).
     private static func deviceRow(_ d: HostStatusSnapshot.Device) -> StatusPresentation.Row {
         let name = d.name ?? d.endpoint
         let symbol = name.localizedCaseInsensitiveContains("iphone") ? "iphone" : "ipad"
         var parts: [String] = []
+        if d.recording { parts.append(String(localized: "Recording")) }
         if let link = d.link {
             parts.append(linkWords(link, fps: d.fps, rttMs: d.rttMs))
         } else if let fps = d.fps, let age = d.frameAgeMs, let rtt = d.rttMs {
