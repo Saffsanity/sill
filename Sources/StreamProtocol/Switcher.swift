@@ -137,6 +137,12 @@ public struct WindowList: Codable {
     /// 2 and goes only to a host that says so.
     public var pencil: Int?
 
+    /// Whether this host types a device's kind 51 at its own lock screen (UnlockTyping): 1 decides at the moment
+    /// it types, by its own witnesses read fresh. Nil from every host before, which a device unlocks nothing on
+    /// (typing as kind 8 could land in an app if the Mac unlocked meanwhile). Kept while locked (LockPolicy.list).
+    /// Set after the initializer, as `keyRepeat`.
+    public var unlockTyping: Int?
+
     public init(macName: String, windows: [WindowInfo], active: StreamSource, launchID: String? = nil,
                 hostVersion: String? = nil, protocol: Int? = nil, gestures: Int? = nil, clipboard: Int? = nil,
                 pencil: Int? = nil) {

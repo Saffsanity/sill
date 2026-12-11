@@ -711,16 +711,8 @@ struct StreamScreen: View {
         // The bar's own controls used, by a tap or by VoiceOver, Switch Control, Voice Control or
         // Full Keyboard Access (none of which makes a touch): something happening, for its rule.
         .onChange(of: drawerOpen) { _, _ in client.noteAction() }
-        .onChange(of: settingsOpen) { _, open in
-            client.noteAction()
-            if !open { unlockModel.refresh(macID: client.session?.macID) }  // a password saved or removed in Settings
-        }
-        // The unlock chip's state follows the Mac's lock and the session's Mac whether or not the chip shows.
-        .onChange(of: client.lockWhy, initial: true) { _, why in
-            unlockModel.screenChanged(locked: why == .screenLocked)
-            unlockModel.refresh(macID: client.session?.macID)
-        }
-        .onChange(of: client.session?.macID) { _, macID in unlockModel.refresh(macID: macID) }
+        .onChange(of: settingsOpen) { _, _ in client.noteAction() }
+        .modifier(UnlockFollows(client: client, model: unlockModel, settingsOpen: settingsOpen))
         .onChange(of: keyboardShown) { _, _ in client.noteAction() }
         .onChange(of: scaleOpen) { _, _ in client.noteAction() }
         .onChange(of: textScale) { _, _ in client.noteAction() }

@@ -1259,7 +1259,8 @@ struct HostSettingsPanel: View {
             Rows {
                 UnlockPasswordRow(client: client, macID: macID, mac: mac)
             }
-            Footnote(text: UnlockPolicy.Copy.footnote(mac: mac, method: UnlockPasswordStore.method()))
+            Footnote(text: UnlockPolicy.Copy.footnote(mac: mac, method: UnlockPasswordStore.method(),
+                                                      hostTypes: UnlockPolicy.hostTypes(client.hostUnlockTyping)))
         }
         // Touch Mode (issue #178, TouchMode): Direct Touch or the whole picture as the Mac's trackpad, this device's
         // own, never sent; the first of the rows about touch, on an iPhone and an iPad (never on a Mac, which has no

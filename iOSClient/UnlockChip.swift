@@ -155,7 +155,24 @@ final class UnlockModel: ObservableObject {
         guard !dismissed else { return nil }
         return UnlockPolicy.offer(screenLocked: client.lockWhy == .screenLocked,
                                   sessionPaired: client.settings.host?.sessionPaired,
+                                  hostTypes: UnlockPolicy.hostTypes(client.hostUnlockTyping),
                                   saved: saved, phase: phase, now: ProcessInfo.processInfo.systemUptime)
+    }
+
+    /// The Mac's answer to kind 51 (StreamClient.unlockAnswer): typed, the chip waits before "Try again"; a
+    /// refusal, its note at once. An answer to another request changes nothing.
+    func answered(_ answer: UnlockAnswer?, mac: String) {
+        guard let answer else { return }
+        let before = phase
+        phase = UnlockPolicy.phase(after: phase, answer: answer.token, result: answer.result,
+                                   now: ProcessInfo.processInfo.systemUptime)
+        guard phase != before else { return }
+        note = UnlockPolicy.Copy.refusal(answer.result, mac: mac)
+        if case .typed = phase { bump(after: UnlockPolicy.retryAfter) }
+    }
+
+    private func bump(after seconds: TimeInterval) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds + 0.1) { [weak self] in self?.tick += 1 }
     }
 
     /// The person tapped Unlock: the check, then the password as typing and Return. `stillLocked` is asked
@@ -176,23 +193,42 @@ final class UnlockModel: ObservableObject {
             case .failure:
                 self.note = UnlockPolicy.Copy.couldNotSave
             case .success(let password):
-                guard let client,
+                // Sent, never typed from here: the Mac types it only if its own lock screen is up at that moment
+                // (UnlockTyping), and answers. Asked again here as well, since the check can take a while.
+                guard let client, UnlockPolicy.hostTypes(client.hostUnlockTyping),
                       UnlockPolicy.mayType(screenLocked: client.lockWhy == .screenLocked,
                                            sessionPaired: client.settings.host?.sessionPaired) else { return }
-                for step in UnlockPolicy.steps(for: password) {
-                    switch step {
-                    case .selectAll:
-                        for event in KeyChord.press(UnlockPolicy.aUsage, with: .command) { client.sendInput(event) }
-                    case .text(let text): client.sendInput(.text(text))
-                    case .key(let usage, let down): client.sendInput(.key(hidUsage: usage, down: down, modifiers: 0))
-                    }
-                }
-                self.phase = .typed(at: ProcessInfo.processInfo.systemUptime)
-                DispatchQueue.main.asyncAfter(deadline: .now() + UnlockPolicy.retryAfter + 0.1) { [weak self] in
-                    self?.tick += 1
+                let token = client.sendUnlock(password: password)
+                let sentAt = ProcessInfo.processInfo.systemUptime
+                self.phase = .waiting(token: token, at: sentAt)
+                DispatchQueue.main.asyncAfter(deadline: .now() + UnlockPolicy.answerWait) { [weak self] in
+                    guard let self else { return }
+                    let next = UnlockPolicy.phase(timedOut: self.phase, now: ProcessInfo.processInfo.systemUptime)
+                    guard next != self.phase else { return }
+                    self.phase = next
+                    self.note = UnlockPolicy.Copy.noAnswer(mac: mac)
                 }
             }
         }
+    }
+}
+
+/// What the unlock chip's model follows on the stream screen whether or not the chip shows: the Mac's lock, the
+/// session's Mac, the Settings panel closing (a password saved or removed there) and the Mac's answers to kind 51.
+struct UnlockFollows: ViewModifier {
+    @ObservedObject var client: StreamClient
+    let model: UnlockModel
+    let settingsOpen: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: client.lockWhy, initial: true) { _, why in
+                model.screenChanged(locked: why == .screenLocked)
+                model.refresh(macID: client.session?.macID)
+            }
+            .onChange(of: client.session?.macID) { _, macID in model.refresh(macID: macID) }
+            .onChange(of: settingsOpen) { _, open in if !open { model.refresh(macID: client.session?.macID) } }
+            .onChange(of: client.unlockAnswer) { _, answer in model.answered(answer, mac: client.macName) }
     }
 }
 

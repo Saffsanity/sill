@@ -402,6 +402,9 @@ package final class StreamCoordinator {
     /// A device asks once per interruption, again only when the keyframe has not come in 4 s or more,
     /// 2 s apart at least (KeyframeRecovery), and each costs a keyframe to every device.
     private var keyframeRequestAt: [ObjectIdentifier: CFAbsoluteTime] = [:]
+    /// When the Mac last typed a device's password at its lock screen for each connection (kind 51,
+    /// UnlockTyping.spacing).
+    private var unlockTypedAt: [ObjectIdentifier: CFAbsoluteTime] = [:]
     /// Each connected device's recording lines (#284, RecordingNotice): what the log last said of its
     /// reports, at most a line every 10 s. Forgotten when its connection closes, after its last line.
     private var recordingLines: [ObjectIdentifier: RecordingNotice.Lines] = [:]
@@ -860,6 +863,7 @@ package final class StreamCoordinator {
                 let id = ObjectIdentifier(connection)
                 self.gestureArrivals[id] = nil
                 self.keyframeRequestAt[id] = nil
+                self.unlockTypedAt[id] = nil
                 self.viewportRefusedLineAt[id] = nil
                 self.viewports[id] = nil
                 if self.newestViewport == id { self.newestViewport = nil }
@@ -1999,6 +2003,8 @@ package final class StreamCoordinator {
             recent.append(now)
             gestureArrivals[id] = recent
             queueGesture(gesture, from: deviceName(connection), id: id)
+        case .unlockTyping:
+            handleUnlock(message, from: connection)
         case .keyframeRequest:
             // A device's picture was interrupted (its display layer failed, or iOS stopped it while
             // Sill was away) and waits for a keyframe, which a still window never sends. The encoder
@@ -6067,6 +6073,9 @@ package final class StreamCoordinator {
         // This host repeats a device's held key (KeyRepeat), so a device sends it a hardware keyboard's
         // characters as keys.
         list.keyRepeat = KeyRepeat.generation
+        // This host types a device's password at its own lock screen itself, deciding by its own witnesses at
+        // that moment (kind 51, UnlockTyping), so a device offers its Unlock with Face ID. Kept while locked.
+        list.unlockTyping = UnlockTyping.generation
         // This host shows a device's recording of the stream (#284) in its menu and its log, in every
         // list (a locked Mac's too: LockPolicy.list keeps it), so the device's Settings can say so.
         list.recordings = RecordingNotice.generation
@@ -6268,6 +6277,52 @@ package final class StreamCoordinator {
     /// refuse). A pure function of the route and the snapshot, as `settingsState` is. False at the
     /// plain door (no key), for an unpaired key at a door that lets any device in, on a host without
     /// an identity (no list), and for a route not known.
+    /// Kind 51 (UnlockTyping, docs/unlock-biometric-plan.md): a device's password, typed at this Mac's own lock
+    /// screen only if, at this moment, its own witnesses read fresh say the screen is locked, the settled reading
+    /// says so too and nothing is unlocking (`UnlockTyping.decide`). The device's own view of the lock is the
+    /// last window list, 2 s behind an unlock (the settle): typing by itself it could land the field's clearing,
+    /// the password and Return in the app in front of a Mac unlocked at the Mac meanwhile. Typed in one go
+    /// here, so no message of the device's falls between the decision and the keys. Answered to that device
+    /// alone; one line each, never the password.
+    private func handleUnlock(_ message: StreamMessage, from connection: NWConnection) {
+        guard let request = Wire.decode(UnlockRequest.self, from: message.payload) else { return }
+        let id = ObjectIdentifier(connection)
+        let now = CFAbsoluteTimeGetCurrent()
+        let reading = lockGate.reading
+        let result = UnlockTyping.decide(screenLockedNow: SessionLock.shared.lockScreenUpNow(),
+                                         locked: reading == .screenLocked, offConsole: reading == .offConsole,
+                                         unlocking: lockGate.unlocking, paired: sessionPaired(id),
+                                         password: request.password, lastTypedAt: unlockTypedAt[id], now: now)
+        let device = deviceName(connection)
+        if result == .typed {
+            unlockTypedAt[id] = now
+            injector.stopRepeating()                 // a held key repeats no more
+            // Straight to the injector: input is held only for an app coming forward, which a locked Mac never
+            // has, and the decision above holds for this moment, not for a queue's.
+            for event in UnlockTyping.events(for: request.password) { injector.apply(event, in: .null, from: id) }
+            darken.deviceInputAtLockedScreen(device)  // the unlock that follows is the device's (rule 8)
+            Stats.shared.bump("unlock.typed")
+            print("Unlock from \(device): typed its password at this Mac's lock screen.")
+        } else {
+            Stats.shared.bump("unlock.refused")
+            print("Unlock from \(device) refused: \(Self.unlockRefusal(result)); nothing typed.")
+        }
+        let answer = UnlockAnswer(token: request.token, result: result)
+        server.send(StreamMessage(kind: .unlockTyping, timestamp: Date().timeIntervalSince1970, isKeyframe: false,
+                                  payload: Wire.encode(answer)), to: connection)
+    }
+
+    private static func unlockRefusal(_ result: UnlockTyping.Result) -> String {
+        switch result {
+        case .typed: return "typed"
+        case .unlocked: return "this Mac's screen is not locked now"
+        case .offConsole: return "another user, or nobody, is on this Mac's screen"
+        case .notPaired: return "the device is not paired"
+        case .invalid: return "the password is empty, too long or has a control character"
+        case .tooSoon: return "under \(Int(UnlockTyping.spacing)) s since the last one"
+        }
+    }
+
     private func sessionPaired(_ id: ObjectIdentifier) -> Bool {
         let trusted = status.snapshot.remote?.paired.compactMap { Base64URL.decode($0.id) } ?? []
         return DeviceSettings.paired(key: routes[id]?.fingerprint, trusted: trusted)

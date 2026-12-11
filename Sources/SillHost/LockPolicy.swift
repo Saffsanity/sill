@@ -136,6 +136,18 @@ enum LockPolicy {
     /// The witnesses' reading: off console when any console witness says so or the console's user is
     /// unknown; else locked when any screen witness says so or one is unknown; else unlocked. A test
     /// host's file or variable adds its reading, the more restrictive one winning.
+    /// Whether this session's lock screen is up now, by its witnesses read at this very moment (UnlockTyping,
+    /// kind 51: the Mac types a device's password only then). Unlike `reading`, which counts anything unknown as
+    /// locked, nothing unknown counts here: this user on the console and the screen's own state saying locked,
+    /// and a TEST ONLY reading (when set) saying the screen is locked. `screenWitnessed` false (a test host whose
+    /// own screen is not consulted) leaves the screen to the test reading alone, which must then be set.
+    static func lockScreenUpNow(console: Console, screen: Screen, test: Reading?, screenWitnessed: Bool) -> Bool {
+        guard console == .thisUser else { return false }
+        if screenWitnessed, screen != .locked { return false }
+        if let test { return test == .screenLocked }
+        return screenWitnessed
+    }
+
     static func reading(_ w: Witnesses) -> Reading {
         var r = w.test ?? .unlocked
         if w.console != .thisUser { r = max(r, .offConsole) }
