@@ -8,6 +8,8 @@ os.makedirs(OUT, exist_ok=True)
 SRC = os.path.join(ROOT, "iOSClient/UnlockPolicy.swift")
 orig = open(SRC).read()
 MUTANTS = [
+    ("U40 a saved Mac's password removed", "kept.subtracting(saved)", "kept"),
+    ("U41 no password ever removed", "kept.subtracting(saved)", "Set<String>()"),
     ("U1 max length 255", "static let maxLength = 256", "static let maxLength = 255"),
     ("U2 max length 257", "static let maxLength = 256", "static let maxLength = 257"),
     ("U3 retry after 3 s", "static let retryAfter: TimeInterval = 5", "static let retryAfter: TimeInterval = 3"),

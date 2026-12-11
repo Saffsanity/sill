@@ -18,14 +18,27 @@ button for other fields.
   locked screen. After a typing the chip waits 5 s; a Mac still locked then gets "Still locked — Try again?".
   One try per tap, no automatic retry (macOS counts wrong passwords).
 - Never off console (another user): nothing typed reaches the Mac there.
+- The chip takes the corner the files' chip, a recording's note and the clipboard's chip share, while it offers:
+  they wait, as they wait for each other (`StreamScreen.unlockOffered`). Its state (a password kept, the typing,
+  a dismissal) follows the Mac's lock, the session's Mac and the Settings panel closing whether or not it shows.
+- A password goes when its Mac stops being saved: Forget removes it, and every store of the saved Macs removes
+  the password of any Mac no longer among them (`UnlockPasswordStore.keepOnly`, `UnlockPolicy.orphans`: a record
+  a re-pairing or a newer key retired, the launch's clearing), as the groups and preview pictures are pruned.
 - No wire change, nothing on the Mac. `NSFaceIDUsageDescription` in Info.plist and Info-Debug.plist.
 
 ## Files
 `iOSClient/UnlockPolicy.swift` (pure: offer, mayType, validity, steps, words; `Tests/checks/unlock-policy`),
 `iOSClient/UnlockChip.swift` (the store, `UnlockModel`, `UnlockChip`, `UnlockPasswordRow`), StreamScreen (the chip's
-placement and the model), HostSettingsPanel (the row and its footnote). pbxproj AE01/AE02, FE01/FE02.
+placement, the model's state and who takes the corner), HostSettingsPanel (the row and its footnote),
+StreamClient+Remote (Forget, and the sweep in `storeSavedMacs`). pbxproj AB51/FB51 (UnlockPolicy), AB52/FB52
+(UnlockChip): main's VersionLabel.swift has AE01/FE01.
 
 ## Risks and open
+0. **The Mac unlocking just before the keys arrive.** The device's "still locked" is the Mac's last word, which
+   comes 2 s after an unlock (LockPolicy's settle), and a paired session's input still lands meanwhile. Unlocked at
+   the Mac itself while Unlock is tapped, ⌘A and Delete then reach the app in front, then the password and Return
+   (a chat would send it). Closing it needs the Mac to refuse the unlock's typing unless its lock screen is up (its
+   raw `unlocking`): an additive wire change, not made here.
 1. **Unverified: macOS's password field may refuse posted keys** (locked-mac-plan, open question 2, never tried).
    If it does, the chip types and nothing happens; it offers "Try again" after 5 s. Test by typing the password by
    hand from the iPad first.
@@ -41,4 +54,5 @@ On the iPhone/iPad with a Debug build against Sill.app: save the password in Set
 shows in the corner; Unlock → Face ID → the Mac unlocks ("Unlocking…" then the window back); a wrong password shows
 "Still locked" after 5 s; Remove clears the row; Face ID cancelled types nothing; VoiceOver reads the chip; the chip
 is hidden under the Settings panel, the drawer and the tour; an unpaired device (Require pairing off) sees no row and
-no chip; another user at the login screen: no chip.
+no chip; another user at the login screen: no chip. Forget the Mac: its password is gone (Settings shows Off after
+pairing again). A file offer or a recording's note on screen while the Mac locks: the unlock chip in its place.

@@ -6,6 +6,7 @@
 //   - phaseAfterUnlock: an unlocked screen forgets the typing, a locked one keeps it.
 //   - What may be kept: not empty, at most 256 characters (counted as characters, not bytes), no control
 //     character; what is typed: the field cleared (⌘A, Delete), the text, then Return down and up, nothing for an invalid password.
+//   - Which kept passwords go: only those of Macs no longer saved.
 //   - Every word, and the method names.
 //   swiftc -O iOSClient/UnlockPolicy.swift Tests/checks/unlock-policy/main.swift -o .build/checks/unlock-policy/check && .build/checks/unlock-policy/check
 import Foundation
@@ -106,6 +107,19 @@ check(U.Copy.spoken(offer: .tryAgain, mac: "", method: .faceID) == "the Mac is s
 let foot = U.Copy.footnote(mac: "Studio", method: .faceID)
 check(foot.contains("Keychain") && foot.contains("Face ID") && foot.contains("Anyone who can pass Face ID here can unlock Studio."), "footnote names the risk: \(foot)")
 check(U.Copy.alertTitle(mac: "Studio") == "Studio’s Password", "alert title")
+
+// Which kept passwords go when the saved Macs change (Forget, a retired record): only those of Macs no longer saved.
+check(U.orphans(kept: ["A", "B", "C"], saved: ["A", "C", "D"]) == ["B"], "a Forgotten Mac's password goes, the others stay")
+check(U.orphans(kept: ["A"], saved: ["A"]).isEmpty, "a saved Mac's password stays")
+check(U.orphans(kept: [], saved: ["A"]).isEmpty, "nothing kept, nothing to remove")
+check(U.orphans(kept: ["A", "B"], saved: []) == ["A", "B"], "no Mac saved: every password goes")
+for _ in 0..<2_000 {
+    let ids = (0..<8).map { "M\($0)" }
+    let kept = Set(ids.filter { _ in Bool.random() }), saved = Set(ids.filter { _ in Bool.random() })
+    let gone = U.orphans(kept: kept, saved: saved)
+    check(gone.isSubset(of: kept) && gone.isDisjoint(with: saved) && kept.subtracting(gone).isSubset(of: saved),
+          "orphans: only kept passwords, never a saved Mac's, and every unsaved one: \(kept) \(saved)")
+}
 
 print("unlock-policy: \(checks) checks, \(failures) failures")
 exit(failures == 0 ? 0 : 1)

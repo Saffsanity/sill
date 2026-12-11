@@ -64,6 +64,33 @@ enum UnlockPasswordStore {
         SecItemDelete(base(macID) as CFDictionary)
     }
 
+    /// The Mac IDs a password is kept for. Attributes only, with no interaction allowed: never a prompt.
+    /// Nil when the Keychain won't say (then nothing is removed on its word).
+    static func savedMacIDs() -> Set<String>? {
+        let context = LAContext()
+        context.interactionNotAllowed = true
+        let query: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecAttrService: service,
+                                      kSecReturnAttributes: true, kSecMatchLimit: kSecMatchLimitAll,
+                                      kSecUseAuthenticationContext: context]
+        var out: CFTypeRef?
+        switch SecItemCopyMatching(query as CFDictionary, &out) {
+        case errSecSuccess:
+            guard let items = out as? [[String: Any]] else { return nil }
+            return Set(items.compactMap { $0[kSecAttrAccount as String] as? String })
+        case errSecItemNotFound:
+            return []
+        default:
+            return nil
+        }
+    }
+
+    /// Removes the password of every Mac no longer saved (UnlockPolicy.orphans): Forget, a record a
+    /// re-pairing or a newer key retired, the launch's clearing. Called wherever the saved Macs are stored.
+    static func keepOnly(savedMacs: Set<String>) {
+        guard let kept = savedMacIDs() else { return }
+        for macID in UnlockPolicy.orphans(kept: kept, saved: savedMacs) { remove(macID: macID) }
+    }
+
     /// The password, after the system's check. Off the main thread (the read waits for the person); the
     /// completion runs on the main thread.
     static func read(macID: String, reason: String, completion: @escaping (Result<String, Failure>) -> Void) {
@@ -120,6 +147,17 @@ final class UnlockModel: ObservableObject {
 
     func dismiss() { dismissed = true }
 
+    /// What the chip offers now, if anything: UnlockPolicy.offer, unless the person dismissed it. StreamScreen
+    /// asks too, since the chip takes the corner while it offers (the files' chip, a recording's note and the
+    /// clipboard's chip wait).
+    func offer(client: StreamClient) -> UnlockPolicy.Offer? {
+        _ = tick
+        guard !dismissed else { return nil }
+        return UnlockPolicy.offer(screenLocked: client.lockWhy == .screenLocked,
+                                  sessionPaired: client.settings.host?.sessionPaired,
+                                  saved: saved, phase: phase, now: ProcessInfo.processInfo.systemUptime)
+    }
+
     /// The person tapped Unlock: the check, then the password as typing and Return. `stillLocked` is asked
     /// again once the check has passed.
     func unlock(client: StreamClient, macID: String, mac: String) {
@@ -165,15 +203,7 @@ struct UnlockChip: View {
     @ObservedObject var model: UnlockModel
 
     private var macID: String? { client.session?.macID }
-    private var screenLocked: Bool { client.lockWhy == .screenLocked }
-
-    private var offer: UnlockPolicy.Offer? {
-        _ = model.tick
-        guard !model.dismissed else { return nil }
-        return UnlockPolicy.offer(screenLocked: screenLocked, sessionPaired: client.settings.host?.sessionPaired,
-                                  saved: model.saved, phase: model.phase,
-                                  now: ProcessInfo.processInfo.systemUptime)
-    }
+    private var offer: UnlockPolicy.Offer? { model.offer(client: client) }
 
     var body: some View {
         ZStack {
@@ -181,13 +211,7 @@ struct UnlockChip: View {
         }
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .animation(.easeOut(duration: 0.2), value: offer)
-        .onChange(of: client.lockWhy, initial: true) { _, why in
-            model.screenChanged(locked: why == .screenLocked)
-            model.refresh(macID: macID)
-        }
     }
-
-    var isShowing: Bool { offer != nil }
 
     private func chip(_ offer: UnlockPolicy.Offer) -> some View {
         let mac = client.macName

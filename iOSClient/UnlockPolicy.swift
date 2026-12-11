@@ -47,6 +47,12 @@ enum UnlockPolicy {
         screenLocked ? phase : .idle
     }
 
+    /// The passwords to remove: those kept for a Mac this device no longer saves (Forget, a record a
+    /// re-pairing or a newer key retired). A password is only ever kept for a saved Mac.
+    static func orphans(kept: Set<String>, saved: Set<String>) -> Set<String> {
+        kept.subtracting(saved)
+    }
+
     /// A password worth keeping: not empty, `maxLength` characters at most, no control character (a Return
     /// or a Tab typed into it would end or leave the field before the end; the Return is sent by itself).
     static func isValid(_ password: String) -> Bool {
