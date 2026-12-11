@@ -1,8 +1,9 @@
 # Unlocking a locked Mac with Face ID or Touch ID (2026-11-03)
 
-Noah's wish: a small pop-up in the stream's corner that unlocks the Mac with the device's Face ID or Touch ID
-instead of typing its password. Scope taken (his yes, 2026-11-03): the lock screen only; no manual "type password"
-button for other fields.
+Issue #338 (2026-11-09) asks for Sill to keep a Mac's password behind the Secure Enclave and, after Face ID or
+Touch ID, fill it in when the Mac is at its login screen; Noah answered on 2026-11-10 that he would try to get it in before 1.0. This is that: a small chip in
+the stream's corner that unlocks the Mac with the device's Face ID or Touch ID instead of typing its password. Scope
+taken: the lock screen only; no manual "type password" button for other fields.
 
 ## What it does
 - Settings › This iPad (or iPhone), after the clipboard group: **Unlock ‹Mac› with Face ID** (On/Off). Tap, type the
@@ -69,7 +70,9 @@ StreamClient+Remote (Forget, and the sweep in `storeSavedMacs`). pbxproj AB51/FB
    Face ID › Enrolled) to be saved.
 4. Public words (support, README, What's New) wait for Noah's device test (decision D3 of the 0.6.0 release).
 
-## Untested, for Noah
+## Tested by hand
+On a Mac mini (M1, macOS 27.2.1) and an iPad Pro (M2, iPadOS 27.0.1), Sill.app and a Debug build carrying this
+branch, 2026-12-11. The steps, for anyone checking again:
 On the iPhone/iPad with a Debug build against Sill.app: save the password in Settings; lock the Mac (⌃⌘Q); the chip
 shows in the corner; Unlock → Face ID → the Mac unlocks ("Unlocking…" then the window back); a wrong password shows
 "Still locked" after 5 s; Remove clears the row; Face ID cancelled types nothing; VoiceOver reads the chip; the chip
