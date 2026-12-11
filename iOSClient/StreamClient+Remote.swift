@@ -134,6 +134,7 @@ extension StreamClient {
         guard !savedMacsSeeded else { return }
         let kept = Set(savedMacs.map(\.macID))
         for macID in macGroups.keys where !kept.contains(macID) { setGroup(nil, for: macID) }
+        UnlockPasswordStore.keepOnly(savedMacs: kept)       // a Mac no longer saved keeps no password
     }
 
     /// Forget: the record only. The Mac lists this device until it is removed there, and the
@@ -146,6 +147,7 @@ extension StreamClient {
         savedSightings.leftAt[macID] = nil
         setGroup(nil, for: macID)
         removePreview(for: macID)
+        UnlockPasswordStore.remove(macID: macID)            // its password for the lock screen goes too
         persistSavedMacs()
         status = "Forgot \(name). It still lists this \(Self.deviceWord) until you remove it in Sill’s Settings on the Mac."
     }

@@ -229,6 +229,9 @@ struct StreamScreen: View {
     /// The Settings panel (the Mac's streaming settings) is open. Up here, next to the drawer, so a
     /// rotation keeps it open and it re-anchors in the other layout.
     @State private var settingsOpen = false
+    /// The unlock chip's memory at a locked Mac (docs/unlock-biometric-plan.md); held here so hiding the
+    /// chip under the panel or the drawer forgets nothing.
+    @StateObject private var unlockModel = UnlockModel()
     /// The keyboard was up (the overlay first responder) when the panel opened: closing the panel
     /// puts it back.
     @State private var keyboardBeforeSettings = false
@@ -468,7 +471,7 @@ struct StreamScreen: View {
                 }
                 // Files and photos (FileChip, docs/files-plan.md §10): the clipboard chip's place and rules,
                 // and while it shows the clipboard's chip waits (files first: the overview's §2.3).
-                if fileChipAllowed, FileChip.shows(client), let panel = tourTargets[.stream] {
+                if fileChipAllowed, !unlockOffered, FileChip.shows(client), let panel = tourTargets[.stream] {
                     let corner = ClipboardPolicy.chipCorner(landscape: layout == .landscape, linkLineShown: streamLine != nil)
                     let widest = corner == .bottomTrailing ? DuoPosture.clipboardChipMaxWidth(panel: panel, toggle: keyboardToggleFrame)
                                                            : max(0, panel.width - 16)
@@ -502,6 +505,22 @@ struct StreamScreen: View {
                     let widest = corner == .bottomTrailing ? DuoPosture.clipboardChipMaxWidth(panel: panel, toggle: keyboardToggleFrame)
                                                            : max(0, panel.width - 16)
                     ClipboardChip(client: client)
+                        .frame(maxWidth: widest, alignment: .trailing)
+                        .padding(8)
+                        .frame(width: panel.width, height: panel.height,
+                               alignment: corner == .topTrailing ? .topTrailing : .bottomTrailing)
+                        .position(x: panel.midX, y: panel.midY)
+                        .transition(.opacity)
+                }
+                // The unlock chip at a locked Mac (docs/unlock-biometric-plan.md): the clipboard's corner,
+                // taken while it offers (a password kept for this Mac, a paired session, its own locked
+                // screen), so the files' chip, a recording's note and the clipboard's chip wait meanwhile.
+                if fileChipAllowed, unlockOffered, let panel = tourTargets[.stream] {
+                    let corner = ClipboardPolicy.chipCorner(landscape: layout == .landscape, linkLineShown: streamLine != nil)
+                    // Never over the Keyboard toggle in the pane's other bottom corner (#215).
+                    let widest = corner == .bottomTrailing ? DuoPosture.clipboardChipMaxWidth(panel: panel, toggle: keyboardToggleFrame)
+                                                           : max(0, panel.width - 16)
+                    UnlockChip(client: client, model: unlockModel)
                         .frame(maxWidth: widest, alignment: .trailing)
                         .padding(8)
                         .frame(width: panel.width, height: panel.height,
@@ -693,6 +712,7 @@ struct StreamScreen: View {
         // Full Keyboard Access (none of which makes a touch): something happening, for its rule.
         .onChange(of: drawerOpen) { _, _ in client.noteAction() }
         .onChange(of: settingsOpen) { _, _ in client.noteAction() }
+        .modifier(UnlockFollows(client: client, model: unlockModel, settingsOpen: settingsOpen))
         .onChange(of: keyboardShown) { _, _ in client.noteAction() }
         .onChange(of: scaleOpen) { _, _ in client.noteAction() }
         .onChange(of: textScale) { _, _ in client.noteAction() }
@@ -725,7 +745,10 @@ struct StreamScreen: View {
 
     /// The clipboard's chip shows where the link's line may, and not over a thumbnail's lights or the
     /// Aa ruler either (the Settings panel has its own Paste), nor while the files' chip shows in its place.
-    private var clipboardChipAllowed: Bool { fileChipAllowed && !FileChip.shows(client) }
+    private var clipboardChipAllowed: Bool { fileChipAllowed && !unlockOffered && !FileChip.shows(client) }
+
+    /// The unlock chip offers at a locked Mac (UnlockModel.offer): it takes the chips' corner meanwhile.
+    private var unlockOffered: Bool { unlockModel.offer(client: client) != nil }
 
     /// The files' chip (FileChip): where the clipboard's may show (the Settings panel has the Files rows and
     /// their line).
