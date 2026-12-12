@@ -20,8 +20,13 @@ import Foundation
 // on a Mac as the model says none ever is. And input with nowhere to land (DroppedInput) is dropped
 // but for the up of a key or a button the Mac has down, so neither stays down there.
 //
-// Compiled with Sources/StreamProtocol and Sources/SillHost/KeyStrokes.swift as one module
-// (-package-name sill), as build.sh does.
+// The ISO keyboards' two extra keys (ISOKeys, asked for by mail, 2026-11-29): the Mac's keys for them
+// (KeyStrokes.virtualKeys), and on the device ⌥ with them typed by iPadOS for a Mac without them and a
+// key for one with them (ForwardedKeys.isoTyped), modelled with a Mac from before them, which drops them
+// (`Mac.isoKeys`, `keysBefore`).
+//
+// Compiled with Sources/StreamProtocol and Sources/SillHost/KeyStrokes.swift, iOSClient/KeyChords.swift
+// and iOSClient/TextComposition.swift as one module (-package-name sill), as build.sh does.
 
 var failures = 0, checks = 0
 func check(_ ok: Bool, _ what: @autoclosure () -> String, line: Int = #line) {
@@ -62,6 +67,11 @@ let uLCtrl: UInt16 = 0xE0, uLShift: UInt16 = 0xE1, uLOpt: UInt16 = 0xE2, uLCmd: 
 let uRCtrl: UInt16 = 0xE4, uRShift: UInt16 = 0xE5, uROpt: UInt16 = 0xE6, uRCmd: UInt16 = 0xE7
 let kSpace: UInt16 = 49, kEsc: UInt16 = 53, kS: UInt16 = 1, kC: UInt16 = 8, kLeft: UInt16 = 123, kRight: UInt16 = 124
 let kCmd: UInt16 = 55, kRCmd: UInt16 = 54, kShift: UInt16 = 56, kOpt: UInt16 = 58, kCtrl: UInt16 = 59
+/// The ISO keyboards' two extra keys (ISOKeys): Non-US \ (Apple's ISO keyboards' key left of 1: º on a Spanish one,
+/// ⌥º its backslash) and Non-US #.
+let uNonUSBackslash: UInt16 = 0x64, uNonUSHash: UInt16 = 0x32, uBackslash: UInt16 = 0x31, uGrave: UInt16 = 0x35
+/// The keys of every Sill for Mac before the ISO keyboards' two (2026-11-29): KeyStrokes' table without them.
+let keysBefore = KeyStrokes.virtualKeys.filter { !ISOKeys.usages.contains($0.key) }
 
 func key(_ usage: UInt16, _ down: Bool, _ modifiers: UInt64 = 0) -> InputEvent {
     .key(hidUsage: usage, down: down, modifiers: modifiers)
@@ -101,6 +111,11 @@ struct Mac {
         }
     }
     var keys = KeyStrokes()
+    /// Whether this Mac has the ISO keyboards' two extra keys (ISOKeys, from 2026-11-29): one before has no key
+    /// for them (`keysBefore`), so it posts nothing for them and nothing changes, as for any key it lacks.
+    var isoKeys = true
+    /// The key events this Mac dropped: a usage it has no key for.
+    var dropped: [InputEvent] = []
     /// The HID state table's flags: the last keyboard event's.
     var table: UInt64 = 0
     /// Keycodes whose down was posted and whose up has not been, with the flags the down carried.
@@ -165,12 +180,14 @@ struct Mac {
         let d = ObjectIdentifier(c)
         switch e {
         case .key(let usage, let isDown, let modifiers):
-            for s in keys.key(usage: usage, down: isDown, modifiers: modifiers, from: d) ?? [] { post(s) }
+            guard isoKeys || !ISOKeys.usages.contains(usage),
+                  let strokes = keys.key(usage: usage, down: isDown, modifiers: modifiers, from: d) else { dropped.append(e); return }
+            for s in strokes { post(s) }
         case .text(let string):
             for s in keys.text(from: d) { post(s) }
             for _ in string { log.append(.text); table = 0; real = 0 }   // a character's down, with no flags
             judge("after text")
-        case .pointer, .scroll, .scrollGesture:
+        case .pointer, .scroll, .scrollGesture, .magnify, .rotate:
             log.append(.pointer(table))
             let stray = table & (modifierBits | fn) & ~accounted
             if stray != 0 { broken.append("a pointer event carries \(names(stray)), which no key down accounts for") }
@@ -207,19 +224,32 @@ check(KeyStrokes.flags(fromDevice: (1 << 21) | (1 << 24) | 0xFFFF | (1 << 23)) =
 check(KeyStrokes.flags(fromDevice: 0x1F_0000 | (1 << 21)) == capsLock | modifierBits, "all five, nothing else")
 check(command == 0x10_0000 && shift == 0x02_0000 && control == 0x04_0000 && option == 0x08_0000 && capsLock == 0x01_0000,
       "CGEventFlags' masks")
-check(KeyStrokes.virtualKeys.count == 82, "82 keys a device can send, as before (got \(KeyStrokes.virtualKeys.count))")
+check(KeyStrokes.virtualKeys.count == 84 && keysBefore.count == 82,
+      "84 keys a device can send: the 82 every Sill for Mac has and the ISO keyboards' two (got \(KeyStrokes.virtualKeys.count))")
 let modifierKeycodes: [(UInt16, UInt16)] = [(uLCtrl, 59), (uLShift, 56), (uLOpt, 58), (uLCmd, 55), (uRCtrl, 62), (uRShift, 60), (uROpt, 61), (uRCmd, 54)]
 check(modifierKeycodes.allSatisfy { KeyStrokes.virtualKeys[$0.0] == $0.1 }, "the eight modifier keys' keycodes")
 check(KeyStrokes.virtualKeys[uSpace] == kSpace && KeyStrokes.virtualKeys[uEsc] == kEsc && KeyStrokes.virtualKeys[0x04] == 0
       && KeyStrokes.virtualKeys[uS] == kS && KeyStrokes.virtualKeys[uC] == kC && KeyStrokes.virtualKeys[uLeft] == kLeft
       && KeyStrokes.virtualKeys[uRight] == kRight && KeyStrokes.virtualKeys[0x27] == 29 && KeyStrokes.virtualKeys[0x45] == 111,
       "space, escape, letters, arrows, digits and F12 as before")
-check(KeyStrokes.virtualKeys[0x32] == nil && KeyStrokes.virtualKeys[0x68] == nil, "0x32 (non-US #) and F13 are not keys a device sends")
+check(KeyStrokes.virtualKeys[0x68] == nil, "F13 is not a key a device sends")
+// The ISO keyboards' two extra keys (ISOKeys, asked for by mail: a Spanish keyboard's backslash is ⌥ with the key left
+// of 1, which a Mac before dropped): each the Mac key macOS makes of its usage from one of Apple's keyboards
+// (IOHIDFamily's table): Non-US \ is kVK_ISO_Section, 10, where Spanish – ISO types º ª, ⌥ \ and ⌥⇧ °, and Non-US #
+// is \'s key, 42. The grave accent's 0x35 stays kVK_ANSI_Grave, 50 (< > on Spanish – ISO): the two are not swapped,
+// as macOS swaps them only for a few old Apple ISO keyboards and the generic ISO type.
+check(KeyStrokes.virtualKeys[uNonUSBackslash] == 10, "Non-US \\ is the Mac's key 10, kVK_ISO_Section (º, and ⌥ \\, on Spanish – ISO)")
+check(KeyStrokes.virtualKeys[uNonUSHash] == 42 && KeyStrokes.virtualKeys[uBackslash] == 42, "Non-US # is \\'s key, 42, as on every Mac")
+check(KeyStrokes.virtualKeys[uGrave] == 50, "the grave accent's key stays 50 (kVK_ANSI_Grave), not swapped with Non-US \\")
+check(ISOKeys.usages == [0x32, 0x64] && ISOKeys.nonUSHash == 0x32 && ISOKeys.nonUSBackslash == 0x64, "the ISO keyboards' two usages")
+check(ISOKeys.usages.allSatisfy { keysBefore[$0] == nil && KeyStrokes.virtualKeys[$0] != nil },
+      "the ISO keys: keys of this Mac, of none before it")
 let modifierFlags: [(UInt16, UInt64)] = [(uLCtrl, control), (uLShift, shift), (uLOpt, option), (uLCmd, command),
                                          (uRCtrl, control), (uRShift, shift), (uROpt, option), (uRCmd, command)]
 check(KeyStrokes.modifierKeys.count == 8 && modifierFlags.allSatisfy { KeyStrokes.modifierKeys[$0.0] == $0.1 },
       "the eight modifier keys and the flag each holds")
-check(Set(KeyStrokes.virtualKeys.values).count == KeyStrokes.virtualKeys.count, "no two keys share a keycode")
+check(Set(KeyStrokes.virtualKeys.filter { $0.key != uNonUSHash }.values).count == KeyStrokes.virtualKeys.count - 1,
+      "no two keys share a keycode but \\ and Non-US # (42), one Mac key, as on every Mac")
 check(KeyStrokes.names(0) == "none" && KeyStrokes.names(command) == "command"
       && KeyStrokes.names(command | shift | control) == "control + shift + command"
       && KeyStrokes.names(capsLock | option) == "caps lock + option", "the flags' names, in the Mac's order")
@@ -752,7 +782,7 @@ struct Glue {
                 log.append("key \(s.virtualKey) \(s.down ? "down" : "up") (\(names(s.flags)))")
             }
         case .text: log.append("text")
-        case .scroll, .scrollGesture: log.append("scroll")
+        case .scroll, .scrollGesture, .magnify, .rotate: log.append("scroll")
         }
     }
     mutating func send(_ events: [InputEvent], placed: Bool, from c: Conn) { for e in events { input(e, placed: placed, from: c) } }
@@ -894,7 +924,7 @@ struct Board {
         case .text:
             for s in keys.text(from: d) { post(s, for: d) }
             posted.append(Posted(what: "text", device: d, up: false, thing: "text"))
-        case .scroll, .scrollGesture: posted.append(Posted(what: "scroll", device: d, up: false, thing: "scroll"))
+        case .scroll, .scrollGesture, .magnify, .rotate: posted.append(Posted(what: "scroll", device: d, up: false, thing: "scroll"))
         }
     }
     /// A gesture's shortcut (InputInjector.chord): none of a device's keys, down and up at once.
@@ -1670,8 +1700,8 @@ print("random: \(runs) sessions, \(events) events posted; checks reported in \(r
 // What this device sends: a shortcut with the modifiers' own keys pressed around it, as a keyboard
 // does and as the trackpad already did around a modified click, and a hardware key's up whenever
 // its down went. Put through this Mac's rule and through the rule of every Mac before this fix (a
-// key's flags exactly as the device sent them), which a device must keep working with (CLAUDE.md,
-// "Compatibility floor"): on both, nothing is left held.
+// key's flags exactly as the device sent them), which a device must keep working with (the
+// compatibility floor, docs/COMPATIBILITY.md): on both, nothing is left held.
 
 /// A Mac from before this fix (Sill.app 0.3.x, SillHost before 2026-09-27): each key event carries
 /// exactly the device's modifiers; text goes out with none; a device leaving lets go of nothing.
@@ -1683,12 +1713,12 @@ struct OldMac {
     mutating func input(_ e: InputEvent) {
         switch e {
         case .key(let usage, let isDown, let modifiers):
-            guard let k = KeyStrokes.virtualKeys[usage] else { return }
+            guard let k = keysBefore[usage] else { return }
             let f = KeyStrokes.flags(fromDevice: modifiers)
             log.append(.key(k, isDown, f)); table = f
             if isDown { down[k] = f } else { down[k] = nil }
         case .text: log.append(.text); table = 0
-        case .pointer, .scroll, .scrollGesture: log.append(.pointer(table))
+        case .pointer, .scroll, .scrollGesture, .magnify, .rotate: log.append(.pointer(table))
         }
     }
     mutating func send(_ events: [InputEvent]) { for e in events { input(e) } }
@@ -1983,6 +2013,9 @@ struct Keyboard {
     /// Who types the characters as each key goes down (KeyTyping: the overlay asks it at each press):
     /// iPadOS's text system, as before, unless a test says the Mac.
     var typing = KeyTyping.text
+    /// Whether the session's Mac has the ISO keyboards' two extra keys (ISOKeys.macHasThem of its window
+    /// list's `keyRepeat`; the overlay asks at each press): not, as every Mac before, unless a test says so.
+    var macHasISOKeys = false
     /// Caps Lock on: the iPad's own state, which its key toggles (that key is the text system's whoever
     /// types, and types nothing), carried in UIKit's flags as alphaShift.
     var capsLockOn = false
@@ -2010,7 +2043,7 @@ struct Keyboard {
         if u == uEsc { escSeen = seen }
         if u == uCapsLock { capsLockOn.toggle() }
         guard seen else { return [] }
-        return outcome(forwarded.pressed(u, modifiers: before ? was : flags, at: time, typing: typing), u, down: true)
+        return outcome(forwarded.pressed(u, modifiers: before ? was : flags, at: time, typing: typing, macHasISOKeys: macHasISOKeys), u, down: true)
     }
     mutating func release(_ u: UInt16, seen: Bool = true) -> [InputEvent] {
         guard let i = physical.firstIndex(of: u) else { return [] }
@@ -2238,6 +2271,140 @@ do {
           "pressed and released for S and ←")
     check(f.commanded(uS, modifiers: 0, at: 2).isEmpty, "a key the text system takes: no command sends it")
 }
+// The ⌘ shortcuts' key commands on a Mac running the iPad app (#129: ⌘W, ⌘C, ⌘V, ⌘X, ⌘Z, ⌘A and the rest,
+// each with ⇧, ⌃ and ⌥): each command's character and the key a US keyboard types it with, sent through
+// `commanded` once whichever channel brings the press, and nothing left held on either Mac.
+do {
+    check(ForwardedKeys.shortcutUsage(forInput: "w") == 0x1A && ForwardedKeys.shortcutUsage(forInput: "W") == 0x1A
+          && ForwardedKeys.shortcutUsage(forInput: "c") == uC && ForwardedKeys.shortcutUsage(forInput: "v") == 0x19
+          && ForwardedKeys.shortcutUsage(forInput: "x") == 0x1B && ForwardedKeys.shortcutUsage(forInput: "z") == uZ
+          && ForwardedKeys.shortcutUsage(forInput: "a") == uA && ForwardedKeys.shortcutUsage(forInput: ",") == 0x36
+          && ForwardedKeys.shortcutUsage(forInput: nil) == nil && ForwardedKeys.shortcutUsage(forInput: "?") == nil
+          && ForwardedKeys.shortcutUsage(forInput: "") == nil && ForwardedKeys.shortcutUsage(forInput: "ww") == nil,
+          "shortcutUsage: a command's character, either case, to its key; nothing for any other input (#129)")
+    check(ForwardedKeys.shortcutCommandKeys.allSatisfy {
+              $0.input.count == 1 && ForwardedKeys.characterUsages.contains($0.usage)
+                  && KeyStrokes.virtualKeys[$0.usage] != nil
+                  && ForwardedKeys.shortcutUsage(forInput: $0.input) == $0.usage
+          }, "every shortcut command key is a character usage every Sill for Mac answers to (#129)")
+    // Each entry against a US keyboard's own keys, written out another way: the letters from A's usage on,
+    // the digits from 1's with 0 last, the punctuation keys one by one. A wrong usage sends another key.
+    func usKey(_ c: Character) -> UInt16? {
+        if let a = c.asciiValue, (97...122).contains(a) { return 0x04 + UInt16(a - 97) }
+        if let a = c.asciiValue, (49...57).contains(a) { return 0x1E + UInt16(a - 49) }
+        let others: [Character: UInt16] = ["0": 0x27, "-": 0x2D, "=": 0x2E, "[": 0x2F, "]": 0x30, "\\": 0x31,
+                                           ";": 0x33, "'": 0x34, "`": 0x35, ",": 0x36, ".": 0x37, "/": 0x38]
+        return others[c]
+    }
+    let table = ForwardedKeys.shortcutCommandKeys
+    let offKey = table.filter { $0.input.count != 1 || usKey(Character($0.input)) != $0.usage }
+    check(offKey.isEmpty, "each command's character goes as the key a US keyboard types it with (#129): "
+          + offKey.map { "\($0.input) as \(String($0.usage, radix: 16))" }.joined(separator: ", "))
+    check(Set(table.map(\.input)).count == table.count && Set(table.map(\.usage)).count == table.count,
+          "each character once, each key once (#129)")
+    check(table.allSatisfy { $0.input == $0.input.lowercased() }, "each character as UIKit names a key command's: lowercase, ⇧ a flag (#129)")
+    check(["w", "c", "v", "x", "z", "a"].allSatisfy { ForwardedKeys.shortcutUsage(forInput: $0) != nil },
+          "the shortcuts #129 named: ⌘W, ⌘C, ⌘V, ⌘X, ⌘Z and ⌘A")
+    check(ForwardedKeys.shortcutUsage(forInput: "q") == nil, "never ⌘Q: it quits Sill on this Mac (#129)")
+
+    var f = ForwardedKeys()
+    let cmdW = f.commanded(0x1A, modifiers: command, at: 3.0)
+    let pressW = f.pressed(0x1A, modifiers: command, at: 2.999, typing: .keys)
+    let upW = f.released(0x1A)
+    check(cmdW == [key(0x1A, true, command), key(0x1A, false, 0)] && pressW == .swallow && upW == .swallow,
+          "⌘W via priority key command: sent once, duplicate press and release swallowed (#129): \(cmdW)")
+    _ = onBothMacs(cmdW, "⌘W via priority key command")
+
+    // As a Mac hands them over: ⌘, and ⇧, ⌃ or ⌥ with it, down through pressesBegan (each its own key, or
+    // ⇧ the text system's while iPadOS types), then the key's command fires (with its own flags, which
+    // carry no caps lock), and pressesBegan may or may not get the same press after it, then everything
+    // comes up: the Mac gets the shortcut once, its key carrying every flag of the command, then nothing
+    // is left down on this Mac or on one from before, and nothing waits in `ForwardedKeys`. Every key,
+    // every combination of the three, both typists, Caps Lock off and on, and both orders.
+    let combos: [(name: String, keys: [UInt16], flags: UInt64)] = (0..<8).map { mask in
+        var name = "", keys: [UInt16] = [uLCmd], flags = command
+        if mask & 1 != 0 { name += "⇧"; keys.append(uLShift); flags |= shift }
+        if mask & 2 != 0 { name += "⌃"; keys.append(uLCtrl); flags |= control }
+        if mask & 4 != 0 { name += "⌥"; keys.append(uLOpt); flags |= option }
+        return (name + "⌘", keys, flags)
+    }
+    var sequences = 0, wrong: [String] = []
+    for entry in table {
+        guard let virtualKey = KeyStrokes.virtualKeys[entry.usage] else { continue }
+        for combo in combos {
+            for typing in [KeyTyping.keys, .text] {
+                for capsOn in [false, true] {
+                    for pressAfter in [false, true] {
+                        var kb = Keyboard(); kb.typing = typing; kb.capsLockOn = capsOn
+                        var events: [InputEvent] = []
+                        for m in combo.keys { events += kb.press(m) }
+                        kb.time += 0.2
+                        let firedAt = kb.time
+                        events += kb.forwarded.commanded(entry.usage, modifiers: combo.flags, at: firedAt)
+                        let what = "\(combo.name)\(entry.input) (\(typing), caps lock \(capsOn ? "on" : "off"), "
+                            + (pressAfter ? "its press after the command)" : "the command alone)")
+                        if pressAfter {
+                            let press = kb.forwarded.pressed(entry.usage, modifiers: kb.flags, at: firedAt - 0.002, typing: typing)
+                            let up = kb.forwarded.released(entry.usage)
+                            if press != .swallow || up != .swallow { wrong.append("\(what): the press \(press), its up \(up)") }
+                        }
+                        for m in combo.keys.reversed() { events += kb.release(m) }
+                        sequences += 1
+                        // onBothMacs' test, without a check of its own for each of these sequences.
+                        var mac = Mac(), old = OldMac(); let a = Conn()
+                        mac.send(events, from: a); old.send(events)
+                        let posted = mac.log
+                        mac.send(tap, from: a); old.send(tap)
+                        if !(mac.table == 0 && mac.broken.isEmpty && mac.down.isEmpty && old.table == 0 && old.down.isEmpty
+                             && old.log.last == .pointer(0)) {
+                            wrong.append("\(what) left something on a Mac: \(mac.log) / \(old.log)")
+                        }
+                        let downs = posted.filter { if case .key(virtualKey, true, _) = $0 { return true } else { return false } }
+                        let ups = posted.filter { if case .key(virtualKey, false, _) = $0 { return true } else { return false } }
+                        if downs.count != 1 || ups.count != 1 {
+                            wrong.append("\(what): \(downs.count) downs and \(ups.count) ups of key \(virtualKey): \(posted)")
+                        } else if case .key(_, _, let carried) = downs[0], carried & modifierBits != combo.flags {
+                            wrong.append("\(what): its key carried \(names(carried)), not \(names(combo.flags))")
+                        }
+                        if !kb.forwarded.down.isEmpty || !kb.forwarded.swallowed.isEmpty {
+                            wrong.append("\(what): left \(kb.forwarded.down) down and \(kb.forwarded.swallowed) swallowed")
+                        }
+                    }
+                }
+            }
+        }
+    }
+    check(wrong.isEmpty && sequences == table.count * 64,
+          "\(sequences) shortcut sequences as a Mac hands them over: each the shortcut once, every flag on its key, nothing left (#129)"
+            + (wrong.isEmpty ? "" : ": " + wrong.prefix(3).joined(separator: "; ")))
+
+    // The press first (pressesBegan has ⌘W, as on an iPad), then the command: the command sends nothing,
+    // and the press's own up follows; then W alone is a new press, sent as it is.
+    do {
+        var kb = Keyboard(); kb.typing = .keys
+        var events = kb.press(uLCmd) + kb.press(0x1A)
+        let late = kb.forwarded.commanded(0x1A, modifiers: command, at: kb.time + 0.002)
+        events += late + kb.release(0x1A) + kb.release(uLCmd)
+        check(late.isEmpty && events == [key(uLCmd, true, command), key(0x1A, true, command), key(0x1A, false, command), key(uLCmd, false, 0)],
+              "⌘W, the press first: the command sends nothing, the press's up follows (#129): \(events)")
+        let w = kb.press(0x1A) + kb.release(0x1A)
+        check(w == [key(0x1A, true, 0), key(0x1A, false, 0)], "then W alone while the Mac types: sent as it is (#129): \(w)")
+        _ = onBothMacs(events + w, "⌘W, the press first, then W")
+    }
+    // The command first and alone (the press never reaches pressesBegan), then W typed alone later: a new
+    // press, never swallowed for the command's.
+    for typing in [KeyTyping.keys, .text] {
+        var kb = Keyboard(); kb.typing = typing
+        kb.time += 0.2
+        var events = kb.press(uLCmd)
+        kb.time += 0.2
+        events += kb.forwarded.commanded(0x1A, modifiers: command, at: kb.time) + kb.release(uLCmd)
+        let w = kb.press(0x1A) + kb.release(0x1A)
+        check(events == [key(uLCmd, true, command), key(0x1A, true, command), key(0x1A, false, command), key(uLCmd, false, 0)]
+              && w == (typing == .keys ? [key(0x1A, true, 0), key(0x1A, false, 0)] : [.text("x")]),
+              "⌘W by its command alone, then W (\(typing)): the shortcut once, then W as it is (#129): \(events) \(w)")
+    }
+}
 
 // MARK: Who types a hardware keyboard's characters (KeyTyping, #162's letters)
 
@@ -2251,7 +2418,7 @@ let characterKeys = Set(0x04...0x1D).union(0x1E...0x27).union([uReturn, uDelete,
 check(ForwardedKeys.characterUsages == characterKeys,
       "the character keys: the letters, the digits, Return, Delete, Tab, Space, - = [ ] \\ ; ' ` , . / and Shift's two: "
         + "\(ForwardedKeys.characterUsages.sorted().map { String($0, radix: 16) })")
-check(characterKeys.allSatisfy { KeyStrokes.virtualKeys[$0] != nil },
+check(characterKeys.allSatisfy { keysBefore[$0] != nil },
       "every character key is a key every Sill for Mac answers to (none is dropped by a Mac from before)")
 check(characterKeys.allSatisfy { ForwardedKeys.goesAsKey($0, modifiers: 0, typing: .keys)
                                  && ForwardedKeys.goesAsKey($0, modifiers: shift | capsLock, typing: .keys) },
@@ -2270,8 +2437,46 @@ check(characterKeys.allSatisfy { u in [KeyTyping.keys, .text].allSatisfy { Forwa
 let textAlways: [UInt16] = [uCapsLock, 0x32, 0x64, 0x53, 0x54, 0x58, 0x59, 0x62, 0x63, 0x67, 0x85, 0x87, 0x89]
 check(!textAlways.contains { ForwardedKeys.goesAsKey($0, modifiers: 0, typing: .keys) || ForwardedKeys.goesAsKey($0, modifiers: shift, typing: .keys) },
       "Caps Lock, the keypad, Non-US # and \\, the international keys: the text system's whoever types")
-check(textAlways.filter { $0 != uCapsLock }.allSatisfy { KeyStrokes.virtualKeys[$0] == nil },
+check(textAlways.filter { $0 != uCapsLock }.allSatisfy { keysBefore[$0] == nil },
       "the keys left to the text system are ones a Mac from before has no key for (but Caps Lock)")
+check(textAlways.allSatisfy { u in [false, true].allSatisfy { !ForwardedKeys.goesAsKey(u, modifiers: 0, typing: .keys, macHasISOKeys: $0) } },
+      "and they stay the text system's alone on a Mac with the ISO keys too")
+
+// The ISO keyboards' two extra keys with ⌥ (asked for by mail: on a Spanish keyboard the backslash is ⌥ with the key
+// left of 1, Apple's Non-US \, and a Mac before them dropped it as a key, as every ⌥ chord went). To a Mac without them
+// iPadOS's text system types the character, ⇧ or caps lock or not, whoever types the rest; with ⌘ or ⌃ it is a key, a
+// shortcut; to a Mac with them (`keyRepeat` 2 or more) ⌥ with them is a key too, so its own layout types it. Alone or
+// with ⇧ they stay the text system's, as before. Every other key's ⌥ chord is a key, as before.
+for u in ISOKeys.usages.sorted() {
+    for typing in [KeyTyping.keys, .text] {
+        check([option, option | shift, option | capsLock, option | shift | capsLock].allSatisfy { !ForwardedKeys.goesAsKey(u, modifiers: $0, typing: typing) },
+              "usage \(u) with ⌥, ⇧ or caps lock or not, to a Mac without the ISO keys: the text system's (\(typing))")
+        check([command, control, command | option, control | option, command | shift, command | control | option | shift, control | capsLock]
+                .allSatisfy { m in [false, true].allSatisfy { ForwardedKeys.goesAsKey(u, modifiers: m, typing: typing, macHasISOKeys: $0) } },
+              "usage \(u) with ⌘ or ⌃: a key, a shortcut, whoever has them (\(typing))")
+        check([option, option | shift, option | capsLock].allSatisfy { ForwardedKeys.goesAsKey(u, modifiers: $0, typing: typing, macHasISOKeys: true) },
+              "usage \(u) with ⌥ to a Mac with the ISO keys: a key (\(typing))")
+        check([0, shift, capsLock].allSatisfy { m in [false, true].allSatisfy { !ForwardedKeys.goesAsKey(u, modifiers: m, typing: typing, macHasISOKeys: $0) } },
+              "usage \(u) alone, with ⇧ or caps lock: the text system's whoever has them (\(typing))")
+    }
+}
+check(Set<UInt16>(0x04...0xE7).subtracting(ISOKeys.usages).allSatisfy { u in
+          [false, true].allSatisfy { ForwardedKeys.goesAsKey(u, modifiers: option, typing: .text, macHasISOKeys: $0)
+                                     && ForwardedKeys.goesAsKey(u, modifiers: option | shift, typing: .keys, macHasISOKeys: $0) } },
+      "every other key with ⌥: a key, as before, whatever the Mac has")
+check(ForwardedKeys.isoTyped(uNonUSBackslash, modifiers: option, macHasISOKeys: false)
+      && ForwardedKeys.isoTyped(uNonUSHash, modifiers: option | shift, macHasISOKeys: false)
+      && !ForwardedKeys.isoTyped(uNonUSBackslash, modifiers: option, macHasISOKeys: true)
+      && !ForwardedKeys.isoTyped(uNonUSBackslash, modifiers: shift, macHasISOKeys: false)
+      && !ForwardedKeys.isoTyped(uNonUSBackslash, modifiers: option | command, macHasISOKeys: false)
+      && !ForwardedKeys.isoTyped(uGrave, modifiers: option, macHasISOKeys: false),
+      "isoTyped: the ISO keys with ⌥ and neither ⌘ nor ⌃, to a Mac without them; nothing else")
+// Who has them: a Mac whose window list says `keyRepeat` 2 or more (ISOKeys.generation); 1 (key repeat, 2026-10-29) and
+// nil (before it) do not. A device from before reads 2 as 1: the Mac repeats keys (KeyTyping.macRepeats).
+check(ISOKeys.generation == 2 && !ISOKeys.macHasThem(keyRepeat: nil) && !ISOKeys.macHasThem(keyRepeat: 0)
+      && !ISOKeys.macHasThem(keyRepeat: 1) && ISOKeys.macHasThem(keyRepeat: 2) && ISOKeys.macHasThem(keyRepeat: 3),
+      "a Mac has the ISO keys from keyRepeat 2 on, a later generation too; nil, 0 and 1 never")
+check(KeyTyping.macRepeats(keyRepeat: 2) && KeyTyping.macRepeats(keyRepeat: 1), "keyRepeat 2 still says the Mac repeats keys")
 
 /// A key's events on this Mac and on one from before (each left nothing held, the tap after plain): what
 /// the Mac posted.
@@ -2518,6 +2723,124 @@ do {
           "⇧A with UIKit's flags from before each change: \(events)")
 }
 
+// MARK: The ISO keyboards' two extra keys (ISOKeys; asked for by mail, 2026-11-29)
+
+// The reported key: on a Spanish keyboard the backslash is ⌥ with the key left of 1, Non-US \ on Apple's ISO keyboards.
+// A device from before sent it as a key with option, and every Sill for Mac before this one dropped it: only ⌥'s own key
+// reached the Mac, and a password with a backslash typed at its lock screen was rejected. This Mac has the key: the same
+// events are its key 10 with option, which Spanish – ISO makes \, so an iPad of 0.6.2 types it.
+do {
+    let sent = [key(uLOpt, true, option), key(uNonUSBackslash, true, option), key(uNonUSBackslash, false, option), key(uLOpt, false, 0)]
+    var was = Mac(); was.isoKeys = false; let a = Conn()
+    was.send(sent + tap, from: a)
+    expect(was.log, [.key(kOpt, true, option), .key(kOpt, false, 0), .pointer(0), .pointer(0), .pointer(0)],
+           "⌥º from a device before, on a Mac before: only ⌥'s own key (the reported backslash lost)")
+    check(was.dropped == [key(uNonUSBackslash, true, option), key(uNonUSBackslash, false, option)], "º's down and up dropped: \(was.dropped)")
+    var mac = Mac(); mac.send(sent + tap, from: a)
+    expect(mac.log, [.key(kOpt, true, option), .key(10, true, option), .key(10, false, option), .key(kOpt, false, 0),
+                     .pointer(0), .pointer(0), .pointer(0)], "⌥º from a device before, on this Mac: ⌥ and its key 10")
+    check(mac.dropped.isEmpty && mac.broken.isEmpty && mac.table == 0 && mac.keys.down.isEmpty, "nothing dropped or left on this Mac")
+}
+// This device, to a Mac without the ISO keys (its window list says `keyRepeat` 1, or nothing): ⌥º is iPadOS's text system's,
+// which types \ and sends it as text, the Mac typing the letters or not. The Mac lets ⌥'s own key go before the text,
+// which carries no flags; ⌥'s up later changes nothing.
+do {
+    var kb = Keyboard(); kb.typing = .keys
+    let events = kb.press(uLOpt) + kb.press(uNonUSBackslash) + kb.release(uNonUSBackslash) + kb.release(uLOpt)
+    check(events == [key(uLOpt, true, option), .text("x"), key(uLOpt, false, 0)],
+          "⌥º to a Mac without the ISO keys: ⌥'s own key, then iPadOS's \\ as text: \(events)")
+    var mac = Mac(); mac.isoKeys = false; let a = Conn()
+    mac.send(events + tap, from: a)
+    expect(mac.log, [.key(kOpt, true, option), .key(kOpt, false, 0), .text, .key(kOpt, false, 0), .pointer(0), .pointer(0), .pointer(0)],
+           "⌥º on a Mac before: ⌥ let go before the text, the text, ⌥'s own up, a plain tap")
+    check(mac.dropped.isEmpty && mac.broken.isEmpty && mac.table == 0 && mac.keys.down.isEmpty, "nothing dropped or left held")
+    var old = OldMac(); old.send(events + tap)
+    check(old.log == [.key(kOpt, true, option), .text, .key(kOpt, false, 0), .pointer(0), .pointer(0), .pointer(0)] && old.table == 0,
+          "⌥º on a Mac from before the stuck-command fix: \(old.log)")
+    var text = Keyboard()
+    check(text.press(uLOpt) + text.press(uNonUSBackslash) + text.release(uNonUSBackslash) + text.release(uLOpt) == events,
+          "⌥º while iPadOS types the letters: the same")
+    var hash = Keyboard(); hash.typing = .keys
+    check(hash.press(uLOpt) + hash.press(uLShift) + hash.press(uNonUSHash) + hash.release(uNonUSHash) + hash.release(uLShift) + hash.release(uLOpt)
+          == [key(uLOpt, true, option), key(uLShift, true, option | shift), .text("x"), key(uLShift, false, option), key(uLOpt, false, 0)],
+          "⌥⇧ with Non-US # to a Mac without them: the text system's too")
+}
+// To a Mac with them (`keyRepeat` 2): keys, so its own layout types them, as every ⌥ chord: ⌥º its key 10 (\ on Spanish –
+// ISO), ⌥⇧º 10 with shift too (°), ⌥ with Non-US # its key 42 (} on Spanish – ISO, the ç key's).
+do {
+    var kb = Keyboard(); kb.typing = .keys; kb.macHasISOKeys = true
+    let events = kb.press(uLOpt) + kb.press(uNonUSBackslash) + kb.release(uNonUSBackslash) + kb.release(uLOpt)
+    check(events == [key(uLOpt, true, option), key(uNonUSBackslash, true, option), key(uNonUSBackslash, false, option), key(uLOpt, false, 0)],
+          "⌥º to a Mac with the ISO keys: keys: \(events)")
+    var mac = Mac(); let a = Conn()
+    mac.send(events + tap, from: a)
+    expect(mac.log, [.key(kOpt, true, option), .key(10, true, option), .key(10, false, option), .key(kOpt, false, 0),
+                     .pointer(0), .pointer(0), .pointer(0)], "⌥º on this Mac: its key 10 with option")
+    check(mac.dropped.isEmpty && mac.broken.isEmpty && mac.keys.down.isEmpty, "nothing dropped or left down")
+    let more = kb.press(uLOpt) + kb.press(uLShift) + kb.press(uNonUSBackslash) + kb.release(uNonUSBackslash) + kb.release(uLShift)
+        + kb.press(uNonUSHash) + kb.release(uNonUSHash) + kb.release(uLOpt)
+    mac.send(more, from: a)
+    check(Array(mac.log.suffix(8)) == [.key(kOpt, true, option), .key(kShift, true, option | shift), .key(10, true, option | shift),
+                                       .key(10, false, option | shift), .key(kShift, false, option), .key(42, true, option),
+                                       .key(42, false, option), .key(kOpt, false, 0)],
+          "⌥⇧º and ⌥# on this Mac: its keys 10 and 42: \(mac.log.suffix(8))")
+    check(mac.broken.isEmpty && mac.table == 0 && mac.keys.down.isEmpty, "then nothing held")
+}
+// ⌘ or ⌃ with them: a shortcut, a key to every Mac; one before drops it, as it always did, and holds nothing.
+do {
+    var kb = Keyboard()
+    let events = kb.press(uLCmd) + kb.press(uNonUSBackslash) + kb.release(uNonUSBackslash) + kb.release(uLCmd)
+    check(events == [key(uLCmd, true, command), key(uNonUSBackslash, true, command), key(uNonUSBackslash, false, command), key(uLCmd, false, 0)],
+          "⌘ with Non-US \\: keys, to a Mac without the ISO keys too: \(events)")
+    var was = Mac(); was.isoKeys = false; let a = Conn()
+    was.send(events + tap, from: a)
+    check(was.log == [.key(kCmd, true, command), .key(kCmd, false, 0), .pointer(0), .pointer(0), .pointer(0)] && was.dropped.count == 2,
+          "⌘ with Non-US \\ on a Mac before: dropped, nothing held: \(was.log)")
+    var mac = Mac(); mac.send(events + tap, from: a)
+    expect(mac.log, [.key(kCmd, true, command), .key(10, true, command), .key(10, false, command), .key(kCmd, false, 0),
+                     .pointer(0), .pointer(0), .pointer(0)], "⌘ with Non-US \\ on this Mac: its key 10 with command")
+    var ctrl = Keyboard(); ctrl.macHasISOKeys = true
+    check(ctrl.press(uLCtrl) + ctrl.press(uNonUSHash) + ctrl.release(uNonUSHash) + ctrl.release(uLCtrl)
+          == [key(uLCtrl, true, control), key(uNonUSHash, true, control), key(uNonUSHash, false, control), key(uLCtrl, false, 0)],
+          "⌃ with Non-US # to a Mac with them: keys")
+}
+// Alone or with ⇧ they stay the text system's while the Mac types the letters, whether it has them or not (º, ⇧#).
+for has in [false, true] {
+    var kb = Keyboard(); kb.typing = .keys; kb.macHasISOKeys = has
+    let events = kb.press(uNonUSBackslash) + kb.release(uNonUSBackslash) + kb.press(uLShift) + kb.press(uNonUSHash) + kb.release(uNonUSHash)
+        + kb.release(uLShift)
+    check(events == [.text("x"), key(uLShift, true, shift), .text("x"), key(uLShift, false, 0)],
+          "º and ⇧# while the Mac types (it has the ISO keys: \(has)): the text system's, as before: \(events)")
+}
+// ⌥ held through two backslashes, then a click before ⌥ comes up, on a Mac without them: ⌥ was let go at the first text,
+// so the click is a plain one there (known: ⌥ is held on the Mac again only when pressed again); ⌥'s up changes nothing.
+do {
+    var kb = Keyboard()
+    let events = kb.press(uLOpt) + kb.press(uNonUSBackslash) + kb.release(uNonUSBackslash) + kb.press(uNonUSBackslash)
+        + kb.release(uNonUSBackslash)
+    check(events == [key(uLOpt, true, option), .text("x"), .text("x")], "⌥ held, º twice: \(events)")
+    var mac = Mac(); mac.isoKeys = false; let a = Conn()
+    mac.send(events + tap, from: a)
+    check(Array(mac.log.suffix(3)) == [.pointer(0), .pointer(0), .pointer(0)] && mac.table == 0 && mac.keys.down.isEmpty,
+          "a click with ⌥ still held after \\ typed as text: plain on a Mac without the ISO keys: \(mac.log)")
+    mac.send(kb.release(uLOpt), from: a)
+    check(mac.log.last == .key(kOpt, false, 0) && mac.broken.isEmpty, "⌥'s own up after it: nothing held")
+}
+// \ and Non-US # at once (⌘ with each), the one Mac key two usages share (42): down twice, up twice, nothing left down,
+// and the checks after the ups report nothing on a Mac as the model says.
+do {
+    var kb = Keyboard(); kb.macHasISOKeys = true
+    let events = kb.press(uLCmd) + kb.press(uBackslash) + kb.press(uNonUSHash) + kb.release(uBackslash) + kb.release(uNonUSHash) + kb.release(uLCmd)
+    var mac = Mac(); let a = Conn()
+    mac.send(events + tap, from: a)
+    expect(mac.log, [.key(kCmd, true, command), .key(42, true, command), .key(42, true, command), .key(42, false, command),
+                     .key(42, false, command), .key(kCmd, false, 0), .pointer(0), .pointer(0), .pointer(0)],
+           "⌘ with \\ and Non-US # at once: the one Mac key, down twice and up twice")
+    check(mac.broken.isEmpty && mac.table == 0 && mac.keys.down.isEmpty && mac.down.isEmpty, "nothing left down or held")
+    let reports = mac.read()
+    check(reports.isEmpty, "the checks after their ups report nothing: \(reports)")
+}
+
 // Random sessions on this device alone: its shortcuts (latched or Spotlight), the trackpad's modified
 // clicks and drags, a hardware keyboard (with presses cancelled and the overlay letting go, Return
 // and Tab among its keys (⇧Return and ⇧Tab go as keys), Esc through its key command in each
@@ -2528,6 +2851,7 @@ do {
 do {
     var rng = Rng(state: 0xDE71_CE5E)
     var sessions = 0, oldBroken = 0, newBroken = 0, missed = 0, falseReports = 0, leftDown = 0, macTyped = 0, switched = 0, ctrlSpaceSwitches = 0, switchLeftDown = 0
+    var isoLost = 0, isoTexted = 0, isoKeyed = 0
     var reported: [Mac.Ignore: Int] = [:]
     for (ignore, count) in [(Mac.Ignore.nothing, 2000), (.modifierUps, 500), (.keyUps, 500)] {
     for run in 0..<count {
@@ -2535,6 +2859,9 @@ do {
         mac.ignore = ignore
         var tripwire = Tripwire()
         var kb = Keyboard(); kb.before = rng.chance(40); kb.typing = rng.chance(50) ? .keys : .text
+        // Half the sessions with a Mac that has the ISO keyboards' two extra keys (its window list says so), half
+        // with one before them, which drops them.
+        kb.macHasISOKeys = rng.chance(50); mac.isoKeys = kb.macHasISOKeys
         if kb.typing == .keys { macTyped += 1 }
         var drag: KeyModifiers? = nil
         var overlay = true
@@ -2554,12 +2881,18 @@ do {
                 else { let m = latched(); send(KeyChord.modifiersDown(m) + [.pointer(.leftDown, x: 0.2, y: 0.2)]); drag = m }
             case 4, 5, 6:
                 let u = rng.pick([uLCmd, uRCmd, uLCtrl, uLOpt, uLShift, uRShift, uC, uS, uP, uA, u1, uDelete, uCapsLock, uLeft,
-                                  uEsc, uSpace, uReturn, 0x2B])
+                                  uEsc, uSpace, uReturn, 0x2B, uNonUSBackslash, uNonUSHash])
                 // Esc, half the time through its key command, in one of the three orders.
                 if u == uEsc, overlay, rng.chance(50) {
                     send(kb.esc(rng.pick([.commandOnly, .pressFirst, .commandFirst])))
                 } else {
-                    send(kb.press(u, seen: overlay))
+                    // An ISO key with ⌥ and neither ⌘ nor ⌃: typed by iPadOS for a Mac without them, a key for one with them.
+                    let isoChord = ISOKeys.usages.contains(u) && overlay && !kb.physical.contains(u)
+                        && kb.flags & option != 0 && kb.flags & (command | control) == 0
+                    let out = kb.press(u, seen: overlay)
+                    if isoChord, out == [.text("x")] { isoTexted += 1 }
+                    if isoChord, case .key(u, true, _)? = out.last { isoKeyed += 1 }
+                    send(out)
                 }
             case 7, 8:
                 if !kb.physical.isEmpty {
@@ -2613,6 +2946,14 @@ do {
         if let oldHeld, ignore == .nothing {
             oldBroken += 1; if oldBroken <= 3 { print("FAIL: device run \(run): \(oldHeld)") }
         }
+        // No ISO key's ⌥ chord lost: every one the Mac dropped carried ⌘ or ⌃ (a shortcut a Mac before has no key for).
+        let lost = mac.dropped.filter { e in
+            if case .key(let u, true, let m) = e { return ISOKeys.usages.contains(u) && m & option != 0 && m & (command | control) == 0 }
+            return false
+        }
+        if !lost.isEmpty || (kb.macHasISOKeys && !mac.dropped.isEmpty) {
+            isoLost += 1; if isoLost <= 3 { print("FAIL: device run \(run): the Mac (ISO keys: \(kb.macHasISOKeys)) dropped \(mac.dropped)") }
+        }
         mac.leave(a)
         tripwire.step(&mac, "at the end")
         if ignore == .nothing {
@@ -2628,6 +2969,8 @@ do {
     }
     }
     check(leftDown == 0, "device sessions: \(leftDown) of \(sessions) left a key down on the Mac once every key was let go")
+    check(isoLost == 0 && isoTexted > 50 && isoKeyed > 50,
+          "the ISO keys' ⌥ chords: \(isoLost) sessions lost one; \(isoTexted) typed by iPadOS for a Mac without them, \(isoKeyed) keys to one with them")
     check(macTyped > 1000 && switched > 1000, "the Mac typed in \(macTyped) sessions, and keyboards switched \(switched) times")
     check(switchLeftDown == 0 && ctrlSpaceSwitches > 500,
           "iPadOS's ⌃Space: \(switchLeftDown) of \(ctrlSpaceSwitches) left a key but a modifier down on the Mac")
@@ -2636,7 +2979,566 @@ do {
     check(missed == 0, "device sessions on a Mac keeping its table through some ups: \(missed) of 1000 left a modifier set that no check reported")
     check(falseReports == 0 && reported[.nothing] == nil, "device sessions on a Mac as the model says: \(falseReports) reported a modifier")
     check((reported[.modifierUps] ?? 0) > 250, "this device's modifier keys' ups are checked: \(reported)")
-    print("device: \(sessions) sessions (the Mac typing in \(macTyped), \(switched) keyboard switches); checks reported in \(reported[.modifierUps] ?? 0) of 500 on a Mac ignoring modifier keys' ups and \(reported[.keyUps] ?? 0) of 500 ignoring other keys' ups")
+    print("device: \(sessions) sessions (the Mac typing in \(macTyped), \(switched) keyboard switches); checks reported in \(reported[.modifierUps] ?? 0) of 500 on a Mac ignoring modifier keys' ups and \(reported[.keyUps] ?? 0) of 500 ignoring other keys' ups; an ISO key's ⌥ chord typed by iPadOS for a Mac without them \(isoTexted) times, a key to one with them \(isoKeyed) times")
+}
+
+// MARK: The key row's modifier caps: a tap latches, a hold locks (ModifierLock, #268)
+//
+// A tap on ⌘, ⇧, ⌃ or ⌥ latches it for the next key, character or click, and that use spends it. A
+// finger held on the cap for a second locks it: every use after carries it, until the cap is tapped
+// again. `latched` is what every sender reads; `locked` is the part a use leaves.
+
+do {
+    let cmd = KeyModifiers.command, sft = KeyModifiers.shift, opt = KeyModifiers.option, ctl = KeyModifiers.control
+    typealias State = (latched: KeyModifiers, locked: KeyModifiers)
+    func tap(_ f: KeyModifiers, _ s: State) -> State { ModifierLock.tapped(f, latched: s.latched, locked: s.locked) }
+    func hold(_ f: KeyModifiers, _ s: State) -> State { ModifierLock.held(f, latched: s.latched, locked: s.locked) }
+    func use(_ s: State) -> State { (ModifierLock.spent(locked: s.locked), s.locked) }
+    func same(_ a: State, _ l: KeyModifiers, _ k: KeyModifiers) -> Bool { a.latched == l && a.locked == k }
+    let none: State = ([], [])
+
+    check(ModifierLock.holdSeconds == 1.0, "a lock takes a finger held for about a second")
+
+    // A tap, as before: latched for the next use, spent by it, and a second tap unlatches.
+    let tapped = tap(cmd, none)
+    check(same(tapped, cmd, []), "a tap on ⌘ latches it, locks nothing: \(tapped)")
+    check(same(use(tapped), [], []), "a use spends a tapped ⌘")
+    check(same(tap(cmd, tapped), [], []), "a second tap on ⌘ unlatches it")
+    check(same(tap(sft, tapped), [cmd, sft], []), "⇧ tapped beside a latched ⌘: both latched, neither locked")
+    check(same(use(tap(sft, tapped)), [], []), "a use spends both")
+
+    // A hold: locked, latched with it, and a use leaves it.
+    let locked = hold(cmd, none)
+    check(same(locked, cmd, cmd), "a hold on ⌘ latches and locks it: \(locked)")
+    check(same(use(locked), cmd, cmd), "a use leaves a locked ⌘ latched")
+    check(same(use(use(use(locked))), cmd, cmd), "three uses (⌘Z three times): still locked")
+    check(same(hold(cmd, locked), cmd, cmd), "a hold on a locked ⌘ keeps it locked")
+    check(same(hold(cmd, tapped), cmd, cmd), "a hold on a ⌘ already latched locks it")
+    check(same(hold(cmd, tap(sft, none)), [cmd, sft], cmd), "a hold on ⌘ beside a latched ⇧ locks the ⌘ alone")
+
+    // A tap on a locked modifier lets it go, whole: not latched for one more use.
+    check(same(tap(cmd, locked), [], []), "a tap on a locked ⌘ lets it go: \(tap(cmd, locked))")
+    check(same(use(tap(cmd, locked)), [], []), "and nothing waits for the next use")
+
+    // Locked and latched modifiers together.
+    let both = tap(sft, locked)
+    check(same(both, [cmd, sft], cmd), "⇧ tapped over a locked ⌘: both latched, only ⌘ locked: \(both)")
+    check(same(use(both), cmd, cmd), "a use spends ⇧ and leaves ⌘ locked")
+    check(same(tap(cmd, both), sft, []), "a tap on the locked ⌘ leaves the latched ⇧")
+    check(same(tap(sft, hold(opt, hold(cmd, none))), [cmd, opt, sft], [cmd, opt]), "two locked, one latched")
+    check(same(use(hold(ctl, hold(sft, hold(opt, hold(cmd, none))))), [cmd, sft, opt, ctl], [cmd, sft, opt, ctl]), "all four locked, a use spends none")
+
+    // What goes out: ⌘Z three times from one hold, each ⌘Z whole; from one tap, the first alone.
+    var s = locked
+    var undone = 0
+    for _ in 0..<3 {
+        if KeyChord.press(uZ, with: s.latched) == KeyChord.press(uZ, with: [.command]) { undone += 1 }
+        s = use(s)
+    }
+    check(undone == 3, "⌘ locked: \(undone) of 3 presses of Z carried ⌘")
+    s = tapped
+    var carried: [Bool] = []
+    for _ in 0..<3 {
+        carried.append(KeyChord.press(uZ, with: s.latched) == KeyChord.press(uZ, with: [.command]))
+        s = use(s)
+    }
+    check(carried == [true, false, false], "⌘ tapped: only the first press of Z carried it: \(carried)")
+
+    // Random sessions: whatever the order of taps, holds and uses, what is locked stays latched, a use
+    // leaves exactly what is locked, and a cap tapped while locked is let go of whole.
+    var rng = Rng(state: 0x10C4_ED01)
+    let flags: [KeyModifiers] = [.shift, .control, .option, .command]
+    var broke = 0, locks = 0, releases = 0, spends = 0
+    for _ in 0..<2000 {
+        var st = none
+        for step in 0..<rng.below(40) + 1 {
+            let f = rng.pick(flags)
+            switch rng.below(3) {
+            case 0:
+                let was = st.locked.contains(f)
+                st = tap(f, st)
+                if was { releases += 1; if st.latched.contains(f) || st.locked.contains(f) { broke += 1 } }
+            case 1:
+                st = hold(f, st)
+                locks += 1
+                if !st.locked.contains(f) || !st.latched.contains(f) { broke += 1 }
+            default:
+                let before = st.locked
+                st = use(st)
+                spends += 1
+                if st.latched != before || st.locked != before { broke += 1 }
+            }
+            if !st.locked.isSubset(of: st.latched) { broke += 1; print("FAIL: step \(step): \(st)") }
+        }
+    }
+    check(broke == 0, "random sessions: \(broke) steps broke a rule")
+    check(locks > 5000 && releases > 1000 && spends > 5000, "the sessions locked \(locks), released \(releases), spent \(spends) times")
+
+    // A use as the input view and the trackpad spend it (ModifierLock.used): what is latched after it, or
+    // nothing to tell the key row when all it carried is locked, or it carried nothing.
+    check(ModifierLock.used(latched: cmd, locked: []) == [], "a use spends a tapped ⌘")
+    check(ModifierLock.used(latched: cmd, locked: cmd) == nil, "a use of a locked ⌘ alone spends nothing: the row is not told")
+    check(ModifierLock.used(latched: [cmd, sft], locked: cmd) == cmd, "a use of ⌘ locked and ⇧ tapped leaves ⌘")
+    check(ModifierLock.used(latched: [], locked: []) == nil, "a use with nothing carried spends nothing")
+
+    // Hold to Lock Modifiers turned off: every lock let go whole, a tapped latch kept for its one use.
+    check(ModifierLock.switchKey == "Sill.holdToLockModifiers", "the switch is stored as Sill.holdToLockModifiers: \(ModifierLock.switchKey)")
+    check(ModifierLock.defaultOn == false, "Hold to Lock Modifiers is off unless turned on")
+    let off = ModifierLock.switchedOff(latched: [cmd, sft, opt], locked: [cmd, opt])
+    check(off.latched == sft && off.locked == [], "the switch off: ⌘ and ⌥ let go, the tapped ⇧ kept: \(off)")
+    let offNone = ModifierLock.switchedOff(latched: ctl, locked: [])
+    check(offNone.latched == ctl && offNone.locked == [], "the switch off with nothing locked changes nothing: \(offNone)")
+}
+
+// MARK: The key row's modifiers while no key row shows them (#268's hidden lock; ModifierLock.carried)
+//
+// What is latched and locked lives in the stream screen, which outlives the key row. On the device's
+// side, in full screen and under the laptop pose's Keyboard toggle no key row is on screen; before this
+// rule every key, character and click there went out with it, unseen: ⌘ locked upright, the device
+// turned on its side, and "quit" typed there went out as ⌘Q (a hardware keyboard's letters too: while
+// anything is latched they go through the text system, KeyTyping). The model: the stream screen's
+// latched and locked; the layout (upright or on its side, the controls shown or hidden, the row
+// displaced by the laptop pose's keyboard); the input view and the trackpad given their modifiers as
+// the layouts give them (carried) and spending them after each use as they do (used, then the stream
+// screen's spent); the key row's caps (tapped, and held with the switch on) only while it is on screen.
+
+/// Whether an event carries a modifier: a key with any of the four, or a modifier's own key.
+func carriesModifier(_ e: InputEvent) -> Bool {
+    guard case .key(let usage, _, let modifiers) = e else { return false }
+    return modifiers & modifierBits != 0 || KeyModifiers.flag(forKey: usage) != nil
+}
+
+/// The stream screen's key row state and the layout it is drawn in. `rule`: the layouts give their input
+/// views what ModifierLock.carried gives; without it, what is latched as it is (the glue before the rule).
+struct KeyRowScreen {
+    var latched: KeyModifiers = []
+    var locked: KeyModifiers = []
+    var upright = true, hidden = false, displaced = false
+    var switchOn = true
+    var rule = true
+    var rowShown: Bool { ModifierLock.keyRowOnScreen(upright: upright, controlsHidden: hidden, rowDisplaced: displaced) }
+    /// What the layout on screen gives its input view and its trackpad.
+    var given: (latched: KeyModifiers, locked: KeyModifiers) {
+        guard rule else { return (latched, locked) }
+        return (ModifierLock.carried(latched, keyRowOnScreen: rowShown), ModifierLock.carried(locked, keyRowOnScreen: rowShown))
+    }
+    /// A character typed (the on-screen keyboard's, or a hardware keyboard's through the text system): as
+    /// the key carrying ⌘, ⌃ or ⌥ while one is given (InputOverlayView.sendLatched), else as typed text;
+    /// then the use, as the input view spends it and the stream screen hears it.
+    mutating func type(_ usage: UInt16, _ text: String) -> [InputEvent] {
+        let g = given
+        let events: [InputEvent] = g.latched.isDisjoint(with: .shortcutMakers) ? [.text(text)] : KeyChord.press(usage, with: g.latched)
+        if ModifierLock.used(latched: g.latched, locked: g.locked) != nil { latched = ModifierLock.spent(locked: locked) }
+        return events
+    }
+    /// The key row's own key (esc, tab, an arrow), and the trackpad's click: only while the row is on
+    /// screen, both carrying what is latched (KeyChord.press; the click's modifiers' keys around it).
+    mutating func rowKey(_ usage: UInt16) -> [InputEvent] {
+        guard rowShown else { return [] }
+        let g = given
+        let events = KeyChord.press(usage, with: g.latched)
+        if HeldCap.spendsLatch(events) { latched = ModifierLock.spent(locked: locked) }
+        return events
+    }
+    mutating func tap(_ f: KeyModifiers) {
+        guard rowShown else { return }
+        (latched, locked) = ModifierLock.tapped(f, latched: latched, locked: locked)
+    }
+    mutating func hold(_ f: KeyModifiers) {
+        guard rowShown, switchOn else { return }
+        (latched, locked) = ModifierLock.held(f, latched: latched, locked: locked)
+    }
+    mutating func switchOff() {
+        switchOn = false
+        (latched, locked) = ModifierLock.switchedOff(latched: latched, locked: locked)
+    }
+}
+
+do {
+    let cmd = KeyModifiers.command, sft = KeyModifiers.shift
+    let uQ: UInt16 = 0x14, uU: UInt16 = 0x18, uI: UInt16 = 0x0C, uT: UInt16 = 0x17
+    let quit: [(UInt16, String)] = [(uQ, "q"), (uU, "u"), (uI, "i"), (uT, "t")]
+
+    // Where a key row is on screen: upright, the controls shown, its caps in view.
+    for upright in [false, true] {
+        for hidden in [false, true] {
+            for displaced in [false, true] {
+                let shown = ModifierLock.keyRowOnScreen(upright: upright, controlsHidden: hidden, rowDisplaced: displaced)
+                check(shown == (upright && !hidden && !displaced),
+                      "upright \(upright), the controls hidden \(hidden), the row displaced \(displaced): a key row on screen \(shown)")
+            }
+        }
+    }
+    // What a key, a character or a click carries: everything while it shows, nothing while it does not.
+    for bits in 0..<16 {
+        let m = KeyModifiers(rawValue: (bits & 1 != 0 ? KeyModifiers.shift.rawValue : 0) | (bits & 2 != 0 ? KeyModifiers.control.rawValue : 0)
+                             | (bits & 4 != 0 ? KeyModifiers.option.rawValue : 0) | (bits & 8 != 0 ? KeyModifiers.command.rawValue : 0))
+        check(ModifierLock.carried(m, keyRowOnScreen: true) == m && ModifierLock.carried(m, keyRowOnScreen: false) == [],
+              "\(names(m.rawValue)): carried in full while the row shows, not at all while it does not")
+    }
+
+    // #268's hidden lock, as the review found it: ⌘ locked upright, the device turned on its side, "quit"
+    // typed. Before the rule ⌘Q; with it, q, u, i and t as typed text, and upright again ⌘ is locked as
+    // it was, so Z goes out as ⌘Z.
+    var before = KeyRowScreen(rule: false)
+    before.hold(cmd)
+    before.upright = false
+    let sentBefore = quit.flatMap { before.type($0.0, $0.1) }
+    check(sentBefore.first == key(0xE3, true, command) && sentBefore.contains(key(uQ, true, command)),
+          "before the rule, \"quit\" typed sideways after ⌘ was locked upright went out as ⌘Q: \(sentBefore.prefix(4))")
+    var s = KeyRowScreen()
+    s.hold(cmd)
+    s.upright = false
+    let sent = quit.flatMap { s.type($0.0, $0.1) }
+    check(sent == quit.map { InputEvent.text($0.1) }, "\"quit\" typed on its side goes out as typed text, no ⌘Q: \(sent)")
+    check(s.latched == cmd && s.locked == cmd, "⌘ set aside, still locked: \(s.latched), \(s.locked)")
+    s.upright = true
+    check(s.type(uZ, "z") == KeyChord.press(uZ, with: .command), "upright again, Z goes out as ⌘Z")
+    check(s.latched == cmd && s.locked == cmd, "and ⌘ stays locked")
+    // The same in full screen, and under the laptop pose's Keyboard toggle; and a tapped latch likewise.
+    for place in ["full screen", "the Keyboard toggle"] {
+        var t = KeyRowScreen()
+        t.hold(cmd)
+        t.tap(sft)
+        if place == "full screen" { t.hidden = true } else { t.displaced = true }
+        let out = quit.flatMap { t.type($0.0, $0.1) } + t.rowKey(uEsc)
+        check(out == quit.map { InputEvent.text($0.1) }, "\(place): \"quit\" as typed text, and no key of the row's: \(out)")
+        check(t.latched == [cmd, sft] && t.locked == cmd, "\(place): ⌘ locked and ⇧ latched set aside: \(t.latched), \(t.locked)")
+        t.hidden = false; t.displaced = false
+        check(t.rowKey(uLeft) == KeyChord.press(uLeft, with: [cmd, sft]) && t.latched == cmd,
+              "\(place) over: ⌘⇧← goes out, the ⇧ spent and ⌘ kept: \(t.latched)")
+    }
+    // A latch alone, as before the lock: set aside on its side, spent upright by its one use.
+    var latch = KeyRowScreen()
+    latch.tap(cmd)
+    latch.upright = false
+    check(latch.type(uC, "c") == [.text("c")] && latch.latched == cmd, "a tapped ⌘ on its side: C typed, ⌘ set aside")
+    latch.upright = true
+    check(latch.type(uC, "c") == KeyChord.press(uC, with: .command) && latch.latched == [], "upright again: ⌘C, and the latch spent")
+    // A cap cannot be touched where no key row shows: nothing changes there.
+    var unseen = KeyRowScreen()
+    unseen.upright = false
+    unseen.tap(cmd); unseen.hold(sft)
+    check(unseen.latched == [] && unseen.locked == [], "no key row on screen, no cap changes anything")
+    // The switch off: a hold does nothing, and turned off mid-session every lock goes.
+    var offScreen = KeyRowScreen()
+    offScreen.hold(cmd)
+    offScreen.tap(sft)
+    offScreen.switchOff()
+    check(offScreen.latched == sft && offScreen.locked == [], "the switch turned off: ⌘'s lock let go, ⇧ kept: \(offScreen.latched)")
+    offScreen.hold(cmd)
+    check(offScreen.locked == [] && offScreen.latched == sft, "the switch off: a hold locks nothing")
+
+    // Random sessions: taps, holds, characters, the row's keys and clicks, turns, full screen, the laptop
+    // pose's keyboard and the switch, in any order. Nothing sent while no key row is on screen carries a
+    // modifier; everything sent while one is carries exactly what is latched; a layout change never
+    // changes what is latched or locked (set aside, never forgotten); a use while none shows spends
+    // nothing; one while it shows leaves what is locked; locked stays within latched; and the switch off,
+    // nothing is locked. Beside each, the glue before the rule, counting what it sent unseen.
+    var rng = Rng(state: 0x2681_0C4D)
+    let flags: [KeyModifiers] = [.shift, .control, .option, .command]
+    let typed: [(UInt16, String)] = [(uQ, "q"), (uZ, "z"), (uC, "c"), (uS, "s"), (uA, "a")]
+    var broke = 0, sideways = 0, hiddenSent = 0, unseenBefore = 0, shownSent = 0, sessionsLocked = 0
+    for _ in 0..<3000 {
+        var st = KeyRowScreen(), old = KeyRowScreen(rule: false)
+        st.switchOn = rng.chance(80); old.switchOn = st.switchOn
+        var everLocked = false
+        for _ in 0..<(rng.below(60) + 1) {
+            let shownBefore = st.rowShown
+            let state = (st.latched, st.locked)
+            switch rng.below(10) {
+            case 0, 1:
+                let f = rng.pick(flags); st.tap(f); old.tap(f)
+            case 2:
+                let f = rng.pick(flags); st.hold(f); old.hold(f)
+            case 3, 4:
+                let k = rng.pick(typed)
+                let given = st.given
+                let out = st.type(k.0, k.1), outOld = old.type(k.0, k.1)
+                if !shownBefore {
+                    hiddenSent += 1
+                    if out.contains(where: carriesModifier) { broke += 1; print("FAIL: sent unseen: \(out)") }
+                    if (st.latched, st.locked) != state { broke += 1; print("FAIL: a use while no key row shows spent something") }
+                    if outOld.contains(where: carriesModifier) { unseenBefore += 1 }
+                } else {
+                    shownSent += 1
+                    let want: [InputEvent] = given.latched.isDisjoint(with: .shortcutMakers) ? [.text(k.1)] : KeyChord.press(k.0, with: state.0)
+                    if out != want || st.latched != st.locked { broke += 1; print("FAIL: shown, \(out) for \(want); after it \(st.latched)") }
+                }
+            case 5:
+                let u = rng.pick([uEsc, uLeft, uRight])
+                let out = st.rowKey(u); _ = old.rowKey(u)
+                if !shownBefore && !out.isEmpty { broke += 1 }
+                if shownBefore && (out != KeyChord.press(u, with: state.0) || st.latched != st.locked) { broke += 1 }
+            case 6, 7, 8:
+                // Another layout: upright with the row in view about half the time; else on its side, full
+                // screen (either way up), or the laptop pose's keyboard over the row.
+                switch rng.below(8) {
+                case 0, 1, 2, 3: st.upright = true; st.hidden = false; st.displaced = false
+                case 4: st.upright = false; st.displaced = false; sideways += 1
+                case 5: st.hidden = true
+                case 6: st.upright = true; st.displaced = true
+                default: st.upright = false; st.hidden = rng.chance(50); st.displaced = false; sideways += 1
+                }
+                old.upright = st.upright; old.hidden = st.hidden; old.displaced = st.displaced
+                if (st.latched, st.locked) != state { broke += 1; print("FAIL: a change of layout changed the state") }
+            default:
+                if rng.chance(30) { st.switchOff(); old.switchOff() }
+            }
+            if !st.locked.isSubset(of: st.latched) { broke += 1; print("FAIL: locked \(st.locked) not within latched \(st.latched)") }
+            if !st.switchOn && !st.locked.isEmpty { broke += 1; print("FAIL: the switch off, \(st.locked) locked") }
+            if !st.rowShown && (st.given.latched != [] || st.given.locked != []) { broke += 1 }
+            if !st.locked.isEmpty { everLocked = true }
+        }
+        if everLocked { sessionsLocked += 1 }
+    }
+    check(broke == 0, "random sessions: \(broke) steps broke a rule")
+    check(hiddenSent > 5000 && shownSent > 5000 && sideways > 3000 && sessionsLocked > 1000,
+          "the sessions typed \(hiddenSent) characters with no key row on screen and \(shownSent) with one, turned on their side \(sideways) times, locked something in \(sessionsLocked)")
+    check(unseenBefore > 1000, "before the rule, \(unseenBefore) of those \(hiddenSent) went out with a modifier no key row showed")
+    print("hidden lock: \(hiddenSent) characters typed with no key row on screen, none carrying a modifier; before the rule \(unseenBefore) did")
+}
+
+// MARK: A finger held on a modifier's cap (ModifierHold, #268, with Hold to Lock Modifiers on)
+//
+// Each cap's touch on its own: its timer locks at holdSeconds if that finger is still on it, and the cap's
+// action as the finger lifts (just before or after the press ends) is the hold's end, not a tap, which would
+// let the lock go; an action with no touch, after a finger slid off, or for a touch that never locked, is a
+// tap. Two fingers on two caps are two touches: before, one touch on ⇧ while ⌘ was held reset ⌘'s, and ⌘'s
+// lift then let its lock go.
+
+do {
+    let cmd = KeyModifiers.command, sft = KeyModifiers.shift
+    let window = HeldCap.actionWindow
+    // A short touch: the timer stopped at the lift, the action a tap.
+    var h = ModifierHold()
+    _ = h.touchDown(cmd)
+    h.touchUp(cmd, at: 10.4)
+    check(h.activated(cmd, at: 10.41), "a short touch's action is a tap")
+    // A hold: locked at the timer, the action at the lift its end (after the press's end, and before it).
+    var g = ModifierHold()
+    let id = g.touchDown(cmd)
+    check(g.holdElapsed(cmd, touch: id), "the timer locks while the finger is on the cap")
+    check(!g.holdElapsed(cmd, touch: id), "and only once")
+    g.touchUp(cmd, at: 11.2)
+    check(!g.activated(cmd, at: 11.25), "the hold's action at its lift is its end, not a tap")
+    check(g.activated(cmd, at: 11.3), "the next action, with no touch, is a tap")
+    var early = ModifierHold()
+    let e1 = early.touchDown(cmd)
+    _ = early.holdElapsed(cmd, touch: e1)
+    check(!early.activated(cmd, at: 20), "the hold's action before its press ends is its end too")
+    // The window after the lift: an action within it is the hold's, one after it a tap.
+    for (delay, tap) in [(0.0, false), (window, false), (window + 0.01, true), (5.0, true)] {
+        var w = ModifierHold()
+        let i = w.touchDown(sft)
+        _ = w.holdElapsed(sft, touch: i)
+        w.touchUp(sft, at: 30)
+        check(w.activated(sft, at: 30 + delay) == tap, "a hold's action \(delay) s after its lift: a tap \(tap)")
+    }
+    // A timer that is not the touch on the cap now: lifted already, or another touch since.
+    var stale = ModifierHold()
+    let first = stale.touchDown(cmd)
+    stale.touchUp(cmd, at: 40.3)
+    check(!stale.holdElapsed(cmd, touch: first), "a timer after its finger lifted locks nothing")
+    let second = stale.touchDown(cmd)
+    check(!stale.holdElapsed(cmd, touch: first) && stale.holdElapsed(cmd, touch: second), "a stale timer locks nothing; the new touch's does")
+    // Two fingers: ⌘ held until it locks, ⇧ tapped meanwhile, ⌘ lifted: ⇧'s a tap, ⌘'s the hold's end.
+    var two = ModifierHold()
+    let c = two.touchDown(cmd)
+    let s1 = two.touchDown(sft)
+    check(two.holdElapsed(cmd, touch: c), "a touch on ⇧ does not stop ⌘'s hold")
+    two.touchUp(sft, at: 50.2)
+    check(two.activated(sft, at: 50.2), "⇧'s short touch is a tap")
+    two.touchUp(cmd, at: 51)
+    check(!two.activated(cmd, at: 51.05), "⌘'s lift is still its hold's end")
+    check(!two.holdElapsed(sft, touch: s1), "⇧'s timer, stopped at its lift, never locks")
+    // No touch at all (VoiceOver, Switch Control, Voice Control, Full Keyboard Access): a tap.
+    var none = ModifierHold()
+    check(none.activated(.option, at: 1), "an action with no touch is a tap")
+    // A hold whose finger slid off: no action; the next one, later, is a tap.
+    var slid = ModifierHold()
+    let sl = slid.touchDown(.control)
+    _ = slid.holdElapsed(.control, touch: sl)
+    slid.touchUp(.control, at: 60)
+    check(slid.activated(.control, at: 63), "after a hold slid off, a later action is a tap")
+    // A lift told twice keeps the first: the window runs from when the finger left.
+    var twice = ModifierHold()
+    let tw = twice.touchDown(.option)
+    _ = twice.holdElapsed(.option, touch: tw)
+    twice.touchUp(.option, at: 70)
+    twice.touchUp(.option, at: 72)
+    check(twice.activated(.option, at: 72.2), "a hold lifted at 70 and told again at 72: an action at 72.2 is a tap")
+
+    // Random sessions: touches on the four caps, overlapping as fingers do (never two on one cap), each a
+    // tap (lifted before holdSeconds) or a hold (lifted after), its action as it lifts (up to 0.05 s
+    // before or 0.3 s after, either way round) or none (slid off), and actions with no touch; the view's
+    // timers as it runs them (started at a touch, stopped at its lift, firing at holdSeconds). Each action
+    // must be what the person did: a tap's a tap, a hold's its end, one with no touch a tap; and the
+    // key row's state through ModifierLock must end as the person left it.
+    var rng = Rng(state: 0x4D0D_1F1E)
+    let caps: [KeyModifiers] = [.shift, .control, .option, .command]
+    var wrong = 0, holds = 0, taps = 0, bare = 0, overlapped = 0
+    for _ in 0..<2000 {
+        enum Step { case down(KeyModifiers, Int), timer(KeyModifiers, Int), up(KeyModifiers, Int), action(KeyModifiers, Int?) }
+        var timeline: [(Double, Int, Step)] = []
+        var busyUntil: [UInt64: Double] = [:]
+        var intent: [Int: Bool] = [:]              // a touch's number: a hold?
+        var order = 0
+        var t = 0.0
+        for n in 0..<(rng.below(12) + 1) {
+            let cap = rng.pick(caps)
+            t += Double(rng.below(120)) / 100
+            let start = max(t, busyUntil[cap.rawValue] ?? 0)
+            if rng.chance(15) {
+                timeline.append((start, order, .action(cap, nil))); order += 1; bare += 1
+                busyUntil[cap.rawValue] = start + 0.01
+                continue
+            }
+            let isHold = rng.chance(50)
+            let length = isHold ? ModifierLock.holdSeconds + 0.1 + Double(rng.below(150)) / 100
+                                : 0.05 + Double(rng.below(80)) / 100
+            intent[n] = isHold
+            timeline.append((start, order, .down(cap, n))); order += 1
+            timeline.append((start + ModifierLock.holdSeconds, order, .timer(cap, n))); order += 1
+            timeline.append((start + length, order, .up(cap, n))); order += 1
+            if rng.chance(85) {
+                let at = start + length + (rng.chance(30) ? -Double(rng.below(5)) / 100 : Double(rng.below(30)) / 100)
+                timeline.append((at, order, .action(cap, n))); order += 1
+            }
+            busyUntil[cap.rawValue] = start + length + window + 0.05
+            if busyUntil.values.filter({ $0 > start }).count > 1 { overlapped += 1 }
+        }
+        timeline.sort { $0.0 != $1.0 ? $0.0 < $1.0 : $0.1 < $1.1 }
+        var hold = ModifierHold()
+        var ids: [Int: Int] = [:]                   // a touch's number: its id
+        var down: [UInt64: Int] = [:]               // the touch a finger is on each cap with
+        var state: (latched: KeyModifiers, locked: KeyModifiers) = ([], [])
+        var want: (latched: KeyModifiers, locked: KeyModifiers) = ([], [])
+        for (time, _, step) in timeline {
+            switch step {
+            case .down(let cap, let n):
+                ids[n] = hold.touchDown(cap); down[cap.rawValue] = n
+            case .timer(let cap, let n):
+                // The view stops a touch's timer at its lift: it fires only while that finger is on the cap.
+                guard down[cap.rawValue] == n, let id = ids[n] else { continue }
+                if hold.holdElapsed(cap, touch: id) { state = ModifierLock.held(cap, latched: state.latched, locked: state.locked) }
+            case .up(let cap, let n):
+                if down[cap.rawValue] == n { down[cap.rawValue] = nil }
+                hold.touchUp(cap, at: time)
+            case .action(let cap, let n):
+                let isTap = hold.activated(cap, at: time)
+                let expected = n.map { !(intent[$0] ?? false) } ?? true
+                if isTap != expected { wrong += 1; print("FAIL: touch \(n.map(String.init) ?? "none") on \(names(cap.rawValue)): a tap \(isTap)") }
+                if isTap { state = ModifierLock.tapped(cap, latched: state.latched, locked: state.locked); taps += 1 } else { holds += 1 }
+            }
+            // What the person did, step by step: a hold locks at its timer, a tap toggles at its action.
+            if case .timer(let cap, let n) = step, intent[n] == true, down[cap.rawValue] == n {
+                want = ModifierLock.held(cap, latched: want.latched, locked: want.locked)
+            }
+            if case .action(let cap, let n) = step, n.map({ !(intent[$0] ?? false) }) ?? true {
+                want = ModifierLock.tapped(cap, latched: want.latched, locked: want.locked)
+            }
+        }
+        if state.latched != want.latched || state.locked != want.locked { wrong += 1; print("FAIL: the row ended \(state), the person left \(want)") }
+    }
+    check(wrong == 0, "random sessions: \(wrong) actions or end states not what the person did")
+    check(holds > 1500 && taps > 2000 && bare > 1000 && overlapped > 1000,
+          "the sessions ended \(holds) holds, tapped \(taps) times (\(bare) with no touch), with fingers on two caps at once \(overlapped) times")
+    print("modifier hold: 2000 sessions, \(holds) holds ended as holds, \(taps) taps (\(bare) with no touch), fingers on two caps at once \(overlapped) times")
+}
+
+// MARK: Where the lock meets main's newer key row and the ⌘ shortcuts on a Mac (set-070-a, 2026-11-30)
+//
+// Since #397 was made, main gave an iPhone's key row the arrow keys (#410, PhoneKeyRow: ← ↓ ↑ → after shift,
+// held caps as esc and tab are) and lifted a phone's rows above any keyboard (#418, PhoneKeyboardLift), and #404
+// claims the ⌘ shortcuts with key commands on a Mac. What a lock does with each, as the key row and the input
+// view do it.
+
+do {
+    let cmd = KeyModifiers.command, sft = KeyModifiers.shift
+    let uUp: UInt16 = 0x52, uDown: UInt16 = 0x51
+    let arrows: [(UInt16, String)] = [(uLeft, "←"), (uDown, "↓"), (uUp, "↑"), (uRight, "→")]
+
+    // The arrow keys' row (#410): each arrow a held cap (HeldCap), its key down at the touch with what is latched
+    // and up at the lift. With ⌘ locked, three presses of each are three ⌘-arrows, each down and up whole, and ⌘
+    // stays locked through all twelve; with ⌘ only tapped, the first arrow alone carries it.
+    var row = HeldCap()
+    var state: (latched: KeyModifiers, locked: KeyModifiers) = ModifierLock.held(cmd, latched: [], locked: [])
+    var whole = 0, kept = 0, t = 10.0
+    for (usage, _) in arrows {
+        for _ in 0..<3 {
+            let events = row.touchDown(usage, latched: state.latched, at: t) + row.touchUp(usage, at: t + 0.1)
+            if events == KeyChord.down(usage, with: cmd) + KeyChord.up(usage, with: cmd) { whole += 1 }
+            if HeldCap.spendsLatch(events) { state.latched = ModifierLock.spent(locked: state.locked) }
+            if state.latched == cmd && state.locked == cmd { kept += 1 }
+            t += 1
+        }
+    }
+    check(whole == 12 && kept == 12, "⌘ locked: ← ↓ ↑ → three times each from the arrow keys' row, \(whole) of 12 whole ⌘-arrows, ⌘ locked after \(kept)")
+    var tappedRow = HeldCap()
+    var tapped: (latched: KeyModifiers, locked: KeyModifiers) = ModifierLock.tapped(cmd, latched: [], locked: [])
+    var carriedCmd: [Bool] = []
+    for (usage, _) in arrows {
+        let events = tappedRow.touchDown(usage, latched: tapped.latched, at: t) + tappedRow.touchUp(usage, at: t + 0.1)
+        carriedCmd.append(events.contains(key(0xE3, true, command)))
+        if HeldCap.spendsLatch(events) { tapped.latched = ModifierLock.spent(locked: tapped.locked) }
+        t += 1
+    }
+    check(carriedCmd == [true, false, false, false], "⌘ tapped: the first arrow alone carries it: \(carriedCmd)")
+    // A lock and a tapped ⇧ on the arrows: ⌘⇧← once, then ⌘← (the selection's word-by-word moves), ⌘ still locked.
+    var mixed = HeldCap()
+    var both = ModifierLock.tapped(sft, latched: cmd, locked: cmd)
+    let first = mixed.touchDown(uLeft, latched: both.latched, at: t) + mixed.touchUp(uLeft, at: t + 0.1)
+    if HeldCap.spendsLatch(first) { both.latched = ModifierLock.spent(locked: both.locked) }
+    let second = mixed.touchDown(uLeft, latched: both.latched, at: t + 1) + mixed.touchUp(uLeft, at: t + 1.1)
+    check(first == KeyChord.down(uLeft, with: [cmd, sft]) + KeyChord.up(uLeft, with: [cmd, sft])
+          && second == KeyChord.down(uLeft, with: cmd) + KeyChord.up(uLeft, with: cmd) && both.latched == cmd && both.locked == cmd,
+          "⌘ locked and ⇧ tapped: ⌘⇧← then ⌘←, ⌘ still locked")
+
+    // The rows above any keyboard (#418): a phone's key row stays on screen with the keyboard up, so what is locked
+    // rides what is typed there; a hardware keyboard's letters go through iPadOS's text system while anything is
+    // latched (KeyTyping), so they carry it too. The Duo's laptop pose, whose keyboard can take the row's place
+    // (the Keyboard toggle), is #397's `rowDisplaced`, above.
+    let phoneTyping = KeyRowScreen()
+    check(phoneTyping.rowShown, "a phone upright with its keyboard up: the key row on screen above it")
+    var typing = KeyRowScreen()
+    typing.hold(cmd)
+    check(typing.type(uZ, "z") == KeyChord.press(uZ, with: .command) && typing.type(uZ, "z") == KeyChord.press(uZ, with: .command)
+          && typing.latched == cmd && typing.locked == cmd, "the keyboard up, ⌘ locked: Z twice is ⌘Z twice, ⌘ still locked")
+    let latchedTyping = KeyTyping.of(inputMode: "en-US", keyboards: ["en-US"], composing: false,
+                                     latched: !ModifierLock.carried(typing.latched, keyRowOnScreen: typing.rowShown).isEmpty, macRepeats: true)
+    var sideways = typing
+    sideways.upright = false
+    let sidewaysTyping = KeyTyping.of(inputMode: "en-US", keyboards: ["en-US"], composing: false,
+                                      latched: !ModifierLock.carried(sideways.latched, keyRowOnScreen: sideways.rowShown).isEmpty, macRepeats: true)
+    check(latchedTyping == .text && sidewaysTyping == .keys,
+          "a hardware keyboard with ⌘ locked: iPadOS types while the row shows the lock (the letter carries it), the Mac on the device's side (it carries nothing)")
+
+    // The ⌘ shortcuts' key commands on a Mac (#404): each claims a character with ⌘ held, so a letter typed with a
+    // lock and no ⌘ held never meets one (it goes through the text system, above), and a command fired while ⌘ is
+    // locked sends its own shortcut once, through `commanded`, whatever is latched: the input view hands it the
+    // command's modifiers alone and spends nothing, as a press through pressesBegan carries UIKit's flags alone.
+    var keys = ForwardedKeys()
+    let cmdW = keys.commanded(0x1A, modifiers: command, at: 20)
+    check(cmdW == [key(0x1A, true, command), key(0x1A, false, 0)] && keys.released(0x1A) == .text,
+          "⌘ locked on the row, ⌘W by its key command on a Mac: ⌘W once, nothing left down: \(cmdW)")
+    check(ForwardedKeys.shortcutCommandKeys.allSatisfy { ForwardedKeys.goesAsKey($0.usage, modifiers: command, typing: .text) },
+          "every key a ⌘ command claims goes as a key with ⌘ held whoever types, as through pressesBegan")
+    check(ModifierLock.used(latched: cmd, locked: cmd) == nil, "nothing a lock alone carries is spent by a use, a command's or another")
+}
+
+// MARK: The words (ModifierLock.Copy): Settings › This iPad › Keys, and the caps for VoiceOver
+
+do {
+    check(ModifierLock.Copy.group == "Keys" && ModifierLock.Copy.title == "Hold to Lock Modifiers", "the group and the switch's names")
+    check(ModifierLock.Copy.footnote == "Touch and hold ctrl, opt, cmd or shift for a second to keep it on for every key and click, until you tap it again. A locked key shows a lock.",
+          "the switch's footnote: \(ModifierLock.Copy.footnote)")
+    check(ModifierLock.holdSeconds == 1 && ModifierLock.Copy.footnote.contains("for a second"), "the footnote's second is the hold's")
+    check(ModifierLock.Copy.lockAction == "Lock until released", "the cap's accessibility action")
+    check(ModifierLock.Copy.capLabel("Command", latched: false, locked: false) == "Command, hold for the next key", "a cap off, as before")
+    check(ModifierLock.Copy.capLabel("Command", latched: true, locked: false) == "Command, on for the next key.",
+          "a tapped cap: on for the next key, never \"held\", the gesture that locks: \(ModifierLock.Copy.capLabel("Command", latched: true, locked: false))")
+    check(ModifierLock.Copy.capLabel("Command", latched: true, locked: true) == "Command, locked. Tap to release.", "a locked cap")
 }
 
 print(failures == 0 ? "ok: \(checks) checks" : "FAILED: \(failures) of \(checks) checks")

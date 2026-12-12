@@ -16,6 +16,8 @@ struct SettingsPane: View {
     var previewClipboardAccess: ClipboardPolicy.MacAccess?
     /// …and what the macOS firewall does as given (FirewallRule), never asked.
     var previewFirewall: FirewallRule.Verdict?
+    /// …and Virtual Display's with this host status (Sill's display for a Mac with no screen, the guard for #380).
+    var previewStatus: HostStatusSnapshot?
 
     var body: some View {
         Group {
@@ -24,7 +26,7 @@ struct SettingsPane: View {
                                        previewClipboardAccess: previewClipboardAccess, previewFirewall: previewFirewall)
             case .devices: LiveDevicesPane(model: model, settings: model.settings)
             case .streaming: StreamingPane(model: model, settings: model.settings)
-            case .virtualDisplay: VirtualDisplayPane(model: model, settings: model.settings)
+            case .virtualDisplay: VirtualDisplayPane(model: model, settings: model.settings, previewStatus: previewStatus)
             case .permissions: PermissionsPane(model: model)
             case .remoteAccess: LiveRemoteAccessPane(model: model, settings: model.settings)
             }
@@ -160,8 +162,12 @@ private struct GeneralPane: View {
             // switch too. macOS's answer is read with the permissions (once a second while this pane
             // shows, and when Sill becomes active), never in a preview.
             ClipboardSection(shareClipboard: $settings.config.shareClipboard,
+                             images: $settings.config.shareClipboardImages,
                              access: previewClipboardAccess ?? model.permissions.clipboardAccess,
                              allow: { model.permissions.allowClipboard() })
+            // Files from devices (FileHub, docs/files-plan.md §9): at once, no restart; off stops every transfer.
+            FilesSection(shareFiles: $settings.config.shareFiles, folderPath: $settings.config.filesFolder,
+                         removableVolumes: model.permissions.removableVolumes)
             if let preview = previewUpdates {
                 UpdatesSection(pane: preview, automatic: .constant(true))
             } else {
@@ -262,17 +268,26 @@ struct FirewallSection: View {
 // MARK: Clipboard
 
 /// Share clipboard with devices (HostClipboard, docs/clipboard-plan.md): the switch and its footnote,
-/// and while the switch is on and macOS does not allow every read Sill makes on its own
-/// (ClipboardPolicy.MacAccess), why what is copied here stays on this Mac and the way to allow it.
-/// Drawn alone in the previews in each of macOS's answers (DebugHooks).
+/// Include images under it (`HostConfig.shareClipboardImages`, the Mac owner's say on images: indented,
+/// with its words, dimmed while the switch above is off), and while the switch is on and macOS does not
+/// allow every read Sill makes on its own (ClipboardPolicy.MacAccess), why what is copied here stays on
+/// this Mac and the way to allow it. Drawn alone in the previews in each of macOS's answers (DebugHooks).
 struct ClipboardSection: View {
     @Binding var shareClipboard: Bool
+    @Binding var images: Bool
     let access: ClipboardPolicy.MacAccess
     var allow: () -> Void = {}
 
     var body: some View {
         Section {
             Toggle("Share clipboard with devices", isOn: $shareClipboard)
+            // The form draws the second line as the switch's description, under its title.
+            Toggle(isOn: $images) {
+                Text(ClipboardPolicy.Copy.macImagesTitle)
+                Text(ClipboardPolicy.Copy.macImagesFootnote)
+            }
+            .padding(.leading, 18)
+            .disabled(!shareClipboard)
             if shareClipboard, let warning = ClipboardPolicy.Copy.macAccessWarning(access) {
                 VStack(alignment: .leading, spacing: 6) {
                     Warning(warning)
@@ -287,6 +302,71 @@ struct ClipboardSection: View {
             }
         } footer: {
             Footnote(ClipboardPolicy.Copy.macFootnote)
+        }
+    }
+}
+
+// MARK: Files
+
+/// Share files with devices (FileHub, docs/files-plan.md §9): the switch, where files from devices are kept
+/// (Downloads › Sill unless another folder is chosen), Show in Finder, Other Folder… and, with another folder,
+/// the way back to Downloads › Sill, and the footnote. Sill never opens or reveals a file by itself; Show in
+/// Finder is the Mac's person's own click. The Open panel is `begin`, never `runModal` (the modal-loop rule),
+/// and a folder that is a link or that Sill cannot write is refused here, its reason inline (never an alert).
+struct FilesSection: View {
+    @Binding var shareFiles: Bool
+    /// `HostConfig.filesFolder`: a folder's path, nil for Downloads › Sill.
+    @Binding var folderPath: String?
+    /// Removable Volumes as last read (PermissionsModel): while it is refused, a folder on another disk says so.
+    var removableVolumes = RemovableVolumesPermission.Access.allowed
+    @State private var refusal: String?
+
+    private var folder: URL { folderPath.map { URL(fileURLWithPath: $0, isDirectory: true) } ?? FileStore.defaultDestination }
+
+    var body: some View {
+        Section {
+            Toggle("Share files with devices", isOn: $shareFiles)
+            LabeledContent("Save files from devices in") {
+                Text(folderPath == nil ? FilesCopy.defaultPlace : folder.lastPathComponent)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+            HStack(spacing: 8) {
+                Button("Show in Finder") {
+                    try? FileStore(destination: folder).prepare()
+                    NSWorkspace.shared.activateFileViewerSelecting([folder])
+                }
+                Button("Other Folder…") { chooseFolder() }
+                if folderPath != nil {
+                    Button("Use \(FilesCopy.defaultPlace)") { folderPath = nil; refusal = nil }
+                }
+            }
+            if let refusal { Warning(refusal) }
+            if let refused = RemovableVolumesPermission.filesWarning(folderPath: folderPath, access: removableVolumes) {
+                Warning(refused)
+            }
+        } footer: {
+            Footnote("A paired iPhone or iPad can send files to this Mac. Files from devices are marked as downloaded, so macOS checks them before they open. Never while this Mac is locked.")
+        }
+    }
+
+    /// The Mac's person picks the folder: their choice is what lets Sill write there.
+    private func chooseFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.resolvesAliases = false
+        panel.prompt = "Choose"
+        panel.message = "Choose where Sill saves files from your iPhone and iPad."
+        panel.directoryURL = folder.deletingLastPathComponent()
+        panel.begin { response in
+            guard response == .OK, let url = panel.url else { return }
+            if let why = FileStore.refusal(forFolder: url) { refusal = why; return }
+            refusal = nil
+            folderPath = url.standardizedFileURL == FileStore.defaultDestination.standardizedFileURL ? nil : url.path
         }
     }
 }
@@ -514,10 +594,12 @@ private struct StreamingPane: View {
 private struct VirtualDisplayPane: View {
     let model: AppModel
     @Bindable var settings: HostSettings
+    /// The previews' status in place of the host's (DebugHooks).
+    var previewStatus: HostStatusSnapshot?
     @State private var retrying = false
 
     var body: some View {
-        let snapshot = model.coordinator?.status.snapshot ?? HostStatusSnapshot()
+        let snapshot = previewStatus ?? model.coordinator?.status.snapshot ?? HostStatusSnapshot()
         Form {
             Section {
                 Toggle("Stream from a virtual display", isOn: $settings.config.virtualDisplay)
@@ -533,7 +615,12 @@ private struct VirtualDisplayPane: View {
                             Button("Try Again") {
                                 retrying = true
                                 Task { @MainActor in
-                                    await model.coordinator?.retryVirtualDisplay()
+                                    // The guard for #380 first: it holds every display Sill makes.
+                                    if snapshot.displayMakeHeld {
+                                        model.coordinator?.tryDisplaysAgain()
+                                    } else {
+                                        await model.coordinator?.retryVirtualDisplay()
+                                    }
                                     retrying = false
                                 }
                             }
@@ -549,6 +636,30 @@ private struct VirtualDisplayPane: View {
             } footer: {
                 Footnote(String(localized: "Uses a private macOS interface (CGVirtualDisplay). If a macOS update breaks it, Sill streams the window where it is."))
             }
+            // The Virtual Desktop (phase 2b of docs/virtual-desktop-plan.md as revised 2026-11-18; HostConfig.virtualDesktop, off
+            // by default): a desktop of Sill's own after this Mac's screens, its size and rate by default the device's (Noah,
+            // 2026-11-18), which the person may choose instead ("allow the user to select resolution"); its status.
+            VirtualDesktopSection(on: $settings.config.virtualDesktop, apps: $settings.config.virtualDesktopApps,
+                                  wait: $settings.config.virtualDesktopWait,
+                                  size: $settings.config.virtualDesktopSize, hz: $settings.config.virtualDesktopHz, snapshot: snapshot,
+                                  accessibility: model.permissions.accessibility,
+                                  tryAgain: model.coordinator.map { c in { c.tryDisplaysAgain() } },
+                                  known: settings.knownDevices)
+            // A Mac with no working screen (PR #200, #61, #298): Sill's own display, on by default (Noah on #61), with a
+            // switch of its own (Noah, 2026-11-18: "Anything that it would make sense to add a toggle to you should add a
+            // toggle"), apart from "Stream from a virtual display", which is the windows'. A row while the display exists.
+            Section {
+                Toggle("Make a display when this Mac has no screen", isOn: $settings.config.headlessDisplay)
+                if let line = StatusText.sillDisplayLine(snapshot.sillDisplay, showing: snapshot.stream?.onSillDisplay == true) {
+                    LabeledContent("Sill’s display") {
+                        Text(line).multilineTextAlignment(.trailing)
+                    }
+                }
+            } header: {
+                Text("A Mac with no screen")
+            } footer: {
+                Footnote(StatusText.noScreenFootnote)
+            }
         }
     }
 
@@ -557,6 +668,7 @@ private struct VirtualDisplayPane: View {
         if s.virtualDisplayAPIMissing, let problem = s.virtualDisplayProblem {
             return String(localized: "Not available on this version of macOS: \(problem)")
         }
+        if s.displayMakeHeld { return StatusText.displayGuardHeld }
         if !sr && !ax { return String(localized: "Needs Screen Recording and Accessibility") }
         if !ax { return String(localized: "Needs Accessibility") }
         if !sr { return String(localized: "Needs Screen Recording") }
@@ -565,10 +677,243 @@ private struct VirtualDisplayPane: View {
     }
 
     /// A run-level disable (the system removed the display too often) can be retried; a missing
-    /// API or permission cannot.
+    /// API or permission cannot. The guard for #380 (DisplayMakeGuard) is lifted by Try Again alone.
     private func canRetry(_ s: HostStatusSnapshot) -> Bool {
-        s.virtualDisplayProblem != nil && !s.virtualDisplayAPIMissing && model.permissions.allGranted
+        if s.virtualDisplayAPIMissing { return false }
+        if s.displayMakeHeld { return true }
+        return s.virtualDisplayProblem != nil && model.permissions.allGranted
     }
+}
+
+/// Settings › Displays' Virtual Desktop section: the switch, the size and rate the person may choose (This device by
+/// default), and what it is doing now (VirtualDesktopWords: every sentence that names it). Resolution's Custom… (part B of
+/// 2026-11-25; Noah, 2026-11-24: custom sizes and rates "up to 2x native resolution of device panel and 120Hz"): a width
+/// and a height in pixels, Retina or not, a rate of 24 to 120 Hz (none: the device's), refused with one sentence over the
+/// largest budget among the devices this Mac knows (VirtualDesktopBudget), each known device's line beside it (as it is,
+/// or scaled for it), and what this Mac's encoder carries of the size in use (`encoderNote`). Under the switch, Open apps on
+/// the Virtual Desktop (HostConfig.virtualDesktopApps, on by default; Noah, 2026-11-29): disabled while the Virtual Desktop is
+/// off, which it needs, its footnote after the section's own. Under it, Keep it after no device shows it (HostConfig
+/// .virtualDesktopWait: 5 seconds by default, or 30; Noah, 2026-11-29), in the form of Settings › Devices' Stay dark after
+/// the last device leaves, disabled while the Virtual Desktop is off; the footnote and the status say the wait chosen.
+struct VirtualDesktopSection: View {
+    @Binding var on: Bool
+    @Binding var apps: Bool
+    @Binding var wait: HostConfig.VirtualDesktopWait
+    @Binding var size: String
+    @Binding var hz: Int
+    let snapshot: HostStatusSnapshot
+    let accessibility: Bool
+    /// The coordinator's Try Again for the guard for #380; nil without one (the previews).
+    let tryAgain: (() -> Void)?
+    /// The devices this Mac knows (HostSettings.knownDevices), for Custom…'s ceiling and lines.
+    var known: [VirtualDesktopBudget.Device] = []
+
+    /// Custom…'s fields: what is typed, before Use This Size takes it.
+    @State private var customOpen: Bool
+    @State private var widthText: String
+    @State private var heightText: String
+    @State private var retina: Bool
+    @State private var rateText: String
+
+    /// Custom…'s tag in the Resolution picker.
+    static let customTag = "custom"
+
+    /// `draft`: Custom…'s fields as given (the previews: width, height, Retina, rate; "" for one not typed); nil: from the
+    /// size in use when it is one typed, else empty.
+    init(on: Binding<Bool>, apps: Binding<Bool>, wait: Binding<HostConfig.VirtualDesktopWait>, size: Binding<String>, hz: Binding<Int>,
+         snapshot: HostStatusSnapshot, accessibility: Bool, tryAgain: (() -> Void)?, known: [VirtualDesktopBudget.Device] = [],
+         draft: (width: String, height: String, retina: Bool, hz: String)? = nil) {
+        _on = on; _apps = apps; _wait = wait; _size = size; _hz = hz
+        self.snapshot = snapshot; self.accessibility = accessibility; self.tryAgain = tryAgain; self.known = known
+        let typed = Self.isCustom(size.wrappedValue) ? VirtualDesktopBudget.fields(size.wrappedValue) : nil
+        _customOpen = State(initialValue: draft != nil || typed != nil)
+        _widthText = State(initialValue: draft?.width ?? typed.map { String($0.width) } ?? "")
+        _heightText = State(initialValue: draft?.height ?? typed.map { String($0.height) } ?? "")
+        _retina = State(initialValue: draft?.retina ?? typed?.retina ?? true)
+        _rateText = State(initialValue: draft?.hz ?? (typed != nil && hz.wrappedValue != 0 ? String(hz.wrappedValue) : ""))
+    }
+
+    var body: some View {
+        Section {
+            Toggle(VirtualDesktopWords.macSwitch, isOn: $on)
+            Toggle(VirtualDesktopWords.appsMacSwitch, isOn: $apps)
+                .disabled(!on)
+            Picker(VirtualDesktopWords.waitMacPicker, selection: $wait) {
+                ForEach(HostConfig.VirtualDesktopWait.allCases, id: \.self) { choice in
+                    Text(VirtualDesktopWords.waitChoice(seconds: choice.rawValue)).tag(choice)
+                }
+            }
+            .disabled(!on)
+            Picker("Resolution", selection: resolution) {
+                ForEach(VirtualDesktopSize.choiceIDs, id: \.self) { id in
+                    Text(Self.sizeTitle(id)).tag(id)
+                }
+                Text("Custom…").tag(Self.customTag)
+            }
+            if customOpen {
+                customEntry
+            } else {
+                Picker("Refresh Rate", selection: $hz) {
+                    ForEach(Self.rates(including: hz), id: \.self) { hz in
+                        Text(VirtualDesktopSize.rateWords(hz)).tag(hz)
+                    }
+                }
+            }
+            LabeledContent("Status") {
+                HStack(spacing: 8) {
+                    Text(statusText).multilineTextAlignment(.trailing)
+                    // The guard for #380 holds every display Sill makes: Try Again lifts it.
+                    if snapshot.displayMakeHeld {
+                        Button("Try Again") { tryAgain?() }
+                            .disabled(tryAgain == nil)
+                    }
+                }
+            }
+        } header: {
+            Text(VirtualDesktopWords.name)
+        } footer: {
+            VStack(alignment: .leading, spacing: 6) {
+                Footnote(VirtualDesktopWords.macFootnote(seconds: wait.rawValue))
+                Footnote(VirtualDesktopWords.appsMacFootnote)
+                Footnote(VirtualDesktopWords.pickersFootnote)
+                if !customOpen, Self.wide(size) { Footnote(VirtualDesktopWords.wideFootnote) }
+            }
+        }
+    }
+
+    /// Resolution's selection: the size in use, or Custom… while its fields show; Custom… fills them from the size in use.
+    private var resolution: Binding<String> {
+        Binding(get: { customOpen ? Self.customTag : size },
+                set: { pick in
+                    if pick == Self.customTag {
+                        if let f = VirtualDesktopBudget.fields(size) {
+                            widthText = String(f.width); heightText = String(f.height); retina = f.retina
+                        }
+                        rateText = hz == 0 ? "" : String(hz)
+                        customOpen = true
+                    } else {
+                        customOpen = false
+                        size = pick
+                    }
+                })
+    }
+
+    /// Custom…'s fields, its one sentence or its lines, and Use This Size.
+    @ViewBuilder private var customEntry: some View {
+        // Each field's word as its placeholder, inside it: a Form's TextField would put its title in the label column.
+        LabeledContent("Size") {
+            HStack(spacing: 6) {
+                TextField("Width", text: $widthText, prompt: Text("Width")).labelsHidden().frame(width: 72).multilineTextAlignment(.trailing)
+                Text("×")
+                TextField("Height", text: $heightText, prompt: Text("Height")).labelsHidden().frame(width: 72).multilineTextAlignment(.trailing)
+                Text("pixels")
+            }
+        }
+        Toggle("Retina (half as many points each way)", isOn: $retina)
+        LabeledContent("Refresh Rate") {
+            HStack(spacing: 6) {
+                TextField("Device’s", text: $rateText, prompt: Text("Device’s")).labelsHidden().frame(width: 72).multilineTextAlignment(.trailing)
+                Text("Hz")
+            }
+        }
+        let typed = entry
+        LabeledContent {
+            Button("Use This Size") {
+                if case .success(let e) = typed {
+                    size = VirtualDesktopSize.id(e.size)
+                    hz = e.hz
+                }
+            }
+            .disabled(!typed.ok || inUse)
+        } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(Array(lines(typed).enumerated()), id: \.offset) { _, line in
+                    Text(line).font(.callout).foregroundStyle(typed.ok ? Color.secondary : Color.red)
+                }
+            }
+        }
+    }
+
+    /// What is typed, judged: the size and rate, or why not (VirtualDesktopBudget.entry), the ceiling the largest budget
+    /// among the devices this Mac knows. A rate left empty is the device's.
+    private var entry: Result<(size: VirtualDesktopSize.Size, hz: Int), VirtualDesktopBudget.Refusal> {
+        let rate = rateText.trimmingCharacters(in: .whitespaces)
+        return VirtualDesktopBudget.entry(width: Int(widthText.trimmingCharacters(in: .whitespaces)),
+                                          height: Int(heightText.trimmingCharacters(in: .whitespaces)), retina: retina,
+                                          hz: rate.isEmpty ? 0 : Int(rate), ceiling: VirtualDesktopBudget.ceiling(known: known))
+    }
+
+    /// The entry is the size and rate in use already.
+    private var inUse: Bool {
+        if case .success(let e) = entry { return VirtualDesktopSize.id(e.size) == size && e.hz == hz }
+        return false
+    }
+
+    /// Beside the entry: its one sentence when it is refused (nothing typed yet: what may be typed); else each device this
+    /// Mac knows as it gets it, and what this Mac's encoder carries of it once it is in use and Sill has looked.
+    private func lines(_ typed: Result<(size: VirtualDesktopSize.Size, hz: Int), VirtualDesktopBudget.Refusal>) -> [String] {
+        let ceiling = VirtualDesktopBudget.ceiling(known: known)
+        switch typed {
+        case .failure(.missing) where widthText.isEmpty && heightText.isEmpty:
+            return [VirtualDesktopBudget.upTo(ceiling, known: known)]
+        case .failure(let r):
+            return [VirtualDesktopBudget.sentence(r, known: known)]
+        case .success(let e):
+            let w = e.size.widthPt * e.size.scale, h = e.size.heightPt * e.size.scale
+            var out = known.isEmpty ? [VirtualDesktopBudget.upTo(ceiling, known: [])]
+                                    : known.map { VirtualDesktopBudget.deviceLine(width: w, height: h, hz: e.hz, device: $0, among: known) }
+            let key = VirtualDesktopSize.id(e.size) + ":\(e.hz)"
+            if snapshot.virtualDesktop.encoderFor == key, let enc = snapshot.virtualDesktop.encoder,
+               let note = VirtualDesktopBudget.encoderNote(width: w, height: h, hz: e.hz, encoder: enc) {
+                out.append(note)
+            }
+            return out
+        }
+    }
+
+    /// A size typed (Custom…'s), not This device, the main display's or one of the list's.
+    static func isCustom(_ id: String) -> Bool {
+        !VirtualDesktopSize.choiceIDs.contains(id) && VirtualDesktopSize.custom(id) != nil
+    }
+
+    /// The Refresh Rate picker's rates: the list's, and a rate typed in Custom… while it is the one in use.
+    static func rates(including hz: Int) -> [Int] {
+        VirtualDesktopSize.rateChoices.contains(hz) || !VirtualDesktopSize.rateAllowed(hz) ? VirtualDesktopSize.rateChoices
+            : VirtualDesktopSize.rateChoices + [hz]
+    }
+
+    /// "Match the device", "Same as main display (1512 × 982)", "1920 × 1080 (Retina)".
+    private static func sizeTitle(_ id: String) -> String {
+        guard id == VirtualDesktopSize.mainChoice, let mode = CGDisplayCopyDisplayMode(CGMainDisplayID()), mode.width > 0,
+              let main = VirtualDesktopSize.main(points: CGSize(width: mode.width, height: mode.height),
+                                                 scale: max(1, Int((Double(mode.pixelWidth) / Double(mode.width)).rounded())))
+        else { return VirtualDesktopSize.words(id) }
+        return VirtualDesktopSize.words(id) + " (\(main.widthPt) × \(main.heightPt))"
+    }
+
+    /// A chosen size more than 4096 pixels wide (some Macs' encoders take none).
+    private static func wide(_ id: String) -> Bool {
+        if case .fixed(let s)? = VirtualDesktopSize.choice(id) { return s.widthPt * s.scale > 4096 }
+        return false
+    }
+
+    /// What it is doing now: shown, made, or why it cannot be made; without Accessibility, that its windows stay where
+    /// macOS puts them.
+    private var statusText: String {
+        let vd = snapshot.virtualDesktop
+        if snapshot.displayMakeHeld { return StatusText.displayGuardHeld }
+        if let note = vd.note { return note }
+        if let d = snapshot.sillDisplay, d.virtualDesktop {
+            return VirtualDesktopWords.status(widthPt: d.widthPt, heightPt: d.heightPt, hz: d.hz, device: d.device, shown: vd.shown,
+                                              seconds: wait.rawValue)
+        }
+        if !accessibility { return VirtualDesktopWords.withoutAccessibility }
+        return VirtualDesktopWords.available
+    }
+}
+
+private extension Result {
+    var ok: Bool { if case .success = self { return true } else { return false } }
 }
 
 // MARK: Permissions
@@ -588,9 +933,21 @@ private struct PermissionsPane: View {
                     permissions.requestScreenRecording()
                 }
                 PermissionRow(title: String(localized: "Accessibility"), allowed: permissions.accessibility,
-                              explanation: String(localized: "Lets your iPhone or iPad click, scroll and type on this Mac, and lets Sill move and size the window it streams."),
+                              explanation: String(localized: "Lets your iPhone or iPad click, scroll and type on this Mac, and lets Sill move and size the window it streams, and move windows off the Virtual Desktop and back."),
                               button: model.settings.askedAccessibility ? String(localized: "Open System Settings…") : String(localized: "Allow…")) {
                     permissions.requestAccessibility()
+                }
+                // Run 9 of PR #400 (AGENT-RULES rule 16): Silence this Mac's speakers too's, where it is offered (14.2 on).
+                if DarkenPolicy.Speakers.offered(permissions.systemAudio) {
+                    PermissionRow(title: DarkenPolicy.Speakers.rowTitle, allowed: DarkenPolicy.Speakers.rowAllowed(permissions.systemAudio),
+                                  explanation: DarkenPolicy.Speakers.rowExplanation,
+                                  button: DarkenPolicy.Speakers.rowButton(permissions.systemAudio)) {
+                        permissions.requestSystemAudio()
+                    }
+                }
+                // AGENT-RULES rule 16: Removable Volumes, for the Apps list's external drives (#370) and a files folder on one (#391).
+                RemovableVolumesRow(access: permissions.removableVolumes) {
+                    permissions.openPrivacyPane(RemovableVolumesPermission.anchor)
                 }
             } footer: {
                 Footnote(String(localized: "Access belongs to Sill itself. Access you gave Terminal for the SillHost command-line tool doesn’t carry over."))
@@ -628,7 +985,8 @@ private struct PermissionsPane: View {
     }
 }
 
-private struct PermissionRow: View {
+/// One permission's row (Settings › Permissions; DebugHooks draws System Audio Recording's in each state).
+struct PermissionRow: View {
     let title: String
     let allowed: Bool
     let explanation: String
@@ -650,6 +1008,38 @@ private struct PermissionRow: View {
         } label: {
             Text(title)
             Text(explanation)
+        }
+    }
+}
+
+/// Removable Volumes' row (Settings › Permissions; AGENT-RULES rule 16) in the form of PermissionRow, with a third
+/// state: plain words while macOS has not asked, when Sill is not yet listed in Files & Folders
+/// (RemovableVolumesPermission.status). DebugHooks draws it in each state.
+struct RemovableVolumesRow: View {
+    let access: RemovableVolumesPermission.Access
+    let open: () -> Void
+
+    var body: some View {
+        LabeledContent {
+            switch RemovableVolumesPermission.status(access) {
+            case .allowed:
+                Label(RemovableVolumesPermission.allowed, systemImage: "checkmark.circle.fill")
+                    .foregroundStyle(.green)
+            case .button(let title, let warning):
+                HStack(spacing: 6) {
+                    if warning {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.orange)
+                    }
+                    Button(title, action: open)
+                }
+            case .words(let words):
+                Text(words)
+                    .foregroundStyle(.secondary)
+            }
+        } label: {
+            Text(RemovableVolumesPermission.title)
+            Text(RemovableVolumesPermission.explanation)
         }
     }
 }

@@ -69,9 +69,11 @@ final class UpdateInstaller: @unchecked Sendable {
     /// The nightly channel (`endpoints.channelTag`) is read with the nightly key alone, a release with the update
     /// key alone (plan §16.2): a nightly's `offeredVersion` and `offeredBuild` (the daily look's verified manifest)
     /// must be the manifest's again, newer by version, then build than this Sill's (`runningBuild`; `readNightly`).
-    /// A release is newer by its version alone (UpdateInstallPolicy.releaseToInstall).
+    /// A release is newer by its version (UpdateInstallPolicy.releaseToInstall); where this Sill is a nightly
+    /// (`runningIsNightly`), the release of its own version is too when its manifest's build, which the update key
+    /// signed, is at least this Sill's (plan §16.3: the same commit or a later one).
     func prepare(offeredTag: String, running: SillVersion, cancel: Cancel, offeredVersion: SillVersion? = nil, offeredBuild: Int? = nil,
-                 runningBuild: Int? = nil) async -> Result<(release: Policy.Release, manifest: UpdateManifest), Failure> {
+                 runningBuild: Int? = nil, runningIsNightly: Bool = false) async -> Result<(release: Policy.Release, manifest: UpdateManifest), Failure> {
         if endpoints.channelTag != nil {
             guard let offeredVersion, let offeredBuild else { return .failure(.releaseUnreadable("no nightly offered")) }
             switch await readNightly(cancel: cancel) {
@@ -101,7 +103,7 @@ final class UpdateInstaller: @unchecked Sendable {
             return .failure(f)
         }
         var release: Policy.Release
-        switch Policy.releaseToInstall(body.data, offeredTag: offeredTag, running: running, endpoints: endpoints) {
+        switch Policy.releaseToInstall(body.data, offeredTag: offeredTag, running: running, endpoints: endpoints, overNightly: runningIsNightly) {
         case .failure(let f): return .failure(f)
         case .success(let r): release = r
         }
@@ -121,6 +123,9 @@ final class UpdateInstaller: @unchecked Sendable {
             return .failure(.manifest(p))
         case .success(let m):
             if let f = Policy.manifestMatches(m, release: release, endpoints: endpoints) { return .failure(f) }
+            // The release of this nightly's own version: only when its signed build says it holds this nightly's code.
+            guard Policy.isNewer(m.version, build: Int(m.build), than: running, runningBuild: runningBuild, byBuild: false,
+                                 overNightly: runningIsNightly) else { return .failure(.releaseNotNewer) }
             manifest = m
         }
         // A stop beside it (UpdateManifest.Stop), before anything else is downloaded: one that names this
@@ -146,6 +151,21 @@ final class UpdateInstaller: @unchecked Sendable {
             }
         }
         return .success((release, manifest))
+    }
+
+    /// The build GitHub's latest release, `tag`, was made from, as its manifest signed with the update key says it:
+    /// the release read as Update Now reads one (`prepare`: the listing, the manifest, a stop beside it), for a
+    /// nightly of that release's own version, to which it is offered only when it holds that nightly's code (plan
+    /// §16.3). Any build of the version passes here (`runningBuild: 0`): the rule is UpdateInstallPolicy.isNewer's,
+    /// applied by `chooseOffer` to the build this returns, and again by `prepare` and the bundle's verdict when the
+    /// release is installed. Nothing is written.
+    func releaseBuild(tag: String, running: SillVersion, cancel: Cancel) async -> Result<Int, Failure> {
+        switch await prepare(offeredTag: tag, running: running, cancel: cancel, runningBuild: 0, runningIsNightly: true) {
+        case .failure(let f): return .failure(f)
+        case .success(let p):
+            guard let build = Int(p.manifest.build) else { return .failure(.manifest(.format("build"))) }
+            return .success(build)
+        }
     }
 
     /// The nightly channel's newest build as an offer (plan §16): its listing and its manifest, verified with the
@@ -393,10 +413,10 @@ final class UpdateInstaller: @unchecked Sendable {
 
     /// The trust's judgement of `bundle` against the verified manifest.
     func check(_ bundle: URL, manifest: UpdateManifest, running: SillVersion, runningRequirement: SecRequirement?,
-               runningBuild: Int? = nil) -> Result<Policy.Checked, Failure> {
+               runningBuild: Int? = nil, runningIsNightly: Bool = false) -> Result<Policy.Checked, Failure> {
         switch Policy.verdict(facts(of: bundle, runningRequirement: runningRequirement), trust: trust, manifest: manifest,
                               running: running, arch: .current, macOS: ProcessInfo.processInfo.operatingSystemVersion,
-                              runningBuild: runningBuild) {
+                              runningBuild: runningBuild, runningIsNightly: runningIsNightly) {
         case .success(let c): return .success(c)
         case .failure(let p): return .failure(.bundle(p))
         }
@@ -496,7 +516,8 @@ final class UpdateInstaller: @unchecked Sendable {
     /// note and between the last check and the swap); Sill.app never passes either.
     func install(staged: URL, installed: URL, runningCDHash: String, expected: Policy.Checked, manifest: UpdateManifest,
                  running: SillVersion, runningRequirement: SecRequirement?, leftoverNote: URL? = nil,
-                 afterNote: (() -> Void)? = nil, beforeSwap: (() -> Void)? = nil, runningBuild: Int? = nil) -> Result<Void, Failure> {
+                 afterNote: (() -> Void)? = nil, beforeSwap: (() -> Void)? = nil, runningBuild: Int? = nil,
+                 runningIsNightly: Bool = false) -> Result<Void, Failure> {
         guard Self.isFolder(installed) else { return .failure(.changedSinceStart) }
         guard Self.cdhash(of: installed, arch: .current) == runningCDHash else { return .failure(.changedSinceStart) }
         guard Self.isFolder(staged) else { return .failure(.swapFailed("the checked copy is gone")) }
@@ -504,7 +525,7 @@ final class UpdateInstaller: @unchecked Sendable {
               a == b else { return .failure(.swapFailed("not on the same volume")) }
         if let leftoverNote { Self.noteLeftover(staged.deletingLastPathComponent(), in: leftoverNote) }
         afterNote?()
-        switch check(staged, manifest: manifest, running: running, runningRequirement: runningRequirement, runningBuild: runningBuild) {
+        switch check(staged, manifest: manifest, running: running, runningRequirement: runningRequirement, runningBuild: runningBuild, runningIsNightly: runningIsNightly) {
         case .success(let c) where c == expected: break
         case .failure(.bundle(let p)): return .failure(.bundle(p))
         default: return .failure(.bundle(.codeChanged))
@@ -512,7 +533,7 @@ final class UpdateInstaller: @unchecked Sendable {
         beforeSwap?()
         guard renamex_np(staged.path, installed.path, UInt32(RENAME_SWAP)) == 0 else { return .failure(.swapFailed(Self.errnoText())) }
         let problem: Policy.BundleProblem
-        switch check(installed, manifest: manifest, running: running, runningRequirement: runningRequirement, runningBuild: runningBuild) {
+        switch check(installed, manifest: manifest, running: running, runningRequirement: runningRequirement, runningBuild: runningBuild, runningIsNightly: runningIsNightly) {
         case .success(let c) where c == expected: return .success(())
         case .failure(.bundle(let p)): problem = p
         default: problem = .codeChanged
@@ -762,6 +783,12 @@ final class UpdateInstaller: @unchecked Sendable {
     /// opens through one in the moment after `mktemp`: N11 h) lands before the check and is caught. Every path and value is an argument, never part of the script's text;
     /// the token is one too, readable with `ps` by this user's processes, accepted (N10 j: any of them can as well
     /// kill the watcher, which is all a made-up started note achieves).
+    /// A later update's copy at Sill's path is left alone (`later`, exit 4): a genuine Sill there that is neither
+    /// the copy this watcher watched nor the one it would put back was installed since, by an update with a watcher
+    /// of its own, and putting the old copy back would undo that update under the Sill it started (the nightly
+    /// rehearsal, 2026-11-15: a release, then a nightly 29 s later, and 0.6.97 back at Sill's path under the
+    /// running nightly). AppUpdater refuses that second update now (`Refusal.finishingUpdate`); this is the
+    /// watcher's own guard. A copy that isn't a genuine Sill is still moved aside, as before.
     static let watcherScript = #"""
 pid=$1; app=$2; exe=$3; old=$4; cdhash=$5; req=$6; started=$7; token=$8; restored=$9; shift 9; wait=$1; launcher=$2; arch=$3; newcdhash=$4
 proved() { [ -f "$started" ] && [ ! -L "$started" ]; }
@@ -773,6 +800,11 @@ whole() {
     /usr/bin/codesign --verify --deep --strict "-R=$req" "$1" >/dev/null 2>&1 || return 1
     have=$(/usr/bin/codesign -d -vvv --arch "$arch" "$1" 2>&1 | /usr/bin/sed -n 's/^CDHash=//p' | /usr/bin/head -n 1)
     [ -n "$have" ] && [ -n "$2" ] && [ "$have" = "$2" ]
+}
+later() {
+    /usr/bin/codesign --verify --deep --strict "-R=$req" "$app" >/dev/null 2>&1 || return 1
+    have=$(/usr/bin/codesign -d -vvv --arch "$arch" "$app" 2>&1 | /usr/bin/sed -n 's/^CDHash=//p' | /usr/bin/head -n 1)
+    [ -n "$have" ] && [ "$have" != "$newcdhash" ] && [ "$have" != "$cdhash" ]
 }
 left() {
     note=$(/usr/bin/mktemp "$restored.XXXXXX") && /usr/bin/printf '%s
@@ -797,6 +829,7 @@ if running; then
     running && /bin/kill -KILL "$pid" 2>/dev/null
     /bin/sleep 1
 fi
+later && exit 4
 whole "$old" "$cdhash" || exit 3
 dir=$(/usr/bin/dirname "$old")
 parked="$dir/did not start.app"
@@ -947,7 +980,7 @@ exit 0
 
     /// Every other process running `bundle`'s executable (the same file, by device and inode, whatever
     /// path it was started by) or any other file inside it (by path), any account's (proc_pidpath reads
-    /// other users' processes), with its user.
+    /// other users' processes), with its user. Never a process `own` itself is starting.
     static func processesRunning(from bundle: URL, executable: String, excluding own: pid_t) -> [(pid: pid_t, uid: uid_t)] {
         let prefix = bundle.resolvingSymlinksInPath().standardizedFileURL.path + "/"
         var main = stat()
@@ -967,6 +1000,12 @@ exit 0
             var file = stat()
             let same = haveMain && stat(text, &file) == 0 && file.st_dev == main.st_dev && file.st_ino == main.st_ino
             guard same || text.hasPrefix(prefix) else { continue }
+            // A helper this very process is starting shows this process's own path until its program is loaded
+            // (measured: 4 of 1,972 looks while a program started 60 helpers), and Sill starts five as Settings ›
+            // General opens, the firewall check's, the moment the pane looks: no other copy of Sill (the rehearsal,
+            // 2026-11-15: "Another copy of Sill is running" twice, with none). A Sill that an update starts is
+            // launchd's child, never this process's.
+            if ProcessLife.parent(of: pid) == own { continue }
             found.append((pid, uid(of: pid) ?? uid_t.max))
         }
         return found

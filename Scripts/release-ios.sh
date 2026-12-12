@@ -88,6 +88,16 @@
 #   Apple's list of those APIs, not every way to reach them, so it warns rather than refuses.
 # - --upload exports a second time with destination "upload": xcodebuild uploads only from an
 #   archive, so the .ipa checked above is its twin, made the same way from the same archive.
+# - The export and the upload talk to Apple, which can hang or fail on its side (the night of
+#   2026-12-09: an export silent for 76 minutes; then "Account credentials have expired" for a key
+#   that had just signed). Each is stopped past its limit (export_limit, upload_limit: 10 and 15
+#   minutes, several times what they take), with everything xcodebuild started, and tried once more
+#   when it hung or xcodebuild's words say Apple's service failed (service_words), never for a
+#   signing, role, record or validation error (refusal_words). An upload is never sent twice as a
+#   failure: before its second try App Store Connect is asked whether it lists the build already
+#   (Scripts/asc.swift build-state, through the API key; --asc gives one compiled), and a second try
+#   refused as a build it has counts as the first one's arrival. Worst case about 55 minutes past the
+#   archive: the workflows' step limits stay above it (Tests/checks/release-ios).
 # - xcodebuild has no command for Xcode's privacy report (Xcode 27.0's xcodebuild -help has none;
 #   the Organizer makes it), so --privacy-report prints what that report is made of and the way
 #   to it.
@@ -95,7 +105,7 @@ set -euo pipefail
 
 usage() {
     cat <<'USAGE'
-usage: Scripts/release-ios.sh [--bump | --build-number N] [--upload] [--sign-at-export] [--api-key PATH --api-issuer ID [--api-key-id ID]] [--whats-new FILE] [-v]
+usage: Scripts/release-ios.sh [--bump | --build-number N] [--upload] [--sign-at-export] [--api-key PATH --api-issuer ID [--api-key-id ID]] [--whats-new FILE] [--asc PATH] [-v]
        Scripts/release-ios.sh --unsigned [--build-number N]
        Scripts/release-ios.sh --print-version [--build-number N]
        Scripts/release-ios.sh --privacy-report [ARCHIVE]
@@ -133,6 +143,10 @@ usage: Scripts/release-ios.sh [--bump | --build-number N] [--upload] [--sign-at-
       with --upload and --api-key: once App Store Connect has processed the upload (Scripts/asc.swift
       waits up to 90 minutes), FILE becomes the build's What to Test in TestFlight. Checked before
       anything is built.
+  --asc PATH
+      Scripts/asc.swift already compiled (the nightly's), for asking App Store Connect through the
+      API key whether it lists the build before an upload is tried again, and for --whats-new.
+      Without it the script compiles its own into .build/asc when it needs one.
   --print-version
       prints the version and build the next archive gets, such as 0.5 (1), and exits.
   --privacy-report [ARCHIVE]
@@ -143,6 +157,8 @@ usage: Scripts/release-ios.sh [--bump | --build-number N] [--upload] [--sign-at-
       also shows xcodebuild's own output (it always goes to .build/ios/*.log).
 
 Every mode that builds refuses to start unless Xcode 27.1 or a later Xcode 27 is selected.
+The export and the upload, which talk to Apple, are stopped past 10 and 15 minutes and tried once
+more when they hung or Apple's service failed; an upload App Store Connect already has is not sent again.
 docs/release-checklist.md, "TestFlight", has the App Store Connect side.
 USAGE
 }
@@ -160,6 +176,19 @@ out=.build/ios
 archive="$out/Sill.xcarchive"
 export_dir="$out/export"
 
+# The calls that talk to Apple (the export, which signs through Apple's cloud, and the upload) each
+# get a time limit and one more try (run_limited, export_ipa, upload_archive). From the nightlies of
+# 2026-11-25 to 2026-12-09: an export takes 65 to 80 s and an upload 2 to 4 minutes, so these are
+# several times that; the night of 2026-12-09 an export sat silent for 76 minutes until cancelled.
+export_limit=600     # seconds: the export with destination export (Apple signs it)
+upload_limit=900     # seconds: the export with destination upload
+retry_pause=30       # seconds between a try that failed for Apple's reason and the second
+limit_poll=1         # seconds between looks at a running call
+stop_grace=10        # seconds a stopped call gets to end after SIGTERM, before SIGKILL
+limited_pid=""       # the call run_limited is watching, for cleanup
+last_try=""          # how the last try_apple went: hung or failed
+asc_given=""         # --asc PATH: Scripts/asc.swift compiled, to ask App Store Connect about a build
+
 verbose=0
 auth=()          # xcodebuild's -authenticationKey* arguments, when an API key is given
 overrides=()     # build settings given on xcodebuild's command line: CURRENT_PROJECT_VERSION with --build-number
@@ -171,7 +200,20 @@ bumped=""        # the build --bump committed, for a failure's last line
 say() { printf '==> %s\n' "$*"; }
 warn() { printf 'warning: %s\n' "$*" >&2; }
 fail() { printf 'error: %s\n' "$*" >&2; exit 1; }
-cleanup() { if [ -n "$unpacked" ]; then rm -rf "$unpacked"; fi; }
+cleanup() {
+    if [ -n "$limited_pid" ]; then end_tree "$limited_pid"; limited_pid=""; fi
+    if [ -n "$unpacked" ]; then rm -rf "$unpacked"; fi
+}
+
+# In GitHub Actions, the same words as an annotation too (on stderr, as Scripts/asc.swift's): the
+# run's summary shows annotations first, so the script's own words head it, not only "Process
+# completed with exit code 1". $1 is error, warning or notice.
+annotate() {
+    if [ "${GITHUB_ACTIONS:-}" != true ]; then return 0; fi
+    local text="$2"
+    text="${text//%/%25}"; text="${text//$'\r'/%0D}"; text="${text//$'\n'/%0A}"
+    printf '::%s::%s\n' "$1" "$text" >&2
+}
 
 # One value of a plist file, or a failure (PlistBuddy prints its complaints on stdout, so its output
 # counts only when it succeeds). Keys may hold dots: PlistBuddy's separator is the colon.
@@ -323,11 +365,239 @@ run_logged() {
     fi
 }
 
+# Every process under $1 (its children, theirs and so on), from one look at ps: macOS has no
+# `timeout`, and xcodebuild starts helpers of its own, so a call is ended with all of them.
+descendants() {
+    ps -A -o pid= -o ppid= | awk -v top="$1" '
+        { parent[$1] = $2; order[NR] = $1 }
+        END {
+            under[top] = 1
+            do {
+                more = 0
+                for (i = 1; i <= NR; i++) {
+                    p = order[i]
+                    if (!(p in under) && (parent[p] in under)) { under[p] = 1; more = 1 }
+                }
+            } while (more)
+            for (i = 1; i <= NR; i++) if (order[i] != top && (order[i] in under)) print order[i]
+        }'
+}
+
+# Ends $1 and every process under it: all stopped first (so none starts another meanwhile), then
+# SIGTERM, then SIGKILL for any still there after $stop_grace seconds. None is left behind.
+end_tree() {
+    local top="$1" pids i alive pid
+    pids="$top $(descendants "$top" | tr '\n' ' ')"
+    kill -STOP $pids 2>/dev/null || true
+    pids="$top $(descendants "$top" | tr '\n' ' ')"   # any started before the stop reached its parent
+    kill -STOP $pids 2>/dev/null || true
+    kill -TERM $pids 2>/dev/null || true
+    kill -CONT $pids 2>/dev/null || true
+    for ((i = 0; i < stop_grace * 5; i++)); do
+        alive=""
+        for pid in $pids; do if kill -0 "$pid" 2>/dev/null; then alive=1; fi; done
+        if [ -z "$alive" ]; then break; fi
+        sleep 0.2
+    done
+    kill -KILL $pids 2>/dev/null || true
+}
+
+# run_logged with a time limit of $1 seconds: the command's own status, or 124 when it was still
+# running at the limit, and then it and everything it started have been ended (end_tree).
+run_limited() {
+    local limit="$1" log="$2" started status=0
+    shift 2
+    if [ "$verbose" = 1 ]; then
+        ( "$@" 2>&1 | tee "$log" ) </dev/null &
+    else
+        "$@" >"$log" 2>&1 </dev/null &
+    fi
+    limited_pid=$!
+    started=$SECONDS
+    while kill -0 "$limited_pid" 2>/dev/null; do
+        if [ $((SECONDS - started)) -ge "$limit" ]; then
+            end_tree "$limited_pid"
+            wait "$limited_pid" 2>/dev/null || true
+            limited_pid=""
+            return 124
+        fi
+        sleep "$limit_poll"
+    done
+    wait "$limited_pid" || status=$?
+    limited_pid=""
+    return "$status"
+}
+
+# A limit in words: "15 minutes", "1 minute", "2 seconds".
+in_words() {
+    if [ "$1" -ge 60 ] && [ $(($1 % 60)) = 0 ]; then
+        if [ "$1" = 60 ]; then echo "1 minute"; else echo "$(($1 / 60)) minutes"; fi
+    else
+        echo "$1 seconds"
+    fi
+}
+
+# xcodebuild's own words for a failure one more try cannot cure: signing, the account's or key's
+# role, the app's record, a build number App Store Connect has, validation. A log with any of them
+# is never tried again, whatever else it says.
+refusal_words='Cloud signing permission error|No signing certificate|No profiles for|No provisioning profile|No Accounts|No account for team|requires a development team|Sign in with your Apple ID|session has expired|not a member of|Unable to authenticate|App Store Connect access|No suitable application records|Redundant Binary Upload|must be higher than the previously uploaded|already uploaded a build|Validation failed|Invalid Bundle|Invalid Binary|Asset validation failed'
+# Its words for Apple's service failing: a connection lost or refused, a server error, and
+# "Account credentials have expired", which App Store Connect said to a key that had just signed
+# the export and listed TestFlight's groups (nightly #50, 2026-12-09; the same build uploaded from
+# Noah's Mac two minutes later).
+service_words='credentials have expired|network connection was lost|request timed out|could not connect to the server|Internet connection appears to be offline|service (is )?(temporarily )?unavailable|Internal Server Error|Bad Gateway|Gateway Time-?out|status code:? ?5[0-9][0-9]'
+
+# When the failed call's log $1 shows Apple's service failing and nothing that a retry can't cure,
+# its first such line (cut to 200 characters); otherwise nothing and a failure.
+service_reason() {
+    local log="$1" line
+    if grep -q -i -E "$refusal_words" "$log"; then return 1; fi
+    line="$(grep -i -E "$service_words" "$log" | head -n 1 | sed -E 's/^[[:space:]]+//' | cut -c 1-200)" || true
+    [ -n "$line" ] || return 1
+    printf '%s\n' "$line"
+}
+
+# One try of a call to Apple: $1 what it is ("The upload"), $2 its log, $3 its limit in seconds,
+# then the command. 0 when it succeeded; otherwise last_try says hung or failed.
+try_apple() {
+    local what="$1" log="$2" limit="$3" status=0
+    shift 3
+    run_limited "$limit" "$log" "$@" || status=$?
+    if [ "$status" = 0 ]; then return 0; fi
+    if [ "$status" = 124 ]; then
+        last_try=hung
+        say "$what didn't finish in $(in_words "$limit"), so it was stopped (xcodebuild and everything it started; log: $log)"
+    else
+        last_try=failed
+    fi
+    return 1
+}
+
+# Why the try that just failed may be tried again, in words, or nothing and a failure: it hung, or
+# its log ($1) shows Apple's service failing.
+retry_reason() {
+    local log="$1" line
+    if [ "$last_try" = hung ]; then
+        echo "it didn't finish in time"
+    elif line="$(service_reason "$log")"; then
+        echo "App Store Connect's service failed: $line"
+    else
+        return 1
+    fi
+}
+
+# Says the second try is coming, keeps the first try's log beside it, and waits $retry_pause.
+before_second_try() {
+    local what="$1" log="$2" why="$3" first="${2%.log}-first-try.log"
+    mv -f "$log" "$first" 2>/dev/null || true
+    say "$what failed ($why). Trying once more in $(in_words "$retry_pause") (the first try's log: $first)"
+    annotate warning "$what failed and is tried once more: $why"
+    sleep "$retry_pause"
+}
+
+# The second try failed too: its errors, and fails.
+after_second_try() {
+    local what="$1" log="$2" limit="$3"
+    if [ "$last_try" = hung ]; then
+        echo "error: $what didn't finish in $(in_words "$limit"), twice: both tries were stopped. Apple's service is likely having trouble (developer.apple.com/system-status): run this again later." >&2
+        annotate error "$what didn't finish in $(in_words "$limit"), twice: both tries were stopped. Run it again later."
+    else
+        explain_failure "$log" "$what, tried twice,"
+    fi
+    exit 1
+}
+
+# The export for App Store Connect into $export_dir: the archive signed through Apple (its cloud-
+# managed certificate) and exported. Tried once more when it hung or Apple's service failed.
+export_ipa() {
+    local what="The export" log="$out/export.log" why
+    local -a command=(xcodebuild -exportArchive -archivePath "$archive" -exportPath "$export_dir"
+        -exportOptionsPlist "$export_options" -allowProvisioningUpdates ${auth[@]+"${auth[@]}"})
+    rm -rf "$export_dir"
+    if try_apple "$what" "$log" "$export_limit" "${command[@]}"; then return 0; fi
+    why="$(retry_reason "$log")" || { explain_failure "$log" "$what"; exit 1; }
+    before_second_try "$what" "$log" "$why"
+    rm -rf "$export_dir"
+    if try_apple "$what" "$log" "$export_limit" "${command[@]}"; then
+        say "$what worked on its second try"
+        return 0
+    fi
+    after_second_try "$what" "$log" "$export_limit"
+}
+
+# Scripts/asc.swift, compiled, for asking App Store Connect about a build: --asc's, or compiled into
+# .build/asc (again when the source is newer). Its path, or a failure.
+asc_tool() {
+    local tool=.build/asc/asc
+    if [ -n "$asc_given" ]; then
+        [ -x "$asc_given" ] || return 1
+        echo "$asc_given"
+        return 0
+    fi
+    if [ ! -x "$tool" ] || [ Scripts/asc.swift -nt "$tool" ]; then
+        mkdir -p .build/asc
+        xcrun swiftc -O -o "$tool" Scripts/asc.swift >"$out/asc-build.log" 2>&1 || return 1
+    fi
+    echo "$tool"
+}
+
+# Whether App Store Connect lists build $2 of version $1 already: 0 and a line saying so when it
+# does; 1 when it says it doesn't; 2 when it can't be asked (no API key: Scripts/asc.swift takes
+# the key, not the Apple Account in Xcode) or didn't answer.
+listed_already() {
+    local version="$1" build="$2" tool state
+    if [ "${#auth[@]}" = 0 ]; then return 2; fi
+    tool="$(asc_tool)" || return 2
+    state="$("$tool" build-state --key-file "${auth[1]}" --key-id "${auth[3]}" --issuer "${auth[5]}" \
+        --version "$version" --build "$build")" || return 2
+    case "$state" in
+        missing) return 1 ;;
+        "") return 2 ;;
+    esac
+    say "App Store Connect lists Sill $version ($build) already ($state): the first try reached it, so it is not sent again"
+    annotate notice "The upload's first try reached App Store Connect after all: it lists $version ($build) ($state), so it was not sent again."
+    return 0
+}
+
+# The upload: the archive exported again with destination upload. Tried once more when it hung or
+# Apple's service failed, and safely: an upload that reached Apple but whose answer was lost is
+# never sent again as a failure. Before the second try App Store Connect is asked whether it lists
+# the build (Scripts/asc.swift build-state, through the API key): listed counts as uploaded. And a
+# second try that App Store Connect refuses as a build it has already counts as uploaded too: the
+# first try was not refused so (a refusal is never tried again), so the build it has is that try's.
+upload_archive() {
+    local version="$1" build="$2" options="$3" what="The upload" log="$out/upload.log" why listed=0
+    local -a command=(xcodebuild -exportArchive -archivePath "$archive" -exportPath "$out/upload"
+        -exportOptionsPlist "$options" -allowProvisioningUpdates ${auth[@]+"${auth[@]}"})
+    rm -rf "$out/upload"
+    if try_apple "$what" "$log" "$upload_limit" "${command[@]}"; then return 0; fi
+    why="$(retry_reason "$log")" || { explain_failure "$log" "$what"; exit 1; }
+    before_second_try "$what" "$log" "$why"
+    listed_already "$version" "$build" || listed=$?
+    case "$listed" in
+        0) return 0 ;;
+        1) say "App Store Connect doesn't list Sill $version ($build), so it is sent again" ;;
+        *) say "Couldn't ask App Store Connect whether the first try arrived (that takes --api-key and Scripts/asc.swift), so it is sent again: a refusal as a build it has already will count as arrived" ;;
+    esac
+    rm -rf "$out/upload"
+    if try_apple "$what" "$log" "$upload_limit" "${command[@]}"; then
+        say "$what worked on its second try"
+        return 0
+    fi
+    if [ "$last_try" = failed ] && grep -q -i -E 'Redundant Binary Upload|must be higher than the previously uploaded|already uploaded a build' "$log"; then
+        say "App Store Connect refused the second try as a build it has already: the first try reached it, so Sill $version ($build) is uploaded"
+        annotate notice "The upload's first try reached App Store Connect after all: it refused the second as a build it has already."
+        return 0
+    fi
+    after_second_try "$what" "$log" "$upload_limit"
+}
+
 # The errors in an xcodebuild log, and what usually fixes the ones seen before, on stderr.
 explain_failure() {
     local log="$1" what="$2" lines
     lines="$(grep -E '(^|[[:space:]])(error|fatal error):|\*\* [A-Z ]+ FAILED \*\*' "$log" \
         | grep -v 'failed with exit code 0' | sed -E 's/^[[:space:]]+//' | awk '!seen[$0]++' | head -20 || true)"
+    annotate error "$what failed: $(printf '%s\n' "${lines:-see $log}" | head -n 1 | cut -c 1-300)"
     {
         echo "error: $what failed. Its errors, from $log:"
         if [ -n "$lines" ]; then printf '%s\n' "$lines" | sed 's/^/  /'; else tail -n 15 "$log" | sed 's/^/  /'; fi
@@ -343,6 +613,9 @@ explain_failure() {
         fi
         if grep -q -i -E 'App Store Connect access|not a member of|Unable to authenticate' "$log"; then
             echo "The account or key can't reach App Store Connect for team $team: check the Apple Account in Xcode › Settings › Accounts (signed in, a role that may upload), or the API key and its role."
+        fi
+        if grep -q -i 'credentials have expired' "$log"; then
+            echo "App Store Connect said the account's credentials have expired. On 2026-12-09 that was Apple's service, not the key (the same key had just signed the export): run this again later, and if it says so again, check the API key, or the Apple Account in Xcode › Settings › Accounts."
         fi
         if grep -q -i 'session has expired' "$log"; then
             echo "Xcode's sign-in to the Apple Account has expired: open Xcode › Settings › Accounts (sign in again if it asks), then run this again."
@@ -381,11 +654,16 @@ check_app() {
     plist_value NSCameraUsageDescription "$plist" >/dev/null || fail "$app has no NSCameraUsageDescription: Add a Mac…'s scanner would crash it."
     [ -f "$app/PrivacyInfo.xcprivacy" ] || fail "$app has no PrivacyInfo.xcprivacy: App Store Connect refuses an upload whose required-reason APIs aren't declared (ITMS-91053)."
     plutil -lint -s "$app/PrivacyInfo.xcprivacy" || fail "$app/PrivacyInfo.xcprivacy is not a valid property list."
+    # Recording the stream (#284): its movies go to Documents/Sill Recordings, which Files shows only with both keys.
+    for key in UIFileSharingEnabled LSSupportsOpeningDocumentsInPlace; do
+        value="$(plist_value "$key" "$plist")" || value="missing"
+        [ "$value" = true ] || fail "$app's $key is $value, not YES: Files would not show Sill's recordings (Files › On My iPad › Sill)."
+    done
     value="$(plist_value DTPlatformVersion "$plist")" || value=""
     [ -n "$value" ] && version_at_least "$value" "$xcode_minimum" \
         || fail "$app was built with the iOS ${value:-(unknown)} SDK, and the iPhone Duo's layouts need the iOS $xcode_minimum SDK (Xcode $xcode_minimum; docs/iphone-duo-plan.md)."
     if [ "$quiet" = 0 ]; then
-        say "Checked its Sill.app: $version ($build), $bundle_id, the iOS $value SDK, ITSAppUsesNonExemptEncryption NO, the Local Network, Bonjour (_sill._tcp) and camera entries, PrivacyInfo.xcprivacy"
+        say "Checked its Sill.app: $version ($build), $bundle_id, the iOS $value SDK, ITSAppUsesNonExemptEncryption NO, the Local Network, Bonjour (_sill._tcp) and camera entries, the Files keys, PrivacyInfo.xcprivacy"
     fi
 }
 
@@ -470,7 +748,7 @@ check_required_reasons() {
         say "Required-reason APIs in the binary: $(printf '%s' "$used" | awk -F '\t' 'NF == 2 { if (!($1 in n)) order[++k] = $1; n[$1] = n[$1] (n[$1] == "" ? "" : ", ") $2 } END { for (i = 1; i <= k; i++) printf "%s%s (%s)", (i > 1 ? "; " : ""), order[i], n[order[i]] }'); declared: $(printf '%s\n' "$declared" | paste -s -d ',' - | sed -e 's/,/, /g' -e 's/^$/none/')"
     fi
     if [ -n "$missing" ]; then
-        warn "the binary uses required-reason APIs that no privacy manifest declares:$missing. App Store Connect refuses such an upload (ITMS-91053): add each category and its reason to iOSClient/PrivacyInfo.xcprivacy (docs/app-store-metadata.md §4 and the Layout note in CLAUDE.md)."
+        warn "the binary uses required-reason APIs that no privacy manifest declares:$missing. App Store Connect refuses such an upload (ITMS-91053): add each category and its reason to iOSClient/PrivacyInfo.xcprivacy (docs/app-store-metadata.md §4 and the privacy manifest's note in docs/LAYOUT.md)."
     fi
 }
 
@@ -659,6 +937,8 @@ main() {
             --build-number=*) build_number="${1#*=}" ;;
             --whats-new) [ "$#" -gt 1 ] || { usage >&2; exit 2; }; whats_new="$2"; shift ;;
             --whats-new=*) whats_new="${1#*=}" ;;
+            --asc) [ "$#" -gt 1 ] || { usage >&2; exit 2; }; asc_given="$2"; shift ;;
+            --asc=*) asc_given="${1#*=}" ;;
             -v|--verbose) verbose=1 ;;
             -h|--help) usage; exit 0 ;;
             *) usage >&2; exit 2 ;;
@@ -669,6 +949,7 @@ main() {
     case "$api_key" in ""|/*) ;; *) api_key="$PWD/$api_key" ;; esac
     case "$report_archive" in ""|/*) ;; *) report_archive="$PWD/$report_archive" ;; esac
     case "$whats_new" in ""|/*) ;; *) whats_new="$PWD/$whats_new" ;; esac
+    case "$asc_given" in ""|/*) ;; *) asc_given="$PWD/$asc_given" ;; esac
     cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
     if [ "$unsigned" = 1 ] && { [ "$upload" = 1 ] || [ "$bump" = 1 ] || [ "$sign_at_export" = 1 ] || [ -n "$api_key" ]; }; then
@@ -688,6 +969,10 @@ main() {
             echo "error: --bump commits the next build number and --build-number gives one for this run only: not both." >&2
             exit 2
         fi
+    fi
+    if [ -n "$asc_given" ] && [ ! -x "$asc_given" ]; then
+        echo "error: --asc: $asc_given is not a program this user can run (Scripts/asc.swift compiled: xcrun swiftc -O -o PATH Scripts/asc.swift)." >&2
+        exit 2
     fi
     if [ -n "$whats_new" ]; then
         if [ "$upload" = 0 ] || [ -z "$api_key" ]; then
@@ -733,6 +1018,8 @@ main() {
     fi
     check_app_store_address
     trap cleanup EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
 
     if [ "$bump" = 1 ]; then
         bump_build "$version" "$build"
@@ -769,10 +1056,7 @@ main() {
     fi
 
     say "Exporting for App Store Connect ($export_options, destination export) into $export_dir (log: $out/export.log)"
-    rm -rf "$export_dir"
-    run_logged "$out/export.log" xcodebuild -exportArchive -archivePath "$archive" -exportPath "$export_dir" \
-        -exportOptionsPlist "$export_options" -allowProvisioningUpdates ${auth[@]+"${auth[@]}"} \
-        || { explain_failure "$out/export.log" "The export"; exit 1; }
+    export_ipa
     [ -f "$export_dir/Sill.ipa" ] || fail "the export succeeded but left no $export_dir/Sill.ipa (see $out/export.log)."
     check_ipa "$export_dir/Sill.ipa" "$version" "$build"
 
@@ -790,10 +1074,7 @@ NEXT
     cp "$export_options" "$options"
     /usr/libexec/PlistBuddy -c 'Set :destination upload' "$options"
     say "Uploading Sill $version ($build) to App Store Connect with $signer (log: $out/upload.log)"
-    rm -rf "$out/upload"
-    run_logged "$out/upload.log" xcodebuild -exportArchive -archivePath "$archive" -exportPath "$out/upload" \
-        -exportOptionsPlist "$options" -allowProvisioningUpdates ${auth[@]+"${auth[@]}"} \
-        || { explain_failure "$out/upload.log" "The upload"; exit 1; }
+    upload_archive "$version" "$build" "$options"
     say "Uploaded Sill $version ($build). App Store Connect processes it (usually 5 to 30 minutes, then an email), and it shows under TestFlight"
     if [ -n "$whats_new" ]; then
         set_whats_new "$version" "$build" "$whats_new"
@@ -814,16 +1095,13 @@ NEXT
     fi
 }
 
-# --whats-new: Scripts/asc.swift, compiled once into .build/asc (again when the source is newer),
+# --whats-new: Scripts/asc.swift (--asc's, or compiled once into .build/asc, again when the source is newer),
 # waits for App Store Connect to process the upload and sets its What to Test, through the same key
 # as the upload (auth: -authenticationKeyPath P -authenticationKeyID K -authenticationKeyIssuerID I).
 set_whats_new() {
-    local version="$1" build="$2" file="$3" tool=.build/asc/asc
-    if [ ! -x "$tool" ] || [ Scripts/asc.swift -nt "$tool" ]; then
-        mkdir -p .build/asc
-        xcrun swiftc -O -o "$tool" Scripts/asc.swift >"$out/asc-build.log" 2>&1 \
-            || { tail -n 20 "$out/asc-build.log" >&2; fail "uploaded, but Scripts/asc.swift didn't compile, so What to Test was not set: give it in TestFlight › the build › Test Details."; }
-    fi
+    local version="$1" build="$2" file="$3" tool
+    tool="$(asc_tool)" \
+        || { tail -n 20 "$out/asc-build.log" >&2 2>/dev/null || true; fail "uploaded, but Scripts/asc.swift didn't compile, so What to Test was not set: give it in TestFlight › the build › Test Details."; }
     say "Waiting for App Store Connect to process $version ($build), then setting What to Test from $file (Scripts/asc.swift)"
     "$tool" whats-new --key-file "${auth[1]}" --key-id "${auth[3]}" --issuer "${auth[5]}" \
         --version "$version" --build "$build" --whats-new "$file" \

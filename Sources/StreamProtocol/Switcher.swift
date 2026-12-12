@@ -53,6 +53,13 @@ public struct WindowList: Codable {
     /// 2026-09-27, to which a device sends no kind 28. A later generation of gestures says 2 and
     /// goes only to a host that says so.
     public var gestures: Int?
+    /// Whether this host takes a two-finger pinch and turn as the Mac's own trackpad gestures
+    /// (`InputEvent.magnify` and `InputEvent.rotate`, PinchGestures): 1 (`Pinch.generation`) takes both.
+    /// Nil from every host before it: a device sends it neither, and its pinch zooms the picture there
+    /// whatever its Pinch says. Not kind 28's four-finger `pinch` (TrackpadGesture), which `gestures`
+    /// covers. A later generation says 2 and goes only to a host that says so. Set after the initializer,
+    /// as `keyRepeat`.
+    public var pinch: Int?
     /// What this host takes and sends of the clipboard (kind 32, Clipboard.swift): 1 is text
     /// (`ClipboardPolicy.generation`). Nil from every host before 2026-10-14, and from one whose Share
     /// clipboard with devices is off: a device sends no kind 32 to either. A later generation
@@ -65,9 +72,17 @@ public struct WindowList: Codable {
     /// the key's down again with the autorepeat flag. Nil from every host before 2026-10-29: a device then
     /// types a hardware keyboard's characters through iPadOS's text system, as it always did (iPadOS
     /// repeats Delete and Space itself; sent as keys, a Mac that repeats none would type each once), and
-    /// sends them as keys only to a host that says so (the device's KeyTyping). Set after the initializer,
-    /// whose parameters stay as they were: `list.keyRepeat = KeyRepeat.generation`.
+    /// sends them as keys only to a host that says so (the device's KeyTyping). 2 (from 2026-11-29): as 1,
+    /// and the ISO keyboards' two extra keys are keys this host has (ISOKeys), so a device sends ⌥ with one
+    /// of them as a key only to a host that says 2 or more; an older device reads 2 as 1. Set after the
+    /// initializer, whose parameters stay as they were: `list.keyRepeat = KeyRepeat.generation`.
     public var keyRepeat: Int?
+    /// What this host does when a device records the stream (#284, docs/recording-plan.md): 1 is its menu
+    /// and its log saying that the device is recording, from the device's `ClientStats.recording`
+    /// (`RecordingNotice.generation`). In every list, a locked Mac's too. Nil from every host before it,
+    /// whose menu says nothing: a device records anyway, and its Settings say that Mac won't show it. Set
+    /// after the initializer, as `keyRepeat`.
+    public var recordings: Int?
     /// How many stops the Desktop has (DesktopDisplays: the Mac's displays, never Sill's own nor macOS's
     /// stand-in, one per mirror set), 2 or more, and which of them it shows, or comes back to while a
     /// window streams, counting from 1 in the cycle's order: 1 is the main display, then each display to
@@ -82,6 +97,13 @@ public struct WindowList: Codable {
     /// VoiceOver's value ("Display 2 of 3, DELL U2723QE") and, later, a list to choose from (PR #296's).
     /// With `desktopDisplays` only.
     public var desktopDisplayNames: [String]?
+    /// The Virtual Desktop's stop number among `desktopDisplays` while it is in the cycle (phase 2b of
+    /// docs/virtual-desktop-plan.md as revised 2026-11-18): the last stop, after the Mac's screens, while its switch is on
+    /// and this Mac can make it, listed before its display exists. A device's Desktop button shows `rectangle.dashed` and
+    /// "Virtual" on it, and VoiceOver "Virtual Desktop, 3 of 3". With `desktopDisplays` only, so never while the Mac is
+    /// locked or another user is on its screen; left out by every host before 2b, and an older device skips it (it shows
+    /// "Desktop 3", with its name from `desktopDisplayNames`). Set after the initializer, as `keyRepeat`.
+    public var desktopVirtual: Int?
     /// This Mac shows nothing of itself to devices (the host's LockPolicy, docs/locked-mac-plan.md): its
     /// screen is locked, or another user, the login window or nobody is on its console. True, with no
     /// windows and no `clipboard` in the list, while the host streams a placeholder (a black frame) and
@@ -100,12 +122,28 @@ public struct WindowList: Codable {
     /// left out otherwise and by every host before. A device keeps the picture, covers nothing and says what it
     /// is (`LockedMac.viewLine`).
     public var offConsoleView: Bool?
+    /// What this host does with files (kinds 34 and 49, Files.swift; docs/files-plan.md): 0, it has them but
+    /// its Share files with devices is off; 1, it takes files from a paired device (`FilePolicy.takes`); 2,
+    /// and gives files to one (`FilePolicy.gives`: the Open panel, the menu). A device offers files only to a
+    /// host that says 1 or more, and asks for its files only at 2. Left out by every host before, by a host
+    /// without an identity (the CLI's plain door, where no device can pair), and while the Mac is locked or
+    /// another user is on its screen (LockPolicy.list, as `clipboard`). An Int, as `clipboard`: #66's and
+    /// #189's `fileDrop: Bool?` is not used. Set after the initializer, as `keyRepeat`.
+    public var files: Int?
+
+    /// Whether this host takes an Apple Pencil as a pen (kind 45, Pen.swift): 1 is `PenInput`'s six
+    /// phases, posted with a tablet pen's pressure and tilt. Nil from every host before
+    /// 2026-10-13, to which a device sends the Pencil as kind 8, the mouse. A later generation says
+    /// 2 and goes only to a host that says so.
+    public var pencil: Int?
 
     public init(macName: String, windows: [WindowInfo], active: StreamSource, launchID: String? = nil,
-                hostVersion: String? = nil, protocol: Int? = nil, gestures: Int? = nil, clipboard: Int? = nil) {
+                hostVersion: String? = nil, protocol: Int? = nil, gestures: Int? = nil, clipboard: Int? = nil,
+                pencil: Int? = nil) {
         self.macName = macName; self.windows = windows; self.active = active; self.launchID = launchID
         self.hostVersion = hostVersion; self.protocol = `protocol`; self.gestures = gestures
         self.clipboard = clipboard
+        self.pencil = pencil
     }
 }
 

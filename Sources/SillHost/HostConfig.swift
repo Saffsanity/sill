@@ -75,11 +75,190 @@ package struct HostConfig: Equatable, Sendable {
     /// DeviceSettings.accepted, `applying` and `restartNeeded`, so no device turns it on. Applied at once
     /// (`StreamCoordinator.setTarget`: the lock's gate takes it), never by a restart of its own.
     package var offConsoleView: Bool
+    /// Include images, under Share clipboard with devices (docs/clipboard-plan.md, "Generation 2"): the
+    /// Mac owner's say on images. On, the lists say `clipboard` 2 and the Mac sends an image copied here
+    /// to each device whose Include Images is on, and takes the one a device sends with Paste; off, they
+    /// say 1 and no image goes either way (ClipboardPolicy.hostGeneration). On in `standard` and `app`
+    /// (the evaluation of #300: a device's own switch, off unless turned on, is the one opt-in), the CLI's
+    /// `--no-clipboard-images` turns it off. The Mac's alone, like Share clipboard: absent from
+    /// StreamSettings, HostSettingsChange, DeviceSettings.accepted, `applying` and `restartNeeded`, so no
+    /// device turns it on. Applied at once (`StreamCoordinator.setTarget`), not between pipelines.
+    package var shareClipboardImages: Bool
+    /// Lock this Mac when the last device leaves (docs/privacy-mode-plan.md, part 1; issues #283 and #275): 30 s after
+    /// the last session ends, unless one comes back, the Mac locks and (`lockSleepsDisplay`) its display sleeps
+    /// (PrivacyPolicy, PrivacyLock). Off in both `standard` and `app`; the CLI takes it only with --synthetic, and only
+    /// Sill.app itself ever locks (PrivacyPolicy.locksForReal: everything else is a dry run). The Mac's alone,
+    /// like Share clipboard: absent from StreamSettings, HostSettingsChange, DeviceSettings.accepted, `applying` and
+    /// `restartNeeded`, so no device turns it on or off. Applied at once (`StreamCoordinator.setTarget`), never by a
+    /// restart. Its two switches below are shown under it, and kept, whatever it says.
+    package var lockAfterSession: Bool
+    /// Turn off its display too, under Lock this Mac when the last device leaves (#275's half of it, a switch of its
+    /// own since the review of PR #402, Noah's "a toggle wherever sensible" of 2026-11-18): once the lock shows, the
+    /// displays sleep (`pmset displaysleepnow`); off, the lock screen stays lit until macOS turns the display off. A
+    /// lock that fails still puts the display to sleep instead, either way (PrivacyPolicy). On in both `standard` and
+    /// `app` (the plan's open decision 6). The Mac's alone, applied at once, like `lockAfterSession`.
+    package var lockSleepsDisplay: Bool
+    /// Only after a device away from home, under Lock this Mac when the last device leaves (the plan's open decision 5,
+    /// a switch since the review of PR #402): the last departure starts the wait only when a session of that visit was
+    /// away from home (AwayPolicy.isAway), so an iPad used beside the Mac never locks it. Off in both `standard` and
+    /// `app`: every session counts (#283's words). The Mac's alone, applied at once, like `lockAfterSession`.
+    package var lockOnlyAfterAway: Bool
+    /// Darken this Mac's screen while a device uses it (docs/privacy-mode-plan.md, part 2; issues #133 and #323;
+    /// DarkenPolicy, PrivacyScreen): off, only while a device away from home is connected, or whenever one is. Off in
+    /// both `standard` and `app`; the CLI takes it only with --synthetic (`--darken=away|any`), where it darkens nothing
+    /// and says what it would do; Sill.app's switches are in Settings › Devices (Darken this Mac's screen, and Only while
+    /// a device is away from home under it: DarkenPolicy.scope). The Mac's alone, like Share clipboard: absent from
+    /// StreamSettings, HostSettingsChange, DeviceSettings.accepted, `applying` and `restartNeeded`, so no device turns it
+    /// on or off. Applied at once (`StreamCoordinator.setTarget`), never by a restart.
+    package var darkenScreen: Darken
+    /// While this Mac's screen is dark, a key or click on it locks it (DarkenPolicy rule 7); off, they reach its apps
+    /// unseen and its screen says how to lock it (⌃⌘Q). On in both: it only counts while `darkenScreen` is on. The Mac's
+    /// alone, applied at once, like `darkenScreen`.
+    package var darkenKeysLock: Bool
+    /// How long this Mac's screen stays dark after the last device that darkens it leaves, in case it comes back
+    /// (DarkenPolicy rule 6; Settings › Devices' Stay dark after the last device leaves): 5 s (`short`) in both `standard`
+    /// and `app` (Noah, 2026-11-24, after his first try: 30 s was too long, "could we make it fast?"), or 30 s
+    /// (`long`, the lock's own wait, through which a connection that drops and comes back never shows the desktop).
+    /// With Lock this Mac when the last device leaves on, the black holds until the lock whatever this says. The Mac's
+    /// alone, applied at once, like `darkenScreen`.
+    package var darkenWait: DarkenWait
+    /// While this Mac's screen is dark, its pointer is hidden there too (DarkenPolicy rule 15; Settings › Devices' Hide
+    /// the pointer too; Noah, 2026-11-24: "The cursor is still shown when darkened"). On in both. The Mac's alone,
+    /// applied at once, like `darkenScreen`.
+    package var darkenHidesPointer: Bool
+    /// After a dropped connection (the Mac stopped hearing the device, or its link stalled: DarkenPolicy.dropped), this
+    /// Mac's screen stays dark 30 s, the old cover, whatever `darkenWait` says; a device that leaves on purpose still
+    /// gets `darkenWait` (DarkenPolicy rule 6, run 9; Settings › Devices' Stay dark 30 seconds if a connection drops; PR
+    /// #400's known defect 1). On in both. The Mac's alone, applied at once, like `darkenScreen`.
+    package var darkenCoversDrops: Bool
+    /// While this Mac's screen is dark, VoiceOver starting on it locks it, keys locking or passing, since it would read
+    /// the covered windows aloud (DarkenPolicy rule 7, run 9; Settings › Devices' Starting VoiceOver on this Mac locks
+    /// it; known defect 12). On in both. The Mac's alone, applied at once, like `darkenScreen`.
+    package var darkenVoiceOverLocks: Bool
+    /// Under Lock this Mac when the last device leaves, while Darken this Mac's screen is on: a visit whose last unlock was
+    /// at this Mac itself (DarkenPolicy rule 8's witness) is not locked at its end, and such an unlock during the lock's
+    /// wait ends it (PrivacyPolicy, run 9 of PR #400; Settings › Devices' Not if you unlocked it here meanwhile; known
+    /// defect 3). On in both; with darkening off it does nothing, so the lock alone is main's. The Mac's alone, applied
+    /// at once, like `lockAfterSession`.
+    package var lockNotAfterUnlockHere: Bool
+    /// While this Mac's screen is dark, its speakers are silent: a muted Core Audio tap of every app's sound, macOS 14.2
+    /// and later, with System Audio Recording (DarkenPolicy.Speakers, run 9; Settings › Devices' Silence this Mac's
+    /// speakers too; known defect 2; Noah, 2026-11-29: "switch that is off until someone turns it on"). Off in both. The
+    /// Mac's alone, applied at once, like `darkenScreen`. Last in the init with a default, so every HostConfig made before
+    /// it keeps it off.
+    package var darkenSilencesSpeakers: Bool
+    /// A Mac with no screen (PR #200, issues #61 and #298): when no real screen works (a MacBook with its lid closed and
+    /// nothing attached, a Mac mini with no monitor), Sill makes a display of its own for a device's Desktop, the size of
+    /// that device, so its login screen streams and takes the password (HeadlessDesktopPolicy, the coordinator's
+    /// `ensureHeadlessDisplayIfNeeded`). On in both `standard` and `app` (Noah on #61: "a Mac with its lid closed or no
+    /// monitor gets a display of its own"); the gate also needs the AppKit loop, so the CLI makes one only with
+    /// --virtual-display, as #200 did, and `--no-headless-display` turns it off there. Sill.app's switch is in Settings ›
+    /// Virtual Display (Noah, 2026-11-18: "Anything that it would make sense to add a toggle to you should add a
+    /// toggle"): the display changes the Mac's screens through a private interface, and #380's stops, #333's monitors and
+    /// #357 are its known risks. The Mac's alone, like Share clipboard: absent from StreamSettings, HostSettingsChange,
+    /// DeviceSettings.accepted, `applying` and `restartNeeded`, so no device turns it on or off. Applied at once
+    /// (`StreamCoordinator.adopt`): off removes Sill's display now, on asks again for a Desktop that streams with no
+    /// screen.
+    package var headlessDisplay: Bool
+    /// The Virtual Desktop (phase 2b of docs/virtual-desktop-plan.md as revised 2026-11-18; #281, #91): a display of Sill's
+    /// own after the Mac's screens, the Desktop's last stop, by default the size and refresh rate of the device that shows
+    /// it (Noah, 2026-11-18: "should default to resolution and refresh of client device"), there only while a device shows
+    /// it and `virtualDesktopWait` after (VirtualDesktopLife). Off in both `standard` and `app` (Noah, 2026-11-11: off by default; the
+    /// overview of 2026-11-18: a switch that changes the Mac's screens starts off). Set from the Mac (Sill.app's key
+    /// `virtualDesktop`) and from a paired device's Settings panel, home or away (`DeviceSettings.accepted`, then `applying`
+    /// or `applyingAway`: open decision 11); never from an unpaired session. Applied at once, never by a restart of the
+    /// pipeline (absent from `restartNeeded`).
+    package var virtualDesktop: Bool
+    /// The Virtual Desktop's size, the person's choice (Noah, 2026-11-18: "allow the user to select resolution"):
+    /// "device" (This device, the default: the size of the device that shows it, VirtualDesktopSize.device), "main" (Same
+    /// as main display), one of VirtualDesktopSize.offered as "WxH@S", or since 2026-11-25 a size the person typed in the
+    /// same form (VirtualDesktopSize.custom: Noah, 2026-11-24, custom sizes up to a device's budget, VirtualDesktopBudget);
+    /// anything else is This device (`validated`), and a Sill for Mac before custom sizes reads a typed one so too. Set on
+    /// the Mac (Sill.app's Settings › Displays, its key `virtualDesktopSize`; the CLI's --virtual-desktop=…); a device's
+    /// pickers and their wire fields are phase 3's. Taken the next time the Virtual Desktop is made.
+    package var virtualDesktopSize: String
+    /// Its refresh rate: 0 (the device's, the default), or 24 to 120 Hz (VirtualDesktopSize.rateAllowed: the picker's
+    /// 30, 60 and 120, or one typed), held to the Frame Rate limit; anything else is the device's (`validated`).
+    package var virtualDesktopHz: Int
+    /// Open Apps on the Virtual Desktop (Noah, 2026-11-29: "I'd also like to have a settings toggle (on by default) when the app
+    /// launcher is used when virtual desktop is selected, it launches it on the virtual desktop instead of in its own
+    /// window"; VirtualDesktopApps): while the stream shows the Virtual Desktop, an app picked from a device's Apps list
+    /// opens there and nothing is picked, the devices staying on it; an app open already moves its window over, and back
+    /// where it was when the Virtual Desktop goes. A tapped thumbnail picks as before, and so does the Apps list anywhere
+    /// else. On in both `standard` and `app` (his "on by default"); the CLI's `--no-virtual-desktop-apps` turns it off.
+    /// Set from the Mac (Sill.app's key `virtualDesktopApps`, under the Virtual Desktop's switch in Settings › Displays) and
+    /// from a paired device's Settings panel, home or away, as the Virtual Desktop's own switch (`DeviceSettings.accepted`).
+    /// Read at each launch, never by a restart of the pipeline (absent from `restartNeeded`).
+    package var virtualDesktopApps: Bool
+    /// How long the Virtual Desktop stays once no device shows it (VirtualDesktopLife's grace; Settings › Displays' Keep it
+    /// after no device shows it): 5 s (`short`) in both `standard` and `app`, or 30 s (`long`, its wait until 2026-11-29, through
+    /// which a step away and back, or a connection that drops and comes back, finds it and its windows still there). Noah,
+    /// 2026-11-29, after his Mac's screens dimmed at its removal 30 s after his iPad stepped off it ("Why does it wait 30
+    /// seconds? Could it be faster?"): "a choice in Settings of 5 or 30 seconds, with 5 as the default". The Mac's alone,
+    /// like `darkenWait`: absent from StreamSettings, HostSettingsChange, DeviceSettings.accepted, `applying` and
+    /// `restartNeeded`; a device's sentences about the Virtual Desktop name no wait. Applied at once (`StreamCoordinator.adopt`:
+    /// the rule looks again with it). The spacing (VirtualDesktopLife: 3 s between changes, ten a minute) stays either way.
+    package var virtualDesktopWait: VirtualDesktopWait
+    /// How long after the last device leaves this Mac locks, with Lock this Mac when the last device leaves on (PrivacyPolicy;
+    /// Settings › Devices' Wait before locking): 30 s (`long`, the lock's only wait until 2026-12-08) in both `standard`
+    /// and `app`, so no Mac's lock changes by itself, or 5 s (`short`). Noah, 2026-12-08, once the log showed it locked
+    /// 30 s after he left: "It does work. Make it a choice of 5 or 30 like darkening has." A dropped connection (the Mac
+    /// stopped hearing the device, or its link stalled: DarkenPolicy.dropped) still waits 30 s whatever this says, so a
+    /// device that drops and comes back never finds the Mac locked. The Mac's alone, like `darkenWait`: absent from
+    /// StreamSettings, HostSettingsChange, DeviceSettings.accepted, `applying` and `restartNeeded`. Applied at once to the
+    /// next departure (a wait under way keeps its length). Last in the init with a default, so every HostConfig made
+    /// before it waits 30 s.
+    package var lockWait: LockWait
+
+    /// When this Mac's screen is dark (DarkenPolicy rule 2): never, while a device away from home is connected (the
+    /// remote door from a VPN, the internet or a relay on this Mac), or while any device is.
+    package enum Darken: String, CaseIterable, Equatable, Sendable {
+        case off, away, any
+    }
+
+    /// How long this Mac's screen stays dark after the last device leaves (`darkenWait`): Settings' two choices, in
+    /// seconds (their raw values, as saved and as the CLI's `--darken-wait=5|30` takes them).
+    package enum DarkenWait: Int, CaseIterable, Equatable, Sendable {
+        case short = 5, long = 30
+        package var seconds: Double { Double(rawValue) }
+    }
+    /// Share files with devices (docs/files-plan.md, FileHub): a paired device sends files to this Mac, which
+    /// keeps them in `filesFolder`, marked as downloaded. On in `standard` and `app` (the plan's question 1:
+    /// every transfer is a person's act on a paired device, as the clipboard), and only on a host with an
+    /// identity (the CLI's plain door, which no device can pair with, takes none: `WindowList.files` is left
+    /// out there). The Mac's alone, like Share clipboard: absent from StreamSettings, HostSettingsChange,
+    /// DeviceSettings.accepted, `applying` and `restartNeeded`, so no device turns it on. Applied at once
+    /// (`StreamCoordinator.setTarget`): off stops every transfer.
+    package var shareFiles: Bool
+    /// Where files from devices are kept: a folder's path, nil for Downloads › Sill (FileStore.defaultDestination),
+    /// a folder Sill makes, so macOS asks nothing. The Mac's alone, as `shareFiles`.
+    package var filesFolder: String?
+
+    /// How long after the last device leaves this Mac locks (`lockWait`): Settings' two choices, in seconds (their raw
+    /// values, as saved and as the CLI's `--lock-wait=5|30` takes them), as the darkening's are.
+    package enum LockWait: Int, CaseIterable, Equatable, Sendable {
+        case short = 5, long = 30
+        package var seconds: Double { Double(rawValue) }
+    }
+
+    /// How long the Virtual Desktop stays once no device shows it (`virtualDesktopWait`): Settings' two choices, in seconds
+    /// (their raw values, as saved and as the CLI's `--virtual-desktop-wait=5|30` takes them), as the darkening's are.
+    package enum VirtualDesktopWait: Int, CaseIterable, Equatable, Sendable {
+        case short = 5, long = 30
+        package var seconds: Double { Double(rawValue) }
+    }
 
     /// Every knob is required, so the compiler finds each place that builds one when a knob is added.
     package init(maxFPS: Int, captureScale: CGFloat, bitrate: Int, awayBitrate: Int, awayCaptureScale: CGFloat,
                  prioritizeSpeed: Bool, virtualDisplay: Bool, directWireless: Bool, remoteAccess: Bool, remotePort: Int,
-                 internetAccess: Bool, requirePairing: Bool, shareClipboard: Bool, sendAudio: Bool, offConsoleView: Bool) {
+                 internetAccess: Bool, requirePairing: Bool, shareClipboard: Bool, sendAudio: Bool, shareClipboardImages: Bool,
+                 offConsoleView: Bool, lockAfterSession: Bool, lockSleepsDisplay: Bool, lockOnlyAfterAway: Bool,
+                 darkenScreen: Darken, darkenKeysLock: Bool, headlessDisplay: Bool,
+                 virtualDesktop: Bool, virtualDesktopSize: String, virtualDesktopHz: Int,
+                 darkenWait: DarkenWait, darkenHidesPointer: Bool, virtualDesktopApps: Bool,
+                 shareFiles: Bool, filesFolder: String?,
+                 darkenCoversDrops: Bool, darkenVoiceOverLocks: Bool, lockNotAfterUnlockHere: Bool,
+                 virtualDesktopWait: VirtualDesktopWait, darkenSilencesSpeakers: Bool = false, lockWait: LockWait = .long) {
         self.maxFPS = maxFPS
         self.captureScale = captureScale
         self.bitrate = bitrate
@@ -94,7 +273,28 @@ package struct HostConfig: Equatable, Sendable {
         self.requirePairing = requirePairing
         self.shareClipboard = shareClipboard
         self.sendAudio = sendAudio
+        self.shareClipboardImages = shareClipboardImages
         self.offConsoleView = offConsoleView
+        self.lockAfterSession = lockAfterSession
+        self.lockSleepsDisplay = lockSleepsDisplay
+        self.lockOnlyAfterAway = lockOnlyAfterAway
+        self.darkenScreen = darkenScreen
+        self.darkenKeysLock = darkenKeysLock
+        self.headlessDisplay = headlessDisplay
+        self.virtualDesktop = virtualDesktop
+        self.virtualDesktopSize = virtualDesktopSize
+        self.virtualDesktopHz = virtualDesktopHz
+        self.darkenWait = darkenWait
+        self.darkenHidesPointer = darkenHidesPointer
+        self.virtualDesktopApps = virtualDesktopApps
+        self.shareFiles = shareFiles
+        self.filesFolder = filesFolder
+        self.darkenCoversDrops = darkenCoversDrops
+        self.darkenVoiceOverLocks = darkenVoiceOverLocks
+        self.lockNotAfterUnlockHere = lockNotAfterUnlockHere
+        self.darkenSilencesSpeakers = darkenSilencesSpeakers
+        self.virtualDesktopWait = virtualDesktopWait
+        self.lockWait = lockWait
     }
 
     /// The spike's knobs, formerly the `let`s at the top of the CLI's main.swift: the CLI's values, and
@@ -105,15 +305,34 @@ package struct HostConfig: Equatable, Sendable {
     /// exposure. 7455 is unassigned at IANA and below the ephemeral range. Away from home, Low ·
     /// Standard (Noah, 2026-09-25): a slow connection never starts at the home quality. Require
     /// pairing on: a home door that speaks TLS admits only paired devices until the Mac's user says
-    /// otherwise. Share clipboard with devices on (2026-10-14): each device has its own switch too.
+    /// otherwise. Share clipboard with devices on (2026-10-14): each device has its own switch too; and
+    /// its Include images on, the Mac owner's veto (each device's Include Images is off until turned on).
     /// Send Audio off here; Sill.app's is on since 2026-10-27
-    /// (`app`).
+    /// (`app`). Lock this Mac when the last device leaves off in both: a Mac locks by itself only once its user says so;
+    /// under it, Turn off its display too on and Only after a device away from home off (the plan's recommendations).
+    /// Darken this Mac's screen off in both, its keys locking once it is on: a screen goes dark only by its user's choice;
+    /// once on, dark 5 s after the last device leaves and the pointer hidden on the black (Noah, 2026-11-24); 30 s after a
+    /// dropped connection, VoiceOver starting locks the Mac, and the lock spares a visit unlocked at the Mac (run 9).
+    /// A Mac with no screen's display on in both (Noah on #61); without the AppKit loop none is made. The
+    /// Virtual Desktop off in both (Noah, 2026-11-11), and apps opened on it, once it is on, in both (Noah, 2026-11-29);
+    /// it stays 5 s once no device shows it (Noah, 2026-11-29). The lock waits 30 s after the last device leaves, as it
+    /// always did, until its user picks 5 (Noah, 2026-12-08).
     package static let standard = HostConfig(maxFPS: 120, captureScale: 2, bitrate: 15_000_000,
                                              awayBitrate: 4_000_000, awayCaptureScale: 1,
                                              prioritizeSpeed: false, virtualDisplay: false, directWireless: false,
                                              remoteAccess: false, remotePort: 7455, internetAccess: false,
                                              requirePairing: true, shareClipboard: true, sendAudio: false,
-                                             offConsoleView: false)
+                                             shareClipboardImages: true,
+                                             offConsoleView: false, lockAfterSession: false,
+                                             lockSleepsDisplay: true, lockOnlyAfterAway: false,
+                                             darkenScreen: .off, darkenKeysLock: true,
+                                             headlessDisplay: true, virtualDesktop: false,
+                                             virtualDesktopSize: VirtualDesktopSize.deviceChoice, virtualDesktopHz: 0,
+                                             darkenWait: .short, darkenHidesPointer: true, virtualDesktopApps: true,
+                                             shareFiles: true, filesFolder: nil,
+                                             darkenCoversDrops: true, darkenVoiceOverLocks: true, lockNotAfterUnlockHere: true,
+                                             virtualDesktopWait: .short,
+                                             lockWait: .long)
 
     /// Sill.app's defaults: `standard` with the virtual display on (Noah, 2026-10-27: "have Virtual
     /// Desktop on by default. Of course, if a user changes a setting remember their choice for future
@@ -128,6 +347,29 @@ package struct HostConfig: Equatable, Sendable {
         c.sendAudio = true
         return c
     }()
+
+    /// What Sill.app saves for Send Audio at launch, before it registers its defaults (issue #419),
+    /// or nil to save nothing. An update keeps what its user had, and a fresh install starts with
+    /// Send Audio on, as since 2026-10-27 (#236). Sill.app before 0.6.0 had no Send Audio, so a Mac
+    /// coming from 0.5.x heard nothing on its devices; registering the default on would start sending
+    /// its sound with no one choosing it, so that Mac gets it saved off. One on 0.6.x keeps the
+    /// default it had (on), and a fresh install too.
+    /// No key tells 0.5.x from 0.6.x, so the update check's last release seen (`lastReleaseSeen`,
+    /// updateLatestTag, on by default and daily) does: one named before 0.6.0 means this Mac never ran
+    /// 0.6.x since. A Mac with no such tag (a fresh install, or update checks off) keeps the default.
+    /// Once only (`settled`), and a saved choice (`saved`) always wins.
+    package static func sendAudioToSave(saved: Bool?, settled: Bool, lastReleaseSeen: String?) -> Bool? {
+        guard saved == nil, !settled, let tag = lastReleaseSeen, releaseBeforeSendAudio(tag) else { return nil }
+        return false
+    }
+
+    /// Whether a release tag ("v0.5.1", "0.4.0") names a Sill.app from before Send Audio (0.6.0).
+    /// Anything else, "nightly" included, is not.
+    package static func releaseBeforeSendAudio(_ tag: String) -> Bool {
+        let parts = (tag.hasPrefix("v") ? String(tag.dropFirst()) : tag).split(separator: ".")
+        guard parts.count >= 2, let major = Int(parts[0]), let minor = Int(parts[1]) else { return false }
+        return (major, minor) < (0, 6)
+    }
 
     /// The remote door's port when none is set.
     package static let defaultRemotePort = 7455
@@ -144,6 +386,8 @@ package struct HostConfig: Equatable, Sendable {
         c.awayCaptureScale = awayCaptureScale >= 1.5 ? 2 : 1
         c.awayBitrate = min(max(awayBitrate, 1_000_000), 200_000_000)
         if remotePort != 0 && !(1024...65535).contains(remotePort) { c.remotePort = Self.defaultRemotePort }
+        if VirtualDesktopSize.choice(virtualDesktopSize) == nil { c.virtualDesktopSize = VirtualDesktopSize.deviceChoice }
+        if !VirtualDesktopSize.rateAllowed(virtualDesktopHz) { c.virtualDesktopHz = 0 }
         return c
     }
 
@@ -151,7 +395,12 @@ package struct HostConfig: Equatable, Sendable {
     /// per 60 fps, Retina → points, away bitrate 4 → 15 Mbps per 60 fps, away points → Retina, speed
     /// off → on, virtual display off → on, direct wireless off → on, remote access off → on, remote
     /// port 7455 → 7460, internet access off → on, require pairing on → off, share clipboard on → off,
-    /// send audio off → on".
+    /// clipboard images on → off, send audio off → on, lock when the last device leaves off → on, its display off with the lock on → off, lock
+    /// only after a device away from home off → on, lock after the last device leaves 30 → 5 s, darken the screen off → away, a key on the dark Mac locks →
+    /// passes, dark after the last device leaves 5 → 30 s, the pointer on the dark screen hidden → shown, headless
+    /// display on → off, virtual desktop off → on, virtual desktop size Match the device → 1920 × 1080 (Retina),
+    /// virtual desktop rate Match the device → 60 Hz, apps on the virtual desktop on → off, virtual desktop kept after no
+    /// device shows it 5 → 30 s".
     package func changes(to new: HostConfig) -> String {
         func onOff(_ b: Bool) -> String { b ? "on" : "off" }
         func scaleName(_ s: CGFloat) -> String { s >= 1.5 ? "Retina" : "points" }
@@ -169,8 +418,61 @@ package struct HostConfig: Equatable, Sendable {
         if internetAccess != new.internetAccess { parts.append("internet access \(onOff(internetAccess)) → \(onOff(new.internetAccess))") }
         if requirePairing != new.requirePairing { parts.append("require pairing \(onOff(requirePairing)) → \(onOff(new.requirePairing))") }
         if shareClipboard != new.shareClipboard { parts.append("share clipboard \(onOff(shareClipboard)) → \(onOff(new.shareClipboard))") }
+        if shareClipboardImages != new.shareClipboardImages {
+            parts.append("clipboard images \(onOff(shareClipboardImages)) → \(onOff(new.shareClipboardImages))")
+        }
         if sendAudio != new.sendAudio { parts.append("send audio \(onOff(sendAudio)) → \(onOff(new.sendAudio))") }
         if offConsoleView != new.offConsoleView { parts.append("off-console view \(onOff(offConsoleView)) → \(onOff(new.offConsoleView))") }
+        if lockAfterSession != new.lockAfterSession {
+            parts.append("lock when the last device leaves \(onOff(lockAfterSession)) → \(onOff(new.lockAfterSession))")
+        }
+        if lockSleepsDisplay != new.lockSleepsDisplay {
+            parts.append("its display off with the lock \(onOff(lockSleepsDisplay)) → \(onOff(new.lockSleepsDisplay))")
+        }
+        if lockOnlyAfterAway != new.lockOnlyAfterAway {
+            parts.append("lock only after a device away from home \(onOff(lockOnlyAfterAway)) → \(onOff(new.lockOnlyAfterAway))")
+        }
+        if lockWait != new.lockWait {
+            parts.append("lock after the last device leaves \(lockWait.rawValue) → \(new.lockWait.rawValue) s")
+        }
+        if darkenScreen != new.darkenScreen { parts.append("darken the screen \(darkenScreen.rawValue) → \(new.darkenScreen.rawValue)") }
+        if darkenKeysLock != new.darkenKeysLock {
+            parts.append("a key on the dark Mac \(darkenKeysLock ? "locks" : "passes") → \(new.darkenKeysLock ? "locks" : "passes")")
+        }
+        if darkenWait != new.darkenWait {
+            parts.append("dark after the last device leaves \(darkenWait.rawValue) → \(new.darkenWait.rawValue) s")
+        }
+        if darkenHidesPointer != new.darkenHidesPointer {
+            parts.append("the pointer on the dark screen \(darkenHidesPointer ? "hidden" : "shown") → \(new.darkenHidesPointer ? "hidden" : "shown")")
+        }
+        if darkenCoversDrops != new.darkenCoversDrops {
+            parts.append("dark 30 s after a dropped connection \(onOff(darkenCoversDrops)) → \(onOff(new.darkenCoversDrops))")
+        }
+        if darkenVoiceOverLocks != new.darkenVoiceOverLocks {
+            parts.append("VoiceOver on the dark Mac \(darkenVoiceOverLocks ? "locks it" : "passes") → \(new.darkenVoiceOverLocks ? "locks it" : "passes")")
+        }
+        if lockNotAfterUnlockHere != new.lockNotAfterUnlockHere {
+            parts.append("no lock after an unlock here \(onOff(lockNotAfterUnlockHere)) → \(onOff(new.lockNotAfterUnlockHere))")
+        }
+        if darkenSilencesSpeakers != new.darkenSilencesSpeakers {
+            parts.append("the speakers silent while dark \(onOff(darkenSilencesSpeakers)) → \(onOff(new.darkenSilencesSpeakers))")
+        }
+        if headlessDisplay != new.headlessDisplay { parts.append("headless display \(onOff(headlessDisplay)) → \(onOff(new.headlessDisplay))") }
+        if virtualDesktop != new.virtualDesktop { parts.append("virtual desktop \(onOff(virtualDesktop)) → \(onOff(new.virtualDesktop))") }
+        if virtualDesktopSize != new.virtualDesktopSize {
+            parts.append("virtual desktop size \(VirtualDesktopSize.words(virtualDesktopSize)) → \(VirtualDesktopSize.words(new.virtualDesktopSize))")
+        }
+        if virtualDesktopHz != new.virtualDesktopHz {
+            parts.append("virtual desktop rate \(VirtualDesktopSize.rateWords(virtualDesktopHz)) → \(VirtualDesktopSize.rateWords(new.virtualDesktopHz))")
+        }
+        if virtualDesktopApps != new.virtualDesktopApps {
+            parts.append("apps on the virtual desktop \(onOff(virtualDesktopApps)) → \(onOff(new.virtualDesktopApps))")
+        }
+        if shareFiles != new.shareFiles { parts.append("share files \(onOff(shareFiles)) → \(onOff(new.shareFiles))") }
+        if filesFolder != new.filesFolder { parts.append("files folder \(filesFolder == nil ? "Downloads/Sill" : "another") → \(new.filesFolder == nil ? "Downloads/Sill" : "another")") }
+        if virtualDesktopWait != new.virtualDesktopWait {
+            parts.append("virtual desktop kept after no device shows it \(virtualDesktopWait.rawValue) → \(new.virtualDesktopWait.rawValue) s")
+        }
         return parts.isEmpty ? "no change" : parts.joined(separator: ", ")
     }
 

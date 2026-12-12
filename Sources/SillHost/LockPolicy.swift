@@ -212,6 +212,10 @@ enum LockPolicy {
         var established: Bool { effective != nil }
         /// When a look would end the settle (SessionLock looks then, after a session read).
         var settleEndsAt: Double? { unlockedSince.map { $0 + Self.settle } }
+        /// Every witness says unlocked (the session dictionary included) while the effective reading is still a locked
+        /// one: the raw unlock, before the settle. For the darkening alone (run 9 of PR #400: an unlock at the Mac lights
+        /// its screens then, not 2 s later); the gate and everything the devices see keep the settle.
+        var unlocking: Bool { unlockedSince != nil }
 
         /// The console's user as just read. Back to this user after another or nobody: the switch back
         /// is seen, so a switch-away notification whose switch-back was lost no longer counts.
@@ -315,7 +319,11 @@ enum LockPolicy {
         /// The Mac's pointer (kind 26) and its cursor shape (kind 14), and reading either.
         var pointer: Bool
         var gestures: Bool
-        /// Sill's virtual display may be made.
+        /// Sill's virtual display for a picked window (the stage) may be made. One exception, written down here and in
+        /// docs/locked-mac-plan.md's table: Sill's own display for the Desktop of a Mac with no working screen (PR #200,
+        /// #298) is made at a locked screen too, since the lock screen streams there and takes the password; it carries
+        /// the lock screen through a display filter, never a window, and is never made off console
+        /// (`makesDesktopDisplay`).
         var virtualDisplay: Bool
         var input: Input
         /// A device's session connecting declares user activity (it wakes the display).
@@ -328,6 +336,13 @@ enum LockPolicy {
         /// buttons pressed (kind 15), its app's menus read and chosen. Never in the off-console view.
         var actsOnWindows: Bool { windows && !viewOnly }
     }
+
+    /// Whether Sill's own display for the Desktop of a Mac with no working screen (PR #200, #61, #298) may be made at
+    /// this reading: unlocked, and at a locked screen too, the one display Sill makes while locked (the lock screen
+    /// streams, and the password is typed there: "Expected: the Mac unlocks and stays unlocked", #298), carrying the lock
+    /// screen through a display filter, never a window. Never off console, the off-console view included: it would join
+    /// the displays of the user on the screen (db9cea5). `Allowed.virtualDisplay`, the stage's, stays false while locked.
+    static func makesDesktopDisplay(_ r: Reading) -> Bool { r != .offConsole }
 
     /// `offConsoleView`: the off-console view applies (the gate's `offConsoleView`); it changes only what off
     /// console allows.
@@ -376,8 +391,9 @@ enum LockPolicy {
 
     /// What the server drops at `r`: every picture of the Mac but the placeholder (the display too,
     /// unless it streams at a locked screen), its thumbnails, icons and installed apps, its sound, its
-    /// clipboard, its pointer and cursor shape. The window list, settings, the Mac's identity, the
-    /// menus' answers (none has items while locked), pongs and ticks go as ever.
+    /// clipboard, its pointer and cursor shape, and files (kinds 34 and 49; a refusal or a cancel of kind 49
+    /// still goes, `passesLocked`). The window list, settings, the Mac's identity, the menus' answers (none
+    /// has items while locked), pongs and ticks go as ever.
     static func withheld(_ kind: StreamMessageKind, picture: Picture?, reading r: Reading, offConsoleView view: Bool = false) -> Bool {
         // The off-console view: its pictures, thumbnails, icons and apps go; nothing of the console's.
         if view, r == .offConsole { return viewWithholds(kind) }
@@ -389,18 +405,30 @@ enum LockPolicy {
             case .display: return !allowed(r).display
             case .window: return true
             }
-        case .thumbnail, .appIcon, .appList, .audio, .clipboard, .cursorShape, .macPointer:
+        case .thumbnail, .appIcon, .appList, .audio, .clipboard, .cursorShape, .cursorKind, .macPointer, .fileChunk, .fileTransfer:
             return true
         default:
             return false
         }
     }
 
+    /// The one kind 49 the gate lets go while it withholds files (docs/files-plan.md §11): a refusal or a
+    /// cancel, which says only that a device's own transfer stopped, so the device hears why at once instead
+    /// of after its 30 s without progress. Never an offer, an acknowledgement or a result.
+    static func passesLocked(_ t: FileTransfer) -> Bool {
+        switch t.knownOp {
+        case .cancel?: return true
+        case .answer?: return t.accept != true
+        default: return false
+        }
+    }
+
     /// The off-console view's gate (`offConsoleViewAllowed`): the sound, the clipboard, the pointer and the
-    /// cursor shape; every picture (a window's, the display's, the placeholder's) and the catalog go.
+    /// cursor shape, and files (a refusal or a cancel still goes, `passesLocked`); every picture (a window's,
+    /// the display's, the placeholder's) and the catalog go.
     static func viewWithholds(_ kind: StreamMessageKind) -> Bool {
         switch kind {
-        case .audio, .clipboard, .cursorShape, .macPointer: return true
+        case .audio, .clipboard, .cursorShape, .cursorKind, .macPointer, .fileChunk, .fileTransfer: return true
         default: return false
         }
     }
@@ -424,10 +452,13 @@ enum LockPolicy {
         case menuRequest
         /// Kind 28.
         case gesture
-        /// Kind 32 with text: a device's Paste.
-        case clipboardText
-        /// Kind 32 without text: a subscription, or a stop.
+        /// Kind 32 with text or an image: a device's Paste (`clipboardRequest`).
+        case clipboardSet
+        /// Kind 32 with neither: a subscription, or a stop.
         case clipboardSubscription
+        /// Kinds 34 and 49 from a device: a file's part or a transfer's message (docs/files-plan.md §11).
+        /// `cancels`: a cancel, which only stops what runs, and is taken whatever the reading.
+        case files(cancels: Bool)
         /// Kind 8. `letsGo`: it is the up of a key or a button this device holds down on the Mac.
         case input(letsGo: Bool)
         /// Anything else: settings (17), the viewport (9), a keyframe (44), Pair This iPad… (21, whose
@@ -437,7 +468,7 @@ enum LockPolicy {
 
     /// What the lock refuses, one line each a minute at most.
     enum Refusal: String, CaseIterable, Equatable {
-        case pick, launch, windowCommand, menus, gesture, clipboard, input
+        case pick, launch, windowCommand, menus, gesture, clipboard, input, files
     }
 
     enum Decision: Equatable {
@@ -463,10 +494,23 @@ enum LockPolicy {
         case .windowCommand: return .refuse(.windowCommand)
         case .menuRequest: return .refuse(.menus)
         case .gesture: return .refuse(.gesture)
-        case .clipboardText: return .refuse(.clipboard)
+        case .clipboardSet: return .refuse(.clipboard)
+        case .files(let cancels): return cancels ? .take : .refuse(.files)
         case .input(let letsGo): return takesInput(r, paired: paired) ? .take : (letsGo ? .letGo : .refuse(.input))
         case .menuSubscription, .clipboardSubscription, .other: return .take
         }
+    }
+
+    /// A device's kind 32 (decoded once; nil: it did not decode), as the lock weighs it: one that sets the
+    /// Mac's clipboard, text that is not empty or an image, is a set, refused while the Mac reads locked at
+    /// its arrival or now; a stop (which wins over anything with it), a subscription and what does not
+    /// decode are taken (HostClipboard then subscribes, stops or ignores). Found in review (#300's D2): an
+    /// image has no text, so it counted as a subscription, and one sent while the Mac read locked landed on
+    /// its clipboard after the unlock.
+    static func clipboardRequest(_ clip: Clipboard?) -> Request {
+        guard let clip, clip.stop != true else { return .clipboardSubscription }
+        let sets = (clip.text.map { !$0.isEmpty } ?? false) || clip.image != nil
+        return sets ? .clipboardSet : .clipboardSubscription
     }
 
     /// A request judged at the reading it arrived at and at the reading now, the off-console view as it is
@@ -488,7 +532,7 @@ enum LockPolicy {
     // MARK: What the devices are shown
 
     /// The window list a device is sent: locked, no windows, no `clipboard` (a device sends no kind 32
-    /// then, and offers no Paste), no `desktopDisplays`, `desktopDisplay` or `desktopDisplayNames` (one
+    /// then, and offers no Paste), no `files` (it offers no file), no `desktopDisplays`, `desktopDisplay`, `desktopDisplayNames` or `desktopVirtual` (one
     /// stop, the main display: no kind 47, and nothing of the Mac's screens), `locked` true and, off
     /// console, `offConsole` true; unlocked, `list` as it is, both left out, so the bytes are what they
     /// were before this change.
@@ -503,6 +547,8 @@ enum LockPolicy {
         l.desktopDisplays = nil
         l.desktopDisplay = nil
         l.desktopDisplayNames = nil
+        l.desktopVirtual = nil
+        l.files = nil
         l.locked = true
         l.offConsole = r == .offConsole ? true : nil
         if view, r == .offConsole { l.windows = list.windows; l.offConsoleView = true }
@@ -671,6 +717,12 @@ enum LockPolicy {
         view ? offConsoleViewLine : (line(Change(from: .screenLocked, to: .offConsole)) ?? "")
     }
 
+    /// The displays as a lock or an unlock finds them, the line after it (#298: a Mac with no active display
+    /// turns its password away, and one whose display changes may lock again).
+    static func displaysLine(online: Int, active: Int, asleep: Int, sills: Int, standIn: Int) -> String {
+        "Displays: \(online) online, \(active) active, \(asleep) asleep, \(sills) Sill's, \(standIn) macOS's stand-in."
+    }
+
     /// The menus' note for a fetch or a choice refused while locked.
     static let menuNote = "The Mac is locked."
 
@@ -685,11 +737,14 @@ enum LockPolicy {
         case .menus: what = n == 1 ? "a menu request" : "\(n) menu requests"
         case .gesture: what = n == 1 ? "a gesture" : "\(n) gestures"
         case .clipboard:
-            return "Locked: dropped " + (n == 1 ? "a device's clipboard text" : "\(n) clipboard texts from devices")
+            return "Locked: dropped " + (n == 1 ? "a device's clipboard text or image" : "\(n) clipboard texts or images from devices")
                 + "; the clipboard waits for this Mac to be unlocked."
         case .input:
             return "Locked: dropped " + (n == 1 ? "an input event" : "\(n) input events")
                 + "; only a paired device types at a locked Mac, and no device at one switched to another user."
+        case .files:
+            return "Locked: refused " + (n == 1 ? "a device's file transfer" : "\(n) file transfers from devices")
+                + "; files wait for this Mac to be unlocked."
         }
         return "Locked: refused \(what); devices see none of this Mac until it is unlocked."
     }
@@ -720,6 +775,8 @@ final class LockGate: @unchecked Sendable {
         var switchOn = false
         /// LockPolicy.consoleTaken, as SessionLock last read it.
         var consoleTaken = false
+        /// The reader's `unlocking` as SessionLock last read it (run 9 of PR #400: the darkening's raw unlock).
+        var unlocking = false
         var view: Bool { LockPolicy.offConsoleView(reading: reading, established: established, consoleTaken: consoleTaken, switchOn: switchOn) }
     }
     private let state: OSAllocatedUnfairLock<State>
@@ -733,6 +790,9 @@ final class LockGate: @unchecked Sendable {
     var locked: Bool { reading.locked }
     /// The off-console view applies now (LockPolicy.offConsoleView).
     var offConsoleView: Bool { state.withLock { $0.view } }
+    /// Every witness says unlocked while the reading is still a locked one (LockPolicy.Reader.unlocking): the darkening's
+    /// raw unlock (run 9 of PR #400). Nothing the devices see reads it.
+    var unlocking: Bool { state.withLock { $0.unlocking } }
     /// What the devices may see and do now: the reading, with the off-console view (LockPolicy.allowed).
     var allowed: LockPolicy.Allowed { state.withLock { LockPolicy.allowed($0.reading, offConsoleView: $0.view) } }
 
@@ -742,6 +802,12 @@ final class LockGate: @unchecked Sendable {
     @discardableResult
     func setOffConsoleView(_ on: Bool) -> (was: Bool, now: Bool) {
         state.withLock { s in let was = s.view; s.switchOn = on; return (was, s.view) }
+    }
+
+    /// The reader's raw unlock, as SessionLock just read it: whether it changed.
+    @discardableResult
+    func setUnlocking(_ on: Bool) -> Bool {
+        state.withLock { s in let changed = s.unlocking != on; s.unlocking = on; return changed }
     }
 
     /// The console's own witness (LockPolicy.consoleTaken): whether the view applied before and after.

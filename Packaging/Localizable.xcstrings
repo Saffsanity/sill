@@ -1452,18 +1452,18 @@
         }
       }
     },
-    "Click Allow in System Settings: macOS asks about Sill once, then Privacy & Security opens, where you set Sill to Allow under Paste from Other Apps. Text a device sends with Paste still arrives.": {
+    "Click Allow in System Settings: macOS asks about Sill once, then Privacy & Security opens, where you set Sill to Allow under Paste from Other Apps. What a device sends with Paste still arrives.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "点按“在系统设置中允许”：macOS 会先询问一次，随后打开“隐私与安全性”，请在“从其他App粘贴”中将 Sill 设为“允许”。设备通过“粘贴”发送的文本仍会送达。"
+            "value": "点按“在系统设置中允许”：macOS 会先询问一次，随后打开“隐私与安全性”，请在“从其他App粘贴”中将 Sill 设为“允许”。设备通过“粘贴”发送的内容仍会送达。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "按一下「在系統設定中允許」：macOS 會先詢問一次，接著打開「隱私權與安全性」，請在「從其他App貼上」中將 Sill 設為「允許」。裝置用「貼上」傳來的文字仍會送達。"
+            "value": "按一下「在系統設定中允許」：macOS 會先詢問一次，接著打開「隱私權與安全性」，請在「從其他App貼上」中將 Sill 設為「允許」。裝置用「貼上」傳來的內容仍會送達。"
           }
         }
       }
@@ -2048,6 +2048,28 @@
         }
       }
     },
+    "Displays": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Displays"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示器"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "顯示器"
+          }
+        }
+      }
+    },
     "Done": {
       "localizations": {
         "en": {
@@ -2465,6 +2487,28 @@
         }
       }
     },
+    "Images copied here go to iPhones and iPads that take them, up to 8 MB each, or 2 MB away from home (a bigger one is made smaller), and an image a device sends with Paste becomes this Mac’s.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Images copied here go to iPhones and iPads that take them, up to 8 MB each, or 2 MB away from home (a bigger one is made smaller), and an image a device sends with Paste becomes this Mac’s."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这里复制的图片会发送到允许接收的 iPhone 和 iPad。每张上限为 8 MB，远程连接时为 2 MB，较大的图片会缩小。设备通过“粘贴”发送的图片会存入这台 Mac 的剪贴板。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在這裡拷貝的影像會傳至允許接收的 iPhone 和 iPad。每張上限為 8 MB，遠端連線時為 2 MB，較大的影像會縮小。裝置用「貼上」傳來的影像會存入這部 Mac 的剪貼板。"
+          }
+        }
+      }
+    },
     "In Sill on your iPhone or iPad, tap this Mac, or tap Add a Mac… when you’re away, then point it at this code.": {
       "localizations": {
         "en": {
@@ -2483,6 +2527,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "在 iPhone 或 iPad 上打開 Sill，點一下這部 Mac；在外時點一下「加入 Mac⋯」，再將相機對準此 QR 碼。"
+          }
+        }
+      }
+    },
+    "Include images": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Include images"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "包括图片"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "包含影像"
           }
         }
       }
@@ -2671,24 +2737,24 @@
         }
       }
     },
-    "Lets your iPhone or iPad click, scroll and type on this Mac, and lets Sill move and size the window it streams.": {
+    "Lets your iPhone or iPad click, scroll and type on this Mac, and lets Sill move and size the window it streams, and move windows off the Virtual Desktop and back.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lets your iPhone or iPad click, scroll and type on this Mac, and lets Sill move and size the window it streams."
+            "value": "Lets your iPhone or iPad click, scroll and type on this Mac, and lets Sill move and size the window it streams, and move windows off the Virtual Desktop and back."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "允许 iPhone 或 iPad 在这台 Mac 上点按、滚动和输入，并允许 Sill 移动串流窗口及调整其大小。"
+            "value": "允许 iPhone 或 iPad 在这台 Mac 上点按、滚动和输入，并允许 Sill 移动串流窗口、调整其大小，以及将窗口移出虚拟桌面或移回。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "允許 iPhone 或 iPad 在這部 Mac 上點按、捲動和輸入，也讓 Sill 能移動串流中的視窗並調整大小。"
+            "value": "允許 iPhone 或 iPad 在這部 Mac 上點按、捲動和輸入，也讓 Sill 能移動串流視窗、調整大小，以及將視窗移出虛擬桌面或移回。"
           }
         }
       }
@@ -4612,18 +4678,18 @@
         }
       }
     },
-    "Set Sill to Allow under Paste from Other Apps in Privacy & Security. Text a device sends with Paste still arrives.": {
+    "Set Sill to Allow under Paste from Other Apps in Privacy & Security. What a device sends with Paste still arrives.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请在“隐私与安全性”的“从其他App粘贴”中将 Sill 设为“允许”。设备通过“粘贴”发送的文本仍会送达。"
+            "value": "请在“隐私与安全性”的“从其他App粘贴”中将 Sill 设为“允许”。设备通过“粘贴”发送的内容仍会送达。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "請在「隱私權與安全性」的「從其他App貼上」中將 Sill 設為「允許」。裝置用「貼上」傳來的文字仍會送達。"
+            "value": "請在「隱私權與安全性」的「從其他App貼上」中將 Sill 設為「允許」。裝置用「貼上」傳來的內容仍會送達。"
           }
         }
       }

@@ -15,6 +15,7 @@ struct MenuEntry: Equatable {
         /// menu is open, which does not rebuild it, and a toggle would then do the opposite of what
         /// the item shows.
         case setVirtualDisplay(Bool)
+        case setVirtualDesktop(Bool)
         case setDirectWireless(Bool)
         case setSendAudio(Bool)
         case setMaxFPS(Int), setBitrate(Int), setCaptureScale(CGFloat)
@@ -64,6 +65,8 @@ enum MenuBuilder {
         var phase: UpdateInstallPolicy.Phase = .idle
         var available = false
         var refusal: UpdateInstallPolicy.Refusal?
+        /// This Sill is a nightly: its build, for the item's "You have nightly 0.6.2 (1597)".
+        var runningBuild: Int?
 
         static let none = UpdateMenuState()
     }
@@ -94,7 +97,8 @@ enum MenuBuilder {
         if let update {
             if install.available {
                 let item = UpdateInstallPolicy.menuItem(install.phase, offered: update.offer.version, running: update.running,
-                                                        available: true, refusal: install.refusal, offeredBuild: update.offer.build)
+                                                        available: true, refusal: install.refusal, offeredBuild: update.offer.build,
+                                                        runningBuild: install.runningBuild)
                 menu.append(MenuEntry(kind: .item, title: item.title, subtitle: item.subtitle,
                                       action: item.opensSettings ? .showSettingsTab(.general) : .openUpdate(update.offer.url)))
             } else {
@@ -106,6 +110,9 @@ enum MenuBuilder {
 
         menu.append(MenuEntry(kind: .item, title: String(localized: "Virtual Display"), subtitle: p.virtualDisplayNote,
                               checked: config.virtualDisplay, action: .setVirtualDisplay(!config.virtualDisplay)))
+        // The Virtual Desktop (phase 2b): a desktop of Sill's own after this Mac's screens, its subtitle what it is doing.
+        menu.append(MenuEntry(kind: .item, title: VirtualDesktopWords.menuItem, subtitle: p.virtualDesktopNote,
+                              checked: config.virtualDesktop, action: .setVirtualDesktop(!config.virtualDesktop)))
         menu.append(MenuEntry(kind: .item, title: String(localized: "Frame Rate"), children: [60, 120].map { fps in
             MenuEntry(kind: .item, title: String(localized: "Up to \(fps) fps"), checked: config.maxFPS == fps, action: .setMaxFPS(fps))
         }))
@@ -325,6 +332,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         case .allowAccessibility: model.permissions.requestAccessibility()
         case .openPrivacy: model.permissions.openPrivacyPane()
         case .setVirtualDisplay(let on): model.settings.config.virtualDisplay = on
+        case .setVirtualDesktop(let on): model.settings.config.virtualDesktop = on
         case .setDirectWireless(let on): model.settings.config.directWireless = on
         case .setSendAudio(let on): model.settings.config.sendAudio = on
         case .setMaxFPS(let fps): model.settings.config.maxFPS = fps

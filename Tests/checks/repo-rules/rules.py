@@ -1,7 +1,9 @@
 """The rules that keep branches out of each other's way (2026-11-12, branch `tooling-speedup`): every
 check folder describes itself, no table or list of the checks is kept by hand, CI reads the checks
 with mutants from the folders, and the notes of a piece of work go in its own docs/steps file, not
-back into CLAUDE.md. Prints `ok` or `FAIL` per rule, exits 1 on any FAIL. usage: rules.py ROOT"""
+back into CLAUDE.md; CLAUDE.md stays lean (2026-11-18, branch `lean-claude-md`); and no property list
+in git names a key twice in one dict (2026-12-08, branch `permissions-removable-volumes`). Prints `ok` or
+`FAIL` per rule, exits 1 on any FAIL. usage: rules.py ROOT"""
 import glob
 import importlib.util
 import json
@@ -9,6 +11,7 @@ import os
 import re
 import subprocess
 import sys
+import xml.etree.ElementTree as ET
 
 sys.dont_write_bytecode = True      # importing mutant-checks.py leaves no __pycache__ behind
 root = sys.argv[1]
@@ -103,6 +106,75 @@ rule(names and not badnames, f"docs/steps' {len(names)} files are named <date>-<
      ", ".join(badnames))
 empty = [f for f in names if not read(os.path.join(steps, f)).strip()]
 rule(not empty, "no step file is empty", ", ".join(empty))
+
+# 6. CLAUDE.md stays lean (Noah, 2026-11-18): every turn of every agent reads it whole, so it keeps
+#    rules and pointers only, and what it knows of files, commands, test hooks and the wire lives in
+#    the docs it points to (its Layout, Build and run and Compatibility floor moved there that day).
+LEAN_LIMIT = 12_000
+size = os.path.getsize(os.path.join(root, "CLAUDE.md"))
+rule(size <= LEAN_LIMIT, f"CLAUDE.md stays lean: {size:,} bytes, at most {LEAN_LIMIT:,}",
+     "every turn of every agent reads it, so it keeps rules and pointers only (Noah, 2026-11-18). "
+     "Move the rest where it belongs: what a file, folder or type does to docs/LAYOUT.md; a command, "
+     "test hook or harness argument to docs/BUILD-AND-RUN.md; a rule of the wire to "
+     "docs/COMPATIBILITY.md; what a piece of work did to its step file (Scripts/steps.sh new)")
+
+# 7. No property list in git names a key twice in one dict (2026-12-08, branch
+#    `permissions-removable-volumes`): set B's merge left iOSClient/Info.plist and Info-Debug.plist
+#    with UIFileSharingEnabled and LSSupportsOpeningDocumentsInPlace twice each. plutil and Xcode take
+#    the last one without a word, so a later edit of the first changes nothing and nobody sees why.
+#    Every dict on its own, at any depth (a key may well recur in two dicts of one array).
+def doubled_keys(text):
+    """Each key named twice in one dict of the XML property list `text`, "dict path: key"."""
+    found = []
+
+    def walk(node, where):
+        if node.tag == "dict":
+            seen = set()
+            children = list(node)
+            for i, child in enumerate(children):
+                if child.tag != "key":
+                    continue
+                key = child.text or ""
+                if key in seen:
+                    found.append(f"{where or 'top'}: {key}")
+                seen.add(key)
+                if i + 1 < len(children):
+                    walk(children[i + 1], f"{where}/{key}" if where else key)
+        else:
+            for n, child in enumerate(node):
+                walk(child, f"{where}[{n}]" if node.tag == "array" else where)
+
+    walk(ET.fromstring(text), "")
+    return found
+
+
+# The rule finds what it is for: a doubled key at the top, one in a nested dict, and none across
+# two dicts of one array.
+SAMPLE = ("<plist><dict><key>A</key><true/><key>B</key><array><dict><key>C</key><string/></dict>"
+          "<dict><key>C</key><string/><key>D</key><dict><key>E</key><true/><key>E</key><false/></dict>"
+          "</dict></array><key>A</key><false/></dict></plist>")
+rule(doubled_keys(SAMPLE) == ["B[1]/D: E", "top: A"],
+     "the doubled-key rule finds a doubled key at the top and in a nested dict, and none across two dicts",
+     repr(doubled_keys(SAMPLE)))
+lists = subprocess.run(["git", "-C", root, "ls-files", "--", "*.plist", "*.entitlements", "*.xcprivacy"],
+                       capture_output=True, text=True).stdout.split()
+doubled, unread = [], []
+for rel in lists:
+    with open(os.path.join(root, rel), "rb") as f:
+        data = f.read()
+    if data.startswith(b"bplist"):
+        unread.append(f"{rel} (binary)")
+        continue
+    # Comments out first: plutil takes "--" inside one (ExportOptions-appstore.plist's "--upload"),
+    # which XML does not.
+    data = re.sub(rb"<!--.*?-->", b"", data, flags=re.S)
+    try:
+        doubled += [f"{rel} ({d})" for d in doubled_keys(data)]
+    except ET.ParseError as e:
+        unread.append(f"{rel} ({e})")
+rule(lists and not doubled and not unread,
+     f"none of the {len(lists)} property lists in git names a key twice in one dict",
+     "; ".join(doubled + unread) + " (keep one of each: macOS and iOS take the last without a word)")
 
 print(f"repo-rules: {passed} of {passed + failed} rules hold")
 sys.exit(1 if failed else 0)

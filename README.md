@@ -27,31 +27,28 @@ Sill for Mac is a free, notarized download from
 Sill's own [tap](https://github.com/Saffsanity/homebrew-sill). Sill for iPhone
 and iPad is free on the [App Store](https://apps.apple.com/app/id6816359860),
 and you can also build it from source (below).
-<!-- Update Now: for the first release whose Sill carries an update key (docs/release-checklist.md part 1 §3).
-     Hidden until then: no released Sill carries a key, so none offers Update Now. To show it, close this
-     comment at the end of its first line and open a new one in front of /Update Now on its last line.
-Sill for Mac updates itself from Settings › General with Update Now, or by
+
+From 0.6.2 on, Sill for Mac updates itself from Settings › General with Update Now, or by
 itself when you turn on Automatically update Sill (off unless you do; it installs
 only while no iPhone or iPad is connected). Either way it checks a new version two
 ways before installing it: Apple's signature and notarization for Sill's
 developer, and the release signed with Sill's own update key.
-/Update Now -->
 
 To try the next version before it ships: Sill for iPhone and iPad has a
 [public beta on TestFlight](https://testflight.apple.com/join/6v7nqyn3), and Sill for Mac
 has [nightly builds](https://github.com/Saffsanity/sill/releases/tag/nightly) on
 GitHub, notarized like a release but not supported. Your devices stay paired
-(a nightly uses the release's identity), and Sill's update check never offers
-a nightly: the release above is the one to use.
+(a nightly uses the release's identity). Sill offers a nightly as an update only
+with Use nightly builds on: otherwise the release above is the one to use.
 
 ## Screenshots
 
 These are the iPad screenshots from the App Store; on iPhone and iPhone Duo,
 Sill has layouts of its own.
 
-| [!["Your Mac, on your iPad." The Mac's Weather app on an iPad held sideways, under Sill's bar of window thumbnails and buttons.](design/screenshots/ipad-1.jpg)](design/screenshots/ipad-1.jpg) | [!["Laptop mode." An iPad held upright, with the Mac's Clock app on top and Sill's bar, a row of keys and a trackpad below it.](design/screenshots/ipad-2.jpg)](design/screenshots/ipad-2.jpg) | [!["Sharp and smooth." Sill's Settings panel on an iPad held upright, with the Mac's Quality, Resolution and Frame Rate settings.](design/screenshots/ipad-3.jpg)](design/screenshots/ipad-3.jpg) |
+| [!["Your Mac, on your iPad." The Mac's Weather app on an iPad held sideways, under Sill's bar of window thumbnails and buttons.](design/screenshots/ipad-1.jpg)](design/screenshots/ipad-1.jpg) | [!["Laptop mode." An iPad held upright, with the Mac's Clock app on top and Sill's bar, a row of keys and a trackpad below it.](design/screenshots/ipad-2.jpg)](design/screenshots/ipad-2.jpg) | [!["Pair once. Private always." Sill's Connect to a Mac screen on an iPad, with a Mac listed as Wired and Add a Mac below it.](design/screenshots/ipad-4.jpg)](design/screenshots/ipad-4.jpg) |
 | :---: | :---: | :---: |
-| [!["Pair once. Private always." Sill's Connect to a Mac screen on an iPad, with a Mac listed as Wired and Add a Mac below it.](design/screenshots/ipad-4.jpg)](design/screenshots/ipad-4.jpg) | [!["Launch any Mac app." Sill's Apps list on an iPad held sideways, with a search field, the apps open now and every app installed on the Mac.](design/screenshots/ipad-5.jpg)](design/screenshots/ipad-5.jpg) | [!["Every window, one tap away." On an iPad held sideways, a window's thumbnail held in Sill's bar shows Close, Minimize and Full Screen.](design/screenshots/ipad-6.jpg)](design/screenshots/ipad-6.jpg) |
+| [!["Launch any Mac app." Sill's Apps list on an iPad held sideways, with a search field, the apps open now and every app installed on the Mac.](design/screenshots/ipad-5.jpg)](design/screenshots/ipad-5.jpg) | [!["Every window, one tap away." On an iPad held sideways, a window's thumbnail held in Sill's bar shows Close, Minimize and Full Screen.](design/screenshots/ipad-6.jpg)](design/screenshots/ipad-6.jpg) | |
 
 ## Requirements
 
@@ -59,7 +56,10 @@ Sill has layouts of its own.
 - An iPhone or iPad with iOS 17 or iPadOS 17 or later.
 - On your Mac, Sill asks for Screen Recording, to show your windows, and
   Accessibility, to click, scroll and type for you and to move and size the
-  window it shows. On macOS 15 or later, also allow Local Network. On your
+  window it shows. On macOS 15 or later, also allow Local Network. macOS may
+  also ask once about removable volumes, so the Apps list can show the apps on
+  your Mac's other disks, and Silence this Mac's speakers too asks for System
+  Audio Recording. On your
   iPhone or iPad, Sill asks for Local Network, to find your Mac, and for the
   camera when you scan your Mac's pairing code (you can type the code
   instead).
@@ -85,42 +85,84 @@ Sill has layouts of its own.
   the window under its pointer. Chinese, Japanese, Korean and other languages
   whose input methods compose text are typed with the keyboards you set up on
   your device: you compose and choose there, and what you choose is typed on
-  your Mac. Dictation types on your Mac too. Reverse Scrolling, in the settings
-  panel, turns a finger's scroll and the on-screen trackpad's the other way.
+  your Mac. Dictation types on your Mac too. Reverse Scrolling, in Settings,
+  turns a finger's scroll and the on-screen trackpad's the other way.
+  A finger held a moment on the picture and then moved drags what's under it,
+  a window, a slider or a selection, and one lifted without moving right-clicks;
+  with Hold, Then Drag off, in Settings, a hold right-clicks at once.
   Three fingers swipe and pinch as on a Mac's trackpad: Mission Control, App
   Exposé, the Spaces, Apps and Show Desktop, through the keyboard shortcuts
   your Mac has for them.
   Pinch the picture to zoom it, up to 5×, around the point between your
   fingers; two fingers move a zoomed picture, and a pinch all the way out
-  shows the whole picture again.
+  shows the whole picture again. Touch Mode, in Settings, makes the
+  whole picture your Mac's trackpad instead: drag to move the pointer, tap to
+  click, tap with two fingers to right-click, and drag two fingers to scroll;
+  Apple Pencil still clicks where it touches. Pinch, in Settings, can send a
+  pinch to the app under your fingers on your Mac instead of zooming the
+  picture. On iPad, with Pencil Pressure and Tilt on, Apple Pencil reaches your
+  Mac as a tablet pen, with its pressure and tilt, for drawing apps that read
+  them. Hold to Lock Modifiers keeps ctrl, opt, cmd or shift on after you hold
+  it a second, and on iPhone, Arrow Keys adds the arrows to the key row. Each
+  is off unless you turn it on, and the pinch and the Pencil's pressure need
+  Sill for Mac 0.7.0 or later.
 - **On iPhone**, held upright, the picture is on top with buttons, keys and a
-  trackpad below. Larger Picture, in the settings panel, gives a window's
+  trackpad below. Larger Picture, in Settings, gives a window's
   picture the room of the window thumbnails, down to where the keyboard comes
   up; the Desktop keeps the usual layout. With the virtual display (on unless
   you turn it off in Sill for Mac), your Mac makes a window fill the taller
   picture; with it off, once you set the window's text size with Aa.
+  With Follow the Pointer on, in Settings, moving the pointer with
+  the trackpad near an edge of a zoomed picture moves the picture to keep it in
+  view, and zooming in slows the trackpad’s pointer movement in proportion, for
+  finer control.
 - **The clipboard** goes both ways while Share Clipboard is on, in both apps:
   text you copy on your Mac is ready to paste on your device, and Paste in
   Sill pastes what you copied on your device where your Mac's cursor is (with
   Paste on … Right Away off, it only goes to your Mac's clipboard, where you
-  press ⌘V). Sill never reads your device's clipboard by itself.
+  press ⌘V). Images go too once you turn on Include Images under it on your
+  device (Include images in Sill for Mac is on unless you turn it off). Sill
+  never reads your device's clipboard by itself.
 - **Sound from your Mac** is a beta, on by default; Send Audio (Beta) in the
-  Sill menu or Sill's Settings on your Mac, or in the settings panel of Sill on
+  Sill menu or Sill's Settings on your Mac, or in Settings in Sill on
   your iPhone or iPad, turns it off and on. Sill for Mac captures the sound of
   the window's app, or of every app for the Desktop, and every connected device
   plays it a moment behind the picture, never ahead of it. Your Mac keeps
-  playing it too, and Mute in a device's settings panel silences it on that
+  playing it too, and Mute in a device's Settings silences it on that
   device alone.
 - **On iPhone Duo**, Sill follows the hinge: open it flat and your Mac fills
   the inner display; half open, the picture is above the fold with a trackpad
   and keys below; closed, Sill runs on the cover display. Nothing you touch
   sits on the fold.
-  <!-- Desktop displays (phase 1 of docs/virtual-desktop-plan.md, PR #355): hidden until the release that
-  ships it, whose words commit takes the comment out and makes this its own bullet:
-  - **The Desktop** on a Mac with more than one screen: tap Desktop while it
-    shows to step to the next screen, starting from your main one. The button
-    shows which screen is up.
-  -->
+- **The Desktop** on a Mac with more than one screen: tap Desktop while it
+  shows to step to the next screen, starting from your main one. The button
+  shows which screen is up.
+- **The Virtual Desktop** gives your device a desktop of its own, after your
+  Mac's screens: turn on Add a desktop for your devices in Sill's Settings ›
+  Displays on your Mac (off unless you turn it on), or Virtual Desktop in
+  Settings on a device you paired, then tap Desktop to step to it. It takes
+  your device's size and refresh rate, follows it as it turns, and goes 5
+  seconds after no device shows it. An app you open from Apps while you're
+  there opens on it, unless you turn off Open apps on the Virtual Desktop.
+  A Mac with no working screen, such as a MacBook with its lid closed or a Mac
+  mini with no monitor, gets a display of Sill's own when a device shows the
+  Desktop, so even its login screen streams (Make a display when this Mac has
+  no screen, in the same place, is on unless you turn it off).
+- **Recording**: Start Recording, in Settings on your device, saves the
+  picture your Mac sends as a video in Files › On My iPad (On My iPhone) ›
+  Sill › Sill Recordings, with its sound while Send Audio and Record Sound are
+  on. Sill for Mac shows in its menu that a device is recording.
+- **Files and photos** go from your device to your Mac: Send Files and Send
+  Photos in Settings, or Sill in another app's share sheet. They land in
+  Downloads › Sill, or a folder you choose, marked as downloaded so macOS
+  checks them before they open, never while your Mac is locked. Share files
+  with devices, in Sill's Settings › General on your Mac, is on unless you
+  turn it off. Both apps need 0.7.0 or later.
+- **Your Mac, kept private**: in Sill's Settings › Devices on your Mac, Darken
+  this Mac's screen keeps every display black while a device uses it, and a
+  key or click there locks it; Lock this Mac when the last device leaves locks
+  it 30 seconds after your last device disconnects. Both are off unless you
+  turn them on.
 - **The menus** of the app you use reach your device too: in the iPad's own
   menu bar on iPadOS 26 or later, and behind the Menus button in Sill's bar.
   Sill for Mac reads each menu from the app as you open it and chooses the
@@ -131,8 +173,9 @@ Sill has layouts of its own.
   your device until you remove it or forget the Mac. The button beside
   "Connect to a Mac" lists them instead, and Sill remembers which you chose.
 - **A short tour** shows Sill's controls the first time your device shows a
-  Mac's picture, and once more after an update that adds controls, with
-  what's new marked New; Take the Tour, in the settings panel, shows it again.
+  Mac's picture, one part of the screen at a time; after an update, What's New
+  shows once what it adds and where to turn it on. Take the Tour and What's New,
+  at the end of Settings, show them again.
 - **Nearby**, your device finds your Mac with Bonjour on your local network.
   Over a USB cable, your Mac shows as Wired and the connection uses the cable.
   With no shared network, Direct Wireless Connection (off by default) connects
@@ -170,7 +213,7 @@ Sill has layouts of its own.
   leaves the window as it is: slide Aa back to Off and a window Sill resized
   goes back at once. Aa sizes a window, so it's dimmed while the Desktop shows.
 - **The virtual display**, on unless you turn it off in the Sill menu or in
-  Sill's Settings on your Mac, or in the settings panel of Sill on your iPhone
+  Sill's Settings on your Mac, or in Settings in Sill on your iPhone
   or iPad, moves the window you stream onto a display of
   its own on your Mac, sized for your device, so it keeps updating when other
   windows cover it. The window leaves your Mac's screen while it streams and
@@ -181,8 +224,9 @@ Sill has layouts of its own.
 Good to know: Sill shows one window, or the whole desktop, at a time, and it
 plays your Mac's sound on your device as a beta, on by default. While the
 virtual display is on, the window your device shows isn't on your Mac's screen
-until you stop. The clipboard carries text only, up to 256 KB at a time, and
-only between apps that both have it. Your Mac needs to be awake, with Sill
+until you stop. The clipboard carries text up to 256 KB and, with Include Images on, images up to
+8 MB, 2 MB away from home (a bigger one is made smaller to fit), and only between apps that both
+have it. Your Mac needs to be awake, with Sill
 open. Sill may not be able to wake it. After a restart Sill opens only once
 someone logs in, with Launch at Login on.
 Only the iPhones and iPads you paired can connect, unless you turn off Require
@@ -198,16 +242,12 @@ connect without pairing: update it.
 Nightly builds: every night main changes, a notarized Sill for Mac built from it
 goes to the [nightly pre-release](https://github.com/Saffsanity/sill/releases/tag/nightly),
 and Sill for iPhone and iPad to TestFlight's testers. A nightly is tested less
-than a release and can break; Sill's update check never offers one, and going back
-from a nightly Sill for Mac to the release keeps its settings and paired devices.
-<!-- Nightly Update Now: for the first release whose Sill carries a nightly key (docs/release-checklist.md part 1 §3).
-     Hidden until then: no released Sill carries a nightly key, so none has the switch. To show it, close this
-     comment at the end of its first line and open a new one in front of /Nightly Update Now on its last line.
-Or turn on Use nightly builds in Sill for Mac's Settings › General: Sill then offers each
-night's build too, built and signed by GitHub from Sill's newest code with nobody looking
-at it first. A nightly installs only when you click Update Now; Automatically update Sill
-installs releases only.
-/Nightly Update Now -->
+than a release and can break, and going back from a nightly Sill for Mac to the
+release keeps its settings and paired devices.
+Or turn on Use nightly builds in Sill for Mac's Settings › General (0.6.2 or later): Sill then
+offers each night's build too, built and signed by GitHub from Sill's newest code with nobody
+looking at it first. A nightly installs only when you click Update Now; Automatically update Sill
+installs releases only. A nightly is offered the release it led up to once that is out.
 
 ## Tips
 

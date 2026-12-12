@@ -44,6 +44,9 @@ package final class SessionLock: @unchecked Sendable {
     /// The coordinator's: the gate changed. Called on whatever thread changed it, holding no lock. Set
     /// before `start`.
     package var onChange: (@Sendable () -> Void)?
+    /// The coordinator's, for the darkening alone (run 9 of PR #400): the gate's `unlocking` changed (every witness said
+    /// unlocked before the settle, or no longer). Called as `onChange` is. Set before `start`.
+    package var onUnlocking: (@Sendable () -> Void)?
 
     private struct Inner {
         var reader = LockPolicy.Reader()
@@ -189,7 +192,7 @@ package final class SessionLock: @unchecked Sendable {
         let screen = hooks.ignoreMac && hooks.notifyName == nil ? LockPolicy.Screen.unlocked : readScreen()
         let test = testReading()
         let now = Self.clock()
-        let (change, view, startRead, line) = state.withLockUnchecked { s -> (LockPolicy.Change?, (was: Bool, now: Bool), Bool, String?) in
+        let (change, view, startRead, line, unlockingFlipped) = state.withLockUnchecked { s -> (LockPolicy.Change?, (was: Bool, now: Bool), Bool, String?, Bool) in
             update?(&s.reader)
             s.reader.console(console)
             s.reader.screen(screen)
@@ -204,9 +207,11 @@ package final class SessionLock: @unchecked Sendable {
             let after = gate.setConsoleTaken(LockPolicy.consoleTaken(s.reader.witnesses)).now
             let startRead = !hooks.ignoreMac && s.sessionReadStarted == nil && LockPolicy.readsSession(s.reader.witnesses)
             if startRead { s.sessionReadStarted = now }
-            return (change, (before, after), startRead, hooks.log ? logLine(s.reader, cause: cause) : nil)
+            let flipped = gate.setUnlocking(s.reader.unlocking)
+            return (change, (before, after), startRead, hooks.log ? logLine(s.reader, cause: cause) : nil, flipped)
         }
         if let line { print(line) }
+        if unlockingFlipped { onUnlocking?() }
         if let change {
             changed(change)
         } else if view.was != view.now {
@@ -231,7 +236,7 @@ package final class SessionLock: @unchecked Sendable {
 
     /// A change of the gate: its line now (the off-console view's when it applies), then the coordinator.
     private func changed(_ change: LockPolicy.Change) {
-        if let line = LockPolicy.line(change, offConsoleView: gate.offConsoleView) { print(line) }
+        if let line = LockPolicy.line(change, offConsoleView: gate.offConsoleView) { print(line); print(WindowCatalog.displaysLine()) }
         onChange?()
     }
 
@@ -294,10 +299,12 @@ package final class SessionLock: @unchecked Sendable {
     package func note(_ name: String) {
         guard let note = LockPolicy.noteNames[name] else { return }
         let now = Self.clock()
-        let change = state.withLockUnchecked { s -> LockPolicy.Change? in
+        let (change, unlockingFlipped) = state.withLockUnchecked { s -> (LockPolicy.Change?, Bool) in
             s.reader.note(note)
-            return settle(&s, now: now)
+            let change = settle(&s, now: now)
+            return (change, gate.setUnlocking(s.reader.unlocking))
         }
+        if unlockingFlipped { onUnlocking?() }
         if let change { changed(change) }
         queue.async { [weak self] in self?.look(cause: name) }
     }

@@ -2,17 +2,24 @@ import SwiftUI
 import UIKit
 import StreamProtocol
 
-/// The Settings panel: the Mac's streaming settings, changed from here the way the Sill menu on
-/// the Mac changes them (one change, one apply, at most one short restart; Sill.app saves them).
+/// Settings: the Mac's streaming settings, changed from here the way the Sill menu on the Mac changes
+/// them (one change, one apply, at most one short restart; Sill.app saves them), then this device's own.
 ///
-/// A panel in the view hierarchy, mirroring the Apps drawer on the trailing edge; not a sheet,
-/// popover or Menu. The client has no system presentation anywhere; sheets and popovers adapt by
-/// size class, which is unknown for the Duo; the layout harness draws a fake Duo screen inside an
-/// iPad window, which a system presentation would escape; and a tall sheet or a flipped popover
-/// could cross the half-folded crease. Its height follows its content; only the middle scrolls,
-/// where the room under the bar is short (259 pt in the compact halves at 500×710, an iPad window
-/// that narrow; 279 on an iPhone SE upright with Larger Picture; 275 on an SE on its side), so the
-/// header and Disconnect are always in reach.
+/// A whole-screen pane over the stream screen on every device and in every layout (Noah, 2026-11-18:
+/// "Whole screen everywhere: Settings covers the stream completely on every device, with Done to go back,
+/// like a settings page"; docs/settings-pane-plan.md), the floating panel it was until 2026-11-18 grown to the
+/// screen. In the view hierarchy, not a sheet or a full-screen cover: the client has no system
+/// presentation anywhere; sheets adapt by size class, which is unknown for the Duo; the layout harness
+/// draws a fake Duo screen inside the simulator's, which a presentation would escape; and a presentation
+/// knows nothing of the half-folded crease. Its two parts are the places for rows: the Mac's (`macPart`,
+/// under the pinned header with Done, then Disconnect, `withDisconnect`) and this device's (`devicePart`): one
+/// column on every screen without a fold to keep to (Noah, 2026-11-23), both parts in one scroll view with
+/// Disconnect under them; around the iPhone Duo's fold a column on each page in the book pose, or the laptop
+/// pose's two pages, each part scrolling on its own and nothing on the fold (`SettingsPane.Layout`). Each scroll
+/// view spans its page, the whole screen in one column, its column inside it, so a drag anywhere scrolls the
+/// rows (Noah, 2026-11-23). A
+/// feature's rows go into the part whose they are: a group is a `Rows` with its `Footnote`, and a group that
+/// begins a topic carries a header as Away from home and This iPad do.
 ///
 /// Every control shows `client.settings.displayed` (the Mac's value with this device's unanswered
 /// pick over it) and sends through `client.changeSettings`, one field per control, from its action
@@ -23,17 +30,21 @@ import StreamProtocol
 /// iPhone), whose switches are preferences here and send nothing to the Mac (Picture in Picture,
 /// `StreamClient.pictureInPictureKey`, where iOS has it, #291; Larger Picture,
 /// `StreamClient.largerPictureKey`,
-/// on an iPhone without a hinge whose picture it makes larger, `largerPictureOffered`; Share Clipboard,
+/// on an iPhone without a hinge whose picture it makes larger, `largerPictureOffered`; Hide Thumbnails While
+/// Typing, `PhoneKeyboardLift.switchKey`, on every iPhone; Share Clipboard,
 /// `StreamClient.clipboardKey`, while the Mac shares its clipboard, with the system's Paste for this
 /// device's text; Reverse Scrolling, `StreamClient.reverseScrollKey`; Hold to Show Window Controls, a
 /// stepper, `ThumbnailHold.key`; Three-Finger Gestures, `StreamClient.gesturesKey`), and whose gesture
 /// rows, as accessibility actions, do their gestures
 /// `StreamClient.clipboardKey`, while the Mac shares its clipboard, with Paste on ‹Mac› Right Away,
-/// `StreamClient.pasteRightAwayKey`, and the system's Paste for this device's text; Reverse
+/// `StreamClient.pasteRightAwayKey`, Include Images, `StreamClient.clipboardImagesKey`, while the Mac
+/// takes images, and the system's Paste for this device's text (and image); Reverse
 /// Scrolling, `StreamClient.reverseScrollKey`; Three-Finger Gestures, `StreamClient.gesturesKey`),
 /// and whose gesture rows, as accessibility actions, do their gestures
-/// (`client.sendGesture`), since VoiceOver keeps three fingers for itself; then Take the Tour, and last
-/// this app's version, "Sill 0.6.2 (1400)" (VersionLine).
+/// (`client.sendGesture`), since VoiceOver keeps three fingers for itself; on an iPhone, Keys (Arrow Keys,
+/// `PhoneKeyRow.arrowKeysKey`, #287); on an iPad, Apple Pencil's switches, `PencilSettings`: Pencil Pressure and
+/// Tilt and, while it is on, the three under it; then Take the Tour, App Icon (the Home
+/// Screen icon, AppIconPicker), and last this app's version, "Sill 0.6.2 (1400)" (VersionLine).
 struct HostSettingsPanel: View {
     @ObservedObject var client: StreamClient
     /// Done, Esc or ⌘., and the VoiceOver escape gesture.
@@ -43,9 +54,15 @@ struct HostSettingsPanel: View {
     var pairThisDevice: () -> Void = {}
     /// Take the Tour: the stream screen puts the panel away and shows the tour of its layout.
     var takeTour: () -> Void = {}
+    /// What's New: the same, with What's New's one card (TourPolicy.whatsNewRun).
+    var whatsNew: () -> Void = {}
     /// Full Screen in This iPad (docs/full-screen-plan.md): the stream screen puts the panel away and hides
     /// its controls; nil where the panel shows no such row.
     var fullScreen: FullScreenRow? = nil
+    /// The safe area at the screen's bottom edge, the home indicator's, which the stream screen ignores: the
+    /// pane's content keeps clear of it. The window's (StreamScreen's `deviceInsets`; in the harness its fake
+    /// screen's), since a reader that ignores an edge reports no inset there, this pane's own included.
+    var bottomInset: CGFloat = 0
 
     /// Full Screen's row: whether a hide can start now (FullScreenPolicy.hideAllowed, the panel itself not
     /// counted), whether Sill's window covers the screen (FullScreenPolicy.offered: the footnote says why the
@@ -68,20 +85,55 @@ struct HostSettingsPanel: View {
     /// picture's input view and the on-screen trackpad as each scroll begins (`ScrollDirection`), never
     /// sent.
     @AppStorage(StreamClient.reverseScrollKey) private var reverseScroll = false
+    /// This device's Hold to Lock Modifiers (#268; ModifierLock.switchKey): off unless turned on, read by the
+    /// key row's modifier caps (a hold locks), never sent; turned off, the stream screen lets every lock go.
+    @AppStorage(ModifierLock.switchKey) private var holdToLock = ModifierLock.defaultOn
+    /// Send ⌘ Shortcuts to ‹Mac› (#129, PR #263; MacKeyCommands): on unless turned off, offered on a Mac running the
+    /// iPad app alone, read by the stream's input view at each ask for its key commands, never sent.
+    @AppStorage(MacKeyCommands.key) private var macKeyCommands = MacKeyCommands.defaultOn
+    /// This device's choice of what a two-finger pinch on the picture does, Zoom Stream (false, the
+    /// picture) or Zoom App (true, the Mac's own pinch): Zoom Stream unless chosen, read by the input
+    /// view at each touch, never sent.
+    @AppStorage(PinchRouting.zoomOnMacKey) private var pinchZoomsMac = PinchRouting.zoomOnMacDefault
+    /// This device's Rotate on ‹Mac› (PinchRouting): off unless turned on, read as each stroke begins and as a
+    /// trackpad's turn begins, never sent.
+    @AppStorage(PinchRouting.rotateKey) private var rotateOnMac = PinchRouting.rotateDefault
     /// This device's switch for Picture in Picture (#291, docs/picture-in-picture-plan.md): off unless turned
     /// on (`PictureInPicturePolicy.defaultOn`), read by PictureInPictureHub, never sent.
     @AppStorage(StreamClient.pictureInPictureKey) private var pictureInPicture = PictureInPicturePolicy.defaultOn
     /// This device's switch for Larger Picture (docs/larger-picture-plan.md): off unless turned on,
     /// read by the stream screen, never sent.
     @AppStorage(StreamClient.largerPictureKey) private var largerPicture = false
+    /// This iPhone's Arrow Keys (#287; PhoneKeyRow.arrowKeysKey): off unless turned on, read by the key row
+    /// (the four arrows after shift, in a row that scrolls), never sent; offered on an iPhone alone.
+    @AppStorage(PhoneKeyRow.arrowKeysKey) private var arrowKeys = PhoneKeyRow.arrowKeysDefault
     /// Shake to Show Controls (full screen, docs/full-screen-plan.md): on unless turned off, never sent.
     @AppStorage(FullScreenPolicy.shakeKey) private var shakeShowsControls = true
+    /// Record Sound (#284, #303's key): the Mac's sound in the next recording, while it sends it; on unless turned
+    /// off, never sent.
+    @AppStorage(StreamClient.recordSoundKey) private var recordSound = true
     /// Whether the switch is offered here, the stream screen's say (`largerPictureOffered`): only on an
     /// iPhone without a hinge whose picture it makes larger.
     @Environment(\.largerPictureOffered) private var offersLargerPicture
+    /// This device's switch for Hold, Then Drag (issue #178, PR #292; TouchHold): on unless turned off
+    /// (`TouchHold.defaultOn`, Noah 2026-11-20), read by the picture's input view as each hold begins, never sent.
+    @AppStorage(TouchHold.key) private var holdThenDrag = TouchHold.defaultOn
     /// This device's switch for the clipboard (docs/clipboard-plan.md): on unless turned off, read by
     /// StreamClient+Clipboard at each decision; a change subscribes or stops at once.
     @AppStorage(StreamClient.clipboardKey) private var clipboardOn = true
+    /// This device's Touch Mode on the picture (`TouchMode`, issue #178): Direct Touch unless Trackpad is chosen,
+    /// read by the stream screens at once, never sent.
+    @AppStorage(TouchMode.defaultsKey) private var touchModeRaw = TouchMode.direct.rawValue
+    /// Hold, Then Drag and Follow the Pointer act in Direct Touch alone: dimmed in Trackpad mode (TouchMode).
+    private var directTouchRowsAct: Bool { TouchMode.directTouchRowsAct(TouchMode.stored(touchModeRaw)) }
+    /// This device's switches for the Apple Pencil (docs/pencil-pressure-plan.md §5.4, PencilSettings):
+    /// Pencil Pressure and Tilt, off unless turned on (Noah, 2026-11-18: new behaviour is off unless
+    /// turned on), and under it Ignore Fingers While Drawing (on), Smooth Pencil Lines and Brush Outline
+    /// While Hovering (both off). Read as each stroke or hover begins, never sent.
+    @AppStorage(PencilSettings.pressureKey) private var pencilOn = false
+    @AppStorage(PencilSettings.ignoreFingersKey) private var pencilIgnoresFingers = true
+    @AppStorage(PencilSettings.smoothingKey) private var pencilSmooths = false
+    @AppStorage(PencilSettings.brushOutlineKey) private var pencilOutline = false
     /// This device's hold before a thumbnail's lights (issue #113, ThumbnailHold): 0.5 s unless changed,
     /// read by every bar's thumbnails at once, never sent. Read for its changes; the length through
     /// `ThumbnailHold.seconds(stored:)`, which takes `-Sill.thumbnailHold 0.3`'s string too.
@@ -90,17 +142,42 @@ struct HostSettingsPanel: View {
         _ = storedThumbnailHold
         return ThumbnailHold.seconds(stored: UserDefaults.standard.object(forKey: ThumbnailHold.key))
     }
+    /// This iPhone's Hide Thumbnails While Typing (PhoneKeyboardLift.switchKey): off unless turned on, read by
+    /// the stream screen held upright while the keyboard is up, never sent; offered on an iPhone alone.
+    @AppStorage(PhoneKeyboardLift.switchKey) private var hideThumbnailsWhileTyping = PhoneKeyboardLift.defaultOn
+    /// This device's switch for Follow the Pointer (PR #327, issue #311; StreamZoom.FollowPointer): off
+    /// unless turned on, read by the on-screen trackpad at each move of its pointer, never sent.
+    @AppStorage(StreamZoom.FollowPointer.key) private var followPointer = StreamZoom.FollowPointer.defaultOn
     /// Paste on ‹Mac› Right Away (paste right away, ClipboardPolicy.pastesOnReceipt): on unless turned
     /// off, read by StreamClient+Clipboard at each receipt, never sent.
     @AppStorage(StreamClient.pasteRightAwayKey) private var pasteRightAway = true
+    /// Include Images (the clipboard's generation 2, StreamClient.clipboardImagesOn): off unless turned on,
+    /// shown under Paste on ‹Mac› Right Away while the Mac says it takes images; a change subscribes again.
+    @AppStorage(StreamClient.clipboardImagesKey) private var clipboardImages = false
     /// VoiceOver is on: it keeps three-finger swipes and taps for itself, so the This iPad group says
     /// its rows do the gestures instead.
     @State private var voiceOver = HostSettingsPanel.voiceOverRunning
+    /// The Duo's fold across the stream screen, in its space, which the pane shares (StreamScreen, iOS 27.1):
+    /// the pane's parts keep off it (SettingsPane.Layout).
+    @Environment(\.duoFold) private var duoFold
+    /// Right to left (Arabic, Hebrew): the Mac's part is still on the leading side, and a fold's pages swap.
+    @Environment(\.layoutDirection) private var layoutDirection
+    /// The Files rows' pickers (docs/files-plan.md §8.1): the system's Files picker and its Photos picker.
+    @State private var filesPickerShown = false
+    @State private var photosPickerShown = false
+    /// Files from the Mac (docs/files-plan.md §9): Ask Before Receiving Files, on unless turned off; Save Photos and
+    /// Videos to Photos, off unless turned on (it asks for add-only access as it goes on). Read by StreamClient+Files.
+    @AppStorage(StreamClient.askBeforeReceivingKey) private var askBeforeReceiving = true
+    @AppStorage(StreamClient.photosAutoSaveKey) private var photosAutoSave = false
+    /// Photos' add-only access was refused as the switch went on: the footnote says where to allow it.
+    @State private var photosDenied = false
 
     private var mac: String { client.macName.isEmpty ? "the Mac" : client.macName }
-    private static let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
     /// DEBUG `-SillSettingsEnd 1`: the rows start scrolled to their end, so a photo of a short
-    /// screen shows the last groups (Direct Wireless, Away from home, This iPad, Take the Tour, the version).
+    /// screen shows the last groups (Direct Wireless, Away from home, This iPad, Take the Tour, the version);
+    /// in the book pose's columns and the laptop pose's pages, each part at its end (the Mac's at Away from
+    /// home, this device's at the version).
+    /// `-SillSettingsScroll` below goes to its row in whichever part holds it.
     private static var startsAtEnd: Bool {
         #if DEBUG
         return UserDefaults.standard.bool(forKey: "SillSettingsEnd")
@@ -114,12 +191,25 @@ struct HostSettingsPanel: View {
     /// under it; `reverse`, to Reverse Scrolling's switch, so a photo of the panel in the lower half shows
     /// it and its footnote, which the clipboard's rows above it push out of `gestures`' view there;
     /// `hold`, to Hold to Show Window Controls, the same for its row and footnote.
+    /// `typing`, to Hide Thumbnails While Typing and its footnote (an iPhone's alone; PhoneKeyboardLift).
+    /// `follow`, to Follow the Pointer's switch and its footnote (PR #327).
+    /// `touch`, to Touch Mode's row and its footnote (#178).
+    /// `commands`, to Send ⌘ Shortcuts to ‹Mac› and its footnote (#129; on a Mac running the iPad app alone).
     /// `clipboard`, to the clipboard's Paste row, so that photo shows it and the group's footnote under
     /// it (the review of #242: `gestures` shows only the two switches above them there).
+    /// `pinch`, to Pinch's row, Rotate on ‹Mac› under it, and their footnote (PR #261); `clipboardgroup`,
+    /// to the group's first row, Share Clipboard, so a photo shows its switches, Include Images among them.
     /// `pip`, to the This iPad group's title, over its first row, the Picture in Picture switch (#291), so a
     /// photo shows the title, the switch and its footnote (with `-SillPiPSupported 1` on a simulator that
     /// says it has no Picture in Picture).
+    /// `keys`, to the Keys group's title, over Arrow Keys and its footnote (#287; an iPhone's alone) and Hold to
+    /// Lock Modifiers and its footnote (#268; every device's).
     /// `fullscreen`, to Full Screen's row and its footnote (docs/full-screen-plan.md).
+    /// `vdesk`, to the Virtual Desktop's switch and its footnotes (phase 2b of docs/virtual-desktop-plan.md).
+    /// `appicon`, to the App Icon group's title, so a photo shows its categories, and on a tall screen its
+    /// footnote and the version under it (docs/app-icons-plan.md).
+    /// `pencil`, to the iPad's Pencil Pressure and Tilt row and the rows under it.
+    /// `files`, to the Files rows (Send Files, Send Photos; docs/files-plan.md §9) and their footnote.
     private static var startsAt: String? {
         #if DEBUG
         switch UserDefaults.standard.string(forKey: "SillSettingsScroll") {
@@ -127,10 +217,23 @@ struct HostSettingsPanel: View {
         case "sound"?: return sendAudioID
         case "mute"?: return muteID
         case "reverse"?: return reverseScrollRowID
+        case "follow"?: return followPointerRowID
+        case "touch"?: return touchModeRowID
+        case "commands"?: return macKeyCommandsRowID
         case "hold"?: return thumbnailHoldRowID
+        case "typing"?: return hideThumbnailsRowID
         case "clipboard"?: return clipboardRowsID
+        case "pinch"?: return pinchRowID
+        case "clipboardgroup"?: return clipboardGroupID
         case "pip"?: return gesturesGroupID
+        case "holddrag"?: return holdThenDragRowID
         case "fullscreen"?: return fullScreenRowID
+        case "vdesk"?: return virtualDesktopID
+        case "keys"?: return keysGroupID
+        case "appicon"?: return appIconID
+        case "recording"?: return recordingRowsID
+        case "pencil"?: return pencilRowID
+        case "files"?: return filesRowsID
         default: return nil
         }
         #else
@@ -138,12 +241,26 @@ struct HostSettingsPanel: View {
         #endif
     }
     private static let gesturesGroupID = "thisDevice"
+    private static let keysGroupID = "keys"
+    private static let pencilRowID = "pencil"
     private static let sendAudioID = "sendAudio"
+    /// DEBUG `-SillSettingsScroll holddrag`: Hold, Then Drag's switch and its footnote (#292).
+    private static let holdThenDragRowID = "holdThenDrag"
     private static let muteID = "mute"
+    private static let touchModeRowID = "touchMode"
+    private static let macKeyCommandsRowID = "macKeyCommands"
     private static let reverseScrollRowID = "reverseScroll"
+    private static let followPointerRowID = "followPointer"
     private static let thumbnailHoldRowID = "thumbnailHold"
     private static let clipboardRowsID = "clipboardPaste"
+    private static let pinchRowID = "pinch"
+    private static let clipboardGroupID = "clipboardGroup"
     private static let fullScreenRowID = "fullScreen"
+    private static let virtualDesktopID = "virtualDesktop"
+    private static let recordingRowsID = "recording"
+    private static let hideThumbnailsRowID = "hideThumbnails"
+    private static let appIconID = "appIcon"
+    private static let filesRowsID = "files"
     /// `UIAccessibility.isVoiceOverRunning`; DEBUG `-SillVoiceOver 1` says it is, for the harness's
     /// photos of the group's VoiceOver footnote.
     static var voiceOverRunning: Bool {
@@ -152,29 +269,42 @@ struct HostSettingsPanel: View {
         #endif
         return UIAccessibility.isVoiceOverRunning
     }
+    /// A Mac running the iPad app, where Keys has Send ⌘ Shortcuts to ‹Mac› (MacKeyCommands.offered) and there is no
+    /// Touch Mode (TouchMode.offered); DEBUG `-SillSettingsMac 1` says it is, for a photo of the pane as a Mac shows it
+    /// on a simulator (nothing else acts as on a Mac).
+    private static var onAMac: Bool {
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "SillSettingsMac") { return true }
+        #endif
+        return ProcessInfo.processInfo.isiOSAppOnMac
+    }
+
+    /// The rows grow with Dynamic Type to the third accessibility size: the screen has the room the panel
+    /// lacked, and each row stacks its control under its words when they need the width. The pinned header
+    /// and Disconnect stop at xxLarge, as the panel did, so on a phone on its side they never take the room
+    /// the rows scroll in.
+    private static let largestRowType = DynamicTypeSize.accessibility3
+    private static let largestPinnedType = DynamicTypeSize.xxLarge
 
     var body: some View {
-        VStack(spacing: 0) {
-            header
-            // The rows at their own height when they fit, a scroll view in the room left when not.
-            ViewThatFits(in: .vertical) {
-                middle
-                ScrollViewReader { reader in
-                    ScrollView { middle }
-                        .scrollIndicatorsFlash(onAppear: true)
-                        .scrollBounceBehavior(.basedOnSize)
-                        .defaultScrollAnchor(Self.startsAtEnd ? .bottom : .top)
-                        .onAppear { if let id = Self.startsAt { reader.scrollTo(id, anchor: .top) } }
-                }
-            }
-            foot
+        GeometryReader { geo in
+            // The safe area beside the stream screen, by the sensor housing of an iPhone on its side or the Duo's
+            // cover's camera: this reader's own, which follows a turn in the same layout as the scroll views that
+            // reach into it (`part`'s `ignoresSafeArea`); leading and trailing, as the layout counts from the
+            // leading edge.
+            let layout = SettingsPane.Layout(size: geo.size, bottomInset: bottomInset,
+                                             leadingInset: geo.safeAreaInsets.leading, trailingInset: geo.safeAreaInsets.trailing,
+                                             fold: duoFold, rightToLeft: layoutDirection == .rightToLeft)
+            arranged(layout)
+                #if DEBUG
+                // The console's line for the photo gates: how the pane sits on this screen, at each change.
+                .onChange(of: layout.description, initial: true) { _, line in print("settings: " + line) }
+                #endif
         }
-        .padding(14)
-        .background(Self.shape.fill(Palette.bar))
-        .overlay(Self.shape.strokeBorder(Color.white.opacity(0.10), lineWidth: 1))
-        .shadow(color: .black.opacity(0.65), radius: 30, x: 0, y: 24)
+        // The bars' colour over the whole screen: under the status bar and into the side insets too, as the
+        // top bar's runs; the content keeps to the safe area.
+        .background(Palette.bar.ignoresSafeArea())
         .tint(Palette.accent)
-        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         // VoiceOver stays inside while it is open, the escape gesture closes it, and focus starts
         // on the Mac's name.
         .accessibilityElement(children: .contain)
@@ -184,6 +314,17 @@ struct HostSettingsPanel: View {
         // tour's and the pairing overlay's do: SwiftUI's `.cancelAction` shortcut on Done (kept for
         // ⌘.) does not ask for priority (docs/hardware-keyboard-plan.md §1).
         .background(EscapeKey(action: close))
+        // The Files rows' pickers, here once: the rows sit in `middle`, which ViewThatFits lays out twice.
+        .fileImporter(isPresented: $filesPickerShown, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
+            if case .success(let urls) = result { client.sendFiles(FilePickers.sources(files: urls)) }
+        }
+        .sheet(isPresented: $photosPickerShown) {
+            PhotosPickerSheet { results in
+                photosPickerShown = false
+                FilePickers.send(results, client: client)
+            }
+            .ignoresSafeArea()
+        }
         .onAppear { headerFocused = true }
         // A refused change: the control has already gone back to the Mac's value, and the reason
         // is in the footer or the note. The haptic is a no-op on an iPad.
@@ -208,13 +349,153 @@ struct HostSettingsPanel: View {
         }
     }
 
+    // MARK: The pane's arrangement (SettingsPane.Layout)
+
+    /// The header, the two parts and Disconnect where the layout puts them, in the leading-edge space (so right
+    /// to left mirrors them): one column on every screen without a fold to keep to, the header pinned over both
+    /// parts and Disconnect under them, as the panel had them; the book pose's column on each page, the header
+    /// across both (its words over the leading page's column, Done at the trailing page's column's end), the
+    /// Mac's part with Disconnect under it on the leading page and this device's on the trailing one; or the
+    /// laptop pose's two pages, the header, the Mac's part and Disconnect above the fold and this device's part
+    /// below it. Nothing on the fold's band. Each part is laid out on its page (`page(macScroll)`, the whole
+    /// screen in one column) and its scroll view goes on into the safe area beside the screen, so it takes a drag
+    /// anywhere on the pane (`macScroll`, `deviceScroll`); the header, the rows and Disconnect keep to their
+    /// column inside it (`inColumn`, and the scroll view's content margins).
+    @ViewBuilder private func arranged(_ l: SettingsPane.Layout) -> some View {
+        let macPage = l.page(l.macScroll), devicePage = l.page(l.deviceScroll)
+        let edges = l.systemEdgeEffectHidden
+        switch l.arrangement {
+        case .oneColumn:
+            VStack(spacing: 0) {
+                header(words: nil).inColumn(x: l.header.x - macPage.minX, width: l.header.width)
+                withDisconnect(footBottom: l.footBottom, column: l.mac, scroll: l.macScroll, page: macPage, systemEdges: edges) {
+                    macPart
+                    devicePart
+                }
+            }
+            .frame(width: macPage.width, height: macPage.height)
+            .paneAt(x: macPage.minX, y: macPage.minY, in: l.size)
+        case .twoColumns:
+            // The book pose: the header across both pages, each page's scroll view up to the fold's band.
+            VStack(spacing: 0) {
+                header(words: l.headerWords).inColumn(x: l.header.x - macPage.minX, width: l.header.width)
+                HStack(alignment: .top, spacing: devicePage.minX - macPage.maxX) {
+                    withDisconnect(footBottom: l.footBottom, column: l.mac, scroll: l.macScroll, page: macPage, systemEdges: edges) {
+                        macPart
+                    }
+                    .frame(width: macPage.width)
+                    part(bottom: l.bottom, column: l.device, scroll: l.deviceScroll, systemEdges: edges) { devicePart }
+                        .frame(width: devicePage.width)
+                }
+            }
+            .frame(width: devicePage.maxX - macPage.minX, height: l.size.height)
+            .paneAt(x: macPage.minX, y: 0, in: l.size)
+        case .twoPages:
+            ZStack(alignment: .topLeading) {
+                VStack(spacing: 0) {
+                    header(words: nil).inColumn(x: l.header.x - macPage.minX, width: l.header.width)
+                    withDisconnect(footBottom: l.footBottom, column: l.mac, scroll: l.macScroll, page: macPage, systemEdges: edges) {
+                        macPart
+                    }
+                }
+                .frame(width: macPage.width, height: macPage.height)
+                .paneAt(x: macPage.minX, y: macPage.minY, in: l.size)
+                part(bottom: l.bottom, column: l.device, scroll: l.deviceScroll, systemEdges: edges) { devicePart }
+                    .frame(width: devicePage.width, height: devicePage.height)
+                    .paneAt(x: devicePage.minX, y: devicePage.minY, in: l.size)
+            }
+        }
+    }
+
+    /// Rows, then Disconnect, in reach either way, as the panel had them: right under the rows while they fit
+    /// (an iPad's tall column), else pinned under the rows' scroll view; `footBottom` under it either way
+    /// (SettingsPane.Layout's: the home indicator's room at the screen's foot, 12 pt over the laptop pose's
+    /// fold), so it never sits in that room or on the fold: the rows fit only if it is left under Disconnect too.
+    /// The rows and Disconnect in `column`, on the part's `page`; the rows' scroll view, where they scroll, is
+    /// `scroll` (`part`).
+    private func withDisconnect<Content: View>(footBottom: CGFloat, column: CGRect, scroll: CGRect, page: CGRect,
+                                               systemEdges: SettingsPane.Edges,
+                                               @ViewBuilder _ content: () -> Content) -> some View {
+        let rows = content()
+        let x = column.minX - page.minX
+        return ViewThatFits(in: .vertical) {
+            VStack(spacing: 0) {
+                VStack(alignment: .leading, spacing: 0) { rows }
+                    .padding(.top, ScrollEdgeFade.height)
+                    .dynamicTypeSize(...Self.largestRowType)
+                    .inColumn(x: x, width: column.width)
+                foot.inColumn(x: x, width: column.width)
+                Spacer(minLength: footBottom)
+            }
+            VStack(spacing: 0) {
+                part(bottom: 0, column: column, scroll: scroll, systemEdges: systemEdges) { rows }
+                foot.inColumn(x: x, width: column.width).padding(.bottom, footBottom)
+            }
+        }
+    }
+
+    /// One part's rows in a scroll view of their own, which bounces only where they do not fit. The scroll view
+    /// spans `scroll` (SettingsPane.Layout's: the part's page, the whole screen in one column, out to the screen's
+    /// edges through the safe area beside it), and the rows keep to `column` inside it, so a drag beside them
+    /// scrolls them too (Noah, 2026-11-23: "on iPad in landscape, you have to touch the middle 3rd of the display
+    /// to scroll instead of anywhere on the screen"). The pane lays the scroll view out on its page and
+    /// `ignoresSafeArea` takes it on to the screen's edge wherever the page meets one: inside, no safe area is
+    /// left, so the column's place is measured from `scroll`'s leading edge, as the scroll view's content margins.
+    /// Its indicator is at its trailing edge, as in a system list whose rows keep a readable width. `bottom`: the
+    /// room kept under the rows where the scroll view reaches the screen's bottom edge (the home indicator's), so
+    /// they scroll under it and their last line rests above it. Its edges fade (`ScrollEdgeFade`), so a row cut by
+    /// the header, Disconnect or the fold reads as scrolled away; the rows begin under the top's fade. iOS's own
+    /// scroll edge effect stays off it at `systemEdges` (SettingsPane.Layout's `systemEdgeEffectHidden`: every
+    /// edge), so the fade is the only one it has (`SystemEdgeEffect`).
+    private func part<Content: View>(bottom: CGFloat, column: CGRect, scroll: CGRect, systemEdges: SettingsPane.Edges,
+                                     @ViewBuilder _ content: () -> Content) -> some View {
+        let rows = content()
+        // The column as the scroll view's content margins at its sides, not as padding round the rows: the scroll
+        // view lays the rows out at the column's width and places them, pixel for pixel as when it was the column's
+        // width wherever the column falls on whole points (the book pose, an upright iPhone, the cover); padded,
+        // they were drawn a fraction of a pixel off there. Full Screen's footnote breaks "them back." onto a second
+        // line at 600 pt either way: its words need a little more than the 572 pt the column leaves them
+        // (docs/steps/2026-11-18-settings-pane.md, 2026-11-24).
+        let margins = EdgeInsets(top: 0, leading: max(0, column.minX - scroll.minX), bottom: bottom,
+                                 trailing: max(0, scroll.maxX - column.maxX))
+        return ScrollViewReader { reader in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) { rows }
+                    .padding(.top, ScrollEdgeFade.height)
+            }
+            .scrollIndicatorsFlash(onAppear: true)
+            .scrollBounceBehavior(.basedOnSize)
+            .modifier(StartAnchor(atEnd: Self.startsAtEnd))
+            .contentMargins([.leading, .bottom, .trailing], margins, for: .scrollContent)
+            .modifier(SystemEdgeEffect(hidden: systemEdges))
+            .modifier(ScrollEdgeFade())
+            .modifier(ScrollAreaOutline())
+            .ignoresSafeArea(edges: .horizontal)
+            .dynamicTypeSize(...Self.largestRowType)
+            .onAppear { if let id = Self.startsAt { reader.scrollTo(id, anchor: .top) } }
+        }
+    }
+
     // MARK: Header and foot (pinned)
 
-    private var header: some View {
+    /// `words`: how wide the Mac's name and lines may be (the book pose: the leading page's column, so they keep
+    /// off the fold); nil: the row's room beside Done.
+    private func header(words: CGFloat?) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            headerRow(words: words)
+            // While this window counts or records (#284): Cancel or Stop, pinned under the header in every pose,
+            // never a scroll away (set-070-b: the recording branch's top row, in the whole-screen pane's header).
+            recordingTopRow
+                .padding(.horizontal, SettingsPane.Layout.headerInset)
+        }
+    }
+
+    private func headerRow(words: CGFloat?) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
+                // The page's title: the Mac's name, larger than the panel's headline.
                 Text(client.macName.isEmpty ? "Mac" : client.macName)
-                    .font(.headline)
+                    .font(.title3.weight(.semibold))
                     .foregroundStyle(Palette.text)
                     .lineLimit(1)
                     .truncationMode(.middle)
@@ -269,6 +550,7 @@ struct HostSettingsPanel: View {
                         .padding(.top, 2)
                 }
             }
+            .frame(maxWidth: words, alignment: .leading)
             Spacer(minLength: 8)
             // A 44 pt tall tap area (the word alone is about 42×22) without moving the header: the
             // padding and the shape sit inside the label, which is what the button hit-tests, and
@@ -285,8 +567,12 @@ struct HostSettingsPanel: View {
             // ⌘. (and Esc where SwiftUI gets it first); Esc itself is the panel's EscapeKey.
             .keyboardShortcut(.cancelAction)
         }
-        .padding(.horizontal, 4)
-        .padding(.bottom, 12)
+        .padding(.horizontal, SettingsPane.Layout.headerInset)
+        // 16 pt from the top: clear of the Duo's inner display's rounded corners, where the stream screen
+        // hides the status bar. 4 under it, and the rows' 12 (their top fade's) before the first group.
+        .padding(.top, 16)
+        .padding(.bottom, 4)
+        .dynamicTypeSize(...Self.largestPinnedType)
     }
 
     /// Disconnect, in Leave's old place of honour: the bar's last slot is Settings now.
@@ -307,11 +593,14 @@ struct HostSettingsPanel: View {
         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Palette.control))
         .accessibilityLabel("Disconnect from \(mac)")
         .padding(.top, 10)
+        .dynamicTypeSize(...Self.largestPinnedType)
     }
 
-    // MARK: Middle (scrolls when short)
+    // MARK: The Mac's part (scrolls)
 
-    @ViewBuilder private var middle: some View {
+    /// Everything of the Mac's, under the header: the callouts, its groups, Away from home. A feature of the
+    /// Mac's adds its group here (a `Rows` and its `Footnote`).
+    @ViewBuilder private var macPart: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let state = client.settings.host, let shown = client.settings.displayed {
                 if state.softwareEncoder {
@@ -364,6 +653,49 @@ struct HostSettingsPanel: View {
                     Footnote(text: note, warning: true)
                 } else {
                     Footnote(text: "The window you pick moves onto an invisible display on \(mac) while it streams, so it keeps updating when covered.")
+                }
+                // The Virtual Desktop (phase 2b of docs/virtual-desktop-plan.md): a desktop of the Mac's own after its screens, the
+                // Desktop button's last stop, for every device. Set from a paired device alone, home or away (the ledger's rule
+                // 11), off and disabled while the Mac says it cannot make it (its note under it); turning it on shows it to this
+                // device at once. No row for a Mac without it. #393's whole-screen pane moves this row into its Mac part.
+                if let vdesk = shown.virtualDesktop {
+                    let vstate = state.virtualDesktopState
+                    let unavailable = vstate?.available == false && !vdesk
+                    let paired = state.takesVirtualDesktop
+                    Rows {
+                        Toggle(isOn: binding(vdesk) { HostSettingsChange(virtualDesktop: $0) }) {
+                            RowTitle(title: VirtualDesktopWords.name, since: client.settings.pendingSince(.virtualDesktop))
+                        }
+                        .disabled(!paired || unavailable)
+                        .accessibilityHint(!paired ? VirtualDesktopWords.unpaired(mac: mac) : unavailable ? (vstate?.note ?? "") : "")
+                        .rowFrame()
+                        // Open Apps on the Virtual Desktop (2026-11-29), right under it and set the same way (the ledger's
+                        // rules 9 and 11): it means nothing while the Virtual Desktop is off, so it is disabled then, its
+                        // footnote saying so. No row for a Mac without it.
+                        if let apps = shown.virtualDesktopApps {
+                            RowDivider()
+                            Toggle(isOn: binding(apps) { HostSettingsChange(virtualDesktopApps: $0) }) {
+                                RowTitle(title: VirtualDesktopWords.appsRow, since: client.settings.pendingSince(.virtualDesktopApps))
+                            }
+                            .disabled(!paired || !vdesk)
+                            .accessibilityHint(!paired ? VirtualDesktopWords.unpaired(mac: mac)
+                                               : !vdesk ? VirtualDesktopWords.appsPanelFootnote(virtualDesktopOn: false) : "")
+                            .padding(.vertical, 6)          // two lines on the Duo's cover, a Slide Over and larger text
+                            .rowFrame()
+                        }
+                    }
+                    .id(Self.virtualDesktopID)
+                    if !paired {
+                        Footnote(text: VirtualDesktopWords.unpaired(mac: mac), warning: true)
+                    } else if let note = vstate?.note {
+                        Footnote(text: note, warning: true)
+                    }
+                    Footnote(text: VirtualDesktopWords.panelFootnote(on: vdesk, mac: mac,
+                                                                     size: vstate?.size.flatMap(VirtualDesktopState.parse).map { ($0.widthPt, $0.heightPt) },
+                                                                     hz: vstate?.hz))
+                    if shown.virtualDesktopApps != nil {
+                        Footnote(text: VirtualDesktopWords.appsPanelFootnote(virtualDesktopOn: vdesk), top: 0)
+                    }
                 }
                 Footnote(text: "Applies to every device streaming from \(mac). The stream restarts for a moment.")
                 // Send Audio (docs/audio-plan.md §7.7): after the closing footer, whose "the stream restarts"
@@ -455,11 +787,40 @@ struct HostSettingsPanel: View {
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 .padding(.horizontal, 4)
             }
-            // After everything of the Mac's, whatever state its settings are in: while they load, and
-            // for a Mac without them too. Both are this device's own: its gestures, then the tour.
+        }
+    }
+
+    // MARK: This device's part (scrolls)
+
+    /// This device's own, after everything of the Mac's (in one column under it; in the book pose its own
+    /// page's column, in the laptop pose the page below the fold), whatever state the Mac's settings are in:
+    /// while they load, and for a Mac without them too. A feature of this device's adds its group here, in This
+    /// iPad's or after it.
+    @ViewBuilder private var devicePart: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            // Both are this device's own: its gestures, its Pencil (an iPad's) and its keys, then the tour.
             thisDevice
             tour
+            appIcon
             versionLine
+        }
+    }
+
+    /// Sill's Home Screen icon, chosen here beside the version (Noah, 2026-11-18; docs/app-icons-plan.md): the
+    /// group's title, the categories of icons (AppIconPicker), and under them what the choice changes and the way
+    /// back (AppIconChoice). Only where iOS can change the icon.
+    @ViewBuilder private var appIcon: some View {
+        if AppIconPicker.offered {
+            Text(AppIconChoice.Copy.title)
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(Palette.muted)
+                .padding(.horizontal, 14)
+                .padding(.top, 6)
+                .padding(.bottom, 6)
+                .accessibilityAddTraits(.isHeader)
+                .id(Self.appIconID)
+            Rows { AppIconPicker() }
+            Footnote(text: AppIconChoice.Copy.footnote(device: device))
         }
     }
 
@@ -479,21 +840,28 @@ struct HostSettingsPanel: View {
 
     /// The last group: this device's, not the Mac's, so after everything about the Mac, and there
     /// whatever the Mac is (while settings load, and for a Mac without them). It sends nothing. It
-    /// comes after This iPad's gestures, under their footnote, so it needs no space of its own above
-    /// it even while the Mac's settings load.
+    /// comes after This iPad's gestures and Pencil, under their footnote, so it needs no space of its own above
+    /// it even while the Mac's settings load. Take the Tour, then What's New (tour version 3), one
+    /// footnote for both.
     @ViewBuilder private var tour: some View {
         Rows {
-            Button(action: takeTour) {
-                Text(TourPolicy.takeTourTitle)
-                    .foregroundStyle(Palette.accent)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityHint(TourPolicy.takeTourHint(device: device))
-            .rowFrame()
+            tourButton(TourPolicy.takeTourTitle, hint: TourPolicy.takeTourHint(device: device), action: takeTour)
+            RowDivider()
+            tourButton(TourPolicy.whatsNewTitle, hint: TourPolicy.whatsNewHint, action: whatsNew)
         }
         Footnote(text: TourPolicy.takeTourFootnote(device: device))
+    }
+
+    private func tourButton(_ title: String, hint: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .foregroundStyle(Palette.accent)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(hint)
+        .rowFrame()
     }
 
     /// Full Screen (docs/full-screen-plan.md) and Shake to Show Controls, each with its words under it: the one
@@ -670,19 +1038,124 @@ struct HostSettingsPanel: View {
 
     // MARK: This device
 
-    /// This device's own group, after the Mac's: Picture in Picture where iOS has it (#291), then on an iPhone its switch for Larger Picture, then Share Clipboard while the Mac shares its clipboard,
-    /// with Paste on ‹Mac› (the system's Paste control) under it while on, then Reverse Scrolling (for
-    /// every Mac: it only turns this device's own deltas around), then how long a thumbnail is held for
-    /// its window's lights (for every Mac: the thumbnails are this device's), then its switch for three-finger
-    /// with Paste on ‹Mac› Right Away (whether a Paste also presses ⌘V there) and Paste on ‹Mac› (the
-    /// system's Paste control) under it while on, then Reverse Scrolling (for
-    /// every Mac: it only turns this device's own deltas around), then its switch for three-finger
-    /// gestures, and what each does when the Mac takes them (Take the Tour follows it). After the Mac's
-    /// rows because it is the least changed, and the compact halves' 259 pt show the Mac's rows first.
-    /// The switches reach nothing on the Mac but the clipboard's, which subscribes or stops; a gesture
-    /// row, activated by VoiceOver, Voice Control or Switch Control, does its gesture on the Mac as three
-    /// fingers would (`sendGesture`: the switch, the Mac's `gestures`, the Desktop first while a window
-    /// streams).
+    // MARK: Recording the stream (#284, docs/recording-plan.md)
+
+    /// This iPad's (This iPhone's) first rows: Start Recording (Settings closes for the count over the picture;
+    /// Cancel Recording during the count, Stop Recording while it records, both also pinned at the top), Record
+    /// Sound (shown while the Mac has sound, dimmed and off while Send Audio is off), and the footnote: what is
+    /// recorded, where it goes, what the Mac says. For every Mac, an older one too (it records; the footnote says
+    /// its menu won't show it); dimmed, with its hint, while nothing streams. When the whole-screen Settings pane
+    /// (#393) landed, these went into its device part and the Stop row into its header (set-070-b).
+    @ViewBuilder private var recordingRows: some View {
+        let row = client.recordingRow
+        let soundRow = RecordingPolicy.soundRow(macHasSound: client.macHasSound, sendAudio: client.settings.displayed?.sendAudio)
+        let dimmed: Bool = { if case .startDimmed = row { return true } else { return false } }()
+        Rows {
+            Button {
+                switch row {
+                case .start:
+                    client.startRecording()
+                    if case .counting = client.recording.phase { close() }
+                case .cancel:
+                    client.stopRecording(.cancel)
+                case .stop:
+                    client.stopRecording(.stop)
+                case .startDimmed:
+                    break
+                }
+            } label: {
+                Text(Self.recordingTitle(row))
+                    .foregroundStyle(dimmed ? Palette.muted : (row == .start ? Palette.accent : Color.red))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .buttonStyle(.plain)
+            .disabled(dimmed)
+            .accessibilityHint(dimmed ? RecordingPolicy.Copy.dimmedHint : "")
+            .rowFrame()
+            if soundRow != .hidden {
+                RowDivider()
+                // Dimmed shows off, not its stored value: no sound can be recorded while Send Audio is off.
+                Toggle(isOn: soundRow == .dimmed ? .constant(false) : $recordSound) {
+                    Text(RecordingPolicy.Copy.recordSound).foregroundStyle(Palette.text)
+                }
+                .disabled(soundRow == .dimmed)
+                .rowFrame()
+                .onChange(of: recordSound) { _, _ in client.noteAction() }
+            }
+        }
+        .id(Self.recordingRowsID)
+        Footnote(text: (dimmed ? RecordingPolicy.Copy.dimmedHint + " " : "")
+                 + RecordingPolicy.Copy.footnote(mac: client.macName.isEmpty ? nil : client.macName, device: device,
+                                                 macShowsIt: RecordingPolicy.Copy.macShowsIt(recordings: client.hostRecordings),
+                                                 soundRow: soundRow))
+    }
+
+    static func recordingTitle(_ row: RecordingPolicy.Row) -> String {
+        switch row {
+        case .start, .startDimmed: return RecordingPolicy.Copy.start
+        case .cancel: return RecordingPolicy.Copy.cancel
+        case .stop: return RecordingPolicy.Copy.stop
+        }
+    }
+
+    /// Pinned under the header while this window counts or records: Cancel Recording, or Stop Recording with the
+    /// light's words under it ("Recording · 1:42 · 230 MB"); after a recording ends, its note in its place while
+    /// the note lasts (Stop tapped here: its "Saved…" right where it was tapped; a Start refused for space: why).
+    @ViewBuilder private var recordingTopRow: some View {
+        let r = client.recording
+        switch r.phase {
+        case .counting, .starting, .recording:
+            let counting: Bool = { if case .counting = r.phase { return true } else { return false } }()
+            let seconds: Double? = r.phase == .recording ? r.seconds ?? 0 : nil
+            Button {
+                client.stopRecording(counting ? .cancel : .stop)
+            } label: {
+                HStack(spacing: 10) {
+                    Circle().fill(Color.red).frame(width: 10, height: 10).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(counting ? RecordingPolicy.Copy.cancel : RecordingPolicy.Copy.stop)
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(Color.red)
+                        if !counting {
+                            Text(RecordingPolicy.Copy.topRow(seconds: seconds, bytes: r.bytes, minutesLeft: r.minutesLeft))
+                                .font(.footnote.monospacedDigit())
+                                .foregroundStyle(r.minutesLeft == nil ? Palette.muted : Color.orange)
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 4)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Palette.control))
+            .accessibilityLabel(counting ? RecordingPolicy.Copy.cancel
+                                         : RecordingPolicy.Copy.topRowSpoken(seconds: seconds, bytes: r.bytes, minutesLeft: r.minutesLeft))
+            .padding(.bottom, 10)
+        case .idle, .finishing:
+            if let note = client.recordingNote {
+                Footnote(text: note.text, warning: note.warning, top: 0)
+            }
+        }
+    }
+
+    /// This device's own group, after the Mac's: recording the stream first (#284, `recordingRows`), then Picture
+    /// in Picture where iOS has it (#291); Full Screen and Shake to
+    /// Show Controls while the Mac's settings do not show; on an iPhone Larger Picture and Hide Thumbnails While
+    /// Typing (PhoneKeyboardLift); Share Clipboard while the Mac shares its clipboard, with Paste on ‹Mac› Right Away
+    /// (whether a Paste also presses ⌘V there) and Paste on ‹Mac› (the system's Paste control) under it while on;
+    /// then the rows about touch: Touch Mode (#178, TouchMode: Direct Touch, or the whole picture as the Mac's
+    /// trackpad), Hold, Then Drag (TouchHold, #292: Direct Touch's, dimmed in Trackpad mode), Reverse Scrolling,
+    /// Follow the Pointer (StreamZoom.FollowPointer, #327: the on-screen trackpad's pointer and the zoomed
+    /// picture), how long a thumbnail is held for its window's lights, and the switch for three-finger gestures
+    /// with what each does when the Mac takes them; then Keys (`keys`: the key row's switches); Take the Tour
+    /// follows it. After the Mac's rows because it is the least changed, and the compact halves' 259 pt show the
+    /// Mac's rows first. For every Mac: each changes only what this device sends (a drag being the left button's
+    /// down, moves and up), which every Sill for Mac takes. The switches reach nothing on the Mac but the
+    /// clipboard's, which subscribes or stops; a gesture row, activated by VoiceOver, Voice Control or Switch
+    /// Control, does its gesture on the Mac as three fingers would (`sendGesture`: the switch, the Mac's
+    /// `gestures`, the Desktop first while a window streams).
     @ViewBuilder private var thisDevice: some View {
         Text("This \(device)")
             .font(.footnote.weight(.medium))
@@ -692,6 +1165,8 @@ struct HostSettingsPanel: View {
             .padding(.bottom, 6)
             .accessibilityAddTraits(.isHeader)
             .id(Self.gesturesGroupID)
+        // Recording the stream (#284): this device's action, its first rows.
+        recordingRows
         // Picture in Picture (#291, docs/picture-in-picture-plan.md): where iOS has it. The group's first row:
         // the newest, and the one the issue names. The hub looks again when it changes.
         if PictureInPicture.supported {
@@ -722,6 +1197,22 @@ struct HostSettingsPanel: View {
             }
             Footnote(text: Self.largerPictureFooter)
         }
+        // Hide Thumbnails While Typing (PhoneKeyboardLift), beside Larger Picture: both are about the thumbnails'
+        // row of an iPhone held upright. On every iPhone, the iPhone Duo too (its cover), never on an iPad.
+        if PhoneKeyboardLift.offered(phoneArrangement: DuoLayout.phoneArrangement) {
+            Rows {
+                Toggle(isOn: $hideThumbnailsWhileTyping) {
+                    Text(PhoneKeyboardLift.Copy.title).foregroundStyle(Palette.text)
+                }
+                .padding(.vertical, 6)          // two lines on the Duo's cover and a narrow iPhone
+                .rowFrame()
+            }
+            .id(Self.hideThumbnailsRowID)
+            Footnote(text: PhoneKeyboardLift.Copy.footnote)
+        }
+        // Files and photos (docs/files-plan.md §9), before the clipboard as the overview's §2.2 orders This
+        // ‹device›: they move into settings-pane's whole-screen pane with the rest of this group.
+        filesRows
         // The clipboard (docs/clipboard-plan.md): only while the Mac says it shares it.
         if ClipboardPolicy.hostTakes(client.hostClipboard) {
             Rows {
@@ -738,18 +1229,64 @@ struct HostSettingsPanel: View {
                     }
                     .padding(.vertical, 6)          // a long Mac name takes two lines
                     .rowFrame()
+                    // Include Images (generation 2): only while the Mac says it takes images.
+                    if ClipboardPolicy.hostTakesImages(client.hostClipboard) {
+                        RowDivider()
+                        Toggle(isOn: $clipboardImages) {
+                            Text(ClipboardPolicy.Copy.imagesTitle).foregroundStyle(Palette.text)
+                        }
+                        .rowFrame()
+                        .onChange(of: clipboardImages) { _, _ in client.clipboardImagesSwitchChanged() }
+                    }
                     RowDivider()
                     ClipboardPasteRow(client: client, title: ClipboardPolicy.Copy.rowTitle(mac: mac))
                         .id(Self.clipboardRowsID)
                 }
             }
+            .id(Self.clipboardGroupID)
             if clipboardOn, let note = client.clipboardNote {
                 Footnote(text: note.text, warning: note.warning, top: 6)
                     .padding(.bottom, -6)
                     .accessibilityHidden(true)      // announced as it came
             }
-            Footnote(text: ClipboardPolicy.Copy.footnote(on: clipboardOn, rightAway: pasteRightAway, mac: mac, device: device))
+            Footnote(text: ClipboardPolicy.Copy.footnote(on: clipboardOn, rightAway: pasteRightAway,
+                                                         images: ClipboardPolicy.hostTakesImages(client.hostClipboard) ? clipboardImages : nil,
+                                                         mac: mac, device: device))
         }
+        // Touch Mode (issue #178, TouchMode): Direct Touch or the whole picture as the Mac's trackpad, this device's
+        // own, never sent; the first of the rows about touch, on an iPhone and an iPad (never on a Mac, which has no
+        // touch screen: TouchMode.offered). The control shows what the stream screens do with what is stored
+        // (TouchMode.stored: anything but "trackpad" is Direct Touch), so a stray value never leaves it with no
+        // segment chosen.
+        if TouchMode.offered(isiOSAppOnMac: Self.onAMac) {
+            Rows {
+                AdaptiveRow(title: "Touch Mode", since: nil) {
+                    Picker("Touch Mode", selection: Binding(get: { TouchMode.stored(touchModeRaw) },
+                                                            set: { touchModeRaw = $0.rawValue })) {
+                        ForEach(TouchMode.allCases, id: \.self) { mode in
+                            Text(mode.title).tag(mode)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .fixedSize()
+                }
+            }
+            .id(Self.touchModeRowID)
+            Footnote(text: TouchMode.footnote(mac: mac, device: device))
+        }
+        // Hold, Then Drag (issue #178, PR #292; TouchHold): on unless turned off (Noah, 2026-11-20), this device's
+        // own, never sent: Direct Touch's, under Touch Mode, and dimmed in Trackpad mode, its footnote saying why
+        // (the pad over the picture takes the fingers, with its own touch and hold, then drag:
+        // TouchMode.directTouchRowsAct).
+        Rows {
+            Toggle(isOn: $holdThenDrag) {
+                Text(TouchHold.title).foregroundStyle(Palette.text)
+            }
+            .disabled(!directTouchRowsAct)
+            .rowFrame()
+        }
+        .id(Self.holdThenDragRowID)
+        Footnote(text: TouchHold.footnote + (directTouchRowsAct ? "" : " " + TouchMode.holdThenDragInTrackpadMode))
         Rows {
             Toggle(isOn: $reverseScroll) {
                 Text("Reverse Scrolling").foregroundStyle(Palette.text)
@@ -758,6 +1295,19 @@ struct HostSettingsPanel: View {
         }
         .id(Self.reverseScrollRowID)
         Footnote(text: Self.reverseScrollFooter(device: device))
+        // Follow the Pointer (PR #327, issue #311; StreamZoom.FollowPointer): off unless turned on, on every
+        // device (the on-screen trackpad shows wherever a portrait layout does: a phone or the iPhone Duo
+        // upright, an iPad's narrow window). Beside Reverse Scrolling, the other row about the trackpad and
+        // the picture. Dimmed in Trackpad mode, which zooms nothing (TouchMode.directTouchRowsAct).
+        Rows {
+            Toggle(isOn: $followPointer) {
+                Text(StreamZoom.FollowPointer.title).foregroundStyle(Palette.text)
+            }
+            .disabled(!directTouchRowsAct)
+            .rowFrame()
+        }
+        .id(Self.followPointerRowID)
+        Footnote(text: StreamZoom.FollowPointer.footnote + (directTouchRowsAct ? "" : " " + TouchMode.followPointerInTrackpadMode))
         // How long a thumbnail is held before its window's lights show and it can be dragged (issue #113;
         // Noah, 2026-10-29).
         Rows {
@@ -780,6 +1330,174 @@ struct HostSettingsPanel: View {
             }
         }
         Footnote(text: gesturesFooter)
+        // Pinch (PinchRouting; issue #260, PR #261 and its review of 2026-11-18): Zoom Picture or Zoom on ‹Mac›, this
+        // device's own, never sent, and Rotate on ‹Mac› under it while Zoom on ‹Mac› is. For every Mac: one that cannot
+        // take the pinch shows Zoom Picture, dimmed, whatever is stored (the picture zooms there), and says to update
+        // Sill on it. Here, after the gestures and before the Keys group (set-070-b: the whole-screen pane, #393, has
+        // no Touch and Zoom group, so the touch rows stay together under This ‹device›).
+        Rows {
+            AdaptiveRow(title: PinchRouting.title, since: nil) {
+                Picker(PinchRouting.title, selection: Binding(
+                    get: { PinchRouting.shownZoomOnMac(stored: pinchZoomsMac, macTakesPinch: macTakesPinch) },
+                    set: { pinchZoomsMac = $0 })) {
+                    Text(PinchRouting.zoomPictureTitle).tag(false)
+                    Text(PinchRouting.zoomOnMacTitle(mac: mac)).tag(true)
+                }
+                .pickerStyle(.segmented)
+                .fixedSize()
+                .disabled(!PinchRouting.enabled(macTakesPinch: macTakesPinch))
+            }
+            if PinchRouting.rotateRowShown(zoomOnMac: pinchZoomsMac, macTakesPinch: macTakesPinch) {
+                RowDivider()
+                Toggle(isOn: $rotateOnMac) {
+                    Text(PinchRouting.rotateTitle(mac: mac)).foregroundStyle(Palette.text)
+                }
+                .padding(.vertical, 6)          // a long Mac name takes two lines
+                .rowFrame()
+            }
+        }
+        .id(Self.pinchRowID)
+        Footnote(text: PinchRouting.footnote(mac: mac, device: device, macTakesPinch: macTakesPinch)
+                 + (PinchRouting.rotateRowShown(zoomOnMac: pinchZoomsMac, macTakesPinch: macTakesPinch) ? " " + PinchRouting.rotateFootnote : ""))
+        // The Apple Pencil's switches (an iPad's, #175): after the touch rows, before the Keys group, so they read as
+        // the picture's touch and not as keys.
+        pencil
+        keys
+    }
+
+    /// Keys, this device's key row: on an iPhone, Arrow Keys (#287, PhoneKeyRow), off unless turned on, with
+    /// what it does under it (PhoneKeyRow.Copy), nothing of it on an iPad, whose key row has the arrows; on every
+    /// device, Hold to Lock Modifiers (#268, ModifierLock), off unless turned on, with what a hold does under it
+    /// (ModifierLock.Copy); on a Mac running the iPad app, Send ⌘ Shortcuts to ‹Mac› (#129, MacKeyCommands), on
+    /// unless turned off, which is about a hardware keyboard's ⌘ shortcuts there. Its own group under This ‹device›,
+    /// after the gestures and before Take the Tour, where the key row's switches join it. For every Mac: the row is
+    /// this device's own, and the Mac sees only the keys it sends.
+    @ViewBuilder private var keys: some View {
+        Text(ModifierLock.Copy.group)
+            .font(.footnote.weight(.medium))
+            .foregroundStyle(Palette.muted)
+            .padding(.horizontal, 14)
+            .padding(.top, 6)
+            .padding(.bottom, 6)
+            .accessibilityAddTraits(.isHeader)
+            .id(Self.keysGroupID)
+        if PhoneKeyRow.offered(phoneArrangement: DuoLayout.phoneArrangement) {
+            Rows {
+                Toggle(isOn: $arrowKeys) {
+                    Text(PhoneKeyRow.Copy.title).foregroundStyle(Palette.text)
+                }
+                .rowFrame()
+            }
+            Footnote(text: PhoneKeyRow.Copy.footnote)
+        }
+        Rows {
+            Toggle(isOn: $holdToLock) {
+                Text(ModifierLock.Copy.title).foregroundStyle(Palette.text)
+            }
+            .rowFrame()
+        }
+        Footnote(text: ModifierLock.Copy.footnote)
+        // Send ⌘ Shortcuts to ‹Mac› (#129, PR #263; MacKeyCommands): on a Mac running the iPad app alone, on
+        // unless turned off; the input view reads it at each ask for its key commands.
+        if MacKeyCommands.offered(isiOSAppOnMac: Self.onAMac) {
+            Rows {
+                Toggle(isOn: $macKeyCommands) {
+                    Text(MacKeyCommands.Copy.title(mac: mac)).foregroundStyle(Palette.text)
+                }
+                .padding(.vertical, 6)          // a long Mac name takes two lines
+                .rowFrame()
+            }
+            .id(Self.macKeyCommandsRowID)
+            Footnote(text: MacKeyCommands.Copy.footnote(mac: mac))
+        }
+    }
+
+    /// The Mac's window list said it takes a two-finger pinch and turn (`WindowList.pinch`).
+    private var macTakesPinch: Bool { PinchRouting.macTakes(client.hostPinch) }
+
+    /// The Files rows (docs/files-plan.md §9): Send Files to ‹Mac›… (the system's Files picker) and Send Photos
+    /// to ‹Mac›… (its Photos picker), shown while the Mac says `files` (or is older: what to update), enabled only
+    /// while this session may send (FilePolicy.deviceOffers: paired, the Mac's switch on, nothing of this device's
+    /// on its way), with Stop Sending while a transfer runs, its line under them, and the footnote: where the
+    /// files go, or why the rows are disabled. Hidden on a locked Mac (the header says why) and the CLI.
+    @ViewBuilder private var filesRows: some View {
+        let offering = client.filesOffering
+        let rows = DeviceFilesCopy.rows(offering)
+        if rows.shown {
+            Rows {
+                filesButton(DeviceFilesCopy.sendFiles(mac: mac), systemImage: "doc", enabled: rows.enabled) { filesPickerShown = true }
+                RowDivider()
+                filesButton(DeviceFilesCopy.sendPhotos(mac: mac), systemImage: "photo.on.rectangle", enabled: rows.enabled) { photosPickerShown = true }
+                if OutgoingFiles.holdsMoves(client.fileOut) {
+                    RowDivider()
+                    filesButton(DeviceFilesCopy.stopSending, systemImage: "xmark.circle", enabled: true) { client.cancelFiles() }
+                }
+            }
+            .id(Self.filesRowsID)
+            if let out = client.fileOut {
+                Footnote(text: DeviceFilesCopy.panelLine(out, mac: mac, device: device), warning: DeviceFilesCopy.warns(out), top: 6)
+                    .padding(.bottom, -6)
+                    .accessibilityHidden(true)      // announced as it starts and ends
+            }
+            if let note = DeviceFilesCopy.footnote(offering, mac: mac, device: device) {
+                Footnote(text: note)
+            }
+        }
+        receiveRows
+    }
+
+    /// Files from the Mac (docs/files-plan.md §9): Get Files from ‹Mac›… (the Mac's Open panel, in the stream) and
+    /// the two receiving switches, shown only where the Mac gives files (FilePolicy.deviceGets), enabled while this
+    /// session may ask; the transfer's line while one runs, and the footnote. They move into settings-pane's
+    /// whole-screen pane (#393) with the rest of This ‹device›.
+    @ViewBuilder private var receiveRows: some View {
+        let getting = client.filesGetting
+        if getting != .hidden {
+            Rows {
+                filesButton(DeviceFilesCopy.getFiles(mac: mac), systemImage: "arrow.down.doc", enabled: getting == .yes) { client.getFiles() }
+                RowDivider()
+                Toggle(isOn: $askBeforeReceiving) {
+                    Text(DeviceFilesCopy.askBeforeTitle).foregroundStyle(Palette.text)
+                }
+                .rowFrame()
+                .onChange(of: askBeforeReceiving) { _, _ in client.updateFilesContext() }
+                RowDivider()
+                Toggle(isOn: Binding(get: { photosAutoSave }, set: { on in
+                    guard on else { photosAutoSave = false; return }
+                    PhotoSaver.ask { given in
+                        photosAutoSave = given
+                        photosDenied = !given
+                    }
+                })) {
+                    Text(DeviceFilesCopy.photosTitle).foregroundStyle(Palette.text)
+                }
+                .padding(.vertical, 6)          // two lines on a small iPhone
+                .rowFrame()
+            }
+            if let i = client.fileIn, DeviceFilesCopy.incomingEndShown(i) {
+                Footnote(text: DeviceFilesCopy.incomingTitle(i, mac: mac, device: device) + (DeviceFilesCopy.incomingDetail(i).map { " · " + $0 } ?? ""),
+                         warning: DeviceFilesCopy.incomingWarns(i), top: 6)
+                    .padding(.bottom, -6)
+                    .accessibilityHidden(true)      // announced as it starts and ends
+            }
+            if photosDenied {
+                Footnote(text: DeviceFilesCopy.photosLine(.denied), warning: true, top: 6)
+                    .padding(.bottom, -6)
+            }
+            Footnote(text: DeviceFilesCopy.receiveFootnote(askBefore: askBeforeReceiving, photos: photosAutoSave, mac: mac, device: device))
+        }
+    }
+
+    private func filesButton(_ title: String, systemImage: String, enabled: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: systemImage)
+                .foregroundStyle(enabled ? Palette.accent : Palette.muted)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+        .rowFrame()
     }
 
     /// Under Send Audio's switch and the Mute row below it (docs/audio-plan.md §7.7): on, that every
@@ -818,6 +1536,40 @@ struct HostSettingsPanel: View {
     /// once Aa sets its text size (or on the virtual display), and that a change applies as the panel
     /// closes (StreamScreen's `largerPictureHeld`).
     static let largerPictureFooter = "Held upright, a window’s picture takes the place of the window thumbnails and reaches down to where the keyboard comes up. The Desktop keeps the thumbnails. Switch windows with Apps: tap an open app again for its next window. To fill the taller picture with a window, set its text size with Aa. A change applies when you close Settings."
+
+    /// This iPad's switches for the Apple Pencil, under the gestures' footnote and in the same group (an
+    /// iPhone has no Pencil, so none there; they move into the whole-screen Settings pane with the rest
+    /// of This iPad). Pencil Pressure and Tilt off, a Pencil is the mouse, as on a Mac that does not take
+    /// a pen; on, with a Mac that takes one, the three under it show, each with its words
+    /// (PencilSettings). None reaches the Mac, and a stroke under way keeps the way it began (PenStrokes).
+    @ViewBuilder private var pencil: some View {
+        if device == "iPad" {
+            Rows {
+                Toggle(isOn: $pencilOn) {
+                    Text(PencilSettings.pressureTitle).foregroundStyle(Palette.text)
+                }
+                .rowFrame()
+            }
+            .id(Self.pencilRowID)
+            Footnote(text: PencilSettings.pressureFootnote(on: pencilOn, hostPencil: client.hostPencil, mac: mac))
+            if PencilSettings(pressure: pencilOn).showsRowsUnder(hostPencil: client.hostPencil) {
+                pencilRow(PencilSettings.ignoreFingersTitle, $pencilIgnoresFingers, PencilSettings.ignoreFingersFootnote)
+                pencilRow(PencilSettings.smoothingTitle, $pencilSmooths, PencilSettings.smoothingFootnote)
+                pencilRow(PencilSettings.brushOutlineTitle, $pencilOutline, PencilSettings.brushOutlineFootnote)
+            }
+        }
+    }
+
+    /// One of the switches under Pencil Pressure and Tilt, with its words.
+    @ViewBuilder private func pencilRow(_ title: String, _ isOn: Binding<Bool>, _ words: String) -> some View {
+        Rows {
+            Toggle(isOn: isOn) {
+                Text(title).foregroundStyle(Palette.text)
+            }
+            .rowFrame()
+        }
+        Footnote(text: words)
+    }
 
     /// What each gesture does on the Mac, and what the row does as an accessibility action: its one
     /// gesture, or, for the Spaces, one action each way (natural direction: a swipe left brings the
@@ -1289,6 +2041,121 @@ private extension View {
     /// A row inside a group: at least 44 pt tall, inset 14 pt.
     func rowFrame() -> some View {
         frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).padding(.horizontal, 14)
+    }
+
+    /// This view with its top-leading corner at (x, y) of the leading-edge space (SettingsPane.Layout's), in a
+    /// view the stream screen's size: measured from the leading edge, so right to left mirrors it.
+    func paneAt(x: CGFloat, y: CGFloat, in size: CGSize) -> some View {
+        padding(.leading, x)
+            .padding(.top, y)
+            .frame(width: size.width, height: size.height, alignment: .topLeading)
+    }
+
+    /// This view as wide as a column `x` from its container's leading edge, the container's whole width taken
+    /// (SettingsPane.Layout's column on its part's page): the header, Disconnect, and the rows where they fit
+    /// without scrolling keep to the column while the part spans its page (the rows that scroll keep to it by
+    /// their scroll view's content margins, `part`). From the leading edge, so right to left mirrors it.
+    func inColumn(x: CGFloat, width: CGFloat) -> some View {
+        frame(width: max(0, width))
+            .padding(.leading, max(0, x))
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// A part's top and bottom edges, where its rows scroll out of sight under the header, Disconnect or the fold:
+/// 12 pt over which they fade, so a row cut there reads as scrolled away rather than cut off (the panel cut them
+/// sharply). The rows begin 12 pt down and end in a footnote's 12 pt, so at rest nothing shows faded.
+private struct ScrollEdgeFade: ViewModifier {
+    static let height: CGFloat = 12
+    func body(content: Content) -> some View {
+        content.mask {
+            VStack(spacing: 0) {
+                LinearGradient(colors: [.black.opacity(0), .black], startPoint: .top, endPoint: .bottom)
+                    .frame(height: Self.height)
+                Color.black
+                LinearGradient(colors: [.black, .black.opacity(0)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: Self.height)
+            }
+        }
+    }
+}
+
+/// iOS's own scroll edge effect (iOS 26 and later: a blur that deepens toward an edge the system judges something
+/// lies over) kept off a part's scroll view at `hidden` (SettingsPane.Layout's `systemEdgeEffectHidden`: every edge,
+/// on every screen), so `ScrollEdgeFade` is its only edge. Nothing of the system's lies over these scroll views; the
+/// pane's header and Disconnect sit beside them, not over them. Left on, the system's effect blurred all but the last
+/// rows of the 13-inch iPad's sideways harness photos (2026-11-24): turned a quarter round to fill the upright
+/// simulator, the scroll view lay along the simulator's own top and bottom edges, and the effect took its whole
+/// height for the top's (docs/steps/2026-11-18-settings-pane.md). DEBUG `-SillSettingsSystemEdge 1` leaves it on,
+/// as before, for photos of what it does. Before iOS 26 there is no such effect.
+private struct SystemEdgeEffect: ViewModifier {
+    let hidden: SettingsPane.Edges
+    private static var keptForPhotos: Bool {
+        #if DEBUG
+        return UserDefaults.standard.bool(forKey: "SillSettingsSystemEdge")
+        #else
+        return false
+        #endif
+    }
+    private var edges: Edge.Set {
+        var set: Edge.Set = []
+        if hidden.contains(.top) { set.insert(.top) }
+        if hidden.contains(.leading) { set.insert(.leading) }
+        if hidden.contains(.bottom) { set.insert(.bottom) }
+        if hidden.contains(.trailing) { set.insert(.trailing) }
+        return set
+    }
+    @ViewBuilder func body(content: Content) -> some View {
+        if Self.keptForPhotos || hidden.isEmpty {
+            content
+        } else if #available(iOS 26.0, *) {
+            content.scrollEdgeEffectHidden(true, for: edges)
+        } else {
+            content
+        }
+    }
+}
+
+/// DEBUG `-SillSettingsScrollArea 1`: each scroll view's frame drawn, an orange line just inside its edges, so a
+/// still photo shows where a drag scrolls the rows (Noah, 2026-11-23: "anywhere on the screen"): the whole screen
+/// in one column, out to its edges, and each page around the fold. Where the rows fit there is no scroll view,
+/// and no line. Never in a release build.
+private struct ScrollAreaOutline: ViewModifier {
+    private static var shown: Bool {
+        #if DEBUG
+        return UserDefaults.standard.bool(forKey: "SillSettingsScrollArea")
+        #else
+        return false
+        #endif
+    }
+    @ViewBuilder func body(content: Content) -> some View {
+        if Self.shown {
+            content.overlay {
+                Rectangle().strokeBorder(Color.orange, lineWidth: 2).allowsHitTesting(false).accessibilityHidden(true)
+            }
+        } else {
+            content
+        }
+    }
+}
+
+/// DEBUG `-SillSettingsEnd 1`: each part starts scrolled to its end and stays there as its size or its rows'
+/// settle after the first layout (the review of #393: with the initial offset alone an upright iPhone's one column
+/// stopped short of Take the Tour's footnote and the version, which the panel's plain anchor, every role, had
+/// kept). Rows shorter than their room still sit at its top: iOS 18's initial-offset and size-change roles, not
+/// the alignment's; before it the plain anchor, the panel's, only where its rows scrolled.
+private struct StartAnchor: ViewModifier {
+    let atEnd: Bool
+    @ViewBuilder func body(content: Content) -> some View {
+        if !atEnd {
+            content
+        } else if #available(iOS 18.0, *) {
+            content
+                .defaultScrollAnchor(.bottom, for: .initialOffset)
+                .defaultScrollAnchor(.bottom, for: .sizeChanges)
+        } else {
+            content.defaultScrollAnchor(.bottom)
+        }
     }
 }
 

@@ -35,9 +35,9 @@ server of Sill's, nothing privileged ever (no admin prompt, no helper tool, no S
 package), no test hook that loosens anything in Sill.app, and the update key never on GitHub.
 
 Not in scope: automatic or background installs; delta updates; "Skip This Version"; the iOS app (the
-App Store updates it); a nightly is never offered the release of its own version (the check compares
-versions only, so a nightly 0.6.2 (1400) sees no release until 0.6.3 is out: known, unchanged, and kept by
-§16.3; with "Use nightly builds" on, it gets the next nightly).
+App Store updates it). A nightly was never offered the release of its own version (the check compares
+versions only, so a nightly 0.6.2 (1400) saw no release until 0.6.3 was out); since 2026-11-15 it is, when
+that release was built from its commit or a later one (§16.3).
 
 ## 2. The design on one page
 
@@ -836,6 +836,34 @@ not asked, each with the default taken:
   Sill.app is launched, /Applications/Sill.app is never touched, no key is made in his keychain.
 
 ## 12. Noah's end-to-end test (two notarized builds and a rehearsal key; nothing here does it)
+
+**Done on 2026-11-15, twice** (the release path, then the nightly channel; the tables and every finding are in
+the handoff's `one-click-update/rehearsal/RESULTS.md`, how it ran in `RUNBOOK.md` beside it): Update Now, a
+release published unsigned and then signed, the automatic update (its two-day wait set to none for the
+rehearsal; installed 5 min 19 s and 5 min 30 s after the last device left), a build that dies at launch (the
+old Sill put itself back in 0.6 s), one that dies after the hand-over (the watcher put the old copy back in
+3.5 s), a nightly by Update Now with a nightly key, a newer nightly never installing by itself, and a release
+installing by itself over a nightly. No macOS prompt appeared. Three faults were found and fixed before any
+key went in: the new copy's wait for the old Sill asked AppKit alone, which never said the old Sill had quit
+(#372); two updates half a minute apart let the first one's watcher put an older copy back under the running
+newer Sill (#375); and a helper Sill was starting was taken for another copy of Sill (#375). Not run: another
+account's Sill, a copy opened from Downloads, a stop file, a quit during the install, VoiceOver, the real
+two-day wait.
+
+The steps below predate three rules, so a rehearsal now differs from them in these ways:
+- `release.sh` refuses a commit that isn't on `origin/main`. A rehearsal's commits never are, so the scratch
+  clone moves its own `refs/remotes/origin/main` to each rehearsal commit (`git update-ref`), with its pushes to
+  Saffsanity/sill disabled, and is never fetched again.
+- `sign-update.sh` signs only when the repository's tag names the commit the app was built from. So the
+  throwaway repository holds the rehearsal branch and each tag, not "a README, no code", with Actions switched
+  off there first so that no workflow of Sill's runs in it.
+- `--expect-key` is gone. The signer for a key in a file lives outside Application Support
+  (`SILL_SIGNER_DIR` with `--key-file`); the real signer's place is Noah's alone.
+- A zip made inside the Claude app carries AppleDouble entries (`com.apple.provenance`), which
+  `sign-update.sh` refuses: zip again with `ditto -c -k --keepParent --norsrc --noextattr`.
+- Afterwards the rehearsal's memory goes too, or the real Sill reads it: Sill's keychain item (service
+  `me.saffer.sill.update`, account `automatic`), the six `update*` defaults of `me.saffer.sill.mac`, and the
+  notes in `~/Library/Caches/me.saffer.sill.mac/`.
 
 The real path cannot be rehearsed with a release of Saffsanity/sill without offering it to everyone, so
 the rehearsal uses a throwaway public repository, a throwaway key, and a scratch branch that changes only
@@ -1744,22 +1772,42 @@ make-app.sh stamps every build): "0.6.2 (1471)". Main moves to the next number o
 approved a release (release-checklist "Versions": "0.6.1 since App Review approved 0.6.0"), so a version's
 nightlies come both before its release and after it until main moves on (0.6.1: nightlies of it before
 v0.6.1, tagged at 1388, and after it), and only the build orders builds of one version in time.
-- **The order.** A release by its version alone, as the update check has always compared (`releaseToInstall`,
-  `verdict` for a release's manifest). A nightly by version, then build (`UpdateInstallPolicy.isNewer`):
-  against this Sill's own build, whatever it is (a release's build is its commit count too).
-- **The offer.** A release when its version is higher than this Sill's (`chooseOffer`), never the release
-  of a nightly's own version: whether it is newer or older code only its signed build could tell, and the
-  offer is made before any manifest is read (the review of this design found a nightly user would otherwise
-  see "Sill 0.6.1 is available" for weeks after v0.6.1, then a refusal at Update Now). A nightly, with the
-  switch on, when its (version, build) is newer. Both: the higher version, and on a tie the release (the
-  tested one; the next night's nightly is offered after it if it is newer).
+- **The order** (`UpdateInstallPolicy.isNewer`, the one rule behind the offer, `releaseToInstall`, `prepare`,
+  the bundle's `verdict` and the automatic start). A higher version always. Within this Sill's own version
+  the build decides: a nightly when its build is higher, against this Sill's own build, whatever it is (a
+  release's build is its commit count too); a release only where this Sill is a nightly, when its build is
+  at least the nightly's (below). A release is never newer than a release of its own version.
+- **The release of a nightly's own version (Noah, 2026-11-15: "Someone on a 0.6.2 nightly should get offered
+  official 0.6.2 release.").** Offered and installed when the release was built from the nightly's commit or
+  a later one: its build, as its manifest signed with the update key says it, at least the nightly's. A
+  nightly built after the release keeps what it has and waits for the next version, since that release would
+  be older code (Noah, asked about exactly that case: "Second case yes"). The build is read before anything
+  is offered, so nobody is offered a release that Update Now would then refuse (the review of the first
+  design found a nightly user would otherwise see "Sill 0.6.1 is available" for weeks after v0.6.1, then a
+  refusal): `AppUpdater.lookAtRelease`, after a check that answered and at launch while the daily check is
+  on, only on a nightly, only for the signed latest release of its own version, once for each release
+  (`releaseLookDue`), reads it as Update Now reads a release (`UpdateInstaller.releaseBuild`: the listing,
+  the manifest, a stop), and `chooseOffer` takes the build it kept. `prepare` and the downloaded app's
+  `verdict` apply the same rule again with the manifest's and the app's build. The automatic update treats
+  that release as any release (its wait, its quiet minutes); what a nightly remembers of its own version's
+  release (the first sight, a stop, the attempts) is kept (`UpdateAutoPolicy.bounded`).
+- **The same version and the same build.** A release tagged on the nightly's own commit has the nightly's
+  version and build, the two things the pending note names the new copy by. So the note's channel line
+  counts too (`UpdateInstallPolicy.noteNames`): the nightly that was replaced never takes itself for the
+  update that worked, and never answers the watcher at its quit. An update the watcher undid is known as one
+  by its channel as well (`isNewer` with the note's channel), and the words name a nightly with its build
+  ("Sill 0.6.2 didn’t start, so Sill nightly 0.6.2 (1597) is back.").
+- **The offer.** A release when its version is higher than this Sill's, or by the rule above (`chooseOffer`).
+  A nightly, with the switch on, when its (version, build) is newer. Both: the higher version, and on a tie
+  the release (the tested one; the next night's nightly is offered after it if it is newer).
 - **A release Sill turning the switch on:** offered the newest nightly if it is newer by (version, build),
   so on the night after a release the nightly of main's newest commit comes, whatever its version.
 - **The switch off while a nightly runs:** no downgrade. The pane says "You have a nightly build, 0.6.3
-  (1520). Sill updates to the next release after 0.6.3." Stable updates resume with release 0.6.4 or any
-  later one (release 0.6.3 itself is never offered to a nightly of 0.6.3, as above).
-- **A release published while someone runs a nightly of its version:** not offered (as above); with the
-  switch on, the next nightly brings its code, and with it off, the next version does.
+  (1520). Sill updates to the next release that is at least as new." Stable updates resume with the first
+  release built from that nightly's commit or a later one: release 0.6.3 itself when it comes after the
+  nightly, else 0.6.4 or any later one.
+- **A release published while someone runs a nightly of its version:** offered when it holds that nightly's
+  code (as above); else, with the switch on, the next nightly is, and with it off, the next version.
 - **The rollback floor:** the highest release version whose app passed both checks here (the second security
   pass's A2: never a manifest alone); the automatic update never installs below it. The nightly floor of rounds
   4 to 7 went with option 4: it guarded only the automatic update's nightlies, and Update Now never installs an
@@ -1808,7 +1856,7 @@ branch.
   built and signed by GitHub from Sill's newest code; nobody looks at them first. They are less tested than
   releases and may break. Sill tells you when one is out, and Update Now installs it; a nightly never installs by
   itself, even with Automatically update Sill on. Turning this off doesn't go back to the last release: Sill
-  keeps the nightly you have until a release with a higher version number." (`UpdateInstallPolicy.nightlyNote`).
+  keeps the nightly you have until a release that is at least as new." (`UpdateInstallPolicy.nightlyNote`).
   The offers and steps name the build: "Sill nightly 0.6.2 (1471) is available.", "Downloading Sill nightly
   0.6.2 (1471)…". The update key's failures for a nightly name the nightly key. Under a nightly offer, with
   Automatically update Sill on, the note of §16.3's "Both offers at once" (`UpdateAutoPolicy.nightlyOfferNote`;
@@ -1898,12 +1946,13 @@ GitHub; sign a release's manifest with the nightly key, or a nightly with the re
    Now shows the build it installs).
 4. **A release and a nightly of one version.** Default: the release (the tested one). Alternative: the higher
    build.
-5. **Release V for someone on nightly V.** Default: never offered, as the update check never has (main keeps a
-   version before and after its release, so only the release's signed build could order them). The other
-   way: on a nightly, read the latest release's manifest when its version is this Sill's, and offer it when
-   its signed build is newer: one more request a day for nightly users, a third look in the code.
-6. **Turning the switch off.** Default: no downgrade; Sill keeps the nightly until a release with a higher
-   version number.
+5. **Release V for someone on nightly V. Decided (Noah, 2026-11-15: "Someone on a 0.6.2 nightly should get
+   offered official 0.6.2 release.", and for a nightly built after the release, which keeps waiting: "Second
+   case yes"):** on a nightly, Sill reads the latest release's manifest when its version is this Sill's, and
+   offers it when its signed build is at least this Sill's (§16.3): one more request for nightly users, once
+   for each release, a third look in the code. Before: never offered, as the update check never has.
+6. **Turning the switch off.** Default: no downgrade; Sill keeps the nightly until a release that is at least
+   as new (5).
    Alternative: offer the latest release even when older (Update Now never installs an older version today).
 7. **An audit for nightlies.** Default: none (CI signs them; no record on Noah's Mac). Alternative: the nightly
    job keeps a record of what it signed, and `--audit` reads it.

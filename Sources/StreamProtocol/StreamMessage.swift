@@ -75,6 +75,10 @@ public enum StreamMessageKind: UInt8 {
                              // on), its text becomes the Mac's clipboard, and `stop` ends the subscription; only
                              // to a host whose window list says `clipboard` 1 or more. Host → device: text copied
                              // on the Mac (or sent by another device), only to a connection that subscribed
+    case fileChunk = 34      // either way: FileChunk (Files.swift) — a part of one file of an accepted transfer,
+                             // #66's layout byte for byte (kept from #189). Only within a transfer kind 49 offered
+                             // and its receiver accepted: device → host only to a host whose list says `files` 1 or
+                             // more, host → device only to a device whose hello says `files`
     // The Mac's sound (Audio.swift), after the menus' 24, 25 and 27, the pointer's 26 and the trackpad gesture's 28,
     // and after 29–42, which PR #66 (Sill Viewer, with #72 and #73) and #78 (the clipboard's 32) take. Older readers
     // map it to `.unknown` and skip it.
@@ -91,14 +95,46 @@ public enum StreamMessageKind: UInt8 {
                              // From the device once per interruption while its keyframe is due, again when it
                              // has not come in 4 s (or four round trips), 2 s apart at least (KeyframeRecovery);
                              // at most one a second per connection on the host
-    // The Desktop's displays (DesktopDisplays.swift, issue #91), after 45 and 46, which open pull requests
-    // hold (the microphone and the pen; the camera). Older hosts map it to `.unknown` and skip it.
+    // Apple Pencil pressure and tilt (Pen.swift; issue #81), after the sound's 43 and the picture's recovery's 44.
+    // Older hosts map it to `.unknown` and skip it.
+    case pen = 45            // device → host: JSON PenInput — an Apple Pencil on the stream as a pen: one phase of a
+                             // stroke with its samples (position, pressure, tilt), which the Mac posts as the mouse
+                             // events of kind 8 carrying a tablet pen's fields. Only to a host whose window list says
+                             // `pencil` 1 or more; any other host gets the Pencil as kind 8
+    // The Desktop's displays (DesktopDisplays.swift, issue #91), after the pen's 45 and 46, which is held for the
+    // camera (the list below). Older hosts map it to `.unknown` and skip it. In the compatibility floor since both
+    // apps' 0.6.2, with the window list's `desktopDisplays`, `desktopDisplay` and `desktopDisplayNames`.
     case nextDisplay = 47    // device → host, empty payload: the Desktop button tapped while the Desktop
                              // streams, so the Desktop moves to the Mac's next stop (DesktopDisplays: the
                              // main display first, then each display to its right, wrapping). Only to a host
                              // whose window list says `desktopDisplays` 2 or more; ignored unless the Desktop
                              // streams, refused while the Mac is locked. A person at the device (DisplayWake).
                              // `{"number": n}` is kept for PR #296's list
+    // A hovering Pencil's pointer over an app's own cursor (Viewport.swift's CursorKind). 50, not the 46 it was
+    // written with: 46 is held for the camera, 48 for the microphone and 49 for files (2026-11-18, the plans'
+    // overview, §1.1).
+    case cursorKind = 50     // host → client: JSON CursorKind — whether the cursor of the kind 14 that follows it is one
+                             // of macOS's standard ones or an app's own (a brush outline). Older devices skip it
+    // The numbers held for work being built (2026-11-18), so that no two branches take one. None is a case
+    // here yet: this build maps each to `.unknown` and skips it, and each joins the compatibility floor once
+    // a public build carries it. A number becomes a case only in the work named for it, which takes its line
+    // out of this list as it adds the case; a new claim adds its line here first.
+    //   29–31, 33, 35–42  pull request #66 (Sill Viewer, with #72 and #73). #158 writes 33 too
+    //                     (`editableFocus`): for #158 and #66 to settle
+    //   46        the camera (#193): types 1 and 2 device → host (`CameraFormat`, `CameraFrame`), type 3
+    //             host → device (`CameraDemand`)
+    //   48        the microphone (#191, redone): device → host, type 1 its format and type 2 its packets (kind
+    //             43's `AudioFormat` and `AudioPackets`), type 3 its end
+    //   51–59     free
+    //   60, 61    pull request #195's relay (`relayInvite`, `relayJoin`)
+    //   62–249    free
+    //   250–254   never a kind: kept for the checks' mutants to renumber kinds onto (docs/audio-plan.md §3.1)
+    // Files and photos (Files.swift, docs/files-plan.md), after 48, which the allocation of 2026-11-18 gives
+    // the microphone (45 the pen, 46 the camera, 50 #175's cursor kind). Older readers map it to `.unknown`
+    // and skip it.
+    case fileTransfer = 49   // both ways: JSON FileTransfer — a transfer's offer, answer, acknowledgements, each
+                             // file's SHA-256, its result, a cancel, and a device's pick of the Mac's files; only
+                             // where kind 34 may go (FilePolicy)
     case unknown = 255       // never sent: what parseHeader yields for a kind this build does not know
 }
 
@@ -123,6 +159,26 @@ public struct StreamMessage {
     public static let maxFramePayload = 32 << 20
     /// Any other host → device message (window lists, icons, thumbnails, the app list).
     public static let maxOtherHostPayload = 4 << 20
+    /// Kind 32 either way: an 8 MiB image (Clipboard.maxImageBytes) as base64 JSON, with room.
+    public static let maxClipboardPayload = 12 << 20
+
+    /// What a host takes from a device in one message of `kind`: a kind 32 up to `maxClipboardPayload`
+    /// only from a connection whose clipboard subscription takes images while this Mac's Include images is
+    /// on (`clipboardImages`, HostClipboard's word to the server); every other, and every other kind,
+    /// `maxClientPayload` (#300's D10: 12 MiB was allowed to every connection, one that never subscribed
+    /// and a locked Mac's too).
+    public static func maxClientPayload(for kind: StreamMessageKind, clipboardImages: Bool) -> Int {
+        kind == .clipboard && clipboardImages ? maxClipboardPayload : maxClientPayload
+    }
+
+    /// What a device takes from a host in one message of `kind`.
+    public static func maxHostPayload(for kind: StreamMessageKind) -> Int {
+        switch kind {
+        case .frame: return maxFramePayload
+        case .clipboard: return maxClipboardPayload
+        default: return maxOtherHostPayload
+        }
+    }
 
     public var kind: StreamMessageKind
     public var timestamp: Double

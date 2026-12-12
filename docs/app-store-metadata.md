@@ -91,9 +91,19 @@ These texts are only true once these are:
   TestFlight builds went to the version 0.6.0 (0.5.1's is closed now it is
   released). The fourth is 0.6.1, which main said from App Review's approval of
   0.6.0 (the approval closes 0.6.0's train) until its own, so the nightlies' builds went to it.
-  The fifth is 0.6.2, which main says since App Review approved 0.6.1 (2026-11-12): that night's
-  upload of 0.6.1 (1527) was refused ("The train version '0.6.1' is closed for new build
-  submissions"), so the nightlies' builds go to 0.6.2 from then on.
+  The fifth is 0.6.2, which main said from App Review's approval of 0.6.1 (2026-11-12: that night's
+  upload of 0.6.1 (1527) was refused, "The train version '0.6.1' is closed for new build
+  submissions") until its own, so the nightlies' builds went to it.
+  The sixth is 0.6.3, which main says since App Review approved 0.6.2 (on the App Store since
+  2026-11-17; no nightly's upload was refused, since the scheduled nightly of 2026-11-17 built
+  nothing, main being still the last nightly's commit), so the nightlies' builds went to 0.6.3 until 2026-12-08.
+  0.6.3 was never released: the next is 0.7.0, the feature release, which main says since 2026-12-08 (branch
+  `version-0-7-0`), so the nightlies' and the public beta's builds go to 0.7.0 from then on. TestFlight makes
+  the 0.7.0 train at its first upload, and its first build for the public beta group goes through Beta App
+  Review in full; the 0.6.3 builds already there stay installable until they expire.
+  The seventh is 0.7.1, which main says since 2026-12-09 (branch `version-0-7-1`): 0.7.0 (2298) went to App
+  Review that day, and once a version is approved its train takes no more uploads, so the nightlies' and the
+  public beta's builds go to 0.7.1, whose first build for the public beta group goes through Beta App Review.
 - Every claim in the description has been seen working on a device. Still
   open: pairing at home (PR #37's P1 to P16: the code over Wi-Fi, the cable
   pairing by itself, Remove), three-finger gestures (PR #38's P1 to P13), the
@@ -298,7 +308,7 @@ Keep three things saying the same: this label, `PrivacyInfo.xcprivacy`
 again before adding crash reporting, analytics, a server of any kind, or
 anything that sends data somewhere other than the user's Mac.
 
-## 5. The version page (0.5, 0.5.1, 0.6.0, then 0.6.1)
+## 5. The version page (0.5, 0.5.1, 0.6.0, 0.6.1, 0.6.2, then 0.7.0)
 
 ### Promotional text (170 characters at most; editable any time without review)
 
@@ -308,7 +318,15 @@ Free, with no account and no servers. Use any window on your Mac, or the whole d
 
 ### Description (4,000 characters at most)
 
-0.6.0's description, as entered in App Store Connect on 2026-11-02 (3,350 characters; 0.5.1 had
+0.7.0's description, for App Store Connect with 0.7.0 (3,951 characters; the draft is
+sill-handoff's `next/release-070/description-0.7.0.txt`). Against 0.6.0's (entered 2026-11-02, 3,350
+characters, kept through 0.6.2), "Made for touch" adds the hold then drag to its first bullet, the Trackpad
+bullet after it (Touch Mode) and the Pencil's pressure and tilt to its bullet; "Smooth and sharp" adds the
+recording's bullet; and a new group, "More room", has the Virtual Desktop, a Mac with no screen, and files
+and photos sent to the Mac (from the device only: 0.7 sends nothing the other way). The Virtual Desktop, the
+files and the Pencil's pressure need Sill for Mac 0.7.0, the download from that release on. Noah, 2026-12-08:
+the Pencil's pressure and tilt stays in the description as written, though no real iPad had drawn with it
+before the release. Before it, 0.6.0's description, as entered in App Store Connect on 2026-11-02 (3,350 characters; 0.5.1 had
 another, 3,302 characters, beginning "Sill shows a window from your Mac, or its whole desktop…", which
 this file doesn't hold). Against the 0.5.1-era block this file held before, it has the clipboard's
 bullet in "Made for touch" (after "Type with"; docs/clipboard-plan.md), the sound's in "Smooth and
@@ -330,8 +348,9 @@ Get started
 • The first time, a short tour shows you the controls.
 
 Made for touch
-• Tap to click. Touch and hold to right-click. Drag to scroll.
-• Apple Pencil works as a mouse, with hover on iPad models that support it.
+• Tap to click. Touch and hold to right-click. Drag to scroll. Touch and hold, then drag, to move a window, a slider or a selection.
+• Or choose Trackpad in Settings, and the whole picture works as your Mac’s trackpad.
+• Apple Pencil works as a mouse, with hover on iPad models that support it. Turn on Pencil Pressure and Tilt to draw in apps on your Mac that read them.
 • Hold your device upright for a laptop layout: the picture on top, a trackpad and a row of keys below. On iPhone, turn on Larger Picture to give a window’s picture more of the screen.
 • On iPhone Duo, open it flat and your Mac fills the inner display. Half open, it’s a laptop: the picture above the fold, a trackpad and keys below. Closed, Sill runs on the cover display.
 • Type with the on-screen keyboard, or on a hardware keyboard as soon as you connect, with shortcuts and Esc. A trackpad or a mouse scrolls the window under the pointer.
@@ -346,6 +365,12 @@ Smooth and sharp
 • Up to 120 frames per second on displays that support it.
 • Set quality, resolution and frame rate from your iPhone or iPad.
 • Hear sound from your Mac in step with the picture, a beta feature that is on unless you turn off Send Audio in Sill’s settings, on your Mac or your iPhone or iPad. Mute it on any device in Sill’s settings.
+• Record what you stream as a video in the Files app.
+
+More room
+• Give your iPhone or iPad a desktop of its own: turn on the Virtual Desktop and your device gets a screen at its own size, after your Mac’s.
+• A Mac with no screen, such as a Mac mini without a monitor, gets a display of Sill’s own, so even its login screen shows.
+• Send files and photos to your Mac.
 
 Your Mac, your network
 • Connect over Wi-Fi, or over a USB cable.
@@ -363,7 +388,7 @@ Good to know
 • Sill for Mac comes from getsill.app, not the Mac App Store.
 ```
 
-Local-only build: delete the bullet that starts "Away from home" (3,129 characters).
+Local-only build: delete the bullet that starts "Away from home" (3,730 characters; 0.6.0's was 3,129).
 
 The source is public under the Apache License 2.0 (since 2026-09-26), so the
 listing may call Sill open source, as the live description does and the last
@@ -403,12 +428,12 @@ company's name.
 |---|---|
 | Support URL | `https://getsill.app/support` |
 | Marketing URL (optional) | `https://getsill.app` |
-| Version | 0.6.1 for the fourth version, the same number as Sill for Mac 0.6.1 (main says it since App Review approved 0.6.0; docs/release-checklist.md, part 2's first item). App Store Connect adds it with the + beside iOS App, 0.6.0 being Ready for Distribution (live since 2026-11-02), and copies 0.6.0's description, keywords, screenshots and App Review Information into it. 0.6.0 (1276) was the third, shipped, the same number as Sill for Mac 0.6.0 (main said it from 2026-10-31; 0.5.5 was its pre-release number, carried by the TestFlight builds and the nightlies before the release), created in App Store Connect on 2026-11-02. 0.5.1 was the second, the same number as Sill for Mac 0.5.1. The first was 0.5 (App Store Connect proposed 1.0 for a new app; the build said 0.5) |
+| Version | 0.7.0 for the sixth version, the same number as Sill for Mac 0.7.0 (main says it since PR #490, 2026-12-08; the 0.6.3 train was never released). App Store Connect adds it with the + beside iOS App, 0.6.2 being Ready for Distribution, and copies 0.6.2's description, keywords, screenshots and App Review Information into it: replace the description, What's New and the notes with this file's, and delete the "Sharp and smooth" screenshot from both sets (section 9). 0.6.2 was the fifth, the same number as Sill for Mac 0.6.2 (main says it since App Review approved 0.6.1, 2026-11-12, PR #364). App Store Connect adds it with the + beside iOS App, 0.6.1 being Ready for Distribution, and copies 0.6.1's description, keywords, screenshots and App Review Information into it. 0.6.1 was the fourth, the same number as Sill for Mac 0.6.1 (main said it since App Review approved 0.6.0; docs/release-checklist.md, part 2's first item). App Store Connect adds it with the + beside iOS App, 0.6.0 being Ready for Distribution (live since 2026-11-02), and copies 0.6.0's description, keywords, screenshots and App Review Information into it. 0.6.0 (1276) was the third, shipped, the same number as Sill for Mac 0.6.0 (main said it from 2026-10-31; 0.5.5 was its pre-release number, carried by the TestFlight builds and the nightlies before the release), created in App Store Connect on 2026-11-02. 0.5.1 was the second, the same number as Sill for Mac 0.5.1. The first was 0.5 (App Store Connect proposed 1.0 for a new app; the build said 0.5) |
 | Copyright | `2026 Noah Saffer` (App Store Connect adds the ©) |
 | App Previews | None for the first version. They are optional, and the sizzle reel can't be one: 2.3.4 allows only captures of the app itself, and previews run 15 to 30 seconds. |
 | Screenshots | Section 9 |
 | Version Release | Manually release this version, so an approval can't go live before the Mac download and the site are up |
-| Build | 0.6.1 (the commit count of its tagged merge commit, the release pull request's) for 0.6.1, uploaded by that commit's nightly before the tag, or from a clean checkout of it on this Mac with `Scripts/release-ios.sh --build-number "$(git rev-list --count HEAD)" --upload`; never `--bump`. 0.6.0 (1276) for 0.6.0: the commit count of the tagged merge commit a39084f4 (PR #274), uploaded by that commit's nightly (run 41419194155), never `--bump`. 0.5.1 had 0.5.1 (4), 0.5 had 0.5 (3): each the Release archive with the privacy manifest and the export compliance key |
+| Build | 0.7.0 (2298) for 0.7.0: built from main at 1d4cbe30 (commit count 2298) by the public beta's run of 2026-12-08 (sill-handoff's `next/release-070/RUNBOOK-BETA.md`), on TestFlight's Public Beta. It is the build for App Review as long as only words (this release's pull request and its like) land between 1d4cbe30 and the tag, as 0.6.2 (1607) was for 0.6.2; a code change after it means a new nightly and that commit's build. Never `--bump`. 0.6.2 (the commit count of its tagged commit) for 0.6.2, uploaded by that commit's nightly before the tag (Noah's choice between that and an upload from the tag: docs/steps/2026-11-15-release-0.6.2.md), never `--bump`. 0.6.1 (the commit count of its tagged merge commit, the release pull request's) for 0.6.1, uploaded by that commit's nightly before the tag, or from a clean checkout of it on this Mac with `Scripts/release-ios.sh --build-number "$(git rev-list --count HEAD)" --upload`; never `--bump`. 0.6.0 (1276) for 0.6.0: the commit count of the tagged merge commit a39084f4 (PR #274), uploaded by that commit's nightly (run 41419194155), never `--bump`. 0.5.1 had 0.5.1 (4), 0.5 had 0.5 (3): each the Release archive with the privacy manifest and the export compliance key |
 
 ### What's New
 
@@ -519,21 +544,63 @@ While your Mac’s display sleeps, a tap on the Desktop’s black picture now on
 If another user has your Mac’s screen, your iPhone or iPad can show your own account’s desktop and windows instead, with a note that it isn’t the Mac’s screen. Turn on Show this account while another user is on the screen in Sill’s Settings › Devices on your Mac. Taps and keys reach your account once it’s back on the screen. It needs Sill for Mac from this release.
 ```
 
-Held for the next version: Picture in Picture (issue #291, docs/picture-in-picture-plan.md), a
-paragraph of 284 characters for its What's New, once Noah's device tests (the plan's P
-list) have passed; until then it stays out, as Esc's words waited for a device:
-
-```text
-Picture in Picture, in Settings › This iPad (This iPhone): leave Sill while your Mac’s picture shows, and it keeps playing in a small window over your other apps, with its sound when Send Audio is on. Tap the window to come back to Sill. Nothing you do in other apps reaches your Mac.
-```
-
-Held for the next version: Full Screen (issues #279, #92, #280; docs/full-screen-plan.md), a paragraph of 160
-characters for its What's New, once Noah's device tests (the plan's "Noah's test") have passed. It promises
-nothing about the Desktop's shape upright, which keeps its own until the Virtual Desktop can match the
-device:
+0.6.2's, for App Store Connect (980 characters): what changed since 0.6.1 that a person notices on
+the device, a paragraph a change, as the release notes say it. Full Screen and Picture in Picture were held
+for this version (their paragraphs waited here under "Held for the next version" until 0.6.2); the Desktop
+button's screens need Sill for Mac 0.6.2, which its paragraph says. Not in it: Sill for Mac updating itself
+(Update Now, Automatically update Sill, Use nightly builds), which is the Mac's alone, and the Mac's fixes.
+What Noah tried on a device, for these words: Picture in Picture on the iPad mini (2026-11-12, "PiP works
+really really well!"; the iPhone and the plan's P list item by item are untried), and Full Screen's first
+build, which failed and was built again as it is now (the final build's device test is not on record:
+docs/steps/2026-11-12-full-screen.md). The Full Screen paragraph promises nothing about the Desktop's shape
+upright, which keeps its own until the Virtual Desktop can match the device.
 
 ```text
 Full Screen, in Settings, hides Sill’s controls so only your Mac’s picture shows. Swipe in from the left edge, or shake your iPhone or iPad, to bring them back.
+
+Picture in Picture, in Settings › This iPad (This iPhone): leave Sill while your Mac’s picture shows, and it keeps playing in a small window over your other apps, with its sound when Send Audio is on. Tap the window to come back to Sill. Nothing you do in other apps reaches your Mac.
+
+On a Mac with more than one screen, the Desktop button now steps through them, the main screen first, and says which one is up. It needs Sill for Mac from this release.
+
+Sill’s version is now at the bottom of the connect screen and at the end of Settings. Touch and hold it to copy it.
+
+A Mac you reach over a VPN stays reachable after the VPN was off on the Mac for a while: Sill keeps the Mac’s VPN addresses for 90 days.
+
+In Settings, Quality shows the quality’s name alone, so the row stays on one line on an iPhone on its side.
+```
+
+0.7.0's, for App Store Connect (1,677 characters): what changed since 0.6.2 that a person notices on
+the device, a paragraph a change, in the words of the screens, each saying which items need Sill for Mac
+0.7.0. Noah's decisions of 2026-12-08: no "Known in 0.7" paragraph; the Pencil's pressure and tilt stays as
+written; nothing says or pictures files going from the Mac to a device (0.7 sends them from the device to
+the Mac only). The recording's paragraph first said "saves your Mac’s picture, with its sound, as a …",
+which holds only while Send Audio and Record Sound are both on (each is on unless turned off: HostConfig.app,
+RecordingPolicy's rule 1), so it now says when; App Store Connect had the first wording on 2026-12-08:
+replace that paragraph there with this one. Not in it: the Mac's own changes (the darkening and the lock
+are named in one paragraph as Sill for Mac's), the fixes, and Update Now.
+
+```text
+The Virtual Desktop gives your iPhone or iPad a desktop of its own after your Mac’s screens, at your device’s size, following it as it turns. Tap Desktop to reach it, and apps you open from Apps there open on it. Turn it on in Settings, or in Sill for Mac’s Settings › Displays. It needs Sill for Mac 0.7.0.
+
+Settings now fills the screen, in one column, and closes with Done.
+
+Touch Mode, in Settings: choose Trackpad and the whole picture works as your Mac’s trackpad.
+
+Hold, then drag: touch and hold the picture a moment, then move your finger, and the window, slider or selection under it moves with you. Lift without moving to right-click.
+
+Record what you stream: Start Recording, in Settings, saves your Mac’s picture as a video in the Files app, with its sound while Send Audio and Record Sound are on.
+
+Send Files and Send Photos, in Settings, send them straight to your Mac, where they land in Downloads › Sill. It needs Sill for Mac 0.7.0.
+
+App Icon, in Settings: choose from eleven icons, the original now in Liquid Glass.
+
+Hold to Lock Modifiers keeps cmd, opt, ctrl or shift on after you hold it a second. Follow the Pointer moves a zoomed picture along with the trackpad’s pointer. On iPhone, Arrow Keys adds the arrows to the key row, which now stays above any keyboard.
+
+With Sill for Mac 0.7.0: Pinch can zoom the app under your fingers on your Mac, Apple Pencil can send its pressure and tilt, and images can go both ways on the clipboard. Each is in Settings.
+
+On your Mac, Sill for Mac 0.7.0 can keep its screens dark while you use it from your iPhone or iPad, and lock it when you leave.
+
+The tour is shorter, and What’s New shows once after this update.
 ```
 
 ## 6. Export compliance (encryption)
@@ -608,7 +675,7 @@ Sill creates, configures and operates no VPN and uses no Network Extension (no N
 WHAT YOU NEED
 - A Mac with Apple silicon or Intel and macOS 14 or later.
 - An iPhone or iPad on the same Wi-Fi network.
-- Sill for Mac 0.6.0 or later, free: https://getsill.app/download (Developer ID, notarized).
+- Sill for Mac 0.7.0 or later, free: https://getsill.app/download (Developer ID, notarized).
 
 SET UP THE MAC (about 2 minutes)
 1. Download Sill for Mac, move it to Applications and open it. It lives in the menu bar and opens its Settings on Permissions.
@@ -628,13 +695,10 @@ WHAT TO TRY
 - Hold the device upright for a laptop layout with a trackpad and keys.
 - Settings (gear): Quality, Resolution and Frame Rate; Disconnect at the bottom.
 
-NEW IN 0.6.1 (the last two need Sill for Mac 0.6.1)
-- iPhone Duo, half open: the key row stays above the on-screen keyboard; a tall one (emoji) gets a Keyboard button instead.
-- Pencil strokes on the Mac no longer end with a line back to their start.
-- The device stays awake while streaming, until 10 minutes after the last touch.
-- A remote dial that fails with a VPN off names both ends.
-- A tap on the Desktop's black picture while the Mac's display sleeps only wakes it.
-- Mac Settings > Devices: "Show this account while another user is on the screen" (off by default).
+NEW IN 0.7 (with Sill for Mac 0.7.0)
+- Start Recording (Settings > This iPad) saves the stream the Mac sends as a video in Files > On My iPad > Sill > Sill Recordings. No microphone, no capture of the device's screen.
+- Send Files and Send Photos (Settings > This iPad), and Sill in the share sheet (document type public.item, rank Alternate), send a picked file to the user's own paired Mac. Photos come through the system picker: no library access. The add-only Photos string is for files from a Mac, which 0.7 cannot start yet.
+- App Icon in Settings: alternate icons.
 
 IF THE MAC DOES NOT APPEAR
 Guest or office networks can keep devices apart: use a USB-C cable, or turn on Direct Wireless Connection in the Sill menu and tap Search Nearby.
@@ -648,12 +712,27 @@ The attached screen recording, on a physical device, shows pairing, streaming a 
 
 Local-only build: delete the REMOTE ACCESS (optional) paragraph.
 
-The notes for 0.6.1 are 3,998 bytes with the block's last newline (3,997 without), all ASCII: 0.6.0's with
+The notes for 0.7.0 are 3,994 bytes with the block's last newline (3,993 without), all ASCII: 0.6.2's with
+NEW IN 0.6.2 replaced by NEW IN 0.7 (with Sill for Mac 0.7.0): Start Recording (no microphone, no capture
+of the device's screen), Send Files and Send Photos with the share sheet's document type (photos through the
+system picker, no library access, and what the add-only Photos string is for: files from a Mac, which 0.7
+cannot start), and App Icon; and WHAT YOU NEED asks for Sill for Mac 0.7.0, so the Mac release is
+published on GitHub before the submission. Picture in Picture's line is gone for room (0.6.2 was approved
+with it, and the audio background mode is unchanged). App Store Connect copies 0.6.2's notes into 0.7.0:
+replace them with this block.
+
+The notes for 0.6.2 were 3,988 bytes with the block's last newline (3,987 without), all ASCII: 0.6.1's with
+NEW IN 0.6.1 replaced by NEW IN 0.6.2 (guideline 2.3.1(a)): Full Screen, Picture in Picture with what the
+audio background mode is for (below: the line held since 0.6.1, shortened by nothing), and the Desktop
+button's screens, which need Sill for Mac 0.6.2; the version label is left out for room. Nothing else
+changed, and Sill for Mac 0.6.0 or later is still enough for WHAT YOU NEED. App Store Connect copies
+0.6.1's notes into 0.6.2: replace them with this block.
+
+The notes for 0.6.1 were 3,998 bytes with the block's last newline (3,997 without), all ASCII: 0.6.0's with
 NEW IN 0.6.0 replaced by NEW IN 0.6.1 (guideline 2.3.1(a): what is new in this version, specifically),
 the Duo's keyboard, the Pencil, the device staying awake, the VPN message, the waking click on the
 Desktop's picture and the Mac's opt-in for another user's screen; nothing else changed, Sill for Mac
-0.6.0 or later still enough for WHAT YOU NEED (the last two items name 0.6.1). App Store Connect copies
-0.6.0's notes into 0.6.1: replace them with this block.
+0.6.0 or later still enough for WHAT YOU NEED (the last two items named 0.6.1).
 
 The notes for 0.6.0 were 3,993 bytes (local-only 3,819), all ASCII, as this file's measure counts them
 (the block's last newline included). App Store Connect copies 0.5.1's notes into a new version: replace
@@ -667,14 +746,13 @@ quality for slower links."; WHAT TO TRY loses the three-finger line and "Apple P
 (PURPOSE AND AUDIENCE names the Pencil). The answers to App Review's questions about 0.5 (purpose and
 audience, accounts, external services, regions, no VPN functionality) stay.
 
-Held for the next version: Picture in Picture (issue #291) puts the audio background mode in the
+In 0.6.2's notes (held for it since 0.6.1): Picture in Picture (issue #291) puts the audio background mode in the
 binary (`UIBackgroundModes` `audio`, Xcode's "Audio, AirPlay, and Picture in Picture"), which App Review
 sees; guideline 2.5.4 allows background services only for their intended purposes, and Apple's own
 pages make Picture in Picture one of this mode's (Configuring background execution modes; the
 AVPictureInPictureController reference requires it). One developer reported a 2.5.4 rejection for an app
 that declared the mode for AirPlay and Picture in Picture (Apple Developer Forums 671406, unanswered), so
-the next notes say what the mode is for, in their NEW IN list (330 bytes, ASCII; the
-next notes make room as each version's NEW IN list replaces the last's):
+0.6.2's notes say what the mode is for, in their NEW IN list (330 bytes, ASCII):
 
 ```text
 - Picture in Picture (Settings > This iPad, off by default): leaving the app floats the Mac's live picture in iOS's Picture in Picture window, with the Mac's sound if Send Audio is on. The audio background mode is declared for this alone; nothing plays in the background otherwise. To try: turn it on, stream a window, swipe home.
@@ -760,6 +838,12 @@ The first plan, five per set, before the captions:
 | 3 | The Apps drawer open | The Settings panel open, landscape: Quality, Resolution, Frame Rate |
 | 4 | The Settings panel open | Laptop layout, portrait: the trackpad and the key row |
 | 5 | The connect screen, portrait, with the Mac listed | The connect screen with the Mac listed |
+
+For 0.7.0 (Noah, 2026-12-08): "Sharp and smooth" is deleted from both sets, since it shows the settings
+panel that Settings' whole-screen page replaced (#393), and nothing is retaken, so each set has five:
+iPhone 1, 2, 3, 4 and 6, iPad 1, 2, 4, 5 and 6 of the table above, in that order. "Pair once. Private
+always." still shows the connect list, which is one tap away from the tiles. README's table drops the same
+picture (`design/screenshots/ipad-3.jpg` stays, for its raw URL).
 
 ### How to capture them
 

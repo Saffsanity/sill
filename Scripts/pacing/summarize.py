@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 """The pacing harness's table: each run's numbers from its host log ([1s] counters, evictions), its
 device's per-second lines (fps, frame age, rtt, liveness) and its relay (rate changes), then each
-case's base and new side by side with the new build's gate. run.sh prints it at the end of a
-matrix; run it again on a runs folder to read one later.
+case's base and new side by side with the new build's gate, and for the cases at home the host's
+memory (NAME.rss.txt), each device's frame age while the path lives, the largest queue the host
+held for a device (build.sh's queue line, HXQ), the keyframes asked for (the harness's hx.ask), the
+sound packets skipped (aud.drop) and each device's sound gaps, the lines that dropped a device, and
+which statistics the host's [1s] lines named (the harness's own hx.* left out). run.sh prints it at
+the end of a matrix; run it again on a runs folder to read one later.
 usage: summarize.py RUNS_DIR [--skip S]
 Runs are named CASE-I-BUILD (real24-1-base, real24-1-new, …). The first S seconds after the device
 connected (default 5: the catalog and the first keyframe) are left out of every figure except
@@ -14,7 +18,7 @@ device showing the last frame before the spell or a later one, and the longest i
 new build's Link lines (LinkJudge, docs/remote-bundle-plan.md §6, H11): each run's link changes,
 seconds from the device's first connection, and each case's link gate."""
 import os, re, statistics, sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 args = sys.argv[1:]
 if not args or args[0].startswith("-"): sys.exit(__doc__)
@@ -62,8 +66,16 @@ def one(name):
     sent = drop = wait = wait_after_key = n = evict = 0
     evict_at = None
     withheld_ends = []   # the end of each host second that withheld a frame (dropped, or waited for a keyframe)
+    stat_keys = set()    # every statistic the host's [1s] lines named (the harness's own hx.* left out)
+    asks = keys_made = aud_drop = aud_sent = 0
+    queue_peak = 0       # the largest queue the host held for any device after the first S seconds (HXQ lines)
+    home = any("Home client connected" in l for l in host)
     for l in host:
-        if "silent for" in l or "not draining" in l:
+        m = re.match(r"\S+ (\d\d:\d\d:\d\d\.\d+) HXQ \S+ peak (\d+)", l)
+        if m:
+            if secs(m.group(1)) >= lo: queue_peak = max(queue_peak, int(m.group(2)))
+            continue
+        if "silent for" in l or "not draining" in l or "too far behind" in l:
             evict += 1
             m = re.match(r"\S+ (\d\d:\d\d:\d\d\.\d+) ", l)
             if m and evict_at is None: evict_at = secs(m.group(1)) - t0
@@ -71,11 +83,13 @@ def one(name):
         if not m: continue
         t = secs(m.group(1))
         kv = dict((k, int(v)) for k, v in re.findall(r"([a-zA-Z]+\.[a-zA-Z]+) (\d+)", m.group(2)))
+        stat_keys.update(k for k in kv if not k.startswith("hx."))
         # A [1s] line counts the second before its stamp: one wholly after the first keyframe.
         if first_key is not None and t - 1 > first_key: wait_after_key += kv.get("net.waitKey", 0)
         if kv.get("net.dropped", 0) + kv.get("net.waitKey", 0) > 0: withheld_ends.append(t - t0)
         if t < lo: continue
         sent += kv.get("net.sent", 0); drop += kv.get("net.dropped", 0); wait += kv.get("net.waitKey", 0); n += 1
+        asks += kv.get("hx.ask", 0); keys_made += kv.get("hx.key", 0); aud_drop += kv.get("aud.drop", 0); aud_sent += kv.get("aud.sent", 0)
     # The dip: from the relay's last rate increase, until a second's median frame age is ≤ 45 ms.
     rates = [(secs(m.group(1)), float(m.group(2))) for m in (re.match(r"(\d\d:\d\d:\d\d\.\d+) relay: downlink (\S+) Mbit/s", l) for l in relay) if m]
     rec = None
@@ -103,6 +117,19 @@ def one(name):
     # queue, then the kernel's socket buffers): the end of its first second that withheld a frame after
     # the rate fell.
     withheld_at = next((u for u in withheld_ends if drop_at is not None and u > drop_at), None)
+    # At home (docs/steps/2026-11-24-home-backlog.md): while the path lives (from 10 s to its blackhole, else the run's
+    # end), the host's memory (its own pid's resident size, run.py) and each device's frame age; the lines that
+    # dropped a device, by endpoint (each once); what LinkJudge said was waiting when it stalled.
+    end = dark_at if dark_at is not None else (seconds[-1][0] - t0 if seconds else 0)
+    rss_lines = read(name, "rss.txt")
+    rss = [(secs(m.group(1)) - t0, int(m.group(2)) / 1024) for m in (re.match(r"(\d\d:\d\d:\d\d\.\d+) (\d+)$", l) for l in rss_lines) if m]
+    rss10 = next((mb for u, mb in rss if u >= 10), None)
+    rss_end = next((mb for u, mb in reversed(rss) if u <= end), None)
+    rss_stopped = next((l for l in rss_lines if l.startswith("stopped")), None)
+    devices = [window(dev, t0, end, "dev")] + [window(read(name, f"device-{k}.txt"), t0, end, f"dev{k}")
+                                               for k in range(2, 33) if os.path.exists(os.path.join(RUNS, f"{name}.device-{k}.txt"))]
+    dropping = Counter(l.split("dropping: ", 1)[1].strip() for l in host if "dropping: " in l)
+    stalled = [m.group(1) for m in (re.search(r"Link: stalled .*?([\d.]+ [kM]B) waiting", l) for l in host) if m]
     return {"links": links, "firstKey": None if first_key is None else first_key - t0, "dropAt": drop_at, "riseAt": rise_at, "darkAt": dark_at,
             "withheldAt": withheld_at,
             "fps": statistics.mean(fps) if fps else 0.0, "p10": pct(fps, 10), "fpsK": statistics.mean(after_key) if after_key else 0.0,
@@ -111,7 +138,37 @@ def one(name):
             "rttmax": max(worst_rtt) if worst_rtt else 0, "lost": lost, "evict": evict, "rec": rec, "drops": drop,
             "gap": gap, "evictAt": evict_at,
             "stills": len(fresh), "stale": sum(x is None for x in fresh),
-            "freshMax": max((x for x in fresh if x is not None), default=None)}
+            "freshMax": max((x for x in fresh if x is not None), default=None),
+            "statKeys": stat_keys, "end": end, "rss10": rss10, "rssEnd": rss_end, "rssMax": max((mb for _, mb in rss), default=None),
+            "rssStopped": rss_stopped, "devices": devices, "dropping": dropping, "stalled": stalled,
+            "home": home, "queuePeak": queue_peak, "asks": asks / mins, "made": keys_made / mins, "audDrop": aud_drop,
+            "audSent": aud_sent}
+
+AUD = re.compile(r".*\saud\s+(\d+)\s+aage\s+\S+\s+gaps (\d+)")
+
+def window(lines, t0, end, tag):
+    """One device's seconds from 10 s after the first connection to `end`: the worst frame age of each second (p95,
+    and the median of each half, to see whether it grows), its median, its frames a second and its keyframes a minute;
+    with sound, the gaps it heard (each session's count, summed)."""
+    gaps, last = 0, None
+    for l in lines:
+        if ": connected" in l and last is not None: gaps += last; last = None
+        m = AUD.match(l)
+        if m: last = int(m.group(2))
+    gaps += last or 0
+    rows = [(secs(m.group(1)) - t0, int(m.group(2)), m.group(3), int(m.group(6))) for m in map(DEV.match, lines) if m]
+    rows = [r for r in rows if 10 <= r[0] < end]
+    ages = [int(a.split("/")[1]) for _, _, a, _ in rows if a != "–"]
+    half = 10 + (end - 10) / 2
+    first = [int(a.split("/")[1]) for u, _, a, _ in rows if u < half and a != "–"]
+    second = [int(a.split("/")[1]) for u, _, a, _ in rows if u >= half and a != "–"]
+    span = max(len(rows), 1) / 60
+    medians = [int(a.split("/")[0]) for _, _, a, _ in rows if a != "–"]
+    return {"tag": tag, "age95": pct(ages, 95), "ageFirst": statistics.median(first) if first else float("nan"),
+            "ageSecond": statistics.median(second) if second else float("nan"),
+            "age50": statistics.median(medians) if medians else float("nan"), "ageMax": max(ages) if ages else float("nan"),
+            "fps": statistics.mean(f for _, f, _, _ in rows) if rows else 0.0, "keys": sum(k for *_, k in rows) / span,
+            "gaps": gaps}
 
 names = sorted({f[: -len(".device.txt")] for f in os.listdir(RUNS) if f.endswith(".device.txt")})
 # Runs that ended with the Mac busy (run.sh's load.txt: the load at 20 or more after its last try).
@@ -167,6 +224,23 @@ for name, r in runs.items():
 def no_worse(new, base):   # within noise of the base or better: 2 fps, one drop a minute
     return new["fps"] >= base["fps"] - 2 and new["drop"] <= base["drop"] + 1
 
+def settles(r, grows, age=3000, devices=None):   # a home client that reads slower than the stream: bounded, not growing
+    ds = r["devices"] if devices is None else [r["devices"][i] for i in devices]
+    ok_devices = all(d["age95"] < age and d["ageSecond"] <= d["ageFirst"] + 500 and d["keys"] <= 40 for d in ds)
+    return (ok_devices and r["rss10"] is not None and r["rssEnd"] is not None and r["rssEnd"] - r["rss10"] < grows
+            and max(r["dropping"].values(), default=0) <= 1)
+
+# Every statistic the base build's runs named, in this matrix: a new build that names one outside it added a statistic
+# (a host's [1s] line, which the CLI prints). Which of them a run names depends on what happened in it (a single loss
+# names net.dropped), so a run is held to the base build's whole set, not to its own base run's.
+BASE_KEYS = set().union(*(r["statKeys"] for n, r in runs.items() if n.endswith("-base")))
+def same_stats(r, b):      # no statistic the base build does not name (the harness's own hx.* left out)
+    return not BASE_KEYS or r["statKeys"] <= BASE_KEYS
+
+def calm_beside(r, keys=20):   # two devices: the second keeps up (≥ 59 fps), and gets no more keyframes than the encoder's own
+    calm = r["devices"][1] if len(r["devices"]) > 1 else None
+    return calm is not None and calm["fps"] >= 59 and calm["keys"] <= keys
+
 GATES = {
     "real24": ("≥ 55 fps, 0 dropped", lambda r, b: r["fps"] >= 55 and r["drops"] == 0),
     "kf25m32": ("≥ 55 fps", lambda r, b: r["fps"] >= 55),
@@ -185,8 +259,50 @@ GATES = {
     "over8": ("recorded; ≥ its base run's fps", lambda r, b: b is None or r["fps"] >= b["fps"]),
     "low": ("no worse than its base run (2 fps, 1 drop a minute)", lambda r, b: b is None or no_worse(r, b)),
     "switch": ("no worse than its base run (2 fps, 1 drop a minute)", lambda r, b: b is None or no_worse(r, b)),
-    "home": ("no worse than its base run (2 fps, 1 drop a minute)", lambda r, b: b is None or no_worse(r, b)),
+    "home": ("no worse than its base run (2 fps, 1 drop a minute), no statistic the base build lacks",
+             lambda r, b: b is None or (no_worse(r, b) and same_stats(r, b))),
+    "homeslow": ("settles: each device's frame age p95 < 3 s from 10 s to the blackhole, its second half's median ≤ the first's + 0.5 s, "
+                 "≤ 40 keyframes a minute; the host's memory grows < 10 MB; each drop printed once", lambda r, b: settles(r, 10)),
+    "homefive": ("the same on each of the five, the host's memory growing < 20 MB", lambda r, b: settles(r, 20)),
+    "homecable": ("nothing dropped, no worse than its base run, no statistic the base build lacks",
+                  lambda r, b: r["drops"] == 0 and (b is None or no_worse(r, b)) and same_stats(r, b)),
+    "homeext": ("no worse than its base run (2 fps, 1 drop a minute)", lambda r, b: b is None or no_worse(r, b)),
+    "homestall": ("the frame age back at 45 ms within 5 s of the stall's end, ≤ 30 keyframes a minute",
+                  lambda r, b: r["rec"] is not None and r["rec"] <= 5 and r["keys"] <= 30),
     "slowkf": ("recorded: the old device's liveness (whole messages)", None),
+    # The comparison of #432 and #443's cases (docs/steps/2026-11-29-home-pacing.md). Issue #359: links slower than the stream.
+    "r359at4": ("settles (frame age p95 < 5 s), memory grows < 10 MB", lambda r, b: settles(r, 10, age=5000)),
+    "r359at6": ("settles (frame age p95 < 3 s), memory grows < 10 MB", lambda r, b: settles(r, 10)),
+    "r359at9": ("settles (frame age p95 < 3 s), memory grows < 10 MB", lambda r, b: settles(r, 10)),
+    "r359five6": ("each of the five settles (p95 < 3.5 s), memory grows < 20 MB", lambda r, b: settles(r, 20, age=3500)),
+    # Issue #442: a link that carries the stream and takes a Retina keyframe slowly.
+    "h442k25at20low": ("≥ 55 fps", lambda r, b: r["fps"] >= 55),
+    "h442k15at30mid": ("≥ 55 fps", lambda r, b: r["fps"] >= 55),
+    "h442k25at40mid": ("recorded: ≥ 30 fps", lambda r, b: r["fps"] >= 30),
+    "h442k05at20mid": ("≥ 59 fps", lambda r, b: r["fps"] >= 59),
+    "h442k05at40low": ("≥ 59 fps", lambda r, b: r["fps"] >= 59),
+    "h442pause30mid": ("recorded: ≥ 40 fps through a 0.3 s and a 1 s pause", lambda r, b: r["fps"] >= 40),
+    "h442pause20low": ("≥ 59 fps through a 0.3 s and a 1 s pause", lambda r, b: r["fps"] >= 59),
+    "h442fps120at40": ("≥ 115 fps", lambda r, b: r["fps"] >= 115),
+    # Good links: nothing a person could see differs from base.
+    "good300fps60": ("≥ 59 fps, no worse than its base run, no statistic the base build lacks", lambda r, b: r["fps"] >= 59 and (b is None or no_worse(r, b)) and same_stats(r, b)),
+    "loopfps60": ("≥ 59 fps, no worse than its base run, no statistic the base build lacks", lambda r, b: r["fps"] >= 59 and (b is None or no_worse(r, b)) and same_stats(r, b)),
+    "good300fps120": ("≥ 118 fps, no worse than its base run, no statistic the base build lacks", lambda r, b: r["fps"] >= 118 and (b is None or no_worse(r, b)) and same_stats(r, b)),
+    "loopfps120": ("≥ 118 fps, no worse than its base run, no statistic the base build lacks", lambda r, b: r["fps"] >= 118 and (b is None or no_worse(r, b)) and same_stats(r, b)),
+    "gpause300": ("≥ 59 fps through four pauses of 0.1–0.3 s", lambda r, b: r["fps"] >= 59),
+    "gpause50": ("≥ 59 fps through four pauses of 0.1–0.3 s", lambda r, b: r["fps"] >= 59),
+    "gpause300x120": ("≥ 110 fps at 120 through four pauses of 0.1–0.3 s", lambda r, b: r["fps"] >= 110),
+    "gpause600x120": ("≥ 110 fps at 120 through four pauses of 0.1–0.3 s", lambda r, b: r["fps"] >= 110),
+    # Two devices, one slow: the one that keeps up gets the encoder's own keyframes (15 a minute) and a few more at most.
+    "two6and300": ("the device on 300 Mbit/s ≥ 59 fps and ≤ 20 keyframes a minute; the slow one settles", lambda r, b: calm_beside(r) and settles(r, 10, devices=[0])),
+    "two6and300ret": ("the device on 300 Mbit/s ≥ 59 fps and ≤ 20 keyframes a minute; memory grows < 10 MB", lambda r, b: calm_beside(r) and r["rssEnd"] is not None and r["rss10"] is not None and r["rssEnd"] - r["rss10"] < 10),
+    # The Mac's sound on: what waits for the link holds no seconds of it.
+    "snd6": ("settles, ≤ 10 sound packets skipped", lambda r, b: settles(r, 10) and r["audDrop"] <= 10),
+    "snd20": ("≥ 40 fps through two 0.5 s pauses, ≤ 10 sound packets skipped", lambda r, b: r["fps"] >= 40 and r["audDrop"] <= 10),
+    "sndstill6": ("every still spell ends with the last frame shown within 5 s, ≤ 10 sound packets skipped",
+                  lambda r, b: r["stills"] > 0 and r["stale"] == 0 and r["freshMax"] <= 5 and r["audDrop"] <= 10),
+    "still6": ("every still spell ends with the last frame shown, within 5 s", lambda r, b: r["stills"] > 0 and r["stale"] == 0 and r["freshMax"] <= 5),
+    "restart6": ("settles through three restarts", lambda r, b: settles(r, 10)),
 }
 print(f"\n{'case':10} {'runs':>4}  {'base fps':>9} {'new fps':>9}  {'base drop/m':>11} {'new drop/m':>10}  {'base rec':>8} {'new rec':>8}  gate (new)")
 failed = []
@@ -207,6 +323,35 @@ for case in sorted(cases, key=lambda c: (list(GATES).index(c) if c in GATES else
     print(f"{case:10} {len(n):4d}  {fpss(b):>9} {fpss(n):>9}  {f(mean(b, 'drop'), '11.1f'):>11} {f(mean(n, 'drop'), '10.1f'):>10}  "
           f"{recs(b):>8} {recs(n):>8}  {verdict}")
 print("\nbase: BASE's StreamServer.swift; new: the working tree's. fps: each run's mean (runs joined by /).")
+
+# At home (docs/steps/2026-11-24-home-backlog.md): the host's memory, each device's frame age while the path lives,
+# the drops' lines, and the statistics the [1s] lines named, base against new.
+homes = [(n, r) for n, r in runs.items() if r["home"]]
+if homes:
+    print(f"\nAt home, from 10 s to the blackhole or the end (the host's memory: its resident size, ps -o rss):")
+    print(f"{'run':24} {'end s':>5} {'MB@10s':>7} {'MB@end':>7} {'grew':>7} {'MB max':>7} {'queue KB':>8} {'asks/m':>6} {'skip':>4}  {'device':6} {'age50':>6} {'age95':>7} {'1st':>6} {'2nd':>6} {'fps':>5} {'keys/m':>6} {'gaps':>4}  drops (most per endpoint), stalled with")
+    for name, r in homes:
+        f1 = lambda v: "–" if v is None or v != v else f"{v:.1f}"
+        grew = None if r["rss10"] is None or r["rssEnd"] is None else r["rssEnd"] - r["rss10"]
+        drops = f"{sum(r['dropping'].values())} ({max(r['dropping'].values(), default=0)})"
+        for i, d in enumerate(r["devices"]):
+            head = (f"{name:24} {f1(r['end']):>5} {f1(r['rss10']):>7} {f1(r['rssEnd']):>7} {f1(grew):>7} {f1(r['rssMax']):>7} "
+                    f"{r['queuePeak'] / 1000:8.0f} {r['asks']:6.1f} {r['audDrop']:4d}" if i == 0
+                    else f"{'':24} {'':>5} {'':>7} {'':>7} {'':>7} {'':>7} {'':>8} {'':>6} {'':>4}")
+            tail = (f"  {drops}, {', '.join(r['stalled']) or '–'}" + (f"; {r['rssStopped']}" if r["rssStopped"] else "")) if i == 0 else ""
+            print(f"{head}  {d['tag']:6} {f(d['age50'], '6.0f'):>6} {f(d['age95'], '7.0f'):>7} {f(d['ageFirst'], '6.0f'):>6} {f(d['ageSecond'], '6.0f'):>6} "
+                  f"{d['fps']:5.1f} {d['keys']:6.1f} {d['gaps']:4d}{tail}")
+    for case in sorted({re.match(r"(.+)-\d+-(?:base|new)$", n).group(1) for n, _ in homes if re.match(r"(.+)-\d+-(?:base|new)$", n)}):
+        b = [r for n, r in homes if re.match(rf"{case}-\d+-base$", n)]; nw = [r for n, r in homes if re.match(rf"{case}-\d+-new$", n)]
+        if b and nw:
+            kb, kn = set().union(*(r["statKeys"] for r in b)), set().union(*(r["statKeys"] for r in nw))
+            same = "the same" if kb == kn else f"base only {sorted(kb - kn) or '–'}, new only {sorted(kn - kb) or '–'}"
+            print(f"  {case}: the statistics named in the [1s] lines, base and new: {same}")
+    print("  queue KB: the largest queue the host held for a device after the first seconds (HXQ); asks/m: keyframes asked of the"
+          "\n  encoder a minute (hx.ask); skip: sound packets skipped (aud.drop); age50: the median of each second's median frame age"
+          "\n  (ms); age95: the 95th percentile of each second's worst frame age (ms); 1st, 2nd: the median of each half of the"
+          "\n  window; gaps: the sound's gaps the device heard; drops: the host's lines that dropped a device (silent, not"
+          "\n  draining, too far behind), and the most for one endpoint.")
 
 # The link (docs/remote-bundle-plan.md §6, H11): the new build's Link lines, and each case's gate.
 def after(r, t):

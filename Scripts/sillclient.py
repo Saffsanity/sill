@@ -10,7 +10,19 @@ usage: sillclient.py PORT [seconds] [desktop|none|window:ID] [flags...]
   --fps-after=N@T    send a second viewport asking for N fps after T seconds
   --set=K=V[,K=V]@T  send a settings change (kind 17) T seconds in, with integer tokens 1, 2, 3...
                      in send order. Keys: maxFPS, bitrate, captureScale, prioritizeSpeed,
-                     virtualDisplay, directWireless, sendAudio; booleans accept 1/0/true/false/on/off
+                     virtualDisplay, directWireless, sendAudio, virtualDesktop, virtualDesktopApps (Open
+                     Apps on the Virtual Desktop); booleans accept 1/0/true/false/on/off
+  --room=WxH         every viewport this client sends (--fps=, --fps-after=, --room-after=) carries a room of
+                     W×H device points (Viewport.room, phase 2b: the picture's room with Sill's controls hidden,
+                     which tells the Mac a turn from a tap on Full Screen)
+  --room-after=WxH@T a viewport with this room T seconds in (the --fps= rate, else 60), its panel as before
+  --panel=WxH        the panel every viewport carries (its width and height: the space the picture has, which the
+                     Mac fits a window and its Virtual Desktop to), 1117x642 when left out
+  --view-after=PANEL[,ROOM]@T  from T seconds in the panel PANEL (WxH), and the room ROOM when given: one viewport
+                     carrying them, as a device's when Full Screen goes on or off (the panel alone) or it turns (both)
+  --screen=WxH@S[:phone]  every viewport carries the screen its picture is on (Viewport.screen, 2026-11-25): W×H
+                     pixels held upright at S pixels a point, an iPhone's with ":phone" (an iPhone 15 Pro:
+                     1179x2556@3:phone), else an iPad's; a Mac makes an iPhone's Virtual Desktop pixel for pixel
   --raw17=JSON@T     send this literal kind 17 payload T seconds in (split on the last @)
   --raw9=JSON@T      send this literal kind 9 payload (a viewport) T seconds in (split on the last @);
                      a host refuses one outside 1 to 16384 points a side or 0.25 to 4 for its scale,
@@ -43,13 +55,33 @@ usage: sillclient.py PORT [seconds] [desktop|none|window:ID] [flags...]
                      the Desktop moves to the Mac's next stop (DesktopDisplays). Only to a --synthetic host on
                      this Mac, whose stops are SILL_TEST_DISPLAYS' (any other host would step this Mac's own
                      displays and move its pointer). Each window list prints desktopDisplays=, desktopDisplay=
-                     and names= when it says them; --expect=desktopDisplay=N (or none) and desktopDisplays=N
+                     and names= when it says them, and desktopVirtual= (phase 2b: which stop is the Mac's Virtual
+                     Desktop); --expect=desktopDisplay=N (or none), desktopDisplays=N and desktopVirtual=N (or none)
                      check the last list's at exit
+  --recording@T      from T seconds in, the stats (kind 12, implies --stats) say "recording": true, as a
+                     device's do while it records the stream (#284, docs/recording-plan.md); one report goes
+                     at once, then one a second. The host shows it in its menu and logs "Recording: …
+                     started recording the stream." (at most a line every 10 s per connection, the changes
+                     in between counted in the next, and one as the connection closes)
+  --recording-off@T  from T seconds in, the stats leave "recording" out again (one report at once). Each
+                     window list prints recordings= when it says it (1: the host shows a recording);
+                     --expect=recordings=N (or none) checks the last list's at exit
   --gesture=NAME[,FINGERS]@T  send a trackpad gesture (kind 28) T seconds in: swipeUp, swipeDown,
                      swipeLeft, swipeRight, pinch or spread, and 3 or 4 fingers (3 when left out)
   --raw28=JSON@T     send this literal kind 28 payload T seconds in (split on the last @)
                      --gesture and --raw28 go only to a --synthetic host on this Mac, as input does:
                      it logs the shortcut it would post and posts nothing; any other host posts it
+  --pen=PHASE[,X,Y[,P[,ALT,AZ[,MS]]]]@T  send an Apple Pencil message (kind 45) T seconds in: hover,
+                     down, move, up, cancel or leave, with one sample at the frame fraction X,Y (none
+                     for leave, and cancel may go without), pressure P (0…1), the Pencil's altitude
+                     and azimuth in radians, and MS, the sample's milliseconds since the stroke's
+                     down (the Mac's stroke clock times the stroke by it: without it, as posted);
+                     e.g. --pen=down,0.3,0.5,0.2@2 --pen=move,0.4,0.5,0.8,1.0,0.5,4.2@2.1
+  --raw45=JSON@T     send this literal kind 45 payload T seconds in (split on the last @): several
+                     samples, a phase --pen does not make
+                     --pen and --raw45 go only to a --synthetic host on this Mac, as input does; the
+                     window list's line says pencil= when the host takes a pen (a host without it
+                     skips kind 45, and a device sends such a host its Pencil as kind 8)
   --hello=VER[,PROTO] send a hello (kind 23) first, before the select, as a device from 2026-09-25 on does:
                      {"appVersion": VER, "protocol": PROTO, "device": the --device name, else "sillclient"};
                      --hello=none sends {} (a hello with nothing in it). Without it no hello is sent: an
@@ -89,7 +121,8 @@ The Mac's pointer (kind 26; docs/pointer-visibility-plan.md):
   --key=USAGE@T      a key down and up (a USB HID usage, no modifiers): two kind 8 messages
   --key=USAGE,HOLD@T the down T seconds in and the up HOLD seconds later (a held key, which the Mac
                      repeats: KeyRepeat); meanwhile pings go four a second, as a device sends them (a
-                     host repeats a key only while its device is heard from)
+                     host repeats a key only while its device is heard from). Each window list prints
+                     keyRepeat= when the host says it (2: also the ISO keyboards' two extra keys, ISOKeys)
   --input=JSON@T     this literal kind 8 payload T seconds in (split on the last @), as written: an
                      input the flags above do not make, such as a scroll or a scroll gesture's phase
                      ({"scrollGesture":{"_0":"began","x":0.5,"y":0.5}}); one kind 8 message
@@ -98,12 +131,17 @@ The Mac's pointer (kind 26; docs/pointer-visibility-plan.md):
                      else exits 2
 The clipboard (kind 32; docs/clipboard-plan.md). Each kind 32 received is printed on one line,
 "clipboard at 1.234s: 12 bytes 'text…'", and the window list's clipboard= when the host says it:
+  --clipboard-images the same subscription saying it takes images ({"accepts":2}); each image received is
+                     printed with its size and type, its first bytes checked
   --clipboard        a kind 32 {} right after the select: the subscription (the host sends this client
                      what is copied on its pasteboard from then on; a --synthetic host's is a pasteboard of
                      its own, SILL_TEST_PASTEBOARD's name, never this Mac's clipboard)
   --copy=TEXT@T      a kind 32 with this text T seconds in (\n, \t, \xHH and \uXXXX escapes decoded), as a
                      device's Paste sends it: the host's pasteboard is set to it, and the other subscribers get it
   --copy-bytes=N@T   the same with N bytes of "x" (the cap is 262,144)
+  --copy-image=FILE@T a kind 32 with this file's bytes as its image ({"image":…}), as a device's Paste sends
+                     a copied image to a host whose list says clipboard 2: a PNG or JPEG of at most 8 MiB is
+                     set on the host's pasteboard and goes to the other subscribers that take images
   --raw32=JSON@T     this literal kind 32 payload T seconds in (split on the last @), as written:
                      {"stop":true} ends the subscription
 A locked Mac (docs/locked-mac-plan.md): the window list's line ends in locked=1 while the host says it is
@@ -121,6 +159,34 @@ login window or nobody is on its console; and these send what a locked Mac refus
                      this Mac's windows and would press the button of the one with that id
   --expect=clipboard=TEXT  (with --expect's other keys, or alone) at exit, the last kind 32's text;
                      clipboard=none: none came
+Files (kinds 34 and 49, docs/files-plan.md; the window list's line ends in files=N when the host says it). Each
+kind 49 from the host is printed on a line but its acknowledgements, which are counted:
+  --send-file=PATH[,X,Y]@T  offer PATH T seconds in (a folder: each regular file in it, sorted, as one transfer),
+                     then once accepted send its parts, 64 KiB each, within a window of acknowledged bytes
+                     (--files-window, 512 KiB by default), each file's end with its SHA-256, as a device does;
+                     X,Y: a drop point (fractions of the picture), else a save
+  --files-window=N   the window in bytes (1 sends one part at a time)
+  --files-pace=B     at most B bytes a second of parts (a slow link's stand-in, so a test can act mid-transfer)
+  --cancel-files@T   a cancel of this client's transfer T seconds in (reason cancelled, as the chip's Cancel)
+  --raw49=JSON@T     this literal kind 49 payload T seconds in (split on the last @)
+  --raw34=ID,TOTAL,OFFSET,HEX@T  a kind 34 part as written: file ID, its total, this part's offset, its bytes in hex
+                     (or rN for N random bytes)
+  --expect-files=OP[:REASON]  at exit, the last kind 49 from the host that is not an ack must have this op (and
+                     reason): done, answer:locked, cancel:stalled…; prints EXPECT-FILES ok or EXPECT-FILES FAIL (exit 1)
+Files from the Mac (the hello says files 1 with any of these, sent even without --hello):
+  --accept-files=DIR take the host's offers as a device does with Ask Before Receiving Files off: each part written
+                     at once into DIR/.incoming, acknowledged, each file kept in DIR under its name (numbered when
+                     taken) once its size and SHA-256 are the host's, then done; a part out of order, a wrong hash or
+                     a size not the offer's cancels it damaged
+  --decline-files    refuse every offer (declined)
+  --ignore-files     answer no offer (the host's minute runs out)
+  --pick-files@T     ask for the host's files T seconds in (a pick, as Get Files does); its answer is taken (with
+                     --accept-files) only when it names that pick's transfer and says asked
+  --cancel-receive@T a cancel of the transfer from the host T seconds in (reason cancelled)
+  --receive-pace=B   acknowledge at most B bytes a second of what came (a slow device's stand-in: the host's window
+                     then holds it to that, so a test can act mid-transfer)
+  --expect-received=N  at exit, N files kept whole in --accept-files' DIR from the host's transfers and the last
+                     ended done; prints EXPECT-RECEIVED ok or EXPECT-RECEIVED FAIL (exit 1)
 The remote door (TLS 1.3, both keys pinned; PORT is the remote door's):
   --tls              a session (ALPN sill/1) with this client's identity, pinning the Mac's key saved by
                      an earlier pairing in --identity (or given with --pin)
@@ -171,25 +237,33 @@ with status 2 (--raw17, --raw9 and --input go out as written). Find PORT with: l
 The --synthetic hosts do not advertise over Bonjour, so this is the only way to reach them."""
 import json, re, socket, struct, sys, time
 
-KIND = {0:"ps",1:"frame",2:"list",3:"thumb",4:"icon",5:"apps",11:"pong",13:"tick",14:"cursor",16:"settings",18:"macinfo",20:"pairresult",22:"goodbye",24:"menu",26:"pointer",32:"clipboard",43:"audio"}
+KIND = {0:"ps",1:"frame",2:"list",3:"thumb",4:"icon",5:"apps",11:"pong",13:"tick",14:"cursor",16:"settings",18:"macinfo",20:"pairresult",22:"goodbye",24:"menu",26:"pointer",32:"clipboard",43:"audio",50:"cursorkind"}
 BOOL = {"1": True, "0": False, "true": True, "false": False, "on": True, "off": False, "yes": True, "no": False}
 BOOL_KEYS = {"prioritizeSpeed", "virtualDisplay", "directWireless", "sendAudio", "persistent", "virtualDisplayAvailable",
-             "thisConnectionAway", "awayRunning", "sessionPaired"}
-# What --set may send: HostSettingsChange's seven fields. The host drops any other key without a
+             "thisConnectionAway", "awayRunning", "sessionPaired", "virtualDesktop", "virtualDesktopAvailable", "virtualDesktopShown",
+             "virtualDesktopApps"}
+# What --set may send: HostSettingsChange's nine fields. The host drops any other key without a
 # word, so a misspelt one would only show up as an unchanged answer.
-SET_KEYS = {"maxFPS", "bitrate", "captureScale", "prioritizeSpeed", "virtualDisplay", "directWireless", "sendAudio"}
+SET_KEYS = {"maxFPS", "bitrate", "captureScale", "prioritizeSpeed", "virtualDisplay", "directWireless", "sendAudio", "virtualDesktop",
+            "virtualDesktopApps"}
+# The Virtual Desktop as this connection sees it (kind 16's virtualDesktopState, phase 2b): available, shown, its size
+# ("1218x800@2", or none) and rate.
+VD_KEYS = {"virtualDesktopAvailable", "virtualDesktopShown", "virtualDesktopSize", "virtualDesktopHz"}
 # Away from home (docs/remote-bundle-plan.md): read from the state's `away`, and its `link`'s state.
 AWAY_KEYS = {"homeBitrate", "homeCaptureScale", "awayBitrate", "awayCaptureScale", "thisConnectionAway", "awayRunning"}
 # The Desktop's stops (DesktopDisplays), from the last window list: a number, or none for a list without it.
-LIST_KEYS = {"desktopDisplay", "desktopDisplays"}
-EXPECT_KEYS = SET_KEYS | {"persistent", "virtualDisplayAvailable", "sessionPaired", "linkState", "clipboard"} | AWAY_KEYS | LIST_KEYS
-TIMED = ("set", "raw17", "raw9", "pick", "fps-after", "stop-ping", "stop-read", "pairing-wanted", "keyframe", "fetch", "press", "raw25",
-         "raw27", "move", "tap", "key", "input", "gesture", "raw28", "copy", "copy-bytes", "raw32", "raw7", "raw15", "next-display")
+LIST_KEYS = {"desktopDisplay", "desktopDisplays", "desktopVirtual", "recordings"}
+EXPECT_KEYS = SET_KEYS | {"persistent", "virtualDisplayAvailable", "sessionPaired", "linkState", "clipboard"} | AWAY_KEYS | LIST_KEYS | VD_KEYS
+TIMED = ("set", "raw17", "raw9", "pick", "fps-after", "room-after", "view-after", "stop-ping", "stop-read", "pairing-wanted", "keyframe", "fetch", "press", "raw25",
+         "raw27", "move", "tap", "key", "input", "gesture", "raw28", "copy", "copy-bytes", "copy-image", "raw32", "raw7", "raw15", "next-display",
+         "recording", "recording-off", "pen", "raw45",
+         "send-file", "cancel-files", "raw49", "raw34", "pick-files", "cancel-receive")
 INPUT = ("move", "tap", "key", "input")
 # What --gesture may send: TrackpadGesture's six names (Gesture.swift). Anything else goes with --raw28.
 GESTURES = ("swipeUp", "swipeDown", "swipeLeft", "swipeRight", "pinch", "spread")
 VALUED = ("host", "device", "big-payload", "flood", "identity", "pair-url", "pair-code", "pin", "hello", "hello-delay", "then-code",
-          "pair-hold", "expect-pair", "pair-v", "expect-menus", "ping", "dump")
+          "pair-hold", "expect-pair", "pair-v", "expect-menus", "ping", "dump", "room", "panel", "screen", "files-window", "expect-files", "files-pace",
+          "accept-files", "expect-received", "receive-pace")
 PAIR_RESULTS = ("ok", "cable", "shown", "openOnMac", "locked", "closed", "code", "busy", "expired", "stopped")
 # Sends that read or press the host's menus: only against a host started with the fixture's pid.
 MENU_SENDS = ("fetch", "press", "raw25", "raw27")
@@ -218,9 +292,27 @@ def value(k, v):
         return None if v == "none" else unescape(v)
     if k in LIST_KEYS:
         return None if v == "none" else number(v, k)
+    if k == "virtualDesktopSize":
+        return None if v == "none" else v
     if k in ("captureScale", "homeCaptureScale", "awayCaptureScale"):
         f = number(v, k, float); return int(f) if f.is_integer() else f   # an integer, as a device-less script would send it
     return number(v, k)
+
+def room_size(text, flag):
+    m = re.fullmatch(r"(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)", text)
+    if not m: raise ValueError(f"{flag}: WxH in points, got {text!r}")
+    return (float(m.group(1)), float(m.group(2)))
+
+def screen_of(text):
+    """--screen's WxH@S[:phone]: Viewport.screen's JSON object."""
+    m = re.fullmatch(r"(\d+)x(\d+)@(\d+(?:\.\d+)?)(:phone)?", text)
+    if not m: raise ValueError(f"--screen: WxH@S[:phone] in pixels, got {text!r}")
+    return {"pixelWidth": int(m.group(1)), "pixelHeight": int(m.group(2)), "scale": float(m.group(3)), "phone": m.group(4) is not None}
+
+def view_sizes(text):
+    """--view-after's PANEL[,ROOM]: the panel, and the room or None."""
+    p, comma, r = text.partition(",")
+    return (room_size(p, "--view-after"), room_size(r, "--view-after") if comma else None)
 
 def pairs(body, keys, flag):
     out = {}
@@ -237,6 +329,23 @@ def gesture(text):
     n = number(fingers, "--gesture's fingers") if fingers else 3
     if n not in (3, 4): raise ValueError(f"--gesture: 3 or 4 fingers, not {n}")
     return {"gesture": name, "fingers": n}
+
+# What --pen may send: PenInput's six phases (Pen.swift). Anything else goes with --raw45.
+PEN_PHASES = ("hover", "down", "move", "up", "cancel", "leave")
+
+def pen(text):
+    """PHASE[,X,Y[,P[,ALT,AZ[,MS]]]] as a PenInput with at most one sample; MS is the sample's `t`, its
+    milliseconds since the stroke's down (the Mac times the stroke's events by it)."""
+    phase, *rest = text.split(",")
+    if phase not in PEN_PHASES: raise ValueError(f"--pen: not a phase: {phase!r} ({', '.join(PEN_PHASES)})")
+    if phase == "leave" or (phase == "cancel" and not rest):
+        if rest: raise ValueError("--pen: leave takes no sample")
+        return {"phase": phase}
+    if len(rest) not in (2, 3, 5, 6): raise ValueError(f"--pen: {phase} takes X,Y[,P[,ALT,AZ[,MS]]], got {text!r}")
+    values = [number(v, "--pen", float) for v in rest]
+    if not all(v == v and abs(v) != float("inf") for v in values): raise ValueError("--pen: every number must be finite")
+    if len(values) == 6 and values[5] < 0: raise ValueError("--pen: MS is 0 or more")
+    return {"phase": phase, "samples": [dict(zip(("x", "y", "p", "alt", "az", "t"), values))]}
 
 def fractions(text, flag):
     """X,Y for --move and --tap: two finite numbers, frame fractions (outside 0…1 is allowed)."""
@@ -506,12 +615,14 @@ try:
     port = number(pos[0], "PORT"); dur = number(pos[1], "seconds", float) if len(pos) > 1 else 12
     sel = source(pos[2] if len(pos) > 2 else "desktop")
     for i, a in enumerate(flags):
-        bare = re.fullmatch(r"--(stop-ping|stop-read|pairing-wanted|keyframe|next-display)@([^=]*)", a)     # timed flags without a value
+        bare = re.fullmatch(r"--(stop-ping|stop-read|pairing-wanted|keyframe|next-display|recording|recording-off|cancel-files|pick-files|cancel-receive)@([^=]*)", a)     # timed flags without a value
         name, _, body = (bare.group(1), "", "@" + bare.group(2)) if bare else a[2:].partition("=")
         if name in TIMED:
             text, at, t = body.rpartition("@")
             if not at: raise ValueError(f"--{name}: no @T (seconds in) in {a!r}")
-            if name in ("stop-ping", "stop-read", "pairing-wanted", "keyframe", "next-display") and text: raise ValueError(f"--{name}@T takes no value")
+            if name in ("stop-ping", "stop-read", "pairing-wanted", "keyframe", "next-display", "recording", "recording-off", "cancel-files", "pick-files",
+                        "cancel-receive") and text:
+                raise ValueError(f"--{name}@T takes no value")
             if name in MENU_SENDS and not os.environ.get("SILL_TEST_MENU_PID"):
                 raise ValueError("--fetch and --press would open and choose the menus of whatever app this Mac has in front; "
                                  "run them against a host started with SILL_TEST_MENU_PID.")
@@ -524,13 +635,29 @@ try:
                 pid_, comma, ptitle = text.partition(",")
                 if not pid_: raise ValueError(f"--press: ID[,TITLE], got {text!r}")
                 parsed = (pid_, ptitle if comma else None)
+            elif name == "send-file":
+                fpath, _, point = text.partition(",")
+                if not os.path.exists(fpath): raise ValueError(f"--send-file: no {fpath!r}")
+                paths = ([os.path.join(fpath, n) for n in sorted(os.listdir(fpath)) if os.path.isfile(os.path.join(fpath, n))]
+                         if os.path.isdir(fpath) else [fpath])
+                if not paths: raise ValueError(f"--send-file: no file in {fpath!r}")
+                parsed = (paths, fractions(point, "--send-file") if point else None)
+            elif name == "raw34":
+                bits = text.split(",")
+                if len(bits) != 4: raise ValueError(f"--raw34: ID,TOTAL,OFFSET,HEX, got {text!r}")
+                body = os.urandom(number(bits[3][1:], "--raw34's rN")) if bits[3].startswith("r") else bytes.fromhex(bits[3])
+                parsed = (number(bits[0], "--raw34's ID"), number(bits[1], "--raw34's TOTAL"), number(bits[2], "--raw34's OFFSET"), body)
             else:
                 parsed = (pairs(text, SET_KEYS, "--set") if name == "set" else source(text) if name == "pick"
                           else number(text, "--fps-after") if name == "fps-after"
+                          else room_size(text, "--room-after") if name == "room-after"
+                          else view_sizes(text) if name == "view-after"
                           else fractions(text, f"--{name}") if name in ("move", "tap")
                           else gesture(text) if name == "gesture"
                           else unescape(text) if name == "copy"
                           else "x" * number(text, "--copy-bytes") if name == "copy-bytes"
+                          else open(text, "rb").read() if name == "copy-image"
+                          else pen(text) if name == "pen"
                           else held_key(text) if name == "key" else text)
             at_t = number(t, f"--{name}'s @T", float)
             if name == "key" and parsed[1] is not None:
@@ -544,8 +671,8 @@ try:
             if not body: raise ValueError(f"--{name} needs a value")
             if name in ("big-payload", "flood") and number(body, f"--{name}") < 1: raise ValueError(f"--{name} must be at least 1")
         elif a not in ("--junk", "--stats", "--tls", "--expect-tls-fail", "--menus", "--pointer", "--audio", "--no-select", "--pair-ask",
-                       "--off-console-view",
-                       "--clipboard", "--pair-ask=cable", "--pair-cancel") and not a.startswith(("--fps=", "--expect=")):
+                       "--off-console-view", "--decline-files", "--ignore-files",
+                       "--clipboard", "--clipboard-images", "--pair-ask=cable", "--pair-cancel") and not a.startswith(("--fps=", "--expect=")):
             raise ValueError(f"unknown flag {a!r}")
     events.sort(key=lambda e: (e[0], e[1]))
     expect = next((pairs(a[9:], EXPECT_KEYS, "--expect") for a in flags if a.startswith("--expect=")), None)
@@ -554,6 +681,9 @@ try:
         return next((a.partition("=")[2] for a in flags if a.startswith(f"--{name}=")), default)
     host = valued("host", "127.0.0.1")
     dump_dir = valued("dump")
+    room = room_size(valued("room"), "--room") if valued("room") is not None else None
+    panel = room_size(valued("panel"), "--panel") if valued("panel") is not None else (1117.0, 642.0)
+    screen = screen_of(valued("screen")) if valued("screen") is not None else None
     if dump_dir is not None: os.makedirs(dump_dir, exist_ok=True)
     device = unescape(valued("device")) if valued("device") is not None else None
     big_payload = number(valued("big-payload"), "--big-payload") if valued("big-payload") else None
@@ -612,6 +742,11 @@ try:
     if any(e[2] == "next-display" for e in events):
         if host not in ("127.0.0.1", "::1", "localhost") or not synthetic_listener(port):
             raise ValueError(f"--next-display only goes to a --synthetic host on this Mac; nothing on port {port} is one.")
+    # The Pencil likewise (docs/pencil-pressure-plan.md): a --synthetic host posts nothing; any other
+    # host would post its strokes on this Mac.
+    if any(e[2] in ("pen", "raw45") for e in events):
+        if host not in ("127.0.0.1", "::1", "localhost") or not synthetic_listener(port):
+            raise ValueError(f"--pen and --raw45 only go to a --synthetic host on this Mac, which never posts input; nothing on port {port} is one.")
     # A launch is real on any host (a --synthetic one too): only a bundle no app has.
     for e in events:
         if e[2] == "raw7":
@@ -627,8 +762,9 @@ try:
 except ValueError as e:
     print(f"sillclient.py: {e}", file=sys.stderr); sys.exit(2)
 show_pointer = "--pointer" in flags
-stats = "--stats" in flags or device is not None
+stats = "--stats" in flags or device is not None or any(e[2] in ("recording", "recording-off") for e in events)
 device = device if device is not None else "sillclient"
+recording_now = False   # --recording@T to --recording-off@T: the stats say "recording": true (#284)
 # The hello (kind 23), the first message of the session when asked for: a device from 2026-09-25 on.
 hello = None
 if hello_arg == "none":
@@ -644,6 +780,12 @@ if plays_audio:
 # 0.6.1 on: docs/off-console-plan.md), so a host with the switch on sends it the view's list (windows, offConsoleView).
 if "--off-console-view" in flags:
     hello = dict(hello if hello is not None else {"device": device}, offConsoleView=1)
+# Files from the Mac (docs/files-plan.md §5.4): with --accept-files, --decline-files, --ignore-files or --pick-files the
+# hello says files 1 (a device from the files-to-device build on), so a host offers this client files.
+takes_files = valued("accept-files") is not None or "--decline-files" in flags or "--ignore-files" in flags or any(
+    a.startswith("--pick-files@") for a in flags)
+if takes_files:
+    hello = dict(hello if hello is not None else {"device": device}, files=1)
 
 if flood:
     # Connections that are reset before a byte is sent: the door must not keep them (no descriptor
@@ -719,6 +861,8 @@ try:
     if "--clipboard" in flags:
         # The clipboard's subscription (kind 32 {}), as a device whose Share Clipboard is on sends it.
         s.sendall(msg(32, b"{}")); print("  sent clipboard subscription")
+    if "--clipboard-images" in flags:
+        s.sendall(msg(32, b'{"accepts":2}')); print("  sent clipboard subscription, taking images")
 except (OSError, ssl.SSLError) as e:
     print(f"TLS refused: {e}"); sys.exit(0 if expect_tls_fail else 1)
 if big_payload:
@@ -734,8 +878,12 @@ def pointer_input(action, x, y):
     return msg(8, json.dumps({"pointer": {"_0": action, "x": x, "y": y}}).encode())
 def key_input(hid, down):
     return msg(8, json.dumps({"key": {"down": down, "hidUsage": hid, "modifiers": 0}}).encode())
-def viewport(fps):
-    return msg(9, json.dumps({"width": 1117, "height": 642, "scale": None, "fps": fps}).encode())
+def viewport(fps, room_wh=None):
+    v = {"width": panel[0], "height": panel[1], "scale": None, "fps": fps}
+    r = room_wh or room
+    if r is not None: v["room"] = {"width": r[0], "height": r[1]}
+    if screen is not None: v["screen"] = screen
+    return msg(9, json.dumps(v).encode())
 if fps_now is not None:
     s.sendall(viewport(fps_now)); print(f"  sent viewport fps={fps_now}")
 
@@ -750,6 +898,9 @@ def describe(d):
     au = "-" if st.get("sendAudio") is None else b(st.get("sendAudio"))             # "-": a host without sound
     sp = "-" if d.get("sessionPaired") is None else b(d.get("sessionPaired"))       # "-": a host before 2026-10-29
     away = d.get("away"); link = d.get("link")
+    vds = "-" if st.get("virtualDesktop") is None else b(st.get("virtualDesktop"))      # "-": a host before 2b
+    if st.get("virtualDesktopApps") is not None: vds = f"{vds},apps:{b(st.get('virtualDesktopApps'))}"   # Open Apps on it (2026-11-29)
+    vstate = d.get("virtualDesktopState")
     dash = lambda x: "-" if x is None else x
     extra = ""
     if isinstance(away, dict):
@@ -759,6 +910,11 @@ def describe(d):
         suggested = "-" if link.get("suggestedBitrate") is None else f"{link.get('suggestedBitrate')}/{dash(link.get('suggestedCaptureScale'))}"
         extra += (f" link={link.get('state')},withheld={link.get('withheldPerSecond')},bitrate={link.get('bitrate')},"
                   f"carried={dash(link.get('carriedKbps'))},suggested={suggested}")
+    if isinstance(vstate, dict):
+        extra += (f" vdesk={vds},avail:{b(vstate.get('available'))},shown:{b(vstate.get('shown'))},size:{vstate.get('size') or '-'},"
+                  f"hz:{vstate.get('hz') or '-'}" + (f",note:{vstate.get('note')!r}" if vstate.get('note') else ""))
+    elif vds != "-":
+        extra += f" vdesk={vds}"
     return (f"maxFPS={st.get('maxFPS')} bitrate={st.get('bitrate')} scale={st.get('captureScale')} speed={b(st.get('prioritizeSpeed'))} "
             f"vd={b(st.get('virtualDisplay'))} dw={dw} paired={sp} audio={au} persistent={b(d.get('persistent'))} vdAvail={b(d.get('virtualDisplayAvailable'))} "
             f"sw={b(d.get('softwareEncoder'))} stream={running}" + (f" note={note!r}" if note else "")
@@ -786,6 +942,83 @@ def menu_line(it):
 pinging = True; reading = True; rtts = []; key_times = []; window_frames = {}; first_kinds = []; served = False; ages = []
 clipboards = []        # every kind 32's text, in order (--expect=clipboard checks the last)
 last_list = None       # the last window list (--expect=desktopDisplay checks it)
+# Files (kinds 34 and 49): this client's one outgoing transfer, the host's kind 49s, and the acknowledgements.
+files_window = number(valued("files-window"), "--files-window") if valued("files-window") else 512 * 1024
+files_pace = number(valued("files-pace"), "--files-pace") if valued("files-pace") else None
+expect_files = valued("expect-files")
+files_out = None       # {transfer, files: [(id, path, size)], starts, phase, current, offset, sent, acked, hash, fh, began}
+files_in = []          # every kind 49 from the host but acks, in order
+files_acks = 0
+# Files from the host: --accept-files' folder, the transfer on its way, this client's pick, and what was kept.
+accept_dir = valued("accept-files")
+if accept_dir is not None: os.makedirs(os.path.join(accept_dir, ".incoming"), exist_ok=True)
+expect_received = number(valued("expect-received"), "--expect-received") if valued("expect-received") is not None else None
+rx_pace = number(valued("receive-pace"), "--receive-pace") if valued("receive-pace") else None
+def rx_release():
+    """--receive-pace: the acknowledgements held back, each sent once the pace allows its bytes."""
+    r = files_rx
+    if r is None or not r.get("held"): return
+    allowed = rx_pace * (time.time() - r["began"])
+    while r["held"] and r["held"][0][0] <= allowed:
+        rx_send(r["held"].pop(0)[1])
+files_rx = None        # {transfer, files: [(id, name, size)], current, written, fh, hash, path, began, kept}
+rx_pick = None         # this client's pick's transfer
+rx_kept = []           # every file kept whole, by its name as kept
+rx_last = None         # how the last transfer from the host ended: done, or a cancel's reason
+def rx_send(d): send_all(files_msg(d))
+def rx_stop(reason, tell=True):
+    global files_rx, rx_last
+    r = files_rx
+    if r is None: return
+    if r.get("fh") is not None: r["fh"].close(); r["fh"] = None
+    if r.get("path") and os.path.exists(r["path"]): os.remove(r["path"])
+    if tell: rx_send({"op": "cancel", "transfer": r["transfer"], "reason": reason})
+    print(f"  files received: stopped ({reason}) after {r['bytes']} bytes")
+    rx_last = reason; files_rx = None
+def rx_open(r):
+    fid, name, size = r["files"][r["current"]]
+    r["path"] = os.path.join(accept_dir, ".incoming", f"{r['transfer']:08x}-{fid:08x}.part")
+    r["fh"] = open(r["path"], "xb"); r["hash"] = hashlib.sha256(); r["written"] = 0
+def rx_keep_name(name):
+    clean = name.replace("/", "-").replace(":", "-").strip() or "File"
+    if clean.startswith("."): clean = "File" + clean
+    stem, dot, ext = clean.rpartition(".")
+    candidate, n = clean, 2
+    while os.path.exists(os.path.join(accept_dir, candidate)):
+        candidate = f"{stem} {n}.{ext}" if dot and stem else f"{clean} {n}"; n += 1
+    return candidate
+def send_all(data):
+    """A large send whatever the loop's short timeout: blocking for up to 10 s."""
+    old = s.gettimeout(); s.settimeout(10)
+    try: s.sendall(data)
+    finally: s.settimeout(old)
+def files_msg(d): return msg(49, json.dumps(d, ensure_ascii=False).encode())
+def chunk_msg(fid, total, offset, data):
+    return msg(34, struct.pack(">IH", fid, 0) + struct.pack(">QQ", total, offset) + data)
+def files_pump():
+    """The sender's part of a device: parts within the window, each file's end, file after file."""
+    global files_out
+    o = files_out
+    if o is None or o["phase"] != "sending": return
+    while o["current"] < len(o["files"]):
+        fid, path, size = o["files"][o["current"]]
+        if o["offset"] < size:
+            n = min(64 * 1024, size - o["offset"])
+            inflight = o["sent"] - o["acked"]
+            if inflight and inflight + n > files_window: return
+            if files_pace and o["sent"] + n > files_pace * (time.time() - o["began"]): return
+            if o["fh"] is None: o["fh"] = open(path, "rb")
+            data = o["fh"].read(n)
+            if len(data) != n: print(f"  files: {path} changed while it was read"); o["phase"] = "cancelled"; return
+            o["hash"].update(data)
+            send_all(chunk_msg(fid, size, o["offset"], data))
+            o["offset"] += n; o["sent"] += n
+            continue
+        digest = base64.urlsafe_b64encode(o["hash"].digest()).decode().rstrip("=")
+        send_all(files_msg({"op": "end", "transfer": o["transfer"], "file": fid, "sha256": digest}))
+        if o["fh"] is not None: o["fh"].close(); o["fh"] = None
+        o["current"] += 1; o["offset"] = 0; o["hash"] = hashlib.sha256()
+    o["phase"] = "finishing"
 # The Mac's sound (kind 43): packets this second, and in all; each epoch's next seq; gaps; the arrival
 # times of the first and the last packet; each packet's age (arrival minus its stamp: the same clock
 # when the host runs on this Mac).
@@ -793,8 +1026,13 @@ aud_sec = 0; aud_total = 0; aud_epochs = []; aud_next = {}; aud_gaps = 0; aud_st
 aud_formats = 0; aud_orphans = 0
 def bump(k, n=1):
     per[k] = per.get(k, 0) + n; tot[k] = tot.get(k, 0) + n
+def stats_message():
+    """Kind 12 as a device sends it once a second; with "recording": true while --recording is in force."""
+    body = {"fps": 0, "frameAgeMs": 0, "rttMs": 0, "device": device, **({"recording": True} if recording_now else {})}
+    return msg(12, json.dumps(body).encode())
+
 def fire(e, now):
-    global token
+    global token, panel, room
     _, _, name, text, parsed = e
     at = f"{now - t0:.3f}s"
     if name == "set":
@@ -808,6 +1046,13 @@ def fire(e, now):
         s.sendall(msg(6, json.dumps(parsed).encode())); print(f"  sent pick {text} at {at}")
     elif name == "fps-after":
         s.sendall(viewport(parsed)); print(f"  sent viewport fps={parsed} at {at}")
+    elif name == "room-after":
+        s.sendall(viewport(fps_now or 60, parsed)); print(f"  sent viewport fps={fps_now or 60} room={parsed[0]:g}x{parsed[1]:g} at {at}")
+    elif name == "view-after":
+        panel = parsed[0]
+        if parsed[1] is not None: room = parsed[1]
+        s.sendall(viewport(fps_now or 60)); print(f"  sent viewport fps={fps_now or 60} panel={panel[0]:g}x{panel[1]:g}"
+                                                  + (f" room={room[0]:g}x{room[1]:g}" if room else "") + f" at {at}")
     elif name == "stop-ping":
         global pinging; pinging = False; print(f"  stopped pinging at {at}")
     elif name == "stop-read":
@@ -818,6 +1063,12 @@ def fire(e, now):
         s.sendall(msg(44)); print(f"  sent kind 44 (keyframe request) at {at}")
     elif name == "next-display":
         s.sendall(msg(47)); print(f"  sent kind 47 (next display) at {at}")
+    elif name in ("recording", "recording-off"):
+        global recording_now, nextstats
+        recording_now = name == "recording"
+        if pinging:
+            s.sendall(stats_message()); nextstats = now + 1
+        print(f"  sent stats recording={1 if recording_now else 0} at {at}" + ("" if pinging else " (not sent: not pinging)"))
     elif name == "fetch":
         mid, n, ftitle = parsed
         ftitle = ftitle if ftitle is not None else menu_titles.get(mid)
@@ -856,10 +1107,48 @@ def fire(e, now):
     elif name in ("copy", "copy-bytes"):
         body = json.dumps({"text": parsed}, ensure_ascii=False).encode()
         s.sendall(msg(32, body)); print(f"  sent clipboard text, {len(parsed.encode())} bytes ({len(body)} of JSON) at {at}")
+    elif name == "copy-image":
+        body = json.dumps({"image": base64.b64encode(parsed).decode()}).encode()
+        s.sendall(msg(32, body)); print(f"  sent clipboard image, {len(parsed)} bytes ({len(body)} of JSON) at {at}")
     elif name == "raw32":
         s.sendall(msg(32, text.encode())); print(f"  sent raw kind 32 {text} at {at}")
+    elif name == "pen":
+        s.sendall(msg(45, json.dumps(parsed).encode())); print(f"  sent pen {json.dumps(parsed)} at {at}")
+    elif name == "raw45":
+        s.sendall(msg(45, text.encode())); print(f"  sent raw kind 45 {text} at {at}")
     elif name in ("raw7", "raw15"):
         s.sendall(msg(int(name[3:]), text.encode())); print(f"  sent raw kind {name[3:]} {text} at {at}")
+    elif name == "send-file":
+        global files_out
+        paths, point = parsed
+        transfer = struct.unpack(">I", os.urandom(4))[0]
+        entries = []; starts = []; total = 0
+        for i_, path in enumerate(paths):
+            size = os.path.getsize(path); starts.append(total); total += size
+            entries.append(((transfer + 1 + i_) & 0xFFFFFFFF or 1, path, size))
+        offer = {"op": "offer", "transfer": transfer,
+                 "files": [{"id": fid, "name": os.path.basename(path), "size": size} for fid, path, size in entries]}
+        if point is not None: offer["drop"] = {"x": point[0], "y": point[1]}
+        files_out = {"transfer": transfer, "files": entries, "starts": starts, "phase": "offering", "current": 0, "offset": 0,
+                     "sent": 0, "acked": 0, "hash": hashlib.sha256(), "fh": None, "began": now, "total": total}
+        send_all(files_msg(offer)); print(f"  sent files offer: transfer {transfer}, {len(entries)} files, {total} bytes at {at}")
+    elif name == "cancel-files":
+        if files_out is not None:
+            s.sendall(files_msg({"op": "cancel", "transfer": files_out["transfer"], "reason": "cancelled"}))
+            files_out["phase"] = "cancelled"; print(f"  sent files cancel at {at}")
+        else: print(f"  --cancel-files at {at}: no transfer of this client's")
+    elif name == "raw49":
+        send_all(msg(49, text.encode())); print(f"  sent raw kind 49 {text[:200]} at {at}")
+    elif name == "pick-files":
+        global rx_pick
+        rx_pick = struct.unpack(">I", os.urandom(4))[0] or 1
+        rx_send({"op": "pick", "transfer": rx_pick}); print(f"  sent files pick: transfer {rx_pick} at {at}")
+    elif name == "cancel-receive":
+        if files_rx is not None: rx_stop("cancelled"); print(f"  sent receive cancel at {at}")
+        else: print(f"  --cancel-receive at {at}: no transfer from the host")
+    elif name == "raw34":
+        fid, total, offset, body = parsed
+        send_all(chunk_msg(fid, total, offset, body)); print(f"  sent raw kind 34: file {fid}, total {total}, offset {offset}, {len(body)} bytes at {at}")
 while time.time() - t0 < dur:
     now = time.time()
     try:
@@ -873,7 +1162,7 @@ while time.time() - t0 < dur:
             s.sendall(msg(10, struct.pack(">d", now)))
             nextping = now + (min(0.25, ping_every) if any(a <= now - t0 < b for a, b in holds) else ping_every)
         if pinging and stats and now >= nextstats:
-            s.sendall(msg(12, json.dumps({"fps": 0, "frameAgeMs": 0, "rttMs": 0, "device": device}).encode())); nextstats = now + 1
+            s.sendall(stats_message()); nextstats = now + 1
     except OSError as e:
         print(f"send failed at {now - t0:.2f}s: {e}"); break
     if not reading:
@@ -929,21 +1218,100 @@ while time.time() - t0 < dur:
             last_list = d
             print(f"  windowList: {len(d.get('windows', []))} windows, active={d.get('active')}"
                   + (f" clipboard={d['clipboard']}" if "clipboard" in d else "")
+                  + (f" pinch={d['pinch']}" if "pinch" in d else "")
+                  + (f" pencil={d['pencil']}" if "pencil" in d else "")
+                  + (f" keyRepeat={d['keyRepeat']}" if "keyRepeat" in d else "")
                   + (f" desktopDisplays={d['desktopDisplays']}" if "desktopDisplays" in d else "")
                   + (f" desktopDisplay={d['desktopDisplay']}" if "desktopDisplay" in d else "")
+                  + (f" desktopVirtual={d['desktopVirtual']}" if "desktopVirtual" in d else "")
                   + (f" names={json.dumps(d['desktopDisplayNames'], ensure_ascii=False)}" if "desktopDisplayNames" in d else "")
                   + (f" locked={1 if d['locked'] else 0}" if "locked" in d else "")
                   + (f" offConsole={1 if d['offConsole'] else 0}" if "offConsole" in d else "")
-                  + (f" offConsoleView={1 if d['offConsoleView'] else 0}" if "offConsoleView" in d else ""))
+                  + (f" offConsoleView={1 if d['offConsoleView'] else 0}" if "offConsoleView" in d else "")
+                  + (f" recordings={d['recordings']}" if "recordings" in d else "")
+                  + (f" files={d['files']}" if "files" in d else ""))
         elif kind == 32:
             try:
                 d = json.loads(payload)
             except ValueError:
                 print(f"  clipboard at {time.time()-t0:.3f}s: undecodable {payload[:80]!r}"); continue
             t = d.get("text")
+            if t is None and "image" in d:
+                img = base64.b64decode(d["image"])
+                kind_name = "PNG" if img[:8] == b"\x89PNG\r\n\x1a\n" else "JPEG" if img[:3] == b"\xff\xd8\xff" else "neither PNG nor JPEG"
+                print(f"  clipboard at {time.time()-t0:.3f}s: an image, {len(img)} bytes, {kind_name}"); continue
             clipboards.append(t)
             shown = "no text" if t is None else f"{len(t.encode())} bytes {t[:60]!r}" + ("…" if len(t) > 60 else "")
             print(f"  clipboard at {time.time()-t0:.3f}s: {shown}" + (f" keys={sorted(d)}" if set(d) - {"text"} else ""))
+        elif kind == 49:
+            try:
+                d = json.loads(payload)
+            except ValueError:
+                print(f"  files at {time.time()-t0:.3f}s: undecodable {payload[:80]!r}"); continue
+            o = files_out
+            mine = o is not None and d.get("transfer") == o["transfer"]
+            if d.get("op") == "ack":
+                files_acks += 1
+                if mine:
+                    k = next((i_ for i_, e_ in enumerate(o["files"]) if e_[0] == d.get("file")), None)
+                    if k is not None: o["acked"] = max(o["acked"], o["starts"][k] + int(d.get("offset") or 0))
+                continue
+            files_in.append(d)
+            print(f"  files at {time.time()-t0:.3f}s: {json.dumps(d, ensure_ascii=False)[:300]}")
+            # Files from the host: its offer, each file's end, its cancel (of a transfer to this client, or of its pick).
+            r = files_rx
+            if d.get("op") == "offer" and takes_files:
+                tr = d.get("transfer"); fl = d.get("files") or []
+                if r is not None or not isinstance(tr, int) or not fl:
+                    rx_send({"op": "answer", "transfer": tr, "accept": False, "reason": "busy" if r is not None else "damaged"}); continue
+                asked = d.get("asked") is True and tr == rx_pick
+                if "--ignore-files" in flags and not asked: print("  files: offer left unanswered"); continue
+                if accept_dir is None or ("--decline-files" in flags and not asked):
+                    rx_send({"op": "answer", "transfer": tr, "accept": False, "reason": "declined"}); rx_last = "declined"; continue
+                files_rx = {"transfer": tr, "files": [(f_["id"], f_["name"], int(f_["size"])) for f_ in fl], "current": 0, "kept": [],
+                            "fh": None, "path": None, "began": time.time(), "bytes": 0, "asked": asked}
+                if tr == rx_pick: rx_pick = None
+                rx_send({"op": "answer", "transfer": tr, "accept": True}); rx_open(files_rx)
+                print(f"  files: accepted transfer {tr} from the host, {len(fl)} files{' (asked for)' if asked else ''}")
+            elif d.get("op") == "end" and r is not None and d.get("transfer") == r["transfer"]:
+                fid, name, size = r["files"][r["current"]]
+                r["fh"].close(); r["fh"] = None
+                digest = base64.urlsafe_b64encode(r["hash"].digest()).decode().rstrip("=")
+                if d.get("file") != fid or r["written"] != size or d.get("sha256") != digest: rx_stop("damaged"); continue
+                kept = rx_keep_name(name); os.rename(r["path"], os.path.join(accept_dir, kept)); r["path"] = None
+                r["kept"].append(kept); rx_kept.append(kept); r["current"] += 1
+                if r["current"] < len(r["files"]): rx_open(r)
+                else:
+                    rx_send({"op": "done", "transfer": r["transfer"], "kept": r["kept"], "place": "sillclient"})
+                    took = time.time() - r["began"]
+                    print(f"  files received: {len(r['kept'])} files, {r['bytes']} bytes in {took:.2f} s ({r['bytes'] / max(took, 1e-6) / 1e6:.1f} MB/s)")
+                    rx_last = "done"; files_rx = None
+            elif d.get("op") == "cancel" and r is not None and d.get("transfer") == r["transfer"]:
+                rx_stop(d.get("reason") or "lost", tell=False)
+            elif d.get("op") == "cancel" and rx_pick is not None and d.get("transfer") == rx_pick:
+                rx_last = d.get("reason"); rx_pick = None
+            if mine and d.get("op") == "answer":
+                o["phase"] = "sending" if d.get("accept") else "refused"
+            elif mine and d.get("op") in ("done", "cancel"):
+                if d.get("op") == "done":
+                    took = time.time() - o["began"]
+                    print(f"  files done: {o['total']} bytes in {took:.2f} s ({o['total'] / max(took, 1e-6) / 1e6:.1f} MB/s)")
+                o["phase"] = d["op"]
+                if o["fh"] is not None: o["fh"].close(); o["fh"] = None
+        elif kind == 34 and takes_files:
+            # A part of a file from the host: written at once, acknowledged (the host's window moves on).
+            r = files_rx
+            if r is None or len(payload) < 6: continue
+            fid, nlen = struct.unpack(">IH", payload[:6])
+            if len(payload) < 22 + nlen: rx_stop("damaged"); continue
+            total, offset = struct.unpack(">QQ", payload[6 + nlen:22 + nlen]); body = payload[22 + nlen:]
+            cid, _, csize = r["files"][r["current"]]
+            if fid != cid or total != csize or offset != r["written"] or not body or r["written"] + len(body) > csize:
+                rx_stop("damaged"); continue
+            r["fh"].write(body); r["hash"].update(body); r["written"] += len(body); r["bytes"] += len(body)
+            ack = {"op": "ack", "transfer": r["transfer"], "file": fid, "offset": r["written"]}
+            if rx_pace: r.setdefault("held", []).append((r["bytes"], ack))
+            else: rx_send(ack)
         elif kind == 18:
             ok, i = verify_macinfo(payload, mac_pin)
             addrs = ",".join(f"{a['host']}{':' + str(a['port']) if a.get('port') else ''}/{a['kind']}/{a['via']}" for a in i.get("addresses", []))
@@ -1015,6 +1383,11 @@ while time.time() - t0 < dur:
                 print(f"  settings at {time.time()-t0:.3f}s: undecodable {payload[:80]!r}"); continue
             last_state = d
             print(f"  settings at {time.time()-t0:.3f}s answering={d.get('answering')} {describe(d)}")
+    try:
+        files_pump()
+        if rx_pace: rx_release()
+    except OSError as e:
+        print(f"files send failed at {time.time() - t0:.2f}s: {e}"); break
     if now - last >= 1:
         f = per.get("frame", 0)
         # kB: the frames' payload this second (the encoder's output; ×8/1000 for Mbps).
@@ -1066,11 +1439,31 @@ if expect is not None:
         for k, want in expect.items():
             if k in ("persistent", "virtualDisplayAvailable", "sessionPaired"): got = last_state.get(k)
             elif k in AWAY_KEYS: got = (last_state.get("away") or {}).get(k)
+            elif k in VD_KEYS:
+                vs = last_state.get("virtualDesktopState") or {}
+                got = vs.get({"virtualDesktopAvailable": "available", "virtualDesktopShown": "shown",
+                              "virtualDesktopSize": "size", "virtualDesktopHz": "hz"}[k])
             elif k == "linkState": got = (last_state.get("link") or {}).get("state", "fine")
             else: got = last_state.get("settings", {}).get(k)
-            if isinstance(want, str): same = got == want
+            if want is None: same = got is None
+            elif isinstance(want, str): same = got == want
             else: same = (got == want) if isinstance(want, bool) else (got is not None and not isinstance(got, bool) and float(got) == float(want))
             if not same: problems.append(f"{k}: want {want}, got {got}")
     print("EXPECT ok" if not problems else "EXPECT FAIL " + "; ".join(problems))
     if problems: sys.exit(1)
 if menus_failed: sys.exit(1)
+if files_out is not None or files_in or files_acks:
+    o = files_out
+    print(f"FILES {len(files_in)} messages, {files_acks} acks" + (f"; this client's transfer {o['phase']}, {o['sent']} of {o['total']} bytes sent, {o['acked']} acknowledged" if o else ""))
+if takes_files:
+    print(f"RECEIVED {len(rx_kept)} files kept, the last transfer ended {rx_last}")
+if expect_received is not None:
+    ok = len(rx_kept) == expect_received and rx_last == "done"
+    print("EXPECT-RECEIVED ok" if ok else f"EXPECT-RECEIVED FAIL: want {expect_received} kept and done, got {len(rx_kept)}, {rx_last}")
+    if not ok: sys.exit(1)
+if expect_files is not None:
+    want_op, _, want_reason = expect_files.partition(":")
+    got = files_in[-1] if files_in else None
+    ok = got is not None and got.get("op") == want_op and (not want_reason or got.get("reason") == want_reason)
+    print("EXPECT-FILES ok" if ok else f"EXPECT-FILES FAIL: want {expect_files}, got {json.dumps(got)}")
+    if not ok: sys.exit(1)

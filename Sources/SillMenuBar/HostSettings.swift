@@ -15,7 +15,7 @@ import SillHostCore
 ///
 /// Defaults are registered from `HostConfig.app`: the CLI's (`HostConfig.standard`) with the virtual
 /// display and Send Audio on (Noah, 2026-10-27), so a fresh install streams like the CLI with
-/// `--virtual-display --audio`.
+/// `--virtual-display --audio`. A Mac with no screen's display (`headlessDisplay`) is on in both.
 /// Registered, never written: a key a change saved always wins over them (`virtualDisplay` 0 stays
 /// off whatever the default), and launch arguments override for one run without being saved
 /// (`-maxFPS 60`, `-virtualDisplay 0`), because a save writes only the keys a change touched. Launch
@@ -50,8 +50,30 @@ final class HostSettings {
         static let logShowsStats = "logShowsStats"
         static let updateCheck = "updateCheck"
         static let shareClipboard = "shareClipboard"
+        static let shareClipboardImages = "shareClipboardImages"
         static let sendAudio = "sendAudio"
+        /// Set at the first launch of a build that asks `HostConfig.sendAudioToSave` (issue #419).
+        static let sendAudioSettled = "sendAudioSettled"
         static let offConsoleView = "offConsoleView"
+        static let lockAfterSession = "lockAfterSession"
+        static let lockSleepsDisplay = "lockSleepsDisplay"
+        static let lockOnlyAfterAway = "lockOnlyAfterAway"
+        static let lockWait = "lockWait"
+        static let darkenScreen = "darkenScreen", darkenOnlyAway = "darkenOnlyAway", darkenKeysLock = "darkenKeysLock"
+        static let headlessDisplay = "headlessDisplay"
+        static let virtualDesktop = "virtualDesktop"
+        static let virtualDesktopSize = "virtualDesktopSize", virtualDesktopHz = "virtualDesktopHz"
+        static let darkenWait = "darkenWait", darkenHidesPointer = "darkenHidesPointer"
+        static let virtualDesktopApps = "virtualDesktopApps"
+        static let virtualDesktopWait = "virtualDesktopWait"
+        static let darkenCoversDrops = "darkenCoversDrops", darkenVoiceOverLocks = "darkenVoiceOverLocks"
+        static let lockNotAfterUnlockHere = "lockNotAfterUnlockHere"
+        static let darkenSilencesSpeakers = "darkenSilencesSpeakers"
+        static let virtualDesktopDevices = "virtualDesktopDevices"
+        /// Share files with devices (docs/files-plan.md §9) and where they are kept (a folder's path; none for
+        /// Downloads › Sill).
+        static let shareFiles = "shareFiles"
+        static let filesFolder = "filesFolder"
         static let showPairingWindowToScreenSharing = "showPairingWindowToScreenSharing"
     }
 
@@ -75,6 +97,29 @@ final class HostSettings {
     var askedAccessibility: Bool { didSet { defaults.set(askedAccessibility, forKey: Key.askedAccessibility) } }
     /// The Log window shows the once-a-second stats and client lines.
     var logShowsStats: Bool { didSet { defaults.set(logShowsStats, forKey: Key.logShowsStats) } }
+
+    /// The devices this Mac knows, as the Virtual Desktop's budget counts them (part B: VirtualDesktopBudget.Device, each
+    /// device that connected and said its screen, by its name, the newest kept), for Settings › Displays' Custom…: what may
+    /// be typed (the largest budget among them, VirtualDesktopBudget.ceiling) and which get a size as it is and which
+    /// scaled. Saved as JSON under `virtualDesktopDevices`; empty on a Mac that has seen none (the largest current iPad's
+    /// budget is then the ceiling). Forgotten with Sill's settings.
+    private(set) var knownDevices: [VirtualDesktopBudget.Device] = []
+
+    /// Keeps `devices` (the host's connected ones that said their screen) among the known: by name, the newest screen and
+    /// rate kept, at most 24 (the oldest dropped). Saved only when something changed.
+    func rememberDevices(_ devices: [VirtualDesktopBudget.Device]) {
+        guard !devices.isEmpty else { return }
+        var next = knownDevices
+        for d in devices {
+            next.removeAll { $0.name == d.name }
+            next.append(d)
+        }
+        if next.count > 24 { next.removeFirst(next.count - 24) }
+        guard next != knownDevices else { return }
+        knownDevices = next
+        if let data = try? JSONEncoder().encode(next) { defaults.set(data, forKey: Key.virtualDesktopDevices) }
+    }
+
     /// The router's dynamic DNS name for the internet switch ("home.example.net", or with ":port"
     /// when the router forwards another outside port); "" for none. Not in HostConfig: it changes
     /// no listener, only the addresses devices learn (`RemoteAccess.setAddressName`).
@@ -113,11 +158,38 @@ final class HostSettings {
     }
     @ObservationIgnored var onPairingWindowSharingChange: (@MainActor () -> Void)?
 
+    /// Under Darken this Mac's screen (Settings › Devices; docs/privacy-mode-plan.md, part 2): only while a device is
+    /// away from home (on by default) or whenever one is connected. Kept while darkening is off, so turning it on again
+    /// keeps the choice; while it is on, a change is the host's at once (`config.darkenScreen`, DarkenPolicy.scope).
+    var darkenOnlyAway: Bool {
+        didSet {
+            guard darkenOnlyAway != oldValue else { return }
+            defaults.set(darkenOnlyAway, forKey: Key.darkenOnlyAway)
+            if config.darkenScreen != .off { config.darkenScreen = DarkenPolicy.scope(on: true, onlyAway: darkenOnlyAway) }
+        }
+    }
+
+    /// Darken this Mac's screen, on or off (its switch), keeping the scope under it.
+    var darkenScreenOn: Bool {
+        get { config.darkenScreen != .off }
+        set { config.darkenScreen = DarkenPolicy.scope(on: newValue, onlyAway: darkenOnlyAway) }
+    }
+
     @ObservationIgnored private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         let base = HostConfig.app
+        // An update keeps what its user had (issue #419): a Mac coming from 0.5.x, which had no Send
+        // Audio, keeps it off; one on 0.6.x and a fresh install get the default. Before `register`, so
+        // the keys read here are only what was saved (and launch arguments).
+        if let v = HostConfig.sendAudioToSave(saved: defaults.object(forKey: Key.sendAudio) as? Bool,
+                                              settled: defaults.bool(forKey: Key.sendAudioSettled),
+                                              lastReleaseSeen: defaults.string(forKey: UpdatePolicy.Stored.tagKey)) {
+            defaults.set(v, forKey: Key.sendAudio)
+            print("Send Audio: off, as before the update; turn it on in the menu to hear the Mac on your devices.")
+        }
+        defaults.set(true, forKey: Key.sendAudioSettled)
         defaults.register(defaults: [
             Key.maxFPS: base.maxFPS,
             Key.captureScale: Double(base.captureScale),
@@ -138,11 +210,59 @@ final class HostSettings {
             Key.updateCheck: true,
             // On, like the CLI: each device has its own switch.
             Key.shareClipboard: base.shareClipboard,
+            // On, like the CLI: the Mac owner's veto on images; each device's Include Images is off until
+            // turned on, the one opt-in.
+            Key.shareClipboardImages: base.shareClipboardImages,
             // On, unlike the CLI (Noah, 2026-10-27: "Send Audio should be on by default"); a saved key
             // wins. The Mac keeps playing its own sound too.
             Key.sendAudio: base.sendAudio,
             // Off, like the CLI: a Mac off console shows nothing of this session unless its user says so here.
             Key.offConsoleView: base.offConsoleView,
+            // Off, like the CLI: a Mac locks by itself after a device leaves only once its user says so here.
+            Key.lockAfterSession: base.lockAfterSession,
+            // Under it (shown while it is on): its display off with the lock, and every session counting (the plan's
+            // open decisions 6 and 5), as the CLI.
+            Key.lockSleepsDisplay: base.lockSleepsDisplay,
+            Key.lockOnlyAfterAway: base.lockOnlyAfterAway,
+            // Wait before locking (Noah, 2026-12-08: "a choice of 5 or 30 like darkening has"): 30 s, the lock's only wait
+            // before, like the CLI. Seconds, as saved: a value that is neither reads as 30. A key no Sill for Mac saved
+            // before, so every Mac's lock waits as it did until its user picks 5.
+            Key.lockWait: base.lockWait.rawValue,
+            // Off, like the CLI: a Mac's screen goes dark while a device uses it only once its user says so here. Under
+            // it (shown while it is on): only while a device is away from home, and a key or click locking the Mac (the
+            // plan's open decisions 2 and 3).
+            Key.darkenScreen: base.darkenScreen != .off,
+            Key.darkenOnlyAway: true,
+            Key.darkenKeysLock: base.darkenKeysLock,
+            // On, like the CLI (Noah on #61: a Mac with no screen gets a display of its own); a saved key wins, so a
+            // Mac whose user turned it off in Settings › Virtual Display (#380's stops, a #333 monitor) keeps it off.
+            Key.headlessDisplay: base.headlessDisplay,
+            // Off, like the CLI (Noah, 2026-11-11: the Virtual Desktop off by default); a saved key wins.
+            Key.virtualDesktop: base.virtualDesktop,
+            // Its size and rate the device's (Noah, 2026-11-18), as the CLI's; a saved choice wins.
+            Key.virtualDesktopSize: base.virtualDesktopSize,
+            Key.virtualDesktopHz: base.virtualDesktopHz,
+            // Under it too: dark 5 s after the last device leaves (or 30), the pointer hidden on the black (Noah,
+            // 2026-11-24). Seconds, as saved: a value that is neither reads as 5.
+            Key.darkenWait: base.darkenWait.rawValue,
+            Key.darkenHidesPointer: base.darkenHidesPointer,
+            // On, like the CLI (Noah, 2026-11-29: "a settings toggle (on by default)"): apps picked from a device's Apps list
+            // open on the Virtual Desktop while it shows it; a saved key wins.
+            Key.virtualDesktopApps: base.virtualDesktopApps,
+            // On, like the CLI with an identity: a paired device's files, kept in Downloads › Sill.
+            Key.shareFiles: base.shareFiles,
+            // Kept 5 s once no device shows it (or 30), like the CLI (Noah, 2026-11-29: "a choice in Settings of 5 or 30
+            // seconds, with 5 as the default"). Seconds, as saved: a value that is neither reads as 5. A key no Sill for Mac
+            // saved before, so every Mac starts at 5, one that had the Virtual Desktop on included.
+            Key.virtualDesktopWait: base.virtualDesktopWait.rawValue,
+            // Run 9 of PR #400, on like the CLI: 30 s after a dropped connection, VoiceOver starting locks the dark Mac,
+            // and the lock spares a visit unlocked here at the Mac (with darkening on).
+            Key.darkenCoversDrops: base.darkenCoversDrops,
+            Key.darkenVoiceOverLocks: base.darkenVoiceOverLocks,
+            Key.lockNotAfterUnlockHere: base.lockNotAfterUnlockHere,
+            // Off (Noah, 2026-11-29: "switch that is off until someone turns it on"): turning it on asks for System Audio
+            // Recording.
+            Key.darkenSilencesSpeakers: base.darkenSilencesSpeakers,
             // Off: whoever can see this Mac's screen remotely could read a code (PairingWindowSharing).
             Key.showPairingWindowToScreenSharing: false,
         ])
@@ -163,7 +283,31 @@ final class HostSettings {
                             requirePairing: base.requirePairing,
                             shareClipboard: defaults.bool(forKey: Key.shareClipboard),
                             sendAudio: defaults.bool(forKey: Key.sendAudio),
-                            offConsoleView: defaults.bool(forKey: Key.offConsoleView)).validated()
+                            shareClipboardImages: defaults.bool(forKey: Key.shareClipboardImages),
+                            offConsoleView: defaults.bool(forKey: Key.offConsoleView),
+                            lockAfterSession: defaults.bool(forKey: Key.lockAfterSession),
+                            lockSleepsDisplay: defaults.bool(forKey: Key.lockSleepsDisplay),
+                            lockOnlyAfterAway: defaults.bool(forKey: Key.lockOnlyAfterAway),
+                            darkenScreen: DarkenPolicy.scope(on: defaults.bool(forKey: Key.darkenScreen),
+                                                             onlyAway: defaults.bool(forKey: Key.darkenOnlyAway)),
+                            darkenKeysLock: defaults.bool(forKey: Key.darkenKeysLock),
+                            headlessDisplay: defaults.bool(forKey: Key.headlessDisplay),
+                            virtualDesktop: defaults.bool(forKey: Key.virtualDesktop),
+                            virtualDesktopSize: defaults.string(forKey: Key.virtualDesktopSize) ?? base.virtualDesktopSize,
+                            virtualDesktopHz: defaults.integer(forKey: Key.virtualDesktopHz),
+                            darkenWait: HostConfig.DarkenWait(rawValue: defaults.integer(forKey: Key.darkenWait)) ?? base.darkenWait,
+                            darkenHidesPointer: defaults.bool(forKey: Key.darkenHidesPointer),
+                            virtualDesktopApps: defaults.bool(forKey: Key.virtualDesktopApps),
+                            shareFiles: defaults.bool(forKey: Key.shareFiles),
+                            filesFolder: defaults.string(forKey: Key.filesFolder).flatMap { $0.isEmpty ? nil : $0 },
+                            darkenCoversDrops: defaults.bool(forKey: Key.darkenCoversDrops),
+                            darkenVoiceOverLocks: defaults.bool(forKey: Key.darkenVoiceOverLocks),
+                            lockNotAfterUnlockHere: defaults.bool(forKey: Key.lockNotAfterUnlockHere),
+                            virtualDesktopWait: HostConfig.VirtualDesktopWait(rawValue: defaults.integer(forKey: Key.virtualDesktopWait))
+                                ?? base.virtualDesktopWait,
+                            darkenSilencesSpeakers: defaults.bool(forKey: Key.darkenSilencesSpeakers),
+                            lockWait: HostConfig.LockWait(rawValue: defaults.integer(forKey: Key.lockWait)) ?? base.lockWait).validated()
+        darkenOnlyAway = defaults.bool(forKey: Key.darkenOnlyAway)
         remoteAddressName = defaults.string(forKey: Key.remoteAddressName) ?? ""
         updateCheck = defaults.bool(forKey: Key.updateCheck)
         showPairingWindowToScreenSharing = defaults.bool(forKey: Key.showPairingWindowToScreenSharing)
@@ -172,6 +316,9 @@ final class HostSettings {
         askedScreenRecording = defaults.bool(forKey: Key.askedScreenRecording)
         askedAccessibility = defaults.bool(forKey: Key.askedAccessibility)
         logShowsStats = defaults.bool(forKey: Key.logShowsStats)
+        // Saved by a later Sill for Mac in a form this one cannot read: none known, as on a Mac that has seen no device.
+        knownDevices = defaults.data(forKey: Key.virtualDesktopDevices)
+            .flatMap { try? JSONDecoder().decode([VirtualDesktopBudget.Device].self, from: $0) } ?? []
     }
 
     /// Writes only the keys that changed, so a launch-argument override of another key is not
@@ -189,8 +336,39 @@ final class HostSettings {
         if config.remotePort != old.remotePort { defaults.set(config.remotePort, forKey: Key.remotePort) }
         if config.internetAccess != old.internetAccess { defaults.set(config.internetAccess, forKey: Key.internetAccess) }
         if config.shareClipboard != old.shareClipboard { defaults.set(config.shareClipboard, forKey: Key.shareClipboard) }
+        if config.shareClipboardImages != old.shareClipboardImages { defaults.set(config.shareClipboardImages, forKey: Key.shareClipboardImages) }
         if config.sendAudio != old.sendAudio { defaults.set(config.sendAudio, forKey: Key.sendAudio) }
         if config.offConsoleView != old.offConsoleView { defaults.set(config.offConsoleView, forKey: Key.offConsoleView) }
+        if config.lockAfterSession != old.lockAfterSession { defaults.set(config.lockAfterSession, forKey: Key.lockAfterSession) }
+        if config.lockSleepsDisplay != old.lockSleepsDisplay { defaults.set(config.lockSleepsDisplay, forKey: Key.lockSleepsDisplay) }
+        if config.lockOnlyAfterAway != old.lockOnlyAfterAway { defaults.set(config.lockOnlyAfterAway, forKey: Key.lockOnlyAfterAway) }
+        if config.lockWait != old.lockWait { defaults.set(config.lockWait.rawValue, forKey: Key.lockWait) }
+        if config.darkenScreen != old.darkenScreen {
+            defaults.set(config.darkenScreen != .off, forKey: Key.darkenScreen)
+            // A scope set whole (`-SillSetAfter '… darkenScreen=any'`) is the switch under it too.
+            if config.darkenScreen != .off, darkenOnlyAway != (config.darkenScreen == .away) { darkenOnlyAway = config.darkenScreen == .away }
+        }
+        if config.darkenKeysLock != old.darkenKeysLock { defaults.set(config.darkenKeysLock, forKey: Key.darkenKeysLock) }
+        if config.headlessDisplay != old.headlessDisplay { defaults.set(config.headlessDisplay, forKey: Key.headlessDisplay) }
+        if config.virtualDesktop != old.virtualDesktop { defaults.set(config.virtualDesktop, forKey: Key.virtualDesktop) }
+        if config.virtualDesktopSize != old.virtualDesktopSize { defaults.set(config.virtualDesktopSize, forKey: Key.virtualDesktopSize) }
+        if config.virtualDesktopHz != old.virtualDesktopHz { defaults.set(config.virtualDesktopHz, forKey: Key.virtualDesktopHz) }
+        if config.darkenWait != old.darkenWait { defaults.set(config.darkenWait.rawValue, forKey: Key.darkenWait) }
+        if config.darkenHidesPointer != old.darkenHidesPointer { defaults.set(config.darkenHidesPointer, forKey: Key.darkenHidesPointer) }
+        if config.virtualDesktopApps != old.virtualDesktopApps { defaults.set(config.virtualDesktopApps, forKey: Key.virtualDesktopApps) }
+        if config.shareFiles != old.shareFiles { defaults.set(config.shareFiles, forKey: Key.shareFiles) }
+        if config.filesFolder != old.filesFolder {
+            if let folder = config.filesFolder { defaults.set(folder, forKey: Key.filesFolder) } else { defaults.removeObject(forKey: Key.filesFolder) }
+        }
+        if config.virtualDesktopWait != old.virtualDesktopWait { defaults.set(config.virtualDesktopWait.rawValue, forKey: Key.virtualDesktopWait) }
+        if config.darkenCoversDrops != old.darkenCoversDrops { defaults.set(config.darkenCoversDrops, forKey: Key.darkenCoversDrops) }
+        if config.darkenVoiceOverLocks != old.darkenVoiceOverLocks { defaults.set(config.darkenVoiceOverLocks, forKey: Key.darkenVoiceOverLocks) }
+        if config.lockNotAfterUnlockHere != old.lockNotAfterUnlockHere {
+            defaults.set(config.lockNotAfterUnlockHere, forKey: Key.lockNotAfterUnlockHere)
+        }
+        if config.darkenSilencesSpeakers != old.darkenSilencesSpeakers {
+            defaults.set(config.darkenSilencesSpeakers, forKey: Key.darkenSilencesSpeakers)
+        }
     }
 
     // MARK: Remote devices seen (display only)
