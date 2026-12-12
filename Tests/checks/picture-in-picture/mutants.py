@@ -80,6 +80,21 @@ MUTANTS = [
     # The words.
     ("M41 the footnote without iOS's own switch",
         "\"iOS starts it only while its own Start PiP Automatically setting is on.\"", "\"\""),
+    # Video-call container crop & zoom placement.
+    ("M49 zoomed picture ignored in PiP", "guard scale > 1.001, paneWidth > 0, paneHeight > 0,",
+        "guard scale > 100.0, paneWidth > 0, paneHeight > 0,"),
+    ("M50 horizontal pan inverted in PiP crop", "let rx = cx + (-cx - offsetX) / scale",
+        "let rx = cx + (-cx + offsetX) / scale"),
+    ("M51 vertical pan inverted in PiP crop", "let ry = cy + (-cy - offsetY) / scale",
+        "let ry = cy + (-cy + offsetY) / scale"),
+    ("M52 display width shrunk instead of expanded for crop", "let fullW = cw / crop.width",
+        "let fullW = cw * crop.width"),
+    ("M53 display height shrunk instead of expanded for crop", "let fullH = ch / crop.height",
+        "let fullH = ch * crop.height"),
+    ("M54 horizontal crop shift reversed in placement", "let dx = -crop.x * fullW",
+        "let dx = crop.x * fullW"),
+    ("M55 vertical crop shift reversed in placement", "let dy = -crop.y * fullH",
+        "let dy = crop.y * fullH"),
 ]
 # The check must pass on the rule as it is first: a check that fails anyway catches every mutant for nothing.
 base = os.path.join(OUT, "unmutated")
