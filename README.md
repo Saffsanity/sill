@@ -291,8 +291,10 @@ Recording needed.
 The iPhone and iPad app:
 
 1. Open `iOSClient/Sill.xcodeproj`.
-2. In the Sill target's Signing & Capabilities, pick your team, and change the
-   bundle identifier `me.saffer.sill` to one of your own.
+2. In the Sill target's Signing & Capabilities, pick your team; if you build
+   with a custom bundle identifier, set `SILL_APP_BUNDLE_ID` in the project's
+   Build Settings (used by both `Sill` and `SillShareExtension`) and pick your
+   team on `SillShareExtension` as well.
 3. Run it on an iPhone or iPad on the same network as your Mac, and tap your
    Mac. The first time, a Sill for Mac built from this repository asks you to
    pair: scan the code it shows, or connect the device with a USB cable.

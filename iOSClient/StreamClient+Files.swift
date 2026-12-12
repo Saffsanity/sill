@@ -165,6 +165,7 @@ extension StreamClient {
             return
         }
         updateFilesContext()
+        filesLocalToken += 1
         deviceFiles.send(sources, on: c)
         noteAction()
         #if DEBUG
@@ -333,5 +334,60 @@ extension StreamClient {
 
     private func dropShared(_ shared: FilesShared) {
         for s in shared.sources where s.ownCopy { DeviceFiles.deleteOwnCopy(s.url) }
+    }
+
+    // MARK: Share Extension Loopback Inbox
+
+    func observeSharedInbox() {
+        let server = SharedInboxServer.shared
+        server.registerTarget(SharedInboxServer.TargetCandidate(
+            object: self,
+            isSceneVisible: { [weak self] in
+                guard let scene = self?.displayView.window?.windowScene else { return false }
+                return scene.activationState == .foregroundActive || scene.activationState == .foregroundInactive
+            },
+            takesImmediately: { [weak self] in
+                self?.filesOffering == .yes
+            },
+            lastUsedUptime: { [weak self] in
+                guard let self else { return 0 }
+                return max(self.lastPersonInputAt ?? 0, self.lastActionAt ?? 0, self.personSessionAt ?? 0)
+            },
+            deliver: { [weak self] files in
+                guard let self else { return false }
+                return self.receiveSharedExtensionFiles(files)
+            }
+        ))
+        server.ensureListening()
+        NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { _ in
+            SharedInboxServer.shared.ensureListening()
+        }
+        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
+            SharedInboxServer.shared.ensureListening()
+        }
+    }
+
+    private func receiveSharedExtensionFiles(_ files: [SharedInboxServer.ReceivedFile]) -> Bool {
+        let sources = files.map {
+            DeviceFiles.Source(url: $0.url, name: $0.name, ownCopy: true, type: $0.type)
+        }
+        guard !sources.isEmpty else { return false }
+
+        if filesOffering == .yes {
+            sendFiles(sources)
+            return true
+        }
+
+        if let old = filesShared { dropShared(old) }
+        filesShared = FilesShared(sources: sources, at: ProcessInfo.processInfo.systemUptime)
+        filesSharedExpiry?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, let shared = self.filesShared else { return }
+            self.dropShared(shared)
+            self.filesShared = nil
+        }
+        filesSharedExpiry = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + FilesShared.wait, execute: work)
+        return true
     }
 }
