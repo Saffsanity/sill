@@ -16,3 +16,7 @@ An identical viewport does not retry the fallback.
 delayed resizing, the intermediate Finder frame, a stable size constraint, ordinary
 placement and a disappearing window. The earlier v0.6.2-based build was tested on a Fold7.
 The port to main still needs a Fold7 before-and-after check.
+
+Follow-up: if AX reports a changed size, the old size cannot settle even when the window
+moves. Compare the AX and Window Server sizes independently of origin. Wait at most
+one second for the new size and report a timeout if the old size remains.

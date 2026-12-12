@@ -269,52 +269,16 @@ final class VirtualStage {
         return (i.width * i.height) / (rect.width * rect.height)
     }
 
-    private static func close(_ a: CGRect, _ b: CGRect, within t: CGFloat = 2) -> Bool {
-        abs(a.minX - b.minX) <= t && abs(a.minY - b.minY) <= t && abs(a.width - b.width) <= t && abs(a.height - b.height) <= t
-    }
-
-    private static func sameSize(_ a: CGSize, _ b: CGSize, within t: CGFloat = 2) -> Bool {
-        abs(a.width - b.width) <= t && abs(a.height - b.height) <= t
-    }
-
     private static func fmt(_ r: CGRect) -> String {
         String(format: "(%.0f,%.0f,%.0f×%.0f)", r.minX, r.minY, r.width, r.height)
     }
 
     private static func ms(since t: Date) -> Int { Int(Date().timeIntervalSince(t) * 1000) }
 
-    /// The window list can lag behind Accessibility, and both can briefly report an old or
-    /// intermediate size during a re-fit. Accept the requested frame immediately. Otherwise,
-    /// let a re-fit settle on the window server before deciding whether it needs another write.
     private func waitForPlacement(_ p: WindowSizer.Placement, from before: CGRect?, to dest: CGRect,
                                   refitting: Bool) async -> (frame: CGRect?, settled: Bool) {
-        let taken = WindowSizer.frame(of: p.element).flatMap { frame in
-            before.map { !Self.sameSize(frame.size, $0.size) } == true ? frame : nil
-        }
-        var stillnessCounts = taken == nil || refitting
-        var stableSince = ContinuousClock.now
-        var same = 0
-        var last = before
-        let deadline = ContinuousClock.now.advanced(by: .milliseconds(taken == nil ? 500 : 1000))
-        while ContinuousClock.now < deadline {
-            let now = WindowSizer.liveBounds(of: p.windowID)
-            if let now, Self.close(now, dest) { return (now, true) }
-            if !refitting, let now, let taken, Self.close(now, taken) { return (now, true) }
-            if let before, now.map({ Self.sameSize($0.size, before.size) }) != true { stillnessCounts = true }
-            if now == last {
-                same += 1
-            } else {
-                same = 0
-                stableSince = .now
-            }
-            last = now
-            if stillnessCounts, same >= 3,
-               !refitting || now == nil || ContinuousClock.now - stableSince >= .milliseconds(160) {
-                return (now ?? WindowSizer.liveBounds(of: p.windowID), true)
-            }
-            try? await Task.sleep(for: .milliseconds(20))
-        }
-        return (last ?? WindowSizer.liveBounds(of: p.windowID), false)
+        await StagePlacementWait.wait(before: before, target: dest, axSize: WindowSizer.frame(of: p.element)?.size,
+                                      refitting: refitting, read: { WindowSizer.liveBounds(of: p.windowID) })
     }
 
     // MARK: Staging
@@ -442,10 +406,10 @@ final class VirtualStage {
             // second try the first try's move is the last placement, and a display `ensureDisplay`
             // reused still holds the previous prepare's sizes.
             var leftAt: CGRect?
-            if attempt == 0, !wasFullScreen, let placedSize, let askedDest, Self.close(askedDest, dest) {
+            if attempt == 0, !wasFullScreen, let placedSize, let askedDest, StagePlacementWait.close(askedDest, dest) {
                 leftAt = CGRect(origin: dest.origin, size: placedSize)
             }
-            if let before, Self.close(before, dest) || leftAt.map({ Self.close(before, $0) }) == true,
+            if let before, StagePlacementWait.close(before, dest) || leftAt.map({ StagePlacementWait.close(before, $0) }) == true,
                Self.fraction(of: before, inside: displayBounds) >= 0.9 {
                 live = before                                 // already there (encoder hang, keyframe restart, a clamped size): no flicker
             } else {
@@ -459,9 +423,9 @@ final class VirtualStage {
                 // Give a changed viewport one extra attempt on the same staged window.
                 // A first placement and a restart at the same size keep their existing timing.
                 let refitting = attempt == 0 && !wasFullScreen
-                    && askedDest.map { !Self.sameSize($0.size, dest.size) } == true
+                    && askedDest.map { !StagePlacementWait.sameSize($0.size, dest.size) } == true
                 var result = await waitForPlacement(p, from: before, to: dest, refitting: refitting)
-                if refitting, let frame = result.frame, !Self.close(frame, dest),
+                if refitting, let frame = result.frame, !StagePlacementWait.close(frame, dest),
                    display?.displayID == d.displayID, d.isAlive, placement?.windowID == p.windowID {
                     print("\(p.appName): retrying virtual display placement; read \(Self.fmt(frame)), asked \(Self.fmt(dest))")
                     sizer.retrySize(p, to: dest.size)
