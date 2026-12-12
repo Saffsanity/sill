@@ -11,6 +11,25 @@ enum StagePlacementWait {
         abs(a.minX - b.minX) <= 2 && abs(a.minY - b.minY) <= 2 && sameSize(a.size, b.size)
     }
 
+    /// A position write can report a refusal before the move appears in the window list.
+    /// Verify the crossing before any size write and give the same display one retry.
+    @MainActor
+    static func cross(_ frame: CGRect, inside: (CGRect) -> Bool, read: () throws -> CGRect,
+                      move: () throws -> Void,
+                      pause: () async -> Void = { try? await Task.sleep(for: .milliseconds(20)) })
+        async throws -> CGRect {
+        var live = frame
+        for _ in 0..<2 where !inside(live) {
+            try move()
+            for sample in 0...25 {
+                if sample > 0 { await pause() }
+                live = try read()
+                if inside(live) { return live }
+            }
+        }
+        return live
+    }
+
     @MainActor
     static func wait(before: CGRect?, target: CGRect, axSize: CGSize?, refitting: Bool,
                      read: () -> CGRect?,
@@ -52,6 +71,34 @@ enum StagePlacementWait {
             if sampledAt >= deadline { return (live, false) }
             last = live
             await pause()
+        }
+    }
+}
+
+/// The choice belongs to a window and its owner, not to reusable window IDs.
+struct StageSelectionHold {
+    enum Reason {
+        case moveRefused
+        case restored(fit: CGSize?)
+    }
+
+    let window: CGWindowID
+    let owner: pid_t?
+    let reason: Reason
+
+    func matches(_ window: CGWindowID, owner: pid_t?) -> Bool {
+        self.window == window && self.owner == owner
+    }
+
+    var blocksStaging: Bool {
+        if case .moveRefused = reason { return true }
+        return false
+    }
+
+    func blocksFitting(to size: CGSize) -> Bool {
+        switch reason {
+        case .moveRefused: return true
+        case .restored(let fit): return fit.map { StagePlacementWait.sameSize($0, size) } == true
         }
     }
 }

@@ -39,3 +39,37 @@ await check("AX unavailable on first placement", refitting: false, axSize: nil, 
             expected: old, settled: true, at: 40)
 await check("window disappears after AX accepted", axSize: target.size, frame: { $0 < 100 ? old : nil },
             expected: nil, settled: false, at: 160)
+
+@MainActor
+func checkCrossings() async throws {
+    let physical = CGRect(x: 100, y: 70, width: 900, height: 568)
+    let fixed = CGRect(x: 2000, y: 30, width: 900, height: 568)
+    var live = physical
+    var moves = 0
+    var ticks = 0
+    for landsAt in [6, 30, 51] {
+        moves = 0
+        ticks = 0
+        live = physical
+        let result = try await StagePlacementWait.cross(live, inside: { $0.minX >= 2000 }, read: { live },
+                                                       move: { moves += 1 }, pause: {
+            ticks += 1
+            if ticks == landsAt { live = fixed }
+        })
+        precondition(result == (landsAt <= 50 ? fixed : physical))
+        precondition(moves == (landsAt <= 25 ? 1 : 2) && ticks == min(landsAt, 50))
+        precondition(result.size == fixed.size, "a crossing never changes fixed dimensions")
+    }
+    let unchanged = try await StagePlacementWait.cross(fixed, inside: { $0 == fixed },
+        read: { fatalError("an already staged window was polled") },
+        move: { fatalError("an already staged window was moved") })
+    precondition(unchanged == fixed)
+    let refused = StageSelectionHold(window: 11, owner: 7, reason: .moveRefused)
+    precondition(refused.matches(11, owner: 7) && !refused.matches(11, owner: 8) && !refused.matches(12, owner: 7))
+    precondition(refused.blocksStaging && refused.blocksFitting(to: target.size))
+    let restored = StageSelectionHold(window: 11, owner: 7, reason: .restored(fit: old.size))
+    precondition(!restored.blocksStaging && restored.blocksFitting(to: old.size) && !restored.blocksFitting(to: target.size))
+    print("PASS fixed-sized crossing, bounded refusal, owner isolation and restored viewport")
+}
+
+try await checkCrossings()

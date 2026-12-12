@@ -20,3 +20,10 @@ The port to main still needs a Fold7 before-and-after check.
 Follow-up: if AX reports a changed size, the old size cannot settle even when the window
 moves. Compare the AX and Window Server sizes independently of origin. Wait at most
 one second for the new size and report a timeout if the old size remains.
+
+Follow-up: wait for a confirmed crossing before changing size on the stage. A fixed-size
+window can be staged and returned by position alone. A refused crossing keeps its current
+capture until the next pick. When switching windows, keep the stage only if the old window
+has left. Read back its home size and origin before the next capture, with bounded corrective
+writes. After turning Virtual Display off, a repeated viewport or capture restart preserves
+the restored size until the requested fit changes or the window is picked again.

@@ -134,11 +134,14 @@ final class WindowSizer {
         let originalFrame: CGRect
         let appName: String
         let title: String
+        var positionOnly = false
+        var restoresSize = true
 
         /// The same window with `frame` as its way home: the virtual display staging a window Sill
         /// had fitted, and a fitted window going back (WindowRestore).
         func homed(at frame: CGRect) -> Placement {
-            Placement(windowID: windowID, pid: pid, element: element, originalFrame: frame, appName: appName, title: title)
+            Placement(windowID: windowID, pid: pid, element: element, originalFrame: frame, appName: appName, title: title,
+                      positionOnly: positionOnly, restoresSize: restoresSize)
         }
     }
 
@@ -295,15 +298,23 @@ final class WindowSizer {
         return first
     }
 
-    /// Repeat the size and position writes separately when a staged resize did not land.
-    func retrySize(_ p: Placement, to size: CGSize) {
-        guard Self.liveBounds(of: p.windowID) != nil else { return }
-        _ = Self.set(p.element, size: size)
+    /// A failed capability query leaves the answer unknown.
+    func stageSizeWritable(_ p: Placement) -> Bool? {
+        var writable = DarwinBoolean(false)
+        guard AXUIElementIsAttributeSettable(p.element, kAXSizeAttribute as CFString, &writable) == .success else {
+            return nil
+        }
+        return writable.boolValue
     }
 
-    func retryPosition(_ p: Placement, to position: CGPoint) {
-        guard Self.liveBounds(of: p.windowID) != nil else { return }
-        _ = Self.set(p.element, position: position)
+    @discardableResult
+    func stageSize(_ p: Placement, to size: CGSize) -> AXError {
+        Self.set(p.element, size: size)
+    }
+
+    @discardableResult
+    func stagePosition(_ p: Placement, to position: CGPoint) -> AXError {
+        Self.set(p.element, position: position)
     }
 
     /// Puts the window back where `placement(for:)` found it. True when it is back, or there is
@@ -311,13 +322,19 @@ final class WindowSizer {
     /// real display: if its original display has gone meanwhile, it is nudged onto the main one.
     @discardableResult
     func restore(_ p: Placement) -> Bool {
-        var err = move(p, to: p.originalFrame)
+        func putBack() -> AXError {
+            guard p.restoresSize else {
+                return Self.set(p.element, position: p.originalFrame.origin)
+            }
+            return move(p, to: p.originalFrame)
+        }
+        var err = putBack()
         if err == .invalidUIElement { return true }   // gone: nothing to restore
         if err == .cannotComplete {
             // Also what a messaging timeout returns, so ask the window server whether the window
             // still exists before treating it as gone; a busy app gets one more try.
             guard Self.liveBounds(of: p.windowID) != nil else { return true }
-            err = move(p, to: p.originalFrame)
+            err = putBack()
         }
         if let live = Self.liveBounds(of: p.windowID), !Self.onAnyScreen(live),
            let area = Self.visibleArea(around: CGDisplayBounds(CGMainDisplayID())) {
@@ -389,9 +406,11 @@ final class WindowSizer {
     }
 
     /// The window server's current bounds (CG global, top-left origin — the same space AX uses).
-    static func liveBounds(of id: CGWindowID) -> CGRect? {
+    static func liveBounds(of id: CGWindowID, owner: pid_t? = nil) -> CGRect? {
         guard let list = CGWindowListCopyWindowInfo([.optionIncludingWindow], id) as? [[String: Any]],
-              let bounds = list.first?[kCGWindowBounds as String] as? NSDictionary else { return nil }
+              let record = list.first,
+              owner == nil || record[kCGWindowOwnerPID as String] as? pid_t == owner,
+              let bounds = record[kCGWindowBounds as String] as? NSDictionary else { return nil }
         return CGRect(dictionaryRepresentation: bounds as CFDictionary)
     }
 
