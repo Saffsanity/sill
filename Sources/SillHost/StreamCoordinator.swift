@@ -544,6 +544,23 @@ package final class StreamCoordinator {
     /// This host gives files to a device that asks (`WindowList.files` 2). Only a test host's TEST ONLY choice so far:
     /// Sill.app's Open panel, shown in the stream, comes with the catalog's exception for it (docs/files-plan.md §7.5).
     private var filesGives: Bool { filesTestPick != nil }
+    /// Stream source active when each peer's drop-enabled file offer was accepted (`FileDropPolicy.intendedSource`).
+    @MainActor private var dropIntendedSources: [ObjectIdentifier: FileDropPolicy.Source] = [:]
+    /// True while `FileDrop` has an active or queued synthetic drag session.
+    @MainActor private var fileDropHoldingInput = false
+    @MainActor private lazy var fileDrop: FileDrop = {
+        let drop = FileDrop()
+        drop.onSillMotion = { [pointer] in pointer.sillMoved() }
+        drop.canPost = { [lockGate] in !lockGate.locked && lockGate.reading != .offConsole }
+        drop.onDragActiveChanged = { [weak self] active in
+            guard let self else { return }
+            self.fileDropHoldingInput = active
+            if !active {
+                self.releaseHeldInput(clearingActivationTimer: false)
+            }
+        }
+        return drop
+    }()
     /// The Mac's sound (kind 43, AudioPipeline): the sound of what streams, to the devices that play
     /// it, while Send Audio is on. It follows the source from `active`'s didSet, as the pointer and
     /// the menus do, so the picture always starts first, and nothing of it waits on the picture or the
@@ -983,6 +1000,25 @@ package final class StreamCoordinator {
             Task { @MainActor in
                 guard let self, let connection = self.connections[id] else { return }
                 self.deviceActive(.files, connection)
+            }
+        }
+        files.onDropOfferAccepted = { [weak self] id in
+            Task { @MainActor in
+                guard let self else { return }
+                self.dropIntendedSources[id] = self.currentFileDropSource()
+            }
+        }
+        files.onDropPeerGone = { [weak self] id in
+            Task { @MainActor in
+                guard let self else { return }
+                self.dropIntendedSources.removeValue(forKey: id)
+                self.fileDrop.cancel(forOwner: id)
+            }
+        }
+        files.onDrop = { [weak self] id, dropPoint, folder, names, reply in
+            Task { @MainActor in
+                guard let self else { reply(.refused(nil)); return }
+                self.handleFileDrop(from: id, point: dropPoint, folder: folder, names: names, reply: reply)
             }
         }
         catalog.onWindowsChanged = { [weak self] infos in
@@ -2273,6 +2309,7 @@ package final class StreamCoordinator {
             pendingLaunch = nil              // a launch asked for before the lock picks nothing now
             _ = desktopLaunches.clear()      // nor moves a window onto the Virtual Desktop
             injector.stopRepeating()         // a held key repeats no more
+            fileDrop.cancelAll()             // any synthetic drag in progress stops at once
             files.stopAll(.locked, tellPeer: true)   // every transfer, its partial files deleted
         }
         // Off console (another user, or the login window, on the screen): Sill's own Desktop display goes at once
@@ -3350,20 +3387,22 @@ package final class StreamCoordinator {
 
     private func deliver(_ event: InputEvent, in rect: CGRect, from device: KeyStrokes.Device) {
         // Queue while holding, and while anything is still queued, so order is never inverted.
-        if !heldInput.isEmpty || CFAbsoluteTimeGetCurrent() < holdUntil { heldInput.append(.input(event, rect, device)); return }
+        if !heldInput.isEmpty || fileDropHoldingInput || CFAbsoluteTimeGetCurrent() < holdUntil { heldInput.append(.input(event, rect, device)); return }
         logClick(event, in: rect)
         injector.apply(event, in: rect, from: device)
     }
 
-    /// The same for an Apple Pencil's message: held in order with the input around it.
+    /// The same for an Apple Pencil's message: held in order with the input around it (including while `FileDrop`
+    /// runs a synthetic drag session).
     private func deliver(pen: PenInput, in rect: CGRect, from device: KeyStrokes.Device) {
-        if !heldInput.isEmpty || CFAbsoluteTimeGetCurrent() < holdUntil { heldInput.append(.pen(pen, rect, device)); return }
+        if !heldInput.isEmpty || fileDropHoldingInput || CFAbsoluteTimeGetCurrent() < holdUntil { heldInput.append(.pen(pen, rect, device)); return }
         if let event = PenTablet.pointerEvent(for: pen) { logClick(event, in: rect) }
         injector.pen(pen, in: rect, from: device)
     }
 
-    private func releaseHeldInput() {
-        holdUntil = 0
+    private func releaseHeldInput(clearingActivationTimer: Bool = true) {
+        if clearingActivationTimer { holdUntil = 0 }
+        guard !fileDropHoldingInput, CFAbsoluteTimeGetCurrent() >= holdUntil else { return }
         let held = heldInput
         heldInput = []
         for item in held {
@@ -3448,7 +3487,7 @@ package final class StreamCoordinator {
     /// down of its own comes after.
     private func releaseKeys(of device: KeyStrokes.Device) {
         let wasRevoked = revoked.contains(device)
-        if !heldInput.isEmpty || CFAbsoluteTimeGetCurrent() < holdUntil { leftWhileHeld.append((device, wasRevoked)); return }
+        if !heldInput.isEmpty || fileDropHoldingInput || CFAbsoluteTimeGetCurrent() < holdUntil { leftWhileHeld.append((device, wasRevoked)); return }
         injector.releaseKeys(of: device, revoked: wasRevoked)
     }
 
@@ -3464,7 +3503,7 @@ package final class StreamCoordinator {
     /// repeat must not go out ahead of it), else on the source.
     private func keyRepeatLanding() -> KeyRepeat.Landing {
         guard currentSourceRect() != nil else { return .nowhere }
-        if !heldInput.isEmpty || CFAbsoluteTimeGetCurrent() < holdUntil { return .held }
+        if !heldInput.isEmpty || fileDropHoldingInput || CFAbsoluteTimeGetCurrent() < holdUntil { return .held }
         return .lands
     }
 
@@ -4406,6 +4445,7 @@ package final class StreamCoordinator {
     package func shutdownForExit() {
         privacy.quit()       // nothing locks this Mac from here on (a wait under way says so)
         darken.quit()        // and its screen is lit at once
+        fileDrop.cancelAll() // balance any synthetic drag press before exiting
         files.quit()                 // every transfer stopped, its partial files deleted
         injector.releaseAll()
         server.goodbyeAll(Goodbye(reason: Goodbye.quit), within: 0.1)
@@ -5544,6 +5584,7 @@ package final class StreamCoordinator {
     package func releaseKeysForExit() {
         privacy.quit()       // nothing locks this Mac from here on (a wait under way says so)
         darken.quit()        // and its screen is lit at once
+        fileDrop.cancelAll()
         files.quit()
         injector.releaseAll()
         restoreFits(keeping: nil)
@@ -5998,7 +6039,7 @@ package final class StreamCoordinator {
             Stats.shared.bump("in.gestureDry")
             return
         }
-        if !heldInput.isEmpty || CFAbsoluteTimeGetCurrent() < holdUntil {
+        if !heldInput.isEmpty || fileDropHoldingInput || CFAbsoluteTimeGetCurrent() < holdUntil {
             heldInput.append(.chord(keyCode: keyCode, flags: flags, device: id))
             return
         }
@@ -6259,6 +6300,67 @@ package final class StreamCoordinator {
     /// Where files from devices are kept: the folder chosen, else Downloads › Sill.
     package static func filesFolder(_ config: HostConfig) -> URL {
         config.filesFolder.map { URL(fileURLWithPath: $0, isDirectory: true) } ?? FileStore.defaultDestination
+    }
+
+    @MainActor
+    private func currentFileDropSource() -> FileDropPolicy.Source {
+        switch active {
+        case .none:
+            return .none
+        case .desktop:
+            return .desktop
+        case .window(let wid):
+            let ownerPID = catalog.window(id: wid)?.owningApplication?.processID
+                ?? (streamedPID?.window == wid ? streamedPID?.pid : nil)
+            return .window(id: wid, ownerPID: ownerPID)
+        }
+    }
+
+    /// Attempts a synthetic macOS drag-and-drop onto the streamed window or Desktop when a completed
+    /// transfer carried a drop point (`FileTransfer.Point`). Main actor.
+    @MainActor
+    private func handleFileDrop(from id: ObjectIdentifier, point: FileTransfer.Point, folder: URL,
+                                names: [String], reply: @escaping (FileHub.DropOutcome) -> Void) {
+        let intended = dropIntendedSources.removeValue(forKey: id)
+        let urls = names.map { folder.appendingPathComponent($0) }
+        fileDrop.enqueue(
+            ownerID: id,
+            urls: urls,
+            resolve: { [weak self] in
+                guard let self else { return .refused(nil) }
+                let decision = FileDropPolicy.decide(
+                    drop: point,
+                    active: self.currentFileDropSource(),
+                    intendedSource: intended,
+                    sourceRect: self.currentSourceRect(),
+                    displayScale: self.streamDisplayScale,
+                    topmost: { FileDrop.topmostWindow(at: $0) },
+                    buttonHeld: self.injector.anyButtonHeld,
+                    locked: self.lockGate.locked || self.lockGate.reading == .offConsole,
+                    accessibilityGranted: AXIsProcessTrusted(),
+                    synthetic: self.synthetic || !self.appKitLoop
+                )
+                switch decision {
+                case .save(let refusal):
+                    return .refused(refusal.words(mac: self.macName))
+                case .drop(let screenPoint, let appName):
+                    return .drop(point: screenPoint, appName: appName)
+                }
+            },
+            done: { [weak self] outcome in
+                guard let self else { reply(.refused(nil)); return }
+                if self.lockGate.locked || self.lockGate.reading == .offConsole {
+                    reply(.refused(FileDropPolicy.Refusal.locked.words(mac: self.macName)))
+                    return
+                }
+                switch outcome {
+                case .droppedInto(let app):
+                    reply(.droppedInto(app))
+                case .refused(let why):
+                    reply(.refused(why))
+                }
+            }
+        )
     }
 
     /// Whether connection `id`'s key is on this Mac's trust list now, as the status snapshot lists it

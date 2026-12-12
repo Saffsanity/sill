@@ -81,11 +81,26 @@ enum DeviceFilesCopy {
         return "\(Int((f * 100).rounded(.down)))%"
     }
 
-    /// The Mac's `done`: "Saved in Downloads › Sill on Mac mini.", in the Mac's own words for where.
+    /// The Mac's `done`: "Dropped into ‹App› on ‹Mac›." when a drop succeeded, or "Saved in Downloads › Sill on ‹Mac›."
+    /// (with why the drop did not happen, if offered as a drop).
     static func saved(_ t: FileTransfer, count: Int, mac: String) -> String {
+        if let appRaw = t.droppedInto {
+            let app = SafeText.label(appRaw, limit: 80)
+            if !app.isEmpty {
+                return count == 1 ? "Dropped into \(app) on \(mac)." : "Dropped \(count) files into \(app) on \(mac)."
+            }
+        }
         let place = SafeText.label(t.place ?? "", limit: 120)
         let where_ = place.isEmpty ? FilesCopy.defaultPlace : place
-        return count == 1 ? "Saved in \(where_) on \(mac)." : "Saved \(count) files in \(where_) on \(mac)."
+        let base = count == 1 ? "Saved in \(where_) on \(mac)." : "Saved \(count) files in \(where_) on \(mac)."
+        if let whyRaw = t.dropRefused {
+            var why = SafeText.label(whyRaw, limit: 120)
+            while why.hasSuffix(".") { why.removeLast() }
+            if !why.isEmpty {
+                return "\(base) It wasn’t dropped: \(why)."
+            }
+        }
+        return base
     }
 
     /// A stopped transfer's line: the person's own Cancel, a folder, or the reason both ends share

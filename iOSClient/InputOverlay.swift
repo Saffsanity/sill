@@ -185,6 +185,8 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// A finger held on the picture: with Hold, Then Drag on (the default), a right click at its lift or a
     /// left drag once it moves; off, a right click at once (TouchHold).
     private var hold = TouchHold()
+    private var attachedDropInteraction: UIDropInteraction?
+    private weak var attachedDropDelegate: UIDropInteractionDelegate?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -328,6 +330,26 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
             return (Double(min(max(x, 0), 1)), Double(min(max(y, 0), 1)))
         }
         return (Double(x), Double(y))
+    }
+
+    /// Frame fraction `(0…1, 0…1)` for a drop onto the picture, or nil when dropped in the letterbox
+    /// or before video arrives (`docs/files-plan.md §8.3`).
+    func normalizedDropPoint(_ point: CGPoint) -> FileTransfer.Point? {
+        normalized(point, clamped: false).map { FileTransfer.Point(x: $0.x, y: $0.y) }
+    }
+
+    func setDropDelegate(_ delegate: UIDropInteractionDelegate?) {
+        guard attachedDropDelegate !== delegate else { return }
+        if let old = attachedDropInteraction {
+            removeInteraction(old)
+            attachedDropInteraction = nil
+        }
+        attachedDropDelegate = delegate
+        if let delegate {
+            let interaction = UIDropInteraction(delegate: delegate)
+            addInteraction(interaction)
+            attachedDropInteraction = interaction
+        }
     }
 
     /// Sends `action` at `point` and returns the frame fraction it went out at, or nil when the point
@@ -2555,11 +2577,13 @@ struct InputOverlay: UIViewRepresentable {
     /// view.
     var readZoom: (() -> StreamZoom)? = nil
     var writeZoom: ((StreamZoom) -> Void)? = nil
+    var dropDelegate: UIDropInteractionDelegate? = nil
 
     func makeUIView(context: Context) -> InputOverlayView {
         let view = InputOverlayView(frame: .zero)
         view.keyboardProxy = proxy
         proxy.view = view
+        view.setDropDelegate(dropDelegate)
         return view
     }
 
@@ -2576,6 +2600,7 @@ struct InputOverlay: UIViewRepresentable {
         uiView.readZoom = readZoom
         uiView.writeZoom = writeZoom
         uiView.macTakesPinch = macTakesPinch
+        uiView.setDropDelegate(dropDelegate)
         // Called straight from a UIKit text-input callback, never from inside a SwiftUI update,
         // so writing the binding here needs no hop.
         uiView.onModifiersConsumed = onModifiersConsumed
