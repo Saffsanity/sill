@@ -887,5 +887,31 @@ eq(DC.chip(out: doneOut, incoming: inc(.done(["a"]), since: 4)), .outgoing, "bot
 eq(DC.chip(out: nil, incoming: inc(stop("declined"), since: 9)), .none, "this device's own Decline: no chip")
 eq(DC.chip(out: doneOut, incoming: inc(stop("declined"), since: 9)), .outgoing, "nor over another's end")
 
+// Copy Path formatting & wire folder:
+eq(FilePolicy.shellFormatPaths(["/Users/me/Downloads/Sill/合同.pdf"]),
+   "/Users/me/Downloads/Sill/合同.pdf", "clean UTF-8 POSIX path stays unquoted")
+eq(FilePolicy.shellFormatPaths(["/Users/me/Downloads/Sill/WeChat Image (1).png"]),
+   "'/Users/me/Downloads/Sill/WeChat Image (1).png'", "spaces and parentheses get POSIX single-quoted")
+eq(FilePolicy.shellFormatPaths(["/Users/me/Downloads/Sill/Bob's file.pdf", "/tmp/a.txt"]),
+   "'/Users/me/Downloads/Sill/Bob'\\''s file.pdf' /tmp/a.txt", "embedded single quote escaped and multiple paths space-joined")
+eq(FilePolicy.shellFormatPaths(["/Users/me/Downloads/Sill/dia'\u{0301}ry.txt"]),
+   "'/Users/me/Downloads/Sill/dia'\\''\u{0301}ry.txt'", "apostrophe followed by combining acute still escaped byte-for-byte")
+eq(FilePolicy.shellFormatPaths(["/Users/me/Downloads/Sill/Q^2.pdf"]),
+   "'/Users/me/Downloads/Sill/Q^2.pdf'", "zsh extendedglob caret is single-quoted")
+eq(FilePolicy.shellFormatPaths(["/Users/me/Line\nDir/a.txt"]),
+   "'/Users/me/Line\nDir/a.txt'", "newline in folder path is preserved inside POSIX single quotes")
+eq(FilePolicy.shellFormatPaths(["relative/path"]), nil, "non-absolute path rejected")
+eq(DC.copyablePaths(shot(.done(.done(transfer: 1, kept: ["a.pdf"], place: "Inbox", folder: "/Users/me/Inbox")))),
+   "/Users/me/Inbox/a.pdf", "copyablePaths joins custom folder and kept name")
+eq(DC.copyablePaths(shot(.done(.done(transfer: 1, kept: ["../a.pdf"], place: "Inbox", folder: "/Users/me/Inbox")))),
+   nil, "kept name with slash rejected")
+eq(DC.copyablePaths(shot(.done(.done(transfer: 1, kept: ["a.pdf"], place: "Downloads › Sill")))),
+   nil, "legacy done without folder does not fabricate one")
+eq(DC.copyablePaths(shot(.done(.done(transfer: 1, kept: ["a.pdf"], place: "Inbox", folder: "/Users/me/Inbox", droppedInto: "Finder")))),
+   nil, "transfer already dropped into an app keeps its Dropped into result instead of Copy Path")
+let maxKept = (0..<FilePolicy.maxFiles).map { i in String(repeating: "x", count: 190) + "-\(i).pdf" }
+check(FileTransfer.done(transfer: 1, kept: maxKept, place: "Inbox", folder: String(repeating: "/long_folder_segment", count: 40)).payload != nil,
+      "500 max-length kept names plus deep folder path still fit well within FileTransfer.maxPayload")
+
 print("files: \(checks - failures)/\(checks) checks passed")
 exit(failures == 0 ? 0 : 1)
