@@ -1596,6 +1596,10 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// The hardware keys down on the Mac, so each one's up follows its down.
     private var forwarded = ForwardedKeys()
 
+    /// A keyboard switch (⌃Space, Caps Lock) gone down that iPadOS has not yet said arrived: until it does,
+    /// `textInputMode` may be the keyboard before, so the text system types (KeyboardSwitchWait).
+    private var switchWait = KeyboardSwitchWait()
+
     /// Each press to the Mac as a key (`send`) or back to the text system (returned, for super), by
     /// ForwardedKeys: a key going down by `typing` (who types the characters now), a key coming up the way
     /// its down went.
@@ -1623,6 +1627,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
             // went on repeating there, as ⌃P while ⌃ was down.
             if down, TextInputRules.isKeyboardSwitch(usage: usage, modifiers: modifiers,
                                                      keyboards: UITextInputMode.activeInputModes.compactMap(\.primaryLanguage)) {
+                switchWait.pressed(at: press.timestamp)
                 let ups = forwarded.keyboardSwitch()
                 ups.forEach(send)
                 Self.hwkey(usage, down: down, via: channel, modifiers: modifiers, to: "iPadOS's keyboard switch",
@@ -1630,6 +1635,12 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
                                if case .key(let u, _, _) = event { return "usage \(u)" } else { return "\(event)" } }.joined(separator: ", "))
                 unhandled.insert(press)
                 continue
+            }
+            // A press that may switch keyboards (Caps Lock too, which stays the text system's): the keys
+            // after it go to the text system until iPadOS says which keyboard it switched to.
+            if down, KeyboardSwitchWait.maySwitch(usage: usage, modifiers: modifiers,
+                                                  keyboards: UITextInputMode.activeInputModes.compactMap(\.primaryLanguage)) {
+                switchWait.pressed(at: press.timestamp)
             }
             let isoKeys = down && macHasISOKeys()
             let outcome = down ? forwarded.pressed(usage, modifiers: modifiers, at: press.timestamp, typing: typing, macHasISOKeys: isoKeys)
@@ -1685,7 +1696,8 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     private var keyTyping: KeyTyping {
         KeyTyping.of(inputMode: textInputMode?.primaryLanguage,
                      keyboards: UITextInputMode.activeInputModes.compactMap(\.primaryLanguage),
-                     composing: composition.isComposing, latched: !latchedModifiers.isEmpty, macRepeats: macRepeatsKeys())
+                     composing: composition.isComposing, latched: !latchedModifiers.isEmpty, macRepeats: macRepeatsKeys(),
+                     switching: switchWait.waiting(at: ProcessInfo.processInfo.systemUptime))
     }
 
     #if DEBUG
@@ -1696,7 +1708,9 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         case .keys: return "the Mac types: " + keyboard
         case .text:
             if !macRepeatsKeys() { return "iPadOS types: the Mac repeats no key (a Sill for Mac before key repeat)" }
-            return "iPadOS types: " + (latchedModifiers.isEmpty ? keyboard : "a modifier latched on the key row")
+            if !latchedModifiers.isEmpty { return "iPadOS types: a modifier latched on the key row" }
+            if switchWait.waiting(at: ProcessInfo.processInfo.systemUptime) { return "iPadOS types: a keyboard switch not yet arrived (was " + keyboard + ")" }
+            return "iPadOS types: " + keyboard
         case .composing: return "the input method composes"
         }
     }
@@ -1870,6 +1884,8 @@ extension InputOverlayView {
     /// The keyboard just switched (⌃Space, the Globe key): its name, for a second. Not Emoji's or
     /// dictation's, which are no keyboard typed with (TextInputRules.isKeyboard).
     @objc func inputModeChanged() {
+        // The switch arrived: `textInputMode` is the new keyboard, which decides again who types.
+        switchWait.changed()
         // A switch while the keyboard is up, the emoji key's too (its input mode unchanged): the keyboard is
         // read again (KeyboardFrameMonitor).
         if isFirstResponder { KeyboardFrameMonitor.shared.modeChanged(to: textInputMode?.primaryLanguage) }
