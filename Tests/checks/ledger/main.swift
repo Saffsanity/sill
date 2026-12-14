@@ -27,12 +27,14 @@ func dec<T: Decodable>(_ t: T.Type, _ d: Data) -> T? { try? decoder.decode(t, fr
 /// security scan's finding 8; the hosts before took it from any session at home: `Host.anySession`).
 /// The Virtual Desktop (phase 2b): only from a session the Mac says is paired (`vdPaired`; never "any session": a Mac with it
 /// always says), home or away; on only while it can make it (`virtualDesktopAvailable`), off always. Open Apps on the
-/// Virtual Desktop (2026-11-29): only from such a session too, on or off, wherever the Virtual Desktop stands.
+/// Virtual Desktop (2026-11-29): only from such a session too, on or off, wherever the Virtual Desktop stands. Lock When the
+/// Last Device Leaves (2026-12-14): on from any session, off only from a paired one at home (`paired` here).
 func accepted(_ c: HostSettingsChange, virtualDisplayAvailable: Bool, paired: Bool = true, vdPaired: Bool = true,
               virtualDesktopAvailable: Bool = true) -> HostSettingsChange {
     var ok = HostSettingsChange(prioritizeSpeed: c.prioritizeSpeed, directWireless: paired ? c.directWireless : nil, sendAudio: c.sendAudio)
     if let v = c.virtualDesktop, vdPaired, !v || virtualDesktopAvailable { ok.virtualDesktop = v }
     if let v = c.virtualDesktopApps, vdPaired { ok.virtualDesktopApps = v }
+    if let v = c.lockAfterSession, v || paired { ok.lockAfterSession = v }   // on from any session, off only paired (at home)
     if let v = c.maxFPS, SettingsChoices.maxFPS.contains(v) { ok.maxFPS = v }
     if let v = c.bitrate, SettingsChoices.bitrate.contains(v) { ok.bitrate = v }
     if let v = c.captureScale, SettingsChoices.captureScale.contains(v) { ok.captureScale = v }
@@ -43,7 +45,7 @@ func accepted(_ c: HostSettingsChange, virtualDisplayAvailable: Bool, paired: Bo
 // MARK: - Scenarios (deterministic)
 
 let base = StreamSettings(maxFPS: 120, bitrate: 15_000_000, captureScale: 2, prioritizeSpeed: false, virtualDisplay: false, directWireless: false,
-                          sendAudio: nil, virtualDesktop: nil, virtualDesktopApps: nil)
+                          sendAudio: nil, virtualDesktop: nil, virtualDesktopApps: nil, lockAfterSession: nil)
 func st(_ s: StreamSettings, answering: Int? = nil, vd: Bool = true, note: String? = nil) -> HostSettingsState {
     HostSettingsState(settings: s, persistent: true, virtualDisplayAvailable: vd, virtualDisplayNote: note, softwareEncoder: false,
                       stream: RunningStream(width: 3024, height: 1898, fps: 60, mbps: 15, onVirtualDisplay: false), answering: answering)
@@ -334,6 +336,42 @@ do {   // rule 11: only on a session the Mac says is paired; on at once and sett
           && accepted(HostSettingsChange(virtualDesktopApps: true), virtualDisplayAvailable: true, virtualDesktopAvailable: false)
              == HostSettingsChange(virtualDesktopApps: true),
           "the model host: refused unpaired, taken wherever the Virtual Desktop stands")
+}
+do {   // rule 9 for the lock: a host that did not report it gets no pick of it
+    var l = SettingsLedger(); var s = st(base); s.sessionPaired = true; _ = l.receive(s)
+    check(l.pick(HostSettingsChange(lockAfterSession: true), token: 1, now: 0) == nil && l.pending.isEmpty && l.displayed?.lockAfterSession == nil,
+          "rule 9: no lock pick to a host that never reported the switch")
+}
+do {   // rule 12: on from any session; off only on a session the Mac says is paired; settled by its answer; refused, back
+    var lockOffBase = base; lockOffBase.lockAfterSession = false
+    var unpaired = st(lockOffBase); unpaired.sessionPaired = false
+    var u = SettingsLedger(); _ = u.receive(dec(HostSettingsState.self, enc(unpaired))!)
+    let on = u.pick(HostSettingsChange(lockAfterSession: true), token: 2, now: 0)
+    check(on == HostSettingsChange(token: 2, lockAfterSession: true) && u.displayed?.lockAfterSession == true && u.pendingSince(.lockAfterSession) == 0,
+          "rule 12: an unpaired session sends the lock on, and it shows at once")
+    var answered = unpaired; answered.settings.lockAfterSession = true; answered.answering = 2
+    check(u.receive(answered).isEmpty && u.pending.isEmpty && u.displayed?.lockAfterSession == true, "its answer settles it on")
+    check(u.pick(HostSettingsChange(lockAfterSession: false), token: 3, now: 1) == nil && u.pending.isEmpty && u.displayed?.lockAfterSession == true,
+          "rule 12: an unpaired session sends no lock off")
+    var lockOnBase = base; lockOnBase.lockAfterSession = true
+    var n = SettingsLedger(); _ = n.receive(st(lockOnBase))
+    check(n.host?.takesLockOff == false && n.pick(HostSettingsChange(lockAfterSession: false), token: 1, now: 0) == nil,
+          "rule 12: nor on a session the Mac does not say is paired (a host before sessionPaired)")
+    var paired = st(lockOnBase); paired.sessionPaired = true
+    var p = SettingsLedger(); _ = p.receive(dec(HostSettingsState.self, enc(paired))!)
+    let off = p.pick(HostSettingsChange(lockAfterSession: false), token: 4, now: 0)
+    check(off == HostSettingsChange(token: 4, lockAfterSession: false) && p.displayed?.lockAfterSession == false,
+          "a paired session sends the lock off, and it shows at once")
+    var refused = paired; refused.answering = 4
+    check(p.receive(refused) == [.lockAfterSession] && p.displayed?.lockAfterSession == true, "refused (away from home): back to on, and reported")
+    var mixed = SettingsLedger(); _ = mixed.receive(dec(HostSettingsState.self, enc(unpaired))!)
+    check(mixed.pick(HostSettingsChange(maxFPS: 60, lockAfterSession: true), token: 5, now: 0)
+          == HostSettingsChange(token: 5, maxFPS: 60, lockAfterSession: true) && mixed.pending.count == 2,
+          "the lock with another field in one pick: each held apart")
+    check(accepted(HostSettingsChange(lockAfterSession: true), virtualDisplayAvailable: true, paired: false) == HostSettingsChange(lockAfterSession: true)
+          && accepted(HostSettingsChange(lockAfterSession: false), virtualDisplayAvailable: true, paired: false) == HostSettingsChange()
+          && accepted(HostSettingsChange(lockAfterSession: false), virtualDisplayAvailable: true) == HostSettingsChange(lockAfterSession: false),
+          "the model host: on from anyone, off only paired")
 }
 do {   // the Apps list on the Virtual Desktop: the switch on and the stream showing it, both the Mac's word
     var s = base; s.virtualDesktop = true
@@ -689,7 +727,8 @@ func run(seed: UInt64) -> (steps: Int, answers: Int, broadcasts: Int, expiries: 
     let start = StreamSettings(maxFPS: 120, bitrate: [15_000_000, 12_000_000].randomElement(using: &rng)!,   // 12 = a Mac-side custom value
                                captureScale: 2, prioritizeSpeed: false, virtualDisplay: false,
                                directWireless: Bool.random(using: &rng), sendAudio: Bool.random(using: &rng),
-                               virtualDesktop: Bool.random(using: &rng), virtualDesktopApps: Bool.random(using: &rng))
+                               virtualDesktop: Bool.random(using: &rng), virtualDesktopApps: Bool.random(using: &rng),
+                               lockAfterSession: nil)   // the lock's own rule (12) has its deterministic checks above
     let host = Host(target: start, app: app, old: old, noSound: noSound, betaSound: betaSound, anySession: anySession, vdHost: vdHost,
                     appsHost: appsHost)
     var intentBase = start
@@ -885,7 +924,8 @@ func run(seed: UInt64) -> (steps: Int, answers: Int, broadcasts: Int, expiries: 
         let want = host.intended[f]?.applied(to: intentBase) ?? intentBase
         if HostSettingsChange(maxFPS: want.maxFPS, bitrate: want.bitrate, captureScale: want.captureScale, prioritizeSpeed: want.prioritizeSpeed,
                               virtualDisplay: want.virtualDisplay, directWireless: want.directWireless, sendAudio: want.sendAudio,
-                              virtualDesktop: want.virtualDesktop, virtualDesktopApps: want.virtualDesktopApps).only(f).applied(to: host.target) != host.target {
+                              virtualDesktop: want.virtualDesktop, virtualDesktopApps: want.virtualDesktopApps,
+                              lockAfterSession: want.lockAfterSession).only(f).applied(to: host.target) != host.target {
             fail("lost update: \(f) is not the last value anyone chose for it (seed \(seed))")
         }
     }

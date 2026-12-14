@@ -87,9 +87,9 @@ package struct HostConfig: Equatable, Sendable {
     /// Lock this Mac when the last device leaves (docs/privacy-mode-plan.md, part 1; issues #283 and #275): 30 s after
     /// the last session ends, unless one comes back, the Mac locks and (`lockSleepsDisplay`) its display sleeps
     /// (PrivacyPolicy, PrivacyLock). Off in both `standard` and `app`; the CLI takes it only with --synthetic, and only
-    /// Sill.app itself ever locks (PrivacyPolicy.locksForReal: everything else is a dry run). The Mac's alone,
-    /// like Share clipboard: absent from StreamSettings, HostSettingsChange, DeviceSettings.accepted, `applying` and
-    /// `restartNeeded`, so no device turns it on or off. Applied at once (`StreamCoordinator.setTarget`), never by a
+    /// Sill.app itself ever locks (PrivacyPolicy.locksForReal: everything else is a dry run). A device sees it in
+    /// StreamSettings and sets it through HostSettingsChange (the last switch of its Settings panel): on from any
+    /// session, off only from a paired session at home (DeviceSettings.accepted); absent from `restartNeeded`. Applied at once (`StreamCoordinator.setTarget`), never by a
     /// restart. Its two switches below are shown under it, and kept, whatever it says.
     package var lockAfterSession: Bool
     /// Turn off its display too, under Lock this Mac when the last device leaves (#275's half of it, a switch of its

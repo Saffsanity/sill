@@ -223,11 +223,13 @@ check(Wire.decode(AudioFormat.self, from: Data(#"{"cookie":"not base64!"}"#.utf8
 check([AudioFormat.sourceApp, AudioFormat.sourceDesktop, AudioFormat.sourceTest] == ["app", "desktop", "test"], "the source's words")
 // Send Audio (kind 16's settings, kind 17's change) and the audio note.
 let withSound = StreamSettings(maxFPS: 120, bitrate: 15_000_000, captureScale: 2, prioritizeSpeed: false, virtualDisplay: false,
-                               directWireless: false, sendAudio: true, virtualDesktop: nil, virtualDesktopApps: nil)
+                               directWireless: false, sendAudio: true, virtualDesktop: nil, virtualDesktopApps: nil,
+                               lockAfterSession: nil)
 check(json(withSound).contains(#""sendAudio":true"#) && Wire.decode(StreamSettings.self, from: Wire.encode(withSound)) == withSound,
       "StreamSettings carries sendAudio and round-trips")
 let noSound = StreamSettings(maxFPS: 120, bitrate: 15_000_000, captureScale: 2, prioritizeSpeed: false, virtualDisplay: false,
-                             directWireless: false, sendAudio: nil, virtualDesktop: nil, virtualDesktopApps: nil)
+                             directWireless: false, sendAudio: nil, virtualDesktop: nil, virtualDesktopApps: nil,
+                             lockAfterSession: nil)
 check(!json(noSound).contains("sendAudio"), "a host without sound leaves sendAudio out")
 check(Wire.decode(OldStreamSettings.self, from: Wire.encode(withSound))
       == OldStreamSettings(maxFPS: 120, bitrate: 15_000_000, captureScale: 2, prioritizeSpeed: false, virtualDisplay: false, directWireless: false),
@@ -461,14 +463,16 @@ check(Wire.decode(ListOf062.self, from: Wire.encode(virtualStop)).map {
           $0.desktopDisplays == 3 && $0.desktopDisplay == 3 && $0.desktopDisplayNames?.last == "Sill Desktop"
       } == true, "a 0.6.2 device skips desktopVirtual and reads the stop as Desktop 3, with its name")
 let withVD = StreamSettings(maxFPS: 120, bitrate: 15_000_000, captureScale: 2, prioritizeSpeed: false, virtualDisplay: true,
-                            directWireless: false, sendAudio: true, virtualDesktop: true, virtualDesktopApps: nil)
+                            directWireless: false, sendAudio: true, virtualDesktop: true, virtualDesktopApps: nil,
+                            lockAfterSession: nil)
 check(json(withVD).contains(#""virtualDesktop":true"#) && Wire.decode(StreamSettings.self, from: Wire.encode(withVD)) == withVD,
       "kind 16's settings carry virtualDesktop and round-trip")
 check(!json(withSound).contains("virtualDesktop") && Wire.decode(StreamSettings.self, from: Wire.encode(withSound))?.virtualDesktop == nil,
       "a host without it leaves the key out, and a device reads nil (no row)")
 check(Wire.decode(StreamSettings.self, from: Wire.encode(StreamSettings(maxFPS: 60, bitrate: 1, captureScale: 1, prioritizeSpeed: true,
                                                                           virtualDisplay: false, directWireless: nil, sendAudio: nil,
-                                                                          virtualDesktop: false, virtualDesktopApps: nil)))?.virtualDesktop == false,
+                                                                          virtualDesktop: false, virtualDesktopApps: nil,
+                                                                          lockAfterSession: nil)))?.virtualDesktop == false,
       "off is said, not left out")
 struct SettingsOf062: Decodable, Equatable {
     var maxFPS: Int; var bitrate: Int; var captureScale: Double; var prioritizeSpeed: Bool; var virtualDisplay: Bool
@@ -516,7 +520,8 @@ check(Wire.decode(OldChange.self, from: Wire.encode(HostSettingsChange(token: 5,
 // Desktop's own switch: a host without it leaves it out (the device shows no row, never sends it, and its Apps list picks as
 // before), an older device skips it, and an older host reads the change as an empty one.
 let withApps = StreamSettings(maxFPS: 120, bitrate: 15_000_000, captureScale: 2, prioritizeSpeed: false, virtualDisplay: true,
-                              directWireless: false, sendAudio: true, virtualDesktop: true, virtualDesktopApps: true)
+                              directWireless: false, sendAudio: true, virtualDesktop: true, virtualDesktopApps: true,
+                              lockAfterSession: nil)
 check(json(withApps).contains(#""virtualDesktopApps":true"#) && Wire.decode(StreamSettings.self, from: Wire.encode(withApps)) == withApps,
       "kind 16's settings carry virtualDesktopApps and round-trip")
 check(!json(withVD).contains("virtualDesktopApps") && Wire.decode(StreamSettings.self, from: Wire.encode(withVD))?.virtualDesktopApps == nil,
@@ -553,6 +558,40 @@ check(Wire.decode(ChangeOfVD.self, from: Wire.encode(HostSettingsChange(token: 7
 var appsState = HostSettingsState(settings: withApps, persistent: true, virtualDisplayAvailable: true, softwareEncoder: false, sessionPaired: true)
 appsState.virtualDesktopState = VirtualDesktopState(available: true, shown: true)
 check(Wire.decode(HostSettingsState.self, from: Wire.encode(appsState)) == appsState, "kind 16 with it round-trips whole")
+// Lock When the Last Device Leaves: kind 16's tenth field and kind 17's, optional both ways: a host before it leaves it out
+// (the device shows no switch and never sends it), an older device skips it, and an older host reads the change as an empty one.
+var withLock = withApps
+withLock.lockAfterSession = true
+check(json(withLock).contains(#""lockAfterSession":true"#) && Wire.decode(StreamSettings.self, from: Wire.encode(withLock)) == withLock,
+      "kind 16's settings carry lockAfterSession and round-trip")
+check(!json(withApps).contains("lockAfterSession") && Wire.decode(StreamSettings.self, from: Wire.encode(withApps))?.lockAfterSession == nil,
+      "a host before it leaves the key out, and a device reads nil (no switch)")
+var lockOff = withLock
+lockOff.lockAfterSession = false
+check(json(lockOff).contains(#""lockAfterSession":false"#) && Wire.decode(StreamSettings.self, from: Wire.encode(lockOff))?.lockAfterSession == false,
+      "the lock off is said, not left out")
+struct SettingsOfApps: Decodable, Equatable {
+    var maxFPS: Int; var bitrate: Int; var captureScale: Double; var prioritizeSpeed: Bool; var virtualDisplay: Bool
+    var directWireless: Bool?; var sendAudio: Bool?; var virtualDesktop: Bool?; var virtualDesktopApps: Bool?
+}
+check(Wire.decode(SettingsOfApps.self, from: Wire.encode(withLock))
+      == SettingsOfApps(maxFPS: 120, bitrate: 15_000_000, captureScale: 2, prioritizeSpeed: false, virtualDisplay: true, directWireless: false,
+                        sendAudio: true, virtualDesktop: true, virtualDesktopApps: true),
+      "a device before it reads the settings and skips lockAfterSession")
+check(HostSettingsChange(lockAfterSession: true).isEmpty == false && HostSettingsChange(lockAfterSession: false).isEmpty == false,
+      "a change with only lockAfterSession is not empty")
+check(HostSettingsChange(lockAfterSession: false).applied(to: withLock).lockAfterSession == false
+      && HostSettingsChange(lockAfterSession: true).applied(to: withApps).lockAfterSession == true
+      && HostSettingsChange(maxFPS: 60).applied(to: withLock).lockAfterSession == true
+      && HostSettingsChange(lockAfterSession: false).applied(to: withLock).virtualDesktopApps == true,
+      "applied(to:) lays lockAfterSession over the settings, keeps it when the change has none, and leaves the rest")
+check(json(HostSettingsChange(token: 8, lockAfterSession: true)) == #"{"lockAfterSession":true,"token":8}"#,
+      "kind 17 with the lock: \(json(HostSettingsChange(token: 8, lockAfterSession: true)))")
+check(Wire.decode(OldChange.self, from: Wire.encode(HostSettingsChange(token: 8, lockAfterSession: true))) == OldChange(token: 8),
+      "an older host reads it as an empty change: a device sends it only to a host that reported it")
+var lockState = HostSettingsState(settings: withLock, persistent: true, virtualDisplayAvailable: true, softwareEncoder: false, sessionPaired: false)
+lockState.virtualDesktopState = VirtualDesktopState(available: true, shown: true)
+check(Wire.decode(HostSettingsState.self, from: Wire.encode(lockState)) == lockState, "kind 16 with the lock round-trips whole")
 let roomy = Viewport(width: 1376, height: 950, scale: nil, fps: 120, room: ViewportRoom(width: 1376, height: 1032))
 check(json(roomy) == #"{"fps":120,"height":950,"room":{"height":1032,"width":1376},"width":1376}"#, "kind 9 with the room: \(json(roomy))")
 check(Wire.decode(Viewport.self, from: Wire.encode(roomy)) == roomy, "…round-trips")
