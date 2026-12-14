@@ -19,7 +19,7 @@ extension HostConfig {
         return StreamSettings(maxFPS: maxFPS, bitrate: pair.bitrate, captureScale: Double(pair.captureScale),
                               prioritizeSpeed: prioritizeSpeed, virtualDisplay: virtualDisplay,
                               directWireless: directWireless, sendAudio: sendAudio, virtualDesktop: virtualDesktop,
-                              virtualDesktopApps: virtualDesktopApps)
+                              virtualDesktopApps: virtualDesktopApps, lockAfterSession: lockAfterSession)
     }
 
     /// This config with a device's change laid over it; nil fields keep their value. `package`:
@@ -35,6 +35,7 @@ extension HostConfig {
         if let v = change.sendAudio { c.sendAudio = v }
         if let v = change.virtualDesktop { c.virtualDesktop = v }
         if let v = change.virtualDesktopApps { c.virtualDesktopApps = v }
+        if let v = change.lockAfterSession { c.lockAfterSession = v }
         return c
     }
 
@@ -70,7 +71,9 @@ extension HostConfig {
 /// is a main reason to want one, and the remote door admits paired keys only (open decision 11 (a) of
 /// docs/virtual-desktop-plan.md as revised 2026-11-18). Open Apps on the Virtual Desktop (2026-11-29) is set as the
 /// Virtual Desktop's own switch is: from a paired session alone, home or away, on or off (it moves the Mac's windows
-/// onto Sill's display, and back). Share Clipboard stays the Mac's alone.
+/// onto Sill's display, and back). Lock this Mac when the last device leaves is a device's to turn on from any
+/// session, and to turn off only from a paired session at home, as Direct Wireless (`accepted`); its two companions
+/// and its wait stay the Mac's alone. Share Clipboard stays the Mac's alone.
 enum DeviceSettings {
     /// The fields of `c` a device may set: exactly the Mac menu's choices (`SettingsChoices`), and
     /// the virtual display on only where this host can run it (off is always allowed), and Direct
@@ -130,6 +133,21 @@ enum DeviceSettings {
                 refused.append("apps on the virtual desktop (only a paired device)")
             } else {
                 ok.virtualDesktopApps = v
+            }
+        }
+        // Lock this Mac when the last device leaves: on from any session, home or away (a lock only narrows who
+        // uses the Mac, and a session that controls its input can lock it anyway, ⌃⌘Q); off only from a paired
+        // session at home, as Direct Wireless, since off leaves the Mac unlocked after a visit and a device away
+        // from home is the one the lock is for.
+        if let v = c.lockAfterSession {
+            if v {
+                ok.lockAfterSession = true
+            } else if fromRemote {
+                refused.append("lock when the last device leaves off (not from a remote connection)")
+            } else if !paired {
+                refused.append("lock when the last device leaves off (only a paired device)")
+            } else {
+                ok.lockAfterSession = false
             }
         }
         return (ok, refused)

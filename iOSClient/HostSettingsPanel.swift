@@ -210,6 +210,7 @@ struct HostSettingsPanel: View {
     /// footnote and the version under it (docs/app-icons-plan.md).
     /// `pencil`, to the iPad's Pencil Pressure and Tilt row and the rows under it.
     /// `files`, to the Files rows (Send Files, Send Photos; docs/files-plan.md §9) and their footnote.
+    /// `lock`, to Lock When the Last Device Leaves, the panel's last group (`-SillSettingsCase lock`, `lockunpaired`).
     private static var startsAt: String? {
         #if DEBUG
         switch UserDefaults.standard.string(forKey: "SillSettingsScroll") {
@@ -234,6 +235,7 @@ struct HostSettingsPanel: View {
         case "recording"?: return recordingRowsID
         case "pencil"?: return pencilRowID
         case "files"?: return filesRowsID
+        case "lock"?: return lockRowID
         default: return nil
         }
         #else
@@ -261,6 +263,8 @@ struct HostSettingsPanel: View {
     private static let hideThumbnailsRowID = "hideThumbnails"
     private static let appIconID = "appIcon"
     private static let filesRowsID = "files"
+    /// DEBUG `-SillSettingsScroll lock`: Lock When the Last Device Leaves and its footnotes, the panel's last group.
+    private static let lockRowID = "lockAfterSession"
     /// `UIAccessibility.isVoiceOverRunning`; DEBUG `-SillVoiceOver 1` says it is, for the harness's
     /// photos of the group's VoiceOver footnote.
     static var voiceOverRunning: Bool {
@@ -802,7 +806,33 @@ struct HostSettingsPanel: View {
             thisDevice
             tour
             appIcon
+            lockRows
             versionLine
+        }
+    }
+
+    /// Lock this Mac when the last device leaves (docs/privacy-mode-plan.md, part 1; its open decision 11 revisited): the
+    /// Mac's own switch from Settings › Devices, set from here for the Mac as Send Audio is. The panel's last group, right
+    /// above the version line, so leaving and what follows it sit at the bottom by Disconnect. Only once the Mac has said
+    /// it has the switch (`StreamSettings.lockAfterSession` non-nil: no row while settings load, nor for an older Mac).
+    /// On from any session; off only from a paired one at home (the ledger's rule 12, `takesLockOff`; away from home by
+    /// the session's route), so while it shows on there the switch is disabled with the reason under it. Its wait and its
+    /// two companions (the display's sleep, only after a device away from home) stay on the Mac.
+    @ViewBuilder private var lockRows: some View {
+        if let state = client.settings.host, let on = client.settings.displayed?.lockAfterSession {
+            let locked = Self.lockOffRefusal(on: on, remote: remoteRoute != nil, takes: state.takesLockOff, mac: mac)
+            Rows {
+                Toggle(isOn: binding(on) { HostSettingsChange(lockAfterSession: $0) }) {
+                    RowTitle(title: Self.lockTitle, since: client.settings.pendingSince(.lockAfterSession))
+                }
+                .disabled(locked != nil)
+                .accessibilityHint(locked ?? "")
+                .padding(.vertical, 6)          // two lines on a phone's narrow column and at larger text
+                .rowFrame()
+            }
+            .id(Self.lockRowID)
+            if let locked { Footnote(text: locked, warning: true) }
+            Footnote(text: Self.lockFooter(on: on, mac: mac))
         }
     }
 
@@ -1656,6 +1686,26 @@ struct HostSettingsPanel: View {
     /// this device may change it: away from home (`remote`) the Mac refuses it from a remote
     /// connection, and on a session it says is not paired (`takes` false:
     /// `HostSettingsState.takesDirectWireless`) from any device it did not pair.
+    /// Lock this Mac when the last device leaves: the row's title, as the Mac's Settings › Devices names the switch, in the
+    /// panel's title case and without the Mac's name (its footnote names it).
+    static let lockTitle = "Lock When the Last Device Leaves"
+
+    /// Why this session cannot turn the lock off, while it shows on: the Mac takes off from a paired device at home alone
+    /// (`DeviceSettings.accepted`). Nil while it shows off (any session turns it on) or the session may.
+    static func lockOffRefusal(on: Bool, remote: Bool, takes: Bool, mac: String) -> String? {
+        guard on else { return nil }
+        if remote { return "Turn this off on \(mac), or from a device near it." }
+        if !takes { return "Turn this off on \(mac), or from a device paired with it." }
+        return nil
+    }
+
+    /// Under the lock's row: what it does, for every device, and where the rest of it is set.
+    static func lockFooter(on: Bool, mac: String) -> String {
+        "When the last device disconnects, \(mac) locks itself shortly after, unless one reconnects. "
+            + (on ? "A paired device can unlock it again with your password. " : "")
+            + "How long it waits, and whether its display sleeps, are set on \(mac) in Sill’s Settings › Devices."
+    }
+
     static func directWirelessLock(remote: Bool, takes: Bool, mac: String) -> String? {
         if remote { return "Change this on \(mac), or from a device near it." }
         if !takes { return "Change this on \(mac), or from a device paired with it." }

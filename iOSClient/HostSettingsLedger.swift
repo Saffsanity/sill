@@ -5,9 +5,10 @@ import Foundation
 import StreamProtocol
 #endif
 
-/// One of the nine settings a device can change on the Mac.
+/// One of the ten settings a device can change on the Mac.
 enum SettingsField: CaseIterable, Hashable {
     case maxFPS, bitrate, captureScale, prioritizeSpeed, virtualDisplay, directWireless, sendAudio, virtualDesktop, virtualDesktopApps
+    case lockAfterSession
 }
 
 extension HostSettingsState {
@@ -28,6 +29,12 @@ extension HostSettingsState {
     /// A device that streams the Desktop then closes its Apps list at once (it stays there: the Mac picks nothing), and sends
     /// an app open already as a launch too, not a pick of its window, so the Mac moves that window over. A Mac before it
     /// says neither: never, and the list picks as before.
+    /// Whether this Mac takes Lock this Mac when the last device leaves turned off on this session: only from a session it
+    /// says is paired (`sessionPaired` true; a Mac with the switch always says). On it takes from any session. The ledger's
+    /// rule 12, and the panel's switch. Away from home the Mac refuses off too, which the panel knows from the session's
+    /// route (`StreamClient.remoteRoute`), not from here.
+    var takesLockOff: Bool { sessionPaired == true }
+
     var opensAppsOnVirtualDesktop: Bool { settings.virtualDesktopApps == true && virtualDesktopState?.shown == true }
 }
 
@@ -44,6 +51,7 @@ extension HostSettingsChange {
         if sendAudio != nil { f.append(.sendAudio) }
         if virtualDesktop != nil { f.append(.virtualDesktop) }
         if virtualDesktopApps != nil { f.append(.virtualDesktopApps) }
+        if lockAfterSession != nil { f.append(.lockAfterSession) }
         return f
     }
 
@@ -59,6 +67,7 @@ extension HostSettingsChange {
         case .sendAudio: HostSettingsChange(sendAudio: sendAudio)
         case .virtualDesktop: HostSettingsChange(virtualDesktop: virtualDesktop)
         case .virtualDesktopApps: HostSettingsChange(virtualDesktopApps: virtualDesktopApps)
+        case .lockAfterSession: HostSettingsChange(lockAfterSession: lockAfterSession)
         }
     }
 
@@ -71,7 +80,8 @@ extension HostSettingsChange {
                            directWireless: other.directWireless ?? directWireless,
                            sendAudio: other.sendAudio ?? sendAudio,
                            virtualDesktop: other.virtualDesktop ?? virtualDesktop,
-                           virtualDesktopApps: other.virtualDesktopApps ?? virtualDesktopApps)
+                           virtualDesktopApps: other.virtualDesktopApps ?? virtualDesktopApps,
+                           lockAfterSession: other.lockAfterSession ?? lockAfterSession)
     }
 }
 
@@ -97,7 +107,7 @@ extension HostSettingsChange {
 ///    sent on this connection.
 /// 8. Nothing is sent on its own: only `pick`, called from a control's action, produces a change.
 /// 9. A field this Mac did not report (nil in its state: an older host; Direct Wireless, Send
-///    Audio, the Virtual Desktop and Open Apps on the Virtual Desktop) is never sent, so an older host
+///    Audio, the Virtual Desktop, Open Apps on the Virtual Desktop and Lock this Mac when the last device leaves) is never sent, so an older host
 ///    is never asked for what it cannot show. A property of the model, not of the view.
 /// 10. Direct Wireless is never sent on a session the Mac says is not paired (`sessionPaired` false:
 ///    an unpaired key at a door that lets any device in, or a plain door): the Mac takes it only
@@ -105,6 +115,11 @@ extension HostSettingsChange {
 /// 11. The Virtual Desktop, and Open Apps on the Virtual Desktop, are sent only on a session the Mac
 ///    says is paired (`sessionPaired` true, `takesVirtualDesktop`): the Mac takes them from a paired
 ///    device alone, home or away (phase 2b; 2026-11-29).
+/// 12. Lock this Mac when the last device leaves turned off is sent only on a session the Mac says is paired
+///    (`takesLockOff`); turned on, on any session. The Mac takes off from a paired device at home alone: away from
+///    home the panel holds it back (its switch disabled by the session's route, `StreamClient.remoteRoute`, which
+///    the ledger doesn't see), so only a scripted pick (DEBUG's `-SillSettingsScript`) can send it there, and the
+///    Mac's refusal puts the switch back, as for Direct Wireless away.
 struct SettingsLedger: Equatable {
     /// One field's unanswered pick. `change` names that field only.
     struct Entry: Equatable {
@@ -138,10 +153,13 @@ struct SettingsLedger: Equatable {
             if field == .sendAudio, shown.sendAudio == nil { continue }
             if field == .virtualDesktop, shown.virtualDesktop == nil { continue }
             if field == .virtualDesktopApps, shown.virtualDesktopApps == nil { continue }
-            // Rules 10 and 11: the Mac would refuse it.
+            if field == .lockAfterSession, shown.lockAfterSession == nil { continue }
+            // Rules 10, 11 and 12: the Mac would refuse it.
             if field == .directWireless, host?.takesDirectWireless == false { continue }
             if field == .virtualDesktop, host?.takesVirtualDesktop != true { continue }
             if field == .virtualDesktopApps, host?.takesVirtualDesktop != true { continue }
+            // Rule 12: off only where the Mac takes it.
+            if field == .lockAfterSession, change.lockAfterSession == false, host?.takesLockOff != true { continue }
             let single = change.only(field)
             guard single.applied(to: shown) != shown else { continue }
             pending[field] = Entry(change: single, token: token, sentAt: now)
