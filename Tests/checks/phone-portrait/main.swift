@@ -761,6 +761,13 @@ do {
     check("…a 16:10 picture, a MacBook's Desktop (3024×1964), a 21:9 one and a nearly square window: the width ÷ 1.6, as before",
           [CGSize(width: 1920, height: 1200), CGSize(width: 3024, height: 1964), CGSize(width: 2560, height: 1080), CGSize(width: 848, height: 844), .zero]
             .allSatisfy { near(l.trackpadSpan(video: $0), w / 1.6) })
+    // The iPhone Duo's and an iPad's pad (PortraitStreamScreen.controls) measures down its own height
+    // unless the picture is taller than wide.
+    check("the Duo's and an iPad's pad: a portrait monitor's shape, any other picture its own height (nil)",
+          L.tallPictureSpan(padWidth: 300, video: CGSize(width: 2160, height: 3840)).map { near($0, 300 * 3840 / 2160) } == true
+            && [CGSize(width: 1920, height: 1080), CGSize(width: 1000, height: 1000), .zero]
+                .allSatisfy { L.tallPictureSpan(padWidth: 300, video: $0) == nil }
+            && L.tallPictureSpan(padWidth: 0, video: CGSize(width: 2160, height: 3840)) == nil)
 }
 
 print("\(passes) passed, \(fails) failed")

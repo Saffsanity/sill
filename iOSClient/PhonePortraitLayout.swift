@@ -274,14 +274,18 @@ struct PhonePortraitLayout: Equatable {
     /// Larger Picture the picture's own shape (its frame, `pane(video:)`): the pad's width across
     /// moves the pointer the frame's width, and the span down its height, so the pointer moves as far
     /// down as across whatever the window's shape.
+    /// A pad `padWidth` wide's span for a picture taller than wide (a monitor turned to portrait, a
+    /// tall window): the picture's own shape, so the pointer moves as far down as across on it. Nil
+    /// for any other picture, which keeps its pad's span. Without it a phone's ÷ 1.6, or the iPhone
+    /// Duo's and an iPad's own pad height, made such a picture's height about three times quicker to
+    /// cross than its width.
+    static func tallPictureSpan(padWidth: CGFloat, video: CGSize) -> CGFloat? {
+        guard padWidth > 0, video.width > 0, video.height > video.width else { return nil }
+        return padWidth * video.height / video.width
+    }
+
     func trackpadSpan(video: CGSize) -> CGFloat {
-        guard largerPicture else {
-            // A picture taller than wide (a monitor turned to portrait, a tall window) measures the
-            // span by its own shape, so the pointer moves as far down as across on it too; ÷ 1.6
-            // made such a picture's height about three times quicker to cross than its width.
-            guard video.width > 0, video.height > video.width else { return trackpadSpan }
-            return trackpad.width * video.height / video.width
-        }
+        guard largerPicture else { return Self.tallPictureSpan(padWidth: trackpad.width, video: video) ?? trackpadSpan }
         let frame = pane(video: video)
         guard frame.width > 0, frame.height > 0 else { return trackpadSpan }
         return trackpad.width * frame.height / frame.width
