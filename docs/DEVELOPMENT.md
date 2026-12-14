@@ -2089,8 +2089,18 @@ has no such call, or the Mac still reads unlocked, the log says so, Settings sho
 last time: …", and the display sleeps instead, whatever Turn off its display too says (which locks a Mac that asks for
 its password at once after display sleep). A quit, a logout or an update's restart never locks; a crash or a force
 quit leaves nothing behind that locks later. The switches apply at once (turning the first off ends a wait under way,
-and so does turning on Only after a device away from home for a visit with none away), no device can change them, and
+and so does turning on Only after a device away from home for a visit with none away), and
 while a wait runs Sill.app holds App Nap off so the wait keeps its time. Sill.log says each step with "Privacy:".
+
+A device has the first switch too, the last group of its Settings panel (Lock When the Last Device Leaves; kind 16's
+`lockAfterSession`, kind 17's, both optional, so a Mac before it shows the device no switch): any session may turn it
+on, home or away, paired or not; only a paired session at home may turn it off (`DeviceSettings.accepted`: "Settings
+from ‹device› refused: lock when the last device leaves off (only a paired device)", or "(not from a remote
+connection)"), and the device never sends an off the Mac would refuse (the ledger's rule 12: the switch is dimmed
+there, with "Turn this off on ‹Mac›, or from a device paired with it." or "…, or from a device near it."). Its wait,
+Turn off its display too and Only after a device away from home stay the Mac's alone. `sillclient.py
+--set=lockAfterSession=1@T` sends it; its state line reads `lock=0|1|-`. DEBUG: `-SillSettingsScroll lock` and the
+mock's settings cases `lock`, `lockunpaired` and `nolock`.
 
 Only Sill.app itself ever locks a Mac or puts its display to sleep (`PrivacyPolicy.locksForReal`: Sill.app's own
 executable, not `--synthetic`). The CLI, the bare `SillMenuBar` binary and every test host make the dry run, whatever

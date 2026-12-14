@@ -596,7 +596,14 @@ The recommendation is what the work proceeds with if he says nothing.
     stage picked windows on Sill's display even with Virtual Display off. **Recommend ship with the note, the lock
     after a session first, and the Desktop on Sill's display once the Virtual Desktop lands.**
 11. **The device.** Nothing in this version / a line in the device's Settings panel ("‹Mac›’s screen is dark while you
-    use it") and a switch there, through optional fields of kinds 16 and 17. **Recommend nothing now.**
+    use it") and a switch there, through optional fields of kinds 16 and 17. **Recommend nothing now.** Revisited
+    2026-12-14 (a contributor's pull request, for Noah's call): Lock When the Last Device Leaves gets a switch at the
+    very bottom of the device's Settings panel (`StreamSettings.lockAfterSession`, `HostSettingsChange.lockAfterSession`,
+    both optional: a host before it leaves it out and the device shows no switch). Any session may turn it on, home or
+    away, paired or not (a lock only narrows who uses the Mac); only a paired session at home may turn it off
+    (`DeviceSettings.accepted`, as Direct Wireless; the device's ledger rule 12 never sends an off it would refuse).
+    Turn off its display too, Only after a device away from home and Wait before locking stay the Mac's alone. Darken
+    this Mac's screen is still nothing on the device.
 12. **Sill's menu.** No item / "Darken This Mac’s Screen" while a device is connected and the Mac was taken back.
     **Recommend no item** (turning the switch off and on does it).
 13. **The Mac's own speakers while dark.** Unchanged / muted while a device plays the Mac's sound (#156's idea;

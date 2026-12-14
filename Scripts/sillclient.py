@@ -11,7 +11,8 @@ usage: sillclient.py PORT [seconds] [desktop|none|window:ID] [flags...]
   --set=K=V[,K=V]@T  send a settings change (kind 17) T seconds in, with integer tokens 1, 2, 3...
                      in send order. Keys: maxFPS, bitrate, captureScale, prioritizeSpeed,
                      virtualDisplay, directWireless, sendAudio, virtualDesktop, virtualDesktopApps (Open
-                     Apps on the Virtual Desktop); booleans accept 1/0/true/false/on/off
+                     Apps on the Virtual Desktop), lockAfterSession (Lock When the Last Device Leaves: on
+                     from any session, off only paired at home); booleans accept 1/0/true/false/on/off
   --room=WxH         every viewport this client sends (--fps=, --fps-after=, --room-after=) carries a room of
                      W×H device points (Viewport.room, phase 2b: the picture's room with Sill's controls hidden,
                      which tells the Mac a turn from a tap on Full Screen)
@@ -241,11 +242,11 @@ KIND = {0:"ps",1:"frame",2:"list",3:"thumb",4:"icon",5:"apps",11:"pong",13:"tick
 BOOL = {"1": True, "0": False, "true": True, "false": False, "on": True, "off": False, "yes": True, "no": False}
 BOOL_KEYS = {"prioritizeSpeed", "virtualDisplay", "directWireless", "sendAudio", "persistent", "virtualDisplayAvailable",
              "thisConnectionAway", "awayRunning", "sessionPaired", "virtualDesktop", "virtualDesktopAvailable", "virtualDesktopShown",
-             "virtualDesktopApps"}
-# What --set may send: HostSettingsChange's nine fields. The host drops any other key without a
+             "virtualDesktopApps", "lockAfterSession"}
+# What --set may send: HostSettingsChange's ten fields. The host drops any other key without a
 # word, so a misspelt one would only show up as an unchanged answer.
 SET_KEYS = {"maxFPS", "bitrate", "captureScale", "prioritizeSpeed", "virtualDisplay", "directWireless", "sendAudio", "virtualDesktop",
-            "virtualDesktopApps"}
+            "virtualDesktopApps", "lockAfterSession"}
 # The Virtual Desktop as this connection sees it (kind 16's virtualDesktopState, phase 2b): available, shown, its size
 # ("1218x800@2", or none) and rate.
 VD_KEYS = {"virtualDesktopAvailable", "virtualDesktopShown", "virtualDesktopSize", "virtualDesktopHz"}
@@ -897,6 +898,7 @@ def describe(d):
     dw = "-" if st.get("directWireless") is None else b(st.get("directWireless"))   # "-": an older host
     au = "-" if st.get("sendAudio") is None else b(st.get("sendAudio"))             # "-": a host without sound
     sp = "-" if d.get("sessionPaired") is None else b(d.get("sessionPaired"))       # "-": a host before 2026-10-29
+    lk = "-" if st.get("lockAfterSession") is None else b(st.get("lockAfterSession"))  # "-": a host before the device's lock switch
     away = d.get("away"); link = d.get("link")
     vds = "-" if st.get("virtualDesktop") is None else b(st.get("virtualDesktop"))      # "-": a host before 2b
     if st.get("virtualDesktopApps") is not None: vds = f"{vds},apps:{b(st.get('virtualDesktopApps'))}"   # Open Apps on it (2026-11-29)
@@ -916,7 +918,7 @@ def describe(d):
     elif vds != "-":
         extra += f" vdesk={vds}"
     return (f"maxFPS={st.get('maxFPS')} bitrate={st.get('bitrate')} scale={st.get('captureScale')} speed={b(st.get('prioritizeSpeed'))} "
-            f"vd={b(st.get('virtualDisplay'))} dw={dw} paired={sp} audio={au} persistent={b(d.get('persistent'))} vdAvail={b(d.get('virtualDisplayAvailable'))} "
+            f"vd={b(st.get('virtualDisplay'))} dw={dw} paired={sp} lock={lk} audio={au} persistent={b(d.get('persistent'))} vdAvail={b(d.get('virtualDisplayAvailable'))} "
             f"sw={b(d.get('softwareEncoder'))} stream={running}" + (f" note={note!r}" if note else "")
             + (f" audioNote={d['audioNote']!r}" if d.get("audioNote") else "") + extra)
 
