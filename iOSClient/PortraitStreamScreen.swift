@@ -413,7 +413,9 @@ struct PortraitStreamScreen: View {
         VStack(spacing: metrics.rowGap) {
             windowBar(width: width - 2 * metrics.padSide)
             keyRow(.full, hidden: hidden)
-            trackpad(verticalSpan: nil)
+            // The pad's own height, or a tall picture's shape (PhonePortraitLayout.tallPictureSpan).
+            trackpad(verticalSpan: PhonePortraitLayout.tallPictureSpan(padWidth: width - 2 * metrics.padSide,
+                                                                       video: client.videoSize))
         }
         .padding(.top, metrics.padTop)
         .padding(.horizontal, metrics.padSide)
