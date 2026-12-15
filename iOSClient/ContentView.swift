@@ -1343,6 +1343,9 @@ struct ConnectScreen: View {
     /// The saved Mac whose New Group… alert is up, and the name typed there.
     @State private var newGroupFor: String?
     @State private var newGroupName = ""
+    /// The saved Mac whose Rename… alert is up, and the name typed there (MacTitles: this device's only).
+    @State private var renameFor: String?
+    @State private var renameText = ""
 
     private var style: ConnectionList.Style {
         #if DEBUG
@@ -1460,6 +1463,15 @@ struct ConnectScreen: View {
             Button("Add") { if let id = newGroupFor { client.setGroup(newGroupName, for: id) } }
                 .disabled(ConnectionList.cleanGroup(newGroupName) == nil)
             Button("Cancel", role: .cancel) {}
+        }
+        // Rename… (docs/names-plan.md): this device's own name for a saved Mac, shown only where that Mac is
+        // proven; an empty name brings the Mac's own back.
+        .alert(MacTitles.Copy.alertTitle, isPresented: Binding(get: { renameFor != nil }, set: { if !$0 { renameFor = nil } })) {
+            TextField(renameFor.map { client.ownName($0) } ?? "Name", text: $renameText)
+            Button("Save") { if let id = renameFor { client.setNickname(renameText, for: id) } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(MacTitles.Copy.alertMessage(own: renameFor.map { client.ownName($0) } ?? "Mac", device: device))
         }
         // The switch beside the title or a saved Mac's menu: the list hides the pictures and keeps their
         // files, and tiles show them again at once (ConnectionList.previewPlan); none is taken while the
@@ -1762,6 +1774,12 @@ struct ConnectScreen: View {
                 Label(currentGroup.map { "Group: \($0)" } ?? "Group", systemImage: "folder")
             }
             Button {
+                renameText = client.macNicknames[id] ?? ""
+                renameFor = id
+            } label: {
+                Label(MacTitles.Copy.rename, systemImage: "pencil")
+            }
+            Button {
                 toggleStyle()
             } label: {
                 Label(style == .tiles ? "Show as List" : "Show as Tiles",
@@ -1785,7 +1803,7 @@ struct ConnectScreen: View {
         // (DiscoveryPolicy.RowWord). The row a tap's ask is waiting on is lit, as the drawer
         // lights the app on screen, while the status line says "Pairing with…".
         DrawerRow(height: 50, highlighted: asking(mac),
-                  title: mac.name, trailing: mac.word,
+                  title: title(mac), trailing: mac.word,
                   action: { client.connect(to: mac) }) {
             ZStack {
                 RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Palette.iconFallback)
@@ -1805,8 +1823,18 @@ struct ConnectScreen: View {
         client.homeAsk.map { $0.phase == .asking && $0.target.row == mac.id } ?? false
     }
 
+    /// A row's or tile's title (MacTitles.row): this device's name for the saved Mac on a row that is proven to
+    /// be it (its tag resolved, or its Remote row), else the name the network lists.
+    private func title(_ mac: FoundMac) -> String {
+        MacTitles.row(listed: mac.name, macID: mac.macID, saved: { id in
+            client.macNicknames[id] != nil && client.savedMac(id) != nil ? client.displayName(id) : nil
+        })
+    }
+
+    /// VoiceOver reads a nicknamed Mac's own name after its title: "Studio, Mac mini, Wi‑Fi".
     private func rowLabel(_ mac: FoundMac) -> String {
-        mac.route == .remote ? "\(mac.name), Remote" : mac.homeWord.label(name: mac.name)
+        let name = MacTitles.Copy.spoken(title: title(mac), own: mac.name)
+        return mac.route == .remote ? "\(name), Remote" : mac.homeWord.label(name: name)
     }
 
     private func rowHint(_ mac: FoundMac) -> String {
@@ -1839,7 +1867,7 @@ struct ConnectScreen: View {
                     }
                     .clipped()
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(mac.name)
+                    Text(title(mac))
                         .font(.system(size: 14, weight: .medium))
                         .foregroundStyle(Palette.text)
                         .lineLimit(1)

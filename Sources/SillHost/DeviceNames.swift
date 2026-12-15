@@ -1,0 +1,181 @@
+import Foundation
+import StreamProtocol
+
+/// What the Mac calls each device (docs/names-plan.md, "DeviceNames"): a paired device by the Mac's own name
+/// for it while its person renamed it here, else by the name the device gave itself, else by its model
+/// description ("iPad (iPad15,7)"), as before names; an unpaired session by its model description alone. A
+/// device's own name is taken only from a key on this Mac's trust list. Pure (Foundation and StreamProtocol):
+/// Tests/checks/names.
+package enum DeviceNames {
+    /// A record's name is the Mac's own (Rename in Settings › Devices). A record from before names reads as
+    /// renamed exactly when its model is gone: 0.6.x's rename dropped it, and a device's own name must never
+    /// replace a name the Mac's person chose.
+    package static func isRenamed(_ d: PairedDevice) -> Bool { d.renamed ?? (d.model == nil) }
+
+    /// The Devices pane's title, the card's and the header's: the Mac's name for it while renamed, else its own
+    /// name, else "iPad (iPad15,7)" as before.
+    package static func shown(_ d: PairedDevice) -> String {
+        if isRenamed(d), !d.name.isEmpty { return d.name }
+        if let own = NameRules.own(d.ownName) { return own }
+        return d.displayName
+    }
+
+    /// What a hello or a stats report says of the device's own name.
+    package enum Heard: Equatable {
+        /// Nothing: no `name` key (an older device, or a session not pinned to this Mac's key), or a key not on
+        /// the trust list. The record keeps what it has.
+        case silent
+        /// Its own name now, nil for none ("" on the wire, or only "iPad").
+        case named(String?)
+    }
+
+    /// A device's own name as heard in its hello or its stats: taken only while its key is on the trust list
+    /// (`paired`); from a plain door, an unpaired key at an open door or a test client without a paired
+    /// identity, nothing.
+    package static func heard(_ raw: String?, paired: Bool) -> Heard {
+        guard paired, let raw else { return .silent }
+        return .named(NameRules.own(raw))
+    }
+
+    /// "iPad" from "iPad15,7", "iPhone" from "iPhone16,1": the word a record falls back to when its device
+    /// drops its own name or the Mac's person uses the device's name and it has none.
+    package static func word(model: String?) -> String {
+        let id = model ?? ""
+        for w in ["iPhone", "iPad", "iPod", "RealityDevice"] where id.hasPrefix(w) { return w == "RealityDevice" ? "Apple Vision Pro" : w }
+        return "Device"
+    }
+
+    /// The record after its device named itself `own` (nil: it gives no name now) in a session of its key.
+    /// Renamed, its `name` stays the Mac's; otherwise `name` follows, so an older Sill reading the list shows
+    /// the same. A record from before names is judged once (`renamed` written) before its model is filled in
+    /// from the session (`modelID`), which 0.6.x's rename had dropped.
+    package static func hearing(_ d: PairedDevice, own: String?, modelID: String?) -> PairedDevice {
+        var n = d
+        if n.renamed == nil { n.renamed = isRenamed(d) }
+        n.ownName = NameRules.own(own)
+        if n.model == nil, let id = modelID.map(NameRules.clean), !id.isEmpty { n.model = id }
+        if n.renamed != true { n.name = n.ownName ?? word(model: n.model) }
+        return n
+    }
+
+    /// Rename in Settings › Devices: the Mac's own name for the device, kept with its model; nil for a name
+    /// empty after cleaning (refused, as before).
+    package static func renaming(_ d: PairedDevice, to raw: String) -> PairedDevice? {
+        let clean = NameRules.clean(raw)
+        guard !clean.isEmpty else { return nil }
+        var n = d
+        n.name = clean
+        n.renamed = true
+        return n
+    }
+
+    /// Use “‹own›”: the Mac's name for it gone, the device's own name (else its word) shown again.
+    package static func usingOwn(_ d: PairedDevice) -> PairedDevice {
+        var n = d
+        n.renamed = false
+        n.name = NameRules.own(d.ownName) ?? word(model: d.model)
+        return n
+    }
+
+    /// A pairing of a key (`new`, made from its request): the same key's record (`old`) keeps the Mac's name
+    /// for it while renamed, and the iPhone or iPad it runs on over the cable; the request's name is the device's
+    /// own name now. A new key is a new record, as before.
+    package static func repaired(old: PairedDevice?, new: PairedDevice) -> PairedDevice {
+        var n = new
+        n.ownName = NameRules.own(new.name)
+        n.cableDevice = old?.cableDevice ?? new.cableDevice
+        if let old, isRenamed(old) {
+            n.name = old.name
+            n.renamed = true
+        } else {
+            n.renamed = false
+        }
+        return n
+    }
+
+    /// The detail line's start for a renamed device whose own name differs: "Calls itself “Noah’s iPad”"; nil
+    /// otherwise.
+    package static func callsItself(_ d: PairedDevice) -> String? {
+        guard isRenamed(d), let own = NameRules.own(d.ownName), own != d.name else { return nil }
+        return "Calls itself \u{201C}\(own)\u{201D}"
+    }
+
+    /// The Use “‹own›” item's words, or nil when there is nothing to go back to.
+    package static func useOwnTitle(_ d: PairedDevice) -> String? {
+        guard isRenamed(d) else { return nil }
+        if let own = NameRules.own(d.ownName) { return "Use \u{201C}\(own)\u{201D}" }
+        return "Use the Device\u{2019}s Name"
+    }
+
+    /// Two devices that would read alike: each gets its model, then its key's first characters
+    /// ("iPad · iPad15,7 · 5KD2Q7"), so two iPads that give no name are told apart (#118). `items` in display
+    /// order; the result by id.
+    package struct Item: Equatable {
+        package var id: String, title: String, model: String?, key: String
+        package init(id: String, title: String, model: String?, key: String) {
+            self.id = id; self.title = title; self.model = model; self.key = key
+        }
+    }
+    package static func distinct(_ items: [Item]) -> [String: String] {
+        var out: [String: String] = [:]
+        let byTitle = Dictionary(grouping: items, by: { $0.title })
+        for item in items {
+            guard (byTitle[item.title]?.count ?? 0) > 1 else { out[item.id] = item.title; continue }
+            var t = item.title
+            if let m = item.model, !m.isEmpty, !t.contains(m) { t += " \u{00B7} \(m)" }
+            let sameAfterModel = byTitle[item.title]!.filter { other in other.model == item.model }.count > 1
+            if sameAfterModel { t += " \u{00B7} \(item.key)" }
+            out[item.id] = t
+        }
+        return out
+    }
+
+    // MARK: The card and the header
+
+    /// The card's name for a session: a paired key's shown name, else the device's model description, else nil
+    /// (its address shows).
+    package static func card(paired: PairedDevice?, model: String?) -> String? {
+        if let paired { return shown(paired) }
+        let m = model.map(SafeText.label) ?? ""
+        return m.isEmpty ? nil : m
+    }
+
+    /// The header's short name: "iPad" from the model description "iPad (iPad14,1)", a chosen name whole
+    /// ("Noah (work)" stays).
+    package static func short(_ name: String, model: String?) -> String {
+        guard name == model else { return name }
+        let cut = name.components(separatedBy: " (").first ?? name
+        return cut.isEmpty ? name : cut
+    }
+
+    /// The card's symbol, from the model, never from a name: "iphone" or "ipad".
+    package static func symbol(model: String?, name: String) -> String {
+        (model ?? name).localizedCaseInsensitiveContains("iphone") ? "iphone" : "ipad"
+    }
+
+    // MARK: Writing the trust list
+
+    /// A device that changes its name often costs one keychain write a minute at most: the record changes in
+    /// memory at once, and is written this long after the last write of its key (0: now).
+    package static let writeEvery: Double = 60
+    package static func writeDelay(lastWrite: Double?, now: Double) -> Double {
+        guard let lastWrite else { return 0 }
+        return max(0, writeEvery - (now - lastWrite))
+    }
+}
+
+/// The words of the Mac's own name for Sill (Settings › General's Name; docs/names-plan.md, "The words"). Pure:
+/// Tests/checks/names.
+package enum MacNameWords {
+    /// Under the field: what the name is for, who sees it, and what an empty field means.
+    package static func footnote(computer: String) -> String {
+        "Your iPhone and iPad list this Mac by this name, and anyone on your network with Sill can see it. Leave it empty to use this Mac\u{2019}s name, \u{201C}\(computer)\u{201D}."
+    }
+
+    /// When the network registered another name than the one wanted (another device has it, so mDNS added
+    /// " (2)"): one line; nil while they agree or nothing is registered.
+    package static func clash(wanted: String, registered: String?) -> String? {
+        guard let registered, registered != wanted else { return nil }
+        return "Another device on your network uses \u{201C}\(wanted)\u{201D}, so this Mac shows as \u{201C}\(registered)\u{201D}."
+    }
+}

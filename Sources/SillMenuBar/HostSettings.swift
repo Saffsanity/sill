@@ -49,6 +49,7 @@ final class HostSettings {
         static let askedScreenRecording = "askedScreenRecording", askedAccessibility = "askedAccessibility"
         static let logShowsStats = "logShowsStats"
         static let updateCheck = "updateCheck"
+        static let macName = "macName"
         static let shareClipboard = "shareClipboard"
         static let shareClipboardImages = "shareClipboardImages"
         static let sendAudio = "sendAudio"
@@ -131,6 +132,17 @@ final class HostSettings {
         }
     }
     @ObservationIgnored var onAddressNameChange: (@MainActor () -> Void)?
+    /// This Mac's name for Sill (Settings › General's Name; docs/names-plan.md): what every iPhone and iPad and the
+    /// network list it as, "" for the computer name. Not in HostConfig: it moves no pipeline, only the name the
+    /// host gives (StreamCoordinator.setMacName). `-macName X` sets it for one run without saving.
+    var macName: String {
+        didSet {
+            guard macName != oldValue else { return }
+            defaults.set(macName, forKey: Key.macName)
+            onMacNameChange?()
+        }
+    }
+    @ObservationIgnored var onMacNameChange: (@MainActor () -> Void)?
     /// "Check for updates automatically" (Settings › General): once a day, GitHub's releases feed
     /// (UpdateChecker). On by default; `-updateCheck 0` turns it off for one run without saving.
     var updateCheck: Bool {
@@ -207,6 +219,7 @@ final class HostSettings {
             Key.remotePort: base.remotePort,
             Key.internetAccess: base.internetAccess,
             Key.remoteAddressName: "",
+            Key.macName: "",
             Key.updateCheck: true,
             // On, like the CLI: each device has its own switch.
             Key.shareClipboard: base.shareClipboard,
@@ -309,6 +322,7 @@ final class HostSettings {
                             lockWait: HostConfig.LockWait(rawValue: defaults.integer(forKey: Key.lockWait)) ?? base.lockWait).validated()
         darkenOnlyAway = defaults.bool(forKey: Key.darkenOnlyAway)
         remoteAddressName = defaults.string(forKey: Key.remoteAddressName) ?? ""
+        macName = defaults.string(forKey: Key.macName) ?? ""
         updateCheck = defaults.bool(forKey: Key.updateCheck)
         showPairingWindowToScreenSharing = defaults.bool(forKey: Key.showPairingWindowToScreenSharing)
         settingsTab = defaults.string(forKey: Key.settingsTab).flatMap(SettingsTab.init(rawValue:)) ?? .general

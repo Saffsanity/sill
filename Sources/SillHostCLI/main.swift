@@ -268,6 +268,10 @@ if let remoteFlag {
 // both are given); a pairing window is always open, and its code goes to this process's stdout
 // only. Without it the home door stays plain and open, as it always was: a development host.
 let pairingFlag = CommandLine.arguments.contains("--pairing")
+/// `--name=NAME`: this Mac's name for Sill for this run (docs/names-plan.md), as Settings › General's Name sets it in
+/// Sill.app: kinds 2, 18 and 20, the pairing link, and the Bonjour name (a test registration's too, under
+/// SILL_TEST_SERVICE_TYPE). Without it, the computer name, as before.
+let nameFlag = CommandLine.arguments.first { $0.hasPrefix("--name=") }.map { String($0.dropFirst("--name=".count)) }
 
 // TEST ONLY: SILL_TEST_REQUIRE_PAIRING=0 on a --synthetic host: --pairing's TLS home door lets any
 // device in, still over TLS, as Sill.app's does with Require pairing off (Settings › Devices), so an
@@ -336,6 +340,7 @@ func startHost() {
             let c = try StreamCoordinator(config: config, synthetic: synthetic, appKitLoop: appKitLoop, remote: remote,
                                           homePairing: pairingFlag, testHooks: true)
             coordinator = c
+            if let nameFlag { c.setMacName(nameFlag) }
             await c.start(preselect: preselect)
             if remote != nil, internetFlag {
                 print("Internet access on for this run: the remote door also admits paired devices from outside this Mac's networks and VPNs.")

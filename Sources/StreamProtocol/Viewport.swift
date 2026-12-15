@@ -198,14 +198,19 @@ public struct ClientStats: Codable, Hashable {
     public var audioBehindMs: Int?
     /// The sound's packets of that second that came too late to play. Nil as `audioBehindMs`.
     public var audioLate: Int?
+    /// This device's own name, as `Hello.name`: in every report of a session pinned to a saved Mac's key while
+    /// the person has given one, so a name changed during a session reaches the Mac within a second. Display
+    /// only, and only from a paired key (docs/names-plan.md). Nil from every device before it.
+    public var name: String?
 
     public init(fps: Int, frameAgeMs: Int, rttMs: Int, device: String,
                 frameAgeMaxMs: Int? = nil, rttMaxMs: Int? = nil, audioBehindMs: Int? = nil, audioLate: Int? = nil,
-                recording: Bool? = nil) {
+                recording: Bool? = nil, name: String? = nil) {
         self.fps = fps; self.frameAgeMs = frameAgeMs; self.rttMs = rttMs; self.device = device
         self.frameAgeMaxMs = frameAgeMaxMs; self.rttMaxMs = rttMaxMs
         self.audioBehindMs = audioBehindMs; self.audioLate = audioLate
         self.recording = recording
+        self.name = name
     }
 
     /// A host's count of the sound's late packets since its last stats line (StreamServer), with one

@@ -42,28 +42,25 @@ final class ClientStatsReporter: ObservableObject {
                                 audioLate: s.soundLate,
                                 // True from the light until the movie is closed, left out otherwise (#284): the Mac's
                                 // menu and log say this device records (RecordingNotice). Display only.
-                                recording: RecordingPolicy.recordingField(RecordingPolicy.reports(client.recording.phase)))
+                                recording: RecordingPolicy.recordingField(RecordingPolicy.reports(client.recording.phase)),
+                                // This device's own name, only on a session pinned to a saved Mac's key (docs/names-plan.md):
+                                // a name changed during a session reaches the Mac within a second.
+                                name: CustomDeviceName.sent(stored: UserDefaults.standard.string(forKey: CustomDeviceName.key),
+                                                            pinned: client.sessionPinnedMacID != nil))
         client.send(.clientStats, payload: Wire.encode(stats))
     }
 
-    /// The user-configured custom name (`Sill.customDeviceName`), or `UIDevice.current.name` when none
-    /// is set (issue #118).
+    /// What a pairing request names this device (kind 19): its own name in Sill (`Sill.customDeviceName`), else
+    /// iOS's, which is "iPad" or "iPhone" on iOS 16 and later (issue #118, PR #199; CustomDeviceName).
     static var plainDeviceName: String {
-        CustomDeviceName.resolvedName(
-            custom: UserDefaults.standard.string(forKey: CustomDeviceName.key),
-            fallback: UIDevice.current.name
-        )
+        CustomDeviceName.pairingName(stored: UserDefaults.standard.string(forKey: CustomDeviceName.key),
+                                     system: UIDevice.current.name)
     }
 
-    /// "Work iPad (iPad14,1)" or "iPad (iPad14,1)": the user-visible name is generic on iOS 16+
-    /// without an entitlement, so `Sill.customDeviceName` and the hardware identifier tell devices apart.
-    static var deviceName: String {
-        CustomDeviceName.displayWithModel(
-            custom: UserDefaults.standard.string(forKey: CustomDeviceName.key),
-            fallback: UIDevice.current.name,
-            model: hardwareIdentifier
-        )
-    }
+    /// "iPad (iPad14,1)": the model description a hello and every stats report carry as `device`, from the model
+    /// word and the hardware identifier, never from a name (the name goes in `name`, to paired Macs alone), so a
+    /// Mac's device word and card symbol keep working, older Macs too.
+    static let deviceName: String = CustomDeviceName.modelDescription(word: UIDevice.current.model, identifier: hardwareIdentifier)
 
     /// "iPad14,1", or "iPad16,6 simulator": also what a pairing request gives as the model.
     static var hardwareIdentifier: String {

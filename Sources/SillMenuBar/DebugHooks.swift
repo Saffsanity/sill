@@ -189,13 +189,17 @@ enum DebugHooks {
                     var requirePairing: Bool?
                     var updateCheck: Bool?
                     var pairingSharing: Bool?
+                    var macName: String?
                     for change in changes {
+                        // The Mac's name for Sill (docs/names-plan.md, H2): `macName=Kitchen`, `macName=` for none.
+                        if change.hasPrefix("macName=") { macName = String(change.dropFirst("macName=".count)); continue }
                         apply(change, to: &config, addressName: &addressName, requirePairing: &requirePairing, updateCheck: &updateCheck,
                               pairingSharing: &pairingSharing)
                     }
                     print("SillSetAfter \(parts[0]) s: \(changes.joined(separator: ", "))")
                     model.settings.config = config    // one assignment: several keys, one apply
                     if let addressName { model.settings.remoteAddressName = addressName }
+                    if let macName { model.settings.macName = macName }
                     if let updateCheck { model.settings.updateCheck = updateCheck }
                     if let pairingSharing { model.settings.showPairingWindowToScreenSharing = pairingSharing }
                     // Through the identity store first, as the Devices pane's switch goes.

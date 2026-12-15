@@ -171,6 +171,9 @@ final class AppModel {
                 // Not in HostConfig (it moves no listener): handed over on its own.
                 remote.setAddressName(settings.remoteAddressName)
                 settings.onAddressNameChange = { [settings, weak remote] in remote?.setAddressName(settings.remoteAddressName) }
+                // This Mac's name for Sill (Settings › General): before the first registration, then at once.
+                c.setMacName(settings.macName)
+                settings.onMacNameChange = { [settings, weak c] in c?.setMacName(settings.macName) }
                 await c.start(preselect: nil, promptForPermissions: false)
                 Stats.shared.startPrinting()
                 print("Sill \(Self.version) (\(Self.build)) running from \(Bundle.main.bundlePath); log file \(HostLog.shared.fileURL?.path ?? "none")")
@@ -351,6 +354,11 @@ final class AppModel {
 
     func renameDevice(_ id: String, to name: String) {
         remote?.rename(fingerprint: id, to: name)
+    }
+
+    /// Settings › Devices' Use “‹own›”: the device's own name again (DeviceNames.usingOwn).
+    func useDeviceOwnName(_ id: String) {
+        remote?.useOwnName(fingerprint: id)
     }
 
     /// The pairing window's Turn On Remote Access: the Mac user's click. A pairing never turns it

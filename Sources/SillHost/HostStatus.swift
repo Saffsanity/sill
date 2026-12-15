@@ -31,7 +31,8 @@ package struct HostStatusSnapshot: Equatable {
     package struct Device: Equatable, Identifiable {
         package let id: ObjectIdentifier
         package var endpoint: String
-        /// The device's own description, such as "iPad (iPad14,1)".
+        /// What this Mac calls it (DeviceNames.card): a paired device's shown name ("Kitchen iPad", or the Mac's
+        /// own name for it), else its model description, such as "iPad (iPad14,1)".
         package var name: String?
         package var fps: Int?
         /// What the device measured over its last second (a current client sends the medians);
@@ -52,6 +53,9 @@ package struct HostStatusSnapshot: Equatable {
         /// It records the stream, as its last report said (`ClientStats.recording`, #284). The menu's
         /// headline and its row say so (StatusText); shown, never acted on (RecordingNotice).
         package var recording: Bool
+        /// Its model description from its hello and stats ("iPad (iPad14,1)"): the card's symbol, and what the
+        /// header cuts to "iPad" when it is also the name (DeviceNames.short). Nil until its hello or first stats.
+        package var model: String?
 
         package init(id: ObjectIdentifier, endpoint: String, name: String? = nil, fps: Int? = nil,
                      frameAgeMs: Int? = nil, rttMs: Int? = nil, route: ClientLink.Route? = nil, remoteRoute: String? = nil,
@@ -374,6 +378,12 @@ package struct PairedDeviceSummary: Equatable, Identifiable {
     /// launches).
     package var lastSeen: Date?
     package var lastRoute: String?
+    /// What Rename's field starts with: the shown name alone, never "(iPad14,1)" (DeviceNames.shown).
+    package var renameField: String?
+    /// "Calls itself “Noah’s iPad”" while renamed here and the device gives itself another name (DeviceNames).
+    package var callsItself: String?
+    /// The menu's Use “Noah’s iPad” (or Use the Device’s Name) while renamed here; nil otherwise.
+    package var useOwnTitle: String?
 
     package init(id: String, keyPrefix: String, name: String, model: String?, pairedAt: Date, method: String,
                  lastSeen: Date? = nil, lastRoute: String? = nil) {

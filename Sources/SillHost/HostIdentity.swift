@@ -22,10 +22,22 @@ package struct PairedDevice: Codable, Hashable, Sendable {
     /// same device then pairs only with the code; Remove frees the device. Nil for a key never seen
     /// on the cable. Optional, so a list from before it decodes, and left out of the JSON when nil.
     package var cableDevice: String?
+    /// The Mac's person named this device here (Settings › Devices' Rename): `name` is then theirs and wins over
+    /// the device's own name, until Use “‹own›” (DeviceNames). Nil on a record from before names, which reads as
+    /// renamed exactly when its model is gone (0.6.x's rename dropped it; DeviceNames.isRenamed). Left out of
+    /// the JSON when nil, so a list from before encodes byte for byte as before.
+    package var renamed: Bool?
+    /// The name the device last gave itself (NameRules.own), from its pairing request, its hello or its stats on
+    /// a session of this key: shown while the Mac's person has not renamed it, and named in the pane's detail
+    /// line when they have. Nil while it gave none. Left out of the JSON when nil.
+    package var ownName: String?
 
-    package init(fingerprint: String, name: String, model: String?, pairedAt: Double, method: String, cableDevice: String? = nil) {
+    package init(fingerprint: String, name: String, model: String?, pairedAt: Double, method: String, cableDevice: String? = nil,
+                 renamed: Bool? = nil, ownName: String? = nil) {
         self.fingerprint = fingerprint; self.name = name; self.model = model; self.pairedAt = pairedAt; self.method = method
         self.cableDevice = cableDevice
+        self.renamed = renamed
+        self.ownName = ownName
     }
 
     /// How it was paired, as the Devices pane words it: "with the QR code", "with a code", "over
