@@ -239,12 +239,22 @@ struct ContentView: View {
 ///   (`-Sill.pencilPressure 1` turns it on for the run; the `legacy` case, a Mac that takes no pen).
 ///   `-SillSettingsScroll appicon` at the App Icon group's title, its categories, its footnote and the version
 ///   under it (docs/app-icons-plan.md).
+///   `-SillSettingsScroll camera` at Share Camera's rows and their footnote (docs/camera-plan.md).
 /// * `-SillAppIcon <choice>|<name>` — the App Icon group's stand-in for iOS's alternate icon name: a choice's raw
 ///   value (`original`, `community`, `windowsill`, `retroBlue`, …, AppIconChoice's cases) or an unknown name
 ///   (which shows Original marked), so a photo shows each mark; a tap moves the stand-in alone, never the real
 ///   icon. `-SillAppIconFailed 1` shows the line for a change iOS refused. `-SillAppIconSet <choice>` makes a tap's
 ///   real call a second after the group appears (iOS's alert in a photo; the icon iOS keeps shows at the next
 ///   launch). The console says what happened ("app icon: …"). In the normal app too.
+/// * `-SillCameraCase <case>` — what the mock Mac says of this device's camera, for the Settings group's
+///   Share Camera rows (with `-Sill.shareCamera 1` for the switch on; it starts off at every launch):
+///   `off`, `update`, `notready`, `unpaired`, `idle`, `inuse`, `another`, and while FaceTime wants it the
+///   device's pauses `denied` (Open Settings), `multitasking`, `busy`, `thermal`, `nocamera`
+///   (MockCatalog.seedCamera). `-SillCameraChip on|paused` shows Share Camera's indicator over the stream
+///   (FaceTime using it, or paused), in the clipboard chip's corner; with `-SillFullScreen 1`, the camera
+///   symbol alone. Nothing captures in the harness. `-SillCameraSource pattern` (a live session only, never a
+///   photo) sends CameraPattern's moving pattern instead of the camera, on VideoToolbox's software encoder in
+///   the simulator.
 /// * `-SillSettingsScrollArea 1` — with `-SillSettings 1`: each of Settings' scroll views outlined in
 ///   orange, so a still photo shows where a drag scrolls the rows (the whole screen in one column, out to
 ///   its edges; each page around the fold); none where the rows fit without scrolling.

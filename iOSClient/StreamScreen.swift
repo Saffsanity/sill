@@ -163,7 +163,7 @@ final class DeviceIdleTimer {
             let used = DeviceIdlePolicy.lastUse(.init(input: client.lastPersonInputAt, control: client.lastActionAt,
                                                       session: client.personSessionAt, front: entries[i].frontSince,
                                                       recording: client.recordingHoldsAwake(now: now),
-                                                      transfer: client.lastFileProgressAt))
+                                                      transfer: client.lastFileProgressAt, camera: client.lastCameraUseAt))
             windows.append(DeviceIdlePolicy.Window(foregroundActive: front, streaming: streaming, lastUsedAt: used))
         }
         let ends = DeviceIdlePolicy.holdEnds(windows, now: now, limit: Self.limit)
@@ -466,48 +466,37 @@ struct StreamScreen: View {
                         .position(x: geo.size.width / 2, y: room.midY)
                         .transition(.opacity)
                 }
-                // Files and photos (FileChip, docs/files-plan.md §10): the clipboard chip's place and rules,
-                // and while it shows the clipboard's chip waits (files first: the overview's §2.3).
-                if fileChipAllowed, FileChip.shows(client), let panel = tourTargets[.stream] {
-                    let corner = ClipboardPolicy.chipCorner(landscape: layout == .landscape, linkLineShown: streamLine != nil)
-                    let widest = corner == .bottomTrailing ? DuoPosture.clipboardChipMaxWidth(panel: panel, toggle: keyboardToggleFrame)
-                                                           : max(0, panel.width - 16)
-                    FileChip(client: client)
-                        .frame(maxWidth: widest, alignment: .trailing)
-                        .padding(8)
-                        .frame(width: panel.width, height: panel.height,
-                               alignment: corner == .topTrailing ? .topTrailing : .bottomTrailing)
-                        .position(x: panel.midX, y: panel.midY)
-                        .transition(.opacity)
-                }
-                // The clipboard's chip (docs/clipboard-plan.md): a sibling after the layouts, so its
-                // Paste button and Dismiss take their touches over the stream's UIKit input view, and
-                // nothing else does (the frame around it is empty). Near the bar, off the link's line,
-                // inside the stream panel's corner; never while something is open over the stream.
-                // A recording's note (#284) in the chip's corner; the chip waits while it shows.
-                if clipboardChipAllowed, let note = client.recordingNote, let panel = tourTargets[.stream] {
-                    let corner = ClipboardPolicy.chipCorner(landscape: layout == .landscape, linkLineShown: streamLine != nil)
-                    let widest = corner == .bottomTrailing ? DuoPosture.clipboardChipMaxWidth(panel: panel, toggle: keyboardToggleFrame)
-                                                           : max(0, panel.width - 16)
-                    RecordingNoteView(note: note)
-                        .frame(maxWidth: widest, alignment: .trailing)
-                        .padding(8)
-                        .frame(width: panel.width, height: panel.height,
-                               alignment: corner == .topTrailing ? .topTrailing : .bottomTrailing)
-                        .position(x: panel.midX, y: panel.midY)
-                        .transition(.opacity)
-                } else if clipboardChipAllowed, client.clipboardChip || client.clipboardNote != nil, let panel = tourTargets[.stream] {
+                // The chips' corner (docs/clipboard-plan.md; FileChip, docs/files-plan.md §10; #284; CameraChip,
+                // docs/camera-plan.md §6.1 point 9): siblings after the layouts, so their buttons take their touches
+                // over the stream's UIKit input view, and nothing else does (the frame around them is empty). Near
+                // the bar, off the link's line, inside the stream panel's corner; never while something is open over
+                // the stream. One of three at a time, as before: the files' chip (files first: the overview's §2.3),
+                // else a recording's note (#284; the clipboard's chip waits while it shows), else the clipboard's chip
+                // or its note. Share Camera's indicator (App Review 2.5.14) shares the corner, nearest its edge,
+                // whenever it says anything: over the drawer too, never under Settings (whose rows say it), the
+                // pairing overlay or the tour; in Full Screen the camera symbol alone.
+                if fileChipShows || recordingNoteShows || clipboardChipShows || cameraChipShows, let panel = tourTargets[.stream] {
                     let corner = ClipboardPolicy.chipCorner(landscape: layout == .landscape, linkLineShown: streamLine != nil)
                     // Never over the Keyboard toggle in the pane's other bottom corner (#215).
                     let widest = corner == .bottomTrailing ? DuoPosture.clipboardChipMaxWidth(panel: panel, toggle: keyboardToggleFrame)
                                                            : max(0, panel.width - 16)
-                    ClipboardChip(client: client)
-                        .frame(maxWidth: widest, alignment: .trailing)
-                        .padding(8)
-                        .frame(width: panel.width, height: panel.height,
-                               alignment: corner == .topTrailing ? .topTrailing : .bottomTrailing)
-                        .position(x: panel.midX, y: panel.midY)
-                        .transition(.opacity)
+                    VStack(alignment: .trailing, spacing: 8) {
+                        if corner == .topTrailing, cameraChipShows { CameraChip(client: client, compact: hidden) }
+                        if fileChipShows {
+                            FileChip(client: client)
+                        } else if recordingNoteShows, let note = client.recordingNote {
+                            RecordingNoteView(note: note)
+                        } else if clipboardChipShows {
+                            ClipboardChip(client: client)
+                        }
+                        if corner == .bottomTrailing, cameraChipShows { CameraChip(client: client, compact: hidden) }
+                    }
+                    .frame(maxWidth: widest, alignment: .trailing)
+                    .padding(8)
+                    .frame(width: panel.width, height: panel.height,
+                           alignment: corner == .topTrailing ? .topTrailing : .bottomTrailing)
+                    .position(x: panel.midX, y: panel.midY)
+                    .transition(.opacity)
                 }
                 // Settings (docs/settings-pane-plan.md): a whole-screen pane over everything above, a sibling after
                 // the layouts so it takes every touch over the stream's UIKit input view, as the pairing overlay
@@ -730,6 +719,23 @@ struct StreamScreen: View {
     /// The files' chip (FileChip): where the clipboard's may show (the Settings panel has the Files rows and
     /// their line).
     private var fileChipAllowed: Bool { linkLineAllowed && windowMenu == nil && !scaleOpen }
+
+    /// The files' chip shows now (in the chips' corner, first).
+    private var fileChipShows: Bool { fileChipAllowed && FileChip.shows(client) }
+
+    /// A recording's note shows now (#284), in the clipboard chip's place.
+    private var recordingNoteShows: Bool { clipboardChipAllowed && client.recordingNote != nil }
+
+    /// The clipboard's chip or its note shows now: not while a recording's note is in its place.
+    private var clipboardChipShows: Bool {
+        clipboardChipAllowed && !recordingNoteShows && (client.clipboardChip || client.clipboardNote != nil)
+    }
+
+    /// Share Camera's indicator shows now (CameraChip): whatever is open over the stream but Settings, whose rows say
+    /// it, the pairing overlay (its scanner pauses the camera) and the tour.
+    private var cameraChipShows: Bool {
+        !settingsOpen && !overlayShown && !tourOnScreen && CameraChip.chip(client) != .none
+    }
 
     /// The chip itself on screen, not its note in its place: its time runs only then.
     private var clipboardChipOnScreen: Bool {

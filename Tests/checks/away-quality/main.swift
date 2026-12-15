@@ -580,6 +580,32 @@ do {
     }
 }
 
+// Use iPhone and iPad cameras (docs/camera-plan.md §10), the Mac's alone: off in `standard` and `app` (a switch that
+// installs something into macOS starts off), named in the log's line, kept by `validated`, never moved by a device.
+do {
+    check(!standard.deviceCamera && !HostConfig.app.deviceCamera, "standard and app: device cameras off")
+    var on = standard
+    on.deviceCamera = true
+    eq(standard.changes(to: on), "device cameras off → on", "changes: the cameras' switch")
+    eq(on.changes(to: standard), "device cameras on → off", "changes: and back")
+    check(on.validated().deviceCamera && !standard.validated().deviceCamera, "validated keeps it either way")
+    let made = HostConfig(maxFPS: 60, captureScale: 1, bitrate: 8_000_000, awayBitrate: 4_000_000, awayCaptureScale: 1, prioritizeSpeed: false,
+                          virtualDisplay: false, directWireless: false, remoteAccess: false, remotePort: 7455, internetAccess: false,
+                          requirePairing: true, shareClipboard: true, sendAudio: false, shareClipboardImages: true, offConsoleView: false,
+                          lockAfterSession: false, lockSleepsDisplay: true, lockOnlyAfterAway: false,
+                          darkenScreen: .off, darkenKeysLock: true, headlessDisplay: true,
+                          virtualDesktop: false, virtualDesktopSize: "device", virtualDesktopHz: 0,
+                          darkenWait: .short, darkenHidesPointer: true, virtualDesktopApps: true, shareFiles: true, filesFolder: nil,
+                          darkenCoversDrops: true, darkenVoiceOverLocks: true, lockNotAfterUnlockHere: true, virtualDesktopWait: .short,
+                          deviceCamera: true)
+    check(made.deviceCamera, "a HostConfig made with it on has it on")
+    let all = HostSettingsChange(token: 1, maxFPS: 60, bitrate: 25_000_000, captureScale: 1, prioritizeSpeed: true, virtualDisplay: true,
+                                 directWireless: true, sendAudio: true)
+    check(on.applying(all).deviceCamera && on.applyingAway(all).deviceCamera
+          && !standard.applying(all).deviceCamera && !standard.applyingAway(all).deviceCamera,
+          "a device's change never moves it, at home or away")
+}
+
 // Open Apps on the Virtual Desktop (2026-11-29; VirtualDesktopApps): on in `standard` and `app` (Noah: "a settings toggle (on
 // by default)"), named in the log's line, kept by `validated`, set by a HostConfig made with it, laid by a device's change at
 // home and away (one value for the Mac), taken only from a paired session, home or away, on or off, wherever the Virtual
@@ -665,7 +691,6 @@ do {
     check(!off.applying(all).shareFiles && !off.applyingAway(all).shareFiles && moved.applying(all).filesFolder == "/Volumes/Stick/In",
           "a device's change never moves them, at home or away")
 }
-
 // Sill.app's defaults (HostConfig.app, which its HostSettings registers): the CLI's with the virtual
 // display and Send Audio on (Noah, 2026-10-27); the CLI keeps both off unless --virtual-display and
 // --audio.

@@ -6,6 +6,9 @@ struct SillApp: App {
     @UIApplicationDelegateAdaptor(SillAppDelegate.self) var appDelegate
 
     init() {
+        // Share Camera starts off at every launch: the camera runs only after the person turned it on since Sill
+        // launched (StreamClient+Camera; the 2026-11-18 overview's decision 4).
+        StreamClient.resetShareCameraAtLaunch()
         // What a quit left of the files waiting to go to a Mac (Sill's own copies: DeviceFiles.outbox), and of
         // files from a Mac that never came whole (SillDocuments.incoming).
         DeviceFiles.cleanOutbox()

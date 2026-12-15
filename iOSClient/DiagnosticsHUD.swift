@@ -32,7 +32,7 @@ final class ClientStatsReporter: ObservableObject {
     /// a sample; the maxima ride in the optional fields that only newer hosts read.
     private func report(_ s: StreamClient.LinkStats) {
         guard let client, client.connected else { return }
-        let stats = ClientStats(fps: s.fps,
+        var stats = ClientStats(fps: s.fps,
                                 frameAgeMs: s.frameAge?.median ?? -1,
                                 rttMs: s.rtt?.median ?? -1,
                                 device: Self.deviceName,
@@ -43,6 +43,8 @@ final class ClientStatsReporter: ObservableObject {
                                 // True from the light until the movie is closed, left out otherwise (#284): the Mac's
                                 // menu and log say this device records (RecordingNotice). Display only.
                                 recording: RecordingPolicy.recordingField(RecordingPolicy.reports(client.recording.phase)))
+        // Share Camera's second, once the camera has run this session (StreamClient+Camera).
+        client.cameraStatsFields(&stats)
         client.send(.clientStats, payload: Wire.encode(stats))
     }
 

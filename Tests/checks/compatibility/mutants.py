@@ -102,6 +102,12 @@ MUTANTS = [
     ("the screen's kind never kept", "Viewport.swift",
      "        self.pixelWidth = pixelWidth; self.pixelHeight = pixelHeight; self.scale = scale; self.phone = phone\n",
      "        self.pixelWidth = pixelWidth; self.pixelHeight = pixelHeight; self.scale = scale; self.phone = nil\n"),
+    # The camera (kind 46, docs/camera-plan.md §5): its number, its generation, and how this build reads kind
+    # 16's camera; the rest of its wire is camera-wire's.
+    ("kind 46 as 252", "StreamMessage.swift", "case camera = 46", "case camera = 252"),
+    ("the camera's generation 2", "Camera.swift", "    public static let generation = 1\n", "    public static let generation = 2\n"),
+    ("a later camera state read as idle", "HostSettings.swift", "Self.states.contains(state) ? state : Self.off }", "Self.states.contains(state) ? state : Self.idle }"),
+    ("a frame's capture time lost", "Camera.swift", "StreamMessage(kind: .camera, timestamp: captured,", "StreamMessage(kind: .camera, timestamp: 0,"),
     # Recording the stream (#284): ClientStats' `recording` and the window list's `recordings`.
     ("recording never kept", "Viewport.swift", "        self.recording = recording\n", "        self.recording = nil\n"),
     ("recording true by default", "Viewport.swift", "                recording: Bool? = nil) {", "                recording: Bool? = true) {"),

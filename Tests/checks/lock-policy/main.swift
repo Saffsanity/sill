@@ -387,7 +387,7 @@ check(!P.allowed(.offConsole, offConsoleView: true).virtualDisplay && !P.makesDe
 // MARK: - The server's gate
 
 let gateKinds: [StreamMessageKind] = [.parameterSets, .frame, .windowList, .thumbnail, .appIcon, .appList, .pong, .tick, .cursorShape,
-                                      .cursorKind, .hostSettings, .macInfo, .goodbye, .macMenu, .macPointer, .clipboard, .audio, .fileChunk, .fileTransfer]
+                                      .cursorKind, .hostSettings, .macInfo, .goodbye, .macMenu, .macPointer, .clipboard, .audio, .fileChunk, .fileTransfer, .camera]
 let pictures: [P.Picture?] = [nil, .placeholder, .display, .window]
 for rd in readings { for kind in gateKinds { for picture in pictures {
     let got = P.withheld(kind, picture: picture, reading: rd)
@@ -397,6 +397,7 @@ for rd in readings { for kind in gateKinds { for picture in pictures {
         // A window's frames always; the display's where the rule does not let it stream (a locked screen does, off console never).
         case .frame, .parameterSets: want = (picture ?? .window) == .window || (picture == .display && !P.allowed(rd).display)
         case .thumbnail, .appIcon, .appList, .audio, .clipboard, .cursorShape, .cursorKind, .macPointer, .fileChunk, .fileTransfer: want = true
+        case .camera: want = true   // a device's camera is refused at any lock: no demand goes either
         default: want = false
         }
     }
@@ -420,7 +421,7 @@ let everyRequest: [(R, String)] = [
     (.menuRequest, "a menu fetched or chosen"), (.gesture, "a gesture"), (.clipboardSet, "a device's clipboard text or image"),
     (.clipboardSubscription, "the clipboard's subscription or stop"), (.input(letsGo: false), "input"),
     (.input(letsGo: true), "the up of what the device holds down"), (.other, "settings, the viewport, a keyframe, Pair This iPad…"),
-    (.nextDisplay, "the Desktop's next display (kind 47)"),
+    (.nextDisplay, "the Desktop's next display (kind 47)"), (.camera, "the device's camera (kind 46)"),
     (.files(cancels: false), "a device's files (kinds 34 and 49)"), (.files(cancels: true), "a transfer's cancel"),
 ]
 func expectedDecision(_ r: R, _ rd: Reading, paired: Bool) -> P.Decision {
@@ -436,6 +437,7 @@ func expectedDecision(_ r: R, _ rd: Reading, paired: Bool) -> P.Decision {
     case .gesture: return .refuse(.gesture)
     case .clipboardSet: return .refuse(.clipboard)
     case .files(let cancels): return cancels ? .take : .refuse(.files)
+    case .camera: return .refuse(.camera)   // a paired device's too, at a locked screen as off console
     case .input(let letsGo):
         let types = rd == .screenLocked && paired
         return types ? .take : (letsGo ? .letGo : .refuse(.input))
@@ -449,8 +451,10 @@ check(P.decide(.input(letsGo: false), reading: .offConsole, paired: true) == .re
       "off console a paired session's input is dropped too (nothing typed here reaches another session's login window)")
 check(P.decide(.input(letsGo: true), reading: .offConsole, paired: true) == .letGo, "off console the up of a key or button held down still goes")
 check(P.decide(.input(letsGo: false), reading: .screenLocked, paired: true) == .take, "at a locked screen a paired session types (the owner's password)")
-check(P.Refusal.allCases.map(\.rawValue) == ["pick", "launch", "windowCommand", "menus", "gesture", "clipboard", "input", "files"],
-      "eight refusal kinds, each its own summary line")
+check(P.Refusal.allCases.map(\.rawValue) == ["pick", "launch", "windowCommand", "menus", "gesture", "clipboard", "input", "files", "camera"],
+      "nine refusal kinds, each its own summary line")
+check(P.decide(.camera, reading: .screenLocked, paired: true) == .refuse(.camera) && P.decide(.camera, reading: .unlocked, paired: false) == .take,
+      "the camera: refused at a locked screen even from a paired device; unlocked, the lock takes it (CameraHostPolicy judges pairing)")
 // A device's kind 32 as the lock weighs it (#300's D2: an image has no text, so it counted as a subscription,
 // taken at any reading, and one sent while the Mac read locked landed on its clipboard after the unlock).
 func kind32(_ json: String) -> Clipboard? { Wire.decode(Clipboard.self, from: Data(json.utf8)) }
@@ -500,6 +504,7 @@ full.desktopDisplays = 2
 full.desktopDisplay = 1
 full.desktopDisplayNames = ["Built-in Retina Display", "DELL U2723QE"]
 full.desktopVirtual = 2          // phase 2b: the second stop the Virtual Desktop
+full.camera = 1
 full.files = 1
 let unlockedList = P.list(full, reading: .unlocked)
 check(sortedJSON(unlockedList) == sortedJSON(full) && Wire.encode(unlockedList).count == Wire.encode(full).count,
@@ -508,6 +513,7 @@ check(!json(unlockedList).contains("locked") && !json(unlockedList).contains("of
 for rd in [Reading.screenLocked, .offConsole] {
     let l = P.list(full, reading: rd)
     check(l.windows.isEmpty && l.clipboard == nil && !json(l).contains("clipboard"), "\(rd): no windows, no clipboard")
+    check(l.camera == nil && !json(l).contains("camera"), "\(rd): no camera (a device sends no kind 46, and its camera stops)")
     check(l.files == nil && !json(l).contains(#""files""#), "\(rd): no files (a device offers none)")
     check(l.desktopDisplays == nil && l.desktopDisplay == nil && l.desktopDisplayNames == nil && !json(l).contains("desktopDisplay")
           && !json(l).contains("DELL"), "\(rd): no displays or their names either (one stop: a device sends no kind 47, and learns nothing of the Mac's screens)")
@@ -656,6 +662,8 @@ let words: [(P.Refusal, String, String)] = [
      "Locked: dropped 3 clipboard texts or images from devices; the clipboard waits for this Mac to be unlocked."),
     (.input, "Locked: dropped an input event; only a paired device types at a locked Mac, and no device at one switched to another user.",
      "Locked: dropped 3 input events; only a paired device types at a locked Mac, and no device at one switched to another user."),
+    (.camera, "Locked: dropped a device's camera message; Sill Camera waits for this Mac to be unlocked.",
+     "Locked: dropped 3 camera messages from devices; Sill Camera waits for this Mac to be unlocked."),
     (.files, "Locked: refused a device's file transfer; files wait for this Mac to be unlocked.",
      "Locked: refused 3 file transfers from devices; files wait for this Mac to be unlocked."),
 ]
@@ -770,6 +778,7 @@ for kind in gateKinds { for picture in pictures {
     case .clipboard: want = !a.clipboard
     case .cursorShape, .cursorKind, .macPointer: want = !a.pointer   // kind 50 describes the cursor shape after it
     case .fileChunk, .fileTransfer: want = true          // nothing a device sends acts in the view, nor goes to it
+    case .camera: want = true   // off console the camera is refused, the view or not
     default: want = false
     }
     check(got == want, "the view: kind \(kind.rawValue) (\(picture.map { "\($0)" } ?? "no picture")) \(want ? "withheld" : "sent")")
@@ -807,6 +816,7 @@ check(P.stricter(.take, .letGo) == .letGo && P.stricter(.letGo, .refuse(.input))
 let viewList = P.list(full, reading: .offConsole, offConsoleView: true)
 check(viewList.windows == full.windows && viewList.locked == true && viewList.offConsole == true && viewList.offConsoleView == true
       && viewList.clipboard == nil && json(viewList).contains(#""offConsoleView":true"#), "the view's list: the windows, `locked`, `offConsole` and `offConsoleView`, no clipboard")
+check(viewList.camera == nil && !json(viewList).contains("camera"), "the view's list: no camera")
 check(viewList.files == nil, "the view's list: no files (nothing a device sends acts in the view)")
 check(viewList.desktopDisplays == nil && viewList.desktopDisplay == nil && viewList.desktopDisplayNames == nil && !json(viewList).contains("desktopDisplay")
       && viewList.desktopVirtual == nil && !json(viewList).contains("desktopVirtual"),

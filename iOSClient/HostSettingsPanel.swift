@@ -154,6 +154,11 @@ struct HostSettingsPanel: View {
     /// Include Images (the clipboard's generation 2, StreamClient.clipboardImagesOn): off unless turned on,
     /// shown under Paste on ‹Mac› Right Away while the Mac says it takes images; a change subscribes again.
     @AppStorage(StreamClient.clipboardImagesKey) private var clipboardImages = false
+    /// Share Camera (docs/camera-plan.md §10, a beta): off at every launch until turned on, read by
+    /// StreamClient+Camera at each decision; a change offers the camera or stops it at once.
+    @AppStorage(StreamClient.shareCameraKey) private var shareCamera = false
+    /// Camera: Front | Back under it while it is on: front unless chosen, remembered.
+    @AppStorage(StreamClient.cameraPositionKey) private var cameraPosition = CameraCodec.positionFront
     /// VoiceOver is on: it keeps three-finger swipes and taps for itself, so the This iPad group says
     /// its rows do the gestures instead.
     @State private var voiceOver = HostSettingsPanel.voiceOverRunning
@@ -206,6 +211,7 @@ struct HostSettingsPanel: View {
     /// Lock Modifiers and its footnote (#268; every device's).
     /// `fullscreen`, to Full Screen's row and its footnote (docs/full-screen-plan.md).
     /// `vdesk`, to the Virtual Desktop's switch and its footnotes (phase 2b of docs/virtual-desktop-plan.md).
+    /// `camera`, to Share Camera's rows and their footnote (docs/camera-plan.md §13.3).
     /// `appicon`, to the App Icon group's title, so a photo shows its categories, and on a tall screen its
     /// footnote and the version under it (docs/app-icons-plan.md).
     /// `pencil`, to the iPad's Pencil Pressure and Tilt row and the rows under it.
@@ -230,6 +236,7 @@ struct HostSettingsPanel: View {
         case "fullscreen"?: return fullScreenRowID
         case "vdesk"?: return virtualDesktopID
         case "keys"?: return keysGroupID
+        case "camera"?: return cameraRowsID
         case "appicon"?: return appIconID
         case "recording"?: return recordingRowsID
         case "pencil"?: return pencilRowID
@@ -259,6 +266,7 @@ struct HostSettingsPanel: View {
     private static let virtualDesktopID = "virtualDesktop"
     private static let recordingRowsID = "recording"
     private static let hideThumbnailsRowID = "hideThumbnails"
+    private static let cameraRowsID = "camera"
     private static let appIconID = "appIcon"
     private static let filesRowsID = "files"
     /// `UIAccessibility.isVoiceOverRunning`; DEBUG `-SillVoiceOver 1` says it is, for the harness's
@@ -1253,6 +1261,10 @@ struct HostSettingsPanel: View {
                                                          images: ClipboardPolicy.hostTakesImages(client.hostClipboard) ? clipboardImages : nil,
                                                          mac: mac, device: device))
         }
+        // Share Camera (docs/camera-plan.md §10), right after the clipboard's rows as the 2026-11-18 overview's §2.2
+        // orders This ‹device›: in the whole-screen pane's device part (#393), before Touch Mode, so Touch Mode and
+        // Hold, Then Drag, which belongs under it, stay together.
+        cameraRows
         // Touch Mode (issue #178, TouchMode): Direct Touch or the whole picture as the Mac's trackpad, this device's
         // own, never sent; the first of the rows about touch, on an iPhone and an iPad (never on a Mac, which has no
         // touch screen: TouchMode.offered). The control shows what the stream screens do with what is stored
@@ -1498,6 +1510,65 @@ struct HostSettingsPanel: View {
         .buttonStyle(.plain)
         .disabled(!enabled)
         .rowFrame()
+    }
+
+    /// Share Camera (docs/camera-plan.md §10, §11; a beta): shown while the Mac's list says `camera` (disabled at its
+    /// 0, with the Mac's words), "Update Sill" for a Sill.app from before it, nothing for the CLI or a locked Mac
+    /// (CameraPolicy.row); Camera: Front | Back under the switch while it is on; the footnote from kind 16's word, this
+    /// device's pause and the switch (CameraPolicy.Copy.footnote), and Open Settings when iOS refuses the camera.
+    @ViewBuilder private var cameraRows: some View {
+        let row = CameraPolicy.row(hostCamera: client.hostCamera, hostVersion: client.hostVersion, locked: client.macLocked)
+        if row != .hidden {
+            Rows {
+                Toggle(isOn: $shareCamera) {
+                    HStack(spacing: 8) {
+                        Text(CameraPolicy.Copy.row).foregroundStyle(Palette.text)
+                        BetaTag()
+                    }
+                }
+                .disabled(row != .enabled)
+                .accessibilityLabel("\(CameraPolicy.Copy.row), beta")
+                .accessibilityInputLabels([CameraPolicy.Copy.row])
+                .rowFrame()
+                .onChange(of: shareCamera) { _, _ in
+                    client.noteAction()
+                    client.cameraSwitchChanged()
+                }
+                if shareCamera, row == .enabled {
+                    RowDivider()
+                    HStack(spacing: 12) {
+                        Text(CameraPolicy.Copy.position).foregroundStyle(Palette.text)
+                        Spacer(minLength: 8)
+                        Picker(CameraPolicy.Copy.position, selection: $cameraPosition) {
+                            Text(CameraPolicy.Copy.front).tag(CameraCodec.positionFront)
+                            Text(CameraPolicy.Copy.back).tag(CameraCodec.positionBack)
+                        }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+                        .fixedSize()
+                    }
+                    .rowFrame()
+                    .onChange(of: cameraPosition) { _, _ in
+                        client.noteAction()
+                        client.cameraPositionChanged()
+                    }
+                }
+            }
+            .id(Self.cameraRowsID)
+            Footnote(text: CameraPolicy.Copy.footnote(row: row, switchOn: shareCamera, state: client.cameraState,
+                                                      pause: client.cameraLook.pause, mac: mac, device: device))
+            if shareCamera, CameraPolicy.Copy.showsOpenSettings(pause: client.cameraLook.pause) {
+                Button(CameraPolicy.Copy.openSettings) {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                }
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Palette.accent)
+                .frame(minHeight: 44)
+                .padding(.horizontal, 14)
+                .padding(.top, -6)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
     }
 
     /// Under Send Audio's switch and the Mute row below it (docs/audio-plan.md §7.7): on, that every
