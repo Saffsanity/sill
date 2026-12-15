@@ -211,6 +211,15 @@ package final class StreamCoordinator {
     }
     package private(set) var active: StreamSource = .none {
         didSet {
+            // One line each time the source changes (#532, for #346), with why: `select`'s caller's reason, or
+            // the one a path set for this change (`nextSourceWhy`); a source `select` did not reach could not start.
+            if active != oldValue {
+                let why = SourceChange.why(set: nextSourceWhy, selecting: selecting, now: active, name: sourceName)
+                let name = sourceName(active)
+                print(SourceChange.line(from: activeName, to: name, why: why))
+                activeName = name
+            }
+            nextSourceWhy = nil
             if case .window(let id) = active { catalog.activeWindowID = id } else { catalog.activeWindowID = nil }
             if active == .none { status.update { $0.stream = nil } }
             server.setStreaming(active != .none)   // link keepalive ticks while a source is live
@@ -219,6 +228,23 @@ package final class StreamCoordinator {
             pointer.setGeometry(pointerGeometry(), fps: fps)   // also on a restart of the same source
             menuTargetChanged()                     // the menus' app follows the source (only for devices that asked)
             audioFollow()                           // and the sound (the same app keeps its stream)
+        }
+    }
+    /// The source `select` is going to and its caller's reason (SourceChange), while it runs; nil outside it.
+    private var selecting: (target: StreamSource, why: SourceChange.Why)?
+    /// The reason for the next change of `active` when it is not `select`'s caller's (the lock mid-switch).
+    private var nextSourceWhy: SourceChange.Why?
+    /// What streams, as the log names it: kept, because a closed window is no longer in the catalog to be named.
+    private var activeName = SourceChange.nothing
+
+    /// A source as the log names it (SourceChange): a window by its app and title as the catalog lists it.
+    private func sourceName(_ source: StreamSource) -> String {
+        switch source {
+        case .none: return SourceChange.nothing
+        case .desktop: return SourceChange.desktop
+        case .window(let id):
+            guard let w = catalog.infos.first(where: { $0.id == id }) else { return "window \(id)" }
+            return SourceChange.name(window: w.appName, title: w.title)
         }
     }
     private var rectCache: (id: CGWindowID, rect: CGRect, at: CFAbsoluteTime)?
@@ -357,6 +383,8 @@ package final class StreamCoordinator {
     /// Desktop request can land then (StreamClient's window list handling) and must not override
     /// the user's pick.
     private var pickArrivedWhileSwitching: StreamSource?
+    /// Its reason, for the log's line (SourceChange).
+    private var pickArrivedWhy: SourceChange.Why?
     /// The display the Desktop's capture was built on (`desktopCapture`). When the catalog's Desktop
     /// display moves off it (the display a device stepped to plugged in again, a new ID after a sleep),
     /// the Desktop restarts there, so input never lands on a display the devices are not shown.
@@ -935,7 +963,7 @@ package final class StreamCoordinator {
                 } else if self.switching {
                     self.deselectWhenSettled = true     // `select` would refuse it now; its tail applies it
                 } else {
-                    if self.active != .none { await self.select(.none) }
+                    if self.active != .none { await self.select(.none, why: .lastDeviceLeft) }
                     if self.catalog.clientCount == 0 { self.releaseHeadlessDisplayIfDone() }
                 }
                 // The Virtual Desktop: shown no more once the last device left (its grace starts), or by a device that came.
@@ -1225,7 +1253,7 @@ package final class StreamCoordinator {
         if promptForPermissions || CGPreflightScreenCaptureAccess() { await catalog.refreshWindows() }
         if let match = preselect?.lowercased(),
            let w = catalog.infos.first(where: { $0.appName.lowercased().contains(match) || $0.title.lowercased().contains(match) }) {
-            await select(.window(w.id), bringForward: true)   // a pick, made on the command line
+            await select(.window(w.id), bringForward: true, why: .commandLine)   // a pick, made on the command line
         }
     }
 
@@ -1903,7 +1931,7 @@ package final class StreamCoordinator {
             // A pick from the device's switcher, or the device's own request (StreamClient's window
             // list: the Desktop at a connection's start or once the Mac stopped it, and after a move
             // what it watched, the Desktop or a window).
-            await handlePick(source)
+            await handlePick(source, why: .picked(device: deviceName(id: ObjectIdentifier(connection)), fromNothing: active == .none))
         case .nextDisplay:
             // The Desktop button tapped while the Desktop streams (DesktopDisplays). A synthetic host's
             // Desktop is the test pattern, which has stops only under SILL_TEST_DISPLAYS.
@@ -2323,7 +2351,7 @@ package final class StreamCoordinator {
         // turns the placeholder into the lock screen.
         // The display only on the main display (DesktopDisplays: `mainOnly`), whatever stop was chosen.
         if active == .desktop, placeholderStreams != allowed.display, placeholderStreams || desktopOnItsStop { return }
-        await select(.desktop)
+        await select(.desktop, why: .locked)
     }
 
     /// The Desktop's capture runs on the stop the catalog shows (a test host's test pattern without
@@ -2341,12 +2369,13 @@ package final class StreamCoordinator {
     private func lockedMidSwitch(_ source: StreamSource) async {
         if catalog.clientCount > 0 { _ = restore.select(source, active: active, pick: false, reading: lockReading) }
         if virtualDisplay { await stage.releaseHome() }
+        nextSourceWhy = .locked
         active = .none
         placeholderStreams = false
         broadcastList()
         Task { @MainActor in
             guard self.catalog.clientCount > 0 else { return }   // nobody left to stream the placeholder to
-            await self.select(.desktop)
+            await self.select(.desktop, why: .locked)
         }
     }
 
@@ -2373,7 +2402,7 @@ package final class StreamCoordinator {
         broadcastList()
         if let next = restore.afterUnlock(listed: catalog.infos.map(\.id), active: active, placeholder: placeholderStreams,
                                           devices: catalog.clientCount, reading: lockReading) {
-            await select(next)
+            await select(next, why: .unlocked)
         }
     }
 
@@ -2631,10 +2660,12 @@ package final class StreamCoordinator {
     /// user has picked since the watched window closed (StreamClient's window list); an older
     /// device, or a pick made before the device heard of the close, can still let it land during
     /// a restart that follows the user's pick, and then it is queued like the user's own.
-    private func handlePick(_ source: StreamSource) async {
+    ///
+    /// `why`: the pick's reason for the log's line (SourceChange): which device, or what opened it.
+    private func handlePick(_ source: StreamSource, why: SourceChange.Why?, caller: String = #function) async {
         captureRestartPicked(source)        // a pick of something else ends the host's own tries (CaptureRestart)
         if switching {
-            if let r = restartOf, source != r { pickArrivedWhileSwitching = source }
+            if let r = restartOf, source != r { pickArrivedWhileSwitching = source; pickArrivedWhy = why }
             return
         }
         // A pick of a window the catalog lists is the person's choice of it as it shows now: a tab switch
@@ -2642,7 +2673,7 @@ package final class StreamCoordinator {
         // followed after the pick (#368's review). One the catalog no longer lists (hidden behind another
         // tab since the device's list) keeps it, and the stream follows to the tab that shows.
         if case .window(let id) = source, catalog.window(id: id) != nil { catalog.tabSwaps[id] = nil }
-        await select(source, bringForward: true)
+        await select(source, bringForward: true, why: why, caller: caller)
     }
 
     /// Streams `source` in place of whatever streams now. Also how the host restarts the current
@@ -2661,22 +2692,30 @@ package final class StreamCoordinator {
     /// of a window never gets here while locked (`handle` refuses it). The gate is read again after each
     /// await that could let a lock in: before a window is staged and before any capture starts. Unlocked,
     /// a pick forgets the window that would have come back.
-    func select(_ source: StreamSource, bringForward: Bool = false) async {
+    ///
+    /// `why`: the reason a change of source is logged with (SourceChange, #532); a caller that gives none is named by
+    /// its function (`caller`).
+    func select(_ source: StreamSource, bringForward: Bool = false, why: SourceChange.Why? = nil, caller: String = #function) async {
         guard !switching, !shuttingDown else { return }
         var source = source
+        var why = why ?? .other(caller: caller)
         switch restore.select(source, active: active, pick: bringForward, reading: lockReading, offConsoleView: lockGate.offConsoleView) {
         case .proceed: break
-        case .desktop: source = .desktop
+        case .desktop: source = .desktop; why = .locked
         case .stay: return
         }
         switching = true
+        selecting = (source, why)
         if source != active { missingPolls = 0 }    // a window's looks off the list are its own
         restartOf = (source == active && source != .none) ? source : nil
         defer {
             switching = false
+            selecting = nil
             restartOf = nil
             var pick = pickArrivedWhileSwitching
+            let pickWhy = pickArrivedWhy
             pickArrivedWhileSwitching = nil
+            pickArrivedWhy = nil
             // Requests that arrived mid-switch, applied now that `switching` is clear again (every
             // return path, including the early ones). A last client leaving wins over a viewport
             // and over a queued pick: there is nobody left to fit the window to or stream to.
@@ -2685,7 +2724,7 @@ package final class StreamCoordinator {
                 if catalog.clientCount == 0 {
                     viewportArrivedWhileSwitching = false
                     Task { @MainActor in
-                        if self.active != .none { await self.select(.none) }
+                        if self.active != .none { await self.select(.none, why: .lastDeviceLeft) }
                         if self.catalog.clientCount == 0 { self.releaseHeadlessDisplayIfDone() }
                     }
                 }
@@ -2698,7 +2737,7 @@ package final class StreamCoordinator {
                 // Through the handler's rule again, not straight to `select`: another restart can
                 // start before this Task runs (a viewport's new rate, an encoder hang, a lost
                 // display), and `select` would drop the pick; the rule queues it behind that one.
-                Task { @MainActor in await self.handlePick(pick) }
+                Task { @MainActor in await self.handlePick(pick, why: pickWhy) }
             } else if viewportArrivedWhileSwitching {
                 viewportArrivedWhileSwitching = false
                 Task { @MainActor in await self.applyViewportToActiveWindow() }
@@ -3732,7 +3771,7 @@ package final class StreamCoordinator {
         if let line = decision.line { print(line) }
         showCaptureNote()
         if decision.deselect, active != .none, await waitForSwitch(), active != .none, !shuttingDown {
-            await select(.none)
+            await select(.none, why: .captureStopped)
         }
         if let delay = decision.tryIn {
             let plan = captureRestart.plan
@@ -3787,7 +3826,7 @@ package final class StreamCoordinator {
         if let stop = captureRestart.recheck(context: captureContext) { await applyCaptureDecision(stop); return }
         capture.forgetStartFailure()
         testStartFailure = nil
-        await select(source)
+        await select(source, why: .captureBack)
         if active == source { await outcome(.started); return }
         let failure = (synthetic ? testStartFailure : capture.lastStartFailure).map { $0 as NSError }
         await outcome(.failed(failure.map { CaptureRestart.cause(domain: $0.domain, code: $0.code) } ?? .other("Sill", 0),
@@ -5167,13 +5206,13 @@ package final class StreamCoordinator {
                                                    fitted: VirtualDesktopApps.fitted(w.window.frame, to: area), device: device))
             case .refused:
                 print(VirtualDesktopApps.pickedLine(app: app, why: .refused))
-                await handlePick(.window(id))
+                await handlePick(.window(id), why: .picked(device: device, fromNothing: false))
             case .gone:
                 break
             }
         case .fullScreen(let id):
             print(VirtualDesktopApps.pickedLine(app: app, why: .fullScreen))
-            await handlePick(.window(id))
+            await handlePick(.window(id), why: .picked(device: device, fromNothing: false))
         case .none:
             break
         }
@@ -5243,7 +5282,7 @@ package final class StreamCoordinator {
             desktopAsker = id
             catalog.chooseDesktopDisplay(DesktopDisplays.virtualDesktopChoice)
             print("Desktop: \(VirtualDesktopWords.name), turned on by \(deviceName(id: id)).")
-            Task { @MainActor in await self.handlePick(.desktop) }
+            Task { @MainActor in await self.handlePick(.desktop, why: .picked(device: self.deviceName(id: id), fromNothing: false)) }
             return
         }
         Task { @MainActor in self.lookAtVirtualDesktop() }
@@ -5622,7 +5661,7 @@ package final class StreamCoordinator {
             softwareRestarts += 1
             guard softwareRestarts <= 3 else {
                 print("Software encoder hung too; stopping the stream.")
-                await select(.none)
+                await select(.none, why: .encoderStopped)
                 return
             }
         }
@@ -5864,7 +5903,7 @@ package final class StreamCoordinator {
         if !lockAllowed.windows, !Self.isWindow(active) { return }
         if let pending = pendingLaunch, let w = infos.first(where: { $0.bundleID == pending }) {
             pendingLaunch = nil
-            await select(.window(w.id), bringForward: true)   // launched from the device to use it: a pick
+            await select(.window(w.id), bringForward: true, why: .launched)   // launched from the device to use it: a pick
             return
         }
         // Open Apps on the Virtual Desktop: an app waited for has a window on screen now (a pick, where it cannot go there).
@@ -5891,7 +5930,8 @@ package final class StreamCoordinator {
                     }
                     missingPolls = 0
                 }
-                await select(.none); return
+                // Gone from the window server, or only off the list (#346's suspect): the log's line says which.
+                await select(.none, why: SourceChange.gone(stillOpen: Self.liveBounds(of: id) != nil)); return
             }
             missingPolls = 0
             if !(virtualDisplay && stage.isStaged), let scw = catalog.window(id: id) {
@@ -5945,7 +5985,7 @@ package final class StreamCoordinator {
         if fits.record(id) != nil, let nextPlacement = sizer.placement(for: nextW) {
             fits.transfer(from: id, to: nextID, handle: nextPlacement)
         }
-        await select(.window(nextID))
+        await select(.window(nextID), why: .tabMoved)
         return true
     }
 
@@ -6196,6 +6236,7 @@ package final class StreamCoordinator {
                                       audioNote: t.sendAudio ? s.audio?.note : nil,
                                       sessionPaired: sessionPaired(id))
         state.virtualDesktopState = virtualDesktopState(target: t, snapshot: s, viewport: viewports[id])
+        state.frameRates = SettingsChoices.maxFPS     // 30 too (#489): a device offers it only to a Mac that says so
         return state
     }
 

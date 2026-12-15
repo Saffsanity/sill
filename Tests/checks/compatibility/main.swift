@@ -553,6 +553,22 @@ check(Wire.decode(ChangeOfVD.self, from: Wire.encode(HostSettingsChange(token: 7
 var appsState = HostSettingsState(settings: withApps, persistent: true, virtualDisplayAvailable: true, softwareEncoder: false, sessionPaired: true)
 appsState.virtualDesktopState = VirtualDesktopState(available: true, shown: true)
 check(Wire.decode(HostSettingsState.self, from: Wire.encode(appsState)) == appsState, "kind 16 with it round-trips whole")
+// 2026-12-15, #489: 30 fps. Kind 16's `frameRates`, the Frame Rate limits a Mac takes from a device, from Sill for Mac 0.8.0
+// on; a device offers exactly those (`SettingsChoices.frameRates(offered:)`), and with none said, 60 and 120, so an older
+// Mac, which refuses 30, is never asked for it. An older device skips the key; a 30 the Mac holds shows it no segment.
+var ratesState = HostSettingsState(settings: withSound, persistent: true, virtualDisplayAvailable: true, softwareEncoder: false)
+ratesState.frameRates = SettingsChoices.maxFPS
+check(json(ratesState).contains(#""frameRates":[30,60,120]"#), "kind 16 says the Mac takes 30, 60 and 120: \(json(ratesState))")
+check(Wire.decode(HostSettingsState.self, from: Wire.encode(ratesState)) == ratesState, "…and round-trips whole")
+check(!json(HostSettingsState(settings: withSound, persistent: true, virtualDisplayAvailable: true, softwareEncoder: false)).contains("frameRates"),
+      "a Mac that says nothing: no key (every Mac before 0.8.0)")
+check(Wire.decode(OldState.self, from: Wire.encode(ratesState)) != nil, "an older device reads kind 16 and skips frameRates")
+check(SettingsChoices.maxFPS == [30, 60, 120], "a device may pick 30, 60 and 120 of a Mac that takes them")
+check(SettingsChoices.frameRates(offered: nil) == [60, 120], "a Mac that says nothing is offered 60 and 120 alone, never 30")
+check(SettingsChoices.frameRates(offered: [30, 60, 120]) == [30, 60, 120], "a 0.8.0 Mac is offered 30 too")
+check(SettingsChoices.frameRates(offered: [120, 24, 60, 30, 240]) == [30, 60, 120],
+      "a later Mac's own choices: only those this device knows, ascending")
+check(SettingsChoices.frameRates(offered: []) == [], "a Mac that takes none from a device is offered none")
 let roomy = Viewport(width: 1376, height: 950, scale: nil, fps: 120, room: ViewportRoom(width: 1376, height: 1032))
 check(json(roomy) == #"{"fps":120,"height":950,"room":{"height":1032,"width":1376},"width":1376}"#, "kind 9 with the room: \(json(roomy))")
 check(Wire.decode(Viewport.self, from: Wire.encode(roomy)) == roomy, "…round-trips")

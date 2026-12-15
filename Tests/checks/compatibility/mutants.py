@@ -111,6 +111,10 @@ MUTANTS = [
     ("kind 34 as 36", "StreamMessage.swift", "case fileChunk = 34", "case fileChunk = 36"),
     ("FileChunk offset read at wrong byte", "Files.swift", "let offset = d.readBigEndian(UInt64.self, at: 14 + n)", "let offset = d.readBigEndian(UInt64.self, at: 6 + n)"),
     ("kind 49 as 48", "StreamMessage.swift", "case fileTransfer = 49", "case fileTransfer = 48"),
+    ("frame rates: 30 not a choice", "HostSettings.swift", "public static let maxFPS = [30, 60, 120]", "public static let maxFPS = [60, 120]"),
+    ("frame rates: a Mac that says nothing offered 30", "HostSettings.swift", "let takes = Set(offered ?? maxFPSBefore080)", "let takes = Set(offered ?? maxFPS)"),
+    ("frame rates: a Mac's own list offered whole", "HostSettings.swift", "return maxFPS.filter(takes.contains)", "return offered ?? maxFPSBefore080"),
+    ("frame rates: the key never sent", "HostSettings.swift", "    public var frameRates: [Int]?\n", "    public var frameRates: [Int]? { get { nil } set {} }\n"),
 ]
 caught = 0
 for name, file, old, new in MUTANTS:
