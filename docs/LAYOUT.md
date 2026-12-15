@@ -103,7 +103,12 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   to ‹device›…, which devices it lists and its words, and the Open panel's; each transfer as the menu's card says it
   (`Transfer`, its percentage and end, Stop Transfer's title), what the Mac sends (`sends`: a package as a .zip, an
   app or a folder never), a drop on the icon (`drop`), where a device's Get Files shows the panel (`pickPlace`); pure,
-  `Tests/checks/files`). `ISOKeys.swift` — the ISO keyboards'
+  `Tests/checks/files`). `SyncPlanner.swift` — the Sill Folder (docs/files-sync-plan.md; kind 49's ops
+  `syncList`, `syncPlan`, `syncAsk`): its wire's entries and steps, which names it takes (SyncNames), what to do with
+  each file from the index and both listings (SyncPlanner), the index (SyncIndex), who syncs when (SyncPolicy), the
+  words (SyncCopy); pure. `SyncDisk.swift` — the folder on disk, both ends: its listing (with a hash cache on the Mac;
+  none on the device, which uses no file dates for the privacy manifest), its token, a rename, a removal and a move
+  into place each only on a file still as a plan saw it, links never followed; both `Tests/checks/folder-sync`. `ISOKeys.swift` — the ISO keyboards'
   two extra keys (asked for by mail, 2026-11-29: Non-US \ and #, HID 0x64 and 0x32;
   0x64 is Apple's ISO keyboards' key left of 1, º on a Spanish one, whose ⌥ is the
   backslash): their usages, the window list's `keyRepeat` from which a Mac has them
@@ -173,7 +178,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   the answer to a device's pick, read in parts within its acknowledgement
   window and handed to StreamServer's `sendFilePart` one at a time; stops at
   a lock, a cut-off, a leave and a quit; the TEST ONLY SILL_TEST_FILES_DIR,
-  _LOG, _FREE, _PICK and _OFFER; `onTransfer`, each transfer for Sill's menu; a
+  _LOG, _FREE, _PICK and _OFFER; its Sill Folder (`FolderSync`, FolderSync.swift,
+  docs/files-sync-plan.md: a device's listing answered with a plan, the Mac's own steps,
+  the index in Application Support/Sill/Sync, removed files to the Trash, the folder
+  looked at every 5 s, the sync offers both ways through the hub, `FileStore.finishSync`;
+  the TEST ONLY SILL_TEST_SYNC_DIR); `onTransfer`, each transfer for Sill's menu; a
   document saved as a package zipped first (`FileItems`, which Sill.app's panel and
   drop read too); the coordinator's `sendFiles`, `stopFiles`, `onFilesPick` (with
   `FilesPickView`: what streams, its display, the dark screen), `refuseFilesPick`,
@@ -1519,7 +1528,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   hashed, within FileFlow's window, through SessionLink's `sendFile`; a
   transfer belongs to the connection it was offered on; Foundation, Network
   and CryptoKit only, checked against the Mac's own FileHub on loopback,
-  `Tests/checks/device-files`; pbxproj A188/F188), `FilesCopy+Device`
+  `Tests/checks/device-files`; and the Sill Folder's device side, docs/files-sync-plan.md:
+  Documents › Sill Folder listed while it syncs, the plan's steps, its sync offers both
+  ways, removed files into Documents › Removed from Sill Folder, `SyncStatus` for the
+  rows, which StreamClient+Files shows under Sync the Sill Folder (`Sill.syncFolder`, off);
+  pbxproj A188/F188), `FilesCopy+Device`
   (`DeviceFilesCopy`, the Files rows' words, which show and which are
   enabled, the chip's lines; `OutgoingFiles`, a transfer as the chip shows
   it, and `holdsMoves`; pure, `Tests/checks/files`; A189/F189),

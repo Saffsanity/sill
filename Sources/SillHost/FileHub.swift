@@ -43,6 +43,11 @@ final class FileHub: @unchecked Sendable {
         /// Each connected session: its name for the log and Where from, whether its key is on the trust list now
         /// (StreamCoordinator.sessionPaired), whether its hello takes files, and what its window reads.
         var peers: [ObjectIdentifier: Peer] = [:]
+        /// Sync the Sill Folder with Devices (docs/files-sync-plan.md), on a host with an identity, or a test host's
+        /// SILL_TEST_SYNC_DIR.
+        var sync = false
+        /// The Sill Folder, its index and where removed files go (FolderSync.Places).
+        var syncPlaces = FolderSync.Places.standard
     }
 
     struct Peer: Equatable {
@@ -54,6 +59,10 @@ final class FileHub: @unchecked Sendable {
         var away = false
         /// The Mac's judgement of its link: behind or stalled (LinkJudge).
         var linkBehind = false
+        /// Its hello said `sync` 1 (Hello.sync): the Mac may answer its listing and offer it the Sill Folder's files.
+        var takesSync = false
+        /// Its paired key's index name (FolderSync.key), nil for a session with no key.
+        var key: String?
     }
 
     /// One transfer on its way from a device.
@@ -66,6 +75,8 @@ final class FileHub: @unchecked Sendable {
         var staging: FileStore.Staging?
         /// The whole percent Sill's menu was last told (`publish`).
         var shown = -1
+        /// A Sill Folder transfer: each file's move (where it goes and what it may replace), by its id.
+        var sync: [UInt32: SyncMove]?
 
         init(receiver: FileReceiver, connection: NWConnection, store: FileStore, device: String, started: Double) {
             self.receiver = receiver; self.connection = connection; self.store = store; self.device = device; self.started = started
@@ -89,6 +100,8 @@ final class FileHub: @unchecked Sendable {
         /// The file being read, its handle, and how far.
         var reading: (index: Int, handle: FileHandle, at: UInt64)?
         var hash = SHA256()
+        /// A Sill Folder transfer: its files read through `O_NOFOLLOW`, its end told to FolderSync.
+        var sync = false
 
         init(sender: FileSender, connection: NWConnection, urls: [URL], files: [FileTransfer.File], device: String, started: Double) {
             self.sender = sender; self.connection = connection; self.urls = urls; self.files = files; self.device = device
@@ -130,6 +143,8 @@ final class FileHub: @unchecked Sendable {
     private let testFree: UInt64?
     /// Where the .zip files of documents saved as packages are made (FileItems.zipFolder; a check's scratch folder).
     private let zipFolder: URL
+    /// The Sill Folder's rounds (docs/files-sync-plan.md), on this queue.
+    let folderSync: FolderSync
     /// A device's offer or pick: a person at it (DisplayWake). On `sill.files`.
     var onOffer: ((ObjectIdentifier) -> Void)?
     /// A device's pick to answer (the Open panel), with its transfer. On `sill.files`.
@@ -159,6 +174,9 @@ final class FileHub: @unchecked Sendable {
         self.zipFolder = zipFolder
         context.folder = folder
         store = FileStore(destination: folder)
+        folderSync = FolderSync(queue: queue, places: context.syncPlaces, testLog: testLog)
+        folderSync.send = send
+        folderSync.push = { [unowned self] moves, c in offerSync(moves, to: c) }
     }
 
     /// The monotonic clock every rule here compares.
@@ -174,6 +192,13 @@ final class FileHub: @unchecked Sendable {
             let old = context
             context = new
             if old.folder != new.folder { store = FileStore(destination: new.folder) }
+            folderSync.configure(new.syncPlaces)
+            if !new.sync {
+                if old.sync { folderSync.stopAll() }
+                for (id, i) in incoming where i.sync != nil { perform(i.receiver.stop(.off, tellPeer: true), i, id: id, now: Self.clock()) }
+                for (id, o) in outgoing where o.sync { perform(o.sender.stop(.off, tellPeer: true), o, id: id) }
+            }
+            for id in old.peers.keys where new.peers[id] == nil || new.peers[id]?.paired != true { folderSync.forget(id) }
             for id in Set(incoming.keys).union(outgoing.keys) {
                 if !new.share { stop(id, .off, tellPeer: true) }
                 else if new.peers[id] == nil { stop(id, .lost, tellPeer: false) }
@@ -322,6 +347,10 @@ final class FileHub: @unchecked Sendable {
                 }
             case .pick?:
                 pick(t, from: c, arrived: arrived, now: now)
+            case .syncList?:
+                folderSync.listed(t, from: c, peer: context.peers[id], on: context.sync, locked: refusedLocked(arrived, cancels: false), now: now)
+            case .syncPlan?, .syncAsk?:
+                break   // the Mac's own words to a device
             case nil:
                 if testLog { print("Test files: an op this build does not know from \(name(id)) ignored") }
             }
@@ -357,6 +386,7 @@ final class FileHub: @unchecked Sendable {
         let rate = FilePolicy.admits(arrivals: arrivals[id] ?? [], now: now)
         arrivals[id] = rate.kept
         guard let o = FilePolicy.offer(t) else { refuse(transfer, .damaged, to: c); return }
+        if t.sync == true { syncOffer(o, from: c, arrived: arrived, now: now); return }
         onOffer?(id)
         let paired = context.peers[id]?.paired == true
         let why = FilePolicy.answer(o, shareFiles: context.share, paired: paired, locked: refusedLocked(arrived, cancels: false),
@@ -407,10 +437,23 @@ final class FileHub: @unchecked Sendable {
                     fail(i, id: id, FileStore.Failure.cantSave("no staging file"), now: now); return
                 }
                 i.staging = nil
-                let result: FileReceiver.Finish
-                do { result = .kept(try i.store.finish(s, size: entry.size, sha256: sha, name: entry.name, device: i.device)) }
-                catch let f as FileStore.Failure { result = f == .damaged ? .damaged : .failed(f.reason) }
-                catch { result = .failed(.cantSave) }
+                var result: FileReceiver.Finish
+                if let move = i.sync?[file] {
+                    // A Sill Folder file: the bytes the plan named, placed only where the plan saw what it may replace.
+                    do {
+                        guard sha == move.sha256 else { i.store.discard(s); throw FileStore.Failure.damaged }
+                        let placed = try i.store.finishSync(s, size: entry.size, sha256: sha, name: move.target, base: move.base,
+                                                            device: i.device, disk: folderSync.disk)
+                        result = .kept(move.target)
+                        if testLog, !placed { print("Test sync: file \(file) left for the next round (the file there changed)") }
+                    }
+                    catch let f as FileStore.Failure { result = f == .damaged ? .damaged : .failed(f.reason) }
+                    catch { result = .failed(.cantSave) }
+                } else {
+                    do { result = .kept(try i.store.finish(s, size: entry.size, sha256: sha, name: entry.name, device: i.device)) }
+                    catch let f as FileStore.Failure { result = f == .damaged ? .damaged : .failed(f.reason) }
+                    catch { result = .failed(.cantSave) }
+                }
                 if testLog { print("Test files: file \(file) of transfer \(i.receiver.transfer): \(entry.size) bytes, \(Self.word(result))") }
                 perform(i.receiver.finished(file, result, now: now), i, id: id, now: now)
                 return
@@ -422,10 +465,12 @@ final class FileHub: @unchecked Sendable {
                                           folder: logFolder(i.store), seconds: now - i.started))
                 publish(i, id: id, .done, names: names)
                 finished(id, i)
+                if i.sync != nil { folderSync.ended(id, toDevice: false, reason: nil) }
             case .stopped(let reason, let byPeer):
                 print(FilesCopy.stoppedLine(reason, device: i.device, byPeer: byPeer))
                 publish(i, id: id, .stopped(reason, byPeer: byPeer))
                 finished(id, i)
+                if i.sync != nil { folderSync.ended(id, toDevice: false, reason: reason) }
             }
         }
     }
@@ -461,6 +506,77 @@ final class FileHub: @unchecked Sendable {
         if let s = i.staging { i.store.discard(s); i.staging = nil }
         if incoming[id] === i { incoming[id] = nil }
         running()
+    }
+
+    // MARK: The Sill Folder
+
+    /// A device's sync offer (docs/files-sync-plan.md §5): the Mac's switch, the hello, the pairing and the lock, then
+    /// only the files its round asked for (FolderSync.admit), then the files' own rules (count, size, room, one transfer
+    /// from a device at a time); staged in the folder's hidden `.Sill Incoming`. Not a person's act: no display wakes.
+    private func syncOffer(_ o: FilePolicy.Offer, from c: NWConnection, arrived: LockPolicy.Reading, now: Double) {
+        let id = ObjectIdentifier(c)
+        let peer = context.peers[id]
+        var why: FileReason?
+        if !context.sync || peer?.takesSync != true { why = .off }
+        else if peer?.paired != true { why = .notPaired }
+        else if refusedLocked(arrived, cancels: false) { why = .locked }
+        let store = FileStore(destination: folderSync.disk.folder)
+        if why == nil {
+            let fromDevice = incoming[id] != nil ? 1 : 0
+            why = FilePolicy.answer(o, shareFiles: true, paired: true, locked: false, rateAdmits: true,
+                                    runningFromDevice: fromDevice, runningOnMac: incoming.count,
+                                    freeSpace: { [testFree] in testFree ?? store.freeSpace() })
+        }
+        let moves = why == nil ? folderSync.admit(o, from: id) : nil
+        if why == nil, moves == nil { why = .declined }
+        if let why { refuse(o.transfer, why, to: c); return }
+        do { try store.prepare() } catch {
+            refuse(o.transfer, (error as? FileStore.Failure)?.reason ?? .cantSave, to: c)
+            folderSync.ended(id, toDevice: false, reason: FileReason.cantSave.rawValue)
+            return
+        }
+        let i = Incoming(receiver: FileReceiver(offer: o, place: SyncPolicy.folderName, now: now), connection: c, store: store,
+                         device: name(id), started: now)
+        i.sync = moves
+        incoming[id] = i
+        if testLog { print("Test sync: accepted the sync transfer \(o.transfer) from \(i.device): \(o.files.count) files, \(o.total) bytes") }
+        perform(i.receiver.accept(now: now), i, id: id, now: now)
+        if incoming[id] === i && i.receiver.takesParts { publish(i, id: id, .moving) }
+        running()
+    }
+
+    /// The Mac's Sill Folder files to a device (FolderSync's round): each still what the plan saw, offered with its
+    /// bytes' SHA-256 and what it may replace on the device. False when nothing was offered (a transfer to that device
+    /// runs, the switch, the files changed meanwhile).
+    private func offerSync(_ moves: [SyncMove], to c: NWConnection) -> Bool {
+        let id = ObjectIdentifier(c)
+        let peer = context.peers[id]
+        guard context.sync, peer?.takesSync == true, peer?.paired == true, !lockedNow, outgoing[id] == nil else { return false }
+        let disk = folderSync.disk
+        var urls: [URL] = [], picked: [SyncMove] = []
+        for m in moves where disk.state(m.name) == .file(m.sha256) {
+            urls.append(disk.folder.appendingPathComponent(m.name, isDirectory: false)); picked.append(m)
+        }
+        guard !picked.isEmpty else { return false }
+        var seen = Set<UInt32>(), ids: [UInt32] = []
+        while ids.count < picked.count {
+            let n = UInt32.random(in: 1 ... .max)
+            if seen.insert(n).inserted { ids.append(n) }
+        }
+        let files = zip(ids, picked).map { FileTransfer.File(id: $0, name: $1.target, size: $1.size, sha256: $1.sha256, base: $1.base ?? "") }
+        let number = UInt32.random(in: 1 ... .max)
+        let message = FileTransfer.syncOffer(transfer: number, files: files)
+        guard message.payload != nil else { return false }
+        let now = Self.clock()
+        let o = Outgoing(sender: FileSender(transfer: number, files: files.map { FileSender.Entry(id: $0.id, size: $0.size) }, now: now),
+                         connection: c, urls: urls, files: files, device: name(id), started: now)
+        o.sync = true
+        outgoing[id] = o
+        sendMessage(message, c)
+        publish(o, id: id, FilesMenu.Transfer.State.waiting)
+        if testLog { print("Test sync: offered the sync transfer \(number) to \(o.device): \(files.count) files") }
+        running()
+        return true
     }
 
     // MARK: To a device
@@ -637,7 +753,16 @@ final class FileHub: @unchecked Sendable {
         if o.reading?.index != index {
             if let r = o.reading { try? r.handle.close() }
             o.reading = nil
-            guard let handle = try? FileHandle(forReadingFrom: o.urls[index]) else { return nil }
+            let handle: FileHandle
+            if o.sync {
+                // A Sill Folder file: never through a link.
+                let fd = Darwin.open(o.urls[index].path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC)
+                guard fd >= 0 else { return nil }
+                handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+            } else {
+                guard let h = try? FileHandle(forReadingFrom: o.urls[index]) else { return nil }
+                handle = h
+            }
             o.reading = (index, handle, 0)
         }
         guard var r = o.reading, r.at == offset,
@@ -660,10 +785,12 @@ final class FileHub: @unchecked Sendable {
                 print(FilesCopy.sentLine(files: o.files.count, bytes: o.sender.totalBytes, device: o.device, seconds: Self.clock() - o.started))
                 publish(o, id: id, .done)
                 finished(id, o)
+                if o.sync { folderSync.ended(id, toDevice: true, reason: nil) }
             case .stopped(let reason, let byPeer):
                 print(FilesCopy.stoppedLine(reason, device: o.device, byPeer: byPeer, toDevice: true))
                 publish(o, id: id, .stopped(reason, byPeer: byPeer))
                 finished(id, o)
+                if o.sync { folderSync.ended(id, toDevice: true, reason: reason) }
             }
         }
     }
@@ -742,10 +869,12 @@ final class FileHub: @unchecked Sendable {
         var free: UInt64?
         var pick: [URL]?
         var offer: (seconds: Double, urls: [URL])?
+        /// SILL_TEST_SYNC_DIR (docs/files-sync-plan.md §7): the Sill Folder on, in this folder.
+        var sync: URL?
         var lines: [String] = []
 
         static func == (a: Hooks, b: Hooks) -> Bool {
-            a.folder == b.folder && a.log == b.log && a.free == b.free && a.pick == b.pick
+            a.folder == b.folder && a.log == b.log && a.free == b.free && a.pick == b.pick && a.sync == b.sync
                 && a.offer?.seconds == b.offer?.seconds && a.offer?.urls == b.offer?.urls && a.lines == b.lines
         }
     }
@@ -767,6 +896,10 @@ final class FileHub: @unchecked Sendable {
         if let o = env["SILL_TEST_FILES_OFFER"], let space = o.firstIndex(of: " "), let s = Double(o[..<space]), s >= 0 {
             let urls = paths(o[o.index(after: space)...])
             if !urls.isEmpty { h.offer = (s, urls) }
+        }
+        if let d = env["SILL_TEST_SYNC_DIR"], !d.isEmpty {
+            h.sync = URL(fileURLWithPath: d, isDirectory: true)
+            h.lines.append("Test sync: the Sill Folder on, in \(d) (its index in \(d).index, removed files in \(d).removed, never the Trash)")
         }
         // One line, only when one of them is set: a host's output is otherwise what it was (the CLI's stdout).
         if dir || h.log || h.free != nil || h.pick != nil || h.offer != nil {

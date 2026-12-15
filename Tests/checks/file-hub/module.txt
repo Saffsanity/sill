@@ -2,6 +2,7 @@
 flags: -package-name sill
 Sources/StreamProtocol/*.swift
 Sources/SillHost/FileHub.swift
+Sources/SillHost/FolderSync.swift
 Sources/SillHost/FileStore.swift
 Sources/SillHost/LockPolicy.swift
 Sources/SillHost/RefusalSummary.swift

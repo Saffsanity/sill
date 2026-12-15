@@ -74,7 +74,8 @@ eq(json(FileTransfer.done(transfer: 5, kept: ["a.pdf", "b"], place: "Downloads â
    #"{"kept":["a.pdf","b"],"op":"done","place":"Downloads â€º Sill","transfer":5}"#, "a done")
 eq(json(FileTransfer.cancel(transfer: 5, reason: .stalled)), #"{"op":"cancel","reason":"stalled","transfer":5}"#, "a cancel")
 eq(json(FileTransfer.pick(transfer: 5)), #"{"op":"pick","transfer":5}"#, "a pick")
-eq(FileOp.allCases.map(\.rawValue), ["offer", "answer", "ack", "end", "done", "cancel", "pick"], "the seven ops")
+eq(FileOp.allCases.map(\.rawValue), ["offer", "answer", "ack", "end", "done", "cancel", "pick", "syncList", "syncPlan", "syncAsk"],
+   "the seven ops and the Sill Folder's three (Tests/checks/folder-sync)")
 eq(FileReason.allCases.map(\.rawValue), ["off", "notPaired", "locked", "busy", "tooMany", "tooBig", "noRoom", "rate", "declined",
                                          "noAnswer", "stalled", "damaged", "lost", "cantSave", "cantRead", "nothingChosen", "background",
                                          "cancelled", "dark"],

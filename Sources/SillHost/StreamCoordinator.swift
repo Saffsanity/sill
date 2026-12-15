@@ -537,6 +537,10 @@ package final class StreamCoordinator {
     private var filesContext: FileHub.Context?
     /// The devices whose hello says they take files from the Mac (Hello.files; docs/files-plan.md §5.1).
     private var filesTakers = Set<ObjectIdentifier>()
+    /// The devices whose hello says they take the Sill Folder's messages (Hello.sync; docs/files-sync-plan.md §5).
+    private var syncTakers = Set<ObjectIdentifier>()
+    /// TEST ONLY (a test host): SILL_TEST_SYNC_DIR, the Sill Folder on in this folder whatever the switch says.
+    private let syncTestFolder: URL?
     /// TEST ONLY (a test host): SILL_TEST_FILES_PICK's files, which answer a device's pick with no Open panel (the
     /// list then says `files` 2), and SILL_TEST_FILES_OFFER's, offered on cue as Sill's menu would.
     private let filesTestPick: [URL]?
@@ -656,6 +660,7 @@ package final class StreamCoordinator {
         filesTestFolder = fileHooks.folder
         filesTestPick = fileHooks.pick
         filesTestOffer = fileHooks.offer
+        syncTestFolder = fileHooks.sync
         filesIdentity = remote?.identity != nil
         testHookLines = [path.line, software.line, inputLog.line, userActive.line, keyframeIgnore.line, desktopFail.line,
                          noScreen.line, firewallTest.line, displayAsleep.line, displaysHook.line, testHeadless.line,
@@ -905,6 +910,7 @@ package final class StreamCoordinator {
                 self.clipboard.clientLeft(connection)
                 self.files.stop(connection: id, .lost, tellPeer: false)     // its partial files deleted
                 self.filesTakers.remove(id)
+                self.syncTakers.remove(id)
                 self.pushFilesContext()
                 self.displayWake.forget(id)
                 // Its keys go up, and its buttons when the Mac no longer served it (`revoked`, read before
@@ -1086,6 +1092,14 @@ package final class StreamCoordinator {
             // Files from the Mac go only to a device whose hello takes them (FileHub, docs/files-plan.md §5.1).
             if (hello.files ?? 0) >= FilePolicy.deviceTakes {
                 Task { @MainActor in self?.filesHello(id) }
+            }
+            // The Sill Folder's messages only to a device whose hello takes them (docs/files-sync-plan.md §5).
+            if (hello.sync ?? 0) >= SyncPolicy.generation {
+                Task { @MainActor in
+                    guard let self, self.connections[id] != nil else { return }
+                    self.syncTakers.insert(id)
+                    self.pushFilesContext()
+                }
             }
             let name = SafeText.label(hello.device ?? "")
             guard !name.isEmpty else { return }
@@ -1336,10 +1350,12 @@ package final class StreamCoordinator {
         darken.switched(new)
         guard new != target else { return false }
         let filesWere = target.shareFiles
+        let syncWas = target.syncFolder
         pendingConfig = new
         publishSettings()
         // Share files with devices, at once: off stops every transfer (FileHub), and the lists say files 0 or 1.
-        if new.shareFiles != filesWere { broadcastList() }
+        // Sync the Sill Folder with Devices, the same: off stops every round, and the lists say sync 0 or 1.
+        if new.shareFiles != filesWere || new.syncFolder != syncWas { broadcastList() }
         pushFilesContext()
         Task { @MainActor in await self.applyPending() }   // a burst before it runs is one restart
         return true
@@ -6111,6 +6127,9 @@ package final class StreamCoordinator {
         // off console either (LockPolicy.list).
         // 2 where the host also gives files to a device that asks (filesGives).
         if filesIdentity { list.files = target.shareFiles ? (filesGives ? FilePolicy.gives : FilePolicy.takes) : 0 }
+        // The Sill Folder (docs/files-sync-plan.md §5): 1 while Sync the Sill Folder with Devices is on (or a test host's
+        // SILL_TEST_SYNC_DIR), 0 while off, nothing without an identity; none while locked or off console (LockPolicy.list).
+        list.sync = SyncPolicy.listValue(identity: filesIdentity, on: syncOn)
         let stops = catalog.desktopCandidates
         if !synthetic || catalog.testDisplays != nil, stops.count > 1 {
             list.desktopDisplays = stops.count
@@ -6252,6 +6271,9 @@ package final class StreamCoordinator {
         return state
     }
 
+    /// Sync the Sill Folder with Devices as the host applies it: the switch, or a test host's SILL_TEST_SYNC_DIR.
+    private var syncOn: Bool { target.syncFolder || syncTestFolder != nil }
+
     /// What FileHub knows (docs/files-plan.md §7.2): the switch on a host with an identity, the folder, its
     /// words, and each connected session's name and pairing. Sent only when it changed, so it is cheap to call
     /// at every publish.
@@ -6261,9 +6283,12 @@ package final class StreamCoordinator {
         c.gives = c.share && filesGives
         c.folder = filesTestFolder ?? Self.filesFolder(target)
         c.place = filesTestFolder == nil && target.filesFolder == nil ? FilesCopy.defaultPlace : c.folder.lastPathComponent
+        c.sync = filesIdentity && syncOn
+        c.syncPlaces = syncTestFolder.map(FolderSync.Places.test) ?? .standard
         for (id, connection) in connections {
             c.peers[id] = FileHub.Peer(name: deviceName(connection), paired: sessionPaired(id), takesFiles: filesTakers.contains(id),
-                                       away: routes[id]?.isRemote == true, linkBehind: linkReports[id] != nil)
+                                       away: routes[id]?.isRemote == true, linkBehind: linkReports[id] != nil,
+                                       takesSync: syncTakers.contains(id), key: FolderSync.key(fingerprint: routes[id]?.fingerprint))
         }
         publishFileTargets(share: c.share)
         guard c != filesContext else { return }

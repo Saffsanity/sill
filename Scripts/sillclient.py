@@ -187,6 +187,12 @@ Files from the Mac (the hello says files 1 with any of these, sent even without 
                      then holds it to that, so a test can act mid-transfer)
   --expect-received=N  at exit, N files kept whole in --accept-files' DIR from the host's transfers and the last
                      ended done; prints EXPECT-RECEIVED ok or EXPECT-RECEIVED FAIL (exit 1)
+The Sill Folder (docs/files-sync-plan.md; the hello says files 1 and sync 1, the window list's line ends in sync=N):
+  --sync-dir=DIR     play a device's Sill Folder in DIR: list it (syncList) once the host's list says sync 1, when the
+                     host asks (syncAsk) and when DIR changes (looked at every 2 s); do the plan's renames and removals
+                     (into DIR.removed, never anywhere else) only on files still as the plan names them, offer the files
+                     it asks for as a sync offer, and keep the host's sync offers in DIR only where their base says
+  --sync-until-still end the run once a plan asks nothing and no file moves either way for 3 s (prints SYNC still)
 The remote door (TLS 1.3, both keys pinned; PORT is the remote door's):
   --tls              a session (ALPN sill/1) with this client's identity, pinning the Mac's key saved by
                      an earlier pairing in --identity (or given with --pin)
@@ -263,7 +269,7 @@ INPUT = ("move", "tap", "key", "input")
 GESTURES = ("swipeUp", "swipeDown", "swipeLeft", "swipeRight", "pinch", "spread")
 VALUED = ("host", "device", "big-payload", "flood", "identity", "pair-url", "pair-code", "pin", "hello", "hello-delay", "then-code",
           "pair-hold", "expect-pair", "pair-v", "expect-menus", "ping", "dump", "room", "panel", "screen", "files-window", "expect-files", "files-pace",
-          "accept-files", "expect-received", "receive-pace")
+          "accept-files", "expect-received", "receive-pace", "sync-dir")
 PAIR_RESULTS = ("ok", "cable", "shown", "openOnMac", "locked", "closed", "code", "busy", "expired", "stopped")
 # Sends that read or press the host's menus: only against a host started with the fixture's pid.
 MENU_SENDS = ("fetch", "press", "raw25", "raw27")
@@ -671,7 +677,7 @@ try:
             if not body: raise ValueError(f"--{name} needs a value")
             if name in ("big-payload", "flood") and number(body, f"--{name}") < 1: raise ValueError(f"--{name} must be at least 1")
         elif a not in ("--junk", "--stats", "--tls", "--expect-tls-fail", "--menus", "--pointer", "--audio", "--no-select", "--pair-ask",
-                       "--off-console-view", "--decline-files", "--ignore-files",
+                       "--off-console-view", "--decline-files", "--ignore-files", "--sync-until-still",
                        "--clipboard", "--clipboard-images", "--pair-ask=cable", "--pair-cancel") and not a.startswith(("--fps=", "--expect=")):
             raise ValueError(f"unknown flag {a!r}")
     events.sort(key=lambda e: (e[0], e[1]))
@@ -784,8 +790,14 @@ if "--off-console-view" in flags:
 # hello says files 1 (a device from the files-to-device build on), so a host offers this client files.
 takes_files = valued("accept-files") is not None or "--decline-files" in flags or "--ignore-files" in flags or any(
     a.startswith("--pick-files@") for a in flags)
+sync_dir = valued("sync-dir")
+if sync_dir is not None:
+    takes_files = True
+    os.makedirs(sync_dir, exist_ok=True)
 if takes_files:
     hello = dict(hello if hello is not None else {"device": device}, files=1)
+if sync_dir is not None:
+    hello = dict(hello, sync=1)
 
 if flood:
     # Connections that are reset before a byte is sent: the door must not keep them (no descriptor
@@ -977,7 +989,9 @@ def rx_stop(reason, tell=True):
     rx_last = reason; files_rx = None
 def rx_open(r):
     fid, name, size = r["files"][r["current"]]
-    r["path"] = os.path.join(accept_dir, ".incoming", f"{r['transfer']:08x}-{fid:08x}.part")
+    stage = r.get("stage") or os.path.join(accept_dir, ".incoming")
+    os.makedirs(stage, exist_ok=True)
+    r["path"] = os.path.join(stage, f"{r['transfer']:08x}-{fid:08x}.part")
     r["fh"] = open(r["path"], "xb"); r["hash"] = hashlib.sha256(); r["written"] = 0
 def rx_keep_name(name):
     clean = name.replace("/", "-").replace(":", "-").strip() or "File"
@@ -995,6 +1009,114 @@ def send_all(data):
 def files_msg(d): return msg(49, json.dumps(d, ensure_ascii=False).encode())
 def chunk_msg(fid, total, offset, data):
     return msg(34, struct.pack(">IH", fid, 0) + struct.pack(">QQ", total, offset) + data)
+# The Sill Folder, a device's side (docs/files-sync-plan.md §4): its listing, the plan's steps, its sync offer.
+import unicodedata, stat as stat_mod
+sync = {"inflight": False, "listed": False, "sig": None, "next_look": 0.0, "quiet_since": None, "rounds": 0, "plans": 0, "steps": 0,
+        "still": False, "placed": 0, "left": 0, "listed_at": 0.0, "retry_at": None}
+def sync_valid(n):
+    """SyncNames.valid, as a test client reads it: one component FileNames.clean would keep."""
+    if not isinstance(n, str) or not n or len(n.encode()) > 200: return False
+    f = unicodedata.normalize("NFC", n)
+    if f.startswith(".") or f != f.strip() or f.endswith(".") or any(c in "/:\0" for c in f): return False
+    return not any(unicodedata.category(c) in ("Cc", "Cf", "Zl", "Zp") for c in f)
+def sync_key(n): return unicodedata.normalize("NFC", n).lower()
+def sync_path(n): return os.path.join(sync_dir, n)
+def sync_sha(path): return b64u(hashlib.sha256(open(path, "rb").read()).digest())
+def sync_state(n):
+    """None: nothing at n; its SHA-256 for a regular file; "other" for a link, a folder or a name not taken."""
+    if not sync_valid(n): return "other"
+    try: st = os.lstat(sync_path(n))
+    except FileNotFoundError: return None
+    if not stat_mod.S_ISREG(st.st_mode): return "other"
+    fd = os.open(sync_path(n), os.O_RDONLY | os.O_NOFOLLOW)
+    with os.fdopen(fd, "rb") as f: return b64u(hashlib.sha256(f.read()).digest())
+def sync_token():
+    p_ = os.path.join(sync_dir, ".sill-folder")
+    if os.path.lexists(p_): return open(p_).read().strip()
+    t_ = str(__import__("uuid").uuid4()).upper(); open(p_, "w").write(t_); return t_
+def sync_signature():
+    out = []
+    for n in sorted(os.listdir(sync_dir)):
+        if n.startswith("."): continue
+        st = os.lstat(sync_path(n)); out.append((n, st.st_ino, st.st_size, st.st_mtime_ns, st.st_mode))
+    return hash(tuple(out))
+def sync_list():
+    if sync["inflight"]: return
+    names = sorted(os.listdir(sync_dir), key=lambda x: x.encode())
+    entries, keys, skipped = [], set(), 0
+    for n in names:
+        if n.startswith("."): continue
+        st = os.lstat(sync_path(n))
+        if not stat_mod.S_ISREG(st.st_mode) or not sync_valid(n) or st.st_size > 2_000_000_000 or len(entries) >= 1000 or sync_key(n) in keys:
+            skipped += 1; continue
+        keys.add(sync_key(n)); entries.append({"name": n, "size": st.st_size, "sha256": sync_sha(sync_path(n))})
+    rx_send({"op": "syncList", "folder": sync_token(), "entries": entries, "skipped": skipped})
+    sync["inflight"] = True; sync["listed"] = True; sync["sig"] = sync_signature(); sync["rounds"] += 1; sync["listed_at"] = time.time()
+    print(f"  sync: listed {len(entries)} files ({skipped} left out) at {time.time()-t0:.3f}s")
+def sync_away(n):
+    """A removal: into DIR.removed under a free name, never anywhere else."""
+    dest = sync_dir.rstrip("/") + ".removed"; os.makedirs(dest, exist_ok=True)
+    stem, dot, ext = n.rpartition(".")
+    cand, k_ = n, 2
+    while os.path.lexists(os.path.join(dest, cand)): cand = f"{stem} {k_}.{ext}" if dot and stem else f"{n} {k_}"; k_ += 1
+    os.rename(sync_path(n), os.path.join(dest, cand))
+def sync_plan(d):
+    global files_out
+    sync["inflight"] = False; sync["plans"] += 1
+    if d.get("reason") is not None and d.get("steps") is None:
+        print(f"  sync: the host refused the listing: {d.get('reason')}")
+        if d.get("reason") != "busy": sync["retry_at"] = time.time() + 5     # busy: the host asks at its round's end
+        return
+    steps = d.get("steps") or []
+    sync["steps"] += len(steps)
+    sends = []
+    for st_ in steps:
+        op, n, sha = st_.get("op"), st_.get("name"), st_.get("sha256")
+        if not sync_valid(n): print(f"  sync: a step on a name not taken: {n!r}"); continue
+        if op == "send": sends.append((n, sha)); continue
+        if sync_state(n) != sha: print(f"  sync: {op} skipped (the file changed)"); continue
+        if op == "rename":
+            to = st_.get("to")
+            if not sync_valid(to) or sync_state(to) is not None: print(f"  sync: rename to a name not free: {to!r}"); continue
+            os.rename(sync_path(n), sync_path(to))
+        elif op == "remove":
+            sync_away(n)
+    print(f"  sync: plan with {len(steps)} steps ({len(sends)} to send) at {time.time()-t0:.3f}s")
+    sync["still"] = not steps
+    sync["quiet_since"] = time.time()
+    if not sends: return
+    if files_out is not None and files_out["phase"] not in ("done", "cancelled", "refused"):
+        print("  sync: a transfer of this client's runs: nothing sent this round"); return
+    transfer = struct.unpack(">I", os.urandom(4))[0] or 1
+    entries = []; starts = []; total = 0; files_ = []
+    for i_, (n, sha) in enumerate(sends):
+        if sync_state(n) != sha: continue
+        size = os.path.getsize(sync_path(n)); fid = (transfer + 1 + i_) & 0xFFFFFFFF or 1
+        starts.append(total); total += size; entries.append((fid, sync_path(n), size))
+        files_.append({"id": fid, "name": n, "size": size, "sha256": sha})
+    if not entries: return
+    files_out = {"transfer": transfer, "files": entries, "starts": starts, "phase": "offering", "current": 0, "offset": 0,
+                 "sent": 0, "acked": 0, "hash": hashlib.sha256(), "fh": None, "began": time.time(), "total": total, "sync": True}
+    send_all(files_msg({"op": "offer", "transfer": transfer, "files": files_, "sync": True}))
+    print(f"  sync: offered {len(entries)} files, {total} bytes")
+def sync_busy():
+    o = files_out
+    return files_rx is not None or (o is not None and o["phase"] in ("offering", "sending", "finishing"))
+def sync_tick(now):
+    """The folder looked at every 2 s; with --sync-until-still, whether the run may end."""
+    if sync_dir is None or not sync["listed"]: return False
+    if sync_busy() or sync["inflight"]: sync["quiet_since"] = None
+    elif sync["quiet_since"] is None: sync["quiet_since"] = now
+    if sync["inflight"] and now - sync["listed_at"] > 10:
+        sync["inflight"] = False; sync["retry_at"] = now        # no answer (a listing the host read before the hello): again
+    if sync["retry_at"] is not None and now >= sync["retry_at"] and not sync["inflight"] and not sync_busy():
+        sync["retry_at"] = None; sync_list()
+    if now >= sync["next_look"]:
+        sync["next_look"] = now + 2
+        if not sync["inflight"] and not sync_busy() and sync_signature() != sync["sig"]: sync["still"] = False; sync_list()
+    return ("--sync-until-still" in flags and sync["still"] and not sync["inflight"] and not sync_busy()
+            and sync["quiet_since"] is not None and now - sync["quiet_since"] >= 3)
+
 def files_pump():
     """The sender's part of a device: parts within the window, each file's end, file after file."""
     global files_out
@@ -1229,7 +1351,9 @@ while time.time() - t0 < dur:
                   + (f" offConsole={1 if d['offConsole'] else 0}" if "offConsole" in d else "")
                   + (f" offConsoleView={1 if d['offConsoleView'] else 0}" if "offConsoleView" in d else "")
                   + (f" recordings={d['recordings']}" if "recordings" in d else "")
-                  + (f" files={d['files']}" if "files" in d else ""))
+                  + (f" files={d['files']}" if "files" in d else "")
+                  + (f" sync={d['sync']}" if "sync" in d else ""))
+            if sync_dir is not None and d.get("sync") == 1 and not sync["listed"]: sync_list()
         elif kind == 32:
             try:
                 d = json.loads(payload)
@@ -1260,6 +1384,41 @@ while time.time() - t0 < dur:
             print(f"  files at {time.time()-t0:.3f}s: {json.dumps(d, ensure_ascii=False)[:300]}")
             # Files from the host: its offer, each file's end, its cancel (of a transfer to this client, or of its pick).
             r = files_rx
+            if d.get("op") == "syncPlan" and sync_dir is not None: sync_plan(d); continue
+            if d.get("op") == "syncAsk" and sync_dir is not None:
+                sync["still"] = False
+                if not sync_busy(): sync_list()
+                continue
+            if d.get("op") == "offer" and d.get("sync") is True:
+                tr = d.get("transfer"); fl = d.get("files") or []
+                keys_ = [sync_key(f_.get("name") or "") for f_ in fl]
+                ok_ = (sync_dir is not None and sync["listed"] and isinstance(tr, int) and fl and len(set(keys_)) == len(keys_)
+                       and all(sync_valid(f_.get("name")) and isinstance(f_.get("sha256"), str) and len(f_["sha256"]) == 43 for f_ in fl))
+                if r is not None or not ok_:
+                    rx_send({"op": "answer", "transfer": tr, "accept": False, "reason": "busy" if r is not None else "declined"}); continue
+                files_rx = {"transfer": tr, "files": [(f_["id"], f_["name"], int(f_["size"])) for f_ in fl], "current": 0, "kept": [],
+                            "fh": None, "path": None, "began": time.time(), "bytes": 0, "asked": False,
+                            "stage": os.path.join(sync_dir, ".Sill Incoming"),
+                            "sync": {f_["id"]: (f_["sha256"], f_.get("base") or None) for f_ in fl}}
+                rx_send({"op": "answer", "transfer": tr, "accept": True}); rx_open(files_rx)
+                print(f"  sync: accepted the host's sync transfer {tr}, {len(fl)} files"); continue
+            if d.get("op") == "end" and r is not None and r.get("sync") and d.get("transfer") == r["transfer"]:
+                fid, name, size = r["files"][r["current"]]
+                r["fh"].close(); r["fh"] = None
+                digest = base64.urlsafe_b64encode(r["hash"].digest()).decode().rstrip("=")
+                want, base_ = r["sync"][fid]
+                if d.get("file") != fid or r["written"] != size or d.get("sha256") != digest or digest != want: rx_stop("damaged"); continue
+                now_ = sync_state(name)
+                if (base_ is None and now_ is None) or (base_ is not None and now_ == base_):
+                    os.replace(r["path"], sync_path(name)); sync["placed"] += 1
+                else:
+                    os.remove(r["path"]); sync["left"] += 1; print(f"  sync: a file left for the next round (the file there changed)")
+                r["path"] = None; r["kept"].append(name); r["current"] += 1
+                if r["current"] < len(r["files"]): rx_open(r)
+                else:
+                    rx_send({"op": "done", "transfer": r["transfer"], "kept": r["kept"], "place": "Sill Folder"})
+                    print(f"  sync: received {len(r['kept'])} files"); rx_last = "done"; files_rx = None
+                continue
             if d.get("op") == "offer" and takes_files:
                 tr = d.get("transfer"); fl = d.get("files") or []
                 if r is not None or not isinstance(tr, int) or not fl:
@@ -1386,6 +1545,8 @@ while time.time() - t0 < dur:
     try:
         files_pump()
         if rx_pace: rx_release()
+        if sync_tick(time.time()): print(f"SYNC still at {time.time()-t0:.2f}s: {sync['rounds']} listings, {sync['plans']} plans, "
+                                          f"{sync['steps']} steps, {sync['placed']} files placed, {sync['left']} left"); break
     except OSError as e:
         print(f"files send failed at {time.time() - t0:.2f}s: {e}"); break
     if now - last >= 1:

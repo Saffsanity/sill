@@ -106,6 +106,13 @@ device keeps working with Macs from the first public build on, or each says why
   build does not know is shown by its `message` (FilesCopy.reasonLine's unknown case, on both ends), so
   a later reason always comes with its words in `message`: `dark` (0.8, a device's Get Files nobody
   could see on a dark Mac) is the first.
+- The Sill Folder (docs/files-sync-plan.md, the files-sync draft): no new kind. Kind 49 gains the ops
+  `syncList`, `syncPlan` and `syncAsk` (an op a build does not know is ignored, so an older peer skips
+  them) and optional fields (`sync`, `folder`, `entries`, `steps`, `skipped`; a file's `sha256` and
+  `base`); the hello's `sync` and the window list's `sync` (1, or 0 for the Mac's switch off). A device
+  sends `syncList` only to a host whose list says `sync` 1; a host sends `syncPlan`, `syncAsk` and an
+  offer with `sync` only to a device whose hello said `sync` 1 and that listed on that connection. A
+  refused listing is a `syncPlan` with `reason` alone, which passes a locked Mac's gate as a refusal does.
 - Additive only (HostSettings.swift's rules): new fields optional, never renamed or retyped; kind
   numbers never reused; no new case in an enum an older peer decodes. `StreamSource` keeps its
   three cases (a new source goes in an optional field, with `active` still one of the three). A new

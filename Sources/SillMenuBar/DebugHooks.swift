@@ -402,6 +402,7 @@ enum DebugHooks {
             if let wait = Int(value).flatMap(HostConfig.DarkenWait.init(rawValue:)) { config.darkenWait = wait } else { print("SillSetAfter: darkenWait=5 or 30") }
         case "virtualDesktopApps": config.virtualDesktopApps = flag
         case "shareFiles": config.shareFiles = flag
+        case "syncFolder": config.syncFolder = flag
         case "virtualDesktopWait":
             if let wait = Int(value).flatMap(HostConfig.VirtualDesktopWait.init(rawValue:)) { config.virtualDesktopWait = wait } else { print("SillSetAfter: virtualDesktopWait=5 or 30") }
         case "remoteAddressName": addressName = value
@@ -548,6 +549,14 @@ enum DebugHooks {
                 .background(Color(nsColor: .windowBackgroundColor))
             for (name, appearance) in appearances {
                 render(section, appearance: appearance, to: out.appendingPathComponent("pane-files-\(sampleName)-\(name).png"))
+            }
+        }
+        // The Sill Folder (docs/files-sync-plan.md): its switch off and on (pane-sync-<on|off>).
+        for (sampleName, on) in [("on", true), ("off", false)] {
+            for (name, appearance) in appearances {
+                render(Form { SyncFolderSection(syncFolder: .constant(on)) }
+                    .formStyle(.grouped).frame(width: 520).background(Color(nsColor: .windowBackgroundColor)),
+                       appearance: appearance, to: out.appendingPathComponent("pane-sync-\(sampleName)-\(name).png"))
             }
         }
         // AGENT-RULES rule 16: Removable Volumes' row in Settings › Permissions in each state

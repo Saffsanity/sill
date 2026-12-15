@@ -123,6 +123,10 @@ public struct Hello: Codable, Sendable, Equatable {
     /// host offers it the files its person sends and answers its pick. Nil from every device before: a host
     /// sends it neither kind.
     public var files: Int?
+    /// 1 from a device that takes the Sill Folder's messages (SyncPolicy.generation; docs/files-sync-plan.md §5): a
+    /// host answers its `syncList` with a plan, asks it to list again, and offers it the folder's files. Nil from every
+    /// device before: a host sends it none of them. Set after the initializer, as `WindowList.files`.
+    public var sync: Int?
 
     public init(appVersion: String? = nil, build: String? = nil, protocol: Int? = nil, device: String? = nil,
                 audio: [String]? = nil, offConsoleView: Int? = nil, files: Int? = nil) {
