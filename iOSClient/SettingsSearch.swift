@@ -258,6 +258,7 @@ struct SettingsSearch {
         .creaseStrip: "duo fold hinge strip icons buttons apps windows",
         .swipeToType: "duo fold glide words gesture experimental", .wordSuggestions: "duo fold predictive autocomplete typing autocorrect",
         .soundKey: "mute volume speaker quiet button row",
+        .arrowScrub: "arrow keys space bar spacebar keyboard text cursor",
         .keyRow: "customize arrange order width wide pin preset shortcut snippet toolbar buttons keyboard",
         .arrowKeys: "cursor keyboard", .functionKeys: "f1 f12 fn keyboard", .standardFunctionKeys: "f1 f12 fn keyboard",
         .appsKeyboard: "search apps typing", .holdToLock: "sticky keys command option control shift keyboard",
