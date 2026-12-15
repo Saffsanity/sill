@@ -380,7 +380,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   on classes it makes at run time; `ModeSize`, `modeList` and `maxPixels`: the modes a display is made
   with and its backing, `switchMode` and `applyModes` for phase 2b's probe P2, checked there too),
   `VirtualStage` (`--virtual-display`: owns the moved window and what its display is for,
-  geometry, prepare/release, emergency restore; a native tab switch's new tab
+  geometry, prepare/release, emergency restore; the capture's filter, by the window's app or, with
+  another copy of it running, the whole display but Sill's and macOS's own), `StageCaptureWindows`
+  (what a staged window is captured with, issue #331, mvanhorn's PR #350: its app's filter while it
+  is the only copy running, else Sill's whole display but Sill's own windows and macOS's own
+  interface, `leavesOut`; pure, `Tests/checks/stage-capture-windows`), and in `VirtualStage` a native tab switch's new tab
   taken as the staged window with the group's way home, `adoptTab`, #366, and
   the app's own windows on the display no strangers while the staged tab is
   hidden), `SillDisplays` (phase 2b: every display Sill makes, in
