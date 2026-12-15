@@ -188,7 +188,7 @@ struct OldChange: Codable, Equatable {
     var token: Int?; var maxFPS: Int?; var bitrate: Int?; var captureScale: Double?; var prioritizeSpeed: Bool?; var virtualDisplay: Bool?; var directWireless: Bool?
 }
 let soundHello = Hello(appVersion: "0.6", build: "7", protocol: 1, device: "iPad (iPad14,1)", audio: AudioCodec.devicePlays)
-check(json(soundHello) == #"{"appVersion":"0.6","audio":["aac-eld"],"build":"7","device":"iPad (iPad14,1)","protocol":1}"#,
+check(json(soundHello) == #"{"appVersion":"0.6","audio":["aac-eld","opus"],"build":"7","device":"iPad (iPad14,1)","protocol":1}"#,
       "the hello lists its codecs under \"audio\": \(json(soundHello))")
 check(Wire.decode(Hello.self, from: Wire.encode(soundHello)) == soundHello, "a hello with codecs round-trips")
 check(json(Hello(appVersion: "1.0")) == #"{"appVersion":"1.0"}"#, "a hello without codecs has no audio key (a device that plays no sound)")
@@ -209,7 +209,7 @@ check(AudioCodec.choose(offered: ["AAC-ELD", "aac-eld "]) == nil, "choose: names
 check(AudioCodec.choose(offered: ["opus", "aac-eld"], makes: ["aac-eld", "opus"]) == "opus", "choose: the device's order wins over the host's")
 check(AudioCodec.choose(offered: ["x", "aac-eld", "opus"], makes: ["opus", "aac-eld"]) == "aac-eld", "choose: the first the host makes, not the host's best")
 check(AudioCodec.choose(offered: ["aac-eld"], makes: []) == nil, "choose: a host that makes nothing sends nothing")
-check(AudioCodec.hostMakes == ["aac-eld"] && AudioCodec.devicePlays == ["aac-eld"] && AudioCodec.aacELD == "aac-eld", "the codec's name")
+check(AudioCodec.hostMakes == ["aac-eld"] && AudioCodec.devicePlays == ["aac-eld", "opus"] && AudioCodec.aacELD == "aac-eld" && AudioCodec.opus == "opus", "the codecs' names: the Mac makes AAC-ELD, a device plays Opus too")
 // AudioFormat: every field, none, and a later host's.
 let format = AudioFormat(codec: "aac-eld", sampleRate: 48000, channels: 2, framesPerPacket: 480, primingFrames: 240, bitrate: 128_000,
                          epoch: 3, cookie: Data([0xF8, 0xF0, 0x21, 0x2C, 0x00]), source: AudioFormat.sourceApp, app: "Safari")

@@ -20,12 +20,15 @@ import Foundation
 /// The codecs by name, as the hello and the format carry them, and the host's pick.
 public enum AudioCodec {
     /// AAC-ELD (AudioToolbox's kAudioFormatMPEG4AAC_ELD): 48 kHz stereo, 480 or 512 frames a packet
-    /// (10 or 10.7 ms), 128 kbps. The only codec in this step.
+    /// (10 or 10.7 ms), 128 kbps. What the Mac makes.
     public static let aacELD = "aac-eld"
+    /// Opus (AudioToolbox's kAudioFormatOpus): 48 kHz stereo, bare Opus packets of 480 frames (10 ms), no
+    /// cookie. Royalty-free, for a host whose system has no AAC-ELD encoder; this host does not make it.
+    public static let opus = "opus"
     /// What this host makes, best first.
     public static let hostMakes = [aacELD]
     /// What a device that plays the Mac's sound lists in its hello, best first.
-    public static let devicePlays = [aacELD]
+    public static let devicePlays = [aacELD, opus]
 
     /// The codec a host sends a device: the first of the device's list (best first) that the host
     /// makes. Nil for no list (a device that plays no sound, every device before 2026-09-27) and for
@@ -41,7 +44,8 @@ public enum AudioCodec {
 /// coming on, the capture starting again). JSON; every field optional (HostSettings.swift's rules), so
 /// `{}` decodes and a reader of a later host skips the keys it does not know.
 public struct AudioFormat: Codable, Hashable, Sendable {
-    /// `AudioCodec.aacELD` in this step. A device that does not play it ignores the sound.
+    /// `AudioCodec.aacELD` from a Mac; `AudioCodec.opus` is the other a device plays. A device that does
+    /// not play it ignores the sound.
     public var codec: String?
     /// 48000.
     public var sampleRate: Int?

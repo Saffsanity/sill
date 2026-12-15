@@ -415,9 +415,9 @@ final class StreamRecorder: @unchecked Sendable {
 
     private func takeFormat(_ f: AudioFormat) {
         guard setup.withSound, let epoch = f.epoch, let frames = f.framesPerPacket,
-              AudioDecoder.codecs.contains(f.codec ?? ""), (f.sampleRate ?? 48_000) == 48_000, (f.channels ?? 2) == 2 else { return }
+              let codec = f.codec, AudioDecoder.codecs.contains(codec), (f.sampleRate ?? 48_000) == 48_000, (f.channels ?? 2) == 2 else { return }
         if decoders[epoch]?.framesPerPacket == frames, timeline.formats[epoch] != nil { return }   // a repeat
-        guard let decoder = try? AudioDecoder(framesPerPacket: frames, cookie: f.cookie ?? Data()) else { return }
+        guard let decoder = try? AudioDecoder(codec: codec, framesPerPacket: frames, cookie: f.cookie ?? Data()) else { return }
         decoders[epoch] = decoder
         timeline.audioFormat(epoch: epoch, RecordedSound.Format(framesPerPacket: frames, primingFrames: f.primingFrames ?? 0))
     }
