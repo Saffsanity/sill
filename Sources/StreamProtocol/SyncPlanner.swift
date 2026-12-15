@@ -245,7 +245,7 @@ public enum SyncPlanner {
                 if let b, b == d.sha256 { push(m, target: d.name, base: d.sha256); continue }
                 // Both changed (or never agreed): both kept. The device's copy takes a new name on both sides.
                 guard let c = SyncNames.conflict(d.name, device: deviceName, taken: { taken.contains($0) }) else { p.later += 1; continue }
-                taken.insert(SyncNames.key(c))
+                taken.insert(SyncNames.key(c))      // defensive: two conflicts' names never coincide (each keeps its own base)
                 p.conflicts += 1
                 p.device.append(SyncStep(.rename, d.name, to: c, sha256: d.sha256))
                 pull(d, name: c, target: c, base: nil)

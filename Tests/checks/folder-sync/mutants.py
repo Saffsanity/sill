@@ -1,6 +1,11 @@
 """Mutants of the Sill Folder's rules and disk (docs/files-sync-plan.md): each changes SyncPlanner.swift, SyncDisk.swift,
 Files.swift, Compatibility.swift, Switcher.swift or FileStore.swift in one place, compiles it with the check
-(module.txt) and must make folder-sync/main.swift fail. usage: mutants.py ROOT"""
+(module.txt) and must make folder-sync/main.swift fail. usage: mutants.py ROOT
+
+Left out as equivalent (found missed on 2026-12-15, and why no check can catch them): the planner's reservation of a
+conflict's name (two conflicts' names never coincide: each keeps its own name's base, which differs within the 196 bytes
+a cut keeps), a rename's and a place's single guards (RENAME_EXCL and state() each guard the same again: their mutants
+take both away), SyncNames.valid's length and emptiness guards (FileNames.clean's fixed point already says both)."""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import module
@@ -50,7 +55,6 @@ M = [
     ("a push onto the Mac's name, not the device's", S, "push(m, target: d.name, base: d.sha256); continue", "push(m, target: m.name, base: d.sha256); continue"),
     ("a conflict: the Mac's copy wins alone", S, "                p.device.append(SyncStep(.rename, d.name, to: c, sha256: d.sha256))\n                pull(d, name: c, target: c, base: nil)\n", ""),
     ("a conflict: the device's copy not renamed", S, "                p.device.append(SyncStep(.rename, d.name, to: c, sha256: d.sha256))\n", ""),
-    ("a conflict's name not reserved", S, "                taken.insert(SyncNames.key(c))\n", ""),
     ("agreed not recorded", S, "if m.sha256 == d.sha256 { newBase[k] = m.sha256; continue }", "if m.sha256 == d.sha256 { continue }"),
     ("both gone not forgotten", S, "            case (nil, nil):\n                newBase[k] = nil", "            case (nil, nil):\n                break"),
     ("a rename on the device not followed", S, "                from: mac, to: dev, into: &p.mac)", "                from: mac, to: dev, into: &p.device)"),
