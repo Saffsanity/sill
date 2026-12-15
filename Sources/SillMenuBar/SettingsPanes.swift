@@ -575,6 +575,13 @@ private struct StreamingPane: View {
             } footer: {
                 Footnote("Beta. Devices play the sound of what you stream: all of the streamed window’s app, or every app for the Desktop. The Mac keeps playing it too. A connected iPhone or iPad can also turn this on or off from Sill’s settings there, and mute it for itself alone. Nothing is recorded.")
             }
+            // A device's microphone as Sill Microphone (docs/microphone-plan.md §7), a beta, off unless turned on: the
+            // switch, and while it is on, what Sill Microphone needs and the button that does it.
+            MicrophoneSection(on: $settings.config.deviceMicrophone,
+                              state: model.coordinator?.status.snapshot.microphoneSetup ?? .unavailable,
+                              busy: model.microphoneInstaller.busy, failure: model.microphoneInstaller.failure) { action in
+                model.microphoneInstaller.run(action)
+            }
             if let snapshot = model.coordinator?.status.snapshot, snapshot.softwareEncoder {
                 Section {
                     Label(snapshot.hardwareEncoderStuck
@@ -942,6 +949,18 @@ private struct PermissionsPane: View {
                                   explanation: DarkenPolicy.Speakers.rowExplanation,
                                   button: DarkenPolicy.Speakers.rowButton(permissions.systemAudio)) {
                         permissions.requestSystemAudio()
+                    }
+                }
+                // AGENT-RULES rule 16: Sill Microphone, while Use iPhone and iPad microphones is on or it is installed.
+                let mic = model.coordinator?.status.snapshot.microphoneSetup ?? .unavailable
+                if MicrophoneSetup.Copy.rowShown(switchOn: model.settings.config.deviceMicrophone, mic) {
+                    MicrophoneRow(state: mic, busy: model.microphoneInstaller.busy != nil) {
+                        switch mic {
+                        case .setUp: model.microphoneInstaller.openSoundSettings()
+                        case .notLoaded: model.microphoneInstaller.run(.restart)
+                        case .missing, .old: model.microphoneInstaller.run(.install)
+                        case .unavailable: break
+                        }
                     }
                 }
                 // AGENT-RULES rule 16: Removable Volumes, for the Apps list's external drives (#370) and a files folder on one (#391).

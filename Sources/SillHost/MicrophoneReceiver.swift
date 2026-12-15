@@ -30,7 +30,7 @@ final class MicrophoneReceiver: @unchecked Sendable {
     private var away: [Int: Bool] = [:]
     private var nextID = 1
     private var advertised: Int?
-    private var inUse: String?
+    private var inUse: ObjectIdentifier??
     private var timer: DispatchSourceTimer?
     // The playout: the device (by key) whose sound it times, the session and epoch it takes packets of.
     private var model = AudioPlayout(mode: .microphone)
@@ -50,11 +50,11 @@ final class MicrophoneReceiver: @unchecked Sendable {
     static let maxClockSkew: Double = 86_400
 
     /// Each connection's kind 16 microphone when it changes (nil: none), the window list's `microphone` (1 or
-    /// 0) when it changes, and the device whose sound is Sill Microphone's (nil: none). Called on `sill.mic`; the
-    /// coordinator hops to the main actor.
+    /// 0) when it changes, and the connection whose sound is Sill Microphone's while an app records it (nil:
+    /// none). Called on `sill.mic`; the coordinator hops to the main actor.
     var onStates: (([ObjectIdentifier: MicrophoneState?]) -> Void)?
     var onAdvertised: ((Int) -> Void)?
-    var onInUse: ((String?) -> Void)?
+    var onInUse: ((ObjectIdentifier?) -> Void)?
 
     /// `queue` is `sill.mic`, made by the caller before the output, which runs on it too.
     init(queue: DispatchQueue, output: MicrophoneOutput, gate: LockGate, testLog: Bool) {
@@ -250,8 +250,8 @@ final class MicrophoneReceiver: @unchecked Sendable {
         if !states.isEmpty { onStates?(states) }
         let a = policy.advertised
         if a != advertised { advertised = a; onAdvertised?(a) }
-        let user = policy.inUse(at: now)
-        if user != inUse { inUse = user; onInUse?(user) }
+        let user = policy.inUseSession(at: now).flatMap { oids[$0] }
+        if inUse == nil || inUse! != user { inUse = .some(user); onInUse?(user) }
     }
 
     /// The holder's session records, and this is its epoch's format: the decoder and the playout follow it. A

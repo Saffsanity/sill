@@ -417,6 +417,13 @@ public enum MicrophonePolicy {
             return o.name
         }
 
+        /// The session whose microphone is in use, for the Mac's card and menu: the holder's offering session, while
+        /// it records (the same rule as `inUse`).
+        public func inUseSession(at now: Double) -> Int? {
+            guard let h = holder, let o = offers[h], let id = o.session, wanted(id, at: now) else { return nil }
+            return id
+        }
+
         // MARK: Events
 
         public mutating func handle(_ event: Event, at now: Double) -> [Effect] {
@@ -691,6 +698,10 @@ public enum MicrophonePolicy {
         }
         public static let denied = "Sill isn’t allowed to use the microphone. You can allow it in Settings."
         public static let openSettings = "Open Settings"
+        /// The sign over the stream while ‹Mac› hears this device's microphone (MicrophoneLight), and what VoiceOver
+        /// says of it.
+        public static let light = "Microphone"
+        public static func lightSpoken(mac: String) -> String { "\(mac) hears this microphone" }
         public static func paused(device: String) -> String { "Paused during the call on this \(device)." }
         public static func noInput(device: String) -> String { "This \(device) has no microphone to use right now." }
         public static let otherWindow = "Your other Sill window sends the microphone."

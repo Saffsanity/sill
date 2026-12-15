@@ -178,7 +178,7 @@ final class SessionLink {
     /// message waits for it as for the person's input. Its offers and ends go by `send`, in order.
     func sendMicrophone(_ data: Data, unsentAtMost: Int) -> MicrophoneSend {
         lock.lock(); defer { lock.unlock() }
-        guard fences.isEmpty, holding == nil else { return .fenced }
+        guard fences.isEmpty && holding == nil else { return .fenced }
         guard let c = current else { return .noConnection }
         guard micUnsent < unsentAtMost else { return .behind }
         micUnsent += 1

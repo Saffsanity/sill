@@ -27,6 +27,8 @@ MUTANTS = [
     ("a later state read as idle", "HostSettings.swift", "public var knownState: String { Self.states.contains(state) ? state : Self.off }", "public var knownState: String { Self.states.contains(state) ? state : Self.idle }"),
     ("offers taken while refused", "HostSettings.swift", "public var takesOffers: Bool { [Self.idle, Self.another, Self.inUse].contains(state) }", "public var takesOffers: Bool { [Self.idle, Self.another, Self.inUse, Self.refused].contains(state) }"),
     ("the list's microphone never kept", "Switcher.swift", "    public var microphone: Int?\n", "    public var microphone: Int? { get { nil } set {} }\n"),
+    ("the card's session one off", MP, "            return id\n        }\n\n        // MARK: Events", "            return id + 1\n        }\n\n        // MARK: Events"),
+    ("the sign says another word", MP, 'public static let light = "Microphone"', 'public static let light = "Mic"'),
     # The device.
     ("offers without the permission", MP, "d.switchOn && d.permission == .granted && macTakes(d)", "d.switchOn && macTakes(d)"),
     ("offers from a window not chosen", MP, "macTakes(d) && d.chosen && (d.state", "macTakes(d) && (d.state"),

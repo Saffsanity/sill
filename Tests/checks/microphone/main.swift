@@ -185,7 +185,7 @@ check(json(st) == #"{"codecs":["aac-eld"],"device":"iPhone","state":"another"}"#
 check(Wire.decode(S.self, from: Data(#"{"state":"idle","later":1}"#.utf8)) == S(state: S.idle), "a later key skipped")
 check(Wire.decode(S.self, from: Data(#"{"codecs":["aac-eld"]}"#.utf8)) == nil, "no state: none")
 let hs = HostSettingsState(settings: StreamSettings(maxFPS: 60, bitrate: 15_000_000, captureScale: 2, prioritizeSpeed: false, virtualDisplay: true,
-                                                    directWireless: false, sendAudio: true),
+                                                    directWireless: false, sendAudio: true, virtualDesktop: nil, virtualDesktopApps: nil),
                            persistent: true, virtualDisplayAvailable: true, softwareEncoder: false)
 check(hs.microphone == nil && !json(hs).contains("microphone"), "kind 16 says nothing of the microphone unless set")
 var hsMic = hs; hsMic.microphone = S(state: S.inUse, codecs: ["aac-eld"])
@@ -380,6 +380,7 @@ check(row({ $0.switchOn = true; $0.state = S(state: "later", codecs: ["aac-eld"]
       "an unknown state reads as off")
 check(P.Copy.rowTitle == "Share Microphone" && P.Copy.rowSpoken(mac: "Studio", device: "iPad") == "Send this iPad’s microphone to Studio", "the row's title and VoiceOver")
 check(P.Copy.openSettings == "Open Settings", "the button")
+check(P.Copy.light == "Microphone" && P.Copy.lightSpoken(mac: "Studio") == "Studio hears this microphone", "the sign over the stream")
 
 // MARK: - The Mac's rule
 
@@ -420,6 +421,7 @@ check(t.take && t.effects == [.count("mic.in")], "its packets are taken")
 t = h.takesPackets(1, epoch: 8, packets: 10, framesPerPacket: 480, at: 2.7)
 check(!t.take && t.effects == [.count("mic.dropped.epoch")], "another epoch's are not")
 check(h.inUse(at: 2.7) == "iPad", "the card's name")
+check(h.inUseSession(at: 2.7) == 1, "the card's session")
 // A second device, paired, offering without a claim: another.
 fx = h.handle(.joined(2, key: "kB", paired: true, name: "iPhone"), at: 3)
 check(states(fx)[2] == .some(S(state: S.another, codecs: ["aac-eld"], device: "iPad")), "another device joins: another, naming the holder")

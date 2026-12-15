@@ -360,8 +360,8 @@ check(decodedOld != nil && decodedOld?.pencil == nil, "an older host's list deco
 check(Wire.decode(WindowList.self, from: Wire.encode(withPencil))?.pencil == 1 && Wire.decode(WindowList.self, from: Wire.encode(withPencil))?.gestures == 1,
       "pencil round-trips, beside gestures")
 check(StreamMessageKind.pen.rawValue == 45 && StreamMessageKind(rawValue: 45) == .pen, "kind 45 is pen")
-check([46, 48, 51].allSatisfy { StreamMessageKind(rawValue: $0) == nil },
-      "46, 48 (held for the camera and the microphone) and 51 not this build's; 49 is files' (set-070-b)")
+check([46, 51].allSatisfy { StreamMessageKind(rawValue: $0) == nil },
+      "46 (held for the camera) and 51 not this build's; 48 is the microphone's, 49 files' (set-070-b)")
 let penMessage = StreamMessage(kind: .pen, timestamp: 1, isKeyframe: false, payload: Wire.encode(penMove)).serialized()
 check(StreamMessage.parseHeader(penMessage)?.kind == .pen, "the pen's header parses")
 check(penMessage.first == 45 && penMessage.count == StreamMessage.headerLength + Wire.encode(penMove).count, "kind 45 first, one header, then the JSON")
@@ -370,7 +370,7 @@ check(penMessage.first == 45 && penMessage.count == StreamMessage.headerLength +
 // Tests/checks/files has their rules): its layout packs and unpacks.
 check(StreamMessageKind.fileChunk.rawValue == 34 && StreamMessageKind(rawValue: 34) == .fileChunk, "kind 34 is fileChunk")
 check(StreamMessageKind.fileTransfer.rawValue == 49 && StreamMessageKind(rawValue: 49) == .fileTransfer, "kind 49 is fileTransfer")
-check(StreamMessageKind(rawValue: 35) == nil && StreamMessageKind(rawValue: 48) == nil, "kind 35 not this build's (#66's FileDrop), nor 48 (the microphone's)")
+check(StreamMessageKind(rawValue: 35) == nil, "kind 35 not this build's (#66's FileDrop); 48 is the microphone's")
 var takesFiles = shares
 takesFiles.files = FilePolicy.takes
 check(json(takesFiles).contains(#""files":1"#) && !json(shares).contains(#""files""#), "the list's files: 1, left out when nil")

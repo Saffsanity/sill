@@ -7,6 +7,14 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   iOS + macOS), `SillAudio` (the sound's shared code, iOS + macOS), `SillHost` (the CLI, target `SillHostCLI`) and `SillMenuBar`
   (Sill.app's executable). `SillHostCore` (the host, folder `Sources/SillHost`)
   is a library target with no product, so the iOS project never sees it.
+- `Sources/SillMicrophone/` — Sill Microphone, the Audio Server Plug-in (C, from the SDK's AudioServerPlugIn.h;
+  docs/microphone-plan.md §3.2): `SillMicrophone.c` (two devices on one clock, "Sill Microphone", input, and the
+  hidden "Sill Microphone Feed", output, only Sill.app's bundle ID may run it; a one-second ring stamped by sample
+  time carries the feed to the microphone; real-time IO without locks), `Info.plist` (the CFPlugIn factory and
+  type, bundle ID `me.saffer.sill.microphone`; make-app.sh sets its versions). Not a SwiftPM target:
+  `Scripts/make-app.sh` builds it with clang for arm64 and x86_64 into `Sill.app/Contents/Library/Audio/Sill
+  Microphone.driver` and signs it before the app; release.sh's `check_signature` checks it;
+  `Tests/checks/mic-plugin` runs it against a stand-in Host. Installed only by a person, from Sill's Settings.
 - `Sources/SillAudio/` — the sound's code both apps link (AudioToolbox and Foundation only, public, nothing of
   the wire; #394): `AudioEncoder` (AAC-ELD, 48 kHz stereo in, a packet a block; mono at 64 kbps for a device's
   microphone, `channels` and `bitrate` at init; `Tests/checks/audio-codec`),
@@ -596,8 +604,19 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   host clock both read) and the TEST ONLY `MicrophoneTestOutput` (a test host's Sill Microphone: its setup and
   apps from the hook's files, a stand-in timeline counting `mic.dry` and, with `file:PATH`, a WAV of exactly
   what Sill Microphone would hear; no audio device) and `MicrophoneTestHook` (`SILL_TEST_MIC_SINK`, `_APP`,
-  `_SETUP`, `_LOG`, honoured only by a test host; pure, `Tests/checks/mic-host`). Only a test host makes a
-  receiver in this part: the CLI never says `microphone`, and Sill.app gets its receiver with Sill Microphone.
+  `_SETUP`, `_LOG`, honoured only by a test host; pure, `Tests/checks/mic-host`). Sill Microphone itself (the
+  second part, 2026-12-15): `SillMicrophoneFeed` (Sill.app's MicrophoneOutput: an AVAudioEngine whose output
+  unit's current device is the plug-in's hidden feed, found by UID, never the default output; a player node at
+  the playout's sample times; its state, readiness and apps from `SillMicrophoneDevice`; a configuration change
+  stops it and reads again), `SillMicrophoneDevice` (read-only: the plug-in's bundle in
+  /Library/Audio/Plug-Ins/HAL and its version against the copy inside Sill.app, the two devices by UID, whether
+  an app records from the microphone, and `Watcher`, CoreAudio's listeners on the device list and the
+  microphone's running state) and `MicrophoneSetup` (pure, Foundation only, `Tests/checks/mic-setup`: the state
+  from what is read, every word of the Settings section, its Permissions row and the menu, and the install,
+  remove and restart scripts macOS's administrator prompt runs, with their quoting). The coordinator makes the
+  receiver for a test host's hook, or with the feed for Sill.app (`microphoneFeed`, from AppModel: Sill.app's
+  own bundle only, never synthetic); the CLI never says `microphone`. The status carries `microphoneSetup` and
+  each device's `microphone` (the receiver's `onInUse`, `MicrophonePolicy.Host.inUseSession`).
   `HostConfig.deviceMicrophone` (Use iPhone and iPad microphones, the Mac's alone, off in `standard` and `app`;
   Sill.app's key `deviceMicrophone`) is its switch.
   A sleeping display (issue #134): `DisplayWake` (which of a device's messages
@@ -730,7 +749,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   answer, System Audio Recording and Removable Volumes, read on demand), `RemovableVolumesPermission` (Removable Volumes' row in Settings ›
   Permissions in each of macOS's answers, and the files section's warning while it is refused; pure,
   `Tests/checks/permission-rows`) + `RemovableVolumesAccess` (its reader: TCC.framework's preflight, which never
-  prompts; `unknown` where it is not found), `LoginItem`,
+  prompts; `unknown` where it is not found), `MicrophoneSettings` (Sill Microphone: `MicrophoneSection`, Settings ›
+  Streaming's switch and setup after Send audio; `MicrophoneRow`, its row in Settings › Permissions;
+  `MicrophoneInstaller`, which runs MicrophoneSetup's scripts through `osascript … with administrator privileges`
+  off the main actor, only on a click; words in `MicrophoneSetup.Copy`, `Tests/checks/mic-setup`), `LoginItem`,
   `LogWindow`, `MainMenu` (key
   equivalents), `DebugHooks`, `AppLog` (its print shadow), `DevicesPane`
   (Settings › Devices: Require pairing, Show the pairing window to screen
@@ -1667,13 +1689,14 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Mac, `Tests/checks/mic-send`) and `StreamClient+Microphone` (A192/F192: `MicrophoneSwitch`, Share
   Microphone, the app's one switch, off at every launch, and the permission, asked only as it is turned
   on; `MicrophoneHub`, the window the microphone goes from; the glue that steps MicrophonePolicy's
-  DeviceLink on every change and starts or stops the recording; an interruption's pause). AudioOutput's
+  DeviceLink on every change and starts or stops the recording; an interruption's pause; and `MicrophoneLight`,
+  the sign over both stream screens while the Mac hears this window's microphone). AudioOutput's
   engine runs in its voice mode while the window's microphone records (`setMicrophone`: voice
   processing, the tap on its input, other audio ducked as little as iOS allows), and `SharedSession`
   holds two needs, playing (`.playback`, mixing) and recording (`.playAndRecord`, `.voiceChat`, mixing,
   to the speaker, Bluetooth in call quality). `SessionLink.sendMicrophone` sends its packets only while
-  no fence or hold stands and at most two are unsent, never queued (`Tests/checks/fence`'s `microphone`
-  mode). The Settings panel's Share Microphone row (with a "Beta" tag) follows the clipboard's, its
+  no fence or hold stands and at most two are unsent, never queued, counted in the uplink ledger's own
+  `microphone` lane, so a file's message waits behind them (`Tests/checks/fence`'s `microphone` mode). The Settings panel's Share Microphone row (with a "Beta" tag) follows the clipboard's, its
   words MicrophonePolicy's; Info.plist's `NSMicrophoneUsageDescription`, which release-ios.sh checks.
   Recording the stream (#284, docs/recording-plan.md; addhumal's #303 began it): `StreamRecorder`
   (pbxproj AE90/FE90, #303's) records the stream as it came, never re-encoded, into a movie per

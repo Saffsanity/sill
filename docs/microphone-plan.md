@@ -148,7 +148,14 @@ microphone is in use.
   before the app with the app's identity, notarized with it; `release.sh`'s `check_signature` reads every
   slice of it too. Where exactly nested code may sit is checked with `codesign --verify --strict --deep`
   in commit 5's gates (§12).
-- **Set up** from Settings › Streaming: Sill shows the command and never runs it (it needs an
+- **Set up** (as built on 2026-12-15, the brief's word over this plan's first choice: "an installer the app runs
+  with the system's own authorization prompt, never anything silent"): Settings › Streaming's **Install Sill
+  Microphone…** runs MicrophoneSetup's install script through macOS's own administrator prompt (`osascript`'s
+  `do shell script … with administrator privileges`, off the main actor): a copy into a folder only root can
+  change, its signature checked there (the identifier, and Sill's team), then moved into
+  /Library/Audio/Plug-Ins/HAL, given to root, and the sound restarted. **Remove Sill Microphone…** and **Restart
+  Sound…** the same way. The Terminal commands stay in docs/DEVELOPMENT.md. What the first draft said:
+  Sill shows the command and never runs it (it needs an
   administrator), as Settings › General does for the firewall:
   `sudo ditto "<running Sill.app>/Contents/Library/Audio/Sill Microphone.driver" "/Library/Audio/Plug-Ins/HAL/Sill Microphone.driver" && sudo killall coreaudiod`.
   Removed with `sudo rm -rf "/Library/Audio/Plug-Ins/HAL/Sill Microphone.driver" && sudo killall coreaudiod`.
@@ -736,7 +743,16 @@ cases in `audio-codec`, `audio-playout`, `lock-policy`, `away-quality`, `fence`,
 and `display-wake`; sillclient.py's `--mic` flags and Scripts/mic-check's gates. The step file
 (docs/steps/2026-11-19-microphone.md) has what was verified and how.
 
-Next: Sill Microphone itself (§3.2, §5.4: the Audio Server Plug-in in C, its `mic-plugin` check, make-app.sh and
-release.sh), Sill.app's feed output into it, `SillMicrophoneDevice` (its state), the Settings section and the card
-(§5.5); the device's auto-lock hold; the harness photos and a device's live run; the remaining gates (M7, M8, M11);
-the docs for people (DEVELOPMENT.md, the site, the review notes) for the release that ships it.
+**The second part (2026-12-15, run 4, towards 0.8.0; main 2612a433 merged in):** Sill Microphone itself
+(`Sources/SillMicrophone/SillMicrophone.c`, written from the SDK's AudioServerPlugIn.h rather than Apple's sample,
+which is a download this Mac does not have; two devices on one clock, the feed hidden and taken only from Sill.app's
+bundle ID, refused at StartIO and zeroed before the mix for anyone else; a one-second ring stamped by sample time;
+`Tests/checks/mic-plugin`), built and signed into Sill.app by make-app.sh and checked by release.sh; Sill.app's feed
+(`SillMicrophoneFeed`, the receiver's output) and `SillMicrophoneDevice` (its state, CoreAudio's listeners);
+`MicrophoneSetup` (states, words, the install, remove and restart scripts; `Tests/checks/mic-setup`); Settings ›
+Streaming's section (Use iPhone and iPad microphones (beta), off unless turned on, with Install, Update, Restart
+Sound and Remove), its row in Settings › Permissions (AGENT-RULES rule 16), the menu's line and the device's row
+word while a device's microphone is heard; on the device, `MicrophoneLight`, the sign over the stream while the
+Mac hears it. Not yet: the device's auto-lock hold; the remaining gates (M7, M8, M11); the docs for people (the
+site, the review notes) for the release that ships it; everything only a Mac with Sill Microphone installed can
+show (the pull request's steps for Noah).

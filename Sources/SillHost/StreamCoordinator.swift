@@ -528,6 +528,8 @@ package final class StreamCoordinator {
     /// nil on the CLI, which cannot feed Sill Microphone and never says `microphone`, and in Sill.app until Sill
     /// Microphone (the plan's next part); a TEST ONLY output's on a test host (SILL_TEST_MIC_SINK).
     private let microphone: MicrophoneReceiver?
+    /// Sill.app's Sill Microphone feed (the receiver's output), whose setup state the status carries; nil elsewhere.
+    private let micFeed: SillMicrophoneFeed?
     /// What the window list says of the microphone: the receiver's word (1, or 0 while the switch is off or Sill
     /// Microphone is not set up), nil without a receiver. LockPolicy.list leaves it out while locked.
     private var micAdvertised: Int?
@@ -582,9 +584,12 @@ package final class StreamCoordinator {
     /// hook that bears on who gets in or what pairing needs (§4.3): with it false, or on a host
     /// that advertises, those hooks are ignored with one line each. `hostVersion`: Sill.app's
     /// version for the window lists, when it has one that parses. `displayGuard`: keep the guard for #380 in
-    /// Application Support (DisplayMakeGuard: Sill.app's; the CLI keeps none).
+    /// Application Support (DisplayMakeGuard: Sill.app's; the CLI keeps none). `microphoneFeed`: take devices'
+    /// microphones into Sill Microphone (SillMicrophoneFeed; Sill.app's, whose bundle ID alone the plug-in takes a
+    /// feed from; never the CLI's). A test host's SILL_TEST_MIC_SINK wins over it.
     package init(config: HostConfig, synthetic: Bool = false, appKitLoop: Bool, remote: RemoteAccess? = nil,
-                 homePairing: Bool = false, testHooks: Bool = true, hostVersion: String? = nil, displayGuard: Bool = false) throws {
+                 homePairing: Bool = false, testHooks: Bool = true, hostVersion: String? = nil, displayGuard: Bool = false,
+                 microphoneFeed: Bool = false) throws {
         var config = config.validated()
         if !appKitLoop { config.virtualDisplay = false }
         self.config = config
@@ -693,8 +698,17 @@ package final class StreamCoordinator {
             let micQueue = DispatchQueue(label: "sill.mic", qos: .userInteractive)
             microphone = MicrophoneReceiver(queue: micQueue, output: MicrophoneTestOutput(hook: hook, queue: micQueue),
                                             gate: lockGate, testLog: hook.log)
+            micFeed = nil
+        } else if microphoneFeed {
+            // Sill.app: Sill Microphone's feed, whether or not it is installed yet (the receiver says notReady to
+            // devices until it is; Settings offers the install).
+            let micQueue = DispatchQueue(label: "sill.mic", qos: .userInteractive)
+            let feed = SillMicrophoneFeed(queue: micQueue, app: Bundle.main.bundleURL)
+            microphone = MicrophoneReceiver(queue: micQueue, output: feed, gate: lockGate, testLog: false)
+            micFeed = feed
         } else {
             microphone = nil
+            micFeed = nil
         }
         let hook = Self.testMenuHook(synthetic: synthetic)
         testMenuPID = hook.pid
@@ -989,6 +1003,15 @@ package final class StreamCoordinator {
             }
             microphone.onStates = { [weak self] states in Task { @MainActor in self?.micStatesChanged(states) } }
             microphone.onAdvertised = { [weak self] value in Task { @MainActor in self?.micAdvertisedChanged(value) } }
+            microphone.onInUse = { [weak self] id in Task { @MainActor in self?.micInUseChanged(id) } }
+            if let micFeed {
+                // Set on its queue before the receiver starts it watching.
+                let initial = micFeed.state
+                status.update { $0.microphoneSetup = initial }
+                microphone.queue.async {
+                    micFeed.onState = { [weak self] s in Task { @MainActor in self?.status.update { $0.microphoneSetup = s } } }
+                }
+            }
             microphone.start(switchOn: config.deviceMicrophone)
         }
         // Each message with the gate's reading as it arrived (the network queue's): judged by the more
@@ -6243,6 +6266,13 @@ package final class StreamCoordinator {
         // The microphone's word for this connection (MicrophoneReceiver), while the list says `microphone`.
         if micAdvertised != nil { state.microphone = micStates[id] }
         return state
+    }
+
+    /// The device whose microphone Sill Microphone hears now (nil: none), for the menu.
+    private func micInUseChanged(_ id: ObjectIdentifier?) {
+        status.update { s in
+            for i in s.devices.indices { s.devices[i].microphone = s.devices[i].id == id }
+        }
     }
 
     /// The receiver's kind 16 microphone for the connections whose microphone changed.
