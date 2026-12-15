@@ -115,6 +115,8 @@ public enum StreamMessageKind: UInt8 {
     // overview, §1.1).
     case cursorKind = 50     // host → client: JSON CursorKind — whether the cursor of the kind 14 that follows it is one
                              // of macOS's standard ones or an app's own (a brush outline). Older devices skip it
+    case textFocus = 64      // host → device: JSON TextFocus (Compatibility.swift), only when Hello.textFocus >= 1
+                             // says the device takes changes of editable focus and secure text entry
     // The numbers held for work being built (2026-11-18), so that no two branches take one. None is a case
     // here yet: this build maps each to `.unknown` and skips it, and each joins the compatibility floor once
     // a public build carries it. A number becomes a case only in the work named for it, which takes its line
@@ -127,7 +129,7 @@ public enum StreamMessageKind: UInt8 {
     //             43's `AudioFormat` and `AudioPackets`), type 3 its end
     //   51–59     free
     //   60, 61    pull request #195's relay (`relayInvite`, `relayJoin`)
-    //   62–249    free
+    //   62, 63, 65–249 free
     //   250–254   never a kind: kept for the checks' mutants to renumber kinds onto (docs/audio-plan.md §3.1)
     // Files and photos (Files.swift, docs/files-plan.md), after 48, which the allocation of 2026-11-18 gives
     // the microphone (45 the pen, 46 the camera, 50 #175's cursor kind). Older readers map it to `.unknown`

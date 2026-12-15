@@ -91,6 +91,12 @@ device keeps working with Macs from the first public build on, or each says why
   `inputsOnSession` counts the same on the device); kind 50 (Viewport.swift's CursorKind,
   `standard`; 46 when it was written, now the camera's) goes just before the kind 14 it describes,
   and a device that gets none takes the cursor as standard.
+- Text focus (kind 64, `TextFocus` in Compatibility.swift), host → device: JSON `editable` and `secure`,
+  both written, missing `secure` read as false, and secure true only with editable true. Only to a
+  connection whose first hello says `textFocus` 1 or more; nil from every older device. Changes settle
+  for 120 ms; a joining opted-in connection receives the current state, including false. Nothing is
+  sent while pointer state is withheld, including the off-console view; the watcher resets to false
+  while withheld or nothing streams, and publishes a fresh baseline when it resumes.
 - Pairing as 1.0 does it (docs/home-pairing-plan.md §3): the Bonjour TXT keys `r` (the recognition
   tag) and `p` ("1" pairing required, "0" open, no `p` a plain door, any other value read as "1");
   a `sill-pair/1` connection is exactly one kind 19, with no hello (the device gate judges sessions

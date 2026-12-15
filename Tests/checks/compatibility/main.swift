@@ -617,6 +617,40 @@ check(Wire.decode(ReaderBefore.self, from: Wire.encode(records)).map { $0.macNam
 check(Wire.decode(ReaderOf173.self, from: Wire.encode(records)).map { $0.desktopDisplays == 2 && $0.desktopDisplay == 1 } == true,
       "a reader of 0.6.2's list skips recordings")
 
+// Text focus is additive; this is Hello immediately before the opt-in field was added.
+struct BeforeTextFocusHello: Codable, Equatable {
+    var appVersion: String?
+    var build: String?
+    var `protocol`: Int?
+    var device: String?
+    var audio: [String]?
+    var offConsoleView: Int?
+    var files: Int?
+}
+let beforeFocus = BeforeTextFocusHello(appVersion: "0.7.0", build: "42", protocol: 1,
+                                      device: "device", audio: ["aac-eld"], offConsoleView: 1, files: 1)
+let withFocus = Hello(appVersion: "0.7.0", build: "42", protocol: 1, device: "device",
+                      audio: ["aac-eld"], offConsoleView: 1, files: 1, textFocus: 1)
+check(try! JSONDecoder().decode(Hello.self, from: Wire.encode(withFocus)) == withFocus, "Hello.textFocus round trip")
+check(try! JSONDecoder().decode(BeforeTextFocusHello.self, from: Wire.encode(withFocus)) == beforeFocus,
+      "older Hello skips textFocus, keeps every older field")
+check(try! JSONDecoder().decode(Hello.self, from: Wire.encode(beforeFocus)).textFocus == nil, "older hello has nil textFocus")
+check(try! JSONDecoder().decode(Hello.self, from: Data("{}".utf8)).textFocus == nil, "thin hello has nil textFocus")
+let nilFocusJSON = try! JSONSerialization.jsonObject(with: Wire.encode(Hello())) as! [String: Any]
+check(nilFocusJSON["textFocus"] == nil, "nil textFocus omitted")
+check(TextFocus.generation == 1 && StreamMessageKind.textFocus.rawValue == 64, "text focus generation 1, kind 64")
+for editable in [false, true] { for secure in [false, true] {
+    let focus = TextFocus(editable: editable, secure: secure)
+    let bytes = Wire.encode(focus)
+    let json = try! JSONSerialization.jsonObject(with: bytes) as! [String: Bool]
+    check(json == ["editable": editable, "secure": editable && secure], "both focus keys always written, secure implies editable")
+    check(try! JSONDecoder().decode(TextFocus.self, from: bytes) == focus, "TextFocus round trip")
+} }
+check(try! JSONDecoder().decode(TextFocus.self, from: Data(#"{"editable":true}"#.utf8)) == TextFocus(editable: true),
+      "missing secure defaults false")
+check(try! JSONDecoder().decode(TextFocus.self, from: Data(#"{"editable":false,"secure":true}"#.utf8)) == TextFocus(editable: false),
+      "secure without editable normalizes false on read")
+
 // For H4: what cb0ec55's StreamProtocol must read.
 let out = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : nil
 if let out {

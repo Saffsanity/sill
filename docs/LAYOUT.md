@@ -58,7 +58,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `p`), `AddressParser.swift`, `SafeText.swift`.
   `Compatibility.swift` — `SillProtocol.current` (1), `SillVersion` (tags,
   bundles and the wire's versions, compared part by part) and `Hello` (kind 23,
-  the device's first message); `Goodbye` (Remote.swift) carries `message`,
+  the device's first message, including the optional `textFocus` opt-in), and `TextFocus` (kind 64,
+  editable/secure); `Goodbye` (Remote.swift) carries `message`,
   `minimumVersion` and `reconnect` too, and `WindowList` the host's
   `hostVersion` and `protocol`. `MacMenu.swift` — the Mac's menus (kinds 24,
   25 and 27): `MacMenu` (a top level, or the answer to one fetch or press),
@@ -274,7 +275,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   the stream's size, one frame at a time like a stream, the rate it keeps and
   the rate a return needs), `EncoderSelfTest`
   (`--encoder-selftest`), `CursorShapeWatcher` (NSCursor.currentSystem →
-  `.cursorShape`), `StreamServer` (Network.framework + Bonjour `_sill._tcp`, both
+  `.cursorShape`), `TextFocusWatcher` (AX focus notifications on the main run loop, main-actor lifecycle,
+  a 500 ms fallback poll and 120 ms stable debounce; only while streaming and pointer state is allowed),
+  `TextFocusPolicy.swift` (pure editable/secure classification, hello opt-in and `TextFocusDebouncer`;
+  `Tests/checks/text-focus`), `StreamServer` (Network.framework + Bonjour `_sill._tcp`, both
   directions, keepalive, ping echo, client-stats print; a client too far
   behind or no longer reading dropped once, with one line, before a frame and
   at the sweep, nothing more queued for it (`evicts`, Backlog); a home client's
