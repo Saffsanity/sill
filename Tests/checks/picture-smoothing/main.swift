@@ -127,6 +127,9 @@ if let p = S.plan(bounds: CGSize(width: 400, height: 250), screenScale: 2, video
 if let p = S.plan(bounds: pane, screenScale: 2, videoRect: CGRect(x: 10.3, y: 0.2, width: 379.4, height: 299.6), zoomScale: 1,
                   visible: CGRect(origin: .zero, size: pane)) {
     check(p.picture == CGRect(x: 21, y: 0, width: 758, height: 600), "unzoomed: the picture's edges rounded to whole pixels")
+    check(p.x0 == 21 && p.across(sourceRows: 600).origin == .zero && p.across(sourceRows: 600).viewport.width == 758
+          && p.down().origin == CGPoint(x: 21, y: 0),
+          "off the view's left edge: the intermediate starts at the picture's first column, the second pass reads it from there")
 } else { check(false, "edges: a plan") }
 // Zoomed 2×: the layer is the part that shows, its drawable the pane's pixels, the picture at twice its size.
 if let p = S.plan(bounds: pane, screenScale: 2, videoRect: CGRect(origin: .zero, size: pane), zoomScale: 2,
