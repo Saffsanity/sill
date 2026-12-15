@@ -2913,7 +2913,7 @@ do {
 do {
     var rng = Rng(state: 0xDE71_CE5E)
     var sessions = 0, oldBroken = 0, newBroken = 0, missed = 0, falseReports = 0, leftDown = 0, macTyped = 0, switched = 0, ctrlSpaceSwitches = 0, switchLeftDown = 0
-    var isoLost = 0, isoTexted = 0, isoKeyed = 0, languageKeyed = 0
+    var isoLost = 0, isoTexted = 0, isoKeyed = 0
     var reported: [Mac.Ignore: Int] = [:]
     for (ignore, count) in [(Mac.Ignore.nothing, 2000), (.modifierUps, 500), (.keyUps, 500)] {
     for run in 0..<count {
@@ -2925,7 +2925,8 @@ do {
         // with one before them, which drops them.
         kb.macHasISOKeys = rng.chance(50); mac.isoKeys = kb.macHasISOKeys
         // Kana and Eisu with them: a Mac of this build has both, one before either has neither (a Mac of the ISO keys
-        // alone is in the scenarios: its keyRepeat 2 says it has no Kana).
+        // alone is in the scenarios: its keyRepeat 2 says it has no Kana). Kana and Eisu are not among these sessions'
+        // keys, whose random stream stays as it was (docs/steps/2026-12-15-fix-071-keys.md): the scenarios have them.
         kb.macHasLanguageKeys = kb.macHasISOKeys; mac.languageKeys = kb.macHasLanguageKeys
         if kb.typing == .keys { macTyped += 1 }
         var drag: KeyModifiers? = nil
@@ -2946,7 +2947,7 @@ do {
                 else { let m = latched(); send(KeyChord.modifiersDown(m) + [.pointer(.leftDown, x: 0.2, y: 0.2)]); drag = m }
             case 4, 5, 6:
                 let u = rng.pick([uLCmd, uRCmd, uLCtrl, uLOpt, uLShift, uRShift, uC, uS, uP, uA, u1, uDelete, uCapsLock, uLeft,
-                                  uEsc, uSpace, uReturn, 0x2B, uNonUSBackslash, uNonUSHash, uKana, uEisu])
+                                  uEsc, uSpace, uReturn, 0x2B, uNonUSBackslash, uNonUSHash])
                 // Esc, half the time through its key command, in one of the three orders.
                 if u == uEsc, overlay, rng.chance(50) {
                     send(kb.esc(rng.pick([.commandOnly, .pressFirst, .commandFirst])))
@@ -2957,9 +2958,6 @@ do {
                     let out = kb.press(u, seen: overlay)
                     if isoChord, out == [.text("x")] { isoTexted += 1 }
                     if isoChord, case .key(u, true, _)? = out.last { isoKeyed += 1 }
-                    if LanguageKeys.usages.contains(u), kb.flags & (command | control | option) == 0, case .key(u, true, _)? = out.last {
-                        languageKeyed += 1
-                    }
                     send(out)
                 }
             case 7, 8:
@@ -3039,7 +3037,6 @@ do {
     check(leftDown == 0, "device sessions: \(leftDown) of \(sessions) left a key down on the Mac once every key was let go")
     check(isoLost == 0 && isoTexted > 50 && isoKeyed > 50,
           "the ISO keys' ⌥ chords: \(isoLost) sessions lost one; \(isoTexted) typed by iPadOS for a Mac without them, \(isoKeyed) keys to one with them")
-    check(languageKeyed > 50, "Kana and Eisu alone to a Mac that has them while it types: \(languageKeyed) keys")
     check(macTyped > 1000 && switched > 1000, "the Mac typed in \(macTyped) sessions, and keyboards switched \(switched) times")
     check(switchLeftDown == 0 && ctrlSpaceSwitches > 500,
           "iPadOS's ⌃Space: \(switchLeftDown) of \(ctrlSpaceSwitches) left a key but a modifier down on the Mac")
