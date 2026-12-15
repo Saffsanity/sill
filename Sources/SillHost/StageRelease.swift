@@ -66,6 +66,41 @@ enum StageRelease {
         return same(listed, settled ?? home) ? .stay : .putBack
     }
 
+    /// The release can commit the move without committing the old size. Limit the
+    /// follow-up to one size write and one position write, in that order.
+    @MainActor
+    static func confirmHome(_ home: CGRect, restoreSize: Bool, read: () -> CGRect?,
+                            size: (CGSize) -> Void, position: (CGPoint) -> Void,
+                            pause: () async -> Void = { try? await Task.sleep(for: .milliseconds(25)) }) async -> CGRect? {
+        for _ in 0..<4 { await pause() }
+        guard var frame = read() else { return nil }
+        func nearSize(_ a: CGSize, _ b: CGSize) -> Bool {
+            abs(a.width - b.width) <= tolerance && abs(a.height - b.height) <= tolerance
+        }
+        func nearPosition(_ a: CGPoint, _ b: CGPoint) -> Bool {
+            abs(a.x - b.x) <= tolerance && abs(a.y - b.y) <= tolerance
+        }
+        if restoreSize && !nearSize(frame.size, home.size) {
+            size(home.size)
+            for _ in 0..<40 {
+                await pause()
+                guard let live = read() else { return nil }
+                frame = live
+                if nearSize(frame.size, home.size) { break }
+            }
+        }
+        if !nearPosition(frame.origin, home.origin) {
+            position(home.origin)
+            for _ in 0..<20 {
+                await pause()
+                guard let live = read() else { return nil }
+                frame = live
+                if nearPosition(frame.origin, home.origin) { break }
+            }
+        }
+        return frame
+    }
+
     static func same(_ a: CGRect, _ b: CGRect) -> Bool {
         abs(a.minX - b.minX) <= tolerance && abs(a.minY - b.minY) <= tolerance
             && abs(a.width - b.width) <= tolerance && abs(a.height - b.height) <= tolerance

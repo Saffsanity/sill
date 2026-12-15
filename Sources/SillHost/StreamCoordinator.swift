@@ -213,6 +213,7 @@ package final class StreamCoordinator {
         didSet {
             if case .window(let id) = active { catalog.activeWindowID = id } else { catalog.activeWindowID = nil }
             if active == .none { status.update { $0.stream = nil } }
+            if active == .none || active == .desktop { stageHold = nil }
             server.setStreaming(active != .none)   // link keepalive ticks while a source is live
             // The Mac's cursor shape, never while it is locked (LockPolicy: another user's, or the lock screen's).
             cursorShapes.running = active != .none && lockAllowed.pointer
@@ -438,6 +439,8 @@ package final class StreamCoordinator {
     /// A viewport that came in mid-switch, when `active` still names the old source: applied once
     /// the switch is done, so a rotation during a restart is not lost.
     private var viewportArrivedWhileSwitching = false
+    private var viewportSizeChangedWhileSwitching = false
+    private var stageHold: StageSelectionHold?
     /// The last client left mid-switch, when `select(.none)` would have been refused (or `active`
     /// still named the old source): applied once the switch settles, if the room is still empty.
     /// Matters most with `--virtual-display`, where a switch can take seconds and would otherwise
@@ -1410,6 +1413,7 @@ package final class StreamCoordinator {
         awayRunning = away
         let old = config
         guard next != old else { return }
+        if next.virtualDisplay != old.virtualDisplay { stageHold = nil }
         config = next
         // The listener's, not the pipeline's: StreamServer replaces it and connected devices keep streaming.
         if old.directWireless != next.directWireless { server.setPeerToPeer(next.directWireless) }
@@ -2045,6 +2049,9 @@ package final class StreamCoordinator {
                 Stats.shared.bump("win.fitOff")
                 restored = restoreFits(keeping: nil)
             }
+            let panelChanged = viewport.map {
+                abs($0.width - v.width) > 2 || abs($0.height - v.height) > 2
+            } ?? true
             viewport = v
             let before = viewports[id]
             viewports[id] = v; newestViewport = id      // Sill's own display is sized to a device's (VirtualDesktopSize)
@@ -2054,11 +2061,15 @@ package final class StreamCoordinator {
             // rate needs takes the flip too, and the flip alone restarts once when the rate needs none.
             let flipWaited = flipWait == id
             if flipWaited { flipWait = nil }
-            if switching { viewportArrivedWhileSwitching = true; return }   // select's defer applies both
+            if switching {
+                viewportArrivedWhileSwitching = true
+                viewportSizeChangedWhileSwitching = viewportSizeChangedWhileSwitching || panelChanged
+                return
+            }
             // The streamed window went back to its own size: the stream restarts at it now, as after a
             // fit (`applyViewportToActiveWindow`), not at the catalog's next look up to 2 s later.
             if restored { await catalog.refreshWindows() }
-            await applyViewportToActiveWindow()
+            await applyViewportToActiveWindow(retryStage: panelChanged)
             if flipWaited { await applyPending() }
         case .pairingWanted:
             // "Show your pairing code" (Pair This iPad…): only from a device near the Mac (the home
@@ -2543,8 +2554,12 @@ package final class StreamCoordinator {
     /// it later), is a fit for `fits`: the window goes back to its own frame when it stops streaming
     /// (`restoreFits`, issue #57). None once the host is shutting down: nothing would put it back.
     private func fitToViewport(_ window: SCWindow) -> CGSize? {
-        guard !shuttingDown, let v = viewport, let textScale = v.scale, textScale > 0, v.width > 0, v.height > 0 else { return nil }
-        let target = CGSize(width: (v.width / textScale).rounded(), height: (v.height / textScale).rounded())
+        guard !shuttingDown, let v = viewport, let textScale = v.scale,
+              let target = viewportFitSize else { return nil }
+        if let hold = stageHold, hold.matches(window.windowID, owner: window.owningApplication?.processID) {
+            if hold.blocksFitting(to: target) { return nil }
+            stageHold = nil
+        }
         let current = Self.liveBounds(of: window.windowID)?.size ?? window.frame.size
         if abs(current.width - target.width) <= 2, abs(current.height - target.height) <= 2 { return nil }
         guard let fit = sizer.resize(window: window, to: target) else { return nil }
@@ -2557,6 +2572,11 @@ package final class StreamCoordinator {
         print("Resized \(window.owningApplication?.applicationName ?? "?") to \(ViewportBounds.whole(actual)) pt "
               + "(asked \(ViewportBounds.whole(target)) for a \(ViewportBounds.whole(CGSize(width: v.width, height: v.height))) panel at \(textScale)×)")
         return actual
+    }
+
+    private var viewportFitSize: CGSize? {
+        guard let v = viewport, let scale = v.scale, scale > 0, v.width > 0, v.height > 0 else { return nil }
+        return CGSize(width: (v.width / scale).rounded(), height: (v.height / scale).rounded())
     }
 
     /// A device's viewport refused (ViewportBounds; `why` its words, or that it does not decode):
@@ -2576,7 +2596,7 @@ package final class StreamCoordinator {
     /// catalog's resize check (`windowsChanged`) already restarts the pipeline when the window's
     /// size changes; refreshing now just saves waiting up to two seconds for its next poll.
     /// The desktop and nothing-streaming ignore viewports.
-    private func applyViewportToActiveWindow() async {
+    private func applyViewportToActiveWindow(retryStage: Bool) async {
         // A different rate (a ProMotion device joined, Low Power Mode toggled) needs a new capture
         // interval and encoder session: one restart, whatever the source.
         if active != .none, streamRate(for: active) != fps { await select(active); return }
@@ -2592,6 +2612,15 @@ package final class StreamCoordinator {
             let want = wantedStage(for: w)
             if stage.matches(windowID: id, size: want.size) { return }
             await select(.window(id))
+            return
+        }
+        // A previous virtual placement can have fallen back to real-window capture. Retry only
+        // for a new panel size so the client's repeated viewport does not restart that stream.
+        if retryStage, virtualDisplay, stage.disabledReason == nil, lockAllowed.virtualDisplay,
+           case .window(let id) = active {
+            let owner = catalog.window(id: id)?.owningApplication?.processID ?? streamedPID?.pid
+            if let hold = stageHold, hold.matches(id, owner: owner), hold.blocksStaging { return }
+            await select(active)
             return
         }
         // A locked Mac sizes no window (LockPolicy): the one streaming at the lock gives way to the placeholder.
@@ -2634,7 +2663,9 @@ package final class StreamCoordinator {
     private func handlePick(_ source: StreamSource) async {
         captureRestartPicked(source)        // a pick of something else ends the host's own tries (CaptureRestart)
         if switching {
-            if let r = restartOf, source != r { pickArrivedWhileSwitching = source }
+            if let r = restartOf, source != r || stageHold?.blocksStaging == true {
+                pickArrivedWhileSwitching = source
+            }
             return
         }
         // A pick of a window the catalog lists is the person's choice of it as it shows now: a tab switch
@@ -2670,10 +2701,13 @@ package final class StreamCoordinator {
         case .stay: return
         }
         switching = true
+        if source != active || bringForward { stageHold = nil }
         if source != active { missingPolls = 0 }    // a window's looks off the list are its own
         restartOf = (source == active && source != .none) ? source : nil
         defer {
             switching = false
+            let retryStage = viewportSizeChangedWhileSwitching
+            viewportSizeChangedWhileSwitching = false
             restartOf = nil
             var pick = pickArrivedWhileSwitching
             pickArrivedWhileSwitching = nil
@@ -2691,7 +2725,7 @@ package final class StreamCoordinator {
                 }
             }
             if catalog.clientCount == 0 { pick = nil }
-            if let pick, pick != active {
+            if let pick, pick != active || stageHold?.blocksStaging == true {
                 // The pick's own select fits the latest viewport. Run after it has started, the
                 // viewport tail would resize the old window, which `active` still names mid-switch.
                 viewportArrivedWhileSwitching = false
@@ -2701,7 +2735,7 @@ package final class StreamCoordinator {
                 Task { @MainActor in await self.handlePick(pick) }
             } else if viewportArrivedWhileSwitching {
                 viewportArrivedWhileSwitching = false
-                Task { @MainActor in await self.applyViewportToActiveWindow() }
+                Task { @MainActor in await self.applyViewportToActiveWindow(retryStage: retryStage) }
             }
             // Settings, or a flip between the home and the away quality, that came in meanwhile; a
             // no-op when the pick's select commits them first.
@@ -2761,13 +2795,13 @@ package final class StreamCoordinator {
         // this commit takes, not by the caller: any select can take that change, a restart
         // included (a newer value replaces the one that started it during the awaits above), and
         // a restart raises nothing on its own.
-        var cameHome = false
+        var cameHome: WindowSizer.Placement?
         if let first = pendingConfig {
             if config.virtualDisplay && !first.virtualDisplay {
                 // The virtual display block below is skipped once the flag reads off: send the
                 // window home now, and re-read the catalog so the .window lookup below gets its
                 // home frame, not the staged one.
-                cameHome = stage.isStaged
+                cameHome = stage.placement
                 await stage.leaveFullScreenIfNeeded(); await stage.releaseHome()
                 if case .window = source { await catalog.refreshWindows() }
                 leftStage = true
@@ -2788,7 +2822,7 @@ package final class StreamCoordinator {
         // The devices' links: judged afresh when the stream comes back at another quality or not at
         // all, kept through a restart that keeps it (a window picked, a rotation, a resize).
         judgeLinks(source == .none ? nil : LinkJudge.Quality(bitrate: bitrate, fps: fps, captureScale: Double(captureScale)))
-        let comeForward = bringForward || cameHome
+        let comeForward = bringForward || cameHome.map { source == .window($0.windowID) } == true
 
         if virtualDisplay {
             // The stage follows the selection. A different window sends the staged one home first
@@ -2797,7 +2831,7 @@ package final class StreamCoordinator {
             if case .window(let id) = source {
                 if let staged = stage.placement, staged.windowID != id {
                     await stage.leaveFullScreenIfNeeded()
-                    stage.releaseWindow()
+                    await stage.releaseHome(keepingDisplay: true)
                 }
             } else {
                 // The display goes once the window server shows the window home (StageRelease: as it went in the
@@ -2862,7 +2896,9 @@ package final class StreamCoordinator {
             streamedPID = w.owningApplication.map { (window: id, pid: $0.processID) }
             title = Self.menuTitle(for: w)
             var size = w.frame.size
-            if virtualDisplay, stage.disabledReason == nil, lockAllowed.virtualDisplay {
+            let owner = w.owningApplication?.processID
+            let holdsStage = stageHold.map { $0.matches(id, owner: owner) && $0.blocksStaging } == true
+            if virtualDisplay, stage.disabledReason == nil, lockAllowed.virtualDisplay, !holdsStage {
                 let want = wantedStage(for: w)
                 // A window Sill sized in regular mode (the virtual display turned on while it
                 // streamed): the stage keeps the frame it would have gone back to as its way home.
@@ -2871,7 +2907,7 @@ package final class StreamCoordinator {
                     // Sill's own display is 2x: the knob, as before (CaptureScale.virtualDisplay).
                     let stageScale = CaptureScale.effective(knob: captureScale, displayScale: CaptureScale.virtualDisplay)
                     let prepared = try await stage.prepare(window: w, wanted: want.size, envelope: want.envelope, captureScale: stageScale,
-                                                           refreshHz: fps, home: home)
+                                                           refreshHz: fps, home: home, explicitPick: bringForward)
                     _ = fits.take(id)     // the stage puts it back from now on; a staging that failed keeps the record
                     guard !shuttingDown else { stage.release(); active = .none; broadcastList(); return }
                     filter = prepared.filter
@@ -2886,6 +2922,13 @@ package final class StreamCoordinator {
                     if !lockAllowed.windows { await lockedMidSwitch(source); return }
                     print("Virtual display fallback for \(w.owningApplication?.applicationName ?? "?"): \(error). Streaming the real window instead.")
                     Stats.shared.bump("vd.fallback")
+                    if let failure = error as? VirtualStage.Failure {
+                        switch failure {
+                        case .moveRefused, .notOnDisplay, .axWindowNotFound:
+                            stageHold = StageSelectionHold(window: id, owner: owner, reason: .moveRefused)
+                        default: break
+                        }
+                    }
                     await stage.releaseHome()
                     // For the menu: why this window streams in place, and whether the stage gave up
                     // for the run (it does after repeated display creation failures).
@@ -2915,7 +2958,13 @@ package final class StreamCoordinator {
                 // Fit the window to the client's panel before capture starts, so the stream comes up
                 // at the new size instead of restarting once the catalog notices. `w` is a snapshot
                 // with the old frame; the window server has the new one.
-                if acts, let resized = fitToViewport(w) { size = Self.liveBounds(of: id)?.size ?? resized }
+                size = Self.liveBounds(of: id)?.size ?? size
+                if let home = cameHome, home.windowID == id, home.pid == owner {
+                    // The next duplicate viewport or capture restart must not overwrite the restored size.
+                    stageHold = StageSelectionHold(window: id, owner: owner, reason: .restored(fit: viewportFitSize))
+                } else if acts, let resized = fitToViewport(w) {
+                    size = Self.liveBounds(of: id)?.size ?? resized
+                }
                 describe = "\(w.owningApplication?.applicationName ?? "?") — \(w.title ?? "")\(useSoftwareEncoder ? " (software encoder)" : "")"
             }
             if sourceRect == nil {
