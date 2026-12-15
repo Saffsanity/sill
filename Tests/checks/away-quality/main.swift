@@ -139,6 +139,30 @@ do {
           "a device's change never moves it, at home or away")
 }
 
+// Use iPhone and iPad microphones (docs/microphone-plan.md §3.3), the Mac's alone: off in `standard` and `app`,
+// named in the log's line, kept by `validated`, and never moved by a device's change.
+do {
+    check(!standard.deviceMicrophone && !HostConfig.app.deviceMicrophone, "standard and app: device microphones off")
+    var on = standard
+    on.deviceMicrophone = true
+    eq(standard.changes(to: on), "device microphones off → on", "changes: the device microphones' switch")
+    eq(on.changes(to: standard), "device microphones on → off", "changes: and back")
+    check(on.validated().deviceMicrophone && !standard.validated().deviceMicrophone, "validated keeps it either way")
+    let made = HostConfig(maxFPS: 60, captureScale: 1, bitrate: 8_000_000, awayBitrate: 4_000_000, awayCaptureScale: 1, prioritizeSpeed: false,
+                          virtualDisplay: false, directWireless: false, remoteAccess: false, remotePort: 7455, internetAccess: false,
+                          requirePairing: true, shareClipboard: true, sendAudio: false, shareClipboardImages: true, offConsoleView: false,
+                          lockAfterSession: false, lockSleepsDisplay: true, lockOnlyAfterAway: false,
+                          darkenScreen: .off, darkenKeysLock: true, headlessDisplay: true,
+                          virtualDesktop: false, virtualDesktopSize: "device", virtualDesktopHz: 0,
+                          darkenWait: .short, darkenHidesPointer: true, virtualDesktopApps: true, shareFiles: true, filesFolder: nil,
+                          darkenCoversDrops: true, darkenVoiceOverLocks: true, lockNotAfterUnlockHere: true, virtualDesktopWait: .short,
+                          deviceMicrophone: true)
+    check(made.deviceMicrophone, "a HostConfig made with it on has it on (as Sill.app's settings make one)")
+    let all = HostSettingsChange(token: 1, maxFPS: 60, bitrate: 25_000_000, captureScale: 1, prioritizeSpeed: true, virtualDisplay: true,
+                                 directWireless: true, sendAudio: true)
+    check(on.applying(all).deviceMicrophone && on.applyingAway(all).deviceMicrophone && !standard.applying(all).deviceMicrophone
+          && !standard.applyingAway(all).deviceMicrophone, "a device's change never moves it, at home or away")
+}
 // Show this account while another user is on the screen (docs/off-console-plan.md, issue #316), the Mac's alone:
 // off in `standard` and `app`, named in the log's line, kept by `validated`, and never moved by a device's change.
 do {

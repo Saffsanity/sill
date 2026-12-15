@@ -48,7 +48,7 @@ MUTANTS = [
     ("a negative time kept", "Pen.swift", "sample.t = t.map { max($0, 0) }", "sample.t = t"),
     ("a non-finite pressure let through", "Pen.swift", "guard x.isFinite, y.isFinite, [p, alt, az, t].allSatisfy({ $0?.isFinite ?? true }) else { return nil }", "guard x.isFinite, y.isFinite else { return nil }"),
     ("a non-finite position let through", "Pen.swift", "guard x.isFinite, y.isFinite, [p, alt, az, t]", "guard [p, alt, az, t]"),
-    ("kind 47 as 48 (the Desktop's next stop)", "StreamMessage.swift", "case nextDisplay = 47", "case nextDisplay = 48"),
+    ("kind 47 as 46 (held for the camera)", "StreamMessage.swift", "case nextDisplay = 47", "case nextDisplay = 46"),
     ("kind 47 as 254", "StreamMessage.swift", "case nextDisplay = 47", "case nextDisplay = 254"),
     ("device never nil", "Compatibility.swift", "self.appVersion = appVersion; self.build = build; self.protocol = `protocol`; self.device = device", "self.appVersion = appVersion; self.build = build; self.protocol = `protocol`; self.device = device ?? \"\""),
     # The Mac's sound (docs/audio-plan.md §3.4): the hello's codecs, the host's pick, Send Audio, the note, the stats.
@@ -102,6 +102,10 @@ MUTANTS = [
     ("the screen's kind never kept", "Viewport.swift",
      "        self.pixelWidth = pixelWidth; self.pixelHeight = pixelHeight; self.scale = scale; self.phone = phone\n",
      "        self.pixelWidth = pixelWidth; self.pixelHeight = pixelHeight; self.scale = scale; self.phone = nil\n"),
+    # The microphone (kind 48, docs/microphone-plan.md §4): its number and the list's field; the rest of its
+    # wire is the microphone check's.
+    ("kind 48 as 250", "StreamMessage.swift", "case microphone = 48", "case microphone = 250"),
+    ("the microphone's generation 2", "Microphone.swift", "    public static let generation = 1\n", "    public static let generation = 2\n"),
     # Recording the stream (#284): ClientStats' `recording` and the window list's `recordings`.
     ("recording never kept", "Viewport.swift", "        self.recording = recording\n", "        self.recording = nil\n"),
     ("recording true by default", "Viewport.swift", "                recording: Bool? = nil) {", "                recording: Bool? = true) {"),
@@ -110,7 +114,7 @@ MUTANTS = [
     ("recordings not on the wire", "Switcher.swift", "    public var recordings: Int?\n", "    public var recordings: Int? { get { nil } set {} }\n"),
     ("kind 34 as 36", "StreamMessage.swift", "case fileChunk = 34", "case fileChunk = 36"),
     ("FileChunk offset read at wrong byte", "Files.swift", "let offset = d.readBigEndian(UInt64.self, at: 14 + n)", "let offset = d.readBigEndian(UInt64.self, at: 6 + n)"),
-    ("kind 49 as 48", "StreamMessage.swift", "case fileTransfer = 49", "case fileTransfer = 48"),
+    ("kind 49 as 46 (held for the camera)", "StreamMessage.swift", "case fileTransfer = 49", "case fileTransfer = 46"),
 ]
 caught = 0
 for name, file, old, new in MUTANTS:

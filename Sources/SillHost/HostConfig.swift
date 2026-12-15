@@ -247,6 +247,15 @@ package struct HostConfig: Equatable, Sendable {
         case short = 5, long = 30
         package var seconds: Double { Double(rawValue) }
     }
+    /// Use iPhone and iPad microphones (docs/microphone-plan.md §3.3): a paired device whose Share Microphone
+    /// is on may be Sill Microphone, the microphone other apps on this Mac choose (MicrophoneReceiver, kind 48).
+    /// Off in both `standard` and `app`: a switch that installs something into macOS starts off (the 2026-11-18
+    /// overview, §2.1). The Mac's alone, like Share clipboard: absent from StreamSettings, HostSettingsChange,
+    /// DeviceSettings.accepted, `applying` and `restartNeeded`, so no device turns it on; applied at once
+    /// (`StreamCoordinator.setTarget`). Counts only where a receiver runs: the CLI has none (it cannot feed
+    /// Sill Microphone, so it never says `microphone`), a test host has one under SILL_TEST_MIC_SINK, and
+    /// Sill.app gets its own with Sill Microphone, the plan's next part.
+    package var deviceMicrophone: Bool
 
     /// Every knob is required, so the compiler finds each place that builds one when a knob is added.
     package init(maxFPS: Int, captureScale: CGFloat, bitrate: Int, awayBitrate: Int, awayCaptureScale: CGFloat,
@@ -258,7 +267,8 @@ package struct HostConfig: Equatable, Sendable {
                  darkenWait: DarkenWait, darkenHidesPointer: Bool, virtualDesktopApps: Bool,
                  shareFiles: Bool, filesFolder: String?,
                  darkenCoversDrops: Bool, darkenVoiceOverLocks: Bool, lockNotAfterUnlockHere: Bool,
-                 virtualDesktopWait: VirtualDesktopWait, darkenSilencesSpeakers: Bool = false, lockWait: LockWait = .long) {
+                 virtualDesktopWait: VirtualDesktopWait, darkenSilencesSpeakers: Bool = false, lockWait: LockWait = .long,
+                 deviceMicrophone: Bool = false) {
         self.maxFPS = maxFPS
         self.captureScale = captureScale
         self.bitrate = bitrate
@@ -295,6 +305,7 @@ package struct HostConfig: Equatable, Sendable {
         self.darkenSilencesSpeakers = darkenSilencesSpeakers
         self.virtualDesktopWait = virtualDesktopWait
         self.lockWait = lockWait
+        self.deviceMicrophone = deviceMicrophone
     }
 
     /// The spike's knobs, formerly the `let`s at the top of the CLI's main.swift: the CLI's values, and
@@ -332,7 +343,7 @@ package struct HostConfig: Equatable, Sendable {
                                              shareFiles: true, filesFolder: nil,
                                              darkenCoversDrops: true, darkenVoiceOverLocks: true, lockNotAfterUnlockHere: true,
                                              virtualDesktopWait: .short,
-                                             lockWait: .long)
+                                             lockWait: .long, deviceMicrophone: false)
 
     /// Sill.app's defaults: `standard` with the virtual display on (Noah, 2026-10-27: "have Virtual
     /// Desktop on by default. Of course, if a user changes a setting remember their choice for future
@@ -473,6 +484,7 @@ package struct HostConfig: Equatable, Sendable {
         if virtualDesktopWait != new.virtualDesktopWait {
             parts.append("virtual desktop kept after no device shows it \(virtualDesktopWait.rawValue) → \(new.virtualDesktopWait.rawValue) s")
         }
+        if deviceMicrophone != new.deviceMicrophone { parts.append("device microphones \(onOff(deviceMicrophone)) → \(onOff(new.deviceMicrophone))") }
         return parts.isEmpty ? "no change" : parts.joined(separator: ", ")
     }
 

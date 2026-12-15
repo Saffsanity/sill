@@ -90,6 +90,8 @@ final class SessionLink {
     /// Input messages counted for the session's connection: those handed to it since it became the
     /// session's, and those waiting to go out on it (see `inputsOnSession`).
     private var inputs = 0
+    /// The microphone's packets messages handed to a connection and not yet taken by it (`.contentProcessed`).
+    private var micUnsent = 0
     /// What the session's connection was handed and has not taken yet, by lane (UplinkLedger).
     private var ledger = UplinkLedger()
     /// When an input message (kind 8) was last handed to `send` (systemUptime): the person using the
@@ -166,6 +168,24 @@ final class SessionLink {
         if current != nil, Self.isInput(data) { inputs += 1 }
     }
 
+    /// What became of a microphone's packets message (`sendMicrophone`).
+    enum MicrophoneSend: Equatable { case sent, fenced, behind, noConnection }
+
+    /// A microphone's packets message (kind 48 type 2; docs/microphone-plan.md §3.3, rule 7): on the session's
+    /// connection while at most `unsentAtMost` of them are handed and not yet taken there; skipped, never
+    /// queued, past that (`behind`) and while a fence or a hold stands (`fenced`): stale sound is worth nothing,
+    /// and the Mac starts its decoder afresh at the seq's gap. Counted in the ledger's own lane, so a file's
+    /// message waits for it as for the person's input. Its offers and ends go by `send`, in order.
+    func sendMicrophone(_ data: Data, unsentAtMost: Int) -> MicrophoneSend {
+        lock.lock(); defer { lock.unlock() }
+        guard fences.isEmpty && holding == nil else { return .fenced }
+        guard let c = current else { return .noConnection }
+        guard micUnsent < unsentAtMost else { return .behind }
+        micUnsent += 1
+        handLocked(data, .microphone, to: c)
+        return .sent
+    }
+
     /// A message of a file transfer (kind 34 or 49) to the Mac on `c`, the connection its transfer was
     /// offered on, only into what the rest leaves (UplinkLedger.filesMayGo): handed only while `c` is the
     /// session's connection, no fence or hold stands, and `c` has taken everything it was handed. Never
@@ -193,12 +213,12 @@ final class SessionLink {
     /// off, and a file waiting for room is told once nothing is left. On the connection's queue.
     private func taken(_ bytes: Int, _ lane: UplinkLedger.Lane, epoch: Int) {
         lock.lock()
+        if lane == .microphone { micUnsent = max(0, micUnsent - 1) }
         let room = ledger.taken(bytes, lane, epoch: epoch)
         let call = room ? onRoom : nil
         lock.unlock()
         call?()
     }
-
     /// Whether `c` is still read: the session's connection, or the old one of a hand-over until its
     /// fence has come back (its pong sits behind whatever the Mac had queued on it).
     func reads(_ c: NWConnection) -> Bool {
@@ -313,12 +333,13 @@ final class SessionLink {
 /// The uplink ledger (the overview's §2.3; docs/files-plan.md §6.3): what the device has handed its
 /// session's connection and the connection has not taken yet (`contentProcessed`), by lane, for one
 /// connection at a time. The person's input, pings, stats and every other message (`first`) go at once,
-/// always; a file's messages (`files`) only into what they leave (`filesMayGo`). The microphone and the
-/// camera are to join with lanes of their own. Pure: SessionLink keeps one under its lock; the fence and
+/// always; a file's messages (`files`) only into what they leave (`filesMayGo`); the microphone's packets
+/// (`microphone`, SessionLink.sendMicrophone) go at once too, under their own cap of messages unsent. The
+/// camera is to join with a lane of its own. Pure: SessionLink keeps one under its lock; the fence and
 /// device-files checks hold it.
 struct UplinkLedger: Equatable {
     enum Lane: Int, CaseIterable, Hashable {
-        case first, files
+        case first, files, microphone
     }
 
     /// The connection counted, and its generation: handing to another starts the counts again, and a

@@ -123,12 +123,19 @@ public enum StreamMessageKind: UInt8 {
     //                     (`editableFocus`): for #158 and #66 to settle
     //   46        the camera (#193): types 1 and 2 device → host (`CameraFormat`, `CameraFrame`), type 3
     //             host → device (`CameraDemand`)
-    //   48        the microphone (#191, redone): device → host, type 1 its format and type 2 its packets (kind
-    //             43's `AudioFormat` and `AudioPackets`), type 3 its end
     //   51–59     free
     //   60, 61    pull request #195's relay (`relayInvite`, `relayJoin`)
     //   62–249    free
     //   250–254   never a kind: kept for the checks' mutants to renumber kinds onto (docs/audio-plan.md §3.1)
+    // The device's microphone as a microphone on the Mac (Microphone.swift, docs/microphone-plan.md; #191's
+    // feature, redone, on the number the 2026-11-18 overview holds for it). Older hosts map it to `.unknown`
+    // and skip it.
+    case microphone = 48     // device → host: MicrophoneMessage. Type 1 (JSON MicrophoneFormat: the offer, its
+                             // claim and pause, an epoch's format: kind 43's AudioFormat keys), type 2 (binary
+                             // AudioPackets, kind 43's layout: ten AAC-ELD packets, the header's timestamp the
+                             // capture time), type 3 (the single byte 3: Share Microphone off). Only to a host
+                             // whose window list says `microphone` 1 or more, packets only while kind 16's
+                             // `microphone` says `inUse`. Never a person (DisplayWake)
     // Files and photos (Files.swift, docs/files-plan.md), after 48, which the allocation of 2026-11-18 gives
     // the microphone (45 the pen, 46 the camera, 50 #175's cursor kind). Older readers map it to `.unknown`
     // and skip it.
