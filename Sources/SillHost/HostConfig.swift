@@ -186,9 +186,11 @@ package struct HostConfig: Equatable, Sendable {
     /// opens there and nothing is picked, the devices staying on it; an app open already moves its window over, and back
     /// where it was when the Virtual Desktop goes. A tapped thumbnail picks as before, and so does the Apps list anywhere
     /// else. On in both `standard` and `app` (his "on by default"); the CLI's `--no-virtual-desktop-apps` turns it off.
-    /// Set from the Mac (Sill.app's key `virtualDesktopApps`, under the Virtual Desktop's switch in Settings › Displays) and
-    /// from a paired device's Settings panel, home or away, as the Virtual Desktop's own switch (`DeviceSettings.accepted`).
-    /// Read at each launch, never by a restart of the pipeline (absent from `restartNeeded`).
+    /// Set from a paired device's Settings panel, home or away, as the Virtual Desktop's own switch (`DeviceSettings.accepted`),
+    /// and kept in Sill.app's key `virtualDesktopApps`. Since 2026-12-15 only for devices on Sill 0.7.x: a device whose hello
+    /// says `desktopPick` has Bring Windows to the Desktop in its place, its own switch (DesktopBring.launchRoute), and Sill
+    /// for Mac's row for it is gone (its key, `-SillSetAfter` and the CLI's word stay). Read at each launch, never by a
+    /// restart of the pipeline (absent from `restartNeeded`).
     package var virtualDesktopApps: Bool
     /// How long the Virtual Desktop stays once no device shows it (VirtualDesktopLife's grace; Settings › Displays' Keep it
     /// after no device shows it): 5 s (`short`) in both `standard` and `app`, or 30 s (`long`, its wait until 2026-11-29, through

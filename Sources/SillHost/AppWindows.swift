@@ -52,6 +52,21 @@ extension WindowSizer {
         return out
     }
 
+    /// Bring Windows to the Desktop (DesktopBring): one of the app `pid`'s minimized standard windows back from the Dock, its
+    /// main one if minimized, else the first Accessibility lists. True when one was asked to come back; it then appears on
+    /// screen as macOS restores it, and is brought to the Desktop when it does.
+    static func unminimize(pid: pid_t) -> Bool {
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 1.0)
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &value) == .success,
+              let candidates = value as? [AXUIElement] else { return false }
+        for c in candidates { AXUIElementSetMessagingTimeout(c, 0.5) }
+        let minimized = candidates.filter { flag($0, kAXMinimizedAttribute) && text($0, kAXSubroleAttribute) == kAXStandardWindowSubrole }
+        guard let w = minimized.first(where: { flag($0, kAXMainAttribute) }) ?? minimized.first else { return false }
+        return AXUIElementSetAttributeValue(w, kAXMinimizedAttribute as CFString, kCFBooleanFalse) == .success
+    }
+
     private static func flag(_ element: AXUIElement, _ attribute: String) -> Bool {
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success else { return false }

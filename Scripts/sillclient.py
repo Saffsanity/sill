@@ -154,6 +154,13 @@ login window or nobody is on its console; and these send what a locked Mac refus
                      decodes them
   --raw7=JSON@T      this literal kind 7 payload (an app launch) T seconds in; its bundleID must start with
                      me.saffer.sill.test., which no app has, so an unlocked host launches nothing either
+  --raw52=JSON@T     this literal kind 52 payload (Bring Windows to the Desktop: {"window":N,"fill":true} or
+                     {"app":"me.saffer.sill.test.notes"}) T seconds in, only to a --synthetic host on this Mac
+                     (one without SILL_TEST_VD_APPS has no said windows and would look at this Mac's); an app's
+                     bundle ID must start with me.saffer.sill.test.
+  --desktop-pick     the hello (sent even without --hello) says desktopPick 1: a device with Bring Windows to
+                     the Desktop, whose launches a host that says it too takes as plain picks; lists print
+                     desktopPick= when they say it.
   --raw15=JSON@T     this literal kind 15 payload (a window's traffic light, {"id":N,"action":"close"}) T
                      seconds in, only to a --synthetic host on this Mac; one without SILL_TEST_NO_SCREEN lists
                      this Mac's windows and would press the button of the one with that id
@@ -255,7 +262,7 @@ AWAY_KEYS = {"homeBitrate", "homeCaptureScale", "awayBitrate", "awayCaptureScale
 LIST_KEYS = {"desktopDisplay", "desktopDisplays", "desktopVirtual", "recordings"}
 EXPECT_KEYS = SET_KEYS | {"persistent", "virtualDisplayAvailable", "sessionPaired", "linkState", "clipboard"} | AWAY_KEYS | LIST_KEYS | VD_KEYS
 TIMED = ("set", "raw17", "raw9", "pick", "fps-after", "room-after", "view-after", "stop-ping", "stop-read", "pairing-wanted", "keyframe", "fetch", "press", "raw25",
-         "raw27", "move", "tap", "key", "input", "gesture", "raw28", "copy", "copy-bytes", "copy-image", "raw32", "raw7", "raw15", "next-display",
+         "raw27", "move", "tap", "key", "input", "gesture", "raw28", "copy", "copy-bytes", "copy-image", "raw32", "raw7", "raw15", "raw52", "next-display",
          "recording", "recording-off", "pen", "raw45",
          "send-file", "cancel-files", "raw49", "raw34", "pick-files", "cancel-receive")
 INPUT = ("move", "tap", "key", "input")
@@ -671,7 +678,7 @@ try:
             if not body: raise ValueError(f"--{name} needs a value")
             if name in ("big-payload", "flood") and number(body, f"--{name}") < 1: raise ValueError(f"--{name} must be at least 1")
         elif a not in ("--junk", "--stats", "--tls", "--expect-tls-fail", "--menus", "--pointer", "--audio", "--no-select", "--pair-ask",
-                       "--off-console-view", "--decline-files", "--ignore-files",
+                       "--off-console-view", "--decline-files", "--ignore-files", "--desktop-pick",
                        "--clipboard", "--clipboard-images", "--pair-ask=cable", "--pair-cancel") and not a.startswith(("--fps=", "--expect=")):
             raise ValueError(f"unknown flag {a!r}")
     events.sort(key=lambda e: (e[0], e[1]))
@@ -756,6 +763,18 @@ try:
                 bundle = ""
             if not isinstance(bundle, str) or not bundle.startswith("me.saffer.sill.test."):
                 raise ValueError("--raw7's bundleID must start with me.saffer.sill.test. (no app has one), so nothing is ever launched.")
+    # Bring Windows to the Desktop (kind 52) moves windows: only a --synthetic host on this Mac, and only a said app.
+    if any(e[2] == "raw52" for e in events):
+        if host not in ("127.0.0.1", "::1", "localhost") or not synthetic_listener(port):
+            raise ValueError(f"--raw52 only goes to a --synthetic host on this Mac; nothing on port {port} is one.")
+        for e in events:
+            if e[2] != "raw52": continue
+            try:
+                app = json.loads(e[3]).get("app")
+            except (ValueError, AttributeError):
+                app = None
+            if app is not None and (not isinstance(app, str) or not app.startswith("me.saffer.sill.test.")):
+                raise ValueError("--raw52's app must start with me.saffer.sill.test. (no app has one).")
     if any(e[2] == "raw15" for e in events):
         if host not in ("127.0.0.1", "::1", "localhost") or not synthetic_listener(port):
             raise ValueError(f"--raw15 only goes to a --synthetic host on this Mac; nothing on port {port} is one.")
@@ -780,6 +799,9 @@ if plays_audio:
 # 0.6.1 on: docs/off-console-plan.md), so a host with the switch on sends it the view's list (windows, offConsoleView).
 if "--off-console-view" in flags:
     hello = dict(hello if hello is not None else {"device": device}, offConsoleView=1)
+# --desktop-pick: a device with Bring Windows to the Desktop (the hello says desktopPick 1; DesktopPick).
+if "--desktop-pick" in flags:
+    hello = dict(hello if hello is not None else {"device": device}, desktopPick=1)
 # Files from the Mac (docs/files-plan.md §5.4): with --accept-files, --decline-files, --ignore-files or --pick-files the
 # hello says files 1 (a device from the files-to-device build on), so a host offers this client files.
 takes_files = valued("accept-files") is not None or "--decline-files" in flags or "--ignore-files" in flags or any(
@@ -1116,7 +1138,7 @@ def fire(e, now):
         s.sendall(msg(45, json.dumps(parsed).encode())); print(f"  sent pen {json.dumps(parsed)} at {at}")
     elif name == "raw45":
         s.sendall(msg(45, text.encode())); print(f"  sent raw kind 45 {text} at {at}")
-    elif name in ("raw7", "raw15"):
+    elif name in ("raw7", "raw15", "raw52"):
         s.sendall(msg(int(name[3:]), text.encode())); print(f"  sent raw kind {name[3:]} {text} at {at}")
     elif name == "send-file":
         global files_out
@@ -1229,7 +1251,8 @@ while time.time() - t0 < dur:
                   + (f" offConsole={1 if d['offConsole'] else 0}" if "offConsole" in d else "")
                   + (f" offConsoleView={1 if d['offConsoleView'] else 0}" if "offConsoleView" in d else "")
                   + (f" recordings={d['recordings']}" if "recordings" in d else "")
-                  + (f" files={d['files']}" if "files" in d else ""))
+                  + (f" files={d['files']}" if "files" in d else "")
+                  + (f" desktopPick={d['desktopPick']}" if "desktopPick" in d else ""))
         elif kind == 32:
             try:
                 d = json.loads(payload)

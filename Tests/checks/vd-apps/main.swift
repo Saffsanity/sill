@@ -297,18 +297,14 @@ check(VA.TestApps.read(environment: ["SILL_TEST_VD_APPS": spec], testHost: false
 check(VA.TestApps.read(environment: ["SILL_TEST_VD_APPS": "Notes"], testHost: true, on: true).line?.hasPrefix("SILL_TEST_VD_APPS=Notes ignored:") == true,
       "test apps: a spec that does not parse: ignored, said")
 
-// MARK: The words (VirtualDesktopWords: both apps)
+// MARK: The words (VirtualDesktopWords: the device's, for a Mac on Sill 0.7.x; the Mac's row went on 2026-12-15)
 
 check(VirtualDesktopWords.appsRow == "Open Apps on the Virtual Desktop", "the device's row")
-check(VirtualDesktopWords.appsMacSwitch == "Open apps on the Virtual Desktop", "the Mac's switch")
 check(VirtualDesktopWords.appsPanelFootnote(virtualDesktopOn: true)
       == "An app you open from the Apps list while you’re on the Virtual Desktop opens there. One that’s open already moves its window over, and back when the Virtual Desktop goes.",
       "the device's footnote, the Virtual Desktop on")
 check(VirtualDesktopWords.appsPanelFootnote(virtualDesktopOn: false) == "With Virtual Desktop on, an app you open from the Apps list while you’re on it opens there.",
       "the device's footnote, the Virtual Desktop off")
-check(VirtualDesktopWords.appsMacFootnote.hasPrefix("While a device shows the Virtual Desktop, an app opened from the device’s Apps list opens there")
-      && VirtualDesktopWords.appsMacFootnote.contains("moves over, and back where it was when the Virtual Desktop goes")
-      && VirtualDesktopWords.appsMacFootnote.hasSuffix("A window picked from the device’s thumbnails streams alone, as always."), "the Mac's footnote")
 
 // MARK: 20,000 random windows placed
 
