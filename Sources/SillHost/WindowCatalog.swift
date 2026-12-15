@@ -316,11 +316,19 @@ final class WindowCatalog {
 
     /// Whether a MacBook's lid is closed, by the lid's own sensor (IOPMrootDomain's AppleClamshellState): false with
     /// it open, and on a Mac with no lid, which has no such property. About 10 µs a read.
-    nonisolated static func lidClosed() -> Bool {
+    nonisolated static func lidClosed() -> Bool { rootDomainFlag("AppleClamshellState") }
+
+    /// Whether macOS may not sleep this Mac at all (`pmset disablesleep 1`: IOPMrootDomain's SleepDisabled), the one
+    /// case where a closed lid's own screen keeps working (HeadlessDesktopPolicy.countsAsScreen, #517). False when the
+    /// property is missing.
+    nonisolated static func sleepDisabled() -> Bool { rootDomainFlag("SleepDisabled") }
+
+    /// A yes-or-no property of IOPMrootDomain, false when it or the property is missing.
+    private nonisolated static func rootDomainFlag(_ key: String) -> Bool {
         let root = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPMrootDomain"))
         guard root != 0 else { return false }
         defer { IOObjectRelease(root) }
-        return (IORegistryEntryCreateCFProperty(root, "AppleClamshellState" as CFString, kCFAllocatorDefault, 0)?
+        return (IORegistryEntryCreateCFProperty(root, key as CFString, kCFAllocatorDefault, 0)?
             .takeRetainedValue() as? Bool) ?? false
     }
 

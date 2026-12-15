@@ -26,6 +26,11 @@ the Desktop, and prints one verdict per rule:
   display working is awake, so Sill's display is made as before.
 - tapwake: the only monitor gone while the screens sleep, unlocked; a tap on the device is a person's activity, which
   wakes them on a Mac: made two seconds after it, though the file still says asleep.
+- ownlid: #517 (0.7.0): a MacBook on power, the lid closed, nothing attached; its own screen online and dark, macOS
+  having said the screens slept: the closed lid's screen is gone, not asleep, so Sill's display is made by two seconds
+  after the connect's wake, and no "asleep, not gone" line.
+- ownlidawake: the same with sleep disabled (`pmset disablesleep 1`, Noah's case D of 2026-11-12): its screen works and
+  counts; no Headless display line at all.
 Phase 2a (virtual-desktop-2a, 2026-11-18; Noah: "should default to resolution and refresh of client device"):
 - size: a screenless Mac, locked (#298); an iPad mini's viewport (1133×744 at 30 Hz, a rate the software encoder can
   show held) asks for the Desktop: made at 1218×800 at 30 Hz for it; an iPhone at 60 joins: the Desktop stays at 30.
@@ -42,7 +47,7 @@ Phase 2a (virtual-desktop-2a, 2026-11-18; Noah: "should default to resolution an
 Each host lives under 40 s and is killed at the end.
 
     Scripts/headless-check/live.py OUT [switch|view|screenless|flicker|waiting|sleep|goneasleep|dropoff|after|nodevice|
-                                        lidclose|tapwake|size|nosize|guard|guardok|offconsole|kept|
+                                        lidclose|tapwake|ownlid|ownlidawake|size|nosize|guard|guardok|offconsole|kept|
                                         switchoff|all]
 
 Needs .build/release/SillHost (swift build -c release), or another build's in HEADLESS_CHECK_HOST. Exits 1 when a verdict
@@ -353,6 +358,28 @@ def run_tapwake(out):
             f"the tap is the wake: made two seconds after it (about 11 s), the file still asleep: {created}")
 
 
+def run_ownlid(out):
+    print("== ownlid: #517, the lid closed with nothing attached, its own screen online and dark, the sleep said", flush=True)
+    d, l = files(out, "ownlid", "builtin asleep\nlid closed\nscreens asleep\n", "0")
+    h = Host(out, "ownlid", {"SILL_TEST_HEADLESS": d, "SILL_TEST_LOCKED_FILE": l})
+    c = client(h, out, "ownlid-c1", 8, ["desktop"], start=1.0)
+    c.join(); h.at(11.0); h.stop()
+    verdict(not h.all(ASLEEP_NOT_GONE), f"a closed lid's own screen is gone: no 'asleep, not gone' line: {h.all(ASLEEP_NOT_GONE)}")
+    looked, created = h.first(LOOKING)[0], h.all(CREATED)
+    verdict(looked is not None and len(created) == 1 and created[0] - looked <= 2.6,
+            f"made by two seconds after the Desktop asked (the connect's wake): looking at {looked}, created {created}")
+
+
+def run_ownlidawake(out):
+    print("== ownlidawake: the lid closed with sleep disabled (Noah's case D): its own screen works and counts", flush=True)
+    d, l = files(out, "ownlidawake", "builtin\nlid closed\nsleep disabled\n", "0")
+    h = Host(out, "ownlidawake", {"SILL_TEST_HEADLESS": d, "SILL_TEST_LOCKED_FILE": l})
+    c = client(h, out, "ownlidawake-c1", 6, ["desktop"], start=1.0)
+    c.join(); h.at(9.0); h.stop()
+    verdict(not h.all(r"^Headless display"), f"no Headless display line at all: {h.all(r'^Headless display')}")
+    verdict(len(h.all(STREAMING, 1.0)) >= 1, f"the Desktop streams: {h.all(STREAMING, 1.0)}")
+
+
 # Phase 2a (virtual-desktop-2a, 2026-11-18): the display sized to the device that asked, its rate held, the guard for #380.
 TEST_LINE = r"\(TEST ONLY: none made, SILL_TEST_HEADLESS\)"
 GUARD_HELD = r"^Headless display: no real screen, but Sill stopped while making its displays 2 runs in a row"
@@ -495,6 +522,7 @@ def main():
     for name, run in (("switch", run_switch), ("view", run_view), ("screenless", run_screenless), ("flicker", run_flicker),
                       ("waiting", run_waiting), ("sleep", run_sleep), ("goneasleep", run_goneasleep), ("dropoff", run_dropoff),
                       ("after", run_after), ("nodevice", run_nodevice), ("lidclose", run_lidclose), ("tapwake", run_tapwake),
+                      ("ownlid", run_ownlid), ("ownlidawake", run_ownlidawake),
                       ("size", run_size), ("nosize", run_nosize), ("guard", run_guard), ("guardok", run_guardok),
                       ("offconsole", run_offconsole), ("kept", run_kept), ("switchoff", run_switchoff)):
         if which in (name, "all"): run(out)
