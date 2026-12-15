@@ -58,6 +58,8 @@ final class AppModel {
     @ObservationIgnored var showLog: (() -> Void)?
     /// Shows the pairing window with this offer (or brings it forward with the same code).
     @ObservationIgnored var showPairing: ((RemoteAccess.PairingOffer) -> Void)?
+    /// The offer `showPairing` shows now went to a terminal: in front, without the keyboard.
+    @ObservationIgnored private(set) var pairingShowsQuietly = false
     /// The pairing window, if it shows a code, brought forward and key; false when it shows none.
     @ObservationIgnored var bringPairingForward: (() -> Bool)?
     /// Closes the pairing window as its Cancel does; false when it was not on screen.
@@ -70,6 +72,8 @@ final class AppModel {
     @ObservationIgnored private var loggedStatus: String?
     @ObservationIgnored private var napActivity: NSObjectProtocol?
     @ObservationIgnored private var napHold = NapHold.none
+    /// Pairing from the terminal's socket (TerminalPairing), once the host is up.
+    @ObservationIgnored private var terminalPairing: TerminalPairingServer?
     /// Recomputes the presentation when a menu item that lasts a while runs out with nothing else
     /// changing then (the older-device item's 10 minutes).
     @ObservationIgnored private var presentationExpiry: Task<Void, Never>?
@@ -172,6 +176,9 @@ final class AppModel {
                 remote.setAddressName(settings.remoteAddressName)
                 settings.onAddressNameChange = { [settings, weak remote] in remote?.setAddressName(settings.remoteAddressName) }
                 await c.start(preselect: nil, promptForPermissions: false)
+                let terminal = TerminalPairingServer(model: self)
+                terminal.start()
+                terminalPairing = terminal
                 Stats.shared.startPrinting()
                 print("Sill \(Self.version) (\(Self.build)) running from \(Bundle.main.bundlePath); log file \(HostLog.shared.fileURL?.path ?? "none")")
                 // Off by default, and worth seeing in a log someone sends (issue #108).
@@ -325,6 +332,12 @@ final class AppModel {
         remote?.openPairing(requestedBy: nil)
     }
 
+    /// `Sill --pair-code` (TerminalPairing): the window the menu's item opens, or the open one's code again, without
+    /// bringing Sill forward (the offer shows quietly, `pairingShowsQuietly`).
+    func pairFromTerminal() {
+        remote?.openPairing(requestedBy: nil)
+    }
+
     /// The menu's "‹device› Wants to Pair": its window forward while it shows the code ("A code is
     /// showing."), else a window opened on the Mac, asked by that device ("Click to show a code.",
     /// or after the Mac was unlocked), which the request then follows (RemoteAccess: it ends when
@@ -367,7 +380,11 @@ final class AppModel {
             try? FileIdentityStore.writePrivate(Data(offer.url.utf8), to: dir.appendingPathComponent("pairing.url"))
             try? FileIdentityStore.writePrivate(Data(offer.code.utf8), to: dir.appendingPathComponent("pairing.code"))
         }
+        // A terminal that asked for a code (`Sill --pair-code`) gets this one; the window shows it too, in front
+        // but without taking the keyboard from whoever may be at the Mac.
+        pairingShowsQuietly = terminalPairing?.offered(offer) ?? false
         showPairing?(offer)
+        pairingShowsQuietly = false
     }
 
     // MARK: Status
@@ -393,7 +410,8 @@ final class AppModel {
                            permissions: PermissionState(screenRecording: permissions.screenRecording,
                                                         accessibility: permissions.accessibility),
                            startupError: startupError, hasCoordinator: coordinator != nil, now: Date(),
-                           virtualDesktopOn: settings.config.virtualDesktop)
+                           virtualDesktopOn: settings.config.virtualDesktop,
+                           pairingWindowShown: settings.showPairingWindowToScreenSharing)
     }
 
     /// The older-device item ends 10 minutes after the connection it tells of, when nothing else

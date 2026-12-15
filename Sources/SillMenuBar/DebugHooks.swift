@@ -28,6 +28,7 @@ import StreamProtocol
 ///                                              virtualDesktopApps, virtualDesktopWait=5|30,
 ///                                              remoteAddressName=host[:port],
 ///                                              updateCheck, showPairingWindowToScreenSharing=0|1,
+///                                              terminalPairing=0|1,
 ///                                              requirePairing=0|1). Saved like any change
 ///                                              (requirePairing in the identity store: memory, or
 ///                                              SILL_TEST_REMOTE_DIR)
@@ -189,15 +190,17 @@ enum DebugHooks {
                     var requirePairing: Bool?
                     var updateCheck: Bool?
                     var pairingSharing: Bool?
+                    var terminalPairing: Bool?
                     for change in changes {
                         apply(change, to: &config, addressName: &addressName, requirePairing: &requirePairing, updateCheck: &updateCheck,
-                              pairingSharing: &pairingSharing)
+                              pairingSharing: &pairingSharing, terminalPairing: &terminalPairing)
                     }
                     print("SillSetAfter \(parts[0]) s: \(changes.joined(separator: ", "))")
                     model.settings.config = config    // one assignment: several keys, one apply
                     if let addressName { model.settings.remoteAddressName = addressName }
                     if let updateCheck { model.settings.updateCheck = updateCheck }
                     if let pairingSharing { model.settings.showPairingWindowToScreenSharing = pairingSharing }
+                    if let terminalPairing { model.settings.terminalPairing = terminalPairing }
                     // Through the identity store first, as the Devices pane's switch goes.
                     if let requirePairing { model.setRequirePairing(requirePairing) }
                 }
@@ -360,7 +363,7 @@ enum DebugHooks {
     }
 
     private static func apply(_ change: String, to config: inout HostConfig, addressName: inout String?, requirePairing: inout Bool?,
-                              updateCheck: inout Bool?, pairingSharing: inout Bool?) {
+                              updateCheck: inout Bool?, pairingSharing: inout Bool?, terminalPairing: inout Bool?) {
         let kv = change.split(separator: "=", maxSplits: 1).map(String.init)
         guard kv.count == 2 else { print("SillSetAfter: can’t read “\(change)”"); return }
         let (key, value) = (kv[0], kv[1])
@@ -408,6 +411,7 @@ enum DebugHooks {
         case "requirePairing": requirePairing = flag
         case "updateCheck": updateCheck = flag
         case "showPairingWindowToScreenSharing": pairingSharing = flag
+        case "terminalPairing": terminalPairing = flag
         default: print("SillSetAfter: no setting called \(key)")
         }
     }
@@ -436,6 +440,7 @@ enum DebugHooks {
         for sample in devicesPaneSamples() {
             let pane = DevicesPane(status: sample.status, requirePairing: .constant(sample.requirePairing),
                                    showPairingWindowToScreenSharing: .constant(sample.showPairingWindowToScreenSharing),
+                                   terminalPairing: .constant(sample.terminalPairing),
                                    offConsoleView: .constant(sample.offConsoleView),
                                    lockAfterSession: .constant(sample.lockAfterSession),
                                    lockSleepsDisplay: .constant(sample.lockSleepsDisplay),
@@ -1228,6 +1233,7 @@ extension DebugHooks {
         var status: RemoteStatus
         var requirePairing = true
         var showPairingWindowToScreenSharing = false
+        var terminalPairing = true
         var offConsoleView = false
         var lockAfterSession = false
         var lockSleepsDisplay = true
@@ -1311,6 +1317,7 @@ extension DebugHooks {
             DevicesPaneSample(name: "empty", status: RemoteStatus(homeDoor: .pairingRequired)),
             DevicesPaneSample(name: "screensharing", status: RemoteStatus(homeDoor: .pairingRequired),
                               showPairingWindowToScreenSharing: true),
+            DevicesPaneSample(name: "terminaloff", status: RemoteStatus(homeDoor: .pairingRequired), terminalPairing: false),
             DevicesPaneSample(name: "offconsoleview", status: RemoteStatus(homeDoor: .pairingRequired), offConsoleView: true),
         ] + privacyLockSamples().map {
             DevicesPaneSample(name: $0.name, status: RemoteStatus(homeDoor: .pairingRequired), lockAfterSession: true,

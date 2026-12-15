@@ -75,6 +75,7 @@ final class HostSettings {
         static let shareFiles = "shareFiles"
         static let filesFolder = "filesFolder"
         static let showPairingWindowToScreenSharing = "showPairingWindowToScreenSharing"
+        static let terminalPairing = "terminalPairing"
     }
 
     var config: HostConfig {
@@ -157,6 +158,18 @@ final class HostSettings {
         }
     }
     @ObservationIgnored var onPairingWindowSharingChange: (@MainActor () -> Void)?
+
+    /// "Pair from the terminal" (Settings › Devices; issue #180, TerminalPairing): `Sill --pair-code` in Terminal
+    /// or over SSH shows a pairing code after this Mac's password. On unless set: a Mac nobody can see has no other
+    /// way to turn it on. Read at each request, so a change takes effect for the next one. `-terminalPairing 0`
+    /// turns it off for one run without saving.
+    var terminalPairing: Bool {
+        didSet {
+            guard terminalPairing != oldValue else { return }
+            defaults.set(terminalPairing, forKey: Key.terminalPairing)
+            print(TerminalPairing.Log.switchLine(on: terminalPairing))
+        }
+    }
 
     /// Under Darken this Mac's screen (Settings › Devices; docs/privacy-mode-plan.md, part 2): only while a device is
     /// away from home (on by default) or whenever one is connected. Kept while darkening is off, so turning it on again
@@ -265,6 +278,8 @@ final class HostSettings {
             Key.darkenSilencesSpeakers: base.darkenSilencesSpeakers,
             // Off: whoever can see this Mac's screen remotely could read a code (PairingWindowSharing).
             Key.showPairingWindowToScreenSharing: false,
+            // On: it asks for this Mac's password, and a Mac nobody can see could not turn it on (TerminalPairing).
+            Key.terminalPairing: true,
         ])
         config = HostConfig(maxFPS: defaults.integer(forKey: Key.maxFPS),
                             captureScale: CGFloat(defaults.double(forKey: Key.captureScale)),
@@ -311,6 +326,7 @@ final class HostSettings {
         remoteAddressName = defaults.string(forKey: Key.remoteAddressName) ?? ""
         updateCheck = defaults.bool(forKey: Key.updateCheck)
         showPairingWindowToScreenSharing = defaults.bool(forKey: Key.showPairingWindowToScreenSharing)
+        terminalPairing = defaults.bool(forKey: Key.terminalPairing)
         settingsTab = defaults.string(forKey: Key.settingsTab).flatMap(SettingsTab.init(rawValue:)) ?? .general
         permissionsOnboardingDismissed = defaults.bool(forKey: Key.permissionsOnboardingDismissed)
         askedScreenRecording = defaults.bool(forKey: Key.askedScreenRecording)
