@@ -19,6 +19,11 @@ func near(_ a: CGFloat, _ b: CGFloat, _ tolerance: CGFloat = 0.01) -> Bool { abs
 func near(_ a: CGRect, _ b: CGRect) -> Bool {
     near(a.minX, b.minX) && near(a.minY, b.minY) && near(a.width, b.width) && near(a.height, b.height)
 }
+/// The standard arrangement's span for a picture: the pad's width ÷ 1.6, or for a picture taller
+/// than wide (a portrait monitor) the pad's width × its own shape.
+func standardSpan(_ l: L, _ v: CGSize) -> CGFloat {
+    v.width > 0 && v.height > v.width ? l.trackpad.width * v.height / v.width : l.trackpadSpan
+}
 func str(_ r: CGRect) -> String { String(format: "(%.2f, %.2f, %.2f×%.2f)", r.minX, r.minY, r.width, r.height) }
 
 // MARK: - The plan's layout table
@@ -379,9 +384,9 @@ check("the size is all it depends on", L(size: pro.container) == L(size: pro.con
 for p in [proMax, pro, fifteenPro, seventeenE, mini, se, duoOuter, duoCover] {
     let l = L(size: p.container)
     let videos = [CGSize.zero, CGSize(width: 3024, height: 1964), CGSize(width: 848, height: 844), CGSize(width: 1000, height: 2000)]
-    check("\(p.name): without the switch the layout is today's (no keyboard), its frame the picture whatever the video, its span the width ÷ 1.6, row 1 the same beside the Mac's menus",
+    check("\(p.name): without the switch the layout is today's (no keyboard), its frame the picture whatever the video, its span the width ÷ 1.6 (a picture taller than wide its own shape), row 1 the same beside the Mac's menus",
           l == L(size: p.container, keyboard: nil) && l.keyboard == nil && !l.largerPicture
-            && videos.allSatisfy { l.pane(video: $0) == l.picture && l.trackpadSpan(video: $0) == l.trackpadSpan }
+            && videos.allSatisfy { l.pane(video: $0) == l.picture && near(l.trackpadSpan(video: $0), standardSpan(l, $0)) }
             && l.buttonsBesideMenus == l.buttons && l.rulerBesideMenus == l.ruler && l.rulerStepBesideMenus == l.rulerStep
             && l.strip.height == 62)
 }
@@ -594,8 +599,8 @@ for row in largerTable {
         check("\(n), the switch on while \(what) streams: the switch off's arrangement, every rect (the picture \(Int(off.picture.width))×\(Int(off.picture.height)), the thumbnails, the trackpad \(Int(off.trackpad.height)) pt)",
               on == off && on == arrangement(c, switchOn: false, streaming: source) && on.keyboard == nil && !on.largerPicture
                 && on.strip.height == 62 && on.buttonsBesideMenus == off.buttons && on.drawer == off.drawer)
-        check("\(n), the switch on while \(what) streams: the viewport the 16:10 pane, the frame the pane and the span the width ÷ 1.6, whatever the picture's shape",
-              on.picture.size == off.picture.size && pictureShapes.allSatisfy { on.pane(video: $0) == off.picture && on.trackpadSpan(video: $0) == off.trackpadSpan })
+        check("\(n), the switch on while \(what) streams: the viewport the 16:10 pane, the frame the pane whatever the picture's shape, and the span the switch off's",
+              on.picture.size == off.picture.size && pictureShapes.allSatisfy { on.pane(video: $0) == off.picture && near(on.trackpadSpan(video: $0), standardSpan(off, $0)) })
     }
     let window = arrangement(c, switchOn: true, streaming: .window)
     check("\(n), the switch on while a window streams: Larger Picture as before, the viewport its room (\(Int(row.room.width))×\(Int(row.room.height))), every rect, frame and span the same",
@@ -743,6 +748,26 @@ for keyboard: CGFloat in [233, 301, 310, 320] {
 }
 for rule in largerRules {
     check("Larger Picture grid (\(largerSizes) layouts): \(rule.name)" + (rule.firstFailure.map { " — first failure at \($0)" } ?? ""), rule.firstFailure == nil)
+}
+
+// A monitor turned to portrait, in the standard arrangement: the pointer crosses its height as
+// readily as its width, where ÷ 1.6 made the height about three times quicker (a tester's 2160×3840
+// screen). Pictures wider than tall keep today's span.
+do {
+    let l = L(size: pro.container)
+    let w = l.trackpad.width
+    check("standard arrangement, a portrait monitor (2160×3840): the span the pad's width × 3840 ÷ 2160",
+          near(l.trackpadSpan(video: CGSize(width: 2160, height: 3840)), w * 3840 / 2160))
+    check("…a 16:10 picture, a MacBook's Desktop (3024×1964), a 21:9 one and a nearly square window: the width ÷ 1.6, as before",
+          [CGSize(width: 1920, height: 1200), CGSize(width: 3024, height: 1964), CGSize(width: 2560, height: 1080), CGSize(width: 848, height: 844), .zero]
+            .allSatisfy { near(l.trackpadSpan(video: $0), w / 1.6) })
+    // The iPhone Duo's and an iPad's pad (PortraitStreamScreen.controls) measures down its own height
+    // unless the picture is taller than wide.
+    check("the Duo's and an iPad's pad: a portrait monitor's shape, any other picture its own height (nil)",
+          L.tallPictureSpan(padWidth: 300, video: CGSize(width: 2160, height: 3840)).map { near($0, 300 * 3840 / 2160) } == true
+            && [CGSize(width: 1920, height: 1080), CGSize(width: 1000, height: 1000), .zero]
+                .allSatisfy { L.tallPictureSpan(padWidth: 300, video: $0) == nil }
+            && L.tallPictureSpan(padWidth: 0, video: CGSize(width: 2160, height: 3840)) == nil)
 }
 
 print("\(passes) passed, \(fails) failed")
