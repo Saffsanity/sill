@@ -651,7 +651,10 @@ struct StreamScreen: View {
         // A hardware keyboard (docs/hardware-keyboard-plan.md §2): the input view takes the keyboard by
         // itself while one is attached and nothing open takes it, never as the person's own.
         .onReceive(HardwareKeyboardMonitor.shared.$attached) { overlay.update(attached: $0) }
-        .onChange(of: keyboardTakers, initial: true) { _, takers in overlay.update(takers: takers) }
+        .onChange(of: keyboardTakers, initial: true) { _, takers in
+            overlay.update(takers: takers)
+            client.gamepadCovered = !takers.isEmpty      // game controllers go neutral under Settings, the tour… (GamepadPolicy)
+        }
         // Rotation animates, and a Mac window resize restarts the stream, so let the size settle.
         .onChange(of: panelSize) { _, _ in sendViewport(after: 0.25) }
         // The room with the controls hidden (a turn, a fold, a resized window): the Mac tells a turn from a tap by it.

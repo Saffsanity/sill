@@ -166,6 +166,23 @@ final class SessionLink {
         if current != nil, Self.isInput(data) { inputs += 1 }
     }
 
+    /// A game controller's message (kind 55, GamepadLink) with input's priority: handed to the session's connection at
+    /// once, only while no fence or hold stands, and never kept in `waiting`: a newer state replaces it, so it waits
+    /// aside in GamepadLink instead. `taken` runs once the connection took it (or failed with it). False: nothing was
+    /// handed.
+    func sendPad(_ data: Data, taken: @escaping () -> Void) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        guard fences.isEmpty, holding == nil, let c = current else { return false }
+        lastInput = ProcessInfo.processInfo.systemUptime
+        let bytes = data.count
+        let epoch = ledger.handed(bytes, .first, to: ObjectIdentifier(c))
+        c.send(content: data, completion: .contentProcessed { [weak self] _ in
+            self?.taken(bytes, .first, epoch: epoch)
+            taken()
+        })
+        return true
+    }
+
     /// A message of a file transfer (kind 34 or 49) to the Mac on `c`, the connection its transfer was
     /// offered on, only into what the rest leaves (UplinkLedger.filesMayGo): handed only while `c` is the
     /// session's connection, no fence or hold stands, and `c` has taken everything it was handed. Never

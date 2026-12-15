@@ -225,6 +225,10 @@ final class StreamServer {
     /// the next. Never while one waits, so at most one part of a file is ever in Sill's own queue for a device.
     /// Called on the network queue.
     var onFileRoom: ((NWConnection) -> Void)?
+    /// A device's game controllers (kind 55, PadHub): handed off this queue as they arrive, with the lock's reading
+    /// then, never through `onMessage` and never behind the picture. Nil (the harnesses): dropped and counted.
+    /// Called on the network queue.
+    var onPadMessage: ((StreamMessage, NWConnection, LockPolicy.Reading) -> Void)?
     /// A locked Mac (LockPolicy, docs/locked-mac-plan.md): SessionLock's gate, set before `start()`. From
     /// the moment it reads locked, the server sends no picture of the Mac but its placeholder, no thumbnail,
     /// icon, app list, sound, clipboard, pointer or cursor shape (`LockPolicy.withheld`), whatever the main
@@ -1760,7 +1764,9 @@ final class StreamServer {
                     } else if header.kind == .pen, let pen = Wire.decode(PenInput.self, from: payload)?.checked(),
                               PenTablet.mayLetGo(pen) {
                         self.onMessage?(StreamMessage(kind: header.kind, timestamp: header.timestamp, isKeyframe: header.isKeyframe, payload: payload), c, arrived)
-                    } else if header.kind == .input || header.kind == .gesture || header.kind == .pen {
+                    } else if header.kind == .input || header.kind == .gesture || header.kind == .pen || header.kind == .gamepad {
+                        // A revoked device's controllers: nothing more of them (PadHub lets its players go as the
+                        // pairing's removal reaches it).
                         Stats.shared.bump("in.revoked")
                     }
                     self.receiveLoop(client)
@@ -1779,6 +1785,12 @@ final class StreamServer {
                     let moves = header.kind == .pen ? PenTablet.movesPointer(payload: payload)
                                                     : PointerControl.movesPointer(payload: payload)
                     self.pointerWatch?.inputArrived(from: ObjectIdentifier(c), movesPointer: moves)
+                }
+                // A controller's state is the person's input too: it keeps the ticks going, as kind 8 does, and moves
+                // no pointer.
+                if header.kind == .gamepad {
+                    self.lastInputAt = Date().timeIntervalSince1970
+                    if self.tickTimer == nil { self.updateTicking() }
                 }
                 if header.kind == .ping {
                     // Echo straight back from the network queue: the round trip should measure the
@@ -1828,6 +1840,13 @@ final class StreamServer {
                     }
                 } else if header.kind == .pairingWanted && client.route.isRemote {
                     // "Show your pairing code" comes only from a device near the Mac: ignored here.
+                } else if header.kind == .gamepad {
+                    // Game controllers (PadHub): off this queue at once, with the reading as they arrived.
+                    if let onPad = self.onPadMessage {
+                        onPad(StreamMessage(kind: header.kind, timestamp: header.timestamp, isKeyframe: header.isKeyframe, payload: payload), c, arrived)
+                    } else {
+                        Stats.shared.bump("pad.noHub")
+                    }
                 } else if header.kind == .fileChunk || header.kind == .fileTransfer, let onFile = self.onFileMessage {
                     // Files (FileHub): off this queue at once; the loop reads on unless too much of them waits.
                     let size = payload.count

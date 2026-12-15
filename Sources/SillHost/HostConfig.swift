@@ -233,6 +233,11 @@ package struct HostConfig: Equatable, Sendable {
     /// Where files from devices are kept: a folder's path, nil for Downloads › Sill (FileStore.defaultDestination),
     /// a folder Sill makes, so macOS asks nothing. The Mac's alone, as `shareFiles`.
     package var filesFolder: String?
+    /// Use iPhone and iPad controllers (docs/game-controller-plan.md, PadHub): a controller connected to a paired
+    /// device becomes a game controller on this Mac while it plays. Off in `standard` and `app`. The Mac's alone, as
+    /// `shareFiles`: absent from StreamSettings, HostSettingsChange and DeviceSettings, so no device turns it on.
+    /// Applied at once (`StreamCoordinator.setTarget`): off removes every player.
+    package var deviceControllers: Bool
 
     /// How long after the last device leaves this Mac locks (`lockWait`): Settings' two choices, in seconds (their raw
     /// values, as saved and as the CLI's `--lock-wait=5|30` takes them), as the darkening's are.
@@ -258,7 +263,8 @@ package struct HostConfig: Equatable, Sendable {
                  darkenWait: DarkenWait, darkenHidesPointer: Bool, virtualDesktopApps: Bool,
                  shareFiles: Bool, filesFolder: String?,
                  darkenCoversDrops: Bool, darkenVoiceOverLocks: Bool, lockNotAfterUnlockHere: Bool,
-                 virtualDesktopWait: VirtualDesktopWait, darkenSilencesSpeakers: Bool = false, lockWait: LockWait = .long) {
+                 virtualDesktopWait: VirtualDesktopWait, darkenSilencesSpeakers: Bool = false, lockWait: LockWait = .long,
+                 deviceControllers: Bool = false) {
         self.maxFPS = maxFPS
         self.captureScale = captureScale
         self.bitrate = bitrate
@@ -295,6 +301,7 @@ package struct HostConfig: Equatable, Sendable {
         self.darkenSilencesSpeakers = darkenSilencesSpeakers
         self.virtualDesktopWait = virtualDesktopWait
         self.lockWait = lockWait
+        self.deviceControllers = deviceControllers
     }
 
     /// The spike's knobs, formerly the `let`s at the top of the CLI's main.swift: the CLI's values, and
@@ -469,6 +476,9 @@ package struct HostConfig: Equatable, Sendable {
             parts.append("apps on the virtual desktop \(onOff(virtualDesktopApps)) → \(onOff(new.virtualDesktopApps))")
         }
         if shareFiles != new.shareFiles { parts.append("share files \(onOff(shareFiles)) → \(onOff(new.shareFiles))") }
+        if deviceControllers != new.deviceControllers {
+            parts.append("device controllers \(onOff(deviceControllers)) → \(onOff(new.deviceControllers))")
+        }
         if filesFolder != new.filesFolder { parts.append("files folder \(filesFolder == nil ? "Downloads/Sill" : "another") → \(new.filesFolder == nil ? "Downloads/Sill" : "another")") }
         if virtualDesktopWait != new.virtualDesktopWait {
             parts.append("virtual desktop kept after no device shows it \(virtualDesktopWait.rawValue) → \(new.virtualDesktopWait.rawValue) s")
