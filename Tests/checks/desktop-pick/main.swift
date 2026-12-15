@@ -1,5 +1,5 @@
 // Bring Windows to the Desktop (Noah, 2026-12-15; StreamProtocol's DesktopPick, the host's DesktopBring): the device's rules
-// (when a pick sends kind 52, when the old Open Apps on the Virtual Desktop still applies, the switch's first value carried
+// (when a pick sends kind 54, when the old Open Apps on the Virtual Desktop still applies, the switch's first value carried
 // over from the Mac's old setting, the defaults, the keys, the words), the host's (when a launch is a plain pick, which
 // Desktop a window comes to, which window, where it goes and how it fills, its way there over a stand-in Mac judged by where
 // it is read back, the Virtual Desktop's home kept, the lines, a test host's said apps), then 20,000 random windows brought

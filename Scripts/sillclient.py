@@ -154,7 +154,7 @@ login window or nobody is on its console; and these send what a locked Mac refus
                      decodes them
   --raw7=JSON@T      this literal kind 7 payload (an app launch) T seconds in; its bundleID must start with
                      me.saffer.sill.test., which no app has, so an unlocked host launches nothing either
-  --raw52=JSON@T     this literal kind 52 payload (Bring Windows to the Desktop: {"window":N,"fill":true} or
+  --raw54=JSON@T     this literal kind 54 payload (Bring Windows to the Desktop: {"window":N,"fill":true} or
                      {"app":"me.saffer.sill.test.notes"}) T seconds in, only to a --synthetic host on this Mac
                      (one without SILL_TEST_VD_APPS has no said windows and would look at this Mac's); an app's
                      bundle ID must start with me.saffer.sill.test.
@@ -262,7 +262,7 @@ AWAY_KEYS = {"homeBitrate", "homeCaptureScale", "awayBitrate", "awayCaptureScale
 LIST_KEYS = {"desktopDisplay", "desktopDisplays", "desktopVirtual", "recordings"}
 EXPECT_KEYS = SET_KEYS | {"persistent", "virtualDisplayAvailable", "sessionPaired", "linkState", "clipboard"} | AWAY_KEYS | LIST_KEYS | VD_KEYS
 TIMED = ("set", "raw17", "raw9", "pick", "fps-after", "room-after", "view-after", "stop-ping", "stop-read", "pairing-wanted", "keyframe", "fetch", "press", "raw25",
-         "raw27", "move", "tap", "key", "input", "gesture", "raw28", "copy", "copy-bytes", "copy-image", "raw32", "raw7", "raw15", "raw52", "next-display",
+         "raw27", "move", "tap", "key", "input", "gesture", "raw28", "copy", "copy-bytes", "copy-image", "raw32", "raw7", "raw15", "raw54", "next-display",
          "recording", "recording-off", "pen", "raw45",
          "send-file", "cancel-files", "raw49", "raw34", "pick-files", "cancel-receive")
 INPUT = ("move", "tap", "key", "input")
@@ -763,18 +763,18 @@ try:
                 bundle = ""
             if not isinstance(bundle, str) or not bundle.startswith("me.saffer.sill.test."):
                 raise ValueError("--raw7's bundleID must start with me.saffer.sill.test. (no app has one), so nothing is ever launched.")
-    # Bring Windows to the Desktop (kind 52) moves windows: only a --synthetic host on this Mac, and only a said app.
-    if any(e[2] == "raw52" for e in events):
+    # Bring Windows to the Desktop (kind 54) moves windows: only a --synthetic host on this Mac, and only a said app.
+    if any(e[2] == "raw54" for e in events):
         if host not in ("127.0.0.1", "::1", "localhost") or not synthetic_listener(port):
-            raise ValueError(f"--raw52 only goes to a --synthetic host on this Mac; nothing on port {port} is one.")
+            raise ValueError(f"--raw54 only goes to a --synthetic host on this Mac; nothing on port {port} is one.")
         for e in events:
-            if e[2] != "raw52": continue
+            if e[2] != "raw54": continue
             try:
                 app = json.loads(e[3]).get("app")
             except (ValueError, AttributeError):
                 app = None
             if app is not None and (not isinstance(app, str) or not app.startswith("me.saffer.sill.test.")):
-                raise ValueError("--raw52's app must start with me.saffer.sill.test. (no app has one).")
+                raise ValueError("--raw54's app must start with me.saffer.sill.test. (no app has one).")
     if any(e[2] == "raw15" for e in events):
         if host not in ("127.0.0.1", "::1", "localhost") or not synthetic_listener(port):
             raise ValueError(f"--raw15 only goes to a --synthetic host on this Mac; nothing on port {port} is one.")
@@ -1138,7 +1138,7 @@ def fire(e, now):
         s.sendall(msg(45, json.dumps(parsed).encode())); print(f"  sent pen {json.dumps(parsed)} at {at}")
     elif name == "raw45":
         s.sendall(msg(45, text.encode())); print(f"  sent raw kind 45 {text} at {at}")
-    elif name in ("raw7", "raw15", "raw52"):
+    elif name in ("raw7", "raw15", "raw54"):
         s.sendall(msg(int(name[3:]), text.encode())); print(f"  sent raw kind {name[3:]} {text} at {at}")
     elif name == "send-file":
         global files_out

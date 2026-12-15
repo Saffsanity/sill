@@ -125,7 +125,7 @@ public struct Hello: Codable, Sendable, Equatable {
     public var files: Int?
     /// 1 from a device that has Bring Windows to the Desktop (`DesktopPick.generation`): a host that says `desktopPick` too
     /// takes this device's launches (kind 7) as plain picks, never by Open Apps on the Virtual Desktop, whose place the
-    /// device's own switch took (it sends kind 52 while that is on). Nil from every device before (Sill 0.7.x): a host
+    /// device's own switch took (it sends kind 54 while that is on). Nil from every device before (Sill 0.7.x): a host
     /// keeps Open Apps on the Virtual Desktop for it. Set after the initializer, whose parameters stay as they were.
     public var desktopPick: Int?
 

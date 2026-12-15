@@ -1,13 +1,13 @@
 import Foundation
 import CoreGraphics
 
-/// Bring Windows to the Desktop on the Mac (StreamProtocol's DesktopPick; Noah, 2026-12-15): kind 52 from a device whose
+/// Bring Windows to the Desktop on the Mac (StreamProtocol's DesktopPick; Noah, 2026-12-15): kind 54 from a device whose
 /// switch is on brings a window, or an app's window, to the Desktop it shows, in front and key, filling the display's
 /// usable area with Fill the Desktop. Open Apps on the Virtual Desktop (VirtualDesktopApps, #452) is what it grew from and
 /// stays for devices that do not say `Hello.desktopPick` (Sill 0.7.x), by the Mac's hidden setting.
 ///
 /// - **When a launch is a plain pick** (`launchRoute`): from a device whose hello says `desktopPick`, always (its own switch
-///   decided already: on, it sent kind 52; off, it wants the window by itself, on the Virtual Desktop as on every other
+///   decided already: on, it sent kind 54; off, it wants the window by itself, on the Virtual Desktop as on every other
 ///   Desktop); from any other, as VirtualDesktopApps.route says.
 /// - **Where** (`target`): the Desktop's stop as the Mac shows it, or comes back to (the Mac's main display if no device
 ///   stepped): one of the Mac's displays, its bounds; the Virtual Desktop, its display's once made.
@@ -58,7 +58,7 @@ enum DesktopBring {
 
     // MARK: Which window
 
-    /// What a kind 52 comes to.
+    /// What a kind 54 comes to.
     enum Choice: Equatable {
         /// On the Desktop already: forward there (and filled, with Fill the Desktop).
         case there(CGWindowID)
@@ -212,7 +212,7 @@ extension VirtualDesktopApps.TestApps {
     /// TEST ONLY: the said app with the window `id`.
     func app(window id: CGWindowID) -> App? { apps.first { $0.id == id } }
 
-    /// TEST ONLY: the coordinator's kind 52 for a said window (`window`) or app (`bundleID`) on a test host, to the said
+    /// TEST ONLY: the coordinator's kind 54 for a said window (`window`) or app (`bundleID`) on a test host, to the said
     /// Desktop `target` among the test stops' `screens`: through `choose` and `bring` on the stand-in, the line a Mac would
     /// print, said so, and the window a Mac would stream by itself instead (nil: none); nil when it has no window on screen
     /// (an app is then waited for).

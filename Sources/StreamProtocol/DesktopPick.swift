@@ -11,14 +11,14 @@ import Foundation
 /// behavior that is being repurposed into this feature."
 ///
 /// - **With it on** a tap on a window's thumbnail, and an app picked from the Apps list (All apps and Open now), sends
-///   kind 52 (`BringToDesktop`) in place of a pick (kind 6) or a launch (kind 7): the Mac shows the Desktop this device
+///   kind 54 (`BringToDesktop`) in place of a pick (kind 6) or a launch (kind 7): the Mac shows the Desktop this device
 ///   last stepped to (its main display if it never stepped; the Virtual Desktop included), moves the window there unless
 ///   it is there already, brings it to the front and makes it key. With Fill the Desktop on it then fills that display's
 ///   usable area (the menu bar and the Dock left in view), as a double-click on a title bar set to Fill does; one that
 ///   cannot resize keeps its size, centred.
 /// - **With it off** every pick is what it was on every Desktop, the Virtual Desktop included: the window streams by
 ///   itself (in its own frame, or on its own display when Virtual Display is on).
-/// - **The wire** (docs/COMPATIBILITY.md): kind 52 goes only to a host whose window list says `desktopPick` 1 or more
+/// - **The wire** (docs/COMPATIBILITY.md): kind 54 goes only to a host whose window list says `desktopPick` 1 or more
 ///   (`WindowList.desktopPick`); a device whose hello says `desktopPick` 1 (`Hello.desktopPick`) has its launches (kind 7)
 ///   taken as plain picks by such a host, which keeps Open Apps on the Virtual Desktop (#452, kind 16's
 ///   `virtualDesktopApps`) for every device that does not say it: Sill 0.7.0 and 0.7.1 keep what they do today. With a Mac
@@ -30,7 +30,7 @@ import Foundation
 /// Pure (Foundation). Checked by Tests/checks/desktop-pick with the host's rules.
 public enum DesktopPick {
     /// What a host says in its window list (`WindowList.desktopPick`) and a device in its hello (`Hello.desktopPick`): 1 is
-    /// kind 52 as `BringToDesktop` says, and a device's launches (kind 7) are plain picks. A later generation says 2 and
+    /// kind 54 as `BringToDesktop` says, and a device's launches (kind 7) are plain picks. A later generation says 2 and
     /// goes only to a peer that says so.
     public static let generation = 1
 
@@ -45,15 +45,15 @@ public enum DesktopPick {
     public static let defaultOn = true
     public static let fillDefaultOn = true
 
-    /// The host takes kind 52: its window list says `desktopPick` 1 or more. Else the switches show dimmed.
+    /// The host takes kind 54: its window list says `desktopPick` 1 or more. Else the switches show dimmed.
     public static func offered(host: Int?) -> Bool { (host ?? 0) >= generation }
 
-    /// A pick sends kind 52: the switch is on and the host takes it.
+    /// A pick sends kind 54: the switch is on and the host takes it.
     public static func brings(on: Bool, host: Int?) -> Bool { on && offered(host: host) }
 
     /// Open Apps on the Virtual Desktop as Sill 0.7 did it on the device (the Apps list closes at once and an app under
-    /// Open now goes as a launch): only with a Mac that does not take kind 52, while it says it opens apps there
-    /// (`HostSettingsState.opensAppsOnVirtualDesktop`). A Mac that takes kind 52 treats this device's launches as picks.
+    /// Open now goes as a launch): only with a Mac that does not take kind 54, while it says it opens apps there
+    /// (`HostSettingsState.opensAppsOnVirtualDesktop`). A Mac that takes kind 54 treats this device's launches as picks.
     public static func legacyOpensThere(host: Int?, opensAppsOnVirtualDesktop: Bool) -> Bool {
         !offered(host: host) && opensAppsOnVirtualDesktop
     }
@@ -87,7 +87,7 @@ public enum DesktopPick {
     public static let macFootnote = "A device with Bring Windows to the Desktop on (in its own Settings) brings a window it picks to the Desktop it shows, this Mac’s screens or the Virtual Desktop, and makes it fill it with Fill the Desktop on. One brought to the Virtual Desktop goes back where it was when the Virtual Desktop goes."
 }
 
-/// Device → host (kind 52, `StreamMessageKind.bringToDesktop`): bring a window, or an app's window, to the Desktop this
+/// Device → host (kind 54, `StreamMessageKind.bringToDesktop`): bring a window, or an app's window, to the Desktop this
 /// device shows (DesktopPick). Only to a host whose window list says `desktopPick` 1 or more. Exactly one of `window` and
 /// `app`; a payload with neither, or both, is dropped.
 public struct BringToDesktop: Codable, Hashable, Sendable {

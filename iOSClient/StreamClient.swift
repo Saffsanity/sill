@@ -958,9 +958,9 @@ final class StreamClient: ObservableObject {
     /// Mac whose menu and log say it, nil from one before it. Settings' recording footnote says which. Cleared
     /// with the session.
     @Published var hostRecordings: Int?
-    /// Whether this session's Mac brings a window to the Desktop this device shows (`WindowList.desktopPick`, kind 52;
+    /// Whether this session's Mac brings a window to the Desktop this device shows (`WindowList.desktopPick`, kind 54;
     /// DesktopPick): 1 from a Mac that does, nil from one before it, whose Bring Windows to the Desktop shows dimmed and
-    /// which is sent no kind 52. Cleared with the session.
+    /// which is sent no kind 54. Cleared with the session.
     @Published var hostDesktopPick: Int?
     /// How many stops this session's Mac's Desktop has and which it shows, or comes back to, from 1 (the
     /// main display), with their names (`WindowList.desktopDisplays`, `desktopDisplay`,
@@ -2365,7 +2365,7 @@ final class StreamClient: ObservableObject {
         // `files`: it takes files from the Mac (docs/files-plan.md §5.1): a Mac offers it the files its person sends
         // (asked about here first, unless Ask Before Receiving Files is off) and answers its Get Files.
         // `desktopPick`: it has Bring Windows to the Desktop (DesktopPick), so a Mac that says it too takes its launches as
-        // plain picks, its own switch deciding (on, it sends kind 52 instead).
+        // plain picks, its own switch deciding (on, it sends kind 54 instead).
         var hello = Hello(appVersion: version, build: build, protocol: SillProtocol.current, device: ClientStatsReporter.deviceName,
                           audio: AudioCodec.devicePlays, offConsoleView: LockedMac.viewGeneration, files: FilePolicy.deviceTakes)
         hello.desktopPick = DesktopPick.generation
@@ -4032,7 +4032,7 @@ final class StreamClient: ObservableObject {
 
     // MARK: - Client → host
 
-    /// A window's thumbnail tapped: brought to the Desktop shown with Bring Windows to the Desktop on (kind 52), else
+    /// A window's thumbnail tapped: brought to the Desktop shown with Bring Windows to the Desktop on (kind 54), else
     /// picked to stream by itself, as always.
     func pick(window id: UInt32) {
         if bringsToDesktop { bringToDesktop(window: id) } else { select(.window(id)) }
@@ -4180,7 +4180,7 @@ final class StreamClient: ObservableObject {
 
     private static func orderKey(for mac: String) -> String { "Sill.windowOrder." + mac }
 
-    /// Bring Windows to the Desktop (DesktopPick): a pick sends kind 52 while this device's switch is on and this Mac takes
+    /// Bring Windows to the Desktop (DesktopPick): a pick sends kind 54 while this device's switch is on and this Mac takes
     /// it (`hostDesktopPick`). Read where the pick is made, so a change in Settings counts from the next tap.
     var bringsToDesktop: Bool {
         let d = UserDefaults.standard
@@ -4188,7 +4188,7 @@ final class StreamClient: ObservableObject {
         return DesktopPick.brings(on: on, host: hostDesktopPick)
     }
 
-    /// Kind 52: a thumbnail's window (`window`) or an app from the Apps list (`app`) brought to the Desktop this device
+    /// Kind 54: a thumbnail's window (`window`) or an app from the Apps list (`app`) brought to the Desktop this device
     /// shows, filling it with Fill the Desktop on. The Mac shows the Desktop and answers with a window list. Only while
     /// `bringsToDesktop`; a pick then goes nowhere else.
     func bringToDesktop(window: UInt32? = nil, app: String? = nil) {

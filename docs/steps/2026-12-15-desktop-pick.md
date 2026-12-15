@@ -11,7 +11,7 @@ instead of the current behavior that is being repurposed into this feature."
 
 **What it does.** On the device, Settings, after the Mac's settings and their "Applies to every device" footnote: Bring
 Windows to the Desktop (on by default) and, under it while it is on, Fill the Desktop (on by default), this device's own.
-With it on, a tap on a window's thumbnail and an app picked from the Apps list (All apps and Open now) send kind 52 in
+With it on, a tap on a window's thumbnail and an app picked from the Apps list (All apps and Open now) send kind 54 in
 place of a pick or a launch: the Mac shows the Desktop this device last stepped to (its main display if it never
 stepped; the Virtual Desktop included), moves the window there unless it is there already, brings its app to the front
 and makes the window key. With Fill the Desktop on, it then fills that display's usable area (the menu bar and the Dock
@@ -20,7 +20,7 @@ itself, on every Desktop, the Virtual Desktop included. Open Apps on the Virtual
 row is gone from Sill for Mac's Settings and from the device's Settings with a new Mac.
 
 - **The rules**: `DesktopPick` (Sources/StreamProtocol: the device's switches, keys, `brings`, `offered`,
-  `legacyOpensThere`, `seed`, the words of both apps, kind 52's `BringToDesktop`) and `DesktopBring` (Sources/SillHost:
+  `legacyOpensThere`, `seed`, the words of both apps, kind 54's `BringToDesktop`) and `DesktopBring` (Sources/SillHost:
   `launchRoute`, `target`, `choose`, `filled`, `centred`, `spot`, `bring`, the lines, TEST ONLY `TestApps.bringToDesktop`);
   Tests/checks/desktop-pick, 126 checks, 61 mutants.
 - **The Mac**: the coordinator's section "Bring Windows to the Desktop" (`bringToDesktop`, `desktopTarget`, `bringNow`,
@@ -34,19 +34,19 @@ row is gone from Sill for Mac's Settings and from the device's Settings with a n
   16's `virtualDesktopApps` (`seed`); the panel's `bringWindowsRows`; DEBUG `-SillSettingsCase bringold`,
   `-SillSettingsScroll bring`, `-bringWindowsToDesktop 0`, `-bringWindowsFill 0`.
 
-**The wire** (docs/COMPATIBILITY.md's rules; nothing new reaches a peer that did not say it takes it): kind 52 (51 is
-#506's claim), device → host, JSON `BringToDesktop` (`window` or `app`, `fill`), only to a host whose window list says
-`desktopPick` 1; the window list's `desktopPick` (every list, a locked Mac's too; kind 52 is refused while locked, as a
+**The wire** (docs/COMPATIBILITY.md's rules; nothing new reaches a peer that did not say it takes it): kind 54 (51 is
+#506's claim, 52 and 53 #486's), device → host, JSON `BringToDesktop` (`window` or `app`, `fill`), only to a host whose window list says
+`desktopPick` 1; the window list's `desktopPick` (every list, a locked Mac's too; kind 54 is refused while locked, as a
 launch); the hello's `desktopPick` 1, by which a host takes that device's launches (kind 7) as plain picks. Each pairing:
 - **Sill 0.7.0 or 0.7.1 on the device, this Mac**: its hello says no `desktopPick`, so the Mac keeps Open Apps on the
   Virtual Desktop for it exactly as today, by the Mac's setting (no longer shown in Sill for Mac's Settings; its key,
   `-SillSetAfter`, the CLI's `--no-virtual-desktop-apps`, and the old device's own row still set it); it never sees
-  `desktopPick` (JSONDecoder skips it) and sends no kind 52. Thumbnails stream alone, as today.
+  `desktopPick` (JSONDecoder skips it) and sends no kind 54. Thumbnails stream alone, as today.
 - **This device, a Mac on Sill 0.7.x (or older)**: no `desktopPick` in its list, so the two rows show dimmed with "Needs
-  a newer Sill for Mac on ‹Mac›.", no kind 52 goes, and the device does what it does today with that Mac, its Open Apps
+  a newer Sill for Mac on ‹Mac›.", no kind 54 goes, and the device does what it does today with that Mac, its Open Apps
   on the Virtual Desktop row and its Apps list's way there included (`legacyOpensThere`).
 - **This device, this Mac**: the device's switch decides; Open Apps on the Virtual Desktop never acts for it.
-- Words for COMPATIBILITY.md once a public build carries them (proposed; not written there): "kind 52 (BringToDesktop)
+- Words for COMPATIBILITY.md once a public build carries them (proposed; not written there): "kind 54 (BringToDesktop)
   only to a host whose window list says `desktopPick` 1 or more; the hello's `desktopPick` 1 makes that device's kind 7 a
   plain pick on such a host, which keeps Open Apps on the Virtual Desktop for a device without it".
 
@@ -65,7 +65,7 @@ way makes it the person's. Fill the Desktop has nothing to carry over and starts
    its first window is waited for 30 s.
 7. The Virtual Desktop's stop not made within 4 s: the window streams by itself.
 8. No switch on the Mac (there was none governing devices moving windows but the old one, which this replaces).
-9. Kind 52 is not counted as "a person at the device" by DisplayWake, as a pick is not.
+9. Kind 54 is not counted as "a person at the device" by DisplayWake, as a pick is not.
 
 **Known visible defects:**
 - The tour's What's New row for the Virtual Desktop still says "apps open there" from the Mac's old setting (TourPolicy,
@@ -100,3 +100,10 @@ way makes it the person's. Fill the Desktop has nothing to carry over and starts
 - Sill for Mac's Settings › Displays without the old row and with the new footnote: compiled, no preview rendered from
   the bare SillMenuBar binary this time.
 - No new macOS permission: the moves use Accessibility, which Sill for Mac already asks for and shows.
+
+**Kind 54, not 52** (2026-12-15, later): on 2026-12-15 Noah asked the author of community pull request #486 (the Mac's
+menu bar items) to move to kinds 52 and 53, so this branch's `bringToDesktop` moved from 52 to 54, with everything that
+names it: the held-numbers list in StreamMessage.swift (52 and 53 now #486's, 55–59 free), the `compatibility` and
+`pointer-control` checks (51, 52, 53 and 55 unknown to this build), the `compatibility` mutant (now "kind 54 as 52"),
+`Scripts/sillclient.py`'s `--raw54` and `Scripts/desktop-check/bring.py`, the comments and docs. Nothing else changed.
+docs/COMPATIBILITY.md names neither number yet (the words above are proposed for it).

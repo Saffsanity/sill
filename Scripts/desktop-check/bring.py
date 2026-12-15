@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""TEST ONLY: Bring Windows to the Desktop (Noah, 2026-12-15; Sources/SillHost/DesktopBring.swift, kind 52) on one loopback
+"""TEST ONLY: Bring Windows to the Desktop (Noah, 2026-12-15; Sources/SillHost/DesktopBring.swift, kind 54) on one loopback
 test host, nothing opened, moved, picked or activated. A synthetic CLI host (the software encoder, no router, no screen)
 with SILL_TEST_DISPLAYS' two stops (Built-in Retina Display, DELL U2723QE), the Virtual Desktop only said
 (SILL_TEST_VIRTUAL_DESKTOP, its grace 3 s) and test apps only said (SILL_TEST_VD_APPS: bundle IDs me.saffer.sill.test.<name>,
@@ -35,7 +35,7 @@ PICK = r" \(TEST ONLY: said; nothing picked\.\)$"
 
 def bring(t, window=None, app=None, fill=True):
     body = (f'"window":{window}' if window is not None else f'"app":"me.saffer.sill.test.{app.lower()}"') + f',"fill":{"true" if fill else "false"}'
-    return f"--raw52={{{body}}}@{t:g}"
+    return f"--raw54={{{body}}}@{t:g}"
 
 
 def launch(app, t):

@@ -802,7 +802,7 @@ struct HostSettingsPanel: View {
     }
 
     /// Bring Windows to the Desktop, and under it while it is on, Fill the Desktop (DesktopPick): this device's own, both on
-    /// unless turned off. Dimmed, with one line, for a Mac that does not take kind 52 (`hostDesktopPick` nil). Turning the
+    /// unless turned off. Dimmed, with one line, for a Mac that does not take kind 54 (`hostDesktopPick` nil). Turning the
     /// first one either way marks it as the person's, so a Mac's old Open Apps on the Virtual Desktop no longer sets it.
     @ViewBuilder private var bringWindowsRows: some View {
         let offered = DesktopPick.offered(host: client.hostDesktopPick)

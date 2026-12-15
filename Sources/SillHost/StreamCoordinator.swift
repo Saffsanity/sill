@@ -346,8 +346,8 @@ package final class StreamCoordinator {
     private var desktopHomes = VirtualDesktopApps.Homes()
     /// TEST ONLY (SILL_TEST_VD_APPS on a test host whose Virtual Desktop is only said): its apps and windows, only said.
     private var testApps: VirtualDesktopApps.TestApps?
-    // Bring Windows to the Desktop (DesktopBring; kind 52): the devices whose hello says they have it (their launches are
-    // plain picks, never Open Apps on the Virtual Desktop), and the apps opened by a kind 52 whose first window is waited
+    // Bring Windows to the Desktop (DesktopBring; kind 54): the devices whose hello says they have it (their launches are
+    // plain picks, never Open Apps on the Virtual Desktop), and the apps opened by a kind 54 whose first window is waited
     // for in `desktopLaunches`, each with its Fill the Desktop (an app waited for without one is Open Apps on the Virtual
     // Desktop's).
     private var desktopPickers = Set<ObjectIdentifier>()
@@ -5578,7 +5578,7 @@ package final class StreamCoordinator {
         privacy.lookAtDisplays()
     }
 
-    // MARK: Bring Windows to the Desktop (kind 52; DesktopBring, StreamProtocol's DesktopPick)
+    // MARK: Bring Windows to the Desktop (kind 54; DesktopBring, StreamProtocol's DesktopPick)
     //
     // Noah, 2026-12-15: with a device's own switch on, a window picked from its thumbnails or an app from its Apps list comes
     // to the Desktop it shows, in front and key, filling the display's usable area with Fill the Desktop; on the Virtual
@@ -5601,7 +5601,7 @@ package final class StreamCoordinator {
         }
     }
 
-    /// Kind 52 from a device: the Desktop shown first (the stop it last stepped to; made, for the Virtual Desktop), then the
+    /// Kind 54 from a device: the Desktop shown first (the stop it last stepped to; made, for the Virtual Desktop), then the
     /// window brought there (`bringNow`); an app with no window on screen opened, or its window brought back from the Dock,
     /// and its first window waited for (`desktopLaunches`, 30 s). Without Accessibility, or with no Desktop to bring it to,
     /// the window streams by itself as a pick would, one line.
@@ -5673,7 +5673,7 @@ package final class StreamCoordinator {
         return name.isEmpty ? "An app" : SafeText.label(name, limit: 64)
     }
 
-    /// What a kind 52 is without Accessibility or a Desktop: a thumbnail's window picked, an app launched, as before.
+    /// What a kind 54 is without Accessibility or a Desktop: a thumbnail's window picked, an app launched, as before.
     private func bringAsBefore(_ req: BringToDesktop) async {
         if let id = req.window { await handlePick(.window(id)) } else if let b = req.app { launchAsBefore(b) }
     }
@@ -6270,8 +6270,8 @@ package final class StreamCoordinator {
         // This host shows a device's recording of the stream (#284) in its menu and its log, in every
         // list (a locked Mac's too: LockPolicy.list keeps it), so the device's Settings can say so.
         list.recordings = RecordingNotice.generation
-        // This host brings a window to the Desktop a device shows (kind 52, DesktopBring), in every list (a locked Mac's
-        // too: LockPolicy.list keeps it, and kind 52 is refused while locked), so a device's switch is not dimmed by a lock.
+        // This host brings a window to the Desktop a device shows (kind 54, DesktopBring), in every list (a locked Mac's
+        // too: LockPolicy.list keeps it, and kind 54 is refused while locked), so a device's switch is not dimmed by a lock.
         list.desktopPick = DesktopPick.generation
         // The Desktop's stops (DesktopDisplays), with two or more: a device's button reads "Desktop 2" and
         // steps with kind 47, and VoiceOver names the stop. None from a synthetic host, whose Desktop is the

@@ -85,9 +85,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   since 2026-11-29), and `note`, why a Mac cannot make it now (kind 16's `virtualDesktopState.note`, Sill for Mac's
   Settings); pure, `Tests/checks/virtual-desktop` (Open Apps on it, `vd-apps`). `DesktopPick.swift` — Bring Windows to
   the Desktop (Noah, 2026-12-15): the device's own switch and Fill the Desktop (both on by default, their keys), when a
-  pick sends kind 52 (`brings`, `offered`: the window list's `desktopPick`), when 0.7's Open Apps on the Virtual Desktop
+  pick sends kind 54 (`brings`, `offered`: the window list's `desktopPick`), when 0.7's Open Apps on the Virtual Desktop
   still applies on the device (`legacyOpensThere`), the switch's first value from the Mac's old setting (`seed`), the
-  words of both apps, and `BringToDesktop` (kind 52's JSON, `checked`); pure, `Tests/checks/desktop-pick`. `Clipboard.swift` — `Clipboard` (kind 32, both ways: `text`,
+  words of both apps, and `BringToDesktop` (kind 54's JSON, `checked`); pure, `Tests/checks/desktop-pick`. `Clipboard.swift` — `Clipboard` (kind 32, both ways: `text`,
   `image` (generation 2: PNG or JPEG, 8 MiB), a device's `stop` and `accepts`) and its caps;
   `ClipboardPolicy.swift` — the clipboard's rules for both ends (what a
   device's message asks of the host and the rate, which a stop never meets;
@@ -420,7 +420,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   from a device's Apps list goes, `route`; which of the app's windows comes, `choose`; where, `placed`; its way over,
   `bring`, and back where it was as the Virtual Desktop goes, `Homes`, `goHome`, `moveAllOut`; the wait for a first window,
   `Waits`; the lines; TEST ONLY `TestApps` and `Said`, SILL_TEST_VD_APPS; pure, `Tests/checks/vd-apps`) and
-  `DesktopBring` (Bring Windows to the Desktop on the Mac, kind 52, 2026-12-15: when a launch is a plain pick,
+  `DesktopBring` (Bring Windows to the Desktop on the Mac, kind 54, 2026-12-15: when a launch is a plain pick,
   `launchRoute`; which Desktop, `target`; which window, `choose`; where and how it fills, `filled`, `centred`, `spot`; its
   way there, `bring`, the Virtual Desktop's home kept as #452's; the lines; TEST ONLY `TestApps.bringToDesktop`; pure,
   `Tests/checks/desktop-pick`) and
@@ -1020,7 +1020,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   before, on it already, a window that never comes; nothing picked; another stop picks as before; back where they were
   as it goes, back on it as it returns; the CLI's `--no-virtual-desktop-apps`; the switch from a paired device and an
   unpaired one; it imports live.py's host and client. `Scripts/desktop-check/bring.py OUT` (TEST ONLY; Bring Windows to
-  the Desktop, kind 52, 2026-12-15) runs it on one test host with the same said apps: a device whose hello says
+  the Desktop, kind 54, 2026-12-15) runs it on one test host with the same said apps: a device whose hello says
   `desktopPick` brings windows to the main display, a monitor's stop and the Virtual Desktop (there already and filled,
   moved at its share, filling it, made to fit, refused or in full screen by itself, a closed app's first window), its
   launch there a plain pick, a 0.7.x device's launch there Open Apps on the Virtual Desktop as before, and both back
