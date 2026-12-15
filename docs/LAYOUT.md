@@ -1666,6 +1666,26 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   required-reason API (file dates, disk space, `mach_absolute_time`) must add its category
   and reason there before the next upload. New files need their four pbxproj entries by hand.
   Swift 5 language mode.
+  Since 2026-12-15 (branch `widgets`) it also declares UserDefaults for the App Group (1C8F.1), and the app signs
+  with `Sill.entitlements`: the App Group `group.me.saffer.sill` alone, no keychain-access-groups (the pairing
+  key stays in the app's own app-ID Keychain group). `QuickOpen.swift` (A5721/F5701, also in the extension as
+  A5724) is the link a widget makes (`sill://connect?mac=…&open=virtual|last`, #431's connection link with
+  `open`) and the list of saved Macs the app shares with the extension in the App Group's defaults
+  (`Sill.widgetMacs`: IDs and names only); `QuickOpenPolicy.swift` (A5722/F5702) the rule that turns a widget's
+  choice into what the app opens (the Desktop, the last window, the Virtual Desktop by the Desktop button's
+  steps) and the last window kept per Mac (`Sill.lastWindows`, the app's own defaults);
+  `StreamClient+QuickOpen.swift` (A5723/F5703) writes the list and keeps the last window
+  (`ConnectionLink.swift`, #431, reads `open`). All checked by `Tests/checks/quick-open`.
+- `iOSClient/SillWidgets/` — the SillWidgets target (2026-12-15, branch `widgets`): a WidgetKit extension,
+  `me.saffer.sill.widgets`, embedded in Sill.app (Embed Foundation Extensions; target 5751, IDs
+  `A10000010000000000005xxx`): the one-Mac widget (Home Screen small, Lock Screen circular, rectangular,
+  inline) and the several-Macs widget (medium) in `MacWidget.swift`, the Control Center control (iOS 18
+  and later; absent on iOS 17) in `OpenMacControl.swift`, the saved Macs as the editors list them in
+  `MacEntity.swift`, the bundle in `SillWidgets.swift`; its own `Info.plist`, `SillWidgets.entitlements`
+  (the App Group alone) and `PrivacyInfo.xcprivacy` (UserDefaults, 1C8F.1). It reads only QuickOpen's list:
+  no Keychain, no network, no picture of a Mac; `Tests/checks/quick-open`'s `rules.py` holds it to that.
+  Its MARKETING_VERSION and CURRENT_PROJECT_VERSION are the app's (release-ios.sh's `--bump` changes every
+  line, and `check_extensions` refuses an export whose extension differs).
 - `docs/BRIEF.md` — product decisions, competition, scope, risks.
 - `docs/steps/` — what each piece of work did: one file per branch, release or finding,
   `<date>-<branch>.md` (the date its work began), written by the branch that does the work and by

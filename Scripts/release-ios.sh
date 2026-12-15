@@ -662,9 +662,30 @@ check_app() {
     value="$(plist_value DTPlatformVersion "$plist")" || value=""
     [ -n "$value" ] && version_at_least "$value" "$xcode_minimum" \
         || fail "$app was built with the iOS ${value:-(unknown)} SDK, and the iPhone Duo's layouts need the iOS $xcode_minimum SDK (Xcode $xcode_minimum; docs/iphone-duo-plan.md)."
+    check_extensions "$app" "$version" "$build"
     if [ "$quiet" = 0 ]; then
-        say "Checked its Sill.app: $version ($build), $bundle_id, the iOS $value SDK, ITSAppUsesNonExemptEncryption NO, the Local Network, Bonjour (_sill._tcp) and camera entries, the Files keys, PrivacyInfo.xcprivacy"
+        say "Checked its Sill.app: $version ($build), $bundle_id, the iOS $value SDK, ITSAppUsesNonExemptEncryption NO, the Local Network, Bonjour (_sill._tcp) and camera entries, the Files keys, PrivacyInfo.xcprivacy, and its widgets (SillWidgets.appex)"
     fi
+}
+
+# The app's extensions (PlugIns/*.appex): the widgets and the control (SillWidgets, iOSClient/SillWidgets) must be
+# there, each under the app's bundle ID, at the app's version and build (App Store Connect refuses a mismatch), with
+# its own privacy manifest.
+check_extensions() {
+    local app="$1" version="$2" build="$3" ext plist value
+    [ -d "$app/PlugIns/SillWidgets.appex" ] || fail "$app has no PlugIns/SillWidgets.appex: the widgets and the Control Center control would be missing."
+    for ext in "$app"/PlugIns/*.appex; do
+        [ -d "$ext" ] || continue
+        plist="$ext/Info.plist"
+        value="$(plist_value CFBundleIdentifier "$plist")" || value=""
+        [[ "$value" == "$bundle_id".* ]] || fail "$ext has the bundle ID '$value', not one under $bundle_id."
+        value="$(plist_value CFBundleShortVersionString "$plist")" || value=""
+        [ "$value" = "$version" ] || fail "$ext is version '$value', but the app is $version: give the SillWidgets target the app's MARKETING_VERSION."
+        value="$(plist_value CFBundleVersion "$plist")" || value=""
+        [ "$value" = "$build" ] || fail "$ext is build '$value', but the app is $build: give the SillWidgets target the app's CURRENT_PROJECT_VERSION."
+        [ -f "$ext/PrivacyInfo.xcprivacy" ] || fail "$ext has no PrivacyInfo.xcprivacy (ITMS-91053)."
+        plutil -lint -s "$ext/PrivacyInfo.xcprivacy" || fail "$ext/PrivacyInfo.xcprivacy is not a valid property list."
+    done
 }
 
 # Apple's required-reason APIs as a binary shows them, "<category> <symbol|selector> <name>":
@@ -750,6 +771,11 @@ check_required_reasons() {
     if [ -n "$missing" ]; then
         warn "the binary uses required-reason APIs that no privacy manifest declares:$missing. App Store Connect refuses such an upload (ITMS-91053): add each category and its reason to iOSClient/PrivacyInfo.xcprivacy (docs/app-store-metadata.md §4 and the privacy manifest's note in docs/LAYOUT.md)."
     fi
+    # Each extension's binary against its own manifest (the widgets: iOSClient/SillWidgets/PrivacyInfo.xcprivacy).
+    local ext
+    for ext in "$app"/PlugIns/*.appex; do
+        if [ -d "$ext" ]; then say "In ${ext##*/}:"; check_required_reasons "$ext"; fi
+    done
 }
 
 # One privacy manifest in words.
