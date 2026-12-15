@@ -5,9 +5,8 @@ import UIKit
 
 // MARK: - Video-call container hosting the live view hierarchy in Picture in Picture
 
-/// Hosts `HEVCDisplayView` (including its `cursorLayer` Mac pointer sprite), the active `StreamZoom`
-/// region-of-interest crop, and a clean lock-shade message inside AVKit's Picture in Picture window
-/// without media-player transport chrome (`-10s`, `Stop`, `+10s`, or `LIVE` scrubber bar).
+/// Hosts `HEVCDisplayView` with its Mac pointer, the active `StreamZoom` crop and the lock message.
+/// AVKit's stock video-call window has no close, restore, play or pause buttons. A tap returns to Sill.
 final class StreamPiPVideoCallController: AVPictureInPictureVideoCallViewController {
     let cropClipView = UIView()
     private let shadeView = UIView()
@@ -130,7 +129,7 @@ final class PictureInPicture: NSObject {
                                             queue: .main) { [weak self] _ in
             self?.end(.deviceLocked, why: "the device locked")
         })
-        // This window's scene in front again (the window's return button, or Sill opened any other way): the
+        // This window's scene in front again (a tap on PiP, or Sill opened any other way): the
         // picture belongs in Sill again. Read `inlineWindowScene` (never `displayView.window`, which points at
         // AVKit's remote PiP scene while `displayView` is hosted in `videoCallController`).
         observers.append(center.addObserver(forName: UIScene.didActivateNotification, object: nil, queue: .main) { [weak self] note in
@@ -197,8 +196,7 @@ final class PictureInPicture: NSObject {
         forgetIfUnused()
     }
 
-    /// AVKit's video-call controller anchored to `client.pipSourceView`: omits media-player skip/scrubber
-    /// chrome while rendering `HEVCDisplayView`, its `cursorLayer`, and `StreamZoom` crops directly.
+    /// Anchors AVKit's video-call controller to `client.pipSourceView`.
     private func makeController() {
         guard Self.systemSupports, let client else { return }
         let anchor = client.pipSourceView
@@ -222,7 +220,6 @@ final class PictureInPicture: NSObject {
         )
         let made = AVPictureInPictureController(contentSource: source)
         made.delegate = self
-        Self.applyMinimalWindowChrome(to: made)
         made.canStartPictureInPictureAutomaticallyFromInline = offered
         #if DEBUG
         possibleObservation = made.observe(\.isPictureInPicturePossible, options: [.initial, .new]) { c, _ in
@@ -233,16 +230,6 @@ final class PictureInPicture: NSObject {
         #endif
         videoCallController = callVC
         controller = made
-    }
-
-    /// Switches AVKit's Pegasus chrome from `VideoCall` (`controlsStyle = 2`, which hides `[✕]` / `[❐]`
-    /// and makes single-tap jump straight back to the app) to `controlsStyle = 1` (`SecurityCamera` HUD:
-    /// shows `[✕]` close and `[吕 | ❐]` split/restore on single-tap `toggleVisibility`, with zero
-    /// `-10s/+10s`, zero center play/stop button, zero `LIVE` badge, and zero bottom scrubber bar).
-    fileprivate static func applyMinimalWindowChrome(to controller: AVPictureInPictureController) {
-        let setter = Selector(("setControlsStyle:"))
-        guard controller.responds(to: setter) else { return }
-        controller.setValue(1, forKey: "controlsStyle")
     }
 
     /// Updates the PiP container's preferred aspect ratio, `StreamZoom` crop placement, and lock-shade
@@ -458,10 +445,8 @@ final class PictureInPicture: NSObject {
         }
     }
 
-    /// `-SillPiPPauseAt <s>[,<s>…]`: at each of these seconds after Picture in Picture first started, its
-    /// window's pause or play button as the person would press it (the playback delegate's setPlaying, the
-    /// other way from what it is). `-SillPiPLockAt <s>`: s seconds after it first started, the device's lock
-    /// as iOS says it. Once a launch.
+    /// `-SillPiPPauseAt <s>[,<s>…]` toggles pause directly in Lifecycle for testing.
+    /// `-SillPiPLockAt <s>` simulates a device lock. Times are seconds from the first PiP start per launch.
     private func scheduleDebugAfterStart() {
         guard !debugAfterStartScheduled else { return }
         debugAfterStartScheduled = true
@@ -472,9 +457,9 @@ final class PictureInPicture: NSObject {
             DispatchQueue.main.asyncAfter(deadline: .now() + t) { [weak self] in
                 guard let self else { return }
                 let playing = self.state.paused
-                print("pip: -SillPiPPauseAt: the window's \(playing ? "play" : "pause") button at \(t) s")
+                print("pip: -SillPiPPauseAt: \(playing ? "resume" : "pause") at \(t) s")
                 let now = ProcessInfo.processInfo.systemUptime
-                self.event(playing ? "the window's play button" : "the window's pause button") { $0.setPlaying(playing, now: now) }
+                self.event("-SillPiPPauseAt") { $0.setPlaying(playing, now: now) }
             }
         }
         let lockAt = defaults.double(forKey: "SillPiPLockAt")
@@ -492,7 +477,6 @@ final class PictureInPicture: NSObject {
 
 extension PictureInPicture: AVPictureInPictureControllerDelegate {
     func pictureInPictureControllerWillStartPictureInPicture(_ pictureInPictureController: AVPictureInPictureController) {
-        Self.applyMinimalWindowChrome(to: pictureInPictureController)
         moveDisplayToPiP()
         event("iOS starts Picture in Picture") { $0.willStart() }
     }
@@ -543,12 +527,12 @@ extension PictureInPicture: AVPictureInPictureControllerDelegate {
         event("it stopped") { $0.ended() }
     }
 
-    /// The window's return button: keep `displayView` inside the morphing PiP window during AVKit's return
-    /// animation so the morph never flashes black; `didStop` reclaims it onto `inlineContainerView` as it lands.
+    /// Keep `displayView` in PiP during AVKit's return animation to avoid a black flash.
+    /// `didStop` returns it to `inlineContainerView`.
     func pictureInPictureController(_ pictureInPictureController: AVPictureInPictureController,
                                     restoreUserInterfaceForPictureInPictureStopWithCompletionHandler completionHandler: @escaping (Bool) -> Void) {
         #if DEBUG
-        print("pip: the window's return button: Sill's interface restored")
+        print("pip: Sill's interface restored")
         #endif
         completionHandler(true)
     }
