@@ -137,6 +137,14 @@ public struct WindowList: Codable {
     /// 2 and goes only to a host that says so.
     public var pencil: Int?
 
+    /// Whether this host makes a game controller of a device's (kind 55, Gamepad.swift): 1, it takes
+    /// generation 1's states from a paired device and games on the Mac see a controller; 0, it has them but its
+    /// Use iPhone and iPad controllers is off or it cannot make one (the device's type 4 says which). A device
+    /// sends types 1 and 2 only to a host that says 1. Left out by every host before 2026-12-15, by a host without
+    /// an identity (the CLI's plain door, where no device can pair), and while the Mac is locked or another user
+    /// is on its screen (LockPolicy.list, as `files`). Set after the initializer, as `keyRepeat`.
+    public var gamepads: Int?
+
     public init(macName: String, windows: [WindowInfo], active: StreamSource, launchID: String? = nil,
                 hostVersion: String? = nil, protocol: Int? = nil, gestures: Int? = nil, clipboard: Int? = nil,
                 pencil: Int? = nil) {

@@ -123,6 +123,10 @@ public struct Hello: Codable, Sendable, Equatable {
     /// host offers it the files its person sends and answers its pick. Nil from every device before: a host
     /// sends it neither kind.
     public var files: Int?
+    /// 1 from a device that sends its game controllers (kind 55 types 1 and 2, Gamepad.swift) and reads the
+    /// Mac's answer (type 4): a host sends it type 4. Nil from every device before 2026-12-15: a host sends it
+    /// no kind 55. Said whatever the device's own Game Controller switch says; set after the initializer.
+    public var gamepads: Int?
 
     public init(appVersion: String? = nil, build: String? = nil, protocol: Int? = nil, device: String? = nil,
                 audio: [String]? = nil, offConsoleView: Int? = nil, files: Int? = nil) {

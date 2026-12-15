@@ -134,6 +134,9 @@ struct HostSettingsPanel: View {
     @AppStorage(PencilSettings.ignoreFingersKey) private var pencilIgnoresFingers = true
     @AppStorage(PencilSettings.smoothingKey) private var pencilSmooths = false
     @AppStorage(PencilSettings.brushOutlineKey) private var pencilOutline = false
+    /// Game Controller (docs/game-controller-plan.md, GamepadPolicy): off unless turned on; read by StreamClient at
+    /// each change (`gamepadsChanged`), never sent.
+    @AppStorage(GamepadPolicy.switchKey) private var gameControllerOn = false
     /// This device's hold before a thumbnail's lights (issue #113, ThumbnailHold): 0.5 s unless changed,
     /// read by every bar's thumbnails at once, never sent. Read for its changes; the length through
     /// `ThumbnailHold.seconds(stored:)`, which takes `-Sill.thumbnailHold 0.3`'s string too.
@@ -1362,7 +1365,22 @@ struct HostSettingsPanel: View {
         // The Apple Pencil's switches (an iPad's, #175): after the touch rows, before the Keys group, so they read as
         // the picture's touch and not as keys.
         pencil
+        // A controller connected to this device, as a game controller on the Mac: after the Pencil, before the keys.
+        gameController
         keys
+    }
+
+    /// Game Controller (GamepadPolicy): the switch, then what the Mac said or each controller with its player.
+    @ViewBuilder private var gameController: some View {
+        Rows {
+            Toggle(isOn: $gameControllerOn) {
+                Text(GamepadPolicy.title).foregroundStyle(Palette.text)
+            }
+            .rowFrame()
+        }
+        .onChange(of: gameControllerOn) { _, _ in client.gamepadsChanged() }
+        Footnote(text: GamepadPolicy.footnote(on: gameControllerOn, device: device, mac: mac, hostGamepads: client.hostGamepads,
+                                              status: client.padStatus?.why, controllers: client.gamepadLines))
     }
 
     /// Keys, this device's key row: on an iPhone, Arrow Keys (#287, PhoneKeyRow), off unless turned on, with
