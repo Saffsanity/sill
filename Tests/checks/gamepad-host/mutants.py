@@ -30,7 +30,8 @@ MUTANTS = [
     ("the same state reported again", P, "            if plain != players[i].state {\n", "            if true {\n"),
     # The watchdog
     ("no watchdog", P, "} else if p.session != nil, !p.quieted, p.state.holdsAnything, now - p.heardAt >= Self.quiet {", "} else if false {"),
-    ("the watchdog every tick", P, "                if let i = index(p.number) { players[i].quieted = true }\n", ""),
+    ("the watchdog's line without letting go", P, "                effects += letGo(p.number)\n                if let i = index(p.number) { players[i].quieted = true }",
+     "                if let i = index(p.number) { players[i].quieted = true }"),
     ("the watchdog at rest too", P, "!p.quieted, p.state.holdsAnything, now", "!p.quieted, now"),
     ("a state does not rearm it", P, "            players[i].quieted = false\n", ""),
     ("half a second", P, "package static let quiet = 1.0", "package static let quiet = 0.5"),

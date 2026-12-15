@@ -309,9 +309,9 @@ func readDescriptor(_ d: [UInt8]) -> (fields: [Field], reportBits: Int, reportID
         case 0x74: size = u
         case 0x94: count = u
         case 0x14: lmin = s
-        case 0x24: lmax = n == 4 ? s : (n == 2 && lmin >= 0 ? u : s)
+        case 0x24: lmax = s                // signed, as HID 1.11 reads it: 0xFFFF in two bytes is −1
         case 0x84: id = u
-        case 0xA0: depth += 1
+        case 0xA0: depth += 1; usages = []; umin = -1; umax = -1     // a main item: the local items end with it
         case 0xC0: depth -= 1
         case 0x80:
             var us = usages
