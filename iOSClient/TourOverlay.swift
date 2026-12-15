@@ -133,6 +133,7 @@ final class TourStore {
 final class TouchWatch {
     var down = 0
     var lastTouchAt: Double?
+    var onTouchBegan: ((CGPoint) -> Void)?
 }
 
 /// Adds a watcher to the stream screen's window while the screen is up: every touch on the
@@ -194,6 +195,7 @@ final class TouchWatchRecognizer: UIGestureRecognizer, UIGestureRecognizerDelega
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
         tracked += touches.count
         stamp()
+        for touch in touches { watch?.onTouchBegan?(touch.location(in: view)) }
         #if DEBUG
         // The iPhone Duo's cover: a touch that lands in the camera's column (past the window's safe area at the side),
         // which iOS keeps for the camera and its pill: proof on the device that the rows reaching into it get touches.

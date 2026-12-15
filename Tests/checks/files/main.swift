@@ -1008,14 +1008,27 @@ eq(FilePolicy.shellFormatPaths(["/Users/me/Downloads/Sill/Q^2.pdf"]),
 eq(FilePolicy.shellFormatPaths(["/Users/me/Line\nDir/a.txt"]),
    "'/Users/me/Line\nDir/a.txt'", "newline in folder path is preserved inside POSIX single quotes")
 eq(FilePolicy.shellFormatPaths(["relative/path"]), nil, "non-absolute path rejected")
-eq(DC.copyablePaths(shot(.done(.done(transfer: 1, kept: ["a.pdf"], place: "Inbox", folder: "/Users/me/Inbox")))),
-   "/Users/me/Inbox/a.pdf", "copyablePaths joins custom folder and kept name")
+var savedPath = shot(.done(.done(transfer: 1, kept: ["a.pdf"], place: "Inbox", folder: "/Users/me/Inbox")))
+savedPath.since = 100
+let noFolder = shot(.done(.done(transfer: 1, kept: ["a.pdf"], place: "Downloads › Sill")))
+eq(DC.copyablePaths(savedPath), "/Users/me/Inbox/a.pdf", "copyablePaths joins custom folder and kept name")
 eq(DC.copyablePaths(shot(.done(.done(transfer: 1, kept: ["../a.pdf"], place: "Inbox", folder: "/Users/me/Inbox")))),
    nil, "kept name with slash rejected")
-eq(DC.copyablePaths(shot(.done(.done(transfer: 1, kept: ["a.pdf"], place: "Downloads › Sill")))),
-   nil, "legacy done without folder does not fabricate one")
+eq(DC.copyablePaths(noFolder), nil, "legacy done without folder does not fabricate one")
 eq(DC.copyablePaths(shot(.done(.done(transfer: 1, kept: ["a.pdf"], place: "Inbox", folder: "/Users/me/Inbox", droppedInto: "Finder")))),
    nil, "transfer already dropped into an app keeps its Dropped into result instead of Copy Path")
+func chipLifetime(_ out: OutgoingFiles, collapsed: Int? = nil) -> Double {
+    DC.resultLifetime(copyable: DC.copyButtonShown(out, collapsedSerial: collapsed, copiedSerial: nil))
+}
+eq(chipLifetime(noFolder), 6, "no folder: plain chip for six seconds")
+eq(chipLifetime(doneOut), 6, "a stopped transfer keeps the plain chip's lifetime")
+eq(chipLifetime(savedPath), 12, "Copy Path stays for twelve seconds")
+eq(chipLifetime(savedPath, collapsed: savedPath.serial), 6, "a tap elsewhere returns to the plain chip")
+eq(chipLifetime(savedPath, collapsed: 0), 12, "another transfer's collapse leaves Copy Path alone")
+check(!DC.copyButtonShown(savedPath, collapsedSerial: nil, copiedSerial: savedPath.serial), "a copied confirmation has no button to collapse")
+eq(DC.plainResultRemaining(savedPath, now: 102.5), 3.5, "a tap elsewhere does not restart the six seconds")
+eq(DC.plainResultRemaining(savedPath, now: 106), 0, "collapse at six seconds expires immediately")
+eq(DC.plainResultRemaining(savedPath, now: 109), 0, "a late tap leaves no chip")
 let maxKept = (0..<FilePolicy.maxFiles).map { i in String(repeating: "x", count: 190) + "-\(i).pdf" }
 check(FileTransfer.done(transfer: 1, kept: maxKept, place: "Inbox", folder: String(repeating: "/long_folder_segment", count: 40)).payload != nil,
       "500 max-length kept names plus deep folder path still fit well within FileTransfer.maxPayload")
