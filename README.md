@@ -252,8 +252,9 @@ installs releases only. A nightly is offered the release it led up to once that 
 ## Tips
 
 Sill is free, with no ads, no tracking and no subscription. If it is useful to
-you, a tip through [GitHub Sponsors](https://github.com/sponsors/Saffsanity), [Buy Me a Coffee](https://buymeacoffee.com/noahsaffer) or [Ko-fi](https://ko-fi.com/saffsanity)
-helps pay for the developer account. A tip unlocks nothing: every feature is
+you, a tip through [GitHub Sponsors](https://github.com/sponsors/Saffsanity),
+[Buy Me a Coffee](https://buymeacoffee.com/noahsaffer) or
+[Ko-fi](https://ko-fi.com/saffsanity) helps pay for the developer account. A tip unlocks nothing: every feature is
 free. Who sponsors Sill, who has contributed, and how to join
 them: [getsill.app/contribute](https://getsill.app/contribute).
 
