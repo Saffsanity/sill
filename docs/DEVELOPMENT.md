@@ -3130,6 +3130,8 @@ AirDrop, Sidecar and Universal Control can hold AWDL on too.
   address only a tenth of a failure while the door has a place for everyone,
   so a device whose dials stall is not backed off for 5 minutes; while every
   shared waiting place is held it pays its hold, as since finding 9.
+- A device that never sees the Mac on a home network (people have asked): the
+  router's AP isolation (client or wireless isolation) keeps them apart; off, or a cable.
 
 ### What to try if it's slow
 
@@ -3178,6 +3180,8 @@ AirDrop, Sidecar and Universal Control can hold AWDL on too.
   pointer on the trackpad, or press ⌘ on a keyboard attached to the device (not
   Shift, which sends nothing by itself). The log's "Woke the display for …"
   says it was asleep and is on again.
+- A picture that stops until Sill for Mac is reopened: 0.6.2 and earlier; from 0.7.0 the
+  capture starts again by itself (`CaptureRestart`, docs/steps/2026-11-29-capture-restart.md).
 - The Mac has one hardware video encoder, shared by every app. When it keeps
   a frame for 1.5 s the log says "switching to the software encoder" and the
   stream restarts on the CPU at 1x (Standard: half the resolution each way on
