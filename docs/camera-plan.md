@@ -932,3 +932,8 @@ app as CI builds it; docs/steps/2026-11-18-camera.md has the numbers.
 Not yet: Sill Camera running anywhere and Sill.app's real request, sink and approval (Noah's first try, N1 and N2, with
 the profile that has the System Extension capability); Share Camera on a device in the hand; the harness photos of the
 device's rows inside #393's pane (G1 again); steps 9 and 10.
+
+- The seventh run (2026-12-15): main 2612a433 merged (one UplinkLedger with the files' lane; kind 46 held by main),
+  Sill Camera's and Camera's rows in Settings › Permissions (AGENT-RULES rule 16), Share Camera's rows before Touch
+  Mode; Noah's second try is next (the pull request's steps).
+
