@@ -1371,7 +1371,7 @@ check(source("iOSClient/RecordingPolicy.swift").contains("static let start = \"\
       && source("iOSClient/RecordingPolicy.swift").contains("static let folder = \"\(TourPolicy.recordingsFolder)\""), "Start Recording and its folder as RecordingPolicy words them")
 check(source("iOSClient/FilesCopy+Device.swift").contains("\"Send Files to \\(mac)…\"") && source("iOSClient/FilesCopy+Device.swift").contains("\"Send Photos to \\(mac)…\""),
       "Send Files and Send Photos as their buttons begin")
-check(source("Sources/SillMenuBar/SettingsWindow.swift").contains("case .devices: \"\(TourPolicy.macDevicesTab)\""), "Sill for Mac's Devices tab as its window names it")
+check(source("Sources/SillMenuBar/SettingsWindow.swift").contains("case .devices: String(localized: \"\(TourPolicy.macDevicesTab)\")"), "Sill for Mac's Devices tab as its window names it")
 check(source("Sources/SillHost/DarkenPolicy.swift").contains("static let toggle = \"Darken this Mac’s screen\""), "darkening's switch begins with Darken")
 
 // The budget: one idea a card, at most four rows a basic and five on What's New, no row over 20 words, and these
