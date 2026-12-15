@@ -585,7 +585,9 @@ outer: for life in 0..<20_000 {
     lives += 1
 }
 check(lives == 20_000, "every life ran to its end (\(lives))")
-check(framesSent > 25_000 && placeholdersSent > 100_000 && deviceWords > 30_000 && retiredSeen > 50_000 && steadyJudged > 30_000,
+// Floors of the reach (the seed is fixed: 19,308 pictures and 29,861 device words since 36221617 made four of a
+// Sill's six cases a refusal, so fewer lives feed; 2026-12-15).
+check(framesSent > 15_000 && placeholdersSent > 100_000 && deviceWords > 25_000 && retiredSeen > 50_000 && steadyJudged > 30_000,
       "the lives reached every part: \(framesSent) pictures out, \(placeholdersSent) placeholders, \(deviceWords) naming a device, \(retiredSeen) frames retired by a state, \(steadyJudged) steady ticks judged")
 print("lives: \(framesSent) pictures out, \(placeholdersSent) placeholders, \(deviceWords) naming a device, \(retiredSeen) states retiring a frame, \(steadyJudged) steady ticks judged")
 print("\(checks) checks, \(failures) failed")
