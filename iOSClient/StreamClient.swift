@@ -268,6 +268,8 @@ final class StreamClient: ObservableObject {
                 renderPointer()
             }
             if active != oldValue {
+                currentStreamZoom = StreamZoom()
+                pictureInPicture.activeSourceChanged()
                 DeviceIdleTimer.shared.update()          // auto-lock (PR #230)
                 PictureInPictureHub.shared.update()      // Picture in Picture's offer (#291)
             }
@@ -338,7 +340,10 @@ final class StreamClient: ObservableObject {
     /// are fractions of this, so the overlay needs it to letterbox touches the way the layer does.
     /// Known: the picture has come, for Picture in Picture's offer (#291).
     @Published var videoSize: CGSize = .zero {
-        didSet { if (videoSize == .zero) != (oldValue == .zero) { PictureInPictureHub.shared.update() } }
+        didSet {
+            if (videoSize == .zero) != (oldValue == .zero) { PictureInPictureHub.shared.update() }
+            if videoSize != oldValue { pictureInPicture.syncPresentation() }
+        }
     }
     // The pointer sprite (docs/pointer-visibility-plan.md §7.3; the rules are PointerPresence.swift's).
     // One sprite in the display view shows the Mac's pointer while the Mac, or another device, moved it
@@ -519,12 +524,28 @@ final class StreamClient: ObservableObject {
     }
 
     /// Picture in Picture for this window's session (#291, docs/picture-in-picture-plan.md): AVKit's
-    /// controller on the display view's layer, made only once the picture is offered (the switch on), and
-    /// what it does to the session. Main thread.
+    /// video-call controller anchored on `pipSourceView`, made only once the picture is offered (the switch
+    /// on), and what it does to the session. Main thread.
     private(set) lazy var pictureInPicture = PictureInPicture(client: self)
     /// Its state as the client last heard it (`pictureInPictureChanged`): what counts as watched, heard and
     /// running reads it. Main thread.
     private(set) var pictureInPictureState = PictureInPicturePolicy.State.off
+    /// Current foreground pinch-zoom (`StreamView`), carried into Picture in Picture as a cropped ROI.
+    var currentStreamZoom = StreamZoom()
+    /// Permanent unscaled inline anchor inside `ZoomedStreamView` (never moves out of Sill's `UIWindow`).
+    private(set) lazy var pipSourceView: PiPSourceAnchorView = {
+        let view = PiPSourceAnchorView(frame: .zero)
+        view.onAnchorReady = { [weak self] in self?.pictureInPicture.sourceAnchorChanged() }
+        return view
+    }()
+    /// Inline container inside `StreamView` that holds `displayView` whenever PiP is not active.
+    let inlineContainerView = StreamInlineContainerView(frame: .zero)
+    /// Sill's own window scene for this session (never AVKit's remote PiP scene while `displayView` is in PiP).
+    var inlineWindowScene: UIWindowScene? {
+        pipSourceView.window?.windowScene
+            ?? inlineContainerView.window?.windowScene
+            ?? (pictureInPictureState.active ? nil : displayView.window?.windowScene)
+    }
 
     /// When the device asks the Mac for a keyframe after its picture was interrupted (issue #101).
     /// Main thread.
@@ -1029,7 +1050,10 @@ final class StreamClient: ObservableObject {
     /// lock (`HEVCDisplayView.blank`), so the last frame from before the lock never shows. Cleared with
     /// the session. While one shows the picture is not offered to Picture in Picture (#291).
     @Published var lockShade: LockedMac.Shade? {
-        didSet { if (lockShade == nil) != (oldValue == nil) { PictureInPictureHub.shared.update() } }
+        didSet {
+            if (lockShade == nil) != (oldValue == nil) { PictureInPictureHub.shared.update() }
+            if lockShade != oldValue { pictureInPicture.syncPresentation() }
+        }
     }
     /// "Unlocking…"'s timeout.
     private var lockShadeExpiry: DispatchWorkItem?
@@ -1240,7 +1264,7 @@ final class StreamClient: ObservableObject {
         let center = NotificationCenter.default
         // A scene's notification counts only for this session's window (any, before it has one).
         let ours: (Notification) -> Bool = { [weak self] note in
-            guard let scene = note.object as? UIScene, let own = self?.displayView.window?.windowScene else { return true }
+            guard let scene = note.object as? UIScene, let own = self?.inlineWindowScene else { return true }
             return scene === own
         }
         for name in [UIApplication.didBecomeActiveNotification, UIScene.didActivateNotification] {
@@ -1275,7 +1299,7 @@ final class StreamClient: ObservableObject {
     /// This window's scene is in the foreground and active, or, while the picture is in no window, Sill is
     /// active. Main thread.
     private var sceneInFront: Bool {
-        if let scene = displayView.window?.windowScene { return scene.activationState == .foregroundActive }
+        if let scene = inlineWindowScene { return scene.activationState == .foregroundActive }
         return UIApplication.shared.applicationState == .active
     }
 
@@ -3711,7 +3735,7 @@ final class StreamClient: ObservableObject {
     /// What Disconnect does first for the tile's picture (ConnectionList.freshPicture). Main thread.
     private func freshPictureOnLeaving() -> ConnectionList.FreshPicture {
         guard connected, videoSize != .zero, let macID = session?.macID else { return .stored }
-        let inFront = displayView.window?.windowScene?.activationState == .foregroundActive
+        let inFront = inlineWindowScene?.activationState == .foregroundActive
         let takes = ConnectionList.takesPreview(style: connectionStyle, sceneActive: inFront, saved: savedMac(macID) != nil)
         let now = ProcessInfo.processInfo.systemUptime
         let decision = ConnectionList.freshPicture(takesPreview: takes, streaming: active != .none,
@@ -3891,7 +3915,7 @@ final class StreamClient: ObservableObject {
         // session lost or ended by the Mac gives the one kept.
         freshPictureWait = nil
         if connected, videoSize != .zero, let macID = session?.macID {
-            let inFront = displayView.window?.windowScene?.activationState == .foregroundActive
+            let inFront = inlineWindowScene?.activationState == .foregroundActive
             if ConnectionList.takesPreview(style: connectionStyle, sceneActive: inFront, saved: savedMac(macID) != nil) {
                 takePreview(of: macID)
             } else {

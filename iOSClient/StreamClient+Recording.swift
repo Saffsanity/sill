@@ -337,7 +337,7 @@ extension StreamClient {
         recordingObservers.append(center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
             self?.stopRecording(.leftScreen)
         })
-        if let scene = displayView.window?.windowScene {
+        if let scene = inlineWindowScene {
             recordingObservers.append(center.addObserver(forName: UIScene.didEnterBackgroundNotification, object: scene, queue: .main) { [weak self] _ in
                 self?.stopRecording(.leftScreen)
             })
