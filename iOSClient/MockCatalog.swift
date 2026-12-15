@@ -815,8 +815,8 @@ enum MockCatalog {
             client.pendingLink = mockLink
         case .addaddress:
             // The Remote rows of `.remote`, and the saved record the card is for (its menu offers
-            // Add an Address… only for one). Its typed addresses start empty; the card's Add is
-            // the mock's own, which changes nothing (the mock never dials).
+            // Add an Address… only for one). It has two typed addresses, so the card's list of
+            // them shows; the card's Add and Remove change only the mock's memory (it never dials).
             client.macs = remoteRows
             client.savedMacs = [SavedMac(macID: "A3C5HR4RBV67YR21",
                                           fingerprint: Base64URL.encode(Data((0..<32).map { UInt8($0 &+ 41) })),
