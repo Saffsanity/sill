@@ -88,6 +88,8 @@ struct HostSettingsPanel: View {
     /// This device's Hold to Lock Modifiers (#268; ModifierLock.switchKey): off unless turned on, read by the
     /// key row's modifier caps (a hold locks), never sent; turned off, the stream screen lets every lock go.
     @AppStorage(ModifierLock.switchKey) private var holdToLock = ModifierLock.defaultOn
+    /// Slide to Move the Cursor, for the full key row's arrows and the software keyboard's space bar.
+    @AppStorage(ArrowScrub.switchKey) private var arrowScrubOn = ArrowScrub.defaultOn
     /// Send ⌘ Shortcuts to ‹Mac› (#129, PR #263; MacKeyCommands): on unless turned off, offered on a Mac running the
     /// iPad app alone, read by the stream's input view at each ask for its key commands, never sent.
     @AppStorage(MacKeyCommands.key) private var macKeyCommands = MacKeyCommands.defaultOn
@@ -202,8 +204,8 @@ struct HostSettingsPanel: View {
     /// `pip`, to the This iPad group's title, over its first row, the Picture in Picture switch (#291), so a
     /// photo shows the title, the switch and its footnote (with `-SillPiPSupported 1` on a simulator that
     /// says it has no Picture in Picture).
-    /// `keys`, to the Keys group's title, over Arrow Keys and its footnote (#287; an iPhone's alone) and Hold to
-    /// Lock Modifiers and its footnote (#268; every device's).
+    /// `keys`, to the Keys group's title, over Arrow Keys (an iPhone's alone), Slide to Move the Cursor
+    /// and Hold to Lock Modifiers (every device's).
     /// `fullscreen`, to Full Screen's row and its footnote (docs/full-screen-plan.md).
     /// `vdesk`, to the Virtual Desktop's switch and its footnotes (phase 2b of docs/virtual-desktop-plan.md).
     /// `appicon`, to the App Icon group's title, so a photo shows its categories, and on a tall screen its
@@ -1367,7 +1369,8 @@ struct HostSettingsPanel: View {
 
     /// Keys, this device's key row: on an iPhone, Arrow Keys (#287, PhoneKeyRow), off unless turned on, with
     /// what it does under it (PhoneKeyRow.Copy), nothing of it on an iPad, whose key row has the arrows; on every
-    /// device, Hold to Lock Modifiers (#268, ModifierLock), off unless turned on, with what a hold does under it
+    /// device, Slide to Move the Cursor (#438, ArrowScrub), on unless turned off, and Hold to Lock Modifiers
+    /// (#268, ModifierLock), off unless turned on, with what a hold does under it
     /// (ModifierLock.Copy); on a Mac running the iPad app, Send ⌘ Shortcuts to ‹Mac› (#129, MacKeyCommands), on
     /// unless turned off, which is about a hardware keyboard's ⌘ shortcuts there. Its own group under This ‹device›,
     /// after the gestures and before Take the Tour, where the key row's switches join it. For every Mac: the row is
@@ -1390,6 +1393,13 @@ struct HostSettingsPanel: View {
             }
             Footnote(text: PhoneKeyRow.Copy.footnote)
         }
+        Rows {
+            Toggle(isOn: $arrowScrubOn) {
+                Text(ArrowScrub.Copy.title).foregroundStyle(Palette.text)
+            }
+            .rowFrame()
+        }
+        Footnote(text: ArrowScrub.Copy.footnote)
         Rows {
             Toggle(isOn: $holdToLock) {
                 Text(ModifierLock.Copy.title).foregroundStyle(Palette.text)
