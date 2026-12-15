@@ -55,7 +55,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `RemoteIdentity.swift` (SPKI fingerprints, the Mac ID, the hand-built
   certificate, keys), `Pairing.swift` (`PairingCode`, `PairingProof`,
   `RecognitionTag`, `PairLink`, and `HomeDoorTXT`, the home door's TXT key
-  `p`), `AddressParser.swift`, `SafeText.swift`.
+  `p`), `AddressParser.swift`, `SafeText.swift`, `NameRules.swift` (every name's cleaning, NFC, the
+  Mac's own name at most 63 bytes, a device's own name; docs/names-plan.md, Tests/checks/names).
   `Compatibility.swift` — `SillProtocol.current` (1), `SillVersion` (tags,
   bundles and the wire's versions, compared part by part) and `Hello` (kind 23,
   the device's first message); `Goodbye` (Remote.swift) carries `message`,
@@ -437,7 +438,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `AddressList` (pure) and `RouterAddress` (read-only NAT-PMP/PCP),
   `RemoteAccess` (main actor; ties them together, signs kind 18; owns
   pairing for both doors: the ask, the cable's devices, Require pairing,
-  Remove at both doors). Pairing at home (docs/home-pairing-plan.md): `Door`
+  Remove at both doors; the paired devices' names: rename, Use “‹own›”, a
+  device's own name heard, written at most once a minute), `DeviceNames` (pure:
+  what the Mac calls each device, `PairedDevice.renamed` and `ownName`, and
+  `MacNameWords`, the General pane's Name words; docs/names-plan.md,
+  `Tests/checks/names`). Pairing at home (docs/home-pairing-plan.md): `Door`
   (admission at a TLS door, one class behind both listeners: the places
   waiting for admission and their deadlines, the backoff and its line, the
   verify block, the device gate, one pairing request per `sill-pair/1`
@@ -704,7 +709,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   sharing, Darken this Mac's screen with its two switches, Accessibility's
   warning, Hide the pointer too and Stay dark after the last device leaves, Lock
   this Mac when the last device leaves with its two switches, the
-  paired devices, Remove and rename), `RemoteAccessPane`
+  paired devices, their Rename…, Use “‹own›” and Remove, and the detail line's "Calls itself"), `RemoteAccessPane`
   (Settings › Remote Access), `PairDeviceWindow` (the QR code and the typed
   code; the window a device's ask opens, and the cable notice),
   `PairingWindowSharing` (whether screen sharing shows that window: hidden
@@ -1438,6 +1443,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   and `LinkLine`, the stream screen's line over time; pure,
   `Tests/checks/away-copy`; pbxproj A801/F801). Remote access: `DeviceIdentity`
   (the device key in the Keychain, carrying out `DeviceKeyPolicy`),
+  `Names` (pure: `CustomDeviceName`, this device's own name, #199's `Sill.customDeviceName`, sent only on a
+  session pinned to a saved Mac's key; and `MacTitles`, this device's names for its saved Macs,
+  `Sill.macNicknames`, shown only on proven rows and pinned sessions; docs/names-plan.md, `Tests/checks/names`;
+  pbxproj AD80/FD80),
   `SavedMacs` (pure; `homeTLS` and `revoked` for pairing at home; the VPN
   addresses a later list lacks, `remembering` and `remembered`, 90 days, four;
   with `DeviceKeyPolicy`, the device key's rules: when the launch clears the saved

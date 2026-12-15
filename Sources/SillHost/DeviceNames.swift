@@ -136,7 +136,7 @@ package enum DeviceNames {
     /// (its address shows).
     package static func card(paired: PairedDevice?, model: String?) -> String? {
         if let paired { return shown(paired) }
-        let m = model.map(SafeText.label) ?? ""
+        let m = model.map { SafeText.label($0) } ?? ""
         return m.isEmpty ? nil : m
     }
 

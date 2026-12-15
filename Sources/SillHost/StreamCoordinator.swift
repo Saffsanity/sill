@@ -450,7 +450,7 @@ package final class StreamCoordinator {
     /// kinds 2, 18 and 20, the pairing link and the goodbyes.
     private(set) package var macName = StreamCoordinator.computerName
     /// The computer name from Sharing settings, cleaned, read at launch ("Mac" for none).
-    nonisolated static var computerName: String {
+    nonisolated package static var computerName: String {
         let n = NameRules.macName(Host.current().localizedName ?? "")
         return n.isEmpty ? "Mac" : n
     }

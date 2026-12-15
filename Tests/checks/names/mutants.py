@@ -3,7 +3,7 @@ usage: mutants.py ROOT"""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import module
-S = "Sources/StreamProtocol/Names.swift"
+S = "Sources/StreamProtocol/NameRules.swift"
 H = "Sources/SillHost/DeviceNames.swift"
 I = "iOSClient/Names.swift"
 W = "Sources/StreamProtocol/Compatibility.swift"
@@ -49,7 +49,7 @@ M = [
     ("committed: stored uncleaned", I, "        let clean = NameRules.clean(draft)\n", "        let clean = draft\n"),
     ("row: a proven row ignores the saved title", I, "        if let macID, let t = saved(macID) { return t }\n", ""),
     ("session: any nickname, pinned or not", I, "        if let id = pinnedMacID, let n = nickname(nicknames[id]) { return n }",
-     "        if let n = nicknames.values.first.flatMap(nickname) { return n }"),
+     "        if let n = nicknames.values.first.flatMap({ nickname($0) }) { return n }"),
     ("titles: nicknames ignored", I, "            let title = nickname(nicknames[mac.macID]) ?? mac.name", "            let title = mac.name"),
     ("carrying: overwrites the newer record's own", I, "        if next[new] == nil { next[new] = n }", "        next[new] = n"),
     ("pruned: Forget keeps the nickname", I, "        nicknames.filter { saved.contains($0.key) }", "        nicknames"),

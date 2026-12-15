@@ -1,4 +1,4 @@
-// Names for Macs and devices, given from either side (docs/names-plan.md). NameRules (StreamProtocol/Names.swift),
+// Names for Macs and devices, given from either side (docs/names-plan.md). NameRules (StreamProtocol/NameRules.swift),
 // DeviceNames and MacNameWords (SillHost/DeviceNames.swift), PairedDevice's two new fields (HostIdentity.swift),
 // CustomDeviceName and MacTitles (iOSClient/Names.swift; #199's cases moved here from home-device), Hello.name and
 // ClientStats.name; then 20,000 seeded random histories held to the plan's invariants. Compiled with StreamProtocol's
@@ -18,8 +18,11 @@ check("clean: whitespace of every kind to one space, ends trimmed", N.clean("  K
 check("clean: bidirectional overrides, isolates and zero-width characters removed",
       N.clean("Stu\u{202E}dio\u{2066}\u{200B}") == "Studio")
 check("clean: NFC, so one name typed two ways is one", N.clean("Cafe\u{0301}") == "Caf\u{00E9}" && N.clean("Cafe\u{0301}") == N.clean("Caf\u{00E9}"))
-check("clean: at most 64 characters, an emoji kept whole", N.clean(String(repeating: "👩‍💻", count: 70)).count == 64
-      && N.clean(String(repeating: "👩‍💻", count: 70)).hasSuffix("👩‍💻"))
+check("clean: at most 64 characters, an emoji or an accented letter kept whole",
+      N.clean(String(repeating: "🇫🇷", count: 70)) == String(repeating: "🇫🇷", count: 64)
+      && N.clean(String(repeating: "e\u{0301}", count: 70)) == String(repeating: "\u{00E9}", count: 64))
+// SafeText removes the zero-width joiner (a format character), so a joined emoji shows as its parts: as before names.
+check("clean: a joined emoji shows as its parts (SafeText's rule, unchanged)", N.clean("👩‍💻") == "👩💻")
 check("clean: nothing printable is empty", N.clean("\u{202E}\u{200B}\n ") == "")
 check("macName: at most 63 bytes of UTF-8", N.macName(String(repeating: "a", count: 70)).utf8.count == 63)
 check("macName: cut by whole characters (emoji, accents, CJK)",

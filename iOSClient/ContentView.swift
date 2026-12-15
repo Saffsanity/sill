@@ -513,7 +513,9 @@ struct ContentView: View {
 ///   name and its Remote row, showing its one picture (ConnectionList.tileMac), two more saved Macs with
 ///   a picture each, and two with the placeholder, the Office iMac (not saved) and the Mac mini (2) (no
 ///   picture kept); the mock's groups unless `-Sill.macGroups` gives others, and its pictures 208×132
-///   unless `-SillVideoSize WxH` gives them that shape, 320 pt wide as a session's end keeps them).
+///   unless `-SillVideoSize WxH` gives them that shape, 320 pt wide as a session's end keeps them); or `names`
+///   (docs/names-plan.md: this device's names for four saved Macs, shown on the proven rows only, a row taken by
+///   its name alone and an unsaved Mac keeping theirs; `-Sill.macNicknames '<JSON>'` gives others).
 ///   Ignored with `-SillLive 1`. The
 ///   mock never browses; Search Nearby and a row's tap only change what it shows (see
 ///   `MockCatalog.ConnectCase`).

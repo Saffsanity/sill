@@ -114,7 +114,7 @@ enum MacTitles {
     static func decode(_ text: String?) -> [String: String] {
         guard let data = text?.data(using: .utf8),
               let raw = try? JSONDecoder().decode([String: String].self, from: data) else { return [:] }
-        return raw.compactMapValues(nickname)
+        return raw.compactMapValues { nickname($0) }
     }
 
     static func encode(_ nicknames: [String: String]) -> String {
