@@ -1,8 +1,9 @@
 #!/bin/bash
-# PictureSmoothing (iOSClient), the This-device setting for how the picture is scaled: Windows App's
-# five levels, which renderer draws each, the shader's filters and their weights.
+# PictureSmoothing (iOSClient), the This-device setting for how the picture is scaled: the five levels,
+# which layer is fed the frames (Picture in Picture included), where the renderer draws (pinch zoom
+# included), the shader's filters and their weights; then the shader on this Mac's GPU.
 #   Tests/checks/picture-smoothing/run.sh             compile and run the check
-#   Tests/checks/picture-smoothing/run.sh --mutants   one-line mutants of PictureSmoothing.swift; each must fail it
+#   Tests/checks/picture-smoothing/run.sh --mutants   one-line mutants of PictureSmoothing.swift and StreamShader.swift; each must fail a check
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/../common.sh"
 if [ "${1:-}" = "--mutants" ]; then run_mutants python3 "$here/mutants.py" "$root"; exit; fi

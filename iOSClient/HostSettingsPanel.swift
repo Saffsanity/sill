@@ -81,7 +81,8 @@ struct HostSettingsPanel: View {
     /// This device's switch for three-finger gestures (docs/trackpad-gestures-plan.md §8): on unless
     /// turned off, read by `StreamClient.sendGesture` at each gesture, never sent.
     @AppStorage(StreamClient.gesturesKey) private var gesturesOn = true
-    /// This device's Picture Smoothing (PictureSmoothing), never sent.
+    /// This device's Picture Smoothing (PictureSmoothing): Automatic unless chosen, never sent; every window's
+    /// client reads it again when it changes (`PictureSmoothing.store`).
     @AppStorage(PictureSmoothing.defaultsKey) private var smoothingRaw = PictureSmoothing.automatic.rawValue
     /// This device's switch for Reverse Scrolling (issue #143): off unless turned on, read by the
     /// picture's input view and the on-screen trackpad as each scroll begins (`ScrollDirection`), never
@@ -1187,6 +1188,21 @@ struct HostSettingsPanel: View {
             }
             Footnote(text: PictureInPicturePolicy.Copy.footnote(mac: mac))
         }
+        // Picture Smoothing (issue #106, addhumal's #107; PictureSmoothing): how the picture is scaled to fit, this
+        // device's own, never sent; Automatic (the system's layer, as always) unless chosen. Beside Picture in
+        // Picture, the other row about the picture itself. The control shows what is stored (`stored`: anything
+        // unknown is Automatic); a choice is stored and every window told (`store`).
+        Rows {
+            AdaptiveRow(title: PictureSmoothing.title, since: nil) {
+                Picker(PictureSmoothing.title, selection: Binding(get: { PictureSmoothing.stored(smoothingRaw) },
+                                                                  set: { PictureSmoothing.store($0) })) {
+                    ForEach(PictureSmoothing.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.menu)
+                .fixedSize()
+            }
+        }
+        Footnote(text: PictureSmoothing.footnote)
         // Full Screen and Shake to Show Controls here only while the Mac's settings do not show (loading, or a
         // Mac without them): FullScreenPolicy.rowsPlace.
         if fullScreenPlace == .thisDevice { fullScreenRows }
@@ -1289,17 +1305,6 @@ struct HostSettingsPanel: View {
         }
         .id(Self.holdThenDragRowID)
         Footnote(text: TouchHold.footnote + (directTouchRowsAct ? "" : " " + TouchMode.holdThenDragInTrackpadMode))
-        Rows {
-            AdaptiveRow(title: "Picture Smoothing", since: nil) {
-                Picker("Picture Smoothing", selection: Binding(get: { PictureSmoothing.stored(smoothingRaw) },
-                                                               set: { smoothingRaw = $0.rawValue; client.setSmoothing($0) })) {
-                    ForEach(PictureSmoothing.allCases, id: \.self) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.menu)
-                .fixedSize()
-            }
-        }
-        Footnote(text: PictureSmoothing.footnote)
         Rows {
             Toggle(isOn: $reverseScroll) {
                 Text("Reverse Scrolling").foregroundStyle(Palette.text)

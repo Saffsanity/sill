@@ -24,6 +24,19 @@ MUTANTS = [
     ("the shader's nearest rounds", SHADER, "int k = min(m - 1, int(along / scale));", "int k = min(m - 1, int(round(along / scale)));"),
     ("the shader reads the wrong axis", SHADER, "acc += src.read(across ? uint2(kk, other) : uint2(other, kk)) * w;", "acc += src.read(uint2(kk, other)) * w;"),
     ("no clamp on the last pass", SHADER, "return p.clampOut != 0 ? clamp(out, 0.0, 1.0) : out;", "return out;"),
+    ("no Metal still smooths", MODEL, "guard level.usesOwnRenderer, metal else { return .systemOnly }", "guard level.usesOwnRenderer else { return .systemOnly }"),
+    ("Picture in Picture showing keeps the renderer", MODEL, "        if pipActive { return .systemOnly }\n", ""),
+    ("Picture in Picture offered, the system's layer not fed", MODEL, "return Route(system: pipOffered, own: true)", "return Route(system: false, own: true)"),
+    ("the system's layer fed beside the renderer always", MODEL, "return Route(system: pipOffered, own: true)", "return Route(system: true, own: true)"),
+    ("the zoom ignored", MODEL, "let zoomed = zoomScale > 1", "let zoomed = false"),
+    ("the drawable at the screen's scale alone, zoomed", MODEL, "let k = screenScale * (zoomed ? zoomScale : 1)", "let k = screenScale"),
+    ("the edges not on whole pixels", MODEL, "        if !zoomed {\n            let left", "        if false {\n            let left"),
+    ("the layer the whole view, zoomed", MODEL, "let frame = zoomed ? visible.intersection(whole) : whole", "let frame = whole"),
+    ("the first pass from the picture's left, not the columns that show", MODEL, "CGPoint(x: picture.minX - CGFloat(x0), y: 0)", "CGPoint(x: picture.minX, y: 0)"),
+    ("the second pass from the picture's left column", MODEL, "CGPoint(x: CGFloat(x0), y: picture.minY)", "CGPoint(x: picture.minX, y: picture.minY)"),
+    ("the columns past the drawable drawn", MODEL, "x1 = min(Int(drawable.width), Int(picture.maxX.rounded(.up)))", "x1 = Int(picture.maxX.rounded(.up))"),
+    ("the rows above the drawable drawn", MODEL, "let y0 = max(0, Int(picture.minY.rounded(.down)))", "let y0 = Int(picture.minY.rounded(.down))"),
+    ("the sample point not the pixel's centre", MODEL, "(Double(i) + 0.5 - Double(origin))", "(Double(i) - Double(origin))"),
 ]
 
 def build_and_run(model, shader, t):

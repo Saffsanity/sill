@@ -1,8 +1,10 @@
 // The stream shader (iOSClient/StreamShader.swift) on this Mac's GPU against PictureSmoothing's CPU
 // reference: one pass of every filter, across and down, growing, shrinking and at the same size,
-// pixel for pixel. Compiled with StreamShader.swift and PictureSmoothing.swift (run.sh). Without a
-// Metal device (some CI machines) it says so and passes.
+// pixel for pixel; then both passes where a zoomed plan (PictureSmoothing.plan) puts them, as
+// MetalStreamRenderer draws. Compiled with StreamShader.swift and PictureSmoothing.swift (run.sh).
+// Without a Metal device (some CI machines) it says so and passes.
 import Foundation
+import CoreGraphics
 import Metal
 
 var failures = 0, checks = 0
@@ -81,6 +83,62 @@ for filter in [PictureSmoothing.Filter.nearest, .bilinear, .bicubic, .lanczos] {
 }
 let rung = gpuPass(stripes, to: 68, filter: .lanczos, axis: 0, clampOut: true)
 check(rung.allSatisfy { $0 >= 0 && $0 <= 1 }, "the last pass clamps Lanczos's ringing to black and white")
+
+
+/// One pass of the shader from `src` into `dst`, with a viewport and the shader's origin and size, as
+/// MetalStreamRenderer's `pass` runs it.
+func gpuStep(_ src: MTLTexture, into dst: MTLTexture, _ step: (viewport: CGRect, origin: CGPoint, size: CGSize),
+             filter: PictureSmoothing.Filter, axis: Int32, clampOut: Bool) {
+    let pass = MTLRenderPassDescriptor()
+    pass.colorAttachments[0].texture = dst
+    pass.colorAttachments[0].loadAction = .clear
+    pass.colorAttachments[0].storeAction = .store
+    let buffer = queue.makeCommandBuffer()!
+    let encoder = buffer.makeRenderCommandEncoder(descriptor: pass)!
+    encoder.setRenderPipelineState(pipeline)
+    let v = step.viewport
+    encoder.setViewport(MTLViewport(originX: v.minX, originY: v.minY, width: v.width, height: v.height, znear: 0, zfar: 1))
+    var p = StreamShader.Params(origin: SIMD2(Float(step.origin.x), Float(step.origin.y)),
+                                size: SIMD2(Float(step.size.width), Float(step.size.height)),
+                                filter: filter.shaderMode, axis: axis, clampOut: clampOut ? 1 : 0)
+    encoder.setFragmentBytes(&p, length: MemoryLayout<StreamShader.Params>.stride, index: 0)
+    encoder.setFragmentTexture(src, index: 0)
+    encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+    encoder.endEncoding()
+    buffer.commit()
+    buffer.waitUntilCompleted()
+}
+
+// A 48 × 30 picture filling a 96 × 60 pt view at 1×, zoomed 2× on its middle: the drawable is 96 × 60, the
+// picture 192 × 120 at (-48, -30). Both passes against the reference resampled to 192 × 120, cropped.
+let (sw, sh) = (48, 30)
+let image: [[Double]] = (0..<sh).map { y in (0..<sw).map { x in Double((x * 7 + y * 13) % 17) / 16 } }
+if let plan = PictureSmoothing.plan(bounds: CGSize(width: 96, height: 60), screenScale: 1,
+                                    videoRect: CGRect(x: 0, y: 0, width: 96, height: 60), zoomScale: 2,
+                                    visible: CGRect(x: 24, y: 15, width: 48, height: 30)) {
+    check(plan.picture == CGRect(x: -48, y: -30, width: 192, height: 120) && plan.drawable == CGSize(width: 96, height: 60),
+          "the zoomed plan the passes are drawn with")
+    for filter in [PictureSmoothing.Filter.nearest, .bilinear, .bicubic, .lanczos] {
+        let src = texture(sw, sh, image.flatMap { $0.map(Float.init) })
+        let mid = texture(plan.x1 - plan.x0, sh, nil)
+        let dst = texture(Int(plan.drawable.width), Int(plan.drawable.height), nil)
+        gpuStep(src, into: mid, plan.across(sourceRows: sh), filter: filter, axis: 0, clampOut: false)
+        gpuStep(mid, into: dst, plan.down(), filter: filter, axis: 1, clampOut: true)
+        var out = [Float](repeating: 0, count: dst.width * dst.height * 4)
+        dst.getBytes(&out, bytesPerRow: dst.width * 16, from: MTLRegionMake2D(0, 0, dst.width, dst.height), mipmapLevel: 0)
+        // The reference: each row to 192 wide, columns 48..<144; then each column to 120 tall, rows 30..<90.
+        let rows = image.map { Array(PictureSmoothing.resample($0, to: 192, filter: filter)[48..<144]) }
+        var worst = 0.0
+        for x in 0..<96 {
+            let column = PictureSmoothing.resample(rows.map { $0[x] }, to: 120, filter: filter)
+            for y in 0..<60 {
+                let want = min(1, max(0, column[30 + y]))
+                worst = max(worst, abs(Double(out[(y * dst.width + x) * 4]) - want))
+            }
+        }
+        check(worst < 2e-3, "\(filter), zoomed 2×: both passes where the plan puts them, the reference within \(String(format: "%.1e", worst))")
+    }
+} else { check(false, "the zoomed plan the passes are drawn with") }
 
 print("\(checks) checks, \(failures) failed")
 exit(failures == 0 ? 0 : 1)

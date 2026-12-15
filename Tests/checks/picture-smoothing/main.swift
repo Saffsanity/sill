@@ -1,7 +1,8 @@
-// PictureSmoothing (iOSClient): the This-device setting for how the picture is scaled, which
-// renderer draws it, and the shader's filter for each level. Compiled with
-// iOSClient/PictureSmoothing.swift alone (run.sh).
+// PictureSmoothing (iOSClient): the This-device setting for how the picture is scaled, which layer is
+// fed the frames (Picture in Picture included), where the renderer draws (pinch zoom included), and the
+// shader's filter for each level. Compiled with iOSClient/PictureSmoothing.swift alone (run.sh).
 import Foundation
+import CoreGraphics
 
 var failures = 0, checks = 0
 func check(_ ok: Bool, _ what: String) {
@@ -10,7 +11,7 @@ func check(_ ok: Bool, _ what: String) {
 }
 typealias S = PictureSmoothing
 
-check(S.allCases.map(\.title) == ["Automatic", "None", "Low", "Medium", "High"], "Windows App's five, in its order")
+check(S.allCases.map(\.title) == ["Automatic", "None", "Low", "Medium", "High"], "the five levels, in order of smoothing")
 check(S.stored(nil) == .automatic, "nothing stored: Automatic")
 check(S.stored("") == .automatic && S.stored("ultra") == .automatic, "a value this build does not know: Automatic")
 for s in S.allCases { check(S.stored(s.rawValue) == s, "\(s.title) is kept as it was stored") }
@@ -27,6 +28,7 @@ check(Set(S.allCases.compactMap { $0.filter?.shaderMode }) == [0, 1, 2, 3], "eac
 check(S.Filter.nearest.shaderMode == 0 && S.Filter.lanczos.shaderMode == 3, "the shader's modes in order of cost")
 
 check(S.footnote.contains("Automatic") && S.footnote.contains("battery"), "the footnote says what Automatic is and what the others cost")
+check(S.title == "Picture Smoothing", "the row's title")
 
 // The kernels the shader uses, against their definitions: Catmull-Rom (bicubic) and Lanczos-3.
 let F = S.Filter.self
@@ -69,5 +71,94 @@ check(Set(S.resample(fine, to: 32, filter: .nearest)).count == 1, "nearest halvi
 // keyframe via KeyframeRecovery, as opposed to a bad delta (-12909) where the session is still live.
 check(S.sessionBroken(-12903) && S.sessionBroken(-12911), "invalidated (-12903) and malfunction (-12911) recreate the decoder")
 check(!S.sessionBroken(0) && !S.sessionBroken(-12909) && !S.sessionBroken(-12910), "ok and a bad frame (-12909) keep the decoder")
+
+// Which layer is fed the frames (route): Automatic, or no Metal, is today's path exactly, whatever Picture
+// in Picture does; a level draws with Sill's renderer alone, with the system's layer too while Picture in
+// Picture is offered (iOS takes that layer's picture as Sill leaves), and the system's alone while it shows.
+typealias R = S.Route
+for offered in [false, true] {
+    for active in [false, true] {
+        check(S.route(.automatic, metal: true, pipOffered: offered, pipActive: active) == .systemOnly,
+              "Automatic: the system's layer alone (offered \(offered), showing \(active))")
+        for level in [S.none, .low, .medium, .high] {
+            check(S.route(level, metal: false, pipOffered: offered, pipActive: active) == .systemOnly,
+                  "\(level.title) without Metal: the system's layer alone (offered \(offered), showing \(active))")
+        }
+    }
+}
+for level in [S.none, .low, .medium, .high] {
+    check(S.route(level, metal: true, pipOffered: false, pipActive: false) == R(system: false, own: true),
+          "\(level.title): Sill's renderer alone, the system's layer fed nothing")
+    check(S.route(level, metal: true, pipOffered: true, pipActive: false) == R(system: true, own: true),
+          "\(level.title), Picture in Picture offered: both, so iOS has a picture to take")
+    check(S.route(level, metal: true, pipOffered: true, pipActive: true) == .systemOnly
+          && S.route(level, metal: true, pipOffered: false, pipActive: true) == .systemOnly,
+          "\(level.title), Picture in Picture showing: the system's layer alone")
+}
+check(S.allCases.allSatisfy { l in [false, true].allSatisfy { o in [false, true].allSatisfy { a in
+    let r = S.route(l, metal: true, pipOffered: o, pipActive: a); return r.system || r.own } } }, "never neither")
+
+// Where the renderer draws (plan).
+func near(_ a: CGFloat, _ b: CGFloat) -> Bool { abs(a - b) < 1e-9 }
+let pane = CGSize(width: 400, height: 300)
+let fitted = CGRect(x: 0, y: 25, width: 400, height: 250)       // a 16:10 picture letterboxed in a 4:3 pane
+if let p = S.plan(bounds: pane, screenScale: 2, videoRect: fitted, zoomScale: 1, visible: CGRect(origin: .zero, size: pane)) {
+    check(p.layerFrame == CGRect(origin: .zero, size: pane) && p.drawable == CGSize(width: 800, height: 600),
+          "unzoomed: the layer is the whole view, the drawable its pixels")
+    check(p.picture == CGRect(x: 0, y: 50, width: 800, height: 500) && (p.x0, p.x1, p.y0, p.y1) == (0, 800, 50, 550),
+          "unzoomed: the picture where the system's layer draws it, black above and below")
+    let a = p.across(sourceRows: 1000), d = p.down()
+    check(a.viewport == CGRect(x: 0, y: 0, width: 800, height: 1000) && a.origin == .zero && a.size == CGSize(width: 800, height: 1000),
+          "unzoomed: the first pass across the picture's width, every source row")
+    check(d.viewport == CGRect(x: 0, y: 50, width: 800, height: 500) && d.origin == CGPoint(x: 0, y: 50) && near(d.size.height, 500),
+          "unzoomed: the second pass down into the picture's rect")
+} else { check(false, "unzoomed: a plan") }
+// One for one: a picture as large as its pixels samples every source pixel at its centre, so nothing blurs.
+if let p = S.plan(bounds: CGSize(width: 400, height: 250), screenScale: 2, videoRect: CGRect(x: 0, y: 0, width: 400, height: 250),
+                  zoomScale: 1, visible: CGRect(x: 0, y: 0, width: 400, height: 250)) {
+    let a = p.across(sourceRows: 500), d = p.down()
+    let acrossWhole = (0..<800).allSatisfy { i in
+        S.Plan.sourceCentre(i, origin: a.origin.x, size: a.size.width, sourcePixels: 800) == Double(i) }
+    let downWhole = (50..<450).allSatisfy { i in
+        S.Plan.sourceCentre(i, origin: d.origin.y, size: d.size.height, sourcePixels: 500) == Double(i) }
+    check(acrossWhole && downWhole, "one for one: every output pixel samples its own source pixel's centre (no blur at 1:1)")
+} else { check(false, "one for one: a plan") }
+// The picture's edges on whole pixels, unzoomed: a rect a hair off them is not drawn a hair larger.
+if let p = S.plan(bounds: pane, screenScale: 2, videoRect: CGRect(x: 10.3, y: 0.2, width: 379.4, height: 299.6), zoomScale: 1,
+                  visible: CGRect(origin: .zero, size: pane)) {
+    check(p.picture == CGRect(x: 21, y: 0, width: 758, height: 600), "unzoomed: the picture's edges rounded to whole pixels")
+} else { check(false, "edges: a plan") }
+// Zoomed 2×: the layer is the part that shows, its drawable the pane's pixels, the picture at twice its size.
+if let p = S.plan(bounds: pane, screenScale: 2, videoRect: CGRect(origin: .zero, size: pane), zoomScale: 2,
+                  visible: CGRect(x: 100, y: 75, width: 200, height: 150)) {
+    check(p.layerFrame == CGRect(x: 100, y: 75, width: 200, height: 150) && p.drawable == CGSize(width: 800, height: 600),
+          "2×: the layer is the part that shows, as many pixels as the pane")
+    check(p.picture == CGRect(x: -400, y: -300, width: 1600, height: 1200) && (p.x0, p.x1, p.y0, p.y1) == (0, 800, 0, 600),
+          "2×: the picture at twice its size, reaching past the drawable")
+    let a = p.across(sourceRows: 600), d = p.down()
+    check(a.viewport.width == 800 && a.origin == CGPoint(x: -400, y: 0) && a.size.width == 1600,
+          "2×: the first pass only over the columns that show")
+    check(d.origin == CGPoint(x: 0, y: -300) && d.viewport == CGRect(x: 0, y: 0, width: 800, height: 600),
+          "2×: the second pass from the intermediate's first column, down from the picture's top")
+    check(S.Plan.sourceCentre(0, origin: a.origin.x, size: a.size.width, sourcePixels: 800) == 199.75,
+          "2×: the first column samples a quarter source pixel inside the visible part's left edge, as twice the size does")
+} else { check(false, "2×: a plan") }
+// Zoomed 5×, the most: the drawable is still the pane's pixels, never 25 times them.
+if let p = S.plan(bounds: pane, screenScale: 3, videoRect: CGRect(origin: .zero, size: pane), zoomScale: 5,
+                  visible: CGRect(x: 160, y: 120, width: 80, height: 60)) {
+    check(p.drawable == CGSize(width: 1200, height: 900), "5×: the drawable is the pane's pixels")
+} else { check(false, "5×: a plan") }
+// Zoomed into the letterbox's edge: the black above the picture stays black.
+if let p = S.plan(bounds: pane, screenScale: 2, videoRect: fitted, zoomScale: 2, visible: CGRect(x: 0, y: 0, width: 200, height: 150)) {
+    check(p.picture == CGRect(x: 0, y: 100, width: 1600, height: 1000) && (p.x0, p.x1, p.y0, p.y1) == (0, 800, 100, 600)
+          && p.down().viewport == CGRect(x: 0, y: 100, width: 800, height: 500),
+          "2× at the top edge: drawn from the picture's top, the letterbox above black")
+} else { check(false, "letterbox: a plan") }
+check(S.plan(bounds: .zero, screenScale: 2, videoRect: fitted, zoomScale: 1, visible: .zero) == nil
+      && S.plan(bounds: pane, screenScale: 2, videoRect: .zero, zoomScale: 1, visible: CGRect(origin: .zero, size: pane)) == nil,
+      "no view or no picture yet: no plan (nothing drawn)")
+check(S.plan(bounds: pane, screenScale: 2, videoRect: fitted, zoomScale: 2, visible: CGRect(x: 0, y: 0, width: 200, height: 20)) == nil,
+      "zoomed into the letterbox alone: no plan (black)")
+
 print("\(checks) checks, \(failures) failed")
 exit(failures == 0 ? 0 : 1)
