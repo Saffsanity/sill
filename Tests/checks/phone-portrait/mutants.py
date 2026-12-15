@@ -100,6 +100,14 @@ MUTANTS = {
     "S3 what streams ignored (the Desktop and nothing with Larger Picture, as before 2026-10-15)": ("switchOn && streaming == .window", "switchOn"),
     "S4 the switch ignored while a window streams": ("switchOn && streaming == .window", "streaming == .window"),
     "S5 the rule turned around (the Desktop larger, a window not)": ("switchOn && streaming == .window", "switchOn && streaming != .window"),
+    # A picture taller than wide (a portrait monitor) measured by its own shape (PR #520, 2026-12-11).
+    "T1 a tall picture's span ÷ 1.6 again": ("guard largerPicture else { return Self.tallPictureSpan(padWidth: trackpad.width, video: video) ?? trackpadSpan }",
+                                            "guard largerPicture else { return trackpadSpan }"),
+    "T2 a square picture counted as tall": ("guard padWidth > 0, video.width > 0, video.height > video.width else { return nil }",
+                                           "guard padWidth > 0, video.width > 0, video.height >= video.width else { return nil }"),
+    "T3 the shape upside down": ("return padWidth * video.height / video.width", "return padWidth * video.width / video.height"),
+    "T4 a pad of no width given a span": ("guard padWidth > 0, video.width > 0, video.height > video.width else { return nil }",
+                                         "guard video.width > 0, video.height > video.width else { return nil }"),
 }
 caught = 0
 for name, (old, new) in MUTANTS.items():

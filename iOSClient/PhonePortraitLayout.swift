@@ -268,12 +268,6 @@ struct PhonePortraitLayout: Equatable {
                       width: wide, height: picture.height)
     }
 
-    /// What the pad's vertical motion is measured against for a picture of `video`'s shape:
-    /// `trackpadSpan` in the standard arrangement (its width ÷ 1.6), or a picture taller than wide's
-    /// own shape there, so a portrait monitor's pointer moves as far down as across. With
-    /// Larger Picture the picture's own shape (its frame, `pane(video:)`): the pad's width across
-    /// moves the pointer the frame's width, and the span down its height, so the pointer moves as far
-    /// down as across whatever the window's shape.
     /// A pad `padWidth` wide's span for a picture taller than wide (a monitor turned to portrait, a
     /// tall window): the picture's own shape, so the pointer moves as far down as across on it. Nil
     /// for any other picture, which keeps its pad's span. Without it a phone's ÷ 1.6, or the iPhone
@@ -284,6 +278,12 @@ struct PhonePortraitLayout: Equatable {
         return padWidth * video.height / video.width
     }
 
+    /// What the pad's vertical motion is measured against for a picture of `video`'s shape:
+    /// `trackpadSpan` in the standard arrangement (its width ÷ 1.6), or a picture taller than wide's
+    /// own shape there, so a portrait monitor's pointer moves as far down as across. With
+    /// Larger Picture the picture's own shape (its frame, `pane(video:)`): the pad's width across
+    /// moves the pointer the frame's width, and the span down its height, so the pointer moves as far
+    /// down as across whatever the window's shape.
     func trackpadSpan(video: CGSize) -> CGFloat {
         guard largerPicture else { return Self.tallPictureSpan(padWidth: trackpad.width, video: video) ?? trackpadSpan }
         let frame = pane(video: video)
