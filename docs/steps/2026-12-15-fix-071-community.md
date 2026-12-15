@@ -9,4 +9,6 @@ What this branch is: main, then each contributor's head merged as it is (so GitH
 
 #537 and #497 both change `VirtualStage.prepare`: the one conflict is its first lines, settled by taking #497's signature (`explicitPick`) and #537's two lines that start a new capture generation. Whichever merges second takes that.
 
-Verified: see the pull request (the numbers are there, not repeated here).
+Also found on #446 after its own mutants ran here: `lastWorked ignored` did not compile (`{ false }` takes no argument; now `{ _ in false }`), and `RM the host's case a new destination` was caught by nothing (every typed host in the check was in small letters; a check now removes `Mac.Example.net` by `mac.example.NET`).
+
+Verified here on 2026-12-15: `swift build -c release` (77 s); remote-rules 290, phone-portrait 456, stage-placement, stage-release 856, repo-rules 13 of 13, picture-in-picture 384, settings-pane 431; mutants: stage-placement 15 of 15, stage-release 25 of 25, phone-portrait 6 of 6 named (T1–T4, M11, L13), remote-rules 25 of 25 named (those #446 adds or touches; every one of the 139 patterns found); a trial merge with #537 (one conflict, settled as above) built in 67 s and passed stage-release, stage-placement, stage-capture-windows and sill-displays. Not verified: anything on a real Mac or device (clicks, staging, the background), the other 114 remote-rules mutants and 69 phone-portrait ones (patterns untouched), harness photos.
