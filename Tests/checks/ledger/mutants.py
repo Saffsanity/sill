@@ -1,6 +1,7 @@
 """Mutants of the device's settings ledger (iOSClient/HostSettingsLedger.swift) and of the merge it
-uses in Sources/StreamProtocol/HostSettings.swift, the sound's seventh field, Direct Wireless's rule 10 and the
-Virtual Desktop's eighth field and rule 11 among them: each must compile and fail the ledger check (main.swift).
+uses in Sources/StreamProtocol/HostSettings.swift, the sound's seventh field, Direct Wireless's rule 10, the
+Virtual Desktop's eighth field and rule 11, and Open Apps on the Virtual Desktop's ninth field and the Apps list's
+rule among them: each must compile and fail the ledger check (main.swift).
 usage: mutants.py"""
 import os, subprocess, sys
 SP = os.path.dirname(os.path.abspath(__file__))
@@ -46,11 +47,30 @@ MUTANTS = {
     "L20 a change's fields without the Virtual Desktop": (LEDGER, "        if virtualDesktop != nil { f.append(.virtualDesktop) }\n", ""),
     "L21 the Virtual Desktop's single field as Send Audio": (LEDGER,
         "case .virtualDesktop: HostSettingsChange(virtualDesktop: virtualDesktop)", "case .virtualDesktop: HostSettingsChange(sendAudio: virtualDesktop)"),
-    "L22 adding drops another pick's Virtual Desktop": (LEDGER, "virtualDesktop: other.virtualDesktop ?? virtualDesktop)", "virtualDesktop: virtualDesktop)"),
+    "L22 adding drops another pick's Virtual Desktop": (LEDGER, "virtualDesktop: other.virtualDesktop ?? virtualDesktop,", "virtualDesktop: virtualDesktop,"),
     "L23 applied(to:) without the Virtual Desktop": (WIRE, "        if let v = virtualDesktop { r.virtualDesktop = v }\n", ""),
     "L24 rule 11 holds back every field": (LEDGER,
         "            if field == .virtualDesktop, host?.takesVirtualDesktop != true { continue }\n",
         "            if host?.takesVirtualDesktop != true { continue }\n"),
+    # Open Apps on the Virtual Desktop (2026-11-29): the ninth field, rules 9 and 11, and the Apps list's rule.
+    "L25 rule 9: the apps sent to a host without them": (LEDGER,
+        "            if field == .virtualDesktopApps, shown.virtualDesktopApps == nil { continue }\n", ""),
+    "L26 rule 11 dropped: the apps sent on an unpaired session": (LEDGER,
+        "            if field == .virtualDesktopApps, host?.takesVirtualDesktop != true { continue }\n", ""),
+    "L27 a change's fields without the apps": (LEDGER, "        if virtualDesktopApps != nil { f.append(.virtualDesktopApps) }\n", ""),
+    "L28 the apps' single field as the Virtual Desktop": (LEDGER,
+        "case .virtualDesktopApps: HostSettingsChange(virtualDesktopApps: virtualDesktopApps)",
+        "case .virtualDesktopApps: HostSettingsChange(virtualDesktop: virtualDesktopApps)"),
+    "L29 adding drops another pick's apps": (LEDGER, "virtualDesktopApps: other.virtualDesktopApps ?? virtualDesktopApps)",
+                                             "virtualDesktopApps: virtualDesktopApps)"),
+    "L30 applied(to:) without the apps": (WIRE, "        if let v = virtualDesktopApps { r.virtualDesktopApps = v }\n", ""),
+    "L31 the Apps list opens there whatever the stream shows": (LEDGER,
+        "settings.virtualDesktopApps == true && virtualDesktopState?.shown == true", "settings.virtualDesktopApps == true"),
+    "L32 the Apps list opens there on a Mac that does not say": (LEDGER,
+        "settings.virtualDesktopApps == true && virtualDesktopState?.shown == true",
+        "settings.virtualDesktopApps != false && virtualDesktopState?.shown == true"),
+    "L33 the Apps list opens there with the switch off": (LEDGER,
+        "settings.virtualDesktopApps == true && virtualDesktopState?.shown == true", "virtualDesktopState?.shown == true"),
 }
 caught = 0
 for name, (rel, old, new) in MUTANTS.items():

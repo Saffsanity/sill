@@ -63,8 +63,10 @@ MUTANTS = {
     "C7 what waits is not counted": ("            waiting.append(data)\n            if Self.isInput(data) { inputs += 1 }\n", "            waiting.append(data)\n"),
     "C8 what goes out at once is not counted": ("        if current != nil, Self.isInput(data) { inputs += 1 }\n", ""),
     "C9 an input with no connection counted": ("        if current != nil, Self.isInput(data) { inputs += 1 }\n", "        if Self.isInput(data) { inputs += 1 }\n"),
-    "C10 every message counted, not only inputs": ("private static func isInput(_ data: Data) -> Bool { data.first == 8 }",
+    "C10 every message counted, not only inputs": ("private static func isInput(_ data: Data) -> Bool { data.first == 8 || data.first == 45 }",
                                                    "private static func isInput(_ data: Data) -> Bool { !data.isEmpty }"),
+    "C10b a Pencil's message (kind 45) not counted as input": ("private static func isInput(_ data: Data) -> Bool { data.first == 8 || data.first == 45 }",
+                                                                "private static func isInput(_ data: Data) -> Bool { data.first == 8 }"),
     "C11 dropHandOver keeps counting what it dropped": ("        inputs -= waitingInputs\n", ""),
     # camera (2026-11-18, docs/camera-plan.md §6.2): the camera's frames never wait for a fence or a hold, and the uplink ledger
     "K1 a camera frame goes through a fence": ("        guard fences.isEmpty, holding == nil, let c = current else { return false }\n        handLocked(data, .camera, to: c)",

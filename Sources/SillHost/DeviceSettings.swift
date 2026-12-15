@@ -13,12 +13,13 @@ extension HostConfig {
     /// home pair for any other; the other six are shared. The Virtual Desktop's switch is reported by
     /// every host from phase 2b on, the CLI without its AppKit loop too (its state then says why it
     /// cannot be made: `HostSettingsState.virtualDesktopState`), so a device shows the switch and sends
-    /// it only to a host that has it.
+    /// it only to a host that has it; so is Open Apps on the Virtual Desktop, from 2026-11-29 on.
     func streamSettings(away: Bool) -> StreamSettings {
         let pair = effective(away: away)
         return StreamSettings(maxFPS: maxFPS, bitrate: pair.bitrate, captureScale: Double(pair.captureScale),
                               prioritizeSpeed: prioritizeSpeed, virtualDisplay: virtualDisplay,
-                              directWireless: directWireless, sendAudio: sendAudio, virtualDesktop: virtualDesktop)
+                              directWireless: directWireless, sendAudio: sendAudio, virtualDesktop: virtualDesktop,
+                              virtualDesktopApps: virtualDesktopApps)
     }
 
     /// This config with a device's change laid over it; nil fields keep their value. `package`:
@@ -33,6 +34,7 @@ extension HostConfig {
         if let v = change.directWireless { c.directWireless = v }
         if let v = change.sendAudio { c.sendAudio = v }
         if let v = change.virtualDesktop { c.virtualDesktop = v }
+        if let v = change.virtualDesktopApps { c.virtualDesktopApps = v }
         return c
     }
 
@@ -66,7 +68,9 @@ extension HostConfig {
 /// The Virtual Desktop changes the Mac's screens (a display of Sill's own), so only a device the Mac's
 /// user paired sets it, as Direct Wireless, but from away too: using the Mac from afar with no monitor
 /// is a main reason to want one, and the remote door admits paired keys only (open decision 11 (a) of
-/// docs/virtual-desktop-plan.md as revised 2026-11-18). Share Clipboard stays the Mac's alone.
+/// docs/virtual-desktop-plan.md as revised 2026-11-18). Open Apps on the Virtual Desktop (2026-11-29) is set as the
+/// Virtual Desktop's own switch is: from a paired session alone, home or away, on or off (it moves the Mac's windows
+/// onto Sill's display, and back). Share Clipboard stays the Mac's alone.
 enum DeviceSettings {
     /// The fields of `c` a device may set: exactly the Mac menu's choices (`SettingsChoices`), and
     /// the virtual display on only where this host can run it (off is always allowed), and Direct
@@ -80,7 +84,9 @@ enum DeviceSettings {
     /// field, on or off. Send Audio either way from anywhere, as Prioritize Speed: a switch, nothing to
     /// check. The Virtual Desktop from a paired session alone, home or away, on or off; on only where this
     /// host can make it now (`virtualDesktopAvailable`: the private API, the AppKit loop, Screen Recording,
-    /// the console, the guard for #380), off always. Refusal is per field: the rest of the same change still applies. The refused fields are
+    /// the console, the guard for #380), off always. Open Apps on the Virtual Desktop from a paired session alone, home or
+    /// away, on or off, wherever the Virtual Desktop stands (it acts only while one shows). Refusal is per field: the rest
+    /// of the same change still applies. The refused fields are
     /// named for the log; the token is not carried (the handler answers with the request's own). Each
     /// field is copied by name, so one added to `HostSettingsChange` but not here is dropped without a
     /// refusal or a log line (StreamProtocol's HostSettings.swift lists every place a new setting goes).
@@ -117,6 +123,13 @@ enum DeviceSettings {
                 refused.append("virtual desktop (this Mac cannot make it now)")
             } else {
                 ok.virtualDesktop = v
+            }
+        }
+        if let v = c.virtualDesktopApps {
+            if !paired {
+                refused.append("apps on the virtual desktop (only a paired device)")
+            } else {
+                ok.virtualDesktopApps = v
             }
         }
         return (ok, refused)

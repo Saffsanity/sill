@@ -541,5 +541,78 @@ do {
     check("10,000 random scrolls (\(events) later events): at the pointer, UIKit's own total, each reading sent as it came", bad == 0)
 }
 
+// MARK: - Running the iPad app on a Mac (ProcessInfo.processInfo.isiOSAppOnMac, #129)
+
+check("isAttached: on a Mac (isiOSAppOnMac), attached even before GameController reports a keyboard",
+      P.isAttached(coalesced: false, isiOSAppOnMac: true, override: nil))
+check("isAttached: on an iPad or iPhone, follows GameController's coalesced keyboard",
+      !P.isAttached(coalesced: false, isiOSAppOnMac: false, override: nil)
+        && P.isAttached(coalesced: true, isiOSAppOnMac: false, override: nil))
+check("isAttached: DEBUG -SillHardwareKeyboard override wins on both iPad and Mac",
+      !P.isAttached(coalesced: true, isiOSAppOnMac: true, override: false)
+        && P.isAttached(coalesced: false, isiOSAppOnMac: false, override: true))
+// Every case: GameController's keyboard or none, a Mac or not, and the override's three states.
+do {
+    var wrong: [String] = []
+    for coalesced in [false, true] {
+        for onMac in [false, true] {
+            for override in [Bool?.none, false, true] {
+                let want = override ?? (coalesced || onMac)
+                if P.isAttached(coalesced: coalesced, isiOSAppOnMac: onMac, override: override) != want {
+                    wrong.append("coalesced \(coalesced), Mac \(onMac), override \(override.map { $0 ? "1" : "0" } ?? "none")")
+                }
+            }
+        }
+    }
+    check("isAttached, all 12 cases: the override if set, else a keyboard or a Mac" + (wrong.isEmpty ? "" : ": " + wrong.joined(separator: "; ")),
+          wrong.isEmpty)
+}
+
+// MARK: - Send ⌘ Shortcuts to ‹Mac› (MacKeyCommands, #129's key commands behind a switch, 2026-11-30)
+//
+// On a Mac running the iPad app the input view claims ⌘W, ⌘C, ⌘V and the rest with key commands while the
+// switch is on (on unless turned off, the pull request's behaviour); never on an iPad or an iPhone; DEBUG
+// -SillMacKeyCommands over both. Settings shows the switch on a Mac alone.
+do {
+    let K = MacKeyCommands.self
+    check("MacKeyCommands: the key, and on unless turned off (#404's behaviour on every Mac)",
+          K.key == "Sill.macKeyCommands" && K.defaultOn == true)
+    // What UserDefaults holds: never set, the pane's Bool, a launch argument's string, something else.
+    let stored: [(Any?, Bool, String)] = [(nil, true, "never set"), (true, true, "true"), (false, false, "false"),
+                                         ("1", true, "\"1\""), ("0", false, "\"0\""), ("YES", true, "\"YES\""),
+                                         ("NO", false, "\"NO\""), ("true", true, "\"true\""), ("false", false, "\"false\""),
+                                         (Date(timeIntervalSince1970: 0), true, "a date (anything else): the default")]
+    var misread: [String] = []
+    for (value, want, what) in stored where K.on(stored: value) != want { misread.append(what) }
+    check("MacKeyCommands.on(stored:): the Bool, a launch argument's string as UserDefaults reads it, else on"
+          + (misread.isEmpty ? "" : ": " + misread.joined(separator: ", ")), misread.isEmpty)
+    // Every case of claims: a Mac or not, the switch on or off, the override's three states.
+    var wrong: [String] = []
+    for onMac in [false, true] {
+        for switchOn in [false, true] {
+            for override in [Bool?.none, false, true] {
+                let want = override ?? (onMac && switchOn)
+                if K.claims(isiOSAppOnMac: onMac, switchOn: switchOn, override: override) != want {
+                    wrong.append("Mac \(onMac), switch \(switchOn), override \(override.map { $0 ? "1" : "0" } ?? "none")")
+                }
+            }
+        }
+    }
+    check("MacKeyCommands.claims, all 12 cases: the override if set, else a Mac with the switch on"
+          + (wrong.isEmpty ? "" : ": " + wrong.joined(separator: "; ")), wrong.isEmpty)
+    check("MacKeyCommands.claims: a Mac with the switch never set claims them, as #404 did",
+          K.claims(isiOSAppOnMac: true, switchOn: K.on(stored: nil), override: nil))
+    check("MacKeyCommands.claims: an iPad or an iPhone never, whatever the switch holds",
+          !K.claims(isiOSAppOnMac: false, switchOn: true, override: nil) && !K.claims(isiOSAppOnMac: false, switchOn: false, override: nil))
+    check("MacKeyCommands.offered: Settings shows the switch on a Mac alone",
+          K.offered(isiOSAppOnMac: true) && !K.offered(isiOSAppOnMac: false))
+    // The words: the Mac's name in the title and the footnote, ⌘Q's exception, the layout it is made for.
+    let title = K.Copy.title(mac: "Mac mini"), note = K.Copy.footnote(mac: "Mac mini")
+    check("MacKeyCommands.Copy: \"\(title)\"", title == "Send ⌘ Shortcuts to Mac mini")
+    check("MacKeyCommands.Copy.footnote: where the shortcuts go, ⌘Q stays Sill's, the US layout and the way out",
+          note.hasPrefix("⌘W, ⌘C, ⌘V and the other ⌘ shortcuts you type go to Mac mini")
+            && note.contains("⌘Q still quits Sill.") && note.contains("US keyboard layout") && note.hasSuffix("so turn this off."))
+}
+
 print(fails == 0 ? "ok: \(passes) checks" : "FAILED: \(fails) of \(passes + fails) checks")
 exit(fails == 0 ? 0 : 1)

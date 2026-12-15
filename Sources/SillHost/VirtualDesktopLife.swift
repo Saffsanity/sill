@@ -2,8 +2,9 @@ import Foundation
 
 /// When the Virtual Desktop exists (docs/virtual-desktop-plan.md §6 and §10 as revised 2026-11-18, phase 2b): a clock and
 /// what the coordinator sees in, make, keep or remove out. Noah, 2026-11-11 and 11-12: off by default, "only while a
-/// device shows it, plus 30 s", windows left on it moved to the main display and back (DesktopWindowLedger). Sill's
-/// display for the Desktop is one display in two roles (plan §1, SillDisplays' `.desktop`):
+/// device shows it, plus 30 s", windows left on it moved to the main display and back (DesktopWindowLedger); and
+/// 2026-11-29: "a choice in Settings of 5 or 30 seconds, with 5 as the default" (HostConfig.virtualDesktopWait, the
+/// grace). Sill's display for the Desktop is one display in two roles (plan §1, SillDisplays' `.desktop`):
 /// - **headless**: a Mac with no working screen gets it by itself (PR #200, phase 2a): made and released by
 ///   `HeadlessDesktopPolicy.Watch` alone (its settle, its 2 s, the screens' sleep), never by this; kept between
 ///   connections while no real screen works. A display that exists while no real screen works is in this role.
@@ -16,9 +17,10 @@ import Foundation
 ///   the AppKit loop, Screen Recording, not a synthetic host but under its TEST ONLY hook), a real screen working (with
 ///   none, the headless role is the one), unlocked, on the console, and the guard for #380 clear. Never a second one:
 ///   only when none exists.
-/// - **Kept** while a device shows it, and `grace` (30 s) after the last one stops; kept while locked, past those 30 s,
-///   until the unlock, and then 30 s from the unlock (a switch changed meanwhile waits for the unlock too).
-/// - **Removed** 30 s after; when switched off (the Desktop first to the main display, the coordinator's); at once off
+/// - **Kept** while a device shows it, and its grace (`graceSeconds`: Settings' 5 or 30 s, HostConfig.virtualDesktopWait)
+///   after the last one stops; kept while locked, past its grace, until the unlock, and then its grace from the unlock (a
+///   switch changed meanwhile waits for the unlock too). A grace changed meanwhile counts from the same last show.
+/// - **Removed** its grace after; when switched off (the Desktop first to the main display, the coordinator's); at once off
 ///   console (it would join the other user's displays); at Quit and when macOS removes it (the coordinator's, not
 ///   asked here). Its windows move first (DesktopWindowLedger).
 /// - **Never the main display beside a real screen** (open decision 7 (a); the 2026-11-12 build 1411 night's shape,
@@ -32,12 +34,12 @@ import Foundation
 ///   one make or removal every `spacing` (3 s) and `perMinute` (10) in a minute, counting every change of the Desktop's
 ///   display, the headless role's too. A make or removal due sooner waits (`spaced`), and the newest request wins: the
 ///   answer is the look's, so a request that a later look no longer makes is dropped. Off console's removal never waits.
+///   With the 5 s grace a device that steps away and back after it finds the Desktop's display made again, at the
+///   spacing's end at the soonest (its windows back with it, DesktopWindowLedger).
 ///
 /// Times are seconds on one clock (the coordinator's); nothing here reads a clock or a display. Pure; checked by
 /// Tests/checks/virtual-desktop (5,000 random sessions against the plan's invariants).
 struct VirtualDesktopLife: Equatable {
-    /// How long it stays once no device shows it (Noah, 2026-11-11).
-    static let grace: Double = 30
     /// The least time between two changes of the Desktop's display (a make or a removal), and how many a minute.
     static let spacing: Double = 3
     static let perMinute = 10
@@ -124,11 +126,12 @@ struct VirtualDesktopLife: Equatable {
     private var lastReal: Int?
     /// The times of the last changes of the Desktop's display, the newest last, at most `perMinute`.
     private(set) var changes: [Double] = []
-    /// How long it stays once no device shows it, for this coordinator: `grace`, or a test host's (SILL_TEST_VD_GRACE,
-    /// `testHook`), so a live gate runs the grace in seconds.
-    let graceSeconds: Double
+    /// How long it stays once no device shows it: Settings' choice (HostConfig.virtualDesktopWait, 5 or 30 s), which the
+    /// coordinator sets again when it changes (the next look takes it), or a test host's (SILL_TEST_VD_GRACE, `testHook`),
+    /// so a live gate runs the grace in seconds.
+    var graceSeconds: Double
 
-    init(grace: Double = VirtualDesktopLife.grace) { graceSeconds = grace }
+    init(grace: Double) { graceSeconds = grace }
 
     /// A look at `now`: what the coordinator sees, and what to do. Call it at each display change, show, step, switch,
     /// lock and unlock, and again at a `keep`'s or a `spaced`'s time.
@@ -212,8 +215,8 @@ struct VirtualDesktopLife: Equatable {
 
     // MARK: The lines (Sill.log; each names no window)
 
-    /// Why it went, in the removal's line; `grace`: the grace it had (a test host's may be shorter).
-    static func words(_ why: Why, grace: Double = VirtualDesktopLife.grace) -> String {
+    /// Why it went, in the removal's line; `grace`: the grace it had (Settings' 5 or 30 s, a test host's its own).
+    static func words(_ why: Why, grace: Double) -> String {
         switch why {
         case .grace: return "no device has shown it for \(Int(grace)) s"
         case .switchedOff: return "turned off"
@@ -222,9 +225,9 @@ struct VirtualDesktopLife: Equatable {
         }
     }
 
-    /// "Virtual Desktop: no device has shown it for 30 s; moved 3 windows to Built-in Retina Display and removed it.":
-    /// `moved` of `of` windows on it went to `to` (the main display's name) first.
-    static func removedLine(_ why: Why, moved: Int, of: Int, to: String, grace: Double = VirtualDesktopLife.grace) -> String {
+    /// "Virtual Desktop: no device has shown it for 5 s; moved 3 windows to Built-in Retina Display and removed it.":
+    /// `moved` of `of` windows on it went to `to` (the main display's name) first; `grace`: the grace it had.
+    static func removedLine(_ why: Why, moved: Int, of: Int, to: String, grace: Double) -> String {
         let windows: String
         if of == 0 {
             windows = ""
@@ -236,10 +239,7 @@ struct VirtualDesktopLife: Equatable {
         return "Virtual Desktop: \(words(why, grace: grace)); \(windows)removed it."
     }
 
-    /// The grace ended while the Mac is locked: once a lock.
-    static let keptLockedLine = lockedLine(grace: grace)
-
-    /// The same for a grace of `grace` seconds (a test host's).
+    /// The grace (`grace` seconds) ended while the Mac is locked: once a lock.
     static func lockedLine(grace: Double) -> String {
         "Virtual Desktop: kept while this Mac is locked; it goes \(Int(grace)) s after the unlock unless a device shows it."
     }
@@ -274,9 +274,10 @@ struct VirtualDesktopLife: Equatable {
     /// TEST ONLY: `SILL_TEST_VIRTUAL_DESKTOP=1` on a test host (`--synthetic`, never Sill.app's own executable:
     /// DoorPolicy.isTestHost) with SILL_TEST_DISPLAYS (`stops`), whose stops are its screens: this host can have the
     /// Virtual Desktop, which it only says it makes (SillDisplays.say, as SILL_TEST_HEADLESS's display), listed as one more
-    /// stop after them; and `SILL_TEST_VD_GRACE=<s>` (1 to 120) its grace in place of 30 s. Whether it is on, the grace,
-    /// and the lines it prints at start (none without the variables; anywhere else one line says they are ignored).
-    static func testHook(environment: [String: String], testHost: Bool, stops: Bool) -> (on: Bool, grace: Double?, lines: [String]) {
+    /// stop after them; and `SILL_TEST_VD_GRACE=<s>` (1 to 120) its grace in place of Settings' (`wait`: the config's, 5 or
+    /// 30 s, the CLI's --virtual-desktop-wait). Whether it is on, the grace, and the lines it prints at start (none without
+    /// the variables; anywhere else one line says they are ignored).
+    static func testHook(environment: [String: String], testHost: Bool, stops: Bool, wait: Double) -> (on: Bool, grace: Double?, lines: [String]) {
         let asked = environment[testVariable].map { !$0.isEmpty && $0 != "0" } ?? false
         let raw = environment[testGraceVariable] ?? ""
         guard asked || !raw.isEmpty else { return (false, nil, []) }
@@ -292,7 +293,7 @@ struct VirtualDesktopLife: Equatable {
             if let v = Double(raw), v.isFinite, v >= 1, v <= 120 { g = v } else { lines.append("\(testGraceVariable)=\(raw) ignored: seconds from 1 to 120.") }
         }
         lines.append("Test Virtual Desktop: this host can have it and only says it makes it, never makes one (\(testVariable)); "
-                     + "its grace \(Int(g ?? grace)) s.")
+                     + "its grace \(Int(g ?? wait)) s.")
         return (true, g, lines)
     }
 

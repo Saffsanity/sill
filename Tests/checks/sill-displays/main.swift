@@ -180,6 +180,17 @@ check(hostFiles.filter { $0 != "SillDisplays.swift" && source("Sources/SillHost/
 check(manager.contains("guard onReconfigured == nil else { return }"), "and only once")
 check(manager.contains("guard !flags.contains(.beginConfigurationFlag), let context else { return }"), "a change's beginning is no change")
 check(coordinator.contains("displays.watchReconfiguration { [weak self] in"), "the coordinator hears the changes through it")
+// The darkening (PR #400; docs/privacy-mode-plan.md, part 2, rule 13): Sill.app's display watch while darkening is on
+// (PrivacyCurtain.swift's DisplayChanges) registers no callback of its own (the rule above reads every host file) and
+// hears macOS's changes through this one: the coordinator's handler hands each to PrivacyScreen first, before any look
+// or wait of its own, so the black follows the screens at once, and PrivacyScreen hands it to its watch (Sill.app's
+// alone: every other host has none, as before).
+let privacyScreen = source("Sources/SillHost/PrivacyScreen.swift")
+check(coordinator.contains("displays.watchReconfiguration { [weak self] in\n            guard let self else { return }\n"
+                           + "            self.darken.displaysReconfigured()\n"),
+      "the coordinator hands each change to the darkening first")
+check(privacyScreen.contains("    func displaysReconfigured() {\n        displays?.reconfigured()\n    }\n"),
+      "and the darkening to Sill.app's display watch")
 
 print("sill-displays: \(checks) checks, \(failures) failed")
 exit(failures == 0 ? 0 : 1)

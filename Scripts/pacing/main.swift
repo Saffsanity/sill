@@ -46,6 +46,9 @@ import StreamProtocol
 //   test tone goes through the real AudioPipeline and StreamServer's send path, as SillHost --synthetic
 //   --audio sends it. Only in a build with the sound's files (build.sh defines SILL_AUDIO); another
 //   build refuses the flag.
+// Two statistics of the harness's own in its [1s] lines (no host has them): hx.ask, the keyframes the
+// server asked the encoder for (onKeyframeNeeded), and hx.key, the keyframes the fake encoder made (its
+// own every gop, asked for, or a still window's last frame again). summarize.py reads them.
 
 setvbuf(stdout, nil, _IOLBF, 0)
 
@@ -116,7 +119,7 @@ let encoder = FakeEncoder(kf: keyBytes, delta: deltaBytes)
 let server = try StreamServer(advertise: false)
 let psPayload = ParameterSets(nalUnitHeaderLength: 4, sets: [Data(count: 24), Data(count: 40), Data(count: 8)]).encoded()
 
-server.onKeyframeNeeded = { encoder.requestKeyframe() }
+server.onKeyframeNeeded = { Stats.shared.bump("hx.ask"); encoder.requestKeyframe() }
 #if LINK_JUDGE
 server.onClientLinkChanged = { _, v in
     let suggestion = LinkJudge.suggestion(carriedKbps: v.carriedKbps, bitrate: linkBitrate, fps: fps, captureScale: 1)
@@ -265,6 +268,7 @@ frameTimer.setEventHandler {
         guard t - stillSince! >= 0.05, encoder.stillKeyframe() else { return }
         let now = Date().timeIntervalSince1970
         Stats.shared.bump("enc.out")
+        Stats.shared.bump("hx.key")
         server.broadcast(StreamMessage(kind: .parameterSets, timestamp: now, isKeyframe: true, payload: psPayload))
         server.broadcast(StreamMessage(kind: .frame, timestamp: now, isKeyframe: true, payload: Data(count: encoder.kf)))
         lastFrameStamp = now
@@ -273,6 +277,7 @@ frameTimer.setEventHandler {
     }
     if stillSince != nil { stillSince = nil; print("Moving again") }
     let (key, size) = encoder.next()
+    if key { Stats.shared.bump("hx.key") }
     Stats.shared.bump("cap.complete")
     Stats.shared.bump("enc.out")
     let now = Date().timeIntervalSince1970

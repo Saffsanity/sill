@@ -123,11 +123,16 @@ public struct Hello: Codable, Sendable, Equatable {
     /// type 3 (`CameraCodec.generation`). Nil from every device before 2026-11-18: a host sends it no kind 46.
     /// Set after the initializer, whose parameters stay as they were: `hello.camera = CameraCodec.generation`.
     public var camera: Int?
+    /// 1 from a device that takes files from the Mac (kinds 34 and 49, Files.swift; docs/files-plan.md): a
+    /// host offers it the files its person sends and answers its pick. Nil from every device before: a host
+    /// sends it neither kind.
+    public var files: Int?
 
     public init(appVersion: String? = nil, build: String? = nil, protocol: Int? = nil, device: String? = nil,
-                audio: [String]? = nil, offConsoleView: Int? = nil) {
+                audio: [String]? = nil, offConsoleView: Int? = nil, files: Int? = nil) {
         self.appVersion = appVersion; self.build = build; self.protocol = `protocol`; self.device = device
         self.audio = audio
         self.offConsoleView = offConsoleView
+        self.files = files
     }
 }

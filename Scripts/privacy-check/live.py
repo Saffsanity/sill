@@ -8,7 +8,13 @@ TEST ONLY SILL_TEST_PRIVACY_GRACE, this Mac's lock is SILL_TEST_LOCKED_FILE's (i
 SILL_TEST_LOCK_IGNORE_MAC), and test clients (Scripts/sillclient.py) come and go. Nothing here locks this Mac, switches
 its user, sleeps its display, posts input or a notification another app hears. Each host lives under 60 s.
 
-    Scripts/privacy-check/live.py OUT [off|wait|back|move|locked|offconsole|nodisplay|nosymbol|quit|crash|pairing|gate|nosleep|away|all]
+    Scripts/privacy-check/live.py OUT [off|wait|back|move|locked|offconsole|nodisplay|nosymbol|quit|crash|pairing|gate|nosleep|away|
+                                       choice|choicedrop|choicedefault|all]
+
+The three choice cases (2026-12-08, Wait before locking: Noah, "Make it a choice of 5 or 30 like darkening has") run
+without SILL_TEST_PRIVACY_GRACE, with --lock-wait=5: a device that leaves locks 5 s later; one whose connection drops (a
+client silent 4 s before its end, as darken.py's drop) waits 30 s, said so, and one back within it is never locked; the
+default and a value it does not take say 30 s.
 
 Prints one verdict per rule and exits 1 when one fails. Needs .build/release/SillHost."""
 import os, re, signal, subprocess, sys, tempfile, threading, time
@@ -383,9 +389,81 @@ def run_away(out):
     verdict(len(h.all(WOULD_LOCK)) == 1 and len(h.all(NOT_AWAY)) == 1, "one lock, and one visit at home said")
 
 
+# MARK: Wait before locking (2026-12-08)
+
+LEFT5 = r"^Privacy: the last device left; this Mac locks in 5 s unless one connects again\.$"
+LOCKING5 = r"^Privacy: locking this Mac: the last device left 5 s ago\.$"
+DROPPED30 = r"^Privacy: the last device’s connection dropped; this Mac locks in 30 s unless one connects again\.$"
+BACK30 = r"^Privacy: a device connected again within 30 s; this Mac won’t be locked\.$"
+
+
+def choice_env(out, label):
+    lock = os.path.join(out, label + ".lock"); write(lock, "0")
+    return {"SILL_TEST_LOCKED_FILE": lock}, lock
+
+
+def run_choice(out):
+    """--lock-wait=5, no hook: a device that leaves on purpose; the lock 5 s after, said in 5 s."""
+    print("== choice: Wait before locking 5 s, a device leaves; the lock 5 s later", flush=True)
+    e, lock = choice_env(out, "choice")
+    h = Host(out, "choice", e, args=("--lock-after-session", "--lock-wait=5"))
+    start = h.first(r"^Privacy: Lock this Mac when the last device leaves is on: 5 s after the last device leaves \(30 s after a dropped connection\), Sill locks this Mac and puts its display to sleep\.")
+    verdict(start is not None, f"the start line says 5 s, and 30 s after a dropped connection ({start} s)")
+    verdict(h.first(r"SILL_TEST_PRIVACY_GRACE") is None, "no wait hook: the choice's own seconds")
+    c = client(h, out, "choice-c", 1.0, 3); c.join()
+    L = h.wait_for(LEFT5, timeout=5)
+    verdict(L is not None and 3.5 <= L <= 6.0, f"the departure, a leave: locks in 5 s ({L} s)")
+    K = h.wait_for(LOCKING5, timeout=8)
+    W = h.wait_for(WOULD_LOCK, timeout=2)
+    if W is not None: write(lock, "1")
+    verdict(L is not None and K is not None and 4.95 <= K - L <= 5.8, f"the lock {((K or 0) - (L or 0)):.2f} s after it (5 s and a tick)")
+    C = h.wait_for(LOCKED, after=W or 0, timeout=4)
+    verdict(C is not None, f"confirmed by the reading ({C} s)")
+    h.at(h.now() + 1); h.stop()
+    verdict(len(h.all(WOULD_LOCK)) == 1 and not h.all(DROPPED30), "one lock, no drop said")
+
+
+def run_choicedrop(out):
+    """--lock-wait=5, no hook: a connection that drops waits 30 s, said so; a device back 10 s later is never locked;
+    its own leave then locks 5 s after."""
+    print("== choicedrop: Wait before locking 5 s, a connection drops; 30 s, and back within it: no lock", flush=True)
+    e, lock = choice_env(out, "choicedrop")
+    h = Host(out, "choicedrop", e, args=("--lock-after-session", "--lock-wait=5"))
+    a = client(h, out, "choicedrop-a", 1.0, 6, args=("none", "--stop-ping@2", "--stop-read@2")); a.join()
+    D = h.wait_for(DROPPED30, timeout=6)
+    verdict(D is not None and not h.all(LEFT5), f"its end after 4 s of silence: a drop, locks in 30 s ({D} s)")
+    b = client(h, out, "choicedrop-b", (D or 8) + 10.0, 3)
+    B = h.wait_for(BACK30, after=D or 0, timeout=14)
+    verdict(B is not None and D is not None and 9.5 <= B - D <= 12, f"a device back {((B or 0) - (D or 0)):.2f} s after the drop: within 30 s, said so")
+    verdict(not h.all(ANY_LOCK, before=B or 1e9), "no lock at 5 s after the drop, nor before the device came back")
+    b.join()
+    L = h.wait_for(LEFT5, after=B or 0, timeout=6)
+    K = h.wait_for(LOCKING5, after=L or 0, timeout=8)
+    W = h.wait_for(WOULD_LOCK, after=L or 0, timeout=2)
+    if W is not None: write(lock, "1")
+    verdict(L is not None and K is not None and 4.95 <= K - L <= 5.8, f"its own leave then: the lock {((K or 0) - (L or 0)):.2f} s after it")
+    h.at(h.now() + 1.5); h.stop()
+    verdict(len(h.all(WOULD_LOCK)) == 1, "one lock in all")
+
+
+def run_choicedefault(out):
+    """No --lock-wait: 30 s as ever, no drop's clause; --lock-wait=7 is ignored with its line."""
+    print("== choicedefault: no choice, 30 s; --lock-wait=7 ignored", flush=True)
+    e, _ = choice_env(out, "choicedefault")
+    h = Host(out, "choicedefault", e, args=("--lock-after-session", "--lock-wait=7"))
+    h.at(1.5); h.stop()
+    verdict(h.first(r"^--lock-wait=7 ignored: --lock-wait=5 or --lock-wait=30 ") is not None, "--lock-wait=7: ignored, said")
+    verdict(h.first(r"^Privacy: Lock this Mac when the last device leaves is on: 30 s after the last device leaves, Sill locks this Mac and puts its display to sleep\.") is not None,
+            "the start line as before: 30 s, no drop's clause")
+    e2, _ = choice_env(out, "choicedefault-real")
+    r = Host(out, "choicedefault-real", e2, args=("--lock-wait=5",))
+    r.at(1.5); r.stop()
+    verdict(not r.all(r"^Privacy: Lock this Mac") and not r.all(r"^--lock-wait"), "--lock-wait=5 without the switch: nothing said of the lock")
+
+
 CASES = {"off": run_off, "wait": run_wait, "back": run_back, "move": run_move, "locked": run_locked, "offconsole": run_offconsole,
          "nodisplay": run_nodisplay, "nosymbol": run_nosymbol, "quit": run_quit, "crash": run_crash, "pairing": run_pairing, "gate": run_gate,
-         "nosleep": run_nosleep, "away": run_away}
+         "nosleep": run_nosleep, "away": run_away, "choice": run_choice, "choicedrop": run_choicedrop, "choicedefault": run_choicedefault}
 
 if __name__ == "__main__":
     if len(sys.argv) < 2 or not os.path.exists(HOST):

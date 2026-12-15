@@ -1,0 +1,97 @@
+{
+  "fill": {
+    "linear-gradient": [
+      "srgb:0.27451,0.77647,1.00000,1.00000",
+      "srgb:0.13725,0.31373,0.87843,1.00000"
+    ]
+  },
+  "fill-specializations": [
+    {
+      "value": {
+        "linear-gradient": [
+          "srgb:0.27451,0.77647,1.00000,1.00000",
+          "srgb:0.13725,0.31373,0.87843,1.00000"
+        ]
+      }
+    },
+    {
+      "appearance": "dark",
+      "value": {
+        "linear-gradient": [
+          "srgb:0.10980,0.10980,0.11765,1.00000",
+          "srgb:0.00000,0.00000,0.00000,1.00000"
+        ]
+      }
+    }
+  ],
+  "groups": [
+    {
+      "name": "Desktop",
+      "layers": [
+        {
+          "name": "tiles",
+          "image-name": "tiles.svg",
+          "glass": false
+        },
+        {
+          "name": "dock",
+          "image-name": "dock.svg",
+          "glass": true,
+          "opacity": 0.85
+        },
+        {
+          "name": "menu-titles",
+          "image-name": "menu-titles.svg",
+          "glass": false
+        },
+        {
+          "name": "menubar",
+          "image-name": "menubar.svg",
+          "glass": true,
+          "opacity": 0.85
+        }
+      ],
+      "specular": true,
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.45
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0
+      }
+    },
+    {
+      "name": "iPad",
+      "layers": [
+        {
+          "name": "camera",
+          "image-name": "camera.svg",
+          "glass": false
+        },
+        {
+          "name": "wallpaper",
+          "image-name": "wallpaper.svg",
+          "glass": false
+        },
+        {
+          "name": "body",
+          "image-name": "body.svg",
+          "glass": true
+        }
+      ],
+      "specular": true,
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.6
+      },
+      "translucency": {
+        "enabled": true,
+        "value": 0.2
+      }
+    }
+  ],
+  "supported-platforms": {
+    "squares": "shared"
+  }
+}

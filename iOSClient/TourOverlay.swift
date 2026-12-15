@@ -43,21 +43,23 @@ extension View {
 
 // MARK: - What it remembers
 
-/// `Sill.tourSeen` (the topics passed with Next or Done) and `Sill.tourSkipped`, in the app's own
-/// defaults: per device, not per Mac (the privacy manifest's UserDefaults reason covers them); and
-/// `Sill.tourVersion`, the tour's version they are of (an Int; 0.5 and 0.5.1 stored none). A memory
-/// of an older version, or of none, is cleared once and stored with this version
-/// (TourPolicy.upgraded), so the tour shows once more for everyone who launches it. SwiftUI makes a
-/// TourStore at every StreamScreen init (`@State`'s initial value) and keeps the first, so the
-/// upgrade writes only while what is stored is older, and every later one reads it back as it is.
+/// `Sill.tourSeen` (the topics passed with Next or Done, What's New's as "whatsNew") and `Sill.tourSkipped`,
+/// in the app's own defaults: per device, not per Mac (the privacy manifest's UserDefaults reason covers them);
+/// and `Sill.tourVersion`, the tour's version they are of (an Int; 0.5 and 0.5.1 stored none). An older
+/// version's memory is read once as this version has it and stored with this version (TourPolicy.upgraded):
+/// 0.6's keeps its basics and owes What's New, so What's New shows once on every device that used an earlier
+/// Sill; an older one, or none, owes the basics (and What's New, but on a fresh install). SwiftUI makes a
+/// TourStore at every StreamScreen init (`@State`'s initial value) and keeps the first, so the upgrade writes
+/// only while what is stored is older, and every later one reads it back as it is.
 ///
-/// DEBUG: the automatic tour runs only with `-SillTourState fresh|landscape|done|skipped|saved`
-/// (otherwise no harness photo and no other feature's live test ever gets a tour over it); `fresh`
-/// is nothing seen, `landscape` the sideways steps seen, `done` all of them, `skipped` Skip tapped,
-/// each for this run only and never written back; `saved` reads and writes the saved keys, as a
-/// Release build does, the version and its upgrade included. Without `saved` a Debug build never
-/// upgrades the memory nor writes the version, so it never uses up the once more that a TestFlight
-/// or App Store build gives. The mock harness writes nothing unless `saved` says so.
+/// DEBUG: the automatic tour runs only with `-SillTourState fresh|landscape|done|skipped|upgrade|saved`
+/// (otherwise no harness photo and no other feature's live test ever gets a tour over it); `fresh` is a
+/// fresh install (the basics owed, What's New not), `landscape` the sideways basics seen, `done` all of it,
+/// `skipped` Skip tapped, `upgrade` a device that saw 0.6's whole tour (What's New owed alone), each for this
+/// run only and never written back; `saved` reads and writes the saved keys, as a Release build does, the
+/// version and its upgrade included. Without `saved` a Debug build never upgrades the memory nor writes the
+/// version, so it never uses up the once that a TestFlight or App Store build gives. The mock harness writes
+/// nothing unless `saved` says so.
 final class TourStore {
     static let seenKey = "Sill.tourSeen"
     static let skippedKey = "Sill.tourSkipped"
@@ -77,10 +79,12 @@ final class TourStore {
         let mock = defaults.string(forKey: "SillLayout") != nil && !defaults.bool(forKey: "SillLive")
         automatic = state != nil
         switch state {
-        case "fresh": memory = TourMemory(); persists = false
-        case "landscape": memory = TourMemory(seen: Set(TourPolicy.steps(.landscape, voiceOver: false))); persists = false
+        case "fresh": memory = TourMemory(seen: [.whatsNew]); persists = false
+        case "landscape": memory = TourMemory(seen: Set(TourPolicy.steps(.landscape, voiceOver: false) + [.whatsNew])); persists = false
         case "done": memory = TourMemory(seen: Set(TourTopic.allCases)); persists = false
-        case "skipped": memory = TourMemory(skipped: true); persists = false
+        case "skipped": memory = TourMemory(seen: [.whatsNew], skipped: true); persists = false
+        case "upgrade": memory = TourPolicy.upgraded(TourMemory(seen: Set(TourPolicy.steps(.portrait, voiceOver: false))),
+                                                     savedVersion: TourPolicy.basicsSince).memory; persists = false
         case "saved": memory = Self.upgrade(saved, version: savedVersion, defaults); persists = true
         default: memory = saved; persists = !mock
         }
@@ -91,8 +95,8 @@ final class TourStore {
         #endif
     }
 
-    /// The memory as this tour version reads it; a cleared one is written back at once with the
-    /// version, before any card shows (TourPolicy.upgraded).
+    /// The memory as this tour version reads it; one read anew from an older version's is written back at
+    /// once with this version, before any card shows (TourPolicy.upgraded).
     private static func upgrade(_ saved: TourMemory, version: Int?, _ defaults: UserDefaults) -> TourMemory {
         let (memory, write) = TourPolicy.upgraded(saved, savedVersion: version)
         guard write else { return memory }
@@ -102,7 +106,9 @@ final class TourStore {
         #if DEBUG
         let was = version.map { "tour version \($0)" } ?? "tour version 1 (none stored)"
         let seen = saved.names.isEmpty ? "none" : saved.names.joined(separator: ", ")
-        print("tour: memory of \(was) (seen: \(seen)\(saved.skipped ? "; skipped" : "")) cleared: version \(TourPolicy.version) shows once")
+        let now = memory.names.isEmpty ? "none" : memory.names.joined(separator: ", ")
+        print("tour: memory of \(was) (seen: \(seen)\(saved.skipped ? "; skipped" : "")) read as version \(TourPolicy.version)'s (seen: \(now)\(memory.skipped ? "; skipped" : ""))"
+              + (memory.seen.contains(.whatsNew) ? "" : ": What’s New shows once"))
         #endif
         return memory
     }
@@ -238,6 +244,8 @@ struct TourOverlay: View {
     let bottomInset: CGFloat
     let next: () -> Void
     let skip: () -> Void
+    /// What's New's Open Settings: its card passed, then Settings.
+    var openSettings: () -> Void = {}
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -270,7 +278,7 @@ struct TourOverlay: View {
                 .id(reduceMotion ? run.at.rawValue : "dim")
                 .transition(.opacity)
             TourCardLayout {
-                TourCard(copy: copy, run: run, geometry: g, nudges: nudges, next: next, skip: skip)
+                TourCard(copy: copy, run: run, geometry: g, nudges: nudges, next: next, skip: skip, openSettings: openSettings)
                     .layoutValue(key: TourGeometryKey.self, value: g)
                     .id(reduceMotion ? run.at.rawValue : "card")
                     .transition(.opacity)
@@ -477,10 +485,10 @@ private struct TapArea: Shape {
 
 // MARK: - The card
 
-/// One step's card, in the drawer's and the panel's material: the title, a subtitle on two cards,
-/// the rows (a symbol, then words with the control's name semibold), and Skip, the dots and Next
-/// or Done. Only the title and rows scroll, when the card is taller than its room; the footer stays
-/// in reach. Every text size, the accessibility sizes included.
+/// One step's card, in the drawer's and the panel's material: the title, a subtitle on some cards,
+/// the rows (a symbol, then words with the control's name semibold), and Skip (What's New: Open
+/// Settings), the dots and Next or Done. Only the title and rows scroll, when the card is taller than
+/// its room; the footer stays in reach. Every text size, the accessibility sizes included.
 private struct TourCard: View {
     let copy: TourCopy
     let run: TourRun
@@ -488,6 +496,7 @@ private struct TourCard: View {
     let nudges: Int
     let next: () -> Void
     let skip: () -> Void
+    let openSettings: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -621,15 +630,13 @@ private struct TourCard: View {
             .accessibilityHidden(true)
     }
 
-    /// The row's words with its control's name semibold, and the "New:" of a row about what this
-    /// version adds semibold in the accent: attributes on plain text, never Markdown, so the Mac's name
-    /// is shown as it is. One Text, so "New:" wraps with its row at every text size.
+    /// The row's words with its controls' names semibold: attributes on plain text, never Markdown, so
+    /// the Mac's name is shown as it is.
     static func attributed(_ row: TourRow) -> AttributedString {
         var out = AttributedString()
         for span in row.spans {
             var piece = AttributedString(span.text)
             if span.strong { piece.font = .subheadline.weight(.semibold) }
-            if span.isNew { piece.foregroundColor = Palette.accent }
             out += piece
         }
         return out
@@ -639,15 +646,20 @@ private struct TourCard: View {
 
     /// Skip, the dots and Next or Done on one line while it fits; else Next over Skip, full width.
     /// The buttons' words never wrap (fixed size), so the line is measured as it would draw, and a
-    /// line that would squeeze them gives way to the stack.
+    /// line that would squeeze them gives way to the stack. What's New, always a run's last card, has
+    /// Open Settings where Skip is.
     private var footer: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 12) {
-                // Kept on the last card, hidden, so the dots stay where they were.
-                skipButton
-                    .opacity(run.isLast ? 0 : 1)
-                    .disabled(run.isLast)
-                    .accessibilityHidden(run.isLast)
+                if run.at == .whatsNew {
+                    openSettingsButton
+                } else {
+                    // Kept on the last card, hidden, so the dots stay where they were.
+                    skipButton
+                        .opacity(run.isLast ? 0 : 1)
+                        .disabled(run.isLast)
+                        .accessibilityHidden(run.isLast)
+                }
                 Spacer(minLength: 4)
                 dots
                 Spacer(minLength: 4)
@@ -655,14 +667,26 @@ private struct TourCard: View {
             }
             VStack(spacing: 4) {
                 nextButton(wide: true)
-                if !run.isLast { skipButton.frame(maxWidth: .infinity) }
+                if run.at == .whatsNew {
+                    openSettingsButton.frame(maxWidth: .infinity)
+                } else if !run.isLast {
+                    skipButton.frame(maxWidth: .infinity)
+                }
             }
         }
     }
 
     private var skipButton: some View {
-        Button(action: skip) {
-            Text(TourPolicy.skipTitle)
+        textButton(TourPolicy.skipTitle, hint: TourPolicy.skipHint, action: skip)
+    }
+
+    private var openSettingsButton: some View {
+        textButton(TourPolicy.openSettingsTitle, hint: TourPolicy.openSettingsHint, action: openSettings)
+    }
+
+    private func textButton(_ title: String, hint: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
                 .font(.body)
                 .foregroundStyle(Palette.accent)
                 .lineLimit(1)
@@ -671,7 +695,7 @@ private struct TourCard: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityHint(TourPolicy.skipHint)
+        .accessibilityHint(hint)
     }
 
     private func nextButton(wide: Bool) -> some View {
@@ -783,8 +807,9 @@ private struct TailEdge: Shape {
 #if DEBUG
 /// The harness's stand-ins for what the gates may not do (tap, touch, turn on VoiceOver), read once
 /// from the launch arguments (ContentView's contract):
-/// `-SillTour touch|bar|sharing|settings|laptop` starts the tour at that step, as Take the Tour does, at the
-/// first picture (the mock's is at once); `-SillTourPress next@S|skip@S` presses Next (Done on the
+/// `-SillTour touch|bar|settings|laptop` starts the tour at that step, as Take the Tour does, and `whatsNew`
+/// What's New, as Settings › What's New does, at the first picture (the mock's is at once);
+/// `-SillTourPress next@S|skip@S` presses Next (Done on the
 /// last card) S seconds after each card appears, or Skip once; `-SillTourActivityAt S` is a touch S
 /// seconds after the picture of the app run's first session (so the automatic reconnect's session
 /// after it has none of its own); `-SillTakeTourAt S` opens the Settings panel S seconds after the

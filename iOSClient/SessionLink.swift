@@ -40,15 +40,21 @@ import Network
 /// §3.3): each report (kind 26) says how many the Mac had read on the connection, and one built before
 /// it read this device's latest input is dropped.
 ///
-/// It also keeps the uplink ledger (UplinkLedger; the overview's §2.3, docs/camera-plan.md §6.2): every
-/// message handed to the session's connection is counted until the connection has taken it
-/// (`contentProcessed`), by lane, and what it took in the last second. Everything `send` hands goes at
-/// once, as before; a camera frame (kind 46 type 2) goes only through `sendCamera`, never into `waiting`:
-/// refused while a fence or a hold stands, so the camera never queues in front of the person's input in
-/// Sill's own queue, and the camera's pacing (CameraPacing) reads `uplink` before each picture it encodes.
+/// It also keeps the uplink ledger (UplinkLedger; the overview's §2.3, docs/files-plan.md §6.3,
+/// docs/camera-plan.md §6.2): every message handed to the session's connection is counted until the
+/// connection has taken it (`contentProcessed`), by lane, and what it took in the last second. Everything
+/// `send` hands goes at once, as before. A camera frame (kind 46 type 2) goes only through `sendCamera`,
+/// never into `waiting`: refused while a fence or a hold stands, so the camera never queues in front of
+/// the person's input in Sill's own queue, and the camera's pacing (CameraPacing) reads `uplink` before
+/// each picture it encodes. A file's messages go only through `sendFile`, and only into what the rest
+/// leaves: while no fence or hold stands (files pause then, and nothing of a file ever waits in `waiting`)
+/// and the connection holds nothing it was handed (a camera frame's bytes included), so the person's
+/// input, pings, stats and the camera never queue behind a file in Sill's own queue. What a file may have
+/// on its way beyond that is its acknowledgement window's (FileFlow, DeviceFiles).
 ///
 /// Foundation and Network only: it is checked on its own with swiftc against a local stand-in for
-/// the Mac whose old connection is slow (docs/direct-wireless-plan.md, the review fixes).
+/// the Mac whose old connection is slow (docs/direct-wireless-plan.md, the review fixes), and with
+/// DeviceFiles against the Mac's own FileHub (Tests/checks/device-files).
 final class SessionLink {
     /// What a fence or a hold let go of when it ended: how many messages went out, how many still
     /// wait (for another fence, or the hold), whether nothing stands any more (`clear`: what waited,
@@ -91,6 +97,29 @@ final class SessionLink {
     /// What the session's connection was handed and has not taken yet, by lane, and what it took in the
     /// last second (UplinkLedger).
     private var ledger = UplinkLedger()
+    /// When an input message (kind 8) was last handed to `send` (systemUptime): the person using the
+    /// stream, which narrows a file's window (FileFlow.active).
+    private var lastInput: Double?
+    /// Called once the session's connection has taken everything it was handed after a file's message
+    /// found no room (`sendFile` said `.later`), on the connection's queue: the sender may try again. A
+    /// fence or a hold ending calls nothing; the sender's own clock tries again then (DeviceFiles).
+    var onRoom: (() -> Void)?
+
+    /// What became of a file's message (`sendFile`).
+    enum FileSend: Equatable {
+        /// Handed to the connection.
+        case sent
+        /// Not now: a fence or the hold stands, or the connection still holds what it was handed.
+        case later
+        /// The connection is no longer the session's: the transfer on it is over.
+        case gone
+    }
+
+    /// When an input message was last handed to `send` (systemUptime), nil before any.
+    var lastInputAt: Double? {
+        lock.lock(); defer { lock.unlock() }
+        return lastInput
+    }
 
     /// The uplink as the camera's pacing reads it (CameraPacing.encodes): whether a fence or a hold stands,
     /// the bytes the session's connection was handed and has not taken yet, every lane's, and what it took in
@@ -131,9 +160,9 @@ final class SessionLink {
         return inputs
     }
 
-    /// A serialized message's first byte is its kind; 8 is `.input` (StreamMessageKind, which this file
-    /// does not import).
-    private static func isInput(_ data: Data) -> Bool { data.first == 8 }
+    /// A serialized message's first byte is its kind; 8 is `.input` and 45 `.pen`, an Apple Pencil's
+    /// message, which the Mac counts as input too (StreamMessageKind, which this file does not import).
+    private static func isInput(_ data: Data) -> Bool { data.first == 8 || data.first == 45 }
 
     /// The input messages among those waiting. Under the lock.
     private var waitingInputs: Int { waiting.reduce(0) { $0 + (Self.isInput($1) ? 1 : 0) } }
@@ -149,6 +178,7 @@ final class SessionLink {
     /// hold stands.
     func send(_ data: Data) {
         lock.lock(); defer { lock.unlock() }
+        if Self.isInput(data) { lastInput = ProcessInfo.processInfo.systemUptime }
         if !fences.isEmpty || holding != nil {
             waiting.append(data)
             if Self.isInput(data) { inputs += 1 }
@@ -169,6 +199,22 @@ final class SessionLink {
         return true
     }
 
+    /// A message of a file transfer (kind 34 or 49) to the Mac on `c`, the connection its transfer was
+    /// offered on, only into what the rest leaves (UplinkLedger.filesMayGo): handed only while `c` is the
+    /// session's connection, no fence or hold stands, and `c` has taken everything it was handed. Never
+    /// kept in `waiting`. `.later`: try again once `onRoom` says so, or on the sender's clock.
+    func sendFile(_ data: Data, on c: NWConnection) -> FileSend {
+        lock.lock(); defer { lock.unlock() }
+        guard current === c else { return .gone }
+        guard UplinkLedger.filesMayGo(pending: ledger.pending(for: ObjectIdentifier(c)), fenced: !fences.isEmpty,
+                                      held: holding != nil) else {
+            ledger.wantRoom()
+            return .later
+        }
+        handLocked(data, .files, to: c)
+        return .sent
+    }
+
     /// Hands `data` to `c`, counted in `lane` until `c` has taken it. Under the lock.
     private func handLocked(_ data: Data, _ lane: UplinkLedger.Lane, to c: NWConnection) {
         let bytes = data.count
@@ -177,10 +223,14 @@ final class SessionLink {
     }
 
     /// A connection took what it was handed (or failed with it, which ends it): the ledger counts it off and
-    /// into the last second's. On the connection's queue.
+    /// into the last second's, and a file waiting for room is told once nothing is left. On the connection's
+    /// queue.
     private func taken(_ bytes: Int, _ lane: UplinkLedger.Lane, epoch: Int) {
-        lock.lock(); defer { lock.unlock() }
-        ledger.taken(bytes, lane, epoch: epoch, at: ProcessInfo.processInfo.systemUptime)
+        lock.lock()
+        let room = ledger.taken(bytes, lane, epoch: epoch, at: ProcessInfo.processInfo.systemUptime)
+        let call = room ? onRoom : nil
+        lock.unlock()
+        call?()
     }
 
     /// Whether `c` is still read: the session's connection, or the old one of a hand-over until its
@@ -294,17 +344,18 @@ final class SessionLink {
     }
 }
 
-/// The uplink ledger (the overview's §2.3; docs/camera-plan.md §6.2): what the device has handed its
-/// session's connection and the connection has not taken yet (`contentProcessed`), by lane, for one
-/// connection at a time, and what that connection took in the last second. The person's input, pings, stats
-/// and every other message (`first`) go at once, always; the camera's frames (`camera`) only while no fence
-/// or hold stands (`SessionLink.sendCamera`), and their pacing reads the ledger (CameraPacing: the bytes not
-/// taken, every lane's, within the budget the last second's rate gives). Files' and the microphone's lanes
-/// join it when their work lands (the files branch keeps the same ledger with a `files` lane). Pure:
-/// SessionLink keeps one under its lock; the fence check holds it.
+/// The uplink ledger (the overview's §2.3; docs/files-plan.md §6.3, docs/camera-plan.md §6.2): what the
+/// device has handed its session's connection and the connection has not taken yet (`contentProcessed`), by
+/// lane, for one connection at a time, and what that connection took in the last second. The person's input,
+/// pings, stats and every other message (`first`) go at once, always; the camera's frames (`camera`) only
+/// while no fence or hold stands (`SessionLink.sendCamera`), and their pacing reads the ledger (CameraPacing:
+/// the bytes not taken, every lane's, within the budget the last second's rate gives); a file's messages
+/// (`files`) only into what the rest leaves (`filesMayGo`: nothing pending, a camera frame's bytes
+/// included). The microphone is to join with a lane of its own. Pure: SessionLink keeps one under its lock;
+/// the fence, device-files and camera checks hold it.
 struct UplinkLedger: Equatable {
     enum Lane: Int, CaseIterable, Hashable {
-        case first, camera
+        case first, files, camera
     }
 
     /// The connection counted, and its generation: handing to another starts the counts again, and a
@@ -316,6 +367,8 @@ struct UplinkLedger: Equatable {
     private(set) var recent: [(at: Double, bytes: Int)] = []
 
     static let window: Double = 1
+    /// A file's message found no room: the completion that leaves the connection holding nothing says so.
+    private(set) var roomWanted = false
 
     /// What the counted connection holds in all.
     var total: Int { pending.reduce(0, +) }
@@ -338,21 +391,40 @@ struct UplinkLedger: Equatable {
             epoch += 1
             pending = [Int](repeating: 0, count: Lane.allCases.count)
             recent = []
+            roomWanted = false
         }
         pending[lane.rawValue] += bytes
         return epoch
     }
 
-    /// The connection took `bytes` of `lane` it was handed at `epoch`, at `now`.
-    mutating func taken(_ bytes: Int, _ lane: Lane, epoch: Int, at now: Double) {
-        guard epoch == self.epoch else { return }
+    /// The connection took `bytes` of `lane` it was handed at `epoch`, at `now` (systemUptime; nil counts
+    /// nothing into the last second's). True once a file's message waited for room and the connection now
+    /// holds nothing (said once).
+    @discardableResult
+    mutating func taken(_ bytes: Int, _ lane: Lane, epoch: Int, at now: Double? = nil) -> Bool {
+        guard epoch == self.epoch else { return false }
         pending[lane.rawValue] = max(0, pending[lane.rawValue] - bytes)
-        recent.removeAll { now - $0.at >= Self.window }
-        recent.append((now, bytes))
+        if let now {
+            recent.removeAll { now - $0.at >= Self.window }
+            recent.append((now, bytes))
+        }
+        guard roomWanted, total == 0 else { return false }
+        roomWanted = false
+        return true
     }
 
+    mutating func wantRoom() { roomWanted = true }
+
     static func == (a: UplinkLedger, b: UplinkLedger) -> Bool {
-        a.connection == b.connection && a.epoch == b.epoch && a.pending == b.pending
+        a.connection == b.connection && a.epoch == b.epoch && a.pending == b.pending && a.roomWanted == b.roomWanted
             && a.recent.map(\.at) == b.recent.map(\.at) && a.recent.map(\.bytes) == b.recent.map(\.bytes)
+    }
+
+    /// Whether a file's message may be handed now: no fence or hold stands (files pause then, and never
+    /// wait in SessionLink's `waiting`) and the connection holds nothing it was handed (a camera frame's
+    /// bytes included), so at most one file's message is ever ahead of the person's next input or the
+    /// camera's next frame in Sill's own queue.
+    static func filesMayGo(pending: Int, fenced: Bool, held: Bool) -> Bool {
+        !fenced && !held && pending == 0
     }
 }

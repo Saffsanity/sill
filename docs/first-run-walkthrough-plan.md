@@ -1698,3 +1698,152 @@ shows the tour once. Delete the app to see it fresh.
 - **P11**: Take the Tour shows the new cards, and its Skip only closes it.
 - **P12**: on an iPhone Duo, if at hand: the six poses.
 
+
+## The tour, sleeker, for 0.7 (2026-11-29)
+
+Noah, 2026-11-19: "Also add a task when all are merged that will require the tutorial for all the new settings
+features and UI"; 2026-11-29: "Also, please update the tutorial to account for the new features. Since it seems
+sort of bloated, maybe you can freshen it up? Want it to be sleeker." Branch `tour-070` from main at dbd9ec65 (#395
+and #408 merged). The audit of the tour on main and the proposal with its two shapes are in sill-handoff's
+`next/tour-070/` (AUDIT.md, PROPOSAL.md); the choice of shape is Noah's to confirm. Device only: no wire change,
+nothing in `Sources/` but a check that reads `VirtualDesktopWords`, no new file, no new UserDefaults key. This section
+supersedes "The tour once more, for 0.6"'s cards, its "New:" marks and its run-again rule.
+
+### The shape: the basics, then What's New
+
+- **The basics** (`TourPolicy.steps`), a device's first picture: one card for each part of the stream screen,
+  sideways three (the picture, the bar, Settings), upright four (and the keys with the trackpad); one idea a card,
+  at most four rows, each starting with the name of its control as the screen writes it, no row over 20 words,
+  nothing marked "New:".
+- **What's New** (`TourTopic.whatsNew`, `TourPolicy.whatsNewRows`, `whatsNewRelease` "0.7"), one card of what the
+  release adds, lighting the Settings button, at most six rows, with Done and Open Settings (where Skip would be:
+  the card is always a run's last). Owed apart from the basics (`owed`: the basics not yet seen, none once skipped,
+  then What's New until passed), so a device that skipped the basics still gets it once; passed by Done, Open
+  Settings, or a Skip of the automatic run that held it. Never at a turn (`only` is the laptop card's). Settings
+  › What's New, under Take the Tour, is its own one-card run (`whatsNewRun`), kept alone at a turn.
+- **A release that adds features** replaces `whatsNewRows` (and its table in the check), changes `whatsNewRelease`
+  and raises `version`; the basics change only when a control does.
+- The other shape (one tour whose new rows are marked "New:" and which shows whole again at each release, as 0.6
+  did, trimmed to the same budget) is PROPOSAL.md's B: every update walks every card again, and a feature without a
+  control on the stream screen piles onto the Settings card.
+
+### The cards
+
+| Card | Lights | Rows (‹Mac› the Mac's name, ‹device› iPad or iPhone; **bold** a control's name) |
+|---|---|---|
+| touch, "Tap, Hold, Drag and Pinch", subtitle "What you do here happens on ‹Mac›." | stream | **Tap** to click, **touch and hold** to right-click. / **Drag** to scroll, or **hold, then drag** to move a window or select text. (Hold, Then Drag off: **Drag** to scroll.) / **Pinch** to zoom in, up to 5×. / iPad: **Apple Pencil** works as a mouse. |
+| bar, "Windows and Desktop" | strip (Apps with Larger Picture), menus, desktop: one span | **Touch and hold** a window to close, minimize or move it. (VoiceOver: **Each window** has actions…; Larger Picture: **Apps** lists the apps on ‹Mac›: tap an open one again for its next window.) / **Menus** has the menu bar of the app you’re using. (while it shows) / **Desktop** shows ‹Mac›’s whole screen. (two stops or more: …‹Mac›’s screens: tap it again for the next one.; the last stop the Virtual Desktop: …‹Mac›’s screens, the Virtual Desktop last: tap it again for the next.; VoiceOver "choose it again") |
+| settings, "Settings", subtitle "‹Mac›’s settings, then this ‹device›’s." | settings | **Full Screen** hides Sill’s controls. Swipe in from the left edge to bring them back. (while Sill fills the screen; VoiceOver: The Show Controls action, or the escape gesture, brings them back.) / **Disconnect** is at the bottom of Settings. / **Take the Tour** and **What’s New** are there too. / sideways: **Hold your ‹device› upright** for a trackpad and keys. (the Duo open: **Turn your iPhone on its side**) |
+| laptop, "Keys and Trackpad", subtitle as a run's first "Upright, Sill adds keys and a trackpad." (the Duo: "On its side, …") | keys, trackpad | **cmd, opt, ctrl and shift** stay on for the next key or click: tap cmd, then C, to copy. (VoiceOver: …for the next key: cmd, then C, copies.) / **Tap with two fingers** on the trackpad to right-click. / **Touch and hold** the trackpad, **then drag**, to move a window or select text. / a phone: **Arrow Keys**, in Settings, adds ← ↓ ↑ → to this row. (on: …is on: swipe this row for ← ↓ ↑ →.) |
+| whatsNew, "What’s New in Sill 0.7" | settings | **Virtual Desktop**, in Settings, makes this ‹device› another screen for ‹Mac›. (on: …makes this ‹device› another screen for ‹Mac›. Tap **Desktop** to reach it.; a Mac without it: **Virtual Desktop**: update Sill on ‹Mac› to make this ‹device› another screen for it.) / sighted: **Hold, Then Drag**: hold the picture a moment, then drag a window or select text. (off: …, in Settings: …) / an iPhone: **Arrow Keys**, in Settings, adds ← ↓ ↑ → to the key row. / an iPhone: **Hide Thumbnails While Typing**, in Settings, puts the thumbnails away while you type. / **Sill on ‹Mac›** now works with no screen attached, and can lock it when the last device leaves. (a Mac without the Virtual Desktop's setting: **Update Sill on ‹Mac›** so it works with no screen attached, and can lock when the last device leaves.) |
+
+`TourFeatures` (StreamScreen's `tourFeatures`, at each render): the Menus button on screen, Hold, Then Drag, the
+Desktop button's stops and whether the last is the Virtual Desktop (the window list's), the Mac's Virtual Desktop
+setting (nil from a Mac without it: a Sill for Mac before 0.7), Full Screen offered here (Sill fills the screen),
+and on an iPhone Arrow Keys and Hide Thumbnails While Typing (nil where not offered). The switches' names are their
+own code's (`TouchHold.title`, `PhoneKeyRow.Copy.title`, `PhoneKeyboardLift.Copy.title`, `FullScreenPolicy.Copy`'s
+row title, hint line and VoiceOver action); the Virtual Desktop's is held to StreamProtocol's `VirtualDesktopWords.name`
+by the check. Targets: `desktop` is new (TopBar's and PortraitStreamScreen's Desktop button); `textSize` and
+`keyboard` are gone (no card names Aa or Keyboard; they sit inside the bar card's span). Symbols, iOS 17.0 or older:
+desktopcomputer, arrow.up.left.and.arrow.down.right, rectangle.dashed, arrowkeys (17.0), rectangle.compress.vertical,
+macmini, and the old ones kept.
+
+Gone from the tour, each still in its own row's footnote in Settings or on the support page: the three-finger swipes,
+Virtual Display and Aa, Keyboard and a hardware keyboard, the clipboard and Paste, Send Audio and Mute, Reverse
+Scrolling, Hold to Show Window Controls, Larger Picture, the "New:" marks.
+
+### The run-again rule (tour version 3)
+
+`TourPolicy.version` 3, `basicsSince` 2. `upgraded(_:savedVersion:)`:
+
+| stored | read as | then | written |
+|---|---|---|---|
+| nothing (a fresh install) | What's New passed | the basics | version 3 |
+| no version, something seen or skipped (0.5.x) | nothing seen, not skipped | the basics, then What's New | version 3 |
+| version 0 or 1, negative | as no version | as no version | version 3 |
+| version 2 (0.6.x) | its basics as they were ("sharing" ignored), What's New owed | What's New alone (upright, an unseen laptop card first) | version 3 |
+| version 3 | as saved | as saved | nothing |
+| version 4 or later | as saved | as saved | nothing |
+
+TourStore's DEBUG states: `fresh` (a fresh install), `landscape`, `done`, `skipped` (each with What's New passed),
+`upgrade` (0.6's whole tour seen: What's New alone), `saved`.
+
+### Open questions for Noah (the defaults taken)
+
+1. The shape: the basics and What's New (A), not one tour with "New:" rows shown whole at each release (B).
+   **Default: A.**
+2. What's New once even on a device that skipped the old tour? **Default: yes** (a Skip of a run that holds it
+   passes it).
+3. A fresh install sees no What's New? **Default: yes.**
+4. What's New lights the Settings button and has Open Settings beside Done? **Default: yes.**
+5. Settings › What's New as a row under Take the Tour, one footnote for both? **Default: yes.**
+6. The basics name Full Screen and the Desktop's steps (0.6.2's, never in the tour); Picture in Picture stays in its
+   own footnote? **Default: yes.**
+7. A 0.5.x device (no stored version) sees the basics once more, then What's New? **Default: yes.**
+
+### Results (2026-11-29)
+
+Built on main at dbd9ec65; the photos are of 49247df7 (the head's code but for one comment). Every compile under
+sill-handoff's heavy lock.
+
+- **Counted** (sill-handoff's `next/tour-070/tools/count-main.swift` and `count-after.swift`, compiled with each
+  side's own files; the mock Mac "Mac mini", one screen, the Virtual Desktop off, Menus on screen): before, an iPad on
+  its side 4 cards, 309 words; upright 5 cards, 350; an iPhone upright 5, 363; on its side 4, 303; the longest row 32
+  words (42 under VoiceOver); after an update the whole tour again. After, 3 cards and 125 words, 4 and 161, 4 and 167,
+  3 and 119; the longest row 19 (20 under VoiceOver); after the update from 0.6, What's New alone, 1 card, 51 words on
+  an iPad and 77 on an iPhone.
+- **The check** (`Tests/checks/tour`, rewritten): 1,019,843 checks, 0 failed; its mutants 144 of 144 caught (59 minutes; every pattern found once).
+  `Tests/checks/run-all.sh` all 82 passed (the tour 23 s). GitHub's CI on edf3ab56 (run 46304127332): swift build, run-all and the iOS
+  app, all passed.
+- **Photos** (`Scripts/harness-photos.sh`, the agents' Duo on iOS 27.1 and iPad on iOS 27.0, main against the branch
+  with the same cases, `next/tour-070/tour-duo.cases` and `tour-ipad.cases`, 60 and 17): every card in every Duo pose,
+  an iPhone 15 Pro's screen upright and on its side, an iPad mini's either way, under VoiceOver's stand-in, at
+  accessibility-extra-large, an older Mac (`default`), three screens with the Virtual Desktop last (`vdeskon`,
+  `-SillDesktopDisplays 3,1,v`), and Settings' end. The stream screens without a tour are main's pixel for pixel
+  (`up-stream`, `side-stream`, `ipad-up-stream`). The branch's cards in dark appearance (`--appearance=dark`, 16 Duo and
+  6 iPad cases) against light: 20 identical, 2 one level apart in the thumbnail strip's fading edge. Pairs and an index
+  in `next/tour-070/photos/`.
+- **Seen in the photos**: each card beside what it lights; the bar card's span from the windows to Desktop, Settings
+  outside it; What's New beside Settings on every screen, above the fold in the laptop pose, on Settings' page in the
+  book pose; on an iPhone on its side What's New's fifth row starts under the fade (it scrolls; the basics fit
+  there); at accessibility-extra-large the cards scroll as before.
+
+### Untested, for Noah
+
+On a device: the automatic What's New over a real 0.6 memory (a Release or TestFlight build; Debug with
+`-SillTourState saved` reads and writes the stored keys as Release does, `upgrade` only stands in for them), the basics
+on a fresh install and the keys card at a later upright turn, VoiceOver itself, a hardware keyboard's Return and Esc on
+What's New, Open Settings and the keyboard after it, the iPad mini and the iPhone 15 Pro.
+
+## The 0.7 pass: What's New's five and Trackpad mode's card (tour-pass, 2026-12-08)
+
+Noah, 2026-12-08: "Remove the 5 or 30 second row". What's New holds five rows at most since; where this section
+says six, read five, and the Virtual Desktop's wait has no row.
+
+Noah, 2026-11-19 and 2026-11-29: once 0.7's features are in, the tour covers every new setting. On 2026-12-08 main
+had the darkening (#400), apps on the Virtual Desktop (#452), the Virtual Desktop's 5 or 30 seconds (vd-keep), the
+app icons (#390) and set A (#458: Touch Mode's Trackpad, Hold to Lock Modifiers, Follow the Pointer, Send ⌘
+Shortcuts on a Mac); set B (#487: recording to Files, files and photos, clipboard images, Pencil pressure and tilt,
+the Pinch choice) was tested, not merged. This pass sits on #487 with main merged in. Tour version stays 3: no
+public build had version 3, and a test device that passed 0.7's What's New finds the new one in Settings › What's
+New.
+
+| Card | Rows |
+|---|---|
+| touch in Trackpad mode, "The Picture Is a Trackpad" (set A's card, 7a9417cb, in four rows; direct touch's subtitle and hint) | **Drag** to move the pointer, **tap** to click where it is. / **Tap with two fingers** to right-click, **drag with two fingers** to scroll. / **Touch and hold**, **then drag**, to move a window or select text. / iPad: **Apple Pencil** still clicks and drags where it touches. |
+| whatsNew, "What’s New in Sill 0.7" (five at most, in this order) | **Virtual Desktop** makes this ‹device› another screen for ‹Mac›. Tap **Desktop** to reach it; apps open there. (the Mac's Open Apps on the Virtual Desktop off or unknown: …to reach it.; VoiceOver: …: **Desktop** reaches it, and apps open there.; off and a Mac without it as before) / sighted, where offered: **Touch Mode**, in Settings: choose Trackpad to use the picture as ‹Mac›’s trackpad. (Trackpad: **Touch Mode** is Trackpad: the picture works as ‹Mac›’s trackpad.) / **Hold to Lock Modifiers**, in Settings: hold cmd, opt, ctrl or shift a second to keep it on. (on: …is on: hold…; VoiceOver: …, in Settings, lets Command, Option, Control or Shift lock until released.; on: …is on: Command, Option, Control or Shift can lock with their Lock until released action.) / where offered: **App Icon**, in Settings, changes Sill’s icon on this ‹device›. / where those leave room: **Start Recording**, in Settings, records the picture to Files › Sill Recordings. / then, where this session may send: **Send Files** and **Send Photos**, in Settings, send them to ‹Mac›. / a 0.7 Mac, last: **Darken** ‹Mac›’s screen while you use it: Sill on ‹Mac›, Settings › Devices. |
+
+`TourFeatures` gains `trackpadMode` (nil where Touch Mode is not offered: the iPad app on a Mac), `holdToLock`,
+`appIcon` (AppIconPicker.offered), `virtualDesktopApps` (the Mac's setting, nil without it) and `files`
+(FilePolicy.deviceOffers `.yes` or `.busy`); StreamScreen fills them. A Mac "of 0.7" is one whose settings carry the
+Virtual Desktop's switch: the Mac's own rows (its wait, darkening) show only for it. The names What's New gives that
+this check does not compile with (Touch Mode's row, ModifierLock's title and action, RecordingPolicy's button and
+folder, Sill for Mac's Settings tabs, darkening's switch, Send Files' and Send Photos' buttons) are held to their
+sources' text by the check.
+
+Left out of What's New, each where it is said instead: Hold, Then Drag (the picture's card), Arrow Keys (an iPhone's
+keys card), Hide Thumbnails While Typing, Sill for Mac with no screen and its lock when the last device leaves (their
+footnotes in Settings and in Sill for Mac); Follow the Pointer, Pinch and Rotate on ‹Mac› (the picture's card names a
+pinch on the Mac when it is chosen), Include Images, Pencil Pressure and Tilt with its three switches, Record Sound,
+Ask Before Receiving Files and Save Photos and Videos to Photos, Get Files from ‹Mac›, Send ⌘ Shortcuts to ‹Mac› (a
+Mac running the iPad app only): each has its own footnote in Settings, and six rows hold no more.

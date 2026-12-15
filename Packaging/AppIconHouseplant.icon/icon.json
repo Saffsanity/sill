@@ -1,0 +1,99 @@
+{
+  "fill": {
+    "linear-gradient": [
+      "display-p3:0.27000,0.36000,0.86000,1.00000",
+      "display-p3:0.55000,0.50000,0.93000,1.00000"
+    ]
+  },
+  "fill-specializations": [
+    {
+      "value": {
+        "linear-gradient": [
+          "display-p3:0.27000,0.36000,0.86000,1.00000",
+          "display-p3:0.55000,0.50000,0.93000,1.00000"
+        ]
+      }
+    },
+    {
+      "appearance": "dark",
+      "value": {
+        "linear-gradient": [
+          "srgb:0.10980,0.10980,0.11765,1.00000",
+          "srgb:0.00000,0.00000,0.00000,1.00000"
+        ]
+      }
+    }
+  ],
+  "groups": [
+    {
+      "name": "Plant",
+      "layers": [
+        {
+          "name": "leaves",
+          "image-name": "leaves.svg",
+          "glass": true
+        },
+        {
+          "name": "stems",
+          "image-name": "stems.svg",
+          "glass": false
+        },
+        {
+          "name": "pot",
+          "image-name": "pot.svg",
+          "glass": true
+        }
+      ],
+      "specular": true,
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.5
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0
+      }
+    },
+    {
+      "name": "Sill",
+      "layers": [
+        {
+          "name": "sill",
+          "image-name": "sill.svg",
+          "glass": true
+        }
+      ],
+      "specular": true,
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.5
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0
+      }
+    },
+    {
+      "name": "Window",
+      "layers": [
+        {
+          "name": "window",
+          "image-name": "window.svg",
+          "glass": false
+        }
+      ],
+      "specular": true,
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.45
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0
+      }
+    }
+  ],
+  "supported-platforms": {
+    "squares": "shared"
+  }
+}
