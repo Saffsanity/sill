@@ -99,7 +99,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `Tests/checks/clipboard`). `Files.swift` — files and photos
   (docs/files-plan.md; kind 34 `FileChunk`, #66's layout, and kind 49
   `FileTransfer`); `FilePolicy.swift` — their rules both ends (FilePolicy,
-  FileNames, FileFlow, the ledgers FileReceiver and FileSender, FilesCopy; pure,
+  FileNames, FileFlow, the ledgers FileReceiver and FileSender, FilesCopy, and FilesMenu: Sill's menu's Send Files
+  to ‹device›…, which devices it lists and its words, and the Open panel's; each transfer as the menu's card says it
+  (`Transfer`, its percentage and end, Stop Transfer's title), what the Mac sends (`sends`: a package as a .zip, an
+  app or a folder never), a drop on the icon (`drop`), where a device's Get Files shows the panel (`pickPlace`); pure,
   `Tests/checks/files`). `ISOKeys.swift` — the ISO keyboards'
   two extra keys (asked for by mail, 2026-11-29: Non-US \ and #, HID 0x64 and 0x32;
   0x64 is Apple's ISO keyboards' key left of 1, º on a Spanish one, whose ⌥ is the
@@ -170,7 +173,12 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   the answer to a device's pick, read in parts within its acknowledgement
   window and handed to StreamServer's `sendFilePart` one at a time; stops at
   a lock, a cut-off, a leave and a quit; the TEST ONLY SILL_TEST_FILES_DIR,
-  _LOG, _FREE, _PICK and _OFFER) and
+  _LOG, _FREE, _PICK and _OFFER; `onTransfer`, each transfer for Sill's menu; a
+  document saved as a package zipped first (`FileItems`, which Sill.app's panel and
+  drop read too); the coordinator's `sendFiles`, `stopFiles`, `onFilesPick` (with
+  `FilesPickView`: what streams, its display, the dark screen), `refuseFilesPick`,
+  `onFilesPickClosed`, `answerFilesPick` and the snapshot's `fileTargets` and
+  `fileActivity` for Sill.app) and
   `FileStore` (Downloads › Sill and its hidden staging folder, quarantine,
   `renamex_np(RENAME_EXCL)`; `Tests/checks/file-store`),
   `AwayPolicy` (who counts as away, when the away quality is the target, its
@@ -678,12 +686,14 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `--virtual-desktop-wait=5|30` (the Virtual Desktop's wait, any host).
 - `Sources/SillMenuBar/` — the app: `main.swift` (AppKit lifecycle, accessory
   policy), `AppDelegate` (launch order, Quit, the modal-loop rule), `AppModel`
-  (owns the coordinator, presentation, App Nap guard, onboarding), `AppIdentity`
+  (owns the coordinator, presentation, App Nap guard, onboarding), `FilePanels` (the Open panels for files to a
+  device: the menu's Send Files to ‹device›… and a device's Get Files from ‹Mac›…, `begin` only, apps dimmed,
+  a pick's panel placed by FilesMenu.pickPlace after reading whose window it is, closed by FileHub), `AppIdentity`
   (whether this launch is Sill.app itself, by its signing identifier, signature and bundle
   wherever it runs from, or the bare binary, the one test host; pure but for its reader,
   `Tests/checks/test-host`),
   `HostSettings` (UserDefaults; the presets are StreamProtocol's
-  `QualityPreset`), `StatusItemController` (+ `MenuBuilder`), `StatusText`
+  `QualityPreset`), `StatusItemController` (+ `MenuBuilder`, and `IconDrop`, files dropped on the icon), `StatusText`
   (all status copy; the Virtual Desktop's card row and menu subtitle from VirtualDesktopWords), `StatusCard`,
   `StatusGlyph`, `SettingsWindow` (its height capped to the screen, issue #59; the fourth tab "Displays", raw
   value `virtualDisplay`) + `SettingsPanes` (Displays' `VirtualDesktopSection`: the switch, Open apps on the Virtual

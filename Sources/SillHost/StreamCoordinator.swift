@@ -541,9 +541,33 @@ package final class StreamCoordinator {
     /// list then says `files` 2), and SILL_TEST_FILES_OFFER's, offered on cue as Sill's menu would.
     private let filesTestPick: [URL]?
     private let filesTestOffer: (seconds: Double, urls: [URL])?
-    /// This host gives files to a device that asks (`WindowList.files` 2). Only a test host's TEST ONLY choice so far:
-    /// Sill.app's Open panel, shown in the stream, comes with the catalog's exception for it (docs/files-plan.md §7.5).
-    private var filesGives: Bool { filesTestPick != nil }
+    /// This host gives files to a device that asks (`WindowList.files` 2): Sill.app, whose Open panel answers a
+    /// device's Get Files (`onFilesPick`), or a test host's TEST ONLY choice (SILL_TEST_FILES_PICK). The panel shows
+    /// on the Mac's own screen; showing it in the stream (the catalog's exception, docs/files-plan.md §7.5) waits on
+    /// spike S0.
+    private var filesGives: Bool { filesTestPick != nil || onFilesPick != nil }
+    /// Sill.app's Open panel for a device's Get Files from ‹Mac›…: the device, its name and the pick's transfer, on
+    /// the main actor. The app answers with `answerFilesPick` (the files chosen, or none). Set, the host says
+    /// `files` 2 to every device; nil (the CLI), a device's pick is answered with nothing chosen.
+    package var onFilesPick: ((_ device: ObjectIdentifier, _ name: String, _ transfer: UInt32, _ view: FilesPickView) -> Void)? {
+        didSet {
+            guard (oldValue == nil) != (onFilesPick == nil) else { return }
+            pushFilesContext()
+            broadcastList()
+        }
+    }
+    /// The pick's panel must close (its 3 minutes ran out, the device left or cancelled, the Mac locked, the switch
+    /// went off): the device and the pick's transfer, on the main actor.
+    package var onFilesPickClosed: ((_ device: ObjectIdentifier, _ transfer: UInt32) -> Void)?
+    /// What the devices are shown when a device asks for files, for where its Open panel goes (FilesMenu.pickPlace).
+    package struct FilesPickView: Equatable {
+        /// What streams now (one stream for every device).
+        package var stream: FilesMenu.PickStream
+        /// The display a desktop's capture runs on (one of the Mac's, or the Virtual Desktop), while one streams.
+        package var display: UInt32?
+        /// Darken this Mac's screen has its black up.
+        package var dark: Bool
+    }
     /// The Mac's sound (kind 43, AudioPipeline): the sound of what streams, to the devices that play
     /// it, while Send Audio is on. It follows the source from `active`'s didSet, as the pointer and
     /// the menus do, so the picture always starts first, and nothing of it waits on the picture or the
@@ -974,9 +998,17 @@ package final class StreamCoordinator {
                 self.filesPicked(connection, transfer: transfer)
             }
         }
+        // The pick's panel must close (FileHub's own reasons): Sill.app's Open panel goes.
+        files.onPickClosed = { [weak self] id, transfer in
+            Task { @MainActor in self?.onFilesPickClosed?(id, transfer) }
+        }
         // Transfers running: the snapshot says how many, so Sill.app keeps the Mac awake meanwhile.
         files.onRunning = { [weak self] count in
             Task { @MainActor in self?.status.update { $0.fileTransfers = count } }
+        }
+        // Each transfer as Sill's menu shows it (its card's line, Stop Transfer), its end for a while after.
+        files.onTransfer = { [weak self] id, transfer in
+            Task { @MainActor in self?.fileTransferChanged(id, transfer) }
         }
         // A device's offer is a person at it: the display wakes as for a tap (DisplayWake).
         files.onOffer = { [weak self] id in
@@ -2275,6 +2307,7 @@ package final class StreamCoordinator {
             injector.stopRepeating()         // a held key repeats no more
             files.stopAll(.locked, tellPeer: true)   // every transfer, its partial files deleted
         }
+        publishFileTargets(share: filesContext?.share ?? false)   // Sill's menu offers no files while locked
         // Off console (another user, or the login window, on the screen): Sill's own Desktop display goes at once
         // (LockPolicy.makesDesktopDisplay: never off console).
         if now == .offConsole, hasHeadlessDisplay {
@@ -6232,9 +6265,85 @@ package final class StreamCoordinator {
             c.peers[id] = FileHub.Peer(name: deviceName(connection), paired: sessionPaired(id), takesFiles: filesTakers.contains(id),
                                        away: routes[id]?.isRemote == true, linkBehind: linkReports[id] != nil)
         }
+        publishFileTargets(share: c.share)
         guard c != filesContext else { return }
         filesContext = c
         files.update(c)
+    }
+
+    /// Sill's menu's Send Files to ‹device›… (FilesMenu.targets): the connected devices, in the card's order, that
+    /// the Mac would offer files to now, published in the snapshot when they change.
+    private func publishFileTargets(share: Bool) {
+        let connected = status.snapshot.devices.filter { connections[$0.id] != nil }
+        let devices = connected.map { d in
+            FilesMenu.Device(name: d.name ?? d.endpoint, helloFiles: filesTakers.contains(d.id) ? FilePolicy.deviceTakes : nil,
+                             paired: sessionPaired(d.id))
+        }
+        let targets = FilesMenu.targets(shareFiles: share, locked: lockReading.locked, devices: devices).map {
+            HostStatusSnapshot.FileTarget(id: connected[$0].id, name: devices[$0].name)
+        }
+        if status.snapshot.fileTargets != targets { status.update { $0.fileTargets = targets } }
+    }
+
+    /// Sill's menu: the files the Mac's person chose in the Open panel, to device `id` (FileHub offers them as
+    /// FilePolicy.macOffers allows; the device asks its person unless they turned that off). A device gone since
+    /// the menu opened: nothing, and a line says so.
+    package func sendFiles(_ urls: [URL], toDevice id: ObjectIdentifier) {
+        guard !urls.isEmpty else { return }
+        guard let connection = connections[id] else {
+            print(FilesCopy.notOfferedLine(FileReason.lost.rawValue, device: deviceName(id: id)))
+            return
+        }
+        files.send(urls, to: connection)
+    }
+
+    /// Sill.app's Open panel for device `id`'s pick closed: the files chosen (none: nothing chosen). A pick closed
+    /// meanwhile by FileHub (its time, the device, the lock) takes nothing.
+    package func answerFilesPick(device id: ObjectIdentifier, transfer: UInt32, urls: [URL]) {
+        guard let connection = connections[id] else { return }
+        files.pickEnded(connection, transfer: transfer, urls: urls)
+    }
+
+    /// Sill.app's Open panel for device `id`'s pick could be seen by nobody (FilesMenu.pickPlace's `refuse`: this Mac's
+    /// screen dark, the panel not in the devices' picture): the device is told at once, in words a device from before
+    /// `dark` shows as they are.
+    package func refuseFilesPick(device id: ObjectIdentifier, transfer: UInt32) {
+        guard let connection = connections[id] else { return }
+        files.pickEnded(connection, transfer: transfer, urls: nil, reason: .dark,
+                        message: FilesCopy.reasonLine(FileReason.dark.rawValue, mac: macName, device: deviceName(connection)))
+    }
+
+    /// What the devices are shown now, for a pick's panel.
+    private var filesPickView: FilesPickView {
+        let stream: FilesMenu.PickStream
+        switch active {
+        case .none: stream = .nothing
+        case .window: stream = .window
+        case .desktop: stream = .desktop
+        }
+        return FilesPickView(stream: stream, display: stream == .desktop ? desktopStreamDisplay : nil, dark: status.snapshot.privacyDark)
+    }
+
+    /// Sill's menu's Stop Transfer: the transfer with device `id` one way stops, the device told (`cancelled`).
+    package func stopFiles(device id: ObjectIdentifier, toDevice: Bool) {
+        files.stop(connection: id, toDevice: toDevice, .cancelled)
+    }
+
+    /// A transfer's change (FileHub.onTransfer) in the snapshot, in place of that session's earlier one the same way;
+    /// its end goes from the snapshot after FilesMenu.endShownFor unless another took its place meanwhile.
+    private func fileTransferChanged(_ id: ObjectIdentifier, _ t: FilesMenu.Transfer) {
+        let entry = HostStatusSnapshot.FileActivity(id: id, transfer: t)
+        status.update { s in
+            if let k = s.fileActivity.firstIndex(where: { $0.id == id && $0.transfer.way == t.way }) { s.fileActivity[k] = entry }
+            else { s.fileActivity.append(entry) }
+        }
+        guard t.isOver else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + FilesMenu.endShownFor) { [weak self] in
+            Task { @MainActor in
+                guard let self, self.status.snapshot.fileActivity.contains(entry) else { return }
+                self.status.update { $0.fileActivity.removeAll { $0 == entry } }
+            }
+        }
     }
 
     /// A device's hello takes files from the Mac: FileHub may offer it files. TEST ONLY (SILL_TEST_FILES_OFFER, a test
@@ -6245,15 +6354,22 @@ package final class StreamCoordinator {
         pushFilesContext()
         guard let cue = filesTestOffer else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + cue.seconds) { [weak self] in
-            guard let self, let connection = self.connections[id] else { return }
-            self.files.send(cue.urls, to: connection)
+            guard let self, self.connections[id] != nil else { return }
+            self.sendFiles(cue.urls, toDevice: id)          // the menu's own way in
         }
     }
 
     /// A device's pick (its Get Files from ‹Mac›…), which FileHub took: a test host answers it with
-    /// SILL_TEST_FILES_PICK's files at once, as if chosen in the Open panel; no other host gives files yet.
+    /// SILL_TEST_FILES_PICK's files at once, as if chosen in the Open panel; Sill.app shows its Open panel
+    /// (`onFilesPick`); any other host answers nothing chosen.
     private func filesPicked(_ connection: NWConnection, transfer: UInt32) {
-        files.pickEnded(connection, transfer: transfer, urls: filesTestPick)
+        if let urls = filesTestPick {
+            files.pickEnded(connection, transfer: transfer, urls: urls)
+        } else if let show = onFilesPick {
+            show(ObjectIdentifier(connection), deviceName(connection), transfer, filesPickView)
+        } else {
+            files.pickEnded(connection, transfer: transfer, urls: nil)
+        }
     }
 
     /// Where files from devices are kept: the folder chosen, else Downloads › Sill.

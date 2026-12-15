@@ -827,3 +827,16 @@ The third building run (2026-11-19), on the branch `files-to-device` (the second
 - Not yet: FilePick (Sill.app's Open panel in the stream, after spike S0), the menu and the icon, the status menu's
   card, H8's `files-down` case.
 
+
+The fourth building run (2026-12-15, towards 0.8.0, `files-to-device` on main after set B shipped steps 1 to 8's wire
+and both devices' halves in 0.7.0): the Mac's half of step 7 without the stream: FilesMenu, the menu's Send Files to
+‹device›… (one device) and Send Files To ▸ (several), Sill.app's Open panel for it and for a device's Get Files from
+‹Mac›… (shown on the Mac's screen), the host's `files` 2 from Sill.app. Not yet: the panel in the stream (spike S0
+first, Noah's), the icon's drop, the status menu's transfer card, H8's `files-down`.
+
+The fifth building run (2026-12-15, #417's known defects, Noah: "Fix the known defects if possible"): the status
+menu's transfer card with Stop Transfer and Show in Finder (both directions); the drop on the icon; a document saved
+as a package sent as a .zip named as it (an app never: the panel dims it and says so); a pick's panel placed by what
+streams, the dark screen and whose window it is (read at run time and logged, which answers spike S0), and the new
+reason `dark` when nobody could see it. The step file's "Fourth run" says each. Not yet: the catalog's exception (§7.5),
+which S0's answer decides, and H8's `files-down`.
