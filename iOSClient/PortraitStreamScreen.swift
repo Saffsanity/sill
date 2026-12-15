@@ -152,6 +152,8 @@ struct PortraitStreamScreen: View {
     @ObservedObject var client: StreamClient
     var metrics: PortraitMetrics = .regular
     @Binding var drawerOpen: Bool
+    /// AppDrawer's `searchPending`: StreamScreen's, set as the drawer opens.
+    @Binding var drawerSearchPending: Bool
     @Binding var keyboardShown: Bool
     @Binding var textScale: Double?
     @Binding var scaleOpen: Bool
@@ -761,7 +763,7 @@ struct PortraitStreamScreen: View {
             .tourTarget(.trackpad)
     }
 
-    private var drawer: some View { AppDrawer(client: client, drawerOpen: $drawerOpen) }
+    private var drawer: some View { AppDrawer(client: client, drawerOpen: $drawerOpen, searchPending: $drawerSearchPending) }
 
     /// The drawer's dim: a tap on it closes the drawer instead of clicking the Mac.
     private var dim: some View {
