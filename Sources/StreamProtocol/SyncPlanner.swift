@@ -67,9 +67,8 @@ public enum SyncNames {
     /// character, no leading dot (never hidden, never `.` or `..`), no trailing dot or space, not empty, at most
     /// FileNames.maxBytes. A name that is not is left out on its own side and refused from the other.
     public static func valid(_ name: String) -> Bool {
-        guard !name.isEmpty, name.utf8.count <= FileNames.maxBytes else { return false }
         let n = name.precomposedStringWithCanonicalMapping
-        return FileNames.clean(n) == n
+        return FileNames.clean(n) == n          // never empty (clean gives "File"), never over FileNames.maxBytes (it cuts)
     }
 
     /// Two names are one file when their keys are equal: NFC and lower case, as the Mac's volume compares them.

@@ -80,7 +80,7 @@ for good in ["Notes.txt", "a", "é.txt", "e\u{301}.txt", "Résumé (final).pdf",
     check(SyncNames.valid(good), "a name the folder takes: \(good.debugDescription)")
 }
 eq(SyncNames.key("A.TXT"), SyncNames.key("a.txt"), "case: one key")
-eq(SyncNames.key("e\u{301}.txt"), SyncNames.key("é.txt"), "NFD and NFC: one key")
+eq(Array(SyncNames.key("e\u{301}.txt").unicodeScalars), Array(SyncNames.key("é.txt").unicodeScalars), "NFD and NFC: one key, the same scalars (the index's JSON)")
 check(SyncNames.key("a.txt") != SyncNames.key("b.txt"), "two names, two keys")
 check(SyncNames.validHash(h("x")) && !SyncNames.validHash("short") && !SyncNames.validHash(h("x") + "A")
       && !SyncNames.validHash(String(h("x").dropLast()) + "="), "a hash is 43 base64url characters")
@@ -138,6 +138,10 @@ p = plan([:], [e("n.txt", "Nm")], [e("n.txt", "Nd")])
 eq(p.conflicts, 1, "never agreed and different: both kept")
 p = plan([:], [e("n.txt", "Nm"), e("n (iPhone).txt", "X")], [e("n.txt", "Nd")])
 check(p.device.first?.to == "n (iPhone 2).txt", "a conflict's name past one the Mac has")
+let stem = String(repeating: "c", count: 190)
+p = plan([:], [e(stem + "1.txt", "M1"), e(stem + "2.txt", "M2")], [e(stem + "1.txt", "D1"), e(stem + "2.txt", "D2")])
+let conflictNames = p.device.compactMap(\.to)
+check(p.conflicts == 2 && Set(conflictNames.map(SyncNames.key)).count == 2, "two long names whose conflicts' names are cut alike: each its own")
 p = plan([k("d"): h("D")], [e("d", "D")], [])
 eq(p.mac, [SyncStep(.remove, "d", sha256: h("D"))], "deleted on the device, unchanged on the Mac: removed on the Mac"); check(p.push.isEmpty, "not sent back")
 p = plan([k("d"): h("D")], [], [e("d", "D")])
@@ -291,6 +295,7 @@ print("ok   \(cases) random three-way states: each in sync after one round, \(ro
 // MARK: - Who, when
 
 eq(SyncPolicy.macTakes(on: false, helloSync: nil, paired: false, locked: true, roundRunning: true), .off, "the switch first")
+eq(SyncPolicy.macTakes(on: false, helloSync: 1, paired: true, locked: false, roundRunning: false), .off, "the switch off: off, whatever else")
 eq(SyncPolicy.macTakes(on: true, helloSync: nil, paired: true, locked: false, roundRunning: false), .off, "a device that never said sync")
 eq(SyncPolicy.macTakes(on: true, helloSync: 1, paired: false, locked: true, roundRunning: true), .notPaired, "then the pairing")
 eq(SyncPolicy.macTakes(on: true, helloSync: 1, paired: true, locked: true, roundRunning: true), .locked, "then the lock")
@@ -442,6 +447,13 @@ func diskChecks(useStat: Bool) {
     chmod(folder.appendingPathComponent("locked.txt").path, 0o644)
     check(disk.list().complete, "readable again: complete")
     try! fm.removeItem(at: folder.appendingPathComponent("locked.txt"))
+    // More than 1,000 files: which are listed would shift, so the listing is not complete.
+    let many = root.appendingPathComponent("many", isDirectory: true)
+    try! fm.createDirectory(at: many, withIntermediateDirectories: true)
+    for n in 0...SyncPolicy.maxEntries { FileManager.default.createFile(atPath: many.appendingPathComponent(String(format: "f%05d", n)).path, contents: Data()) }
+    let manyListing = SyncDisk(folder: many, useStat: useStat).list()
+    check(!manyListing.complete && manyListing.overflow && manyListing.entries.count == SyncPolicy.maxEntries, "1,001 files: not complete")
+    try! fm.removeItem(at: many)
     // FileStore.finishSync: the Mac's received file, checked against the plan's bytes and marked, then placed by SyncDisk.
     let store = FileStore(destination: folder)
     func receive(_ content: String, file: UInt32) -> FileStore.Staging {

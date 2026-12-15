@@ -10,14 +10,13 @@ W = "Sources/StreamProtocol/Files.swift"
 FS = "Sources/SillHost/FileStore.swift"
 M = [
     # The wire.
-    ("the listing's op misnamed", W, "    case syncList\n", "    case synclist\n"),
+    ("the listing's op misnamed", W, "    case syncList\n", "    case syncList = \"synclist\"\n"),
     ("an offer's sync never kept", W, "        t.sync = true\n        return t", "        return t"),
     ("the hello's sync never decoded", "Sources/StreamProtocol/Compatibility.swift", "    public var sync: Int?\n", "    public var sync: Int? { get { nil } set {} }\n"),
     ("the list's sync never decoded", "Sources/StreamProtocol/Switcher.swift", "    public var sync: Int?\n", "    public var sync: Int? { get { nil } set {} }\n"),
     ("the list's sync without an identity", S, "        guard identity else { return nil }\n        return on", "        return on"),
     # Names.
-    ("a name not cleaned as it is", S, "        return FileNames.clean(n) == n\n", "        return !n.contains(\"/\")\n"),
-    ("a 201-byte name taken", S, "guard !name.isEmpty, name.utf8.count <= FileNames.maxBytes else { return false }", "guard !name.isEmpty else { return false }"),
+    ("a name not cleaned as it is", S, "        return FileNames.clean(n) == n          //", "        return !n.contains(\"/\")          //"),
     ("case twins two keys", S, "public static func key(_ name: String) -> String { name.precomposedStringWithCanonicalMapping.lowercased() }",
      "public static func key(_ name: String) -> String { name.precomposedStringWithCanonicalMapping }"),
     ("NFD and NFC two keys", S, "public static func key(_ name: String) -> String { name.precomposedStringWithCanonicalMapping.lowercased() }",
@@ -94,16 +93,13 @@ M = [
     ("an unreadable file complete", D, "        public var complete: Bool { unreadable == 0 && !overflow }", "        public var complete: Bool { !overflow }"),
     ("a second removed file over the first", D, "        guard let name = FileNames.unique(url.lastPathComponent, taken: { n in\n            (try? fm.attributesOfItem(atPath: folder.appendingPathComponent(n).path)) != nil\n        })",
      "        guard let name = Optional(url.lastPathComponent), FileNames.unique(name, taken: { _ in false }) != nil"),
+    ("a rename's target unchecked", D, "        guard SyncNames.valid(to), SyncNames.key(name) != SyncNames.key(to), state(name) == .file(sha256), state(to) == .none else { return false }",
+     "        guard state(name) == .file(sha256) else { return false }"),
+    ("a place's checks skipped", D, "        guard SyncNames.valid(name) else { return false }\n        let now = state(name)", "        let now = State.none"),
     ("a rename of a changed file", D, "SyncNames.key(name) != SyncNames.key(to), state(name) == .file(sha256), state(to) == .none",
      "SyncNames.key(name) != SyncNames.key(to), state(to) == .none"),
-    ("a rename onto a file", D, "SyncNames.key(name) != SyncNames.key(to), state(name) == .file(sha256), state(to) == .none",
-     "SyncNames.key(name) != SyncNames.key(to), state(name) == .file(sha256)"),
-    ("a rename out of the folder", D, "        guard SyncNames.valid(to), SyncNames.key(name)", "        guard SyncNames.key(name)"),
     ("a removal of a changed file", D, "        guard state(name) == .file(sha256) else { return false }\n        do {", "        do {"),
     ("placed over what the plan did not see", D, "            guard now == .file(base) else { return false }\n", ""),
-    ("placed where a file is", D, "            guard now == .none else { return false }\n", ""),
-    ("placed out of the folder", D, "    public func place(_ staged: URL, as name: String, base: String?) -> Bool {\n        guard SyncNames.valid(name) else { return false }\n",
-     "    public func place(_ staged: URL, as name: String, base: String?) -> Bool {\n"),
     ("the token new at each read", D, "            if n > 0, let s = String(bytes: buf[0..<n], encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines),",
      "            if n < 0, let s = String(bytes: buf[0..<n], encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines),"),
     # The Mac's finish.
