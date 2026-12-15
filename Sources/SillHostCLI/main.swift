@@ -54,6 +54,9 @@ config.shareClipboardImages = !CommandLine.arguments.contains("--no-clipboard-im
 // files come only from a paired device. A --synthetic host keeps them in a folder of its own, never ~/Downloads.
 config.shareFiles = !CommandLine.arguments.contains("--no-files")
 
+// Like Sill.app, save files without moving the pointer unless this Mac opts in for the run.
+config.dropFilesIntoApps = CommandLine.arguments.contains("--drop-files-into-apps")
+
 // `SillHost --audio`: Send Audio for this run, a beta (docs/audio-plan.md): every connected device that
 // plays the Mac's sound (its hello lists a codec) gets the streamed app's sound, or every app's for the
 // Desktop, or with --synthetic a test tone. Off by default, as in Sill.app: the Mac keeps playing its
@@ -212,8 +215,6 @@ if let flag = virtualDesktopFlag {
         config.virtualDesktopHz = chosen.hz
     }
 }
-// The AppKit loop: the virtual display's, and the Virtual Desktop's.
-let appKitLoop = virtualDisplay || virtualDesktopFlag != nil
 
 // `SillHost --no-virtual-desktop-apps`: an app picked from a device's Apps list while it shows the Virtual Desktop is picked
 // as before (its window streams alone) for this run (HostConfig.virtualDesktopApps, VirtualDesktopApps). On by default, as
@@ -268,6 +269,10 @@ if let remoteFlag {
 // both are given); a pairing window is always open, and its code goes to this process's stdout
 // only. Without it the home door stays plain and open, as it always was: a development host.
 let pairingFlag = CommandLine.arguments.contains("--pairing")
+
+// Virtual displays and a real file drag both need AppKit to deliver events.
+let appKitLoop = virtualDisplay || virtualDesktopFlag != nil
+    || (config.allowsFileDrops && (pairingFlag || config.remoteAccess) && !synthetic)
 
 // TEST ONLY: SILL_TEST_REQUIRE_PAIRING=0 on a --synthetic host: --pairing's TLS home door lets any
 // device in, still over TLS, as Sill.app's does with Require pairing off (Settings › Devices), so an

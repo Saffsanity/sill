@@ -107,6 +107,8 @@ struct HostSettingsPanel: View {
     /// This iPhone's Arrow Keys (#287; PhoneKeyRow.arrowKeysKey): off unless turned on, read by the key row
     /// (the four arrows after shift, in a row that scrolls), never sent; offered on an iPhone alone.
     @AppStorage(PhoneKeyRow.arrowKeysKey) private var arrowKeys = PhoneKeyRow.arrowKeysDefault
+    /// Drops dragged files into the Mac window under the finger when on, or saves to Downloads › Sill only (`PictureDrop`).
+    @AppStorage(PictureDrop.dropIntoAppsKey) private var dropIntoApps = PictureDrop.defaultOn
     /// Shake to Show Controls (full screen, docs/full-screen-plan.md): on unless turned off, never sent.
     @AppStorage(FullScreenPolicy.shakeKey) private var shakeShowsControls = true
     /// Record Sound (#284, #303's key): the Mac's sound in the next recording, while it sends it; on unless turned
@@ -1428,6 +1430,12 @@ struct HostSettingsPanel: View {
                 filesButton(DeviceFilesCopy.sendFiles(mac: mac), systemImage: "doc", enabled: rows.enabled) { filesPickerShown = true }
                 RowDivider()
                 filesButton(DeviceFilesCopy.sendPhotos(mac: mac), systemImage: "photo.on.rectangle", enabled: rows.enabled) { photosPickerShown = true }
+                RowDivider()
+                Toggle(isOn: $dropIntoApps) {
+                    Text(PictureDrop.Copy.title).foregroundStyle(rows.enabled ? Palette.text : Palette.muted)
+                }
+                .disabled(!rows.enabled)
+                .rowFrame()
                 if OutgoingFiles.holdsMoves(client.fileOut) {
                     RowDivider()
                     filesButton(DeviceFilesCopy.stopSending, systemImage: "xmark.circle", enabled: true) { client.cancelFiles() }

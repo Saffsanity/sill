@@ -53,6 +53,7 @@ SILL_TEST_LOOPBACK=1 SILL_TEST_HOTKEYS='108=off,173=off' .build/release/SillHost
 swift run -c release SillHost --no-clipboard  # share nothing of the clipboard with devices (on by default, as in Sill.app)
 swift run -c release SillHost --no-clipboard-images   # the clipboard's text alone: the lists say clipboard 1, no image read, sent or taken (images on by default, as Sill.app's Include images)
 swift run -c release SillHost --pairing --no-files   # take no files from devices (on by default with an identity; docs/files-plan.md)
+swift run -c release SillHost --pairing --drop-files-into-apps   # allow a paired device to drag saved files into apps for this run. Moves the real pointer. Off by default.
 SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 SILL_TEST_NO_SCREEN=1 SILL_TEST_FILES_DIR=$T/files SILL_TEST_FILES_LOG=1 SILL_TEST_FILES_PICK=$T/a.pdf SILL_TEST_FILES_OFFER="2 $T/b.mov" .build/release/SillHost --synthetic --pairing   # TEST ONLY: files on a test host (its own folder, never ~/Downloads; each decision logged, sizes never names; SILL_TEST_FILES_FREE=<bytes> the free space read); a device's pick answered with a.pdf, no Open panel (the list says files 2); b.mov offered 2 s after a device whose hello takes files connects, as Sill's menu would. python3 Scripts/files-check/live.py OUT all runs the gates H3 to H6 against such hosts
 swift run -c release SillHost --off-console-view   # show this account while another user is on the screen (off by default, as in Sill.app's Settings › Devices): docs/off-console-plan.md
 swift run -c release SillHost --virtual-display --no-headless-display   # no display of Sill's own when this Mac has no working screen (on by default, as in Sill.app's Settings › Virtual Display; PR #200)
@@ -126,6 +127,7 @@ Sill.app: the log is `~/Library/Logs/Sill/Sill.log` (`tail -F`, not `-f`: at
 read me.saffer.sill.mac` (maxFPS, captureScale, bitrate, prioritizeSpeed,
 virtualDisplay, directWireless, sendAudio, shareClipboard, shareClipboardImages, lockAfterSession, lockSleepsDisplay, lockOnlyAfterAway, lockWait (5 or 30: Wait before locking, 30 unless set), darkenScreen, darkenOnlyAway, darkenKeysLock, darkenWait (5 or 30),
 darkenHidesPointer, darkenCoversDrops, darkenVoiceOverLocks, lockNotAfterUnlockHere, darkenSilencesSpeakers (off unless set), updateCheck,
+shareFiles, dropFilesIntoApps (off unless set), filesFolder,
 showPairingWindowToScreenSharing, virtualDesktop, virtualDesktopSize (device, main or WxH@S),
 virtualDesktopHz (0, 30, 60, 120), virtualDesktopApps (Open Apps on the Virtual Desktop, on unless set), virtualDesktopWait
 (5 or 30: Keep it after no device shows it, 5 unless set); the update check keeps

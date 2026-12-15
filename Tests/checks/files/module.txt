@@ -1,4 +1,7 @@
 # Compiled as one module by ../module.py, with main.swift: StreamProtocol and the device's own words for files
 # (pure: Foundation and StreamProtocol).
 Sources/StreamProtocol/*.swift
+Sources/SillHost/CaptureScale.swift
+Sources/SillHost/CatalogWindows.swift
+Sources/SillHost/FileDropPolicy.swift
 iOSClient/FilesCopy+Device.swift
