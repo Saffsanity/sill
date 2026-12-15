@@ -38,6 +38,12 @@ enum PairingWindowSharing: Equatable {
         switchOn ? .shown : .hidden
     }
 
+    /// Added to the menu's "‹device› Wants to Pair" while the window shows or can (#502, #515): with the switch
+    /// off, someone watching this Mac through Screen Sharing sees the request and learns why no window shows.
+    static func requestNote(switchOn: Bool) -> String? {
+        switchOn ? nil : "Hidden from screen sharing."
+    }
+
     /// The Log's line when the switch changes, and at launch while it is on.
     static func line(on: Bool) -> String {
         on ? "Pairing window: shown to screen sharing (Settings › Devices); anyone who can see this Mac’s screen remotely can read its code."

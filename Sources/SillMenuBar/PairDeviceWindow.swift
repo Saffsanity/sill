@@ -56,7 +56,8 @@ final class PairDeviceWindowController: NSWindowController, NSWindowDelegate {
     /// Shows `offer`, centred the first time: forward and key for a window the Mac's user opened,
     /// in front without the keyboard for one a device opened (a device's request arrives on a
     /// main-actor hop: this shows a window and runs no modal loop).
-    func show(_ offer: RemoteAccess.PairingOffer) {
+    /// `quietly`: a terminal asked (TerminalPairing): in front without the keyboard, as a device's ask shows.
+    func show(_ offer: RemoteAccess.PairingOffer, quietly: Bool = false) {
         guard let window else { return }
         let wasVisible = window.isVisible
         state.offer = offer
@@ -72,6 +73,8 @@ final class PairDeviceWindowController: NSWindowController, NSWindowDelegate {
                                      userInfo: [.announcement: PairDeviceView.askedLine(offer),
                                                 .priority: NSAccessibilityPriorityLevel.high.rawValue])
             }
+        } else if quietly {
+            WindowPlacement.showInFront(window)
         } else {
             WindowPlacement.bringForward(window)
         }

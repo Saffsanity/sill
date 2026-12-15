@@ -165,7 +165,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func showPairing(_ offer: RemoteAccess.PairingOffer) {
         let controller = pairingWindow ?? PairDeviceWindowController(model: model)
         pairingWindow = controller
-        controller.show(offer)
+        controller.show(offer, quietly: model.pairingShowsQuietly)
     }
 
     /// The one cable notice window, beside the pairing window: made once, shown for each pairing.

@@ -701,7 +701,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `LogWindow`, `MainMenu` (key
   equivalents), `DebugHooks`, `AppLog` (its print shadow), `DevicesPane`
   (Settings › Devices: Require pairing, Show the pairing window to screen
-  sharing, Darken this Mac's screen with its two switches, Accessibility's
+  sharing, Pair from the terminal, Darken this Mac's screen with its two switches, Accessibility's
   warning, Hide the pointer too and Stay dark after the last device leaves, Lock
   this Mac when the last device leaves with its two switches, the
   paired devices, Remove and rename), `RemoteAccessPane`
@@ -710,7 +710,13 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `PairingWindowSharing` (whether screen sharing shows that window: hidden
   unless Settings › Devices' switch is on, whoever opened it, and the
   window's `NSWindow.SharingType` for each, `.none` or `.readOnly`; issue #108;
-  pure, `Tests/checks/pairing-sharing`), `PairingWindowAddress` (the address that window gives to type:
+  pure, `Tests/checks/pairing-sharing`; and the note "Hidden from screen sharing." on the menu's
+  "‹device› Wants to Pair"), `TerminalPairing` (pairing from the terminal, `Sill --pair-code`, issue #180:
+  which launch is the command, the socket's messages, the wrong passwords' door, the order of Sill's checks,
+  the code's end, every word and log line, the QR code as text; pure, `Tests/checks/terminal-pairing`),
+  `TerminalPairingLink` (its two ends: the command, run before HostLog, and `TerminalPairingServer`, the
+  running Sill's Unix socket in Application Support/Sill/Terminal, the peers' user ID and code signature,
+  the password by Open Directory, the window opened quietly, the QR code from Core Image), `PairingWindowAddress` (the address that window gives to type:
   Tailscale's name and IPv4 first, another VPN's IP only under this network's
   address; pure, checked with swiftc), `UpdatePolicy` (the update check's rules
   and words, and whether a release is signed for Update Now; pure, checked with

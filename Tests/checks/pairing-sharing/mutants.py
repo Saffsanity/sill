@@ -23,6 +23,9 @@ MUTANTS = [
      "        case .hidden: .readOnly\n        case .shown: .none\n"),
     ("hidden told .readOnly: never left out", HIDDEN, "        case .hidden: .readOnly\n"),
     ("shown told .none: never shown", SHOWN, "        case .shown: .none\n"),
+    # The menu's request note (#502, #515).
+    ("the request's note inverted", "switchOn ? nil : \"Hidden", "!switchOn ? nil : \"Hidden"),
+    ("the request's note never shown", "switchOn ? nil : \"Hidden from screen sharing.\"", "nil as String?"),
 ]
 caught = 0
 for name, old, new in MUTANTS:
