@@ -17,7 +17,10 @@ typealias N = NameRules
 check("clean: whitespace of every kind to one space, ends trimmed", N.clean("  Kitchen\t\n iPad\u{2028} ") == "Kitchen iPad")
 check("clean: bidirectional overrides, isolates and zero-width characters removed",
       N.clean("Stu\u{202E}dio\u{2066}\u{200B}") == "Studio")
-check("clean: NFC, so one name typed two ways is one", N.clean("Cafe\u{0301}") == "Caf\u{00E9}" && N.clean("Cafe\u{0301}") == N.clean("Caf\u{00E9}"))
+// Swift's == already treats canonically equivalent strings as equal: the scalars show the composition.
+check("clean: NFC, so one name typed two ways is one, scalar for scalar",
+      Array(N.clean("Cafe\u{0301}").unicodeScalars) == Array("Caf\u{00E9}".unicodeScalars)
+      && Array(N.clean("Cafe\u{0301}").unicodeScalars) == Array(N.clean("Caf\u{00E9}").unicodeScalars))
 check("clean: at most 64 characters, an emoji or an accented letter kept whole",
       N.clean(String(repeating: "🇫🇷", count: 70)) == String(repeating: "🇫🇷", count: 64)
       && N.clean(String(repeating: "e\u{0301}", count: 70)) == String(repeating: "\u{00E9}", count: 64))

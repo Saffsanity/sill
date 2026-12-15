@@ -1044,15 +1044,16 @@ package final class RemoteAccess {
         }
     }
 
-    private func publish() {
-        guard let status else { return }
+    /// Settings › Devices' rows, in pairing order: each device's shown name, two that would read alike told apart by
+    /// their model, then their key's first characters (DeviceNames.distinct, #118), the field Rename starts with,
+    /// "Calls itself" and Use “‹own›”. The previews draw it from sample records.
+    package static func summaries(_ paired: [PairedDevice], lastSeen: [String: (at: Date, route: String)]) -> [PairedDeviceSummary] {
         let sorted = paired.sorted { $0.pairedAt < $1.pairedAt }
-        // Two that would read alike get their model, then their key's first characters (DeviceNames.distinct, #118).
         let titles = DeviceNames.distinct(sorted.map {
             DeviceNames.Item(id: $0.fingerprint, title: DeviceNames.shown($0), model: $0.model,
                              key: $0.fingerprintData.map(RemoteIdentity.shortName) ?? "?")
         })
-        let summaries = sorted.map { d -> PairedDeviceSummary in
+        return sorted.map { d -> PairedDeviceSummary in
             let prefix = d.fingerprintData.map(RemoteIdentity.shortName) ?? "?"
             let seen = lastSeen[prefix]
             var summary = PairedDeviceSummary(id: d.fingerprint, keyPrefix: prefix,
@@ -1064,6 +1065,11 @@ package final class RemoteAccess {
             summary.useOwnTitle = DeviceNames.useOwnTitle(d)
             return summary
         }
+    }
+
+    private func publish() {
+        guard let status else { return }
+        let summaries = Self.summaries(paired, lastSeen: lastSeen)
         let input = reach.map(Reachability.input)
         let homeDoor: RemoteStatus.HomeDoor
         if let why = homeUnavailable { homeDoor = .unavailable(why) } else if homeTLS { homeDoor = requirePairing ? .pairingRequired : .open } else { homeDoor = .plain }
