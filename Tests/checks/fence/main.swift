@@ -251,7 +251,8 @@ final class Stub {
         switch h.kind {
         case .ping: c.send(content: message(.pong, payload), completion: .contentProcessed { _ in })
         case .input, .pen:   // an Apple Pencil's message is input too: the Mac counts both (StreamServer)
-            arrived.append(payload.withUnsafeBytes { UInt32(bigEndian: $0.loadUnaligned(as: UInt32.self)) })
+            let n = payload.withUnsafeBytes { UInt32(bigEndian: $0.loadUnaligned(as: UInt32.self)) }
+            arrived.append(n)
             inputsOn[i, default: 0] += 1
             readOn[i, default: []].append("i\(n)")
         case .camera:
