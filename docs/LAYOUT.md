@@ -1534,7 +1534,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   from ‹Mac›…, Ask Before Receiving Files and Save Photos and Videos to
   Photos; both Info.plists declare one document type (`public.item`,
   Alternate), open documents in place, share Documents in the Files app
-  (UIFileSharingEnabled) and ask for add-only Photos access. The Apple Pencil as a pen
+  (UIFileSharingEnabled) and ask for add-only Photos access, and
+  `SillShareExtension` (`ShareExtension/ShareViewController.swift`,
+  `SharedInbox.swift`, pbxproj A197/F197 and target E190) adds Sill to
+  Photos.app and screenshot share sheets via a dedicated `.handoff` Keychain
+  group and mutual-HMAC `127.0.0.1` loopback streaming without an App Group. The Apple Pencil as a pen
   (docs/pencil-pressure-plan.md §5): `PenStrokes` (whether a stroke goes to the
   Mac as a pen's, kind 45, or the mouse's, kind 8, fixed as the tip lands: this
   device's switch `Sill.pencilPressure` and the Mac's `pencil`; a touch's force
