@@ -144,9 +144,10 @@ package enum MicrophoneSetup {
         case .restart:
             return "/usr/bin/killall coreaudiod"
         case .install:
+            let app = app.hasSuffix("/") ? String(app.dropLast()) : app
             guard app.hasPrefix("/"), app.hasSuffix(".app"), !app.contains("\0"), !app.contains("\n") else { return nil }
             if let team, !validTeam(team) { return nil }
-            let source = (app.hasSuffix("/") ? String(app.dropLast()) : app) + "/" + bundledSubpath
+            let source = app + "/" + bundledSubpath
             let folder = (installedPath as NSString).deletingLastPathComponent
             return [
                 "set -eu",

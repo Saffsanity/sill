@@ -27,7 +27,7 @@ check(M.buildNumber("13a") == nil && M.buildNumber("") == nil && M.buildNumber("
 let all = M.State.allCases
 check(all.count == 5, "five states")
 check(C.line(.setUp) == nil && all.filter { $0 != .setUp }.allSatisfy { C.line($0) != nil }, "a line for each state but set up")
-check(C.line(.missing)!.contains("administrator’s password") && C.line(.notLoaded)!.contains("Restart"), "the lines say what is needed")
+check((C.line(.missing) ?? "").contains("administrator’s password") && (C.line(.notLoaded) ?? "").contains("Restart"), "the lines say what is needed")
 check(C.button(.missing) == C.install && C.button(.notLoaded) == C.restart && C.button(.old) == C.update
       && C.button(.setUp) == nil && C.button(.unavailable) == nil, "each state's button")
 check(C.removable(.setUp) && C.removable(.old) && C.removable(.notLoaded) && !C.removable(.missing) && !C.removable(.unavailable),
@@ -68,7 +68,7 @@ check(M.requirement(team: nil) == "identifier \"me.saffer.sill.microphone\"", "a
 check(M.requirement(team: "9B2KKVM937") == "identifier \"me.saffer.sill.microphone\" and anchor apple generic and certificate leaf[subject.OU] = \"9B2KKVM937\"",
       "with a team: Apple's certificate for that team")
 let app = "/Applications/Noah's Apps/Sill.app"
-let install = M.script(.install, app: app, team: "9B2KKVM937")!
+let install = M.script(.install, app: app, team: "9B2KKVM937") ?? ""
 let parts = install.components(separatedBy: "; ")
 func at(_ prefix: String) -> Int { parts.firstIndex { $0.hasPrefix(prefix) } ?? -1 }
 check(parts.first == "set -eu", "install stops at the first failure")
@@ -82,11 +82,11 @@ check(at("/usr/bin/ditto") < at("/usr/bin/codesign") && at("/usr/bin/codesign") 
       && at("/usr/bin/ditto") > 0, "copy, check, replace, own, then restart the sound, in that order")
 check(parts.contains("/bin/mv \"$tmp/Sill Microphone.driver\" '/Library/Audio/Plug-Ins/HAL/Sill Microphone.driver'"), "into the HAL folder")
 check(parts.contains("/usr/sbin/chown -R root:wheel '/Library/Audio/Plug-Ins/HAL/Sill Microphone.driver'"), "owned by root")
-check(M.script(.install, app: app, team: nil)!.contains(M.quote(M.requirement(team: nil))), "an ad hoc Sill checks the identifier")
+check(M.script(.install, app: app, team: nil)?.contains(M.quote(M.requirement(team: nil))) == true, "an ad hoc Sill checks the identifier")
 check(M.script(.install, app: "Sill.app", team: nil) == nil && M.script(.install, app: "/Applications/Sill", team: nil) == nil
       && M.script(.install, app: "/Applications/Si\nll.app", team: nil) == nil && M.script(.install, app: app, team: "bad team") == nil,
       "no install from a relative path, a non-app, a line break, or a bad team")
-check(M.script(.install, app: app + "/", team: nil)!.contains(M.quote(app + "/Contents/Library/Audio/Sill Microphone.driver")), "a trailing slash dropped")
+check(M.script(.install, app: app + "/", team: nil)?.contains(M.quote(app + "/Contents/Library/Audio/Sill Microphone.driver")) == true, "a trailing slash dropped")
 check(M.script(.remove, app: app, team: nil) == "set -eu; /bin/rm -rf '/Library/Audio/Plug-Ins/HAL/Sill Microphone.driver'; /usr/bin/killall coreaudiod || true",
       "remove: that bundle alone, then the sound")
 check(M.script(.restart, app: "", team: nil) == "/usr/bin/killall coreaudiod", "restart: the sound alone")

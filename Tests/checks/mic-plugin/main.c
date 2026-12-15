@@ -101,7 +101,8 @@ int main(void) {
     check(list(kAudioObjectPlugInObject, kAudioPlugInPropertyDeviceList, kAudioObjectPropertyScopeGlobal, ids, 1) == 1, "a list cut to its room");
     check(translate("me.saffer.sill.microphone") == kObjectMicrophone, "the microphone found by its UID");
     check(translate("me.saffer.sill.microphone.feed") == kObjectFeed, "the feed found by its UID");
-    check(translate("me.saffer.sill.microphone.fee") == kAudioObjectUnknown && translate("") == kAudioObjectUnknown, "no other UID");
+    check(translate("me.saffer.sill.microphone.fee") == kAudioObjectUnknown && translate("") == kAudioObjectUnknown
+          && translate("me.saffer.sill.micro") == kAudioObjectUnknown, "no other UID, nor the start of one");
     check(str(kAudioObjectPlugInObject, kAudioObjectPropertyManufacturer, "Sill"), "the manufacturer");
     check(!(*D)->HasProperty(D, kAudioObjectPlugInObject, 0, &(AudioObjectPropertyAddress){ kAudioDevicePropertyDeviceUID, 0, 0 }), "the plug-in has no UID");
 
