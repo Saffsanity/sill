@@ -175,7 +175,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `renamex_np(RENAME_EXCL)`; `Tests/checks/file-store`), `FileDropPolicy`
   (whether an offered drop point drops into the window under the finger or
   saves with its reason; pure, `Tests/checks/files`), `FileDrop` (AppKit
-  `NSDraggingSession` from an 8×8 panel of Sill's own),
+  `NSDraggingSession` from an 8×8 panel of Sill's own, every event including
+  the release on cancellation from `InputInjector.eventSource`). Settings › General's
+  “Let devices drop files into apps” under “Share files with devices” is off by
+  default (`HostConfig.dropFilesIntoApps`). Both Mac switches and the device's
+  Drop Files Into Apps must be on for a drag.
   `AwayPolicy` (who counts as away, when the away quality is the target, its
   two lines; pure, `Tests/checks/away-quality`), `LinkJudge` (each device's
   link judged once a second from the sweep: fine, behind, stalled, the carried

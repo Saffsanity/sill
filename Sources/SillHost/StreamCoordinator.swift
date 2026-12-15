@@ -110,8 +110,8 @@ package final class StreamCoordinator {
     /// `--virtual-display`, or the app's setting. Every branch this adds is behind this flag;
     /// without it the coordinator behaves as before. It changes only inside `select` (`adopt`).
     private var virtualDisplay: Bool { config.virtualDisplay }
-    /// This process runs NSApplication's event loop (the app always, the CLI under
-    /// --virtual-display), so `NSWorkspace.frontmostApplication` is current (see `activePID`).
+    /// This process runs NSApplication's event loop (the app always, the CLI for virtual displays
+    /// or file drags), so `NSWorkspace.frontmostApplication` is current (see `activePID`).
     /// The virtual display needs that loop too: without it the setting is forced off.
     private let appKitLoop: Bool
     /// Every display Sill makes (SillDisplays, docs/virtual-desktop-plan.md §9): the stage's and the Desktop's.
@@ -549,9 +549,11 @@ package final class StreamCoordinator {
     /// True while `FileDrop` has an active or queued synthetic drag session.
     @MainActor private var fileDropHoldingInput = false
     @MainActor private lazy var fileDrop: FileDrop = {
-        let drop = FileDrop()
-        drop.onSillMotion = { [pointer] in pointer.sillMoved() }
-        drop.canPost = { [lockGate] in !lockGate.locked && lockGate.reading != .offConsole }
+        let drop = FileDrop(injector: injector)
+        drop.canPost = { [weak self] in
+            guard let self else { return false }
+            return self.target.allowsFileDrops && !self.lockGate.locked && self.lockGate.reading != .offConsole
+        }
         drop.onDragActiveChanged = { [weak self] active in
             guard let self else { return }
             self.fileDropHoldingInput = active
@@ -1005,7 +1007,7 @@ package final class StreamCoordinator {
         files.onDropOfferAccepted = { [weak self] id in
             Task { @MainActor in
                 guard let self else { return }
-                self.dropIntendedSources[id] = self.currentFileDropSource()
+                self.dropIntendedSources[id] = self.target.allowsFileDrops ? self.currentFileDropSource() : nil
             }
         }
         files.onDropPeerGone = { [weak self] id in
@@ -1339,12 +1341,17 @@ package final class StreamCoordinator {
         // Darken this Mac's screen, at once too: off lifts the black now.
         darken.switched(new)
         guard new != target else { return false }
-        let filesWere = target.shareFiles
+        let previous = target
         pendingConfig = new
         publishSettings()
         // Share files with devices, at once: off stops every transfer (FileHub), and the lists say files 0 or 1.
-        if new.shareFiles != filesWere { broadcastList() }
+        if new.shareFiles != previous.shareFiles { broadcastList() }
         pushFilesContext()
+        // Turning either switch off also withdraws permission for files still arriving and drags already queued.
+        if previous.allowsFileDrops && !new.allowsFileDrops {
+            dropIntendedSources.removeAll()
+            fileDrop.cancelAll(refusal: FileDropPolicy.Refusal.hostDisabled.words(mac: macName))
+        }
         Task { @MainActor in await self.applyPending() }   // a burst before it runs is one restart
         return true
     }
@@ -6321,7 +6328,11 @@ package final class StreamCoordinator {
     @MainActor
     private func handleFileDrop(from id: ObjectIdentifier, point: FileTransfer.Point, folder: URL,
                                 names: [String], reply: @escaping (FileHub.DropOutcome) -> Void) {
-        let intended = dropIntendedSources.removeValue(forKey: id)
+        // FileHub has already saved the files. Enabling drops later must not start a drag for an earlier offer.
+        guard let intended = dropIntendedSources.removeValue(forKey: id), target.allowsFileDrops else {
+            reply(.refused(FileDropPolicy.Refusal.hostDisabled.words(mac: macName)))
+            return
+        }
         let urls = names.map { folder.appendingPathComponent($0) }
         fileDrop.enqueue(
             ownerID: id,

@@ -73,6 +73,7 @@ final class HostSettings {
         /// Share files with devices (docs/files-plan.md §9) and where they are kept (a folder's path; none for
         /// Downloads › Sill).
         static let shareFiles = "shareFiles"
+        static let dropFilesIntoApps = "dropFilesIntoApps"
         static let filesFolder = "filesFolder"
         static let showPairingWindowToScreenSharing = "showPairingWindowToScreenSharing"
     }
@@ -251,6 +252,7 @@ final class HostSettings {
             Key.virtualDesktopApps: base.virtualDesktopApps,
             // On, like the CLI with an identity: a paired device's files, kept in Downloads › Sill.
             Key.shareFiles: base.shareFiles,
+            Key.dropFilesIntoApps: base.dropFilesIntoApps,
             // Kept 5 s once no device shows it (or 30), like the CLI (Noah, 2026-11-29: "a choice in Settings of 5 or 30
             // seconds, with 5 as the default"). Seconds, as saved: a value that is neither reads as 5. A key no Sill for Mac
             // saved before, so every Mac starts at 5, one that had the Virtual Desktop on included.
@@ -299,6 +301,7 @@ final class HostSettings {
                             darkenHidesPointer: defaults.bool(forKey: Key.darkenHidesPointer),
                             virtualDesktopApps: defaults.bool(forKey: Key.virtualDesktopApps),
                             shareFiles: defaults.bool(forKey: Key.shareFiles),
+                            dropFilesIntoApps: defaults.bool(forKey: Key.dropFilesIntoApps),
                             filesFolder: defaults.string(forKey: Key.filesFolder).flatMap { $0.isEmpty ? nil : $0 },
                             darkenCoversDrops: defaults.bool(forKey: Key.darkenCoversDrops),
                             darkenVoiceOverLocks: defaults.bool(forKey: Key.darkenVoiceOverLocks),
@@ -357,6 +360,7 @@ final class HostSettings {
         if config.darkenHidesPointer != old.darkenHidesPointer { defaults.set(config.darkenHidesPointer, forKey: Key.darkenHidesPointer) }
         if config.virtualDesktopApps != old.virtualDesktopApps { defaults.set(config.virtualDesktopApps, forKey: Key.virtualDesktopApps) }
         if config.shareFiles != old.shareFiles { defaults.set(config.shareFiles, forKey: Key.shareFiles) }
+        if config.dropFilesIntoApps != old.dropFilesIntoApps { defaults.set(config.dropFilesIntoApps, forKey: Key.dropFilesIntoApps) }
         if config.filesFolder != old.filesFolder {
             if let folder = config.filesFolder { defaults.set(folder, forKey: Key.filesFolder) } else { defaults.removeObject(forKey: Key.filesFolder) }
         }

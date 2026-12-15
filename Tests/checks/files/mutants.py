@@ -179,6 +179,7 @@ M = [
     ("Save to Photos before the files are kept", DW, "        if case .done(let kept) = phase { return kept.filter(DeviceFilesCopy.isPhotoOrVideo) }\n        return []",
      "        if case .done(let kept) = phase { return kept.filter(DeviceFilesCopy.isPhotoOrVideo) }\n        return names.filter(DeviceFilesCopy.isPhotoOrVideo)"),
     # PictureDrop and FileDropPolicy.
+    ("the Mac's drop switch off without saying why", DP, 'case .hostDisabled: return "“Let devices drop files into apps” is off in Sill’s Settings on this Mac"', "case .hostDisabled: return nil"),
     ("a locked Mac drops files", DP, "        if locked { return .save(.locked) }\n", ""),
     ("a held mouse button drops files", DP, "        if buttonHeld { return .save(.buttonHeld) }\n", ""),
     ("no Accessibility still attempts drop", DP, "        if !accessibilityGranted { return .save(.noAccessibility) }\n", ""),
