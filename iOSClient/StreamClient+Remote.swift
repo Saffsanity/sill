@@ -97,6 +97,32 @@ enum PairingProblem: Equatable {
     }
 }
 
+/// Why an address typed onto a saved Mac's record was not added (AddressCard shows it under the
+/// field, in §7.8's words; StreamClient.addTypedAddress says which).
+enum AddressProblem: Equatable {
+    case address
+    case zone
+    /// Link-local, zone-scoped or (in Release) loopback: never saved.
+    case notKeepable
+    /// The record already dials that destination.
+    case alreadyDialed(String)
+    /// The record already has `SavedMacs.typedCap` typed addresses.
+    case full(String)
+    /// No record with that Mac ID (Forgotten while the card was up).
+    case missing(String)
+
+    var text: String {
+        switch self {
+        case .address: return "That doesn’t look like an address. Try 100.101.102.103 or mac.example.net."
+        case .zone: return "Remove the part after %: it only works on this network."
+        case .notKeepable: return "That address only works on the network it came from. Try one your VPN or the internet reaches."
+        case .alreadyDialed(let mac): return "\(mac) already tries that address."
+        case .full(let mac): return "\(mac) already has \(SavedMacs.typedCap) addresses you typed."
+        case .missing(let mac): return "\(mac) was forgotten. Pair with it again to add an address."
+        }
+    }
+}
+
 extension StreamClient {
     /// "iPhone" or "iPad", for copy about this device.
     static var deviceWord: String { UIDevice.current.userInterfaceIdiom == .phone ? "iPhone" : "iPad" }
@@ -113,6 +139,51 @@ extension StreamClient {
     // MARK: Saved Macs
 
     func savedMac(_ macID: String) -> SavedMac? { savedMacs.first { $0.macID == macID } }
+
+    /// An address typed onto a saved Mac's record (Add an Address… on its row): appended to its
+    /// typed addresses without a code or a pairing, and dialed after the Mac's own list
+    /// (RemoteDialPolicy.order reads `allAddresses`). Every dial stays pinned to the record's key,
+    /// so a wrong address or another machine there only fails to connect. Nil: added (the DEBUG
+    /// console says so); else why it was not.
+    func addTypedAddress(_ text: String, for macID: String) -> AddressProblem? {
+        let parsed: ParsedAddress
+        switch AddressParser.parse(text) {
+        case .success(let a): parsed = a
+        case .failure(.zone): return .zone
+        case .failure: return .address
+        }
+        let name = savedMac(macID)?.name ?? "This Mac"
+        switch SavedMacs.addingTyped(RemoteDialPolicy.address(for: parsed), to: macID, in: savedMacs,
+                                     allowLoopback: Self.keepsLoopback, now: Date().timeIntervalSince1970) {
+        case .added(let list):
+            savedMacs = list
+            // The layout harness's mock: in memory only. The record it holds is made up, and writing
+            // it would replace this device's own saved Macs (and prune their pictures and groups).
+            if !mockDiscovery { persistSavedMacs() }
+            #if DEBUG
+            print("remote: typed address added to \(name) (\(macID)): \(parsed.text)")
+            #endif
+            return nil
+        case .alreadyDialed: return .alreadyDialed(name)
+        case .full: return .full(name)
+        case .notKeepable: return .notKeepable
+        case .missing: return .missing(name)
+        }
+    }
+
+    /// A typed address taken back out (Remove, on the Add an Address card), so a typo costs nothing
+    /// but the tap: SavedMacs.removingTyped drops it by destination, and a list left empty goes, so
+    /// the record reads as one that never had a typed address. The harness's mock keeps it in
+    /// memory, as with `addTypedAddress`.
+    func removeTypedAddress(_ address: MacAddress, for macID: String) {
+        let list = SavedMacs.removingTyped(address, from: macID, in: savedMacs)
+        guard list != savedMacs else { return }
+        savedMacs = list
+        if !mockDiscovery { persistSavedMacs() }
+        #if DEBUG
+        print("remote: typed address removed from \(savedMac(macID)?.name ?? macID) (\(macID)): \(address.host)\(address.port.map { ":\($0)" } ?? "")")
+        #endif
+    }
 
     /// "Mac mini", or "Mac mini (2)" for the second of that name.
     func displayName(_ macID: String) -> String {
@@ -368,13 +439,16 @@ extension StreamClient {
         }
         hostName = name
         status = why == .automatic ? "Reconnecting to \(name) remotely…" : "Connecting to \(name) remotely…"
-        // The Mac's own list and the typed addresses first, then the VPN addresses an earlier list of
-        // its had (its VPN was off while this device connected at home: SavedMac.rememberedAddresses).
-        let candidates = RemoteDialPolicy.order(mac.allAddresses, remembered: SavedMacs.remembered(mac, now: Date().timeIntervalSince1970),
+        // The Mac's own list first, then the addresses typed on this device, then the VPN addresses
+        // an earlier list of its had (its VPN was off while this device connected at home:
+        // SavedMac.rememberedAddresses). Only the Mac's list speaks for the Mac: a handshake with
+        // another key at a typed or remembered address proves nothing, and counts for nothing.
+        let candidates = RemoteDialPolicy.order(mac.addresses, typed: mac.typedAddresses ?? [],
+                                                remembered: SavedMacs.remembered(mac, now: Date().timeIntervalSince1970),
                                                 remotePort: mac.remotePort, lastWorked: mac.lastWorked,
                                                 localIPv4: Self.localIPv4Networks())
         #if DEBUG
-        print("remote: dialing \(name) (\(macID)) \(why): \(candidates.map { $0.remembered ? "\($0.key) (remembered)" : $0.key })")
+        print("remote: dialing \(name) (\(macID)) \(why): \(candidates.map { "\($0.key)\($0.remembered ? " (remembered)" : $0.typed ? " (typed)" : "")" })")
         #endif
         // A Mac set up again (a new key) that this device paired again: at an address that names
         // one machine, its newer record's key may answer for this one, and a handshake completed
@@ -541,6 +615,7 @@ extension StreamClient {
     /// reconnect: the network row, the Direct row, then (a saved Mac) its saved addresses (§7.4).
     func sessionEnded(error: NWError?, end: RemoteDialPolicy.End?) {
         let s = session
+        let watched = active
         let goodbye = self.goodbye
         firstListDeadline?.cancel()
         firstListDeadline = nil
@@ -591,6 +666,7 @@ extension StreamClient {
         tearDown(status: outcome.text)
         reconnect = outcome.reconnect ? lostReconnect(session: s, saved: saved, name: name, remoteAllowed: outcome.remoteAllowed,
                                                       afterQuit: goodbye?.reason == Goodbye.quit) : nil
+        watchedAtLoss = outcome.reconnect && watched != .none ? watched : nil
         updateDiscovery()
         if outcome.reconnect {
             scheduleReconnectRetry()
@@ -598,7 +674,8 @@ extension StreamClient {
         }
     }
 
-    /// Picture in Picture ended with Sill in the background (PictureInPicturePolicy.endsSession, #379): the
+    /// Picture in Picture ended with Sill in the background (PictureInPicturePolicy.endsSession, #379), or the
+    /// time iOS gave the session in the background ran out (StreamClient's `backgroundGrace`): the
     /// session ends now, its connection closed from this side, so the Mac stops capturing for this device at
     /// once and reads nothing as a slow link. The connect screen says what a loss says, and the automatic
     /// reconnect is held until Sill is back (`reconnectAtReturn`), then starts as for a loss seen then: as
@@ -612,8 +689,9 @@ extension StreamClient {
         let saved = s?.macID.flatMap { savedMac($0) }
         let name = saved.map { displayName($0.macID) } ?? hostName
         let outcome = GoodbyePolicy.outcome(nil, mac: name, device: Self.deviceWord, saved: saved != nil)
+        let watched = active
         #if DEBUG
-        print("pip: Picture in Picture ended with Sill in the background: the session ends; its reconnect waits for Sill's return")
+        print("background: the session ends with Sill in the background; its reconnect waits for Sill's return")
         #endif
         connection = nil        // its close, which its state handler reports, is a stale callback from here
         c.cancel()
@@ -621,6 +699,7 @@ extension StreamClient {
         tearDown(status: outcome.text)
         reconnect = nil
         reconnectAtReturn = lostReconnect(session: s, saved: saved, name: name, remoteAllowed: outcome.remoteAllowed)
+        watchedAtLoss = watched != .none ? watched : nil
         updateDiscovery()
     }
 
