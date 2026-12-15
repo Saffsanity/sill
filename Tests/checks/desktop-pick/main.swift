@@ -118,7 +118,7 @@ check(DB.choose(nil, in: [w(1, onVD)], target: vdD, among: screens) == .there(1)
 // MARK: How: the frames
 
 check(DB.filled(mainArea) == mainArea && DB.filled(r(0.5, 37.2, 1511, 944.9)) == r(1, 38, 1510, 944), "filled: the area in whole points, inside it")
-check(DB.filled(r(10, 10, 0.4, 0.4)).width == 0 && DB.filled(r(10, 10, 0.4, 0.4)).height == 0, "filled: never a negative side")
+check(DB.filled(r(10.2, 10.2, 0.5, 0.5)).width == 0 && DB.filled(r(10.2, 10.2, 0.5, 0.5)).height == 0, "filled: never a negative side")
 check(DB.centred(CGSize(width: 400, height: 300), in: mainArea) == r(556, 360, 400, 300), "centred: in the middle, whole points")
 check(DB.centred(CGSize(width: 401, height: 301), in: mainArea) == r(556, 360, 401, 301), "centred: an odd size rounded")
 check(DB.centred(CGSize(width: 2000, height: 1200), in: mainArea) == r(0, 38, 2000, 1200), "centred: larger than the area: at its top left")
@@ -162,7 +162,7 @@ struct Mac: DesktopWindowLedger.Access {
         guard var f = frames[w] else { return .refused(-25202) }
         if refuses.contains(w) || fixed.contains(w) { return .refused(-25200) }
         if keeps.contains(w) { return .done }
-        let m = maxSize[w] ?? CGSize(width: .greatestFiniteMagnitude, height: .greatestFiniteMagnitude)
+        let m = maxSize[w] ?? CGSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
         f.size = CGSize(width: min(s.width, m.width), height: min(s.height, m.height)); frames[w] = f
         return .done
     }
@@ -203,6 +203,10 @@ check(bring(&mac, 5, to: monD, fill: true, home: false, homes: &homes) == .moved
 mac.frames[6] = onMain; mac.maxSize[6] = CGSize(width: 1600, height: 900)
 check(bring(&mac, 6, to: monD, fill: true, home: false, homes: &homes) == .moved(from: onMain, to: DB.centred(CGSize(width: 1600, height: 900), in: monArea)),
       "one held to a largest size: the size it took, centred")
+mac.frames[11] = onMain; mac.maxSize[11] = CGSize(width: 400, height: 300)
+let share11 = VA.placed(onMain, from: mainArea, to: monArea)
+check(bring(&mac, 11, to: monD, fill: false, home: false, homes: &homes) == .moved(from: onMain, to: CGRect(origin: share11.origin, size: CGSize(width: 400, height: 300))),
+      "its own size, held smaller by the app: left at its share's corner, never centred (only Fill the Desktop centres)")
 mac.frames[7] = onMain; mac.refuses.insert(7)
 check(bring(&mac, 7, to: monD, fill: true, home: true, homes: &homes) == .refused && homes.home(7) == nil && mac.frames[7] == onMain, "refused: nothing kept, left")
 mac.frames[8] = onMain; mac.keeps.insert(8)

@@ -44,7 +44,7 @@ MUTANTS = [
     ("T4 the stop not asked", "bring", "        if let stop, !stop.isEmpty { return Target(", "        if false, let stop, !stop.isEmpty { return Target("),
     ("T5 an empty name kept", "bring", "stopName.flatMap { $0.isEmpty ? nil : $0 } ?? \"the main display\"", "stopName ?? \"the main display\""),
     # Which window
-    ("C1 a thumbnail's window: the app's choice", "bring", "        guard let id else {\n", "        if true {\n"),
+    ("C1 a thumbnail's window: the app's choice", "bring", "        guard let id else {\n", "        guard let id, false else {\n"),
     ("C2 a panel moved", "bring", "        if !w.standard { return .cannotMove(id) }\n", ""),
     ("C3 full screen moved", "bring", "        if w.fullScreen { return .fullScreen(id) }\n", ""),
     ("C4 full screen before cannot move", "bring", "        if !w.standard { return .cannotMove(id) }\n        if w.fullScreen { return .fullScreen(id) }",
