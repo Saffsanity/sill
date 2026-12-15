@@ -170,6 +170,15 @@ only CoreFoundation and libSystem; the previews from the bare SillMenuBar binary
 each state, off, installing and failed; the Permissions row in each state; the menu's card with a device's
 microphone), looked at.
 
+The harness photos, at last (`Scripts/harness-photos/microphone.cases --baseline origin/main` on the agents' Duo, iOS
+27.1, with the day's disk floor, SILL_DISK_FLOOR_GB=10): Share Microphone's row in the whole-screen pane's device part
+in each state, upright, sideways, on an iPhone and in large type, each differing from main where the row is; the
+locked Mac's identical to main (no row while locked); the cases without the microphone identical but for the version
+line at the bottom of one (462 pixels: the build number). The sign over the stream showed only after the mock was
+told to show it (the mock records nothing, so `micRecording` stayed false): `MicrophoneLight.debugShown`, DEBUG only;
+then photographed upright and sideways (photos2). CI's run-all on 319bd376 found one more of main's lines that held
+48 free (the files check's list of kinds not this build's): fixed in 4a017d04.
+
 Not verified, and why: the plug-in in macOS's audio server, the install and removal through macOS's prompt, the feed
 playing into it, an app recording from it, and a Developer ID build's notarization with the nested driver: nothing
 may be installed into this Mac or played into its audio, and a real signature needs Noah's identity. The device
