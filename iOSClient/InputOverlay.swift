@@ -122,6 +122,10 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// `keyRepeat` 2 or more): ⌥ with one of them goes to it as a key only then, and to a Mac before them
     /// through iPadOS's text system (ForwardedKeys.isoTyped). Asked as each key goes down.
     var macHasISOKeys: () -> Bool = { false }
+    /// Whether the session's Mac has a JIS keyboard's Kana and Eisu (LanguageKeys.macHasThem, its window list's
+    /// `keyRepeat` 3 or more, #480): they go to it as keys only then, while it types the characters
+    /// (ForwardedKeys.goesAsKey). Asked as each key goes down.
+    var macHasLanguageKeys: () -> Bool = { false }
     /// A three- or four-finger gesture this view decided, for the Mac (`StreamClient.sendGesture`,
     /// which checks this device's switch and the Mac's `gestures`, and shows the Desktop first while
     /// a window streams). True when it went.
@@ -1643,7 +1647,8 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
                 switchWait.pressed(at: press.timestamp)
             }
             let isoKeys = down && macHasISOKeys()
-            let outcome = down ? forwarded.pressed(usage, modifiers: modifiers, at: press.timestamp, typing: typing, macHasISOKeys: isoKeys)
+            let outcome = down ? forwarded.pressed(usage, modifiers: modifiers, at: press.timestamp, typing: typing, macHasISOKeys: isoKeys,
+                                                   macHasLanguageKeys: macHasLanguageKeys())
                                : forwarded.released(usage)
             switch outcome {
             case .send(let event):
@@ -2566,6 +2571,9 @@ struct InputOverlay: UIViewRepresentable {
     /// Whether the session's Mac has the ISO keyboards' two extra keys (ISOKeys.macHasThem of
     /// `StreamClient.hostKeyRepeat`); see `InputOverlayView.macHasISOKeys`.
     var macHasISOKeys: () -> Bool = { false }
+    /// Whether the session's Mac has Kana and Eisu (LanguageKeys.macHasThem of `StreamClient.hostKeyRepeat`);
+    /// see `InputOverlayView.macHasLanguageKeys`.
+    var macHasLanguageKeys: () -> Bool = { false }
     /// The picture's zoom, kept by the stream screen (its StreamZoomModel, which ZoomedStreamView draws):
     /// read for every touch, written while two fingers pinch or move the picture. Nil keeps it in the
     /// view.
@@ -2589,6 +2597,7 @@ struct InputOverlay: UIViewRepresentable {
         uiView.pen = pen
         uiView.macRepeatsKeys = macRepeatsKeys
         uiView.macHasISOKeys = macHasISOKeys
+        uiView.macHasLanguageKeys = macHasLanguageKeys
         uiView.readZoom = readZoom
         uiView.writeZoom = writeZoom
         uiView.macTakesPinch = macTakesPinch

@@ -682,6 +682,7 @@ struct PortraitStreamScreen: View {
                          macRepeatsKeys: { KeyTyping.macRepeats(keyRepeat: client.hostKeyRepeat) },
                          macTakesPinch: { PinchRouting.macTakes(client.hostPinch) },
                          macHasISOKeys: { ISOKeys.macHasThem(keyRepeat: client.hostKeyRepeat) },
+                         macHasLanguageKeys: { LanguageKeys.macHasThem(keyRepeat: client.hostKeyRepeat) },
                          readZoom: { [zoom] in zoom.zoom },
                          writeZoom: { [zoom] in zoom.set($0) })
             // Trackpad mode (TouchMode, #178): the whole picture is the Mac's trackpad, as StreamScreen's is, over

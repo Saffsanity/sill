@@ -106,7 +106,12 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   backslash): their usages, the window list's `keyRepeat` from which a Mac has them
   (`generation` 2, `macHasThem`), and why a device's 0x64 is the Mac's key 10 and
   0x32 its 42 (IOHIDFamily's table, Linux's iso_layout, macOS's layouts); pure,
-  checked by `Tests/checks/key-strokes` and `key-repeat`. `Audio.swift` — the Mac's sound
+  checked by `Tests/checks/key-strokes` and `key-repeat`. `LanguageKeys.swift` — a JIS
+  keyboard's Kana and Eisu (#480: LANG1 and LANG2, HID 0x90 and 0x91, a Korean
+  keyboard's Hangul and Hanja): their usages, the window list's `keyRepeat` from which a
+  Mac has them (`generation` 3, `macHasThem`), and why they are the Mac's keys 104 and
+  102 (kVK_JIS_Kana and kVK_JIS_Eisu, as macOS makes them); pure, checked by
+  `Tests/checks/key-strokes` and `key-repeat`. `Audio.swift` — the Mac's sound
   (kind 43, host → device; 29 to 31 and 33 to 42 are PR #66's):
   `AudioMessage`, type 1 a JSON `AudioFormat` (codec, rate, channels, packet
   size, priming, bitrate, epoch, cookie, what it is of), type 2 binary
@@ -335,8 +340,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   only once the device is heard no earlier than `firstWord` (0.3 s) before it
   (a key only tapped whose up a stall holds back never repeats); `generation`, said
   in every window list as `keyRepeat`, so a device sends a hardware keyboard's
-  characters as keys (1), and ⌥ with the ISO keyboards' two extra keys too (2,
-  `ISOKeys`); pure, `Tests/checks/key-repeat`), `PinchGestures` (a device's
+  characters as keys (1), ⌥ with the ISO keyboards' two extra keys too (2,
+  `ISOKeys`), and Kana and Eisu (3, `LanguageKeys`); pure, `Tests/checks/key-repeat`), `PinchGestures` (a device's
   two-finger pinch and turn, `InputEvent.magnify` and `.rotate`, as the Mac's own
   trackpad's magnify and rotate gestures, PR #261: the pointer where a gesture
   begins, every event of it there, a began over an open one ending it, the values
@@ -344,7 +349,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   in every window list (`Pinch.generation`); pure, `Tests/checks/pinch-gestures`),
   `KeyStrokes` (a device's key as the
   Mac's: its virtual key (`virtualKeys`, the ISO keyboards' two extra keys among
-  them since 2026-11-29, `ISOKeys`), and the flags each event carries from the modifier
+  them since 2026-11-29, `ISOKeys`, Kana and Eisu since 2026-12-15, `LanguageKeys`), and the flags each event carries from the modifier
   keys the devices hold down, so a key's up leaves only what is held;
   `KeyUpCheck`, whether an up took its modifiers out of the HID state table;
   `DroppedInput`, what of input with nowhere to land still goes;
@@ -1307,7 +1312,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   hardware key's up after its down, its way (a key, or the text system's)
   decided at the down by `KeyTyping` (`characterUsages`; a letter with Caps Lock
   on carries Shift, `carried`) and, for ⌥ with an ISO keyboard's extra key, by
-  whether the Mac has them (`isoTyped`: iPadOS types it for a Mac before them), and Esc's key command sent once beside
+  whether the Mac has them (`isoTyped`: iPadOS types it for a Mac before them), Kana and Eisu a key while the Mac
+  types and has them (`LanguageKeys`), `menusTakenOut` (iPadOS's Find menu, #503), and Esc's key command sent once beside
   pressesBegan; `HeldCap`, the portrait key row's esc, tab and arrows down from
   a finger's touch to its release, so the Mac repeats them (#162); pure,
   on carries Shift, `carried`), and Esc's key command sent once beside
@@ -1460,7 +1466,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `UIMenuElement`s for the iPad's bar and the button: uncached deferred
   elements, `UIAction` leaves with the Mac's shortcut as the subtitle, never a
   `UIKeyCommand` or `UICommand`), `SillAppDelegate` (`SillApp`'s
-  `@UIApplicationDelegateAdaptor`; only `buildMenu(with:)`) with `MacMenuBar`
+  `@UIApplicationDelegateAdaptor`; only `buildMenu(with:)`, which first takes iPadOS's Find menu out,
+  `ForwardedKeys.menusTakenOut`) with `MacMenuBar`
   (where the Mac's menus go in the iPadOS 26 bar, once per build, every
   anchor looked up first), `MacMenuHub` (whose session the bar shows: the
   app's one window's while exactly one window scene is connected, none with
