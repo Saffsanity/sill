@@ -33,6 +33,7 @@ enum FileDropPolicy {
     enum Refusal: String, Equatable, Sendable {
         case dryRun
         case locked
+        case hostDisabled
         case noAccessibility
         case buttonHeld
         case nothingStreams
@@ -48,6 +49,7 @@ enum FileDropPolicy {
             switch self {
             case .dryRun: return nil
             case .locked: return "\(mac) was locked"
+            case .hostDisabled: return "“Let devices drop files into apps” is off in Sill’s Settings on this Mac"
             case .noAccessibility: return "\(mac) can’t click for Sill yet"
             case .buttonHeld: return "a mouse button was held"
             case .nothingStreams: return "nothing was on screen"

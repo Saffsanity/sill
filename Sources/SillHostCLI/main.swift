@@ -59,6 +59,9 @@ config.shareClipboardImages = !arguments.has(.noClipboardImages)
 // files come only from a paired device. A --synthetic host keeps them in a folder of its own, never ~/Downloads.
 config.shareFiles = !arguments.has(.noFiles)
 
+// Like Sill.app, save files without moving the pointer unless this Mac opts in for the run.
+config.dropFilesIntoApps = arguments.has(.dropFilesIntoApps)
+
 // `SillHost --let-devices-unlock`: Let devices unlock this Mac for this run (kind 51, UnlockTyping;
 // docs/unlock-biometric-plan.md): a paired device's Unlock with Face ID has this Mac type its password at its own
 // lock screen. Off by default, as in Sill.app. A --synthetic host posts nothing (its test log says one line, never
@@ -199,8 +202,6 @@ if virtualDesktopFlag {
         config.virtualDesktopHz = chosen.hz
     }
 }
-// The AppKit loop: the virtual display's, and the Virtual Desktop's.
-let appKitLoop = virtualDisplay || virtualDesktopFlag
 
 // `SillHost --no-virtual-desktop-apps`: an app picked from a device's Apps list while it shows the Virtual Desktop is picked
 // as before (its window streams alone) for this run (HostConfig.virtualDesktopApps, VirtualDesktopApps). On by default, as
@@ -263,6 +264,10 @@ if arguments.has(.pairCable) { config.cablePairsByItself = true }
 /// Sill.app: kinds 2, 18 and 20, the pairing link, and the Bonjour name (a test registration's too, under
 /// SILL_TEST_SERVICE_TYPE). Without it, the computer name, as before.
 let nameFlag = arguments.value(.name)
+
+// Virtual displays and a real file drag both need AppKit to deliver events.
+let appKitLoop = virtualDisplay || virtualDesktopFlag
+    || (config.allowsFileDrops && (pairingFlag || config.remoteAccess) && !synthetic)
 
 // TEST ONLY: SILL_TEST_REQUIRE_PAIRING=0 on a --synthetic host: --pairing's TLS home door lets any
 // device in, still over TLS, as Sill.app's does with Require pairing off (Settings › Devices), so an

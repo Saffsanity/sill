@@ -24,6 +24,7 @@ final class FileDrop: NSObject, NSDraggingSource {
         let done: (JobOutcome) -> Void
     }
 
+    private let injector: InputInjector
     private var runID: UInt64 = 0
     private var activeOwnerID: ObjectIdentifier?
     private var activeAppName: String = ""
@@ -39,9 +40,12 @@ final class FileDrop: NSObject, NSDraggingSource {
     private var waitingJobs: [QueuedJob] = []
     private var reportingBusy = false
 
-    var onSillMotion: (() -> Void)?
     var onDragActiveChanged: ((Bool) -> Void)?
     var canPost: () -> Bool = { true }
+
+    init(injector: InputInjector) {
+        self.injector = injector
+    }
 
     /// Inspects the frontmost on-screen window at `point` (CG global coordinates, top-left origin),
     /// ignoring Sill's own windows, transparent shims, wallpaper/desktop layers (`layer < 0`), and
@@ -191,7 +195,6 @@ final class FileDrop: NSObject, NSDraggingSource {
         // Pre-release watchdog in case mouseDown/mouseUp blocks never reach completion.
         armSafetyTimer(forRun: thisRun, after: 1.5)
 
-        let source = CGEventSource(stateID: .hidSystemState)
         func post(_ type: CGEventType, at pos: CGPoint, after: Double) {
             DispatchQueue.main.asyncAfter(deadline: .now() + after) { [weak self] in
                 guard let self, self.runID == thisRun, self.completion != nil else { return }
@@ -200,16 +203,11 @@ final class FileDrop: NSObject, NSDraggingSource {
                     self.finishCurrent(forRun: thisRun, outcome: .refused(nil), startNext: true)
                     return
                 }
-                self.onSillMotion?()
-                self.lastPostedPoint = pos
-                if type == .leftMouseDown { self.mouseDownPosted = true }
+                self.postMouse(type, at: pos)
                 if type == .leftMouseUp {
-                    self.mouseUpPosted = true
                     // Give the target app's `performDragOperation` 2.5 s from release to finish.
                     self.armSafetyTimer(forRun: thisRun, after: 2.5)
                 }
-                CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: pos, mouseButton: .left)?
-                    .post(tap: .cghidEventTap)
             }
         }
 
@@ -223,6 +221,15 @@ final class FileDrop: NSObject, NSDraggingSource {
         post(.leftMouseDragged, at: CGPoint(x: point.x + 2, y: point.y + 2), after: 0.36)
         post(.leftMouseDragged, at: point, after: 0.50)
         post(.leftMouseUp, at: point, after: 0.68)
+    }
+
+    private func postMouse(_ type: CGEventType, at point: CGPoint) {
+        guard let source = injector.eventSource,
+              let event = CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: point, mouseButton: .left) else { return }
+        lastPostedPoint = point
+        if type == .leftMouseDown { mouseDownPosted = true }
+        if type == .leftMouseUp { mouseUpPosted = true }
+        injector.postPointer(event, at: point)
     }
 
     private func armSafetyTimer(forRun thisRun: UInt64, after seconds: Double) {
@@ -293,11 +300,7 @@ final class FileDrop: NSObject, NSDraggingSource {
         pendingURLs = []
 
         if mouseDownPosted && !mouseUpPosted {
-            mouseUpPosted = true
-            onSillMotion?()
-            let source = CGEventSource(stateID: .hidSystemState)
-            CGEvent(mouseEventSource: source, mouseType: .leftMouseUp, mouseCursorPosition: lastPostedPoint, mouseButton: .left)?
-                .post(tap: .cghidEventTap)
+            postMouse(.leftMouseUp, at: lastPostedPoint)
         }
 
         cb(outcome)
