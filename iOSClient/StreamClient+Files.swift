@@ -204,7 +204,10 @@ extension StreamClient {
     /// its end the moves it held.
     func fileSnapshot(_ s: OutgoingFiles) {
         let was = fileOut
-        if was?.serial != s.serial { filePathCopied = nil }
+        if was?.serial != s.serial {
+            filePathCopied = nil
+            filePathCollapsedSerial = nil
+        }
         fileOut = s
         fileOutExpiry?.cancel()
         fileOutExpiry = nil
@@ -217,10 +220,9 @@ extension StreamClient {
             if newPhase, UIDevice.current.userInterfaceIdiom == .phone {
                 UINotificationFeedbackGenerator().notificationOccurred(DeviceFilesCopy.warns(s) ? .warning : .success)
             }
-            let hasCopyAction = DeviceFilesCopy.copyablePaths(s) != nil
+            let hasCopyAction = copyButtonShown(s)
             if !(hasCopyAction && HostSettingsPanel.voiceOverRunning) {
-                let lifetime = hasCopyAction ? DeviceFilesCopy.copyableResultLifetime : DeviceFilesCopy.resultLifetime
-                scheduleFileOutExpiry(serial: s.serial, after: lifetime)
+                scheduleFileOutExpiry(serial: s.serial, after: DeviceFilesCopy.resultLifetime(copyable: hasCopyAction))
             }
             if OutgoingFiles.holdsMoves(was), !IncomingFiles.holdsMoves(fileIn) { filesMovesResume() }
             #if DEBUG
@@ -233,12 +235,32 @@ extension StreamClient {
         }
     }
 
+    func copyButtonShown(_ out: OutgoingFiles) -> Bool {
+        DeviceFilesCopy.copyButtonShown(out, collapsedSerial: filePathCollapsedSerial, copiedSerial: filePathCopied?.serial)
+    }
+
+    /// The first interaction elsewhere gives the picture its touches back.
+    func collapseFileResult() {
+        guard let out = fileOut, copyButtonShown(out) else { return }
+        filePathCollapsedSerial = out.serial
+        let remaining = DeviceFilesCopy.plainResultRemaining(out, now: ProcessInfo.processInfo.systemUptime)
+        scheduleFileOutExpiry(serial: out.serial, after: remaining)
+    }
+
+    private func clearFileResult() {
+        fileOutExpiry?.cancel()
+        fileOutExpiry = nil
+        fileOut = nil
+        filePathCopied = nil
+        filePathCollapsedSerial = nil
+    }
+
     private func scheduleFileOutExpiry(serial: Int, after seconds: Double) {
+        guard seconds > 0 else { clearFileResult(); return }
         fileOutExpiry?.cancel()
         let work = DispatchWorkItem { [weak self] in
             guard let self, self.fileOut?.serial == serial, self.fileOut?.isOver == true else { return }
-            self.fileOut = nil
-            self.filePathCopied = nil
+            self.clearFileResult()
         }
         fileOutExpiry = work
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: work)
@@ -247,7 +269,7 @@ extension StreamClient {
     func observeFilesAccessibility() {
         NotificationCenter.default.addObserver(forName: UIAccessibility.voiceOverStatusDidChangeNotification,
                                                object: nil, queue: .main) { [weak self] _ in
-            guard let self, let out = self.fileOut, out.isOver, DeviceFilesCopy.copyablePaths(out) != nil else { return }
+            guard let self, let out = self.fileOut, self.copyButtonShown(out) else { return }
             if HostSettingsPanel.voiceOverRunning {
                 self.fileOutExpiry?.cancel()
                 self.fileOutExpiry = nil
@@ -282,7 +304,6 @@ extension StreamClient {
             clipboardSent = ClipboardPolicy.Sent(text: text, changeCount: board.changeCount)
         }
 
-        noteAction()
         if UIDevice.current.userInterfaceIdiom == .phone {
             UINotificationFeedbackGenerator().notificationOccurred(.success)
         }
@@ -296,10 +317,7 @@ extension StreamClient {
             handled: clipboardHandled
         )
         if canRelayToPasteChip {
-            fileOutExpiry?.cancel()
-            fileOutExpiry = nil
-            fileOut = nil
-            filePathCopied = nil
+            clearFileResult()
             clipboardNoteExpiry?.cancel()
             clipboardNoteExpiry = nil
             clipboardNote = nil
@@ -314,15 +332,13 @@ extension StreamClient {
             UIAccessibility.post(notification: .announcement, argument: line)
             scheduleFileOutExpiry(serial: out.serial, after: DeviceFilesCopy.copiedFlashLifetime)
         }
+        noteAction()
     }
 
     /// Dismisses the completed transfer chip right away.
     func dismissFileResult() {
         guard fileOut?.isOver == true else { return }
-        fileOutExpiry?.cancel()
-        fileOutExpiry = nil
-        fileOut = nil
-        filePathCopied = nil
+        clearFileResult()
         noteAction()
     }
 
@@ -365,10 +381,7 @@ extension StreamClient {
         hostFiles = nil
         lastFileProgressAt = nil
         if let out = fileOut, out.isOver, DeviceFilesCopy.copyablePaths(out) != nil {
-            fileOutExpiry?.cancel()
-            fileOutExpiry = nil
-            fileOut = nil
-            filePathCopied = nil
+            clearFileResult()
         }
     }
 

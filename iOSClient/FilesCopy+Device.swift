@@ -173,6 +173,19 @@ enum DeviceFilesCopy {
     static let copyableResultLifetime = 12.0
     static let copiedFlashLifetime = 1.5
 
+    static func copyButtonShown(_ out: OutgoingFiles, collapsedSerial: Int?, copiedSerial: Int?) -> Bool {
+        out.serial != collapsedSerial && out.serial != copiedSerial && copyablePaths(out) != nil
+    }
+
+    static func resultLifetime(copyable: Bool) -> Double {
+        copyable ? copyableResultLifetime : resultLifetime
+    }
+
+    /// A tap elsewhere leaves only what is left of the plain chip's time, counted from completion.
+    static func plainResultRemaining(_ out: OutgoingFiles, now: Double) -> Double {
+        max(0, out.since + resultLifetime - now)
+    }
+
     // MARK: Files from the Mac (docs/files-plan.md §8.4, §9 and §10)
 
     static func getFiles(mac: String) -> String { "Get Files from \(mac)…" }

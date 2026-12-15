@@ -473,6 +473,14 @@ struct StreamScreen: View {
                     let widest = corner == .bottomTrailing ? DuoPosture.clipboardChipMaxWidth(panel: panel, toggle: keyboardToggleFrame)
                                                            : max(0, panel.width - 16)
                     FileChip(client: client)
+                        // Watch the window without taking a touch. Exclude the chip itself before
+                        // its frame grows to fill the panel, so Copy Path gets its tap.
+                        .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { frame in
+                            touches.onTouchBegan = { [weak client = client] point in
+                                if !frame.contains(point) { client?.collapseFileResult() }
+                            }
+                        }
+                        .onDisappear { touches.onTouchBegan = nil }
                         .frame(maxWidth: widest, alignment: .trailing)
                         .padding(8)
                         .frame(width: panel.width, height: panel.height,

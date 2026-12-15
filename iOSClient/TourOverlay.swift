@@ -133,6 +133,7 @@ final class TourStore {
 final class TouchWatch {
     var down = 0
     var lastTouchAt: Double?
+    var onTouchBegan: ((CGPoint) -> Void)?
 }
 
 /// Adds a watcher to the stream screen's window while the screen is up: every touch on the
@@ -194,6 +195,7 @@ final class TouchWatchRecognizer: UIGestureRecognizer, UIGestureRecognizerDelega
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
         tracked += touches.count
         stamp()
+        for touch in touches { watch?.onTouchBegan?(touch.location(in: view)) }
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) { lift(touches) }
