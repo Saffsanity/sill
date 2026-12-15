@@ -69,7 +69,7 @@ package enum MicrophoneSetup {
         package static func line(_ s: State) -> String? {
             switch s {
             case .unavailable: return "This copy of Sill has no Sill Microphone inside. It comes with Sill.app."
-            case .missing: return "Sill Microphone isn’t installed. Installing it asks for an administrator’s password once and restarts this Mac’s sound for a moment."
+            case .missing: return "Sill Microphone isn’t installed. Installing it asks for an administrator’s password and restarts this Mac’s sound for a moment."
             case .notLoaded: return "Sill Microphone is installed but hasn’t started. Restart this Mac’s sound, or restart the Mac."
             case .old: return "Sill Microphone works, and an update for this version of Sill is ready."
             case .setUp: return nil

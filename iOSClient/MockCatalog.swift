@@ -196,7 +196,7 @@ enum MockCatalog {
         switch c {
         case "ready": break
         case "waiting": on = true
-        case "inuse": on = true; state = MicrophoneState(state: MicrophoneState.inUse, codecs: codecs); client.micRecording = true
+        case "inuse": on = true; state = MicrophoneState(state: MicrophoneState.inUse, codecs: codecs); MicrophoneLight.debugShown = true
         case "another": on = true; state = MicrophoneState(state: MicrophoneState.another, codecs: codecs, device: "Noah’s iPhone")
         case "anotheroff": state = MicrophoneState(state: MicrophoneState.another, codecs: codecs, device: "Noah’s iPhone")
         case "off": list = 0; state = MicrophoneState(state: MicrophoneState.off)

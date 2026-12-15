@@ -403,8 +403,15 @@ extension StreamClient {
 struct MicrophoneLight: View {
     @ObservedObject var client: StreamClient
 
+    /// The harness's photos (`-SillMicCase inuse`): the mock records nothing, so the sign is shown as if it did.
+    #if DEBUG
+    static var debugShown = false
+    #else
+    static let debugShown = false
+    #endif
+
     var body: some View {
-        if client.micRecording, client.micState?.state == MicrophoneState.inUse {
+        if client.micRecording || Self.debugShown, client.micState?.state == MicrophoneState.inUse {
             HStack(spacing: 5) {
                 Image(systemName: "mic.fill")
                     .font(.system(size: 11, weight: .semibold))
