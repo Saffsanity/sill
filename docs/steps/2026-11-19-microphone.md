@@ -110,3 +110,68 @@ assessment's verdict): it gave this work kind 43's two types the other way and t
 
 **Untested, for Noah** (the pull request's numbered steps): everything on a device and on a Mac with Sill
 Microphone, which this part does not install.
+
+## Run 4 (2026-12-15, towards 0.8.0): main merged, the second part
+
+Noah, 2026-12-15, towards 0.8.0: "Microphone and camera pass through, bi-directional files sync". #394 (SillAudio)
+had reached main through set-070-b, so main 2612a433 was merged straight in (dda433c4: 28 files, each settled by
+keeping both; the merge commit names each). What the merge changed beyond keeping both: `deviceMicrophone` moved to
+HostConfig's init's end with a default of false (as main's `lockWait`); the microphone's packets joined main's uplink
+ledger (iOSClient/SessionLink.swift) in a lane of their own, as its comment foresaw, so a file's message waits
+behind them; Share Microphone's rows went back to right after the clipboard's in the whole-screen pane (the
+auto-merge had put them after Touch Mode); compatibility's mutants that renumbered 47 or 49 onto 48 (a duplicate raw
+value, which does not compile) renumber onto 46. Found in passing: fence's H8 and H11 patterns had matched twice
+since the first part (sendMicrophone's guard began the same way), so those two mutants could not run; the guard is
+written `&&` now and both run again.
+
+The second part, everything the brief named:
+- **Sill Microphone** (`Sources/SillMicrophone/SillMicrophone.c`), written from the SDK's AudioServerPlugIn.h, not
+  Apple's sample (a download this Mac does not have, and a download needs Noah's word): two devices on one clock,
+  "Sill Microphone" (input, listed, may be the default input) and "Sill Microphone Feed" (output, hidden, never a
+  default); the feed started only by a client whose bundle ID is exactly `me.saffer.sill.mac`, any other client's
+  output zeroed before the mix besides; a one-second ring stamped by sample time, so the microphone hears exactly
+  what was written for that instant and silence otherwise (never a stale second); no lock on the IO path. Built by
+  make-app.sh with clang for both architectures into `Contents/Library/Audio/Sill Microphone.driver`, signed before
+  the app; release.sh checks each slice. `Tests/checks/mic-plugin` runs it against a stand-in Host.
+- **How a person installs and removes it** (the brief: "an installer the app runs with the system's own
+  authorization prompt, never anything silent"): Install Sill Microphone… runs a script through macOS's own
+  administrator prompt (`osascript`, `do shell script … with administrator privileges`, on a queue of its own so the
+  main actor never waits): the plug-in copied into a folder under /private/tmp only root can change, its signature
+  checked there (its identifier and, with a team, Sill's team's Apple certificate), then moved into
+  /Library/Audio/Plug-Ins/HAL, given to root, and coreaudiod restarted (launchd starts it again). Remove Sill
+  Microphone… and Restart Sound… the same way. `osascript`, not NSAppleScript, because NSAppleScript belongs on the
+  main thread, which would then wait for the password while it streams. An Installer package would need a Developer
+  ID Installer certificate and a notarized package each release; SMAppService has no daemon that copies into
+  /Library without one of those either. Whether macOS 27 loads a new plug-in after `killall coreaudiod` without a
+  restart is not known here (the plan's P0): Noah's first step.
+- **Sill for Mac:** SillMicrophoneFeed (an AVAudioEngine whose output unit's current device is the hidden feed,
+  found by UID, never the default output) as the receiver's output, made only for Sill.app's own bundle;
+  SillMicrophoneDevice (the state: missing, not loaded, old, set up; CoreAudio's listeners on the device list and the
+  microphone's running state); MicrophoneSetup (pure: states, words, scripts; `Tests/checks/mic-setup`); Settings ›
+  Streaming's Use iPhone and iPad microphones (beta), off unless turned on, with the setup's line and its button,
+  and Remove whenever it is installed; its row in Settings › Permissions (AGENT-RULES rule 16: "Installed" with Open
+  Sound Settings…, or the button that installs, restarts the sound or updates it), shown while the switch is on or
+  it is installed; the menu's line "Sill Microphone hears ‹device›." and that device's row starting "Microphone".
+- **The device:** MicrophoneLight, a small orange capsule (the microphone and "Microphone") in the top-trailing
+  corner of both stream screens while the Mac hears this window's microphone; VoiceOver: "‹Mac› hears this
+  microphone". No setting hides it.
+
+Verified (holds 1 to 3 on this Mac, all through tools/heavy.sh): the release build with no warning; the iOS app
+type-checked against the simulator SDK, Debug and Release, only main's weak-capture warning (StreamClient.swift,
+from 2026-09-24); the checks mic-plugin (124 checks), mic-setup, microphone (1,287,396), mic-host, mic-send, fence (18
+modes), device-files (135), away-quality, compatibility (296), lock-policy (1,683), display-wake (327),
+pointer-control (165), audio-playout (254), audio-codec, repo-rules (13 of 13); every mutant of mic-plugin and
+mic-setup, and the changed ones of microphone (2), away-quality (AQ-K1, AQ-K2, AQ-M1), compatibility (2) and fence
+(H8, H11, MIC1, MIC2), all caught; the patterns of every other mutant of the merged checks found once (a parse-only
+count); the live gates (`Scripts/mic-check/live.py all`, synthetic hosts on loopback), 36 of 36; an ad hoc Sill.app
+from make-app.sh (never opened, removed after): `codesign --verify --strict --deep` passes with the driver nested in
+Contents/Library/Audio, the driver universal (x86_64, arm64), exporting only `SillMicrophone_Create` and linking
+only CoreFoundation and libSystem; the previews from the bare SillMenuBar binary (Settings › Streaming's section in
+each state, off, installing and failed; the Permissions row in each state; the menu's card with a device's
+microphone), looked at.
+
+Not verified, and why: the plug-in in macOS's audio server, the install and removal through macOS's prompt, the feed
+playing into it, an app recording from it, and a Developer ID build's notarization with the nested driver: nothing
+may be installed into this Mac or played into its audio, and a real signature needs Noah's identity. The device
+half on a device (as in the first part). The harness photos of the row and the new sign (see below). Gates M7, M8,
+M11 and the device's auto-lock hold, still not built.

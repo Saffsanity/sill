@@ -22,6 +22,9 @@ mic-locked         -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillMicC
 mic-phone-inuse    -SillLayout 393x852 -SillSafeArea 59,0,34,0 -SillSettings 1 -SillSettingsScroll mic -SillMicCase inuse --wait=5
 mic-phone-denied-ax -SillLayout 393x852 -SillSafeArea 59,0,34,0 -SillSettings 1 -SillSettingsScroll mic -SillMicCase denied -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL --wait=5
 mic-side-inuse     -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillSettingsScroll mic -SillMicCase inuse --pose=flat-landscape --wait=5
+# The sign over the stream while the Mac hears this window's microphone (MicrophoneLight), upright and sideways.
+mic-light          -SillLayout 669x951 -SillHinge flat -SillMicCase inuse --wait=5
+mic-light-side     -SillLayout 951x669 -SillHinge flat -SillMicCase inuse --pose=flat-landscape --wait=5
 # Unchanged against main: no -SillMicCase, no row.
 settings           -SillLayout 669x951 -SillHinge flat -SillSettings 1 --wait=5
 settings-end       -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsEnd 1 --wait=5
