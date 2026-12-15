@@ -21,6 +21,8 @@ MUTANTS = [
     ("the decoder without its cookie, told 512 frames", "AudioDecoder.swift", "input.mFramesPerPacket = UInt32(framesPerPacket)",
      "input.mFramesPerPacket = 512; let cookie = Data()"),
     ("a frame short", "AudioDecoder.swift", "            let n = Int(frames)\n", "            let n = Int(frames) - 1\n"),
+    ("Opus's priming left to the converter", "AudioDecoder.swift", "if codec == \"opus\" {", "if false {"),
+    ("Opus read as AAC-ELD", "AudioDecoder.swift", "codec == \"opus\" ? kAudioFormatOpus : kAudioFormatMPEG4AAC_ELD", "kAudioFormatMPEG4AAC_ELD"),
     ("the click 3 frames late", "TestTone.swift", "let wall = wallAtFrame0 + Double(k) / sampleRate", "let wall = wallAtFrame0 + Double(k - 3) / sampleRate"),
     ("stamps without the priming", "AudioPacketizer.swift", "hostTime: time(ofFrame: index * framesPerPacket - priming)", "hostTime: time(ofFrame: index * framesPerPacket)"),
 ]
