@@ -1549,11 +1549,6 @@ struct HostSettingsPanel: View {
     /// The Mac's window list said it takes the gestures (`WindowList.gestures`).
     private var macTakesGestures: Bool { (client.hostGestures ?? 0) >= TrackpadGesture.generation }
 
-    /// Under Larger Picture's switch: that it is a window's picture (the Desktop, which Aa never
-    /// resizes, keeps the thumbnails: `PhonePortraitLayout.largerPicture(switchOn:streaming:)`), what
-    /// it gives up, where windows come from instead, that the Mac fits a window to the taller picture
-    /// once Aa sets its text size (or on the virtual display), and that a change applies as the panel
-    /// closes (StreamScreen's `largerPictureHeld`).
     /// Stay Connected in the Background's title and footnote: what it keeps, and that the Mac keeps
     /// streaming meanwhile, which is why it starts off.
     static let keepInBackgroundTitle = "Stay Connected in the Background"
@@ -1561,6 +1556,11 @@ struct HostSettingsPanel: View {
         "Go to the Home Screen or another app for a moment and the session stays up, so you come back to the same window. "
             + "\(mac) keeps streaming while you’re away, until iOS ends Sill’s time in the background, after about 30 seconds."
     }
+    /// Under Larger Picture's switch: that it is a window's picture (the Desktop, which Aa never
+    /// resizes, keeps the thumbnails: `PhonePortraitLayout.largerPicture(switchOn:streaming:)`), what
+    /// it gives up, where windows come from instead, that the Mac fits a window to the taller picture
+    /// once Aa sets its text size (or on the virtual display), and that a change applies as the panel
+    /// closes (StreamScreen's `largerPictureHeld`).
     static let largerPictureFooter = "Held upright, a window’s picture takes the place of the window thumbnails and reaches down to where the keyboard comes up. The Desktop keeps the thumbnails. Switch windows with Apps: tap an open app again for its next window. To fill the taller picture with a window, set its text size with Aa. A change applies when you close Settings."
 
     /// This iPad's switches for the Apple Pencil, under the gestures' footnote and in the same group (an
