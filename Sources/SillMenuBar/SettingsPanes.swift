@@ -138,10 +138,10 @@ private struct GeneralPane: View {
                     Text(clash).font(.callout).foregroundStyle(.orange)
                 }
             } footer: {
-                HStack(spacing: 4) {
-                    Text(MacNameWords.footnote(computer: StreamCoordinator.computerName))
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                // The footnote from the leading edge, then the link to the computer name under it (one line beside
+                // it wrapped and centred the footnote).
+                VStack(alignment: .leading, spacing: 4) {
+                    Footnote(MacNameWords.footnote(computer: StreamCoordinator.computerName))
                     Button("Change It in Sharing Settings…") {
                         if let url = URL(string: "x-apple.systempreferences:com.apple.Sharing-Settings.extension") {
                             NSWorkspace.shared.open(url)
@@ -149,7 +149,6 @@ private struct GeneralPane: View {
                     }
                     .buttonStyle(.link)
                     .font(.footnote)
-                    Spacer(minLength: 0)
                 }
             }
             // Beside the name devices see: the macOS firewall keeping them out (FirewallRule), only

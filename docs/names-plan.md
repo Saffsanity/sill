@@ -785,3 +785,9 @@ Each recommendation is what the work does if Noah says nothing.
   - RFC 6763's limits.
 
   Nothing built or run. Next: Noah's answers to the open decisions, then the branch.
+- 2026-12-15 (branch `names`, pull request #542): built, open decisions taken as recommended (1a, 2a, 3a, 4a, 5a,
+  6 not asked, 7a, 8a, 9a, 10 not done: read at launch). What was done, what was not and what was verified:
+  docs/steps/2026-12-15-names.md. Changes from this plan: the device's nicknames are kept beside the groups
+  (`Sill.macNicknames`, Mac ID to name), not in the saved record; the device's own name in the wire is "" on a
+  pinned session for none, and no key elsewhere; StreamProtocol's file is `NameRules.swift` (a check's module
+  cannot hold two `Names.swift`).
