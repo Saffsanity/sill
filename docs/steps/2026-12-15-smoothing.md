@@ -57,7 +57,10 @@ PictureFit like the pointer sprite).
 
 ## Verified
 
-- `Tests/checks/picture-smoothing`: see the pull request for the counts and mutants.
+- `Tests/checks/picture-smoothing` on this Mac, its GPU included: 97 model checks and 70 GPU checks pass (the
+  shader against the reference for every filter, both axes, growing, shrinking and 1:1, and both passes where a
+  zoomed plan puts them); 32 of 32 mutants caught (#107's 19, 13 for the route and the plan). `repo-rules`: 13 of 13.
+- The iOS build and every pure check: CI on the pull request (#544).
 
 ## Not verified (no device here; the simulator cannot judge sharpness or frame time)
 
