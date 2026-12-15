@@ -1,6 +1,7 @@
-flags: -package-name sill
+flags: -package-name sill -j 4
 Sources/StreamProtocol/*.swift
 iOSClient/TextComposition.swift
 iOSClient/KeyChords.swift
 Sources/SillHost/KeyStrokes.swift
+Sources/SillHost/KeyRepeat.swift
 iOSClient/ArrowScrub.swift

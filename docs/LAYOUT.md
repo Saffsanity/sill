@@ -1327,7 +1327,15 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `ModifierHold`, each cap's hold under a finger on its own (its timer, and
   whether the action at its lift is a tap); pure,
   `Tests/checks/key-strokes` with the
-  host's KeyStrokes), `TrackpadView` (the relative pad: its
+  host's KeyStrokes), `ArrowScrub` (Slide to Move the Cursor, #438, PR #441,
+  this device's `Sill.arrowScrub`, on unless turned off in Settings › This iPad
+  (This iPhone) › Keys. On the full key row an arrow goes down at the touch
+  as in `HeldCap`. At 8 pt of travel it comes up and the rest of the slide moves
+  the text cursor by character and line with the same modifiers. Holding the
+  software keyboard's space bar starts a slide with no initial key press.
+  Off, the arrows use `HeldCap` and the space bar sends no arrows.
+  `Tests/checks/arrow-scrub` with
+  the host's KeyStrokes and KeyRepeat), `TrackpadView` (the relative pad: its
   cursor a `PadCursor`, from the anchor; a recognizer that only counts fingers,
   `WatchesTouchesOnly`; `verticalSpan`, a phone's width ÷ 1.6; its two-finger scroll and coast in
   Reverse Scrolling's direction, `ScrollDirection`; and the DEBUG input test; in Trackpad mode, #178, the

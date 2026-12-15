@@ -455,6 +455,10 @@ trackpad's surface laid over it, which hands the Pencil and iPadOS's pointer on 
 the picture; this device's own arrow shows; the tour's picture card is "The Picture
 Is a Trackpad"; Settings dims Hold, Then Drag and Follow the Pointer, Direct Touch's
 rows; anything else is Direct Touch; `-SillSettingsScroll touch` the pane at its row, #178),
+`-Sill.arrowScrub 0` (Slide to Move the Cursor off for one run, in the normal
+app too. The arrows still tap and repeat. With `-Sill.arrowScrub 1` or on a
+fresh install, slide across the full row's arrows or hold the space bar and
+slide to move the Mac's text cursor, #438),
 `-Sill.holdToLockModifiers 1` (its Hold to Lock
 Modifiers on for one run, in the normal app too: a finger held a second on ctrl,
 opt, cmd or shift locks it, #268; `-SillSettingsScroll keys` the pane at its
@@ -676,7 +680,7 @@ simulator photographs it (`phone` the other way round; the normal app too).
 too; #287, PhoneKeyRow): the phone's key row upright adds ← ↓ ↑ → after shift and
 scrolls sideways, `-SillKeyScroll end` starting it scrolled to the arrows, and
 `-SillSettings 1 -SillSettingsScroll keys` shows the Settings panel at its Keys
-group (an iPhone's; `-SillIdiom pad` has none).
+group (on both devices, with Arrow Keys on an iPhone alone).
 `-SillInputTest 1`, with `-SillConnect` on this Mac's loopback: once, the
 portrait key row taps cmd, esc, shift and ctrl through its caps' action, then
 the trackpad checks that a touch at its centre lands on it, strokes, taps with
