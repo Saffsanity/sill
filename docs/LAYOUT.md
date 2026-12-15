@@ -1991,7 +1991,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   running while it shows, the pause, what ends it, the session's end when it ends with Sill in the
   background (#379), the Lifecycle; pure,
   `Tests/checks/picture-in-picture`; pbxproj A291/F291) and `PictureInPicture` (AVKit's
-  controller on the display layer, its delegates, `PictureInPictureHub`; A29A/F29A),
+  stock video-call window anchored to `PiPSourceAnchorView`, its delegate and `PictureInPictureHub`; A29A/F29A),
   `PinchRouting` (who a two-finger pinch belongs to, PR #261 and its review: the picture's
   zoom, the Mac's own pinch or nobody's, from fingers on the picture, a trackpad of Sill's
   own or one connected to an iPad; the Settings panel's Pinch, Zoom Picture or Zoom on
