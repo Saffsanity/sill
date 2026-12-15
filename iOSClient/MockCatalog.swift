@@ -542,6 +542,8 @@ enum MockCatalog {
             persistent: true, virtualDisplayAvailable: true, softwareEncoder: false,
             stream: RunningStream(width: 2880, height: 1800, fps: 60, mbps: 15, onVirtualDisplay: false),
             sessionPaired: true)
+        // A Mac from 0.8.0 on takes 30 fps (#489); `nodirect` and `nosound` are older Macs, which say nothing.
+        state.frameRates = c == .nodirect || c == .nosound ? nil : SettingsChoices.maxFPS
         switch c {
         case .cli:
             state.persistent = false

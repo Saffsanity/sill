@@ -113,7 +113,7 @@ enum MenuBuilder {
         // The Virtual Desktop (phase 2b): a desktop of Sill's own after this Mac's screens, its subtitle what it is doing.
         menu.append(MenuEntry(kind: .item, title: VirtualDesktopWords.menuItem, subtitle: p.virtualDesktopNote,
                               checked: config.virtualDesktop, action: .setVirtualDesktop(!config.virtualDesktop)))
-        menu.append(MenuEntry(kind: .item, title: "Frame Rate", children: [60, 120].map { fps in
+        menu.append(MenuEntry(kind: .item, title: "Frame Rate", children: SettingsChoices.maxFPS.map { fps in
             MenuEntry(kind: .item, title: "Up to \(fps) fps", checked: config.maxFPS == fps, action: .setMaxFPS(fps))
         }))
         var quality = QualityPreset.allCases.map { preset in
