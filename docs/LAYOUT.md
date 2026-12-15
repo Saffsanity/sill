@@ -1693,9 +1693,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `design/screenshots/` — the README's screenshots: the App Store's iPad set at
   half size. Their raw URLs go to open-source app lists: keep the names. `ipad-3.jpg` ("Sharp and
   smooth", the settings panel) is out of the README and the App Store since 0.7.0, kept for its URL.
-  `.github/FUNDING.yml` — the Sponsor button: GitHub Sponsors (a `ko_fi:`
-  line joins it once there is a Ko-fi handle). Tip links live there, in the
-  README's Tips and on the site, never in the iOS app. `SECURITY.md` — how to
+  `.github/FUNDING.yml` — the Sponsor button: GitHub Sponsors, Buy Me a
+  Coffee and Ko-fi (since 2026-12-14). Tip links live there, in the
+  README's Tips and on the site (its home page, contribute page and terms), never in the iOS app:
+  a platform added to one is added to all of them. `SECURITY.md` — how to
   report a vulnerability (support@getsill.app, never a public issue) and what
   is in scope. `.github/ISSUE_TEMPLATE/` — issue forms: a bug report, an idea,
   a question, no blank issue. `.gitignore` also leaves out signing keys,
