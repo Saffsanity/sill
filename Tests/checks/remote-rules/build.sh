@@ -4,7 +4,7 @@
 SELF="$(cd "$(dirname "$0")" && pwd)"
 WT="$1"; OUT="$2"; T=$(mktemp -d)
 cp "$WT/Sources/StreamProtocol/"*.swift "$T/"
-for f in "${3:-$WT/iOSClient/DiscoveryPolicy.swift}" "${4:-$WT/iOSClient/RemoteDialPolicy.swift}" "${5:-$WT/iOSClient/SavedMacs.swift}" "$WT/iOSClient/ConnectionLink.swift"; do
+for f in "${3:-$WT/iOSClient/DiscoveryPolicy.swift}" "${4:-$WT/iOSClient/RemoteDialPolicy.swift}" "${5:-$WT/iOSClient/SavedMacs.swift}" "$WT/iOSClient/ConnectionLink.swift" "$WT/iOSClient/QuickOpen.swift"; do
   sed '/^import StreamProtocol$/d' "$f" > "$T/$(basename "$f")"
 done
 cp "$SELF/main.swift" "$T/main.swift"

@@ -4,4 +4,4 @@
 
 The connection link cases cover parsing, copied links, selecting a saved Mac by ID or address, and refusing ambiguous addresses and invalid pairings (`connecturls.swift`).
 
-**Compiles:** `iOSClient/DiscoveryPolicy.swift`, `RemoteDialPolicy.swift`, `SavedMacs.swift`, `ConnectionLink.swift` and `Sources/StreamProtocol` (`build.sh`), with the check sources in this folder.
+**Compiles:** `iOSClient/DiscoveryPolicy.swift`, `RemoteDialPolicy.swift`, `SavedMacs.swift`, `ConnectionLink.swift`, `QuickOpen.swift` and `Sources/StreamProtocol` (`build.sh`), with the check sources in this folder.

@@ -22,21 +22,28 @@ enum ConnectionLink: Equatable {
         }
     }
 
-    static func parse(_ url: URL) -> ConnectionLink? {
+    static func parse(_ url: URL) -> ConnectionLink? { parseOpening(url)?.link }
+
+    /// The link and what it opens on its Mac: a widget's or the control's `open` (QuickOpen.Choice), at most
+    /// one, beside the one `mac` or `address`; none, or a value this build does not know, is the Desktop.
+    static func parseOpening(_ url: URL) -> (link: ConnectionLink, open: QuickOpen.Choice)? {
         guard let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
               parts.scheme?.lowercased() == "sill", parts.host?.lowercased() == "connect",
               parts.user == nil, parts.password == nil, parts.port == nil, parts.fragment == nil,
-              parts.path.isEmpty || parts.path == "/",
-              let items = parts.queryItems, items.count == 1, let value = items[0].value else { return nil }
+              parts.path.isEmpty || parts.path == "/", let all = parts.queryItems else { return nil }
+        let opens = all.filter { $0.name == "open" }
+        let items = all.filter { $0.name != "open" }
+        guard opens.count <= 1, items.count == 1, let value = items[0].value else { return nil }
+        let open = QuickOpen.Choice.from(opens.first?.value)
 
         switch items[0].name {
         case "mac":
             guard value.utf8.allSatisfy({ $0 < 128 }) else { return nil }
             let id = value.uppercased()
-            return MacID.isWellFormed(id) ? .macID(id) : nil
+            return MacID.isWellFormed(id) ? (.macID(id), open) : nil
         case "address":
             guard case .success(let address) = AddressParser.parse(value) else { return nil }
-            return .address(address)
+            return (.address(address), open)
         default: return nil
         }
     }

@@ -22,12 +22,12 @@ enum PairingPhase: Equatable {
 
 enum ConnectionLinkPrompt {
     case error(String)
-    case switchMac(id: String, name: String)
+    case switchMac(id: String, name: String, open: QuickOpen.Choice)
 
     var title: String {
         switch self {
         case .error: return "Can’t Open Connection Link"
-        case .switchMac(_, let name): return "Connect to \(name)?"
+        case .switchMac(_, let name, _): return "Connect to \(name)?"
         }
     }
 
@@ -153,6 +153,7 @@ extension StreamClient {
         guard !savedMacsSeeded else { return }
         let kept = Set(savedMacs.map(\.macID))
         for macID in macGroups.keys where !kept.contains(macID) { setGroup(nil, for: macID) }
+        publishWidgetMacs()     // the widgets' and the control's list (StreamClient+QuickOpen)
     }
 
     /// Forget: the record only. The Mac lists this device until it is removed there, and the
@@ -850,6 +851,7 @@ extension StreamClient {
     /// the VPN path.
     func connectRemotely(_ macID: String) {
         pendingConnectionLinkMacID = nil
+        pendingQuickOpen = nil
         reconnect = nil
         dialSaved(macID, why: .connectRemotely)
     }
@@ -972,20 +974,26 @@ extension StreamClient {
     }
 
     private func openConnectionLink(_ url: URL) {
-        guard let link = ConnectionLink.parse(url) else {
+        guard let (link, open) = ConnectionLink.parseOpening(url) else {
             connectionLinkPrompt = .error(ConnectionLink.Failure.malformed.message)
             return
         }
         guard let mac = linkedMac(link) else { return }
         if connected, session?.macID != mac.macID {
-            connectionLinkPrompt = .switchMac(id: mac.macID, name: displayName(mac.macID))
+            connectionLinkPrompt = .switchMac(id: mac.macID, name: displayName(mac.macID), open: open)
         } else {
-            connectFromLink(mac.macID)
+            connectFromLink(mac.macID, open: open)
         }
     }
 
-    func connectFromLink(_ macID: String) {
-        guard !connected || session?.macID != macID else { return }
+    /// `open`: what a widget or the control chose (QuickOpenPolicy), carried out at the session's lists; on the
+    /// Mac this device is already connected to, at once against its latest list.
+    func connectFromLink(_ macID: String, open: QuickOpen.Choice = .desktop) {
+        if connected, session?.macID == macID {
+            pendingQuickOpen = QuickOpenPolicy.Pending(macID: macID, choice: open, since: ProcessInfo.processInfo.systemUptime)
+            quickOpenNow()
+            return
+        }
         guard !pairingBlocksConnectionLink else {
             connectionLinkPrompt = .error("Finish pairing before opening a connection link.")
             return
@@ -994,6 +1002,7 @@ extension StreamClient {
         if connected || connection != nil || remoteDial != nil { disconnect() }
         reconnect = nil
         pendingConnectionLinkMacID = macID
+        pendingQuickOpen = QuickOpenPolicy.Pending(macID: macID, choice: open, since: ProcessInfo.processInfo.systemUptime)
         if !connected { status = "Looking for \(displayName(macID))…" }
         continueConnectionLink()
     }

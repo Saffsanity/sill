@@ -59,9 +59,9 @@ struct ContentView: View {
             get: { client.connectionLinkPrompt != nil },
             set: { if !$0 { client.connectionLinkPrompt = nil } }
         ), presenting: client.connectionLinkPrompt) { prompt in
-            if case .switchMac(let id, _) = prompt {
+            if case .switchMac(let id, _, let open) = prompt {
                 Button("Cancel", role: .cancel) {}
-                Button("Connect") { client.connectFromLink(id) }
+                Button("Connect") { client.connectFromLink(id, open: open) }
             } else {
                 Button("OK", role: .cancel) {}
             }
