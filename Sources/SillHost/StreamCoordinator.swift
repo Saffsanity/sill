@@ -1732,22 +1732,34 @@ package final class StreamCoordinator {
         if let path = testHeadlessFile {
             let scripted = HeadlessDesktopPolicy.testHeadlessList((try? String(contentsOfFile: path, encoding: .utf8)) ?? "")
             let displays = scripted.displays + (testHeadlessMade ? [HeadlessDesktopPolicy.TestDisplay(kind: .sills, active: true)] : [])
-            let real = displays.filter { $0.kind == .real }
+            let real = displays.filter {
+                $0.kind == .real && HeadlessDesktopPolicy.countsAsScreen(builtIn: $0.builtIn, lidClosed: scripted.lidClosed,
+                                                                         sleepDisabled: scripted.sleepDisabled)
+            }
             let active = real.filter(\.active).count
             let working = scripted.displays.filter { $0.active && $0.kind != .sills }.count
             let count = HeadlessDesktopPolicy.realDisplays(active: active, online: real.count, lidClosed: scripted.lidClosed)
-            return (count, displays.enumerated().map { "\($0.offset):\($0.element.kind):\($0.element.active ? "active" : "asleep")" },
+            return (count, displays.enumerated().map {
+                        "\($0.offset):\($0.element.kind)\($0.element.builtIn ? "-builtin" : ""):\($0.element.active ? "active" : "asleep")"
+                    },
                     HeadlessDesktopPolicy.screensAsleep(said: screensSaidAsleep, active: working), active, real.count,
                     scripted.lidClosed)
         }
         let online = WindowCatalog.onlineDisplayIDs()
         let active = WindowCatalog.activeDisplayIDs()
         // By role (WindowCatalog.headlessKind): the stage's display and Sill's own are no screen, and an ID listed
-        // online is there now.
+        // online is there now. The Mac's own screen with its lid closed is none either, unless macOS may not sleep
+        // (HeadlessDesktopPolicy.countsAsScreen, #517).
         let kind = { (id: UInt32) in HeadlessDesktopPolicy.kind(self.catalog.role(of: id), online: true) }
-        let real = { (ids: [UInt32]) in ids.filter { kind($0) == .real }.count }
-        let working = active.filter { [.real, .standIn].contains(kind($0)) }.count     // the real ones and macOS's stand-in
         let lidClosed = WindowCatalog.lidClosed()
+        let sleepDisabled = lidClosed && WindowCatalog.sleepDisabled()
+        let real = { (ids: [UInt32]) in
+            ids.filter {
+                kind($0) == .real && HeadlessDesktopPolicy.countsAsScreen(builtIn: CGDisplayIsBuiltin($0) != 0, lidClosed: lidClosed,
+                                                                          sleepDisabled: sleepDisabled)
+            }.count
+        }
+        let working = active.filter { [.real, .standIn].contains(kind($0)) }.count     // the real ones and macOS's stand-in
         let count = HeadlessDesktopPolicy.realDisplays(active: real(active), online: real(online), lidClosed: lidClosed)
         let list = online.map { id in
             "\(id):\(kind(id)):\(active.contains(id) ? "active" : CGDisplayIsAsleep(id) != 0 ? "asleep" : "online")"
@@ -3516,6 +3528,8 @@ package final class StreamCoordinator {
         if answered {
             if staged, let element = stage.placement?.element {
                 if needsFocus { WindowSizer.makeKey(element) }
+                // A cover the stage could not send anywhere (Sill's display the Mac's only one, #426): lift over it.
+                if covered, WindowSizer.raise(element) { Stats.shared.bump("win.raised") }
             } else if let w = catalog.window(id: id), let element = sizer.element(for: w) {
                 if needsFocus { WindowSizer.makeKey(element) }
                 if covered, WindowSizer.raise(element) { Stats.shared.bump("win.raised") }

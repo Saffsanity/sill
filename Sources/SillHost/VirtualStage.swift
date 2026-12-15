@@ -149,6 +149,8 @@ final class VirtualStage {
     /// the display, found no AX window at that frame and warned about a window already on its way
     /// home (System Settings, twice, 2026-09-23), so `evictForeignWindows` asks this element instead.
     private var lastReleased: (windowID: CGWindowID, element: AXUIElement)?
+    /// The display `StageRelease.nowhereToEvictLine` was last said for, so it is said once a display (#426).
+    private var saidNowhereToEvict: CGDirectDisplayID?
     /// The window `releaseWindow` last sent home, and the display it left: `releaseHome` removes that display only once the
     /// window server shows the window off it (StageRelease), so macOS never moves it to the main display as the display goes.
     private var homeward: (placement: WindowSizer.Placement, from: CGDirectDisplayID?)?
@@ -323,9 +325,12 @@ final class VirtualStage {
         guard let d = display else { throw Failure.neverOnline }
 
         // (4b) A home on the virtual display is no home (a window left there by an earlier run
-        // would be "restored" right back): give it one on the main display instead.
-        if p.originalFrame.intersects(CGDisplayBounds(d.displayID)) {
-            let home = WindowSizer.homeFrame(size: p.originalFrame.size)
+        // would be "restored" right back): give it one on the main display instead. When Sill's display
+        // is the Mac's only one (no monitor: macOS's stand-in went as it came, #426), the frame was on
+        // that stand-in, which comes back at the same origin: it stays the home.
+        if p.originalFrame.intersects(CGDisplayBounds(d.displayID)),
+           let target = StageRelease.homeDisplay(stage: d.displayID, main: CGMainDisplayID(), online: WindowCatalog.onlineDisplayIDs()) {
+            let home = WindowSizer.homeFrame(size: p.originalFrame.size, on: target)
             print("\(p.appName) — \(p.title) was found on the virtual display; its home is now \(Self.fmt(home))")
             p = WindowSizer.Placement(windowID: p.windowID, pid: p.pid, element: p.element, originalFrame: home,
                                       appName: p.appName, title: p.title)
@@ -609,11 +614,17 @@ final class VirtualStage {
               + "listed by ScreenCaptureKit after \(Self.ms(since: t1)) ms, menu bar \(Int(menuInset)) pt\(insetMeasured ? "" : " (assumed)")")
     }
 
-    /// Sends every window that is not `keeping` off the virtual display to the main display.
-    /// Full-screen strangers cannot be moved and are only reported; the system's probe windows
-    /// and anything too small to be a real window are ignored.
+    /// Sends every window that is not `keeping` off the virtual display to the main display (another one when
+    /// the stage's is main). Full-screen strangers cannot be moved and are only reported; the system's probe windows
+    /// and anything too small to be a real window are ignored. With no other display (#426) nothing is moved, and
+    /// one line says so for each display.
     func evictForeignWindows(keeping: CGWindowID? = nil) {
         guard let d = display else { return }
+        guard let target = StageRelease.homeDisplay(stage: d.displayID, main: CGMainDisplayID(),
+                                                    online: WindowCatalog.onlineDisplayIDs()) else {
+            if saidNowhereToEvict != d.displayID { print(StageRelease.nowhereToEvictLine); saidNowhereToEvict = d.displayID }
+            return
+        }
         let bounds = CGDisplayBounds(d.displayID)
         let keep = keeping ?? placement?.windowID
         guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return }
@@ -651,7 +662,7 @@ final class VirtualStage {
                 continue
             }
             // Centre it by its live size: a stale listed rect would carry the staged size.
-            let home = WindowSizer.homeFrame(size: (known?.frame ?? rect).size)
+            let home = WindowSizer.homeFrame(size: (known?.frame ?? rect).size, on: target)
             let err = WindowSizer.setPosition(ax, home.origin)
             print("Moved a \(owner) window off the virtual display to \(Self.fmt(home)) (\(WindowSizer.axErrorName(err)))")
             Stats.shared.bump("vd.evicted")

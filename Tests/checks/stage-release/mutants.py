@@ -39,6 +39,12 @@ MUTANTS = [
     (RULE, "S19 a 3 pt tolerance", "    static let tolerance: CGFloat = 2\n", "    static let tolerance: CGFloat = 3\n"),
     (RULE, "S20 height ignored in the same place", "            && abs(a.width - b.width) <= tolerance && abs(a.height - b.height) <= tolerance\n",
      "            && abs(a.width - b.width) <= tolerance\n"),
+    # #426: where a stranger goes
+    (RULE, "S21 always the main display (#426's loop)", "        if main != stage { return main }\n        return online.first { $0 != stage }\n",
+     "        return main\n"),
+    (RULE, "S22 never another display", "        return online.first { $0 != stage }\n", "        return nil\n"),
+    (RULE, "S23 another display before the main one", "        if main != stage { return main }\n", "        if main != stage { return online.first { $0 != stage } }\n"),
+    (RULE, "S24 the stage itself a home", "        return online.first { $0 != stage }\n", "        return online.first\n"),
     # The wiring
     (COORD, "W1 select's Desktop back to removing at once", "                await stage.leaveFullScreenIfNeeded()\n                await stage.releaseHome()\n            }",
      "                await stage.leaveFullScreenIfNeeded()\n                stage.release()\n            }"),
@@ -48,6 +54,14 @@ MUTANTS = [
     (COORD, "W4 a pick of another window removes the display", "                    await stage.leaveFullScreenIfNeeded()\n                    stage.releaseWindow()\n                }",
      "                    await stage.leaveFullScreenIfNeeded()\n                    await stage.releaseHome()\n                }"),
     (STAGE, "W5 releaseWindow forgets the display it left", "            homeward = (p, display?.displayID)", "            homeward = (p, nil)"),
+    (STAGE, "W6 the eviction centres on the main display again", "WindowSizer.homeFrame(size: (known?.frame ?? rect).size, on: target)",
+     "WindowSizer.homeFrame(size: (known?.frame ?? rect).size)"),
+    (STAGE, "W7 nowhere to go, moved all the same", "            if saidNowhereToEvict != d.displayID { print(StageRelease.nowhereToEvictLine); saidNowhereToEvict = d.displayID }\n            return\n",
+     "            if saidNowhereToEvict != d.displayID { print(StageRelease.nowhereToEvictLine); saidNowhereToEvict = d.displayID }\n            break\n"),
+    (STAGE, "W8 the picked window's home moved onto the stage", "            let home = WindowSizer.homeFrame(size: p.originalFrame.size, on: target)",
+     "            let home = WindowSizer.homeFrame(size: p.originalFrame.size)"),
+    (COORD, "W9 a cover on the stage not lifted over", "                if covered, WindowSizer.raise(element) { Stats.shared.bump(\"win.raised\") }\n            } else if",
+     "            } else if"),
 ]
 caught = 0
 originals = {}
