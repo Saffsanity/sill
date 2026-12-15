@@ -46,6 +46,7 @@ MUTANTS = {
     "M23 input that does not decode counts": ("guard let input else { return nil }", "guard let input else { return .input }"),
     "M24 a gesture said as a menu item": ("            case .gesture: return .gesture\n", "            case .gesture: return .menuItem\n"),
     "M24b the Desktop's next display does not count (#173's rule)": ("            case .nextDisplay: return .nextDisplay\n", ""),
+    "M24e Unlock with Face ID does not count (kind 51)": ("            case .unlockTyping: return .input\n", ""),
     "M24c the Desktop's next display said as a gesture": ("            case .nextDisplay: return .nextDisplay\n", "            case .nextDisplay: return .gesture\n"),
     "M24d the next display's words those of a gesture": ('case .nextDisplay: return "stepped the Desktop to the next display"',
                                                        'case .nextDisplay: return "made a trackpad gesture"'),

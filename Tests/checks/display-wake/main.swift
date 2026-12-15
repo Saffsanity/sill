@@ -104,7 +104,8 @@ eq(W.userActiveVariable, "SILL_TEST_USER_ACTIVE", "the TEST ONLY variable's name
 
 /// The kinds that are a person at the device, written out: the rule's table must be exactly this.
 let personKinds: [UInt8: W.Activity] = [7: .launch, 8: .input, 15: .windowButton, 25: .menuItem, 28: .gesture, 45: .input,
-                                        47: .nextDisplay]   // only the Desktop button sends 47 (docs/virtual-desktop-plan.md §1)
+                                        47: .nextDisplay,   // only the Desktop button sends 47 (docs/virtual-desktop-plan.md §1)
+                                        51: .input]         // Unlock with Face ID: a person's tap, typed at the lock screen
 var kinds = 0
 let fresh = W(testHost: false)
 for raw in 0...255 {
@@ -113,7 +114,7 @@ for raw in 0...255 {
     eq(fresh.activity(msg(kind, kind == .input || kind == .pen ? tap : nil), at: 100), personKinds[UInt8(raw)], "kind \(raw) (\(kind))")
 }
 // A kind added to the wire fails this until it is decided here (and in the rule).
-eq(kinds, 38, "every kind there is decided (a new kind: say here whether it is a person at the device)")
+eq(kinds, 39, "every kind there is decided (a new kind: say here whether it is a person at the device)")
 for (raw, what) in [(6, "a pick, the device's own Desktop request among them"), (9, "the viewport"), (17, "a settings change"),
                     (21, "show your pairing code"), (27, "a menu fetched"), (32, "the clipboard"),
                     (43, "the Mac's sound, which only a host sends"), (44, "a keyframe request"),
@@ -670,7 +671,7 @@ func isPerson(_ event: W.Event, now: TimeInterval, lastChange: TimeInterval?) ->
     case .connect, .wakingPress, .files: return true
     case .message(let kind, let input):
         switch kind.rawValue {
-        case 7, 15, 25, 28, 47: return true
+        case 7, 15, 25, 28, 47, 51: return true
         case 45: return input != nil                // an Apple Pencil with a place; never its leave
         case 8:
             guard let input else { return false }
@@ -680,7 +681,7 @@ func isPerson(_ event: W.Event, now: TimeInterval, lastChange: TimeInterval?) ->
         }
     }
 }
-let otherKinds: [Kind] = (0...255).compactMap { Kind(rawValue: UInt8($0)) }.filter { ![7, 8, 15, 25, 28, 45, 47].contains($0.rawValue) }
+let otherKinds: [Kind] = (0...255).compactMap { Kind(rawValue: UInt8($0)) }.filter { ![7, 8, 15, 25, 28, 45, 47, 51].contains($0.rawValue) }
 var steps = 0, declared = 0, counted = 0, heldOff = 0, clockBacks = 0, streamed = 0, own = 0, ownMoves = 0, changes = 0, wakingPresses = 0
 for session in 0..<20_000 {
     let testHost = rng.below(4) == 0

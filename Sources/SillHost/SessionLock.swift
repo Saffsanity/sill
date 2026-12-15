@@ -141,6 +141,20 @@ package final class SessionLock: @unchecked Sendable {
     /// The ask rule's step 1: this Mac's console is this user's and its screen unlocked, now.
     package var unlocked: Bool { gate.established && gate.reading == .unlocked }
 
+    /// This session's lock screen up at this very moment (LockPolicy.lockScreenUpNow): the console's user and
+    /// the screen's state read now, on `queue`, not the settled reading the devices and `gate` go by, which an
+    /// unlock reaches only after the settle. UnlockTyping (kind 51) asks it just before the Mac types a
+    /// device's password. The TEST ONLY hooks as a look reads them. Never called on `queue`.
+    package func lockScreenUpNow() -> Bool {
+        queue.sync {
+            let ignoreScreen = hooks.ignoreMac && hooks.notifyName == nil
+            let console = hooks.ignoreMac ? LockPolicy.Console.thisUser : readConsole()
+            let screen = ignoreScreen ? LockPolicy.Screen.notRead : readScreen()
+            return LockPolicy.lockScreenUpNow(console: console, screen: screen, test: testReading(),
+                                              screenWitnessed: !ignoreScreen)
+        }
+    }
+
     // MARK: The witnesses (on `queue`)
 
     private func registerScreen() {

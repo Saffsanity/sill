@@ -1,0 +1,5 @@
+# `unlock-policy`
+
+**Checks:** when the Face ID / Touch ID unlock chip shows at a locked Mac (only this session's own locked screen, only a session the Mac says is paired, only a Mac that types the password itself, `WindowList.unlockTyping`, kind 51; only with a password kept; none while the Mac's answer is awaited; after a typing not again for 5 s, then "try again"; every combination against an oracle), `mayType` asked again once the check has passed, the Mac's answer (its own token only; typed waits, any other result back to idle; no answer in 4 s, idle; an unlock drops an answer awaited), what may be kept as the password (not empty, 256 characters at most counted as characters, no control character), which kept passwords go when the saved Macs change (only those of Macs no longer saved), and every word (each refusal's note, an unknown answer read as refused, the footnote's update line for an older Mac). What the Mac types, and when, is `unlock-typing`'s
+
+**Compiles:** `iOSClient/UnlockPolicy.swift`

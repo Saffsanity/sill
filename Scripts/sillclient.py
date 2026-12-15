@@ -48,6 +48,10 @@ usage: sillclient.py PORT [seconds] [desktop|none|window:ID] [flags...]
   --stop-ping@T      from T seconds in, send no more pings and no stats: a silent client
   --stop-read@T      from T seconds in, read nothing more (pings go on): a client that stopped draining
   --pairing-wanted@T send kind 21 ("show your pairing code") T seconds in
+  --unlock=PASSWORD@T  send kind 51 (Unlock with Face ID: UnlockRequest, tokens 1, 2, 3…) T seconds in; the host
+                     types PASSWORD at its lock screen only if it is locked at that moment, and its answer
+                     (kind 51, UnlockAnswer) is printed. Only to a --synthetic host on this Mac, which posts
+                     nothing (SILL_TEST_INPUT_LOG shows what it would type; never the password itself)
   --keyframe@T       send kind 44 (a keyframe request, empty: a device's picture was interrupted) T
                      seconds in: the host's encoder makes a keyframe, which every client gets (the
                      summary's "keyframes at"), at most one request a second per connection
@@ -257,7 +261,7 @@ EXPECT_KEYS = SET_KEYS | {"persistent", "virtualDisplayAvailable", "sessionPaire
 TIMED = ("set", "raw17", "raw9", "pick", "fps-after", "room-after", "view-after", "stop-ping", "stop-read", "pairing-wanted", "keyframe", "fetch", "press", "raw25",
          "raw27", "move", "tap", "key", "input", "gesture", "raw28", "copy", "copy-bytes", "copy-image", "raw32", "raw7", "raw15", "next-display",
          "recording", "recording-off", "pen", "raw45",
-         "send-file", "cancel-files", "raw49", "raw34", "pick-files", "cancel-receive")
+         "send-file", "cancel-files", "raw49", "raw34", "pick-files", "cancel-receive", "unlock")
 INPUT = ("move", "tap", "key", "input")
 # What --gesture may send: TrackpadGesture's six names (Gesture.swift). Anything else goes with --raw28.
 GESTURES = ("swipeUp", "swipeDown", "swipeLeft", "swipeRight", "pinch", "spread")
@@ -609,6 +613,7 @@ flags = [a for a in args if a.startswith("--")]
 # order given. Every body is parsed here, before connecting, so a bad one fails at once instead of
 # after the stream has started.
 events = []
+unlock_token = 0
 holds = []     # (from, to) seconds in: a key held (--key=USAGE,HOLD@T), while pings go four a second
 try:
     if not pos: raise ValueError("no PORT (usage: sillclient.py PORT [seconds] [desktop|none|window:ID] [flags...])")
@@ -732,6 +737,10 @@ try:
     if any(e[2] in INPUT for e in events):
         if host not in ("127.0.0.1", "::1", "localhost") or not synthetic_listener(port):
             raise ValueError(f"--move, --tap, --key and --input only go to a --synthetic host on this Mac, which never posts input; nothing on port {port} is one.")
+    # Unlock likewise: any other host would type the password on this Mac's own lock screen.
+    if any(e[2] == "unlock" for e in events):
+        if host not in ("127.0.0.1", "::1", "localhost") or not synthetic_listener(port):
+            raise ValueError(f"--unlock only goes to a --synthetic host on this Mac, which posts nothing; nothing on port {port} is one.")
     # A gesture likewise: a --synthetic host logs the shortcut it would post and posts nothing
     # (docs/trackpad-gestures-plan.md §7.4); any other host would post it on this Mac.
     if any(e[2] in ("gesture", "raw28") for e in events):
@@ -1061,6 +1070,10 @@ def fire(e, now):
         s.sendall(msg(21)); print(f"  sent kind 21 (pairing wanted) at {at}")
     elif name == "keyframe":
         s.sendall(msg(44)); print(f"  sent kind 44 (keyframe request) at {at}")
+    elif name == "unlock":
+        global unlock_token; unlock_token += 1
+        s.sendall(msg(51, json.dumps({"password": text, "token": unlock_token}).encode()))
+        print(f"  sent kind 51 (unlock, token {unlock_token}, {len(text)} characters) at {at}")
     elif name == "next-display":
         s.sendall(msg(47)); print(f"  sent kind 47 (next display) at {at}")
     elif name in ("recording", "recording-off"):
@@ -1350,6 +1363,9 @@ while time.time() - t0 < dur:
                 aud_ages.append((time.time() - ts) * 1000)
                 if aud_first is None: aud_first = at; print(f"  first audio packet at {at:.3f}s (epoch {epoch}, seq {seq})")
                 aud_last = at
+        elif kind == 51:
+            u = json.loads(payload)
+            print(f"  unlock answer at {time.time()-t0:.3f}s: token {u.get('token')}: {u.get('result')}")
         elif kind == 22:
             g = json.loads(payload)
             extra = "".join(f"; {k}: {json.dumps(g[k], ensure_ascii=False)}" for k in ("message", "minimumVersion", "reconnect") if k in g)
