@@ -511,7 +511,10 @@ do {
                                     && $0.1.total == 300_000 && $0.1.device == "iPad" } == true, "its session, way, name, size and device")
     rig.offer(.accepted(transfer: t), from: ipad)
     drain(rig, ipad)
-    for p in rig.parts.unpacked { rig.offer(.ack(transfer: t, file: p.id, offset: p.offset + UInt64(p.bytes.count)), from: ipad) }
+    for p in rig.parts.unpacked {
+        rig.offer(.ack(transfer: t, file: p.id, offset: p.offset + UInt64(p.bytes.count)), from: ipad)
+        rig.offer(.ack(transfer: t, file: p.id, offset: p.offset + UInt64(p.bytes.count)), from: ipad)   // said twice: no new line
+    }
     let percents = rig.shown.all.filter { $0.1.state == .moving }.map(\.1.percent)
     check(percents.first == 0 && percents.last == 100 && percents == percents.sorted() && Set(percents).count == percents.count,
           "accepted at 0%, then each whole percent once, up to 100%: \(percents)")
@@ -551,7 +554,7 @@ do {
     let data = Data(count: 200_000)
     send(rig, [(1, "a.bin", data)], transfer: 9, from: pad)
     let states = rig.shown.states
-    check(states.first == .moving && states.last == .done, "receiving, then received: \(states)")
+    check(states.first == .moving && rig.shown.all.first?.1.percent == 0 && states.last == .done, "receiving from 0%, then received: \(states)")
     check(rig.shown.all.last.map { $0.1.way == .fromDevice && $0.1.names == ["a.bin"] && $0.1.folder?.standardizedFileURL == rig.folder.standardizedFileURL
                                    && $0.1.place == "Downloads › Sill" && $0.1.percent == 100 } == true, "its kept name, folder and place")
     rig.offer(.offer(transfer: 10, files: [.init(id: 1, name: "b.bin", size: 200_000)]), from: pad)
