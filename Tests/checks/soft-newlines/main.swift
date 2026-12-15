@@ -130,8 +130,9 @@ func normalizeBreaks(_ s: String) -> String {
 do {
     check(SoftNewlines.switchKey == "Sill.softNewlines" && SoftNewlines.defaultOn == false,
           "SoftNewlines switch key is Sill.softNewlines and defaults off upstream")
-    check(SoftNewlines.Copy.title == "Soft Line Breaks" && SoftNewlines.Copy.footnote.contains("Shift-Return"),
-          "Settings title and footnote name Shift-Return")
+    check(SoftNewlines.Copy.title == "Soft Line Breaks" &&
+          SoftNewlines.Copy.footnote == "Line breaks in dictated or pasted text start a new line instead of sending the message. Return on its own still sends.",
+          "Settings explain line breaks in dictated or pasted text and Return on its own")
     let suiteName = "test.softNewlines.\(UUID().uuidString)"
     let suite = UserDefaults(suiteName: suiteName)!
     defer { suite.removePersistentDomain(forName: suiteName) }

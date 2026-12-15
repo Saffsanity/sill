@@ -1262,10 +1262,17 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         consumeLatch()
     }
 
+    /// What the text system's edit leaves for the Mac: text, and a backspace for each character to
+    /// delete (as the keyboard's own backspace goes); the composition label follows. A Return or a Tab
+    /// among the text has made what came before it final (`TextComposition.fence`): what was typed is
+    /// kept, as are the text system's positions, and no later edit reaches back across it. A tail grown
+    /// past `TextComposition.limit` is trimmed at the next turn, outside the text system's call.
+    /// Callers with Soft Line Breaks on go through `typedActions(_:)` instead.
     private func typed(_ outputs: [TextComposition.Output]) {
         typedActions(SoftNewlines.actions(for: outputs, soft: false))
     }
 
+    /// `.softNewline` goes to the Mac as ⇧Return and leaves the words before it open to correction.
     private func typedActions(_ actions: [SoftNewlines.Action]) {
         for action in actions {
             switch action {
@@ -1296,6 +1303,16 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         }
     }
 
+    /// The Mac's caret is about to move some other way than typing (a click, an arrow, a shortcut, a pick,
+    /// from this view or from anywhere else: `InputOverlayProxy.caretMayHaveMoved`, called before what
+    /// moves it goes out): what an input method is still composing goes to the Mac first, as it stands,
+    /// where the caret still is (`TextComposition.forget`), as a tap in a text field keeps a composition;
+    /// then what was typed, which can no longer be revised there, is forgotten, and the text system is
+    /// told. A composition kept on the device across it was lost: the input method, told the document
+    /// changed, dropped it at the next key (Zhuyin in the simulator, 2026-10-20). A Return or a Tab this
+    /// view types is no such move: what was typed is kept, what came before it final
+    /// (`TextComposition.fence`), so dictation's "new line" said mid-utterance loses none of its words.
+    /// Sending ⇧Return for a soft line break must not make the view forget what it just typed.
     func forgetTyped() {
         guard !sendingTyped else { return }
         softNewlinesGate.enabled = SoftNewlines.isEnabled()
@@ -1329,6 +1346,11 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         inputDelegate?.selectionDidChange(self)
     }
 
+    /// What an input method or dictation left composed when this view stops being the text system's
+    /// (it resigns, or leaves its window) goes to the Mac as it stands, as a text field on iPadOS keeps
+    /// it: it would otherwise stay over the picture, never sent, and every hardware key after it would
+    /// go to an input method that no longer composes it (`pressesBegan`).
+    /// With Soft Line Breaks on, line breaks within the composition go to the Mac as ⇧Return.
     private func commitComposition(_ why: String) {
         softNewlinesGate.enabled = SoftNewlines.isEnabled()
         if softNewlinesGate.hasPendingReturn {

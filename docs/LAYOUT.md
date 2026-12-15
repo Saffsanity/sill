@@ -1255,7 +1255,13 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   when it says `keyRepeat`, for a keyboard in the Latin alphabet whose input
   method composes nothing (`composingLatin`: Vietnamese, Hawaiian) with
   nothing composed or latched, else iPadOS's text system (#162's letters); pure,
-  `Tests/checks/text-composition`; pbxproj AC0138/FC0138), `HardwareKeyboardPolicy` (when the stream's input
+  `Tests/checks/text-composition`; pbxproj AC0138/FC0138),
+  `SoftNewlines` (Soft Line Breaks, #437, PR #440, Settings › This ‹device› › Keys,
+  `Sill.softNewlines`, off unless turned on, never sent; with it on, line breaks
+  in dictated or pasted text go to the Mac as ⇧Return, leaving what came before
+  them open to correction; `Gate` holds a Return on its own for up to 45 ms
+  in case more text follows; pure, `Tests/checks/soft-newlines`;
+  pbxproj A428/F428), `HardwareKeyboardPolicy` (when the stream's input
   view holds the keyboard for a hardware keyboard, a Mac running the iPad app
   counting as one attached (`isAttached`, #129), and when it is the person's
   own; `PointerScroll`, where a trackpad's or a wheel's scroll goes, the

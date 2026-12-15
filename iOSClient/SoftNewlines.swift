@@ -35,7 +35,7 @@ enum SoftNewlines {
 
     enum Copy {
         static let title = "Soft Line Breaks"
-        static let footnote = "Sends Shift-Return for line breaks inside multi-line dictation, pasted paragraphs or input-method rewrites so fields that insert a new line on Shift-Return stay open instead of submitting early. Tapping Return on its own still sends Return."
+        static let footnote = "Line breaks in dictated or pasted text start a new line instead of sending the message. Return on its own still sends."
     }
 
     enum Action: Equatable {

@@ -458,7 +458,10 @@ rows; anything else is Direct Touch; `-SillSettingsScroll touch` the pane at its
 `-Sill.holdToLockModifiers 1` (its Hold to Lock
 Modifiers on for one run, in the normal app too: a finger held a second on ctrl,
 opt, cmd or shift locks it, #268; `-SillSettingsScroll keys` the pane at its
-Keys group, on every device), `-Sill.macKeyCommands 0` (its Send ⌘ Shortcuts off for one
+Keys group, on every device), `-Sill.softNewlines 1` (its Soft Line Breaks on for one
+run, in the normal app too: line breaks in dictated or pasted text go to the Mac
+as ⇧Return and Return on its own still sends the message, #437),
+`-Sill.macKeyCommands 0` (its Send ⌘ Shortcuts off for one
 run, in the normal app too: on a Mac running the iPad app the input view claims no ⌘
 shortcut with a key command, #129; `-SillSettingsMac 1` shows the pane as on a Mac on a
 simulator, the row in Keys and no Touch Mode, nothing else acting as on one; `-SillSettingsScroll commands`
