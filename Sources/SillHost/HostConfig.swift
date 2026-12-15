@@ -247,6 +247,11 @@ package struct HostConfig: Equatable, Sendable {
     /// DeviceSettings.accepted, `applying` and `restartNeeded`, so no device turns it on. Applied at once
     /// (`StreamCoordinator.setTarget`): off stops every transfer.
     package var shareFiles: Bool
+    /// Let devices drop files into apps. Off until this Mac's user allows a drag to move the real pointer.
+    /// Keep their choice while sharing is off, as for Include images.
+    package var dropFilesIntoApps: Bool
+    package var allowsFileDrops: Bool { shareFiles && dropFilesIntoApps }
+
     /// Where files from devices are kept: a folder's path, nil for Downloads › Sill (FileStore.defaultDestination),
     /// a folder Sill makes, so macOS asks nothing. The Mac's alone, as `shareFiles`.
     package var filesFolder: String?
@@ -306,7 +311,7 @@ package struct HostConfig: Equatable, Sendable {
                  darkenScreen: Darken, darkenKeysLock: Bool, headlessDisplay: Bool,
                  virtualDesktop: Bool, virtualDesktopSize: String, virtualDesktopHz: Int,
                  darkenWait: DarkenWait, darkenHidesPointer: Bool, virtualDesktopApps: Bool,
-                 shareFiles: Bool, filesFolder: String?,
+                 shareFiles: Bool, dropFilesIntoApps: Bool, filesFolder: String?,
                  darkenCoversDrops: Bool, darkenVoiceOverLocks: Bool, lockNotAfterUnlockHere: Bool,
                  virtualDesktopWait: VirtualDesktopWait, darkenSilencesSpeakers: Bool = false, lockWait: LockWait = .long,
                  syncFolder: Bool = false, unlockByDevices: Bool = false, deviceControllers: Bool = false,
@@ -340,6 +345,7 @@ package struct HostConfig: Equatable, Sendable {
         self.darkenHidesPointer = darkenHidesPointer
         self.virtualDesktopApps = virtualDesktopApps
         self.shareFiles = shareFiles
+        self.dropFilesIntoApps = dropFilesIntoApps
         self.filesFolder = filesFolder
         self.darkenCoversDrops = darkenCoversDrops
         self.darkenVoiceOverLocks = darkenVoiceOverLocks
@@ -387,7 +393,7 @@ package struct HostConfig: Equatable, Sendable {
                                              headlessDisplay: true, virtualDesktop: false,
                                              virtualDesktopSize: VirtualDesktopSize.deviceChoice, virtualDesktopHz: 0,
                                              darkenWait: .short, darkenHidesPointer: true, virtualDesktopApps: true,
-                                             shareFiles: true, filesFolder: nil,
+                                             shareFiles: true, dropFilesIntoApps: false, filesFolder: nil,
                                              darkenCoversDrops: true, darkenVoiceOverLocks: true, lockNotAfterUnlockHere: true,
                                              virtualDesktopWait: .short,
                                              lockWait: .long, deviceMicrophone: false, deviceCamera: false)
@@ -528,6 +534,9 @@ package struct HostConfig: Equatable, Sendable {
             parts.append("apps on the virtual desktop \(onOff(virtualDesktopApps)) → \(onOff(new.virtualDesktopApps))")
         }
         if shareFiles != new.shareFiles { parts.append("share files \(onOff(shareFiles)) → \(onOff(new.shareFiles))") }
+        if dropFilesIntoApps != new.dropFilesIntoApps {
+            parts.append("drop files into apps \(onOff(dropFilesIntoApps)) → \(onOff(new.dropFilesIntoApps))")
+        }
         if syncFolder != new.syncFolder { parts.append("sync the Sill Folder \(onOff(syncFolder)) → \(onOff(new.syncFolder))") }
         if unlockByDevices != new.unlockByDevices {
             parts.append("let devices unlock this Mac \(onOff(unlockByDevices)) → \(onOff(new.unlockByDevices))")

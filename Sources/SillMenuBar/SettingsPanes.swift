@@ -175,7 +175,8 @@ private struct GeneralPane: View {
                              access: previewClipboardAccess ?? model.permissions.clipboardAccess,
                              allow: { model.permissions.allowClipboard() })
             // Files from devices (FileHub, docs/files-plan.md §9): at once, no restart; off stops every transfer.
-            FilesSection(shareFiles: $settings.config.shareFiles, folderPath: $settings.config.filesFolder,
+            FilesSection(shareFiles: $settings.config.shareFiles, dropFilesIntoApps: $settings.config.dropFilesIntoApps,
+                         folderPath: $settings.config.filesFolder,
                          removableVolumes: model.permissions.removableVolumes)
             // The Sill Folder (FolderSync, docs/files-sync-plan.md): at once, no restart; off unless turned on.
             SyncFolderSection(syncFolder: $settings.config.syncFolder)
@@ -388,13 +389,14 @@ struct ClipboardSection: View {
 
 // MARK: Files
 
-/// Share files with devices (FileHub, docs/files-plan.md §9): the switch, where files from devices are kept
+/// Share files with devices (FileHub, docs/files-plan.md §9): the switches, where files from devices are kept
 /// (Downloads › Sill unless another folder is chosen), Show in Finder, Other Folder… and, with another folder,
 /// the way back to Downloads › Sill, and the footnote. Sill never opens or reveals a file by itself; Show in
 /// Finder is the Mac's person's own click. The Open panel is `begin`, never `runModal` (the modal-loop rule),
 /// and a folder that is a link or that Sill cannot write is refused here, its reason inline (never an alert).
 struct FilesSection: View {
     @Binding var shareFiles: Bool
+    @Binding var dropFilesIntoApps: Bool
     /// `HostConfig.filesFolder`: a folder's path, nil for Downloads › Sill.
     @Binding var folderPath: String?
     /// Removable Volumes as last read (PermissionsModel): while it is refused, a folder on another disk says so.
@@ -406,6 +408,12 @@ struct FilesSection: View {
     var body: some View {
         Section {
             Toggle("Share files with devices", isOn: $shareFiles)
+            Toggle(isOn: $dropFilesIntoApps) {
+                Text("Let devices drop files into apps")
+                Text("Turn on Drop Files Into Apps on your iPhone or iPad too. Sill moves this Mac’s pointer to drop the file.")
+            }
+            .padding(.leading, 18)
+            .disabled(!shareFiles)
             LabeledContent("Save files from devices in") {
                 Text(folderPath == nil ? FilesCopy.defaultPlace : folder.lastPathComponent)
                     .foregroundStyle(.secondary)

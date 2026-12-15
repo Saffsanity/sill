@@ -431,6 +431,7 @@ enum DebugHooks {
         case "virtualDesktopApps": config.virtualDesktopApps = flag
         case "fillPicture": config.fillPicture = flag
         case "shareFiles": config.shareFiles = flag
+        case "dropFilesIntoApps": config.dropFilesIntoApps = flag
         case "syncFolder": config.syncFolder = flag
         case "deviceControllers": config.deviceControllers = flag
         case "deviceMicrophone": config.deviceMicrophone = flag
@@ -607,10 +608,14 @@ enum DebugHooks {
                 render(section, appearance: appearance, to: out.appendingPathComponent("pane-clipboard-\(sampleName)-\(name).png"))
             }
         }
-        // Files from devices (docs/files-plan.md §9): the switch on and off, the default folder and another.
-        let filesSamples: [(String, Bool, String?)] = [("on", true, nil), ("off", false, nil), ("folder", true, "/Volumes/Stick/From iPad")]
-        for (sampleName, on, folder) in filesSamples {
-            let section = Form { FilesSection(shareFiles: .constant(on), folderPath: .constant(folder)) }
+        // Files from devices: app drops off by default, on, and dimmed while sharing is off.
+        let filesSamples: [(String, Bool, Bool, String?)] = [
+            ("on", true, false, nil), ("off", false, true, nil), ("folder", true, true, "/Volumes/Stick/From iPad"),
+        ]
+        for (sampleName, on, drops, folder) in filesSamples {
+            let section = Form {
+                FilesSection(shareFiles: .constant(on), dropFilesIntoApps: .constant(drops), folderPath: .constant(folder))
+            }
                 .formStyle(.grouped)
                 .frame(width: 520)
                 .background(Color(nsColor: .windowBackgroundColor))
@@ -680,8 +685,8 @@ enum DebugHooks {
             }
         }
         for (name, appearance) in appearances {
-            render(Form { FilesSection(shareFiles: .constant(true), folderPath: .constant("/Volumes/Stick/From iPad"),
-                                       removableVolumes: .denied) }
+            render(Form { FilesSection(shareFiles: .constant(true), dropFilesIntoApps: .constant(false),
+                                       folderPath: .constant("/Volumes/Stick/From iPad"), removableVolumes: .denied) }
                 .formStyle(.grouped).frame(width: 520).background(Color(nsColor: .windowBackgroundColor)),
                    appearance: appearance, to: out.appendingPathComponent("pane-files-folder-refused-\(name).png"))
         }

@@ -1005,6 +1005,10 @@ eq(DC.saved(.done(transfer: 1, kept: ["a.png", "b.png"], place: "Downloads › S
 eq(DC.saved(.done(transfer: 1, kept: ["a.png"], place: "Downloads › Sill", dropRefused: "the Dock was there."),
             count: 1, mac: "Mac mini"),
    "Saved in Downloads › Sill on Mac mini. It wasn’t dropped: the Dock was there.", "drop refusal trims trailing period and explains save")
+eq(DC.saved(.done(transfer: 1, kept: ["a.png"], place: "Inbox",
+                  dropRefused: FileDropPolicy.Refusal.hostDisabled.words(mac: "Mac mini")), count: 1, mac: "Mac mini"),
+   "Saved in Inbox on Mac mini. It wasn’t dropped: “Let devices drop files into apps” is off in Sill’s Settings on this Mac.",
+   "the Mac's switch off: the file was kept in the chosen folder and the device names the switch")
 
 let dropRect = CGRect(x: 100, y: 200, width: 1000, height: 800)
 let mailWin = FileDropPolicy.TopWindow(windowID: 42, ownerName: "Mail", bundleID: "com.apple.mail", pid: 777, layer: 0)

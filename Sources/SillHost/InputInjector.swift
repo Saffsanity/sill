@@ -49,6 +49,8 @@ final class InputInjector {
         source?.userData = DarkenPolicy.eventTag
         return source
     }()
+    /// FileDrop makes its drag events from this same tagged source, including the up on cancellation.
+    var eventSource: CGEventSource? { source }
 
     /// Modifiers held by connected devices merged with standard modifiers (`shift`, `control`,
     /// `option`, `command`) physically held on the Mac, stripping any non-modifier HID state bits.
@@ -56,6 +58,7 @@ final class InputInjector {
         let physical = !dryRun ? (CGEventSource.flagsState(.hidSystemState).rawValue & Self.modifierBits) : 0
         return CGEventFlags(rawValue: keys.heldFlags | physical)
     }
+
     private var lastMoveArrival: CFTimeInterval = 0   // jitter probe, see apply()
     private var left = ButtonState()
     private var right = ButtonState()
@@ -411,9 +414,14 @@ final class InputInjector {
         event.setIntegerValueField(.mouseEventNumber, value: 0)
         if let pen { PenEvents.stamp(event, with: pen) }
         if let time { event.timestamp = PenClock.timestamp(time) }
+        postPointer(event, at: location, pen: pen != nil)
+    }
+
+    /// FileDrop tracks its own button, but shares the pointer watch, OwnPosts and dry run.
+    func postPointer(_ event: CGEvent, at location: CGPoint, pen: Bool = false) {
         watch?.sillMoved(to: location)   // before the post (see `watch`); a dry run moves the scripted pointer
         lastPointerLocation = location
-        if post(event) { Stats.shared.bump(pen == nil ? "in.pointer" : "in.pen") }
+        if post(event) { Stats.shared.bump(pen ? "in.pen" : "in.pointer") }
     }
 
     // MARK: Apple Pencil

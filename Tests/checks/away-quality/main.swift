@@ -98,7 +98,8 @@ do {
                           lockAfterSession: false, lockSleepsDisplay: true, lockOnlyAfterAway: false,
                           darkenScreen: .off, darkenKeysLock: true, headlessDisplay: true,
                           virtualDesktop: false, virtualDesktopSize: "device", virtualDesktopHz: 0,
-                          darkenWait: .short, darkenHidesPointer: true, virtualDesktopApps: true, shareFiles: true, filesFolder: nil,
+                          darkenWait: .short, darkenHidesPointer: true, virtualDesktopApps: true,
+                          shareFiles: true, dropFilesIntoApps: false, filesFolder: nil,
                           darkenCoversDrops: true, darkenVoiceOverLocks: true, lockNotAfterUnlockHere: true, virtualDesktopWait: .short)
     check(!made.shareClipboard, "a HostConfig made with it off has it off (as Sill.app's settings make one)")
     let all = HostSettingsChange(token: 1, maxFPS: 60, bitrate: 25_000_000, captureScale: 1, prioritizeSpeed: true, virtualDisplay: true,
@@ -129,7 +130,8 @@ do {
                           lockAfterSession: false, lockSleepsDisplay: true, lockOnlyAfterAway: false,
                           darkenScreen: .off, darkenKeysLock: true, headlessDisplay: true,
                           virtualDesktop: false, virtualDesktopSize: "device", virtualDesktopHz: 0,
-                          darkenWait: .short, darkenHidesPointer: true, virtualDesktopApps: true, shareFiles: true, filesFolder: nil,
+                          darkenWait: .short, darkenHidesPointer: true, virtualDesktopApps: true,
+                          shareFiles: true, dropFilesIntoApps: false, filesFolder: nil,
                           darkenCoversDrops: true, darkenVoiceOverLocks: true, lockNotAfterUnlockHere: true, virtualDesktopWait: .short)
     check(!made.shareClipboardImages && made.shareClipboard, "a HostConfig made with it off has it off, Share clipboard on (as Sill.app's settings make one)")
     let all = HostSettingsChange(token: 1, maxFPS: 60, bitrate: 25_000_000, captureScale: 1, prioritizeSpeed: true, virtualDisplay: true,
@@ -154,7 +156,8 @@ do {
                           lockAfterSession: false, lockSleepsDisplay: true, lockOnlyAfterAway: false,
                           darkenScreen: .off, darkenKeysLock: true, headlessDisplay: true,
                           virtualDesktop: false, virtualDesktopSize: "device", virtualDesktopHz: 0,
-                          darkenWait: .short, darkenHidesPointer: true, virtualDesktopApps: true, shareFiles: true, filesFolder: nil,
+                          darkenWait: .short, darkenHidesPointer: true, virtualDesktopApps: true,
+                          shareFiles: true, dropFilesIntoApps: false, filesFolder: nil,
                           darkenCoversDrops: true, darkenVoiceOverLocks: true, lockNotAfterUnlockHere: true, virtualDesktopWait: .short,
                           deviceMicrophone: true)
     check(made.deviceMicrophone, "a HostConfig made with it on has it on (as Sill.app's settings make one)")
@@ -178,9 +181,11 @@ do {
                           lockAfterSession: false, lockSleepsDisplay: true, lockOnlyAfterAway: false,
                           darkenScreen: .off, darkenKeysLock: true, headlessDisplay: true,
                           virtualDesktop: false, virtualDesktopSize: "device", virtualDesktopHz: 0,
-                          darkenWait: .short, darkenHidesPointer: true, virtualDesktopApps: true, shareFiles: false, filesFolder: "/tmp/x",
+                          darkenWait: .short, darkenHidesPointer: true, virtualDesktopApps: true,
+                          shareFiles: false, dropFilesIntoApps: true, filesFolder: "/tmp/x",
                           darkenCoversDrops: true, darkenVoiceOverLocks: true, lockNotAfterUnlockHere: true, virtualDesktopWait: .short)
     check(made.offConsoleView, "a HostConfig made with it on has it on (as Sill.app's settings make one)")
+    check(made.dropFilesIntoApps && !made.allowsFileDrops, "a saved choice to drop is kept but disabled with sharing off")
     let all = HostSettingsChange(token: 1, maxFPS: 60, bitrate: 25_000_000, captureScale: 1, prioritizeSpeed: true, virtualDisplay: true,
                                  directWireless: true)
     check(on.applying(all).offConsoleView && on.applyingAway(all).offConsoleView
@@ -203,7 +208,8 @@ do {
                           requirePairing: true, shareClipboard: true, sendAudio: false, shareClipboardImages: true, offConsoleView: false,
                           lockAfterSession: true, lockSleepsDisplay: true, lockOnlyAfterAway: false, darkenScreen: .off, darkenKeysLock: true,
                           headlessDisplay: true, virtualDesktop: false, virtualDesktopSize: "device", virtualDesktopHz: 0,
-                          darkenWait: .short, darkenHidesPointer: true, virtualDesktopApps: true, shareFiles: true, filesFolder: nil,
+                          darkenWait: .short, darkenHidesPointer: true, virtualDesktopApps: true,
+                          shareFiles: true, dropFilesIntoApps: false, filesFolder: nil,
                           darkenCoversDrops: true, darkenVoiceOverLocks: true, lockNotAfterUnlockHere: true, virtualDesktopWait: .short)
     check(made.lockAfterSession && !made.offConsoleView, "a HostConfig made with it on has it on, and the off-console view as given")
     let all = HostSettingsChange(token: 1, maxFPS: 60, bitrate: 25_000_000, captureScale: 1, prioritizeSpeed: true, virtualDisplay: true,
@@ -245,7 +251,8 @@ do {
                           requirePairing: true, shareClipboard: true, sendAudio: false, shareClipboardImages: true, offConsoleView: false,
                           lockAfterSession: true, lockSleepsDisplay: false, lockOnlyAfterAway: true, darkenScreen: .off, darkenKeysLock: true,
                           headlessDisplay: true, virtualDesktop: false, virtualDesktopSize: "device", virtualDesktopHz: 0,
-                          darkenWait: .short, darkenHidesPointer: true, virtualDesktopApps: true, shareFiles: true, filesFolder: nil,
+                          darkenWait: .short, darkenHidesPointer: true, virtualDesktopApps: true,
+                          shareFiles: true, dropFilesIntoApps: false, filesFolder: nil,
                           darkenCoversDrops: true, darkenVoiceOverLocks: true, lockNotAfterUnlockHere: true, virtualDesktopWait: .short)
     check(!made.lockSleepsDisplay && made.lockOnlyAfterAway && made.lockAfterSession, "a HostConfig made with them has them as given")
     let change = HostSettingsChange(token: 1, maxFPS: 60, bitrate: 25_000_000, captureScale: 1, prioritizeSpeed: true, virtualDisplay: true,
@@ -288,7 +295,8 @@ do {
                           requirePairing: true, shareClipboard: true, sendAudio: false, shareClipboardImages: true, offConsoleView: false, lockAfterSession: false,
                           lockSleepsDisplay: true, lockOnlyAfterAway: false, darkenScreen: .any, darkenKeysLock: false,
                           headlessDisplay: true, virtualDesktop: false, virtualDesktopSize: "device", virtualDesktopHz: 0,
-                          darkenWait: .short, darkenHidesPointer: true, virtualDesktopApps: true, shareFiles: true, filesFolder: nil,
+                          darkenWait: .short, darkenHidesPointer: true, virtualDesktopApps: true,
+                          shareFiles: true, dropFilesIntoApps: false, filesFolder: nil,
                           darkenCoversDrops: true, darkenVoiceOverLocks: true, lockNotAfterUnlockHere: true, virtualDesktopWait: .short)
     check(made.darkenScreen == .any && !made.darkenKeysLock && !made.lockAfterSession, "a HostConfig made with them has them, and the lock as given")
     let all = HostSettingsChange(token: 1, maxFPS: 60, bitrate: 25_000_000, captureScale: 1, prioritizeSpeed: true, virtualDisplay: true,
@@ -329,7 +337,8 @@ do {
                           requirePairing: true, shareClipboard: true, sendAudio: false, shareClipboardImages: true, offConsoleView: false, lockAfterSession: false,
                           lockSleepsDisplay: true, lockOnlyAfterAway: false, darkenScreen: .away, darkenKeysLock: true,
                           headlessDisplay: true, virtualDesktop: false, virtualDesktopSize: "device", virtualDesktopHz: 0,
-                          darkenWait: .long, darkenHidesPointer: false, virtualDesktopApps: true, shareFiles: true, filesFolder: nil,
+                          darkenWait: .long, darkenHidesPointer: false, virtualDesktopApps: true,
+                          shareFiles: true, dropFilesIntoApps: false, filesFolder: nil,
                           darkenCoversDrops: false, darkenVoiceOverLocks: false, lockNotAfterUnlockHere: false, virtualDesktopWait: .short)
     check(made.darkenWait == .long && !made.darkenHidesPointer && made.darkenKeysLock, "a HostConfig made with them has them as given")
     check(!made.darkenCoversDrops && !made.darkenVoiceOverLocks && !made.lockNotAfterUnlockHere, "and run 9's three as given")
@@ -412,7 +421,8 @@ do {
                           requirePairing: true, shareClipboard: true, sendAudio: false, shareClipboardImages: true, offConsoleView: false, lockAfterSession: false,
                           lockSleepsDisplay: true, lockOnlyAfterAway: false, darkenScreen: .off, darkenKeysLock: true,
                           headlessDisplay: true, virtualDesktop: true, virtualDesktopSize: "device", virtualDesktopHz: 0,
-                          darkenWait: .short, darkenHidesPointer: true, virtualDesktopApps: true, shareFiles: true, filesFolder: nil,
+                          darkenWait: .short, darkenHidesPointer: true, virtualDesktopApps: true,
+                          shareFiles: true, dropFilesIntoApps: false, filesFolder: nil,
                           darkenCoversDrops: true, darkenVoiceOverLocks: true, lockNotAfterUnlockHere: true, virtualDesktopWait: .long)
     check(made.virtualDesktopWait == .long && made.darkenWait == .short, "a HostConfig made with it has it as given, apart from the dark's")
     let all = HostSettingsChange(token: 1, maxFPS: 60, bitrate: 25_000_000, captureScale: 1, prioritizeSpeed: true, virtualDisplay: true,
@@ -483,7 +493,8 @@ do {
                              requirePairing: true, shareClipboard: true, sendAudio: false, shareClipboardImages: true, offConsoleView: false,
                              lockAfterSession: true, lockSleepsDisplay: true, lockOnlyAfterAway: false, darkenScreen: .off, darkenKeysLock: true,
                              headlessDisplay: true, virtualDesktop: false, virtualDesktopSize: "device", virtualDesktopHz: 0,
-                             darkenWait: .short, darkenHidesPointer: true, virtualDesktopApps: true, shareFiles: true, filesFolder: nil,
+                             darkenWait: .short, darkenHidesPointer: true, virtualDesktopApps: true,
+                             shareFiles: true, dropFilesIntoApps: false, filesFolder: nil,
                              darkenCoversDrops: true, darkenVoiceOverLocks: true, lockNotAfterUnlockHere: true, virtualDesktopWait: .short)
     check(without.lockWait == .long, "a HostConfig made without it waits 30 s")
     let made = HostConfig(maxFPS: 60, captureScale: 1, bitrate: 8_000_000, awayBitrate: 4_000_000, awayCaptureScale: 1, prioritizeSpeed: false,
@@ -491,7 +502,8 @@ do {
                           requirePairing: true, shareClipboard: true, sendAudio: false, shareClipboardImages: true, offConsoleView: false,
                           lockAfterSession: true, lockSleepsDisplay: true, lockOnlyAfterAway: false, darkenScreen: .off, darkenKeysLock: true,
                           headlessDisplay: true, virtualDesktop: false, virtualDesktopSize: "device", virtualDesktopHz: 0,
-                          darkenWait: .long, darkenHidesPointer: true, virtualDesktopApps: true, shareFiles: true, filesFolder: nil,
+                          darkenWait: .long, darkenHidesPointer: true, virtualDesktopApps: true,
+                          shareFiles: true, dropFilesIntoApps: false, filesFolder: nil,
                           darkenCoversDrops: true, darkenVoiceOverLocks: true, lockNotAfterUnlockHere: true, virtualDesktopWait: .long,
                           lockWait: .short)
     check(made.lockWait == .short && made.darkenWait == .long && made.virtualDesktopWait == .long,
@@ -529,7 +541,8 @@ do {
                           lockAfterSession: false, lockSleepsDisplay: true, lockOnlyAfterAway: false,
                           darkenScreen: .off, darkenKeysLock: true, headlessDisplay: false,
                           virtualDesktop: false, virtualDesktopSize: "device", virtualDesktopHz: 0,
-                          darkenWait: .short, darkenHidesPointer: true, virtualDesktopApps: true, shareFiles: true, filesFolder: nil,
+                          darkenWait: .short, darkenHidesPointer: true, virtualDesktopApps: true,
+                          shareFiles: true, dropFilesIntoApps: false, filesFolder: nil,
                           darkenCoversDrops: true, darkenVoiceOverLocks: true, lockNotAfterUnlockHere: true, virtualDesktopWait: .short)
     check(!made.headlessDisplay, "a HostConfig made with it off has it off (as Sill.app's settings make one)")
     let all = HostSettingsChange(token: 1, maxFPS: 60, bitrate: 25_000_000, captureScale: 1, prioritizeSpeed: true, virtualDisplay: true,
@@ -556,7 +569,8 @@ do {
                           lockAfterSession: false, lockSleepsDisplay: true, lockOnlyAfterAway: false,
                           darkenScreen: .off, darkenKeysLock: true, headlessDisplay: true,
                           virtualDesktop: true, virtualDesktopSize: "1920x1080@2", virtualDesktopHz: 60,
-                          darkenWait: .short, darkenHidesPointer: true, virtualDesktopApps: false, shareFiles: true, filesFolder: nil,
+                          darkenWait: .short, darkenHidesPointer: true, virtualDesktopApps: false,
+                          shareFiles: true, dropFilesIntoApps: false, filesFolder: nil,
                           darkenCoversDrops: true, darkenVoiceOverLocks: true, lockNotAfterUnlockHere: true, virtualDesktopWait: .short)
     check(made.virtualDesktop, "a HostConfig made with it on has it on (as Sill.app's settings make one)")
     // Its size and rate, the person's choice on the Mac (Noah, 2026-11-18: "allow the user to select resolution"): the
@@ -644,7 +658,8 @@ do {
                           lockAfterSession: false, lockSleepsDisplay: true, lockOnlyAfterAway: false,
                           darkenScreen: .off, darkenKeysLock: true, headlessDisplay: true,
                           virtualDesktop: false, virtualDesktopSize: "device", virtualDesktopHz: 0,
-                          darkenWait: .short, darkenHidesPointer: true, virtualDesktopApps: true, shareFiles: true, filesFolder: nil,
+                          darkenWait: .short, darkenHidesPointer: true, virtualDesktopApps: true,
+                          shareFiles: true, dropFilesIntoApps: false, filesFolder: nil,
                           darkenCoversDrops: true, darkenVoiceOverLocks: true, lockNotAfterUnlockHere: true, virtualDesktopWait: .short,
                           deviceCamera: true)
     check(made.deviceCamera, "a HostConfig made with it on has it on")
@@ -670,7 +685,8 @@ do {
                           lockAfterSession: false, lockSleepsDisplay: true, lockOnlyAfterAway: false,
                           darkenScreen: .off, darkenKeysLock: true, headlessDisplay: true,
                           virtualDesktop: false, virtualDesktopSize: "device", virtualDesktopHz: 0,
-                          darkenWait: .short, darkenHidesPointer: true, virtualDesktopApps: true, shareFiles: true, filesFolder: nil,
+                          darkenWait: .short, darkenHidesPointer: true, virtualDesktopApps: true,
+                          shareFiles: true, dropFilesIntoApps: false, filesFolder: nil,
                           darkenCoversDrops: true, darkenVoiceOverLocks: true, lockNotAfterUnlockHere: true, virtualDesktopWait: .short,
                           cameraFillsUpright: false)
     check(!kept.cameraFillsUpright, "a HostConfig made with it off has it off")
@@ -697,7 +713,8 @@ do {
                           lockAfterSession: false, lockSleepsDisplay: true, lockOnlyAfterAway: false,
                           darkenScreen: .off, darkenKeysLock: true, headlessDisplay: true,
                           virtualDesktop: true, virtualDesktopSize: "device", virtualDesktopHz: 0,
-                          darkenWait: .short, darkenHidesPointer: true, virtualDesktopApps: false, shareFiles: true, filesFolder: nil,
+                          darkenWait: .short, darkenHidesPointer: true, virtualDesktopApps: false,
+                          shareFiles: true, dropFilesIntoApps: false, filesFolder: nil,
                           darkenCoversDrops: true, darkenVoiceOverLocks: true, lockNotAfterUnlockHere: true, virtualDesktopWait: .short)
     check(!made.virtualDesktopApps && made.virtualDesktop, "a HostConfig made with it off has it off, the Virtual Desktop as given")
     check(!standard.applying(HostSettingsChange(virtualDesktopApps: false)).virtualDesktopApps
@@ -744,14 +761,23 @@ do {
     eq(twoRefused, ["virtual desktop (only a paired device)", unpairedWords], "an unpaired change of both: each named, the switch first")
 }
 
-// Share files with devices and where they are kept (docs/files-plan.md §9), the Mac's alone: on in `standard` and
-// `app` (Downloads › Sill), named in the log's line, kept by `validated`, and never moved by a device's change.
+// The Mac's file settings (docs/files-plan.md §9): share by default, drop into apps only by choice.
 do {
     check(standard.shareFiles && HostConfig.app.shareFiles && standard.filesFolder == nil && HostConfig.app.filesFolder == nil,
           "standard and app: files shared, into Downloads › Sill")
+    check(!standard.dropFilesIntoApps && !HostConfig.app.dropFilesIntoApps && !standard.allowsFileDrops,
+          "standard and app: a transfer never moves the pointer by default")
     var off = standard
     off.shareFiles = false
     eq(standard.changes(to: off), "share files on → off", "changes: the files' switch")
+    var drops = standard
+    drops.dropFilesIntoApps = true
+    eq(standard.changes(to: drops), "drop files into apps off → on", "changes: the Mac's drop switch")
+    eq(drops.changes(to: standard), "drop files into apps on → off", "changes: and back")
+    check(drops.validated().allowsFileDrops && !off.allowsFileDrops, "a drop requires both switches")
+    var paused = drops
+    paused.shareFiles = false
+    check(!paused.validated().allowsFileDrops && paused.validated().dropFilesIntoApps, "sharing off disables drops and keeps the choice")
     var moved = standard
     moved.filesFolder = "/Volumes/Stick/In"
     eq(standard.changes(to: moved), "files folder Downloads/Sill → another", "changes: the folder, never its path in the log")
@@ -760,6 +786,11 @@ do {
                                  directWireless: true)
     check(!off.applying(all).shareFiles && !off.applyingAway(all).shareFiles && moved.applying(all).filesFolder == "/Volumes/Stick/In",
           "a device's change never moves them, at home or away")
+    check(!standard.applying(all).dropFilesIntoApps && !standard.applyingAway(all).dropFilesIntoApps
+          && drops.applying(all).dropFilesIntoApps && drops.applyingAway(all).dropFilesIntoApps,
+          "a device can neither allow nor forbid drops on the Mac")
+    check(drops.streamSettings(away: false) == standard.streamSettings(away: false)
+          && drops.streamSettings(away: true) == standard.streamSettings(away: true), "the Mac's drop switch stays off the wire")
 }
 // Sill.app's defaults (HostConfig.app, which its HostSettings registers): the CLI's with the virtual
 // display and Send Audio on (Noah, 2026-10-27); the CLI keeps both off unless --virtual-display and

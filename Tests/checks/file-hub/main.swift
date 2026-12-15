@@ -162,6 +162,25 @@ do {
     check(rig.last(.done)?.kept == ["empty 2"], "the same name again: empty 2")
 }
 
+// The coordinator declined the app drop after the transfer. The file stays and the sender gets one done.
+do {
+    let rig = Rig("save-only")
+    let ipad = connection()
+    rig.context(peers: [ipad: ("iPad", true)])
+    let why = "app drops are off"
+    rig.hub.onDrop = { _, _, folder, names, reply in
+        check(listing(folder) == names, "the files are saved before the app drop is decided")
+        reply(.refused(why))
+    }
+    let bytes = Data("abc".utf8)
+    rig.offer(.offer(transfer: 9, files: [.init(id: 1, name: "a.pdf", size: 3)], drop: .init(x: 0.5, y: 0.5)), from: ipad)
+    rig.part(1, total: 3, offset: 0, bytes, from: ipad)
+    rig.offer(.end(transfer: 9, file: 1, sha256: sha(bytes)), from: ipad)
+    check(rig.sent.filter { $0.knownOp == .done } == [.done(transfer: 9, kept: ["a.pdf"], place: "Downloads › Sill", dropRefused: why)],
+          "the saved file, its folder and the reason the Mac did not drop it")
+    check((try? Data(contentsOf: rig.folder.appendingPathComponent("a.pdf"))) == bytes, "a declined drop keeps every byte")
+}
+
 // MARK: - Refusals, in the rule's order, nothing written
 
 do {
