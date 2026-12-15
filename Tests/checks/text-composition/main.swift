@@ -759,8 +759,9 @@ check("the modifier bits are UIKeyModifierFlags'", R.shift == 1 << 17 && R.contr
 // MARK: - Who types a hardware keyboard's characters (KeyTyping, #162's letters)
 
 typealias T = KeyTyping
-func typing(_ mode: String?, _ keyboards: [String] = [], composing: Bool = false, latched: Bool = false, macRepeats: Bool = true) -> T {
-    T.of(inputMode: mode, keyboards: keyboards, composing: composing, latched: latched, macRepeats: macRepeats)
+func typing(_ mode: String?, _ keyboards: [String] = [], composing: Bool = false, latched: Bool = false, macRepeats: Bool = true,
+            switching: Bool = false) -> T {
+    T.of(inputMode: mode, keyboards: keyboards, composing: composing, latched: latched, macRepeats: macRepeats, switching: switching)
 }
 // The Latin alphabet typed directly: the Mac types (its own layout, dead keys and key repeat).
 let latin = ["en-US", "en", "en-GB", "en-AU", "en_US", "fr-FR", "fr-CA", "de-DE", "de-CH", "es-ES", "es-MX", "pt-BR", "it-IT",
@@ -826,6 +827,51 @@ check("…and are then", setUpAsked == 1)
 check("the Mac repeats held keys from keyRepeat 1 on, a later generation too; nil and 0 never",
       !T.macRepeats(keyRepeat: nil) && !T.macRepeats(keyRepeat: 0) && T.macRepeats(keyRepeat: 1) && T.macRepeats(keyRepeat: 2)
       && T.macRepeats(keyRepeat: 7))
+
+// MARK: - A keyboard switch not yet arrived (KeyboardSwitchWait)
+
+// While a switch waits, iPadOS's text system types whatever the (stale) keyboard says: the letters typed right
+// after ⌃Space or Caps Lock from English to Zhuyin reach its input method, not the Mac as Latin keys.
+check("a switch waiting: iPadOS types, even for a Latin keyboard (the one before the switch)",
+      typing("en-US", switching: true) == .text && typing(nil, ["en-US"], switching: true) == .text
+      && typing("fr-FR", switching: true) == .text)
+check("…marked text still the input method's", typing("en-US", composing: true, switching: true) == .composing)
+check("…and no switch waiting leaves the Latin keyboard's keys to the Mac", typing("en-US", switching: false) == .keys)
+typealias W = KeyboardSwitchWait
+var wait = W()
+check("nothing waited for at first", !wait.waiting(at: 100))
+wait.pressed(at: 100)
+check("a switch pressed: waited for at once and until just before the limit",
+      wait.waiting(at: 100) && wait.waiting(at: 100.05) && wait.waiting(at: 100 + W.limit - 0.001))
+check("…not past the limit (a press that changed nothing)", !wait.waiting(at: 100 + W.limit) && !wait.waiting(at: 200))
+check("…nor at a time before the press", !wait.waiting(at: 99.9))
+wait.changed()
+check("iPadOS said the keyboard changed: no longer waited for", !wait.waiting(at: 100.05) && wait.since == nil)
+wait.pressed(at: 300); wait.pressed(at: 300.8)
+check("a second switch waits from its own press", wait.waiting(at: 300.8 + W.limit - 0.001) && !wait.waiting(at: 300.8 + W.limit))
+check("the limit outlasts the simulator's 0.8 to 1 s, and is two seconds at most", W.limit > 1.0 && W.limit <= 2.0)
+let twoLanguages = ["en-US", "zh-Hant", "emoji"]
+check("⌃Space with keyboards in two languages may switch, with one not",
+      W.maySwitch(usage: R.space, modifiers: R.control, keyboards: twoLanguages)
+      && !W.maySwitch(usage: R.space, modifiers: R.control, keyboards: ["en-US", "emoji"]))
+check("Caps Lock with a Latin keyboard and an input method's or another script's may switch (to/from Latin)",
+      W.maySwitch(usage: W.capsLock, modifiers: 0, keyboards: twoLanguages)
+      && W.maySwitch(usage: W.capsLock, modifiers: 1 << 16, keyboards: twoLanguages)
+      && W.maySwitch(usage: W.capsLock, modifiers: 0, keyboards: ["en-US", "ja-JP"])
+      && W.maySwitch(usage: W.capsLock, modifiers: 0, keyboards: ["ru-RU", "en-US"]))
+check("…with Latin keyboards alone, or one keyboard, it only turns capitals on",
+      !W.maySwitch(usage: W.capsLock, modifiers: 0, keyboards: ["en-US", "en-GB", "dictation"])
+      && !W.maySwitch(usage: W.capsLock, modifiers: 0, keyboards: ["en-US", "fr-FR"])
+      && !W.maySwitch(usage: W.capsLock, modifiers: 0, keyboards: ["zh-Hant", "emoji"]))
+check("Caps Lock with ⇧, ⌃, ⌥ or ⌘ held, and other keys, never",
+      [R.shift, R.control, R.option, R.command].allSatisfy { !W.maySwitch(usage: W.capsLock, modifiers: $0, keyboards: twoLanguages) }
+      && !W.maySwitch(usage: 0x04, modifiers: 0, keyboards: twoLanguages) && !W.maySwitch(usage: R.space, modifiers: 0, keyboards: twoLanguages))
+var switchKeyboardsAsked = 0
+func switchKeyboards() -> [String] { switchKeyboardsAsked += 1; return twoLanguages }
+_ = W.maySwitch(usage: 0x04, modifiers: 0, keyboards: switchKeyboards())
+_ = W.maySwitch(usage: W.capsLock, modifiers: R.command, keyboards: switchKeyboards())
+check("the keyboards are asked for only for Caps Lock alone and ⌃Space", switchKeyboardsAsked == 0)
+check("Caps Lock's usage", W.capsLock == 0x39)
 
 // MARK: - Random edit sequences
 
