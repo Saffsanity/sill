@@ -275,7 +275,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   the rate a return needs), `EncoderSelfTest`
   (`--encoder-selftest`), `CursorShapeWatcher` (NSCursor.currentSystem →
   `.cursorShape`), `StreamServer` (Network.framework + Bonjour `_sill._tcp`, both
-  directions, keepalive, ping echo, client-stats print; a client too far
+  directions, keepalive, ping echo, client-stats print; in Sill.app a failed home listener built again
+  after ListenerRetry's wait and at a wake, issue #318, `scheduleRetry`, `retryFailedListenerNow`, by the
+  replacement Direct Wireless uses; `ListenerRetry` the waits, the end of a run of failures and the words,
+  pure, `Tests/checks/listener-retry`, which also reads the wiring as text; a client too far
   behind or no longer reading dropped once, with one line, before a frame and
   at the sweep, nothing more queued for it (`evicts`, Backlog); a home client's
   frames paced by HomePacing, a remote client's by the bytes its connection
