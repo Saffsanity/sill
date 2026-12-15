@@ -79,6 +79,8 @@ enum StagePlacementWait {
 struct StageSelectionHold {
     enum Reason {
         case moveRefused
+        /// Not set by the coordinator in the 0.7.1 integration (fix-071-community): a window that came
+        /// home as Virtual Display was turned off is fitted as main fits it, until Noah says otherwise.
         case restored(fit: CGSize?)
     }
 

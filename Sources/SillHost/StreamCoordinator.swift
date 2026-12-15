@@ -2958,11 +2958,11 @@ package final class StreamCoordinator {
                 // Fit the window to the client's panel before capture starts, so the stream comes up
                 // at the new size instead of restarting once the catalog notices. `w` is a snapshot
                 // with the old frame; the window server has the new one.
+                // Virtual Display turned off while this window streamed: it came home, and is fitted
+                // here as any window in regular mode is (main's behaviour, kept; PR #497 held it at its
+                // own size until the next turn, a change of what Noah tested, left to his word).
                 size = Self.liveBounds(of: id)?.size ?? size
-                if let home = cameHome, home.windowID == id, home.pid == owner {
-                    // The next duplicate viewport or capture restart must not overwrite the restored size.
-                    stageHold = StageSelectionHold(window: id, owner: owner, reason: .restored(fit: viewportFitSize))
-                } else if acts, let resized = fitToViewport(w) {
+                if acts, let resized = fitToViewport(w) {
                     size = Self.liveBounds(of: id)?.size ?? resized
                 }
                 describe = "\(w.owningApplication?.applicationName ?? "?") — \(w.title ?? "")\(useSoftwareEncoder ? " (software encoder)" : "")"

@@ -37,6 +37,10 @@ await check("AX refused resize", axSize: old.size, frame: { _ in old },
             expected: old, settled: true, at: 160)
 await check("AX unavailable on first placement", refitting: false, axSize: nil, frame: { _ in old },
             expected: old, settled: true, at: 40)
+// A first placement that reaches the target's size at another origin (AppKit anchoring an edge) is
+// not taken at once: only a refit after a turn accepts the size alone; this one waits to be still.
+await check("first placement at the target's size, another origin: waits until it is still", refitting: false, axSize: nil,
+            frame: { $0 >= 40 ? movedTarget : old }, expected: movedTarget, settled: true, at: 100)
 await check("window disappears after AX accepted", axSize: target.size, frame: { $0 < 100 ? old : nil },
             expected: nil, settled: false, at: 160)
 
