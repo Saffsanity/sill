@@ -1261,6 +1261,10 @@ struct HostSettingsPanel: View {
                                                          images: ClipboardPolicy.hostTakesImages(client.hostClipboard) ? clipboardImages : nil,
                                                          mac: mac, device: device))
         }
+        // Share Camera (docs/camera-plan.md §10), right after the clipboard's rows as the 2026-11-18 overview's §2.2
+        // orders This ‹device›: in the whole-screen pane's device part (#393), before Touch Mode, so Touch Mode and
+        // Hold, Then Drag, which belongs under it, stay together.
+        cameraRows
         // Touch Mode (issue #178, TouchMode): Direct Touch or the whole picture as the Mac's trackpad, this device's
         // own, never sent; the first of the rows about touch, on an iPhone and an iPad (never on a Mac, which has no
         // touch screen: TouchMode.offered). The control shows what the stream screens do with what is stored
@@ -1282,9 +1286,6 @@ struct HostSettingsPanel: View {
             .id(Self.touchModeRowID)
             Footnote(text: TouchMode.footnote(mac: mac, device: device))
         }
-        // Share Camera (docs/camera-plan.md §10), after the clipboard's rows as the 2026-11-18 overview's §2.2 orders
-        // This ‹device›: in the whole-screen pane's device part (#393), with the rest of this group.
-        cameraRows
         // Hold, Then Drag (issue #178, PR #292; TouchHold): on unless turned off (Noah, 2026-11-20), this device's
         // own, never sent: Direct Touch's, under Touch Mode, and dimmed in Trackpad mode, its footnote saying why
         // (the pad over the picture takes the fingers, with its own touch and hold, then drag:
