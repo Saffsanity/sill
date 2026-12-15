@@ -1,28 +1,26 @@
 import Foundation
 import CoreGraphics
-#if canImport(StreamProtocol)
 import StreamProtocol
-#endif
 
-// Two-dimensional cursor scrubbing for the full key row's `< v ^ >` arrow cluster and `UITextInput`'s
-// Space-bar floating cursor.
-//
-// Lifecycle on an arrow cap (`begin` → `holdReady` / `move` → `end` / `cancel`):
-//   - Quick tap (< `dragThreshold` travel, lifted before `holdDelay`): emits one press of the tapped
-//     arrow with any latched modifiers, then spends the latch.
-//   - Stationary hold (< `dragThreshold` travel, held ≥ `holdDelay`): `holdReady` sends `KeyChord.down`
-//     and spends the latch once so the Mac repeats at its own Delay Until Repeat and Key Repeat Rate
-//     until `end` or `cancel` sends `KeyChord.up`.
-//   - Press and slide (≥ `dragThreshold` travel): enters `.scrubbing` (releasing any held chord first
-//     and quantizing the crossing movement immediately), converting horizontal travel into ←/→ steps
-//     with velocity acceleration and vertical travel into ↑/↓ steps with cross-axis drift dampening,
-//     retaining latched modifiers (`opt` for word jumps, `shift` for selection) across every step of the
-//     drag and spending an unspent latch once on `end` or `cancel` if at least one step went out.
-//
-// Pure: Foundation + CoreGraphics + KeyChords + StreamProtocol only, checked standalone in
-// `Tests/checks/arrow-scrub`.
-
+/// An arrow goes down as the finger lands, just as in HeldCap. The Mac repeats it until the finger
+/// lifts or slides far enough to take over. The slide keeps the modifiers the arrow went down with,
+/// even though that down spent the latch. The software keyboard's space bar starts with the slide
+/// alone, so only a slide that moves the cursor uses a latch.
 struct ArrowScrub {
+    /// Settings › This iPad (This iPhone) › Keys. This device's own, on unless turned off.
+    static let switchKey = "Sill.arrowScrub"
+    static let defaultOn = true
+
+    /// Read the panel's Bool and a launch argument's "0" or "1" as @AppStorage does.
+    static func isEnabled(in defaults: UserDefaults = .standard) -> Bool {
+        defaults.object(forKey: switchKey) == nil ? defaultOn : defaults.bool(forKey: switchKey)
+    }
+
+    enum Copy {
+        static let title = "Slide to Move the Cursor"
+        static let footnote = "Slide across the arrow keys in the full key row, or hold the space bar and slide to move the Mac’s text cursor."
+    }
+
     static let leftUsage: UInt16  = 0x50
     static let rightUsage: UInt16 = 0x4F
     static let downUsage: UInt16  = 0x51
@@ -30,8 +28,6 @@ struct ArrowScrub {
 
     /// Finger travel (points) that switches a press on an arrow cap into continuous cursor scrubbing.
     static let dragThreshold: CGFloat = 8.0
-    /// Stationary hold duration (seconds) before classic Mac key-down begins.
-    static let holdDelay: Double = 0.18
     /// Minimum time delta (seconds) for speed calculation (one 120 Hz ProMotion frame).
     static let minSampleInterval: Double = 1.0 / 120.0
     /// Horizontal points per character step at slow, medium and fast finger speeds.
@@ -55,15 +51,19 @@ struct ArrowScrub {
         var spendsLatch: Bool = false
     }
 
-    enum Phase: Equatable {
+    private enum Phase: Equatable {
         case idle
-        case waiting(cap: UInt16, start: CGPoint, startedAt: Double, modifiers: KeyModifiers)
-        case holding(cap: UInt16, start: CGPoint, heldAt: Double, modifiers: KeyModifiers)
-        case scrubbing(fromCap: Bool, last: CGPoint, lastAt: Double, accumX: CGFloat, accumY: CGFloat,
-                       modifiers: KeyModifiers, stepped: Bool, latchSpent: Bool)
+        case holding(UInt16)
+        case scrubbing(floating: Bool)
     }
 
-    private(set) var phase: Phase = .idle
+    private var phase: Phase = .idle
+    private var capturedLatched: KeyModifiers = []
+    private var last = CGPoint.zero
+    private var lastAt = 0.0
+    private var accumX: CGFloat = 0
+    private var accumY: CGFloat = 0
+    private var stepped = false
 
     var isActive: Bool { phase != .idle }
     var isScrubbing: Bool {
@@ -71,117 +71,48 @@ struct ArrowScrub {
         return false
     }
 
-    /// Starts a touch on an arrow cap (`cap` in 0x4F...0x52).
+    /// A second finger's cap lets the first one up before its own key goes down.
     mutating func begin(cap: UInt16, at point: CGPoint, time: Double, latched: KeyModifiers) -> StepResult {
-        let cleanup = cancel()
-        phase = .waiting(cap: cap, start: point, startedAt: time, modifiers: latched)
-        return cleanup
+        var result = cancel()
+        phase = .holding(cap)
+        capturedLatched = latched
+        last = point
+        lastAt = time
+        result.events += KeyChord.down(cap, with: latched)
+        result.spendsLatch = result.spendsLatch || !latched.isEmpty
+        return result
     }
 
-    /// Starts direct scrubbing with no initial cap (`UITextInput.beginFloatingCursor`).
+    /// The space bar's floating cursor has no key to press or threshold to cross.
     mutating func beginFloating(at point: CGPoint, time: Double, latched: KeyModifiers) -> StepResult {
-        let cleanup = cancel()
-        phase = .scrubbing(fromCap: false, last: point, lastAt: time, accumX: 0, accumY: 0,
-                           modifiers: latched, stepped: false, latchSpent: false)
-        return cleanup
+        let result = cancel()
+        phase = .scrubbing(floating: true)
+        capturedLatched = latched
+        last = point
+        lastAt = time
+        return result
     }
 
-    /// Called when `holdDelay` elapses: begins classic key-down hold only if the finger is still waiting.
-    mutating func holdReady(at time: Double) -> StepResult {
-        guard case .waiting(let cap, let start, let startedAt, let modifiers) = phase,
-              time - startedAt >= Self.holdDelay - 0.001 else {
-            return StepResult()
-        }
-        phase = .holding(cap: cap, start: start, heldAt: time, modifiers: modifiers)
-        return StepResult(events: KeyChord.down(cap, with: modifiers), ticks: 0, spendsLatch: !modifiers.isEmpty)
-    }
-
-    /// Finger moved to `point` at `time`.
     mutating func move(to point: CGPoint, time: Double) -> StepResult {
-        switch phase {
-        case .idle:
-            return StepResult()
-
-        case .waiting(_, let start, let startedAt, let modifiers):
-            let dx = point.x - start.x, dy = point.y - start.y
-            guard hypot(dx, dy) >= Self.dragThreshold else { return StepResult() }
-            phase = .scrubbing(fromCap: true, last: start, lastAt: startedAt, accumX: 0, accumY: 0,
-                               modifiers: modifiers, stepped: false, latchSpent: false)
-            return advanceScrub(to: point, time: time)
-
-        case .holding(let cap, let start, let heldAt, let modifiers):
-            let dx = point.x - start.x, dy = point.y - start.y
-            guard hypot(dx, dy) >= Self.dragThreshold else { return StepResult() }
-            let release = KeyChord.up(cap, with: modifiers)
-            phase = .scrubbing(fromCap: true, last: start, lastAt: heldAt, accumX: 0, accumY: 0,
-                               modifiers: modifiers, stepped: true, latchSpent: true)
-            let sub = advanceScrub(to: point, time: time)
-            return StepResult(events: release + sub.events, ticks: sub.ticks, spendsLatch: false)
-
-        case .scrubbing:
-            return advanceScrub(to: point, time: time)
+        guard isActive else { return StepResult() }
+        var ddx = point.x - last.x
+        var ddy = point.y - last.y
+        let travel = hypot(ddx, ddy)
+        var events: [InputEvent] = []
+        if case .holding(let cap) = phase {
+            guard travel >= Self.dragThreshold else { return StepResult() }
+            events = KeyChord.up(cap, with: capturedLatched)
+            phase = .scrubbing(floating: false)
+            // Measure speed over the whole sample, but count only travel beyond the threshold.
+            // A finger just reaching it lets the key up. A flick keeps the rest of that same move.
+            let beyond = (travel - Self.dragThreshold) / travel
+            ddx *= beyond
+            ddy *= beyond
         }
-    }
-
-    /// Finger lifted at `point` and `time`. Feeds any final movement arriving with `touchesEnded` first.
-    mutating func end(at point: CGPoint? = nil, time: Double) -> StepResult {
-        var moved = StepResult()
-        if let point {
-            moved = move(to: point, time: time)
-        }
-        defer { phase = .idle }
-        switch phase {
-        case .idle:
-            return moved
-        case .waiting(let cap, _, _, let modifiers):
-            return StepResult(events: moved.events + KeyChord.press(cap, with: modifiers),
-                              ticks: moved.ticks,
-                              spendsLatch: moved.spendsLatch || !modifiers.isEmpty)
-        case .holding(let cap, _, _, let modifiers):
-            return StepResult(events: moved.events + KeyChord.up(cap, with: modifiers),
-                              ticks: moved.ticks,
-                              spendsLatch: moved.spendsLatch)
-        case .scrubbing(let fromCap, _, _, let accumX, let accumY, let modifiers, let stepped, let latchSpent):
-            if fromCap, !stepped, hypot(accumX, accumY) >= Self.dragThreshold * 0.5 {
-                let usage: UInt16
-                if abs(accumX) >= abs(accumY) {
-                    usage = accumX >= 0 ? Self.rightUsage : Self.leftUsage
-                } else {
-                    usage = accumY >= 0 ? Self.downUsage : Self.upUsage
-                }
-                return StepResult(events: moved.events + KeyChord.press(usage, with: modifiers),
-                                  ticks: moved.ticks + 1,
-                                  spendsLatch: !latchSpent && !modifiers.isEmpty)
-            }
-            return StepResult(events: moved.events,
-                              ticks: moved.ticks,
-                              spendsLatch: moved.spendsLatch || (stepped && !latchSpent && !modifiers.isEmpty))
-        }
-    }
-
-    /// Cancels an interrupted gesture (rotation, Control Center, disappearance): releases any held chord
-    /// and spends the UI latch if a scrub step already went out on the Mac.
-    mutating func cancel() -> StepResult {
-        defer { phase = .idle }
-        switch phase {
-        case .holding(let cap, _, _, let modifiers):
-            return StepResult(events: KeyChord.up(cap, with: modifiers), ticks: 0, spendsLatch: false)
-        case .scrubbing(_, _, _, _, _, let modifiers, let stepped, let latchSpent):
-            return StepResult(events: [], ticks: 0, spendsLatch: stepped && !latchSpent && !modifiers.isEmpty)
-        case .idle, .waiting:
-            return StepResult()
-        }
-    }
-
-    private mutating func advanceScrub(to point: CGPoint, time: Double) -> StepResult {
-        guard case .scrubbing(let fromCap, let last, let lastAt, var accumX, var accumY,
-                              let modifiers, var stepped, let latchSpent) = phase else {
-            return StepResult()
-        }
-        let ddx = point.x - last.x
-        let ddy = point.y - last.y
         let dt = max(time - lastAt, Self.minSampleInterval)
-        let speed = hypot(ddx, ddy) / CGFloat(dt)
+        let speed = travel / CGFloat(dt)
+        last = point
+        lastAt = time
 
         if abs(ddx) > abs(ddy) * Self.axisLockRatio {
             accumX += ddx
@@ -219,30 +150,34 @@ struct ArrowScrub {
             rawY = min(max(rawY, -rem), rem)
         }
 
-        var events: [InputEvent] = []
-        var ticks = 0
-
         if rawX != 0 {
             let usage = rawX > 0 ? Self.rightUsage : Self.leftUsage
-            let count = abs(rawX)
-            for _ in 0..<count {
-                events += KeyChord.press(usage, with: modifiers)
+            for _ in 0..<abs(rawX) {
+                events += KeyChord.press(usage, with: capturedLatched)
             }
-            ticks += count
-            stepped = true
         }
         if rawY != 0 {
             let usage = rawY > 0 ? Self.downUsage : Self.upUsage
-            let count = abs(rawY)
-            for _ in 0..<count {
-                events += KeyChord.press(usage, with: modifiers)
+            for _ in 0..<abs(rawY) {
+                events += KeyChord.press(usage, with: capturedLatched)
             }
-            ticks += count
-            stepped = true
         }
-
-        phase = .scrubbing(fromCap: fromCap, last: point, lastAt: time, accumX: accumX, accumY: accumY,
-                           modifiers: modifiers, stepped: stepped, latchSpent: latchSpent)
-        return StepResult(events: events, ticks: ticks, spendsLatch: false)
+        let ticks = abs(rawX) + abs(rawY)
+        if ticks > 0 { stepped = true }
+        return StepResult(events: events, ticks: ticks)
     }
+
+    /// UIKit can deliver the last part of a slide with the lift.
+    mutating func end(at point: CGPoint? = nil, time: Double) -> StepResult {
+        var result = point.map { move(to: $0, time: time) } ?? StepResult()
+        if case .holding(let cap) = phase {
+            result.events += KeyChord.up(cap, with: capturedLatched)
+        }
+        result.spendsLatch = phase == .scrubbing(floating: true) && stepped && !capturedLatched.isEmpty
+        self = ArrowScrub()
+        return result
+    }
+
+    /// An interruption ends the touch where it was, releasing any held chord.
+    mutating func cancel() -> StepResult { end(time: lastAt) }
 }

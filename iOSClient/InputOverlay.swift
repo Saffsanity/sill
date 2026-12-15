@@ -2282,22 +2282,21 @@ extension InputOverlayView {
     func characterRange(at point: CGPoint) -> UITextRange? { nil }
 
     private func cancelFloatingScrub() {
-        let res = floatingScrub.cancel()
-        res.events.forEach(send)
-        if res.spendsLatch { consumeLatch() }
+        // The space bar holds no key. Only a slide that sent a step spends the latch.
+        if floatingScrub.cancel().spendsLatch { consumeLatch() }
     }
 
     func beginFloatingCursor(at point: CGPoint) {
+        if floatingScrub.isActive { cancelFloatingScrub() }
+        guard ArrowScrub.isEnabled() else { return }
         Self.textinput("beginFloatingCursor (\(Int(point.x)),\(Int(point.y)))")
         scrubFeedback.prepare()
-        let now = ProcessInfo.processInfo.systemUptime
-        let res = floatingScrub.beginFloating(at: point, time: now, latched: latchedModifiers)
-        res.events.forEach(send)
-        if res.spendsLatch { consumeLatch() }
+        _ = floatingScrub.beginFloating(at: point, time: ProcessInfo.processInfo.systemUptime, latched: latchedModifiers)
     }
 
     func updateFloatingCursor(at point: CGPoint) {
         guard floatingScrub.isActive else { return }
+        guard ArrowScrub.isEnabled() else { cancelFloatingScrub(); return }
         let now = ProcessInfo.processInfo.systemUptime
         let res = floatingScrub.move(to: point, time: now)
         guard !res.events.isEmpty else { return }
@@ -2312,10 +2311,8 @@ extension InputOverlayView {
 
     func endFloatingCursor() {
         guard floatingScrub.isActive else { return }
-        Self.textinput("endFloatingCursor")
-        let res = floatingScrub.end(time: ProcessInfo.processInfo.systemUptime)
-        res.events.forEach(send)
-        if res.spendsLatch { consumeLatch() }
+        if ArrowScrub.isEnabled() { Self.textinput("endFloatingCursor") }
+        cancelFloatingScrub()
     }
 
     /// The top middle of the picture, where the composition shows.

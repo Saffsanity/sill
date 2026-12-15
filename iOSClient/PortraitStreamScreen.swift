@@ -1153,10 +1153,10 @@ struct KeyRow: View {
     /// Each modifier's hold timer (by its raw value), started as a finger lands on its cap and cancelled as
     /// it leaves: at `ModifierLock.holdSeconds` it locks the modifier, if that finger is still on the cap.
     @State private var lockTimers: [UInt64: Task<Void, Never>] = [:]
-    /// Continuous 2D cursor scrubbing when sliding across the arrow caps (`ArrowScrub`).
+    /// On the full row a slide can take over from the held arrow. The phone's strip scrolls instead.
+    @AppStorage(ArrowScrub.switchKey) private var arrowScrubOn = ArrowScrub.defaultOn
     @State private var arrowScrub = ArrowScrub()
     @State private var activeArrowCap: UInt16?
-    @State private var scrubHoldTask: Task<Void, Never>?
     @State private var lastScrubHapticAt: Double = 0
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// Whether escape, tab and the arrows are held from the touch to the release: everywhere but where a
@@ -1246,15 +1246,16 @@ struct KeyRow: View {
         }
         // A switch of the row's turned on or off with a cap held (another finger in Settings): the row it was in has
         // gone, and no release comes from it, so it comes up here.
-        .onChange(of: [arrowKeys, functionKeys, standardFunctionKeys, macTakesSpecialKeys]) { _, _ in cancelArrowScrub(); heldCap.releaseAll().forEach(send); stopFunctions() }
+        .onChange(of: [arrowKeys, functionKeys, standardFunctionKeys, macTakesSpecialKeys]) { _, _ in releaseCaps(); stopFunctions() }
+        .onChange(of: arrowScrubOn) { _, _ in releaseCaps() }
         // The same as Mic or Camera comes or goes (the Mac's switch), which may lay the row out afresh; a modifier's hold too.
-        .onChange(of: share.shown) { _, _ in cancelArrowScrub(); heldCap.releaseAll().forEach(send); stopHolds(); stopFunctions() }
+        .onChange(of: share.shown) { _, _ in releaseCaps(); stopHolds(); stopFunctions() }
         .frame(height: metrics.keyBlockHeight)
         // Gone from the screen (a turn, the stream's end) with a cap held: no release comes, so it
         // comes up here, and a modifier's hold under way locks nothing; and hidden under the key row
         // alone, whose caps are now the ones to touch.
-        .onDisappear { cancelArrowScrub(); heldCap.releaseAll().forEach(send); stopHolds(); stopFunctions() }
-        .onChange(of: hidden) { _, now in if now { cancelArrowScrub(); heldCap.releaseAll().forEach(send); stopHolds(); stopFunctions() } }
+        .onDisappear { releaseCaps(); stopHolds(); stopFunctions() }
+        .onChange(of: hidden) { _, now in if now { releaseCaps(); stopHolds(); stopFunctions() } }
         #if DEBUG
         .onAppear(perform: runInputTest)
         #endif
@@ -1309,9 +1310,12 @@ struct KeyRow: View {
         }
     }
 
+    private func releaseCaps() {
+        cancelArrowScrub()
+        heldCap.releaseAll().forEach(send)
+    }
+
     private func cancelArrowScrub() {
-        scrubHoldTask?.cancel()
-        scrubHoldTask = nil
         activeArrowCap = nil
         applyScrub(arrowScrub.cancel())
     }
@@ -1334,7 +1338,7 @@ struct KeyRow: View {
             cap(open: false, label: label, largeContent: title, held: capsHold ? { touch(usage, down: $0) } : nil,
                 action: { activate(usage) }) { text(title) }
         case .arrow(let symbol, let usage, let label):
-            if keys == .full {
+            if keys == .full && arrowScrubOn {
                 scrubArrowCap(symbol: symbol, usage: usage, label: label)
             } else {
                 cap(open: false, label: label, held: capsHold ? { touch(usage, down: $0) } : nil, action: { activate(usage) }) {
@@ -1468,6 +1472,7 @@ struct KeyRow: View {
             ups.forEach(send)
             return
         }
+        if activeArrowCap != nil { cancelArrowScrub() }
         let events = heldCap.touchDown(usage, latched: latched, at: now)
         note("key \(usage)'s press began", events)
         events.forEach(send)
@@ -1559,10 +1564,8 @@ struct KeyRow: View {
         }
     }
 
-    /// An arrow cap that taps once, holds to repeat when stationary, and turns into a continuous 2D
-    /// haptic cursor trackpad the moment the finger slides across it (`ArrowScrub`). Uses a UIKit touch
-    /// surface (`ArrowScrubCap`) so Control Center / Screen Recording interruptions always deliver
-    /// `touchesCancelled` cleanly without wedging SwiftUI's `DragGesture`.
+    /// The arrow goes down at the touch. A slide lets it up and takes over moving the cursor.
+    /// ArrowScrubCap tells us about a cancelled touch too, so the key comes up on an interruption.
     @ViewBuilder
     private func scrubArrowCap(symbol: String, usage: UInt16, label: String) -> some View {
         let shape = RoundedRectangle(cornerRadius: 11, style: .continuous)
@@ -1580,24 +1583,13 @@ struct KeyRow: View {
                         heldCap.releaseAll().forEach(send)
                         activeArrowCap = usage
                         applyScrub(arrowScrub.begin(cap: usage, at: point, time: time, latched: latched))
-                        scrubHoldTask?.cancel()
-                        scrubHoldTask = Task { @MainActor in
-                            try? await Task.sleep(nanoseconds: UInt64(ArrowScrub.holdDelay * 1_000_000_000))
-                            guard !Task.isCancelled, activeArrowCap == usage else { return }
-                            let firedAt = max(ProcessInfo.processInfo.systemUptime, time + ArrowScrub.holdDelay)
-                            applyScrub(arrowScrub.holdReady(at: firedAt))
-                        }
                     },
                     onMove: { point, time in
                         guard activeArrowCap == usage else { return }
-                        let res = arrowScrub.move(to: point, time: time)
-                        if arrowScrub.isScrubbing { scrubHoldTask?.cancel(); scrubHoldTask = nil }
-                        applyScrub(res)
+                        applyScrub(arrowScrub.move(to: point, time: time))
                     },
                     onEnd: { point, time in
                         guard activeArrowCap == usage else { return }
-                        scrubHoldTask?.cancel()
-                        scrubHoldTask = nil
                         activeArrowCap = nil
                         applyScrub(arrowScrub.end(at: point, time: time))
                     },

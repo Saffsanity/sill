@@ -659,6 +659,10 @@ app too: how far the pointer moves for a stroke on the trackpad and on the pictu
 of before 2026-12-22 read as their places, anything else as 1.0, the movement before the setting; `-SillSettingsScroll
 speed` the pane at its row, #86; `-SillTrackpadSpeedLook title|thumb|ticks` its number beside its name, over the thumb,
 or beside its name with the ends and the middle marked, DEBUG),
+`-Sill.arrowScrub 0` (Slide to Move the Cursor off for one run, in the normal
+app too. The arrows still tap and repeat. With `-Sill.arrowScrub 1` or on a
+fresh install, slide across the full row's arrows or hold the space bar and
+slide to move the Mac's text cursor, #438),
 `-Sill.holdToLockModifiers 1` (its Hold to Lock
 Modifiers on for one run, in the normal app too: a finger held a second on ctrl,
 opt, cmd or shift locks it, #268; `-SillSettingsScroll keys` the pane at its
@@ -971,7 +975,7 @@ caps alone; the halves' row gets F1 to F12 as a second page (with Mic or Camera 
 starts it at rest there, `-Sill.standardFunctionKeys 1` makes the F keys the tap,
 `-SillSpecialKeys 0` is a Mac from before the icons (F keys alone), and
 `-SillSettings 1 -SillSettingsScroll keys` shows the Settings panel at its Keys
-group (`-SillIdiom pad` has no Arrow Keys there).
+group (Slide to Move the Cursor on both devices, `-SillIdiom pad` has no Arrow Keys there).
 `-SillKeyRowLog 1` (DEBUG, on a device or in a harness) prints a console line for each thing a held cap of the portrait key
 row is told (its press begun, its press ended, its action; esc, tab, the arrows, F1 to F12, and the modifiers with Hold to
 Lock Modifiers on), in the order told, with what is latched and locked then and what the cap sends: a quick tap in a row that
