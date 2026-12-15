@@ -107,6 +107,8 @@ struct HostSettingsPanel: View {
     /// This iPhone's Arrow Keys (#287; PhoneKeyRow.arrowKeysKey): off unless turned on, read by the key row
     /// (the four arrows after shift, in a row that scrolls), never sent; offered on an iPhone alone.
     @AppStorage(PhoneKeyRow.arrowKeysKey) private var arrowKeys = PhoneKeyRow.arrowKeysDefault
+    /// Sends ⇧Return for line breaks inside multi-line dictation or input-method text (`SoftNewlines`).
+    @AppStorage(SoftNewlines.switchKey) private var softNewlines = SoftNewlines.defaultOn
     /// Shake to Show Controls (full screen, docs/full-screen-plan.md): on unless turned off, never sent.
     @AppStorage(FullScreenPolicy.shakeKey) private var shakeShowsControls = true
     /// Record Sound (#284, #303's key): the Mac's sound in the next recording, while it sends it; on unless turned
@@ -1397,6 +1399,13 @@ struct HostSettingsPanel: View {
             .rowFrame()
         }
         Footnote(text: ModifierLock.Copy.footnote)
+        Rows {
+            Toggle(isOn: $softNewlines) {
+                Text(SoftNewlines.Copy.title).foregroundStyle(Palette.text)
+            }
+            .rowFrame()
+        }
+        Footnote(text: SoftNewlines.Copy.footnote)
         // Send ⌘ Shortcuts to ‹Mac› (#129, PR #263; MacKeyCommands): on a Mac running the iPad app alone, on
         // unless turned off; the input view reads it at each ask for its key commands.
         if MacKeyCommands.offered(isiOSAppOnMac: Self.onAMac) {
