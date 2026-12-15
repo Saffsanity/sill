@@ -358,6 +358,53 @@ do {
     check(X.Copy.cardDetail(device: "iPad") == "iPad’s camera", "the card's second line")
 }
 
+// MARK: - Settings › Permissions: Sill Camera's row and Camera's (AGENT-RULES rule 16)
+
+do {
+    let allStates: [CameraExtensionState] = [.off(installed: false), .off(installed: true), .installing, .starting, .updating,
+        .awaitingApproval, .needsApplications, .disabledInSettings, .forbidden, .unsupportedBuild, .needsRestart, .cameraDenied,
+        .notFed(.notSill), .notFed(.elsewhere), .notFed(.unchecked), .notFed(.busy), .notFed(.unknown), .notFed(.noAnswer),
+        .notFed(.notFound), .notFed(.old), .ready, .inUse(app: "FaceTime", device: "iPad"), .inUse(app: nil, device: "iPad"),
+        .failed("x"), .removing, .removed(afterRestart: false), .removed(afterRestart: true), .removeFailed("x")]
+    for s in [CameraExtensionState.ready, .inUse(app: "FaceTime", device: "iPad"), .inUse(app: nil, device: "iPad"), .cameraDenied]
+        + [X.Why.notSill, .elsewhere, .unchecked, .busy, .unknown, .noAnswer, .notFound, .old].map({ CameraExtensionState.notFed($0) }) {
+        check(X.extensionRow(s, macOS: 27) == .allowed && X.extensionRow(s, macOS: 14) == .allowed,
+              "\(s): Sill Camera runs, so the row says Allowed (whether it takes Sill's pictures is Streaming's line)")
+    }
+    check(X.extensionRow(.awaitingApproval, macOS: 27) == .button("Open System Settings…", warning: true, pane: .loginItems)
+          && X.extensionRow(.awaitingApproval, macOS: 15) == .button("Open System Settings…", warning: true, pane: .loginItems),
+          "awaiting approval on macOS 15 and later: the triangle and Login Items & Extensions")
+    check(X.extensionRow(.awaitingApproval, macOS: 14) == .button("Open System Settings…", warning: true, pane: .privacySecurity),
+          "awaiting approval on macOS 14: Privacy & Security")
+    check(X.extensionRow(.disabledInSettings, macOS: 27) == .button("Open System Settings…", warning: true, pane: .loginItems)
+          && X.extensionRow(.disabledInSettings, macOS: 14) == .button("Open System Settings…", warning: true, pane: .loginItems),
+          "turned off in System Settings: its switch's pane")
+    check(X.extensionRow(.off(installed: false), macOS: 27) == .words("Not installed") && X.extensionRow(.off(installed: true), macOS: 27) == .words("Installed"),
+          "off: installed or not, plain words")
+    for s in [CameraExtensionState.needsApplications, .unsupportedBuild, .failed("x"), .removed(afterRestart: false), .removed(afterRestart: true)] {
+        check(X.extensionRow(s, macOS: 27) == .words("Not installed"), "\(s): not installed")
+    }
+    check(X.extensionRow(.installing, macOS: 27) == .words("Installing…") && X.extensionRow(.updating, macOS: 27) == .words("Installing…")
+          && X.extensionRow(.starting, macOS: 27) == .words("Starting…") && X.extensionRow(.removing, macOS: 27) == .words("Removing…")
+          && X.extensionRow(.needsRestart, macOS: 27) == .words("Restart this Mac to finish")
+          && X.extensionRow(.forbidden, macOS: 27) == .words("Not allowed on this Mac")
+          && X.extensionRow(.removeFailed("x"), macOS: 27) == .words("Installed"), "the waits and the rest: plain words, no button")
+    for s in allStates {
+        if case .button(_, _, let pane) = X.extensionRow(s, macOS: 27) {
+            check(X.words(s, macOS: 27).button == .openSettings(pane), "\(s): the row's button goes where Streaming's line sends the person")
+        }
+    }
+    check(X.cameraRow(.allowed) == .allowed, "Camera allowed")
+    check(X.cameraRow(.denied) == .button("Open System Settings…", warning: true, pane: .camera), "Camera refused: the triangle and Privacy & Security › Camera")
+    check(X.cameraRow(.notAsked) == .words("Not asked yet"), "Camera not asked yet: plain words, no button (Sill isn't listed until macOS asks)")
+    check(X.words(.cameraDenied, macOS: 27).button == .openSettings(.camera), "Streaming's camera-denied line goes to the same pane as the row")
+    let copy = [X.RowCopy.extensionTitle, X.RowCopy.extensionExplanation, X.RowCopy.cameraTitle, X.RowCopy.cameraExplanation, X.RowCopy.openSettings]
+    check(copy.allSatisfy { !$0.contains("'") && !$0.contains("...") }, "the rows' words: typographic apostrophes, the ellipsis character")
+    check(X.RowCopy.extensionTitle == "Sill Camera" && X.RowCopy.extensionExplanation.contains("Use iPhone and iPad cameras")
+          && X.RowCopy.extensionExplanation.contains(X.Copy.toggle), "Sill Camera's row names the switch as Streaming says it")
+    check(X.RowCopy.cameraExplanation.contains("never uses this Mac’s own camera"), "Camera's row says Sill never uses this Mac's own camera")
+}
+
 // MARK: - The dry run's script
 
 do {

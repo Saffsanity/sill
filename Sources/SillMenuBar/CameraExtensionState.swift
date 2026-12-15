@@ -439,6 +439,73 @@ enum CameraExtensionPolicy {
         }
     }
 
+    // MARK: Settings › Permissions (AGENT-RULES rule 16)
+
+    /// Sill Camera's two rows in Settings › Permissions, in the form of Screen Recording's and Accessibility's (Noah,
+    /// 2026-11-29: "All the new permissions (e.g. camera) should show in the permissions section same as the current
+    /// 2, with status and all and buttons to take the user to the permissions in settings"): Sill Camera, the camera
+    /// extension macOS asks an administrator to approve, and Camera, Sill's own access to cameras, which macOS may ask
+    /// for the first time Sill feeds Sill Camera (CameraSink reads it, never asks). Shown wherever Settings › Streaming
+    /// shows Use iPhone and iPad cameras: every Sill for Mac with this feature.
+    enum Row: Equatable {
+        /// The other rows' "Allowed" with a green check.
+        case allowed
+        /// Open System Settings… to `pane`; `warning`: the other rows' orange triangle before it.
+        case button(String, warning: Bool, pane: Pane)
+        /// Plain words, no button: nothing to allow yet, or nothing System Settings can change.
+        case words(String)
+    }
+
+    /// Sill Camera's row for the section's state: allowed once macOS runs it (Sill's pictures reach it or not, which
+    /// Settings › Streaming says), the approval's button while macOS waits for it or its switch in System Settings is
+    /// off, and plain words for everything else, which the switch's own line explains.
+    static func extensionRow(_ s: CameraExtensionState, macOS: Int) -> Row {
+        let loginItems = macOS >= 15
+        switch s {
+        case .ready, .inUse, .notFed, .cameraDenied: return .allowed
+        case .awaitingApproval: return .button(RowCopy.openSettings, warning: true, pane: loginItems ? .loginItems : .privacySecurity)
+        case .disabledInSettings: return .button(RowCopy.openSettings, warning: true, pane: .loginItems)
+        case .off(let installed): return .words(installed ? RowCopy.installed : RowCopy.notInstalled)
+        case .removeFailed: return .words(RowCopy.installed)
+        case .installing, .updating: return .words(RowCopy.installing)
+        case .starting: return .words(RowCopy.starting)
+        case .needsRestart: return .words(RowCopy.restart)
+        case .forbidden: return .words(RowCopy.forbidden)
+        case .removing: return .words(RowCopy.removing)
+        case .needsApplications, .unsupportedBuild, .failed, .removed: return .words(RowCopy.notInstalled)
+        }
+    }
+
+    /// Sill's own access to cameras, as AVCaptureDevice.authorizationStatus says it (read, never asked).
+    enum CameraAccess: Equatable { case allowed, denied, notAsked }
+
+    /// The Camera row: allowed; refused (or restricted), Privacy & Security › Camera's button with the triangle; not
+    /// asked yet, plain words, since Sill is not listed there until macOS has asked.
+    static func cameraRow(_ access: CameraAccess) -> Row {
+        switch access {
+        case .allowed: return .allowed
+        case .denied: return .button(RowCopy.openSettings, warning: true, pane: .camera)
+        case .notAsked: return .words(RowCopy.notAsked)
+        }
+    }
+
+    enum RowCopy {
+        static let extensionTitle = "Sill Camera"
+        static let extensionExplanation = "Lets apps on this Mac, such as FaceTime and Zoom, use the camera of your iPhone or iPad. macOS asks you to approve it when you turn on Use iPhone and iPad cameras in Streaming."
+        static let cameraTitle = "Camera"
+        static let cameraExplanation = "Lets Sill pass your iPhone’s or iPad’s camera to Sill Camera. Sill never uses this Mac’s own camera. macOS asks the first time an app uses Sill Camera."
+        static let allowed = "Allowed"
+        static let openSettings = "Open System Settings…"
+        static let notAsked = "Not asked yet"
+        static let notInstalled = "Not installed"
+        static let installed = "Installed"
+        static let installing = "Installing…"
+        static let starting = "Starting…"
+        static let restart = "Restart this Mac to finish"
+        static let forbidden = "Not allowed on this Mac"
+        static let removing = "Removing…"
+    }
+
     // MARK: TEST ONLY: the dry run's answers
 
     /// The bare binary's `-SillCameraDryRun '<s> <answer>[; …]'`: what macOS would answer, s seconds after the dry run's

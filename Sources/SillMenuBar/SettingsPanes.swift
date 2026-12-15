@@ -1008,6 +1008,18 @@ private struct PermissionsPane: View {
                 RemovableVolumesRow(access: permissions.removableVolumes) {
                     permissions.openPrivacyPane(RemovableVolumesPermission.anchor)
                 }
+                // AGENT-RULES rule 16: Sill Camera's approval and Sill's camera access (docs/camera-plan.md), as Settings ›
+                // Streaming offers Use iPhone and iPad cameras: every Sill for Mac with it.
+                CameraPermissionRow(title: CameraExtensionPolicy.RowCopy.extensionTitle,
+                                    explanation: CameraExtensionPolicy.RowCopy.extensionExplanation,
+                                    row: CameraExtensionPolicy.extensionRow(model.cameraState, macOS: CameraExtensionManager.macOS)) {
+                    CameraExtensionManager.open($0)
+                }
+                CameraPermissionRow(title: CameraExtensionPolicy.RowCopy.cameraTitle,
+                                    explanation: CameraExtensionPolicy.RowCopy.cameraExplanation,
+                                    row: CameraExtensionPolicy.cameraRow(permissions.camera)) {
+                    CameraExtensionManager.open($0)
+                }
             } footer: {
                 Footnote("Access belongs to Sill itself. Access you gave Terminal for the SillHost command-line tool doesn’t carry over.")
             }
@@ -1063,6 +1075,39 @@ struct PermissionRow: View {
                         .foregroundStyle(.orange)
                     Button(button, action: action)
                 }
+            }
+        } label: {
+            Text(title)
+            Text(explanation)
+        }
+    }
+}
+
+/// Sill Camera's and Camera's rows (Settings › Permissions; AGENT-RULES rule 16) in the form of PermissionRow, with
+/// plain words where there is nothing to allow (CameraExtensionPolicy.Row). DebugHooks draws them in each state.
+struct CameraPermissionRow: View {
+    let title: String
+    let explanation: String
+    let row: CameraExtensionPolicy.Row
+    let open: (CameraExtensionPolicy.Pane) -> Void
+
+    var body: some View {
+        LabeledContent {
+            switch row {
+            case .allowed:
+                Label(CameraExtensionPolicy.RowCopy.allowed, systemImage: "checkmark.circle.fill")
+                    .foregroundStyle(.green)
+            case .button(let button, let warning, let pane):
+                HStack(spacing: 6) {
+                    if warning {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.orange)
+                    }
+                    Button(button) { open(pane) }
+                }
+            case .words(let words):
+                Text(words)
+                    .foregroundStyle(.secondary)
             }
         } label: {
             Text(title)

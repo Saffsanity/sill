@@ -770,7 +770,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Foundation only, `Tests/checks/update-install`). Sill Camera in Sill.app (docs/camera-plan.md
   step 8): `CameraExtensionState` (`CameraExtensionPolicy`: what Sill asks macOS for, macOS's
   answers, Settings › Streaming's "Camera and Microphone (beta)" section, its words, buttons and log
-  lines, the TEST ONLY dry run's script; pure, `Tests/checks/camera-app`), `CameraExtensionManager`
+  lines, the TEST ONLY dry run's script, and Settings › Permissions' two rows, Sill Camera and Camera
+  (`extensionRow`, `cameraRow`, `RowCopy`; drawn by SettingsPanes' `CameraPermissionRow`, Camera's access read by
+  PermissionsModel's `camera`, never asked); pure, `Tests/checks/camera-app`), `CameraExtensionManager`
   (main actor: carries the policy out with `SystemCameraExtension`, OSSystemExtensionRequest, only for
   Sill.app's own code in /Applications with Sill Camera inside and the install entitlement, or with the
   bare binary's `DryRunCameraExtension`; nothing asked while Use iPhone and iPad cameras is off) and

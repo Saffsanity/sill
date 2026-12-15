@@ -599,6 +599,26 @@ enum DebugHooks {
                 render(section, appearance: appearance, to: out.appendingPathComponent("pane-camera-\(sample.name)-\(name).png"))
             }
         }
+        // AGENT-RULES rule 16: Sill Camera's row and Camera's in Settings › Permissions in each state the section's samples
+        // reach (pane-permissions-sillcamera-<sample>) and each camera access (pane-permissions-camera-<access>).
+        for sample in cameraSectionSamples() {
+            for (name, appearance) in appearances {
+                render(Form { CameraPermissionRow(title: CameraExtensionPolicy.RowCopy.extensionTitle,
+                                                  explanation: CameraExtensionPolicy.RowCopy.extensionExplanation,
+                                                  row: CameraExtensionPolicy.extensionRow(sample.state, macOS: sample.macOS)) { _ in } }
+                    .formStyle(.grouped).frame(width: 520).background(Color(nsColor: .windowBackgroundColor)),
+                       appearance: appearance, to: out.appendingPathComponent("pane-permissions-sillcamera-\(sample.name)-\(name).png"))
+            }
+        }
+        for (state, access) in [("allowed", CameraExtensionPolicy.CameraAccess.allowed), ("denied", .denied), ("notasked", .notAsked)] {
+            for (name, appearance) in appearances {
+                render(Form { CameraPermissionRow(title: CameraExtensionPolicy.RowCopy.cameraTitle,
+                                                  explanation: CameraExtensionPolicy.RowCopy.cameraExplanation,
+                                                  row: CameraExtensionPolicy.cameraRow(access)) { _ in } }
+                    .formStyle(.grouped).frame(width: 520).background(Color(nsColor: .windowBackgroundColor)),
+                       appearance: appearance, to: out.appendingPathComponent("pane-permissions-camera-\(state)-\(name).png"))
+            }
+        }
         for sample in updatePaneSamples() {
             let section = Form { UpdatesSection(pane: sample.pane, automatic: .constant(sample.automatic)) }
                 .formStyle(.grouped)
