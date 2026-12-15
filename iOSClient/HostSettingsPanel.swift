@@ -154,6 +154,8 @@ struct HostSettingsPanel: View {
     /// Include Images (the clipboard's generation 2, StreamClient.clipboardImagesOn): off unless turned on,
     /// shown under Paste on ‹Mac› Right Away while the Mac says it takes images; a change subscribes again.
     @AppStorage(StreamClient.clipboardImagesKey) private var clipboardImages = false
+    /// Custom name for this device in Paired Devices and the Mac's menu bar (issue #118).
+    @AppStorage(CustomDeviceName.key) private var customDeviceName = ""
     /// VoiceOver is on: it keeps three-finger swipes and taps for itself, so the This iPad group says
     /// its rows do the gestures instead.
     @State private var voiceOver = HostSettingsPanel.voiceOverRunning
@@ -1165,6 +1167,19 @@ struct HostSettingsPanel: View {
             .padding(.bottom, 6)
             .accessibilityAddTraits(.isHeader)
             .id(Self.gesturesGroupID)
+        Rows {
+            HStack(spacing: 12) {
+                Text(CustomDeviceName.Copy.rowTitle)
+                    .foregroundStyle(Palette.text)
+                Spacer(minLength: 8)
+                TextField(device, text: $customDeviceName)
+                    .multilineTextAlignment(.trailing)
+                    .foregroundStyle(Palette.text)
+                    .submitLabel(.done)
+            }
+            .rowFrame()
+        }
+        Footnote(text: CustomDeviceName.Copy.footnote(mac: mac, device: device))
         // Recording the stream (#284): this device's action, its first rows.
         recordingRows
         // Picture in Picture (#291, docs/picture-in-picture-plan.md): where iOS has it. The group's first row:
