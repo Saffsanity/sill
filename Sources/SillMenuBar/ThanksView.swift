@@ -10,6 +10,13 @@ struct ThanksView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            // A sheet on the Mac shows no navigation title: the page's own, over the list.
+            Text(Thanks.Copy.pageTitle)
+                .font(.title2.weight(.semibold))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 20)
+                .padding(.top, 16)
+                .accessibilityAddTraits(.isHeader)
             Form {
                 Section {
                     Text(Thanks.Copy.intro)
@@ -52,7 +59,6 @@ struct ThanksView: View {
                 .padding(12)
             }
         }
-        .navigationTitle(Thanks.Copy.pageTitle)
     }
 
     /// A name that opens the person's GitHub page, or plain text if the account could not make one (`Thanks.profile`).
