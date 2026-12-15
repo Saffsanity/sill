@@ -333,6 +333,9 @@ struct StreamScreen: View {
     @AppStorage(StreamScreen.fullScreenHintsKey) private var hintsShown = 0
     /// Shake to Show Controls (Settings › This iPad): on unless turned off (FullScreenPolicy.shakeShows).
     @AppStorage(FullScreenPolicy.shakeKey) private var shakeShowsControls = true
+    /// Start in Full Screen (#416): the connection the controls last hid for by themselves (`connectedAt`).
+    @AppStorage(FullScreenPolicy.startKey) private var startInFullScreen = false
+    @State private var startedFor: Date?
     /// Pinch (Settings › This iPad, PinchRouting, PR #261): Zoom Picture unless Zoom on ‹Mac› is chosen. Watched to
     /// undo the picture's zoom as fingers' pinch changes hands (`fingersPinch`), and for the tour's pinch row.
     @AppStorage(PinchRouting.zoomOnMacKey) private var pinchZoomsMac = PinchRouting.zoomOnMacDefault
@@ -668,6 +671,13 @@ struct StreamScreen: View {
         .onChange(of: shakeShowsControls) { _, _ in applyShakeToUndo() }
         .onChange(of: FullScreenPolicy.mustShow(fullScreenSituation)) { _, reason in
             if let reason, chrome != .shown { showChrome(by: reason.rawValue, person: false) }
+        }
+        // Start in Full Screen (#416): once per connection, as soon as a hide may start.
+        .onChange(of: FullScreenPolicy.startHides(switchOn: startInFullScreen, connectedAt: client.connectedAt,
+                                                  startedFor: startedFor, fullScreenSituation), initial: true) { _, hides in
+            guard hides else { return }
+            startedFor = client.connectedAt
+            hideChrome(by: "Start in Full Screen")
         }
         // The stream rate follows the panel (`StreamClient.wantedFPS`): re-send when Low Power Mode
         // toggles or the screen's mode changes. Both notifications can arrive off the main thread.

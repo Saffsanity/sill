@@ -418,6 +418,21 @@ check(FullScreenPolicy.hideAllowed(S()), "a hide is allowed while a window strea
 check(!FullScreenPolicy.hideAllowed(S(somethingOpen: true)), "no hide while something is open over the stream")
 for (s, reason) in reasons { check(!FullScreenPolicy.hideAllowed(s), "no hide while \(reason.rawValue) would bring it back") }
 
+// Start in Full Screen (#416): once per connection, as soon as a hide may start, only with the switch on.
+let t0 = Date(timeIntervalSince1970: 1_000), t1 = Date(timeIntervalSince1970: 2_000)
+check(FullScreenPolicy.startKey == "Sill.startInFullScreen", "the switch's key")
+check(FullScreenPolicy.startHides(switchOn: true, connectedAt: t0, startedFor: nil, S()), "on, a new connection streaming: the controls hide")
+check(!FullScreenPolicy.startHides(switchOn: false, connectedAt: t0, startedFor: nil, S()), "off (the default): they never hide by themselves")
+check(!FullScreenPolicy.startHides(switchOn: true, connectedAt: t0, startedFor: t0, S()), "once per connection: controls brought back stay")
+check(FullScreenPolicy.startHides(switchOn: true, connectedAt: t1, startedFor: t0, S()), "a reconnect is a new connection: they hide again")
+check(!FullScreenPolicy.startHides(switchOn: true, connectedAt: nil, startedFor: nil, S()), "not while disconnected")
+check(!FullScreenPolicy.startHides(switchOn: true, connectedAt: t0, startedFor: nil, S(somethingOpen: true)), "not while something is open over the stream")
+for (s, reason) in reasons {
+    check(!FullScreenPolicy.startHides(switchOn: true, connectedAt: t0, startedFor: nil, s), "not while \(reason.rawValue) would bring them back")
+}
+check(FullScreenPolicy.Copy.startTitle == "Start in Full Screen", "the switch's title")
+check(FullScreenPolicy.Copy.startFootnote == "Hides Sill’s controls each time you connect, once the picture comes.", "the switch's words")
+
 // MARK: - The shake and the Settings rows
 
 check(FullScreenPolicy.shakeShows(.hidden, switchOn: true), "hidden, the switch on: a shake brings the controls back")

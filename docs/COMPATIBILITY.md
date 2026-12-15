@@ -91,6 +91,10 @@ device keeps working with Macs from the first public build on, or each says why
   `inputsOnSession` counts the same on the device); kind 50 (Viewport.swift's CursorKind,
   `standard`; 46 when it was written, now the camera's) goes just before the kind 14 it describes,
   and a device that gets none takes the cursor as standard.
+- The Bonjour TXT key `v` (VersionTXT, #496, Sill for Mac 0.8.0): the Mac's version of Sill, "0.8.0", or
+  with a nightly's build "0.8.0 (1712)"; a device before 0.8.0 reads only `r` and `p` and skips it, a
+  Mac before says none and its rows show nothing extra. A device shows only a value in that form and
+  acts on none: the record is anyone's to forge.
 - Pairing as 1.0 does it (docs/home-pairing-plan.md §3): the Bonjour TXT keys `r` (the recognition
   tag) and `p` ("1" pairing required, "0" open, no `p` a plain door, any other value read as "1");
   a `sill-pair/1` connection is exactly one kind 19, with no hello (the device gate judges sessions
