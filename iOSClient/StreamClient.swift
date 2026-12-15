@@ -1210,6 +1210,8 @@ final class StreamClient: ObservableObject {
         savedMacs = SavedMacs.decode(UserDefaults.standard.string(forKey: SavedMacs.defaultsKey))
         macGroups = ConnectionList.decodeGroups(UserDefaults.standard.string(forKey: ConnectionList.groupsKey))
         #endif
+        let smoothing = PictureSmoothing.stored(UserDefaults.standard.string(forKey: PictureSmoothing.defaultsKey))
+        if smoothing.usesOwnRenderer { setSmoothing(smoothing) }
         syncPreviews(to: connectionStyle)
         // Back from the background: the pings stopped while the app was suspended, which is no loss;
         // and the browsers, whose connection to mDNSResponder iOS may have made defunct meanwhile, are
