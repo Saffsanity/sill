@@ -1,6 +1,7 @@
 import Foundation
 import Network
 import CryptoKit
+import UniformTypeIdentifiers
 import StreamProtocol
 
 /// Files between devices and this Mac (docs/files-plan.md §7), both ways, on a queue of its own.
@@ -63,6 +64,8 @@ final class FileHub: @unchecked Sendable {
         let device: String
         let started: Double
         var staging: FileStore.Staging?
+        /// The whole percent Sill's menu was last told (`publish`).
+        var shown = -1
 
         init(receiver: FileReceiver, connection: NWConnection, store: FileStore, device: String, started: Double) {
             self.receiver = receiver; self.connection = connection; self.store = store; self.device = device; self.started = started
@@ -77,6 +80,10 @@ final class FileHub: @unchecked Sendable {
         let files: [FileTransfer.File]
         let device: String
         let started: Double
+        /// The folders of the .zip files made for it (a document saved as a package), deleted when it ends.
+        var temps: [URL] = []
+        /// The whole percent Sill's menu was last told (`publish`).
+        var shown = -1
         /// A part was handed to the server and has not gone to the connection yet (`room` says when).
         var awaitingRoom = false
         /// The file being read, its handle, and how far.
@@ -121,6 +128,8 @@ final class FileHub: @unchecked Sendable {
     private let testLog: Bool
     /// TEST ONLY (SILL_TEST_FILES_FREE=<bytes>, a test host): the free space the rule reads.
     private let testFree: UInt64?
+    /// Where the .zip files of documents saved as packages are made (FileItems.zipFolder; a check's scratch folder).
+    private let zipFolder: URL
     /// A device's offer or pick: a person at it (DisplayWake). On `sill.files`.
     var onOffer: ((ObjectIdentifier) -> Void)?
     /// A device's pick to answer (the Open panel), with its transfer. On `sill.files`.
@@ -130,11 +139,14 @@ final class FileHub: @unchecked Sendable {
     var onPickClosed: ((ObjectIdentifier, UInt32) -> Void)?
     /// How many transfers run now, either way, at each change. On `sill.files`.
     var onRunning: ((Int) -> Void)?
+    /// Each transfer as Sill's menu shows it (FilesMenu.Transfer), by its session, at each change: offered, accepted,
+    /// a whole percent more, done, stopped, or the Mac's files not offered and why. On `sill.files`.
+    var onTransfer: ((ObjectIdentifier, FilesMenu.Transfer) -> Void)?
 
     /// `send`: a transfer's kind 49 to a device (StreamServer.sendFileMessage); `sendPart`: one whole kind 34 of
     /// the Mac's to a device (StreamServer.sendFilePart, which calls `room` once it went); `lastInput`: when a
     /// device last sent input (StreamServer.lastInput), by ProcessInfo's uptime.
-    init(gate: LockGate, folder: URL, testLog: Bool = false, testFree: UInt64? = nil,
+    init(gate: LockGate, folder: URL, testLog: Bool = false, testFree: UInt64? = nil, zipFolder: URL = FileItems.zipFolder,
          send: @escaping (FileTransfer, NWConnection) -> Void,
          sendPart: @escaping (Data, NWConnection) -> Void = { _, _ in },
          lastInput: @escaping (NWConnection) -> Double? = { _ in nil }) {
@@ -144,6 +156,7 @@ final class FileHub: @unchecked Sendable {
         self.lastInput = lastInput
         self.testLog = testLog
         self.testFree = testFree
+        self.zipFolder = zipFolder
         context.folder = folder
         store = FileStore(destination: folder)
     }
@@ -185,6 +198,14 @@ final class FileHub: @unchecked Sendable {
         }
     }
 
+    /// One session's transfer one way stops: Sill's menu's Stop Transfer (`cancelled`, the device told).
+    func stop(connection id: ObjectIdentifier, toDevice: Bool, _ reason: FileReason) {
+        queue.async { [self] in
+            if toDevice, let o = outgoing[id] { perform(o.sender.stop(reason, tellPeer: true), o, id: id) }
+            if !toDevice, let i = incoming[id] { perform(i.receiver.stop(reason, tellPeer: true), i, id: id, now: Self.clock()) }
+        }
+    }
+
     /// Every transfer stops: the Mac locked (`locked`), its switch went off (`off`).
     func stopAll(_ reason: FileReason, tellPeer: Bool) {
         queue.async { [self] in
@@ -211,24 +232,26 @@ final class FileHub: @unchecked Sendable {
     /// device's own pick (its transfer, so the device takes them without asking). Offered only as
     /// FilePolicy.macOffers allows; a pick refused says why to the device (`cancel`), the menu's in the log.
     func send(_ urls: [URL], to connection: NWConnection, pick transfer: UInt32? = nil) {
-        queue.async { [self] in offer(urls, to: connection, pick: transfer) }
+        queue.async { [self] in prepare(urls, to: connection, pick: transfer) }
     }
 
-    /// The pick's Open panel closed (`urls` the files chosen; nil or none: nothing chosen), or the test host's
-    /// choice answered it.
-    func pickEnded(_ connection: NWConnection, transfer: UInt32, urls: [URL]?) {
+    /// The pick's Open panel closed (`urls` the files chosen; nil or none: nothing chosen, or `reason` with its
+    /// `message`: nobody could see the panel, `dark`), or the test host's choice answered it.
+    func pickEnded(_ connection: NWConnection, transfer: UInt32, urls: [URL]?, reason: FileReason = .nothingChosen,
+                   message: String? = nil) {
         queue.async { [self] in
             let id = ObjectIdentifier(connection)
             guard let p = pick, p.id == id, p.transfer == transfer else { return }
             pick = nil
             pickClosed[id] = Self.clock()
             guard let urls, !urls.isEmpty else {
-                sendMessage(.cancel(transfer: transfer, reason: .nothingChosen), connection)
-                if testLog { print("Test files: the pick of \(name(id)) ended with nothing chosen") }
+                sendMessage(.cancel(transfer: transfer, reason: reason, message: message), connection)
+                if reason != .nothingChosen { print(FilesCopy.notOfferedLine(reason.rawValue, device: name(id))) }
+                if testLog { print("Test files: the pick of \(name(id)) ended with nothing chosen\(reason == .nothingChosen ? "" : " (\(reason.rawValue))")") }
                 running()
                 return
             }
-            offer(urls, to: connection, pick: transfer)
+            prepare(urls, to: connection, pick: transfer)
         }
     }
 
@@ -288,11 +311,12 @@ final class FileHub: @unchecked Sendable {
                     perform(o.sender.answered(t, now: now), o, id: id)
                     if outgoing[id] === o, o.sender.phase == .sending || o.sender.phase == .finishing {
                         if testLog { print("Test files: \(name(id)) accepted transfer \(o.sender.transfer)") }
+                        publish(o, id: id, .moving)
                         pump(o, id: id)
                     }
                 case .ack?:
                     perform(o.sender.acked(file: t.file, offset: t.offset, now: now), o, id: id)
-                    if outgoing[id] === o { pump(o, id: id) }
+                    if outgoing[id] === o { publish(o, id: id, .moving); pump(o, id: id) }
                 default:
                     perform(o.sender.done(t), o, id: id)
                 }
@@ -308,6 +332,7 @@ final class FileHub: @unchecked Sendable {
             if refusedLocked(arrived, cancels: false) { stop(id, .locked, tellPeer: true); return }
             perform(i.receiver.part(id: p.id, total: p.total, offset: p.offset, count: p.bytes.count, now: now), i, id: id, now: now,
                     bytes: p.bytes)
+            if incoming[id] === i, i.receiver.takesParts { publish(i, id: id, .moving) }
         default:
             break
         }
@@ -354,6 +379,7 @@ final class FileHub: @unchecked Sendable {
         print(FilesCopy.offeredLine(files: o.files.count, bytes: o.total, device: i.device))
         if testLog { print("Test files: accepted transfer \(transfer) from \(i.device): \(o.files.count) files, \(o.total) bytes") }
         perform(i.receiver.accept(now: now), i, id: id, now: now)
+        if incoming[id] === i, i.receiver.takesParts { publish(i, id: id, .moving) }
         running()
     }
 
@@ -394,9 +420,11 @@ final class FileHub: @unchecked Sendable {
             case .completed(let names):
                 print(FilesCopy.savedLine(files: names.count, bytes: i.receiver.totalBytes, device: i.device,
                                           folder: logFolder(i.store), seconds: now - i.started))
+                publish(i, id: id, .done, names: names)
                 finished(id, i)
             case .stopped(let reason, let byPeer):
                 print(FilesCopy.stoppedLine(reason, device: i.device, byPeer: byPeer))
+                publish(i, id: id, .stopped(reason, byPeer: byPeer))
                 finished(id, i)
             }
         }
@@ -475,16 +503,63 @@ final class FileHub: @unchecked Sendable {
         running()
     }
 
+    /// The Mac's items as they go (FilesMenu.sends): with a document saved as a package among them, each such
+    /// package is zipped first, off this queue (`FileItems.zip`), and the offer follows with the .zip files, which go
+    /// when the transfer ends; otherwise the offer at once (whose rules refuse an app, a folder or anything else).
+    private func prepare(_ urls: [URL], to c: NWConnection, pick transfer: UInt32?) {
+        let kinds = urls.map(FileItems.kind)
+        let peer = context.peers[ObjectIdentifier(c)]
+        let allowed = FilePolicy.macOffers(helloFiles: (peer?.takesFiles ?? false) ? FilePolicy.deviceTakes : nil, paired: peer?.paired == true,
+                                           locked: lockedNow, shareFiles: context.share,
+                                           sendingToDevice: outgoing[ObjectIdentifier(c)] != nil) == nil
+        guard allowed, kinds.contains(.package), !kinds.contains(where: { FilesMenu.sends($0) == .refused }) else {
+            offer(urls, to: c, pick: transfer)
+            return
+        }
+        if testLog { print("Test files: zipping \(kinds.filter { $0 == .package }.count) of \(urls.count) items for \(name(ObjectIdentifier(c)))") }
+        let into = zipFolder
+        DispatchQueue.global(qos: .utility).async { [self] in
+            var temps: [URL] = []
+            var ready: [URL]? = []
+            for (url, kind) in zip(urls, kinds) {
+                guard kind == .package else { ready?.append(url); continue }
+                guard let made = FileItems.zip(url, into: into) else { ready = nil; break }
+                temps.append(made.deletingLastPathComponent())
+                ready?.append(made)
+            }
+            queue.async { [self] in
+                guard let ready else {
+                    Self.remove(temps)
+                    refuseOffer(urls, to: c, pick: transfer, .cantRead)
+                    return
+                }
+                offer(ready, to: c, pick: transfer, temps: temps)
+            }
+        }
+    }
+
+    /// The Mac's files not offered (`why`): the device told when it asked (its pick), the log, and Sill's menu.
+    private func refuseOffer(_ urls: [URL], to c: NWConnection, pick transfer: UInt32?, _ why: FileReason) {
+        let id = ObjectIdentifier(c)
+        if let transfer { sendMessage(.cancel(transfer: transfer, reason: why), c) }
+        print(FilesCopy.notOfferedLine(why.rawValue, device: name(id)))
+        if testLog { print("Test files: not offered to \(name(id)): \(why.rawValue)") }
+        if !urls.isEmpty {
+            onTransfer?(id, FilesMenu.Transfer(way: .toDevice, device: name(id), names: urls.map { FileNames.clean($0.lastPathComponent) },
+                                               total: 0, state: .stopped(why.rawValue, byPeer: false)))
+        }
+    }
+
     /// The Mac's offer to a device: its files' sizes (regular files only: a folder or a file that cannot be read
-    /// refuses the whole offer, as the device's own does), the rules, then the offer.
-    private func offer(_ urls: [URL], to c: NWConnection, pick transfer: UInt32?) {
+    /// refuses the whole offer, as the device's own does), the rules, then the offer. `temps`: the folders of the
+    /// .zip files `prepare` made, deleted when the transfer ends or is not offered.
+    private func offer(_ urls: [URL], to c: NWConnection, pick transfer: UInt32?, temps: [URL] = []) {
         let id = ObjectIdentifier(c)
         let now = Self.clock()
         let peer = context.peers[id]
         let refusal: (FileReason) -> Void = { [self] why in
-            if let transfer { sendMessage(.cancel(transfer: transfer, reason: why), c) }
-            print(FilesCopy.notOfferedLine(why.rawValue, device: name(id)))
-            if testLog { print("Test files: not offered to \(name(id)): \(why.rawValue)") }
+            Self.remove(temps)
+            refuseOffer(urls, to: c, pick: transfer, why)
         }
         if let why = FilePolicy.macOffers(helloFiles: peer?.takesFiles == true ? FilePolicy.deviceTakes : nil, paired: peer?.paired == true,
                                           locked: lockedNow, shareFiles: context.share, sendingToDevice: outgoing[id] != nil) {
@@ -511,8 +586,10 @@ final class FileHub: @unchecked Sendable {
         guard message.payload != nil else { refusal(.tooMany); return }
         let o = Outgoing(sender: FileSender(transfer: number, files: files.map { FileSender.Entry(id: $0.id, size: $0.size) }, now: now),
                          connection: c, urls: urls, files: files, device: name(id), started: now)
+        o.temps = temps
         outgoing[id] = o
         sendMessage(message, c)
+        publish(o, id: id, .waiting)
         print(FilesCopy.offeringLine(files: files.count, bytes: total, device: o.device))
         if testLog { print("Test files: offered transfer \(number) to \(o.device): \(files.count) files, \(total) bytes\(transfer == nil ? "" : ", asked")") }
         running()
@@ -581,9 +658,11 @@ final class FileHub: @unchecked Sendable {
                 break   // only from `next`, in `pump`
             case .completed:
                 print(FilesCopy.sentLine(files: o.files.count, bytes: o.sender.totalBytes, device: o.device, seconds: Self.clock() - o.started))
+                publish(o, id: id, .done)
                 finished(id, o)
             case .stopped(let reason, let byPeer):
                 print(FilesCopy.stoppedLine(reason, device: o.device, byPeer: byPeer, toDevice: true))
+                publish(o, id: id, .stopped(reason, byPeer: byPeer))
                 finished(id, o)
             }
         }
@@ -592,8 +671,36 @@ final class FileHub: @unchecked Sendable {
     private func finished(_ id: ObjectIdentifier, _ o: Outgoing) {
         if let r = o.reading { try? r.handle.close() }
         o.reading = nil
+        Self.remove(o.temps)
+        o.temps = []
         if outgoing[id] === o { outgoing[id] = nil }
         running()
+    }
+
+    // MARK: Sill's menu
+
+    /// The Mac's transfer to a device as Sill's menu shows it; a move only at a whole percent more.
+    private func publish(_ o: Outgoing, id: ObjectIdentifier, _ state: FilesMenu.Transfer.State) {
+        let t = FilesMenu.Transfer(way: .toDevice, device: o.device, names: o.files.map(\.name), done: o.sender.ackedTotal,
+                                   total: o.sender.totalBytes, state: state)
+        if state == .moving { guard t.percent != o.shown else { return } }
+        o.shown = state == .moving ? t.percent : -1
+        onTransfer?(id, t)
+    }
+
+    /// A device's transfer to the Mac as Sill's menu shows it (`names`: as kept, once done).
+    private func publish(_ i: Incoming, id: ObjectIdentifier, _ state: FilesMenu.Transfer.State, names: [String]? = nil) {
+        let t = FilesMenu.Transfer(way: .fromDevice, device: i.device, names: names ?? i.receiver.files.map(\.name),
+                                   done: i.receiver.bytesWritten, total: i.receiver.totalBytes, state: state,
+                                   place: i.receiver.place, folder: names == nil ? nil : i.store.destination)
+        if state == .moving { guard t.percent != i.shown else { return } }
+        i.shown = state == .moving ? t.percent : -1
+        onTransfer?(id, t)
+    }
+
+    /// The .zip files' folders, gone.
+    private static func remove(_ folders: [URL]) {
+        for f in folders { try? FileManager.default.removeItem(at: f) }
     }
 
     // MARK: The clock
@@ -669,5 +776,40 @@ final class FileHub: @unchecked Sendable {
             h.lines.append(line)
         }
         return h
+    }
+}
+
+/// What one of the Mac's items is, for FilesMenu.sends (the Open panel's delegate, a drop on Sill's icon, the hub), and a
+/// document saved as a package zipped to go as one file.
+package enum FileItems {
+    /// A regular file, an app, a document saved as a package, a folder, or anything else (what cannot be read too).
+    package static func kind(_ url: URL) -> FilesMenu.MacItem {
+        guard let v = try? url.resourceValues(forKeys: [.isRegularFileKey, .isDirectoryKey, .isPackageKey, .isApplicationKey, .contentTypeKey])
+        else { return .other }
+        if v.isRegularFile == true { return .file }
+        if v.isApplication == true || v.contentType?.conforms(to: .application) == true { return .app }
+        if v.isPackage == true { return .package }
+        if v.isDirectory == true { return .folder }
+        return .other
+    }
+
+    /// The folder the .zip files are made in: Sill's own under the temporary folder, one folder a package.
+    static var zipFolder: URL { FileManager.default.temporaryDirectory.appendingPathComponent("Sill Packages", isDirectory: true) }
+
+    /// A .zip of the package at `url`, named as it is with .zip after (FilesMenu.zipName), in a new folder of its own
+    /// under `root`; nil when it could not be made. NSFileCoordinator's `forUploading` read makes the archive (the
+    /// one Finder's Compress makes); it is moved out before the coordinator deletes it.
+    static func zip(_ url: URL, into root: URL) -> URL? {
+        let fm = FileManager.default
+        let folder = root.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        guard (try? fm.createDirectory(at: folder, withIntermediateDirectories: true)) != nil else { return nil }
+        let dest = folder.appendingPathComponent(FilesMenu.zipName(url.lastPathComponent))
+        var made = false
+        var error: NSError?
+        NSFileCoordinator().coordinate(readingItemAt: url, options: [.forUploading], error: &error) { zipped in
+            made = (try? fm.moveItem(at: zipped, to: dest)) != nil || (try? fm.copyItem(at: zipped, to: dest)) != nil
+        }
+        guard made, error == nil else { try? fm.removeItem(at: folder); return nil }
+        return dest
     }
 }

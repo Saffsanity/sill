@@ -159,8 +159,8 @@ final class AppModel {
                 // Files to a device (docs/files-plan.md §7.5): a device's Get Files from ‹Mac›… shows Sill's Open
                 // panel, which FileHub closes for its own reasons. Set before the start, so the first window
                 // list says the Mac gives files (`files` 2).
-                c.onFilesPick = { [filePanels, weak c] id, name, transfer in
-                    filePanels.pick(device: id, name: StatusText.shortName(name), transfer: transfer, coordinator: c)
+                c.onFilesPick = { [filePanels, weak c] id, name, transfer, view in
+                    filePanels.pick(device: id, name: StatusText.shortName(name), transfer: transfer, view: view, coordinator: c)
                 }
                 c.onFilesPickClosed = { [filePanels] id, transfer in filePanels.close(device: id, transfer: transfer) }
                 // One path from the controls to the host, synchronous: the host's target equals

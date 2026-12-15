@@ -102,6 +102,10 @@ device keeps working with Macs from the first public build on, or each says why
   their meanings (`PairResult.knownReasons`: a later reason comes with its `message`, which 1.0
   devices show as it is); an ok without a proof only as `method` "cable", to an ask that claimed
   the cable; and pairing is never refused for the device's age.
+- Files (kinds 34 and 49, docs/files-plan.md, 0.7.0): kind 49's `reason` is a String, and a reason a
+  build does not know is shown by its `message` (FilesCopy.reasonLine's unknown case, on both ends), so
+  a later reason always comes with its words in `message`: `dark` (0.8, a device's Get Files nobody
+  could see on a dark Mac) is the first.
 - Additive only (HostSettings.swift's rules): new fields optional, never renamed or retyped; kind
   numbers never reused; no new case in an enum an older peer decodes. `StreamSource` keeps its
   three cases (a new source goes in an optional field, with `active` still one of the three). A new

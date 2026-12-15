@@ -780,6 +780,40 @@ enum DebugHooks {
             files.fileTargets = files.devices.map { HostStatusSnapshot.FileTarget(id: $0.id, name: $0.name ?? $0.endpoint) }
             list.append(Sample(name: name, snapshot: files))
         }
+        // Each transfer in the card (#417's defects): one sending at 42% with Stop Transfer; one received with Show in
+        // Finder; two running (each Stop names its way); one declined; one waiting for the device's person.
+        if let one = list.first(where: { $0.name == "files-one" })?.snapshot, let two = list.first(where: { $0.name == "files-two" })?.snapshot,
+           let pad = one.devices.first {
+            let a = { (s: HostStatusSnapshot, i: Int, t: FilesMenu.Transfer) in HostStatusSnapshot.FileActivity(id: s.devices[i].id, transfer: t) }
+            let name = pad.name ?? pad.endpoint
+            var sending = one
+            sending.fileActivity = [a(one, 0, FilesMenu.Transfer(way: .toDevice, device: name, names: ["Quarterly Report.pdf"], done: 4_200_000,
+                                                                 total: 10_000_000, state: .moving))]
+            list.append(Sample(name: "files-sending", snapshot: sending))
+            var waiting = one
+            waiting.fileActivity = [a(one, 0, FilesMenu.Transfer(way: .toDevice, device: name, names: ["Keynote.key.zip", "notes.txt"],
+                                                                 total: 3_000_000, state: .waiting))]
+            list.append(Sample(name: "files-waiting", snapshot: waiting))
+            var received = one
+            received.fileActivity = [a(one, 0, FilesMenu.Transfer(way: .fromDevice, device: name, names: ["IMG_0412.HEIC", "IMG_0413.HEIC"],
+                                                                  done: 8_000_000, total: 8_000_000, state: .done, place: FilesCopy.defaultPlace,
+                                                                  folder: FileManager.default.temporaryDirectory))]
+            list.append(Sample(name: "files-received", snapshot: received))
+            var declined = one
+            declined.fileActivity = [a(one, 0, FilesMenu.Transfer(way: .toDevice, device: name, names: ["Quarterly Report.pdf"],
+                                                                  total: 10_000_000, state: .stopped(FileReason.declined.rawValue, byPeer: true)))]
+            list.append(Sample(name: "files-declined", snapshot: declined))
+            if two.devices.count > 1 {
+                var both = two
+                both.fileActivity = [
+                    a(two, 0, FilesMenu.Transfer(way: .toDevice, device: two.devices[0].name ?? two.devices[0].endpoint, names: ["a.pdf"],
+                                                 done: 300, total: 1_000, state: .moving)),
+                    a(two, 1, FilesMenu.Transfer(way: .fromDevice, device: two.devices[1].name ?? two.devices[1].endpoint,
+                                                 names: ["b.mov", "c.mov", "d.mov"], done: 900, total: 1_000, state: .moving)),
+                ]
+                list.append(Sample(name: "files-two-running", snapshot: both))
+            }
+        }
         // Pairing at home (docs/home-pairing-plan.md §6.4): a device's ask while its window shows
         // the code, while the limits kept one from opening, and while this Mac was locked; an older
         // device refused at the home door; the keychain unusable, so no home door at all.

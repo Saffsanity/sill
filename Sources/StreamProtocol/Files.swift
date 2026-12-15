@@ -71,6 +71,10 @@ public enum FileReason: String, CaseIterable, Sendable {
     /// Either end's person stopped it (the chip's Cancel, the menu's Stop Transfer). Not in the plan's list,
     /// which named no reason for a person's own stop.
     case cancelled
+    /// A device's Get Files that nobody could answer: the Mac's screen is dark (Darken this Mac's screen) and its Open
+    /// panel would not be in the device's picture either (FilesMenu.pickPlace). Sent with its words in `message`, which a
+    /// device from before it shows as they are.
+    case dark
 }
 
 /// Kind 49, both ways: one JSON shape for every message of a transfer but its bytes (docs/files-plan.md

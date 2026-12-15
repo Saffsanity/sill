@@ -77,8 +77,8 @@ eq(json(FileTransfer.pick(transfer: 5)), #"{"op":"pick","transfer":5}"#, "a pick
 eq(FileOp.allCases.map(\.rawValue), ["offer", "answer", "ack", "end", "done", "cancel", "pick"], "the seven ops")
 eq(FileReason.allCases.map(\.rawValue), ["off", "notPaired", "locked", "busy", "tooMany", "tooBig", "noRoom", "rate", "declined",
                                          "noAnswer", "stalled", "damaged", "lost", "cantSave", "cantRead", "nothingChosen", "background",
-                                         "cancelled"],
-   "the eighteen reasons")
+                                         "cancelled", "dark"],
+   "the nineteen reasons")
 for op in FileOp.allCases {
     let t = FileTransfer(op: op.rawValue, transfer: 1)
     check(FileTransfer.parse(t.payload ?? Data()) == t && FileTransfer.parse(t.payload ?? Data())?.knownOp == op, "\(op) round-trips")
@@ -910,6 +910,71 @@ eq(FM.item(names: ["iPad", "iPhone", "iPad"]), .several(title: "Send Files To", 
    FM.Choice(index: 1, title: "iPhone…"), FM.Choice(index: 2, title: "iPad (2)…")]), "one name twice: told apart by its order")
 eq(FM.panelTitle(device: "iPad"), "Send Files to iPad", "the panel's title"); eq(FM.panelPrompt, "Send", "the panel's button")
 eq(FM.pickMessage(device: "iPad"), "iPad asked for files from this Mac. Choose what to send.", "the panel's message for a pick")
+
+// MARK: - Sill's menu on the Mac: its transfers, what it sends, the icon's drop, the pick's panel (#417's defects)
+
+typealias FT = FM.Transfer
+eq(FM.percent(done: 0, total: 0), 0, "nothing to move: 0%"); eq(FM.percent(done: 1, total: 100), 1, "1%")
+eq(FM.percent(done: 999, total: 1000), 99, "never 100% before the last byte"); eq(FM.percent(done: 100, total: 100), 100, "100% at the last")
+eq(FM.percent(done: 150, total: 100), 100, "never past 100%"); eq(FM.percent(done: 50, total: 200), 25, "a quarter")
+let mSendA = FT(way: .toDevice, device: "iPad", names: ["a.pdf"], done: 42, total: 100, state: .moving)
+eq(FM.title(mSendA), "Sending “a.pdf” to iPad", "sending, its name"); eq(FM.detail(mSendA), "42%", "sending: its percentage")
+var mWaitA = mSendA; mWaitA.state = .waiting
+eq(FM.title(mWaitA), "Sending “a.pdf” to iPad", "offered: sending"); eq(FM.detail(mWaitA), "Waiting for iPad to accept", "offered: whom it waits for")
+let mRecv3 = FT(way: .fromDevice, device: "iPhone", names: ["a", "b", "c"], done: 1, total: 4, state: .moving)
+eq(FM.title(mRecv3), "Receiving 3 files from iPhone", "receiving, its count"); eq(FM.detail(mRecv3), "25%", "receiving: its percentage")
+var mSent = mSendA; mSent.state = .done; mSent.done = 100
+eq(FM.title(mSent), "Sent “a.pdf” to iPad", "sent"); eq(FM.detail(mSent), nil, "sent: nothing under it")
+var mGot = mRecv3; mGot.state = .done; mGot.place = "Downloads › Sill"
+eq(FM.title(mGot), "Received 3 files from iPhone", "received"); eq(FM.detail(mGot), "In Downloads › Sill", "received: where")
+var mDeclined = mSendA; mDeclined.state = .stopped("declined", byPeer: true)
+eq(FM.title(mDeclined), "“a.pdf” wasn’t sent to iPad", "declined: not sent"); eq(FM.detail(mDeclined), "iPad declined.", "declined: why")
+var mStoppedIn = mRecv3; mStoppedIn.state = .stopped("cancelled", byPeer: false)
+eq(FM.title(mStoppedIn), "3 files from iPhone weren’t saved", "stopped here: not saved"); eq(FM.detail(mStoppedIn), "Stopped on this Mac.", "the Mac's own stop")
+for t in [mSendA, mWaitA, mRecv3, mSent, mGot, mDeclined, mStoppedIn] { check(!FM.title(t).contains("‹") && !FM.title(t).hasSuffix("."), "a card line: \(FM.title(t))") }
+check(!mSendA.isOver && !mWaitA.isOver && mSent.isOver && mDeclined.isOver, "over once done or stopped")
+for reason in FileReason.allCases {
+    for byPeer in [false, true] {
+        let line = FM.why(reason.rawValue, byPeer: byPeer, way: .toDevice, device: "iPad")
+        check(line.hasSuffix(".") && !line.contains("‹") && !line.contains("  "), "\(reason)'s why: \(line)")
+    }
+}
+eq(FM.why("cancelled", byPeer: true, way: .toDevice, device: "iPad"), "Stopped on iPad.", "the device's own stop")
+eq(FM.why("noRoom", byPeer: true, way: .toDevice, device: "iPad"), "There isn’t enough room on iPad.", "no room on the device")
+eq(FM.why("noRoom", byPeer: false, way: .fromDevice, device: "iPad"), "There isn’t enough room on this Mac.", "no room here")
+eq(FM.why("off", byPeer: false, way: .toDevice, device: "iPad"), "Share files with devices is off.", "the Mac's switch")
+eq(FM.why("locked", byPeer: false, way: .toDevice, device: "iPad"), "This Mac locked.", "a lock")
+eq(FM.why("cantRead", byPeer: false, way: .toDevice, device: "iPad"), "Sill couldn’t read it on this Mac.", "a file the Mac cannot read")
+eq(FM.why("someday", byPeer: true, way: .toDevice, device: "iPad"), "iPad couldn’t take the files.", "a reason this build does not know")
+eq(FM.stopTitle(mSendA, several: false), "Stop Transfer", "one running: Stop Transfer")
+eq(FM.stopTitle(mSendA, several: true), "Stop Sending to iPad", "several: which, to"); eq(FM.stopTitle(mRecv3, several: true), "Stop Receiving from iPhone", "from")
+eq(FM.showInFinder, "Show in Finder", "Show in Finder"); eq(FM.endShownFor, 30.0, "an end shows 30 s")
+eq(FM.sends(.file), .asIs, "a file as it is"); eq(FM.sends(.package), .zipped, "a package zipped")
+eq(FM.sends(.app), .refused, "an app never"); eq(FM.sends(.folder), .refused, "a folder never"); eq(FM.sends(.other), .refused, "nor anything else")
+eq(FM.zipName("Report.pages"), "Report.pages.zip", "named as the document")
+eq(FM.panelNote, "Apps can’t be sent. Documents saved as packages go as .zip files.", "the panel's note")
+eq(FM.drop(targets: 0, items: [.file]), .refused, "no device: refused")
+eq(FM.drop(targets: 1, items: []), .refused, "nothing dropped: refused")
+eq(FM.drop(targets: 1, items: [.file, .package]), .send(0), "one device: sent to it")
+eq(FM.drop(targets: 2, items: [.file]), .choose, "two devices: a choice")
+eq(FM.drop(targets: 1, items: [.file, .app]), .refused, "an app among them: all refused")
+eq(FM.drop(targets: 2, items: [.folder]), .refused, "a folder: refused"); eq(FM.drop(targets: 1, items: [.other]), .refused, "anything else: refused")
+eq(FM.dropChoices(names: ["iPad", "iPhone", "iPad"]), [FM.Choice(index: 0, title: "iPad"), FM.Choice(index: 1, title: "iPhone"),
+   FM.Choice(index: 2, title: "iPad (2)")], "the drop's choices: names, no ellipsis, a name twice numbered")
+eq(FM.dropTitle, "Send Files To", "the drop's menu title")
+for dark in [false, true] {
+    for seen in [nil, false, true] as [Bool?] {
+        eq(FM.pickPlace(stream: .window, dark: dark, panelInStreams: seen), dark ? .refuse : .mac, "a window streams (dark \(dark), \(String(describing: seen)))")
+        eq(FM.pickPlace(stream: .nothing, dark: dark, panelInStreams: seen), dark ? .refuse : .mac, "nothing streams (dark \(dark))")
+        eq(FM.pickPlace(stream: .desktop, dark: dark, panelInStreams: seen), seen == true ? .streamed : (dark ? .refuse : .mac),
+           "a desktop streams (dark \(dark), \(String(describing: seen)))")
+    }
+}
+eq(FM.pickPanelLine(device: "iPad", owner: "Sill's own window", place: .mac),
+   "Files: the Open panel for iPad's Get Files is Sill's own window, left on this Mac's screen.", "the pick panel's log line")
+eq(C.reasonLine("dark", mac: "Mac mini", device: "iPad"),
+   "Mac mini’s screen is dark, so nobody can choose files there now. Send them with Sill’s menu on Mac mini when you’re at it.", "dark")
+eq(C.logReason("dark"), "the Mac's screen is dark", "dark in the log")
 
 print("files: \(checks - failures)/\(checks) checks passed")
 exit(failures == 0 ? 0 : 1)

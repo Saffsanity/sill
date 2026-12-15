@@ -162,6 +162,18 @@ package struct HostStatusSnapshot: Equatable {
     /// on a host that gives no files (the CLI, a test host without its pick), or with no such device.
     package var fileTargets: [FileTarget] = []
 
+    /// Each transfer either way as Sill's menu shows it (FilesMenu.Transfer), in the order they began, by session;
+    /// one that ended stays FilesMenu.endShownFor.
+    package var fileActivity: [FileActivity] = []
+
+    /// One session's transfer one way, as Sill's menu shows it.
+    package struct FileActivity: Equatable {
+        package let id: ObjectIdentifier
+        package var transfer: FilesMenu.Transfer
+
+        package init(id: ObjectIdentifier, transfer: FilesMenu.Transfer) { self.id = id; self.transfer = transfer }
+    }
+
     /// A device Sill's menu may send files to.
     package struct FileTarget: Equatable {
         package let id: ObjectIdentifier
