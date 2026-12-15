@@ -780,3 +780,74 @@ public enum FilesCopy {
         }
     }
 }
+
+// MARK: - Sill's menu on the Mac
+
+/// Send Files to ‹device›… in Sill's status menu (docs/files-plan.md §7.5), and the Open panel it and a device's
+/// Get Files show: which connected devices the menu offers files to, how the item reads for one device or for
+/// several (a submenu, a name said twice numbered), and the panel's words. The menu offers what the Mac would send
+/// (FilePolicy.macOffers): a device whose hello takes files, paired, while Share files with devices is on and the
+/// Mac unlocked; a transfer already going to a device leaves it listed (the hub's `busy` says so in the log). The
+/// coordinator publishes the targets (`targets`), the menu draws them (`item`).
+public enum FilesMenu {
+    /// One connected device as the menu reads it: its short name, its hello's `files`, its pairing now.
+    public struct Device: Equatable, Sendable {
+        public var name: String
+        public var helloFiles: Int?
+        public var paired: Bool
+
+        public init(name: String, helloFiles: Int?, paired: Bool) {
+            self.name = name; self.helloFiles = helloFiles; self.paired = paired
+        }
+    }
+
+    /// One line of the item: its title, for the target at `index`.
+    public struct Choice: Equatable, Sendable {
+        public var index: Int
+        public var title: String
+
+        public init(index: Int, title: String) { self.index = index; self.title = title }
+    }
+
+    /// The item as the menu shows it: nothing, one item for one device ("Send Files to iPad…"), or a submenu of the
+    /// devices ("Send Files To" ▸ "iPad…", "iPhone…").
+    public enum Item: Equatable, Sendable {
+        case none
+        case one(Choice)
+        case several(title: String, items: [Choice])
+    }
+
+    /// The submenu's title with two devices or more.
+    public static let submenuTitle = "Send Files To"
+    /// The Open panel's button.
+    public static let panelPrompt = "Send"
+
+    /// "Send Files to iPad…"
+    public static func itemTitle(device: String) -> String { "Send Files to \(device)…" }
+    /// The Open panel's title: "Send Files to iPad".
+    public static func panelTitle(device: String) -> String { "Send Files to \(device)" }
+    /// The Open panel's message for a device's own Get Files.
+    public static func pickMessage(device: String) -> String { "\(device) asked for files from this Mac. Choose what to send." }
+
+    /// The devices the menu offers files to, in their order: those the Mac would offer to now.
+    public static func targets(shareFiles: Bool, locked: Bool, devices: [Device]) -> [Int] {
+        devices.indices.filter { i in
+            FilePolicy.macOffers(helloFiles: devices[i].helloFiles, paired: devices[i].paired, locked: locked,
+                                 shareFiles: shareFiles, sendingToDevice: false) == nil
+        }
+    }
+
+    /// The item for the targets' names, in their order (`targets`' devices). Two with one name are told apart by
+    /// their order: "iPad…", "iPad (2)…".
+    public static func item(names: [String]) -> Item {
+        guard let first = names.first else { return .none }
+        if names.count == 1 { return .one(Choice(index: 0, title: itemTitle(device: first))) }
+        var seen: [String: Int] = [:]
+        let items = names.indices.map { i -> Choice in
+            seen[names[i], default: 0] += 1
+            let n = seen[names[i]] ?? 1
+            return Choice(index: i, title: n == 1 ? "\(names[i])…" : "\(names[i]) (\(n))…")
+        }
+        return .several(title: submenuTitle, items: items)
+    }
+}

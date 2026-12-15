@@ -887,5 +887,29 @@ eq(DC.chip(out: doneOut, incoming: inc(.done(["a"]), since: 4)), .outgoing, "bot
 eq(DC.chip(out: nil, incoming: inc(stop("declined"), since: 9)), .none, "this device's own Decline: no chip")
 eq(DC.chip(out: doneOut, incoming: inc(stop("declined"), since: 9)), .outgoing, "nor over another's end")
 
+// MARK: - Sill's menu on the Mac: Send Files to ‹device›… (FilesMenu, docs/files-plan.md §7.5)
+
+typealias FM = FilesMenu
+let ipadIn = FM.Device(name: "iPad", helloFiles: 1, paired: true), phoneIn = FM.Device(name: "iPhone", helloFiles: 1, paired: true)
+eq(FM.targets(shareFiles: true, locked: false, devices: [ipadIn, phoneIn]), [0, 1], "two devices that take files, in their order")
+eq(FM.targets(shareFiles: false, locked: false, devices: [ipadIn, phoneIn]), [], "Share files with devices off: none")
+eq(FM.targets(shareFiles: true, locked: true, devices: [ipadIn, phoneIn]), [], "the Mac locked: none")
+eq(FM.targets(shareFiles: true, locked: false, devices: [FM.Device(name: "iPad", helloFiles: nil, paired: true), phoneIn]), [1],
+   "an older device (no files in its hello) left out")
+eq(FM.targets(shareFiles: true, locked: false, devices: [FM.Device(name: "iPad", helloFiles: 0, paired: true), phoneIn]), [1],
+   "a hello's files 0 left out")
+eq(FM.targets(shareFiles: true, locked: false, devices: [ipadIn, FM.Device(name: "iPhone", helloFiles: 2, paired: false)]), [0],
+   "an unpaired device left out")
+eq(FM.targets(shareFiles: true, locked: false, devices: []), [], "no device: none")
+eq(FM.item(names: []), .none, "no target: no item")
+eq(FM.item(names: ["iPad"]), .one(FM.Choice(index: 0, title: "Send Files to iPad…")), "one target: one item")
+eq(FM.item(names: ["iPad", "iPhone"]), .several(title: "Send Files To", items: [FM.Choice(index: 0, title: "iPad…"),
+                                                                                 FM.Choice(index: 1, title: "iPhone…")]),
+   "two targets: the submenu, each with its index")
+eq(FM.item(names: ["iPad", "iPhone", "iPad"]), .several(title: "Send Files To", items: [FM.Choice(index: 0, title: "iPad…"),
+   FM.Choice(index: 1, title: "iPhone…"), FM.Choice(index: 2, title: "iPad (2)…")]), "one name twice: told apart by its order")
+eq(FM.panelTitle(device: "iPad"), "Send Files to iPad", "the panel's title"); eq(FM.panelPrompt, "Send", "the panel's button")
+eq(FM.pickMessage(device: "iPad"), "iPad asked for files from this Mac. Choose what to send.", "the panel's message for a pick")
+
 print("files: \(checks - failures)/\(checks) checks passed")
 exit(failures == 0 ? 0 : 1)

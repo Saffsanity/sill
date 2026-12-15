@@ -99,8 +99,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `Tests/checks/clipboard`). `Files.swift` — files and photos
   (docs/files-plan.md; kind 34 `FileChunk`, #66's layout, and kind 49
   `FileTransfer`); `FilePolicy.swift` — their rules both ends (FilePolicy,
-  FileNames, FileFlow, the ledgers FileReceiver and FileSender, FilesCopy; pure,
-  `Tests/checks/files`). `ISOKeys.swift` — the ISO keyboards'
+  FileNames, FileFlow, the ledgers FileReceiver and FileSender, FilesCopy, and FilesMenu: Sill's menu's Send Files
+  to ‹device›…, which devices it lists and its words, and the Open panel's; pure, `Tests/checks/files`). `ISOKeys.swift` — the ISO keyboards'
   two extra keys (asked for by mail, 2026-11-29: Non-US \ and #, HID 0x64 and 0x32;
   0x64 is Apple's ISO keyboards' key left of 1, º on a Spanish one, whose ⌥ is the
   backslash): their usages, the window list's `keyRepeat` from which a Mac has them
@@ -170,7 +170,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   the answer to a device's pick, read in parts within its acknowledgement
   window and handed to StreamServer's `sendFilePart` one at a time; stops at
   a lock, a cut-off, a leave and a quit; the TEST ONLY SILL_TEST_FILES_DIR,
-  _LOG, _FREE, _PICK and _OFFER) and
+  _LOG, _FREE, _PICK and _OFFER; the coordinator's `sendFiles`, `onFilesPick`,
+  `onFilesPickClosed`, `answerFilesPick` and the snapshot's `fileTargets` for
+  Sill.app) and
   `FileStore` (Downloads › Sill and its hidden staging folder, quarantine,
   `renamex_np(RENAME_EXCL)`; `Tests/checks/file-store`),
   `AwayPolicy` (who counts as away, when the away quality is the target, its
@@ -678,7 +680,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `--virtual-desktop-wait=5|30` (the Virtual Desktop's wait, any host).
 - `Sources/SillMenuBar/` — the app: `main.swift` (AppKit lifecycle, accessory
   policy), `AppDelegate` (launch order, Quit, the modal-loop rule), `AppModel`
-  (owns the coordinator, presentation, App Nap guard, onboarding), `AppIdentity`
+  (owns the coordinator, presentation, App Nap guard, onboarding), `FilePanels` (the Open panels for files to a
+  device: the menu's Send Files to ‹device›… and a device's Get Files from ‹Mac›…, `begin` only, packages dimmed,
+  a pick's panel closed by FileHub), `AppIdentity`
   (whether this launch is Sill.app itself, by its signing identifier, signature and bundle
   wherever it runs from, or the bare binary, the one test host; pure but for its reader,
   `Tests/checks/test-host`),

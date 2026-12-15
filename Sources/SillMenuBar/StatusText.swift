@@ -53,6 +53,9 @@ struct StatusPresentation: Equatable {
     /// Every connected device is away from home, so the away quality is the target: the menu's
     /// Quality subtitle says so (docs/remote-bundle-plan.md §5.7).
     var away = false
+    /// The devices the menu's Send Files to ‹device›… offers files to (the host's FilesMenu.targets), each by
+    /// its short name.
+    var fileTargets: [HostStatusSnapshot.FileTarget] = []
 }
 
 /// Whether Sill holds its two permissions, as last read.
@@ -145,7 +148,8 @@ enum StatusText {
                                   virtualDesktopNote: virtualDesktopNote(s, on: virtualDesktopOn),
                                   tooltip: "Sill — \(header)", accessibilityLabel: "Sill, \(header)",
                                   advertisedName: name, remoteAccessNote: remoteAccessNote(s.remote),
-                                  canPair: s.remote.map { $0.identityProblem == nil } ?? false, away: s.away)
+                                  canPair: s.remote.map { $0.identityProblem == nil } ?? false, away: s.away,
+                                  fileTargets: s.fileTargets.map { .init(id: $0.id, name: shortName($0.name)) })
     }
 
     /// "iPad Wants to Pair", for 5 minutes after a device's ask (the host ends it sooner: when the

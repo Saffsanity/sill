@@ -773,6 +773,13 @@ enum DebugHooks {
         var remoteSound = remote
         remoteSound.audio = HostStatusSnapshot.Audio(source: "Safari", devices: 1)
         list.append(Sample(name: "remote-sound", snapshot: remoteSound))
+        // Files to a device (docs/files-plan.md §7.5): the menu's Send Files to ‹device›… for one device, and its
+        // Send Files To submenu for two.
+        for (base, name) in [("streaming", "files-one"), ("two-devices", "files-two")] {
+            guard var files = list.first(where: { $0.name == base })?.snapshot else { continue }
+            files.fileTargets = files.devices.map { HostStatusSnapshot.FileTarget(id: $0.id, name: $0.name ?? $0.endpoint) }
+            list.append(Sample(name: name, snapshot: files))
+        }
         // Pairing at home (docs/home-pairing-plan.md §6.4): a device's ask while its window shows
         // the code, while the limits kept one from opening, and while this Mac was locked; an older
         // device refused at the home door; the keychain unusable, so no home door at all.

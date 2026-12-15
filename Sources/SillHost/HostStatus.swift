@@ -157,6 +157,18 @@ package struct HostStatusSnapshot: Equatable {
     /// Transfers of files from devices running now (FileHub, docs/files-plan.md §7.1): while any is, Sill.app
     /// keeps the Mac from idle sleep, at home too, as for a device away (AppModel's App Nap hold).
     package var fileTransfers = 0
+    /// Sill's menu's Send Files to ‹device›… (FilesMenu): the devices it may offer files to now, in the order
+    /// they connected, each by its connection and its short name. Empty while Share files with devices is off,
+    /// on a host that gives no files (the CLI, a test host without its pick), or with no such device.
+    package var fileTargets: [FileTarget] = []
+
+    /// A device Sill's menu may send files to.
+    package struct FileTarget: Equatable {
+        package let id: ObjectIdentifier
+        package var name: String
+
+        package init(id: ObjectIdentifier, name: String) { self.id = id; self.name = name }
+    }
     /// The Mac's sound while it is wanted (Send Audio on, something streams, a device plays it); nil
     /// otherwise.
     package var audio: Audio?

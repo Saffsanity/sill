@@ -156,3 +156,36 @@ lock's arguments).
 - Known visible defect, carried from `files` (Noah's own test of #391 on 2026-11-20): the row "Send Photos to ‹Mac›…"
   takes two lines in the floating Settings panel with a long Mac name; "Get Files from ‹Mac›…" sits in the same panel
   and was never photographed with a long name. Named in #417's description; not fixed in this run.
+
+**Third run, towards 0.8.0 (2026-12-15, key `files-080`): the Mac's half, on main.** Noah, 2026-12-15, on what goes
+into 0.8.0: "Microphone and camera pass through, bi-directional files sync" (read here as sending both ways, not a
+folder kept in step: a question for him). 0.7.0 shipped this branch's wire and device half through set B (#487,
+which merged 46a3924e whole, and with it #391's `files`), with the device's Get Files rows hidden because no Mac
+said `files` 2. So `files-to-device` fast-forwarded to main 2612a433 (nothing of its own was left outside main), and
+#417 now carries only the Mac's half:
+- **FilesMenu** (FilePolicy.swift, pure, `Tests/checks/files`: 14 cases, 8 mutants): which connected devices Sill's
+  menu offers files to (FilePolicy.macOffers: the hello takes files, paired, Share files with devices on, the Mac
+  unlocked), the item for one ("Send Files to iPad…") or the submenu for several ("Send Files To" ▸ "iPad…", a name
+  said twice numbered "iPad (2)…"), and the Open panel's words (title "Send Files to ‹device›", button "Send", a
+  pick's message "‹device› asked for files from this Mac. Choose what to send.").
+- **The host** (StreamCoordinator): the snapshot's `fileTargets` (published at every files context and at a lock
+  change), `sendFiles(_:toDevice:)` (the menu's way in; SILL_TEST_FILES_OFFER now goes through it, so gate H6 runs
+  it), `onFilesPick` (set: the host gives files, the window list says `files` 2), `onFilesPickClosed` and
+  `answerFilesPick`. A host without either (the CLI) answers a pick with nothing chosen, as before.
+- **Sill.app**: `FilePanels` (the Open panel, `begin` only, files only and several, packages dimmed, Sill brought
+  in front; a pick's panel closed by FileHub's own reasons: 3 minutes, the device gone or cancelling, the lock, the
+  switch), AppModel wiring both before the host starts, MenuBuilder's item after the card's group, two menu preview
+  samples (`files-one`, `files-two`), and Settings › General's footnote: "A paired iPhone or iPad can send files to
+  this Mac and get files you choose. …".
+- **Not built, and why**: the Open panel in the stream (the plan's §7.5, the catalog's exception) rests on spike S0,
+  which needs a panel on a real screen: Sill leaves its own windows out of every stream, so if the panel's window is
+  Sill's own (likely: Sill for Mac is not sandboxed), a device does not see it and its person chooses on the Mac. The
+  drop on the menu bar icon and the status menu's transfer card are not built either (the plan's §7.5 and §10).
+- **Verified** (hold 1, 2026-12-15, `next/files-080/hold1.out` in the handoff folder): release build 83 s; `files`
+  510/510; the 8 new mutants 8/8 (194 s; the other 115 found once each by a text check, unchanged); gates give (H6)
+  18 ok and send (H3) 14 ok; menu.txt from the bare binary's `-SillRenderPreviews` shows the item and the submenu.
+- **Where Wangnov's open pull requests meet this one**: #464 (Copy Path) and #468 (drag and drop) both change
+  FilePolicy.swift, the files check's main.swift and mutants.py, and (#468) StreamCoordinator.swift and LAYOUT.md;
+  this run only appends to each (FilesMenu at FilePolicy.swift's end, its cases before the check's last line, its
+  mutants at the list's end), so the overlaps are next-to-each-other additions, settled by keeping both. #466 (the
+  share extension) touches none of this run's files.

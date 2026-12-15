@@ -177,5 +177,20 @@ M = [
     ("a receive's fraction past 1", DW, "return total == 0 ? 0 : min(1, Double(written) / Double(total))", "return total == 0 ? 0 : Double(written) / Double(total)"),
     ("Save to Photos before the files are kept", DW, "        if case .done(let kept) = phase { return kept.filter(DeviceFilesCopy.isPhotoOrVideo) }\n        return []",
      "        if case .done(let kept) = phase { return kept.filter(DeviceFilesCopy.isPhotoOrVideo) }\n        return names.filter(DeviceFilesCopy.isPhotoOrVideo)"),
+    # Sill's menu: Send Files to ‹device›… (FilesMenu).
+    ("the menu offers files with the switch off", P, "                                 shareFiles: shareFiles, sendingToDevice: false) == nil",
+     "                                 shareFiles: true, sendingToDevice: false) == nil"),
+    ("the menu offers files while locked", P, "            FilePolicy.macOffers(helloFiles: devices[i].helloFiles, paired: devices[i].paired, locked: locked,",
+     "            FilePolicy.macOffers(helloFiles: devices[i].helloFiles, paired: devices[i].paired, locked: false,"),
+    ("the menu offers files to an unpaired device", P, "            FilePolicy.macOffers(helloFiles: devices[i].helloFiles, paired: devices[i].paired, locked: locked,",
+     "            FilePolicy.macOffers(helloFiles: devices[i].helloFiles, paired: true, locked: locked,"),
+    ("the menu offers files to an older device", P, "            FilePolicy.macOffers(helloFiles: devices[i].helloFiles, paired: devices[i].paired, locked: locked,",
+     "            FilePolicy.macOffers(helloFiles: 1, paired: devices[i].paired, locked: locked,"),
+    ("one target in a submenu", P, "        if names.count == 1 { return .one(Choice(index: 0, title: itemTitle(device: first))) }\n", ""),
+    ("one name twice not told apart", P, "return Choice(index: i, title: n == 1 ? \"\\(names[i])…\" : \"\\(names[i]) (\\(n))…\")",
+     "return Choice(index: i, title: \"\\(names[i])…\")"),
+    ("the submenu's items without their index", P, "return Choice(index: i, title: n == 1", "return Choice(index: 0, title: n == 1"),
+    ("the pick's message without its device", P, "public static func pickMessage(device: String) -> String { \"\\(device) asked for files from this Mac. Choose what to send.\" }",
+     "public static func pickMessage(device: String) -> String { \"A device asked for files from this Mac. Choose what to send.\" }"),
 ]
 sys.exit(0 if module.mutate("files", M, sys.argv[1]) else 1)

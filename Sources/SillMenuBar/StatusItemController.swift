@@ -31,6 +31,8 @@ struct MenuEntry: Equatable {
         case showPairingRequest(name: String, showing: Bool)
         /// Sill 0.4 Is Available…: the release's page on GitHub, in the browser (UpdateChecker).
         case openUpdate(URL)
+        /// Send Files to ‹device›…: the Open panel, its files to that device (its connection, its short name).
+        case sendFiles(ObjectIdentifier, name: String)
     }
 
     var kind: Kind
@@ -107,6 +109,22 @@ enum MenuBuilder {
             }
         }
         menu.append(.separator)
+
+        // Files to a device (docs/files-plan.md §7.5, FilesMenu): one item for one device, a submenu for two or
+        // more, each opening the Open panel; none while Share files with devices is off or no device takes files.
+        let send = { (c: FilesMenu.Choice) -> MenuEntry in
+            let t = p.fileTargets[c.index]
+            return MenuEntry(kind: .item, title: c.title, action: .sendFiles(t.id, name: t.name))
+        }
+        switch FilesMenu.item(names: p.fileTargets.map(\.name)) {
+        case .none: break
+        case .one(let choice):
+            menu.append(send(choice))
+            menu.append(.separator)
+        case .several(let title, let items):
+            menu.append(MenuEntry(kind: .item, title: title, children: items.map(send)))
+            menu.append(.separator)
+        }
 
         menu.append(MenuEntry(kind: .item, title: "Virtual Display", subtitle: p.virtualDisplayNote,
                               checked: config.virtualDisplay, action: .setVirtualDisplay(!config.virtualDisplay)))
@@ -345,6 +363,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         case .showPairing: model.pairDevice()
         case .showPairingRequest(let name, let showing): model.showPairingRequest(name: name, showing: showing)
         case .openUpdate(let url): NSWorkspace.shared.open(url)   // the browser; no modal loop
+        case .sendFiles(let id, let name): model.sendFiles(to: id, name: name)   // the Open panel's `begin`
         case .quit: NSApp.terminate(nil)
         }
     }
