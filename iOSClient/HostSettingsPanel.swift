@@ -154,6 +154,9 @@ struct HostSettingsPanel: View {
     /// Include Images (the clipboard's generation 2, StreamClient.clipboardImagesOn): off unless turned on,
     /// shown under Paste on ‹Mac› Right Away while the Mac says it takes images; a change subscribes again.
     @AppStorage(StreamClient.clipboardImagesKey) private var clipboardImages = false
+    /// This device's Trackpad Speed (`TrackpadSpeed`, issue #86): Normal unless changed, read by the trackpad as
+    /// each stroke begins, never sent.
+    @AppStorage(TrackpadSpeed.defaultsKey) private var trackpadSpeedRaw = TrackpadSpeed.standard.rawValue
     /// VoiceOver is on: it keeps three-finger swipes and taps for itself, so the This iPad group says
     /// its rows do the gestures instead.
     @State private var voiceOver = HostSettingsPanel.voiceOverRunning
@@ -209,6 +212,7 @@ struct HostSettingsPanel: View {
     /// `appicon`, to the App Icon group's title, so a photo shows its categories, and on a tall screen its
     /// footnote and the version under it (docs/app-icons-plan.md).
     /// `pencil`, to the iPad's Pencil Pressure and Tilt row and the rows under it.
+    /// `speed`, to Trackpad Speed's row and its footnote (TrackpadSpeed, #86).
     /// `files`, to the Files rows (Send Files, Send Photos; docs/files-plan.md §9) and their footnote.
     private static var startsAt: String? {
         #if DEBUG
@@ -219,6 +223,7 @@ struct HostSettingsPanel: View {
         case "reverse"?: return reverseScrollRowID
         case "follow"?: return followPointerRowID
         case "touch"?: return touchModeRowID
+        case "speed"?: return trackpadSpeedRowID
         case "commands"?: return macKeyCommandsRowID
         case "hold"?: return thumbnailHoldRowID
         case "typing"?: return hideThumbnailsRowID
@@ -248,6 +253,7 @@ struct HostSettingsPanel: View {
     private static let holdThenDragRowID = "holdThenDrag"
     private static let muteID = "mute"
     private static let touchModeRowID = "touchMode"
+    private static let trackpadSpeedRowID = "trackpadSpeed"
     private static let macKeyCommandsRowID = "macKeyCommands"
     private static let reverseScrollRowID = "reverseScroll"
     private static let followPointerRowID = "followPointer"
@@ -1146,7 +1152,7 @@ struct HostSettingsPanel: View {
     /// Typing (PhoneKeyboardLift); Share Clipboard while the Mac shares its clipboard, with Paste on ‹Mac› Right Away
     /// (whether a Paste also presses ⌘V there) and Paste on ‹Mac› (the system's Paste control) under it while on;
     /// then the rows about touch: Touch Mode (#178, TouchMode: Direct Touch, or the whole picture as the Mac's
-    /// trackpad), Hold, Then Drag (TouchHold, #292: Direct Touch's, dimmed in Trackpad mode), Reverse Scrolling,
+    /// trackpad), Trackpad Speed (#86, TrackpadSpeed), Hold, Then Drag (TouchHold, #292: Direct Touch's, dimmed in Trackpad mode), Reverse Scrolling,
     /// Follow the Pointer (StreamZoom.FollowPointer, #327: the on-screen trackpad's pointer and the zoomed
     /// picture), how long a thumbnail is held for its window's lights, and the switch for three-finger gestures
     /// with what each does when the Mac takes them; then Keys (`keys`: the key row's switches); Take the Tour
@@ -1274,6 +1280,22 @@ struct HostSettingsPanel: View {
             .id(Self.touchModeRowID)
             Footnote(text: TouchMode.footnote(mac: mac, device: device))
         }
+        // Trackpad Speed (issues #86 and #428, TrackpadSpeed; PR #172): how far the pointer moves for a stroke on the
+        // trackpad below the picture and on the picture in Trackpad mode, this device's own, never sent; Normal, the
+        // default, is the movement before it. On every device, since the trackpad below the picture shows wherever a
+        // portrait layout does; after Touch Mode, the row that makes the picture a trackpad.
+        Rows {
+            AdaptiveRow(title: TrackpadSpeed.rowTitle, since: nil) {
+                Picker(TrackpadSpeed.rowTitle, selection: Binding(get: { TrackpadSpeed.stored(trackpadSpeedRaw) },
+                                                                  set: { trackpadSpeedRaw = $0.rawValue })) {
+                    ForEach(TrackpadSpeed.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.menu)
+                .fixedSize()
+            }
+        }
+        .id(Self.trackpadSpeedRowID)
+        Footnote(text: TrackpadSpeed.footnote(device: device, isiOSAppOnMac: Self.onAMac))
         // Hold, Then Drag (issue #178, PR #292; TouchHold): on unless turned off (Noah, 2026-11-20), this device's
         // own, never sent: Direct Touch's, under Touch Mode, and dimmed in Trackpad mode, its footnote saying why
         // (the pad over the picture takes the fingers, with its own touch and hold, then drag:

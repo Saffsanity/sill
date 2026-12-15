@@ -1478,7 +1478,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `taker`: a finger the pad, the Pencil, a connected trackpad's clicks, hover and
   scrolls and a pinch the picture; offered on an iPhone and an iPad, never on a Mac,
   `offered`; Hold, Then Drag and Follow the Pointer Direct Touch's, dimmed in Trackpad
-  mode, `directTouchRowsAct`; Settings' words); pure,
+  mode, `directTouchRowsAct`; Settings' words); `TrackpadSpeed` (Trackpad Speed, #86:
+  how far the pointer moves for a stroke on the pad, `Sill.trackpadSpeed`, never sent, Normal
+  today's 1.25 frames a stroke; `step`, the pad's whole rule before Follow the Pointer's zoom); pure,
   `Tests/checks/pointer-presence`; pbxproj A301/F301),
   `TrackpadGestures` (which stroke on the glass goes silent and which arms,
   the gesture decided as one of its three fingers lifts, and whether it goes
