@@ -1210,10 +1210,10 @@ typealias Life = VirtualDesktopLife
 var asked = Life.Seen()
 asked.switchOn = true
 asked.shown = true
-check(Life.grace == 30 && Life.spacing == 3 && Life.perMinute == 10 && Life.minute == 60 && Life.mainAfter == 2,
-      "30 s after the last show, one change every 3 s and ten a minute, 2 s of a real screen")
+check(Life.spacing == 3 && Life.perMinute == 10 && Life.minute == 60 && Life.mainAfter == 2,
+      "one change every 3 s and ten a minute, 2 s of a real screen (its grace is Settings' choice, below)")
 // Made, kept while shown, 30 s after the last show, removed.
-var life = Life()
+var life = Life(grace: 30)
 check(life.look(Life.Seen(), at: 0) == .idle, "off: nothing")
 var seen = asked
 check(life.look(seen, at: 1) == .make, "shown, on, a real screen, unlocked, on the console: made")
@@ -1234,13 +1234,13 @@ let blocks: [(String, (inout Life.Seen) -> Void)] = [
     ("locked", { $0.locked = true }), ("off console", { $0.offConsole = true }),
 ]
 for (name, block) in blocks {
-    var l = Life()
+    var l = Life(grace: 30)
     var s = asked
     block(&s)
     check(l.look(s, at: 0) == .idle, "never made: \(name)")
 }
 // Locked: kept past its 30 s until the unlock, then 30 s from it; a switch changed meanwhile waits too.
-var locked = Life()
+var locked = Life(grace: 30)
 var ls = asked
 _ = locked.look(ls, at: 0)
 locked.made(.virtualDesktop, at: 0)
@@ -1256,7 +1256,7 @@ ls.switchOn = true
 ls.locked = false
 check(locked.look(ls, at: 60) == .keep(until: 90) && locked.unlockedAt == 60, "unlocked at 60: 30 s from the unlock")
 check(locked.look(ls, at: 90) == .remove(.grace), "…then it goes")
-var lockedOff = Life()
+var lockedOff = Life(grace: 30)
 var lo = asked
 _ = lockedOff.look(lo, at: 0)
 lockedOff.made(.virtualDesktop, at: 0)
@@ -1268,7 +1268,7 @@ check(lockedOff.look(lo, at: 10) == .keep(until: nil), "off while locked: kept")
 lo.locked = false
 check(lockedOff.look(lo, at: 20) == .remove(.switchedOff), "…removed at the unlock")
 // Switched off: removed, but never sooner than 3 s after the last change; the newest request wins.
-var off = Life()
+var off = Life(grace: 30)
 var os = asked
 _ = off.look(os, at: 0)
 off.made(.virtualDesktop, at: 0)
@@ -1286,7 +1286,7 @@ os.switchOn = true
 check(off.look(os, at: 5) == .spaced(.make, until: 7), "on again 1 s after the removal: made 3 s after it")
 check(off.look(os, at: 7) == .make, "…then")
 // Off console: removed at once, the spacing or not.
-var console = Life()
+var console = Life(grace: 30)
 var cs = asked
 _ = console.look(cs, at: 0)
 console.made(.virtualDesktop, at: 0)
@@ -1295,7 +1295,7 @@ cs.offConsole = true
 cs.shown = false
 check(console.look(cs, at: 0.5) == .remove(.offConsole), "off console half a second after its make: removed at once")
 // Never the main display beside a real screen.
-var main = Life()
+var main = Life(grace: 30)
 var ms = asked
 _ = main.look(ms, at: 0)
 main.made(.virtualDesktop, at: 0)
@@ -1314,7 +1314,7 @@ let hysteresis = ((try? String(contentsOf: watchSource, encoding: .utf8)) ?? "")
     .flatMap { Double($0.components(separatedBy: "= ").last!.trimmingCharacters(in: .whitespaces)) }
 check(hysteresis != nil && Life.mainAfter == hysteresis, "the same 2 s as the headless release, Watch.hysteresis (\(String(describing: hysteresis)))")
 // The roles change hands with no second display.
-var roles = Life()
+var roles = Life(grace: 30)
 var rs = asked
 _ = roles.look(rs, at: 0)
 roles.made(.virtualDesktop, at: 0)
@@ -1332,7 +1332,7 @@ check(roles.look(rs, at: 20) == .headless, "a real screen back while it is the m
 rs.isMain = false
 check(roles.look(rs, at: 20.5) == .keep(until: nil) && roles.role == .virtualDesktop,
       "an extra display again, shown, the switch on: the Virtual Desktop again")
-var release = Life()
+var release = Life(grace: 30)
 var hs = asked
 hs.exists = true
 hs.realScreens = 0
@@ -1349,47 +1349,51 @@ check(release.look(hs, at: 6) == .headless, "…shown, but the switch off: the h
 hs.switchOn = true
 hs.locked = true
 check(release.look(hs, at: 7) == .headless, "…locked: the headless release")
-var untold = Life()
+var untold = Life(grace: 30)
 var us = asked
 us.exists = true
 check(untold.look(us, at: 0) == .headless && untold.role == .headless, "a display Sill was not told it made: Watch's, never removed here")
 check(untold.look(us, at: 1) == .keep(until: nil) && untold.role == .virtualDesktop, "…shown, the switch on, an extra display: the Virtual Desktop")
 // Made and never shown (a takeover's display, a coordinator's make): 30 s from the make.
-var never = Life()
+var never = Life(grace: 30)
 var ns = Life.Seen()
 ns.switchOn = true
 ns.exists = true
 never.made(.virtualDesktop, at: 0)
 check(never.look(ns, at: 1) == .keep(until: 30) && never.madeAt == 0, "made and never shown: 30 s from its make")
 // The spacing's minute: ten changes, then a minute after the first of them; ten kept.
-var minute = Life()
+var minute = Life(grace: 30)
 for i in 0..<10 { minute.removed(at: Double(i) * 3) }
 check(minute.nextAllowed == 60 && minute.changes.count == 10, "ten changes in 27 s: the next a minute after the first (\(minute.nextAllowed))")
 minute.removed(at: 60)
 check(minute.nextAllowed == 63 && minute.changes.first == 3, "then 3 s after the last, and a minute after the tenth last")
 for i in 0..<5 { minute.removed(at: 70 + Double(i)) }
 check(minute.changes.count == 10 && minute.changes.last == 74, "only the last ten kept")
-check(Life().nextAllowed == -Double.infinity, "no change yet: any time")
+check(Life(grace: 5).nextAllowed == -Double.infinity, "no change yet: any time")
 // The lines.
-check(Life.removedLine(.grace, moved: 3, of: 3, to: "Built-in Retina Display")
+check(Life.removedLine(.grace, moved: 3, of: 3, to: "Built-in Retina Display", grace: 30)
       == "Virtual Desktop: no device has shown it for 30 s; moved 3 windows to Built-in Retina Display and removed it.", "the grace's line, as the plan words it")
-check(Life.removedLine(.main, moved: 0, of: 0, to: "DELL U2723QE")
+check(Life.removedLine(.grace, moved: 0, of: 0, to: "Built-in Retina Display", grace: 5)
+      == "Virtual Desktop: no device has shown it for 5 s; removed it.", "…with Settings' 5 s, the default (the line Noah's first test reads)")
+check(Life.removedLine(.main, moved: 0, of: 0, to: "DELL U2723QE", grace: 5)
       == "Virtual Desktop: it was the main display and a real screen works again; removed it.", "the main display's")
-check(Life.removedLine(.switchedOff, moved: 1, of: 1, to: "DELL U2723QE") == "Virtual Desktop: turned off; moved 1 window to DELL U2723QE and removed it.",
+check(Life.removedLine(.switchedOff, moved: 1, of: 1, to: "DELL U2723QE", grace: 5) == "Virtual Desktop: turned off; moved 1 window to DELL U2723QE and removed it.",
       "switched off, one window")
-check(Life.removedLine(.offConsole, moved: 1, of: 2, to: "Built-in Retina Display")
+check(Life.removedLine(.offConsole, moved: 1, of: 2, to: "Built-in Retina Display", grace: 30)
       == "Virtual Desktop: this session is off the console; moved 1 of 2 windows to Built-in Retina Display (the rest go where macOS puts them) and removed it.",
       "off console, a window not moved")
-check(Life.keptLockedLine == "Virtual Desktop: kept while this Mac is locked; it goes 30 s after the unlock unless a device shows it.", "kept locked")
+check(Life.lockedLine(grace: 30) == "Virtual Desktop: kept while this Mac is locked; it goes 30 s after the unlock unless a device shows it.", "kept locked")
+check(Life.lockedLine(grace: 5) == "Virtual Desktop: kept while this Mac is locked; it goes 5 s after the unlock unless a device shows it.",
+      "kept locked, with Settings' 5 s")
 check(Life.waitedLine(.make, waited: 2.1, fullMinute: false) == "Virtual Desktop: waited 2.1 s before making it (3 s since the last change).",
       "a make that waited")
 check(Life.waitedLine(.remove(.grace), waited: 12.04, fullMinute: true) == "Virtual Desktop: waited 12.0 s before removing it (10 changes in a minute).",
       "a removal held by the minute")
-check(Life.lockedLine(grace: 30) == Life.keptLockedLine && Life.lockedLine(grace: 3).contains("it goes 3 s after the unlock"),
-      "the kept-locked line with a test host's grace")
+check(Life.lockedLine(grace: 3).contains("it goes 3 s after the unlock"), "the kept-locked line with a test host's grace")
 check(Life.removedLine(.grace, moved: 0, of: 0, to: "x", grace: 4) == "Virtual Desktop: no device has shown it for 4 s; removed it.",
       "the grace's line with a test host's grace")
-check(Life.words(.grace) == "no device has shown it for 30 s" && Life.words(.switchedOff, grace: 4) == "turned off", "the words, the grace's own")
+check(Life.words(.grace, grace: 30) == "no device has shown it for 30 s" && Life.words(.grace, grace: 5) == "no device has shown it for 5 s"
+      && Life.words(.switchedOff, grace: 4) == "turned off", "the words, the grace's own")
 // The make's line (the coordinator's), from the mode it came up at.
 let made = VirtualDesktopSize.Size(widthPt: 1218, heightPt: 800, scale: 2)
 check(Life.madeLine(came: made, asked: made, hz: 60, id: 7, ms: 412, device: "iPad mini", space: CGSize(width: 1133, height: 744))
@@ -1406,36 +1410,115 @@ check(Life.madeLine(came: made, asked: made, hz: 120, id: nil, ms: 0, device: "s
       "…a test host's, said and never made")
 // A test host's grace (SILL_TEST_VD_GRACE): the same rules, its seconds.
 var quick = Life(grace: 3)
-check(quick.graceSeconds == 3 && Life().graceSeconds == 30, "a grace of its own, 30 s by default")
+check(quick.graceSeconds == 3 && Life(grace: 5).graceSeconds == 5 && Life(grace: 30).graceSeconds == 30,
+      "the grace it is given: a test host's, or Settings' 5 or 30 s")
 var qs = asked
 _ = quick.look(qs, at: 0)
 quick.made(.virtualDesktop, at: 0)
 qs.exists = true
 qs.shown = false
 check(quick.look(qs, at: 5) == .keep(until: 8) && quick.look(qs, at: 8) == .remove(.grace), "a 3 s grace: kept 3 s, then removed")
+// Settings' wait (HostConfig.virtualDesktopWait; Noah, 2026-11-29: "a choice in Settings of 5 or 30 seconds, with 5 as the
+// default"): a device that steps away and back around the 5 seconds, the spacing that now matters more, and the wait
+// changed while the Virtual Desktop lingers (it counts from the same last show).
+var five = Life(grace: 5)
+var fs = asked
+check(five.look(fs, at: 0) == .make, "5 s: made when shown")
+five.made(.virtualDesktop, at: 0)
+fs.exists = true
+fs.shown = false
+check(five.look(fs, at: 10) == .keep(until: 15), "5 s: stepped away at 10, kept until 15")
+fs.shown = true
+check(five.look(fs, at: 14.9) == .keep(until: nil), "…back at 14.9, inside its 5 s: kept, nothing made or removed")
+fs.shown = false
+check(five.look(fs, at: 20) == .keep(until: 25) && five.look(fs, at: 24.9) == .keep(until: 25), "away again at 20: kept until 25")
+check(five.look(fs, at: 25) == .remove(.grace), "…removed at 25, 5 s after")
+five.removed(at: 25)
+fs.exists = false
+fs.shown = true
+check(five.look(fs, at: 25.5) == .spaced(.make, until: 28), "back half a second after the removal: made again 3 s after it (the spacing)")
+check(five.look(fs, at: 28) == .make, "…then")
+five.made(.virtualDesktop, at: 28)
+fs.exists = true
+fs.shown = false
+check(five.look(fs, at: 29) == .keep(until: 34), "away a second after the make: 5 s from then")
+check(five.look(fs, at: 34) == .remove(.grace), "…gone at 34, the spacing long over")
+var shorter = Life(grace: 30)
+var shs = asked
+_ = shorter.look(shs, at: 0)
+shorter.made(.virtualDesktop, at: 0)
+shs.exists = true
+shs.shown = false
+check(shorter.look(shs, at: 10) == .keep(until: 40), "30 s: away at 10, kept until 40")
+shorter.graceSeconds = 5
+check(shorter.look(shs, at: 12) == .keep(until: 15), "5 s chosen at 12: kept until 15, 5 s from the last show")
+check(shorter.look(shs, at: 15) == .remove(.grace), "…removed then")
+var past = Life(grace: 30)
+var pss = asked
+_ = past.look(pss, at: 0)
+past.made(.virtualDesktop, at: 0)
+pss.exists = true
+pss.shown = false
+check(past.look(pss, at: 10) == .keep(until: 40), "30 s: away at 10")
+past.graceSeconds = 5
+check(past.look(pss, at: 20) == .remove(.grace), "5 s chosen 10 s after the last show: removed at the look that takes it")
+var longer = Life(grace: 5)
+var lgs = asked
+_ = longer.look(lgs, at: 0)
+longer.made(.virtualDesktop, at: 0)
+lgs.exists = true
+lgs.shown = false
+check(longer.look(lgs, at: 10) == .keep(until: 15), "5 s: away at 10, kept until 15")
+longer.graceSeconds = 30
+check(longer.look(lgs, at: 14) == .keep(until: 40) && longer.look(lgs, at: 39) == .keep(until: 40), "30 s chosen at 14: kept until 40")
+// A device that steps onto it and away every 6 s for two minutes with the 5 s grace: made and removed again and again, never
+// sooner than 3 s apart and never more than ten times a minute; shown, it is there unless the spacing holds its make.
+do {
+    var l = Life(grace: 5)
+    var s = asked
+    var changes: [Double] = [], spacedLooks = 0, bad = ""
+    var t = 0.0
+    while t < 120 {
+        s.shown = Int(t / 6) % 2 == 0
+        switch l.look(s, at: t) {
+        case .make: l.made(.virtualDesktop, at: t); s.exists = true; changes.append(t)
+        case .remove: l.removed(at: t); s.exists = false; changes.append(t)
+        case .spaced: spacedLooks += 1
+        case .keep, .idle, .headless: break
+        }
+        if let last = changes.last, changes.count > 1, last - changes[changes.count - 2] < 3 - 1e-9, bad.isEmpty { bad = "two changes \(last - changes[changes.count - 2]) s apart at \(t)" }
+        if changes.count > 10, changes[changes.count - 1] - changes[changes.count - 11] < 60 - 1e-9, bad.isEmpty { bad = "eleven changes in a minute at \(t)" }
+        t += 0.25
+    }
+    check(bad.isEmpty && changes.count >= 15, "on and away every 6 s, 5 s grace: \(changes.count) changes, never 3 s apart or 11 a minute \(bad)")
+    check(spacedLooks > 0, "and the spacing held some makes back (\(spacedLooks) looks spaced)")
+}
 // The TEST ONLY hook: honoured only by a test host with SILL_TEST_DISPLAYS' stops.
-let hookOn = Life.testHook(environment: ["SILL_TEST_VIRTUAL_DESKTOP": "1", "SILL_TEST_VD_GRACE": "3"], testHost: true, stops: true)
+let hookOn = Life.testHook(environment: ["SILL_TEST_VIRTUAL_DESKTOP": "1", "SILL_TEST_VD_GRACE": "3"], testHost: true, stops: true, wait: 5)
 check(hookOn.on && hookOn.grace == 3 && hookOn.lines == ["Test Virtual Desktop: this host can have it and only says it makes it, never makes one (SILL_TEST_VIRTUAL_DESKTOP); its grace 3 s."],
       "the hook on a test host with stops: on, its grace, one line: \(hookOn.lines)")
-let none = Life.testHook(environment: [:], testHost: true, stops: true)
+let none = Life.testHook(environment: [:], testHost: true, stops: true, wait: 5)
 check(!none.on && none.grace == nil && none.lines.isEmpty, "no variable: off, no line (the CLI's output as before)")
-let app = Life.testHook(environment: ["SILL_TEST_VIRTUAL_DESKTOP": "1"], testHost: false, stops: true)
+let app = Life.testHook(environment: ["SILL_TEST_VIRTUAL_DESKTOP": "1"], testHost: false, stops: true, wait: 5)
 check(!app.on && app.grace == nil && app.lines.count == 1 && app.lines[0].contains("ignored: only a --synthetic test host"), "Sill.app, or a host that advertises: ignored, said once")
-let noStops = Life.testHook(environment: ["SILL_TEST_VIRTUAL_DESKTOP": "1"], testHost: true, stops: false)
+let noStops = Life.testHook(environment: ["SILL_TEST_VIRTUAL_DESKTOP": "1"], testHost: true, stops: false, wait: 5)
 check(!noStops.on && noStops.lines.count == 1 && noStops.lines[0].contains("they need SILL_TEST_DISPLAYS"), "no test stops: ignored, said")
-let graceAlone = Life.testHook(environment: ["SILL_TEST_VD_GRACE": "3"], testHost: true, stops: true)
+let graceAlone = Life.testHook(environment: ["SILL_TEST_VD_GRACE": "3"], testHost: true, stops: true, wait: 5)
 check(!graceAlone.on && graceAlone.grace == nil && graceAlone.lines.count == 1, "the grace alone: ignored, said")
 for bad in ["0", "0.5", "121", "nan", "inf", "-3", "x", "3s"] {
-    let h = Life.testHook(environment: ["SILL_TEST_VIRTUAL_DESKTOP": "1", "SILL_TEST_VD_GRACE": bad], testHost: true, stops: true)
+    let h = Life.testHook(environment: ["SILL_TEST_VIRTUAL_DESKTOP": "1", "SILL_TEST_VD_GRACE": bad], testHost: true, stops: true, wait: 5)
     check(h.on && h.grace == nil && h.lines.count == 2 && h.lines[0] == "SILL_TEST_VD_GRACE=\(bad) ignored: seconds from 1 to 120."
-          && h.lines[1].hasSuffix("its grace 30 s."), "a grace of \(bad): ignored, the 30 s kept")
+          && h.lines[1].hasSuffix("its grace 5 s."), "a grace of \(bad): ignored, Settings' 5 s kept")
 }
 for good in ["1", "120", "2.5"] {
-    let h = Life.testHook(environment: ["SILL_TEST_VIRTUAL_DESKTOP": "1", "SILL_TEST_VD_GRACE": good], testHost: true, stops: true)
+    let h = Life.testHook(environment: ["SILL_TEST_VIRTUAL_DESKTOP": "1", "SILL_TEST_VD_GRACE": good], testHost: true, stops: true, wait: 5)
     check(h.on && h.grace == Double(good) && h.lines.count == 1, "a grace of \(good) s: taken")
 }
-check(!Life.testHook(environment: ["SILL_TEST_VIRTUAL_DESKTOP": "0"], testHost: true, stops: true).on
-      && !Life.testHook(environment: ["SILL_TEST_VIRTUAL_DESKTOP": ""], testHost: true, stops: true).on, "0 or empty: off")
+check(Life.testHook(environment: ["SILL_TEST_VIRTUAL_DESKTOP": "1"], testHost: true, stops: true, wait: 30).lines.last?.hasSuffix("its grace 30 s.") == true
+      && Life.testHook(environment: ["SILL_TEST_VIRTUAL_DESKTOP": "1"], testHost: true, stops: true, wait: 5).lines.last?.hasSuffix("its grace 5 s.") == true,
+      "without its own grace, the hook says Settings' (the CLI's --virtual-desktop-wait)")
+check(!Life.testHook(environment: ["SILL_TEST_VIRTUAL_DESKTOP": "0"], testHost: true, stops: true, wait: 5).on
+      && !Life.testHook(environment: ["SILL_TEST_VIRTUAL_DESKTOP": ""], testHost: true, stops: true, wait: 5).on, "0 or empty: off")
 
 // MARK: VirtualDesktopWords: why this Mac cannot make it now (kind 16's note, Sill for Mac's Settings › Displays)
 
@@ -1466,11 +1549,13 @@ check(Words.panelFootnote(on: true, mac: "Mac mini", size: nil, hz: 60) == "Tap 
 check(Words.sizeLine(widthPt: 800, heightPt: 1218, hz: nil) == "Its size: 800 × 1218.", "a size with no rate")
 check(Words.unpaired(mac: "Mac mini") == "Only a device paired with Mac mini can change this.", "unpaired: why the switch is disabled")
 // Sill for Mac: Settings › Displays' status, the menu's subtitle, the card.
-check(Words.status(widthPt: 1218, heightPt: 800, hz: 60, device: "iPad mini", shown: true) == "Showing on iPad mini: 1218 × 800, 60 Hz",
+check(Words.status(widthPt: 1218, heightPt: 800, hz: 60, device: "iPad mini", shown: true, seconds: 5) == "Showing on iPad mini: 1218 × 800, 60 Hz",
       "the status while a device shows it, as the plan words it")
-check(Words.status(widthPt: 1218, heightPt: 800, hz: 60, device: "iPad mini", shown: false)
+check(Words.status(widthPt: 1218, heightPt: 800, hz: 60, device: "iPad mini", shown: false, seconds: 30)
       == "1218 × 800, 60 Hz, for iPad mini, until no device has shown it for 30 seconds", "…made and kept, no device showing it")
-check(Words.status(widthPt: 1920, heightPt: 1080, hz: 60, device: nil, shown: true) == "Showing: 1920 × 1080, 60 Hz", "…no device known")
+check(Words.status(widthPt: 1218, heightPt: 800, hz: 60, device: nil, shown: false, seconds: 5)
+      == "1218 × 800, 60 Hz, until no device has shown it for 5 seconds", "…with Settings' 5 s: the wait in force")
+check(Words.status(widthPt: 1920, heightPt: 1080, hz: 60, device: nil, shown: true, seconds: 30) == "Showing: 1920 × 1080, 60 Hz", "…no device known")
 check(Words.menuSubtitle(on: false, note: "x", shownOn: "iPad mini", size: (1218, 800), hz: 60) == "A desktop for your devices, after your screens",
       "the menu, off: what it is, whatever else")
 check(Words.menuSubtitle(on: true, note: "Needs Screen Recording.", shownOn: nil, size: nil, hz: nil) == "Needs Screen Recording.",
@@ -1479,8 +1564,13 @@ check(Words.menuSubtitle(on: true, note: nil, shownOn: "iPad mini", size: (1218,
       "…shown: on which device, its size and rate")
 check(Words.menuSubtitle(on: true, note: nil, shownOn: nil, size: nil, hz: nil) == "Tap Desktop on your device to step to it", "…on, not shown")
 check(Words.cardTitle(widthPt: 1218, heightPt: 800) == "Virtual Desktop · 1218×800", "the card's source row")
-check(Words.macSwitch == "Add a desktop for your devices" && Words.macFootnote.contains("30 seconds") && Words.pickersFootnote.contains("next time"),
-      "Settings › Displays' switch and footnotes")
+check(Words.macSwitch == "Add a desktop for your devices" && Words.macFootnote(seconds: 30).contains("move to your main screen 30 seconds after no device shows it")
+      && Words.pickersFootnote.contains("next time"), "Settings › Displays' switch and footnotes")
+check(Words.macFootnote(seconds: 5).contains("move to your main screen 5 seconds after no device shows it")
+      && !Words.macFootnote(seconds: 5).contains("30"), "the footnote says the wait in force (Settings' 5 s by default)")
+check(Words.waitMacPicker == "Keep it after no device shows it", "Settings › Displays' wait, in the form of Stay dark after the last device leaves")
+check(Words.waitChoice(seconds: 5) == "5 seconds" && Words.waitChoice(seconds: 30) == "30 seconds" && Words.waitChoice(seconds: 1) == "1 second",
+      "its two choices, as the dark's")
 
 // 5,000 random sessions: devices showing it and stepping away, the switch flipped (a fifth of them as fast as a device
 // can, a fifth with the switch on and a device stepping onto it now and then), locks, user switches, monitors coming and going, macOS or the person making it the main display, the guard and
@@ -1495,7 +1585,11 @@ var tally: [String: Int] = [:]
 let invariants = ["never two", "made only when asked", "made when asked", "spacing", "headless is Watch's", "off console at once",
                   "never main", "none for nobody", "switched off goes", "locked keeps", "removal reasons", "answers"]
 for session in 0..<5_000 {
-    var l = Life()
+    // Settings' two waits, half the sessions each (2026-11-29: 5 s by default), and in a seventh of them the person
+    // changing it now and then while the session runs (the coordinator sets it at once).
+    var grace = session % 2 == 0 ? 5.0 : 30.0
+    let flips = session % 7 == 3
+    var l = Life(grace: grace)
     var s = Life.Seen()
     s.realScreens = Int.random(in: 0...2, using: &rng)
     let churn = session % 5 == 0                    // a device flipping the switch and stepping as fast as it can
@@ -1535,6 +1629,7 @@ for session in 0..<5_000 {
         if happens(realRate) { s.realScreens = Int.random(in: 0...2, using: &rng) }
         if happens(0.004) { s.available.toggle() }
         if happens(0.004) { s.guardHolds.toggle() }
+        if flips, happens(0.02) { grace = grace == 5 ? 30 : 5; l.graceSeconds = grace; tally["grace changed", default: 0] += 1 }
         if exists {
             if s.realScreens == 0 { s.isMain = true }
             else if prevReal == 0 { s.isMain = Bool.random(using: &rng) }   // macOS may leave it the main display, or not
@@ -1572,12 +1667,13 @@ for session in 0..<5_000 {
             changes.append(t)
         case .remove(let why):
             tally["removed \(why)", default: 0] += 1
+            if why == .grace { tally["removed grace at \(Int(grace)) s", default: 0] += 1 }
             if !exists || role != .virtualDesktop { v("answers", "a removal of \(String(describing: role))") }
             if why != .offConsole, t < free - 1e-9 { v("spacing", "a removal (\(why)) at \(t), the next allowed at \(free)") }
             if s.locked, why != .main { v("locked keeps", "removed (\(why)) while locked") }
             switch why {
             case .grace:
-                if s.shown || (lastShown.map { t - $0 < 30 - 1e-9 } ?? false) || (lastUnlock.map { t - $0 < 30 - 1e-9 } ?? false) || t - madeAt < 30 - 1e-9 {
+                if s.shown || (lastShown.map { t - $0 < grace - 1e-9 } ?? false) || (lastUnlock.map { t - $0 < grace - 1e-9 } ?? false) || t - madeAt < grace - 1e-9 {
                     v("removal reasons", "the grace's removal, last shown \(String(describing: lastShown)), unlocked \(String(describing: lastUnlock))")
                 }
             case .switchedOff: if s.switchOn { v("removal reasons", "removed as off while on") }
@@ -1621,11 +1717,11 @@ for session in 0..<5_000 {
         if exists, s.isMain, s.realScreens > 0, let r = realSince, t - r >= 2, t >= freeAfter { v("never main", "the main display beside a real screen since \(r)") }
         if exists, role == .virtualDesktop, !s.locked, !s.offConsole, !s.isMain, t >= freeAfter {
             let from = max(lastShown ?? madeAt, lastUnlock ?? -Double.infinity, madeAt)
-            if !s.shown, t - from >= 30 { v("none for nobody", "not shown since \(from)") }
+            if !s.shown, t - from >= grace { v("none for nobody", "not shown since \(from) (grace \(grace) s)") }
             if let o = offSince, o < t { v("switched off goes", "off since \(o)") }
         }
     }
-    for name in invariants { check(bad[name] == nil, "session \(session) (\(churn ? "churn" : quiet ? "quiet" : "calm")): \(name): \(bad[name] ?? "")") }
+    for name in invariants { check(bad[name] == nil, "session \(session) (\(churn ? "churn" : quiet ? "quiet" : "calm"), \(Int(grace)) s\(flips ? ", changed" : "")): \(name): \(bad[name] ?? "")") }
 }
 // Each rule was exercised, so a broken one shows.
 // (Each floor is about a third of what a run does: 2026-11-19, three runs, 6,200–6,600 made, 250–300 by the grace, 3,600–3,900
@@ -1633,7 +1729,9 @@ for session in 0..<5_000 {
 // locked, 2,600–2,700 headless made, 2,300–2,400 released, 290–310 taken over.)
 for (what, least) in [("made", 2_000), ("removed grace", 80), ("removed switchedOff", 1_200), ("removed offConsole", 200), ("removed main", 250),
                       ("spaced", 7_000), ("spaced by the minute", 800), ("kept locked", 30_000), ("headless made", 800),
-                      ("headless released", 700), ("taken over", 90)] {
+                      ("headless released", 700), ("taken over", 90),
+                      // Both of Settings' waits, and the wait changed while sessions ran (2026-11-29).
+                      ("removed grace at 5 s", 60), ("removed grace at 30 s", 30), ("grace changed", 100)] {
     check((tally[what] ?? 0) >= least, "the random sessions did \(what) \(tally[what] ?? 0) times, under \(least)")
 }
 

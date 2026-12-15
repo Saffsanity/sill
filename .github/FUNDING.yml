@@ -1,5 +1,7 @@
 # The Sponsor button at the top of the repository page. GitHub reads this file.
-# To add Ko-fi later: a line `ko_fi: <handle>` here and a link in README.md's Tips.
+# Each platform here should also get a link in README.md's Tips.
 github: Saffsanity
+buy_me_a_coffee: NoahSaffer
+ko_fi: saffsanity
 # getsill.app/contribute: how to sponsor, the sponsors and the contributors; shown in the Sponsor dialog too.
 custom: ["https://getsill.app/contribute"]

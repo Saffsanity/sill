@@ -338,8 +338,11 @@ do {
     check(!g.repeats.isEmpty && g.repeats.allSatisfy { $0.flags == shift }, "⇧→ repeats carry shift: \(g.repeats.map { names($0.flags) })")
 }
 // What the host says of it in its window lists (WindowList.keyRepeat), which a device needs before it sends a
-// hardware keyboard's characters as keys.
-check(KeyRepeat.generation == 1, "keyRepeat 1 in every window list")
+// hardware keyboard's characters as keys (1 or more) and ⌥ with the ISO keyboards' two extra keys as keys (2 or
+// more, ISOKeys): 2, as this host has both keys (KeyStrokes.virtualKeys), and no later generation.
+check(KeyRepeat.generation == 2 && ISOKeys.generation == KeyRepeat.generation, "keyRepeat 2 in every window list: \(KeyRepeat.generation)")
+check(ISOKeys.macHasThem(keyRepeat: KeyRepeat.generation) && ISOKeys.usages.allSatisfy { KeyStrokes.virtualKeys[$0] != nil },
+      "a host that says 2 has the ISO keyboards' two keys")
 
 // Letters, as a device sends them while the Mac types a hardware keyboard's characters (KeyTyping, #162's
 // letters: "hold p didnt work"): P held repeats as ← does, with no flags; then E pressed while P is held

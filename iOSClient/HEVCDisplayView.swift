@@ -581,6 +581,19 @@ final class StreamZoomModel: ObservableObject {
         z.resized(to: size)
         set(z)
     }
+
+    /// Only a pointer move sent by the on-screen trackpad follows the pointer, never a click,
+    /// scroll, direct touch or a pointer report from the Mac; and only with Follow the Pointer on,
+    /// which the trackpad checks before it calls this (StreamZoom.FollowPointer, `TrackpadSurface.picture`).
+    /// `screenScale`: the screen's pixels a point, so the picture's rect is the one PictureFit draws
+    /// (one for one at the pane's top-left for an iPhone's pixel-for-pixel Virtual Desktop, #408).
+    func followTrackpadPointer(_ point: CGPoint, videoSize: CGSize, screenScale: CGFloat?) {
+        var z = zoom
+        let videoRect = HEVCDisplayView.videoRect(in: CGRect(origin: .zero, size: z.pane),
+                                                videoSize: videoSize, screenScale: screenScale)
+        z.followTrackpadPointer(point, videoRect: videoRect)
+        set(z)
+    }
 }
 
 /// The stream's view as the picture's zoom shows it: scaled about the pane's middle and moved

@@ -70,6 +70,27 @@ MUTANTS = [
      "        at = CGPoint(x: location.x - reading.x, y: location.y + reading.y)\n"),
     ("P6 a new scroll keeps the last one's total", "        total = reading\n",
      "        total = CGPoint(x: total.x + reading.x, y: total.y + reading.y)\n"),
+    # Running the iPad app on a Mac (ProcessInfo.processInfo.isiOSAppOnMac, #129)
+    ("M32 isiOSAppOnMac ignored in isAttached (#129)", "        override ?? (coalesced || isiOSAppOnMac)\n",
+     "        override ?? coalesced\n"),
+    ("M33 override ignored on a Mac in isAttached (#129)", "        override ?? (coalesced || isiOSAppOnMac)\n",
+     "        isiOSAppOnMac || (override ?? coalesced)\n"),
+    # Send ⌘ Shortcuts to ‹Mac› (MacKeyCommands, #129's key commands behind a switch)
+    ("K1 the switch off unless turned on", "    static let defaultOn = true\n", "    static let defaultOn = false\n"),
+    ("K2 the switch ignored", "        override ?? (isiOSAppOnMac && switchOn)\n", "        override ?? isiOSAppOnMac\n"),
+    ("K3 the commands on an iPad too", "        override ?? (isiOSAppOnMac && switchOn)\n", "        override ?? switchOn\n"),
+    ("K4 the override ignored", "        override ?? (isiOSAppOnMac && switchOn)\n", "        isiOSAppOnMac && switchOn\n"),
+    ("K5 the override only on a Mac", "        override ?? (isiOSAppOnMac && switchOn)\n",
+     "        isiOSAppOnMac ? (override ?? switchOn) : false\n"),
+    ("K6 a launch argument's string read as off", "        case let text as String: return NSString(string: text).boolValue\n",
+     "        case let text as String: return text == \"YES\"\n"),
+    ("K7 nothing stored read as off", "        default: return defaultOn\n        }\n    }\n\n    /// Whether Settings shows the switch",
+     "        default: return false\n        }\n    }\n\n    /// Whether Settings shows the switch"),
+    ("K8 the switch shown on every device", "    static func offered(isiOSAppOnMac: Bool) -> Bool { isiOSAppOnMac }\n",
+     "    static func offered(isiOSAppOnMac: Bool) -> Bool { true }\n"),
+    ("K9 the footnote without ⌘Q's exception", " ⌘Q still quits Sill.", ""),
+    ("K10 the switch's key renamed (a stored choice lost)", "    static let key = \"Sill.macKeyCommands\"\n",
+     "    static let key = \"Sill.macShortcuts\"\n"),
 ]
 caught = 0
 for name, old, new in MUTANTS:

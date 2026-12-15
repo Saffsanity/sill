@@ -21,11 +21,16 @@ struct Trackpad: View {
     let onFingers: (Int) -> Void
     let latched: KeyModifiers
     let onModifiersConsumed: () -> Void
+    /// The part of `latched` a click leaves latched (ModifierLock).
+    var locked: KeyModifiers = []
     /// What the pad's vertical motion is measured against: nil is its own height (see
     /// `TrackpadSurface.verticalSpan`).
     var verticalSpan: CGFloat? = nil
     /// A three- or four-finger gesture, for the Mac (`StreamClient.sendGesture`). True when it went.
     var sendGesture: (TrackpadGestures.Gesture, Int) -> Bool = { _, _ in false }
+    /// Whether a finger stroke that began at this time says nothing: the hand that holds the Pencil
+    /// rests here while it draws on the picture above (`StreamClient.fingersSilent`).
+    var fingersSilent: (TimeInterval) -> Bool = { _ in false }
 
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 22, style: .continuous) }
 
@@ -34,8 +39,8 @@ struct Trackpad: View {
             Palette.trackpad
             DotGrid().allowsHitTesting(false)
             TrackpadView(send: send, setPointer: setPointer, feed: feed, onFingers: onFingers,
-                         latched: latched, onModifiersConsumed: onModifiersConsumed,
-                         verticalSpan: verticalSpan, sendGesture: sendGesture)
+                         latched: latched, onModifiersConsumed: onModifiersConsumed, locked: locked,
+                         verticalSpan: verticalSpan, sendGesture: sendGesture, fingersSilent: fingersSilent)
             VStack {
                 Spacer(minLength: 0)
                 Text("Drag to move the pointer. Tap to click, two fingers to scroll.")
@@ -74,6 +79,30 @@ private struct DotGrid: View {
     }
 }
 
+/// Follow the Pointer's link from a trackpad to the picture it moves the pointer over (StreamZoom.FollowPointer, PR
+/// #327): the picture's zoom, read at each move of the pointer (the picture can zoom without the trackpad being made
+/// again), and the picture's follow, handed the pointer (a fraction of the frame) after a move with the switch on
+/// while the picture is zoomed. The portrait stream screen gives it to everything on it (`.environment(\.trackpadFollow,
+/// …)` on its body), so every `TrackpadView` there takes it, the upright pad and one laid over the picture alike
+/// (`moveCursor`); the landscape screen gives none, its only pad being Trackpad mode's over the picture, which no
+/// pinch zooms (TouchMode.directTouchRowsAct). Without one, the whole picture and nothing to follow.
+struct TrackpadFollow {
+    var zoom: () -> StreamZoom = { StreamZoom() }
+    var follow: (CGPoint) -> Void = { _ in }
+}
+
+private struct TrackpadFollowKey: EnvironmentKey {
+    static let defaultValue = TrackpadFollow()
+}
+
+extension EnvironmentValues {
+    /// The picture's zoom and follow for the trackpads under a stream screen (TrackpadFollow).
+    var trackpadFollow: TrackpadFollow {
+        get { self[TrackpadFollowKey.self] }
+        set { self[TrackpadFollowKey.self] = newValue }
+    }
+}
+
 // MARK: - Surface
 
 struct TrackpadView: UIViewRepresentable {
@@ -83,11 +112,19 @@ struct TrackpadView: UIViewRepresentable {
     let onFingers: (Int) -> Void
     let latched: KeyModifiers
     let onModifiersConsumed: () -> Void
+    var locked: KeyModifiers = []
     var verticalSpan: CGFloat? = nil
     var sendGesture: (TrackpadGestures.Gesture, Int) -> Bool = { _, _ in false }
+    /// Trackpad mode (TouchMode, #178): this pad lies over the picture, whose input view is under it. Read once, as
+    /// the surface is made (`TrackpadSurface.overPicture`).
+    var overPicture = false
+    /// Over the picture: where the Apple Pencil's touches and a connected trackpad's or mouse's clicks go, the
+    /// picture's input view (`InputOverlayView.takePointerTouch`), which takes them where they point.
+    var pointerTouch: (UITouch.Phase, UITouch, UIEvent?) -> Void = { _, _, _ in }
+    var fingersSilent: (TimeInterval) -> Bool = { _ in false }
 
     func makeUIView(context: Context) -> TrackpadSurface {
-        let view = TrackpadSurface(frame: .zero)
+        let view = TrackpadSurface(frame: .zero, overPicture: overPicture)
         // The pointer closures go in before the first update as well: the surface reads the feed as
         // it joins the window, and that need not wait for `updateUIView`.
         view.setPointer = setPointer
@@ -98,20 +135,28 @@ struct TrackpadView: UIViewRepresentable {
 
     func updateUIView(_ uiView: TrackpadSurface, context: Context) {
         uiView.send = send
+        uiView.picture = context.environment.trackpadFollow
         uiView.setPointer = setPointer
         uiView.feed = feed
         uiView.onFingers = onFingers
+        uiView.lockedModifiers = locked
         uiView.latchedModifiers = latched
         uiView.verticalSpan = verticalSpan
         uiView.sendGesture = sendGesture
+        uiView.pointerTouch = pointerTouch
+        uiView.fingersSilent = fingersSilent
         // Called from a gesture callback, never from inside a SwiftUI update, so the binding write
         // it performs needs no hop to the next runloop turn.
         uiView.onModifiersConsumed = onModifiersConsumed
+        uiView.macTakesPinch = context.environment.macTakesPinch
     }
 }
 
 final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
     var send: (InputEvent) -> Void = { _ in }
+    /// Follow the Pointer's link to the picture (TrackpadFollow: its zoom, and its follow), from the stream
+    /// screen's environment at each update; `moveCursor` reads it with the switch (StreamZoom.FollowPointer).
+    var picture = TrackpadFollow()
     /// Writes this device's own pointer (`StreamClient.setOwnPointer`, from the trackpad: a fraction
     /// of the frame). Called with the virtual cursor on every move, click, drag and scroll, so the
     /// sprite follows the finger at touch rate rather than a network round trip behind it. Never
@@ -124,6 +169,7 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
     var onFingers: (Int) -> Void = { _ in }
     /// Modifiers the key row is holding for the next click. Cleared here when one is spent.
     var latchedModifiers: KeyModifiers = []
+    var lockedModifiers: KeyModifiers = []
     var onModifiersConsumed: (() -> Void)?
     /// How far a finger travels down the pad for the share of the frame that the pad's width is
     /// across: nil is the pad's own height. A phone's pad is far taller than the picture's shape,
@@ -137,10 +183,27 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
     /// which checks this device's switch and the Mac's `gestures`, and shows the Desktop first while
     /// a window streams). True when it went, which the light tick follows.
     var sendGesture: (TrackpadGestures.Gesture, Int) -> Bool = { _, _ in false }
+    /// Trackpad mode (TouchMode, #178): this pad lies over the picture, as the whole picture's trackpad, instead of
+    /// below it. Only a finger is then the pad's (`TouchMode.taker`): its recognizers take fingers alone, as the
+    /// picture's own do ("Every finger recognizer is direct-touch only", InputOverlayView), so the Apple Pencil's
+    /// touches and a connected trackpad's or mouse's clicks reach `touchesBegan` intact and go on to the picture
+    /// (`pointerTouch`), and the events that carry no touch (the pointer's hover and scrolls, a trackpad's pinch)
+    /// pass through to it (`point(inside:with:)`). The on-screen trackpad is main's, every touch its own.
+    private(set) var overPicture = false
+    /// Over the picture: the picture's input view, which takes the Pencil's touches and the pointer's clicks where
+    /// they point (`InputOverlayView.takePointerTouch`). Each touch with the phase it is in.
+    var pointerTouch: (UITouch.Phase, UITouch, UIEvent?) -> Void = { _, _, _ in }
     /// Every direct touch, for three-finger strokes: from the moment three fingers are down, nothing
     /// of the stroke reaches the Mac but its gesture (`strokes.silent`, each finger handler's first
     /// line).
     private let strokes = StrokeObserver()
+    /// Whether a finger stroke that began at this time says nothing because of the Pencil
+    /// (`StreamClient.fingersSilent`, PenStrokes.Palm): in the laptop layouts the hand that holds it
+    /// rests on this pad while it draws on the picture above.
+    var fingersSilent: (TimeInterval) -> Bool = { _ in false }
+    /// The stroke under way is such a palm's: no pointer move, click, scroll or gesture comes of it.
+    /// Never while the press-and-hold drag holds the button, which must still come up.
+    private var palm: Bool { !dragging && fingersSilent(strokes.strokeBeganAt) }
 
     /// The virtual cursor, in frame coordinates (0…1), starting in the middle, clamped, so pushing
     /// past an edge parks the pointer there instead of losing it (PadCursor, pure, checked in
@@ -155,6 +218,18 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
     private var cursor: CGPoint { pad.cursor }
     /// Counts the fingers on the pad for `onFingers`, whatever the other recognizers take.
     private let fingerCounter = FingerCounter(target: nil, action: nil)
+    /// Whether this session's Mac takes a two-finger pinch and turn (the stream screen's say, `macTakesPinch` in
+    /// the environment): under Pinch's Zoom on ‹Mac› the pad's pinch goes to it, where the pointer is (PinchRouting).
+    var macTakesPinch = false
+    /// Two fingers on the pad under Zoom on ‹Mac›: the picture's one rule decides whether they scroll, as ever, or
+    /// pinch, and with Rotate on ‹Mac› turn, on the Mac where the pointer is (StreamZoom.Stroke, `Target.mac`;
+    /// `pinchTouch`). Under Zoom Picture its answer is never asked, and two fingers scroll as before.
+    private var pinchStroke = StreamZoom.Stroke()
+    /// What the pad's pinch and turn have open on the Mac, where the pointer was as they began (MacPinchSent).
+    private var pinchSent = MacPinchSent()
+    /// The stroke under way sent the Mac a pinch or a turn: its two fingers' lift is no right click
+    /// (`handleTwoFingerTap`). Cleared as the next stroke's first finger lands.
+    private var pinchedThisStroke = false
 
     /// How far the pointer travels for a full swipe across the pad. The client does not know the
     /// Mac's size, so a real trackpad's pt-for-pt acceleration is not available to copy; 1.25
@@ -204,8 +279,14 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
     /// which is UIKit's doing, so there is deliberately no device check here.
     private let clickHaptic = UIImpactFeedbackGenerator(style: .rigid)
 
-    override init(frame: CGRect) {
+    override convenience init(frame: CGRect) {
+        self.init(frame: frame, overPicture: false)
+    }
+
+    /// `overPicture`: Trackpad mode's pad over the picture (fixed for the surface's life).
+    init(frame: CGRect, overPicture: Bool) {
         super.init(frame: frame)
+        self.overPicture = overPicture
         backgroundColor = .clear
         isOpaque = false
         isMultipleTouchEnabled = true
@@ -257,9 +338,42 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
         // (StrokeObserver, TrackpadGestures). It only watches, as the counter does; no stroke goes
         // silent while the press-and-hold drag holds the button, which must still come up.
         strokes.holding = { [weak self] in self?.dragging ?? false }
+        // Every finger of a stroke, for whether two of them pinch for the Mac (`pinchTouch`).
+        strokes.onTouch = { [weak self] touch in self?.pinchTouch(touch) }
         strokes.onSilenced = { [weak self] in self?.strokeSilenced() }
         strokes.onGesture = { [weak self] gesture, fingers in self?.gestureDecided(gesture, fingers: fingers) }
         addGestureRecognizer(strokes)
+
+        // Over the picture, fingers alone (`overPicture`): a recognizer that does not take a touch neither cancels
+        // nor delays it, so the Pencil's and the pointer's reach the touch callbacks below whole. The stroke
+        // observer takes direct touches only already, and hears the rest only to end a silence.
+        if overPicture {
+            for recognizer in [tracker, pan, tap, twoFingerTap, longPress, fingerCounter] as [UIGestureRecognizer] {
+                recognizer.allowedTouchTypes = Self.fingerTouchTypes
+            }
+            tracker.fingersOnly = true
+        }
+    }
+
+    /// The touch kinds that are a finger's (`TouchMode.taker`), for the recognizers of the pad over the picture: a
+    /// direct touch, and an indirect one, which no iPhone or iPad makes.
+    private static let fingerTouchTypes: [NSNumber] = [UITouch.TouchType.direct, .indirect, .pencil, .indirectPointer]
+        .filter { TouchMode.taker(TouchMode.Arrival(touch: $0)) == .trackpad }
+        .map { NSNumber(value: $0.rawValue) }
+
+    /// Whether `touch` is this pad's: every touch on the on-screen trackpad; over the picture, a finger's.
+    private func isPads(_ touch: UITouch) -> Bool {
+        !overPicture || TouchMode.taker(TouchMode.Arrival(touch: touch.type)) == .trackpad
+    }
+
+    /// Over the picture, the touches that are not a finger's go on to the picture's input view (`pointerTouch`), in
+    /// their phase; the rest, the pad's, are returned. On the on-screen trackpad every touch is returned.
+    private func handOn(_ phase: UITouch.Phase, _ touches: Set<UITouch>, _ event: UIEvent?) -> Set<UITouch> {
+        guard overPicture else { return touches }
+        let others = touches.filter { !isPads($0) }
+        guard !others.isEmpty else { return touches }
+        for touch in others { pointerTouch(phase, touch, event) }
+        return touches.subtracting(others)
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -272,12 +386,29 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
     private func moveCursor(dx: CGFloat, dy: CGFloat) {
         guard bounds.width > 0, bounds.height > 0 else { return }
         catchUp()
-        pad.move(dx: Double(dx / bounds.width * Self.travel), dy: Double(dy / ySpan * Self.travel))
-        // The sprite first, since it is the feedback the finger is waiting for; then the Mac, whose
-        // cursor still has to follow for clicks to land there. No rate limit needed here:
-        // sendInput coalesces moves to one every 8 ms.
+        // Follow the Pointer (StreamZoom.FollowPointer, PR #327; off unless turned on), read at each move.
+        // On: frame fractions are magnified with the picture, so the step is undone by its zoom, and
+        // zooming into a small target makes it easier to reach instead of speeding the pointer up (a
+        // held button's drag too); then the picture follows the pointer near its edges (`picture`). Off,
+        // as before: the step in frame fractions whatever the zoom, and the picture stays where two
+        // fingers put it. Only pointer motion: the pad's two-finger scroll is the same either way.
+        let following = followsPointer
+        let zoom = picture.zoom()
+        let step = StreamZoom.FollowPointer.padStep(CGPoint(x: dx / bounds.width * Self.travel,
+                                                            y: dy / ySpan * Self.travel),
+                                                    zoom: zoom, on: following)
+        pad.move(dx: Double(step.x), dy: Double(step.y))
+        // The sprite first, since it is the feedback the finger is waiting for; then the picture, which
+        // follows the pointer; then the Mac, whose cursor still has to follow for clicks to land there.
+        // No rate limit needed here: sendInput coalesces moves to one every 8 ms.
         setPointer(cursor)
+        if StreamZoom.FollowPointer.follows(zoom: zoom, on: following) { picture.follow(cursor) }
         send(.pointer(.move, x: cursor.x, y: cursor.y))
+    }
+
+    /// Follow the Pointer, this device's switch (`StreamZoom.FollowPointer`), as it stands now.
+    private var followsPointer: Bool {
+        StreamZoom.FollowPointer.on(stored: UserDefaults.standard.object(forKey: StreamZoom.FollowPointer.key))
     }
 
     /// A stroke's first finger, or the pad joining a window: the cursor carries on from the anchor,
@@ -308,12 +439,18 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
     /// Once a second finger joins, this stroke's motion belongs to the pan (scroll, then one-finger
     /// moves after a lift, with its own rebase) until every finger is up.
     @objc private func handleTrack() {
-        guard !strokes.silent else { return }
+        guard !strokes.silent, !palm else { return }
         switch tracker.state {
         case .began:
             trackSuspended = false
             trackLive = false
             trackLast = tracker.location(in: self)
+            // The pad over the picture with full screen's controls hidden: the swipe in held this stroke while it
+            // judged it (EdgeRecognizers.heldLanding), so the tracker begins only as it lets the stroke go, up to
+            // 8 pt on. The pointer carries the travel from where the finger landed, as an unheld stroke's does.
+            if overPicture, let window, let held = EdgeRecognizers.heldLanding(in: window) {
+                trackLast = convert(held, from: window)
+            }
         case .changed:
             guard trackerDriving else { return }
             let location = tracker.location(in: self)
@@ -341,12 +478,13 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
     /// the tracker at touch-down.
     @objc private func handlePan(_ gesture: UIPanGestureRecognizer) {
         guard !strokes.silent else { return }
+        if palm { strokeSilenced(); return }   // a scroll the palm had begun ends here, with no coast
         switch gesture.state {
         case .began:
             panTouches = gesture.numberOfTouches
             if panTouches >= 2 {
                 lastTranslation = .zero
-                beginScroll()
+                twoFingersBegan()
             } else {
                 // The pan has already held back its ~10 pt of hysteresis. Rebase past it, and if
                 // this stroke is the pan's to drive, move by it now instead of as a jump on the
@@ -364,7 +502,7 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
                 panTouches = gesture.numberOfTouches
                 lastTranslation = translation
                 if panTouches >= 2, !scrolling {
-                    beginScroll()
+                    twoFingersBegan()
                 } else if panTouches < 2, scrolling {
                     // Fingers rarely lift together, so this is usually the flick's lift-off.
                     endScroll(momentumVelocity: scrollVelocity)
@@ -377,7 +515,8 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
             if panTouches >= 2 { scrollVelocity = gesture.velocity(in: self) }
             guard dx != 0 || dy != 0 else { return }
             if panTouches >= 2 {
-                scroll(dx: dx, dy: dy)
+                // Two fingers the Mac's pinch scroll nothing (`twoFingersBegan`).
+                if scrolling { scroll(dx: dx, dy: dy) }
             } else if !trackerDriving {
                 moveCursor(dx: dx, dy: dy)
             }
@@ -445,18 +584,49 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
             onEnd: { send(.scrollGesture(.momentumEnded, x: at.x, y: at.y)) })
     }
 
+    /// Over the picture (Trackpad mode, #178), the events that carry no touch and are not a finger's (TouchMode.taker:
+    /// iPadOS's pointer hovering, the Pencil hovering, a trackpad's or a wheel's scroll, a trackpad's pinch or
+    /// rotation) fall through to what lies under the pad, the picture's input view, whose recognizers take them as
+    /// in Direct Touch. A touch is the pad's to hit: which of them are a finger's only its kind says, as it lands
+    /// (`handOn`). The on-screen trackpad is hit by everything, as on main.
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        if overPicture, let type = event?.type, let arrival = TouchMode.Arrival(event: type),
+           TouchMode.taker(arrival) == .picture { return false }
+        return super.point(inside: point, with: event)
+    }
+
     /// Two fingers resting on the pad stop a coasting scroll, as on a Mac trackpad, before the pan
     /// has even recognized. One finger does not: that is the pointer, and it may move freely
-    /// while the content coasts.
+    /// while the content coasts. Over the picture, a touch that is not a finger's goes on to the
+    /// picture first (`handOn`), and only fingers count.
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        let touches = handOn(.began, touches, event)
+        guard !touches.isEmpty else { return }
         super.touchesBegan(touches, with: event)
         let down = event?.touches(for: self)?
-            .filter { $0.phase != .ended && $0.phase != .cancelled }.count ?? 0
+            .filter { $0.phase != .ended && $0.phase != .cancelled && isPads($0) }.count ?? 0
         // The first finger of a new stroke: carry on from wherever the pointer is now.
         if down == touches.count { adoptAnchor() }
         // Spin the Taptic Engine up now, so a tap's click lands without its start-up delay.
         clickHaptic.prepare()
         if down >= 2 { momentum.stop() }
+    }
+
+    // The rest of a touch's life, for the pad over the picture: the Pencil's and the pointer's go on to the picture,
+    // as their landing did (`handOn`); a finger's, and every touch on the on-screen trackpad, to UIView's own.
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
+        let touches = handOn(.moved, touches, event)
+        if !touches.isEmpty { super.touchesMoved(touches, with: event) }
+    }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+        let touches = handOn(.ended, touches, event)
+        if !touches.isEmpty { super.touchesEnded(touches, with: event) }
+    }
+
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+        let touches = handOn(.cancelled, touches, event)
+        if !touches.isEmpty { super.touchesCancelled(touches, with: event) }
     }
 
     override func didMoveToWindow() {
@@ -475,25 +645,28 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
         } else {
             adoptAnchor()
             #if DEBUG
-            InputScript.pad = self
-            runInputTest()
+            // `-SillInputScript`'s pad steps and `-SillInputTest`'s trackpad run go to the on-screen trackpad. In
+            // Trackpad mode upright there are two pads, the picture's over the one below it: the picture's is the
+            // script's only while no on-screen pad is (sideways), whichever joins first, and never runs the test.
+            if !overPicture || InputScript.pad == nil { InputScript.pad = self }
+            if !overPicture { runInputTest() }
             #endif
         }
     }
 
     @objc private func handleTap() {
-        guard !strokes.silent else { return }
+        guard !strokes.silent, !palm else { return }
         click(down: .leftDown, up: .leftUp)
     }
 
     /// Two fingers is the right button, the way a Mac trackpad's secondary click works.
     @objc private func handleTwoFingerTap() {
-        guard !strokes.silent else { return }
+        guard !strokes.silent, !pinchedThisStroke, !palm else { return }
         click(down: .rightDown, up: .rightUp)
     }
 
     @objc private func handleLongPress(_ gesture: UILongPressGestureRecognizer) {
-        guard !strokes.silent else { return }
+        guard !strokes.silent, !palm else { return }
         switch gesture.state {
         case .began:
             dragging = true
@@ -525,13 +698,82 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
     /// `chordTravel`); nothing else of the stroke goes out but its gesture.
     private func strokeSilenced() {
         if scrolling { endScroll(momentumVelocity: nil) }
+        // A pinch or turn the stroke had open on the Mac ends where it is.
+        var none = StreamZoom()
+        pinchStroke.silenced(zoom: &none)
+        sendPadPinch()
     }
 
     /// The stroke's gesture, decided as one of its three fingers lifts: to the Mac, with a light tick
     /// when it went (an iPhone's; an iPad has no Taptic Engine). A latched modifier stays latched: a
     /// gesture is not a keystroke.
     private func gestureDecided(_ gesture: TrackpadGestures.Gesture, fingers: Int) {
+        guard !palm else { return }
         if sendGesture(gesture, fingers) { clickHaptic.impactOccurred(intensity: 0.7) }
+    }
+
+    // MARK: - A pinch for the Mac
+
+    /// Every finger of a stroke, from the stroke observer, to the picture's one rule (`pinchStroke`), with the pad's
+    /// own points: the pad zooms no picture, so the rule only says whether two fingers scroll or pinch for the Mac.
+    /// What a pinch is for is taken as the stroke's first finger lands (`padTarget`).
+    private func pinchTouch(_ touch: StrokeObserver.Touch) {
+        var none = StreamZoom()
+        switch touch {
+        case .down(let id, let point):
+            if pinchStroke.fingers == 0 { pinchedThisStroke = false }
+            pinchStroke.down(id, at: point, zoom: none, target: padTarget())
+        case .moved(let moves): pinchStroke.moved(moves, zoom: &none, in: bounds.size)
+        case .up(let id), .cancelled(let id): pinchStroke.up(id, zoom: &none)
+        }
+        sendPadPinch()
+    }
+
+    /// The Mac's own pinch, and its turn with Rotate on ‹Mac›, under Zoom on ‹Mac› for a Mac that takes it
+    /// (PinchRouting, `.pad`); otherwise `.picture`, which the pad never asks about: its two fingers scroll.
+    private func padTarget() -> StreamZoom.Stroke.Target {
+        let zoomOnMac = PinchRouting.zoomOnMacStored
+        guard PinchRouting.owner(.pad, zoomOnMac: zoomOnMac, macTakesPinch: macTakesPinch) == .mac else { return .picture }
+        return .mac(turns: PinchRouting.turns(.pad, zoomOnMac: zoomOnMac, rotate: PinchRouting.rotateStored, macTakesPinch: macTakesPinch))
+    }
+
+    /// The pan saw two fingers: the Mac's scroll, as ever, unless the stroke is the Mac's pinch, which the rule
+    /// decides as the pan begins if it has not already (a pinch's spacing, or turn, more than its midpoint moved);
+    /// a pinch scrolls nothing, and the pointer stays where it is.
+    private func twoFingersBegan() {
+        if pinchStroke.target != .picture {
+            pinchStroke.panBegan()
+            sendPadPinch()
+            guard pinchStroke.scrollsMac else { trackSuspended = true; return }
+        }
+        beginScroll()
+    }
+
+    /// The rule's last steps, out to the Mac as its pinch and turn where the pointer is (`cursor`, caught up as each
+    /// begins: MacPinchSent.event), as the Mac's own trackpad has them. The first to begin stops a coast, as a new
+    /// scroll does, and shows this device's pointer there.
+    private func sendPadPinch() {
+        guard !pinchStroke.macSteps.isEmpty else { return }
+        guard macTakesPinch else { pinchSent.forget(); return }
+        for step in pinchStroke.macSteps {
+            let wasOpen = pinchSent.isOpen
+            let here: () -> (x: Double, y: Double)? = { [self] in
+                catchUp()
+                return (Double(cursor.x), Double(cursor.y))
+            }
+            let event: InputEvent?
+            switch step {
+            case .magnify(let phase, let amount): event = pinchSent.event(.magnify, phase, amount, from: .stroke, at: here)
+            case .rotate(let phase, let degrees): event = pinchSent.event(.rotate, phase, degrees, from: .stroke, at: here)
+            }
+            guard let event else { continue }
+            if !wasOpen {
+                momentum.stop()
+                setPointer(cursor)
+            }
+            pinchedThisStroke = true
+            send(event)
+        }
     }
 
     /// The click itself carries no position beyond the cursor and no modifiers: pointer events have
@@ -565,8 +807,8 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
     }
 
     private func consumeLatch() {
-        guard !latchedModifiers.isEmpty else { return }
-        latchedModifiers = []
+        guard let left = ModifierLock.used(latched: latchedModifiers, locked: lockedModifiers) else { return }
+        latchedModifiers = left
         onModifiersConsumed?()
     }
 
@@ -614,6 +856,33 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
     #endif
 }
 
+// MARK: - What lands on the pad over the picture
+
+/// UIKit's names for what reaches the pad over the picture (TouchMode.Arrival, pure, in PointerPresence.swift).
+fileprivate extension TouchMode.Arrival {
+    /// A touch, by its kind: the Apple Pencil, iPadOS's pointer (a click of a connected trackpad or mouse), or
+    /// otherwise a finger (a direct touch, or an indirect one, which no iPhone or iPad makes).
+    init(touch type: UITouch.TouchType) {
+        switch type {
+        case .pencil: self = .pencil
+        case .indirectPointer: self = .pointerClick
+        default: self = .finger
+        }
+    }
+
+    /// An event that carries no touch: the pointer or the Pencil hovering, a trackpad's or a wheel's scroll, a
+    /// trackpad's pinch or rotation. Nil for touches, which their kind decides as each lands, and for what is never
+    /// hit-tested (presses, motion, a remote's controls).
+    init?(event type: UIEvent.EventType) {
+        switch type {
+        case .hover: self = .hover
+        case .scroll: self = .scroll
+        case .transform: self = .transform
+        default: return nil
+        }
+    }
+}
+
 // MARK: - Finger counter
 
 /// Counts the fingers on the pad for Q1's flip (`StreamClient.trackpadFingers`). The view's own
@@ -621,7 +890,11 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
 /// never hears a finger lift. This recognizer sees every touch and never recognizes (it stays
 /// possible, so UIKit ends it with the last finger), takes none from the view (`cancelsTouchesInView`
 /// off) and delays none (`delaysTouchesEnded` off); the pad's delegate lets it run beside the rest.
-private final class FingerCounter: UIGestureRecognizer {
+/// It only watches (`WatchesTouchesOnly`), so it never waits for full screen's swipe in: the pad over
+/// the picture in Trackpad mode is in the window while the swipe in listens, and a watcher made to
+/// wait was never reset after the first stroke the swipe in held, nor the pad with it
+/// (docs/full-screen-plan.md, the touch rig's finding of 2026-11-12, on the stroke observer).
+private final class FingerCounter: UIGestureRecognizer, WatchesTouchesOnly {
     var onCount: ((Int) -> Void)?
     private var down = Set<UITouch>()
 
@@ -667,10 +940,14 @@ private final class FingerCounter: UIGestureRecognizer {
 /// so the count is taken here, from the view's own touches, before the superclass sees the new one.
 private final class FingerTracker: UILongPressGestureRecognizer {
     private(set) var sawSecondFinger = false
+    /// The pad over the picture (`TrackpadSurface.overPicture`): only the kinds of touch it takes count, so the
+    /// Apple Pencil resting on the picture, which goes on to it, is no second finger.
+    var fingersOnly = false
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
         if let view,
-           let down = event.touches(for: view)?.filter({ $0.phase != .ended && $0.phase != .cancelled }),
+           let down = event.touches(for: view)?.filter({ $0.phase != .ended && $0.phase != .cancelled
+                                                          && (!fingersOnly || allowedTouchTypes.contains(NSNumber(value: $0.type.rawValue))) }),
            down.count >= 2 {
             sawSecondFinger = true
         }
@@ -760,3 +1037,19 @@ extension TrackpadSurface {
     }
 }
 #endif
+
+// MARK: - Whether the Mac takes a pinch
+
+/// Whether this session's Mac takes a two-finger pinch and turn (`StreamClient.hostPinch`, the window list's `pinch`;
+/// PinchRouting), as the stream screen says it to every trackpad under it, the upright pad and Trackpad mode's over
+/// the picture alike (`TrackpadView` hands it to its surface at each update). False without one.
+private struct MacTakesPinchKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var macTakesPinch: Bool {
+        get { self[MacTakesPinchKey.self] }
+        set { self[MacTakesPinchKey.self] = newValue }
+    }
+}

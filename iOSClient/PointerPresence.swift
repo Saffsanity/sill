@@ -10,7 +10,7 @@ import Foundation
 // sent to every device but the one moving it.
 //
 // Pure: Foundation and CoreGraphics only, so it is checked on its own with swiftc
-// (Tests/checks/pointer-presence). Three parts:
+// (Tests/checks/pointer-presence). Four parts:
 // • PointerPresence (main): what the sprite shows, the trackpad's linger (Q1's flip), and the rules a
 //   report from the Mac is judged by.
 // • PointerFeedState (the network queue): who moved the pointer last as this device knows it, where
@@ -18,6 +18,8 @@ import Foundation
 //   carry-over; PointerFeed keeps it under a lock for main to read.
 // • PadCursor (the portrait pad): where a stroke, and a move after the Mac moved the pointer,
 //   carry on from.
+// • TouchMode (#178): Direct Touch or Trackpad on the picture, who takes what lands on the picture in
+//   Trackpad mode, and the Settings panel's words.
 
 /// What the device's one pointer sprite shows (§7.2):
 ///
@@ -25,17 +27,27 @@ import Foundation
 ///     the Mac, or another device             any         the Mac's pointer while it is over the stream
 ///     this device, the on-screen trackpad    portrait    this device's own, until another input takes over (Q1)
 ///     this device, the on-screen trackpad    landscape   hidden
+///     this device, the picture as a          any         this device's own, as the on-screen trackpad's in
+///       trackpad (TouchMode.trackpad)                    portrait (`portrait` is true then: TouchMode.showsPointer)
 ///     this device, a finger on the stream,   any         hidden
 ///       typing, a hardware key, the iPad's
 ///       own trackpad or mouse
 ///     this device, the Pencil                any         hidden (Q2)
+///     this device, the Pencil hovering        any         this device's own while the Mac's cursor is an
+///       as a pen (kind 29)                                app's own (a drawing app's brush outline);
+///                                                         hidden over a standard cursor (Q2)
+///
+/// The last row is Hunter's (2026-10-14, docs/pencil-pressure-plan.md Q1): a Pencil hovering as a pen
+/// shows a drawing app's brush preview under it, and still no arrow, I-beam or hand anywhere else, as
+/// Q2 wants (the Mac says which, kind 50: `cursorIsAppOwn`). It hides as the tip lands (`.pencil`
+/// again: a stroke draws nothing under the tip) until the next hover.
 ///
 /// Nothing shows while nothing streams. The shape is kind 14's in every row. A value; main thread.
 struct PointerPresence: Equatable {
     /// Who moved the pointer last: this device, or the Mac or another device.
     enum Control: Equatable { case here, elsewhere }
     /// What drew this device's own pointer.
-    enum Origin: Equatable { case trackpad, pencil, none }
+    enum Origin: Equatable { case trackpad, pencil, penHover, none }
 
     /// A new session: the Mac has the pointer until this device's first input (Q6).
     var control: Control = .elsewhere
@@ -53,6 +65,10 @@ struct PointerPresence: Equatable {
     /// Q2: the Pencil draws no pointer, hovering or touching (the request, by its letter). True draws
     /// it again, in any layout (the harness's `-SillPencilPointer 1`).
     var pencilShowsPointer = PointerPresence.pencilShowsPointerByDefault
+    /// The Mac's current cursor is an app's own, not one of macOS's standard ones (kind 50 said
+    /// `standard: false` for the kind 14 that made it the shape). False when nothing said so (a Mac
+    /// from before kind 50): a hovering Pencil then shows nothing, as Q2 has it.
+    var cursorIsAppOwn = false
     /// Q1: the trackpad's pointer stays until another input takes over: in the laptop layout it is the
     /// only way to aim a tap. A number of seconds hides it that long after the last finger lifts.
     var trackpadLinger = PointerPresence.trackpadLingerByDefault
@@ -78,6 +94,8 @@ struct PointerPresence: Equatable {
                 return own
             case .pencil:
                 return pencilShowsPointer ? own : nil
+            case .penHover:
+                return cursorIsAppOwn ? own : nil
             case .none:
                 return nil
             }
@@ -133,9 +151,11 @@ struct PointerPresence: Equatable {
     /// A new frame size (another source, an Aa resize) changes what a fraction means (§7.3): this
     /// device's own pointer, only while it shows under this device's control, starts again in the
     /// middle, and the Mac's pointer is moved there too, so the two agree (as before this plan). The
-    /// Mac's arrow needs nothing: the host's next report is in the new geometry.
+    /// Mac's arrow needs nothing: the host's next report is in the new geometry. Nor does a hovering
+    /// Pencil's: its next hover says where it is, and a move to the middle would pull the Mac's
+    /// pointer away from under it.
     func recentresOnNewFrame(now: Double) -> Bool {
-        control == .here && own != nil && sprite(now: now) != nil
+        control == .here && own != nil && origin != .penHover && sprite(now: now) != nil
     }
 
     /// §3.3: a report (kind 26) counts only if the Mac had read every input this device sent on the
@@ -352,4 +372,86 @@ struct PadCursor: Equatable {
     static func clamped(_ p: CGPoint) -> CGPoint {
         CGPoint(x: min(max(p.x, 0), 1), y: min(max(p.y, 0), 1))
     }
+}
+
+/// How a finger on the picture reaches the Mac (issue #178; the Settings panel's This ‹device›, Touch Mode): Direct
+/// Touch, where the pointer goes where the finger touches (the picture's own input view, the default, as before the
+/// option), or Trackpad, the whole picture as the Mac's trackpad: the portrait trackpad's own surface
+/// (TrackpadView) laid over it, its pointer carried on from wherever it is (PadCursor) and this device's own arrow
+/// shown in every layout. This device's own, stored under `Sill.touchMode` (`-Sill.touchMode trackpad` for one run),
+/// never sent: nothing goes to the Mac that the on-screen trackpad does not already send.
+enum TouchMode: String, CaseIterable, Equatable, Sendable {
+    case direct
+    case trackpad
+
+    static let defaultsKey = "Sill.touchMode"
+
+    /// The segmented control's words.
+    var title: String {
+        switch self {
+        case .direct: "Direct Touch"
+        case .trackpad: "Trackpad"
+        }
+    }
+
+    /// What `Sill.touchMode` holds: "trackpad" is Trackpad, and anything else, nothing included, Direct Touch.
+    static func stored(_ raw: String?) -> TouchMode {
+        raw.flatMap(TouchMode.init(rawValue:)) ?? .direct
+    }
+
+    /// Whether the sprite may show this device's own trackpad pointer (`PointerPresence.portrait`, through
+    /// StreamClient.setPointerLayout): in the laptop layouts, whose on-screen trackpad it is (`isPortrait`, false
+    /// while full screen hides that trackpad), and in every layout while the picture itself is a trackpad, full
+    /// screen included.
+    static func showsPointer(isPortrait: Bool, mode: TouchMode) -> Bool {
+        isPortrait || mode == .trackpad
+    }
+
+    // MARK: Who takes what lands on the picture in Trackpad mode
+
+    /// What reaches the trackpad over the picture, as UIKit tells it apart: a touch by its kind (`UITouch.TouchType`:
+    /// a finger; the Apple Pencil; a click of a trackpad or mouse connected to an iPad, iPadOS's pointer), or an event
+    /// that carries no touch (`UIEvent.EventType`: the pointer or the Pencil hovering, a trackpad's or a wheel's
+    /// scroll, a trackpad's pinch or rotation).
+    enum Arrival: CaseIterable, Equatable, Sendable { case finger, pencil, pointerClick, hover, scroll, transform }
+    /// Who takes it: the trackpad, or the picture's own input view under it, which takes it as in Direct Touch.
+    enum Taker: Equatable, Sendable { case trackpad, picture }
+
+    /// Only a finger is the trackpad's (the review's decision 4, 2026-11-18: the Apple Pencil and a connected
+    /// trackpad or mouse stay absolute). The Pencil clicks and drags where it touches, and iPadOS's pointer clicks,
+    /// drags, hovers and scrolls where it is, on the picture as in Direct Touch; the surface over it hands their
+    /// touches on and lets their events through. A trackpad's pinch and rotation go through as well: the picture
+    /// does nothing with them yet, and a pinch for the Mac (#261) will find them there.
+    static func taker(_ arrival: Arrival) -> Taker {
+        arrival == .finger ? .trackpad : .picture
+    }
+
+    /// Under the Settings panel's Touch Mode, for ‹Mac› (its name, or "the Mac") and this ‹device› ("iPad" or
+    /// "iPhone"): what each mode does (the review's words, 2026-11-18); that a pinch zooms nothing in Trackpad mode,
+    /// while the trackpad lies over the picture; and on an iPad, that the Pencil and a connected trackpad keep
+    /// clicking where they point (`taker`).
+    static func footnote(mac: String, device: String) -> String {
+        "Direct Touch: tap what you want to click. Trackpad: the whole picture works as \(mac)’s trackpad. Drag to move the pointer, tap to click, tap with two fingers to right-click, touch and hold then drag to drag, and drag two fingers to scroll."
+            + " In Trackpad mode, a pinch doesn’t zoom the picture."
+            + (device == "iPad" ? " The Apple Pencil and a connected trackpad still click where they point." : "")
+    }
+
+    /// Whether Settings offers Touch Mode: on an iPhone and an iPad, never on a Mac running the iPad app, which has no
+    /// touch screen: its mouse's and trackpad's clicks are iPadOS's pointer there, which the pad over the picture hands
+    /// on to the picture in Trackpad mode too (`taker`), so the mode would change nothing but the arrow drawn.
+    static func offered(isiOSAppOnMac: Bool) -> Bool { !isiOSAppOnMac }
+
+    // MARK: The rows that are Direct Touch's
+
+    /// Whether Hold, Then Drag (TouchHold, #292) and Follow the Pointer (StreamZoom.FollowPointer, #327) act in `mode`,
+    /// and so whether Settings shows their switches enabled: in Direct Touch alone. In Trackpad mode the pad over the
+    /// picture takes every finger (`taker`), with a trackpad's own touch and hold, then drag, so the picture's hold
+    /// never runs; and no pinch reaches the picture, whose zoom the change of mode gave back whole, so the pointer
+    /// has no zoomed picture to move or to slow down for. Each switch keeps its value, and acts again in Direct Touch.
+    static func directTouchRowsAct(_ mode: TouchMode) -> Bool { mode == .direct }
+
+    /// After Hold, Then Drag's footnote, in Trackpad mode (`directTouchRowsAct`).
+    static let holdThenDragInTrackpadMode = "In Trackpad mode, touch and hold, then drag, always drags, as on a trackpad."
+    /// After Follow the Pointer's footnote, in Trackpad mode.
+    static let followPointerInTrackpadMode = "In Trackpad mode, a pinch doesn’t zoom the picture, so it has nothing to follow."
 }

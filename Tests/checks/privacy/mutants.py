@@ -1,5 +1,10 @@
 """PrivacyPolicy mutants (Sources/SillHost/PrivacyPolicy.swift; docs/privacy-mode-plan.md, part 1): each changes the
-rule in one place, must compile and make privacy/main.swift fail. usage: mutants.py ROOT"""
+rule in one place, must compile and make privacy/main.swift fail. usage: mutants.py ROOT
+
+Run 9 of PR #400 added those of Not if you unlocked it here meanwhile (the darkening's known defect 3). Left out as
+equivalent: `unlocked(here:)`'s guard for an unlock outside a visit, and the `unlockedHere = false` where the spared
+departure, `unlocked(here:)` and `setSparesUnlockHere` end a visit or its wait (the next visit's start clears it before
+it is read); `setSparesUnlockHere`'s own `awaySeen = false` (the same line as `unlocked(here:)`'s, which a case reads)."""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import module
@@ -56,19 +61,39 @@ M = [
     ("one of two devices leaving starts the wait", F, "            if sessions > 0 {\n                guard waitingSince", "            if sessions > 1 {\n                guard waitingSince"),
     ("zero again restarts the wait (and a launch starts one)", F, "            guard was > 0 else { return [] }\n            guard on,", "            guard on,"),
     ("a count below zero kept", F, "            sessions = max(0, count)\n", "            sessions = count\n"),
-    ("a device back keeps the wait", F, "                waitingSince = nil\n                return [.line(Words.cameBack(grace))]",
-     "                return [.line(Words.cameBack(grace))]"),
-    ("a device back ends the wait silently", F, "                return [.line(Words.cameBack(grace))]", "                waitingSince = nil\n                return []"),
+    ("a device back keeps the wait", F, "                waitingSince = nil\n                return [.line(Words.cameBack(waitingFor))]",
+     "                return [.line(Words.cameBack(waitingFor))]"),
+    ("a device back ends the wait silently", F, "                return [.line(Words.cameBack(waitingFor))]", "                waitingSince = nil\n                return []"),
     ("the switch off keeps the wait", F, "            waitingSince = nil\n            awaySeen = false\n            return [.line(Words.switchedOff)]",
      "            awaySeen = false\n            return [.line(Words.switchedOff)]"),
     ("the switch on starts a wait with no device", F, "            self.on = on\n            guard !on, waitingSince",
      "            self.on = on\n            if on, sessions == 0 { waitingSince = now }\n            guard !on, waitingSince"),
     ("the switch off ends the wait silently", F, "            awaySeen = false\n            return [.line(Words.switchedOff)]", "            awaySeen = false\n            return []"),
-    ("the wait ends a second early", F, "guard let since = waitingSince, now - since >= grace else { return out }",
-     "guard let since = waitingSince, now - since >= grace - 1 else { return out }"),
-    ("the wait ends after its time", F, "guard let since = waitingSince, now - since >= grace else { return out }",
-     "guard let since = waitingSince, now - since > grace else { return out }"),
-    ("the wait's line says 30 s whatever the wait", F, "            return [.line(Words.lastLeft(grace))]", "            return [.line(Words.lastLeft(PrivacyPolicy.grace))]"),
+    ("the wait ends a second early", F, "guard let since = waitingSince, now - since >= waitingFor else { return out }",
+     "guard let since = waitingSince, now - since >= waitingFor - 1 else { return out }"),
+    ("the wait ends after its time", F, "guard let since = waitingSince, now - since >= waitingFor else { return out }",
+     "guard let since = waitingSince, now - since > waitingFor else { return out }"),
+    ("the wait's line says 30 s whatever the wait", F, ": Words.lastLeft(waitingFor))]", ": Words.lastLeft(PrivacyPolicy.grace))]"),
+    # Wait before locking (Noah, 2026-12-08: "Make it a choice of 5 or 30 like darkening has"), and a drop's 30 s.
+    ("a leave waits a drop's 30 s", F, "            waitingFor = dropped ? max(wait, grace) : wait\n", "            waitingFor = max(wait, grace)\n"),
+    ("a drop waits the choice", F, "            waitingFor = dropped ? max(wait, grace) : wait\n", "            waitingFor = wait\n"),
+    ("a drop waits the drop's alone, even under a longer choice", F, "            waitingFor = dropped ? max(wait, grace) : wait\n",
+     "            waitingFor = dropped ? grace : wait\n"),
+    ("an untold count is a leave", F, "            let dropped = nextDropped ?? true\n", "            let dropped = nextDropped ?? false\n"),
+    ("a departure told kept past its count", F, "            let dropped = nextDropped ?? true\n            nextDropped = nil\n",
+     "            let dropped = nextDropped ?? true\n"),
+    ("a departure told never kept", F, "            nextDropped = dropped\n", "            nextDropped = nil\n"),
+    ("the drop's line as a leave's", F, "dropped && waitingFor > wait ? Words.lastDropped(waitingFor) : Words.lastLeft(waitingFor)",
+     "Words.lastLeft(waitingFor)"),
+    ("the drop's line with nothing longer", F, "dropped && waitingFor > wait ? Words.lastDropped(", "dropped ? Words.lastDropped("),
+    ("the choice never given", F, "            self.wait = wait ?? grace\n", "            self.wait = grace\n"),
+    ("a new choice never kept", F, "        mutating func setWait(_ wait: Double) {\n            self.wait = wait\n",
+     "        mutating func setWait(_ wait: Double) {\n"),
+    ("a new choice cuts the wait under way", F, "        mutating func setWait(_ wait: Double) {\n            self.wait = wait\n",
+     "        mutating func setWait(_ wait: Double) {\n            self.wait = wait\n            if waitingSince != nil { waitingFor = wait }\n"),
+    ("the footnote never says a drop's wait", F, 'longer(drop, than: wait).map { " (\\(seconds(', 'longer(nil, than: wait).map { " (\\(seconds('),
+    ("the start line never says a drop's wait", F, 'longer(drop, than: wait).map { " (\\(number(', 'longer(nil, than: wait).map { " (\\(number('),
+    ("a drop's wait said when it is no longer", F, "drop.flatMap { $0 > wait ? $0 : nil }", "drop.flatMap { $0 >= wait ? $0 : nil }"),
     # Its end.
     ("a Mac locked already is locked again", F, "            switch mac {\n            case .screenLocked:",
      "            switch mac == .screenLocked ? .unlocked : mac {\n            case .screenLocked:"),
@@ -80,10 +105,10 @@ M = [
     ("the displays looked at at every tick", F, "            guard !quitting else { return [] }\n            var out: [Action] = []\n",
      "            guard !quitting else { return [] }\n            _ = display()\n            var out: [Action] = []\n"),
     ("a second lock while one is unconfirmed", F, "                guard confirmingSince == nil else {", "                guard true else {"),
-    ("a wait's end under a lock unconfirmed says nothing", F, "                    out.append(.line(Words.lockUnderWay(grace)))\n                    break",
+    ("a wait's end under a lock unconfirmed says nothing", F, "                    out.append(.line(Words.lockUnderWay(waitingFor)))\n                    break",
      "                    break"),
-    ("the lock without its line", F, "                out += [.line(Words.locking(grace)), .lock]", "                out += [.lock]"),
-    ("the line without the lock", F, "                out += [.line(Words.locking(grace)), .lock]", "                out += [.line(Words.locking(grace))]"),
+    ("the lock without its line", F, "                out += [.line(Words.locking(waitingFor)), .lock]", "                out += [.lock]"),
+    ("the line without the lock", F, "                out += [.line(Words.locking(waitingFor)), .lock]", "                out += [.line(Words.locking(waitingFor))]"),
     ("the lock's confirmation never started", F, "                confirmingSince = now\n                out +=", "                out +="),
     # The confirmation.
     ("off console does not confirm the lock", F, "                if mac == .screenLocked || mac == .offConsole {", "                if mac == .screenLocked {"),
@@ -114,8 +139,8 @@ M = [
     ("a quit keeps the wait", F, "            let waited = waitingSince != nil\n            waitingSince = nil\n", "            let waited = waitingSince != nil\n"),
     ("a quit says nothing of the wait", F, "            return waited ? [.line(Words.quitting)] : []", "            return []"),
     ("a quit says so with no wait", F, "            return waited ? [.line(Words.quitting)] : []", "            return [.line(Words.quitting)]"),
-    ("the devices leaving at a quit start a wait", F, "            sessions = max(0, count)\n            guard !quitting else { return [] }\n",
-     "            sessions = max(0, count)\n"),
+    ("the devices leaving at a quit start a wait", F, "            nextDropped = nil\n            guard !quitting else { return [] }\n",
+     "            nextDropped = nil\n"),
     # Rule 10's displays.
     ("any display counts", F, "roles.contains(.screen) }", "!roles.isEmpty }"),
     ("Sill's Desktop display counts before #200", F, "roles.contains(.screen) }", "roles.contains(.screen) || roles.contains(.sillDesktop) }"),
@@ -131,10 +156,32 @@ M = [
     ("17 displays taken", F, "if let n = Int(raw), (0...16).contains(n) {", "if let n = Int(raw), (0...17).contains(n) {"),
     ("any value turns the call off", F, 'if env["SILL_TEST_PRIVACY_NO_SYMBOL"] == "1" {', 'if env["SILL_TEST_PRIVACY_NO_SYMBOL"] != nil {'),
     # Words.
-    ("the footnote in seconds as a number", F, '"This Mac locks \\(seconds(grace)) after', '"This Mac locks \\(number(grace)) s after'),
+    ("the footnote in seconds as a number", F, '"This Mac locks \\(seconds(wait)) after', '"This Mac locks \\(number(wait)) s after'),
     ("seconds always plural", F, 'package static func seconds(_ s: Double) -> String { "\\(number(s)) second\\(s == 1 ? "" : "s")" }',
      'package static func seconds(_ s: Double) -> String { "\\(number(s)) seconds" }'),
     ("the failure's display sleep said with a device back", F, '(sleeps ? "; its display sleeps instead." : ".")', '"; its display sleeps instead."'),
     ("rule 10's line without #298", F, "it has no display to type its password at (issue #298).", "it has no display to type its password at."),
+    # Not if you unlocked it here meanwhile (run 9 of PR #400, the darkening's known defect 3).
+    ("a visit unlocked here still waits", F, "            guard !(sparesUnlockHere && unlockedHere) else {", "            guard true else {"),
+    ("a visit unlocked here spared with the switch off", F, "            guard !(sparesUnlockHere && unlockedHere) else {", "            guard !unlockedHere else {"),
+    ("an unlock here never counted", F, "            guard !quitting, sessions > 0 || waitingSince != nil else { return [] }\n            unlockedHere = here\n",
+     "            guard !quitting, sessions > 0 || waitingSince != nil else { return [] }\n            unlockedHere = false\n"),
+    ("a device's unlock counts as here", F, "            guard !quitting, sessions > 0 || waitingSince != nil else { return [] }\n            unlockedHere = here\n",
+     "            guard !quitting, sessions > 0 || waitingSince != nil else { return [] }\n            unlockedHere = here || unlockedHere\n"),
+    ("an unlock before the visit counts", F, "            if was == 0, sessions > 0, waitingSince == nil { unlockedHere = false }\n", ""),
+    ("an unlock here never ends the wait", F, "            guard here, sparesUnlockHere, waitingSince != nil else { return [] }", "            guard false else { return [] }"),
+    ("an unlock here ends the wait with the switch off", F, "            guard here, sparesUnlockHere, waitingSince != nil else { return [] }",
+     "            guard here, waitingSince != nil else { return [] }"),
+    ("a device's unlock ends the wait", F, "            guard here, sparesUnlockHere, waitingSince != nil else { return [] }",
+     "            guard sparesUnlockHere, waitingSince != nil else { return [] }"),
+    ("the switch on keeps a spared visit's wait", F, "            guard spares, unlockedHere, waitingSince != nil, !quitting else { return [] }", "            guard false else { return [] }"),
+    ("the switch's change never kept", F, "            sparesUnlockHere = spares\n", ""),
+    ("a spared visit keeps its away session", F, "                awaySeen = false\n                unlockedHere = false\n                return [.line(Words.notAfterUnlockHere)]",
+     "                unlockedHere = false\n                return [.line(Words.notAfterUnlockHere)]"),
+    ("a wait an unlock here ended keeps its away session", F,
+     "            waitingSince = nil\n            awaySeen = false\n            unlockedHere = false\n            return [.line(Words.unlockedHereInWait)]\n        }\n\n        /// Not if",
+     "            waitingSince = nil\n            unlockedHere = false\n            return [.line(Words.unlockedHereInWait)]\n        }\n\n        /// Not if"),
+    ("the spared departure says nothing", F, "                return [.line(Words.notAfterUnlockHere)]", "                return []"),
+    ("the switch never given", F, "            self.sparesUnlockHere = sparesUnlockHere\n", "            self.sparesUnlockHere = false\n"),
 ]
 sys.exit(0 if module.mutate("privacy", M, sys.argv[1]) else 1)

@@ -1,0 +1,39 @@
+# The App Icon group in Settings (docs/app-icons-plan.md) on the agents' Duo (iOS 27.1): its categories (Sill,
+# Community, Devices, Retro, Playful), each a row of its icons, in Light Mode and in Dark Mode (the same pane and
+# pictures in both: Sill is dark either way, and each picture is its icon's Default look); the original marked (a fresh install), an icon of each kind
+# marked, a name this build does not ship (the original marked), iOS's refusal, large type (the rows scroll
+# sideways, Windowsill's row starting at its end, iOS 18 and later), right to left; on the inner display upright and in the book pose, an iPhone upright and on its side,
+# and the cover; last, iOS's own change and its alert, for one of Sill's new icons and grub-basket's second. Grouped
+# by pose, so the Duo folds as few times as can be.
+# Every case names its appearance (it would otherwise hold from the case before).
+#   Scripts/harness-photos.sh Scripts/harness-photos/app-icons-duo.cases --baseline origin/main
+# Open flat, upright (the default pose): the inner display, and an iPhone's 393x852 upright.
+flat-portrait-appicon            -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsScroll appicon --appearance=light
+flat-portrait-appicon-dark       -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsScroll appicon --appearance=dark
+flat-portrait-appicon-windowsill -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsScroll appicon -SillAppIcon windowsill --appearance=light
+flat-portrait-appicon-sunshine-dark -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsScroll appicon -SillAppIcon retroSunshine --appearance=dark
+flat-portrait-appicon-unknown    -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsScroll appicon -SillAppIcon AppIconPride --appearance=light
+flat-portrait-appicon-failed     -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsScroll appicon -SillAppIconFailed 1 --appearance=light
+flat-portrait-appicon-ax3        -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsScroll appicon -SillAppIcon windowsill -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL --appearance=light
+flat-portrait-stream             -SillLayout 669x951 -SillHinge flat --appearance=light
+flat-portrait-stream-dark        -SillLayout 669x951 -SillHinge flat --appearance=dark
+phone-upright-appicon            -SillLayout 393x852 -SillSafeArea 59,0,34,0 -SillSettings 1 -SillSettingsScroll appicon -SillAppIcon community2 --appearance=light
+phone-upright-appicon-dark       -SillLayout 393x852 -SillSafeArea 59,0,34,0 -SillSettings 1 -SillSettingsScroll appicon -SillAppIcon community2 --appearance=dark
+phone-upright-end                -SillLayout 393x852 -SillSafeArea 59,0,34,0 -SillSettings 1 -SillSettingsEnd 1 --appearance=light
+# The book pose: this device's part on the trailing page.
+book-appicon                     -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsScroll appicon -SillAppIcon ipadDesktop --pose=book --appearance=light
+book-appicon-dark                -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsScroll appicon -SillAppIcon ipadDesktop --pose=book --appearance=dark
+book-appicon-rtl                 -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsScroll appicon -AppleTextDirection YES -NSForceRightToLeftWritingDirection YES --pose=book --appearance=light
+# Open flat, sideways: an iPhone's 852x393 on its side, two columns.
+phone-side-appicon               -SillLayout 852x393 -SillSafeArea 0,59,21,59 -SillSettings 1 -SillSettingsScroll appicon -SillAppIcon laptopFold --pose=flat-landscape --appearance=light
+# Closed: the cover, upright.
+cover-appicon                    -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsScroll appicon -SillAppIcon glassPhone --pose=closed-upright --appearance=light
+cover-appicon-dark               -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsScroll appicon -SillAppIcon glassPhone --pose=closed-upright --appearance=dark
+# Last, the real call a tap makes (-SillAppIconSet), in this run's fresh install: iOS's alert over Settings for one
+# of Sill's new icons, that icon still set at the next launch, then grub-basket's second design the same way, then the
+# original again, so the install ends on the primary icon.
+flat-portrait-appicon-set-houseplant  -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsScroll appicon -SillAppIconSet houseplant --wait=6 --appearance=light
+flat-portrait-appicon-kept            -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsScroll appicon --appearance=light
+flat-portrait-appicon-set-community2  -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsScroll appicon -SillAppIconSet community2 --wait=6 --appearance=light
+flat-portrait-appicon-kept2           -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsScroll appicon --appearance=dark
+flat-portrait-appicon-set-original    -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsScroll appicon -SillAppIconSet original --wait=6 --appearance=light

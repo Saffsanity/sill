@@ -1,0 +1,10 @@
+# set-070-a (docs/steps/2026-11-29-set-070-a.md) on the agents' iPad (iPad Pro 13-inch (M5), iOS 27.0, upright: a
+# sideways screen is drawn a quarter turn round). With touch-mode-ipad.cases, against main:
+#   Scripts/harness-photos.sh Scripts/harness-photos/set-070-a-ipad.cases --device ipad --baseline origin/main
+# The pane in Trackpad mode at Hold, Then Drag (Touch Mode above it, both Direct Touch rows dimmed); its Keys group
+# upright, where main has none on an iPad (Hold to Lock Modifiers, on); a Mac's Send ⌘ Shortcuts row (-SillSettingsMac
+# 1); and the key row upright with ⌘ locked and ⇧ latched.
+ipad-settings-trackpad  -SillLayout 1376x1032 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsScroll holddrag -Sill.touchMode trackpad --wait=5
+ipad-settings-keys      -SillLayout 1032x1376 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsScroll keys -Sill.holdToLockModifiers 1 --wait=5
+ipad-settings-mac       -SillLayout 1376x1032 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsScroll commands -SillSettingsMac 1 --wait=5
+ipad-lock               -SillLayout 1032x1376 -SillSafeArea 24,0,20,0 -SillLocked cmd -SillLatched shift
