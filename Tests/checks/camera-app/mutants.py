@@ -103,7 +103,7 @@ M = [
     ("another Sill's feed taken for this one's", S, "        if d.feeder == me { return .taken }", "        if d.feeder != nil { return .taken }"),
     ("another client's refusal taken for this one's", S, "        if let r = d.refused, r.pid == me { return .refused(r.reason) }", "        if let r = d.refused { return .refused(r.reason) }"),
     # Settings › Permissions (AGENT-RULES rule 16): Sill Camera's row and Camera's.
-    ("the row's approval always Login Items", X, "case .awaitingApproval: return .button(RowCopy.openSettings, warning: true, pane: loginItems ? .loginItems : .privacySecurity)",
+    ("the row's approval always Login Items", X, "case .awaitingApproval: return .button(RowCopy.openSettings, warning: true, pane: macOS >= 15 ? .loginItems : .privacySecurity)",
      "case .awaitingApproval: return .button(RowCopy.openSettings, warning: true, pane: .loginItems)"),
     ("the row's approval without the triangle", X, "case .awaitingApproval: return .button(RowCopy.openSettings, warning: true,",
      "case .awaitingApproval: return .button(RowCopy.openSettings, warning: false,"),

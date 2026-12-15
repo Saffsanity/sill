@@ -460,10 +460,9 @@ enum CameraExtensionPolicy {
     /// Settings › Streaming says), the approval's button while macOS waits for it or its switch in System Settings is
     /// off, and plain words for everything else, which the switch's own line explains.
     static func extensionRow(_ s: CameraExtensionState, macOS: Int) -> Row {
-        let loginItems = macOS >= 15
         switch s {
         case .ready, .inUse, .notFed, .cameraDenied: return .allowed
-        case .awaitingApproval: return .button(RowCopy.openSettings, warning: true, pane: loginItems ? .loginItems : .privacySecurity)
+        case .awaitingApproval: return .button(RowCopy.openSettings, warning: true, pane: macOS >= 15 ? .loginItems : .privacySecurity)
         case .disabledInSettings: return .button(RowCopy.openSettings, warning: true, pane: .loginItems)
         case .off(let installed): return .words(installed ? RowCopy.installed : RowCopy.notInstalled)
         case .removeFailed: return .words(RowCopy.installed)

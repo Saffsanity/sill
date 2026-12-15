@@ -79,7 +79,7 @@ MUTANTS = {
     "K4 a camera frame said sent with no connection": ("        guard fences.isEmpty, holding == nil, let c = current else { return false }\n        handLocked(data, .camera, to: c)",
                                                         "        guard fences.isEmpty, holding == nil else { return false }\n        guard let c = current else { return true }\n        handLocked(data, .camera, to: c)"),
     "K5 the uplink never says a hold": ("Uplink(fenced: !fences.isEmpty || holding != nil,", "Uplink(fenced: !fences.isEmpty,"),
-    "K6 a completion of an earlier connection counts": ("        guard epoch == self.epoch else { return }\n        pending[lane.rawValue]", "        pending[lane.rawValue]"),
+    "K6 a completion of an earlier connection counts": ("        guard epoch == self.epoch else { return false }\n        pending[lane.rawValue]", "        pending[lane.rawValue]"),
     "K7 another connection keeps the old counts": ("            pending = [Int](repeating: 0, count: Lane.allCases.count)\n            recent = []\n", "            recent = []\n"),
     "K8 another connection keeps the old second": ("            pending = [Int](repeating: 0, count: Lane.allCases.count)\n            recent = []\n",
                                                    "            pending = [Int](repeating: 0, count: Lane.allCases.count)\n"),
