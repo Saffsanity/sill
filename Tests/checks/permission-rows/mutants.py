@@ -24,10 +24,10 @@ MUTANTS = [
     ("no answer shows words", "case .unknown: return .button(openSettings, warning: false)", "case .unknown: return .words(notAsked)"),
     ("allowed shows the button", "case .allowed: return .allowed", "case .allowed: return .button(openSettings, warning: false)"),
     # The words and the place.
-    ("another title", 'static let title = "Removable Volumes"', 'static let title = "External Drives"'),
+    ("another title", 'static let title = String(localized: "Removable Volumes")', 'static let title = String(localized: "External Drives")'),
     ("straight quote", "save files from devices to a folder on one.", "save files from devices to a folder on one's drive."),
-    ("three dots", 'static let openSettings = "Open System Settings…"', 'static let openSettings = "Open System Settings..."'),
-    ("another not-asked word", 'static let notAsked = "Not asked yet"', 'static let notAsked = "Not allowed"'),
+    ("three dots", 'static let openSettings = String(localized: "Open System Settings…")', 'static let openSettings = String(localized: "Open System Settings...")'),
+    ("another not-asked word", 'static let notAsked = String(localized: "Not asked yet")', 'static let notAsked = String(localized: "Not allowed")'),
     ("another pane", 'static let anchor = "Privacy_FilesAndFolders"', 'static let anchor = "Privacy_AllFiles"'),
     # Another disk.
     ("any path on another disk", 'guard let path, path.hasPrefix("/Volumes/") else { return false }',

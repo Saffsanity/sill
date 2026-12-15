@@ -454,25 +454,25 @@ enum RecordingPolicy {
     /// Every sentence a person sees or hears of a recording on the device. `device` is "iPad" or "iPhone";
     /// `mac` the Mac's name, or nil for "the Mac".
     enum Copy {
-        static let start = "Start Recording"
-        static let cancel = "Cancel Recording"
-        static let stop = "Stop Recording"
-        static let recordSound = "Record Sound"
-        static let dimmedHint = "Pick a window or the Desktop first."
-        static let starting = "Starting…"
-        static let startingSpoken = "Starting the recording"
-        static let startSpoken = "Recording"
-        static let folder = "Files › Sill Recordings"
+        static let start = String(localized: "Start Recording")
+        static let cancel = String(localized: "Cancel Recording")
+        static let stop = String(localized: "Stop Recording")
+        static let recordSound = String(localized: "Record Sound")
+        static let dimmedHint = String(localized: "Pick a window or the Desktop first.")
+        static let starting = String(localized: "Starting…")
+        static let startingSpoken = String(localized: "Starting the recording")
+        static let startSpoken = String(localized: "Recording")
+        static let folder = String(localized: "Files › Sill Recordings")
 
         /// "Noah’s MacBook Pro", or "the Mac".
         static func mac(_ name: String?) -> String {
-            guard let name, !name.isEmpty else { return "the Mac" }
+            guard let name, !name.isEmpty else { return String(localized: "the Mac") }
             return name
         }
 
         /// The same at the start of a sentence: "The Mac".
         static func macFirst(_ name: String?) -> String {
-            guard let name, !name.isEmpty else { return "The Mac" }
+            guard let name, !name.isEmpty else { return String(localized: "The Mac") }
             return name
         }
 
@@ -481,17 +481,16 @@ enum RecordingPolicy {
 
         /// The count over the picture, and what VoiceOver says of it.
         static func count(_ n: Int) -> String { "\(n)" }
-        static func countSpoken(_ n: Int) -> String { n == countFrom ? "Recording in \(n)" : "\(n)" }
+        static func countSpoken(_ n: Int) -> String { n == countFrom ? String(localized: "Recording in \(n)") : "\(n)" }
 
         /// Settings' footnote under the rows: what is recorded, where it goes and for how long, what the Mac
         /// says (`recordings` from its window list), and what turns the sound on.
         static func footnote(mac: String?, device: String, macShowsIt: Bool, soundRow: SoundRow) -> String {
-            var s = "Saves what \(Copy.mac(mac)) shows as a movie in Files › On My \(device) › Sill › Sill Recordings, "
-                + "without Sill’s controls or \(macs(mac)) pointer, until you delete it or Sill. Everything on the screen is "
-                + "recorded, its lock screen and what you type included."
-            s += macShowsIt ? " While it records, Sill’s menu on \(Copy.mac(mac)) says so."
-                            : " \(macFirst(mac)) runs an older Sill, so its menu won’t say that this \(device) is recording."
-            if soundRow == .dimmed { s += " Turn on Send Audio above to record \(macs(mac)) sound." }
+            let m = Copy.mac(mac), first = macFirst(mac)
+            var s = String(localized: "Saves what \(m) shows as a movie in Files › On My \(device) › Sill › Sill Recordings, without Sill’s controls or \(m)’s pointer, until you delete it or Sill. Everything on the screen is recorded, its lock screen and what you type included.")
+            s += sentenceGap + (macShowsIt ? String(localized: "While it records, Sill’s menu on \(m) says so.")
+                                           : String(localized: "\(first) runs an older Sill, so its menu won’t say that this \(device) is recording."))
+            if soundRow == .dimmed { s += sentenceGap + String(localized: "Turn on Send Audio above to record \(m)’s sound.") }
             return s
         }
 
@@ -502,7 +501,7 @@ enum RecordingPolicy {
         static func light(seconds: Double?, bytes: Int64, minutesLeft: Int?) -> String {
             guard let seconds else { return starting }
             var s = "\(time(seconds)) · \(size(bytes))"
-            if let m = minutesLeft { s += " · \(m) min left" }
+            if let m = minutesLeft { s += " · " + String(localized: "\(m) min left") }
             return s
         }
 
@@ -510,15 +509,17 @@ enum RecordingPolicy {
         /// minutes" while low.
         static func lightSpoken(seconds: Double?, bytes: Int64, minutesLeft: Int?) -> String {
             guard let seconds else { return startingSpoken }
-            var s = "Recording, \(spokenTime(seconds)), \(spokenSize(bytes))"
-            if let m = minutesLeft { s += ", space for about \(plural(m, "minute"))" }
-            return s
+            let t = spokenTime(seconds), z = spokenSize(bytes)
+            guard let m = minutesLeft else { return String(localized: "Recording, \(t), \(z)") }
+            return m == 1 ? String(localized: "Recording, \(t), \(z), space for about 1 minute")
+                          : String(localized: "Recording, \(t), \(z), space for about \(m) minutes")
         }
 
         /// The row at the top of Settings while it records: "Recording · 1:42 · 230 MB", and its spoken words.
         static func topRow(seconds: Double?, bytes: Int64, minutesLeft: Int?) -> String {
             guard seconds != nil else { return starting }
-            return "Recording · " + light(seconds: seconds, bytes: bytes, minutesLeft: minutesLeft)
+            let line = light(seconds: seconds, bytes: bytes, minutesLeft: minutesLeft)
+            return String(localized: "Recording · \(line)")
         }
 
         static func topRowSpoken(seconds: Double?, bytes: Int64, minutesLeft: Int?) -> String {
@@ -527,43 +528,44 @@ enum RecordingPolicy {
 
         /// Spoken once when space first runs low.
         static func lowSpoken(_ minutes: Int) -> String {
-            "Space for about \(minutes) more \(minutes == 1 ? "minute" : "minutes") of recording."
+            minutes == 1 ? String(localized: "Space for about 1 more minute of recording.")
+                         : String(localized: "Space for about \(minutes) more minutes of recording.")
         }
 
         /// "1 minute 42 seconds", "1 hour 2 minutes 3 seconds", "1 hour", "0 seconds": the parts that are not 0.
         static func spokenTime(_ seconds: Double) -> String {
             let s = max(0, Int(seconds.isFinite ? seconds.rounded(.down) : 0))
             var parts: [String] = []
-            if s / 3600 > 0 { parts.append(plural(s / 3600, "hour")) }
-            if s / 60 % 60 > 0 { parts.append(plural(s / 60 % 60, "minute")) }
-            if s % 60 > 0 || parts.isEmpty { parts.append(plural(s % 60, "second")) }
+            if s / 3600 > 0 { parts.append(s / 3600 == 1 ? String(localized: "1 hour") : String(localized: "\(s / 3600) hours")) }
+            if s / 60 % 60 > 0 { parts.append(s / 60 % 60 == 1 ? String(localized: "1 minute") : String(localized: "\(s / 60 % 60) minutes")) }
+            if s % 60 > 0 || parts.isEmpty { parts.append(s % 60 == 1 ? String(localized: "1 second") : String(localized: "\(s % 60) seconds")) }
             return parts.joined(separator: " ")
         }
 
         /// "126 megabytes", "1.4 gigabytes".
         static func spokenSize(_ bytes: Int64) -> String {
             let mb = max(0, bytes) / 1_000_000
-            if mb < 1000 { return plural(Int(mb), "megabyte") }
+            if mb < 1000 { return mb == 1 ? String(localized: "1 megabyte") : String(localized: "\(Int(mb)) megabytes") }
             let tenths = max(0, bytes) / 100_000_000
-            return "\(tenths / 10).\(tenths % 10) gigabytes"
+            return String(localized: "\(String(tenths / 10)).\(String(tenths % 10)) gigabytes")
         }
 
         static func plural(_ n: Int, _ word: String) -> String { "\(n) \(word)\(n == 1 ? "" : "s")" }
 
         /// Under Start when there is too little space for it.
         static func noSpace(device: String) -> String {
-            "There isn’t enough space on this \(device) to record. Free up some space first."
+            String(localized: "There isn’t enough space on this \(device) to record. Free up some space first.")
         }
 
         /// The writer's reason in words: out of space, or its own description without the final period.
         static func writerReason(domain: String, code: Int, description: String, device: String) -> String {
             // AVError.diskFull (-11807) and Cocoa's NSFileWriteOutOfSpaceError (640).
             if (domain == "AVFoundationErrorDomain" && code == -11807) || (domain == "NSCocoaErrorDomain" && code == 640) {
-                return "this \(device) ran out of space"
+                return String(localized: "this \(device) ran out of space")
             }
             var s = description.trimmingCharacters(in: .whitespacesAndNewlines)
             while s.hasSuffix(".") { s.removeLast() }
-            if s.isEmpty { return "the movie couldn’t be written" }
+            if s.isEmpty { return String(localized: "the movie couldn’t be written") }
             return s.prefix(1).lowercased() + s.dropFirst()
         }
 
@@ -575,31 +577,37 @@ enum RecordingPolicy {
             case .cancel:
                 return nil
             case .gaveUp:
-                var s = "Couldn’t start recording: \(Copy.mac(mac)) didn’t send a full picture."
-                if !macTakesAsks { s += " Update Sill on \(Copy.mac(mac)), then try again." }
+                var s = String(localized: "Couldn’t start recording: \(Copy.mac(mac)) didn’t send a full picture.")
+                if !macTakesAsks { s += String(localized: " Update Sill on \(Copy.mac(mac)), then try again.") }
                 return s
             case .writerFailed(let why):
-                return movies > 0 ? "Recording stopped: \(why). What was recorded is in \(folder)."
-                                  : "Couldn’t save the recording: \(why)."
+                return movies > 0 ? String(localized: "Recording stopped: \(why). What was recorded is in \(folder).")
+                                  : String(localized: "Couldn’t save the recording: \(why).")
             default:
                 break
             }
             if let failure {
-                return movies > 0 ? "Recording stopped: \(failure). What was recorded is in \(folder)."
-                                  : "Couldn’t save the recording: \(failure)."
+                return movies > 0 ? String(localized: "Recording stopped: \(failure). What was recorded is in \(folder).")
+                                  : String(localized: "Couldn’t save the recording: \(failure).")
             }
-            guard movies > 0 else { return "Nothing was recorded." }
+            guard movies > 0 else { return String(localized: "Nothing was recorded.") }
             switch ending {
             case .space:
-                return "Recording stopped: this \(device) is almost out of space. What was recorded is in \(folder)."
+                return String(localized: "Recording stopped: this \(device) is almost out of space. What was recorded is in \(folder).")
             case .leftScreen, .deviceLocked:
-                return "Your recording was saved when Sill left the screen. It’s in \(folder)."
+                return String(localized: "Your recording was saved when Sill left the screen. It’s in \(folder).")
             case .sessionEnded:
-                return "Your recording was saved when the session ended. It’s in \(folder)."
+                return String(localized: "Your recording was saved when the session ended. It’s in \(folder).")
             default:
-                return movies == 1 ? "Saved to \(folder)."
-                                   : "Saved \(movies) movies to \(folder), one for each picture size."
+                return movies == 1 ? String(localized: "Saved to \(folder).")
+                                   : String(localized: "Saved \(movies) movies to \(folder), one for each picture size.")
             }
         }
     }
+}
+
+/// Between two sentences joined into one footnote: a space in English, none in Japanese or Chinese (the same key as
+/// HostSettingsPanel's).
+private var sentenceGap: String {
+    String(localized: "SentenceGap", defaultValue: " ", comment: "Between two sentences joined into one footnote: a space in English; empty in Chinese.")
 }

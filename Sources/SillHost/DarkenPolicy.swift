@@ -1010,35 +1010,44 @@ package enum DarkenPolicy {
 
     package enum Words {
         // Settings › Devices (the section before Lock this Mac when the last device leaves)
-        package static let toggle = "Darken this Mac’s screen"
+        package static let toggle = String(localized: "Darken this Mac’s screen")
         /// The rows under it, shown while it is on.
-        package static let awayToggle = "Only while a device is away from home"
-        package static let keysToggle = "A key or click on this Mac locks it"
-        package static let pointerToggle = "Hide the pointer too"
-        package static let waitPicker = "Stay dark after the last device leaves"
+        package static let awayToggle = String(localized: "Only while a device is away from home")
+        package static let keysToggle = String(localized: "A key or click on this Mac locks it")
+        package static let pointerToggle = String(localized: "Hide the pointer too")
+        package static let waitPicker = String(localized: "Stay dark after the last device leaves")
         /// Run 9 (known defect 1): under the wait, while it is 5 seconds.
-        package static let dropsToggle = "Stay dark 30 seconds if a connection drops"
+        package static let dropsToggle = String(localized: "Stay dark 30 seconds if a connection drops")
         /// Run 9 (known defect 12).
-        package static let voiceOverToggle = "Starting VoiceOver on this Mac locks it"
+        package static let voiceOverToggle = String(localized: "Starting VoiceOver on this Mac locks it")
         /// The picker's choices: "5 seconds", "30 seconds".
         package static func waitChoice(_ wait: HostConfig.DarkenWait) -> String { PrivacyPolicy.Words.seconds(wait.seconds) }
-        package static let footnoteOff = "For a Mac you use from afar: its displays stay black while you use it, so people near it see nothing."
+        package static let footnoteOff = String(localized: "For a Mac you use from afar: its displays stay black while you use it, so people near it see nothing.")
         /// `lock`: Lock this Mac when the last device leaves is on (the black then holds for its lock).
         /// `drops`: Stay dark 30 seconds if a connection drops is on, with a shorter wait (run 9).
         package static func footnoteOn(onlyAway: Bool, keysLock: Bool, wait: Double = HostConfig.standard.darkenWait.seconds,
                                        lock: Bool = false, drops: Bool = false) -> String {
-            (onlyAway
-                ? "This Mac’s displays turn black while an iPhone or iPad uses it from away from home (through a VPN or over the internet), so people near it see nothing."
-                : "This Mac’s displays turn black while an iPhone or iPad is connected, so people near it see nothing.")
-                + " They come back \(PrivacyPolicy.Words.seconds(wait)) after the last one leaves"
-                + (drops && wait < DarkenPolicy.lockGrace ? " (\(PrivacyPolicy.Words.seconds(DarkenPolicy.lockGrace)) if its connection drops), " : ", ")
-                + (lock ? "or, when this Mac locks then, once its lock screen shows." : "or at once with a key or click on this Mac.")
-                + (keysLock
-                    ? " While a device is connected, a key or click on this Mac locks it; unlock it here with your password or Touch ID and its displays stay lit until every device has left."
-                    : " While a device is connected, keys and clicks on this Mac still reach its apps, unseen. To use it here, press Control-Command-Q, then unlock it.")
+            // Whole sentences, for translation (the English as before).
+            let first = onlyAway
+                ? String(localized: "This Mac’s displays turn black while an iPhone or iPad uses it from away from home (through a VPN or over the internet), so people near it see nothing.")
+                : String(localized: "This Mac’s displays turn black while an iPhone or iPad is connected, so people near it see nothing.")
+            let w = PrivacyPolicy.Words.seconds(wait)
+            let back: String
+            if drops && wait < DarkenPolicy.lockGrace {
+                let d = PrivacyPolicy.Words.seconds(DarkenPolicy.lockGrace)
+                back = lock ? String(localized: "They come back \(w) after the last one leaves (\(d) if its connection drops), or, when this Mac locks then, once its lock screen shows.")
+                            : String(localized: "They come back \(w) after the last one leaves (\(d) if its connection drops), or at once with a key or click on this Mac.")
+            } else {
+                back = lock ? String(localized: "They come back \(w) after the last one leaves, or, when this Mac locks then, once its lock screen shows.")
+                            : String(localized: "They come back \(w) after the last one leaves, or at once with a key or click on this Mac.")
+            }
+            let keys = keysLock
+                ? String(localized: "While a device is connected, a key or click on this Mac locks it; unlock it here with your password or Touch ID and its displays stay lit until every device has left.")
+                : String(localized: "While a device is connected, keys and clicks on this Mac still reach its apps, unseen. To use it here, press Control-Command-Q, then unlock it.")
+            return first + sentenceGap + back + sentenceGap + keys
         }
         /// Under the switches while keys lock and Sill lacks Accessibility (a click is still noticed without it).
-        package static let accessibilityWarning = "Sill needs Accessibility to notice a key pressed on this Mac; a click still locks it. Allow it in Settings › Permissions."
+        package static let accessibilityWarning = String(localized: "Sill needs Accessibility to notice a key pressed on this Mac; a click still locks it. Allow it in Settings › Permissions.")
 
         // Sill.log
         /// The start line while the switch is on. `dry`: not Sill.app itself (`darkensForReal`), which only says what it
@@ -1208,23 +1217,23 @@ extension DarkenPolicy {
         package static func offered(_ access: Access) -> Bool { access != .unavailable }
 
         // Settings › Devices, with Darken this Mac's screen's switches
-        package static let toggle = "Silence this Mac’s speakers too"
+        package static let toggle = String(localized: "Silence this Mac’s speakers too")
         /// Under it while it is on and Sill may not silence them (denied, or not yet asked), else nil.
         package static func warning(_ access: Access) -> String? {
             switch access {
             case .denied, .notAsked:
-                return "Sill needs System Audio Recording to silence this Mac’s speakers. Allow it in Settings › Permissions."
+                return String(localized: "Sill needs System Audio Recording to silence this Mac’s speakers. Allow it in Settings › Permissions.")
             case .allowed, .unknown, .unavailable:
                 return nil
             }
         }
 
         // Settings › Permissions, the row in the form of Screen Recording's and Accessibility's
-        package static let rowTitle = "System Audio Recording"
-        package static let rowExplanation = "Lets Sill silence this Mac’s speakers while its screen is dark, when Silence this Mac’s speakers too is on. Nothing is recorded or saved."
+        package static let rowTitle = String(localized: "System Audio Recording")
+        package static let rowExplanation = String(localized: "Lets Sill silence this Mac’s speakers while its screen is dark, when Silence this Mac’s speakers too is on. Nothing is recorded or saved.")
         /// The row's status: "Allowed" with a check, else its button.
         package static func rowAllowed(_ access: Access) -> Bool { access == .allowed }
-        package static func rowButton(_ access: Access) -> String { access == .notAsked ? "Allow…" : "Open System Settings…" }
+        package static func rowButton(_ access: Access) -> String { access == .notAsked ? String(localized: "Allow…") : String(localized: "Open System Settings…") }
 
         // Sill.log
         package static let silencing = "Privacy: this Mac’s speakers are silent while its screen is dark."

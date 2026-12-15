@@ -659,35 +659,35 @@ public struct FileSender: Equatable, Sendable {
 /// iOSClient/FilesCopy+Device.swift, the Mac's menu and Settings in StatusText and SettingsPanes.
 public enum FilesCopy {
     /// Where the Mac keeps files from devices, as its menu, its log and a device say it.
-    public static let defaultPlace = "Downloads › Sill"
+    public static let defaultPlace = String(localized: "Downloads › Sill")
 
     /// A reason as the person reads it. `mac`, `device`: the names; `name`: the file it is about, if one;
     /// `message`: the other end's own words for a reason this build does not know (cleaned here).
     public static func reasonLine(_ reason: String, mac: String, device: String, name: String? = nil,
                                   message: String? = nil) -> String {
-        let file = name.map { "“\($0)”" } ?? "The file"
+        let file = name.map { "“\($0)”" } ?? String(localized: "The file")
         switch FileReason(rawValue: reason) {
-        case .off?: return "\(mac) doesn’t take files now."
-        case .notPaired?: return "Files go only between paired devices."
-        case .locked?: return "\(mac) is locked. Unlock it to send files."
-        case .busy?: return "Another transfer with \(mac) is still going. Try again when it’s done."
-        case .tooMany?: return "That’s more than \(FilePolicy.maxFiles) files. Send fewer at a time."
-        case .tooBig?: return "That’s more than \(FilePolicy.maxBytes / 1_000_000_000) GB. Send less at a time."
-        case .noRoom?: return "There isn’t enough room on \(mac) for these files."
-        case .rate?: return "Too many at once. Try again in a moment."
-        case .declined?: return "\(device) declined the files."
-        case .noAnswer?: return "Nobody answered on \(device)."
-        case .stalled?: return "The transfer stopped moving. Send it again."
-        case .damaged?: return "\(file) didn’t arrive whole. Send it again."
-        case .lost?: return "The connection to \(mac) ended. Send it again."
-        case .cantSave?: return "\(mac) couldn’t save \(name.map { "“\($0)”" } ?? "the files")."
-        case .cantRead?: return "Sill couldn’t read \(name.map { "“\($0)”" } ?? "the file") on this \(device)."
-        case .nothingChosen?: return "No files were chosen on \(mac)."
-        case .background?: return "Sending stopped when Sill left the screen. Send it again."
-        case .cancelled?: return "The transfer was stopped."
+        case .off?: return String(localized: "\(mac) doesn’t take files now.")
+        case .notPaired?: return String(localized: "Files go only between paired devices.")
+        case .locked?: return String(localized: "\(mac) is locked. Unlock it to send files.")
+        case .busy?: return String(localized: "Another transfer with \(mac) is still going. Try again when it’s done.")
+        case .tooMany?: return String(localized: "That’s more than \(FilePolicy.maxFiles) files. Send fewer at a time.")
+        case .tooBig?: return String(localized: "That’s more than \(FilePolicy.maxBytes / 1_000_000_000) GB. Send less at a time.")
+        case .noRoom?: return String(localized: "There isn’t enough room on \(mac) for these files.")
+        case .rate?: return String(localized: "Too many at once. Try again in a moment.")
+        case .declined?: return String(localized: "\(device) declined the files.")
+        case .noAnswer?: return String(localized: "Nobody answered on \(device).")
+        case .stalled?: return String(localized: "The transfer stopped moving. Send it again.")
+        case .damaged?: return String(localized: "\(file) didn’t arrive whole. Send it again.")
+        case .lost?: return String(localized: "The connection to \(mac) ended. Send it again.")
+        case .cantSave?: return name.map { String(localized: "\(mac) couldn’t save “\($0)”.") } ?? String(localized: "\(mac) couldn’t save the files.")
+        case .cantRead?: return name.map { String(localized: "Sill couldn’t read “\($0)” on this \(device).") } ?? String(localized: "Sill couldn’t read the file on this \(device).")
+        case .nothingChosen?: return String(localized: "No files were chosen on \(mac).")
+        case .background?: return String(localized: "Sending stopped when Sill left the screen. Send it again.")
+        case .cancelled?: return String(localized: "The transfer was stopped.")
         case nil:
             let own = SafeText.label(message ?? "", limit: 200)
-            return own.isEmpty ? "\(mac) couldn’t take the files." : own
+            return own.isEmpty ? String(localized: "\(mac) couldn’t take the files.") : own
         }
     }
 

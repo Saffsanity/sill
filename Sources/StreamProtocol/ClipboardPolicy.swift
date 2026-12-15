@@ -570,38 +570,40 @@ public enum ClipboardPolicy {
         public static var cap: String { "\(Clipboard.maxTextBytes / 1024) KB" }
 
         // The chip.
-        public static func chipTitle(mac: String) -> String { "Paste on \(mac)" }
-        public static let chipSubtitle = "Then press ⌘V there."
+        public static func chipTitle(mac: String) -> String { String(localized: "Paste on \(mac)") }
+        public static var chipSubtitle: String { String(localized: "Then press ⌘V there.") }
         /// The chip's words for VoiceOver, one element; its Paste button and Dismiss are their own. "The
         /// text or image" while this device offers images (`deviceOffersImages`).
+        /// (Whole sentences for each, for translation: no "text or image" set into one.)
         public static func chipSpoken(mac: String, device: String, images: Bool = false) -> String {
-            "Paste on \(mac). Sends the \(what(images)) you copied on this \(device) to \(mac)’s clipboard. Then press Command-V there."
+            images ? String(localized: "Paste on \(mac). Sends the text or image you copied on this \(device) to \(mac)’s clipboard. Then press Command-V there.")
+                   : String(localized: "Paste on \(mac). Sends the text you copied on this \(device) to \(mac)’s clipboard. Then press Command-V there.")
         }
-        /// What Paste sends, in the chip's and the hint's words.
-        static func what(_ images: Bool) -> String { images ? "text or image" : "text" }
-        public static let dismiss = "Dismiss"
+        public static var dismiss: String { String(localized: "Dismiss") }
         /// Told to VoiceOver when the chip first shows for a copy (found in review: it came unannounced).
-        public static func chipAnnouncement(mac: String) -> String { "Paste on \(mac) is available, near the bar." }
+        public static func chipAnnouncement(mac: String) -> String { String(localized: "Paste on \(mac) is available, near the bar.") }
         /// The Paste button's hint, on the chip and in Settings.
         public static func pasteHint(mac: String, device: String, images: Bool = false) -> String {
-            "Sends the \(what(images)) you copied on this \(device) to \(mac)’s clipboard."
+            images ? String(localized: "Sends the text or image you copied on this \(device) to \(mac)’s clipboard.")
+                   : String(localized: "Sends the text you copied on this \(device) to \(mac)’s clipboard.")
         }
-        public static func sent(mac: String) -> String { "Sent to \(mac)’s clipboard. Press ⌘V there." }
-        public static func sentSpoken(mac: String) -> String { "Sent to \(mac)’s clipboard. Press Command-V there." }
-        public static func tooLong(mac: String) -> String { "Too long to send: \(mac) takes up to \(cap) of text." }
+        public static func sent(mac: String) -> String { String(localized: "Sent to \(mac)’s clipboard. Press ⌘V there.") }
+        public static func sentSpoken(mac: String) -> String { String(localized: "Sent to \(mac)’s clipboard. Press Command-V there.") }
+        public static func tooLong(mac: String) -> String { String(localized: "Too long to send: \(mac) takes up to \(cap) of text.") }
         /// An image over the cap after fitting (ClipboardImage.fitted makes every image it reads fit, so
         /// this is a safeguard), at home and away.
         public static func imageTooBig(mac: String, away: Bool = false) -> String {
-            "Too big to send: \(mac) takes images up to \(away ? "2 MB away from home" : "8 MB")."
+            away ? String(localized: "Too big to send: \(mac) takes images up to 2 MB away from home.")
+                 : String(localized: "Too big to send: \(mac) takes images up to 8 MB.")
         }
         /// The Paste control's image could not be read (#300's D11: it said "Too big to send…").
-        public static let imageUnreadable = "Couldn’t send the image you copied: it couldn’t be read."
+        public static var imageUnreadable: String { String(localized: "Couldn’t send the image you copied: it couldn’t be read.") }
         /// A big Paste on its way (`showsSending`), until its receipt or "Didn’t reach…".
-        public static func sending(mac: String) -> String { "Sending to \(mac)…" }
-        public static func sendingSpoken(mac: String) -> String { "Sending to \(mac)." }
+        public static func sending(mac: String) -> String { String(localized: "Sending to \(mac)…") }
+        public static func sendingSpoken(mac: String) -> String { String(localized: "Sending to \(mac).") }
         /// No receipt in time (`receiptWait`): the copy is not counted as dealt with, so the chip offers
         /// it again.
-        public static func notSent(mac: String) -> String { "Didn’t reach \(mac). Try Paste again." }
+        public static func notSent(mac: String) -> String { String(localized: "Didn’t reach \(mac). Try Paste again.") }
 
         // Paste right away (`pastesOnReceipt`): with the switch on, the words say where the text goes;
         // with it off, the words above (the chip's subtitle, its spoken label and the Paste button's
@@ -609,34 +611,36 @@ public enum ClipboardPolicy {
         /// The chip's subtitle: under "Paste on ‹Mac›", where it goes. No longer than today's "Then press
         /// ⌘V there.", which the chip holds on a 375 pt iPhone at xLarge text, where "It goes where the
         /// cursor is." was cut short ("It goes where the cur…", found in review; at 393 pt "…the curso…").
-        public static func chipSubtitle(rightAway: Bool) -> String { rightAway ? "Where the cursor is." : chipSubtitle }
+        public static func chipSubtitle(rightAway: Bool) -> String { rightAway ? String(localized: "Where the cursor is.") : chipSubtitle }
         /// The chip's words for VoiceOver.
         public static func chipSpoken(mac: String, device: String, rightAway: Bool, images: Bool = false) -> String {
-            rightAway ? "Paste on \(mac). Pastes the \(what(images)) you copied on this \(device) where \(mac)’s cursor is."
-                      : chipSpoken(mac: mac, device: device, images: images)
+            guard rightAway else { return chipSpoken(mac: mac, device: device, images: images) }
+            return images ? String(localized: "Paste on \(mac). Pastes the text or image you copied on this \(device) where \(mac)’s cursor is.")
+                          : String(localized: "Paste on \(mac). Pastes the text you copied on this \(device) where \(mac)’s cursor is.")
         }
         /// The Paste button's hint, on the chip and in Settings.
         public static func pasteHint(mac: String, device: String, rightAway: Bool, images: Bool = false) -> String {
-            rightAway ? "Pastes the \(what(images)) you copied on this \(device) where \(mac)’s cursor is."
-                : pasteHint(mac: mac, device: device, images: images)
+            guard rightAway else { return pasteHint(mac: mac, device: device, images: images) }
+            return images ? String(localized: "Pastes the text or image you copied on this \(device) where \(mac)’s cursor is.")
+                          : String(localized: "Pastes the text you copied on this \(device) where \(mac)’s cursor is.")
         }
         /// A receipt with ⌘V (`receiptNote`), written and spoken alike.
-        public static func pasted(mac: String) -> String { "Pasted on \(mac)." }
+        public static func pasted(mac: String) -> String { String(localized: "Pasted on \(mac).") }
 
         // The Settings panel's This iPad group.
-        public static let switchTitle = "Share Clipboard"
-        public static func rowTitle(mac: String) -> String { "Paste on \(mac)" }
+        public static var switchTitle: String { String(localized: "Share Clipboard") }
+        public static func rowTitle(mac: String) -> String { String(localized: "Paste on \(mac)") }
         /// The switch under Share Clipboard, shown while it is on.
-        public static func rightAwayTitle(mac: String) -> String { "Paste on \(mac) Right Away" }
+        public static func rightAwayTitle(mac: String) -> String { String(localized: "Paste on \(mac) Right Away") }
         /// The group's footnote with that switch: on, where Paste's text goes and what turning the switch
         /// off leaves; off (or Share Clipboard off), the footnote as it was.
         public static func footnote(on: Bool, rightAway: Bool, mac: String, device: String) -> String {
             guard on, rightAway else { return footnote(on: on, mac: mac, device: device) }
-            return "Text you copy on \(mac) is ready to paste on this \(device). To paste on \(mac), copy text here and tap Paste: it goes where \(mac)’s cursor is. With Paste on \(mac) Right Away off, Paste only puts it on \(mac)’s clipboard."
+            return String(localized: "Text you copy on \(mac) is ready to paste on this \(device). To paste on \(mac), copy text here and tap Paste: it goes where \(mac)’s cursor is. With Paste on \(mac) Right Away off, Paste only puts it on \(mac)’s clipboard.")
         }
         public static func footnote(on: Bool, mac: String, device: String) -> String {
-            on ? "Text you copy on \(mac) is ready to paste on this \(device). To paste on \(mac), copy text here, tap Paste, then press ⌘V there."
-               : "Nothing you copy goes between this \(device) and \(mac) while this is off."
+            on ? String(localized: "Text you copy on \(mac) is ready to paste on this \(device). To paste on \(mac), copy text here, tap Paste, then press ⌘V there.")
+               : String(localized: "Nothing you copy goes between this \(device) and \(mac) while this is off.")
         }
         /// The group's footnote while Include Images shows (`images`: its value; nil while it does not, Share
         /// Clipboard off or a Mac that takes no images): the words above, then what Include Images does.
@@ -648,40 +652,40 @@ public enum ClipboardPolicy {
 
         // Include Images: this device's switch under Paste on ‹Mac› Right Away (generation 2), off unless
         // turned on, shown while Share Clipboard is on and the Mac says it takes images.
-        public static let imagesTitle = "Include Images"
+        public static var imagesTitle: String { String(localized: "Include Images") }
         /// Under the group, after its words: what the switch does on, and what turning it on would.
         public static func imagesNote(on: Bool, mac: String, device: String) -> String {
-            on ? "Images you copy on \(mac) come to this \(device) too, and Paste can send an image you copied here. A big one is made smaller to fit 8 MB (2 MB away from home) and takes a moment to arrive."
-               : "With Include Images on, images you copy on \(mac) come to this \(device) too, and Paste can send an image you copied here."
+            on ? String(localized: "Images you copy on \(mac) come to this \(device) too, and Paste can send an image you copied here. A big one is made smaller to fit 8 MB (2 MB away from home) and takes a moment to arrive.")
+               : String(localized: "With Include Images on, images you copy on \(mac) come to this \(device) too, and Paste can send an image you copied here.")
         }
 
         // Sill for Mac's Settings › General, under Share clipboard with devices.
         /// Its footnote ("theirs here" read as if a device's copies came by themselves, so it names Paste;
         /// a password manager's copies go like any other since 2026-10-29, so it no longer excepts them).
         /// Images have their own switch and words under it (`macImagesTitle`).
-        public static let macFootnote = "Text you copy here can be pasted on a connected iPhone or iPad, and text sent from one with Paste becomes this Mac’s."
+        public static let macFootnote = String(localized: "Text you copy here can be pasted on a connected iPhone or iPad, and text sent from one with Paste becomes this Mac’s.")
         /// The Mac owner's say on images, under Share clipboard with devices: on unless turned off, so a
         /// device's Include Images is the one opt-in; off, the lists say `clipboard` 1 and no image goes
         /// either way (`hostGeneration`).
-        public static let macImagesTitle = "Include images"
-        public static let macImagesFootnote = "Images copied here go to iPhones and iPads that take them, up to 8 MB each, or 2 MB away from home (a bigger one is made smaller), and an image a device sends with Paste becomes this Mac’s."
+        public static var macImagesTitle: String { String(localized: "Include images") }
+        public static var macImagesFootnote: String { String(localized: "Images copied here go to iPhones and iPads that take them, up to 8 MB each, or 2 MB away from home (a bigger one is made smaller), and an image a device sends with Paste becomes this Mac’s.") }
         /// Under it while macOS does not allow every read (MacAccess): why what is copied here stays.
         public static func macAccessWarning(_ access: MacAccess) -> String? {
             switch access {
             case .allowed: return nil
-            case .notAsked, .asks: return "macOS asks before Sill reads the clipboard, so what you copy here stays on this Mac."
-            case .denied: return "macOS doesn’t let Sill read the clipboard, so what you copy here stays on this Mac."
+            case .notAsked, .asks: return String(localized: "macOS asks before Sill reads the clipboard, so what you copy here stays on this Mac.")
+            case .denied: return String(localized: "macOS doesn’t let Sill read the clipboard, so what you copy here stays on this Mac.")
             }
         }
         /// …what to do about it, beside `macAccessButton`.
         public static func macAccessHint(_ access: MacAccess) -> String? {
             switch access {
             case .allowed: return nil
-            case .notAsked: return "Click Allow in System Settings: macOS asks about Sill once, then Privacy & Security opens, where you set Sill to Allow under Paste from Other Apps. What a device sends with Paste still arrives."
-            case .asks, .denied: return "Set Sill to Allow under Paste from Other Apps in Privacy & Security. What a device sends with Paste still arrives."
+            case .notAsked: return String(localized: "Click Allow in System Settings: macOS asks about Sill once, then Privacy & Security opens, where you set Sill to Allow under Paste from Other Apps. What a device sends with Paste still arrives.")
+            case .asks, .denied: return String(localized: "Set Sill to Allow under Paste from Other Apps in Privacy & Security. What a device sends with Paste still arrives.")
             }
         }
-        public static let macAccessButton = "Allow in System Settings…"
+        public static let macAccessButton = String(localized: "Allow in System Settings…")
         /// The host's line when macOS's answer changes while a device shares the clipboard (`accessLine`).
         public static func macAccessLine(_ access: MacAccess) -> String {
             switch access {
