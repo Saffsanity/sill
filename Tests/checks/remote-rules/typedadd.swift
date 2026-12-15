@@ -216,6 +216,11 @@ func typedAdd() {
     check("typed remove: it is the destination that goes, the host's case folded",
           SavedMacs.removingTyped(MacAddress(host: "MAC.example.net", port: 7456, kind: MacAddress.internet, via: ""),
                                   from: id, in: [typedTwo])[0].typedAddresses == nil)
+    var upper = typedTwo
+    upper.typedAddresses = [MacAddress(host: "Mac.Example.net", port: 7456, kind: MacAddress.internet, via: "")]
+    check("typed remove: a typed host kept in capitals goes for the same name in any case",
+          SavedMacs.removingTyped(MacAddress(host: "mac.example.NET", port: 7456, kind: MacAddress.internet, via: ""),
+                                  from: id, in: [upper])[0].typedAddresses == nil)
     check("typed remove: a port-less address is not another port's destination",
           SavedMacs.removingTyped(MacAddress(host: "mac.example.net", kind: MacAddress.internet, via: ""),
                                   from: id, in: [typedTwo]) == [typedTwo])

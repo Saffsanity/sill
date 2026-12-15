@@ -20,7 +20,7 @@ M = [
         'return "\\(name) looks off on this \\(device). Turn it on, then tap \\(mac)."'),
     (R, "#309: a Tailscale name's lookup asks about this device alone", 'Is Tailscale on, here and on \\(mac)?"', 'Is Tailscale on?"'),
     (R, "lastWorked ignored", "if let lastWorked, let i = ordered.firstIndex(where: { $0.key == lastWorked }), i > 0 {",
-        "if let lastWorked, let i = ordered.firstIndex(where: { false }), i > 0 {"),
+        "if let lastWorked, let i = ordered.firstIndex(where: { _ in false }), i > 0 {"),
     (R, "no dedupe", ".filter { seen.insert($0.key.lowercased()).inserted }", ".filter { _ in true }"),
     (R, "shared LAN not before internet", "        ordered += lans.filter { shared($0) && !loopback($0) }\n        ordered += internet.filter(\\.isName) + internet.filter { !$0.isName }\n",
         "        ordered += internet.filter(\\.isName) + internet.filter { !$0.isName }\n        ordered += lans.filter { shared($0) && !loopback($0) }\n"),
