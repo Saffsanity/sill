@@ -4075,7 +4075,8 @@ package final class StreamCoordinator {
         }
     }
 
-    /// A wake (the Mac, or its displays): what this session sees may still be changing, so Sill's display waits
+    /// A wake (the Mac, or its displays): a failed home listener is tried at once (ListenerRetry); what this session
+    /// sees may still be changing, so Sill's display waits
     /// (`Watch.cameBack`). The screens' sleep and wake (macOS's display sleep, NSWorkspace's screensDidSleep and
     /// screensDidWake): Sill's display is never made while they sleep, and the wake asks again (`Watch.make`'s
     /// `.asleep`, `screensWoke`). A test host with SILL_TEST_HEADLESS takes its screens from its file alone, never
@@ -4086,7 +4087,10 @@ package final class StreamCoordinator {
             _ = center.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
                 let sleep = note.name == NSWorkspace.screensDidSleepNotification
                 let screens = sleep || note.name == NSWorkspace.screensDidWakeNotification
+                let woke = note.name == NSWorkspace.didWakeNotification
                 Task { @MainActor in
+                    // A home listener that failed around the sleep is tried now (ListenerRetry, issue #318).
+                    if woke { self?.server.retryFailedListenerNow() }
                     guard let self, self.testHeadlessFile == nil else { return }
                     if !sleep { self.displayWatch.cameBack(at: CFAbsoluteTimeGetCurrent()) }
                     guard screens else { return }

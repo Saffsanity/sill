@@ -211,7 +211,7 @@ enum StatusText {
         case .starting:
             return ("Starting…", nil)
         case .failed(let error):
-            return ("Not Visible on the Network", "\(error). Quit and reopen Sill to try again.")
+            return ("Not Visible on the Network", ListenerRetry.subtitle(error: error))
         case .waiting:
             return ("Waiting for the Network",
                     "Sill appears on your iPhone and iPad once this Mac is on Wi-Fi or Ethernet and Local Network access is allowed.")

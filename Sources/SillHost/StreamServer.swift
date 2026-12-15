@@ -494,6 +494,13 @@ final class StreamServer {
     private var swap = Swap.idle
     private var swapCount = 0
     private var replacementPort: NWEndpoint.Port?    // the port the current replacement tried; nil = any port
+    /// The replacement under way tries a failed listener again (ListenerRetry, issue #318), rather
+    /// than following Direct Wireless: its own line once listening, and no peer-to-peer disconnects.
+    private var swapIsRetry = false
+    /// Failures in a row of the listener (ListenerRetry); 0 once one registers or, unadvertised, is ready.
+    private var listenerFailures = 0
+    /// The next try of a failed listener, while one waits.
+    private var retryItem: DispatchWorkItem?
     private var started = false
     private let portLock = NSLock()                  // `port` is read on the main actor
     private var readyPort: UInt16?
@@ -745,6 +752,7 @@ final class StreamServer {
             switch state {
             case .ready:
                 portLock.lock(); readyPort = l.port?.rawValue; portLock.unlock()
+                if ListenerRetry.recovered(ready: true, registered: false, advertises: serviceNameAndType != nil) { listenerFailures = 0 }
             case .failed(let e):
                 if case .settling(let n) = swap {
                     // A replacement failed after binding: its own fallback (another port, else the
@@ -756,6 +764,7 @@ final class StreamServer {
                 print("Listener failed: \(e)")
                 guard let handler = onListenerFailed else { exit(1) }   // the CLI, as always
                 handler(e)
+                scheduleRetry()
             default:
                 break
             }
@@ -773,6 +782,7 @@ final class StreamServer {
                 return
             }
             if case .add(let endpoint) = change, case .service(let name, _, _, _) = endpoint {
+                if ListenerRetry.recovered(ready: false, registered: true, advertises: true) { listenerFailures = 0 }
                 onServiceRegistered?(name)
             } else if case .remove = change {
                 onServiceRegistered?(nil)
@@ -796,8 +806,10 @@ final class StreamServer {
 
     /// On `queue`. Starts replacing the listener when the wanted flag differs from the one it was
     /// built with, unless a replacement is under way: that one looks again when it settles.
-    private func beginSwap() {
-        guard started, swap == .idle, wantedPeerToPeer != peerToPeer else { return }
+    private func beginSwap(retry: Bool = false) {
+        guard started, swap == .idle, retry || wantedPeerToPeer != peerToPeer else { return }
+        retryItem?.cancel(); retryItem = nil      // this replacement is the try (a toggle is a retry too)
+        swapIsRetry = retry
         swapCount += 1
         let n = swapCount
         swap = .cancelling(n)
@@ -855,6 +867,10 @@ final class StreamServer {
         swap = .idle
         if wantedPeerToPeer != peerToPeer { beginSwap(); return }
         l.service = makeService()
+        if swapIsRetry {
+            print(ListenerRetry.backLine(port: l.port?.rawValue, advertised: serviceNameAndType != nil))
+            return
+        }
         let at = l.port.map { " on port \($0.rawValue)" } ?? ""
         print("Direct wireless \(peerToPeer ? "on" : "off"): listening\(at) again" + (serviceNameAndType == nil ? "." : ", advertised again."))
         if !peerToPeer { disconnectPeerToPeerClients() }
@@ -954,7 +970,8 @@ final class StreamServer {
     private func replacementFailed(_ e: NWError, swap n: Int) {
         guard swap == .settling(n) else { return }
         if let port = replacementPort {
-            print("Direct wireless \(wantedPeerToPeer ? "on" : "off"): port \(port.rawValue) unavailable (\(e)); trying another port.")
+            let who = swapIsRetry ? "Listener" : "Direct wireless \(wantedPeerToPeer ? "on" : "off")"
+            print("\(who): port \(port.rawValue) unavailable (\(e)); trying another port.")
             bindReplacement(on: nil, swap: n)
             return
         }
@@ -964,7 +981,34 @@ final class StreamServer {
         guard let handler = onListenerFailed else { exit(1) }   // the CLI, as always
         handler(e)
         onListenerState?(.failed(e))
-        if !peerToPeer { disconnectPeerToPeerClients() }
+        if !peerToPeer, !swapIsRetry { disconnectPeerToPeerClients() }
+        scheduleRetry()
+    }
+
+    /// On `queue`, after the listener failed (Sill.app only: the CLI has exited): its next try,
+    /// ListenerRetry's wait later, as a replacement on its port (another one if that is taken). A
+    /// replacement started meanwhile (Direct Wireless) is the try.
+    private func scheduleRetry() {
+        listenerFailures += 1
+        print(ListenerRetry.waitLine(failures: listenerFailures))
+        retryItem?.cancel()
+        let item = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            retryItem = nil
+            beginSwap(retry: true)
+        }
+        retryItem = item
+        queue.asyncAfter(deadline: .now() + ListenerRetry.delay(afterFailures: listenerFailures), execute: item)
+    }
+
+    /// The Mac woke: a failed listener waiting for its next try is tried now (mDNSResponder restarts
+    /// around a sleep). Nothing otherwise. Thread-safe.
+    func retryFailedListenerNow() {
+        queue.async { [self] in
+            guard let item = retryItem else { return }
+            item.cancel(); retryItem = nil
+            beginSwap(retry: true)
+        }
     }
 
     /// Starts listening and advertising. Thread-safe: from here on the listener lives on `queue`.
