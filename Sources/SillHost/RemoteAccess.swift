@@ -183,6 +183,10 @@ package final class RemoteAccess {
         self.paired = paired
     }
 
+    /// This Sill's version as its Bonjour record says it (`v`, VersionTXT.value, #496): set by Sill.app before the
+    /// coordinator attaches; nil (SillHost, the bare binary) advertises none.
+    package var advertisedVersion: String?
+
     /// Called by the coordinator's init, before the server starts: the TXT record (the tag, and
     /// `p` on a TLS home door, from `requirePairing`) goes into the first registration.
     func attach(server: StreamServer, status: HostStatus, macName: String, requirePairing: Bool) {
@@ -195,9 +199,9 @@ package final class RemoteAccess {
         self.requirePairing = requirePairing
         askLimits = AskLimits(seconds: AskLimits.testSeconds(testHost: testHost, environment: ProcessInfo.processInfo.environment))
         guard let identity else { publish(); return }
-        let tls = homeTLS, box = trust
+        let tls = homeTLS, box = trust, version = advertisedVersion
         server.txtRecord = {
-            identity.txtRecord(homeDoor: tls ? HomeDoorTXT.value(requirePairing: box.snapshot.requirePairing) : nil)
+            identity.txtRecord(homeDoor: tls ? HomeDoorTXT.value(requirePairing: box.snapshot.requirePairing) : nil, version: version)
         }
         let door = RemoteServer(server: server, identity: identity, trust: trust)
         door.onListener = { [weak self] state in Task { @MainActor in self?.listenerChanged(state) } }

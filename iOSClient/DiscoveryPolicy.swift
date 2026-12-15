@@ -882,6 +882,8 @@ enum DiscoveryPolicy {
     struct RowRecord: Hashable {
         var tag: String?
         var door: HomeDoor
+        /// The Mac's version of Sill (`v`, VersionTXT.shown, #496): nil from a Mac before 0.8.0, or a value not in its form.
+        var version: String? = nil
     }
 
     /// What a kept record belongs to (`rowRecords`): one browser's result for one service.
@@ -1006,6 +1008,16 @@ enum DiscoveryPolicy {
         /// No `p`: the Mac's Sill is from before pairing at home, and this build (a Release one, or
         /// one that has seen that Mac over TLS) dials no plain door. Nothing is dialed.
         case updateSill
+
+        /// The word says how the device reaches the Mac ("Wired", "Wi‑Fi", "Direct"), so the Mac's version goes beside it
+        /// (#496, VersionTXT.beside); never beside "Not paired" or "Update Sill".
+        var saysRoute: Bool {
+            switch self {
+            case .method(let m): return m != nil
+            case .pairsOverCable: return true
+            case .notPaired, .openDoor, .updateSill: return false
+            }
+        }
 
         /// The word at the end of the row.
         var word: String? {
