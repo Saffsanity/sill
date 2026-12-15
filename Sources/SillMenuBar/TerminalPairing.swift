@@ -275,7 +275,8 @@ enum TerminalPairing {
     // MARK: Settings › Devices
 
     static let toggle = "Pair from the terminal"
-    static let footnote = "For a Mac you can’t see: in Terminal or over SSH, /Applications/Sill.app/Contents/MacOS/Sill --pair-code shows a pairing code after you type this Mac’s password. The pairing window opens on this Mac’s screen too."
+    /// The command kept on one line (no-break space and hyphens): the pane's text is read, not copied.
+    static let footnote = "For a Mac you can’t see: in Terminal or over SSH, run Sill\u{00A0}\u{2011}\u{2011}pair\u{2011}code (in Sill.app’s Contents/MacOS folder) and type this Mac’s password; the pairing code shows there. The pairing window opens on this Mac’s screen too."
 
     // MARK: The QR code as text
 

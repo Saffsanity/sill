@@ -247,8 +247,9 @@ enum TerminalPairingLink {
         let context = CIContext(options: [.useSoftwareRenderer: true])
         context.render(image, toBitmap: &pixels, rowBytes: n * 4, bounds: image.extent, format: .RGBA8,
                        colorSpace: CGColorSpaceCreateDeviceRGB())
-        // Core Image's rows run bottom to top; the code's from the top.
-        let modules = (0..<n).map { row in (0..<n).map { col in pixels[((n - 1 - row) * n + col) * 4] < 128 } }
+        // The bitmap's first row is the code's top (its finders top-left, top-right and bottom-left: tried with Core
+        // Image's own detector on the branch, the flipped reading being a mirror image).
+        let modules = (0..<n).map { row in (0..<n).map { col in pixels[(row * n + col) * 4] < 128 } }
         let black = "\u{1B}[30;47m", reset = "\u{1B}[0m"
         return TerminalPairing.qrLines(modules).map { black + $0 + reset }
     }

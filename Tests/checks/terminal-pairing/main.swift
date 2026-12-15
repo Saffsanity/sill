@@ -139,8 +139,8 @@ check("the help's usage line", help.contains("Usage: /Applications/Sill.app/Cont
 check("the help says the password, the 5 minutes, Control-C and the switch",
       ["Mac password", "5 minutes", "Control-C", "Pair from the terminal"].allSatisfy(help.contains), true)
 check("the toggle", TP.toggle, "Pair from the terminal")
-check("the footnote names the command and the password",
-      TP.footnote.contains("Sill --pair-code") && TP.footnote.contains("password"), true)
+check("the footnote names the command, kept on one line, and the password",
+      TP.footnote.contains("Sill\u{00A0}\u{2011}\u{2011}pair\u{2011}code") && TP.footnote.contains("this Mac’s password"), true)
 
 // The log: what happened, never a code (no run of 4 digits: a pid has at most 5, a code 12 grouped by 4).
 let logs = [TP.Log.asked(pid: 4242), TP.Log.wrongPassword(pid: 4242, left: 2), TP.Log.wrongPassword(pid: 4242, left: 1),
