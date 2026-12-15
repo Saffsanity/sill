@@ -107,3 +107,7 @@ names it: the held-numbers list in StreamMessage.swift (52 and 53 now #486's, 55
 `pointer-control` checks (51, 52, 53 and 55 unknown to this build), the `compatibility` mutant (now "kind 54 as 52"),
 `Scripts/sillclient.py`'s `--raw54` and `Scripts/desktop-check/bring.py`, the comments and docs. Nothing else changed.
 docs/COMPATIBILITY.md names neither number yet (the words above are proposed for it).
+GitHub's run on 7ad90a46 failed one check, `display-wake` ("every kind there is decided": 39, want 38): the new kind had
+not been counted there. Now 39, with 54 not a person at the device, as a pick is not (the rule already said so). Local:
+`swift build -c release`; the compatibility mutants of this branch 7 of 7; `Scripts/desktop-check/bring.py` 17 of 17;
+`Tests/checks/run-all.sh` every check but display-wake, then display-wake (325) and repo-rules (13 of 13) after the fix.
