@@ -582,11 +582,16 @@ final class StreamClient: ObservableObject {
     func routeSmoothing() {
         let route = PictureSmoothing.route(smoothing, metal: smoothingRenderer != nil, pipOffered: pictureInPictureOffered,
                                            pipActive: pictureInPictureState.active)
+        // The picture on screen stays until the path that takes over has a frame (PictureSmoothing.handover).
+        let handover = PictureSmoothing.handover(from: smoothingRoute, to: route)
+        smoothingRoute = route
         let own = route.own ? smoothingRenderer : nil
         let view = displayView
-        view.showRenderer(own)
-        queue.async { view.useRoute(system: route.system, own: own) }
+        view.showRenderer(own, handover: handover)
+        queue.async { view.useRoute(system: route.system, own: own, handover: handover) }
     }
+    /// The route last told to the display view. Main thread.
+    private var smoothingRoute = PictureSmoothing.Route.systemOnly
 
     /// When the device asks the Mac for a keyframe after its picture was interrupted (issue #101).
     /// Main thread.
