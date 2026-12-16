@@ -525,7 +525,9 @@ struct StreamScreen: View {
                 if fileChipAllowed, unlockOffered, let panel = tourTargets[.stream] {
                     UnlockButton(client: client, model: unlockModel)
                         .frame(maxWidth: max(0, panel.width - 32))
-                        .padding(.top, streamLine != nil ? 76 : 16)
+                        // Below the line: 76 clears its two lines; the off-console view's and the blind lock's take
+                        // three (a closed lid's lock screen on Sill's display, #533), so 96 then.
+                        .padding(.top, streamLine == nil ? 16 : streamLineLines > 2 ? 96 : 76)
                         .frame(width: panel.width, height: panel.height, alignment: .top)
                         .position(x: panel.midX, y: panel.midY)
                         .transition(.opacity)
