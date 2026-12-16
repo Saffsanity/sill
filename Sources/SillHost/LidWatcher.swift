@@ -38,3 +38,22 @@ final class LidWatcher {
         self.port = port
     }
 }
+
+/// This Mac held awake while Sill makes its display at a closing with no real screen left (LidLock.keepsPicture), from
+/// its creation until it is let go (at most LidLock.awakeCap): IOKit's `kIOPMAssertNetworkClientActive` ("Callers should
+/// take this assertion when they have remote clients connected and active"; it "keeps the system awake in dark or full
+/// wake, as long as the system is on AC power", IOPMLib.h). Apple says nothing of a closed lid for it, so it may not hold
+/// against Clamshell Sleep: the display made at once is what is sure. Nil when macOS refuses it.
+final class LidAwake {
+    private let id: IOPMAssertionID
+
+    init?(reason: String) {
+        var made: IOPMAssertionID = 0
+        // IOPMLib.h's kIOPMAssertNetworkClientActive, a CFSTR macro: its string.
+        guard IOPMAssertionCreateWithName("NetworkClientActive" as CFString, IOPMAssertionLevel(kIOPMAssertionLevelOn),
+                                          reason as CFString, &made) == kIOReturnSuccess else { return nil }
+        id = made
+    }
+
+    deinit { IOPMAssertionRelease(id) }
+}

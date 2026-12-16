@@ -535,10 +535,15 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   lid should lock the mac even if Sill is connected"): `LidLock` (the lock once a closing
   with no real screen, after the Lock Screen setting's delay as `sysadminctl -screenLock
   status` words it; Sill's Desktop display made the main one while no real screen works,
-  for this app only, and put back; the list's `lockOnSills`; pure, `Tests/checks/lid-lock`,
-  which also reads the wiring as text), `LidWatcher` (IOPMrootDomain's
-  kIOPMMessageClamshellStateChange on the main queue) and the coordinator's `lidChanged`,
-  `lookAtLid`, `arrangeMain` and `restoreMain`, the lock through `PrivacyLock.lockForLid`, `RecordingNotice` (#284,
+  for this app only, and put back; the list's `lockOnSills`; `Closing` and `keepsPicture`:
+  a closing with no real screen makes Sill's display at once, at the closing and at any
+  wake after it, while a device is shown this Mac; pure, `Tests/checks/lid-lock`, which
+  also runs a model of macOS's Clamshell Sleep against these rules and CaptureRestart and
+  reads the wiring as text), `LidWatcher` (IOPMrootDomain's
+  kIOPMMessageClamshellStateChange on the main queue; `LidAwake`, the Mac held awake by
+  `NetworkClientActive` for at most 10 s while that display is made) and the
+  coordinator's `lidChanged`, `keepPictureThroughLid`, `lookAtLid`, `arrangeMain` and
+  `restoreMain`, the lock through `PrivacyLock.lockForLid`, `RecordingNotice` (#284,
   docs/recording-plan.md: a device recording the stream, as the Mac says it;
   `generation`, said in every window list as `recordings`, a locked Mac's too;
   each connection's log lines from its device's `ClientStats.recording`,

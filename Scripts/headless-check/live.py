@@ -48,11 +48,15 @@ Phase 2a (virtual-desktop-2a, 2026-11-18; Noah: "should default to resolution an
   closes with nothing but Sill's display: locked once (the dry run's line) a second after; locked and unlocked from the
   device with the lid still closed: not again; opened and closed once more: locked again.
 - lidmonitor: the same closing with a monitor working: nothing locked (macOS's own behaviour stands).
+- lidfreeze: Noah's third try of 2026-12-15 (23:01:47, "failed completely frozen"): the plain Desktop shown, the lid
+  closes, macOS says the screens slept and locks 0.2 s later: Sill's display is made at once (said, on a test host),
+  well inside macOS's two seconds before its Clamshell Sleep, with no wait and no "none made until they wake".
+- lidalone: the same closing with no device connected: nothing made, nothing held.
 Each host lives under 40 s and is killed at the end.
 
     Scripts/headless-check/live.py OUT [switch|view|screenless|flicker|waiting|sleep|goneasleep|dropoff|after|nodevice|
                                         lidclose|tapwake|ownlid|ownlidawake|size|nosize|guard|guardok|offconsole|kept|
-                                        switchoff|lidlock|lidmonitor|all]
+                                        switchoff|lidlock|lidmonitor|lidfreeze|lidalone|all]
 
 Needs .build/release/SillHost (swift build -c release), or another build's in HEADLESS_CHECK_HOST. Exits 1 when a verdict
 fails."""
@@ -416,6 +420,33 @@ def run_lidmonitor(out):
     verdict(not h.all(LID_LOCK) and not h.all(DRY_LOCK), f"macOS's own behaviour: no lock: {h.all(LID_LOCK)} {h.all(DRY_LOCK)}")
 
 
+LID_KEEP = r"^Lid: the lid closed and no real screen works while a device is shown this Mac; making Sill's display now"
+LID_WAITS = r"^Headless display: no real screen(; looking again|, and the screens are asleep)"
+
+
+def run_lidfreeze(out):
+    print("== lidfreeze: the plain Desktop, the lid closes, the screens said asleep, locked: Sill's display at once", flush=True)
+    d, l = files(out, "lidfreeze", "builtin\n", "0")
+    h = Host(out, "lidfreeze", {"SILL_TEST_HEADLESS": d, "SILL_TEST_LOCKED_FILE": l})
+    c = client(h, out, "lidfreeze-c1", 9, ["desktop"], start=1.0)
+    h.at(3.0); write(d, "builtin asleep\nlid closed\nscreens asleep\n")
+    h.at(3.2); write(l, "1")
+    c.join(); h.at(11.0); h.stop()
+    keep, made = h.all(LID_KEEP, 2.5), h.all(TEST_LINE, 2.5)
+    verdict(len(keep) == 1 and 3.0 <= keep[0] <= 3.6, f"the closing makes Sill's display at once, once: {keep}")
+    verdict(len(made) == 1 and made[0] <= 3.7, f"made (said) within 0.7 s of the closing: {made}")
+    verdict(not h.all(LID_WAITS, 2.5), f"no settle and no wait for a wake: {h.all(LID_WAITS, 2.5)}")
+
+
+def run_lidalone(out):
+    print("== lidalone: the lid closes with no device connected: nothing made", flush=True)
+    d, l = files(out, "lidalone", "builtin\n", "0")
+    h = Host(out, "lidalone", {"SILL_TEST_HEADLESS": d, "SILL_TEST_LOCKED_FILE": l})
+    h.at(2.0); write(d, "builtin asleep\nlid closed\nscreens asleep\n")
+    h.at(5.0); h.stop()
+    verdict(not h.all(LID_KEEP) and not h.all(TEST_LINE), f"nothing made or held: {h.all(LID_KEEP)} {h.all(TEST_LINE)}")
+
+
 # Phase 2a (virtual-desktop-2a, 2026-11-18): the display sized to the device that asked, its rate held, the guard for #380.
 TEST_LINE = r"\(TEST ONLY: none made, SILL_TEST_HEADLESS\)"
 GUARD_HELD = r"^Headless display: no real screen, but Sill stopped while making its displays 2 runs in a row"
@@ -561,7 +592,8 @@ def main():
                       ("ownlid", run_ownlid), ("ownlidawake", run_ownlidawake),
                       ("size", run_size), ("nosize", run_nosize), ("guard", run_guard), ("guardok", run_guardok),
                       ("offconsole", run_offconsole), ("kept", run_kept), ("switchoff", run_switchoff),
-                      ("lidlock", run_lidlock), ("lidmonitor", run_lidmonitor)):
+                      ("lidlock", run_lidlock), ("lidmonitor", run_lidmonitor), ("lidfreeze", run_lidfreeze),
+                      ("lidalone", run_lidalone)):
         if which in (name, "all"): run(out)
     bad = [w for ok, w in verdicts if not ok]
     print(f"{len(verdicts) - len(bad)} of {len(verdicts)} verdicts passed")
