@@ -1,0 +1,97 @@
+"""Mutants of iOSClient/SoftNewlines.swift (Dictated Line Breaks). The ones marked #440 put back what PR #440
+had at cb755cd9, before its review's findings were fixed: each must fail the check."""
+import os, sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+import module
+
+S = "iOSClient/SoftNewlines.swift"
+T = "iOSClient/TextComposition.swift"
+
+MUTANTS = [
+    ("defaultOn flipped to true", S,
+     "static let defaultOn = false", "static let defaultOn = true"),
+    ("isEnabled ignores launch-argument string via as? Bool", S,
+     "return defaults.bool(forKey: switchKey)",
+     "return (defaults.object(forKey: switchKey) as? Bool) ?? defaultOn"),
+    ("#440's title (finding 3)", S,
+     'static let title = "Dictated Line Breaks"', 'static let title = "Soft Line Breaks"'),
+    ("#440's footnote, promising pasted text (finding 3)", S,
+     'static let footnote = "Line breaks in dictated text go to the Mac as Shift-Return, which starts a new line in most chat boxes instead of sending. Return on its own still sends. Not for Terminal or spreadsheets."',
+     'static let footnote = "Line breaks in dictated or pasted text start a new line instead of sending the message. Return on its own still sends."'),
+    ("actions(soft: false) expands newlines anyway", S,
+     "guard soft else {\n                    result.append(.text(s))\n                    continue\n                }",
+     "if false {}"),
+    ("actions misses CRLF grapheme cluster", S,
+     'if ch == "\\n" || ch == "\\r" || ch == "\\r\\n" {',
+     'if ch == "\\n" || ch == "\\r" {'),
+    ("actions misses CR", S,
+     'if ch == "\\n" || ch == "\\r" || ch == "\\r\\n" {',
+     'if ch == "\\n" || ch == "\\r\\n" {'),
+    ("actions drops consecutive or leading soft newlines", S,
+     "result.append(.softNewline)",
+     "if !run.isEmpty { result.append(.softNewline) }"),
+    ("actions turns literal U+2028 into softNewline", S,
+     'if ch == "\\n" || ch == "\\r" || ch == "\\r\\n" {',
+     'if ch == "\\n" || ch == "\\r" || ch == "\\r\\n" || ch == "\\u{2028}" {'),
+    # Finding 1: a Return by hand always sends.
+    ("#440: any edit inside the window makes the held Return a line break (finding 1)", S,
+     "let streamed = enabled && now - armedAt <= SoftNewlines.coalesceWindow && SoftNewlines.isStreamedFollowUp(text)",
+     "let streamed = enabled && now - armedAt <= SoftNewlines.coalesceWindow"),
+    ("one character counts as a voice keyboard's next words", S,
+     "text.count >= 2", "text.count >= 1"),
+    ("one character counted by scalars (an emoji or an accent is two)", S,
+     "text.count >= 2", "text.unicodeScalars.count >= 2"),
+    ("the window ignored: words any time later make the Return a line break", S,
+     "let streamed = enabled && now - armedAt <= SoftNewlines.coalesceWindow && SoftNewlines.isStreamedFollowUp(text)",
+     "let streamed = enabled && SoftNewlines.isStreamedFollowUp(text)"),
+    ("the voice keyboard's next words never make a line break", S,
+     "let streamed = enabled && now - armedAt <= SoftNewlines.coalesceWindow && SoftNewlines.isStreamedFollowUp(text)",
+     "let streamed = false"),
+    ("#440: a backspace cancels the held Return, which never goes (finding 1)", S,
+     "            let flushed = flushPendingAsHard(in: &composition)\n            return flushed + SoftNewlines.actions(for: composition.deleteBackward(), soft: false)",
+     "            if pendingReturnAt != nil { pendingReturnAt = nil; pendingReturns = []; return [] }\n            return SoftNewlines.actions(for: composition.deleteBackward(), soft: false)"),
+    ("#440: a correction inside the window makes the held Return a line break (finding 1)", S,
+     "            let flushed = flushPendingAsHard(in: &composition)\n            let out = composition.replace(range, with: text, taken: taken)",
+     "            let flushed = composition.refusal(range, with: text, taken: taken) == nil ? release(soft: enabled, in: &composition) : []\n            let out = composition.replace(range, with: text, taken: taken)"),
+    ("a second Return inside the window makes the first a line break", S,
+     "                pendingReturns.append(text)\n                return []",
+     "                let first = release(soft: true, in: &composition)\n                pendingReturnAt = now; pendingReturns = [text]\n                return first"),
+    ("held Returns sent as one text (a \\r and a \\n become one Return)", S,
+     "return pending.flatMap { SoftNewlines.actions(for: composition.insert($0), soft: soft) }",
+     "return SoftNewlines.actions(for: composition.insert(pending.joined()), soft: soft)"),
+    ("a hardware Return's press ignored: it waits", S,
+     "                if handReturn {\n", "                if false {\n"),
+    ("a hardware Return's press counts for every later Return", S,
+     "            let handReturn = expectsHandReturn\n            expectsHandReturn = false\n",
+     "            let handReturn = expectsHandReturn\n"),
+    ("the keypad's Enter is no Return", S,
+     "usage == 0x28 || usage == 0x58", "usage == 0x28"),
+    ("selection drops the held Return instead of sending it", S,
+     "            expectsHandReturn = false\n            return flushPendingAsHard(in: &composition)",
+     "            expectsHandReturn = false\n            pendingReturnAt = nil; return []"),
+    ("flushPendingAsHard sends softNewline instead of Return", S,
+     "release(soft: false, in: &composition)\n        }\n    }",
+     "release(soft: true, in: &composition)\n        }\n    }"),
+    ("a lone Return over a selection goes as ⇧Return", S,
+     "let soft = !SoftNewlines.isSingleNewline(effective)", "let soft = true"),
+    ("commitComposition drops line breaks on focus loss", S,
+     "            let soft = shouldSoftenMarked(in: composition)\n            return flushed + SoftNewlines.actions(for: composition.unmark(), soft: soft)\n        }\n\n        mutating func forget",
+     "            return flushed + SoftNewlines.actions(for: composition.unmark(), soft: false)\n        }\n\n        mutating func forget"),
+    ("forget drops line breaks on caret move", S,
+     "let committed = SoftNewlines.actions(for: composition.unmark(), soft: soft)",
+     "let committed = SoftNewlines.actions(for: composition.unmark(), soft: false)"),
+    ("unmark sends Return for multi-line marked text", S,
+     "enabled && !(composition.marked.map(SoftNewlines.isSingleNewline) ?? true)",
+     "false"),
+    # Finding 2: a line break that went out is final, as a Return is.
+    ("#440: a dictated break leaves what came before it open to correction (finding 2)", T,
+     'if scalar == "\\n" || scalar == "\\r" || scalar == "\\t" { end = offset }',
+     'if scalar == "\\t" { end = offset }'),
+    # Finding 4: the latched shift as before.
+    ("#440: a latched shift sends \\r and \\r\\n as ⇧Return (finding 4)", S,
+     'text == "\\n" || text == "\\t"\n', 'isSingleNewline(text) || text == "\\t"\n'),
+]
+
+sys.exit(0 if module.mutate("soft-newlines", MUTANTS, sys.argv[1]) else 1)
