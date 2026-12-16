@@ -62,9 +62,12 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// What iPadOS's text system sees: the composition in progress and what was typed since the Mac's
     /// caret last moved some other way.
     private var composition = TextComposition()
+    /// Dictated Line Breaks (`SoftNewlines`, off unless turned on): which line breaks go as ⇧Return, a
+    /// Return on its own from the text system held at most 45 ms (`pendingReturnTimer` sends it then).
     private var softNewlinesGate = SoftNewlines.Gate()
     private var pendingReturnTimer: DispatchWorkItem?
     private var scheduledReturnAt: Double?
+    /// A dictated line break's ⇧Return is going out: it is typing, not a move of the Mac's caret.
     private var sendingTyped = false
     /// A trim of what was typed waits for the next turn of the main queue (`typed`).
     private var trimQueued = false
@@ -1201,8 +1204,8 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         // keyboard sends them with shift held (ForwardedKeys.shiftedKeyUsages), since "\n" and "\t"
         // as text carry no shift. Not while an input method composes: what it hands over then
         // replaces its composition, and its Return is its own.
-        if !composition.isComposing, latchedModifiers.contains(.shift), SoftNewlines.isSingleNewline(text) || text == "\t",
-           let usage = SoftNewlines.isSingleNewline(text) ? UInt16(0x28) : HIDKey.usage(for: "\t"),
+        if !composition.isComposing, latchedModifiers.contains(.shift), SoftNewlines.takesLatchedShift(text),
+           let character = text.first, let usage = HIDKey.usage(for: character),
            ForwardedKeys.shiftedKeyUsages.contains(usage) {
             sendLatched(usage)
             return
@@ -1267,12 +1270,12 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// among the text has made what came before it final (`TextComposition.fence`): what was typed is
     /// kept, as are the text system's positions, and no later edit reaches back across it. A tail grown
     /// past `TextComposition.limit` is trimmed at the next turn, outside the text system's call.
-    /// Callers with Soft Line Breaks on go through `typedActions(_:)` instead.
     private func typed(_ outputs: [TextComposition.Output]) {
         typedActions(SoftNewlines.actions(for: outputs, soft: false))
     }
 
-    /// `.softNewline` goes to the Mac as ⇧Return and leaves the words before it open to correction.
+    /// As `typed`, with a dictated line break (`.softNewline`) sent as ⇧Return: what came before it is final
+    /// (`TextComposition.fence`), as before a Return, and what was typed is kept.
     private func typedActions(_ actions: [SoftNewlines.Action]) {
         for action in actions {
             switch action {
@@ -1284,7 +1287,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
                 Self.textinput("sent \(count) backspace" + (count == 1 ? "" : "s"))
                 for _ in 0..<count { send(.text("\u{8}")) }
             case .softNewline:
-                Self.textinput("sent soft newline (⇧Return)")
+                Self.textinput("sent a dictated line break (⇧Return); what was typed up to it is final: \(composition.fence) of \(composition.sent.utf16.count) units")
                 sendingTyped = true
                 KeyChord.press(0x28, with: .shift).forEach(send)
                 sendingTyped = false
@@ -1312,7 +1315,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// changed, dropped it at the next key (Zhuyin in the simulator, 2026-10-20). A Return or a Tab this
     /// view types is no such move: what was typed is kept, what came before it final
     /// (`TextComposition.fence`), so dictation's "new line" said mid-utterance loses none of its words.
-    /// Sending ⇧Return for a soft line break must not make the view forget what it just typed.
+    /// A dictated line break's ⇧Return (`sendingTyped`) is typing: it forgets nothing.
     func forgetTyped() {
         guard !sendingTyped else { return }
         softNewlinesGate.enabled = SoftNewlines.isEnabled()
@@ -1350,7 +1353,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// (it resigns, or leaves its window) goes to the Mac as it stands, as a text field on iPadOS keeps
     /// it: it would otherwise stay over the picture, never sent, and every hardware key after it would
     /// go to an input method that no longer composes it (`pressesBegan`).
-    /// With Soft Line Breaks on, line breaks within the composition go to the Mac as ⇧Return.
+    /// With Dictated Line Breaks on, line breaks within the composition go to the Mac as ⇧Return.
     private func commitComposition(_ why: String) {
         softNewlinesGate.enabled = SoftNewlines.isEnabled()
         if softNewlinesGate.hasPendingReturn {
@@ -1741,6 +1744,11 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
             return
         }
         let unhandled = forward(presses, down: true, via: "pressesBegan", typing: typing)
+        // A Return pressed that the text system types is the person's: with Dictated Line Breaks on, the
+        // Return it hands over goes at once as Return (`SoftNewlines.Gate.expectsHandReturn`).
+        if unhandled.contains(where: { $0.key.map { SoftNewlines.isReturnKey(UInt16($0.keyCode.rawValue)) } ?? false }) {
+            softNewlinesGate.expectsHandReturn = true
+        }
         if !unhandled.isEmpty { super.pressesBegan(unhandled, with: event) }
     }
 

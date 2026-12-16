@@ -19,6 +19,14 @@ struct ChatHarness {
     var draft = ""
     var submitted: [String] = []
     var sendingTyped = false
+    /// Terminal, a password field, Spotlight: ⇧Return runs the line as Return does.
+    var terminal = false
+    /// Everything the Mac was typed since the last forget, every Return, soft or not, as "\n".
+    var transcript = ""
+    /// Backspaces sent by anything but the person's own backspace that found the line empty: they would
+    /// reach into a line that was sent or ran.
+    var strayBackspaces = 0
+    var personBackspace = false
 
     mutating func send(_ event: InputEvent) {
         if TextInputRules.movesCaret(event), !sendingTyped {
@@ -30,15 +38,20 @@ struct ChatHarness {
                 if ch == "\n" || ch == "\r" || ch == "\r\n" || ch == "\t" {
                     submitted.append(draft)
                     draft = ""
+                    transcript.append(ch == "\t" ? "\t" : "\n")
                 } else if ch == "\u{8}" {
+                    if draft.isEmpty, !personBackspace { strayBackspaces += 1 }
                     if !draft.isEmpty { draft.removeLast() }
+                    if !transcript.isEmpty { transcript.removeLast() }
                 } else {
                     draft.append(ch)
+                    transcript.append(ch)
                 }
             }
         case .key(let usage, let down, let mods):
             if down, usage == 0x28 {
-                if mods & KeyModifiers.shift.rawValue != 0 {
+                transcript.append("\n")
+                if mods & KeyModifiers.shift.rawValue != 0, !terminal {
                     draft.append("\n")
                 } else {
                     submitted.append(draft)
@@ -70,6 +83,7 @@ struct ChatHarness {
         if gate.hasPendingReturn {
             apply(gate.flushPendingAsHard(in: &composition))
         }
+        defer { transcript = "" }
         guard !composition.sent.isEmpty || composition.isComposing else { return }
         apply(gate.forget(in: &composition))
     }
@@ -98,7 +112,9 @@ struct ChatHarness {
     }
 
     mutating func deleteBackward() {
+        personBackspace = true
         apply(gate.deleteBackward(in: &composition))
+        personBackspace = false
     }
 
     mutating func setMarked(_ text: String?, selected: NSRange, at now: Double) {
@@ -126,21 +142,23 @@ func normalizeBreaks(_ s: String) -> String {
     return out
 }
 
-// 1. Switch metadata & UserDefaults string/bool reading.
+// 1. Switch metadata & UserDefaults string/bool reading; the words in Settings (the review's finding 3).
 do {
-    check(SoftNewlines.switchKey == "Sill.softNewlines" && SoftNewlines.defaultOn == false,
-          "SoftNewlines switch key is Sill.softNewlines and defaults off upstream")
-    check(SoftNewlines.Copy.title == "Soft Line Breaks" &&
-          SoftNewlines.Copy.footnote == "Line breaks in dictated or pasted text start a new line instead of sending the message. Return on its own still sends.",
-          "Settings explain line breaks in dictated or pasted text and Return on its own")
-    let suiteName = "test.softNewlines.\(UUID().uuidString)"
+    check(SoftNewlines.switchKey == "Sill.dictatedLineBreaks" && SoftNewlines.defaultOn == false,
+          "the switch is Sill.dictatedLineBreaks and is off unless turned on")
+    check(SoftNewlines.Copy.title == "Dictated Line Breaks" &&
+          SoftNewlines.Copy.footnote == "Line breaks in dictated text go to the Mac as Shift-Return, which starts a new line in most chat boxes instead of sending. Return on its own still sends. Not for Terminal or spreadsheets.",
+          "Settings names it Dictated Line Breaks, with Noah's footnote")
+    check(!SoftNewlines.Copy.footnote.contains("paste") && !SoftNewlines.Copy.title.contains("Soft"),
+          "the words promise nothing about pasted text and say no \"soft\"")
+    let suiteName = "test.dictatedLineBreaks.\(UUID().uuidString)"
     let suite = UserDefaults(suiteName: suiteName)!
     defer { suite.removePersistentDomain(forName: suiteName) }
     check(!SoftNewlines.isEnabled(in: suite), "unset UserDefaults follows defaultOn (false)")
     suite.set("1", forKey: SoftNewlines.switchKey)
-    check(SoftNewlines.isEnabled(in: suite), "launch-argument string \"1\" enables SoftNewlines")
+    check(SoftNewlines.isEnabled(in: suite), "launch-argument string \"1\" turns it on")
     suite.set(false, forKey: SoftNewlines.switchKey)
-    check(!SoftNewlines.isEnabled(in: suite), "explicit false disables SoftNewlines")
+    check(!SoftNewlines.isEnabled(in: suite), "explicit false turns it off")
 }
 
 // 2. Single-newline classification & action expansion.
@@ -153,96 +171,228 @@ check(SoftNewlines.actions(for: [.text("\nhi\r\n\r")], soft: true) == [.softNewl
 check(SoftNewlines.actions(for: [.text("a\r\nb")], soft: false) == [.text("a\r\nb")],
       "actions(soft: false) preserves text verbatim")
 
-// 3. CRLF-only insert & UTF-16 offset preservation on subsequent replace.
+// 3. Finding 4: with the key row's shift latched, only "\n" and "\t" go as ⇧Return and ⇧Tab, as before.
+check(SoftNewlines.takesLatchedShift("\n") && SoftNewlines.takesLatchedShift("\t"),
+      "latched shift: \"\\n\" and \"\\t\" go as ⇧Return and ⇧Tab")
+check(!SoftNewlines.takesLatchedShift("\r") && !SoftNewlines.takesLatchedShift("\r\n")
+      && !SoftNewlines.takesLatchedShift("\n\n") && !SoftNewlines.takesLatchedShift("a"),
+      "latched shift: \"\\r\" and \"\\r\\n\" go as text, as before the switch existed")
+
+// 4. CRLF insert & UTF-16 offset preservation on a later correction after the last break.
 do {
     var h = ChatHarness()
     h.insert("before\r\nafter", at: 1.0)
-    check(h.submitted.isEmpty && h.draft == "before\nafter" && h.composition.fence == 0,
-          "CRLF-only multi-line insert stays in draft without submitting early")
+    check(h.submitted.isEmpty && h.draft == "before\nafter" && h.composition.fence == 8,
+          "a multi-line insert with CRLF stays in the draft; what came before the break is final")
 
     var h2 = ChatHarness()
     h2.insert("a\r\nb\nc", at: 1.0)
     check(h2.composition.document.utf16.count == 6,
           "TextComposition preserves exact 6 UTF-16 units for \"a\\r\\nb\\nc\"")
-    h2.replace(NSRange(location: 3, length: 1), with: "B", at: 2.0)
-    check(h2.submitted.isEmpty && h2.draft == "a\nB\nc",
-          "subsequent replace at incoming UTF-16 offset after CRLF edits exact character")
+    h2.replace(NSRange(location: 5, length: 1), with: "C", at: 2.0)
+    check(h2.submitted.isEmpty && h2.draft == "a\nb\nC",
+          "a correction after the last break lands at its UTF-16 offset across a CRLF")
 }
 
-// 4. WeType UITextDocumentProxy token-by-token streaming ("line 1", "\n", "line 2", "\n", "\n", "line 3")!
+// 5. A voice keyboard streaming token by token ("line 1", "\n", "line 2", "\n", "\n", "line 3"): one draft.
 do {
     var h = ChatHarness()
     h.insert("First line", at: 10.000)
-    h.insert("\n", at: 10.012)          // standalone "\n" token from UITextDocumentProxy
-    h.insert("Second line", at: 10.025) // next token 13 ms later (<= 45 ms coalesceWindow) -> promotes "\n" to ⇧Return!
+    h.insert("\n", at: 10.012)          // a Return on its own from UITextDocumentProxy
+    h.insert("Second line", at: 10.025) // its next words 13 ms later: the Return was a dictated break
     h.insert("\n", at: 10.035)
-    h.insert("\n", at: 10.042)          // consecutive standalone "\n" token -> both become ⇧Return!
+    h.insert("\n", at: 10.042)          // a new paragraph: both wait together
     h.insert("Third line", at: 10.055)
-    check(h.submitted.isEmpty && h.draft == "First line\nSecond line\n\nThird line" && h.composition.fence == 0,
-          "WeType UITextDocumentProxy separate-token newline stream stays in one draft with zero early send",
+    check(h.submitted.isEmpty && h.draft == "First line\nSecond line\n\nThird line",
+          "a voice keyboard's token stream with line breaks stays in one draft",
           detail: "submitted=\(h.submitted), draft=\(h.draft.debugDescription)")
 
-    // User then pauses and taps Return to send:
     h.insert("\n", at: 12.000)
     h.timerFired()
     check(h.submitted == ["First line\nSecond line\n\nThird line"] && h.draft.isEmpty
           && h.composition.fence == h.composition.sent.utf16.count,
-          "standalone Return after coalesceWindow submits the whole multi-paragraph message once")
+          "a Return on its own after the stream sends the whole message once")
 }
 
-// 5. Fast two-thumb typist typing "o", "k", Return (25 ms & 40 ms gaps) STILL sends! (No backward burstWindow bug!)
+// 6. Finding 1: a Return tapped or pressed by hand always sends, however fast the next key, however busy Sill is.
 do {
+    // "ok", Return, then "n" handled 1 ms later (Sill's main thread was busy, or two thumbs were fast).
     var h = ChatHarness()
     h.insert("o", at: 0.000)
     h.insert("k", at: 0.025)
-    h.insert("\n", at: 0.065)       // 40 ms after 'k', then user stops typing!
-    check(h.gate.hasPendingReturn && h.submitted.isEmpty,
-          "fast typist Return enters 45 ms lookahead instead of turning into permanent ⇧Return")
-    h.timerFired()
-    check(h.submitted == ["ok"] && h.draft.isEmpty && h.composition.fence == 3,
-          "fast typist typing \"ok\" + Return submits \"ok\" cleanly after 45 ms")
-}
+    h.insert("\n", at: 0.065)
+    check(h.gate.hasPendingReturn && h.submitted.isEmpty, "a Return on its own from the text system waits")
+    h.insert("n", at: 0.066)
+    check(h.submitted == ["ok"] && h.draft == "n" && !h.gate.hasPendingReturn,
+          "a single character right after a Return: the Return sends", detail: "submitted=\(h.submitted) draft=\(h.draft.debugDescription)")
 
-// 6. Selection after pending Return settles Return at original position instead of deleting selected char (Codex P1 #2).
-do {
-    var h = ChatHarness()
-    h.insert("abc", at: 1.0)
-    h.insert("\n", at: 2.0)
-    h.select(NSRange(location: 2, length: 1))   // selects 'c' 10 ms later
-    check(h.submitted == ["abc"] && !h.gate.hasPendingReturn,
-          "selection arriving while Return is pending settles Return before applying selection")
-}
+    // An input method's first letter (Pinyin, Japanese kana) right after.
+    var hm = ChatHarness()
+    hm.insert("ok", at: 1.000)
+    hm.insert("\n", at: 1.010)
+    hm.setMarked("n", selected: NSRange(location: 1, length: 0), at: 1.011)
+    check(hm.submitted == ["ok"], "an input method's single letter right after a Return: the Return sends")
 
-// 7. Empty setMarkedText(nil) does NOT extend the 45 ms deadline, and stale replace does NOT consume pending Send.
-do {
-    var h = ChatHarness()
-    h.insert("one", at: 1.000)
-    h.insert("\n", at: 2.000)
-    h.setMarked(nil, selected: NSRange(location: 0, length: 0), at: 2.030)
-    check(h.gate.pendingReturnAt == 2.000,
-          "setMarked(nil) preserves original pendingReturnAt deadline")
-    // Late edit at 2.060 (60 ms > 45 ms coalesceWindow) settles the expired Return as HARD first!
-    h.insert("two", at: 2.060)
-    check(h.submitted == ["one"] && h.draft == "two",
-          "edit arriving after 45 ms original deadline settles expired Return as hard send first")
+    // An emoji (one character, several scalars) right after.
+    var he = ChatHarness()
+    he.insert("ok", at: 1.000)
+    he.insert("\n", at: 1.010)
+    he.insert("👍🏽", at: 1.012)
+    check(he.submitted == ["ok"] && he.draft == "👍🏽", "an emoji right after a Return: the Return sends")
 
-    // Stale-generation replace during 45 ms wait is refused BEFORE touching pendingReturnAt:
+    // Two Returns tapped fast, then a key.
     var h2 = ChatHarness()
-    h2.insert("old", at: 1.0)
-    let staleGen = h2.composition.generation
-    h2.forgetTyped()
-    h2.draft = ""
-    h2.insert("send", at: 2.0)
-    h2.insert("\n", at: 3.000)
-    h2.replace(NSRange(location: 0, length: 3), with: "OLD", taken: staleGen, at: 3.010)
-    check(h2.gate.pendingReturnAt == 3.000 && h2.submitted.isEmpty,
-          "rejected stale-generation replace leaves pending Return untouched")
-    h2.timerFired()
-    check(h2.submitted == ["send"] && h2.draft.isEmpty,
-          "pending Return still submits \"send\" after stale replace was refused")
+    h2.insert("ok", at: 1.000)
+    h2.insert("\n", at: 1.010)
+    h2.insert("\n", at: 1.020)
+    h2.insert("a", at: 1.030)
+    check(h2.submitted == ["ok", ""] && h2.draft == "a", "two Returns then a key: both Returns send")
+
+    // A backspace right after (the review's nit: #440 cancelled the Return, so it never went).
+    var hb = ChatHarness()
+    hb.insert("abc", at: 1.0)
+    hb.insert("\n", at: 2.0)
+    hb.deleteBackward()
+    check(!hb.gate.hasPendingReturn && hb.submitted == ["abc"] && hb.draft.isEmpty,
+          "a backspace right after a Return: the Return sends first, then the backspace, as with the switch off")
+
+    // A correction right after.
+    var hr = ChatHarness()
+    hr.insert("send", at: 2.0)
+    hr.insert("\n", at: 3.000)
+    hr.replace(NSRange(location: 0, length: 4), with: "Send", at: 3.010)
+    check(hr.submitted == ["send"] && hr.draft.isEmpty && !hr.gate.hasPendingReturn,
+          "a correction right after a Return: the Return sends, the correction across it is refused")
+
+    // A stale correction right after: the Return still sends.
+    var hs = ChatHarness()
+    hs.insert("old", at: 1.0)
+    let staleGen = hs.composition.generation
+    hs.forgetTyped()
+    hs.draft = ""
+    hs.insert("send", at: 2.0)
+    hs.insert("\n", at: 3.000)
+    hs.replace(NSRange(location: 0, length: 3), with: "OLD", taken: staleGen, at: 3.010)
+    check(hs.submitted == ["send"] && hs.draft.isEmpty, "a stale correction right after a Return: the Return sends")
+
+    // A hardware Return's press: at once, no wait.
+    var hk = ChatHarness()
+    hk.insert("ok", at: 1.000)
+    hk.gate.expectsHandReturn = true
+    hk.insert("\n", at: 1.010)
+    check(hk.submitted == ["ok"] && !hk.gate.hasPendingReturn, "a hardware Return pressed goes at once")
+    hk.insert("\n", at: 1.011)
+    check(hk.gate.hasPendingReturn && !hk.gate.expectsHandReturn, "the press counts for one Return only")
+    check(SoftNewlines.isReturnKey(0x28) && SoftNewlines.isReturnKey(0x58) && !SoftNewlines.isReturnKey(0x2B)
+          && !SoftNewlines.isReturnKey(0x2C), "Return and the keypad's Enter are Returns; Tab and Space are not")
+
+    // Two characters or more right after: a voice keyboard's next words.
+    check(SoftNewlines.isStreamedFollowUp("ab") && SoftNewlines.isStreamedFollowUp("第二行")
+          && !SoftNewlines.isStreamedFollowUp("a") && !SoftNewlines.isStreamedFollowUp("e\u{301}")
+          && !SoftNewlines.isStreamedFollowUp("\r\n") && !SoftNewlines.isStreamedFollowUp(""),
+          "two characters or more follow a dictated break; one character is a key")
+
+    // Fast two-thumb typing where nothing follows the Return.
+    var hf = ChatHarness()
+    hf.insert("o", at: 0.000)
+    hf.insert("k", at: 0.025)
+    hf.insert("\n", at: 0.065)
+    hf.timerFired()
+    check(hf.submitted == ["ok"] && hf.draft.isEmpty && hf.composition.fence == 3,
+          "\"ok\" + Return with nothing after it sends after the wait")
+
+    // A later edit past the window: the Return went first.
+    var hl = ChatHarness()
+    hl.insert("one", at: 1.000)
+    hl.insert("\n", at: 2.000)
+    hl.setMarked(nil, selected: NSRange(location: 0, length: 0), at: 2.030)
+    check(hl.gate.pendingReturnAt == 2.000, "setMarked(nil) keeps the Return's wait as it was")
+    hl.insert("two words", at: 2.060)
+    check(hl.submitted == ["one"] && hl.draft == "two words", "words 60 ms after a Return: the Return sends")
+
+    // Selection while a Return waits.
+    var hsel = ChatHarness()
+    hsel.insert("abc", at: 1.0)
+    hsel.insert("\n", at: 2.0)
+    hsel.select(NSRange(location: 2, length: 1))
+    check(hsel.submitted == ["abc"] && !hsel.gate.hasPendingReturn,
+          "a selection while a Return waits sends the Return first")
 }
 
-// 8. Whole-document correction & Korean cross-fence retype after an already-submitted hard Return.
+// 7. Finding 1, random: typing by hand alone (single characters, Returns, backspaces, input-method letters) at
+// any speed, the wait's timer firing in time or late (a busy main thread): every Return sends.
+do {
+    var hand = RNG(state: 0x0D1C_7A7E_2026_1215)
+    var failure: String?
+    sessions: for session in 0..<3_000 {
+        var h = ChatHarness()
+        var now = 1.0
+        var returns = 0
+        for _ in 0..<30 {
+            now += [0.0005, 0.010, 0.030, 0.044, 0.050, 0.200][hand.int(6)]
+            if h.gate.hasPendingReturn, hand.int(2) == 0 { h.timerFired() }
+            switch hand.int(6) {
+            case 0, 1: h.insert(hand.pick(["a", "Z", "1", ".", " ", "é", "👍🏽", "你"]), at: now)
+            case 2: h.insert(hand.pick(["\n", "\r", "\r\n"]), at: now); returns += 1
+            case 3: h.deleteBackward()
+            case 4: h.gate.expectsHandReturn = true; h.insert("\n", at: now); returns += 1
+            default:
+                h.setMarked(hand.pick(["n", "ㄋ", "か"]), selected: NSRange(location: 1, length: 0), at: now)
+                h.unmark(at: now)
+            }
+        }
+        h.timerFired()
+        if h.submitted.count != returns {
+            failure = "session \(session): \(returns) Returns, \(h.submitted.count) sent"
+            break sessions
+        }
+    }
+    check(failure == nil, "3,000 random sessions typed by hand: every Return sends", detail: failure ?? "")
+}
+
+// 8. Finding 2: no correction crosses a line break that has gone out. In Terminal ⇧Return runs the line.
+do {
+    // The review's case: a voice keyboard types two commands in one go, then polishes the whole draft.
+    var t = ChatHarness()
+    t.terminal = true
+    t.insert("echo one\necho two", at: 1.0)
+    check(t.submitted == ["echo one"] && t.draft == "echo two", "Terminal: the first line ran at the dictated break")
+    t.replace(NSRange(location: 0, length: 17), with: "Echo one\necho two.", at: 1.5)
+    check(t.submitted == ["echo one"] && t.draft == "echo two" && t.strayBackspaces == 0,
+          "Terminal: a correction across the break is refused: nothing is typed or run a second time",
+          detail: "ran=\(t.submitted) line=\(t.draft.debugDescription) stray=\(t.strayBackspaces)")
+    t.replace(NSRange(location: 9, length: 8), with: "echo 2", at: 1.6)
+    check(t.submitted == ["echo one"] && t.draft == "echo 2" && t.strayBackspaces == 0,
+          "Terminal: a correction after the last break still goes")
+
+    // The same, streamed token by token.
+    var ts = ChatHarness()
+    ts.terminal = true
+    ts.insert("echo one", at: 1.000)
+    ts.insert("\n", at: 1.010)
+    ts.insert("echo two", at: 1.020)
+    ts.replace(NSRange(location: 0, length: 17), with: "Echo one\necho two.", at: 1.5)
+    check(ts.submitted == ["echo one"] && ts.draft == "echo two" && ts.strayBackspaces == 0,
+          "Terminal, streamed: a correction across the break is refused")
+
+    // Multi-line marked text committed, then corrected across its break.
+    var tm = ChatHarness()
+    tm.terminal = true
+    tm.setMarked("ls\npwd", selected: NSRange(location: 6, length: 0), at: 1.0)
+    tm.unmark(at: 1.1)
+    tm.replace(NSRange(location: 0, length: 6), with: "LS\npwd", at: 1.2)
+    check(tm.submitted == ["ls"] && tm.draft == "pwd" && tm.strayBackspaces == 0,
+          "Terminal: a composition's break is final once committed")
+
+    // The cost in a chat box: the same polish is not sent, and the draft keeps its first words.
+    var c = ChatHarness()
+    c.insert("echo one\necho two", at: 1.0)
+    c.replace(NSRange(location: 0, length: 17), with: "Echo one\necho two.", at: 1.5)
+    check(c.submitted.isEmpty && c.draft == "echo one\necho two",
+          "chat box: a correction across a dictated break is not sent (the switch off refuses it too)")
+}
+
+// 9. Whole-document correction & Korean cross-fence retype after an already-submitted hard Return.
 do {
     var h = ChatHarness()
     h.insert("one", at: 1.0)
@@ -265,7 +415,7 @@ do {
           "Korean cross-fence retype after hard Return preserves syllable \"하\" without resending")
 }
 
-// 9. Literal U+2028, marked text CRLF + emoji, Tab fencing, deleteBackward cancelling pending Return, and disabled mode.
+// 10. Literal U+2028, marked text CRLF + emoji, Tab fencing, and the switch off.
 do {
     for mode in [false, true] {
         var h = ChatHarness()
@@ -280,30 +430,31 @@ do {
     check((hm.composition.marked! as NSString).substring(from: 3) == "😀B\n",
           "marked text with CRLF before emoji keeps UTF-16 caret at emoji boundary")
     hm.unmark(at: 1.1)
-    check(hm.submitted.isEmpty && hm.draft == "A\n😀B\n" && hm.composition.fence == 0,
-          "unmark commits multi-line marked text using soft newlines")
+    check(hm.submitted.isEmpty && hm.draft == "A\n😀B\n" && hm.composition.fence == hm.composition.sent.utf16.count,
+          "unmark commits multi-line marked text with dictated breaks, final up to the last")
 
     var ht = ChatHarness()
     ht.insert("field1\tline1\nline2", at: 1.0)
-    check(ht.submitted == ["field1"] && ht.draft == "line1\nline2" && ht.composition.fence == 7,
-          "Tab inside soft-newline text fences field1 while keeping line1\\nline2 editable")
-
-    var hb = ChatHarness()
-    hb.insert("abc", at: 1.0)
-    hb.insert("\n", at: 2.0)
-    hb.deleteBackward()
-    check(!hb.gate.hasPendingReturn && hb.submitted.isEmpty && hb.draft == "abc",
-          "deleteBackward while Return is pending cancels it without deleting 'c'")
+    check(ht.submitted == ["field1"] && ht.draft == "line1\nline2" && ht.composition.fence == 13,
+          "a Tab inside dictated text still moves on; the break after it stays in the draft")
 
     var hd = ChatHarness()
     hd.gate.enabled = false
     hd.insert("line 1\nline 2", at: 1.0)
     hd.replace(NSRange(location: 7, length: 6), with: "two\r\nthree", at: 2.0)
     check(hd.submitted == ["line 1", "two"] && hd.draft == "three",
-          "when disabled, embedded LF and CRLF send hard Returns")
+          "when off, embedded LF and CRLF send Returns")
+
+    var ho = ChatHarness()
+    ho.gate.enabled = false
+    ho.insert("ok", at: 1.0)
+    ho.insert("\n", at: 1.001)
+    check(ho.submitted == ["ok"] && !ho.gate.hasPendingReturn, "when off, a Return goes at once")
 }
 
-// 10. 5,000 seeded random multi-paragraph dictation, token-streamed newlines, composition and chat sessions.
+// 11. 5,000 seeded random multi-paragraph dictation, token-streamed newlines, composition and chat sessions,
+// half of them in Terminal: what the Mac was typed matches what the device holds, and no edit but the
+// person's own backspace ever reaches into a line that was sent or ran.
 struct RNG {
     var state: UInt64
     mutating func next() -> UInt64 {
@@ -314,14 +465,18 @@ struct RNG {
     mutating func pick<T>(_ items: [T]) -> T { items[int(items.count)] }
 }
 
-let chunks = ["hello", " world", "你好", "👋🏽", "e\u{301}", "a\nb", "o\r\nt", "p1\n\np2\r\np3", "\nleading", "trailing\r", "lit\u{2028}sep"]
-let singleBreaks = ["\n", "\r", "\r\n"]
+// No lone "\r" here: one typed at the end of an edit and a "\n" at the start of the next make one character
+// in what the device holds and two Returns on the Mac, which this comparison cannot tell apart (section 7 and
+// the CRLF cases above cover a lone "\r").
+let chunks = ["hello", " world", "你好", "👋🏽", "e\u{301}", "a\nb", "o\r\nt", "p1\n\np2\r\np3", "\nleading", "trailing\r\n", "lit\u{2028}sep"]
+let singleBreaks = ["\n", "\r\n"]
 var rng = RNG(state: 0x50F7_2026_1126)
 var randomFailure: String?
 
 outer: for session in 0..<5_000 {
     var h = ChatHarness()
     h.gate.enabled = rng.int(5) != 0
+    h.terminal = rng.int(2) == 0
     var now = 1.0
     for step in 0..<25 {
         let op = rng.int(9)
@@ -367,53 +522,55 @@ outer: for session in 0..<5_000 {
             h.draft = ""
         }
 
+        if h.strayBackspaces != 0 {
+            randomFailure = "session \(session) step \(step): an edit reached into a line that was sent or ran"
+            break outer
+        }
         if !h.gate.hasPendingReturn && !h.composition.isComposing {
-            let tailUTF16 = Array(h.composition.sent.utf16.dropFirst(h.composition.fence))
-            let tail = String(utf16CodeUnits: tailUTF16, count: tailUTF16.count)
-            let expectedDraft = normalizeBreaks(tail)
-            if h.draft != expectedDraft {
-                randomFailure = "session \(session) step \(step): draft \(h.draft.debugDescription) != expected \(expectedDraft.debugDescription)"
+            let expected = normalizeBreaks(h.composition.sent)
+            if h.transcript != expected {
+                randomFailure = "session \(session) step \(step): the Mac has \(h.transcript.debugDescription), the device \(expected.debugDescription)"
                 break outer
             }
         }
     }
 }
-check(randomFailure == nil, "5,000 random multi-paragraph dictation, token-stream and chat sessions", detail: randomFailure ?? "")
+check(randomFailure == nil, "5,000 random dictation, token-stream, chat and Terminal sessions", detail: randomFailure ?? "")
 
-// Standalone CRLF pending Return preserves its exact 2-unit UTF-16 length on follow-up replace.
+// Standalone CRLF pending Return keeps its exact 2-unit UTF-16 length on a later correction.
 do {
     var h = ChatHarness()
     h.insert("A", at: 1.000)
     h.insert("\r\n", at: 1.005)
-    h.insert("B", at: 1.010)
+    h.insert("Bb", at: 1.010)
     h.replace(NSRange(location: 3, length: 1), with: "C", at: 1.020)
-    check(h.composition.sent == "A\r\nC" && h.draft == "A\nC" && h.submitted.isEmpty,
-          "standalone CRLF pending Return keeps UTF-16 offsets across follow-up replace",
+    check(h.composition.sent == "A\r\nCb" && h.draft == "A\nCb" && h.submitted.isEmpty,
+          "a held CRLF keeps UTF-16 offsets across a later correction",
           detail: "sent=\(h.composition.sent.debugDescription) draft=\(h.draft.debugDescription)")
 }
 
-// Empty insert clears marked text, matching upstream TextComposition.insert("").
+// Empty insert clears marked text.
 do {
-    var c = TextComposition()
-    c.setMarked("pin", selected: NSRange(location: 3, length: 0))
-    let out = c.insert("", softNewlines: true)
-    check(out.isEmpty && !c.isComposing && c.marked == nil,
+    var h = ChatHarness()
+    h.setMarked("pin", selected: NSRange(location: 3, length: 0), at: 1.0)
+    h.insert("", at: 1.1)
+    check(!h.composition.isComposing && h.composition.marked == nil,
           "insert(\"\") clears marked text instead of leaving composition stuck")
 }
 
-// Focus loss (commitComposition) and caret-moving click (forgetTyped) keep multi-line marked text soft.
+// Focus loss (commitComposition) and caret-moving click (forgetTyped) keep multi-line marked text in one draft.
 do {
     var h = ChatHarness()
     h.setMarked("line 1\nline 2", selected: NSRange(location: 13, length: 0), at: 1.0)
     h.commitComposition()
     check(h.draft == "line 1\nline 2" && h.submitted.isEmpty && !h.composition.isComposing,
-          "commitComposition sends multi-line marked text with soft line breaks")
+          "commitComposition sends multi-line marked text with dictated breaks")
 
     var h2 = ChatHarness()
     h2.setMarked("para 1\npara 2", selected: NSRange(location: 13, length: 0), at: 2.0)
     h2.forgetTyped()
     check(h2.draft == "para 1\npara 2" && h2.submitted.isEmpty && h2.composition.sent.isEmpty && !h2.composition.isComposing,
-          "forgetTyped commits multi-line marked text with soft line breaks before forgetting")
+          "forgetTyped commits multi-line marked text with dictated breaks before forgetting")
 }
 
 print("soft-newlines: \(passed) passed, \(failed) failed")
