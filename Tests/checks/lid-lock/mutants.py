@@ -13,7 +13,9 @@ PRIV = "Sources/SillHost/PrivacyLock.swift"
 MUTANTS = [
     # The lock
     (RULE, "L1 no settle (a lock macOS makes is not waited for)", "    static let settle: Double = 1\n", "    static let settle: Double = 0\n"),
-    (RULE, "L2 a lid closed at launch counts as a closing", "                spent = true            // closed at launch", "                spent = false            // closed at launch"),
+    (RULE, "L2 a lid closed at launch counts as a closing",
+     "            guard let was = lidClosed else {\n                spent = true            // closed at launch: no closing of Sill's to lock for\n                return .none\n            }\n",
+     "            let was = lidClosed ?? false\n"),
     (RULE, "L3 locked again and again in one closing", "            spent = true\n            return .lock(", "            return .lock("),
     (RULE, "L4 a lock by anyone does not spend the closing", "            case .locked:\n                spent = true ", "            case .locked:\n                spent = false "),
     (RULE, "L5 locked with a real screen working", "            guard realScreens == 0 else { return .none }", "            guard realScreens >= 0 else { return .none }"),

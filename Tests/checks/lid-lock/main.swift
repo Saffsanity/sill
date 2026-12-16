@@ -202,13 +202,13 @@ if let a = reconfig.range(of: "self.arrangeMain()"), let v = reconfig.range(of: 
 } else { check(false, "the reconfiguration callback arranges and looks at the Virtual Desktop") }
 check(reconfig.contains("self.lookAtLid()"), "a display change is looked at by the lid's rule")
 check(body(coord, "    private func watchLid() {", 600).contains("LidWatcher {"), "the lid's notification is watched")
-check(body(coord, "    package func shutdownForExit() {", 900).contains("restoreMain()"), "Quit puts the arrangement back")
+check(body(coord, "    package func shutdownForExit() {", 900).contains("\n        restoreMain()"), "Quit puts the arrangement back")
 check(coord.contains("return CGCompleteDisplayConfiguration(config, .forAppOnly).rawValue"),
       "the arrangement for this app only: macOS puts it back when Sill exits or crashes")
 check(body(coord, "        case .lock(let line):", 200).contains("privacy.lockForLid(line)"), "the lock through the privacy lock")
 check(body(privacy, "    func lockForLid(_ line: String) {", 600).contains("locker.lock {"), "the privacy lock's locker (Sill.app alone locks)")
 check(watcher.contains("static let clamshellStateChange: UInt32 = 0xE003_4100"), "kIOPMMessageClamshellStateChange's value")
-check(body(coord, "        var shown = LockPolicy.list(", 400).contains("if lockOnSillsSent { shown.lockOnSills = true }"),
+check(body(coord, "        var shown = LockPolicy.list(", 800).contains("if lockOnSillsSent { shown.lockOnSills = true }"),
       "the list says `lockOnSills` as the rule says")
 check(body(coord, "    private var lidLooks: Bool {", 200).contains("!synthetic || testHeadlessFile != nil"),
       "a synthetic host without its scripted lid never reads this Mac's own")
