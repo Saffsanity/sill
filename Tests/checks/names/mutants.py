@@ -10,6 +10,11 @@ W = "Sources/StreamProtocol/Compatibility.swift"
 V = "Sources/StreamProtocol/Viewport.swift"
 P = "Sources/SillHost/HostIdentity.swift"
 M = [
+    # The window order's key
+    ("the order by name though pinned", I, '        if let macID, !macID.isEmpty { return "Sill.windowOrder.id." + macID }\n', ''),
+    ("the order before names never read", I, '        return own == byName ? [own] : [own, byName]', '        return [own]'),
+    ("the Mac renamed: its order loaded afresh", I, '    static func loads(was: String, now: String) -> Bool { was.isEmpty && !now.isEmpty }',
+     '    static func loads(was: String, now: String) -> Bool { !now.isEmpty }'),
     # NameRules
     ("clean: no NFC", S, "let composed = label.precomposedStringWithCanonicalMapping", "let composed = label"),
     ("macName: no 63-byte cut", S, "        while name.utf8.count > bonjourBytes { name.removeLast() }\n", ""),

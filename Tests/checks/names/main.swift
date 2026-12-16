@@ -243,5 +243,14 @@ for _ in 0..<20_000 {
 }
 check("20,000 random histories hold every invariant", violations == 0)
 
+// The window order: under the saved Mac's ID, so the Mac's new name keeps it; a nickname never moves it.
+check("the order of a pinned session: by its Mac ID", WindowOrderKeys.key(macID: "M1", listed: "Studio") == WindowOrderKeys.key(macID: "M1", listed: "Mac mini"))
+check("…read from its ID, then the name builds before kept it under",
+      WindowOrderKeys.reads(macID: "M1", listed: "Studio") == ["Sill.windowOrder.id.M1", "Sill.windowOrder.Studio"])
+check("an unpinned session: by the listed name, as before", WindowOrderKeys.key(macID: nil, listed: "Studio") == "Sill.windowOrder.Studio"
+      && WindowOrderKeys.reads(macID: nil, listed: "Studio") == ["Sill.windowOrder.Studio"] && WindowOrderKeys.key(macID: "", listed: "S") == "Sill.windowOrder.S")
+check("a session's first list loads its order; the Mac renamed while connected keeps it",
+      WindowOrderKeys.loads(was: "", now: "Studio") && !WindowOrderKeys.loads(was: "Studio", now: "Den") && !WindowOrderKeys.loads(was: "", now: ""))
+
 print("\(passes) passed, \(fails) failed")
 exit(fails == 0 ? 0 : 1)

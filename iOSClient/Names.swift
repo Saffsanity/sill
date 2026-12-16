@@ -50,6 +50,27 @@ enum CustomDeviceName {
 /// in its menu, kept on this device only under `Sill.macNicknames`, Mac ID to name), shown only where that Mac is
 /// proven (a row its TXT tag resolved, its Remote row, a session pinned to its key); every other row, a row taken
 /// by its name alone among them, keeps the Mac's own name. Pure: Tests/checks/names.
+/// Where a Mac's window order (the bar's arrangement) is kept on this device: under its saved Mac ID when the session is
+/// pinned to it, so a new name for the Mac (its own, from Sill for Mac's Settings) keeps the order; else under the name
+/// its window list gives, as before names. A nickname never moves it either way.
+enum WindowOrderKeys {
+    static func key(macID: String?, listed: String) -> String {
+        if let macID, !macID.isEmpty { return "Sill.windowOrder.id." + macID }
+        return "Sill.windowOrder." + listed
+    }
+
+    /// The keys an order is read from, in order: its own, then the listed name's, where builds before kept it.
+    static func reads(macID: String?, listed: String) -> [String] {
+        let own = key(macID: macID, listed: listed), byName = key(macID: nil, listed: listed)
+        return own == byName ? [own] : [own, byName]
+    }
+
+    /// A window list's name differs from the session's (`was`, "" before its first list): the first list loads the
+    /// Mac's order; a later one is the same Mac renamed while connected, which keeps the order on screen (saved again
+    /// under its key).
+    static func loads(was: String, now: String) -> Bool { was.isEmpty && !now.isEmpty }
+}
+
 enum MacTitles {
     static let nicknamesKey = "Sill.macNicknames"
 

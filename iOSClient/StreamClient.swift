@@ -4203,11 +4203,12 @@ final class StreamClient: ObservableObject {
         let live = Set(windows.map(\.id))
         let kept = windowOrder.filter { live.contains($0) } + windowOrder.filter { !live.contains($0) }
         windowOrder = Array(kept.prefix(64))
-        UserDefaults.standard.set(windowOrder.map { Int($0) }, forKey: Self.orderKey(for: listedMacName))
+        UserDefaults.standard.set(windowOrder.map { Int($0) }, forKey: WindowOrderKeys.key(macID: sessionPinnedMacID, listed: listedMacName))
     }
 
     private func loadWindowOrder() {
-        let saved = UserDefaults.standard.array(forKey: Self.orderKey(for: listedMacName)) as? [Int] ?? []
+        let d = UserDefaults.standard
+        let saved = WindowOrderKeys.reads(macID: sessionPinnedMacID, listed: listedMacName).lazy.compactMap { d.array(forKey: $0) as? [Int] }.first ?? []
         windowOrder = saved.map { UInt32(truncatingIfNeeded: $0) }
     }
 
@@ -4825,7 +4826,12 @@ final class StreamClient: ObservableObject {
                     if let test = UserDefaults.standard.string(forKey: "SillMoveHomeTest") { self.beginMoveHomeTest(test) }
                     #endif
                 }
-                if self.listedMacName != list.macName { self.listedMacName = list.macName; self.loadWindowOrder() }
+                if self.listedMacName != list.macName {
+                    let loads = WindowOrderKeys.loads(was: self.listedMacName, now: list.macName)
+                    self.listedMacName = list.macName
+                    // The Mac renamed while connected keeps its order (WindowOrderKeys); a new session loads it.
+                    if loads { self.loadWindowOrder() } else { self.persistWindowOrder() }
+                }
                 self.retitleSession()
                 let previous = self.active
                 self.windows = list.windows
