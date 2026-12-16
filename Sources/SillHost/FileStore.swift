@@ -128,6 +128,27 @@ package final class FileStore {
     /// any failure the staging file is deleted.
     package func finish(_ s: Staging, size: UInt64, sha256: String, name: String, device: String) throws -> String {
         defer { discard(s) }
+        try seal(s, size: size, sha256: sha256, device: device)
+        return try Self.place(FileNames.clean(name), exists: { self.exists($0) }) { candidate in
+            renamex_np(s.url.path, self.destination.appendingPathComponent(candidate).path, UInt32(RENAME_EXCL)) == 0 ? 0 : errno
+        }
+    }
+
+    /// A Sill Folder file is whole (docs/files-sync-plan.md §4): its size and SHA-256 checked against the sender's,
+    /// which must be the bytes the plan named, then marked as every file from a device is, 0644, and moved into the
+    /// folder under `name` by `disk` only if what is there is what the plan saw (`base`). True: kept; false: what is
+    /// there changed meanwhile, so it is left for the next round (not an error: the transfer goes on). Damaged or a
+    /// full volume throws, as `finish`. The staging file is deleted either way.
+    package func finishSync(_ s: Staging, size: UInt64, sha256: String, name: String, base: String?, device: String,
+                            disk: SyncDisk) throws -> Bool {
+        defer { self.discard(s) }
+        try seal(s, size: size, sha256: sha256, device: device)
+        return disk.place(s.url, as: name, base: base)
+    }
+
+    /// A whole file's first half of `finish` and `finishSync`: its size and SHA-256 checked against the sender's,
+    /// written out, made 0644, closed, and marked as downloaded from `device`.
+    private func seal(_ s: Staging, size: UInt64, sha256: String, device: String) throws {
         guard s.fd >= 0 else { throw Failure.cantSave("closed") }
         let digest = Base64URL.encode(Data(s.hash.finalize()))
         guard s.written == size, digest == sha256 else { throw Failure.damaged }
@@ -135,9 +156,6 @@ package final class FileStore {
         guard fchmod(s.fd, 0o644) == 0 else { throw Self.failure(errno) }
         close(s.fd); s.fd = -1
         try mark(s.url, device: device)
-        return try Self.place(FileNames.clean(name), exists: { self.exists($0) }) { candidate in
-            renamex_np(s.url.path, self.destination.appendingPathComponent(candidate).path, UInt32(RENAME_EXCL)) == 0 ? 0 : errno
-        }
     }
 
     /// A kept file moved into place under a free name: `cleaned`, or its next number (FileNames.unique) against what

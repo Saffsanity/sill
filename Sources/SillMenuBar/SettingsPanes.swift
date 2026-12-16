@@ -176,6 +176,8 @@ private struct GeneralPane: View {
             // Files from devices (FileHub, docs/files-plan.md §9): at once, no restart; off stops every transfer.
             FilesSection(shareFiles: $settings.config.shareFiles, folderPath: $settings.config.filesFolder,
                          removableVolumes: model.permissions.removableVolumes)
+            // The Sill Folder (FolderSync, docs/files-sync-plan.md): at once, no restart; off unless turned on.
+            SyncFolderSection(syncFolder: $settings.config.syncFolder)
             if let preview = previewUpdates {
                 UpdatesSection(pane: preview, automatic: .constant(true))
             } else {
@@ -396,7 +398,7 @@ struct FilesSection: View {
                 Warning(refused)
             }
         } footer: {
-            Footnote("A paired iPhone or iPad can send files to this Mac. Files from devices are marked as downloaded, so macOS checks them before they open. Never while this Mac is locked.")
+            Footnote("A paired iPhone or iPad can send files to this Mac and get files you choose. Files from devices are marked as downloaded, so macOS checks them before they open. Never while this Mac is locked.")
         }
     }
 
@@ -416,6 +418,28 @@ struct FilesSection: View {
             if let why = FileStore.refusal(forFolder: url) { refusal = why; return }
             refusal = nil
             folderPath = url.standardizedFileURL == FileStore.defaultDestination.standardizedFileURL ? nil : url.path
+        }
+    }
+}
+
+/// Sync the Sill Folder with Devices (FolderSync, docs/files-sync-plan.md §3): the switch, Show in Finder (which
+/// makes ~/Sill Folder if it is missing: in the home folder, so macOS asks nothing) and the footnote. Off unless
+/// turned on; each device has its own switch too.
+struct SyncFolderSection: View {
+    @Binding var syncFolder: Bool
+
+    var body: some View {
+        Section {
+            Toggle(SyncCopy.macSwitch, isOn: $syncFolder)
+            HStack(spacing: 8) {
+                Button("Show in Finder") {
+                    let folder = FolderSync.Places.standard.folder
+                    try? SyncDisk(folder: folder).prepare()
+                    NSWorkspace.shared.activateFileViewerSelecting([folder])
+                }
+            }
+        } footer: {
+            Footnote(SyncCopy.macFootnote)
         }
     }
 }

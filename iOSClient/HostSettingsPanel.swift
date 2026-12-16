@@ -192,6 +192,7 @@ struct HostSettingsPanel: View {
     /// Videos to Photos, off unless turned on (it asks for add-only access as it goes on). Read by StreamClient+Files.
     @AppStorage(StreamClient.askBeforeReceivingKey) private var askBeforeReceiving = true
     @AppStorage(StreamClient.photosAutoSaveKey) private var photosAutoSave = false
+    @AppStorage(StreamClient.syncFolderKey) private var syncFolder = false
     /// Photos' add-only access was refused as the switch went on: the footnote says where to allow it.
     @State private var photosDenied = false
 
@@ -1684,6 +1685,23 @@ struct HostSettingsPanel: View {
                     .padding(.bottom, -6)
             }
             Footnote(text: DeviceFilesCopy.receiveFootnote(askBefore: askBeforeReceiving, photos: photosAutoSave, mac: mac, device: device))
+        }
+        syncRows
+    }
+
+    /// The Sill Folder (docs/files-sync-plan.md): Sync the Sill Folder, off unless turned on, and its line (what the Mac
+    /// says, where the folder is, the last round). Shown wherever the Mac says anything of it, or is older (what to update).
+    @ViewBuilder private var syncRows: some View {
+        if let state = client.syncState {
+            Rows {
+                Toggle(isOn: $syncFolder) {
+                    Text(SyncCopy.deviceSwitch).foregroundStyle(Palette.text)
+                }
+                .rowFrame()
+                .onChange(of: syncFolder) { _, _ in client.updateFilesContext() }
+            }
+            Footnote(text: SyncCopy.deviceLine(state, mac: mac),
+                     warning: state == .unreadable || { if case .refused = state { return true }; return false }())
         }
     }
 

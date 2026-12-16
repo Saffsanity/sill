@@ -136,6 +136,11 @@ public struct WindowList: Codable {
     /// locked, as a launch). Nil from every host before it: a device sends it no kind 54, and shows its Bring Windows to
     /// the Desktop dimmed. Set after the initializer, as `keyRepeat`.
     public var desktopPick: Int?
+    /// The Sill Folder (docs/files-sync-plan.md §5): 1, this host syncs it with a device that lists its own
+    /// (SyncPolicy.generation: Sync the Sill Folder with Devices on); 0, the switch is off. Left out by every host
+    /// before, by a host without an identity, and while the Mac is locked or another user is on its screen
+    /// (LockPolicy.list, as `files`). A device sends `syncList` only at 1. Set after the initializer, as `files`.
+    public var sync: Int?
 
     /// Whether this host takes an Apple Pencil as a pen (kind 45, Pen.swift): 1 is `PenInput`'s six
     /// phases, posted with a tablet pen's pressure and tilt. Nil from every host before

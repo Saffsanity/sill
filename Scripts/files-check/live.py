@@ -8,10 +8,14 @@ folder under OUT), pairs a test client by the host's link, and drives Scripts/si
 SILL_TEST_FILES_PICK on the host with the client's --accept-files, --decline-files, --pick-files, --cancel-receive and
 --receive-pace. Every host runs under a minute. Prints a verdict per rule; exits 1 on any FAIL.
 
-    python3 Scripts/files-check/live.py OUT [send|refuse|hostile|lock|give|all]   OUT new or empty, else refused
+    python3 Scripts/files-check/live.py OUT [send|refuse|hostile|lock|give|sync|all]   OUT new or empty, else refused
+
+sync (docs/files-sync-plan.md §9): the Sill Folder, a test host's SILL_TEST_SYNC_DIR against the client's --sync-dir,
+four runs with the host started anew each time (its index on disk carries) and files changed on both sides between
+them, then a hostile device; nothing is read or written outside the two folders and their own .removed and .index.
     python3 Scripts/files-check/live.py OUT h2 --base=MAIN_SILLHOST   H2: the CLI's stdout against main's (about 75 s)
     python3 Scripts/files-check/live.py OUT h2 --logs=DIR             H2 judged again on the logs a run saved in DIR"""
-import hashlib, json, os, plistlib, random, re, shutil, signal, subprocess, sys, threading, time
+import base64, hashlib, json, os, plistlib, random, re, shutil, signal, subprocess, sys, threading, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -441,6 +445,142 @@ def h2_compare(mine_text, theirs_text):
     verdict(mine_c <= theirs_c, f"no counter main never prints: {sorted(mine_c - theirs_c)} (main's alone: {sorted(theirs_c - mine_c)})")
 
 
+def visible(d):
+    """A folder's regular files as the Sill Folder syncs them: name → bytes (hidden names, folders and links left out)."""
+    out = {}
+    for n in sorted(os.listdir(d)):
+        p = os.path.join(d, n)
+        if n.startswith(".") or os.path.islink(p) or not os.path.isfile(p): continue
+        out[n] = open(p, "rb").read()
+    return out
+
+
+def put(d, name, content):
+    with open(os.path.join(d, name), "wb") as f: f.write(content if isinstance(content, bytes) else content.encode())
+
+
+def case_sync(out):
+    print("== sync: the Sill Folder kept in sync through a test host, four runs, files changed on both sides between them", flush=True)
+    mac = os.path.join(out, "sync.mac"); dev = os.path.join(out, "sync.dev"); outside = os.path.join(out, "sync.outside")
+    for d in (mac, dev, outside): os.makedirs(d, exist_ok=True)
+    put(outside, "secret.txt", "SECRET")
+    big = os.urandom(3_000_000)
+    put(mac, "a.txt", "alpha"); put(mac, "same.txt", "same"); put(mac, "big.bin", big); put(mac, "conflict.txt", "mac version")
+    put(mac, "both.txt", "both"); put(mac, "edit-vs-delete.txt", "first")
+    put(dev, "d.txt", "delta"); put(dev, "same.txt", "same"); put(dev, "conflict.txt", "device version"); put(dev, ".hidden", "hidden")
+    os.makedirs(os.path.join(dev, "sub")); put(os.path.join(dev, "sub"), "inner.txt", "inner")
+    os.symlink(os.path.join(outside, "secret.txt"), os.path.join(dev, "link.txt"))
+    os.symlink(os.path.join(outside, "secret.txt"), os.path.join(mac, "maclink.txt"))
+    remote = os.path.join(out, "sync1.remote")
+
+    def run(label, seconds=50):
+        h = Host(out, label, env={"SILL_TEST_SYNC_DIR": mac, "SILL_TEST_REMOTE_DIR": remote})
+        try:
+            ident = os.path.join(out, "sync1.id") if label != "sync1" else paired(h, out)
+            if ident is None: return None, ""
+            text, _ = client(h, label, seconds, "--tls", f"--sync-dir={dev}", "--sync-until-still", "--device=Test iPhone", identity=ident)
+        finally:
+            h.stop()
+        return h, text
+
+    def secret_nowhere():
+        for d in (mac, dev):
+            for n, b in visible(d).items():
+                if b == b"SECRET": return False
+        return True
+
+    # Run 1: a first sync. Equal files agree, the rest cross, a name with other bytes on each side keeps both.
+    h, text = run("sync1")
+    if h is None: return
+    verdict("SYNC still" in text, "run 1: the client and the host come to rest")
+    m, d = visible(mac), visible(dev)
+    verdict(m == d, f"run 1: both folders hold the same files ({sorted(m)} vs {sorted(d)})")
+    verdict(m.get("conflict.txt") == b"mac version" and any(n.startswith("conflict (") and b == b"device version" for n, b in m.items()),
+            "run 1: a name with other bytes on each side: the Mac's keeps the name, the device's is kept beside it")
+    verdict(m.get("big.bin") == big and m.get("d.txt") == b"delta", "run 1: a 3 MB file to the device, the device's file to the Mac")
+    verdict(".hidden" not in os.listdir(mac) and "sub" not in os.listdir(mac) and not os.path.lexists(os.path.join(mac, "link.txt")),
+            "run 1: a hidden file, a folder and a link stay on the device")
+    verdict(secret_nowhere() and not os.path.lexists(os.path.join(dev, "maclink.txt")), "run 1: no link followed either way")
+    verdict(os.path.isdir(mac + ".index") and any(f.endswith(".json") for f in os.listdir(mac + ".index")), "run 1: the index saved beside the folder (the test host's)")
+    conflict_name = next((n for n in m if n.startswith("conflict (")), "conflict (?).txt")
+
+    # Between runs: changes on both sides.
+    put(mac, "a.txt", "alpha 2"); os.remove(os.path.join(mac, "same.txt")); put(mac, "m2.txt", "mac two")
+    os.rename(os.path.join(mac, "big.bin"), os.path.join(mac, "big-renamed.bin")); put(mac, "both.txt", "both, the Mac's")
+    put(mac, "edit-vs-delete.txt", "the Mac's edit")
+    put(dev, "d.txt", "delta 2"); put(dev, "d2.txt", "device two"); os.remove(os.path.join(dev, conflict_name))
+    put(dev, "both.txt", "both, the device's"); os.remove(os.path.join(dev, "edit-vs-delete.txt"))
+    h, text = run("sync2")
+    m, d = visible(mac), visible(dev)
+    verdict("SYNC still" in text and m == d, f"run 2: in sync again ({sorted(set(m) ^ set(d))} differ)")
+    verdict(d.get("a.txt") == b"alpha 2" and d.get("m2.txt") == b"mac two" and m.get("d.txt") == b"delta 2" and m.get("d2.txt") == b"device two",
+            "run 2: each side's edit and new file on the other")
+    verdict("same.txt" not in d and os.path.exists(os.path.join(dev + ".removed", "same.txt")),
+            "run 2: deleted on the Mac, unchanged on the device: removed there into its own folder, not lost")
+    verdict(conflict_name not in m and os.path.exists(os.path.join(mac + ".removed", conflict_name)),
+            "run 2: deleted on the device: removed on the Mac into the test host's folder (never the Trash)")
+    verdict("big.bin" not in d and d.get("big-renamed.bin") == big and not os.path.exists(os.path.join(dev + ".removed", "big.bin")),
+            "run 2: a rename on the Mac is a rename on the device (nothing removed, nothing sent again)")
+    verdict(any("1 rename" in l for l in h.all("Sync: ")), "run 2: the host's log counts the rename")
+    verdict(m.get("both.txt") == b"both, the Mac's" and any(n.startswith("both (") and b == b"both, the device's" for n, b in m.items()),
+            "run 2: changed on both sides: both kept")
+    verdict(d.get("edit-vs-delete.txt") == b"the Mac's edit", "run 2: deleted on the device but changed on the Mac: it comes back")
+
+    # Run 3: nothing changed: nothing moves.
+    h, text = run("sync3", 30)
+    verdict("SYNC still" in text and "0 files placed" in text and "offered" not in text and visible(mac) == visible(dev),
+            "run 3: nothing changed, nothing moves")
+    verdict(any("is in sync with the Sill Folder" in l for l in h.all("Sync:")), "run 3: the host's log says in sync, with no name")
+    known = [n for n in visible(mac)]
+    verdict(not [l for l in h.all("Sync") for n in known if n in l], "run 3: no file's name in the host's log")
+
+    # Run 4: the device's folder made anew and empty: nothing is removed on the Mac, everything comes back.
+    before = visible(mac)
+    os.rename(dev, dev + ".old"); os.makedirs(dev)
+    h, text = run("sync4")
+    verdict(visible(mac) == before and visible(dev) == before, "run 4: a folder made anew deletes nothing; it fills from the Mac")
+    verdict(open(os.path.join(outside, "secret.txt")).read() == "SECRET" and sorted(os.listdir(outside)) == ["secret.txt"],
+            "nothing outside the folders written")
+
+
+def case_sync_hostile(out):
+    print("== sync-hostile: a device that sends paths, links and offers the plan never asked for", flush=True)
+    mac = os.path.join(out, "synch.mac"); dev = os.path.join(out, "synch.dev"); outside = os.path.join(out, "synch.outside")
+    for d in (mac, dev, outside): os.makedirs(d, exist_ok=True)
+    put(outside, "secret.txt", "SECRET"); put(mac, "m.txt", "mac")
+    h = Host(out, "synch", env={"SILL_TEST_SYNC_DIR": mac})
+    try:
+        ident = paired(h, out)
+        if ident is None: return
+        sha = lambda b: base64.urlsafe_b64encode(hashlib.sha256(b).digest()).decode().rstrip("=")
+        names = ["../escape.txt", "/tmp/sill-escape.txt", "a/b.txt", "..", ".hidden", "x\u0000y", "../synch.outside/secret.txt", "ok.txt"]
+        listing = json.dumps({"op": "syncList", "folder": "11111111-2222-3333-4444-555555555555",
+                              "entries": [{"name": n, "size": 5, "sha256": sha(b"EVIL!")} for n in names]
+                                         + [{"name": "m.txt", "size": 3, "sha256": sha(b"mac")}]})
+        offer1 = json.dumps({"op": "offer", "transfer": 77, "sync": True, "files": [{"id": 1, "name": "../escape.txt", "size": 5, "sha256": sha(b"EVIL!")}]})
+        offer2 = json.dumps({"op": "offer", "transfer": 78, "sync": True, "files": [{"id": 2, "name": "other.txt", "size": 5, "sha256": sha(b"EVIL!")}]})
+        offer3 = json.dumps({"op": "offer", "transfer": 79, "sync": True, "files": [{"id": 3, "name": "ok.txt", "size": 5, "sha256": sha(b"OTHER")}]})
+        text, _ = client(h, "hostile", 20, "--tls", f"--sync-dir={dev}", "--device=Test iPhone", f"--raw49={listing}@8", f"--raw49={offer1}@10",
+                         f"--raw49={offer2}@11", f"--raw49={offer3}@12", identity=ident)
+    finally:
+        h.stop()
+    rounds = h.all("Test sync: round with")
+    verdict(any("device 9 (7 left out)" in l for l in rounds), f"the hostile listing: every path, hidden name and NUL left out ({rounds[-1:] if rounds else 'no round'})")
+    refused = []
+    for l in text.splitlines():
+        m_ = re.match(r"  files at [0-9.]+s: (\{.*\})$", l)
+        if not m_: continue
+        try: d_ = json.loads(m_.group(1))
+        except ValueError: continue
+        if d_.get("op") == "answer" and d_.get("transfer") in (77, 78, 79) and d_.get("accept") is False: refused.append((str(d_["transfer"]), d_.get("reason")))
+    verdict(sorted(t for t, _ in refused) == ["77", "78", "79"] and all(r_ == "declined" for _, r_ in refused),
+            f"offers of a path, of a file not asked for and of other bytes: each refused declined ({refused})")
+    verdict(not os.path.lexists(os.path.join(out, "escape.txt")) and not os.path.lexists("/tmp/sill-escape.txt")
+            and sorted(os.listdir(outside)) == ["secret.txt"] and open(os.path.join(outside, "secret.txt")).read() == "SECRET",
+            "nothing written outside the folder")
+    verdict(visible(mac) == {"m.txt": b"mac"}, "the Mac's folder holds only its own file")
+
+
 def main():
     if len(sys.argv) < 2: raise SystemExit(__doc__)
     out = os.path.abspath(sys.argv[1]); os.makedirs(out, exist_ok=True)
@@ -458,7 +598,8 @@ def main():
         # An earlier run's files in OUT would count as this run's: its kept files turn this run's into "name 2", its
         # send.many holds 501 files (set-070-b, 2026-12-08: a second run into the same OUT read 49 of 56).
         raise SystemExit(f"{out} is not empty: give the gate a new folder")
-    for name, case in [("send", case_send), ("refuse", case_refuse), ("hostile", case_hostile), ("lock", case_lock), ("give", case_give)]:
+    for name, case in [("send", case_send), ("refuse", case_refuse), ("hostile", case_hostile), ("lock", case_lock), ("give", case_give),
+                       ("sync", case_sync), ("sync", case_sync_hostile)]:
         if which in (name, "all"): case(out)
     if which == "h2": case_h2(out, base)
     failed = [w for ok, w in verdicts if not ok]

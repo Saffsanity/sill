@@ -56,6 +56,8 @@ final class AppModel {
     @ObservationIgnored var onPresentation: ((StatusPresentation) -> Void)?
     @ObservationIgnored var showSettings: ((SettingsTab?) -> Void)?
     @ObservationIgnored var showLog: (() -> Void)?
+    /// Sill's Open panels for files to a device: the menu's Send Files to ‹device›… and a device's Get Files.
+    @ObservationIgnored let filePanels = FilePanels()
     /// Shows the pairing window with this offer (or brings it forward with the same code).
     @ObservationIgnored var showPairing: ((RemoteAccess.PairingOffer) -> Void)?
     /// The offer `showPairing` shows now went to a terminal: in front, without the keyboard.
@@ -158,6 +160,13 @@ final class AppModel {
                                               displayGuard: Self.bundled)
                 c.keepRunningOnListenerFailure()
                 coordinator = c
+                // Files to a device (docs/files-plan.md §7.5): a device's Get Files from ‹Mac›… shows Sill's Open
+                // panel, which FileHub closes for its own reasons. Set before the start, so the first window
+                // list says the Mac gives files (`files` 2).
+                c.onFilesPick = { [filePanels, weak c] id, name, transfer, view in
+                    filePanels.pick(device: id, name: StatusText.shortName(name), transfer: transfer, view: view, coordinator: c)
+                }
+                c.onFilesPickClosed = { [filePanels] id, transfer in filePanels.close(device: id, transfer: transfer) }
                 // One path from the controls to the host, synchronous: the host's target equals
                 // settings.config at every main-actor turn, so a device's change and a menu click
                 // never undo each other.
@@ -328,6 +337,11 @@ final class AppModel {
 
     /// The host's remote access, once the coordinator is up.
     var remote: RemoteAccess? { coordinator?.remote }
+
+    /// Send Files to ‹device›… in the menu: the Open panel, its files to that device.
+    func sendFiles(to id: ObjectIdentifier, name: String) {
+        filePanels.send(to: id, name: name, coordinator: coordinator)
+    }
 
     /// Pair iPhone or iPad… (the menu, the panes, -SillPairAfter): opens a pairing window, or
     /// brings the open one forward with its code (one a device opened becomes the remote door's too).

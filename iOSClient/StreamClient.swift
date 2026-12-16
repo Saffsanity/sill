@@ -1059,6 +1059,11 @@ final class StreamClient: ObservableObject {
     /// nil from a Mac before it, from the CLI's plain door and while the Mac is locked. Cleared with the
     /// session.
     @Published var hostFiles: Int?
+    /// The Sill Folder (StreamClient+Files, docs/files-sync-plan.md): the Mac's word (`WindowList.sync`: 1 its Sync the
+    /// Sill Folder with Devices on, 0 off), nil from a Mac before it, the CLI's plain door and a locked Mac; and this
+    /// device's side of it as the Files rows show it. Cleared with the session.
+    @Published var hostSync: Int?
+    @Published var syncStatus = DeviceFiles.SyncStatus()
     /// This device's transfer to the Mac as the chip and the Files rows show it (DeviceFiles), kept for
     /// `DeviceFilesCopy.resultLifetime` after it ends.
     @Published var fileOut: OutgoingFiles?
@@ -1086,6 +1091,7 @@ final class StreamClient: ObservableObject {
         files.onSnapshot = { [weak self] s in DispatchQueue.main.async { self?.fileSnapshot(s) } }
         files.onDropped = { [weak self] in DispatchQueue.main.async { self?.filesDropped() } }
         files.onIncoming = { [weak self] s in DispatchQueue.main.async { self?.incomingSnapshot(s) } }
+        files.onSync = { [weak self] s in DispatchQueue.main.async { if self?.syncStatus != s { self?.syncStatus = s } } }
         return files
     }()
     /// Why this session's Mac shows nothing of itself (`WindowList.locked`, `offConsole`;
@@ -2494,9 +2500,12 @@ final class StreamClient: ObservableObject {
         // (asked about here first, unless Ask Before Receiving Files is off) and answers its Get Files.
         // `desktopPick`: it has Bring Windows to the Desktop (DesktopPick), so a Mac that says it too takes its launches as
         // plain picks, its own switch deciding (on, it sends kind 54 instead).
+        // `sync`: it takes the Sill Folder's messages (docs/files-sync-plan.md §5); it lists its folder only with its own
+        // Sync the Sill Folder on.
         var hello = Hello(appVersion: version, build: build, protocol: SillProtocol.current, device: ClientStatsReporter.deviceName,
                           audio: AudioCodec.devicePlays, offConsoleView: LockedMac.viewGeneration, files: FilePolicy.deviceTakes)
         hello.desktopPick = DesktopPick.generation
+        hello.sync = SyncPolicy.generation
         return hello
     }()
 
@@ -4952,6 +4961,7 @@ final class StreamClient: ObservableObject {
                 if self.hostPencil != list.pencil { self.hostPencil = list.pencil }
                 // Files and photos: what the rows and the share sheet's question offer.
                 self.hostFilesChanged(list.files)
+                self.hostSyncChanged(list.sync)
                 if !self.sessionListed {
                     self.sessionListed = true
                     #if DEBUG

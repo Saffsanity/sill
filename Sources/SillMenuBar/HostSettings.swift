@@ -75,6 +75,7 @@ final class HostSettings {
         /// Downloads › Sill).
         static let shareFiles = "shareFiles"
         static let filesFolder = "filesFolder"
+        static let syncFolder = "syncFolder"
         static let showPairingWindowToScreenSharing = "showPairingWindowToScreenSharing"
         static let terminalPairing = "terminalPairing"
     }
@@ -254,6 +255,8 @@ final class HostSettings {
             // before, like the CLI. Seconds, as saved: a value that is neither reads as 30. A key no Sill for Mac saved
             // before, so every Mac's lock waits as it did until its user picks 5.
             Key.lockWait: base.lockWait.rawValue,
+            // Sync the Sill Folder with Devices (docs/files-sync-plan.md): off, a first try Noah turns on to try it.
+            Key.syncFolder: false,
             // Off, like the CLI: a Mac's screen goes dark while a device uses it only once its user says so here. Under
             // it (shown while it is on): only while a device is away from home, and a key or click locking the Mac (the
             // plan's open decisions 2 and 3).
@@ -334,7 +337,8 @@ final class HostSettings {
                             virtualDesktopWait: HostConfig.VirtualDesktopWait(rawValue: defaults.integer(forKey: Key.virtualDesktopWait))
                                 ?? base.virtualDesktopWait,
                             darkenSilencesSpeakers: defaults.bool(forKey: Key.darkenSilencesSpeakers),
-                            lockWait: HostConfig.LockWait(rawValue: defaults.integer(forKey: Key.lockWait)) ?? base.lockWait).validated()
+                            lockWait: HostConfig.LockWait(rawValue: defaults.integer(forKey: Key.lockWait)) ?? base.lockWait,
+                            syncFolder: defaults.bool(forKey: Key.syncFolder)).validated()
         darkenOnlyAway = defaults.bool(forKey: Key.darkenOnlyAway)
         remoteAddressName = defaults.string(forKey: Key.remoteAddressName) ?? ""
         macName = defaults.string(forKey: Key.macName) ?? ""
@@ -387,6 +391,7 @@ final class HostSettings {
         if config.darkenHidesPointer != old.darkenHidesPointer { defaults.set(config.darkenHidesPointer, forKey: Key.darkenHidesPointer) }
         if config.virtualDesktopApps != old.virtualDesktopApps { defaults.set(config.virtualDesktopApps, forKey: Key.virtualDesktopApps) }
         if config.shareFiles != old.shareFiles { defaults.set(config.shareFiles, forKey: Key.shareFiles) }
+        if config.syncFolder != old.syncFolder { defaults.set(config.syncFolder, forKey: Key.syncFolder) }
         if config.filesFolder != old.filesFolder {
             if let folder = config.filesFolder { defaults.set(folder, forKey: Key.filesFolder) } else { defaults.removeObject(forKey: Key.filesFolder) }
         }

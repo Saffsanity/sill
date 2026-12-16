@@ -61,6 +61,14 @@ public enum FileOp: String, CaseIterable, Sendable {
     case cancel
     /// A device asks for the Mac's Open panel (Get Files from ‹Mac›…), only to a host that says `files` 2.
     case pick
+    /// The Sill Folder (docs/files-sync-plan.md §5), device → Mac: its folder's listing (`folder`, `entries`,
+    /// `skipped`), only to a host whose list says `sync` 1. A build before it ignores the op.
+    case syncList
+    /// Mac → device: the device's steps (`steps`) and how many the Mac left out (`skipped`), or a refusal (`reason`
+    /// alone); only to a device whose hello said `sync` 1 and that sent a `syncList` on this connection.
+    case syncPlan
+    /// Mac → device: its folder changed, or a round ended: list again. Same rule as `syncPlan`.
+    case syncAsk
 }
 
 /// Why a transfer is refused or stopped (`FileTransfer.reason`). On the wire a String: a reason a build
@@ -71,6 +79,10 @@ public enum FileReason: String, CaseIterable, Sendable {
     /// Either end's person stopped it (the chip's Cancel, the menu's Stop Transfer). Not in the plan's list,
     /// which named no reason for a person's own stop.
     case cancelled
+    /// A device's Get Files that nobody could answer: the Mac's screen is dark (Darken this Mac's screen) and its Open
+    /// panel would not be in the device's picture either (FilesMenu.pickPlace). Sent with its words in `message`, which a
+    /// device from before it shows as they are.
+    case dark
 }
 
 /// Kind 49, both ways: one JSON shape for every message of a transfer but its bytes (docs/files-plan.md
@@ -85,9 +97,15 @@ public struct FileTransfer: Codable, Hashable, Sendable {
         public var name: String
         public var size: UInt64
         public var type: String?
+        /// A sync offer's (docs/files-sync-plan.md §5): the content the plan named (base64url SHA-256); the
+        /// receiver keeps the file only if its bytes are this.
+        public var sha256: String?
+        /// A sync offer's: the SHA-256 the receiver's file of this name must have now ("" none): it is replaced only
+        /// then, so a file changed meanwhile is never overwritten.
+        public var base: String?
 
-        public init(id: UInt32, name: String, size: UInt64, type: String? = nil) {
-            self.id = id; self.name = name; self.size = size; self.type = type
+        public init(id: UInt32, name: String, size: UInt64, type: String? = nil, sha256: String? = nil, base: String? = nil) {
+            self.id = id; self.name = name; self.size = size; self.type = type; self.sha256 = sha256; self.base = base
         }
     }
 
@@ -120,6 +138,17 @@ public struct FileTransfer: Codable, Hashable, Sendable {
     public var reason: String?
     /// The sender's own words for `reason`, shown cleaned (SafeText) when the reader does not know it.
     public var message: String?
+    /// An offer of files in the Sill Folder (docs/files-sync-plan.md §5): taken without asking, each kept in the
+    /// folder under its name only as its `base` allows. Sent only to a peer that syncs (SyncPolicy, SyncPlanner.swift).
+    public var sync: Bool?
+    /// `syncList`: the token of the device's folder (SyncDisk.token): a new one means a folder made anew.
+    public var folder: String?
+    /// `syncList`: the device's files.
+    public var entries: [SyncEntry]?
+    /// `syncPlan`: the device's steps, in order.
+    public var steps: [SyncStep]?
+    /// `syncList`, `syncPlan`: how many items the sender's folder left out (folders, links, hidden, too big).
+    public var skipped: Int?
 
     public init(op: String, transfer: UInt32? = nil, files: [File]? = nil, drop: Point? = nil, asked: Bool? = nil,
                 accept: Bool? = nil, file: UInt32? = nil, offset: UInt64? = nil, sha256: String? = nil,
@@ -129,6 +158,30 @@ public struct FileTransfer: Codable, Hashable, Sendable {
         self.accept = accept; self.file = file; self.offset = offset; self.sha256 = sha256
         self.kept = kept; self.place = place; self.droppedInto = droppedInto; self.dropRefused = dropRefused
         self.reason = reason; self.message = message
+    }
+
+    /// The device's listing of its Sill Folder.
+    public static func syncList(folder: String, entries: [SyncEntry], skipped: Int) -> FileTransfer {
+        var t = FileTransfer(op: FileOp.syncList.rawValue)
+        t.folder = folder; t.entries = entries; t.skipped = skipped
+        return t
+    }
+    /// The Mac's plan for the device's side.
+    public static func syncPlan(steps: [SyncStep], skipped: Int) -> FileTransfer {
+        var t = FileTransfer(op: FileOp.syncPlan.rawValue)
+        t.steps = steps; t.skipped = skipped
+        return t
+    }
+    /// The Mac refuses a listing (its switch, the lock, the pairing, a round still running).
+    public static func syncRefused(_ reason: FileReason) -> FileTransfer {
+        FileTransfer(op: FileOp.syncPlan.rawValue, reason: reason.rawValue)
+    }
+    public static let syncAsk = FileTransfer(op: FileOp.syncAsk.rawValue)
+    /// An offer of Sill Folder files.
+    public static func syncOffer(transfer: UInt32, files: [File]) -> FileTransfer {
+        var t = FileTransfer.offer(transfer: transfer, files: files)
+        t.sync = true
+        return t
     }
 
     /// The most a kind 49's JSON may be, either way. An offer of `FilePolicy.maxFiles` files whose names

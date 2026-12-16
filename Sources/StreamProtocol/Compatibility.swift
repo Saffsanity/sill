@@ -133,6 +133,10 @@ public struct Hello: Codable, Sendable, Equatable {
     /// device's own switch took (it sends kind 54 while that is on). Nil from every device before (Sill 0.7.x): a host
     /// keeps Open Apps on the Virtual Desktop for it. Set after the initializer, whose parameters stay as they were.
     public var desktopPick: Int?
+    /// 1 from a device that takes the Sill Folder's messages (SyncPolicy.generation; docs/files-sync-plan.md §5): a
+    /// host answers its `syncList` with a plan, asks it to list again, and offers it the folder's files. Nil from every
+    /// device before: a host sends it none of them. Set after the initializer, as `WindowList.files`.
+    public var sync: Int?
 
     public init(appVersion: String? = nil, build: String? = nil, protocol: Int? = nil, device: String? = nil,
                 audio: [String]? = nil, offConsoleView: Int? = nil, files: Int? = nil, name: String? = nil) {
