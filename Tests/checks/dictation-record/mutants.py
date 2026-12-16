@@ -7,7 +7,7 @@ import module
 
 R = "iOSClient/DictationRecord.swift"
 M = [
-    ("the text itself kept in the line", R, '        var parts = [e.ms.map { "+\\($0)ms" } ?? "start", e.call]',
+    ("the text itself kept in the line", R, '        var parts = [e.ms.map { "+\\($0)ms" } ?? "start", e.call + (e.repeats > 1 ? " ×\\(e.repeats)" : "")]',
      '        var parts = [e.ms.map { "+\\($0)ms" } ?? "start", e.call + (e.mode == "en-US" && e.count > 0 ? " Q你👋Ж" : "")]'),
     ("characters by scalar", R, "return (text.count, breaks, text.count == 1 && breaks == 1)",
      "return (text.unicodeScalars.count, breaks, text.count == 1 && breaks == 1)"),
