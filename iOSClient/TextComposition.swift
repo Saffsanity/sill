@@ -435,10 +435,14 @@ enum KeyTyping: Equatable {
     /// gives none: the Mac then types only if every keyboard set up, Emoji and dictation aside, would have
     /// it type), `composing` (marked text), `latched` (a modifier latched on the key row) and `macRepeats`
     /// (the session's Mac repeats a held key: `WindowList.keyRepeat` 1 or more).
+    /// `switching`: a press that switches keyboards on iPadOS (⌃Space, Caps Lock) went down and iPadOS has
+    /// not yet said the keyboard changed (`KeyboardSwitchWait`), so `inputMode` may still be the one before
+    /// it: iPadOS's text system types, which already has the new keyboard, so the first letters after a
+    /// switch to Zhuyin or Pinyin reach its input method instead of the Mac as Latin keys.
     static func of(inputMode: String?, keyboards: @autoclosure () -> [String], composing: Bool, latched: Bool,
-                   macRepeats: Bool) -> KeyTyping {
+                   macRepeats: Bool, switching: Bool = false) -> KeyTyping {
         if composing { return .composing }
-        if !macRepeats || latched { return .text }
+        if !macRepeats || latched || switching { return .text }
         if let inputMode { return typesOnMac(inputMode) ? .keys : .text }
         let set = keyboards().filter(TextInputRules.isKeyboard)
         return !set.isEmpty && set.allSatisfy(typesOnMac) ? .keys : .text
@@ -461,4 +465,56 @@ enum KeyTyping: Equatable {
     /// leaves to iPadOS (Chinese, Cantonese, Japanese, Korean, Thai, Burmese, Tamil, Cherokee, Ainu, and the
     /// Indic, Arabic, Urdu and Cree transliteration keyboards), but Turkish's, which is the plain one.
     static let composingLatin: Set<String> = ["vi", "haw"]
+}
+
+/// A keyboard switch on iPadOS that has gone down but not yet arrived. iPadOS switches keyboards (⌃Space, Caps
+/// Lock with "Caps Lock to switch to/from Latin") in its text system, which takes the press after the input
+/// view hands it on, and says so a moment later (UITextInputMode.currentInputModeDidChangeNotification); until
+/// then the input view's `textInputMode` is still the keyboard before. Judged by it, the letters typed right
+/// after a switch from English to Zhuyin or Pinyin went to the Mac as Latin keys, never reaching the input
+/// method. While a switch waits, KeyTyping is `.text`: the text system, which has the new keyboard, types
+/// them (a Latin keyboard's letters then go as text, the same characters without the Mac's key repeat). It
+/// waits until iPadOS says the keyboard changed, or `limit` seconds at most (a Caps Lock that only turned
+/// capitals on, a switch to the same keyboard), so a press that changed nothing never holds it for long. In the
+/// iPad simulator (iOS 27.2, Tests/keyrig) iPadOS said so 0.8 to 1 s after ⌃Space's press, so the limit is twice that.
+///
+/// Times are seconds of system uptime (UIPress.timestamp, ProcessInfo.systemUptime). Pure: Foundation only,
+/// checked in Tests/checks/text-composition.
+struct KeyboardSwitchWait: Equatable {
+    /// The longest a switch is waited for: twice the simulator's 0.8 to 1 s.
+    static let limit: Double = 2.0
+    /// Caps Lock's HID usage.
+    static let capsLock: UInt16 = 0x39
+
+    /// When the last switch's press went down, while iPadOS has not said the keyboard changed.
+    private(set) var since: Double?
+
+    /// Whether a hardware key's press may switch keyboards on iPadOS: ⌃Space as iPadOS's own switch
+    /// (TextInputRules.isKeyboardSwitch), or Caps Lock alone (caps lock aside, as it is a state) with keyboards
+    /// in two languages or more set up, one of them not typing the Latin alphabet directly (Zhuyin, Pinyin,
+    /// Japanese…: `KeyTyping.typesOnMac`), which it switches to and from when "Caps Lock to switch to/from
+    /// Latin" is on; with Latin keyboards alone it only turns capitals on. The keyboards are asked for only for
+    /// those two keys.
+    static func maySwitch(usage: UInt16, modifiers: UInt64, keyboards languages: @autoclosure () -> [String]) -> Bool {
+        let held = TextInputRules.shift | TextInputRules.control | TextInputRules.option | TextInputRules.command
+        if usage == capsLock, modifiers & held == 0 {
+            let set = Set(languages().filter(TextInputRules.isKeyboard))
+            return set.count >= 2 && set.contains { !KeyTyping.typesOnMac($0) }
+        }
+        return TextInputRules.isKeyboardSwitch(usage: usage, modifiers: modifiers, keyboards: languages())
+    }
+
+    /// A press that may switch keyboards went down at `time`.
+    mutating func pressed(at time: Double) { since = time }
+
+    /// iPadOS said the keyboard changed: `textInputMode` is the new one.
+    mutating func changed() { since = nil }
+
+    /// Whether a switch is still waited for at `time`: pressed less than `limit` ago (a time before the press,
+    /// another clock's, counts as not waiting).
+    func waiting(at time: Double) -> Bool {
+        guard let since else { return false }
+        let elapsed = time - since
+        return elapsed >= 0 && elapsed < Self.limit
+    }
 }

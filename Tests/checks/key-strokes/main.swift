@@ -23,7 +23,9 @@ import Foundation
 // The ISO keyboards' two extra keys (ISOKeys, asked for by mail, 2026-11-29): the Mac's keys for them
 // (KeyStrokes.virtualKeys), and on the device ⌥ with them typed by iPadOS for a Mac without them and a
 // key for one with them (ForwardedKeys.isoTyped), modelled with a Mac from before them, which drops them
-// (`Mac.isoKeys`, `keysBefore`).
+// (`Mac.isoKeys`, `keysBefore`). A JIS keyboard's Kana and Eisu (LanguageKeys, #480): the Mac's keys for them,
+// and on the device a key only while the Mac types the characters and has them (`Mac.languageKeys`).
+// iPadOS's menus Sill takes out of its main menu (ForwardedKeys.menusTakenOut, #503).
 //
 // Compiled with Sources/StreamProtocol and Sources/SillHost/KeyStrokes.swift, iOSClient/KeyChords.swift
 // and iOSClient/TextComposition.swift as one module (-package-name sill), as build.sh does.
@@ -70,8 +72,11 @@ let kCmd: UInt16 = 55, kRCmd: UInt16 = 54, kShift: UInt16 = 56, kOpt: UInt16 = 5
 /// The ISO keyboards' two extra keys (ISOKeys): Non-US \ (Apple's ISO keyboards' key left of 1: º on a Spanish one,
 /// ⌥º its backslash) and Non-US #.
 let uNonUSBackslash: UInt16 = 0x64, uNonUSHash: UInt16 = 0x32, uBackslash: UInt16 = 0x31, uGrave: UInt16 = 0x35
-/// The keys of every Sill for Mac before the ISO keyboards' two (2026-11-29): KeyStrokes' table without them.
-let keysBefore = KeyStrokes.virtualKeys.filter { !ISOKeys.usages.contains($0.key) }
+/// The keys of every Sill for Mac before the ISO keyboards' two (2026-11-29): KeyStrokes' table without them, and
+/// without Kana and Eisu (LanguageKeys, 2026-12-15), which no Mac before had either.
+let keysBefore = KeyStrokes.virtualKeys.filter { !ISOKeys.usages.contains($0.key) && !LanguageKeys.usages.contains($0.key) }
+/// A JIS keyboard's Kana (LANG1) and Eisu (LANG2): LanguageKeys.
+let uKana: UInt16 = 0x90, uEisu: UInt16 = 0x91
 
 func key(_ usage: UInt16, _ down: Bool, _ modifiers: UInt64 = 0) -> InputEvent {
     .key(hidUsage: usage, down: down, modifiers: modifiers)
@@ -114,6 +119,9 @@ struct Mac {
     /// Whether this Mac has the ISO keyboards' two extra keys (ISOKeys, from 2026-11-29): one before has no key
     /// for them (`keysBefore`), so it posts nothing for them and nothing changes, as for any key it lacks.
     var isoKeys = true
+    /// Whether this Mac has a JIS keyboard's Kana and Eisu (LanguageKeys, from 2026-12-15): one before has no key
+    /// for them and drops them.
+    var languageKeys = true
     /// The key events this Mac dropped: a usage it has no key for.
     var dropped: [InputEvent] = []
     /// The HID state table's flags: the last keyboard event's.
@@ -180,7 +188,7 @@ struct Mac {
         let d = ObjectIdentifier(c)
         switch e {
         case .key(let usage, let isDown, let modifiers):
-            guard isoKeys || !ISOKeys.usages.contains(usage),
+            guard isoKeys || !ISOKeys.usages.contains(usage), languageKeys || !LanguageKeys.usages.contains(usage),
                   let strokes = keys.key(usage: usage, down: isDown, modifiers: modifiers, from: d) else { dropped.append(e); return }
             for s in strokes { post(s) }
         case .text(let string):
@@ -224,8 +232,8 @@ check(KeyStrokes.flags(fromDevice: (1 << 21) | (1 << 24) | 0xFFFF | (1 << 23)) =
 check(KeyStrokes.flags(fromDevice: 0x1F_0000 | (1 << 21)) == capsLock | modifierBits, "all five, nothing else")
 check(command == 0x10_0000 && shift == 0x02_0000 && control == 0x04_0000 && option == 0x08_0000 && capsLock == 0x01_0000,
       "CGEventFlags' masks")
-check(KeyStrokes.virtualKeys.count == 84 && keysBefore.count == 82,
-      "84 keys a device can send: the 82 every Sill for Mac has and the ISO keyboards' two (got \(KeyStrokes.virtualKeys.count))")
+check(KeyStrokes.virtualKeys.count == 86 && keysBefore.count == 82,
+      "86 keys a device can send: the 82 every Sill for Mac has, the ISO keyboards' two, Kana and Eisu (got \(KeyStrokes.virtualKeys.count))")
 let modifierKeycodes: [(UInt16, UInt16)] = [(uLCtrl, 59), (uLShift, 56), (uLOpt, 58), (uLCmd, 55), (uRCtrl, 62), (uRShift, 60), (uROpt, 61), (uRCmd, 54)]
 check(modifierKeycodes.allSatisfy { KeyStrokes.virtualKeys[$0.0] == $0.1 }, "the eight modifier keys' keycodes")
 check(KeyStrokes.virtualKeys[uSpace] == kSpace && KeyStrokes.virtualKeys[uEsc] == kEsc && KeyStrokes.virtualKeys[0x04] == 0
@@ -244,6 +252,13 @@ check(KeyStrokes.virtualKeys[uGrave] == 50, "the grave accent's key stays 50 (kV
 check(ISOKeys.usages == [0x32, 0x64] && ISOKeys.nonUSHash == 0x32 && ISOKeys.nonUSBackslash == 0x64, "the ISO keyboards' two usages")
 check(ISOKeys.usages.allSatisfy { keysBefore[$0] == nil && KeyStrokes.virtualKeys[$0] != nil },
       "the ISO keys: keys of this Mac, of none before it")
+// A JIS keyboard's Kana and Eisu (#480: "pressing Eisu or Kana does nothing on the Mac"): the Mac keys macOS makes of
+// LANG1 and LANG2 from a keyboard plugged into it, kVK_JIS_Kana (104) and kVK_JIS_Eisu (102), as the reporter named them.
+check(KeyStrokes.virtualKeys[uKana] == 104, "Kana (LANG1, 0x90) is the Mac's key 104, kVK_JIS_Kana")
+check(KeyStrokes.virtualKeys[uEisu] == 102, "Eisu (LANG2, 0x91) is the Mac's key 102, kVK_JIS_Eisu")
+check(LanguageKeys.usages == [0x90, 0x91] && LanguageKeys.kana == 0x90 && LanguageKeys.eisu == 0x91, "Kana's and Eisu's usages")
+check(LanguageKeys.usages.allSatisfy { keysBefore[$0] == nil && KeyStrokes.virtualKeys[$0] != nil },
+      "Kana and Eisu: keys of this Mac, of none before it")
 let modifierFlags: [(UInt16, UInt64)] = [(uLCtrl, control), (uLShift, shift), (uLOpt, option), (uLCmd, command),
                                          (uRCtrl, control), (uRShift, shift), (uROpt, option), (uRCmd, command)]
 check(KeyStrokes.modifierKeys.count == 8 && modifierFlags.allSatisfy { KeyStrokes.modifierKeys[$0.0] == $0.1 },
@@ -2016,6 +2031,9 @@ struct Keyboard {
     /// Whether the session's Mac has the ISO keyboards' two extra keys (ISOKeys.macHasThem of its window
     /// list's `keyRepeat`; the overlay asks at each press): not, as every Mac before, unless a test says so.
     var macHasISOKeys = false
+    /// Whether the session's Mac has Kana and Eisu (LanguageKeys.macHasThem of its window list's `keyRepeat`): not,
+    /// as every Mac before, unless a test says so.
+    var macHasLanguageKeys = false
     /// Caps Lock on: the iPad's own state, which its key toggles (that key is the text system's whoever
     /// types, and types nothing), carried in UIKit's flags as alphaShift.
     var capsLockOn = false
@@ -2043,7 +2061,8 @@ struct Keyboard {
         if u == uEsc { escSeen = seen }
         if u == uCapsLock { capsLockOn.toggle() }
         guard seen else { return [] }
-        return outcome(forwarded.pressed(u, modifiers: before ? was : flags, at: time, typing: typing, macHasISOKeys: macHasISOKeys), u, down: true)
+        return outcome(forwarded.pressed(u, modifiers: before ? was : flags, at: time, typing: typing, macHasISOKeys: macHasISOKeys,
+                                         macHasLanguageKeys: macHasLanguageKeys), u, down: true)
     }
     mutating func release(_ u: UInt16, seen: Bool = true) -> [InputEvent] {
         guard let i = physical.firstIndex(of: u) else { return [] }
@@ -2471,6 +2490,49 @@ check(ForwardedKeys.isoTyped(uNonUSBackslash, modifiers: option, macHasISOKeys: 
       && !ForwardedKeys.isoTyped(uNonUSBackslash, modifiers: option | command, macHasISOKeys: false)
       && !ForwardedKeys.isoTyped(uGrave, modifiers: option, macHasISOKeys: false),
       "isoTyped: the ISO keys with ⌥ and neither ⌘ nor ⌃, to a Mac without them; nothing else")
+// A JIS keyboard's Kana and Eisu (#480): a key while the Mac types the characters (the iPad's keyboard one the Mac types
+// for) and has them (`keyRepeat` 3 or more), so the Mac's own input source switches and composes; iPadOS's text system's
+// otherwise, as before: while iPadOS types (its Japanese or Korean keyboard, which they switch), and to a Mac before
+// them, which would drop them. With ⌘, ⌃ or ⌥ a key to every Mac, as every key's chord.
+for u in LanguageKeys.usages.sorted() {
+    check([0, shift, capsLock, shift | capsLock].allSatisfy { ForwardedKeys.goesAsKey(u, modifiers: $0, typing: .keys, macHasISOKeys: true, macHasLanguageKeys: true) },
+          "usage \(u), alone or with ⇧ or caps lock, while the Mac types and has them: a key")
+    check([0, shift, capsLock].allSatisfy { m in [false, true].allSatisfy { !ForwardedKeys.goesAsKey(u, modifiers: m, typing: .keys, macHasISOKeys: $0) } },
+          "usage \(u) to a Mac without them: the text system's, whatever else the Mac has")
+    check([KeyTyping.text, .composing].allSatisfy { t in [0, shift].allSatisfy { !ForwardedKeys.goesAsKey(u, modifiers: $0, typing: t, macHasISOKeys: true, macHasLanguageKeys: true) } },
+          "usage \(u) while iPadOS types: the text system's (its own keyboards' switch), even to a Mac that has them")
+    check([command, control, option, command | shift].allSatisfy { m in [false, true].allSatisfy { ForwardedKeys.goesAsKey(u, modifiers: m, typing: .text, macHasLanguageKeys: $0) } },
+          "usage \(u) with ⌘, ⌃ or ⌥: a key, as before")
+}
+check(Set<UInt16>(0x04...0xE7).subtracting(LanguageKeys.usages).allSatisfy { u in
+          [KeyTyping.keys, .text].allSatisfy { t in [0, shift].allSatisfy { m in
+              ForwardedKeys.goesAsKey(u, modifiers: m, typing: t, macHasISOKeys: true, macHasLanguageKeys: true)
+                  == ForwardedKeys.goesAsKey(u, modifiers: m, typing: t, macHasISOKeys: true) } } },
+      "every other key goes where it went before, whether the Mac has Kana and Eisu or not")
+do {
+    // A press of Kana, then its release, on the device and on each Mac.
+    var kb = Keyboard(); kb.typing = .keys; kb.macHasISOKeys = true; kb.macHasLanguageKeys = true
+    let events = kb.press(uKana) + kb.release(uKana)
+    check(events == [key(uKana, true), key(uKana, false)], "Kana while the Mac types: its down and up to the Mac, plain: \(events)")
+    var mac = Mac(); let a = Conn()
+    mac.send(events, from: a)
+    check(mac.dropped.isEmpty && mac.table & modifierBits == 0, "a Mac with Kana posts it and is left with nothing held: dropped \(mac.dropped)")
+    var old = Keyboard(); old.typing = .keys; old.macHasISOKeys = true
+    check(old.press(uEisu) + old.release(uEisu) == [.text("x")], "Eisu to a Mac of the ISO keys alone (keyRepeat 2): the text system's, as before")
+    var was = Mac(); was.isoKeys = false; was.languageKeys = false; let b = Conn()
+    was.send([key(uKana, true), key(uKana, false)], from: b)
+    check(was.dropped.count == 2, "a Mac before them drops Kana, as a device of this build never sends it there")
+}
+// Who has them: a Mac whose window list says `keyRepeat` 3 or more (LanguageKeys.generation); 2 (the ISO keys), 1 and nil
+// do not. A device from before reads 3 as 2: the Mac repeats keys and has the ISO keys.
+check(LanguageKeys.generation == 3 && !LanguageKeys.macHasThem(keyRepeat: nil) && !LanguageKeys.macHasThem(keyRepeat: 0)
+      && !LanguageKeys.macHasThem(keyRepeat: 1) && !LanguageKeys.macHasThem(keyRepeat: 2) && LanguageKeys.macHasThem(keyRepeat: 3)
+      && LanguageKeys.macHasThem(keyRepeat: 4),
+      "a Mac has Kana and Eisu from keyRepeat 3 on, a later generation too; nil, 0, 1 and 2 never")
+check(KeyTyping.macRepeats(keyRepeat: 3) && ISOKeys.macHasThem(keyRepeat: 3), "keyRepeat 3 still says the Mac repeats keys and has the ISO keys")
+// iPadOS's Find menu (#503: ⌘F and ⌥⌘F never reached the Mac from an iPad's hardware keyboard, ⇧⌘F did): taken out of
+// Sill's main menu (SillAppDelegate.buildMenu), and no other, so Edit's Copy, Paste and Undo stay iPadOS's as before.
+check(ForwardedKeys.menusTakenOut == ["com.apple.menu.find"], "iPadOS's Find menu, alone, taken out: \(ForwardedKeys.menusTakenOut)")
 // Who has them: a Mac whose window list says `keyRepeat` 2 or more (ISOKeys.generation); 1 (key repeat, 2026-10-29) and
 // nil (before it) do not. A device from before reads 2 as 1: the Mac repeats keys (KeyTyping.macRepeats).
 check(ISOKeys.generation == 2 && !ISOKeys.macHasThem(keyRepeat: nil) && !ISOKeys.macHasThem(keyRepeat: 0)
@@ -2862,6 +2924,10 @@ do {
         // Half the sessions with a Mac that has the ISO keyboards' two extra keys (its window list says so), half
         // with one before them, which drops them.
         kb.macHasISOKeys = rng.chance(50); mac.isoKeys = kb.macHasISOKeys
+        // Kana and Eisu with them: a Mac of this build has both, one before either has neither (a Mac of the ISO keys
+        // alone is in the scenarios: its keyRepeat 2 says it has no Kana). Kana and Eisu are not among these sessions'
+        // keys, whose random stream stays as it was (docs/steps/2026-12-15-fix-071-keys.md): the scenarios have them.
+        kb.macHasLanguageKeys = kb.macHasISOKeys; mac.languageKeys = kb.macHasLanguageKeys
         if kb.typing == .keys { macTyped += 1 }
         var drag: KeyModifiers? = nil
         var overlay = true

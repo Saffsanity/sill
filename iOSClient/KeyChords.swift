@@ -367,6 +367,15 @@ struct ForwardedKeys {
     /// The letters A to Z, by their keys' places (HID usages 0x04 to 0x1D).
     static let letterUsages: ClosedRange<UInt16> = 0x04...0x1D
 
+    /// iPadOS's own menus Sill takes out of its main menu (SillAppDelegate.buildMenu), by identifier
+    /// (UIMenu.Identifier's raw value), because their key commands take a hardware keyboard's ⌘ shortcuts
+    /// before they reach `pressesBegan`, so the Mac never gets them (#503: ⌘F and ⌥⌘F did nothing on the
+    /// Mac where ⇧⌘F, ⌘S and ⌘P went, on an iPad with a hardware keyboard, while Sill's own key row sent
+    /// ⌘F): Edit › Find (Find ⌘F, Find and Replace ⌥⌘F, Find Next ⌘G, Find Previous ⇧⌘G, Use Selection
+    /// for Find ⌘E), which nothing in Sill uses. Taken out on every device and on a Mac running the iPad
+    /// app, whose own key commands send ⌘F there (`shortcutCommandKeys`).
+    static let menusTakenOut: [String] = ["com.apple.menu.find"]
+
     /// The `⌘` shortcuts InputOverlayView claims with key commands on a Mac running the iPad app (issue
     /// #129: `⌘W`, `⌘C`, `⌘V`, `⌘X`, `⌘Z`, `⌘A`, `⌘F`, `⌘G`, `⌘H`, `⌘M`, `⌘N`, `⌘O`, `⌘P`, `⌘R`, `⌘S`,
     /// `⌘T`, `⌘B`, `⌘I`, `⌘U`, `⌘,`, `⌘/`, `⌘[`, `⌘]`, `⌘-`, `⌘=`, `⌘0`, ``⌘` ``, each also with ⇧, ⌃
@@ -407,11 +416,16 @@ struct ForwardedKeys {
     /// (`characterUsages`). Otherwise shift alone makes characters, which the text system composes
     /// (shifted, dead-keyed, from an IME) and sends as text. `macHasISOKeys`: the session's Mac has the
     /// ISO keyboards' two extra keys (ISOKeys.macHasThem, its window list's `keyRepeat` 2 or more).
-    static func goesAsKey(_ usage: UInt16, modifiers: UInt64, typing: KeyTyping, macHasISOKeys: Bool = false) -> Bool {
+    /// A JIS keyboard's Kana and Eisu (LanguageKeys, #480) go as keys while the Mac types the characters
+    /// and has them (`macHasLanguageKeys`: LanguageKeys.macHasThem, `keyRepeat` 3 or more), so they switch
+    /// the Mac's input source, which composes; otherwise they stay iPadOS's, as before.
+    static func goesAsKey(_ usage: UInt16, modifiers: UInt64, typing: KeyTyping, macHasISOKeys: Bool = false,
+                          macHasLanguageKeys: Bool = false) -> Bool {
         keyUsages.contains(usage)
             || (modifiers & KeyModifiers.shortcutMakers.rawValue != 0 && !isoTyped(usage, modifiers: modifiers, macHasISOKeys: macHasISOKeys))
             || (shiftedKeyUsages.contains(usage) && modifiers & KeyModifiers.shift.rawValue != 0)
             || (typing == .keys && characterUsages.contains(usage))
+            || (typing == .keys && macHasLanguageKeys && LanguageKeys.usages.contains(usage))
     }
 
     /// One of the ISO keyboards' two extra keys (ISOKeys: Non-US # and \, the key left of 1 on Apple's) pressed
@@ -438,10 +452,12 @@ struct ForwardedKeys {
     }
 
     /// A key pressed, with the modifier flags UIKit gives it, who types the characters now and whether the
-    /// Mac has the ISO keyboards' extra keys: its down, when it goes to the Mac as a key; nil when the text
-    /// system takes it.
-    mutating func began(_ usage: UInt16, modifiers: UInt64, typing: KeyTyping, macHasISOKeys: Bool = false) -> InputEvent? {
-        guard Self.goesAsKey(usage, modifiers: modifiers, typing: typing, macHasISOKeys: macHasISOKeys) else { return nil }
+    /// Mac has the ISO keyboards' extra keys and the language keys: its down, when it goes to the Mac as a
+    /// key; nil when the text system takes it.
+    mutating func began(_ usage: UInt16, modifiers: UInt64, typing: KeyTyping, macHasISOKeys: Bool = false,
+                        macHasLanguageKeys: Bool = false) -> InputEvent? {
+        guard Self.goesAsKey(usage, modifiers: modifiers, typing: typing, macHasISOKeys: macHasISOKeys,
+                             macHasLanguageKeys: macHasLanguageKeys) else { return nil }
         if !down.contains(usage) { down.append(usage) }
         let isModifier = KeyModifiers.flag(forKey: usage) != nil
         return .key(hidUsage: usage, down: true, modifiers: isModifier ? held : Self.carried(usage, modifiers: modifiers))
@@ -512,15 +528,17 @@ struct ForwardedKeys {
     }
 
     /// A key pressed (pressesBegan), with UIKit's modifier flags, its press's timestamp, who types the
-    /// characters now and whether the Mac has the ISO keyboards' extra keys: `began`'s answer, unless a key
-    /// command sent the same key press already (the same key, pressed no later than the command fired), which
-    /// is swallowed, and its up with it.
-    mutating func pressed(_ usage: UInt16, modifiers: UInt64, at time: Double, typing: KeyTyping, macHasISOKeys: Bool = false) -> Press {
+    /// characters now and whether the Mac has the ISO keyboards' extra keys and the language keys: `began`'s
+    /// answer, unless a key command sent the same key press already (the same key, pressed no later than the
+    /// command fired), which is swallowed, and its up with it.
+    mutating func pressed(_ usage: UInt16, modifiers: UInt64, at time: Double, typing: KeyTyping, macHasISOKeys: Bool = false,
+                          macHasLanguageKeys: Bool = false) -> Press {
         if let sent = commandedAt[usage], time <= sent {
             swallowed.insert(usage)
             return .swallow
         }
-        return began(usage, modifiers: modifiers, typing: typing, macHasISOKeys: macHasISOKeys).map { .send($0) } ?? .text
+        return began(usage, modifiers: modifiers, typing: typing, macHasISOKeys: macHasISOKeys,
+                     macHasLanguageKeys: macHasLanguageKeys).map { .send($0) } ?? .text
     }
 
     /// A key released or its press cancelled (pressesEnded, pressesCancelled): `ended`'s answer, or
