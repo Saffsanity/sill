@@ -7,7 +7,10 @@ import Foundation
 var passed = 0
 var failed = 0
 func check(_ condition: Bool, _ label: String, _ detail: @autoclosure () -> String = "") {
-    if condition { passed += 1 } else { failed += 1; print("FAIL \(label)" + { let d = detail(); return d.isEmpty ? "" : ": \(d)" }()) }
+    if condition { passed += 1; return }
+    failed += 1
+    let d = detail()
+    print("FAIL \(label)" + (d.isEmpty ? "" : ": \(d)"))
 }
 
 typealias Press = LayoutKeys.Press
