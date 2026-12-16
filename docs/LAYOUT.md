@@ -129,6 +129,22 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `WindowList.pencil` is 1 or more (docs/pencil-pressure-plan.md). Viewport.swift's
   `CursorKind` is kind 50 (host → device, just before each kind 14: whether the
   cursor is one of macOS's standard ones; 50, not 46, which the camera holds).
+- `Sources/StreamProtocol/UnlockTyping.swift` — kind 51, Unlock with Face ID or Touch ID (docs/unlock-biometric-plan.md;
+  #506 by mrandika): `UnlockRequest`, `UnlockAnswer`, `UnlockTyping.decide` (the Mac types only with its switch on, a
+  paired session, its fresh witnesses, the settled reading and "not unlocking" all saying locked, 2 s apart per
+  device, every character a key and Caps Lock off), `Result`, and the Mac's words (`Words`: Let devices unlock this
+  Mac); pure, `Tests/checks/unlock-typing`.
+- `Sources/SillHost/UnlockKeys.swift` — the keys the Mac types a device's password with: each character's key of the
+  layout with Shift and Option pressed around it as keys, ⌘A with the layout's own "a", Delete, Return; nil for a
+  character no key types (#257); pure, `Tests/checks/unlock-typing`. `UnlockLayout.swift` reads the layout's table
+  (Text Input Sources, UCKeyTranslate, after #258 by mrandika) and Caps Lock; `InputInjector.typeUnlock` posts them
+  in one go, its dry run's test log saying one line, never the keys.
+- `iOSClient/UnlockPolicy.swift` — the device's side of kind 51: when the Unlock button shows (`offer`), `verified`
+  (TLS to the saved Mac itself), `mayType`, the answer's phases, `biometryChanged`, the Keychain's service and the
+  old one's, and every word; pure, `Tests/checks/unlock-policy`. `iOSClient/UnlockChip.swift`: the Keychain item
+  (`UnlockPasswordStore`: `.biometryCurrentSet`, `WhenPasscodeSetThisDeviceOnly`, not synchronizable, the biometry's
+  state beside it), `UnlockModel`, the Unlock button over the stream, the one-time dialog and the switch in
+  Settings › This iPhone.
 - `Sources/SillHost/` — the `SillHostCore` library. `StreamCoordinator` (main
   actor; owns the pipeline, switches sources on client request, raises the
   picked window in regular mode (never on the virtual display), applies
@@ -472,6 +488,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   withholds; each request at each reading; the window list; the placeholder's
   size; `reconciles`; `Restore`, the window that comes back; the lines; and
   `LockGate`, the reading every queue reads; pure, `Tests/checks/lock-policy`;
+  `lockScreenUpNow`, this session's lock screen up by its witnesses read at this moment (kind 51 only; checked by
+  `Tests/checks/unlock-typing`);
   the coordinator's `lockChanged`, `enforceLock`, `afterUnlock`,
   `lockedMidSwitch` and `lockDecision`), Lock this Mac when the last device leaves
   (docs/privacy-mode-plan.md, part 1): `PrivacyPolicy` (which departures count, the
