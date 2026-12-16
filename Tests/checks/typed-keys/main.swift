@@ -84,7 +84,13 @@ check(usTable["0"] == Press(virtualKey: 29), "US 0 is key 29, never the keypad's
 check(!usTable.values.contains { LayoutKeys.keypad.contains($0.virtualKey) }, "no keypad key in the table")
 check(usTable["\r"] == nil && usTable["\t"] == nil && usTable["\u{8}"] == nil && usTable["\u{1B}"] == nil
       && usTable["\u{7F}"] == nil && usTable["\u{3}"] == nil, "no control character in the table")
-check(usTable["ab"] == nil && !usTable.keys.contains { $0.utf16.count != 1 }, "nothing longer than one UTF-16 unit")
+check(!usTable.keys.contains { $0.utf16.count != 1 } && !usTable.values.contains(Press(virtualKey: 10))
+      && !usTable.values.contains(Press(virtualKey: 10, shift: true)), "nothing longer than one UTF-16 unit (key 10's \"ab\")")
+// A layout whose characters only the keypad types gives nothing: every keypad key is left out.
+var pad = Layout()
+for (i, k) in LayoutKeys.keypad.sorted().enumerated() { let c = String(UnicodeScalar(0x3B1 + i)!); pad.keys[k] = [c, c.uppercased(), nil, nil] }
+for k: UInt16 in [65, 67, 69, 71, 75, 76, 78, 81, 82, 83, 84, 85, 86, 87, 88, 89, 91, 92] where pad.keys[k] == nil { pad.keys[k] = ["?", "?", nil, nil] }
+check(LayoutKeys.table(translate: pad.translate).isEmpty, "the keypad's 18 keys type nothing into the table")
 check(usTable["™"] == Press(virtualKey: 19, option: true), "US ™ is ⌥2")
 check(usTable["€"] == Press(virtualKey: 19, shift: true, option: true), "US € is ⌥⇧2")
 check(usTable["ç"] == Press(virtualKey: 8, option: true), "US ç is ⌥C")

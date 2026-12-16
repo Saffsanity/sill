@@ -25,7 +25,7 @@ MUTANTS = [
     ("control characters kept", L, "scalar.value >= 0x20, scalar.value != 0x7F", "scalar.value != 0x7F"),
     ("Forward Delete's DEL kept", L, "scalar.value >= 0x20, scalar.value != 0x7F", "scalar.value >= 0x20"),
     ("two units kept", L, "translation.utf16.count == 1,", "translation.utf16.count <= 2,"),
-    ("the last key read (126) left out", L, "0..<127", "0..<126"),
+    ("key 0 (the A key) never read", L, "0..<127", "1..<127"),
     ("an Option key typed by typed text", L,
      "guard let press = table[character], !press.option else { return nil }", "guard let press = table[character] else { return nil }"),
     ("keys with an input method on the Mac", L, "inputMethod && !locked ? .text : .keys", ".keys"),
