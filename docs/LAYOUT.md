@@ -157,9 +157,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Mac); pure, `Tests/checks/unlock-typing`.
 - `Sources/SillHost/UnlockKeys.swift` — the keys the Mac types a device's password with: each character's key of the
   layout with Shift and Option pressed around it as keys, ⌘A with the layout's own "a", Delete, Return; nil for a
-  character no key types (#257); pure, `Tests/checks/unlock-typing`. `UnlockLayout.swift` reads the layout's table
-  (Text Input Sources, UCKeyTranslate, after #258 by mrandika) and Caps Lock; `InputInjector.typeUnlock` posts them
-  in one go, its dry run's test log saying one line, never the keys.
+  character no key types (#257); pure, `Tests/checks/unlock-typing`. Its table is typed text's (`LayoutKeys`, every
+  entry), read by the injector's one `LayoutReader` (`InputInjector.layoutTable`); `UnlockLayout.swift` reads Caps
+  Lock; `InputInjector.typeUnlock` posts the keys in one go, its dry run's test log saying one line, never the keys.
 - `iOSClient/UnlockPolicy.swift` — the device's side of kind 51: when the Unlock button shows (`offer`), `verified`
   (TLS to the saved Mac itself), `mayType`, the answer's phases, `biometryChanged`, the Keychain's service and the
   old one's, and every word; pure, `Tests/checks/unlock-policy`. `iOSClient/UnlockChip.swift`: the Keychain item

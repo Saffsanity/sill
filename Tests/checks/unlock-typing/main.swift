@@ -126,7 +126,8 @@ typealias P = UnlockKeys.Press
 check(K.shiftKey == 56 && K.optionKey == 58 && K.commandKey == 55 && K.deleteKey == 51 && K.returnKey == 36 && K.ansiA == 0,
       "kVK_Shift, kVK_Option, kVK_Command, kVK_Delete, kVK_Return, kVK_ANSI_A")
 check(K.shiftFlag == 0x02_0000 && K.optionFlag == 0x08_0000 && K.commandFlag == 0x10_0000, "the flags' bits")
-check(K.keypad.count == 18 && !K.keypad.contains(0) && K.keypad.contains(82), "the keypad's keys left out")
+// The table is typed text's (LayoutKeys, #556): checked with its mutants by typed-keys; read here as the unlock uses it.
+check(LayoutKeys.keypad.count == 18 && !LayoutKeys.keypad.contains(0) && LayoutKeys.keypad.contains(82), "the keypad's keys left out")
 // A US-like table: lower case plain, capitals with Shift, "@" Shift-2, "é" none (a dead key there), "π" Option-P,
 // "∏" Shift-Option-P.
 let us: [Character: P] = ["a": P(virtualKey: 0), "A": P(virtualKey: 0, shift: true), "h": P(virtualKey: 4), "H": P(virtualKey: 4, shift: true),
@@ -135,9 +136,9 @@ let us: [Character: P] = ["a": P(virtualKey: 0), "A": P(virtualKey: 0, shift: tr
 check(K.presses(for: "aH@", table: us) == [P(virtualKey: 0), P(virtualKey: 4, shift: true), P(virtualKey: 19, shift: true)], "each character's key")
 check(K.presses(for: "aé", table: us) == nil && K.typing("aé", table: us) == nil, "a character no key types: nothing at all (never sent as text)")
 check(K.presses(for: "", table: us) == [], "nothing for nothing")
-check(K.better(P(virtualKey: 1), than: nil) && K.better(P(virtualKey: 1), than: P(virtualKey: 2, shift: true))
-      && !K.better(P(virtualKey: 1, shift: true), than: P(virtualKey: 2)) && !K.better(P(virtualKey: 1), than: P(virtualKey: 2))
-      && K.better(P(virtualKey: 1, option: true), than: P(virtualKey: 2, shift: true, option: true)),
+check(LayoutKeys.better(P(virtualKey: 1), than: nil) && LayoutKeys.better(P(virtualKey: 1), than: P(virtualKey: 2, shift: true))
+      && !LayoutKeys.better(P(virtualKey: 1, shift: true), than: P(virtualKey: 2)) && !LayoutKeys.better(P(virtualKey: 1), than: P(virtualKey: 2))
+      && LayoutKeys.better(P(virtualKey: 1, option: true), than: P(virtualKey: 2, shift: true, option: true)),
       "the table keeps the press with the fewest modifiers, the first found among equals")
 func E(_ k: UInt16, _ down: Bool, _ flags: UInt64, _ c: Character? = nil) -> K.Event { K.Event(virtualKey: k, down: down, flags: flags, character: c) }
 let clear = [E(55, true, K.commandFlag), E(0, true, K.commandFlag), E(0, false, K.commandFlag), E(55, false, 0), E(51, true, 0), E(51, false, 0)]

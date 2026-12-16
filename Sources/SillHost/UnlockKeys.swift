@@ -8,20 +8,12 @@ import Foundation
 ///
 /// A password with a character no key of the layout types (Shift and Option at most, no dead key) is not typed at
 /// all (`presses` gives nil, UnlockTyping.Result.untypable): typed as text it might arrive wrong, and macOS counts a
-/// wrong password. Only the Mac can know this, since only it has the layout. Pure; the layout's table is read by
-/// UnlockLayout (Text Input Sources). Checked by Tests/checks/unlock-typing.
+/// wrong password. Only the Mac can know this, since only it has the layout. Pure; the layout's table is typed text's
+/// (LayoutKeys, #556: every entry, Option's too), read by the injector's one LayoutReader. Checked by
+/// Tests/checks/unlock-typing; the table itself by Tests/checks/typed-keys.
 enum UnlockKeys {
-    /// A key of the layout and the modifiers it types a character with.
-    struct Press: Equatable, Hashable, Sendable {
-        var virtualKey: UInt16
-        var shift: Bool
-        var option: Bool
-        init(virtualKey: UInt16, shift: Bool = false, option: Bool = false) {
-            self.virtualKey = virtualKey; self.shift = shift; self.option = option
-        }
-        /// How many modifiers it takes: a character two keys type is typed with the fewer.
-        var modifiers: Int { (shift ? 1 : 0) + (option ? 1 : 0) }
-    }
+    /// A key of the layout and the modifiers it types a character with: the table's own (LayoutKeys.Press).
+    typealias Press = LayoutKeys.Press
 
     /// One keyboard event to post: a key down or up with the flags it carries, and the character it types (nil for
     /// a modifier's own key, ⌘A, Delete and Return), which is set on the event as its string as well.
@@ -43,15 +35,6 @@ enum UnlockKeys {
     static let shiftFlag: UInt64 = 0x02_0000
     static let optionFlag: UInt64 = 0x08_0000
     static let commandFlag: UInt64 = 0x10_0000
-
-    /// The keypad's keycodes (kVK_ANSI_Keypad…), left out of the table: the main block types the same characters.
-    static let keypad: Set<UInt16> = [65, 67, 69, 71, 75, 76, 78, 81, 82, 83, 84, 85, 86, 87, 88, 89, 91, 92]
-
-    /// The table's entry for a character found on `press`: kept when there is none yet or it takes more modifiers.
-    static func better(_ press: Press, than old: Press?) -> Bool {
-        guard let old else { return true }
-        return press.modifiers < old.modifiers
-    }
 
     /// The press of each character in turn, or nil when any character has no key in `table`.
     static func presses(for password: String, table: [Character: Press]) -> [Press]? {

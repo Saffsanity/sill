@@ -15,7 +15,7 @@ next/unlock-080/AUDIT.md in the handoff folder (twelve findings, all fixed here)
   `.userPresence` items (service `me.saffer.sill.unlock`) are deleted at the first look, never read. No Face ID or
   Touch ID set up, or no passcode: the switch is off and dimmed, with the reason. Locked out: the button says to type
   the password on the Mac.
-- **Real keys** (#257): `UnlockKeys` (pure) and `UnlockLayout` (the layout's table) on the Mac, after #258's LayoutKeys:
+- **Real keys** (#257): `UnlockKeys` (pure) on the Mac, with typed text's table (#556's `LayoutKeys`, read by its `LayoutReader`):
   each character's key with Shift and Option pressed as keys, the character on the event too; ⌘A with the layout's
   own "a"; a password with a character no key types (Shift and Option at most, no dead key) refused whole,
   `untypable`, never sent as text; Caps Lock on at the Mac refused, `capsLock`. The dry run's test log says one line,

@@ -464,8 +464,6 @@ package final class StreamCoordinator {
     /// When the Mac last typed a device's password at its lock screen, for each paired device by its key (kind 51,
     /// UnlockTyping.spacing), so a reconnect does not start the spacing afresh. A few entries at most; kept.
     private var unlockTypedAt: [Data: CFAbsoluteTime] = [:]
-    /// The keyboard layout's keys for kind 51 (UnlockKeys), read when the layout changes.
-    private let unlockLayout = UnlockLayout()
     /// Each connected device's recording lines (#284, RecordingNotice): what the log last said of its
     /// reports, at most a line every 10 s. Forgotten when its connection closes, after its last line.
     private var recordingLines: [ObjectIdentifier: RecordingNotice.Lines] = [:]
@@ -7102,7 +7100,7 @@ package final class StreamCoordinator {
         let now = CFAbsoluteTimeGetCurrent()
         let reading = lockGate.reading
         // The layout's keys and Caps Lock, read only for a request that could be typed (both cost nothing to read).
-        let typing = UnlockKeys.typing(request.password, table: unlockLayout.current())
+        let typing = UnlockKeys.typing(request.password, table: injector.layoutTable())   // typed text's table (LayoutKeys)
         let result = UnlockTyping.decide(allowed: target.unlockByDevices,
                                          screenLockedNow: SessionLock.shared.lockScreenUpNow(),
                                          locked: reading == .screenLocked, offConsole: reading == .offConsole,

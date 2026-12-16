@@ -39,7 +39,7 @@ M = [
     ("an untypable character skipped", K, "            guard let press = table[character] else { return nil }", "            guard let press = table[character] else { continue }"),
     ("⌘A always kVK_ANSI_A", K, "table[\"a\"].flatMap { $0.modifiers == 0 ? $0.virtualKey : nil } ?? ansiA", "ansiA"),
     ("⌘A with a Shifted a", K, "table[\"a\"].flatMap { $0.modifiers == 0 ? $0.virtualKey : nil } ?? ansiA", "table[\"a\"]?.virtualKey ?? ansiA"),
-    ("more modifiers kept", K, "return press.modifiers < old.modifiers", "return press.modifiers <= old.modifiers"),
+    # The table (fewest modifiers, the keypad, the order) is LayoutKeys': its mutants are typed-keys' (#556).
     # The password's rule.
     ("length in bytes", U, "password.count <= maxLength", "password.utf8.count <= maxLength"),
     ("control characters allowed", U, "$0.value < 0x20 || $0.value == 0x7F", "$0.value == 0x7F"),

@@ -15,8 +15,8 @@ import Foundation
 /// unit are left out. Typed text uses only the plain and Shift entries (`typingPress`): a character behind Option
 /// keeps the string, since Option is Alt to a Windows guest and a menu's key to some apps.
 ///
-/// Pure: Foundation only, checked by Tests/checks/typed-keys. The table is meant for every path that types with the
-/// layout's own keys (the unlock's password of draft #553 builds the same table from the same translations).
+/// Pure: Foundation only, checked by Tests/checks/typed-keys. The table is every path's that types with the layout's
+/// own keys: the unlock's password (#553, UnlockKeys) takes it whole, Option's entries too.
 package enum LayoutKeys {
     /// A key of the layout and the modifiers it types a character with.
     package struct Press: Equatable, Hashable, Sendable {

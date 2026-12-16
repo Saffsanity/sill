@@ -709,8 +709,12 @@ final class InputInjector {
         if !dryRun { for _ in string { Stats.shared.bump("in.text") } }
     }
 
-    /// The Mac's keyboard layout and input source, for typed text (LayoutReader).
+    /// The Mac's keyboard layout and input source, for typed text (LayoutReader), and the unlock's password's keys.
     private let layout = LayoutReader()
+
+    /// The layout's table now (LayoutKeys, every entry): the one reader typed text uses, for the unlock's password
+    /// (UnlockKeys.typing), so both type a character with the same key.
+    func layoutTable() -> [Character: LayoutKeys.Press] { layout.current() }
 
     private func tap(virtualKey: CGKeyCode) {
         for down in [true, false] {
