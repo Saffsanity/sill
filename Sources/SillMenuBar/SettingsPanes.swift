@@ -579,7 +579,9 @@ private struct StreamingPane: View {
             // switch, and while it is on, what Sill Microphone needs and the button that does it.
             MicrophoneSection(on: $settings.config.deviceMicrophone,
                               state: model.coordinator?.status.snapshot.microphoneSetup ?? .unavailable,
-                              busy: model.microphoneInstaller.busy, failure: model.microphoneInstaller.failure) { action in
+                              busy: model.microphoneInstaller.busy, failure: model.microphoneInstaller.failure,
+                              isDefaultInput: model.coordinator?.status.snapshot.microphoneIsDefaultInput,
+                              openSound: { model.microphoneInstaller.openSoundSettings() }) { action in
                 model.microphoneInstaller.run(action)
             }
             if let snapshot = model.coordinator?.status.snapshot, snapshot.softwareEncoder {

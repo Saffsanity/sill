@@ -167,6 +167,7 @@ package struct HostStatusSnapshot: Equatable {
     /// Sill Microphone's setup (SillMicrophoneFeed, MicrophoneSetup): Sill.app's Settings and Permissions show it;
     /// nil on a host without the feed (the CLI, a test host).
     package var microphoneSetup: MicrophoneSetup.State?
+    package var microphoneIsDefaultInput: Bool?
     /// What the macOS firewall does to devices connecting to this host (FirewallRule), as last asked:
     /// at launch, when the listener comes up, when Sill.app's menu or Settings › General opens, when a
     /// device gets in while it said none could. Nil before the first answer. While it blocks them,

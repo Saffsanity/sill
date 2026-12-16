@@ -24,7 +24,8 @@ final class SillMicrophoneFeed: MicrophoneOutput {
     var onReady: ((Bool) -> Void)?
     var onApp: ((Bool) -> Void)?
     /// What Settings shows; read on any thread through `snapshot`.
-    var onState: ((MicrophoneSetup.State) -> Void)?
+    var onState: ((MicrophoneSetup.State, Bool?) -> Void)?
+    private(set) var isDefaultInput: Bool?
     private(set) var state = MicrophoneSetup.State.unavailable
     private var feed: AudioObjectID?
     private var watcher: SillMicrophoneDevice.Watcher?
@@ -41,6 +42,7 @@ final class SillMicrophoneFeed: MicrophoneOutput {
         self.app = app
         let r = SillMicrophoneDevice.read(app: app)
         state = r.state
+        isDefaultInput = r.isDefaultInput
         ready = MicrophoneSetup.ready(r.state)
         appUses = r.appUses
         feed = r.feed
@@ -56,13 +58,17 @@ final class SillMicrophoneFeed: MicrophoneOutput {
         let w = SillMicrophoneDevice.Watcher(queue: queue) { [weak self] in self?.reread() }
         watcher = w
         w.start()
-        onState?(state)
+        reread(reportInitial: true)
     }
 
     /// The state, the feed and the apps again; each change said.
-    private func reread() {
+    private func reread(reportInitial: Bool = false) {
         let r = SillMicrophoneDevice.read(app: app)
-        if r.state != state { state = r.state; onState?(r.state) }
+        if reportInitial || r.state != state || r.isDefaultInput != isDefaultInput {
+            state = r.state
+            isDefaultInput = r.isDefaultInput
+            onState?(state, isDefaultInput)
+        }
         if r.feed != feed {
             // Another feed device (Sill Microphone reinstalled or its server restarted): the old engine is gone.
             if running { teardown() }

@@ -43,6 +43,21 @@ check(C.failed(.install, detail: nil) == "Sill Microphone wasn’t installed." &
 var words = [C.switchTitle, C.footnote, C.install, C.update, C.restart, C.remove, C.rowTitle, C.rowExplanation, C.installed, C.openSound,
              C.installPrompt, C.removePrompt, C.restartPrompt, C.rowWord] + all.compactMap(C.line) + all.map(C.rowButton)
 words += [C.failed(.install, detail: nil), C.failed(.remove, detail: nil), C.failed(.restart, detail: nil)]
+for state in all {
+    for on in [true, false] {
+        for isDefault in [true, false, nil] as [Bool?] {
+            let hint = C.inputHint(state, switchOn: on, isDefault: isDefault)
+            if !M.ready(state) || (!on && isDefault != true) {
+                check(hint == nil, "hide input advice until loaded or when off with another input")
+            } else if isDefault == true {
+                check(hint?.contains(on ? "silence" : "another input") == true, "explain how to get sound back")
+            } else {
+                check(hint?.contains("Sound › Input") == true, "offer manual selection even if the lookup failed")
+            }
+            if let hint { words.append(hint) }
+        }
+    }
+}
 check(words.allSatisfy { !$0.contains("'") && !$0.contains("\"") && !$0.contains("...") }, "typographic quotes and ellipses only")
 check([C.install, C.update, C.restart, C.remove, C.openSound].allSatisfy { $0.hasSuffix("…") }, "each button that asks more ends in …")
 check(C.switchTitle.contains("(beta)") && C.footnote.hasPrefix("Beta.") && C.footnote.contains("Nothing is recorded"), "a beta, and nothing recorded")

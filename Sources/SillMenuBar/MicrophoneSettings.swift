@@ -106,6 +106,8 @@ struct MicrophoneSection: View {
     let state: MicrophoneSetup.State
     var busy: MicrophoneSetup.Action?
     var failure: String?
+    var isDefaultInput: Bool?
+    var openSound: () -> Void = {}
     var run: (MicrophoneSetup.Action) -> Void = { _ in }
 
     var body: some View {
@@ -116,6 +118,11 @@ struct MicrophoneSection: View {
             let main = on ? MicrophoneSetup.Copy.button(state) : nil
             if on, let line = MicrophoneSetup.Copy.line(state) {
                 if state == .old { Text(line).font(.callout).foregroundStyle(.secondary) } else { Warning(line) }
+            }
+            if let hint = MicrophoneSetup.Copy.inputHint(state, switchOn: on, isDefault: isDefaultInput) {
+                Text(hint).font(.callout).foregroundStyle(.secondary)
+                Button(MicrophoneSetup.Copy.openSound, action: openSound)
+                    .disabled(busy != nil)
             }
             if main != nil || MicrophoneSetup.Copy.removable(state) {
                 HStack(spacing: 8) {

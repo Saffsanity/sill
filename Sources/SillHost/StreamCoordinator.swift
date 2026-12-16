@@ -1007,9 +1007,20 @@ package final class StreamCoordinator {
             if let micFeed {
                 // Set on its queue before the receiver starts it watching.
                 let initial = micFeed.state
-                status.update { $0.microphoneSetup = initial }
+                let initialInput = micFeed.isDefaultInput
+                status.update {
+                    $0.microphoneSetup = initial
+                    $0.microphoneIsDefaultInput = initialInput
+                }
                 microphone.queue.async {
-                    micFeed.onState = { [weak self] s in Task { @MainActor in self?.status.update { $0.microphoneSetup = s } } }
+                    micFeed.onState = { [weak self] state, isDefault in
+                        Task { @MainActor in
+                            self?.status.update {
+                                $0.microphoneSetup = state
+                                $0.microphoneIsDefaultInput = isDefault
+                            }
+                        }
+                    }
                 }
             }
             microphone.start(switchOn: config.deviceMicrophone)

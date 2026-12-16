@@ -107,6 +107,18 @@ package enum MicrophoneSetup {
             }
         }
         package static let installed = "Installed"
+        /// Keep the way back to Sound visible if sharing stops while the Mac still expects Sill.
+        package static func inputHint(_ state: State, switchOn: Bool, isDefault: Bool?) -> String? {
+            guard ready(state) else { return nil }
+            if isDefault == true {
+                return switchOn
+                    ? "Sill Microphone is this Mac’s default input. Apps using it hear silence when sharing stops."
+                    : "Sill Microphone is still this Mac’s default input. Choose another input to use your usual microphone."
+            }
+            guard switchOn else { return nil }
+            return "If your app has no microphone menu, choose Sill Microphone in Sound › Input. This changes the input for all apps that use the Mac’s default."
+        }
+
         package static let openSound = "Open Sound Settings…"
 
         /// macOS's administrator prompt carries this line under its own "Sill wants to make changes."

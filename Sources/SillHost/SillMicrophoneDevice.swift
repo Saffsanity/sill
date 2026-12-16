@@ -13,6 +13,8 @@ package enum SillMicrophoneDevice {
         package var microphone: AudioObjectID?
         /// An app (Sill aside: it never reads the microphone) records from Sill Microphone now.
         package var appUses: Bool
+        /// Independent of whether any app has opened the device. nil if Core Audio cannot tell.
+        package var isDefaultInput: Bool?
     }
 
     /// Everything at once. `app`: the running Sill.app (nil for a host without one: the CLI, the bare binary).
@@ -22,7 +24,19 @@ package enum SillMicrophoneDevice {
         let feed = device(uid: MicrophoneSetup.feedUID)
         let microphone = device(uid: MicrophoneSetup.microphoneUID)
         let state = MicrophoneSetup.state(installed: installed, bundled: bundled, feedFound: feed != nil)
-        return Reading(state: state, feed: feed, microphone: microphone, appUses: microphone.map(runningSomewhere) ?? false)
+        return Reading(state: state, feed: feed, microphone: microphone, appUses: microphone.map(runningSomewhere) ?? false,
+                       isDefaultInput: microphone.flatMap { mic in defaultInput().map { $0 == mic } })
+    }
+
+    private static let inputAddress = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultInputDevice,
+                                                                 mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+
+    private static func defaultInput() -> AudioObjectID? {
+        var address = inputAddress
+        var id = AudioObjectID(kAudioObjectUnknown)
+        var size = UInt32(MemoryLayout<AudioObjectID>.size)
+        let status = AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size, &id)
+        return status == noErr && id != kAudioObjectUnknown ? id : nil
     }
 
     /// A plug-in bundle's CFBundleVersion as a build number; nil when it is not there or says none.
@@ -65,7 +79,7 @@ package enum SillMicrophoneDevice {
         return AudioObjectGetPropertyData(device, &address, 0, nil, &size, &frames) == noErr ? frames : nil
     }
 
-    /// Calls `changed` on `queue` whenever the system's device list changes (Sill Microphone installed, loaded or
+    /// Calls `changed` on `queue` whenever the system's default input or device list changes (Sill Microphone installed, loaded or
     /// removed) and while the microphone exists, whenever whether an app records from it changes. Kept until
     /// `stop`. The listeners themselves are CoreAudio's; nothing polls.
     package final class Watcher: @unchecked Sendable {
@@ -89,14 +103,18 @@ package enum SillMicrophoneDevice {
             guard block == nil else { return }
             let b: AudioObjectPropertyListenerBlock = { [weak self] _, _ in self?.devicesChanged() }
             block = b
-            var a = Self.devices
-            AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &a, queue, b)
+            for var a in [Self.devices, SillMicrophoneDevice.inputAddress] {
+                AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &a, queue, b)
+            }
             follow(SillMicrophoneDevice.device(uid: MicrophoneSetup.microphoneUID))
         }
 
         package func stop() {
-            var a = Self.devices
-            if let b = block { AudioObjectRemovePropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &a, queue, b) }
+            if let b = block {
+                for var a in [Self.devices, SillMicrophoneDevice.inputAddress] {
+                    AudioObjectRemovePropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &a, queue, b)
+                }
+            }
             block = nil
             follow(nil)
         }

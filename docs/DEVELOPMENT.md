@@ -888,6 +888,22 @@ feed device, so the bare `SillMenuBar` binary and the CLI never take a device's 
 into a file instead (`SILL_TEST_MIC_SINK`, docs/BUILD-AND-RUN.md). The plug-in's C is checked against a stand-in
 host by `Tests/checks/mic-plugin`, the setup's words and scripts by `Tests/checks/mic-setup`.
 
+### Testing an app that uses the Mac’s default input
+
+Try this with [Skydive in ChatGPT for Mac](https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac)
+on a Mac with access. This checks which microphone reaches the app. Selecting an input alone does not prove it.
+
+1. Connect the iPhone or iPad, turn on **Share Microphone** and keep Sill in front. In Sill for Mac › Settings ›
+   Streaming, click **Open Sound Settings…**. Note the current input, then choose **Sill Microphone** under Input.
+   This affects other apps using the default too. Check that Streaming reflects the change without reopening it.
+2. Close Sound Settings so its level meter cannot keep the mic open. With other recording apps closed, allow
+   Skydive microphone access and start Voice. Check for Sill’s orange Microphone sign on the device.
+3. From another room, ask Skydive to repeat a fresh phrase. Turn off **Share Microphone** and try a different
+   phrase. Only the first should reach Skydive. If neither does, check Sill Microphone in QuickTime Player’s
+   New Audio Recording window to isolate the audio path. Close QuickTime before retrying.
+4. Quit Skydive. Turn off **Use iPhone and iPad microphones**. If Sill is still the default, Streaming should
+   still offer **Open Sound Settings…**. Restore the original input and check that the advice disappears.
+
 ## Windows sized for a device
 
 Without the virtual display (the command-line host's default; Sill.app's once
