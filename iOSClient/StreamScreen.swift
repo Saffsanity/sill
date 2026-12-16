@@ -253,6 +253,9 @@ struct StreamScreen: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The stream panel's size in points, reported by whichever layout is showing.
     @State private var panelSize: CGSize = .zero
+    /// The Unlock button's height as drawn (UnlockPolicy.buttonTop places it by it).
+    @State private var unlockHeight: CGFloat = 62
+    @Environment(\.displayScale) private var screenScale
     /// The room the picture has with the controls hidden (Full Screen's, FullScreenPolicy.hiddenRoom), in points, measured
     /// whether they show now or not: the viewport's `room` (phase 2b), by which the Mac tells a turn from a tap on Full
     /// Screen; its Virtual Desktop is sized to the panel, the space the picture has.
@@ -519,15 +522,19 @@ struct StreamScreen: View {
                 }
                 // The Unlock button at a locked Mac (docs/unlock-biometric-plan.md): by itself while it offers (a password
                 // kept for this Mac, a paired session over TLS to the saved Mac, its own locked screen, a Mac that types
-                // it), at the top middle of the stream's pane, below the link's line when it shows: the lock screen's
-                // password field and the key row are lower down. The files' chip, a recording's note and the
-                // clipboard's chip wait meanwhile. Face ID starts only from its tap.
+                // it), in the stream's pane where it covers neither the lock screen's clock, its password field nor the
+                // key row (UnlockPolicy.buttonTop: the letterbox above the picture, else between the clock and the
+                // field), below the link's line when it shows. The files' chip, a recording's note and the clipboard's
+                // chip wait meanwhile. Face ID starts only from its tap.
                 if fileChipAllowed, unlockOffered, let panel = tourTargets[.stream] {
+                    // Below the line: 76 clears its two lines; the off-console view's and the blind lock's take three (a
+                    // closed lid's lock screen on Sill's display, #533), so 96 then.
+                    let clear: CGFloat = streamLine == nil ? 16 : streamLineLines > 2 ? 96 : 76
+                    let picture = PictureFit.rect(in: CGRect(origin: .zero, size: panel.size), videoSize: client.videoSize, screenScale: screenScale)
                     UnlockButton(client: client, model: unlockModel)
                         .frame(maxWidth: max(0, panel.width - 32))
-                        // Below the line: 76 clears its two lines; the off-console view's and the blind lock's take
-                        // three (a closed lid's lock screen on Sill's display, #533), so 96 then.
-                        .padding(.top, streamLine == nil ? 16 : streamLineLines > 2 ? 96 : 76)
+                        .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { unlockHeight = $0 }
+                        .padding(.top, UnlockPolicy.buttonTop(pane: panel.size, picture: picture, clear: clear, height: unlockHeight))
                         .frame(width: panel.width, height: panel.height, alignment: .top)
                         .position(x: panel.midX, y: panel.midY)
                         .transition(.opacity)

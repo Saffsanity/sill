@@ -1,4 +1,5 @@
 import Foundation
+import CoreGraphics
 
 /// Unlocking a locked Mac with this device's Face ID or Touch ID (docs/unlock-biometric-plan.md; #506 by mrandika,
 /// built on by branch unlock-biometric-080): the Mac's password is kept once in this device's Keychain behind biometry
@@ -83,6 +84,25 @@ enum UnlockPolicy {
         case .waiting: return nil
         case .typed(let at): return now - at >= retryAfter ? .stillLocked : nil
         }
+    }
+
+    /// The lock screen's clock and date are in the picture's top `clockShare`; its account, password field and their words
+    /// from `fieldShare` down (macOS's lock screen, centred, at any size: it scales with the display).
+    static let clockShare: CGFloat = 0.34
+    static let fieldShare: CGFloat = 0.66
+
+    /// Where the Unlock button's top goes in the stream's pane (`pane`, its top-left the origin), the picture drawn at
+    /// `picture` there (PictureFit.rect; `.zero` while unknown), never above `clear` (the pane's top margin, or below the
+    /// link's line), `height` the button's own. Above the picture when the letterbox holds it, else in the middle of the
+    /// band between the lock screen's clock and its password field (`clockShare`, `fieldShare`), and never past the
+    /// pane's foot (the key row is under it). So it covers neither the clock, the field nor the keys in any layout.
+    static func buttonTop(pane: CGSize, picture: CGRect, clear: CGFloat, height: CGFloat) -> CGFloat {
+        let gap: CGFloat = 8
+        guard picture.width > 0, picture.height > 0, height > 0 else { return clear }
+        if clear + height + gap <= picture.minY { return clear }
+        let lo = picture.minY + picture.height * clockShare, hi = picture.minY + picture.height * fieldShare
+        let middle = (lo + hi - height) / 2
+        return max(clear, min(middle, pane.height - gap - height))
     }
 
     /// Whether this session's Mac types the password itself (`WindowList.unlockTyping`, UnlockTyping's generation

@@ -41,3 +41,12 @@ Face ID." His last word: "no passcode fallback allowed."
 - Not verifiable here (no agent locks this Mac or types at it; no Face ID on a simulator without its panel): the
   real lock screen taking posted keys with Shift, the lock screen's layout, the closed lid's blind lock screen
   (branch fix-071-headless; this types there too), Face ID's sheet with no passcode button, a biometry change.
+
+**polish-071 (2026-12-16), the combined 0.7.1 tree's known defects.** The Unlock button covered the lock screen's
+clock (it sat at the top, below the link's line). Its place is now UnlockPolicy.buttonTop: above the picture where
+the letterbox holds it, else in the middle of the band between the lock screen's clock (the picture's top 34 %) and
+its account and password field (from 66 % down), never above the link's line nor past the pane's foot (the key row
+is under it), in every layout; StreamScreen measures the button and the picture (PictureFit.rect). unlock-policy:
+the cases (an iPad's picture filling its pane, a phone's letterboxed one, a card taller than the band), five mutants.
+
+

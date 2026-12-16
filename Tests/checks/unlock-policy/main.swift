@@ -60,6 +60,27 @@ func o(_ phase: U.Phase = .idle, now: TimeInterval = 0, paired: Bool? = true, ve
        availability: U.Availability = .ready(.faceID)) -> U.Offer? {
     U.offer(screenLocked: true, sessionPaired: paired, verified: verified, hostTypes: host, saved: true, availability: availability, phase: phase, now: now)
 }
+// The button's place: neither the lock screen's clock, its password field nor the key row.
+func band(_ top: CGFloat, _ height: CGFloat, _ picture: CGRect) -> Bool {
+    top >= picture.minY + picture.height * U.clockShare - 0.5 && top + height <= picture.minY + picture.height * U.fieldShare + 0.5
+}
+let ipad = CGRect(x: 0, y: 0, width: 1000, height: 625), ipadPane = CGSize(width: 1000, height: 625)
+for clear in [16.0, 76, 96] as [CGFloat] { for height in [62.0, 120] as [CGFloat] {
+    let top = U.buttonTop(pane: ipadPane, picture: ipad, clear: clear, height: height)
+    check(band(top, height, ipad) && top >= clear, "an iPad's picture filling the pane: between the clock and the field (\(clear), \(height)): \(top)")
+}}
+let phonePicture = CGRect(x: 0, y: 93, width: 374, height: 234), phonePane = CGSize(width: 374, height: 420)
+check(U.buttonTop(pane: phonePane, picture: phonePicture, clear: 16, height: 62) == 16, "room above the picture: there, over nothing")
+let phoneTop = U.buttonTop(pane: phonePane, picture: phonePicture, clear: 76, height: 62)
+check(band(phoneTop, 62, phonePicture), "no room above it under the line: between the clock and the field: \(phoneTop)")
+let tall = U.buttonTop(pane: phonePane, picture: phonePicture, clear: 76, height: 120)
+check(abs((tall + 60) - (phonePicture.minY + phonePicture.height / 2)) < 0.5 && tall >= 76, "a taller card than the band: centred on it, under the line: \(tall)")
+check(U.buttonTop(pane: CGSize(width: 300, height: 200), picture: CGRect(x: 0, y: 0, width: 300, height: 190), clear: 96, height: 150) == 96,
+      "never above the line, even short of room")
+check(U.buttonTop(pane: CGSize(width: 300, height: 200), picture: CGRect(x: 0, y: 100, width: 300, height: 100), clear: 16, height: 100) == 92,
+      "never past the pane's foot")
+check(U.buttonTop(pane: phonePane, picture: .zero, clear: 76, height: 62) == 76, "no picture yet: under the line")
+check(U.clockShare <= 0.35 && U.clockShare >= 0.3 && U.fieldShare >= 0.62 && U.fieldShare <= 0.7, "the lock screen's bands")
 check(o(.typed(at: 100), now: 104.9) == nil, "nothing within 5 s of a typing")
 check(o(.typed(at: 100), now: 105) == .stillLocked, "still locked at exactly 5 s")
 check(o(paired: nil) == nil, "a host from before says nothing: no button")

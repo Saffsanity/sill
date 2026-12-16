@@ -8,6 +8,11 @@ os.makedirs(OUT, exist_ok=True)
 SRC = os.path.join(ROOT, "iOSClient/UnlockPolicy.swift")
 orig = open(SRC).read()
 MUTANTS = [
+    ("U86 the button over the clock (the letterbox's room ignored)", '        if clear + height + gap <= picture.minY { return clear }\n', ''),
+    ("U87 the button at the top of the picture", '        let middle = (lo + hi - height) / 2', '        let middle = picture.minY + gap'),
+    ("U88 the button over the field", '        let middle = (lo + hi - height) / 2', '        let middle = hi'),
+    ("U89 the button above the line", '        return max(clear, min(middle, pane.height - gap - height))', '        return min(middle, pane.height - gap - height)'),
+    ("U90 the button past the pane's foot", '        return max(clear, min(middle, pane.height - gap - height))', '        return max(clear, middle)'),
     ("U50 offered on a Mac that doesn't type it", 'guard screenLocked, sessionPaired == true, verified, hostTypes, saved else { return nil }', 'guard screenLocked, sessionPaired == true, verified, saved else { return nil }'),
     ('U51 offered while an answer is awaited', 'case .waiting: return nil', 'case .waiting: return .unlock'),
     ('U52 generation 0 types', '(unlockTyping ?? 0) >= 1', '(unlockTyping ?? 0) >= 0'),
