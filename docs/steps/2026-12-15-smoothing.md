@@ -65,3 +65,14 @@ PictureFit like the pointer sprite).
 ## Not verified (no device here; the simulator cannot judge sharpness or frame time)
 
 - Sharpness, frame rate, latency and warmth on a device; PiP's start with a level on; the iOS build itself is CI's.
+
+## polish-071 (2026-12-16): a change of Picture Smoothing keeps the picture
+
+Switching between Automatic and a level showed black for up to 2 s: the path that took over waited for the next
+keyframe while the one that stopped was cleared at once. Now the picture on screen stays until the new path has a
+frame (PictureSmoothing.handover): to a level, the system layer's last picture stays (not flushed) and Sill's
+renderer's layer is hidden until its first frame is drawn (MetalStreamRenderer.onFirstDraw); to Automatic, the
+renderer's layer stays with its last frame until the system's layer takes its keyframe, and is cleared then. A lock
+blanks a kept picture too; a session's end clears it. picture-smoothing: the handover over every pair of routes, four
+mutants. Not seen on a device here: Noah's try.
+

@@ -29,6 +29,13 @@ final class HEVCDisplayView: UIView {
     /// The renderer whose layer shows over the system layer's, under the pointer sprite, laid out here
     /// (`layoutRenderer`). Main thread.
     private var shownRenderer: MetalStreamRenderer?
+    /// A renderer's layer kept up with its last picture after its route ended, until the picture that takes over has
+    /// its first frame (PictureSmoothing.handover). Main thread.
+    private var leavingRenderer: MetalStreamRenderer?
+    /// On `renderQueue`: the system layer's picture kept (not flushed) until Sill's renderer has drawn
+    /// (`ownDrew`); a renderer no longer fed, cleared once the system's layer shows a frame (`systemShowed`).
+    private var flushAfterOwn = false
+    private var clearAfterSystem: MetalStreamRenderer?
 
     /// The streamed frame's pixel size, reported on main whenever new parameter sets arrive.
     /// Input needs it: touches are normalized against the video, not against this view.
@@ -367,6 +374,8 @@ final class HEVCDisplayView: UIView {
         waitingForKeyframe = true
         displayLayer.flushAndRemoveImage()
         ownRenderer?.blank()
+        clearAfterSystem?.blank()       // a renderer's last picture kept for a handover goes too: the Mac is locked
+        flushAfterOwn = false
     }
 
     // MARK: Picture Smoothing (PictureSmoothing, MetalStreamRenderer)
@@ -386,13 +395,65 @@ final class HEVCDisplayView: UIView {
 
     /// Picture Smoothing: whose layer shows over the system's (nil: none, the system's layer alone). Main thread;
     /// the stream's queue then hands the frames over (`useRoute`).
-    func showRenderer(_ renderer: MetalStreamRenderer?) {
+    func showRenderer(_ renderer: MetalStreamRenderer?, handover: PictureSmoothing.Handover = .init(keepSystem: false, keepOwn: false)) {
         guard shownRenderer !== renderer else { return }
-        shownRenderer?.layer.removeFromSuperlayer()
+        // The picture on screen stays until the one that takes over has a frame (PictureSmoothing.handover): a renderer
+        // going keeps its layer (`leave`) for a renderer coming or the system's layer it hands over to; one coming is
+        // hidden until its first frame is drawn.
+        if let old = shownRenderer {
+            if renderer != nil || handover.keepOwn { leave(old) } else { old.onFirstDraw = nil; old.layer.removeFromSuperlayer() }
+        }
         shownRenderer = renderer
-        if let renderer {
-            layer.insertSublayer(renderer.layer, below: cursorLayer)
-            layoutRenderer()
+        guard let renderer else { return }
+        if leavingRenderer === renderer { leavingRenderer = nil }
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        renderer.layer.isHidden = true
+        CATransaction.commit()
+        renderer.onFirstDraw = { [weak self, weak renderer] in
+            guard let self, let renderer, self.shownRenderer === renderer else { return }
+            CATransaction.begin(); CATransaction.setDisableActions(true)
+            renderer.layer.isHidden = false
+            CATransaction.commit()
+            if let gone = self.leavingRenderer { self.leavingRenderer = nil; gone.layer.removeFromSuperlayer() }
+            self.renderQueue?.async { [weak self] in self?.ownDrew() }
+        }
+        renderer.awaitFirstDraw()
+        layer.insertSublayer(renderer.layer, below: cursorLayer)
+        layoutRenderer()
+    }
+
+    /// A renderer whose route ended: its layer stays, under the one coming, until the system's layer or the new renderer
+    /// has a frame. Main thread.
+    private func leave(_ old: MetalStreamRenderer) {
+        if let earlier = leavingRenderer, earlier !== old { earlier.layer.removeFromSuperlayer() }
+        old.onFirstDraw = nil
+        leavingRenderer = old
+    }
+
+    /// The system's layer showed its first frame of a route that took over from a renderer: that one's layer goes, and
+    /// it is cleared. Main thread.
+    private func systemShowedOnMain() {
+        guard let gone = leavingRenderer, shownRenderer == nil else { return }
+        leavingRenderer = nil
+        gone.layer.removeFromSuperlayer()
+    }
+
+    /// On `renderQueue`: Sill's renderer drew its first frame; the system layer's picture kept for it goes now if the
+    /// route no longer feeds it, and a renderer it replaced is cleared.
+    private func ownDrew() {
+        if flushAfterOwn, !feedsSystem { displayLayer.flushAndRemoveImage() }
+        flushAfterOwn = false
+        if let r = clearAfterSystem, r !== ownRenderer { r.clear(); clearAfterSystem = nil }
+    }
+
+    /// On `renderQueue`: the system's layer took the frame that ends its wait; the renderer it took over from is
+    /// cleared, and its layer goes a moment later, once this frame is on screen.
+    private func systemShowed() {
+        guard let r = clearAfterSystem, r !== ownRenderer else { return }
+        clearAfterSystem = nil
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
+            self?.systemShowedOnMain()
+            self?.renderQueue?.async { r.clear() }
         }
     }
 
@@ -402,17 +463,24 @@ final class HEVCDisplayView: UIView {
     /// being fed needs none: a renderer is cleared, and the system's layer keeps no picture that Picture in
     /// Picture could show later. (So Picture in Picture's start, from both to the system's layer alone, never
     /// holds its picture back.)
-    func useRoute(system: Bool, own renderer: MetalStreamRenderer?) {
+    func useRoute(system: Bool, own renderer: MetalStreamRenderer?,
+                  handover: PictureSmoothing.Handover = .init(keepSystem: false, keepOwn: false)) {
         guard system != feedsSystem || renderer !== ownRenderer else { return }
         let starts = (system && !feedsSystem) || (renderer != nil && renderer !== ownRenderer)
+        // The picture on screen stays until the path that takes over has a frame (PictureSmoothing.handover).
         if renderer !== ownRenderer {
-            ownRenderer?.clear()
+            if let old = ownRenderer {
+                if let earlier = clearAfterSystem, earlier !== old { earlier.clear() }
+                if handover.keepOwn || renderer != nil { clearAfterSystem = old } else { old.clear() }
+            }
+            if let renderer, renderer === clearAfterSystem { clearAfterSystem = nil }
             ownRenderer = renderer
             renderer?.onNeedsKeyframe = { [weak self] in self?.onNeedsKeyframe?() }
             if let renderer, let desc = formatDescription { renderer.setFormat(desc) }
         }
         feedsSystem = system
-        if !system { displayLayer.flushAndRemoveImage() }
+        flushAfterOwn = handover.keepSystem
+        if !system, !handover.keepSystem { displayLayer.flushAndRemoveImage() }
         guard starts, formatDescription != nil else { return }
         waitingForKeyframe = true
         onNeedsKeyframe?()
@@ -429,10 +497,14 @@ final class HEVCDisplayView: UIView {
         #endif
         displayLayer.flushAndRemoveImage()
         ownRenderer?.clear()
+        clearAfterSystem?.clear()       // a handover's kept picture ends with the session
+        clearAfterSystem = nil
+        flushAfterOwn = false
         // The pointer's copy of the size is main-thread state; the client zeroes its own alongside.
         DispatchQueue.main.async { [weak self] in
             self?.pointerVideoSize = .zero
             self?.placeCursor()
+            if let gone = self?.leavingRenderer, self?.shownRenderer !== gone { self?.leavingRenderer = nil; gone.layer.removeFromSuperlayer() }
         }
     }
 
@@ -488,6 +560,7 @@ final class HEVCDisplayView: UIView {
         if checkLayer("at a frame", failedToDecode: lost, droppingKeyframe: resuming) { return }
         if resuming { resumedAt = CACurrentMediaTime() }
         displayLayer.enqueue(sample)
+        if resuming { systemShowed() }      // a renderer it took over from goes once this frame shows
         if resuming {
             #if DEBUG
             if let at = interruptedAt {

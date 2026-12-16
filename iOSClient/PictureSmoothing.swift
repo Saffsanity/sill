@@ -151,6 +151,22 @@ extension PictureSmoothing {
         if pipActive { return .systemOnly }
         return Route(system: pipOffered, own: true)
     }
+
+    /// What a change of route does with the picture on screen: the path that stops being fed keeps its last picture
+    /// up until the one that starts has its first frame (the next keyframe, up to 2 s away for a still window), never
+    /// black meanwhile. `keepSystem`: the system layer's picture stays (not flushed) until Sill's renderer has drawn;
+    /// `keepOwn`: the renderer's layer stays, its last frame on it, until the system's layer shows one, and is cleared
+    /// then. A path that goes on being fed, or was fed beside the other already (Picture in Picture offered), has its
+    /// picture up anyway: nothing is kept for it.
+    struct Handover: Equatable {
+        var keepSystem: Bool
+        var keepOwn: Bool
+    }
+
+    static func handover(from: Route, to: Route) -> Handover {
+        Handover(keepSystem: from.system && !from.own && to.own && !to.system,
+                 keepOwn: from.own && !from.system && to.system && !to.own)
+    }
 }
 
 // MARK: - Where the renderer draws

@@ -98,6 +98,18 @@ for level in [S.none, .low, .medium, .high] {
 check(S.allCases.allSatisfy { l in [false, true].allSatisfy { o in [false, true].allSatisfy { a in
     let r = S.route(l, metal: true, pipOffered: o, pipActive: a); return r.system || r.own } } }, "never neither")
 
+// A change of route keeps the picture on screen until the path that takes over has a frame (never black for the
+// keyframe's wait): every pair of the three routes there are.
+let own = R(system: false, own: true), both = R(system: true, own: true), sys = R.systemOnly
+typealias H = S.Handover
+check(S.handover(from: sys, to: own) == H(keepSystem: true, keepOwn: false), "Automatic to a level: the system's picture stays until the renderer draws")
+check(S.handover(from: own, to: sys) == H(keepSystem: false, keepOwn: true), "a level to Automatic: the renderer's picture stays until the system's layer shows one")
+check(S.handover(from: sys, to: both) == H(keepSystem: false, keepOwn: false), "the system's layer still fed: nothing to keep")
+check(S.handover(from: both, to: own) == H(keepSystem: false, keepOwn: false), "the renderer already drawing: nothing to keep")
+check(S.handover(from: both, to: sys) == H(keepSystem: false, keepOwn: false), "Picture in Picture's start: the system's layer already has its picture")
+check(S.handover(from: own, to: both) == H(keepSystem: false, keepOwn: false), "the renderer goes on: nothing to keep")
+for r in [own, both, sys] { check(S.handover(from: r, to: r) == H(keepSystem: false, keepOwn: false), "no change: nothing kept (\(r))") }
+
 // Where the renderer draws (plan).
 func near(_ a: CGFloat, _ b: CGFloat) -> Bool { abs(a - b) < 1e-9 }
 let pane = CGSize(width: 400, height: 300)

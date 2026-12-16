@@ -24,6 +24,9 @@ final class MetalStreamRenderer {
     /// The decoder was made again (iOS invalidates a hardware decoder in the background) and the picture needs a
     /// keyframe, which a still window on the Mac never sends by itself. On the stream's queue.
     var onNeedsKeyframe: (() -> Void)?
+    /// Its first frame drawn since `awaitFirstDraw` (the GPU done with it), on main: HEVCDisplayView shows its layer
+    /// then, so the picture under it stays until there is one here (PictureSmoothing.handover).
+    var onFirstDraw: (() -> Void)?
 
     private let commands: MTLCommandQueue
     private let toIntermediate: MTLRenderPipelineState
@@ -50,6 +53,8 @@ final class MetalStreamRenderer {
     /// A frame of this stream did not decode, and that was said: once a stream, not every frame.
     private var decodeFailureSaid = false
     private var colorSpaceSet = false
+    /// `onFirstDraw` is owed at the next frame drawn (not at black).
+    private var firstDrawOwed = false
     // On `drawQueue` only:
     private var intermediate: MTLTexture?
 
@@ -98,6 +103,11 @@ final class MetalStreamRenderer {
     }
 
     // MARK: From main
+
+    /// `onFirstDraw` at the next frame drawn. Main thread.
+    func awaitFirstDraw() {
+        lock.lock(); firstDrawOwed = true; lock.unlock()
+    }
 
     /// The level changed between None, Low, Medium and High: the last frame drawn again with the new filter.
     func setFilter(_ filter: PictureSmoothing.Filter) {
@@ -330,7 +340,11 @@ final class MetalStreamRenderer {
         pass(into: intermediate, pipeline: toIntermediate, from: source, across, axis: 0, last: false)
         pass(into: drawable.texture, pipeline: toDrawable, from: intermediate, down, axis: 1, last: true)
         buffer.present(drawable)
-        buffer.addCompletedHandler { _ in _ = cvTexture }     // the frame's texture lives until the GPU is done with it
+        lock.lock(); let first = firstDrawOwed; firstDrawOwed = false; lock.unlock()
+        buffer.addCompletedHandler { [weak self] _ in
+            _ = cvTexture     // the frame's texture lives until the GPU is done with it
+            if first { DispatchQueue.main.async { self?.onFirstDraw?() } }
+        }
         buffer.commit()
     }
 }

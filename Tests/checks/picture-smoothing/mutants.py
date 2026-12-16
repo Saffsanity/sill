@@ -5,6 +5,11 @@ import os, subprocess, sys, tempfile
 WT = sys.argv[1]; HERE = os.path.dirname(os.path.abspath(__file__))
 MODEL = "iOSClient/PictureSmoothing.swift"; SHADER = "iOSClient/StreamShader.swift"
 MUTANTS = [
+    ("the system's picture flushed at once (black until the keyframe)", MODEL, "Handover(keepSystem: from.system && !from.own && to.own && !to.system,",
+     "Handover(keepSystem: false,"),
+    ("the renderer cleared at once (black until the keyframe)", MODEL, "keepOwn: from.own && !from.system && to.system && !to.own)", "keepOwn: false)"),
+    ("the system's picture kept though the renderer already drew", MODEL, "keepSystem: from.system && !from.own && to.own", "keepSystem: from.system && to.own"),
+    ("the renderer kept though the system's layer already had a picture", MODEL, "keepOwn: from.own && !from.system && to.system", "keepOwn: from.own && to.system"),
     ("an unknown value kept", MODEL, "raw.flatMap(PictureSmoothing.init(rawValue:)) ?? .automatic", ".automatic"),
     ("Automatic uses Sill's renderer", MODEL, "var usesOwnRenderer: Bool { self != .automatic }", "var usesOwnRenderer: Bool { true }"),
     ("Low is nearest", MODEL, "case .low: return .bilinear", "case .low: return .nearest"),
