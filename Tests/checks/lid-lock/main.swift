@@ -225,11 +225,12 @@ func simulate(_ glue: Glue, _ s: Scenario) -> Outcome {
     var frozenSince: Double? = nil
     var taps = s.taps
     let real = { (s.monitor ? 1 : 0) + (lidClosed ? 0 : 1) }     // the lid's own screen counts while open (no disablesleep)
-    func context() -> CaptureRestart.Context {
+    func contextFor(_ wanted: CaptureRestart.Wanted?) -> CaptureRestart.Context {
         let streams = locked  // screen locked: the lock screen streams (LockPolicy's display) on any display there
-        let stops = glue == .now ? CaptureRestart.lockStops(restart.wanted, locked: locked, lockScreenStreams: streams) : locked
+        let stops = glue == .now ? CaptureRestart.lockStops(wanted, locked: locked, lockScreenStreams: streams) : locked
         return CaptureRestart.Context(devices: connected ? 1 : 0, locked: stops, quitting: false)
     }
+    func context() -> CaptureRestart.Context { contextFor(restart.wanted) }   // the coordinator's `captureContext`
     func apply(_ d: CaptureRestart.Decision) {
         if d.deselect { active = false; capturing = false }
         if let i = d.tryIn { tryAt = (t + i, restart.plan) }
@@ -291,7 +292,7 @@ func simulate(_ glue: Glue, _ s: Scenario) -> Outcome {
         // The Desktop's capture loses the closed screen.
         if capturing, lidClosed, !sills, real() == 0, t >= s.captureDies {
             capturing = false
-            apply(restart.stopped(.gone, code: nil, wanted: .desktop, what: "the whole desktop", context: context(), at: t))
+            apply(restart.stopped(.gone, code: nil, wanted: .desktop, what: "the whole desktop", context: contextFor(.desktop), at: t))
         }
         // The device asks for the Desktop when it connects.
         if connected, shown, !asked, s.connectAt.map({ t >= $0 + 0.3 }) ?? false {
