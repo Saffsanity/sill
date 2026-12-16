@@ -74,7 +74,9 @@ def main(out):
     posted = [m.group(1) for l in lines for m in [re.search(r"Test input: (key \d+ (down|up|flags changed|repeat) \(.*\))$", l)] if m]
     print("posted:", posted)
     lists = [l for l in client_out.splitlines() if l.strip().startswith("windowList:")]
-    verdict(bool(lists) and all("keyRepeat=2" in l for l in lists), f"the window lists say keyRepeat=2: {lists[:1]}")
+    # Generation 2 is what a device of 0.6.2 needs; #534 raised it to 3 (a JIS keyboard's Kana and Eisu), which keeps 2's.
+    gens = [int(m.group(1)) for l in lists for m in [re.search(r"keyRepeat=(\d+)", l)] if m]
+    verdict(bool(lists) and len(gens) == len(lists) and min(gens) >= 2, f"the window lists say keyRepeat=2 or later: {lists[:1]}")
 
     def run(want, what):
         """The patterns in `want` match one after the other somewhere in `posted`."""
