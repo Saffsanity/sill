@@ -172,8 +172,49 @@ if let quit = coordinator.range(of: "package func shutdownForExit() {") {
 check(coordinator.contains("guard !shuttingDown else { stage.release(); active = .none; broadcastList(); return }"),
       "a shutdown mid-switch keeps the synchronous way out")
 // A pick of another window keeps the display: the old window home, nothing removed.
-check(coordinator.contains("if let staged = stage.placement, staged.windowID != id {\n                    await stage.leaveFullScreenIfNeeded()\n                    stage.releaseWindow()\n                }"),
-      "a pick of another window keeps the display (releaseWindow alone)")
+check(coordinator.contains("if let staged = stage.placement, staged.windowID != id {\n                    await stage.leaveFullScreenIfNeeded()\n                    await stage.releaseHome(keepingDisplay: true)\n                }"),
+      "a pick of another window waits for the home frame and normally keeps the display")
+
+// Verify restoration after a cross-display move leaves the phone-sized window behind.
+let restoreHome = CGRect(x: 30, y: 76, width: 1120, height: 550)
+let phoneFrame = CGRect(x: 32, y: 20, width: 750, height: 832)
+for mode in ["delayed", "fixed", "gone", "invalidated", "constrained", "exact"] {
+    var live = mode == "exact" ? restoreHome : phoneFrame
+    var samples = 0
+    var sizes = 0
+    var moves = 0
+    let actual = await StageRelease.confirmHome(restoreHome, restoreSize: mode != "fixed", read: {
+        if mode == "gone" || (mode == "invalidated" && samples >= 6) { return nil }
+        return live
+    }, size: { request in
+        check(request == restoreHome.size, "size written is the original size")
+        sizes += 1
+    }, position: { request in
+        moves += 1
+        live.origin = request
+    }, pause: {
+        samples += 1
+        if mode == "delayed", samples == 32 {
+            live.size = restoreHome.size
+            live.origin.y -= 42  // a height change can move the top edge
+        }
+    })
+    switch mode {
+    case "delayed":
+        check(actual == restoreHome && sizes == 1 && moves == 1, "size commits before position is restored")
+    case "fixed":
+        check(actual == CGRect(origin: restoreHome.origin, size: phoneFrame.size) && sizes == 0 && moves == 1,
+              "a fixed window goes home without a size write")
+    case "gone", "invalidated":
+        check(actual == nil && sizes == (mode == "gone" ? 0 : 1) && moves == 0,
+              "an invalidated or gone window is never repositioned")
+    case "constrained":
+        check(actual?.size == phoneFrame.size && sizes == 1 && moves == 1 && samples <= 64,
+              "a constrained restore waits only boundedly")
+    default:
+        check(actual == restoreHome && sizes == 0 && moves == 0, "an exact restore makes no additional writes")
+    }
+}
 
 print(failed == 0 ? "stage-release: \(passed) checks passed (the model: \(cases) commit times each way; the old order lost \(oldOrderLost))"
                   : "stage-release: \(failed) of \(passed + failed) checks FAILED")

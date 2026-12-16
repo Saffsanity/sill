@@ -375,7 +375,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   geometry, prepare/release, emergency restore; a native tab switch's new tab
   taken as the staged window with the group's way home, `adoptTab`, #366, and
   the app's own windows on the display no strangers while the staged tab is
-  hidden), `SillDisplays` (phase 2b: every display Sill makes, in
+  hidden), `StagePlacementWait` (PR #497: a move onto the stage seen in the window list before
+  any size is written, one more try, `cross`; the wait for the window server to show a placement
+  or a refit after a turn, `wait`; `StageSelectionHold`, a window whose move was refused streams
+  in place until it is picked again; pure, `Tests/checks/stage-placement`, with mutants), `SillDisplays` (phase 2b: every display Sill makes, in
   one place: made with its role's identity, the guard's marker around it, online, listed by
   ScreenCaptureKit, its lost callback, removed, the stage's IDs given to the catalog, macOS's one
   reconfiguration callback, the teardown at Quit, a test host's display only said to be made; the
@@ -1450,7 +1453,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   a Mac, the session gate at the first window list, the ask, the cable's
   proof-less ok, the proofs sent to a row, how a session at home ends;
   pbxproj A601/F601), `AddMacCard` (the card, the fields, `EscapeKey`; the
-  home card for a row), `CodeScanner` (VisionKit),
+  home card for a row), `AddressCard` (a saved Mac's Add an Address card: an
+  address onto its record without pairing again, `SavedMacs.addingTyped`;
+  pbxproj A0FE/F0FE), `CodeScanner` (VisionKit),
   `PairingOverlay` (Pair This iPad…), `GoodbyePolicy` (the words and the
   reconnect after a session ends, a Mac's notice included; pure, checked with
   swiftc). The Mac's menus (docs/menu-bar-plan.md §7): `MacMenuState` (one
