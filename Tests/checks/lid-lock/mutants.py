@@ -10,6 +10,10 @@ os.makedirs(OUT, exist_ok=True)
 RULE = "Sources/SillHost/LidLock.swift"
 COORD = "Sources/SillHost/StreamCoordinator.swift"
 PRIV = "Sources/SillHost/PrivacyLock.swift"
+RESTART = "Sources/SillHost/CaptureRestart.swift"
+WAIT = "Sources/SillHost/AnswerWithin.swift"
+WATCHER = "Sources/SillHost/LidWatcher.swift"
+COMPILED = [RULE, RESTART, WAIT]
 MUTANTS = [
     # The lock
     (RULE, "L1 no settle (a lock macOS makes is not waited for)", "    static let settle: Double = 1\n", "    static let settle: Double = 0\n"),
@@ -52,6 +56,28 @@ MUTANTS = [
     (COORD, "W9 the list's field never set", "        if lockOnSillsSent { shown.lockOnSills = true }", "        if lockOnSillsSent { shown.lockOnSills = nil }"),
     (COORD, "W10 a synthetic host reads this Mac's lid", "    private var lidLooks: Bool { !synthetic || testHeadlessFile != nil }", "    private var lidLooks: Bool { true }"),
     (PRIV, "W11 the lid's lock not through the locker", "        locker.lock { [locker] call in", "        ({ (done: @escaping @Sendable (PrivacyPolicy.Call) -> Void) in done(.made) })({ call in"),
+    # The closing's picture (Noah's third try, 23:01:47)
+    (RULE, "N1 a closing with a monitor counts", "            noScreen = realScreens == 0\n            return true", "            noScreen = true\n            return true"),
+    (RULE, "N2 at once with a monitor working now", "        func atOnce(realScreens: Int) -> Bool { noScreen && realScreens == 0 }", "        func atOnce(realScreens: Int) -> Bool { noScreen }"),
+    (RULE, "N3 a lid closed at launch is a closing", "            guard let was = lidClosed, !was else { return false }   // closed at launch, or no change", "            guard lidClosed != true else { return false }"),
+    (RULE, "N4 the opening keeps it", "                noScreen = false            // opened: the next closing starts afresh\n", ""),
+    (RULE, "N5 made with no device", "        atOnce && devices > 0 && showing && !sills && gate", "        atOnce && showing && !sills && gate"),
+    (RULE, "N6 made for a device shown nothing", "        atOnce && devices > 0 && showing && !sills && gate", "        atOnce && devices > 0 && !sills && gate"),
+    (RULE, "N7 made past the switch", "        atOnce && devices > 0 && showing && !sills && gate", "        atOnce && devices > 0 && showing && !sills"),
+    (RULE, "N8 nothing made at the closing", "        atOnce && devices > 0 && showing && !sills && gate", "        false"),
+    (COORD, "W12 the settle waited at a closing", "            if !lidClosing.atOnce(realScreens: displayWatch.real) {\n                guard await headlessDisplaySettled() else { return }\n            }",
+     "            guard await headlessDisplaySettled() else { return }"),
+    (COORD, "W13 nothing at the closing", "        if closed { keepPictureThroughLid(.closing) } else { endLidAwake() }", "        if !closed { endLidAwake() }"),
+    (COORD, "W14 the lid's line at every notification", "        if closed != lidSaid { print(", "        if true { print("),
+    (COORD, "W15 nothing at a wake", "                    if !sleep { self.lookAtDisplays(); self.keepPictureThroughLid(.wake) }\n", ""),
+    (COORD, "W16 nothing at a tap", "        keepPictureThroughLid(.tap)          // a tap's wake with the lid closed (LidLock.Closing)\n", ""),
+    (COORD, "W17 the look that sees the closing does nothing", "        if newClosing { keepPictureThroughLid(.closing) }       // whichever look saw it first (LidLock.Closing)\n", ""),
+    (COORD, "W18 the restart stopped by any lock", "                               locked: CaptureRestart.lockStops(wanted, locked: lockReading.locked,",
+     "                               locked: lockReading.locked || CaptureRestart.lockStops(wanted, locked: lockReading.locked,"),
+    (COORD, "W19 a closing's try waits for a display", "            if !synthetic, catalog.display == nil, !lidClosing.atOnce(realScreens: displayWatch.real) {", "            if !synthetic, catalog.display == nil {"),
+    (COORD, "W20 Quit keeps the hold", "        restoreMain()        // the arrangement as it was (macOS also puts back an app-only change when Sill exits)\n        endLidAwake()\n",
+     "        restoreMain()        // the arrangement as it was (macOS also puts back an app-only change when Sill exits)\n"),
+    (WATCHER, "W21 the hold of the wrong kind", "        guard IOPMAssertionCreateWithName(\"NetworkClientActive\" as CFString,", "        guard IOPMAssertionCreateWithName(\"PreventUserIdleSystemSleep\" as CFString,"),
 ]
 originals = {}
 caught = 0
@@ -62,26 +88,27 @@ for path, name, old, new in MUTANTS:
         print(f"{name}: NOT APPLIED (pattern found {orig.count(old)} times)"); continue
     exe = os.path.join(OUT, "mutant")
     if os.path.exists(exe): os.remove(exe)
-    rule = os.path.join(ROOT, RULE)
+    srcs = [os.path.join(ROOT, f) for f in COMPILED]
     try:
-        if path == RULE:
-            src = os.path.join(OUT, "LidLock.swift")
+        if path in COMPILED:
+            src = os.path.join(OUT, os.path.basename(path))
             open(src, "w").write(orig.replace(old, new, 1))
+            srcs[COMPILED.index(path)] = src
         else:
-            src = rule
             open(full, "w").write(orig.replace(old, new, 1))
-        c = subprocess.run(["swiftc", "-O", src, os.path.join(SP, "main.swift"), "-o", exe], capture_output=True, text=True)
+        c = subprocess.run(["swiftc", "-O"] + srcs + [os.path.join(SP, "main.swift"), "-o", exe], capture_output=True, text=True)
         if c.returncode != 0:
             print(f"{name}: did not compile: {c.stderr.strip().splitlines()[0] if c.stderr.strip() else ''}"); continue
         r = subprocess.run([exe, ROOT], capture_output=True, text=True, timeout=600)
     finally:
-        if path != RULE: open(full, "w").write(orig)
+        if path not in COMPILED: open(full, "w").write(orig)
     failed = [l for l in r.stdout.splitlines() if l.startswith("FAIL")]
     if r.returncode != 0:
         caught += 1
         print(f"{name}: caught ({failed[0][:110] if failed else f'exit {r.returncode}'})")
     else:
         print(f"{name}: NOT CAUGHT")
-if os.path.exists(os.path.join(OUT, "LidLock.swift")): os.remove(os.path.join(OUT, "LidLock.swift"))
+for f in COMPILED:
+    if os.path.exists(os.path.join(OUT, os.path.basename(f))): os.remove(os.path.join(OUT, os.path.basename(f)))
 print(f"{caught} of {len(MUTANTS)} mutants caught")
 sys.exit(0 if caught == len(MUTANTS) else 1)
