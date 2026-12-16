@@ -314,6 +314,9 @@ M = [
     ("LockedMac.shade: the view covered", S, "        if view, why == .otherUser { return nil }\n", ""),
     ("LockedMac: another generation", S, "    public static let viewGeneration = 1", "    public static let viewGeneration = 2"),
     ("LockedMac: the line says nothing of the screen", S, "Your account’s own desktop, not this Mac’s screen. Taps", "Your account’s own desktop. Taps"),
+    ("LockedMac.blind: off console too", S, "        why(list) == .screenLocked && list.lockOnSills == true", "        list.locked == true && list.lockOnSills == true"),
+    ("LockedMac.blind: without lockOnSills", S, "        why(list) == .screenLocked && list.lockOnSills == true", "        why(list) == .screenLocked"),
+    ("LockedMac: the blind line says nothing of the field", S, "The password field may not show here. Type", "Type"),
     ("Hello: offConsoleView never stored", C, "        self.offConsoleView = offConsoleView\n", "        self.offConsoleView = nil\n"),
     # The Desktop's displays (issue #91).
     ("decide: the next display taken while locked", F, "        case .nextDisplay: return .refuse(.pick)", "        case .nextDisplay: return .take"),

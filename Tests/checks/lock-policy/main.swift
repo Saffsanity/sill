@@ -899,6 +899,21 @@ check(viewBroken == 0, "2000 random sessions with the view: the cover exactly wh
 check(LockedMac.viewGeneration == 1 && LockedMac.viewLine.contains("not this Mac’s screen") && LockedMac.viewLine.contains("Taps and keys")
       && LockedMac.viewPanelLine.hasPrefix("Another user is on this Mac’s screen.") && LockedMac.viewTextScaleHint.contains("back on this Mac’s screen"),
       "the device's words: the picture is not the screen, and taps and keys wait")
+// The lock screen on Sill's own display with no real screen (Noah's try of PR #533, 2026-12-15: "Typing blind unlocked
+// it, the field never appeared"): `lockOnSills` with a locked screen alone, never off console, never unlocked.
+var blindL = WindowList(macName: "M", windows: [], active: .desktop); blindL.locked = true; blindL.lockOnSills = true
+var blindOff = blindL; blindOff.offConsole = true
+var blindUnlocked = WindowList(macName: "M", windows: [], active: .desktop); blindUnlocked.lockOnSills = true
+var lockedOnly = WindowList(macName: "M", windows: [], active: .desktop); lockedOnly.locked = true
+check(LockedMac.blind(blindL) && !LockedMac.blind(blindOff) && !LockedMac.blind(blindUnlocked) && !LockedMac.blind(lockedOnly),
+      "the blind lock's line only with `locked` and `lockOnSills`, this session's own screen locked")
+let blindJSON = String(data: Wire.encode(blindL), encoding: .utf8) ?? ""
+let plainJSON = String(data: Wire.encode(lockedOnly), encoding: .utf8) ?? ""
+check(blindJSON.contains("\"lockOnSills\":true") && !plainJSON.contains("lockOnSills")
+      && Wire.decode(WindowList.self, from: Wire.encode(blindL))?.lockOnSills == true,
+      "`lockOnSills` on the wire only when said (an older device skips it; a list without it is the bytes it was)")
+check(LockedMac.blindLine.contains("password field may not show") && LockedMac.blindLine.contains("Type the Mac’s password and press Return")
+      && !LockedMac.blindLine.contains("Unlocking"), "the blind lock's words: the field may not show, type the password anyway")
 let hv = Hello(appVersion: "0.6.1", device: "iPad", offConsoleView: LockedMac.viewGeneration)
 check(Wire.decode(Hello.self, from: Wire.encode(hv))?.offConsoleView == 1 && Wire.decode(Hello.self, from: Data(#"{"appVersion":"0.6.0"}"#.utf8))?.offConsoleView == nil
       && !json(Hello(appVersion: "0.6.0")).contains("offConsoleView"), "the hello's `offConsoleView`: 1 from this device, nil (and left out) before")

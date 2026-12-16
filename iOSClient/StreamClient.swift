@@ -1106,6 +1106,10 @@ final class StreamClient: ObservableObject {
     /// here reaches it, and the stream, the drawer and the Settings panel say so (`LockedMac.viewLine`). With
     /// `lockWhy` `.otherUser`. Cleared with the session.
     @Published var lockView = false
+    /// The Mac's lock screen streams from Sill's own display with no real screen working (`WindowList.lockOnSills`,
+    /// LockedMac.blind): its password field may not show, and a paired device says it can be typed anyway
+    /// (`LockedMac.blindLine`). Cleared with the session.
+    @Published var lockBlind = false
     /// What covers the stream (`LockedMac.Shade`): the Mac locked, then "Unlocking…" until the first
     /// keyframe after the unlock (`unlockingTimeout` at most). The picture under it was cleared at the
     /// lock (`HEVCDisplayView.blank`), so the last frame from before the lock never shows. Cleared with
@@ -4138,6 +4142,7 @@ final class StreamClient: ObservableObject {
         windows = []
         lockWhy = nil
         lockView = false
+        lockBlind = false
         lockShade = nil
         lockShadeExpiry?.cancel()
         lockShadeExpiry = nil
@@ -4952,6 +4957,7 @@ final class StreamClient: ObservableObject {
                 // stream too (LockedMac).
                 if self.lockWhy != why { self.lockWhy = why }
                 if self.lockView != view { self.lockView = view }
+                if self.lockBlind != LockedMac.blind(list) { self.lockBlind = LockedMac.blind(list) }
                 self.lockShadeChanged(LockedMac.shade(self.lockShade, list: why, view: view))
                 #if DEBUG
                 print("lock: list \(list.locked == true ? "locked" : "unlocked")\(list.offConsole == true ? ", off console" : "")\(view ? ", the off-console view" : ""); cover \(self.lockShade.map { "\($0)" } ?? "none")")

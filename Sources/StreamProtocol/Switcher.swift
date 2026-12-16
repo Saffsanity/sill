@@ -122,6 +122,12 @@ public struct WindowList: Codable {
     /// left out otherwise and by every host before. A device keeps the picture, covers nothing and says what it
     /// is (`LockedMac.viewLine`).
     public var offConsoleView: Bool?
+    /// With `locked` and not `offConsole`: true while the lock screen streams from Sill's own display because no real
+    /// screen works (a MacBook's lid closed with no monitor), where macOS may draw the password field on the closed lid's
+    /// screen instead (Noah's try of 2026-12-15: "Typing blind unlocked it, the field never appeared"). A paired device
+    /// says the password can be typed anyway (`LockedMac.blindLine`). Left out otherwise and by every host before; an
+    /// older device skips it and shows the lock screen as before. Set after the initializer, as `keyRepeat`.
+    public var lockOnSills: Bool?
     /// What this host does with files (kinds 34 and 49, Files.swift; docs/files-plan.md): 0, it has them but
     /// its Share files with devices is off; 1, it takes files from a paired device (`FilePolicy.takes`); 2,
     /// and gives files to one (`FilePolicy.gives`: the Open panel, the menu). A device offers files only to a
@@ -223,6 +229,17 @@ public enum LockedMac {
 
     /// The Settings panel's header and the Apps drawer, above its open apps, in the off-console view.
     public static let viewPanelLine = "Another user is on this Mac’s screen. You’re seeing your account’s own desktop and windows, not the screen. Taps, keys and opening apps wait until your account is back on it."
+
+    /// Whether `list` says its lock screen streams from Sill's own display, with no real screen working
+    /// (`WindowList.lockOnSills`): this session's own screen locked, never off console.
+    public static func blind(_ list: WindowList) -> Bool {
+        why(list) == .screenLocked && list.lockOnSills == true
+    }
+
+    /// The line over the stream (where the link's line goes) while `blind` says so, to a paired device alone (only its
+    /// keys reach a locked screen), and nothing is open over the stream; VoiceOver hears it once as it comes. It covers
+    /// nothing: the lock screen stays in view.
+    public static let blindLine = "The password field may not show here. Type the Mac’s password and press Return to unlock it."
 
     /// What VoiceOver hears after a dimmed Aa's name and value in the off-console view (no window is sized).
     public static let viewTextScaleHint = "Available once your account is back on this Mac’s screen."

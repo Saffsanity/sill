@@ -166,7 +166,9 @@ check(coordinator.contains("await stage.leaveFullScreenIfNeeded(); await stage.r
 check(coordinator.contains("if virtualDisplay { await stage.releaseHome() }   // nothing streams"), "a stream that did not start waits too")
 // The teardowns cannot wait: Quit and the signals keep the synchronous way out.
 if let quit = coordinator.range(of: "package func shutdownForExit() {") {
-    let body = coordinator[quit.upperBound...].prefix(600)
+    // The whole function, to its closing brace: a fixed length cut it short as other work added lines (2026-12-15).
+    let rest = coordinator[quit.upperBound...]
+    let body = rest[..<(rest.range(of: "\n    }\n")?.lowerBound ?? rest.endIndex)]
     check(body.contains("stage.release()") && !body.contains("releaseHome"), "Quit keeps the synchronous way out")
 } else { check(false, "shutdownForExit not found") }
 check(coordinator.contains("guard !shuttingDown else { stage.release(); active = .none; broadcastList(); return }"),

@@ -44,11 +44,15 @@ Phase 2a (virtual-desktop-2a, 2026-11-18; Noah: "should default to resolution an
   screen works, which Settings' words say); a monitor back with nobody connected: gone two seconds after.
 - switchoff: its switch off (--no-headless-display; Sill.app's Settings › Virtual Display): a screenless, locked Mac's
   Desktop, asked twice, makes nothing, waits for nothing and says why once; the Desktop streams as before.
+- lidlock: Noah's decision of 2026-12-15 ("Closing the Mac lid should lock the mac even if Sill is connected"): the lid
+  closes with nothing but Sill's display: locked once (the dry run's line) a second after; locked and unlocked from the
+  device with the lid still closed: not again; opened and closed once more: locked again.
+- lidmonitor: the same closing with a monitor working: nothing locked (macOS's own behaviour stands).
 Each host lives under 40 s and is killed at the end.
 
     Scripts/headless-check/live.py OUT [switch|view|screenless|flicker|waiting|sleep|goneasleep|dropoff|after|nodevice|
                                         lidclose|tapwake|ownlid|ownlidawake|size|nosize|guard|guardok|offconsole|kept|
-                                        switchoff|all]
+                                        switchoff|lidlock|lidmonitor|all]
 
 Needs .build/release/SillHost (swift build -c release), or another build's in HEADLESS_CHECK_HOST. Exits 1 when a verdict
 fails."""
@@ -380,6 +384,38 @@ def run_ownlidawake(out):
     verdict(len(h.all(STREAMING, 1.0)) >= 1, f"the Desktop streams: {h.all(STREAMING, 1.0)}")
 
 
+LID_LOCK = r"^Lid: closed with no real screen working"
+DRY_LOCK = r"^Privacy \(dry run\): would lock this Mac now"
+
+
+def run_lidlock(out):
+    print("== lidlock: the lid closes with nothing but Sill's display: locked once a closing (Noah, 2026-12-15)", flush=True)
+    d, l = files(out, "lidlock", "builtin\n", "0")
+    h = Host(out, "lidlock", {"SILL_TEST_HEADLESS": d, "SILL_TEST_LOCKED_FILE": l})
+    c = client(h, out, "lidlock-c1", 16, ["desktop"], start=1.0)
+    h.at(3.0); write(d, "builtin asleep\nlid closed\n")
+    h.at(6.0); write(l, "1")
+    h.at(8.0); write(l, "0")
+    h.at(11.0); write(d, "builtin\n")
+    h.at(12.0); write(d, "builtin asleep\nlid closed\n")
+    c.join(); h.at(19.0); h.stop()
+    first, again = h.all(LID_LOCK, 0, 11.0), h.all(LID_LOCK, 11.0)
+    verdict(len(first) == 1 and 3.9 <= first[0] <= 5.0, f"locked once, a second after the closing: {first}")
+    verdict(len(h.all(DRY_LOCK, 0, 11.0)) == 1, f"through the privacy lock's locker (its dry run here): {h.all(DRY_LOCK)}")
+    verdict(not h.all(LID_LOCK, 5.0, 11.0), f"the unlock from the device with the lid still closed stands: {h.all(LID_LOCK, 5.0, 11.0)}")
+    verdict(len(again) == 1 and 12.9 <= again[0] <= 14.0, f"opened and closed once more: locked again: {again}")
+
+
+def run_lidmonitor(out):
+    print("== lidmonitor: the lid closes with a monitor working: nothing locked", flush=True)
+    d, l = files(out, "lidmonitor", "real\nbuiltin\n", "0")
+    h = Host(out, "lidmonitor", {"SILL_TEST_HEADLESS": d, "SILL_TEST_LOCKED_FILE": l})
+    c = client(h, out, "lidmonitor-c1", 7, ["desktop"], start=1.0)
+    h.at(3.0); write(d, "real\nbuiltin asleep\nlid closed\n")
+    c.join(); h.at(9.0); h.stop()
+    verdict(not h.all(LID_LOCK) and not h.all(DRY_LOCK), f"macOS's own behaviour: no lock: {h.all(LID_LOCK)} {h.all(DRY_LOCK)}")
+
+
 # Phase 2a (virtual-desktop-2a, 2026-11-18): the display sized to the device that asked, its rate held, the guard for #380.
 TEST_LINE = r"\(TEST ONLY: none made, SILL_TEST_HEADLESS\)"
 GUARD_HELD = r"^Headless display: no real screen, but Sill stopped while making its displays 2 runs in a row"
@@ -524,7 +560,8 @@ def main():
                       ("after", run_after), ("nodevice", run_nodevice), ("lidclose", run_lidclose), ("tapwake", run_tapwake),
                       ("ownlid", run_ownlid), ("ownlidawake", run_ownlidawake),
                       ("size", run_size), ("nosize", run_nosize), ("guard", run_guard), ("guardok", run_guardok),
-                      ("offconsole", run_offconsole), ("kept", run_kept), ("switchoff", run_switchoff)):
+                      ("offconsole", run_offconsole), ("kept", run_kept), ("switchoff", run_switchoff),
+                      ("lidlock", run_lidlock), ("lidmonitor", run_lidmonitor)):
         if which in (name, "all"): run(out)
     bad = [w for ok, w in verdicts if not ok]
     print(f"{len(verdicts) - len(bad)} of {len(verdicts)} verdicts passed")
