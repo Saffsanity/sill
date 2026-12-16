@@ -490,7 +490,7 @@ def main():
     if len(sys.argv) < 2: sys.exit(__doc__)
     out = os.path.abspath(sys.argv[1]); os.makedirs(out, exist_ok=True)
     which = sys.argv[2] if len(sys.argv) > 2 else "all"
-    for f in (HOST, FRAMES):
+    for f in (HOST,) if which == "unlock" else (HOST, FRAMES):     # the unlock run decodes no frame
         if not os.path.exists(f): sys.exit(f"live.py: no {f} (swift build -c release; Scripts/lock-check/build.sh)")
     if which in ("poll", "all"): run_poll(out)
     if which in ("start", "all"): run_start(out)
