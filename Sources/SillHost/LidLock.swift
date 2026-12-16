@@ -199,6 +199,80 @@ enum LidLock {
            : "Lid: could not put the display arrangement back (CoreGraphics error \(code)); macOS puts it back when Sill quits."
     }
 
+    // MARK: The picture through a closing (Noah's third try of 2026-12-15, 23:01:47)
+
+    /// A closing with no real screen left, as Sill's looks see it, for the rule that makes Sill's display at once.
+    ///
+    /// Noah's third try (a MacBook on power, no monitor, an iPad; the plain Desktop shown, the lid closed at 23:01:47):
+    /// "failed completely frozen". macOS's log (pmset) shows why the race was there: with no display left, macOS sleeps a
+    /// closed lid ("Clamshell Sleep") about two seconds after the closing and again as each wake's grace of ten seconds
+    /// ends, however often a tap wakes it (23:01:49, 23:01:59, 23:02:10); only a display of Sill's stops that (the
+    /// Virtual Desktop shown at 22:57:28: no sleep at all). Sill made none: the Desktop's capture lost the closed screen
+    /// 0.1 s before macOS locked, its restart found the Mac locked and ended, the closed screen still read "active" so no
+    /// display sleep was seen and the tap at 23:01:49.97 was no wake to Sill, and the two looks that came (23:02:00.025,
+    /// 23:02:10.169) each found the screens asleep as macOS slept again. At 22:58:52 the same race was won by luck.
+    /// So a closing seen with no real screen working (a monitor, Sidecar, another app's display; the closed lid's own
+    /// screen is none, as #533 counts) makes Sill's display at once: no settle, no hysteresis after a wake, no wait for a
+    /// display sleep to end (the dark is the lid's), from the closing until the lid opens. A launch that finds the lid
+    /// closed is no closing (the rules before stand: at most three seconds, inside the wake's ten), nor is a closing with a
+    /// monitor working (a fast user switch's second without monitors stays waited out, Noah's test of 2026-11-12).
+    struct Closing: Equatable {
+        /// The lid at the last look; nil before the first.
+        private(set) var lidClosed: Bool?
+        /// A closing seen with no real screen working, until the lid opens.
+        private(set) var noScreen = false
+
+        init() {}
+
+        /// A look: the lid, and the real screens as #533 counts them. True when this look is a new closing.
+        @discardableResult
+        mutating func saw(lidClosed closed: Bool, realScreens: Int) -> Bool {
+            defer { lidClosed = closed }
+            guard closed else {
+                noScreen = false            // opened: the next closing starts afresh
+                return false
+            }
+            guard let was = lidClosed, !was else { return false }   // closed at launch, or no change
+            noScreen = realScreens == 0
+            return true
+        }
+
+        /// Sill's display is made at once: a closing with no real screen, and none working now.
+        func atOnce(realScreens: Int) -> Bool { noScreen && realScreens == 0 }
+    }
+
+    /// Whether Sill makes its display now, at the closing or at any wake after it (`atOnce`: `Closing.atOnce`), and holds
+    /// this Mac awake for it (`awakeCap`): a device connected that shows something (the Desktop, a window, the lock's
+    /// placeholder, or a capture the host is starting again), no display of Sill's for the Desktop yet and none being
+    /// made, and the rules that let Sill make one at all (`gate`: HeadlessDesktopPolicy.needsVirtualDesktop with no real
+    /// screen: the switch, Screen Recording, this session on the console). No device: nothing is made or held, and the
+    /// Mac sleeps as macOS says.
+    static func keepsPicture(atOnce: Bool, devices: Int, showing: Bool, sills: Bool, gate: Bool) -> Bool {
+        atOnce && devices > 0 && showing && !sills && gate
+    }
+
+    /// The longest Sill holds this Mac awake for its display (`kIOPMAssertNetworkClientActive`, released as soon as the
+    /// display is up or the lid opens). Apple's documentation (IOPMLib.h): `PreventUserIdleSystemSleep` "may still sleep
+    /// for lid close"; `PreventSystemSleep`, the kind WindowServer's ten-second grace holds (macOS's log shows Clamshell
+    /// Sleep coming the moment that grace ends), is "deprecated ... not supported"; `NetworkClientActive`, for "remote
+    /// clients connected and active", "keeps the system awake in dark or full wake, as long as the system is on AC
+    /// power", and says nothing of a lid. So it may not hold against Clamshell Sleep: the display made at once is what
+    /// is sure, and this is a hedge, untried.
+    static let awakeCap: Double = 10
+
+    /// Why `keepsPicture` was asked.
+    enum Moment: Equatable { case closing, wake, tap }
+
+    static func keepsPictureLine(_ m: Moment) -> String {
+        let when: String
+        switch m {
+        case .closing: when = "the lid closed"
+        case .wake: when = "this Mac woke with its lid closed"
+        case .tap: when = "a device woke this Mac with its lid closed"
+        }
+        return "Lid: \(when) and no real screen works while a device is shown this Mac; making Sill's display now, holding this Mac awake for it (at most \(Int(awakeCap)) s)."
+    }
+
     // MARK: The words on a device
 
     /// Whether a list for a device says `lockOnSills`: this session's screen locked (not off console), the Desktop on

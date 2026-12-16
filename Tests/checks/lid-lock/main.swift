@@ -174,6 +174,239 @@ check(!LidLock.typesBlind(screenLocked: true, desktopOnSills: true, realScreens:
 check(!LidLock.typesBlind(screenLocked: false, desktopOnSills: true, realScreens: 0), "unlocked (or off console): not said")
 check(!LidLock.typesBlind(screenLocked: true, desktopOnSills: false, realScreens: 0), "the Desktop not on Sill's display: not said")
 
+// MARK: The picture through a closing: a model of macOS and Sill (Noah's third try, 2026-12-15, 23:01:47)
+
+// The closing as macOS's log and Sill's showed it that night (a MacBook on power, no monitor, an iPad, the Lock Screen
+// setting "immediately"): the lid's notification within 0.15 s; the Desktop's capture loses the closed screen at about
+// 0.1 s; macOS locks at about 0.2 s while no other display is there; with no display left macOS sleeps the Mac for its
+// lid ("Clamshell Sleep") 2 s after the closing and again as each wake's 10 s grace ends; a tap on the device wakes it;
+// Sill's display takes 0.45 to 0.9 s to come up, never while the Mac sleeps; Sill runs only while the Mac is awake (a
+// dark wake is taken as asleep, the worst case). Sill's side is the real rules: LidLock.Closing, LidLock.keepsPicture,
+// LidLock.Watch, CaptureRestart (its tries, its wait for a display, CaptureRestart.lockStops). `f4cb19f6` is the glue
+// before this work, as its code was: the restart stopped by any lock, nothing made at the closing or a wake, Sill's
+// display only from a select that waits 2 s after a wake and gives up when the screens read asleep at its look.
+enum Glue { case now, f4cb19f6 }
+struct Scenario {
+    var device = true               // a device connected when the lid closes
+    var connectAt: Double? = nil    // else one that connects then, the lid closed already
+    var shows = true                // the device is shown this Mac (the Desktop) at the closing
+    var monitor = false             // a real monitor works
+    var notify = 0.05, captureDies = 0.12, macLocks = 0.2, make = 0.6
+    var taps: [Double] = []
+    var lidOpens: Double? = nil
+    var asleepAtLook = false        // f4cb19f6's look at a wake read the screens asleep (23:02:00.025, 23:02:11.232)
+    var end = 45.0
+}
+struct Outcome {
+    var sleptWhileShown = false     // a Clamshell Sleep while a device was shown this Mac (after the closing)
+    var firstPicture: Double? = nil // the first picture after the closing (or after the connection)
+    var longestFrozen = 0.0         // the longest stretch, awake with a display there and a device shown, without one
+    var made = 0                    // Sill's displays made
+    var held = false                // this Mac held awake
+    var lockedAt: Double? = nil
+}
+func simulate(_ glue: Glue, _ s: Scenario) -> Outcome {
+    var o = Outcome()
+    let dt = 0.01
+    var t = -1.0
+    var lidClosed = false
+    var awake = true, nextClamshell: Double? = nil
+    var sills = false, makeDone: Double? = nil
+    var locked = false
+    var connected = s.device && s.connectAt == nil
+    var shown = connected && s.shows            // the device wants the Desktop
+    var capturing = shown                       // a capture runs on a display there
+    var active = shown
+    var closing = LidLock.Closing(), lock = LidLock.Watch()
+    var restart = CaptureRestart()
+    var tryAt: (Double, Int)? = nil
+    var displaysSeen = 1, nextDisplayLook = 0.0
+    var oldLookAt: Double? = nil
+    var frozenSince: Double? = nil
+    var taps = s.taps
+    let real = { (s.monitor ? 1 : 0) + (lidClosed ? 0 : 1) }     // the lid's own screen counts while open (no disablesleep)
+    func context() -> CaptureRestart.Context {
+        let streams = locked  // screen locked: the lock screen streams (LockPolicy's display) on any display there
+        let stops = glue == .now ? CaptureRestart.lockStops(restart.wanted, locked: locked, lockScreenStreams: streams) : locked
+        return CaptureRestart.Context(devices: connected ? 1 : 0, locked: stops, quitting: false)
+    }
+    func apply(_ d: CaptureRestart.Decision) {
+        if d.deselect { active = false; capturing = false }
+        if let i = d.tryIn { tryAt = (t + i, restart.plan) }
+    }
+    func startMake() {
+        guard makeDone == nil, !sills else { return }
+        makeDone = t + s.make
+        o.made += 1
+    }
+    func keep() {           // keepPictureThroughLid
+        guard glue == .now, closing.atOnce(realScreens: real()), makeDone == nil, !sills else { return }
+        let showing = active || restart.wanted != nil
+        if LidLock.keepsPicture(atOnce: true, devices: connected ? 1 : 0, showing: showing, sills: false, gate: true) {
+            o.held = true
+            startMake()
+        }
+    }
+    var notified = false, asked = false
+    closing.saw(lidClosed: false, realScreens: real())
+    while t < s.end {
+        t += dt
+        // macOS: the lid, the lock, the sleep and the wakes.
+        if !lidClosed, t >= 0, s.lidOpens.map({ t < $0 }) ?? true { lidClosed = true; if real() == 0 { nextClamshell = 2 } }
+        if lidClosed, let open = s.lidOpens, t >= open {
+            lidClosed = false; nextClamshell = nil
+            if !awake { awake = true }
+            closing.saw(lidClosed: false, realScreens: real())
+            _ = lock.look(lidClosed: false, realScreens: real(), mac: locked ? .locked : .unlocked, password: .after(0), at: t)
+        }
+        if lidClosed, !locked, !sills, real() == 0, t >= s.macLocks, t < s.macLocks + dt * 1.5 { locked = true }
+        if let c = s.connectAt, !connected, t >= c { connected = true; shown = s.shows; taps.insert(t, at: 0) }
+        if let tap = taps.first, t >= tap {
+            taps.removeFirst()
+            if !awake, lidClosed {
+                awake = true; nextClamshell = t + 10
+                if glue == .f4cb19f6, active { oldLookAt = t + (s.asleepAtLook ? 0.05 : 2.05) }
+                closing.saw(lidClosed: true, realScreens: real()); keep()
+            } else if awake { nextClamshell = lidClosed && !sills && real() == 0 ? max(nextClamshell ?? 0, t + 10) : nextClamshell; keep() }
+        }
+        if let c = nextClamshell, t >= c, awake, lidClosed, real() == 0, !sills {
+            awake = false; nextClamshell = nil
+            if shown, connected { o.sleptWhileShown = true }
+        }
+        guard awake else { frozenSince = nil; continue }
+        // Sill.
+        if let m = makeDone, t >= m { sills = true; makeDone = nil }
+        if lidClosed, !notified, t >= s.notify {
+            notified = true
+            closing.saw(lidClosed: true, realScreens: real())
+            keep()
+        }
+        if !lidClosed { notified = false }
+        if o.lockedAt == nil, locked { o.lockedAt = t }
+        switch lock.look(lidClosed: lidClosed && notified, realScreens: real(), mac: locked ? .locked : .unlocked,
+                         password: .after(0), at: t) {
+        case .lock: locked = true
+        default: break
+        }
+        // The Desktop's capture loses the closed screen.
+        if capturing, lidClosed, !sills, real() == 0, t >= s.captureDies {
+            capturing = false
+            apply(restart.stopped(.gone, code: nil, wanted: .desktop, what: "the whole desktop", context: context(), at: t))
+        }
+        // The device asks for the Desktop when it connects.
+        if connected, shown, !asked, s.connectAt.map({ t >= $0 + 0.3 }) ?? false {
+            asked = true
+            if real() > 0 || sills { active = true; capturing = true }
+            else if glue == .now, closing.atOnce(realScreens: real()) { startMake(); active = true }
+            else if glue == .f4cb19f6 { active = true; oldLookAt = t + (s.asleepAtLook ? 0.05 : 2.05) }
+        }
+        // The Desktop's select onto Sill's display once it is up (keepPictureThroughLid's, or a select's own make).
+        if active, !capturing, sills, tryAt?.1 != -1 { capturing = true; apply(restart.started(at: t)) }
+        // A try of the restart.
+        if let (at, plan) = tryAt, plan != -1, t >= at {
+            tryAt = nil
+            let (n, early) = restart.due(plan: plan, context: context(), at: t)
+            if n == nil { apply(early) } else if real() > 0 || sills {
+                active = true; capturing = true; apply(restart.tried(.started, context: context(), at: t))
+            } else if glue == .now, closing.atOnce(realScreens: real()) {
+                startMake(); active = true
+                if let m = makeDone { tryAt = (m, -1) }        // the select waits for it (at most 3 s)
+            } else { apply(restart.tried(.noDisplay, context: context(), at: t)) }
+        }
+        if let (at, plan) = tryAt, plan == -1, t >= at, sills { tryAt = nil; capturing = true; apply(restart.tried(.started, context: context(), at: t)) }
+        // The restart's look at the displays every 2 s while it waits for one.
+        if restart.watchesDisplays, t >= nextDisplayLook {
+            nextDisplayLook = t + CaptureRestart.displayLook
+            let now = real() + (sills ? 1 : 0)
+            if now != displaysSeen { displaysSeen = now; apply(restart.displaysChanged(context: context(), at: t)) }
+        } else if !restart.watchesDisplays { displaysSeen = real() + (sills ? 1 : 0) }
+        // f4cb19f6's select at a wake: the screens asleep at its look, or a wait of 2 s, then the display.
+        if glue == .f4cb19f6, let look = oldLookAt, t >= look {
+            oldLookAt = nil
+            if s.asleepAtLook { active = false } else if real() == 0, !sills { startMake() }
+        }
+        // A Desktop on Sill's display follows it; the lid opened, onto the Mac's own screen (followDesktopDisplay).
+        if active, capturing, !lidClosed { sills = false }
+        let picture = connected && shown && active && capturing && (sills || real() > 0)
+        if picture, o.firstPicture == nil, t >= (s.connectAt ?? 0) { o.firstPicture = t - (s.connectAt ?? 0) }
+        let displayThere = sills || real() > 0
+        if connected, shown, displayThere, !picture { frozenSince = frozenSince ?? t } else { frozenSince = nil }
+        if let f = frozenSince { o.longestFrozen = max(o.longestFrozen, t - f) }
+    }
+    return o
+}
+
+// Tonight's closing (23:01:47.725 is 0): the capture lost at 0.125, macOS's lock at 0.212, Clamshell Sleep at 2, the
+// tap's full wake at 12.3 and its grace's end at 22.4, the next full wake at 23.5, the lid opened at 26.1.
+let tonight = Scenario(notify: 0.0, captureDies: 0.125, macLocks: 0.212, make: 0.62, taps: [2.25, 12.3, 23.5],
+                       lidOpens: 26.1, asleepAtLook: true)
+let old = simulate(.f4cb19f6, tonight)
+check(old.sleptWhileShown && old.firstPicture == nil && old.longestFrozen > 15,
+      "the model finds tonight's freeze on f4cb19f6 (slept \(old.sleptWhileShown), first picture \(String(describing: old.firstPicture)), frozen \(old.longestFrozen) s)")
+let fixed = simulate(.now, tonight)
+check(!fixed.sleptWhileShown && (fixed.firstPicture ?? 99) < 1.5 && fixed.longestFrozen < 1.6 && fixed.made == 1,
+      "tonight's closing now: Sill's display before the first Clamshell Sleep, the picture in \(String(describing: fixed.firstPicture)) s, frozen at most \(fixed.longestFrozen) s")
+check((fixed.lockedAt ?? 99) < 0.3, "the Mac still locks at the closing")
+
+// Every order, with random delays.
+var mrng = Rng(s: 0x1d_f4ee_2e)
+func r(_ lo: Double, _ hi: Double) -> Double { lo + (hi - lo) * Double(mrng.int(10_000)) / 10_000 }
+var oldFroze = 0, nowSlept = 0, nowLate = 0, nowFrozen = 0, madeAlone = 0, heldAlone = 0, unlocked = 0, withMonitor = 0, sessions = 0
+var worstFirst = 0.0, worstFrozen = 0.0
+for _ in 0..<3000 {
+    var s = Scenario()
+    s.device = mrng.int(8) != 0
+    if s.device, mrng.int(5) == 0 { s.connectAt = r(3, 20) }
+    s.shows = mrng.int(6) != 0
+    s.monitor = mrng.int(10) == 0
+    s.notify = r(0, 0.15); s.captureDies = mrng.int(3) == 0 ? r(0.2, 1.6) : r(0.08, 0.2); s.macLocks = r(0.15, 0.35); s.make = r(0.45, 0.9)
+    var tap = r(0.5, 6); while tap < 40 { s.taps.append(tap); tap += r(1, 8) }
+    if mrng.int(5) < 3 { s.lidOpens = r(15, 40) }
+    s.asleepAtLook = mrng.int(2) == 0
+    sessions += 1
+    let n = simulate(.now, s), f = simulate(.f4cb19f6, s)
+    let shown = s.device && s.shows && !s.monitor
+    if shown, f.sleptWhileShown || f.longestFrozen > 5 { oldFroze += 1 }
+    if shown, s.connectAt == nil, n.sleptWhileShown { nowSlept += 1 }
+    if shown { let first = n.firstPicture ?? 99; worstFirst = max(worstFirst, first); if first > 2 { nowLate += 1 } }
+    if shown { worstFrozen = max(worstFrozen, n.longestFrozen); if n.longestFrozen > 2.5 { nowFrozen += 1 } }
+    if !s.device, n.made > 0 { madeAlone += 1 }
+    if !s.device || !s.shows, n.held { heldAlone += 1 }
+    if s.monitor, n.made > 0 { withMonitor += 1 }
+    if shown, s.connectAt == nil, (n.lockedAt ?? 99) > 1.5 { unlocked += 1 }
+}
+check(oldFroze > 0, "random orders: f4cb19f6 froze in \(oldFroze) of \(sessions)")
+check(nowSlept == 0, "random orders: never a Clamshell Sleep while a device is shown this Mac (\(nowSlept))")
+check(nowLate == 0, "random orders: the picture within 2 s of the closing or the connection (\(nowLate); worst \(worstFirst) s)")
+check(nowFrozen == 0, "random orders: never frozen more than 2.5 s while a display is there (\(nowFrozen); worst \(worstFrozen) s)")
+check(madeAlone == 0 && heldAlone == 0, "random orders: no device shown, nothing made or held (\(madeAlone), \(heldAlone))")
+check(withMonitor == 0, "random orders: a real monitor working, nothing made (\(withMonitor))")
+check(unlocked == 0, "random orders: the Mac locked within 1.5 s of the closing (\(unlocked))")
+print("model: f4cb19f6 froze in \(oldFroze) of \(sessions) random sessions; now: first picture at worst \(worstFirst) s, frozen at worst \(worstFrozen) s")
+
+// The closing's own rules, by hand.
+var c = LidLock.Closing()
+check(!c.saw(lidClosed: true, realScreens: 0) && !c.atOnce(realScreens: 0), "a lid closed at launch is no closing")
+c.saw(lidClosed: false, realScreens: 1)
+check(c.saw(lidClosed: true, realScreens: 0) && c.atOnce(realScreens: 0), "a closing with no real screen: at once")
+check(!c.saw(lidClosed: true, realScreens: 0) && c.atOnce(realScreens: 0), "the lid's notification again (a wake): no new closing, still at once")
+check(!c.atOnce(realScreens: 1), "a monitor working: not at once")
+c.saw(lidClosed: false, realScreens: 1)
+check(!c.atOnce(realScreens: 0), "the lid opened: over")
+c.saw(lidClosed: true, realScreens: 1)
+check(!c.atOnce(realScreens: 0), "a closing with a monitor working stays waited out (a fast user switch's second without it)")
+check(LidLock.keepsPicture(atOnce: true, devices: 1, showing: true, sills: false, gate: true), "made for a device shown this Mac")
+check(!LidLock.keepsPicture(atOnce: true, devices: 0, showing: true, sills: false, gate: true), "no device: nothing")
+check(!LidLock.keepsPicture(atOnce: true, devices: 1, showing: false, sills: false, gate: true), "a device shown nothing: nothing")
+check(!LidLock.keepsPicture(atOnce: true, devices: 1, showing: true, sills: true, gate: true), "Sill's display there: nothing")
+check(!LidLock.keepsPicture(atOnce: true, devices: 1, showing: true, sills: false, gate: false), "the switch off or no Screen Recording: nothing")
+check(!LidLock.keepsPicture(atOnce: false, devices: 1, showing: true, sills: false, gate: true), "no closing: the waits before")
+check(!CaptureRestart.lockStops(.desktop, locked: true, lockScreenStreams: true), "the lock screen streams: the Desktop started again")
+check(CaptureRestart.lockStops(.desktop, locked: true, lockScreenStreams: false) && CaptureRestart.lockStops(.window(7), locked: true, lockScreenStreams: true)
+      && CaptureRestart.lockStops(nil, locked: true, lockScreenStreams: true), "the lock stops a window, the placeholder, or a Desktop it withholds")
+check(!CaptureRestart.lockStops(.window(7), locked: false, lockScreenStreams: false), "unlocked: nothing stopped")
+check(LidLock.awakeCap == 10, "held awake at most 10 s")
+
 // MARK: The wiring, read as text
 
 let root = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : FileManager.default.currentDirectoryPath
@@ -186,7 +419,7 @@ func body(_ text: String, _ start: String, _ length: Int = 2400) -> String {
     return String(text[r.lowerBound...].prefix(length))
 }
 check(!coord.isEmpty && !privacy.isEmpty && !watcher.isEmpty, "the sources are read")
-let lidChanged = body(coord, "    private func lidChanged() {", 900)
+let lidChanged = body(coord, "    private func lidChanged() {", 1600)
 check(lidChanged.contains("releaseHeadlessDisplayIfDone()") && lidChanged.contains("lookAtDisplays(changed: true)"),
       "A: the lid opening looks at the displays and releases Sill's display (no display change may come)")
 check(lidChanged.contains("lookAtLid()") && lidChanged.contains("arrangeMain()"), "the lid's change: the lock and the arrangement")
@@ -212,6 +445,27 @@ check(body(coord, "        var shown = LockPolicy.list(", 800).contains("if lock
       "the list says `lockOnSills` as the rule says")
 check(body(coord, "    private var lidLooks: Bool {", 200).contains("!synthetic || testHeadlessFile != nil"),
       "a synthetic host without its scripted lid never reads this Mac's own")
+
+// The closing's picture, wired (LidLock.Closing, keepsPicture; CaptureRestart.lockStops).
+check(body(coord, "    private func ensureHeadlessDisplayIfNeeded() async {", 4000)
+        .contains("if !lidClosing.atOnce(realScreens: displayWatch.real) {\n                guard await headlessDisplaySettled() else { return }"),
+      "a closing with no real screen makes Sill's display at once, no settle or wait for a wake")
+check(lidChanged.contains("if closed { keepPictureThroughLid(.closing) } else { endLidAwake() }"),
+      "the closing makes Sill's display; the opening lets the Mac's hold go")
+check(lidChanged.contains("if closed != lidSaid { print("), "one line a change of the lid, not one a notification (22:58:52 and 22:58:59)")
+check(body(coord, "    private func watchWakes() {", 1600).contains("self.keepPictureThroughLid(.wake)"), "a wake with the lid closed makes it at once")
+check(body(coord, "    private func personDeclared() {", 200).contains("keepPictureThroughLid(.tap)"), "a tap's wake with the lid closed makes it at once")
+let looked = body(coord, "    private func lookAtDisplays(changed: Bool = false) {", 900)
+check(looked.contains("if lidLooks { newClosing = lidClosing.saw(lidClosed: seen.lidClosed, realScreens: seen.real) }")
+        && looked.contains("if newClosing { keepPictureThroughLid(.closing) }"), "every look feeds the closing, and the look that sees it acts")
+check(body(coord, "    private func captureContext(for wanted: CaptureRestart.Wanted?) -> CaptureRestart.Context {", 500)
+        .contains("locked: CaptureRestart.lockStops(wanted, locked: lockReading.locked,"), "the capture's restart stops only for what the lock withholds")
+check(coord.contains("context: captureContext(for: wanted),"), "a stop's context for what it wants")
+check(coord.contains("if !synthetic, catalog.display == nil, !lidClosing.atOnce(realScreens: displayWatch.real) {"),
+      "a closing's try selects the Desktop (its select makes Sill's display), not a wait for a display")
+check(body(coord, "    private func keepPictureThroughLid(_ moment: LidLock.Moment) {", 900).contains("LidAwake(reason:")
+        && watcher.contains("\"NetworkClientActive\" as CFString"), "the Mac held awake, by NetworkClientActive")
+check(body(coord, "    package func shutdownForExit() {", 900).contains("\n        endLidAwake()"), "Quit lets the hold go")
 
 print("\(passed) of \(passed + failed) checks passed")
 exit(failed == 0 ? 0 : 1)
