@@ -48,10 +48,14 @@ struct FoundMac: Identifiable, Hashable {
     /// The row's word, and VoiceOver's label and hint for it (DiscoveryPolicy.rowWord): how the Mac is
     /// reachable, as before, or "Not paired", "Wired" for an unpaired Mac over the cable, "Update Sill".
     let homeWord: DiscoveryPolicy.RowWord
+    /// The Mac's version of Sill from its TXT record (`v`, #496), shown beside how it is reached: "Wi‑Fi · 0.8.0". Nil
+    /// for a Mac before 0.8.0, a Remote row (no Bonjour record) and a value not in VersionTXT's form.
+    let version: String?
 
     init(name: String, endpoint: NWEndpoint?, route: Route, macID: String? = nil, savedByName: String? = nil,
          carriesTag: Bool = false, method: DiscoveryPolicy.Method? = nil, wired: NWInterface? = nil, wifi: NWInterface? = nil,
-         door: DiscoveryPolicy.HomeDoor = .plain, homeWord: DiscoveryPolicy.RowWord? = nil) {
+         door: DiscoveryPolicy.HomeDoor = .plain, homeWord: DiscoveryPolicy.RowWord? = nil, version: String? = nil) {
+        self.version = version
         self.name = name; self.endpoint = endpoint; self.route = route; self.macID = macID; self.savedByName = savedByName
         self.carriesTag = carriesTag
         self.method = method; self.wired = wired; self.wifi = wifi
@@ -67,7 +71,10 @@ struct FoundMac: Identifiable, Hashable {
     var id: String { route == .remote ? "remote:\(macID ?? name)" : "\(route.rawValue):\(name)" }
     /// The word at the end of its row: "Remote" for a saved Mac dialed away from home, else its home
     /// word (`homeWord`): how its Mac is reachable (`method`), "Not paired" or "Update Sill", or nil.
-    var word: String? { route == .remote ? "Remote" : homeWord.word }
+    /// With the Mac's version beside a word that says how it is reached (#496): "Wi‑Fi · 0.8.0".
+    var word: String? {
+        route == .remote ? "Remote" : homeWord.word.map { VersionTXT.beside($0, version: version, saysRoute: homeWord.saysRoute) }
+    }
 }
 
 /// How the current connection runs (`Session.route`): set when it starts, again at `.ready` and by
@@ -1934,7 +1941,7 @@ final class StreamClient: ObservableObject {
                             macID: macID, savedByName: savedByName, carriesTag: carriesTag, method: method,
                             wired: wired.flatMap { name in seen.interfaces.first { $0.name == name } },
                             wifi: wifi.flatMap { name in seen.interfaces.first { $0.name == name } },
-                            door: door, homeWord: word)
+                            door: door, homeWord: word, version: read?.version)
         }
         for mac in next where mac.route == .network && paths.wifi[mac.name] != nil { lastWifiRow[mac.name] = mac }
         // The moment a saved Mac's network row goes is what holds back its remote dial; the last

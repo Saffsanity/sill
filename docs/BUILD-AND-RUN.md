@@ -420,8 +420,10 @@ second into the remote session at a door that speaks TLS, so the move home
 runs against a synthetic `--remote --pairing` host with SILL_TEST_REMOTE_ORIGIN
 and SILL_TEST_REMOTE_DIR, dialed pinned to the saved Mac's key), `-SillDialSaved
 remotely` (as Connect Remotely: never moves home),
-`-SillConnectCase looking|hint|nearby|methods|denied|update|notice` (the connect screen in a discovery
-state; `methods` has a row ending in each word, none, and long names; `update` a
+`-SillConnectCase looking|hint|nearby|methods|versions|denied|update|notice` (the connect screen in a discovery
+state; `methods` has a row ending in each word, none, and long names; `versions` each Mac's version of Sill
+beside its word, #496: 0.8.0, a nightly's build, an older Mac's none, none beside Not paired, a long name, a
+Remote row; `update` a
 Mac's refusal with "Update Sill in the App Store" when `-SillAppStoreURL
 https://apps.apple.com/app/id000000000` gives it an address, `notice` a goodbye
 reason the device does not know; the mock never browses) and remote access's `remote|addmac|addcode|addcodeerror|

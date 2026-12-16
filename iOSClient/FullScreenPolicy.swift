@@ -387,6 +387,20 @@ enum FullScreenPolicy {
     /// Sill's, so the shake never brings an Undo alert; otherwise it stays as it is.
     static func shakeToUndoOff(_ level: ChromeLevel, switchOn: Bool) -> Bool { shakeShows(level, switchOn: switchOn) }
 
+    // MARK: Start in Full Screen
+
+    /// Start in Full Screen (#416; Settings, under Full Screen), a Bool on this device, off unless turned on.
+    static let startKey = "Sill.startInFullScreen"
+
+    /// Whether the controls hide by themselves now, as Start in Full Screen does: with the switch on, once per
+    /// connection (`connectedAt`, the one this screen last hid for being `startedFor`), as soon as a hide may start
+    /// (`hideAllowed`: the picture streams, nothing open or bringing the controls back). Once per connection, so
+    /// controls the person brought back stay until the next connection, a reconnect included.
+    static func startHides(switchOn: Bool, connectedAt: Date?, startedFor: Date?, _ s: Situation) -> Bool {
+        guard switchOn, let connectedAt, startedFor != connectedAt else { return false }
+        return hideAllowed(s)
+    }
+
     // MARK: The Settings rows
 
     /// Where Settings shows Full Screen and Shake to Show Controls: right after Frame Rate and its words while
@@ -488,6 +502,9 @@ enum FullScreenPolicy {
         static let rowTitle = "Full Screen"
         static let rowHint = "Hides Sill’s controls."
         static let footnote = "Hides Sill’s controls, so only the picture shows. Swipe in from the left edge to bring them back."
+        /// Settings › Start in Full Screen, and the line under it (#416).
+        static let startTitle = "Start in Full Screen"
+        static let startFootnote = "Hides Sill’s controls each time you connect, once the picture comes."
         /// Settings › This iPad › Shake to Show Controls, and the line under it.
         static let shakeTitle = "Shake to Show Controls"
         static func shakeFootnote(device: String) -> String { "Shaking your \(device) brings the controls back too." }

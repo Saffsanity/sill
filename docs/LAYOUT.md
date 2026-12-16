@@ -55,7 +55,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `RemoteIdentity.swift` (SPKI fingerprints, the Mac ID, the hand-built
   certificate, keys), `Pairing.swift` (`PairingCode`, `PairingProof`,
   `RecognitionTag`, `PairLink`, and `HomeDoorTXT`, the home door's TXT key
-  `p`), `AddressParser.swift`, `SafeText.swift`.
+  `p`), `VersionTXT.swift` (the Mac's version of Sill in its TXT record, `v`,
+  #496: what a Mac says, what a device shows beside its row's word, "Wi‑Fi ·
+  0.8.0"; pure, `Tests/checks/version-txt`), `AddressParser.swift`, `SafeText.swift`.
   `Compatibility.swift` — `SillProtocol.current` (1), `SillVersion` (tags,
   bundles and the wire's versions, compared part by part) and `Hello` (kind 23,
   the device's first message); `Goodbye` (Remote.swift) carries `message`,

@@ -110,6 +110,11 @@ MUTANTS = {
     "R4 the fold left where the reader has it": ("foldTop: foldTop.map { $0 + readerInsets.top })", "foldTop: foldTop)"),
     "R5 the hidden room the safe area": ("        return room(size: whole, insets: insets, choice: choice, topIsStatusBar: topIsStatusBar,\n",
                                          "        return room(size: whole, insets: insets, choice: .safeArea, topIsStatusBar: topIsStatusBar,\n"),
+    # Start in Full Screen (#416).
+    "T1 the switch ignored": ("guard switchOn, let connectedAt, startedFor != connectedAt else { return false }", "guard let connectedAt, startedFor != connectedAt else { return false }"),
+    "T2 every look hides again": ("guard switchOn, let connectedAt, startedFor != connectedAt else { return false }", "guard switchOn, let connectedAt else { return false }"),
+    "T3 whatever brings them back": ("        return hideAllowed(s)\n    }\n\n    // MARK: The Settings rows", "        return true\n    }\n\n    // MARK: The Settings rows"),
+    "T4 another key": ('static let startKey = "Sill.startInFullScreen"', 'static let startKey = "Sill.fullScreen"'),
 }
 caught = 0
 for name, (old, new) in MUTANTS.items():
