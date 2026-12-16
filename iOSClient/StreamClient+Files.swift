@@ -78,7 +78,8 @@ extension StreamClient {
     /// The line under the switch, nil where the row is not shown (the CLI, nothing of the Mac's yet).
     var syncState: SyncCopy.DeviceState? {
         SyncCopy.deviceState(on: Self.syncFolderOn, hostSync: hostSync, hostVersion: hostVersion, syncs: syncs, running: syncStatus.running,
-                             lastRefusal: syncStatus.refusal, skipped: syncStatus.skipped, unreadable: syncStatus.unreadable)
+                             lastRefusal: syncStatus.refusal, skipped: syncStatus.skipped, unreadable: syncStatus.unreadable,
+                             unread: syncStatus.unread)
     }
 
     // MARK: Files from the Mac

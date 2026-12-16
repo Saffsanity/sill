@@ -149,6 +149,11 @@ public struct FileTransfer: Codable, Hashable, Sendable {
     public var steps: [SyncStep]?
     /// `syncList`, `syncPlan`: how many items the sender's folder left out (folders, links, hidden, too big).
     public var skipped: Int?
+    /// `syncList`: the device's files that are there but held back this round (over 2 GB, unreadable now): the Mac
+    /// leaves each, and its own copy of that name, as it is (SyncPlanner.plan). A Mac before it reads none.
+    public var held: [String]?
+    /// `syncPlan`: how many of the Mac's files could not be read now and were left out of the round.
+    public var unreadable: Int?
 
     public init(op: String, transfer: UInt32? = nil, files: [File]? = nil, drop: Point? = nil, asked: Bool? = nil,
                 accept: Bool? = nil, file: UInt32? = nil, offset: UInt64? = nil, sha256: String? = nil,
@@ -161,15 +166,17 @@ public struct FileTransfer: Codable, Hashable, Sendable {
     }
 
     /// The device's listing of its Sill Folder.
-    public static func syncList(folder: String, entries: [SyncEntry], skipped: Int) -> FileTransfer {
+    public static func syncList(folder: String, entries: [SyncEntry], skipped: Int, held: [String] = []) -> FileTransfer {
         var t = FileTransfer(op: FileOp.syncList.rawValue)
         t.folder = folder; t.entries = entries; t.skipped = skipped
+        t.held = held.isEmpty ? nil : held
         return t
     }
     /// The Mac's plan for the device's side.
-    public static func syncPlan(steps: [SyncStep], skipped: Int) -> FileTransfer {
+    public static func syncPlan(steps: [SyncStep], skipped: Int, unreadable: Int = 0) -> FileTransfer {
         var t = FileTransfer(op: FileOp.syncPlan.rawValue)
         t.steps = steps; t.skipped = skipped
+        t.unreadable = unreadable > 0 ? unreadable : nil
         return t
     }
     /// The Mac refuses a listing (its switch, the lock, the pairing, a round still running).

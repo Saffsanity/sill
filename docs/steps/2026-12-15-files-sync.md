@@ -27,3 +27,15 @@ Rules found:
   than 1,000 files, is never sent or planned from.
 
 Verified, and what is left: see the pull request's description and next/files-sync/PROGRESS.md in the handoff folder.
+
+**polish-071 (2026-12-16), the combined 0.7.1 tree's known defects.** A file that grows past 2 GB, or that cannot be
+read now, no longer reads as deleted (the other side's older copy went to the Trash) nor stops every round: the
+listing names it in `held` (SyncDisk.Listing; the device's `syncList` carries it), the planner leaves it and the other
+side's copy of its name as they are, keeps what was agreed on it and gives no conflict's copy its name
+(SyncPlanner.plan's `macHeld`/`deviceHeld`), and the rest syncs. The device's line says so: "1 file can't be read now
+and syncs once it can.", the Mac's unreadable files counted too (`syncPlan`'s `unreadable`); a file over 2 GB is one
+of the items left out. Only more than 1,000 files still stops a round, said now as that ("…holds more than 1,000
+files, so nothing syncs.", the Mac's refusal `tooMany`, no longer `cantRead`). folder-sync: the held cases and the
+model with held files (20,000 states), a sparse 2 GB file and an unreadable one on disk; 77 mutants.
+
+

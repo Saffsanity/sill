@@ -72,10 +72,12 @@ final class DeviceFiles: @unchecked Sendable {
         var running = false
         /// The Mac refused the last listing, why (FileReason's raw value).
         var refusal: String?
-        /// How many items the device's folder left out at its last listing.
+        /// How many items the device's folder left out at its last listing, and the Mac's at its plan.
         var skipped: Int?
-        /// A file in the folder could not be read: no listing goes until it can.
+        /// The folder could not be made, or its token read: no listing goes until it can.
         var unreadable = false
+        /// How many files (the device's and the Mac's) could not be read now and were left out of the last round.
+        var unread = 0
     }
 
     /// The outgoing transfer as the chip and the rows show it (FilesCopy+Device.swift, pure).
@@ -172,8 +174,9 @@ final class DeviceFiles: @unchecked Sendable {
     private var syncSignature: Int?
     private var syncListedAt = 0.0
     private var syncRetryAt: Double?
-    /// Each file of the last listing, by name (a send step's size).
+    /// Each file of the last listing, by name (a send step's size), and what it left out and could not read.
     private var syncLast: [String: SyncEntry] = [:]
+    private var syncListed = (skipped: 0, unread: 0)
     private var syncTimer: DispatchSourceTimer?
     private var syncStatus = SyncStatus()
     /// How often the chip's percentage moves at most.
@@ -771,9 +774,16 @@ final class DeviceFiles: @unchecked Sendable {
         let listing = syncDisk.list()
         syncSignature = syncDisk.signature()
         syncListedAt = now
-        // A file that cannot be read now is never listed as gone: no listing until it can be.
-        guard listing.complete, let token = syncDisk.token(),
-              let payload = FileTransfer.syncList(folder: token, entries: listing.entries, skipped: listing.skipped).payload else {
+        // A file too big or that cannot be read now is held back by name (never listed as gone); more files than a
+        // listing holds, no listing.
+        guard listing.complete else {
+            syncStatus.refusal = FileReason.tooMany.rawValue; syncStatus.running = false
+            syncRetryAt = now + 30
+            onSync?(syncStatus)
+            return
+        }
+        guard let token = syncDisk.token(),
+              let payload = FileTransfer.syncList(folder: token, entries: listing.entries, skipped: listing.skipped, held: listing.held).payload else {
             syncStatus.unreadable = true; syncStatus.running = false
             syncRetryAt = now + 30
             onSync?(syncStatus)
@@ -783,7 +793,8 @@ final class DeviceFiles: @unchecked Sendable {
         link.send(Self.message(.fileTransfer, payload))
         syncConnection = c
         syncSentAt = now
-        syncStatus = SyncStatus(running: true, refusal: nil, skipped: listing.skipped, unreadable: false)
+        syncListed = (listing.skipped, listing.unreadable)
+        syncStatus = SyncStatus(running: true, refusal: nil, skipped: listing.skipped, unreadable: false, unread: listing.unreadable)
         onSync?(syncStatus)
     }
 
@@ -808,6 +819,8 @@ final class DeviceFiles: @unchecked Sendable {
             }
         }
         syncStatus.refusal = nil
+        syncStatus.skipped = syncListed.skipped + max(0, min(t.skipped ?? 0, SyncPolicy.maxEntries))
+        syncStatus.unread = syncListed.unread + max(0, min(t.unreadable ?? 0, SyncPolicy.maxEntries))
         syncStatus.running = !(t.steps ?? []).isEmpty || syncMoving
         if !sends.isEmpty { syncSend(sends, on: connection) }
         onSync?(syncStatus)

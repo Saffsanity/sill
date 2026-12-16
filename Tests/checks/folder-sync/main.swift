@@ -26,6 +26,7 @@ struct RNG {
     mutating func int(_ n: Int) -> Int { n <= 1 ? 0 : Int(next() % UInt64(n)) }
     mutating func chance(_ p: Double) -> Bool { Double(next() % 1_000_000) / 1_000_000 < p }
 }
+extension RNG: RandomNumberGenerator {}
 typealias Plan = SyncPlanner
 
 // MARK: - The wire
@@ -42,6 +43,13 @@ eq(json(FileTransfer.syncPlan(steps: [SyncStep(.rename, "a", to: "b", sha256: "S
    #"{"op":"syncPlan","skipped":0,"steps":[{"name":"a","op":"rename","sha256":"S","to":"b"},{"name":"c","op":"send","sha256":"T"}]}"#, "a plan")
 eq(json(FileTransfer.syncRefused(.locked)), #"{"op":"syncPlan","reason":"locked"}"#, "a refused listing: a plan with its reason alone")
 eq(json(FileTransfer.syncAsk), #"{"op":"syncAsk"}"#, "an ask")
+eq(json(FileTransfer.syncList(folder: "T", entries: [], skipped: 1, held: ["big.mov"])),
+   #"{"entries":[],"folder":"T","held":["big.mov"],"op":"syncList","skipped":1}"#, "a listing with a file held back")
+eq(json(FileTransfer.syncPlan(steps: [], skipped: 0, unreadable: 2)), #"{"op":"syncPlan","skipped":0,"steps":[],"unreadable":2}"#,
+   "a plan with the Mac's unreadable files counted")
+check(!json(FileTransfer.syncPlan(steps: [], skipped: 0)).contains("unreadable"), "none unreadable: the key left out")
+check(Wire.decode(FileTransfer.self, from: Data(#"{"op":"syncList","folder":"T","entries":[],"skipped":0}"#.utf8))?.held == nil,
+      "a listing without it: nothing held")
 let so = FileTransfer.syncOffer(transfer: 9, files: [FileTransfer.File(id: 1, name: "a", size: 1, sha256: "S", base: "")])
 eq(json(so), #"{"files":[{"base":"","id":1,"name":"a","sha256":"S","size":1}],"op":"offer","sync":true,"transfer":9}"#, "a sync offer")
 check(!json(FileTransfer.offer(transfer: 9, files: [FileTransfer.File(id: 1, name: "a", size: 1)])).contains("sync")
@@ -191,6 +199,30 @@ check(p.skippedDevice == 1 && p.pull.count == FilePolicy.maxFiles && p.later == 
 p = plan([k("r"): h("R"), k("g"): h("G")], [e("r", "R")], [e("g", "G"), e("new", "N")])
 check(p.device.last?.op == "send" && p.device.first?.op == "remove", "the device's removals before its sends")
 
+// A file held back on one side (over 2 GB, unreadable now) is there: nothing done to it or to the other side's copy.
+func hplan(_ base: [String: String], _ mac: [SyncEntry], _ dev: [SyncEntry], macHeld: [String] = [], deviceHeld: [String] = []) -> SyncPlan {
+    Plan.plan(base: base, mac: mac, device: dev, device: "iPhone", macHeld: macHeld, deviceHeld: deviceHeld)
+}
+p = hplan([k("big.mov"): h("B")], [], [e("big.mov", "B")], macHeld: ["big.mov"])
+check(p.isEmpty && p.base[k("big.mov")] == h("B") && p.held == 1, "grown past 2 GB on the Mac: the device's older copy stays, what was agreed kept")
+p = hplan([k("big.mov"): h("B")], [e("big.mov", "B")], [], deviceHeld: ["big.mov"])
+check(p.isEmpty && p.base[k("big.mov")] == h("B"), "held on the device: the Mac's copy never to the Trash")
+p = hplan([k("x"): h("X")], [e("x", "X2")], [], deviceHeld: ["X"])
+check(p.isEmpty, "held on the device under another case: the Mac's newer copy not pushed onto it")
+p = hplan([:], [], [e("new", "N")], macHeld: ["NEW"])
+check(p.isEmpty, "new on the device, held on the Mac: not pulled over it")
+p = hplan([k("old"): h("R")], [e("old", "R")], [e("new", "R")], deviceHeld: ["old"])
+check(p.mac.isEmpty && p.device == [SyncStep(.send, "new", sha256: h("R"))] && p.push.isEmpty && p.pull.count == 1 && p.pull[0].name == "new",
+      "held on the device: no rename read into it, the new file just new")
+p = hplan([k("old"): h("R")], [], [e("old", "R")], macHeld: ["new"])
+check(!p.device.contains { $0.op == "rename" } && p.push.isEmpty, "renamed on the Mac to a name it holds back: no rename onto it")
+p = hplan([k("n.txt"): h("N")], [e("n.txt", "Nm")], [e("n.txt", "Nd")], macHeld: ["n (iPhone).txt"])
+eq(p.device.first?.to, "n (iPhone 2).txt", "a conflict's copy never takes a held name")
+p = hplan([k("a"): h("A")], [e("a", "A")], [e("a", "A")], deviceHeld: ["../a", ".a", "a/b", ""])
+check(p.isEmpty && p.held == 0, "hostile held names: none held")
+p = hplan([k("a"): h("A")], [e("a", "A")], [], deviceHeld: (0..<(SyncPolicy.maxEntries + 5)).map { "f\($0)" } + ["a"])
+check(p.held == SyncPolicy.maxEntries && p.mac == [SyncStep(.remove, "a", sha256: h("A"))], "at most 1,000 held: one past them is not")
+
 // MARK: - The plan's properties: 20,000 random three-way states through a model of both folders
 
 /// A side: key → (its name there, its bytes' name).
@@ -235,6 +267,7 @@ var rng = RNG(x: 0x5111_F01D_E2)
 let pool = ["a.txt", "A.txt", "b.txt", "c", "d.md", "e (iPhone).txt", "f", "g.bin"]
 let contents = ["1", "2", "3", "4", "5"]
 var rounds2Empty = 0, cases = 0
+var p1Base: [String: String] = [:]
 for _ in 0..<20_000 {
     func randomSide(_ fill: Double) -> Side {
         var s: Side = [:]
@@ -261,8 +294,21 @@ for _ in 0..<20_000 {
     var mac = drift(agreedSide), dev = drift(agreedSide)
     if rng.chance(0.1) { base = [:] }       // a folder made anew, or a first round
     cases += 1
+    // Now and then a file of one side held back this round (over 2 GB, unreadable now): listed by name only.
+    var macHeld: [String] = [], devHeld: [String] = []
+    if rng.chance(0.3), let key = mac.keys.sorted().randomElement(using: &rng) { macHeld.append(mac[key]!.name) }
+    if rng.chance(0.3), let key = dev.keys.sorted().randomElement(using: &rng) { devHeld.append(dev[key]!.name) }
+    let heldKeys = Set((macHeld + devHeld).map(k))
+    let macListed = mac.filter { !macHeld.map(k).contains($0.key) }
+    let devListed = dev.filter { !devHeld.map(k).contains($0.key) }
+    let macStart = mac, devStart = dev
     let before = Set(mac.values.map(\.content)).union(dev.values.map(\.content))
-    let p1 = Plan.plan(base: base, mac: entries(mac), device: entries(dev), device: "iPhone")
+    let p1 = Plan.plan(base: base, mac: entries(macListed), device: entries(devListed), device: "iPhone", macHeld: macHeld, deviceHeld: devHeld)
+    for key in heldKeys {
+        check(!(p1.mac + p1.device).contains { k($0.name) == key || $0.to.map(k) == key }
+              && !(p1.push + p1.pull).contains { k($0.name) == key || k($0.target) == key }, "nothing done to a held name: \(key)")
+        check(p1.base[key] == base[key], "what was agreed on a held name kept: \(key)")
+    }
     // Every name a step or a move writes is one the folder takes; nothing removed that changed since the index.
     for s in p1.mac + p1.device {
         check(SyncNames.valid(s.name) && (s.to.map(SyncNames.valid) ?? true), "a step on a valid name: \(s)")
@@ -284,8 +330,17 @@ for _ in 0..<20_000 {
     let agreedBytes = Set(base.values)
     let lost = before.subtracting(after).filter { !agreedBytes.contains(h($0)) }
     check(lost.isEmpty, "nothing lost in a round (\(lost))")
+    for key in heldKeys {
+        check(mac[key]?.content == macStart[key]?.content && dev[key]?.content == devStart[key]?.content, "a held name as it was on both sides: \(key)")
+    }
+    if !heldKeys.isEmpty {
+        // Readable again: the next round brings the rest in sync.
+        let p1b = Plan.plan(base: p1.base, mac: entries(mac), device: entries(dev), device: "iPhone")
+        apply(p1b, mac: &mac, dev: &dev, macBin: &macBin, devBin: &devBin)
+        p1Base = p1b.base
+    } else { p1Base = p1.base }
     check(agreed(mac, dev), "both sides the same after one round: mac \(mac) device \(dev) plan \(p1)")
-    let p2 = Plan.plan(base: p1.base, mac: entries(mac), device: entries(dev), device: "iPhone")
+    let p2 = Plan.plan(base: p1Base, mac: entries(mac), device: entries(dev), device: "iPhone")
     if p2.isEmpty { rounds2Empty += 1 }
     check(p2.isEmpty, "a second round after a whole first is empty: \(p2)")
     check(p2.base.count == mac.count, "the second round's index holds every file")
@@ -354,6 +409,15 @@ eq(SyncCopy.deviceLine(.macOff, mac: "Mac mini"), "Turn on Sync the Sill Folder 
 eq(SyncCopy.deviceLine(.inSync(skipped: 0), mac: "Mac mini"), "In sync with Mac mini.", "in sync")
 eq(SyncCopy.deviceLine(.inSync(skipped: 2), mac: "Mac mini"),
    "In sync with Mac mini. 2 items are left out: folders, links, hidden files and files over 2 GB aren’t synced.", "in sync, two left out")
+eq(SyncCopy.deviceLine(.inSync(skipped: 1, unread: 1), mac: "Mac mini"),
+   "In sync with Mac mini. 1 item is left out: folders, links, hidden files and files over 2 GB aren’t synced. 1 file can’t be read now and syncs once it can.",
+   "in sync, one left out, one unreadable")
+eq(SyncCopy.deviceLine(.inSync(skipped: 0, unread: 3), mac: "Mac mini"), "In sync with Mac mini. 3 files can’t be read now and sync once they can.",
+   "in sync, three unreadable")
+eq(SyncCopy.deviceLine(.refused("tooMany"), mac: "Mac mini"), "The Sill Folder here or on Mac mini holds more than 1,000 files, so nothing syncs.",
+   "more than 1,000 files")
+eq(SyncCopy.deviceState(on: true, hostSync: 1, hostVersion: "0.8.0", syncs: true, running: false, lastRefusal: nil, skipped: 2, unread: 1),
+   .inSync(skipped: 2, unread: 1), "in sync with files unreadable: said in the line")
 eq(SyncCopy.deviceLine(.refused("locked"), mac: "Mac mini"), "Mac mini is locked. The folder syncs once it’s unlocked.", "the Mac locked")
 eq(SyncCopy.deviceLine(.refused("cantRead"), mac: "Mac mini"), "A file in the Sill Folder on Mac mini can’t be read now, so nothing syncs until it can.",
    "a file on the Mac that cannot be read")
@@ -443,16 +507,33 @@ func diskChecks(useStat: Bool) {
     put("locked.txt", "L")
     chmod(folder.appendingPathComponent("locked.txt").path, 0o000)
     listing = disk.list()
-    check(!listing.complete && listing.unreadable == 1 && !listing.entries.contains { $0.name == "locked.txt" }, "an unreadable file: not complete")
+    check(listing.complete && listing.unreadable == 1 && listing.held == ["locked.txt"] && !listing.entries.contains { $0.name == "locked.txt" },
+          "an unreadable file: held back by name, the rest listed")
+    check(listing.entries.contains { $0.name == "new.txt" }, "and the others listed with it")
     chmod(folder.appendingPathComponent("locked.txt").path, 0o644)
-    check(disk.list().complete, "readable again: complete")
+    listing = disk.list()
+    check(listing.complete && listing.held.isEmpty && listing.entries.contains { $0.name == "locked.txt" }, "readable again: listed")
     try! fm.removeItem(at: folder.appendingPathComponent("locked.txt"))
+    // A file grown past 2 GB (sparse: no room taken): held back by name and counted as left out, never read.
+    let bigURL = folder.appendingPathComponent("big.mov")
+    FileManager.default.createFile(atPath: bigURL.path, contents: Data())
+    let bfd = Darwin.open(bigURL.path, O_WRONLY)
+    check(bfd >= 0 && ftruncate(bfd, off_t(SyncPolicy.maxFileBytes) + 1) == 0, "a sparse file over 2 GB made"); Darwin.close(bfd)
+    let skippedBefore = listing.skipped
+    listing = disk.list()
+    check(listing.complete && listing.held == ["big.mov"] && listing.skipped == skippedBefore + 1 && listing.unreadable == 0
+          && !listing.entries.contains { $0.name == "big.mov" }, "a file over 2 GB: held back by name, left out, not unreadable")
+    try! fm.removeItem(at: bigURL)
     // More than 1,000 files: which are listed would shift, so the listing is not complete.
     let many = root.appendingPathComponent("many", isDirectory: true)
     try! fm.createDirectory(at: many, withIntermediateDirectories: true)
     for n in 0...SyncPolicy.maxEntries { FileManager.default.createFile(atPath: many.appendingPathComponent(String(format: "f%05d", n)).path, contents: Data()) }
     let manyListing = SyncDisk(folder: many, useStat: useStat).list()
     check(!manyListing.complete && manyListing.overflow && manyListing.entries.count == SyncPolicy.maxEntries, "1,001 files: not complete")
+    chmod(many.appendingPathComponent("f00000").path, 0o000)
+    let heldMany = SyncDisk(folder: many, useStat: useStat).list()
+    check(heldMany.overflow && heldMany.entries.count + heldMany.held.count == SyncPolicy.maxEntries, "1,001 files, one held back: still 1,000 at most")
+    chmod(many.appendingPathComponent("f00000").path, 0o644)
     try! fm.removeItem(at: many)
     // FileStore.finishSync: the Mac's received file, checked against the plan's bytes and marked, then placed by SyncDisk.
     let store = FileStore(destination: folder)
