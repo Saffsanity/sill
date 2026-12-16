@@ -224,6 +224,7 @@ struct HostSettingsPanel: View {
         case "typing"?: return hideThumbnailsRowID
         case "clipboard"?: return clipboardRowsID
         case "pinch"?: return pinchRowID
+        case "trackpadonly"?: return trackpadOnlyRowID
         case "clipboardgroup"?: return clipboardGroupID
         case "pip"?: return gesturesGroupID
         case "holddrag"?: return holdThenDragRowID
@@ -254,6 +255,7 @@ struct HostSettingsPanel: View {
     private static let thumbnailHoldRowID = "thumbnailHold"
     private static let clipboardRowsID = "clipboardPaste"
     private static let pinchRowID = "pinch"
+    private static let trackpadOnlyRowID = "trackpadonly"
     private static let clipboardGroupID = "clipboardGroup"
     private static let fullScreenRowID = "fullScreen"
     private static let virtualDesktopID = "virtualDesktop"
@@ -1253,6 +1255,27 @@ struct HostSettingsPanel: View {
                                                          images: ClipboardPolicy.hostTakesImages(client.hostClipboard) ? clipboardImages : nil,
                                                          mac: mac, device: device))
         }
+        // Trackpad Only (#551): a button, as Full Screen's, since the panel goes with the picture; its way back is on
+        // the pad's own screen.
+        Rows {
+            Button { client.setTrackpadOnly(true) } label: {
+                HStack(spacing: 10) {
+                    Text(TrackpadOnlyMode.title)
+                        .foregroundStyle(macTakesTrackpad ? Palette.accent : Palette.muted)
+                    Spacer(minLength: 8)
+                    Image(systemName: "rectangle.and.hand.point.up.left")
+                        .foregroundStyle(macTakesTrackpad ? Palette.accent : Palette.muted)
+                        .accessibilityHidden(true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(!macTakesTrackpad)
+            .rowFrame()
+        }
+        .id(Self.trackpadOnlyRowID)
+        Footnote(text: TrackpadOnlyMode.footnote(mac: mac, device: device, macTakes: macTakesTrackpad))
         // Touch Mode (issue #178, TouchMode): Direct Touch or the whole picture as the Mac's trackpad, this device's
         // own, never sent; the first of the rows about touch, on an iPhone and an iPad (never on a Mac, which has no
         // touch screen: TouchMode.offered). The control shows what the stream screens do with what is stored
@@ -1414,6 +1437,8 @@ struct HostSettingsPanel: View {
 
     /// The Mac's window list said it takes a two-finger pinch and turn (`WindowList.pinch`).
     private var macTakesPinch: Bool { PinchRouting.macTakes(client.hostPinch) }
+    /// …and that it takes a device with no picture (`WindowList.trackpad`).
+    private var macTakesTrackpad: Bool { TrackpadOnly.takes(client.hostTrackpad) }
 
     /// The Files rows (docs/files-plan.md §9): Send Files to ‹Mac›… (the system's Files picker) and Send Photos
     /// to ‹Mac›… (its Photos picker), shown while the Mac says `files` (or is older: what to update), enabled only

@@ -370,9 +370,9 @@ check("kind 28 is gesture (trackpad gestures), 29 unknown (#66's, skipped), 43 a
       header(28)?.kind == .gesture && header(29)?.kind == .unknown && header(43)?.kind == .audio && header(44)?.kind == .keyframeRequest)
 check("kind 32 is the clipboard; 29, 30, 31 and 33 unknown (skipped)",
       header(32)?.kind == .clipboard && [29, 30, 31, 33].allSatisfy { header(UInt8($0))?.kind == .unknown })
-check("kind 45 is pen (the Pencil), 46 unknown (held for the camera, skipped), 47 the Desktop's next display, 50 cursorKind, 51 unknown",
+check("kind 45 is pen (the Pencil), 46 unknown (held for the camera, skipped), 47 the Desktop's next display, 50 cursorKind, 51 trackpadOnly, 52 unknown",
       header(45)?.kind == .pen && header(46)?.kind == .unknown && header(47)?.kind == .nextDisplay
-      && header(50)?.kind == .cursorKind && header(51)?.kind == .unknown)
+      && header(50)?.kind == .cursorKind && header(51)?.kind == .trackpadOnly && header(52)?.kind == .unknown)
 check("kinds 16 and 17 unchanged", header(16)?.kind == .hostSettings && header(17)?.kind == .changeSettings)
 check("caps: 1 MiB client, 4 KiB pairing, 32 MiB frames, 4 MiB other",
       StreamMessage.maxClientPayload == 1_048_576 && StreamMessage.maxPairingPayload == 4096
@@ -616,6 +616,24 @@ pinchList.pinch = Pinch.generation
 check("pinch: a window list carries the generation as \"pinch\"", Wire.decode(WindowList.self, from: Wire.encode(pinchList))?.pinch == 1
       && String(decoding: Wire.encode(pinchList), as: UTF8.self).contains(#""pinch":1"#))
 check("pinch: generation 1 is both gestures", Pinch.generation == 1)
+
+// MARK: - A device that is only the trackpad (#551): InputEvent.nudge, WindowList.trackpad
+
+for (dx, dy) in [(0.01, -0.02), (0.0, 0.0), (-1.5, 2.0)] {
+    let event = InputEvent.nudge(dx: dx, dy: dy)
+    check("nudge \(dx), \(dy) round-trips", Wire.decode(InputEvent.self, from: Wire.encode(event)) == event)
+}
+check("nudge: kind 8 carries it as JSON a host decodes",
+      Wire.decode(InputEvent.self, from: Data(#"{"nudge":{"dx":0.25,"dy":-0.5}}"#.utf8)) == .nudge(dx: 0.25, dy: -0.5))
+var trackpadList = WindowList(macName: "Mac", windows: [], active: .desktop)
+check("trackpad: a window list without it says nil (a host before it), and has no key for it", trackpadList.trackpad == nil
+      && Wire.decode(WindowList.self, from: Wire.encode(trackpadList))?.trackpad == nil
+      && !String(decoding: Wire.encode(trackpadList), as: UTF8.self).contains("trackpad"))
+trackpadList.trackpad = TrackpadOnly.generation
+check("trackpad: a window list carries the generation as \"trackpad\"", Wire.decode(WindowList.self, from: Wire.encode(trackpadList))?.trackpad == 1
+      && String(decoding: Wire.encode(trackpadList), as: UTF8.self).contains(#""trackpad":1"#))
+check("trackpad: a host from 1 takes it, one that says nothing or 0 does not",
+      TrackpadOnly.takes(1) && TrackpadOnly.takes(2) && !TrackpadOnly.takes(nil) && !TrackpadOnly.takes(0))
 
 // MARK: - Aa's detents (issue #179): Off is a detent of its own, and leaving it for a scale or back is a fit
 check("text scale: with Off offered the ruler is Off, 0.5, 0.75, 1, 1.25, 1.5", TextScale.detents(offered: true) == [0.25, 0.5, 0.75, 1.0, 1.25, 1.5])

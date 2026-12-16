@@ -129,6 +129,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `WindowList.pencil` is 1 or more (docs/pencil-pressure-plan.md). Viewport.swift's
   `CursorKind` is kind 50 (host → device, just before each kind 14: whether the
   cursor is one of macOS's standard ones; 50, not 46, which the camera holds).
+  `TrackpadOnly.swift` — `TrackpadOnly` (kind 51, device → host: this connection is only the Mac's trackpad
+  from here on, or shows a picture again; #551), sent only to a host whose `WindowList.trackpad` is 1 or
+  more, as is `InputEvent.nudge` (kind 8), the pointer moved from where it is. The host's side of both is
+  `Sources/SillHost/TrackpadPointer.swift` (where a nudge lands across the displays; pure,
+  `Tests/checks/trackpad-pointer`).
 - `Sources/SillHost/` — the `SillHostCore` library. `StreamCoordinator` (main
   actor; owns the pipeline, switches sources on client request, raises the
   picked window in regular mode (never on the virtual display), applies
@@ -1282,6 +1287,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   StreamZoom.Stroke's `Target.mac` is its rule for fingers, the input view's
   `pointerPinch` and `pointerRotation` take a connected trackpad's, and TrackpadSurface's
   `pinchStroke` the on-screen trackpad's, at the pointer),
+  `TrackpadOnlyScreen` (Trackpad Only, #551: the whole screen the Mac's trackpad, with the key row and the
+  keyboard and no picture, in the stream screen's place while `StreamClient.trackpadOnly`; its switch,
+  width rule and words in `TrackpadOnlyMode`; pbxproj A551/F551),
   `FullScreenPolicy` (full screen, docs/full-screen-plan.md: Sill's controls hidden from Settings › Full
   Screen, the picture in the screen's room; the swipe in from the left edge, `EdgeSwipe` (a finger landing
   within max(24 pt, the left safe-area inset), judged after 8 pt: right and no steeper than 45°, let go by

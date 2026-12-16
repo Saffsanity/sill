@@ -53,6 +53,10 @@ public struct WindowList: Codable {
     /// 2026-09-27, to which a device sends no kind 28. A later generation of gestures says 2 and
     /// goes only to a host that says so.
     public var gestures: Int?
+    /// Whether this host serves a device that is only its trackpad, with no picture (kind 51 and
+    /// `InputEvent.nudge`, TrackpadOnly.swift): 1 (`TrackpadOnly.generation`) does. Nil from every host
+    /// before it, to which a device sends neither. Set after the initializer, as `keyRepeat`.
+    public var trackpad: Int?
     /// Whether this host takes a two-finger pinch and turn as the Mac's own trackpad gestures
     /// (`InputEvent.magnify` and `InputEvent.rotate`, PinchGestures): 1 (`Pinch.generation`) takes both.
     /// Nil from every host before it: a device sends it neither, and its pinch zooms the picture there
