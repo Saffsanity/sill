@@ -689,6 +689,7 @@ struct StreamScreen: View {
         .onChange(of: linkLineAllowed) { _, _ in updateLinkLine() }
         // The off-console view (docs/off-console-plan.md): VoiceOver hears what the picture is, once, as it comes.
         .onChange(of: client.lockView) { _, on in if on { AccessibilityNotification.Announcement(LockedMac.viewLine).post() } }
+        .onChange(of: blindLineShows) { _, on in if on { AccessibilityNotification.Announcement(LockedMac.blindLine).post() } }
         // The tour: the first picture starts its beat; an outside link puts it aside and back.
         .onChange(of: pictureReady, initial: true) { _, ready in if ready { pictureCame() } }
         // The bar's own controls used, by a tap or by VoiceOver, Switch Control, Voice Control or
@@ -766,10 +767,14 @@ struct StreamScreen: View {
     /// (LockedMac.viewLine; docs/off-console-plan.md), else the link's.
     private var streamLine: String? {
         if client.lockView { return linkLineAllowed ? LockedMac.viewLine : nil }
+        if blindLineShows { return linkLineAllowed ? LockedMac.blindLine : nil }
         return shownLinkLine
     }
-    /// The off-console view's line takes three lines at most, the link's two.
-    private var streamLineLines: Int { client.lockView ? 3 : 2 }
+    /// The off-console view's line and the blind lock's take three lines at most, the link's two.
+    private var streamLineLines: Int { client.lockView || blindLineShows ? 3 : 2 }
+    /// The Mac's lock screen on Sill's own display with no real screen (LockedMac.blind), to a paired device alone
+    /// (only its keys reach a locked screen): the password can be typed though its field may not show.
+    private var blindLineShows: Bool { client.lockBlind && client.settings.host?.sessionPaired == true }
 
     // MARK: Viewport
 

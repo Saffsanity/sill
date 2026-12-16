@@ -112,6 +112,22 @@ final class PrivacyLock {
         publish(display: hasDisplay())
     }
 
+    /// The closed lid's lock (LidLock.Watch, Noah's "Closing the Mac lid should lock the mac even if Sill is connected"):
+    /// through this lock's own locker, so only Sill.app itself locks and anything else says it would (ScreenLocker's dry
+    /// run), whatever Lock this Mac when the last device leaves says. `line` says why. SessionLock looks again at once, so
+    /// the reading (and LidLock's "spent") follow. With no SACLockScreenImmediate the displays sleep instead, as the
+    /// privacy lock's failure does.
+    func lockForLid(_ line: String) {
+        print(line)
+        locker.lock { [locker] call in
+            if case .unavailable(let why) = call {
+                print(LidLock.unavailableLine(why))
+                locker.sleepDisplays()
+            }
+        }
+        SessionLock.shared.lookNow(cause: "Sill asked macOS to lock this Mac (the lid closed)")
+    }
+
     // MARK: The rule's actions
 
     private func run(_ actions: [PrivacyPolicy.Action]) {
