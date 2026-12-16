@@ -696,6 +696,7 @@ enum MockCatalog {
         case pairingrequired // Require pairing turned on while this device was connected without pairing
         case asleep          // the automatic reconnect's dials of a listed row not answered: "Mac mini isn’t answering. It may be asleep…" (issue #69)
         case tiles           // tiles with stored preview pictures and Home / Work / Other groups
+        case names           // this device's names for saved Macs (Rename…): on proven rows only (docs/names-plan.md)
     }
 
     /// How the connect screen starts in a case: the card unfolded, on the typed path, and the
@@ -855,6 +856,8 @@ enum MockCatalog {
             // dials have not connected: the line after DiscoveryPolicy.reconnectQuietAfter of them.
             client.macs = [home("Mac mini", .wifi, saved: true, homeTLS: true), studio]
             client.status = DiscoveryPolicy.reconnectLine(mac: "Mac mini", failed: DiscoveryPolicy.reconnectQuietAfter, direct: false)
+        case .names:
+            break   // after the switch: its rows, saved Macs and nicknames
         case .tiles:
             // The Mac mini twice, as on Noah's iPad (2026-10-27): its Wired row, taken for it by its Bonjour
             // name (no tag of a saved Mac's, so its Remote row stays listed), and that Remote row. Both show
@@ -884,6 +887,28 @@ enum MockCatalog {
             }
             client.macPreviews = ["HOMEPAIRING8": thumbnail(seed: 0, size: size), "HOMEPAIRING6": thumbnail(seed: 1, size: size),
                                   "A3C5HR4RBV67YR21": thumbnail(seed: 2, size: size)]
+        }
+        if c == .names {
+            // Names (docs/names-plan.md): the Mac mini's row (its tag resolved) and two Remote rows carry this device's
+            // names for them; the row taken for Studio by its Bonjour name alone, and the Office iMac (not saved),
+            // keep the names the network lists. Two accounts of one Mac ("Mac mini", "Mac mini") told apart by their
+            // nicknames (the mail's case). `-Sill.macNicknames '<JSON>'` gives others; '{}' shows none.
+            let byName = FoundMac(name: "Studio", endpoint: .service(name: "Studio", type: "_sill._tcp", domain: "local.", interface: nil),
+                                  route: .network, savedByName: "HOMEPAIRING6", method: .wifi, door: .pairingRequired,
+                                  homeWord: DiscoveryPolicy.rowWord(door: .pairingRequired, saved: true, revoked: false, homeTLS: true,
+                                                                    debug: StreamClient.debugBuild, method: .wifi, cable: false))
+            client.macs = [home("Mac mini", .wifi, saved: true, homeTLS: true), byName, home("Office iMac", .wired, saved: false),
+                           remote("Noah Saffer’s MacBook Pro in the Studio", "A3C5HR4RBV67YR21"), remote("Mac mini", "0123456789ABCDEF")]
+            func saved(_ id: String, _ name: String, _ at: Double) -> SavedMac {
+                SavedMac(macID: id, fingerprint: "", name: name, recognitionKey: "", remotePort: 7455, addresses: [], infoIssuedAt: 0,
+                         pairedAt: Date(timeIntervalSince1970: at), method: "qr")
+            }
+            client.savedMacs = [saved("HOMEPAIRING8", "Mac mini", 1), saved("HOMEPAIRING6", "Studio", 2),
+                                saved("A3C5HR4RBV67YR21", "Noah Saffer’s MacBook Pro in the Studio", 3), saved("0123456789ABCDEF", "Mac mini", 4)]
+            if UserDefaults.standard.object(forKey: MacTitles.nicknamesKey) == nil {
+                client.macNicknames = ["HOMEPAIRING8": "Living Room", "HOMEPAIRING6": "Den", "A3C5HR4RBV67YR21": "Studio Pro",
+                                       "0123456789ABCDEF": "Guest\u{2019}s Account"]
+            }
         }
         // `-SillRecordingNote ended|left|…`: the note after a session ended while it recorded (#284), kept.
         client.mockRecording(nil, note: UserDefaults.standard.string(forKey: "SillRecordingNote"))

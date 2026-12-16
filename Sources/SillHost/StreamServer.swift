@@ -469,7 +469,10 @@ final class StreamServer {
     private var listener: NWListener                 // replaced whole, never reconfigured
     /// The Mac's name and `_sill._tcp`, a test registration (SILL_TEST_SERVICE_TYPE), or nil (the
     /// synthetic hosts, which devices must never find).
-    private let serviceNameAndType: (name: String, type: String)?
+    private var serviceNameAndType: (name: String, type: String)?
+    /// The names this host advertised before a rename (`setServiceName`): their removal says nothing of the
+    /// current registration. On `queue`.
+    private var retiredServiceNames: Set<String> = []
     /// The TXT record for each registration (a host with an identity: a fresh recognition tag each
     /// time, RecognitionTag); nil registers none, as before. Set before `start()`; called on the
     /// network queue.
@@ -514,7 +517,8 @@ final class StreamServer {
         // and show the test pattern (Noah saw "a white moving wall", 2026-09-23). Test clients
         // connect to it by port.
         if advertise {
-            serviceNameAndType = (Host.current().localizedName ?? "Mac", serviceType)
+            let computer = NameRules.macName(Host.current().localizedName ?? "")
+            serviceNameAndType = (computer.isEmpty ? "Mac" : computer, serviceType)   // until `setServiceName`
             serviceIsTest = false
         } else if test, let type = Self.testServiceType {
             serviceNameAndType = ("Sill test \(getpid())", type)
@@ -774,7 +778,9 @@ final class StreamServer {
             }
             if case .add(let endpoint) = change, case .service(let name, _, _, _) = endpoint {
                 onServiceRegistered?(name)
-            } else if case .remove = change {
+            } else if case .remove(let endpoint) = change {
+                // A rename's old registration going is no loss of the new one.
+                if case .service(let name, _, _, _) = endpoint, retiredServiceNames.contains(name) { return }
                 onServiceRegistered?(nil)
             }
         }
@@ -990,9 +996,28 @@ final class StreamServer {
                 }
             }
             started = true
-            // The TXT record is set by now (the coordinator sets it before start): a fresh tag.
-            if txtRecord != nil { listener.service = makeService() }
+            // The TXT record is set by now (the coordinator sets it before start): a fresh tag; and the Mac's
+            // name for Sill, which the coordinator may have set since init.
+            if txtRecord != nil || serviceNameAndType != nil { listener.service = makeService() }
             listener.start(queue: queue)
+        }
+    }
+
+    /// The Mac's own name for Sill changed (NameRules.macName, at most 63 bytes): the Bonjour registration takes
+    /// it, on the running listener at once (or the next registration during a Direct Wireless replacement, whose
+    /// advertising step reads the current value). The synthetic hosts, which advertise nothing, only keep it; a
+    /// test registration (SILL_TEST_SERVICE_TYPE) takes it too, under its test type, so a test can watch it.
+    /// Thread-safe; returns at once.
+    func setServiceName(_ name: String) {
+        queue.async { [self] in
+            if !name.isEmpty { macName = name }   // the goodbyes' words, read on this queue
+            guard let s = serviceNameAndType, s.name != name, !name.isEmpty else { return }
+            retiredServiceNames.insert(s.name)
+            retiredServiceNames.remove(name)
+            serviceNameAndType = (name, s.type)
+            guard started, swap == .idle else { return }
+            listener.service = makeService()
+            print("Advertised as \u{201C}\(name)\u{201D}" + (serviceIsTest ? " (the test registration)." : "."))
         }
     }
 

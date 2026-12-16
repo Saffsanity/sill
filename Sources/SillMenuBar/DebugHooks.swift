@@ -189,13 +189,17 @@ enum DebugHooks {
                     var requirePairing: Bool?
                     var updateCheck: Bool?
                     var pairingSharing: Bool?
+                    var macName: String?
                     for change in changes {
+                        // The Mac's name for Sill (docs/names-plan.md, H2): `macName=Kitchen`, `macName=` for none.
+                        if change.hasPrefix("macName=") { macName = String(change.dropFirst("macName=".count)); continue }
                         apply(change, to: &config, addressName: &addressName, requirePairing: &requirePairing, updateCheck: &updateCheck,
                               pairingSharing: &pairingSharing)
                     }
                     print("SillSetAfter \(parts[0]) s: \(changes.joined(separator: ", "))")
                     model.settings.config = config    // one assignment: several keys, one apply
                     if let addressName { model.settings.remoteAddressName = addressName }
+                    if let macName { model.settings.macName = macName }
                     if let updateCheck { model.settings.updateCheck = updateCheck }
                     if let pairingSharing { model.settings.showPairingWindowToScreenSharing = pairingSharing }
                     // Through the identity store first, as the Devices pane's switch goes.
@@ -1312,6 +1316,7 @@ extension DebugHooks {
             DevicesPaneSample(name: "screensharing", status: RemoteStatus(homeDoor: .pairingRequired),
                               showPairingWindowToScreenSharing: true),
             DevicesPaneSample(name: "offconsoleview", status: RemoteStatus(homeDoor: .pairingRequired), offConsoleView: true),
+            DevicesPaneSample(name: "names", status: RemoteStatus(paired: namesSample(now: now), homeDoor: .pairingRequired)),
         ] + privacyLockSamples().map {
             DevicesPaneSample(name: $0.name, status: RemoteStatus(homeDoor: .pairingRequired), lockAfterSession: true,
                               lockSleepsDisplay: $0.sleeps, lockOnlyAfterAway: $0.onlyAway,
@@ -1321,6 +1326,26 @@ extension DebugHooks {
                               status: RemoteStatus(identityProblem: keychainProblem,
                                                    homeDoor: .unavailable("Sill couldn’t use its key in the keychain (\(keychainProblem))"))),
         ]
+    }
+
+    /// pane-devices-names (docs/names-plan.md): a device renamed here that calls itself something else ("Calls
+    /// itself", Use “‹own›” in its menu), one that named itself, two iPads of one model that gave no name (told
+    /// apart by their keys, #118), a long name and a right-to-left one; made by RemoteAccess.summaries from records.
+    static func namesSample(now: Date) -> [PairedDeviceSummary] {
+        func fp(_ b: UInt8) -> String { Base64URL.encode(Data(repeating: b, count: 32)) }
+        let t = now.timeIntervalSince1970
+        var den = PairedDevice(fingerprint: fp(1), name: "Den", model: "iPad14,1", pairedAt: t - 9 * 86_400, method: PairResult.cable,
+                               renamed: true, ownName: "Noah\u{2019}s iPad")
+        den.cableDevice = "CABLE"
+        let kitchen = DeviceNames.repaired(old: nil, new: PairedDevice(fingerprint: fp(2), name: "Kitchen iPad", model: "iPad15,7",
+                                                                      pairedAt: t - 5 * 86_400, method: PairRequest.qr))
+        let a = PairedDevice(fingerprint: fp(3), name: "iPad", model: "iPad15,7", pairedAt: t - 4 * 86_400, method: PairRequest.qr, renamed: false)
+        let b = PairedDevice(fingerprint: fp(4), name: "iPad", model: "iPad15,7", pairedAt: t - 3 * 86_400, method: PairRequest.code, renamed: false)
+        let long = DeviceNames.repaired(old: nil, new: PairedDevice(fingerprint: fp(5), name: "Noah Saffer\u{2019}s iPhone for the Studio Recording Sessions at Home",
+                                                                   model: "iPhone17,1", pairedAt: t - 2 * 86_400, method: PairRequest.qr))
+        let rtl = DeviceNames.repaired(old: nil, new: PairedDevice(fingerprint: fp(6), name: "\u{05D4}\u{05D0}\u{05D9}\u{05D9}\u{05E4}\u{05D3} \u{05E9}\u{05DC} \u{05E0}\u{05D5}\u{05E2}\u{05D4}",
+                                                                  model: "iPad16,3", pairedAt: t - 86_400, method: PairRequest.qr))
+        return RemoteAccess.summaries([den, kitchen, a, b, long, rtl], lastSeen: [:])
     }
 
     struct RemotePaneSample {

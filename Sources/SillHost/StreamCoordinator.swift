@@ -445,7 +445,29 @@ package final class StreamCoordinator {
     private var deselectWhenSettled = false
     /// The Mac's cursor shape, streamed to the clients that draw the pointer themselves.
     let cursorShapes = CursorShapeWatcher()
-    private let macName = Host.current().localizedName ?? "Mac"
+    /// The Mac's own name everywhere it goes (docs/names-plan.md): its name for Sill (Settings › General's Name,
+    /// `setMacName`) else the computer name, cleaned and at most 63 bytes (NameRules.macName): the Bonjour name,
+    /// kinds 2, 18 and 20, the pairing link and the goodbyes.
+    private(set) package var macName = StreamCoordinator.computerName
+    /// The computer name from Sharing settings, cleaned, read at launch ("Mac" for none).
+    nonisolated package static var computerName: String {
+        let n = NameRules.macName(Host.current().localizedName ?? "")
+        return n.isEmpty ? "Mac" : n
+    }
+
+    /// Settings › General's Name (empty: the computer name), the CLI's `--name`: the Mac's own name changes
+    /// everywhere at once, the Bonjour registration (StreamServer.setServiceName), kinds 20 and 18
+    /// (RemoteAccess.setMacName; kind 18 to every device now) and a window list to every device. One line.
+    package func setMacName(_ chosen: String) {
+        let clean = NameRules.macName(chosen)
+        let next = clean.isEmpty ? Self.computerName : clean
+        guard next != macName else { return }
+        print("This Mac\u{2019}s name for Sill: \u{201C}\(next)\u{201D} (was \u{201C}\(macName)\u{201D}).")
+        macName = next
+        server.setServiceName(next)   // and the goodbyes' name, on the network queue
+        remote?.setMacName(next)
+        broadcastList()
+    }
     /// In every window list (`WindowList.launchID`): a device moving its session from AWDL to the
     /// network checks that the new connection reaches this same running host, since the Bonjour
     /// name it found it by can belong to another Mac too. Per launch, so nothing is stored.
@@ -742,6 +764,8 @@ package final class StreamCoordinator {
         // The identity's TXT record (its tag, and `p` on a TLS home door) must be in the first
         // registration: set before `server.start()`.
         remote?.attach(server: server, status: status, macName: macName, requirePairing: config.requirePairing)
+        // A device's name heard, a rename here, Use “‹own›”: every paired session's card follows (DeviceNames).
+        remote?.onNamesChanged = { [weak self] in self?.renameCards() }
         stage.onLost = { [weak self] in Task { @MainActor in await self?.stageLost() } }
         // macOS removed Sill's Desktop display on its own (a sleep, display arbitration), in either role: counted gone, and a
         // Desktop that showed it starts again on what is left (SillDisplays already forgot it).
@@ -1055,26 +1079,24 @@ package final class StreamCoordinator {
             if (hello.files ?? 0) >= FilePolicy.deviceTakes {
                 Task { @MainActor in self?.filesHello(id) }
             }
-            let name = SafeText.label(hello.device ?? "")
-            guard !name.isEmpty else { return }
+            // Its model description, and the name it gives itself, taken only from a key on the trust list
+            // (DeviceNames.heard): a paired device's card shows this Mac's name for it from the first moment.
+            let model = SafeText.label(hello.device ?? "")
             Task { @MainActor in
-                self?.status.update {
-                    guard let i = $0.devices.firstIndex(where: { $0.id == id }), $0.devices[i].name == nil else { return }
-                    $0.devices[i].name = name
-                }
-                self?.publishBudgetDevices()
+                guard let self else { return }
+                self.deviceNamed(id, model: model.isEmpty ? nil : model, name: hello.name, firstOnly: true)
             }
         }
         server.onClientStats = { [weak self] connection, stats in
             let id = ObjectIdentifier(connection)
             // The device's own words, cleaned before the menu, Settings or a log line shows them.
-            let name = SafeText.label(stats.device)
+            let model = SafeText.label(stats.device)
             // Whether it records the stream (#284): shown in the menu and the log, never acted on.
             let recording = stats.recording == true
             Task { @MainActor in
+                self?.deviceNamed(id, model: model.isEmpty ? nil : model, name: stats.name, firstOnly: false)
                 self?.status.update {
                     guard let i = $0.devices.firstIndex(where: { $0.id == id }) else { return }
-                    $0.devices[i].name = name.isEmpty ? nil : name
                     $0.devices[i].fps = stats.fps
                     $0.devices[i].frameAgeMs = stats.frameAgeMs
                     $0.devices[i].rttMs = stats.rttMs
@@ -4735,6 +4757,46 @@ package final class StreamCoordinator {
             return VirtualDesktopBudget.Device(name: name ?? "a device", pixelWidth: s.pixelWidth, pixelHeight: s.pixelHeight,
                                                phone: s.phone, fps: v.fps ?? 60)
         }.sorted { ($0.name, $0.pixelWidth) < ($1.name, $1.pixelWidth) }
+    }
+
+    /// A session's hello or stats named it (docs/names-plan.md): its model description for the card's symbol, and
+    /// the name it gives itself, taken only while its key is on the trust list now (DeviceNames.heard) and kept in
+    /// its record (RemoteAccess.heard: in memory at once, in the keychain at most once a minute). The card shows
+    /// this Mac's name for a paired key (DeviceNames.card), else the model description; `firstOnly`: the hello's,
+    /// which names a card only before anything else has.
+    private func deviceNamed(_ id: ObjectIdentifier, model: String?, name: String?, firstOnly: Bool) {
+        let fp = routes[id]?.fingerprint
+        let paired = fp.map { remote?.isPaired($0) ?? false } ?? false
+        if let fp, case .named(let own) = DeviceNames.heard(name, paired: paired) {
+            remote?.heard(fingerprint: fp, own: own, modelID: model.flatMap(Self.modelID))
+        }
+        let shown = paired ? fp.flatMap { remote?.shownName($0) } : nil
+        let card = shown ?? model
+        status.update {
+            guard let i = $0.devices.firstIndex(where: { $0.id == id }) else { return }
+            if let model { $0.devices[i].model = model }
+            if let card, !(firstOnly && $0.devices[i].name != nil && shown == nil) { $0.devices[i].name = card }
+        }
+        publishBudgetDevices()
+    }
+
+    /// "iPad14,1" from "iPad (iPad14,1)": the hardware identifier inside a model description, nil when it has none.
+    static func modelID(_ description: String) -> String? {
+        guard let open = description.lastIndex(of: "("), description.hasSuffix(")") else { return nil }
+        let id = description[description.index(after: open)..<description.index(before: description.endIndex)]
+        return id.isEmpty ? nil : String(id)
+    }
+
+    /// The Mac's names for its devices changed (a rename here, Use “‹own›”, or a device's own name heard): every
+    /// paired session's card follows at once.
+    private func renameCards() {
+        status.update {
+            for i in $0.devices.indices {
+                guard let fp = routes[$0.devices[i].id]?.fingerprint, let shown = remote?.shownName(fp) else { continue }
+                $0.devices[i].name = shown
+            }
+        }
+        publishBudgetDevices()
     }
 
     /// Sill for Mac's list of the devices connected that said their screen and their names (HostStatus), anew when it

@@ -129,12 +129,19 @@ private struct GeneralPane: View {
                 }
             }
             Section {
+                // This Mac's name for Sill (docs/names-plan.md): empty is the computer name. Saved on Return or on
+                // leaving the field, never each keystroke, so devices and the network see one rename.
+                MacNameField(name: $settings.macName, computer: StreamCoordinator.computerName)
                 LabeledContent("Visible on your network as") { Text(networkName) }
+                if let clash = MacNameWords.clash(wanted: model.coordinator?.macName ?? StreamCoordinator.computerName,
+                                                  registered: registeredName) {
+                    Text(clash).font(.callout).foregroundStyle(.orange)
+                }
             } footer: {
-                HStack(spacing: 4) {
-                    Text("This is the Mac’s name.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                // The footnote from the leading edge, then the link to the computer name under it (one line beside
+                // it wrapped and centred the footnote).
+                VStack(alignment: .leading, spacing: 4) {
+                    Footnote(MacNameWords.footnote(computer: StreamCoordinator.computerName))
                     Button("Change It in Sharing Settings…") {
                         if let url = URL(string: "x-apple.systempreferences:com.apple.Sharing-Settings.extension") {
                             NSWorkspace.shared.open(url)
@@ -142,7 +149,6 @@ private struct GeneralPane: View {
                     }
                     .buttonStyle(.link)
                     .font(.footnote)
-                    Spacer(minLength: 0)
                 }
             }
             // Beside the name devices see: the macOS firewall keeping them out (FirewallRule), only
@@ -200,6 +206,12 @@ private struct GeneralPane: View {
         }
     }
 
+    /// The name the network registered, while it advertises.
+    private var registeredName: String? {
+        if case .advertising(let name) = (model.coordinator?.status.snapshot ?? HostStatusSnapshot()).network { return name }
+        return nil
+    }
+
     private var networkName: String {
         let snapshot = model.coordinator?.status.snapshot ?? HostStatusSnapshot()
         switch snapshot.network {
@@ -209,6 +221,31 @@ private struct GeneralPane: View {
         case .waiting: return "Not yet (waiting for the network)"
         case .starting, .registering: return "Registering…"
         }
+    }
+}
+
+// MARK: The Mac's name
+
+/// Settings › General's Name: this Mac's name for Sill, the computer name as its placeholder. Return or leaving the
+/// field saves it (HostSettings.macName); Esc puts back what is saved.
+private struct MacNameField: View {
+    @Binding var name: String
+    let computer: String
+    @State private var draft: String?
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        TextField("Name", text: Binding(get: { draft ?? name }, set: { draft = $0 }), prompt: Text(computer))
+            .focused($focused)
+            .onSubmit(commit)
+            .onExitCommand { draft = nil }
+            .onChange(of: focused) { _, now in if !now { commit() } }
+    }
+
+    private func commit() {
+        guard let d = draft else { return }
+        draft = nil
+        name = NameRules.macName(d)
     }
 }
 

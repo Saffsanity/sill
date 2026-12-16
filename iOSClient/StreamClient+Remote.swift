@@ -114,9 +114,28 @@ extension StreamClient {
 
     func savedMac(_ macID: String) -> SavedMac? { savedMacs.first { $0.macID == macID } }
 
-    /// "Mac mini", or "Mac mini (2)" for the second of that name.
+    /// "Mac mini", or "Mac mini (2)" for the second of that name; this device's own name for it (Rename…) in its
+    /// place when it has one (MacTitles.titles).
     func displayName(_ macID: String) -> String {
-        SavedMacs.displayNames(savedMacs)[macID] ?? savedMac(macID)?.name ?? "Mac"
+        MacTitles.titles(savedMacs.map { ($0.macID, $0.name, $0.pairedAt) }, nicknames: macNicknames)[macID]
+            ?? savedMac(macID)?.name ?? "Mac"
+    }
+
+    /// The saved Mac's own name as it gives it (kind 20, then kind 18), never a nickname: the Rename… alert's.
+    func ownName(_ macID: String) -> String { savedMac(macID)?.name ?? "Mac" }
+
+    /// Rename… saved (an empty name: the Mac's own name again). Only this device's: never sent.
+    func setNickname(_ name: String?, for macID: String) {
+        storeNicknames(MacTitles.setting(name, for: macID, in: macNicknames))
+    }
+
+    private func storeNicknames(_ next: [String: String]) {
+        guard next != macNicknames else { return }
+        macNicknames = next
+        if !macNicknamesSeeded {
+            UserDefaults.standard.set(MacTitles.encode(macNicknames), forKey: MacTitles.nicknamesKey)
+        }
+        retitleSession()
     }
 
     /// Writes the list, except in a DEBUG run seeded with `-Sill.savedMacs` (for that run alone), and
@@ -134,6 +153,7 @@ extension StreamClient {
         guard !savedMacsSeeded else { return }
         let kept = Set(savedMacs.map(\.macID))
         for macID in macGroups.keys where !kept.contains(macID) { setGroup(nil, for: macID) }
+        storeNicknames(MacTitles.pruned(macNicknames, saved: kept))
     }
 
     /// Forget: the record only. The Mac lists this device until it is removed there, and the
@@ -145,6 +165,7 @@ extension StreamClient {
         savedSightings.since[macID] = nil
         savedSightings.leftAt[macID] = nil
         setGroup(nil, for: macID)
+        setNickname(nil, for: macID)
         removePreview(for: macID)
         persistSavedMacs()
         status = "Forgot \(name). It still lists this \(Self.deviceWord) until you remove it in Sill’s Settings on the Mac."
@@ -161,6 +182,7 @@ extension StreamClient {
     /// stored, which drops the groups of records no longer saved.
     func carryGroup(from old: String, to new: String) {
         storeGroups(ConnectionList.carryingGroup(from: old, to: new, in: macGroups))
+        storeNicknames(MacTitles.carrying(from: old, to: new, in: macNicknames))
     }
 
     private func storeGroups(_ next: [String: String]) {
@@ -1110,7 +1132,7 @@ extension StreamClient {
             queue.async {
                 guard !finished else { return }
                 let proof = PairingProof.deviceProof(key: key, deviceFingerprint: fpDevice, macFingerprint: fpMac)
-                let request = PairRequest(method: method, proof: Base64URL.encode(proof), name: UIDevice.current.name,
+                let request = PairRequest(method: method, proof: Base64URL.encode(proof), name: ClientStatsReporter.plainDeviceName,
                                           model: ClientStatsReporter.hardwareIdentifier)
                 let message = StreamMessage(kind: .pairRequest, timestamp: Date().timeIntervalSince1970, isKeyframe: false,
                                             payload: Wire.encode(request))
