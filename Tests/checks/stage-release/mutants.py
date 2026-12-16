@@ -50,7 +50,7 @@ MUTANTS = [
      "                await stage.leaveFullScreenIfNeeded()\n                stage.release()\n            }"),
     (COORD, "W2 Virtual Display off back to removing at once", "await stage.leaveFullScreenIfNeeded(); await stage.releaseHome()\n                if case .window = source",
      "await stage.leaveFullScreenIfNeeded(); stage.release()\n                if case .window = source"),
-    (COORD, "W3 Quit waits", "        restoreFits(keeping: nil)\n        stage.release()\n", "        restoreFits(keeping: nil)\n        Task { await stage.releaseHome() }\n"),
+    (COORD, "W3 Quit waits", "        stage.release()\n        releaseCheck?.cancel()\n", "        Task { await stage.releaseHome() }\n        releaseCheck?.cancel()\n"),
     (COORD, "W4 a pick of another window removes the display", "                    await stage.leaveFullScreenIfNeeded()\n                    stage.releaseWindow()\n                }",
      "                    await stage.leaveFullScreenIfNeeded()\n                    await stage.releaseHome()\n                }"),
     (STAGE, "W5 releaseWindow forgets the display it left", "            homeward = (p, display?.displayID)", "            homeward = (p, nil)"),
