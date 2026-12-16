@@ -86,7 +86,7 @@ check(usTable["™"] == Press(virtualKey: 19, option: true), "US ™ is ⌥2")
 check(usTable["€"] == Press(virtualKey: 19, shift: true, option: true), "US € is ⌥⇧2")
 check(usTable["ç"] == Press(virtualKey: 8, option: true), "US ç is ⌥C")
 check(usTable["´"] == nil && usTable["é"] == nil && usTable["ñ"] == nil, "a dead key's accent and what it makes are not in the table")
-check(usTable.count == 47 * 2 - 1 + 7, "US: 93 plain and shifted characters and 7 Option ones", "\(usTable.count)")
+check(usTable.count == 48 + 47 + 7, "US: 48 plain characters, 47 more with Shift (Space is plain) and 7 with Option", "\(usTable.count)")
 check(frTable["a"] == Press(virtualKey: 12) && frTable["q"] == Press(virtualKey: 0), "AZERTY a is key 12, q key 0")
 check(frTable["1"] == Press(virtualKey: 18, shift: true), "AZERTY 1 is ⇧&")
 check(frTable["é"] == Press(virtualKey: 19), "AZERTY é is its own key, plain")
@@ -170,7 +170,7 @@ let briefWant = shiftDown + key(4, "H", shift: true) + shiftUp + key(14, "e") + 
     + key(49, " ") + key(0, "你") + key(0, "好") + key(49, " ") + key(0, "😀") + key(49, " ")
     + shiftDown + key(19, "@", shift: true) + key(20, "#", shift: true) + shiftUp + key(0, "€")
 check(briefEvents == briefWant, "\(brief): as the table gives it", "\(briefEvents.count) events")
-check(briefEvents.count == 60, "\(brief): 60 events (main posted 52)", "\(briefEvents.count)")
+check(briefEvents.count == 56 && brief.count == 24, "\(brief): 56 events for 24 characters (main posted 48)", "\(briefEvents.count)")
 
 // MARK: 4. Rules over many strings
 
