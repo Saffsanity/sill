@@ -252,6 +252,7 @@ final class DeviceFiles: @unchecked Sendable {
     func pickFiles(on connection: NWConnection) {
         queue.async { [self] in
             let transfer = UInt32.random(in: 1 ... .max)
+            if pick == nil { yieldSync(outgoing: false) }
             guard pick == nil, inn == nil, let payload = FileTransfer.pick(transfer: transfer).payload else { return }
             inSerials += 1
             let now = Self.clock()
@@ -363,6 +364,9 @@ final class DeviceFiles: @unchecked Sendable {
         let serial = serials
         let names = sources.map { FileNames.clean($0.name) }
         let snapshot = Snapshot(serial: serial, phase: .preparing, names: names, total: 0, acked: 0, since: Self.clock())
+        // The person's files go first: a Sill Folder transfer to the Mac gives way (the Mac told `busy`; its round
+        // ends), and the folder lists again once these are done (syncTick).
+        if !sources.isEmpty { yieldSync(outgoing: true) }
         // One at a time: the rows and the share sheet's question offer nothing while one runs
         // (FilePolicy.deviceOffers says `busy`), so a second is only a race with its start; it is dropped,
         // and the running one's chip stays.
@@ -756,14 +760,23 @@ final class DeviceFiles: @unchecked Sendable {
     /// A Sill Folder transfer is busy either way.
     private var syncMoving: Bool { (out?.sync ?? false) || inn?.sync != nil }
 
+    /// A person's files go first: the Sill Folder's transfer to the Mac (`outgoing`) or from it stops, the Mac told
+    /// `busy` (its round ends), and the folder lists again once the person's transfer is over (syncTick).
+    private func yieldSync(outgoing: Bool) {
+        if outgoing, let o = out, o.sync { perform(o.sender.stop(.busy, tellPeer: true), o) }
+        if !outgoing, let i = inn, i.sync != nil { perform(i.receiver.stop(.busy, tellPeer: true), i) }
+        syncRetryAt = Self.clock()
+    }
+
     /// A listing when the session is new, the Mac asked, a refusal's wait is over, the folder changed or
-    /// SyncPolicy.listEvery passed; never while one is in flight (15 s at most) or files move.
+    /// SyncPolicy.listEvery passed; never while one is in flight (15 s at most), its files move, the person's own
+    /// files go to the Mac or their Get Files waits (theirs first).
     private func syncTick() {
         guard context.syncs, let c = link.connection else { return }
         let now = Self.clock()
         if syncConnection !== c { syncConnection = nil; syncSentAt = nil; syncRetryAt = now }
         if let sent = syncSentAt, now - sent > 15 { syncSentAt = nil; syncRetryAt = now }
-        guard syncSentAt == nil, !syncMoving else { return }
+        guard syncSentAt == nil, !syncMoving, out == nil, preparing == nil, pick == nil else { return }
         if let r = syncRetryAt, now >= r { syncList(on: c, now: now); return }
         if syncDisk.signature() != syncSignature || now - syncListedAt >= SyncPolicy.listEvery { syncList(on: c, now: now) }
     }

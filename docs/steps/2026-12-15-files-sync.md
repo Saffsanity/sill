@@ -38,4 +38,11 @@ of the items left out. Only more than 1,000 files still stops a round, said now 
 files, so nothing syncs.", the Mac's refusal `tooMany`, no longer `cantRead`). folder-sync: the held cases and the
 model with held files (20,000 states), a sparse 2 GB file and an unreadable one on disk; 77 mutants.
 
+**polish-071: a person's files go first.** A Send Files from the device while the Sill Folder's transfer ran was
+dropped (one transfer each way at a time, and the folder's never shows on the chip). Now the person's send, and
+their Get Files, stop the folder's transfer that way (the other side told `busy`; its round ends), and the folder
+lists again once the person's transfer is over (the device lists nothing while its own send runs or its Get Files
+waits). On the Mac the same: Send Files to ‹device› and a device's Get Files stop the folder's transfer to it, and a
+round whose files waited for a person's transfer is asked for when that ends (FolderSync.personDone).
+device-files and file-hub: each way end to end, with their mutants.
 

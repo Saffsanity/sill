@@ -60,6 +60,8 @@ package final class FolderSync {
         var recent: [Int] = []
         /// Its first round on this connection was logged.
         var logged = false
+        /// The round's files to it waited for a person's transfer to it: ask once that one ends (`personDone`).
+        var afterPerson = false
     }
 
     let queue: DispatchQueue
@@ -75,6 +77,8 @@ package final class FolderSync {
     /// The Mac's files to a device (FileHub's sync offer); false when none was offered (a transfer of that
     /// device's runs, the files changed meanwhile).
     var push: ([SyncMove], NWConnection) -> Bool = { _, _ in false }
+    /// Whether a person's transfer to a device runs (FileHub's): the folder's files to it wait their turn.
+    var personSending: (ObjectIdentifier) -> Bool = { _ in false }
 
     init(queue: DispatchQueue, places: Places, testLog: Bool) {
         self.queue = queue
@@ -147,7 +151,11 @@ package final class FolderSync {
         let stuck = !plan.isEmpty && SyncPolicy.stuck(signature, recent: dev.recent)
         dev.recent = Array((dev.recent + [signature]).suffix(SyncPolicy.sameRounds))
         var round = Round(pull: plan.pull, pulling: !plan.pull.isEmpty, started: now, again: !plan.isEmpty && !stuck)
-        if !plan.push.isEmpty { round.pushing = push(plan.push, c) }
+        if !plan.push.isEmpty {
+            round.pushing = push(plan.push, c)
+            // A person's files to it go first: this round's wait, and the next round is asked for when they are done.
+            if !round.pushing, personSending(id) { dev.afterPerson = true }
+        }
         if !plan.isEmpty || !dev.logged { print(SyncCopy.roundLine(device: peer.name, plan: plan)) }
         dev.logged = true
         if testLog {
@@ -158,7 +166,7 @@ package final class FolderSync {
         }
         if round.pulling || round.pushing { dev.round = round } else {
             dev.round = nil
-            if round.again || dev.askAfter { dev.askAfter = false; send(.syncAsk, c) }
+            if !dev.afterPerson, round.again || dev.askAfter { dev.askAfter = false; send(.syncAsk, c) }
         }
         devices[id] = dev
         lastSignature = disk.signature()
@@ -186,6 +194,15 @@ package final class FolderSync {
             dev.askAfter = false
             send(.syncAsk, c)
         }
+        devices[id] = dev
+    }
+
+    /// A person's transfer to device `id` ended: a round whose files waited for it is asked for now (or at the end of
+    /// the one running).
+    func personDone(_ id: ObjectIdentifier) {
+        guard var dev = devices[id], dev.afterPerson else { return }
+        dev.afterPerson = false
+        if dev.round == nil, let c = connections[id] { send(.syncAsk, c) } else { dev.askAfter = true }
         devices[id] = dev
     }
 

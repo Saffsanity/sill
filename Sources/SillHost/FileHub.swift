@@ -177,6 +177,7 @@ final class FileHub: @unchecked Sendable {
         folderSync = FolderSync(queue: queue, places: context.syncPlaces, testLog: testLog)
         folderSync.send = send
         folderSync.push = { [unowned self] moves, c in offerSync(moves, to: c) }
+        folderSync.personSending = { [unowned self] id in personSending(id) }
     }
 
     /// The monotonic clock every rule here compares.
@@ -593,7 +594,7 @@ final class FileHub: @unchecked Sendable {
         let peer = context.peers[id]
         var why = FilePolicy.takesPick(helloFiles: peer?.takesFiles == true ? FilePolicy.deviceTakes : nil, paired: peer?.paired == true,
                                        locked: refusedLocked(arrived, cancels: false), shareFiles: context.share && context.gives,
-                                       sendingToDevice: outgoing[id] != nil, panelUp: pick != nil, lastClosed: pickClosed[id], now: now)
+                                       sendingToDevice: personSending(id), panelUp: pick != nil, lastClosed: pickClosed[id], now: now)
         if why == nil, !rate.taken { why = .rate }
         if let why {
             sendMessage(.cancel(transfer: transfer, reason: why), c)
@@ -619,6 +620,17 @@ final class FileHub: @unchecked Sendable {
         running()
     }
 
+    /// Whether a person's transfer to device `id` runs (a Sill Folder one gives way: `yieldSync`).
+    private func personSending(_ id: ObjectIdentifier) -> Bool { outgoing[id].map { !$0.sync } ?? false }
+
+    /// A person's files to device `id` go first: a Sill Folder transfer to it stops (the device told `busy`), and its
+    /// round ends; the device lists again once the folder's look or the round's ask says so.
+    private func yieldSync(_ id: ObjectIdentifier) {
+        guard let o = outgoing[id], o.sync else { return }
+        if testLog { print("Test sync: the sync transfer \(o.sender.transfer) to \(o.device) gave way to a person's files") }
+        perform(o.sender.stop(.busy, tellPeer: true), o, id: id)
+    }
+
     /// The Mac's items as they go (FilesMenu.sends): with a document saved as a package among them, each such
     /// package is zipped first, off this queue (`FileItems.zip`), and the offer follows with the .zip files, which go
     /// when the transfer ends; otherwise the offer at once (whose rules refuse an app, a folder or anything else).
@@ -627,7 +639,7 @@ final class FileHub: @unchecked Sendable {
         let peer = context.peers[ObjectIdentifier(c)]
         let allowed = FilePolicy.macOffers(helloFiles: (peer?.takesFiles ?? false) ? FilePolicy.deviceTakes : nil, paired: peer?.paired == true,
                                            locked: lockedNow, shareFiles: context.share,
-                                           sendingToDevice: outgoing[ObjectIdentifier(c)] != nil) == nil
+                                           sendingToDevice: personSending(ObjectIdentifier(c))) == nil
         guard allowed, kinds.contains(.package), !kinds.contains(where: { FilesMenu.sends($0) == .refused }) else {
             offer(urls, to: c, pick: transfer)
             return
@@ -677,6 +689,7 @@ final class FileHub: @unchecked Sendable {
             Self.remove(temps)
             refuseOffer(urls, to: c, pick: transfer, why)
         }
+        yieldSync(id)
         if let why = FilePolicy.macOffers(helloFiles: peer?.takesFiles == true ? FilePolicy.deviceTakes : nil, paired: peer?.paired == true,
                                           locked: lockedNow, shareFiles: context.share, sendingToDevice: outgoing[id] != nil) {
             refusal(why); return
@@ -802,6 +815,7 @@ final class FileHub: @unchecked Sendable {
         o.temps = []
         if outgoing[id] === o { outgoing[id] = nil }
         running()
+        if !o.sync { folderSync.personDone(id) }
     }
 
     // MARK: Sill's menu

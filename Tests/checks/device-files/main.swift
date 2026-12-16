@@ -69,6 +69,8 @@ final class Mac {
     private var read: [(kind: StreamMessageKind, size: Int, conn: Int, at: Double)] = []
     var share = true
     var paired = true
+    /// The Sill Folder on, in this folder (a test host's SILL_TEST_SYNC_DIR), for a device whose hello says sync.
+    var sync: URL?
     /// The device's hello takes files from the Mac (Hello.files), and the Mac gives files to a device that asks.
     var takes = true
     var gives = true
@@ -142,7 +144,11 @@ final class Mac {
     func pushContext() {
         var c = FileHub.Context()
         c.share = share; c.gives = gives; c.folder = folder; c.place = "Downloads › Sill"
-        for conn in connections { c.peers[ObjectIdentifier(conn)] = FileHub.Peer(name: "Test iPad", paired: paired, takesFiles: takes) }
+        if let sync { c.sync = true; c.syncPlaces = FolderSync.Places.test(sync) }
+        for conn in connections {
+            c.peers[ObjectIdentifier(conn)] = FileHub.Peer(name: "Test iPad", paired: paired, takesFiles: takes, takesSync: sync != nil,
+                                                           key: sync == nil ? nil : "check-key")
+        }
         hub.update(c)
         hub.queue.sync {}
     }
@@ -213,17 +219,24 @@ final class Device {
     let docs: URL
     let staging: URL
 
-    init(_ mac: Mac, askBefore: Bool = true) {
+    init(_ mac: Mac, askBefore: Bool = true, sync: URL? = nil) {
         docs = mac.folder.appendingPathComponent("device-docs", isDirectory: true)
         staging = mac.folder.appendingPathComponent("device-incoming", isDirectory: true)
         let docs = self.docs
-        files = DeviceFiles(link: link, inbox: DeviceInbox(staging: staging, folder: { docs.appendingPathComponent(DeviceFilesCopy.folderName(mac: $0)) }))
-        files.update(DeviceFiles.Context(askBefore: askBefore, mac: "Mac mini"))
+        // The Sill Folder always in the check's own scratch folder, never the app's Documents.
+        files = DeviceFiles(link: link, inbox: DeviceInbox(staging: staging, folder: { docs.appendingPathComponent(DeviceFilesCopy.folderName(mac: $0)) }),
+                            syncFolder: sync ?? docs.appendingPathComponent("Sill Folder", isDirectory: true),
+                            syncRemoved: docs.appendingPathComponent("Removed from Sill Folder", isDirectory: true))
+        self.syncOn = sync != nil
+        if sync == nil { files.update(DeviceFiles.Context(askBefore: askBefore, mac: "Mac mini")) }
         files.onSnapshot = { [weak self] s in self?.record(s) }
         files.onIncoming = { [weak self] s in self?.recordIn(s) }
         connection = dial(mac) { [link] in link.connection = $0 }
         check(waitFor(10) { mac.connections.count >= 1 }, "the stand-in Mac took the device's connection: \(String(describing: connection.state))")
+        // Both switches on once connected (SyncPolicy.deviceSyncs): the folder lists at once.
+        if syncOn { files.update(DeviceFiles.Context(askBefore: askBefore, mac: "Mac mini", syncOn: true, syncs: true)) }
     }
+    private let syncOn: Bool
 
     /// A connection to the stand-in, `adopt` making it the session's (or handing over to it) before its reader starts.
     /// The reader asks SessionLink whether it still reads before its first read and stops for good at a no, so a reader
@@ -616,6 +629,32 @@ do {
           "a file that shrank: cantRead here, never a short part sent: \(String(describing: s?.phase))")
     _ = waitFor(5) { staged(mac.folder).isEmpty }
     check(staged(mac.folder).isEmpty && listing(mac.folder).isEmpty, "the Mac was told and deleted its partial")
+    dev.stop(); mac.stop()
+}
+
+// MARK: - The person's own files go first: a Sill Folder transfer to the Mac gives way (polish-071)
+
+do {
+    let mac = Mac("yield")
+    let macSync = scratch.appendingPathComponent("yield-mac-sync", isDirectory: true)
+    try! fm.createDirectory(at: macSync, withIntermediateDirectories: true)
+    mac.sync = macSync
+    let devSync = scratch.appendingPathComponent("yield-dev-sync", isDirectory: true)
+    let bigBytes = 20_000_000
+    _ = make(devSync, "big.bin", bigBytes)
+    mac.parts.set(30)     // the folder's file stays under way until the check lets it go
+    let dev = Device(mac, sync: devSync)
+    check(waitFor(30) { mac.count(.fileChunk) >= 10 }, "the Sill Folder's file on its way to the Mac: \(why(dev, mac))")
+    let mine = make(scratch.appendingPathComponent("src-yield"), "mine.txt", 10_000)
+    dev.send([DeviceFiles.Source(url: mine, name: "mine.txt")])
+    usleep(100_000)
+    mac.parts.set(nil)
+    let end = dev.end(30)
+    if case .done? = end?.phase {} else { check(false, "the person's send while the folder's transfer ran: done, never dropped: \(why(dev, mac))") }
+    check(end?.names == ["mine.txt"] && listing(mac.folder).contains("mine.txt"), "…the person's own file, kept on the Mac: \(listing(mac.folder))")
+    // The folder lists again once the person's transfer is over, and its file comes after all.
+    check(waitFor(40) { (try? fm.attributesOfItem(atPath: macSync.appendingPathComponent("big.bin").path)[.size] as? NSNumber)?.intValue == bigBytes },
+          "the Sill Folder's file synced once the person's was done: \(listing(macSync))")
     dev.stop(); mac.stop()
 }
 

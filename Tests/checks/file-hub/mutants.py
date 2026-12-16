@@ -5,6 +5,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import module
 F = "Sources/SillHost/FileHub.swift"
 M = [
+    ("a person's files wait behind the Sill Folder's (refused busy)", F, "        yieldSync(id)\n        if let why = FilePolicy.macOffers(", "        if let why = FilePolicy.macOffers("),
+    ("the Sill Folder's transfer counted as a person's", F, "    private func personSending(_ id: ObjectIdentifier) -> Bool { outgoing[id].map { !$0.sync } ?? false }",
+     "    private func personSending(_ id: ObjectIdentifier) -> Bool { outgoing[id] != nil }"),
     ("the lock at arrival ignored", F, "LockPolicy.decide(.files(cancels: cancels), arrived: arrived, now: gate.reading,",
      "LockPolicy.decide(.files(cancels: cancels), arrived: gate.reading, now: gate.reading,"),
     ("a part's lock never judged", F,

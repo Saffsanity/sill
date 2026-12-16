@@ -613,5 +613,36 @@ do {
     check(rig.running.all.last?.1 == 0, "and no panel waits")
 }
 
+// MARK: - A person's files to a device go first: the Sill Folder's transfer to it gives way (polish-071)
+
+do {
+    let r = Rig("yield")
+    let c = NWConnection(host: "127.0.0.1", port: 9, using: .tcp)
+    let syncDir = scratch.appendingPathComponent("yield-sync", isDirectory: true)
+    try! fm.createDirectory(at: syncDir, withIntermediateDirectories: true)
+    try! Data("the folder's".utf8).write(to: syncDir.appendingPathComponent("a.txt"))
+    var ctx = FileHub.Context()
+    ctx.share = true; ctx.gives = true; ctx.folder = r.folder; ctx.place = "Downloads › Sill"; ctx.sync = true; ctx.syncPlaces = FolderSync.Places.test(syncDir)
+    ctx.peers[ObjectIdentifier(c)] = FileHub.Peer(name: "Test iPad", paired: true, takesFiles: true, takesSync: true, key: "yield-key")
+    r.hub.update(ctx); r.flush()
+    r.offer(.syncList(folder: UUID().uuidString, entries: [], skipped: 0), from: c)
+    let syncOffer = r.sent.last { $0.knownOp == .offer && $0.sync == true }
+    check(syncOffer?.files?.map(\.name) == ["a.txt"], "the Sill Folder's file offered to the device: \(String(describing: syncOffer))")
+    // The device's Get Files meanwhile: taken (the Open panel), never refused because the folder's transfer runs.
+    r.offer(.pick(transfer: 77), from: c)
+    check(r.picks.all.contains { $0.1 == 77 } && !r.sent.contains { $0.knownOp == .cancel && $0.transfer == 77 },
+          "a device's Get Files while the Sill Folder's transfer to it runs: its panel, not busy")
+    let mine = scratch.appendingPathComponent("yield-mine.txt")
+    try! Data("the person's".utf8).write(to: mine)
+    r.hub.send([mine], to: c); r.flush()
+    let after = r.sent.drop { $0.transfer != syncOffer?.transfer || $0.knownOp != .offer }.dropFirst()
+    check(after.contains { $0.knownOp == .cancel && $0.transfer == syncOffer?.transfer && $0.reason == FileReason.busy.rawValue },
+          "the person's Send Files: the Sill Folder's transfer stopped, the device told busy: \(after.map(\.op))")
+    let personOffer = after.last { $0.knownOp == .offer }
+    check(personOffer != nil && personOffer?.sync == nil && personOffer?.files?.map(\.name) == ["yield-mine.txt"],
+          "…and the person's own files offered, not refused: \(String(describing: personOffer))")
+    check(!after.contains { $0.knownOp == .cancel && $0.transfer == personOffer?.transfer }, "…never refused busy")
+}
+
 print("file-hub: \(checks - failures)/\(checks) checks passed")
 exit(failures == 0 ? 0 : 1)
