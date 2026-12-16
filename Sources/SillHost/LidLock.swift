@@ -103,8 +103,7 @@ enum LidLock {
         mutating func look(lidClosed closed: Bool, realScreens: Int, mac: Mac, password: Password, at now: Double) -> Decision {
             defer { lidClosed = closed }
             guard closed else {
-                closedAt = nil
-                spent = false
+                closedAt = nil          // no closing under way; the next one starts afresh
                 return .none
             }
             guard let was = lidClosed else {

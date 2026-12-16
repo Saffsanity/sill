@@ -22,7 +22,7 @@ MUTANTS = [
     (RULE, "L6 locked when the setting never asks", "            case .never: return .none ", "            case .never: delay = 0 "),
     (RULE, "L7 the setting's delay ignored", "            case .after(let s): delay = max(s, 0)", "            case .after: delay = 0"),
     (RULE, "L8 an unreadable setting never locks", "            case .unknown: delay = 0", "            case .unknown: return .none"),
-    (RULE, "L9 a reopened lid keeps the closing spent", "                closedAt = nil\n                spent = false\n", "                closedAt = nil\n"),
+    (RULE, "L9 a new closing keeps the last one spent", "                closedAt = now          // a new closing\n                spent = false\n", "                closedAt = now          // a new closing\n"),
     (RULE, "L10 off read as not known", '            if l.contains("screenlock is off") { return .never }', '            if l.contains("screenlock is off") { return .unknown }'),
     (RULE, "L11 immediately read as not known", '            if rest.hasPrefix("immediate") { return .after(0) }', '            if rest.hasPrefix("immediate") { return .unknown }'),
     (RULE, "L12 waited out off console", "            case .offConsole, .unknown:\n                return .none", "            case .offConsole, .unknown:\n                break"),
