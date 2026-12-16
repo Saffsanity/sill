@@ -441,6 +441,8 @@ enum MockCatalog {
         // Open Apps on the Virtual Desktop (2026-11-29): its row under the Virtual Desktop's, on in each case above (the
         // Mac's default), disabled while the Virtual Desktop is off; and turned off with the Virtual Desktop on.
         case vdeskappsoff    // the Virtual Desktop on and shown, Open Apps on the Virtual Desktop off
+        case bringold        // a Mac on Sill 0.7.x: the Virtual Desktop on and shown, Open Apps on it on, no kind 54 (its
+                             // Bring Windows to the Desktop dimmed, with its line, and the old row shown)
         case nosound         // a Mac without sound (Sill for Mac 0.5.1): the row off and disabled, "Update Sill…", no Mute
     }
 
@@ -529,6 +531,10 @@ enum MockCatalog {
         client.hostPinch = c == .legacy ? nil : Pinch.generation
         // …and shows in its menu that a device records the stream (`WindowList.recordings` 1, #284).
         client.hostRecordings = c == .legacy ? nil : 1
+        // …and brings a window to the Desktop a device shows (`WindowList.desktopPick` 1, kind 54): the panel's Bring Windows
+        // to the Desktop, which `legacy` and `bringold` dim. `-bringWindowsToDesktop 0` and `-bringWindowsFill 0` (launch
+        // arguments, never saved) show the switches off.
+        client.hostDesktopPick = c == .legacy || c == .bringold ? nil : DesktopPick.generation
         // …and takes files (`WindowList.files` 1, docs/files-plan.md): the panel's Files rows. The CLI's plain
         // door says nothing of files, and an older Mac neither.
         client.hostFiles = c == .legacy || c == .cli ? nil : FilePolicy.takes
@@ -629,6 +635,10 @@ enum MockCatalog {
         case .vdeskappsoff:
             state.settings.virtualDesktop = true
             state.settings.virtualDesktopApps = false
+            state.virtualDesktopState = VirtualDesktopState(available: true, shown: true, size: "1218x800@2", hz: 60)
+        case .bringold:
+            state.settings.virtualDesktop = true
+            state.settings.virtualDesktopApps = true
             state.virtualDesktopState = VirtualDesktopState(available: true, shown: true, size: "1218x800@2", hz: 60)
         case .noremote:
             state.sessionPaired = nil   // an older Mac

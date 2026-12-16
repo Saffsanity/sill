@@ -87,7 +87,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   "Virtual"); pure, `Tests/checks/desktop-displays`. `VirtualDesktopWords.swift` — every sentence that names the
   Virtual Desktop to a person, for both apps (phase 2b; a rename is one edit there; Open Apps on the Virtual Desktop's
   since 2026-11-29), and `note`, why a Mac cannot make it now (kind 16's `virtualDesktopState.note`, Sill for Mac's
-  Settings); pure, `Tests/checks/virtual-desktop` (Open Apps on it, `vd-apps`). `Clipboard.swift` — `Clipboard` (kind 32, both ways: `text`,
+  Settings); pure, `Tests/checks/virtual-desktop` (Open Apps on it, `vd-apps`). `DesktopPick.swift` — Bring Windows to
+  the Desktop (Noah, 2026-12-15): the device's own switch and Fill the Desktop (both on by default, their keys), when a
+  pick sends kind 54 (`brings`, `offered`: the window list's `desktopPick`), when 0.7's Open Apps on the Virtual Desktop
+  still applies on the device (`legacyOpensThere`), the switch's first value from the Mac's old setting (`seed`), the
+  words of both apps, and `BringToDesktop` (kind 54's JSON, `checked`); pure, `Tests/checks/desktop-pick`. `Clipboard.swift` — `Clipboard` (kind 32, both ways: `text`,
   `image` (generation 2: PNG or JPEG, 8 MiB), a device's `stop` and `accepts`) and its caps;
   `ClipboardPolicy.swift` — the clipboard's rules for both ends (what a
   device's message asks of the host and the rate, which a stop never meets;
@@ -435,8 +439,12 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   from a device's Apps list goes, `route`; which of the app's windows comes, `choose`; where, `placed`; its way over,
   `bring`, and back where it was as the Virtual Desktop goes, `Homes`, `goHome`, `moveAllOut`; the wait for a first window,
   `Waits`; the lines; TEST ONLY `TestApps` and `Said`, SILL_TEST_VD_APPS; pure, `Tests/checks/vd-apps`) and
+  `DesktopBring` (Bring Windows to the Desktop on the Mac, kind 54, 2026-12-15: when a launch is a plain pick,
+  `launchRoute`; which Desktop, `target`; which window, `choose`; where and how it fills, `filled`, `centred`, `spot`; its
+  way there, `bring`, the Virtual Desktop's home kept as #452's; the lines; TEST ONLY `TestApps.bringToDesktop`; pure,
+  `Tests/checks/desktop-pick`) and
   `AppWindows.swift` (an app's windows on screen front to back, each with what Accessibility says of it, for `choose`;
-  an extension of WindowSizer); the coordinator drives them (StreamCoordinator.swift's "The Virtual
+  `unminimize`, a window back from the Dock; an extension of WindowSizer); the coordinator drives them (StreamCoordinator.swift's "The Virtual
   Desktop": its stop, its make and removal through SillDisplays, its windows, following its device in
   place (`followVirtualDesktopInPlace`, `driveInPlace`; the device it is for kept as devices come and go,
   `adoptVirtualDesktopDevice`), the roles changing hands, kind 16's `virtualDesktopState`, Quit),
@@ -1047,7 +1055,12 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   the Apps list on the Virtual Desktop, opened there or moved over and made to fit, refused or in full screen picked as
   before, on it already, a window that never comes; nothing picked; another stop picks as before; back where they were
   as it goes, back on it as it returns; the CLI's `--no-virtual-desktop-apps`; the switch from a paired device and an
-  unpaired one; it imports live.py's host and client.
+  unpaired one; it imports live.py's host and client. `Scripts/desktop-check/bring.py OUT` (TEST ONLY; Bring Windows to
+  the Desktop, kind 54, 2026-12-15) runs it on one test host with the same said apps: a device whose hello says
+  `desktopPick` brings windows to the main display, a monitor's stop and the Virtual Desktop (there already and filled,
+  moved at its share, filling it, made to fit, refused or in full screen by itself, a closed app's first window), its
+  launch there a plain pick, a 0.7.x device's launch there Open Apps on the Virtual Desktop as before, and both back
+  where they were as the Virtual Desktop goes.
   `Scripts/privacy-check/live.py OUT [case…|all]` (TEST ONLY;
   docs/privacy-mode-plan.md, part 1) runs Lock this Mac when the last device leaves on
   synthetic test hosts on loopback (each under 60 s, the lock a dry run): the wait,

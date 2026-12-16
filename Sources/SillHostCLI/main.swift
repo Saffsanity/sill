@@ -217,8 +217,9 @@ let appKitLoop = virtualDisplay || virtualDesktopFlag != nil
 
 // `SillHost --no-virtual-desktop-apps`: an app picked from a device's Apps list while it shows the Virtual Desktop is picked
 // as before (its window streams alone) for this run (HostConfig.virtualDesktopApps, VirtualDesktopApps). On by default, as
-// in Sill.app (Settings › Displays, under the Virtual Desktop's switch): such an app opens on the Virtual Desktop and the
-// devices stay there. A paired device can turn it off and on for the run. Without it the output is as it was.
+// in Sill.app: such an app opens on the Virtual Desktop and the devices stay there. A paired device can turn it off and on
+// for the run. Only a device on Sill 0.7.x follows it: a newer one has Bring Windows to the Desktop, its own switch
+// (DesktopBring). Without it the output is as it was.
 let noVirtualDesktopApps = CommandLine.arguments.contains("--no-virtual-desktop-apps")
 if noVirtualDesktopApps { config.virtualDesktopApps = false }
 

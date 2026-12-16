@@ -91,6 +91,10 @@ struct HostSettingsPanel: View {
     /// This device's Hold to Lock Modifiers (#268; ModifierLock.switchKey): off unless turned on, read by the
     /// key row's modifier caps (a hold locks), never sent; turned off, the stream screen lets every lock go.
     @AppStorage(ModifierLock.switchKey) private var holdToLock = ModifierLock.defaultOn
+    /// Bring Windows to the Desktop and Fill the Desktop (DesktopPick; Noah, 2026-12-15): this device's own, both on unless
+    /// turned off; StreamClient reads them at each pick.
+    @AppStorage(DesktopPick.switchKey) private var bringWindows = DesktopPick.defaultOn
+    @AppStorage(DesktopPick.fillKey) private var bringFill = DesktopPick.fillDefaultOn
     /// Send ⌘ Shortcuts to ‹Mac› (#129, PR #263; MacKeyCommands): on unless turned off, offered on a Mac running the
     /// iPad app alone, read by the stream's input view at each ask for its key commands, never sent.
     @AppStorage(MacKeyCommands.key) private var macKeyCommands = MacKeyCommands.defaultOn
@@ -225,6 +229,7 @@ struct HostSettingsPanel: View {
     /// Lock Modifiers and its footnote (#268; every device's).
     /// `fullscreen`, to Full Screen's row and its footnote (docs/full-screen-plan.md).
     /// `vdesk`, to the Virtual Desktop's switch and its footnotes (phase 2b of docs/virtual-desktop-plan.md).
+    /// `bring`, to Bring Windows to the Desktop, Fill the Desktop and their footnotes (DesktopPick).
     /// `appicon`, to the App Icon group's title, so a photo shows its categories, and on a tall screen its
     /// footnote and the version under it (docs/app-icons-plan.md).
     /// `pencil`, to the iPad's Pencil Pressure and Tilt row and the rows under it.
@@ -260,6 +265,7 @@ struct HostSettingsPanel: View {
         case "holddrag"?: return holdThenDragRowID
         case "fullscreen"?: return fullScreenRowID
         case "vdesk"?: return virtualDesktopID
+        case "bring"?: return bringWindowsID
         case "keys"?: return keysGroupID
         case "appicon"?: return appIconID
         case "recording"?: return recordingRowsID
@@ -293,6 +299,7 @@ struct HostSettingsPanel: View {
     private static let clipboardGroupID = "clipboardGroup"
     private static let fullScreenRowID = "fullScreen"
     private static let virtualDesktopID = "virtualDesktop"
+    private static let bringWindowsID = "bringWindows"
     private static let recordingRowsID = "recording"
     private static let hideThumbnailsRowID = "hideThumbnails"
     private static let appIconID = "appIcon"
@@ -711,7 +718,7 @@ struct HostSettingsPanel: View {
                         // Open Apps on the Virtual Desktop (2026-11-29), right under it and set the same way (the ledger's
                         // rules 9 and 11): it means nothing while the Virtual Desktop is off, so it is disabled then, its
                         // footnote saying so. No row for a Mac without it.
-                        if let apps = shown.virtualDesktopApps {
+                        if let apps = shown.virtualDesktopApps, !DesktopPick.offered(host: client.hostDesktopPick) {
                             RowDivider()
                             Toggle(isOn: binding(apps) { HostSettingsChange(virtualDesktopApps: $0) }) {
                                 RowTitle(title: VirtualDesktopWords.appsRow, since: client.settings.pendingSince(.virtualDesktopApps))
@@ -732,11 +739,15 @@ struct HostSettingsPanel: View {
                     Footnote(text: VirtualDesktopWords.panelFootnote(on: vdesk, mac: mac,
                                                                      size: vstate?.size.flatMap(VirtualDesktopState.parse).map { ($0.widthPt, $0.heightPt) },
                                                                      hz: vstate?.hz))
-                    if shown.virtualDesktopApps != nil {
+                    if shown.virtualDesktopApps != nil, !DesktopPick.offered(host: client.hostDesktopPick) {
                         Footnote(text: VirtualDesktopWords.appsPanelFootnote(virtualDesktopOn: vdesk), top: 0)
                     }
                 }
                 Footnote(text: "Applies to every device streaming from \(mac). The stream restarts for a moment.")
+                // Bring Windows to the Desktop (DesktopPick; Noah, 2026-12-15): this device's own, after the closing footer
+                // whose "every device" is not true of it, as Send Audio's is not; where Open Apps on the Virtual Desktop was
+                // for a Mac on Sill 0.7.x, which shows these dimmed with one line.
+                bringWindowsRows
                 // Send Audio (docs/audio-plan.md §7.7): after the closing footer, whose "the stream restarts"
                 // is not true of it (the sound has a stream of its own), like Direct Wireless after it. Set
                 // from here for every device, as Quality is (Noah, 2026-10-27: the plan's Q8 revised): the
@@ -827,6 +838,37 @@ struct HostSettingsPanel: View {
                 .padding(.horizontal, 4)
             }
         }
+    }
+
+    /// Bring Windows to the Desktop, and under it while it is on, Fill the Desktop (DesktopPick): this device's own, both on
+    /// unless turned off. Dimmed, with one line, for a Mac that does not take kind 54 (`hostDesktopPick` nil). Turning the
+    /// first one either way marks it as the person's, so a Mac's old Open Apps on the Virtual Desktop no longer sets it.
+    @ViewBuilder private var bringWindowsRows: some View {
+        let offered = DesktopPick.offered(host: client.hostDesktopPick)
+        let on = Binding(get: { bringWindows }, set: {
+            bringWindows = $0
+            UserDefaults.standard.set(true, forKey: DesktopPick.seededKey)
+        })
+        Rows {
+            Toggle(isOn: on) {
+                Text(DesktopPick.row).foregroundStyle(Palette.text)
+            }
+            .disabled(!offered)
+            .accessibilityHint(offered ? "" : DesktopPick.needsNewerMac(mac: mac))
+            .padding(.vertical, 6)          // two lines on the Duo's cover, a Slide Over and larger text
+            .rowFrame()
+            if bringWindows {
+                RowDivider()
+                Toggle(isOn: $bringFill) {
+                    Text(DesktopPick.fillRow).foregroundStyle(Palette.text)
+                }
+                .disabled(!offered)
+                .rowFrame()
+            }
+        }
+        .id(Self.bringWindowsID)
+        if !offered { Footnote(text: DesktopPick.needsNewerMac(mac: mac), warning: true) }
+        Footnote(text: DesktopPick.footnote(on: bringWindows, fill: bringFill), top: offered ? 6 : 0)
     }
 
     // MARK: This device's part (scrolls)

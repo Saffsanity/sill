@@ -115,6 +115,15 @@ MUTANTS = [
     ("frame rates: a Mac that says nothing offered 30", "HostSettings.swift", "let takes = Set(offered ?? maxFPSBefore080)", "let takes = Set(offered ?? maxFPS)"),
     ("frame rates: a Mac's own list offered whole", "HostSettings.swift", "return maxFPS.filter(takes.contains)", "return offered ?? maxFPSBefore080"),
     ("frame rates: the key never sent", "HostSettings.swift", "    public var frameRates: [Int]?\n", "    public var frameRates: [Int]? { get { nil } set {} }\n"),
+    # Bring Windows to the Desktop (DesktopPick): kind 54, the list's and the hello's desktopPick, kind 54's payload.
+    ("kind 54 as 52 (#486's)", "StreamMessage.swift", "case bringToDesktop = 54", "case bringToDesktop = 52"),
+    ("desktopPick not on the wire", "Switcher.swift", "    public var desktopPick: Int?\n", "    public var desktopPick: Int? { get { nil } set {} }\n"),
+    ("the hello's desktopPick not on the wire", "Compatibility.swift", "    public var desktopPick: Int?\n",
+     "    public var desktopPick: Int? { get { nil } set {} }\n"),
+    ("desktopPick's generation 2", "DesktopPick.swift", "    public static let generation = 1\n", "    public static let generation = 2\n"),
+    ("kind 54 with both taken", "DesktopPick.swift", "        case (.some, nil): return self\n", "        case (.some, _): return self\n"),
+    ("kind 54 with an empty app taken", "DesktopPick.swift", "where !a.isEmpty && a.count <= 255: return self", "where a.count <= 255: return self"),
+    ("kind 54 with any app taken", "DesktopPick.swift", "where !a.isEmpty && a.count <= 255: return self", "where !a.isEmpty: return self"),
 ]
 caught = 0
 for name, file, old, new in MUTANTS:

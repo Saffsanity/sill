@@ -1030,6 +1030,10 @@ final class StreamClient: ObservableObject {
     /// Mac whose menu and log say it, nil from one before it. Settings' recording footnote says which. Cleared
     /// with the session.
     @Published var hostRecordings: Int?
+    /// Whether this session's Mac brings a window to the Desktop this device shows (`WindowList.desktopPick`, kind 54;
+    /// DesktopPick): 1 from a Mac that does, nil from one before it, whose Bring Windows to the Desktop shows dimmed and
+    /// which is sent no kind 54. Cleared with the session.
+    @Published var hostDesktopPick: Int?
     /// How many stops this session's Mac's Desktop has and which it shows, or comes back to, from 1 (the
     /// main display), with their names (`WindowList.desktopDisplays`, `desktopDisplay`,
     /// `desktopDisplayNames`; DesktopDisplays): the Desktop button's "Desktop 2", its dots, VoiceOver's
@@ -2488,8 +2492,12 @@ final class StreamClient: ObservableObject {
         // The codecs of the Mac's sound it plays: a Mac sends kind 43 only to a device that lists one.
         // `files`: it takes files from the Mac (docs/files-plan.md §5.1): a Mac offers it the files its person sends
         // (asked about here first, unless Ask Before Receiving Files is off) and answers its Get Files.
-        return Hello(appVersion: version, build: build, protocol: SillProtocol.current, device: ClientStatsReporter.deviceName,
-                     audio: AudioCodec.devicePlays, offConsoleView: LockedMac.viewGeneration, files: FilePolicy.deviceTakes)
+        // `desktopPick`: it has Bring Windows to the Desktop (DesktopPick), so a Mac that says it too takes its launches as
+        // plain picks, its own switch deciding (on, it sends kind 54 instead).
+        var hello = Hello(appVersion: version, build: build, protocol: SillProtocol.current, device: ClientStatsReporter.deviceName,
+                          audio: AudioCodec.devicePlays, offConsoleView: LockedMac.viewGeneration, files: FilePolicy.deviceTakes)
+        hello.desktopPick = DesktopPick.generation
+        return hello
     }()
 
     /// The hello for one connection: with this device's own name only when the connection is pinned to a saved
@@ -4078,6 +4086,7 @@ final class StreamClient: ObservableObject {
         hostPencil = nil
         hostKeyRepeat = nil
         hostRecordings = nil
+        hostDesktopPick = nil
         hostDesktopDisplays = nil
         hostDesktopDisplay = nil
         hostDesktopDisplayNames = nil
@@ -4182,6 +4191,12 @@ final class StreamClient: ObservableObject {
     }
 
     // MARK: - Client → host
+
+    /// A window's thumbnail tapped: brought to the Desktop shown with Bring Windows to the Desktop on (kind 54), else
+    /// picked to stream by itself, as always.
+    func pick(window id: UInt32) {
+        if bringsToDesktop { bringToDesktop(window: id) } else { select(.window(id)) }
+    }
 
     /// The person's pick (a thumbnail, Desktop, the Apps list): the host streams this source and
     /// answers with a fresh window list. It counts for the tour as something happening.
@@ -4324,6 +4339,26 @@ final class StreamClient: ObservableObject {
     }
 
     private static func orderKey(for mac: String) -> String { "Sill.windowOrder." + mac }
+
+    /// Bring Windows to the Desktop (DesktopPick): a pick sends kind 54 while this device's switch is on and this Mac takes
+    /// it (`hostDesktopPick`). Read where the pick is made, so a change in Settings counts from the next tap.
+    var bringsToDesktop: Bool {
+        let d = UserDefaults.standard
+        let on = d.object(forKey: DesktopPick.switchKey) as? Bool ?? DesktopPick.defaultOn
+        return DesktopPick.brings(on: on, host: hostDesktopPick)
+    }
+
+    /// Kind 54: a thumbnail's window (`window`) or an app from the Apps list (`app`) brought to the Desktop this device
+    /// shows, filling it with Fill the Desktop on. The Mac shows the Desktop and answers with a window list. Only while
+    /// `bringsToDesktop`; a pick then goes nowhere else.
+    func bringToDesktop(window: UInt32? = nil, app: String? = nil) {
+        let fill = UserDefaults.standard.object(forKey: DesktopPick.fillKey) as? Bool ?? DesktopPick.fillDefaultOn
+        guard let payload = BringToDesktop(window: window, app: app, fill: fill).checked() else { return }
+        noteAction()
+        choicesSent += 1   // the host changes what streams: a choice, like a pick
+        onCaretMayMove?()
+        sendAfterInput(.bringToDesktop, Wire.encode(payload))
+    }
 
     /// Ask the host to launch an installed app; the host selects its first window itself.
     func launch(bundleID: String) {
@@ -4902,6 +4937,7 @@ final class StreamClient: ObservableObject {
                 if self.hostPinch != list.pinch { self.hostPinch = list.pinch }
                 self.hostKeyRepeat = list.keyRepeat
                 if self.hostRecordings != list.recordings { self.hostRecordings = list.recordings }
+                if self.hostDesktopPick != list.desktopPick { self.hostDesktopPick = list.desktopPick }
                 self.desktopStopsChanged(list)
                 // A locked Mac's list has no windows: the drawer and the panel say why, the cover over the
                 // stream too (LockedMac).
@@ -5273,6 +5309,13 @@ extension StreamClient {
         scheduleSettingsExpiry()
         rememberDirectWireless(state)
         updateFilesContext()
+        // Bring Windows to the Desktop starts as the Mac's Open Apps on the Virtual Desktop was, the first time a Mac says it
+        // (DesktopPick.seed): off where the person had turned that off.
+        let d = UserDefaults.standard
+        if let first = DesktopPick.seed(seeded: d.bool(forKey: DesktopPick.seededKey), macApps: state.settings.virtualDesktopApps) {
+            d.set(first, forKey: DesktopPick.switchKey)
+            d.set(true, forKey: DesktopPick.seededKey)
+        }
         #if DEBUG
         logLink(from: linkBefore, to: state.link)
         #endif

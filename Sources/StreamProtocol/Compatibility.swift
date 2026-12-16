@@ -128,6 +128,11 @@ public struct Hello: Codable, Sendable, Equatable {
     /// only for a key on its trust list, cleaned; `device` stays the model description. Nil from every device
     /// before it, and a host before it skips the key.
     public var name: String?
+    /// 1 from a device that has Bring Windows to the Desktop (`DesktopPick.generation`): a host that says `desktopPick` too
+    /// takes this device's launches (kind 7) as plain picks, never by Open Apps on the Virtual Desktop, whose place the
+    /// device's own switch took (it sends kind 54 while that is on). Nil from every device before (Sill 0.7.x): a host
+    /// keeps Open Apps on the Virtual Desktop for it. Set after the initializer, whose parameters stay as they were.
+    public var desktopPick: Int?
 
     public init(appVersion: String? = nil, build: String? = nil, protocol: Int? = nil, device: String? = nil,
                 audio: [String]? = nil, offConsoleView: Int? = nil, files: Int? = nil, name: String? = nil) {

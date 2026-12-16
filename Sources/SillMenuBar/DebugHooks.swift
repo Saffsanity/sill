@@ -501,7 +501,7 @@ enum DebugHooks {
         // Displays' Virtual Desktop section in each of its states (phase 2b; pane-virtualDesktop-<state>).
         for sample in virtualDesktopSamples() {
             let section = Form {
-                VirtualDesktopSection(on: .constant(sample.on), apps: .constant(sample.apps), wait: .constant(sample.wait),
+                VirtualDesktopSection(on: .constant(sample.on), wait: .constant(sample.wait),
                                       size: .constant(sample.size), hz: .constant(sample.hz), snapshot: sample.status, accessibility: sample.accessibility,
                                       tryAgain: nil, known: sample.known, draft: sample.draft)
             }
@@ -850,11 +850,11 @@ enum DebugHooks {
     /// Custom… (part B, 2026-11-25): its fields empty with no device known; a size within the budget for the devices this
     /// Mac knows (an iPad Pro 13-inch as it is, an iPhone 15 Pro scaled); one over the ceiling (its sentence); one in use
     /// that this Mac's encoder takes only scaled (its note); and one an iPad mini gets scaled.
-    /// Open apps on the Virtual Desktop (2026-11-29) under the switch: on in each (its default), disabled while it is off;
-    /// and off while the Virtual Desktop shows on an iPad mini (`apps-off`).
+    /// (Open apps on the Virtual Desktop's row, 2026-11-29, is gone since Bring Windows to the Desktop, a device's own
+    /// switch, took its place on 2026-12-15: its `apps-off` sample with it; the section's footnote says the new switch.)
     /// Keep it after no device shows it (2026-11-29) under them: 5 seconds in each (its default), disabled while it is off;
     /// and 30 seconds while it is made and kept, the footnote and the status saying 30 (`kept-30`).
-    static func virtualDesktopSamples() -> [(name: String, on: Bool, apps: Bool, wait: HostConfig.VirtualDesktopWait, size: String, hz: Int,
+    static func virtualDesktopSamples() -> [(name: String, on: Bool, wait: HostConfig.VirtualDesktopWait, size: String, hz: Int,
                                             status: HostStatusSnapshot, accessibility: Bool, known: [VirtualDesktopBudget.Device],
                                             draft: (width: String, height: String, retina: Bool, hz: String)?)] {
         var available = HostStatusSnapshot()
@@ -881,21 +881,20 @@ enum DebugHooks {
         encoderHeld.virtualDesktop.encoder = VirtualDesktopBudget.Encoder(widest: 4096, fps: 38)
         encoderHeld.virtualDesktop.encoderFor = "7680x4320@1:60"
         return [
-            ("off", false, true, .short, "device", 0, available, true, [], nil),
-            ("on", true, true, .short, "device", 0, available, true, [], nil),
-            ("on-5k", true, true, .short, "2560x1440@2", 60, available, true, [], nil),
-            ("showing", true, true, .short, "device", 0, showing, true, [], nil),
-            ("apps-off", true, false, .short, "device", 0, showing, true, [], nil),
-            ("kept", true, true, .short, "device", 0, kept, true, [], nil),
-            ("kept-30", true, true, .long, "device", 0, kept, true, [], nil),
-            ("noaccessibility", true, true, .short, "device", 0, available, false, [], nil),
-            ("norecording", true, true, .short, "device", 0, noRecording, true, [], nil),
-            ("guard", true, true, .short, "device", 0, held, true, [], nil),
-            ("custom-empty", true, true, .short, "device", 0, available, true, [], ("", "", true, "")),
-            ("custom-within", true, true, .short, "device", 0, available, true, [pro13, iPhone], ("5504", "4128", true, "120")),
-            ("custom-over", true, true, .short, "device", 0, available, true, [pro13, iPhone], ("6016", "5000", false, "120")),
-            ("custom-encoder", true, true, .short, "7680x4320@1", 60, encoderHeld, true, [pro13], nil),
-            ("custom-scaled", true, true, .short, "device", 0, available, true, [pro13, mini, iPhone], ("7680", "2160", false, "120")),
+            ("off", false, .short, "device", 0, available, true, [], nil),
+            ("on", true, .short, "device", 0, available, true, [], nil),
+            ("on-5k", true, .short, "2560x1440@2", 60, available, true, [], nil),
+            ("showing", true, .short, "device", 0, showing, true, [], nil),
+            ("kept", true, .short, "device", 0, kept, true, [], nil),
+            ("kept-30", true, .long, "device", 0, kept, true, [], nil),
+            ("noaccessibility", true, .short, "device", 0, available, false, [], nil),
+            ("norecording", true, .short, "device", 0, noRecording, true, [], nil),
+            ("guard", true, .short, "device", 0, held, true, [], nil),
+            ("custom-empty", true, .short, "device", 0, available, true, [], ("", "", true, "")),
+            ("custom-within", true, .short, "device", 0, available, true, [pro13, iPhone], ("5504", "4128", true, "120")),
+            ("custom-over", true, .short, "device", 0, available, true, [pro13, iPhone], ("6016", "5000", false, "120")),
+            ("custom-encoder", true, .short, "7680x4320@1", 60, encoderHeld, true, [pro13], nil),
+            ("custom-scaled", true, .short, "device", 0, available, true, [pro13, mini, iPhone], ("7680", "2160", false, "120")),
         ]
     }
 

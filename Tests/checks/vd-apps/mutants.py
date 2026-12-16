@@ -135,10 +135,8 @@ MUTANTS = [
      "            guard let a = app(bundleID), a.frame != nil else { return false }"),
     # The words
     ("V1 the device's row without its name", "words", "    public static let appsRow = \"Open Apps on the \\(name)\"", "    public static let appsRow = \"Open Apps There\""),
-    ("V2 the Mac's switch in Title Case", "words", "    public static let appsMacSwitch = \"Open apps on the \\(name)\"",
-     "    public static let appsMacSwitch = \"Open Apps on the \\(name)\""),
+    # V2 and V4 (the Mac's switch and its footnote) went with the Mac's row on 2026-12-15 (Bring Windows to the Desktop).
     ("V3 the footnotes swapped", "words", "        on ? \"An app you open from the Apps list while", "        !on ? \"An app you open from the Apps list while"),
-    ("V4 the Mac's footnote without the thumbnails", "words", " A window picked from the device’s thumbnails streams alone, as always.\"", "\""),
 ]
 caught = 0
 for name, key, old, new in MUTANTS:
