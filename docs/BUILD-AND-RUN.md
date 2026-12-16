@@ -630,7 +630,10 @@ up; the Aa ruler only while a window streams: over a synthetic host's Desktop
 Aa is dimmed and the console says the ruler stays closed;
 `-SillScaleScript '<s> <scale|off>[; …]'` sets Aa's value at those seconds as
 the ruler's release does, whatever streams, so a synthetic host's `[1s]` lines
-show `win.fitOff` for a scale then Off). The console
+show `win.fitOff` for a scale then Off;
+`-SillSmoothingAt '<s> <level>[; …]'` sets Picture Smoothing, `automatic`, `none`,
+`low`, `medium` or `high`, at those seconds as its row in Settings does, and the
+console says `harness: Picture Smoothing Medium at 3.0 s`). The console
 prints `viewport: 386×241 pt, scale off, 60 fps` for each viewport sent, and on
 a phone upright `trackpad: …, vertical span …` and, once the keyboard has moved,
 `keyboard: up, 301 pt tall, its top at …; the key row ends 10 pt above it`, and

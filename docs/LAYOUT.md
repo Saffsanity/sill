@@ -1368,6 +1368,12 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   pixel where the picture is the pane's own pixels less at most two a side, so an iPhone's pixel-for-pixel Virtual
   Desktop is never scaled by a hair; the stream view's frame, the pointer sprite and every touch ask it; pure,
   `Tests/checks/picture-fit`; pbxproj A7F1/F7F1),
+  `PictureSmoothing` (Picture Smoothing, issue #106 on addhumal's #107: This iPad's five levels, Automatic the
+  system's layer and the default; which layer is fed the frames, `route`, with Picture in Picture; where the renderer
+  draws, `plan`, with pinch zoom; the filters' kernels and the reference resampler; pure, `Tests/checks/picture-smoothing`;
+  pbxproj AB21/FB21), `StreamShader` (the renderer's two-pass Metal shader as text, held to the reference on the GPU by
+  the same check; AB22/FB22) and `MetalStreamRenderer` (every level but Automatic: VideoToolbox's decode off the network
+  queue, the newest frame drawn on its own queue, two drawables, a `CAMetalLayer` over the system's; AB23/FB23),
   `HEVCDisplayView` (shared display view, the one pointer sprite + DEBUG HUD;
   the picture's interruptions on the network queue: `checkLayer` flushes a layer
   that failed, could not decode a frame or needs a flush to decode again, at each
