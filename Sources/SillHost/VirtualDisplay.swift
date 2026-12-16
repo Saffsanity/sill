@@ -657,7 +657,19 @@ enum HeadlessDesktopPolicy {
     /// 2026-11-11's risk 1). The other choice, a closed-lid monitor that macOS still reads asleep once the screens
     /// have woken counted as none (#298's first reading; no such monitor has been seen), is `lidClosed ? active :
     /// online`; `Watch.make` never makes the display while the screens sleep, so it is safe at a display sleep.
+    /// `active` and `online` count only the displays `countsAsScreen` keeps.
     static func realDisplays(active: Int, online: Int, lidClosed: Bool) -> Int { online }
+
+    /// Whether a real display online is a screen to `realDisplays` at all. A MacBook's own screen with its lid closed is
+    /// gone, not asleep (#517: a MacBook Pro on macOS 27.2, on power with nothing attached, read "1 online, 0 active, 1
+    /// asleep, 0 Sill's, 0 macOS's stand-in", so Sill made no display, and macOS slept the Mac for its lid ("Clamshell
+    /// Sleep") as the screen went dark after each wake): no tap lights a closed lid, and its screen works only for macOS's
+    /// few seconds after a wake. Only while macOS may not sleep at all (`pmset disablesleep 1`, `sleepDisabled`) does a
+    /// closed lid's screen keep working, and it counts as a monitor does (Noah's test of 2026-11-12, 01:05: "1 online, 1
+    /// active", the lock screen streamed from it and the password typed on the iPad took).
+    static func countsAsScreen(builtIn: Bool, lidClosed: Bool, sleepDisabled: Bool) -> Bool {
+        !(builtIn && lidClosed) || sleepDisabled
+    }
 
     /// Whether the screens sleep (macOS's display sleep), for `Watch.saw`: what macOS last said (NSWorkspace's
     /// screensDidSleep, until screensDidWake, a person's declared activity, an unlock or a return to the console; a
@@ -794,6 +806,8 @@ enum HeadlessDesktopPolicy {
     struct TestDisplay: Equatable {
         var kind: Kind
         var active: Bool
+        /// The Mac's own screen (`builtin` in the list), which a closed lid takes away (`countsAsScreen`).
+        var builtIn = false
     }
 
     /// TEST ONLY: the variable whose file a test host reads its displays from instead of this Mac's (and makes and
@@ -809,29 +823,34 @@ enum HeadlessDesktopPolicy {
         return (value, "Test displays: this host's displays are what \(value) lists, read at each look; Sill's display is never made or removed here, only said.")
     }
 
-    /// The file's list: one display a line, `real` (a screen that works), `real asleep` (online, not active), `standin`
-    /// (macOS's stand-in) or `standin asleep` (the stand-in, dark in a display sleep); a line `lid closed` says the lid
-    /// is closed, and `screens asleep` that macOS said the screens sleep (its display sleep, as NSWorkspace says it on a
-    /// Mac: the line's coming and going are its two notifications); `#` starts a comment; anything else is left out
-    /// (a test writes the file).
-    static func testHeadlessList(_ text: String) -> (displays: [TestDisplay], lidClosed: Bool, screensAsleep: Bool) {
+    /// The file's list: one display a line, `real` (a screen that works), `real asleep` (online, not active), `builtin`
+    /// or `builtin asleep` (the Mac's own screen, working or dark), `standin` (macOS's stand-in) or `standin asleep` (the
+    /// stand-in, dark in a display sleep); a line `lid closed` says the lid is closed, `sleep disabled` that macOS may not
+    /// sleep the Mac (`pmset disablesleep 1`), and `screens asleep` that macOS said the screens sleep (its display sleep,
+    /// as NSWorkspace says it on a Mac: the line's coming and going are its two notifications); `#` starts a comment;
+    /// anything else is left out (a test writes the file).
+    static func testHeadlessList(_ text: String) -> (displays: [TestDisplay], lidClosed: Bool, screensAsleep: Bool, sleepDisabled: Bool) {
         var displays: [TestDisplay] = []
         var lidClosed = false
         var screensAsleep = false
+        var sleepDisabled = false
         for raw in text.split(whereSeparator: \.isNewline) {
             let words = raw.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false)[0]
                 .split(whereSeparator: \.isWhitespace).map { $0.lowercased() }
             switch words {
             case ["real"]: displays.append(TestDisplay(kind: .real, active: true))
             case ["real", "asleep"]: displays.append(TestDisplay(kind: .real, active: false))
+            case ["builtin"]: displays.append(TestDisplay(kind: .real, active: true, builtIn: true))
+            case ["builtin", "asleep"]: displays.append(TestDisplay(kind: .real, active: false, builtIn: true))
             case ["standin"]: displays.append(TestDisplay(kind: .standIn, active: true))
             case ["standin", "asleep"]: displays.append(TestDisplay(kind: .standIn, active: false))
             case ["lid", "closed"]: lidClosed = true
             case ["screens", "asleep"]: screensAsleep = true
+            case ["sleep", "disabled"]: sleepDisabled = true
             default: break
             }
         }
-        return (displays, lidClosed, screensAsleep)
+        return (displays, lidClosed, screensAsleep, sleepDisabled)
     }
 
     /// The displays the Desktop may stream: the real ones, else Sill's, else macOS's stand-in; Sill's first while it
