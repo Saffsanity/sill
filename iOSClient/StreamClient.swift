@@ -954,6 +954,12 @@ final class StreamClient: ObservableObject {
     /// keys only to a Mac that says 1 or more (KeyTyping), and ⌥ with one of those two keys only to one
     /// that says 2 or more; to one before they go through iPadOS's text system. Cleared with the session.
     var hostKeyRepeat: Int?
+    /// Whether this session's Mac answers kind 56 (`WindowList.dictatedBreaks`, DictatedBreaks.swift): 1 from a
+    /// Mac that says whether a dictated line break's ⇧Return went to a chat box and types a correction across
+    /// one only there; nil from one before it, which is sent no kind 56. Cleared with the session.
+    var hostDictatedBreaks: Int?
+    /// The stream's input view's handler of the Mac's kind 56, on the main queue (`dictatedBreakLink`).
+    private var dictatedBreakReceived: ((DictatedBreak) -> Void)?
     /// Whether this session's Mac shows that a device records the stream (`WindowList.recordings`, #284): 1 from a
     /// Mac whose menu and log say it, nil from one before it. Settings' recording footnote says which. Cleared
     /// with the session.
@@ -3918,6 +3924,7 @@ final class StreamClient: ObservableObject {
         hostPinch = nil
         hostPencil = nil
         hostKeyRepeat = nil
+        hostDictatedBreaks = nil
         hostRecordings = nil
         hostDesktopDisplays = nil
         hostDesktopDisplay = nil
@@ -4377,6 +4384,14 @@ final class StreamClient: ObservableObject {
         Self.pencilSettings.palmRule(penMode: pencilAsPen) && palm.silent(strokeBeganAt: began)
     }
 
+    /// What the stream's input view needs of this client for Dictated Line Breaks across a chat box's lines
+    /// (kind 56): whether the Mac answers, a message behind the input on its way, and the Mac's answers.
+    var dictatedBreakLink: DictatedBreakLink {
+        DictatedBreakLink(macAnswers: { [weak self] in (self?.hostDictatedBreaks ?? 0) >= DictatedBreak.generation },
+                          send: { [weak self] in self?.sendAfterInput(.dictatedBreak, Wire.encode($0)) },
+                          listen: { [weak self] in self?.dictatedBreakReceived = $0 })
+    }
+
     /// What the stream's surfaces need of this client for a Pencil.
     var penLink: PenLink {
         PenLink(asPen: { [weak self] in self?.pencilAsPen ?? false },
@@ -4741,6 +4756,7 @@ final class StreamClient: ObservableObject {
                 if self.hostGestures != list.gestures { self.hostGestures = list.gestures }
                 if self.hostPinch != list.pinch { self.hostPinch = list.pinch }
                 self.hostKeyRepeat = list.keyRepeat
+                self.hostDictatedBreaks = list.dictatedBreaks
                 if self.hostRecordings != list.recordings { self.hostRecordings = list.recordings }
                 self.desktopStopsChanged(list)
                 // A locked Mac's list has no windows: the drawer and the panel say why, the cover over the
@@ -4852,6 +4868,11 @@ final class StreamClient: ObservableObject {
         case .appList:
             guard let apps = Wire.decode([AppInfo].self, from: data) else { return }
             DispatchQueue.main.async { self.apps = apps }
+        case .dictatedBreak:
+            // The Mac's answer to a dictated line break's ask, or a correction it dropped (DictatedBreaks.swift):
+            // for the stream's input view.
+            guard let message = Wire.decode(DictatedBreak.self, from: data) else { return }
+            DispatchQueue.main.async { [weak self] in self?.dictatedBreakReceived?(message) }
         case .cursorKind:
             // Kept until the kind 14 it comes before, so the shape and whether it is a standard cursor
             // change together (PointerPresence.cursorIsAppOwn).

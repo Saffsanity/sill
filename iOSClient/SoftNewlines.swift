@@ -26,12 +26,26 @@ import StreamProtocol
 //     correction, a selection, a click, or nothing at all within the window: it goes as Return and sends
 //     (the review's finding 1). More Returns on their own inside the window wait with it and go the same way.
 //     Where the two cannot be told apart, the Return sends: a message split in two is the lesser harm than
-//     one that never goes.
+//     one that never goes. A third-party voice keyboard gives an app no sign of its own (its "new line" and its
+//     Return key are the same `insertText("\n")` from its document proxy), so this stays its rule.
+//   - Text dictation hands over by its own call (`insertDictationResult`, which the input view has so that
+//     dictation uses it: UITextInput.h; no key ever reaches it): every line break in it goes as ⇧Return at
+//     once, a Return on its own too, however small or slow its pieces (`insertDictated`). A Return through
+//     `insertText` is the keyboard's, even while dictation runs (its keyboard stays up and its Return looks
+//     the same there), and goes by the rule above: where the two cannot be told apart, the Return sends.
+//   - To a Mac that answers kind 56 (`asks`; DictatedBreaks.swift, the Mac's LineBreakField), each edit that
+//     sends ⇧Return asks whether the field it went to takes it as a new line (a chat box of an app the Mac
+//     knows). Yes, and nothing more final since: the fence goes back to where it was before that edit
+//     (`answered`), and a correction across those line breaks goes as one guarded edit (`Action.guarded`),
+//     which the Mac types only while that field still has the keyboard, and else drops, and the device then
+//     forgets what it typed. Terminal, a password field, a spreadsheet, any app the Mac does not know, an
+//     older Mac, or no answer: no correction crosses, as before.
 //   - With the key row's shift latched, only "\n" and "\t" go as ⇧Return and ⇧Tab, as before
 //     (`takesLatchedShift`, the review's finding 4).
-// With it off, every edit does what it did before the switch existed.
+// With it off, every edit does what it did before the switch existed, and nothing goes as kind 56.
 //
 // Pure: Foundation + TextComposition + StreamProtocol only, checked standalone in `Tests/checks/soft-newlines`.
+// DEBUG builds keep the shape of what the text system sends (DictationRecord) for Settings to copy.
 
 enum SoftNewlines {
     /// Device-local `UserDefaults` key. `-Sill.dictatedLineBreaks 1` turns it on for one run, `0` off.
@@ -51,6 +65,12 @@ enum SoftNewlines {
         case text(String)
         case backspaces(Int)
         case softNewline
+        /// After the ⇧Return(s) of an edit, to a Mac that answers kind 56 (`Gate.asks`): ask whether the field
+        /// they went to takes ⇧Return as a new line (`DictatedBreak.ask`).
+        case ask(Int)
+        /// A correction across dictated line breaks the Mac said went to a chat box (`DictatedBreak` with
+        /// `field`): typed on the Mac only while that field has the keyboard, its line breaks as ⇧Return.
+        case guarded(field: Int, backspaces: Int, text: String)
     }
 
     static func isEnabled(in defaults: UserDefaults = .standard) -> Bool {
@@ -128,8 +148,74 @@ enum SoftNewlines {
         /// A hardware Return's press went to the text system: the Return it hands over next is the
         /// person's, and goes at once. Any other edit ends it.
         var expectsHandReturn = false
+        /// The Mac answers kind 56 (`WindowList.dictatedBreaks` 1 or more), set at each edit as `enabled` is:
+        /// each edit that sends ⇧Return asks it whether the field takes ⇧Return as a new line, and while it
+        /// says yes, dictation's corrections may cross those line breaks (`answered`, `replace`).
+        var asks = false
+        /// The edits asked about and not yet answered: where the fence was before each and after it, in which
+        /// of the composition's documents, and which field was open then.
+        private var asked: [Int: Asked] = [:]
+        private var lastAsk = 0
+        /// The Mac's number for the field the open line breaks went to (`answered`), while the fence is back at
+        /// `openedTo` in document `openGeneration`; nil when none is open.
+        private(set) var openField: Int?
+        private var openedTo: Int?
+        private var openGeneration = 0
+
+        private struct Asked: Equatable {
+            var generation: Int
+            var before: Int
+            var after: Int
+            var openField: Int?
+        }
 
         var hasPendingReturn: Bool { pendingReturnAt != nil }
+
+        /// Whether line breaks are open now: the Mac said they went to a chat box, and nothing since made what
+        /// came before them final.
+        func isOpen(_ composition: TextComposition) -> Bool {
+            openField != nil && composition.generation == openGeneration && composition.fence == openedTo
+        }
+
+        /// What an edit that sent ⇧Return adds, to a Mac that answers kind 56: its ask, after its last ⇧Return.
+        /// Only an edit that made more final (`before`, the fence before it) in the same document, with no
+        /// Return or Tab of its own among its text: one with a Return or a Tab stays final, as it is.
+        private mutating func asking(_ actions: [Action], before: Int, generation: Int,
+                                     in composition: TextComposition) -> [Action] {
+            guard enabled, asks, composition.generation == generation, composition.fence > before,
+                  let last = actions.lastIndex(of: .softNewline) else { return actions }
+            for case .text(let typed) in actions where TextInputRules.carriesReturnOrTab(typed) { return actions }
+            lastAsk += 1
+            // The field open as this edit began (the fence back at `openedTo`): its line breaks lie before it.
+            let wasOpen = openField != nil && generation == openGeneration && before == openedTo
+            asked[lastAsk] = Asked(generation: generation, before: before, after: composition.fence,
+                                   openField: wasOpen ? openField : nil)
+            var out = actions
+            out.insert(.ask(lastAsk), at: last + 1)
+            return out
+        }
+
+        /// The Mac's answer to an ask (`DictatedBreak.answer`): `field`, its number for a field where ⇧Return is
+        /// a new line, or nil. With a field, and nothing made more final since, the fence goes back to where
+        /// it was before that edit, so dictation may correct across its line breaks there; never across those
+        /// another field took (a field open when it was asked that is not this one).
+        mutating func answered(_ ask: Int, field: Int?, in composition: inout TextComposition) {
+            guard let edit = asked.removeValue(forKey: ask), let field, enabled, asks,
+                  composition.generation == edit.generation else { return }
+            if let open = edit.openField, open != field { return }
+            guard composition.reopen(at: edit.after, to: edit.before) else { return }
+            openField = field
+            openedTo = edit.before
+            openGeneration = edit.generation
+        }
+
+        /// `change` made to the composition, its line breaks as ⇧Return when `soft`, run through `asking`.
+        private mutating func typing(_ soft: Bool, in composition: inout TextComposition,
+                                    _ change: (inout TextComposition) -> [TextComposition.Output]) -> [Action] {
+            let before = composition.fence, generation = composition.generation
+            let actions = SoftNewlines.actions(for: change(&composition), soft: soft)
+            return soft ? asking(actions, before: before, generation: generation, in: composition) : actions
+        }
 
         /// The held Returns go, as ⇧Return (`soft`) or as Return, before whatever comes next.
         private mutating func release(soft: Bool, in composition: inout TextComposition) -> [Action] {
@@ -138,7 +224,9 @@ enum SoftNewlines {
             pendingReturnAt = nil
             pendingReturns = []
             // One by one, as they came: a "\r" and a "\n" held together stay two Returns.
-            return pending.flatMap { SoftNewlines.actions(for: composition.insert($0), soft: soft) }
+            var out: [Action] = []
+            for held in pending { out += typing(soft, in: &composition) { $0.insert(held) } }
+            return out
         }
 
         /// An edit of text (`text`, typed or composed) comes while Returns are held: they become ⇧Return only
@@ -182,17 +270,45 @@ enum SoftNewlines {
             }
             // A Return on its own over a selection or a composition is the person's: it goes as Return.
             let soft = !SoftNewlines.isSingleNewline(effective)
-            return settled + SoftNewlines.actions(for: composition.insert(text), soft: soft)
+            return settled + typing(soft, in: &composition) { $0.insert(text) }
+        }
+
+        /// Text dictation hands over by its own call (`insertDictationResult`, which no key ever reaches): every
+        /// line break in it is a dictated one, a Return on its own too, at once, however small or slow its
+        /// pieces. A Return held from the keyboard before it goes by its own rule first (`settle`).
+        mutating func insertDictated(_ text: String, into composition: inout TextComposition, at now: Double) -> [Action] {
+            guard enabled else { return insert(text, into: &composition, at: now) }
+            expectsHandReturn = false
+            let settled = settle(before: text, at: now, in: &composition)
+            return settled + typing(true, in: &composition) { $0.insert(text) }
         }
 
         /// A correction: any Return held goes as Return first (no voice keyboard's stream corrects), then the
         /// correction, refused by `TextComposition` where it would reach back across any line break sent.
+        /// While line breaks are open (`isOpen`: the Mac said they went to a chat box), a correction that reaches
+        /// back across them goes as one guarded edit (`Action.guarded`), which the Mac types only while that
+        /// field has the keyboard, and they stay open; a correction after the last of them goes as any does.
         mutating func replace(_ range: NSRange, with text: String, taken: Int?,
                               in composition: inout TextComposition, at now: Double) -> [Action] {
             expectsHandReturn = false
             let flushed = flushPendingAsHard(in: &composition)
-            let out = composition.replace(range, with: text, taken: taken)
-            return flushed + SoftNewlines.actions(for: out, soft: enabled)
+            if enabled, asks, isOpen(composition), let field = openField, let to = openedTo,
+               let closed = TextInputRules.endOfReturnOrTab(in: composition.sent), closed > to,
+               composition.refusal(range, with: text, taken: taken) == nil,
+               composition.changes(before: closed, range, with: text) {
+                let out = composition.replace(range, with: text, taken: taken)
+                composition.reopen(at: composition.fence, to: to)
+                var backspaces = 0, typed = ""
+                for output in out {
+                    switch output {
+                    case .backspaces(let n): backspaces += n
+                    case .text(let t): typed += t
+                    }
+                }
+                guard backspaces > 0 || !typed.isEmpty else { return flushed }
+                return flushed + [.guarded(field: field, backspaces: backspaces, text: typed)]
+            }
+            return flushed + typing(enabled, in: &composition) { $0.replace(range, with: text, taken: taken) }
         }
 
         mutating func willSelect(in composition: inout TextComposition) -> [Action] {
@@ -217,7 +333,7 @@ enum SoftNewlines {
         mutating func unmark(in composition: inout TextComposition, at now: Double) -> [Action] {
             let flushed = composition.isComposing ? flushPendingAsHard(in: &composition) : []
             let soft = shouldSoftenMarked(in: composition)
-            return flushed + SoftNewlines.actions(for: composition.unmark(), soft: soft)
+            return flushed + typing(soft, in: &composition) { $0.unmark() }
         }
 
         /// The person's backspace: any Return held goes first, as Return, then the backspace, as with the
@@ -231,7 +347,7 @@ enum SoftNewlines {
         mutating func commitComposition(in composition: inout TextComposition) -> [Action] {
             let flushed = flushPendingAsHard(in: &composition)
             let soft = shouldSoftenMarked(in: composition)
-            return flushed + SoftNewlines.actions(for: composition.unmark(), soft: soft)
+            return flushed + typing(soft, in: &composition) { $0.unmark() }
         }
 
         mutating func forget(in composition: inout TextComposition) -> [Action] {

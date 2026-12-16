@@ -131,6 +131,13 @@ public struct WindowList: Codable {
     /// #189's `fileDrop: Bool?` is not used. Set after the initializer, as `keyRepeat`.
     public var files: Int?
 
+    /// Whether this host takes kind 56 (DictatedBreaks.swift): 1 (`DictatedBreak.generation`) answers a device's
+    /// ask after a dictated line break's ⇧Return with whether that field takes it as a new line, and types a
+    /// correction across such a break only while that field still has the keyboard. Nil from every host before
+    /// it, to which a device sends no kind 56: its dictated line breaks go as ⇧Return, and no correction crosses
+    /// one. Set after the initializer, as `keyRepeat`.
+    public var dictatedBreaks: Int?
+
     /// Whether this host takes an Apple Pencil as a pen (kind 45, Pen.swift): 1 is `PenInput`'s six
     /// phases, posted with a tablet pen's pressure and tilt. Nil from every host before
     /// 2026-10-13, to which a device sends the Pencil as kind 8, the mouse. A later generation says

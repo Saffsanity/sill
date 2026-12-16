@@ -84,6 +84,9 @@ package final class StreamCoordinator {
     /// A locked Mac's placeholder (LockPolicy): a black still, no ScreenCaptureKit.
     let stillCapture = StillCapture()
     let injector = InputInjector()
+    /// The field that has the Mac's keyboard, read when a device asks after a dictated line break (kind 56,
+    /// LineBreakField): its number and whether ⇧Return is a new line there, nothing of its text.
+    let focusedField = FocusedField()
     let sizer = WindowSizer()
     /// The Mac's pointer (PointerWatch): who moves it, and where it is in the streamed source, for
     /// the devices that are not moving it (kind 26, sent by StreamServer). Its geometry follows the
@@ -2150,9 +2153,40 @@ package final class StreamCoordinator {
             // bring a window forward: a view a gesture opened is left behind, as after a click.
             gestureChords.forget()
             menus.press(r, from: connection, who: deviceName(connection))
+        case .dictatedBreak:
+            // A device's Dictated Line Breaks (kind 56, DictatedBreaks.swift): an ask after a ⇧Return it sent,
+            // or a correction across one, typed only in the field it is for (LineBreakField).
+            guard let b = Wire.decode(DictatedBreak.self, from: message.payload) else { return }
+            dictatedBreak(b, from: connection)
         default:
             break
         }
+    }
+
+    /// Kind 56 from a device (DictatedBreaks.swift, LineBreakField). An ask: whether the field its ⇧Return went
+    /// to takes it as a new line, read now; not while input is held back (that ⇧Return is not posted yet) and
+    /// never on a synthetic host, which reads nothing of this Mac: then no. A guarded edit: typed, in order with
+    /// kind 8's input, only while the field it is for has the keyboard and takes ⇧Return as a new line; else
+    /// none of it, and the device is told so (`dropped`), which forgets what it typed.
+    private func dictatedBreak(_ b: DictatedBreak, from connection: NWConnection) {
+        let holding = !heldInput.isEmpty || CFAbsoluteTimeGetCurrent() < holdUntil
+        let read = synthetic || holding ? nil : focusedField.read()
+        let reply: DictatedBreak
+        if let ask = b.ask {
+            reply = DictatedBreak(answer: ask, field: LineBreakField.answer(read))
+        } else if let field = b.field, b.answer == nil, b.dropped == nil {
+            if b.isEdit, LineBreakField.types(edit: field, read: read), let rect = currentSourceRect() {
+                let device = ObjectIdentifier(connection)
+                for event in b.events { deliver(event, in: rect, from: device) }
+                return
+            }
+            Stats.shared.bump("in.dictated.dropped")
+            reply = DictatedBreak(dropped: field)
+        } else {
+            return
+        }
+        server.send(StreamMessage(kind: .dictatedBreak, timestamp: Date().timeIntervalSince1970, isKeyframe: false,
+                                  payload: Wire.encode(reply)), to: connection)
     }
 
     /// A device's session connected, or it sent a message: DisplayWake says whether someone is using
@@ -2431,6 +2465,9 @@ package final class StreamCoordinator {
             request = .gesture
         case .clipboard:
             request = LockPolicy.clipboardRequest(clip)
+        case .dictatedBreak:
+            // Typing, as kind 8's text is: from whom the reading lets type, and nothing of it lets anything go.
+            request = .input(letsGo: false)
         default:
             return .take
         }
@@ -2449,6 +2486,12 @@ package final class StreamCoordinator {
             if let r = Wire.decode(FetchMenu.self, from: message.payload) { menus.refuse(r, from: connection, note: LockPolicy.menuNote) }
         case .pressMenuItem:
             if let r = Wire.decode(PressMenuItem.self, from: message.payload) { menus.refuse(r, from: connection, note: LockPolicy.menuNote) }
+        case .dictatedBreak:
+            // A guarded edit refused: the device forgets what it typed, as for one the field no longer takes.
+            if let b = Wire.decode(DictatedBreak.self, from: message.payload), b.ask == nil, let field = b.field {
+                server.send(StreamMessage(kind: .dictatedBreak, timestamp: Date().timeIntervalSince1970, isKeyframe: false,
+                                          payload: Wire.encode(DictatedBreak(dropped: field))), to: connection)
+            }
         default:
             break
         }
@@ -6070,6 +6113,9 @@ package final class StreamCoordinator {
         // This host shows a device's recording of the stream (#284) in its menu and its log, in every
         // list (a locked Mac's too: LockPolicy.list keeps it), so the device's Settings can say so.
         list.recordings = RecordingNotice.generation
+        // This host answers kind 56 (DictatedBreaks.swift, LineBreakField), so a device's dictation may correct
+        // words across a dictated line break in a chat box.
+        list.dictatedBreaks = DictatedBreak.generation
         // The Desktop's stops (DesktopDisplays), with two or more: a device's button reads "Desktop 2" and
         // steps with kind 47, and VoiceOver names the stop. None from a synthetic host, whose Desktop is the
         // test pattern, but under SILL_TEST_DISPLAYS; none while locked or off console (LockPolicy.list).

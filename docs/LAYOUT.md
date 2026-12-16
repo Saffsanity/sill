@@ -121,6 +121,13 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `Tests/checks/protocol`. Kind 44, `keyframeRequest` (device → host, no
   payload: this device's picture was interrupted and waits for a keyframe;
   issue #101), has no type of its own.
+  `DictatedBreaks.swift` — `DictatedBreak` (kind 56, both ways: a device's ask
+  after a dictated line break's ⇧Return, the Mac's answer with its number for that
+  field when ⇧Return is a new line there, and a correction across such a break,
+  `events` typing its backspaces then its text with line breaks as ⇧Return, which
+  the Mac types only while that field has the keyboard, else `dropped`), sent
+  only to a host whose `WindowList.dictatedBreaks` is 1 or more; checked in
+  `Tests/checks/line-break-field` and `Tests/checks/soft-newlines`.
   `Pen.swift` — `PenInput` and
   `PenSample` (kind 45, device → host: an Apple Pencil on the stream as a pen,
   one phase of a stroke with its samples' position, pressure, tilt and `t`, the
@@ -481,7 +488,14 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   acts: Sill.app itself alone), `PrivacyLock` (main actor: the rule's state and tick,
   each departure told before its count, the status) and `ScreenLocker`
   (SACLockScreenImmediate and `pmset displaysleepnow` on `sill.privacy.lock` in Sill.app
-  itself; the dry run anywhere else), `RecordingNotice` (#284,
+  itself; the dry run anywhere else), `LineBreakField` (Dictated Line Breaks
+  across a chat box's lines, kind 56: ⇧Return is a new line only in a multi-line
+  field (`AXTextArea`) of an app in `chatApps`, with no secure input and no
+  password field; the field's number, the answer to an ask and whether a guarded
+  edit is typed; pure, `Tests/checks/line-break-field`), `FocusedField` (reads
+  for it, when a device asks, the frontmost app's bundle identifier and the
+  focused element's role and subrole by Accessibility, each call held to 0.1 s,
+  never its text), `RecordingNotice` (#284,
   docs/recording-plan.md: a device recording the stream, as the Mac says it;
   `generation`, said in every window list as `recordings`, a locked Mac's too;
   each connection's log lines from its device's `ClientStats.recording`,
@@ -1264,7 +1278,15 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   ⇧Return only when a voice keyboard's next words (two characters or more)
   follow inside that time, a hardware Return's press going at once; with the key
   row's shift latched only "\n" and "\t" go as ⇧Return and ⇧Tab
-  (`takesLatchedShift`); pure, `Tests/checks/soft-newlines`; pbxproj A428/F428), `HardwareKeyboardPolicy` (when the stream's input
+  (`takesLatchedShift`); dictation's own call (`insertDictationResult`) makes every
+  line break in it dictated at once (`insertDictated`); to a Mac that answers kind 56
+  each edit that sends ⇧Return asks, and where the Mac says chat box the fence goes
+  back (`answered`) and a correction across those breaks goes as one guarded edit
+  (`Action.guarded`); pure, `Tests/checks/soft-newlines`; pbxproj A428/F428),
+  `DictationRecord` (DEBUG builds only, the whole file: while Dictated Line Breaks
+  is on, the shape of each text system call, never a character of it, copied from
+  Settings › Keys › Copy Dictation Record; `Tests/checks/dictation-record`, whose
+  `release.py` holds that a Release build has none of it; pbxproj A554/F554), `HardwareKeyboardPolicy` (when the stream's input
   view holds the keyboard for a hardware keyboard, a Mac running the iPad app
   counting as one attached (`isAttached`, #129), and when it is the person's
   own; `PointerScroll`, where a trackpad's or a wheel's scroll goes, the

@@ -210,6 +210,24 @@ struct TextComposition: Equatable {
         return nil
     }
 
+    /// Whether a correction of `range` with `text` changes anything before `position` (UTF-16, into `sent`):
+    /// its first change falls before it. What `refusal` asks of the fence, asked of another place.
+    func changes(before position: Int, _ range: NSRange, with text: String) -> Bool {
+        let units = sent.utf16
+        return !replacing(range, with: text).utf16.starts(with: units.prefix(min(max(position, 0), units.count)))
+    }
+
+    /// Dictated Line Breaks (`SoftNewlines.Gate`): the Mac said that the line breaks typed since `to` went to a
+    /// field where ⇧Return is a new line and nothing more (a chat box), so what lies before them is not final
+    /// after all: the fence goes back from `at` to `to`. Only while the fence is still at `at` (nothing typed
+    /// since made more final) and `to` is no later; true when it went back.
+    @discardableResult
+    mutating func reopen(at: Int, to: Int) -> Bool {
+        guard fence == at, to >= 0, to <= at else { return false }
+        fence = to
+        return true
+    }
+
     /// The Mac's caret is about to move some other way (a click, an arrow, a shortcut, a pick): what is
     /// being composed goes to the Mac first, as it stands, where the caret still is, as a text field keeps
     /// a composition when a tap moves its caret; then what was sent is forgotten, nothing of it is final

@@ -855,6 +855,17 @@ struct HostSettingsPanel: View {
         Footnote(text: TourPolicy.takeTourFootnote(device: device))
     }
 
+    #if DEBUG
+    /// DEBUG ONLY: the dictation record (DictationRecord), with which build and system made it, on the clipboard.
+    private func copyDictationRecord() {
+        let info = Bundle.main.infoDictionary
+        let version = info?["CFBundleShortVersionString"] as? String ?? "?"
+        let build = info?["CFBundleVersion"] as? String ?? "?"
+        UIPasteboard.general.string = DictationRecord.text(
+            header: "Dictation record: Sill \(version) (\(build)), iOS \(UIDevice.current.systemVersion), \(UIDevice.current.model)")
+    }
+    #endif
+
     private func tourButton(_ title: String, hint: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
@@ -1408,6 +1419,23 @@ struct HostSettingsPanel: View {
             .rowFrame()
         }
         Footnote(text: SoftNewlines.Copy.footnote)
+        #if DEBUG
+        // DEBUG ONLY (DictationRecord): while Dictated Line Breaks is on, the shape of what the keyboard and
+        // dictation sent, never the words, copied to paste into a mail.
+        if dictatedLineBreaks {
+            Rows {
+                Button(action: copyDictationRecord) {
+                    Text(DictationRecord.Copy.button)
+                        .foregroundStyle(Palette.accent)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .rowFrame()
+            }
+            Footnote(text: DictationRecord.Copy.footnote(DictationRecord.entries.count))
+        }
+        #endif
         // Send ⌘ Shortcuts to ‹Mac› (#129, PR #263; MacKeyCommands): on a Mac running the iPad app alone, on
         // unless turned off; the input view reads it at each ask for its key commands.
         if MacKeyCommands.offered(isiOSAppOnMac: Self.onAMac) {
