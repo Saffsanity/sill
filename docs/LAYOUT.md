@@ -306,8 +306,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   (which route a client came by, from its endpoint's scope, and the menu card's
   word for it: Wired, Wi-Fi, Direct or none; pure, checked on its own with
   `swiftc -package-name sill`, which its `package` access needs),
-  `InputInjector` (CGEvents: pointer and scroll where InputLanding lands them, scroll with phases, text with modifier
-  flags cleared explicitly (a ⌘Space before typing otherwise tainted the text
+  `InputInjector` (CGEvents: pointer and scroll where InputLanding lands them, scroll with phases, text as
+  TypedKeys gives it, with exactly its flags (Shift or none: a ⌘Space before typing otherwise tainted the text
   events and Spotlight ignored them), HID keys as KeyStrokes gives them, each
   device's keys let go when it leaves (and a cut-off device's buttons) and every
   key and button at the host's end, the check after each key's up, a button's
@@ -320,6 +320,16 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   ends one on the device; `"\t"` a Tab, `"\u{8}"` Delete, and any other
   character whole as Unicode, an emoji with its skin tone, a letter with its
   combining mark; pure, `Tests/checks/typed-text`),
+  `TypedKeys` (the keyboard events a device's text becomes, in order, #257 and #258 by mrandika: a character the
+  Mac's layout types plain or with Shift as that key with its string on it, Shift its own key down before the first
+  character that needs it and up before Return, Tab, Delete, a key-0 character and the end, so a run of capitals is
+  one Shift; every other character key 0 with its string, as before, and everything so while an input method is the
+  Mac's input source; pure, `Tests/checks/typed-keys`), `LayoutKeys` (a keyboard layout's table, which key types a
+  character with the fewest of Shift and Option, from the layout's translations, the keypad, dead keys and control
+  characters left out; typed text takes its plain and Shift keys only; keys or the string by the Mac's input
+  source, keys at the lock screen; pure, `Tests/checks/typed-keys`), `LayoutReader` (the table of the Mac's layout
+  now and whether an input method is selected, with Text Input Sources on the main actor, the table made again when
+  the layout's ID changes),
   `KeyStrokes` (a device's key as the
   device's keys let go when it leaves and every key and button at the host's
   end, the check after each key's up, a button's up with nowhere to land where
@@ -1030,7 +1040,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   (about 10 s) with the dry run's input log: ⌥ with the ISO keyboards' Non-US \
   as a device of 0.6.2 sends it, ⌘ with it, ⌥ with Non-US #, and a backslash
   typed as text with ⌥ held, a verdict for each as it would be posted, and the
-  window lists' `keyRepeat` 2. `Scripts/sillrelay.py` is a
+  window lists' `keyRepeat` 2. `Scripts/typed-keys-check/live.py OUT` (TEST ONLY; docs/steps/2026-12-15-typed-keys.md)
+  runs one synthetic test host on loopback (about 10 s) with the dry run's input log and sends typed text ("Hello,
+  World! é 你好 😀 @#€", "WORD", a Return between capitals, "x" with ⌘ held): what each would post on this Mac's
+  layout, every string whole and in order, every key up, Shift in pairs, no flag left (`posted.txt` in OUT). `Scripts/sillrelay.py` is a
   shaping passthrough relay (`--listen 0 --to HOST:PORT [--delay-ms N]
   [--rate-mbps R] [--blackhole-after S] [--record PREFIX]`; TLS passes
   through). `Scripts/pacing/` is the pacing harness, away and at home

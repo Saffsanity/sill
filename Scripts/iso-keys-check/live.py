@@ -88,8 +88,10 @@ def main(out):
         "⌘ with Non-US \\: the Mac's key 10 with command")
     run([rf"key 58 {MOD} \(option\)", r"key 42 down \(option\)", r"key 42 up \(option\)", rf"key 58 {MOD} \(none\)"],
         "⌥ with Non-US #: the Mac's key 42 (\\'s) with option")
-    run([rf"key 58 {MOD} \(option\)", rf"key 58 {MOD} \(none\)", r"key 0 down \(none\)", r"key 0 up \(none\)", rf"key 58 {MOD} \(none\)"],
-        "⌥ held around a backslash typed as text: ⌥ let go, the character on key 0 with no flags, ⌥'s up")
+    # The backslash's key is this Mac's layout's own since #258 (TypedKeys: 42 on US and ABC), key 0 where no key types
+    # it plain or with Shift (German, Spanish: ⌥), or while an input method is this Mac's input source.
+    run([rf"key 58 {MOD} \(option\)", rf"key 58 {MOD} \(none\)", r"key (\d+) down \(none\)", r"key (\d+) up \(none\)", rf"key 58 {MOD} \(none\)"],
+        "⌥ held around a backslash typed as text: ⌥ let go, the character on its key with no flags, ⌥'s up")
     verdict(not [x for x in posted if x.startswith("key 50 ")], "no key 50 (the grave accent's): Non-US \\ is not swapped with it")
     verdict(len(posted) == 17, f"17 keyboard events (4, 4, 4 and 5), none dropped: {len(posted)}")
     failed = [w for ok, w in verdicts if not ok]
