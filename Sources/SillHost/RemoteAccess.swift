@@ -351,7 +351,7 @@ package final class RemoteAccess {
     private func followRequest(named name: String?) {
         guard let name, window.isOpen, let r = pairingRequest, r.name == name, r.reason != "showing" else { return }
         requestExpiry?.cancel()
-        pairingRequest = RemoteStatus.PairingRequest(name: r.name, at: r.at, reason: "showing")
+        pairingRequest = RemoteStatus.PairingRequest(name: r.name, at: r.at, reason: "showing", asker: r.asker)
         publish()
     }
 
@@ -709,7 +709,8 @@ package final class RemoteAccess {
         let from = a.origin == .direct ? "nearby" : (a.fromThisMac || a.origin == .loopback ? "on this Mac" : "on this network")
         let asker = PairingWindow.DeviceAsk(fingerprint: a.deviceFingerprint, source: a.display, from: from)
         let verdict = decideAsk(name: name, display: a.display, asker: asker, fromThisMac: a.fromThisMac,
-                                cable: a.cable, cableClaimed: a.request.cable == true)
+                                cable: a.cable, cableClaimed: a.request.cable == true,
+                                askerWords: DeviceNames.asker(own: SafeText.label(a.request.name), model: a.request.model.map { SafeText.label($0) }))
         guard verdict == .pairNow, let cable = a.cable else {
             return PairResult(ok: false, reason: DoorPolicy.reason(verdict))
         }
@@ -719,8 +720,10 @@ package final class RemoteAccess {
     /// The ask rule for one ask (or a kind 21 from an unpaired session: no cable), its line, and
     /// what it does: a window opened for it, the open one's code printed again on the CLI, the
     /// menu's request. Returns the rule's verdict; `pairNow` is the caller's to carry out.
+    /// `askerWords`: the menu's words for the device (DeviceNames.asker; nil: the short of `name`, a kind 21's model
+    /// description).
     private func decideAsk(name: String, display: String, asker: PairingWindow.DeviceAsk, fromThisMac: Bool,
-                           cable: CableLink.Ancestry?, cableClaimed: Bool) -> DoorPolicy.Ask {
+                           cable: CableLink.Ancestry?, cableClaimed: Bool, askerWords: String? = nil) -> DoorPolicy.Ask {
         let now = monotonic()
         let deviceID = cable?.serial.map(CableLink.deviceID)
         let fingerprint = Base64URL.encode(asker.fingerprint)
@@ -748,7 +751,9 @@ package final class RemoteAccess {
         case .openOnMac, .locked:
             break
         }
-        if let reason = DoorPolicy.menuRequest(verdict, fromThisMac: thisMac) { request(name: name, reason: reason, key: asker.fingerprint) }
+        if let reason = DoorPolicy.menuRequest(verdict, fromThisMac: thisMac) {
+            request(name: name, reason: reason, key: asker.fingerprint, asker: askerWords)
+        }
         return verdict
     }
 
@@ -855,8 +860,8 @@ package final class RemoteAccess {
 
     /// The menu's "‹device› Wants to Pair" for 5 minutes (a "showing" one also ends with its window,
     /// and any ends once `key`, the device that asked, pairs).
-    private func request(name: String, reason: String, key: Data) {
-        let r = RemoteStatus.PairingRequest(name: name, at: Date(), reason: reason)
+    private func request(name: String, reason: String, key: Data, asker: String? = nil) {
+        let r = RemoteStatus.PairingRequest(name: name, at: Date(), reason: reason, asker: asker)
         pairingRequest = r
         requestKey = key
         publish()

@@ -130,6 +130,26 @@ package enum DeviceNames {
         return out
     }
 
+    // MARK: A pairing ask
+
+    /// The device a pairing ask is from, as Sill's menu writes it: the name it gives itself in quotes ("“Den”"), as the
+    /// Devices pane quotes a device's own name, else its model's word bare ("iPad").
+    package static func asker(own: String, model: String?) -> String {
+        if let n = NameRules.own(own) { return "\u{201C}\(n)\u{201D}" }
+        let w = word(model: model)
+        if w != "Device" { return w }
+        let plain = NameRules.clean(own)
+        return plain.isEmpty ? w : plain
+    }
+
+    /// The menu's ask: "“Den” Wants to Pair", "iPad Wants to Pair".
+    package static func askTitle(_ asker: String) -> String { "\(asker) Wants to Pair" }
+
+    /// Its line while this Mac is locked: "…tap it on “Den” again.", "…tap it on the iPad again."
+    package static func askLockedLine(_ asker: String) -> String {
+        "Unlock this Mac, then tap it on \(asker.hasPrefix("\u{201C}") ? asker : "the \(asker)") again."
+    }
+
     // MARK: The card and the header
 
     /// The card's name for a session: a paired key's shown name, else the device's model description, else nil

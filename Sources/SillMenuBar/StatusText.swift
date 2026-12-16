@@ -218,16 +218,17 @@ enum StatusText {
     /// sharing." follows the first two (PairingWindowSharing.requestNote).
     private static func pairingRequest(_ r: RemoteStatus?, now: Date, windowShown: Bool) -> StatusPresentation.Attention? {
         guard let request = r?.pairingRequest, now.timeIntervalSince(request.at) < RemoteStatus.PairingRequest.shownFor else { return nil }
-        let short = shortName(request.name)
+        // The device by its own name in quotes, else its model's word (DeviceNames.asker).
+        let asker = request.asker ?? shortName(request.name)
         var subtitle: String
         switch request.reason {
         case "showing": subtitle = "A code is showing."
-        case "locked": subtitle = "Unlock this Mac, then tap it on the \(short) again."
+        case "locked": subtitle = DeviceNames.askLockedLine(asker)
         default: subtitle = "Click to show a code."
         }
         let note = request.reason == "locked" ? nil : PairingWindowSharing.requestNote(switchOn: windowShown)
         if let note { subtitle += " " + note }
-        return .init(title: "\(short) Wants to Pair", subtitle: subtitle,
+        return .init(title: DeviceNames.askTitle(asker), subtitle: subtitle,
                      action: .pairingRequest(name: request.name, showing: request.reason == "showing"))
     }
 

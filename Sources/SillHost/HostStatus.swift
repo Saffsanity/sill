@@ -316,7 +316,11 @@ package struct RemoteStatus: Equatable {
         package var at: Date
         /// "showing" (a window it opened is up), "locked" or "limit" (quiet, or too many windows).
         package var reason: String
-        package init(name: String, at: Date, reason: String) { self.name = name; self.at = at; self.reason = reason }
+        /// The menu's words for the device (DeviceNames.asker): "“Den”", "iPad"; nil: the short of `name`.
+        package var asker: String?
+        package init(name: String, at: Date, reason: String, asker: String? = nil) {
+            self.name = name; self.at = at; self.reason = reason; self.asker = asker
+        }
         /// How long the menu shows it.
         package static let shownFor: TimeInterval = 300
     }

@@ -243,6 +243,17 @@ for _ in 0..<20_000 {
 }
 check("20,000 random histories hold every invariant", violations == 0)
 
+// A pairing ask in Sill's menu: the device's own name in quotes, its model's word bare.
+check("an ask from a named device: its name in quotes", D.asker(own: "Den", model: "iPhone17,1") == "\u{201C}Den\u{201D}")
+check("an ask from one that gives only its word: bare", D.asker(own: "iPad", model: "iPad14,1") == "iPad" && D.asker(own: "", model: "iPhone16,1") == "iPhone")
+check("an ask with no model and no name of its own: the name as it came", D.asker(own: "iPad", model: nil) == "iPad"
+      && D.asker(own: "", model: nil) == "Device")
+check("the ask's title", D.askTitle(D.asker(own: "Den", model: "iPhone17,1")) == "\u{201C}Den\u{201D} Wants to Pair"
+      && D.askTitle("iPad") == "iPad Wants to Pair")
+check("the ask's line while locked: a name without \"the\", a word with it",
+      D.askLockedLine("\u{201C}Den\u{201D}") == "Unlock this Mac, then tap it on \u{201C}Den\u{201D} again."
+      && D.askLockedLine("iPad") == "Unlock this Mac, then tap it on the iPad again.")
+
 // The window order: under the saved Mac's ID, so the Mac's new name keeps it; a nickname never moves it.
 check("the order of a pinned session: by its Mac ID", WindowOrderKeys.key(macID: "M1", listed: "Studio") == WindowOrderKeys.key(macID: "M1", listed: "Mac mini"))
 check("…read from its ID, then the name builds before kept it under",
