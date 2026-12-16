@@ -142,6 +142,9 @@ device keeps working with Macs from the first public build on, or each says why
   sends `syncList` only to a host whose list says `sync` 1; a host sends `syncPlan`, `syncAsk` and an
   offer with `sync` only to a device whose hello said `sync` 1 and that listed on that connection. A
   refused listing is a `syncPlan` with `reason` alone, which passes a locked Mac's gate as a refusal does.
+  `syncList`'s optional `held` names the device's files that are there but left out of the round (over 2 GB,
+  unreadable now), which the Mac neither removes nor replaces; `syncPlan`'s optional `unreadable` counts the Mac's
+  own (polish-071). A Mac without `held` read a held file as gone: the field came before any public build.
 - Additive only (HostSettings.swift's rules): new fields optional, never renamed or retyped; kind
   numbers never reused; no new case in an enum an older peer decodes. `StreamSource` keeps its
   three cases (a new source goes in an optional field, with `active` still one of the three). A new

@@ -147,6 +147,8 @@ public struct SyncPlan: Equatable, Sendable {
     /// Items left out of the listings (invalid names, case twins, too big, too many, a malformed hash).
     public var skippedMac = 0
     public var skippedDevice = 0
+    /// Files a side has but held back this round (too big, unreadable now): each left as it is on both sides.
+    public var held = 0
 
     public init() {}
 
@@ -171,6 +173,15 @@ public enum SyncPlanner {
         return (byKey, skipped)
     }
 
+    /// The keys of the files a side has but holds back this round (SyncDisk.Listing.held: over SyncPolicy.maxFileBytes,
+    /// or unreadable now): valid names only, at most SyncPolicy.maxEntries. Never a step's or a move's name: a hostile
+    /// one only leaves a file alone.
+    public static func heldKeys(_ names: [String]) -> Set<String> {
+        var out = Set<String>()
+        for n in names where SyncNames.valid(n) && out.count < SyncPolicy.maxEntries { out.insert(SyncNames.key(n)) }
+        return out
+    }
+
     /// What to do with each file (docs/files-sync-plan.md §3, §4), from the index's `base` (key → SHA-256 both last
     /// agreed on), the Mac's listing and the device's. `device` names the device for a conflict's copy.
     ///
@@ -178,16 +189,20 @@ public enum SyncPlanner {
     /// (it goes across) unless the index has it unchanged there (deleted on the other side: it is removed, or, when
     /// another file there is new with the same bytes, renamed to that); on both, different: whichever side still
     /// has what the index has takes the other's, and when neither does, both are kept (the device's copy renamed,
-    /// SyncNames.conflict). A file deleted on one side and changed on the other comes back.
+    /// SyncNames.conflict). A file deleted on one side and changed on the other comes back. A file a side holds back
+    /// (`macHeld`, `deviceHeld`: too big, unreadable now) is there: nothing is done to it or to the other side's copy of
+    /// its name, what was agreed on it is kept, and no conflict's copy takes its name.
     public static func plan(base: [String: String], mac macEntries: [SyncEntry], device deviceEntries: [SyncEntry],
-                            device deviceName: String) -> SyncPlan {
+                            device deviceName: String, macHeld: [String] = [], deviceHeld: [String] = []) -> SyncPlan {
         var p = SyncPlan()
         let (mac, ms) = side(macEntries)
         let (dev, ds) = side(deviceEntries)
         p.skippedMac = ms; p.skippedDevice = ds
-        let keys = Set(mac.keys).union(dev.keys).union(base.keys).sorted()
+        let held = heldKeys(macHeld).union(heldKeys(deviceHeld))
+        p.held = held.count
+        let keys = Set(mac.keys).union(dev.keys).union(base.keys).union(held).sorted()
         var taken = Set(keys)
-        var handled = Set<String>()
+        var handled = held
         var newBase = base
 
         // Renames: a file gone from one side whose other copy is unchanged, and a new file on that side with the same
@@ -396,11 +411,12 @@ public enum SyncCopy {
         case waiting
         /// A round runs.
         case syncing
-        /// The last round found nothing to do; `skipped` items left out on the device.
-        case inSync(skipped: Int)
+        /// The last round found nothing to do; `skipped` items left out (either side's), `unread` files left out of
+        /// it because they could not be read now (either side's: each syncs once it can).
+        case inSync(skipped: Int, unread: Int = 0)
         /// The Mac refused the round, why.
         case refused(String)
-        /// A file in the device's folder cannot be read now: no listing goes until it can.
+        /// The device's folder cannot be made or its token read: no listing goes until it can.
         case unreadable
     }
 
@@ -412,16 +428,22 @@ public enum SyncCopy {
         case .off: return "Keeps Files › Sill › Sill Folder the same as the Sill Folder on \(m) while connected."
         case .waiting: return "Files › Sill › Sill Folder syncs with \(m) while connected."
         case .syncing: return "Syncing with \(m)…"
-        case .inSync(let skipped):
-            let base = "In sync with \(m)."
-            guard skipped > 0 else { return base }
-            return base + " " + (skipped == 1 ? "1 item is" : "\(skipped) items are") + " left out: folders, links, hidden files and files over 2 GB aren’t synced."
+        case .inSync(let skipped, let unread):
+            var line = "In sync with \(m)."
+            if skipped > 0 {
+                line += " " + (skipped == 1 ? "1 item is" : "\(skipped) items are") + " left out: folders, links, hidden files and files over 2 GB aren’t synced."
+            }
+            if unread > 0 {
+                line += " " + (unread == 1 ? "1 file can’t be read now and syncs once it can." : "\(unread) files can’t be read now and sync once they can.")
+            }
+            return line
         case .refused(let reason):
             switch FileReason(rawValue: reason) {
             case .locked?: return "\(m) is locked. The folder syncs once it’s unlocked."
             case .notPaired?: return "Pair with \(m) to sync the folder."
             case .off?: return "Turn on \(macSwitch) in Sill’s Settings on \(m)."
             case .cantRead?: return "A file in the Sill Folder on \(m) can’t be read now, so nothing syncs until it can."
+            case .tooMany?: return "The Sill Folder here or on \(m) holds more than 1,000 files, so nothing syncs."
             default: return "Syncing with \(m)…"
             }
         case .unreadable: return "A file in the Sill Folder can’t be read now, so nothing syncs until it can."
@@ -430,7 +452,7 @@ public enum SyncCopy {
 
     /// The device's line in the order its state is read: older Mac, Mac's switch, its own, then the round.
     public static func deviceState(on: Bool, hostSync: Int?, hostVersion: String?, syncs: Bool, running: Bool, lastRefusal: String?,
-                                   skipped: Int?, unreadable: Bool = false) -> DeviceState? {
+                                   skipped: Int?, unreadable: Bool = false, unread: Int = 0) -> DeviceState? {
         guard let hostSync else { return hostVersion == nil ? nil : .older }
         guard hostSync >= SyncPolicy.generation else { return .macOff }
         guard on else { return .off }
@@ -438,7 +460,7 @@ public enum SyncCopy {
         if unreadable { return .unreadable }
         if let lastRefusal { return .refused(lastRefusal) }
         if running { return .syncing }
-        if let skipped { return .inSync(skipped: skipped) }
+        if let skipped { return .inSync(skipped: skipped, unread: unread) }
         return .syncing
     }
 }

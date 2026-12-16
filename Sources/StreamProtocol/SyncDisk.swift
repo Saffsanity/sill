@@ -139,17 +139,21 @@ public final class SyncDisk {
         /// Files that are the folder's to sync but could not be read now (another app writing, a file protected while
         /// the device is locked).
         public var unreadable = 0
+        /// The files that are there but left out of this round: each over SyncPolicy.maxFileBytes (counted in
+        /// `skipped`) or that could not be read now (`unreadable`). The planner leaves them, and the other side's copy
+        /// of each, as they are (SyncPlanner.plan's `held`): a file missing from `entries` alone would read as deleted.
+        public var held: [String] = []
         /// More than SyncPolicy.maxEntries files: which of them are listed would shift with each new one.
         public var overflow = false
 
-        /// Whether the listing says every file the folder syncs. One that does not is never sent or planned from: a
-        /// file missing from it would read as deleted.
-        public var complete: Bool { unreadable == 0 && !overflow }
+        /// Whether the listing says every file the folder syncs, or holds it back by name (`held`). One that does not
+        /// is never sent or planned from: a file missing from it would read as deleted.
+        public var complete: Bool { !overflow }
     }
 
     /// The folder's files as the other side is told (SyncEntry), in name order, what was left out, and whether that is
-    /// all of them (`Listing.complete`). Regular files only, valid names, at most SyncPolicy.maxFileBytes each and
-    /// SyncPolicy.maxEntries in all, one name for each key.
+    /// all of them (`Listing.complete`). Regular files only, valid names, one name for each key, SyncPolicy.maxEntries in
+    /// all; one over SyncPolicy.maxFileBytes, or that cannot be read now, is named in `held` instead of listed.
     public func list() -> Listing {
         let names = ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [])
             .sorted { $0.utf8.lexicographicallyPrecedes($1.utf8) }
@@ -157,10 +161,11 @@ public final class SyncDisk {
         var keys = Set<String>()
         var live = Set<String>()
         for name in names where !name.hasPrefix(".") {
-            guard SyncNames.valid(name), let m = meta(path(name)), m.kind == .file, m.size <= SyncPolicy.maxFileBytes,
+            guard SyncNames.valid(name), let m = meta(path(name)), m.kind == .file,
                   keys.insert(SyncNames.key(name)).inserted else { l.skipped += 1; continue }
-            guard l.entries.count < SyncPolicy.maxEntries else { l.overflow = true; continue }
-            guard let sha = hash(name, m) else { l.unreadable += 1; continue }
+            guard l.entries.count + l.held.count < SyncPolicy.maxEntries else { l.overflow = true; continue }
+            guard m.size <= SyncPolicy.maxFileBytes else { l.skipped += 1; l.held.append(name); continue }
+            guard let sha = hash(name, m) else { l.unreadable += 1; l.held.append(name); continue }
             live.insert(name)
             l.entries.append(SyncEntry(name: name, size: m.size, sha256: sha))
         }

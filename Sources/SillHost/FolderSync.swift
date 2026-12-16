@@ -115,16 +115,21 @@ package final class FolderSync {
             return
         }
         let mine = disk.list()
-        // A file of the Mac's that cannot be read now is never planned from as if it were gone: no round until it can be.
+        // More files than a listing holds: which are listed would shift, so a file missing from it is not one deleted.
+        // A file that is too big or cannot be read now is held back by name instead (the plan leaves it alone).
         guard mine.complete else {
-            send(.syncRefused(.cantRead), c)
-            print("Sync: the Sill Folder was not synced with \(SafeText.label(peer.name)): "
-                  + (mine.overflow ? "it holds more than \(SyncPolicy.maxEntries) files." : "a file in it can’t be read now."))
+            send(.syncRefused(.tooMany), c)
+            print("Sync: the Sill Folder was not synced with \(SafeText.label(peer.name)): it holds more than \(SyncPolicy.maxEntries) files.")
             return
+        }
+        if mine.unreadable > 0 {
+            print("Sync: " + (mine.unreadable == 1 ? "1 file" : "\(mine.unreadable) files") + " in the Sill Folder can’t be read now, left out until "
+                  + (mine.unreadable == 1 ? "it can." : "they can."))
         }
         var index = loadIndex(key)
         index.adopt(mac: disk.token(), device: t.folder.flatMap { SyncNames.validToken($0) ? $0 : nil })
-        let plan = SyncPlanner.plan(base: index.base, mac: mine.entries, device: entries, device: peer.name)
+        let plan = SyncPlanner.plan(base: index.base, mac: mine.entries, device: entries, device: peer.name,
+                                    macHeld: mine.held, deviceHeld: t.held ?? [])
         // The Mac's own steps first: each only if its file is still what the plan saw.
         var done = 0
         for s in plan.mac {
@@ -136,7 +141,7 @@ package final class FolderSync {
         }
         index.base = plan.base
         saveIndex(index, key)
-        send(.syncPlan(steps: plan.device, skipped: mine.skipped), c)
+        send(.syncPlan(steps: plan.device, skipped: mine.skipped, unreadable: mine.unreadable), c)
         connections[id] = c
         let signature = SyncPolicy.signature(plan)
         let stuck = !plan.isEmpty && SyncPolicy.stuck(signature, recent: dev.recent)
@@ -147,7 +152,7 @@ package final class FolderSync {
         dev.logged = true
         if testLog {
             print("Test sync: round with \(peer.name): mac \(mine.entries.count) files (\(mine.skipped) left out), device \(entries.count) "
-                  + "(\(plan.skippedDevice) left out); \(plan.mac.count) Mac steps (\(done) done), \(plan.device.count) device steps, "
+                  + "(\(plan.skippedDevice) left out), \(plan.held) held back; \(plan.mac.count) Mac steps (\(done) done), \(plan.device.count) device steps, "
                   + "\(plan.push.count) to it (\(round.pushing ? "offered" : "none offered")), \(plan.pull.count) from it, \(plan.conflicts) both kept"
                   + "\(stuck ? ", the same plan again: no next round asked" : "")")
         }
