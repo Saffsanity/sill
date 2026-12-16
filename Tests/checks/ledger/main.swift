@@ -878,7 +878,7 @@ func run(seed: UInt64) -> (steps: Int, answers: Int, broadcasts: Int, expiries: 
         if d.answered != d.sent { fail("device \(d.name) sent \(d.sent) but got answers \(d.answered) (seed \(seed))") }
     }
     if !app, host.target.virtualDisplay { fail("CLI without the AppKit loop ended with the virtual display on") }
-    if ![60, 120].contains(host.target.maxFPS) { fail("maxFPS \(host.target.maxFPS) left the menu's choices") }
+    if !SettingsChoices.maxFPS.contains(host.target.maxFPS) { fail("maxFPS \(host.target.maxFPS) left the menu's choices") }
     if ![4_000_000, 8_000_000, 12_000_000, 15_000_000, 25_000_000, 40_000_000, 80_000_000, 150_000_000].contains(host.target.bitrate) { fail("bitrate \(host.target.bitrate) accepted") }
     if old, [4_000_000, 80_000_000, 150_000_000].contains(host.target.bitrate) { fail("an older host ended at \(host.target.bitrate) (seed \(seed))") }
     for f in SettingsField.allCases {

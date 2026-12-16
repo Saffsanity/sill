@@ -940,10 +940,10 @@ struct HostSettingsPanel: View {
             }
             RowDivider()
             AdaptiveRow(title: "Frame Rate", since: client.settings.pendingSince(.maxFPS)) {
-                // A Mac-held value such as 90 selects no segment, as on the Mac.
+                // A Mac-held value such as 90 selects no segment, as on the Mac. 30 only on a Mac that takes it (#489:
+                // HostSettingsState.frameRates); an older one would refuse it.
                 Picker("Frame Rate", selection: binding(shown.maxFPS) { HostSettingsChange(maxFPS: $0) }) {
-                    Text("60 fps").tag(60)
-                    Text("120 fps").tag(120)
+                    ForEach(SettingsChoices.frameRates(offered: client.settings.host?.frameRates), id: \.self) { Text("\($0) fps").tag($0) }
                 }
                 .pickerStyle(.segmented)
                 .fixedSize()

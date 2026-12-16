@@ -127,6 +127,11 @@ device keeps working with Macs from the first public build on, or each says why
   before 2026-09-25). A later device facing an older Mac tells what it lacks from these and from
   which kinds and fields arrive, and says "Update Sill on ‹Mac›", as the Settings panel already
   does for a Mac without kind 16.
+- Frame Rate's 30 fps (#489, Sill for Mac 0.8.0): `SettingsChoices.maxFPS` is 30, 60 and 120, and a
+  host says so in kind 16's optional `frameRates`. A device offers 30 only to a Mac whose kind 16
+  lists it (`SettingsChoices.frameRates(offered:)`; none said: 60 and 120), because a Mac before
+  0.8.0 refuses it ("frame rate limit 30") and answers with its old value. An older device skips
+  the key and shows a 30 the Mac holds with no segment selected, as any value it does not offer.
 - `SillProtocol.current` (1) rises only with a change an older peer cannot skip, and the floor
   rises with it.
 - Decided (Noah, 2026-09-25; the plan's open question 14): home pairing ships before 1.0, so the
