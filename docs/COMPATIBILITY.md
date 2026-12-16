@@ -136,6 +136,15 @@ device keeps working with Macs from the first public build on, or each says why
   lists it (`SettingsChoices.frameRates(offered:)`; none said: 60 and 120), because a Mac before
   0.8.0 refuses it ("frame rate limit 30") and answers with its old value. An older device skips
   the key and shows a 30 the Mac holds with no segment selected, as any value it does not offer.
+- Names (docs/names-plan.md), once a public build carries them: the hello's and the stats' `name` are
+  optional strings, a device's own name, sent only on a session pinned to a saved Mac's key ("" there
+  for none; left out on every other session), which a host shows only for a key on its trust list,
+  cleaned (NameRules), and acts on nothing; a host before them skips the key, and an older device never
+  sends it. `device` stays the model description ("iPad (iPad15,7)"), never a person's name, so a host's
+  device word (`DeviceGate.deviceWord`) and card symbol keep working. The Mac's own name is one value
+  everywhere (kind 2's `macName`, kind 18's `name`, kind 20's `name`, the link's `n` and the Bonjour
+  name), at most 63 bytes of UTF-8 (NameRules.macName); a later host keeps within it. Neither side's
+  name for the other (a Mac's rename of a device, a device's nickname for a Mac) is ever sent.
 - `SillProtocol.current` (1) rises only with a change an older peer cannot skip, and the floor
   rises with it.
 - Decided (Noah, 2026-09-25; the plan's open question 14): home pairing ships before 1.0, so the

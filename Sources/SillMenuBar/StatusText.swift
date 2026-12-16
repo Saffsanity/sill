@@ -230,10 +230,10 @@ enum StatusText {
         }
         let count = s.devices.count
         if count > 0 {
-            let who = count == 1 ? (s.devices[0].name.map(shortName) ?? "a Device") : "\(count) Devices"
+            let who = count == 1 ? (shortName(s.devices[0]) ?? "a Device") : "\(count) Devices"
             // The off-console view (docs/off-console-plan.md): what the devices see is not this Mac's screen.
             if s.stream != nil { return ("Streaming to \(who)", s.offConsoleView ? offConsoleViewSubtitle : nil) }
-            let connected = count == 1 ? (s.devices[0].name.map(shortName) ?? "Device") : "\(count) Devices"
+            let connected = count == 1 ? (shortName(s.devices[0]) ?? "Device") : "\(count) Devices"
             // A device recording says so instead of "Pick a window…" (`present` puts it first); a capture macOS
             // stopped (CaptureRestart): what Sill does about it, else the usual ask.
             let pick = recordingSubtitle(s) == nil ? "Pick a window on the device to start streaming." : nil
@@ -255,7 +255,7 @@ enum StatusText {
         let recording = s.devices.filter(\.recording)
         switch recording.count {
         case 0: return nil
-        case 1: return "\(recording[0].name.map(shortName) ?? "A device") is recording the stream."
+        case 1: return "\(shortName(recording[0]) ?? "A device") is recording the stream."
         default: return "\(recording.count) devices are recording the stream."
         }
     }
@@ -263,6 +263,13 @@ enum StatusText {
     private static func isFailed(_ n: HostStatusSnapshot.Network) -> Bool {
         if case .failed = n { return true }
         return false
+    }
+
+    /// A session's header name (DeviceNames.short): "iPad" from its model description "iPad (iPad14,1)", a
+    /// chosen name whole ("Kitchen iPad", "Noah (work)"); nil before it has one.
+    static func shortName(_ d: HostStatusSnapshot.Device) -> String? {
+        guard let name = d.name else { return nil }
+        return d.model == nil ? shortName(name) : DeviceNames.short(name, model: d.model)
     }
 
     /// "iPad" from "iPad (iPad14,1)".
@@ -344,7 +351,7 @@ enum StatusText {
     /// doing comes first: "Recording · 118 fps · …" while it records the stream (#284).
     private static func deviceRow(_ d: HostStatusSnapshot.Device) -> StatusPresentation.Row {
         let name = d.name ?? d.endpoint
-        let symbol = name.localizedCaseInsensitiveContains("iphone") ? "iphone" : "ipad"
+        let symbol = DeviceNames.symbol(model: d.model, name: name)   // from the model, never from a chosen name
         var parts: [String] = []
         if d.recording { parts.append("Recording") }
         if let link = d.link {

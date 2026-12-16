@@ -1613,3 +1613,4 @@ enum DiscoveryPolicy {
         static func noAnswer(mac: String) -> String { "\(mac) didn\u{2019}t answer. Check that Sill is open on it, then tap it again." }
     }
 }
+

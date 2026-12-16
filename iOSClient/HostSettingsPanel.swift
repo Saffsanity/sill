@@ -164,6 +164,13 @@ struct HostSettingsPanel: View {
     /// This device's Trackpad Speed (`TrackpadSpeed`, issue #86): Normal unless changed, read by the trackpad as
     /// each stroke begins, never sent.
     @AppStorage(TrackpadSpeed.defaultsKey) private var trackpadSpeedRaw = TrackpadSpeed.standard.rawValue
+    /// Custom name for this device in Paired Devices and the Mac's menu bar (issue #118).
+    /// This device's own name in Sill (issue #118, PR #199; CustomDeviceName): stored under `Sill.customDeviceName`
+    /// only when the field is committed (Return, or leaving it), never each keystroke, so a Mac never hears "S",
+    /// "St", "Stu". The field edits `nameDraft`.
+    @AppStorage(CustomDeviceName.key) private var customDeviceName = ""
+    @State private var nameDraft: String?
+    @FocusState private var nameFocused: Bool
     /// VoiceOver is on: it keeps three-finger swipes and taps for itself, so the This iPad group says
     /// its rows do the gestures instead.
     @State private var voiceOver = HostSettingsPanel.voiceOverRunning
@@ -259,6 +266,7 @@ struct HostSettingsPanel: View {
         case "pencil"?: return pencilRowID
         case "files"?: return filesRowsID
         case "thanks"?: return thanksRowID
+        case "name"?: return nameRowID
         default: return nil
         }
         #else
@@ -266,6 +274,8 @@ struct HostSettingsPanel: View {
         #endif
     }
     private static let gesturesGroupID = "thisDevice"
+    /// DEBUG `-SillSettingsScroll name`: This iPad's Name row (docs/names-plan.md).
+    private static let nameRowID = "name"
     private static let keysGroupID = "keys"
     private static let pencilRowID = "pencil"
     private static let sendAudioID = "sendAudio"
@@ -1224,6 +1234,16 @@ struct HostSettingsPanel: View {
     /// clipboard's, which subscribes or stops; a gesture row, activated by VoiceOver, Voice Control or Switch
     /// Control, does its gesture on the Mac as three fingers would (`sendGesture`: the switch, the Mac's
     /// `gestures`, the Desktop first while a window streams).
+    /// The Name field committed: the cleaned name stored, or the key removed for an empty one (the default); the
+    /// next stats report carries it to a paired Mac within a second.
+    private func commitName() {
+        guard let draft = nameDraft else { return }
+        nameDraft = nil
+        if let name = CustomDeviceName.committed(draft) { customDeviceName = name } else {
+            UserDefaults.standard.removeObject(forKey: CustomDeviceName.key)
+        }
+    }
+
     @ViewBuilder private var thisDevice: some View {
         Text("This \(device)")
             .font(.footnote.weight(.medium))
@@ -1233,6 +1253,28 @@ struct HostSettingsPanel: View {
             .padding(.bottom, 6)
             .accessibilityAddTraits(.isHeader)
             .id(Self.gesturesGroupID)
+        // Name (issue #118, PR #199 by addhumal; docs/names-plan.md): the group's first row. Macs this device paired
+        // list it by this name; it goes to no other Mac.
+        Rows {
+            HStack(spacing: 12) {
+                Text(CustomDeviceName.Copy.rowTitle)
+                    .foregroundStyle(Palette.text)
+                Spacer(minLength: 8)
+                TextField(device, text: Binding(get: { nameDraft ?? customDeviceName }, set: { nameDraft = $0 }))
+                    .multilineTextAlignment(.trailing)
+                    .foregroundStyle(Palette.text)
+                    .submitLabel(.done)
+                    .autocorrectionDisabled()
+                    .focused($nameFocused)
+                    .onSubmit(commitName)
+                    .onChange(of: nameFocused) { _, focused in if !focused { commitName() } }
+                    .accessibilityLabel(CustomDeviceName.Copy.rowTitle)
+            }
+            .rowFrame()
+        }
+        .id(Self.nameRowID)
+        Footnote(text: CustomDeviceName.Copy.footnote(device: device)
+                 + (client.connected && client.sessionPinnedMacID == nil ? " " + CustomDeviceName.Copy.notPaired(mac: mac, device: device) : ""))
         // Recording the stream (#284): this device's action, its first rows.
         recordingRows
         // Picture in Picture (#291, docs/picture-in-picture-plan.md): where iOS has it. The group's first row:

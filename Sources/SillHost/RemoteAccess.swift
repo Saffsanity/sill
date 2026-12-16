@@ -192,7 +192,7 @@ package final class RemoteAccess {
     func attach(server: StreamServer, status: HostStatus, macName: String, requirePairing: Bool) {
         self.server = server
         self.status = status
-        self.macName = SafeText.label(macName).isEmpty ? "Mac" : SafeText.label(macName)
+        self.macName = NameRules.macName(macName).isEmpty ? "Mac" : NameRules.macName(macName)
         testHost = server.isTestHost
         homeTLS = server.homeTLS
         if case .closed(let why) = server.homeMode { homeUnavailable = why }
@@ -500,15 +500,89 @@ package final class RemoteAccess {
                                       wasPaired: route.pairedName != nil, origin: route.origin, t)
     }
 
-    /// Renames a paired device (the Mac's own label for it).
+    /// Renames a paired device (the Mac's own name for it, DeviceNames.renaming): kept with its model, it wins
+    /// over the name the device gives itself until Use “‹own›”. An empty name is refused, as before.
     package func rename(fingerprint: String, to name: String) {
-        guard let i = paired.firstIndex(where: { $0.fingerprint == fingerprint }) else { return }
-        let clean = SafeText.label(name)
-        guard !clean.isEmpty else { return }
-        paired[i].name = clean
-        paired[i].model = nil
+        guard let i = paired.firstIndex(where: { $0.fingerprint == fingerprint }),
+              let next = DeviceNames.renaming(paired[i], to: name) else { return }
+        print("Devices: \(DeviceNames.shown(paired[i])) is now \u{201C}\(next.name)\u{201D} on this Mac.")
+        paired[i] = next
         save()
         publishTrust()
+        publish()
+        onNamesChanged?()
+    }
+
+    /// Use “‹own›” in Settings › Devices: the Mac's name for the device gone, the name it gives itself shown again.
+    package func useOwnName(fingerprint: String) {
+        guard let i = paired.firstIndex(where: { $0.fingerprint == fingerprint }), DeviceNames.isRenamed(paired[i]) else { return }
+        paired[i] = DeviceNames.usingOwn(paired[i])
+        print("Devices: \(DeviceNames.shown(paired[i])) goes by the name it gives itself again.")
+        save()
+        publishTrust()
+        publish()
+        onNamesChanged?()
+    }
+
+    /// What this Mac calls the paired device of `fingerprint` (DeviceNames.shown), nil for a key not on the list.
+    package func shownName(_ fingerprint: Data) -> String? {
+        paired.first { $0.fingerprintData == fingerprint }.map(DeviceNames.shown)
+    }
+
+    /// A session's card or the Devices pane changes with a name: the coordinator renames its cards.
+    var onNamesChanged: (() -> Void)?
+    /// When each key's record was last written for a name it heard, and the write waiting (DeviceNames.writeDelay).
+    private var nameWrites: [String: Double] = [:]
+    private var nameWritePending: Set<String> = []
+
+    /// A paired device named itself `own` (nil: none) in its hello or stats, `modelID` its hardware identifier:
+    /// the record changes in memory at once and is written at most once a minute for its key, the last value
+    /// winning (and at quit, `flushNames`). Only for a key on the trust list now (DeviceNames.heard decides
+    /// before this is called). One line per change.
+    func heard(fingerprint: Data, own: String?, modelID: String?) {
+        guard let i = paired.firstIndex(where: { $0.fingerprintData == fingerprint }) else { return }
+        let next = DeviceNames.hearing(paired[i], own: own, modelID: modelID)
+        guard next != paired[i] else { return }
+        let before = DeviceNames.shown(paired[i]), was = paired[i].ownName
+        paired[i] = next
+        if was != next.ownName {
+            print("Devices: \(before) (key \(RemoteIdentity.shortName(fingerprint))…) now calls itself "
+                  + (next.ownName.map { "\u{201C}\($0)\u{201D}" } ?? "nothing of its own") + ".")
+        }
+        publishTrust()
+        publish()
+        onNamesChanged?()
+        let key = next.fingerprint, now = Date().timeIntervalSince1970
+        guard !nameWritePending.contains(key) else { return }
+        let delay = DeviceNames.writeDelay(lastWrite: nameWrites[key], now: now)
+        nameWritePending.insert(key)
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+            Task { @MainActor in self?.writeNames(key) }
+        }
+    }
+
+    private func writeNames(_ key: String) {
+        guard nameWritePending.remove(key) != nil else { return }
+        nameWrites[key] = Date().timeIntervalSince1970
+        save()
+        print("Devices: saved the name of key \(String(key.prefix(6)))….")
+    }
+
+    /// At quit: every name heard and not yet written goes to the keychain.
+    package func flushNames() {
+        guard !nameWritePending.isEmpty else { return }
+        nameWritePending.removeAll()
+        save()
+    }
+
+    /// The Mac's own name changed (Settings › General's Name, or the computer name it follows): kind 20 and the
+    /// pairing link name it so from now on, and kind 18 goes to every device at once.
+    func setMacName(_ name: String) {
+        let clean = NameRules.macName(name)
+        let next = clean.isEmpty ? "Mac" : clean
+        guard next != macName else { return }
+        macName = next
+        broadcastIfChanged()
         publish()
     }
 
@@ -577,10 +651,11 @@ package final class RemoteAccess {
         case .accept(let proofM):
             let name = SafeText.label(attempt.request.name)
             let model = attempt.request.model.map { SafeText.label($0) }.flatMap { $0.isEmpty ? nil : $0 }
-            var device = PairedDevice(fingerprint: Base64URL.encode(attempt.deviceFingerprint), name: name, model: model,
-                                      pairedAt: now, method: attempt.request.method)
-            // Re-pairing the same key replaces its record, keeping the iPhone or iPad it runs on.
-            device.cableDevice = paired.first { $0.fingerprint == device.fingerprint }?.cableDevice
+            let made = PairedDevice(fingerprint: Base64URL.encode(attempt.deviceFingerprint), name: name, model: model,
+                                    pairedAt: now, method: attempt.request.method)
+            // Re-pairing the same key replaces its record, keeping the iPhone or iPad it runs on and the Mac's own
+            // name for it (DeviceNames.repaired); the request's name is the device's own name now.
+            let device = DeviceNames.repaired(old: paired.first { $0.fingerprint == made.fingerprint }, new: made)
             // The snapshot is updated before kind 20 ok goes out, so the session dial that follows
             // is admitted.
             paired.removeAll { $0.fingerprint == device.fingerprint }
@@ -705,8 +780,9 @@ package final class RemoteAccess {
             return ok
         }
         let model = a.request.model.map { SafeText.label($0) }.flatMap { $0.isEmpty ? nil : $0 }
-        let device = PairedDevice(fingerprint: fingerprint, name: SafeText.label(a.request.name), model: model,
-                                  pairedAt: Date().timeIntervalSince1970, method: PairResult.cable, cableDevice: deviceID)
+        let device = DeviceNames.repaired(old: nil, new: PairedDevice(fingerprint: fingerprint, name: SafeText.label(a.request.name), model: model,
+                                                                       pairedAt: Date().timeIntervalSince1970, method: PairResult.cable,
+                                                                       cableDevice: deviceID))
         var next = paired
         next.append(device)
         do { try store?.savePaired(next) } catch {
@@ -957,7 +1033,7 @@ package final class RemoteAccess {
 
     private func publishTrust() {
         var map: [Data: String] = [:]
-        for d in paired { if let fp = d.fingerprintData { map[fp] = d.displayName } }
+        for d in paired { if let fp = d.fingerprintData { map[fp] = DeviceNames.shown(d) } }
         let open = window.isOpen, remoteOpen = remoteWindowOpen, on = remoteAccess, internet = internetAccess
         let required = requirePairing
         let names = reach?.serviceNames ?? [:]
@@ -972,15 +1048,32 @@ package final class RemoteAccess {
         }
     }
 
-    private func publish() {
-        guard let status else { return }
-        let summaries = paired.sorted { $0.pairedAt < $1.pairedAt }.map { d -> PairedDeviceSummary in
+    /// Settings › Devices' rows, in pairing order: each device's shown name, two that would read alike told apart by
+    /// their model, then their key's first characters (DeviceNames.distinct, #118), the field Rename starts with,
+    /// "Calls itself" and Use “‹own›”. The previews draw it from sample records.
+    package static func summaries(_ paired: [PairedDevice], lastSeen: [String: (at: Date, route: String)]) -> [PairedDeviceSummary] {
+        let sorted = paired.sorted { $0.pairedAt < $1.pairedAt }
+        let titles = DeviceNames.distinct(sorted.map {
+            DeviceNames.Item(id: $0.fingerprint, title: DeviceNames.shown($0), model: $0.model,
+                             key: $0.fingerprintData.map(RemoteIdentity.shortName) ?? "?")
+        })
+        return sorted.map { d -> PairedDeviceSummary in
             let prefix = d.fingerprintData.map(RemoteIdentity.shortName) ?? "?"
             let seen = lastSeen[prefix]
-            return PairedDeviceSummary(id: d.fingerprint, keyPrefix: prefix,
-                                       name: d.displayName, model: d.model, pairedAt: Date(timeIntervalSince1970: d.pairedAt),
-                                       method: d.method, lastSeen: seen?.at, lastRoute: seen?.route)
+            var summary = PairedDeviceSummary(id: d.fingerprint, keyPrefix: prefix,
+                                              name: titles[d.fingerprint] ?? DeviceNames.shown(d), model: d.model,
+                                              pairedAt: Date(timeIntervalSince1970: d.pairedAt),
+                                              method: d.method, lastSeen: seen?.at, lastRoute: seen?.route)
+            summary.renameField = DeviceNames.shown(d)
+            summary.callsItself = DeviceNames.callsItself(d)
+            summary.useOwnTitle = DeviceNames.useOwnTitle(d)
+            return summary
         }
+    }
+
+    private func publish() {
+        guard let status else { return }
+        let summaries = Self.summaries(paired, lastSeen: lastSeen)
         let input = reach.map(Reachability.input)
         let homeDoor: RemoteStatus.HomeDoor
         if let why = homeUnavailable { homeDoor = .unavailable(why) } else if homeTLS { homeDoor = requirePairing ? .pairingRequired : .open } else { homeDoor = .plain }

@@ -52,6 +52,7 @@ python3 Scripts/sillclient.py PORT 8 none --gesture=swipeUp@3 --gesture=swipeDow
 SILL_TEST_LOOPBACK=1 SILL_TEST_HOTKEYS='108=off,173=off' .build/release/SillHost --synthetic   # TEST ONLY: the gestures read this table (over macOS 27's own; `defaults` alone) instead of this Mac's shortcuts
 swift run -c release SillHost --no-clipboard  # share nothing of the clipboard with devices (on by default, as in Sill.app)
 swift run -c release SillHost --no-clipboard-images   # the clipboard's text alone: the lists say clipboard 1, no image read, sent or taken (images on by default, as Sill.app's Include images)
+swift run -c release SillHost --pairing --name=Studio   # this Mac's name for Sill for this run (Settings › General's Name in Sill.app; docs/names-plan.md): kinds 2, 18 and 20, the link and the Bonjour name (a test registration's too); at most 63 bytes
 swift run -c release SillHost --pairing --no-files   # take no files from devices (on by default with an identity; docs/files-plan.md)
 SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 SILL_TEST_NO_SCREEN=1 SILL_TEST_FILES_DIR=$T/files SILL_TEST_FILES_LOG=1 SILL_TEST_FILES_PICK=$T/a.pdf SILL_TEST_FILES_OFFER="2 $T/b.mov" .build/release/SillHost --synthetic --pairing   # TEST ONLY: files on a test host (its own folder, never ~/Downloads; each decision logged, sizes never names; SILL_TEST_FILES_FREE=<bytes> the free space read); a device's pick answered with a.pdf, no Open panel (the list says files 2); b.mov offered 2 s after a device whose hello takes files connects, as Sill's menu would. python3 Scripts/files-check/live.py OUT all runs the gates H3 to H6 against such hosts
 swift run -c release SillHost --off-console-view   # show this account while another user is on the screen (off by default, as in Sill.app's Settings › Devices): docs/off-console-plan.md
@@ -123,7 +124,7 @@ First run prompts for Screen Recording: the CLI's belongs to Terminal (or
 whatever launched it), Sill.app's to Sill itself.
 Sill.app: the log is `~/Library/Logs/Sill/Sill.log` (`tail -F`, not `-f`: at
 10 MB it moves to Sill.1.log; Show Log… in the menu); settings are `defaults
-read me.saffer.sill.mac` (maxFPS, captureScale, bitrate, prioritizeSpeed,
+read me.saffer.sill.mac` (macName, this Mac's name for Sill, empty for the computer name; maxFPS, captureScale, bitrate, prioritizeSpeed,
 virtualDisplay, directWireless, sendAudio, shareClipboard, shareClipboardImages, lockAfterSession, lockSleepsDisplay, lockOnlyAfterAway, lockWait (5 or 30: Wait before locking, 30 unless set), darkenScreen, darkenOnlyAway, darkenKeysLock, darkenWait (5 or 30),
 darkenHidesPointer, darkenCoversDrops, darkenVoiceOverLocks, lockNotAfterUnlockHere, darkenSilencesSpeakers (off unless set), updateCheck,
 showPairingWindowToScreenSharing, virtualDesktop, virtualDesktopSize (device, main or WxH@S),
@@ -134,7 +135,7 @@ argument such as `-maxFPS 60` or `-updateCheck 0` overrides one for one run. A d
 menu click; the CLI keeps a device's change until SillHost quits. Test arguments for the bare binary (`.build/release/SillMenuBar`,
 defaults domain `SillMenuBar`; delete it after): `--synthetic` (test pattern,
 off Bonjour; the port is in the "Status: Test Pattern Mode" line),
-`-SillLogFile <path>`, `-SillSetAfter '<s> key=value[,key=value][; <s> …]'`,
+`-SillLogFile <path>`, `-SillSetAfter '<s> key=value[,key=value][; <s> …]'` (`macName=Kitchen` renames this Mac for Sill live),
 `-SillQuitAfter <s>`, `-SillRenderPreviews <dir>` (panes, cards, glyphs, the thank-you sheet as
 `thanks-light.png` and `thanks-dark.png`, menu.txt; no permission needed), and for the Settings window's height
 `-SillSettingsAfter '<s> <tab>|close|report|end|height=<points>[; …]'` (opens it,
@@ -435,6 +436,8 @@ second into the remote session at a door that speaks TLS, so the move home
 runs against a synthetic `--remote --pairing` host with SILL_TEST_REMOTE_ORIGIN
 and SILL_TEST_REMOTE_DIR, dialed pinned to the saved Mac's key), `-SillDialSaved
 remotely` (as Connect Remotely: never moves home),
+`-SillConnectCase names` (this device's names for its saved Macs on proven rows; `-Sill.macNicknames '<JSON>'`
+seeds them for one run, nothing written back), `-SillSettingsScroll name` (This iPad's Name row), and
 `-SillConnectCase looking|hint|nearby|methods|versions|denied|update|notice` (the connect screen in a discovery
 state; `methods` has a row ending in each word, none, and long names; `versions` each Mac's version of Sill
 beside its word, #496: 0.8.0, a nightly's build, an older Mac's none, none beside Not paired, a long name, a

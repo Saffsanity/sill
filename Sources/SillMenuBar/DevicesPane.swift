@@ -44,7 +44,8 @@ struct LiveDevicesPane: View {
                     accessibility: model.permissions.accessibility,
                     actions: DevicesPane.Actions(pair: { model.pairDevice() },
                                                  remove: { model.removeDevice($0) },
-                                                 rename: { model.renameDevice($0, to: $1) }))
+                                                 rename: { model.renameDevice($0, to: $1) },
+                                                 useOwnName: { model.useDeviceOwnName($0) }))
             .onAppear { model.coordinator?.lookAtDisplaysForLock() }
     }
 }
@@ -62,6 +63,8 @@ struct DevicesPane: View {
         /// Nil when the device was removed; otherwise why it is still paired.
         var remove: (String) -> String? = { _ in nil }
         var rename: (String, String) -> Void = { _, _ in }
+        /// Use “‹own›”: the Mac's name for the device gone, the device's own shown again (DeviceNames.usingOwn).
+        var useOwnName: (String) -> Void = { _ in }
     }
 
     let status: RemoteStatus
@@ -258,14 +261,15 @@ struct DevicesPane: View {
                                         removeProblem = nil
                                     }
                                 },
-                                rename: { actions.rename(device.id, $0) })
+                                rename: { actions.rename(device.id, $0) },
+                                useOwnName: { actions.useOwnName(device.id) })
             }
             Button("Pair iPhone or iPad…") { actions.pair() }
                 .disabled(unavailable != nil)
         } header: {
             Text("Paired Devices")
         } footer: {
-            Footnote("A paired device can see and control this Mac on your network, nearby, and from afar while Remote Access is on. If one is lost, remove it here.")
+            Footnote("A paired device can see and control this Mac on your network, nearby, and from afar while Remote Access is on. If one is lost, remove it here. Devices show the name they call themselves. Double-click one to call it something else on this Mac.")
         }
     }
 }
@@ -278,6 +282,7 @@ struct PairedDeviceRow: View {
     let now: Date?
     let remove: () -> Void
     let rename: (String) -> Void
+    var useOwnName: () -> Void = {}
 
     @State private var editing = false
     @State private var text = ""
@@ -297,15 +302,23 @@ struct PairedDeviceRow: View {
                     .onExitCommand { editing = false }
             } else {
                 Text(device.name)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
                     .onTapGesture(count: 2) { startEditing() }
                     .accessibilityAction(named: "Rename") { startEditing() }
+                    .modifier(UseOwnNameAction(title: device.useOwnTitle, action: useOwnName))
             }
             Text(Self.detail(device, now: now ?? Date()))
+        }
+        .contextMenu {
+            Button("Rename\u{2026}") { startEditing() }
+            if let use = device.useOwnTitle { Button(use, action: useOwnName) }
+            Button("Remove", action: remove)
         }
     }
 
     private func startEditing() {
-        text = device.name
+        text = device.renameField ?? device.name
         editing = true
         focused = true
     }
@@ -314,6 +327,9 @@ struct PairedDeviceRow: View {
     /// with the QR code · last connected yesterday through Tailscale".
     static func detail(_ device: PairedDeviceSummary, now: Date) -> String {
         var out = "Paired \(day(device.pairedAt, now: now))"
+        // The model where the title does not show it, and what a renamed device calls itself (docs/names-plan.md).
+        if let model = device.model, !model.isEmpty, !device.name.contains(model) { out = "\(model) \u{00B7} " + out }
+        if let calls = device.callsItself { out = "\(calls) \u{00B7} " + out }
         if let method = device.displayMethod { out += " \(method)" }
         if let seen = device.lastSeen {
             let formatter = RelativeDateTimeFormatter()
@@ -329,5 +345,14 @@ struct PairedDeviceRow: View {
     static func day(_ date: Date, now: Date) -> String {
         let sameYear = Calendar.current.component(.year, from: date) == Calendar.current.component(.year, from: now)
         return sameYear ? date.formatted(.dateTime.month(.abbreviated).day()) : date.formatted(.dateTime.month(.abbreviated).day().year())
+    }
+}
+
+/// VoiceOver's "Use “Noah’s iPad”" beside Rename on a renamed device's name; nothing on any other.
+private struct UseOwnNameAction: ViewModifier {
+    let title: String?
+    let action: () -> Void
+    func body(content: Content) -> some View {
+        if let title { content.accessibilityAction(named: title, action) } else { content }
     }
 }

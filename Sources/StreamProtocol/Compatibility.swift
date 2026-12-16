@@ -123,12 +123,18 @@ public struct Hello: Codable, Sendable, Equatable {
     /// host offers it the files its person sends and answers its pick. Nil from every device before: a host
     /// sends it neither kind.
     public var files: Int?
+    /// The name this device's person gave it in Sill (NameRules.own: "Kitchen iPad"), sent only on a session
+    /// pinned to a saved Mac's key and left out otherwise (docs/names-plan.md, "The wire"). A host shows it
+    /// only for a key on its trust list, cleaned; `device` stays the model description. Nil from every device
+    /// before it, and a host before it skips the key.
+    public var name: String?
 
     public init(appVersion: String? = nil, build: String? = nil, protocol: Int? = nil, device: String? = nil,
-                audio: [String]? = nil, offConsoleView: Int? = nil, files: Int? = nil) {
+                audio: [String]? = nil, offConsoleView: Int? = nil, files: Int? = nil, name: String? = nil) {
         self.appVersion = appVersion; self.build = build; self.protocol = `protocol`; self.device = device
         self.audio = audio
         self.offConsoleView = offConsoleView
         self.files = files
+        self.name = name
     }
 }

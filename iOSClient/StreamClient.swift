@@ -240,7 +240,14 @@ final class StreamClient: ObservableObject {
     static let allowLocalNetwork = "To find your Mac, allow Local Network for Sill in Settings."
 
     // Switcher catalog, as the host sends it. Published on main.
+    /// The session's title for the Mac (MacTitles.session): this device's own name for it (Rename…) while the
+    /// session is pinned to that saved Mac's key, else the Mac's own name from its window list, cleaned.
     @Published var macName = ""
+    /// The Mac's own name as its window list (kind 2) gives it: what the window order is kept by.
+    private(set) var listedMacName = ""
+    /// This device's names for its saved Macs (`Sill.macNicknames`, Mac ID to name; MacTitles): Rename… in a
+    /// saved Mac's menu. Never sent.
+    @Published var macNicknames: [String: String] = [:]
     @Published var windows: [WindowInfo] = []          // front to back, in the host's order
     /// The device's own arrangement of the bar (press, hold and drag), persisted per Mac. Windows
     /// the user has not arranged follow in the host's order.
@@ -1241,11 +1248,13 @@ final class StreamClient: ObservableObject {
     private(set) var savedMacsSeeded = false
     /// DEBUG: Mac groups seeded for this run by `-Sill.macGroups '<JSON>'`; nothing is written back.
     private(set) var macGroupsSeeded = false
+    /// DEBUG: nicknames seeded for this run by `-Sill.macNicknames '<JSON>'`; nothing is written back.
+    private(set) var macNicknamesSeeded = false
 
     init() {
         // The hello is built here, on the main thread: it reads UIDevice (the device's name), which
         // the network queue, where connections become ready and send it, must not be first to touch.
-        _ = Self.helloPayload
+        _ = Self.helloBase
         #if DEBUG
         // Read from the command line itself: the argument domain drops a value that starts like a
         // property list but is not one, and JSON's "[" is such a start.
@@ -1262,6 +1271,13 @@ final class StreamClient: ObservableObject {
         } else {
             macGroups = ConnectionList.decodeGroups(UserDefaults.standard.string(forKey: ConnectionList.groupsKey))
         }
+        // `-Sill.macNicknames '{"HOMEPAIRING6":"Studio"}'` for this run alone, as the groups (nothing written back).
+        if let i = arguments.firstIndex(of: "-" + MacTitles.nicknamesKey), i + 1 < arguments.count {
+            macNicknames = MacTitles.decode(arguments[i + 1])
+            macNicknamesSeeded = true
+        } else {
+            macNicknames = MacTitles.decode(UserDefaults.standard.string(forKey: MacTitles.nicknamesKey))
+        }
         // A bracketed IPv6 address starts so too (`-SillConnect '[::1]:P'`): an address argument
         // the argument domain dropped goes into the registration domain (this run's memory, never
         // saved), where every reader of UserDefaults finds it. Its readers are this client's
@@ -1274,6 +1290,7 @@ final class StreamClient: ObservableObject {
         #else
         savedMacs = SavedMacs.decode(UserDefaults.standard.string(forKey: SavedMacs.defaultsKey))
         macGroups = ConnectionList.decodeGroups(UserDefaults.standard.string(forKey: ConnectionList.groupsKey))
+        macNicknames = MacTitles.decode(UserDefaults.standard.string(forKey: MacTitles.nicknamesKey))
         #endif
         // Picture Smoothing (PictureSmoothing): this device's level, as stored; and again whenever any window's
         // Settings changes it, since it is the device's, not one window's.
@@ -2253,7 +2270,7 @@ final class StreamClient: ObservableObject {
         // came after such a message, and a Mac with a device floor refuses a device whose first
         // message is not its hello. Over TLS (a TLS home door) the send waits for the handshake, so
         // the hello is the first message inside TLS.
-        sendHello(on: c)
+        sendHello(on: c, pinned: Self.pinsSavedKey(trust))
         var wasReady = false   // the handler runs on `queue`, one state at a time
         c.stateUpdateHandler = { [weak self] state in
             guard let self else { return }
@@ -2460,9 +2477,9 @@ final class StreamClient: ObservableObject {
         return DeviceTLS.refusing(peerToPeer: false, queue: queue)
     }
 
-    /// This device's hello (kind 23): its version, build, protocol and name, built once. DEBUG:
-    /// `-SillHelloVersion <v>` replaces the version, for a host's device floor under test.
-    private static let helloPayload: Data = {
+    /// This device's hello (kind 23) but for its name: its version, build, protocol and model description, built
+    /// once. DEBUG: `-SillHelloVersion <v>` replaces the version, for a host's device floor under test.
+    private static let helloBase: Hello = {
         var version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
         #if DEBUG
         if let v = UserDefaults.standard.string(forKey: "SillHelloVersion"), !v.isEmpty { version = v }
@@ -2471,9 +2488,17 @@ final class StreamClient: ObservableObject {
         // The codecs of the Mac's sound it plays: a Mac sends kind 43 only to a device that lists one.
         // `files`: it takes files from the Mac (docs/files-plan.md §5.1): a Mac offers it the files its person sends
         // (asked about here first, unless Ask Before Receiving Files is off) and answers its Get Files.
-        return Wire.encode(Hello(appVersion: version, build: build, protocol: SillProtocol.current, device: ClientStatsReporter.deviceName,
-                                 audio: AudioCodec.devicePlays, offConsoleView: LockedMac.viewGeneration, files: FilePolicy.deviceTakes))
+        return Hello(appVersion: version, build: build, protocol: SillProtocol.current, device: ClientStatsReporter.deviceName,
+                     audio: AudioCodec.devicePlays, offConsoleView: LockedMac.viewGeneration, files: FilePolicy.deviceTakes)
     }()
+
+    /// The hello for one connection: with this device's own name only when the connection is pinned to a saved
+    /// Mac's key (`pinned`; CustomDeviceName.sent), read as it is made, so a name changed since goes with it.
+    static func helloPayload(pinned: Bool) -> Data {
+        var hello = helloBase
+        hello.name = CustomDeviceName.sent(stored: UserDefaults.standard.string(forKey: CustomDeviceName.key), pinned: pinned)
+        return Wire.encode(hello)
+    }
 
     /// The hello, the first thing on every session connection, written straight to `c` before
     /// anything else can go out on it: a Mac with a device floor judges the device by its first
@@ -2484,14 +2509,36 @@ final class StreamClient: ObservableObject {
     /// and each one's fallback; nothing else goes out on it before the hand-over); a remote dial's
     /// winner before it becomes the session's (`adopt`). Never on a pairing connection, whose one
     /// message is kind 19. Older Macs skip it. Any thread.
-    private func sendHello(on c: NWConnection) {
-        let message = StreamMessage(kind: .hello, timestamp: Date().timeIntervalSince1970, isKeyframe: false, payload: Self.helloPayload)
+    private func sendHello(on c: NWConnection, pinned: Bool) {
+        let payload = Self.helloPayload(pinned: pinned)
+        let message = StreamMessage(kind: .hello, timestamp: Date().timeIntervalSince1970, isKeyframe: false, payload: payload)
         c.send(content: message.serialized(), completion: .contentProcessed { _ in })
         #if DEBUG
-        if let hello = Wire.decode(Hello.self, from: Self.helloPayload) {
-            print("hello: sent Sill \(hello.appVersion ?? "?") (\(hello.build ?? "?")), protocol \(hello.protocol ?? 0)")
+        if let hello = Wire.decode(Hello.self, from: payload) {
+            print("hello: sent Sill \(hello.appVersion ?? "?") (\(hello.build ?? "?")), protocol \(hello.protocol ?? 0)\(hello.name == nil ? "" : ", with this device's name")")
         }
         #endif
+    }
+
+    /// Whether a trust pins a saved Mac's key: a home connection with `.saved`; a remote one always is.
+    static func pinsSavedKey(_ trust: DiscoveryPolicy.HomeTrust?) -> Bool {
+        if case .saved = trust { return true }
+        return false
+    }
+
+    /// The saved Mac this session is pinned to (its key on a saved trust at home, or any remote session, which is
+    /// always pinned to a saved record), else nil: what the session's title and the own name sent go by.
+    var sessionPinnedMacID: String? {
+        guard let s = session, let id = s.macID, savedMac(id) != nil else { return nil }
+        if case .remote = s.route { return id }
+        return Self.pinsSavedKey(s.home) ? id : nil
+    }
+
+    /// The session's title again (MacTitles.session): after its window list, and when a nickname changes.
+    func retitleSession() {
+        guard !listedMacName.isEmpty else { return }
+        let title = MacTitles.session(listed: listedMacName, pinnedMacID: sessionPinnedMacID, nicknames: macNicknames)
+        if macName != title { macName = title }
     }
 
     // MARK: Moving a session over AWDL to the network
@@ -2735,7 +2782,7 @@ final class StreamClient: ObservableObject {
         // message (inside TLS at a TLS home door). Nothing else goes out on it before the
         // hand-over: what the session sends meanwhile waits in SessionLink (a fence, a hold), which
         // releases it onto `c` only after.
-        sendHello(on: c)
+        sendHello(on: c, pinned: Self.pinsSavedKey(kind == .fromRemote ? homeMoveTrust : session?.home))
         moving = Move(connection: c, kind: kind)
         // A move up gives up; a reconnect over the cable (`sessionDead`) has the row as listed for
         // its fallback instead, whose own dial has the move's 5 s.
@@ -3777,7 +3824,7 @@ final class StreamClient: ObservableObject {
         }
         // The winner is `.ready` already: its hello goes out before anything the session sends,
         // which only starts once it is `connection`.
-        sendHello(on: c)
+        sendHello(on: c, pinned: true)   // a remote session is always pinned to a saved Mac's key
         connection = c
         queue.async { [weak self] in
             self?.startMeasuring(c, remote: true)
@@ -4069,6 +4116,7 @@ final class StreamClient: ObservableObject {
         desktopRecheck = nil
         self.status = status
         macName = ""
+        listedMacName = ""
         windows = []
         lockWhy = nil
         lockView = false
@@ -4267,11 +4315,11 @@ final class StreamClient: ObservableObject {
         let live = Set(windows.map(\.id))
         let kept = windowOrder.filter { live.contains($0) } + windowOrder.filter { !live.contains($0) }
         windowOrder = Array(kept.prefix(64))
-        UserDefaults.standard.set(windowOrder.map { Int($0) }, forKey: Self.orderKey(for: macName))
+        UserDefaults.standard.set(windowOrder.map { Int($0) }, forKey: Self.orderKey(for: listedMacName))
     }
 
     private func loadWindowOrder() {
-        let saved = UserDefaults.standard.array(forKey: Self.orderKey(for: macName)) as? [Int] ?? []
+        let saved = UserDefaults.standard.array(forKey: Self.orderKey(for: listedMacName)) as? [Int] ?? []
         windowOrder = saved.map { UInt32(truncatingIfNeeded: $0) }
     }
 
@@ -4889,7 +4937,8 @@ final class StreamClient: ObservableObject {
                     if let test = UserDefaults.standard.string(forKey: "SillMoveHomeTest") { self.beginMoveHomeTest(test) }
                     #endif
                 }
-                if self.macName != list.macName { self.macName = list.macName; self.loadWindowOrder() }
+                if self.listedMacName != list.macName { self.listedMacName = list.macName; self.loadWindowOrder() }
+                self.retitleSession()
                 let previous = self.active
                 self.windows = list.windows
                 self.active = list.active
