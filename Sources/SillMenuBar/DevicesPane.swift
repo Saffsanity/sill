@@ -24,6 +24,7 @@ struct LiveDevicesPane: View {
                     lockSleepsDisplay: $settings.config.lockSleepsDisplay,
                     lockOnlyAfterAway: $settings.config.lockOnlyAfterAway,
                     lockWait: $settings.config.lockWait,
+                    unlockByDevices: $settings.config.unlockByDevices,
                     darkenScreen: $settings.darkenScreenOn,
                     darkenOnlyAway: $settings.darkenOnlyAway,
                     darkenKeysLock: $settings.config.darkenKeysLock,
@@ -83,6 +84,9 @@ struct DevicesPane: View {
     @Binding var lockSleepsDisplay: Bool
     @Binding var lockOnlyAfterAway: Bool
     @Binding var lockWait: HostConfig.LockWait
+    /// Let devices unlock this Mac (HostConfig.unlockByDevices; kind 51, UnlockTyping; docs/unlock-biometric-plan.md),
+    /// beside the lock's switches, off by default.
+    @Binding var unlockByDevices: Bool
     /// Darken this Mac's screen (HostConfig.darkenScreen; docs/privacy-mode-plan.md, part 2), and the rows shown under it
     /// while it is on: Only while a device is away from home (HostSettings.darkenOnlyAway, which the scope is made from:
     /// DarkenPolicy.scope), A key or click on this Mac locks it (HostConfig.darkenKeysLock), Hide the pointer too
@@ -229,6 +233,12 @@ struct DevicesPane: View {
                                                                            onlyAway: lockOnlyAfterAway,
                                                                            unlockHere: darkenScreen && lockNotAfterUnlockHere)
                                           : PrivacyPolicy.Words.footnoteOff)
+            }
+            // Let devices unlock this Mac (kind 51, docs/unlock-biometric-plan.md): at once, no restart; the Mac's alone.
+            Section {
+                Toggle(UnlockTyping.Words.toggle, isOn: $unlockByDevices)
+            } footer: {
+                Footnote(unlockByDevices ? UnlockTyping.Words.footnoteOn : UnlockTyping.Words.footnoteOff)
             }
             pairedDevices
         }

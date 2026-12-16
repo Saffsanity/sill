@@ -231,6 +231,9 @@ struct StreamScreen: View {
     /// The Settings panel (the Mac's streaming settings) is open. Up here, next to the drawer, so a
     /// rotation keeps it open and it re-anchors in the other layout.
     @State private var settingsOpen = false
+    /// The Unlock button's memory at a locked Mac (docs/unlock-biometric-plan.md); held here so hiding the
+    /// button under the panel or the drawer forgets nothing.
+    @StateObject private var unlockModel = UnlockModel()
     /// The keyboard was up (the overlay first responder) when the panel opened: closing the panel
     /// puts it back.
     @State private var keyboardBeforeSettings = false
@@ -473,7 +476,7 @@ struct StreamScreen: View {
                 }
                 // Files and photos (FileChip, docs/files-plan.md §10): the clipboard chip's place and rules,
                 // and while it shows the clipboard's chip waits (files first: the overview's §2.3).
-                if fileChipAllowed, FileChip.shows(client), let panel = tourTargets[.stream] {
+                if fileChipAllowed, !unlockOffered, FileChip.shows(client), let panel = tourTargets[.stream] {
                     let corner = ClipboardPolicy.chipCorner(landscape: layout == .landscape, linkLineShown: streamLine != nil)
                     let widest = corner == .bottomTrailing ? DuoPosture.clipboardChipMaxWidth(panel: panel, toggle: keyboardToggleFrame)
                                                            : max(0, panel.width - 16)
@@ -511,6 +514,19 @@ struct StreamScreen: View {
                         .padding(8)
                         .frame(width: panel.width, height: panel.height,
                                alignment: corner == .topTrailing ? .topTrailing : .bottomTrailing)
+                        .position(x: panel.midX, y: panel.midY)
+                        .transition(.opacity)
+                }
+                // The Unlock button at a locked Mac (docs/unlock-biometric-plan.md): by itself while it offers (a password
+                // kept for this Mac, a paired session over TLS to the saved Mac, its own locked screen, a Mac that types
+                // it), at the top middle of the stream's pane, below the link's line when it shows: the lock screen's
+                // password field and the key row are lower down. The files' chip, a recording's note and the
+                // clipboard's chip wait meanwhile. Face ID starts only from its tap.
+                if fileChipAllowed, unlockOffered, let panel = tourTargets[.stream] {
+                    UnlockButton(client: client, model: unlockModel)
+                        .frame(maxWidth: max(0, panel.width - 32))
+                        .padding(.top, streamLine != nil ? 76 : 16)
+                        .frame(width: panel.width, height: panel.height, alignment: .top)
                         .position(x: panel.midX, y: panel.midY)
                         .transition(.opacity)
                 }
@@ -709,6 +725,7 @@ struct StreamScreen: View {
             drawerSearchPending = open && AppDrawer.searchesOnOpen(personsKeyboardUp: keyboardShown, client: client)
         }
         .onChange(of: settingsOpen) { _, _ in client.noteAction() }
+        .modifier(UnlockFollows(client: client, model: unlockModel, settingsOpen: settingsOpen))
         .onChange(of: keyboardShown) { _, _ in client.noteAction() }
         .onChange(of: scaleOpen) { _, _ in client.noteAction() }
         .onChange(of: textScale) { _, _ in client.noteAction() }
@@ -741,7 +758,10 @@ struct StreamScreen: View {
 
     /// The clipboard's chip shows where the link's line may, and not over a thumbnail's lights or the
     /// Aa ruler either (the Settings panel has its own Paste), nor while the files' chip shows in its place.
-    private var clipboardChipAllowed: Bool { fileChipAllowed && !FileChip.shows(client) }
+    private var clipboardChipAllowed: Bool { fileChipAllowed && !unlockOffered && !FileChip.shows(client) }
+
+    /// The Unlock button offers at a locked Mac (UnlockModel.offer): the chips in the corner wait meanwhile.
+    private var unlockOffered: Bool { unlockModel.offer(client: client) != nil }
 
     /// The files' chip (FileChip): where the clipboard's may show (the Settings panel has the Files rows and
     /// their line).

@@ -74,6 +74,7 @@ final class HostSettings {
         /// Share files with devices (docs/files-plan.md §9) and where they are kept (a folder's path; none for
         /// Downloads › Sill).
         static let shareFiles = "shareFiles"
+        static let unlockByDevices = "unlockByDevices"
         static let filesFolder = "filesFolder"
         static let syncFolder = "syncFolder"
         static let showPairingWindowToScreenSharing = "showPairingWindowToScreenSharing"
@@ -280,6 +281,7 @@ final class HostSettings {
             Key.virtualDesktopApps: base.virtualDesktopApps,
             // On, like the CLI with an identity: a paired device's files, kept in Downloads › Sill.
             Key.shareFiles: base.shareFiles,
+            Key.unlockByDevices: base.unlockByDevices,
             // Kept 5 s once no device shows it (or 30), like the CLI (Noah, 2026-11-29: "a choice in Settings of 5 or 30
             // seconds, with 5 as the default"). Seconds, as saved: a value that is neither reads as 5. A key no Sill for Mac
             // saved before, so every Mac starts at 5, one that had the Virtual Desktop on included.
@@ -338,7 +340,8 @@ final class HostSettings {
                                 ?? base.virtualDesktopWait,
                             darkenSilencesSpeakers: defaults.bool(forKey: Key.darkenSilencesSpeakers),
                             lockWait: HostConfig.LockWait(rawValue: defaults.integer(forKey: Key.lockWait)) ?? base.lockWait,
-                            syncFolder: defaults.bool(forKey: Key.syncFolder)).validated()
+                            syncFolder: defaults.bool(forKey: Key.syncFolder),
+                            unlockByDevices: defaults.bool(forKey: Key.unlockByDevices)).validated()
         darkenOnlyAway = defaults.bool(forKey: Key.darkenOnlyAway)
         remoteAddressName = defaults.string(forKey: Key.remoteAddressName) ?? ""
         macName = defaults.string(forKey: Key.macName) ?? ""
@@ -392,6 +395,7 @@ final class HostSettings {
         if config.virtualDesktopApps != old.virtualDesktopApps { defaults.set(config.virtualDesktopApps, forKey: Key.virtualDesktopApps) }
         if config.shareFiles != old.shareFiles { defaults.set(config.shareFiles, forKey: Key.shareFiles) }
         if config.syncFolder != old.syncFolder { defaults.set(config.syncFolder, forKey: Key.syncFolder) }
+        if config.unlockByDevices != old.unlockByDevices { defaults.set(config.unlockByDevices, forKey: Key.unlockByDevices) }
         if config.filesFolder != old.filesFolder {
             if let folder = config.filesFolder { defaults.set(folder, forKey: Key.filesFolder) } else { defaults.removeObject(forKey: Key.filesFolder) }
         }

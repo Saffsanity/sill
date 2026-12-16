@@ -1034,6 +1034,14 @@ final class StreamClient: ObservableObject {
     /// DesktopPick): 1 from a Mac that does, nil from one before it, whose Bring Windows to the Desktop shows dimmed and
     /// which is sent no kind 54. Cleared with the session.
     @Published var hostDesktopPick: Int?
+    /// Whether this session's Mac types a device's password at its own lock screen itself (`WindowList.unlockTyping`,
+    /// kind 51, UnlockTyping): 1 from a Mac that does, nil from one before it, which the unlock chip offers nothing
+    /// on (UnlockPolicy.hostTypes). Cleared with the session.
+    @Published var hostUnlockTyping: Int?
+    /// The Mac's last answer to this device's kind 51 (UnlockModel reads it by its token). Cleared with the session.
+    @Published var unlockAnswer: UnlockAnswer?
+    /// The last kind 51's token, so each answer names its own request.
+    private var unlockToken = 0
     /// How many stops this session's Mac's Desktop has and which it shows, or comes back to, from 1 (the
     /// main display), with their names (`WindowList.desktopDisplays`, `desktopDisplay`,
     /// `desktopDisplayNames`; DesktopDisplays): the Desktop button's "Desktop 2", its dots, VoiceOver's
@@ -4100,6 +4108,8 @@ final class StreamClient: ObservableObject {
         hostKeyRepeat = nil
         hostRecordings = nil
         hostDesktopPick = nil
+        hostUnlockTyping = nil
+        unlockAnswer = nil
         hostDesktopDisplays = nil
         hostDesktopDisplay = nil
         hostDesktopDisplayNames = nil
@@ -4398,6 +4408,16 @@ final class StreamClient: ObservableObject {
     }
 
     func sendInput(_ event: InputEvent) { sendInput(event, byPerson: true) }
+
+    /// Unlock with Face ID (kind 51, UnlockTyping): the Mac's password, which the Mac types at its own lock screen
+    /// only if it is locked at that moment. Only to a Mac that says it does (UnlockPolicy.hostTypes; the caller
+    /// asks). The token its answer will carry.
+    func sendUnlock(password: String) -> Int {
+        unlockToken += 1
+        send(.unlockTyping, payload: Wire.encode(UnlockRequest(password: password, token: unlockToken)))
+        noteAction()
+        return unlockToken
+    }
 
     /// `byPerson` false: the device's own input (its pointer's move to a new frame's middle), which
     /// the device's auto-lock hold does not count as the person's use.
@@ -4952,6 +4972,7 @@ final class StreamClient: ObservableObject {
                 self.hostKeyRepeat = list.keyRepeat
                 if self.hostRecordings != list.recordings { self.hostRecordings = list.recordings }
                 if self.hostDesktopPick != list.desktopPick { self.hostDesktopPick = list.desktopPick }
+                if self.hostUnlockTyping != list.unlockTyping { self.hostUnlockTyping = list.unlockTyping }
                 self.desktopStopsChanged(list)
                 // A locked Mac's list has no windows: the drawer and the panel say why, the cover over the
                 // stream too (LockedMac).
@@ -5117,6 +5138,14 @@ final class StreamClient: ObservableObject {
             DispatchQueue.main.async {
                 guard self.connection === from else { return }
                 self.receiveMacInfo(signed, endpoint: from?.endpoint, connectionKey: key)
+            }
+        case .unlockTyping:
+            // The Mac's answer to this device's Unlock (kind 51, UnlockModel): typed at its lock screen, or why not.
+            guard let answer = Wire.decode(UnlockAnswer.self, from: data) else { return }
+            let from = connection
+            DispatchQueue.main.async {
+                guard self.connection === from else { return }
+                self.unlockAnswer = answer
             }
         case .goodbye:
             // Why the Mac is about to close this connection: the words, and whether to reconnect

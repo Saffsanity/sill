@@ -54,6 +54,12 @@ config.shareClipboardImages = !CommandLine.arguments.contains("--no-clipboard-im
 // files come only from a paired device. A --synthetic host keeps them in a folder of its own, never ~/Downloads.
 config.shareFiles = !CommandLine.arguments.contains("--no-files")
 
+// `SillHost --let-devices-unlock`: Let devices unlock this Mac for this run (kind 51, UnlockTyping;
+// docs/unlock-biometric-plan.md): a paired device's Unlock with Face ID has this Mac type its password at its own
+// lock screen. Off by default, as in Sill.app. A --synthetic host posts nothing (its test log says one line, never
+// the keys). Without the flag the output is what it always was.
+config.unlockByDevices = CommandLine.arguments.contains("--let-devices-unlock")
+
 // `SillHost --audio`: Send Audio for this run, a beta (docs/audio-plan.md): every connected device that
 // plays the Mac's sound (its hello lists a codec) gets the streamed app's sound, or every app's for the
 // Desktop, or with --synthetic a test tone. Off by default, as in Sill.app: the Mac keeps playing its

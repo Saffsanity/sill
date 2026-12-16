@@ -1440,6 +1440,22 @@ struct HostSettingsPanel: View {
                                                          images: ClipboardPolicy.hostTakesImages(client.hostClipboard) ? clipboardImages : nil,
                                                          mac: mac, device: device))
         }
+        // Unlocking this Mac with Face ID or Touch ID (docs/unlock-biometric-plan.md): for a saved Mac,
+        // on a session the Mac says is paired.
+        if let macID = client.session?.macID, client.settings.host?.sessionPaired == true {
+            let availability = UnlockPasswordStore.availability()
+            Rows {
+                UnlockPasswordRow(client: client, macID: macID, mac: mac, availability: availability)
+            }
+            if let why = UnlockPolicy.Copy.unavailable(availability, device: device) {
+                Footnote(text: why)
+            } else {
+                Footnote(text: UnlockPolicy.Copy.footnote(mac: mac, method: availability.method ?? .faceID, device: device))
+                if !UnlockPolicy.hostTypes(client.hostUnlockTyping) {
+                    Footnote(text: UnlockPolicy.Copy.turnOnMac(mac: mac), top: 0)
+                }
+            }
+        }
         // Touch Mode (issue #178, TouchMode): Direct Touch or the whole picture as the Mac's trackpad, this device's
         // own, never sent; the first of the rows about touch, on an iPhone and an iPad (never on a Mac, which has no
         // touch screen: TouchMode.offered). The control shows what the stream screens do with what is stored

@@ -9,7 +9,7 @@ the frames stop at the lock, the placeholder is black, the list says why, nothin
 requests are refused, input follows the reading, the unlock waits for its settle, the flap never unlocks.
 Each host lives under 60 s and is killed at the end.
 
-    Scripts/lock-check/live.py OUT [poll|start|notify|paired|view|all]
+    Scripts/lock-check/live.py OUT [poll|start|notify|paired|view|unlock|all]
 
 Needs .build/release/SillHost and .build/lock-check/frames (Scripts/lock-check/build.sh). Exits 1 when a
 verdict fails."""
@@ -376,6 +376,60 @@ def run_paired(out):
     verdict("paired=1" in pclient and "paired=0" in uclient, "the host said which session is paired (kind 16's sessionPaired: 1 and 0)")
 
 
+def run_unlock(out):
+    """Kind 51 (docs/unlock-biometric-plan.md): with --let-devices-unlock, a paired session's Unlock is typed at a locked
+    test screen only, as real keys (the log counts them, never names them), at most once in 2 s, never for an unpaired
+    session, never with a character no key of this Mac's layout types, never once the test screen unlocks (the fresh
+    witness, before the settle); the lists say unlockTyping 1. Without the switch: refused, and the lists leave it out.
+    A test password only; it appears nowhere in the host's log or the clients'."""
+    pw = "Test-Pa55 word!"
+    for case in ("on", "off"):
+        print(f"== unlock: {case}", flush=True)
+        lock = os.path.join(out, f"unlock-{case}.lock"); write(lock, "0")
+        remote = os.path.join(out, f"unlock-{case}.remote"); os.makedirs(remote, exist_ok=True); os.chmod(remote, 0o700)
+        env = {"SILL_TEST_LOCKED_FILE": lock, "SILL_TEST_REMOTE_DIR": remote, "SILL_TEST_REQUIRE_PAIRING": "0", "SILL_TEST_INPUT_LOG": "1"}
+        h = Host(out, f"unlock-{case}", env, args=["--pairing"] + (["--let-devices-unlock"] if case == "on" else []))
+        h.at(1.0)
+        _, line = h.first(r"sill://pair")
+        link = re.search(r"(sill://pair\S+)", line or "")
+        if not link: h.stop(); verdict(False, f"{case}: the host printed no pairing link"); continue
+        idp, idu = os.path.join(out, f"unlock-{case}.idP"), os.path.join(out, f"unlock-{case}.idU")
+        pair = subprocess.run([sys.executable, "-I", CLIENT, h.port, "2", "none", f"--pair-url={link.group(1)}", f"--identity={idp}"],
+                              capture_output=True, text=True, timeout=30, env={**os.environ, **BASE_ENV})
+        open(os.path.join(out, f"unlock-{case}-pair.client.log"), "w").write(pair.stdout + pair.stderr)
+        h.at(4.0); write(lock, "1")
+        # Clients from host 6: P (paired) unlocks at 7 (typed), 7.5 (too soon), 9.5 with a ✓ (no key types it), 10.8 (the
+        # file says unlocked from 10: the fresh witness, before the settle) and 14 (unlocked); U (unpaired) at 8.
+        cp = client(h, out, f"unlock-{case}-P", 10, ["desktop", "--tls", f"--identity={idp}",
+                    f"--unlock={pw}@1", f"--unlock={pw}@1.5", "--unlock=ok✓@3.5", f"--unlock={pw}@4.8", f"--unlock={pw}@8"], start=6.0)
+        cu = client(h, out, f"unlock-{case}-U", 4, ["desktop", "--tls", f"--identity={idu}", "--pin=none", f"--unlock={pw}@2"], start=6.0)
+        h.at(10.0); write(lock, "0")
+        cp.join(); cu.join()
+        h.at(18.0); h.stop()
+        pl = open(os.path.join(out, f"unlock-{case}-P.client.log")).read()
+        ul = open(os.path.join(out, f"unlock-{case}-U.client.log")).read()
+        answers = re.findall(r"unlock answer at [\d.]+s: token (\d+): (\w+)", pl)
+        got = [r for _, r in answers]
+        if case == "on":
+            verdict(got == ["typed", "tooSoon", "untypable", "unlocked", "unlocked"], f"on: the paired session's answers, in order: {got}")
+            urefused = re.findall(r"token \d+: (\w+)", ul)
+            verdict(urefused == ["notPaired"], f"on: the unpaired session refused: {urefused}")
+            typed = h.all(r"^Unlock from .*: typed its password at this Mac's lock screen \((\d+) key events in ([\d.]+) ms\)")
+            n = int(re.search(r"\((\d+) key events", typed[0][1]).group(1)) if typed else 0
+            ms = float(re.search(r"in ([\d.]+) ms", typed[0][1]).group(1)) if typed else -1
+            verdict(len(typed) == 1 and n >= 6 + 2 * len(pw) + 2, f"on: typed once, {n} key events (⌘A, Delete, {len(pw)} keys with their Shifts, Return), in {ms} ms")
+            keys = h.all(r"^Test input: key \d+ (down|up)", 6.5, 9.9)
+            verdict(not keys, f"on: the test log names no key of the password: {keys[:2]}")
+            verdict(bool(re.search(r"unlockTyping=1", pl)), "on: the paired session's lists say unlockTyping=1")
+            print(f"  unlock timing: {n} key events posted in {ms} ms after the decision (a dry run: counted, not posted)", flush=True)
+        else:
+            verdict(got and all(r == "off" for r in got), f"off: every request refused as off: {got}")
+            verdict(not h.all(r"^Unlock from .*: typed"), "off: nothing typed")
+            verdict("unlockTyping=" not in pl, "off: the lists leave unlockTyping out")
+        logs = "\n".join(l for _, l in h.lines) + pl + ul
+        verdict(pw not in logs and "Pa55" not in logs, f"{case}: the password appears nowhere in the host's log or the clients'")
+
+
 def run_view(out):
     """The off-console view (docs/off-console-plan.md): with --off-console-view, off console by the file (the console's
     witness for a test host), the pattern streams on to a client that shows the view (its lists say offConsoleView) and
@@ -436,13 +490,14 @@ def main():
     if len(sys.argv) < 2: sys.exit(__doc__)
     out = os.path.abspath(sys.argv[1]); os.makedirs(out, exist_ok=True)
     which = sys.argv[2] if len(sys.argv) > 2 else "all"
-    for f in (HOST, FRAMES):
+    for f in (HOST,) if which == "unlock" else (HOST, FRAMES):     # the unlock run decodes no frame
         if not os.path.exists(f): sys.exit(f"live.py: no {f} (swift build -c release; Scripts/lock-check/build.sh)")
     if which in ("poll", "all"): run_poll(out)
     if which in ("start", "all"): run_start(out)
     if which in ("notify", "all"): run_notify(out)
     if which in ("paired", "all"): run_paired(out)
     if which in ("view", "all"): run_view(out)
+    if which in ("unlock", "all"): run_unlock(out)
     bad = [w for ok, w in verdicts if not ok]
     print(f"{len(verdicts) - len(bad)} of {len(verdicts)} verdicts passed")
     sys.exit(1 if bad else 0)

@@ -240,6 +240,12 @@ package struct HostConfig: Equatable, Sendable {
     /// rule for new behaviour), and only on a host with an identity (`WindowList.sync` is left out at the CLI's plain
     /// door). The Mac's alone, as `shareFiles`; applied at once: off stops every round and its transfers.
     package var syncFolder: Bool
+    /// Let devices unlock this Mac (Settings › Devices; kind 51, UnlockTyping; docs/unlock-biometric-plan.md): a paired
+    /// device that keeps this Mac's password behind its Face ID or Touch ID may have this Mac type it at its own lock
+    /// screen. Off in both `standard` and `app`: a Mac takes its password from a device only once its user says so.
+    /// The Mac's alone, as `shareFiles`: no device turns it on. Applied at once (`StreamCoordinator.setTarget`): off,
+    /// the lists leave `unlockTyping` out and kind 51 is refused.
+    package var unlockByDevices: Bool
 
     /// How long after the last device leaves this Mac locks (`lockWait`): Settings' two choices, in seconds (their raw
     /// values, as saved and as the CLI's `--lock-wait=5|30` takes them), as the darkening's are.
@@ -266,7 +272,7 @@ package struct HostConfig: Equatable, Sendable {
                  shareFiles: Bool, filesFolder: String?,
                  darkenCoversDrops: Bool, darkenVoiceOverLocks: Bool, lockNotAfterUnlockHere: Bool,
                  virtualDesktopWait: VirtualDesktopWait, darkenSilencesSpeakers: Bool = false, lockWait: LockWait = .long,
-                 syncFolder: Bool = false) {
+                 syncFolder: Bool = false, unlockByDevices: Bool = false) {
         self.maxFPS = maxFPS
         self.captureScale = captureScale
         self.bitrate = bitrate
@@ -304,6 +310,7 @@ package struct HostConfig: Equatable, Sendable {
         self.virtualDesktopWait = virtualDesktopWait
         self.lockWait = lockWait
         self.syncFolder = syncFolder
+        self.unlockByDevices = unlockByDevices
     }
 
     /// The spike's knobs, formerly the `let`s at the top of the CLI's main.swift: the CLI's values, and
@@ -479,6 +486,9 @@ package struct HostConfig: Equatable, Sendable {
         }
         if shareFiles != new.shareFiles { parts.append("share files \(onOff(shareFiles)) → \(onOff(new.shareFiles))") }
         if syncFolder != new.syncFolder { parts.append("sync the Sill Folder \(onOff(syncFolder)) → \(onOff(new.syncFolder))") }
+        if unlockByDevices != new.unlockByDevices {
+            parts.append("let devices unlock this Mac \(onOff(unlockByDevices)) → \(onOff(new.unlockByDevices))")
+        }
         if filesFolder != new.filesFolder { parts.append("files folder \(filesFolder == nil ? "Downloads/Sill" : "another") → \(new.filesFolder == nil ? "Downloads/Sill" : "another")") }
         if virtualDesktopWait != new.virtualDesktopWait {
             parts.append("virtual desktop kept after no device shows it \(virtualDesktopWait.rawValue) → \(new.virtualDesktopWait.rawValue) s")

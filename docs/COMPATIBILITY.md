@@ -102,6 +102,16 @@ device keeps working with Macs from the first public build on, or each says why
   with a nightly's build "0.8.0 (1712)"; a device before 0.8.0 reads only `r` and `p` and skips it, a
   Mac before says none and its rows show nothing extra. A device shows only a value in that form and
   acts on none: the record is anyone's to forge.
+- Unlock with Face ID or Touch ID (kind 51 `unlockTyping`, UnlockTyping.swift, docs/unlock-biometric-plan.md; #506
+  by mrandika, built on in branch unlock-biometric-080; no public build has it yet, so this sets its floor): the
+  window list's `unlockTyping` (1) only from a host whose own switch, Let devices unlock this Mac, is on, left out
+  otherwise and by every host before; kind 51 device → host (JSON `UnlockRequest`: `password`, `token`) only to a
+  host whose list says 1 or more, on a session the Mac says is paired, over TLS pinned to the saved Mac's key; host →
+  that device alone (JSON `UnlockAnswer`: the same `token`, `result` a raw value of UnlockTyping.Result: `typed`,
+  `unlocked`, `offConsole`, `notPaired`, `invalid`, `tooSoon`, `off`, `untypable`, `capsLock`). A device reads a
+  `result` it does not know as a refusal, so a later host may add one; the raw values never change. An older
+  device never sends 51; an older host never says `unlockTyping`, so no device sends it 51, and one that came anyway
+  is skipped as `.unknown`. A host refuses 51 whatever it says once its switch is off.
 - Pairing as 1.0 does it (docs/home-pairing-plan.md §3): the Bonjour TXT keys `r` (the recognition
   tag) and `p` ("1" pairing required, "0" open, no `p` a plain door, any other value read as "1");
   a `sill-pair/1` connection is exactly one kind 19, with no hello (the device gate judges sessions
