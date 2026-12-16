@@ -117,4 +117,9 @@ Desktop (#452's way, which this replaced). With a Mac that takes Bring Windows t
 row now follows this device's switch (TourFeatures.bringWindows): on, "Tap Desktop to reach it; windows you pick come
 there."; off, the Desktop alone. A Mac before it keeps the old row. tour: the cases, three mutants.
 
+**polish-071: an app that was not running.** Its window showed on its own screen for about 2 s before it moved: its
+first window was looked for only at the catalog's 2 s poll. Now an app opened or brought back for a device is looked
+at every 0.1 s (DesktopBring.lookEvery, `looksAgain`; Accessibility's windows, `lookForBrought`) until its window is
+brought or its 30 s wait ends, so the window shows there only as long as the launch takes to give it to
+Accessibility. Not seen on a real Mac here (a test host's apps are said, not opened): Noah's try.
 

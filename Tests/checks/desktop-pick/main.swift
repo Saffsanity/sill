@@ -238,6 +238,14 @@ check(DB.thereLine(app: "Mail", on: "the main display", filled: true, device: "i
 check(DB.byItselfLine(app: "Keynote", why: .fullScreen, device: "iPad mini") == "Desktop: Keynote's window stays where it is (it is in full screen on this Mac); it streams by itself for iPad mini.",
       "the by-itself line")
 check(Set([DB.Why.refused, .noAccessibility, .fullScreen, .cannotMove, .noDesktop].map(\.words)).count == 5, "five reasons, each its own words")
+// An app opened for a device is looked at often until its window comes, so it shows on its own screen only briefly.
+check(DB.lookEvery > 0 && DB.lookEvery <= 0.15, "a waited app looked at every 0.15 s or less (not the catalog's 2 s)")
+check(DB.looksAgain(fill: true, waited: true, elapsed: 0, wait: 30) && DB.looksAgain(fill: false, waited: true, elapsed: 29.9, wait: 30),
+      "looked at again while waited for, Fill the Desktop on or off")
+check(!DB.looksAgain(fill: nil, waited: true, elapsed: 1, wait: 30), "no more once brought (its fill gone)")
+check(!DB.looksAgain(fill: true, waited: false, elapsed: 1, wait: 30), "no more once no longer waited for")
+check(!DB.looksAgain(fill: true, waited: true, elapsed: 30, wait: 30) && !DB.looksAgain(fill: true, waited: true, elapsed: -1, wait: 30),
+      "no more past the wait, nor on a clock gone back")
 check(DB.openingLine(app: "Notes", to: "the main display", device: "iPhone") == "Desktop: opening Notes for iPhone; its first window comes to the main display when it appears.",
       "the opening line")
 check(DB.unminimizedLine(app: "Notes", device: "iPhone").hasPrefix("Desktop: Notes's window back from the Dock for iPhone"), "the Dock's line")
