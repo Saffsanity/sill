@@ -227,6 +227,9 @@ struct TourFeatures: Equatable {
     /// The Mac's Open Apps on the Virtual Desktop (`StreamSettings.virtualDesktopApps`, on unless turned off): nil for
     /// a Mac without it.
     var virtualDesktopApps: Bool? = nil
+    /// This device's Bring Windows to the Desktop (DesktopPick.brings, #541), which took Open Apps on the Virtual
+    /// Desktop's place: nil for a Mac that does not take it (then `virtualDesktopApps` says what a pick does there).
+    var bringWindows: Bool? = nil
     /// This session may send files and photos to the Mac now (FilePolicy.deviceOffers: `.yes` or `.busy`).
     var files = false
 }
@@ -788,6 +791,16 @@ enum TourPolicy {
         // there (VirtualDesktopWords.appsFootnote).
         switch f.virtualDesktop {
         case true?:
+            if let bring = f.bringWindows {
+                // Bring Windows to the Desktop (#541, DesktopPick's words): on, a window or app picked while the Virtual
+                // Desktop shows comes there; off, it shows by itself, so the row says the Desktop alone.
+                rows.append(voiceOver
+                    ? row("rectangle.dashed", [strong(vd), plain(" makes this \(device) another screen for \(mac): "), strong("Desktop"),
+                                               plain(bring ? " reaches it, and windows you pick come there." : " reaches it.")])
+                    : row("rectangle.dashed", [strong(vd), plain(" makes this \(device) another screen for \(mac). Tap "), strong("Desktop"),
+                                               plain(bring ? " to reach it; windows you pick come there." : " to reach it.")]))
+                break
+            }
             let apps = f.virtualDesktopApps == true
             rows.append(voiceOver
                 ? row("rectangle.dashed", [strong(vd), plain(" makes this \(device) another screen for \(mac): "), strong("Desktop"),

@@ -1642,6 +1642,7 @@ struct StreamScreen: View {
                             holdToLock: holdToLock,
                             appIcon: AppIconPicker.offered,
                             virtualDesktopApps: client.settings.displayed?.virtualDesktopApps,
+                            bringWindows: DesktopPick.offered(host: client.hostDesktopPick) ? client.bringsToDesktop : nil,
                             files: client.filesOffering == .yes || client.filesOffering == .busy)
     }
 
@@ -1658,6 +1659,7 @@ struct StreamScreen: View {
                     has(f.fullScreen, "Full Screen"), offered(f.arrowKeys, "Arrow Keys"), offered(f.hideThumbnails, "Hide Thumbnails"),
                     offered(f.trackpadMode, "Trackpad mode"), has(f.holdToLock, "Hold to Lock"), has(f.appIcon, "App Icon"),
                     f.virtualDesktopApps.map { "Virtual Desktop apps " + ($0 ? "on" : "off") } ?? "no Virtual Desktop apps setting",
+                    f.bringWindows.map { "Bring Windows " + ($0 ? "on" : "off") } ?? "no Bring Windows",
                     has(f.files, "files")]
         return "tour: card \(run.at.rawValue) (\(copy.title)): \(copy.rows.count) rows; " + what.joined(separator: ", ")
     }
@@ -2688,7 +2690,7 @@ struct WindowStrip: View {
                                     width: width, height: height, radius: radius, badge: badge,
                                     menuOpen: menuFor == window.id,
                                     lifted: lifted == window.id,
-                                    onSelect: { client.select(.window(window.id)) },
+                                    onSelect: { client.pick(window: window.id) },
                                     onCommand: { client.command($0, window: window.id) },
                                     onMove: { step in
                                         client.moveWindow(window.id, to: index + step)
@@ -2696,7 +2698,7 @@ struct WindowStrip: View {
                                     })
                         .overlay {
                             HoldDragOverlay(minimumHold: hold,
-                                            onTap: { if menuFor != nil { closeMenu() } else { client.select(.window(window.id)) } },
+                                            onTap: { if menuFor != nil { closeMenu() } else { client.pick(window: window.id) } },
                                             onHold: { openMenu(for: window.id) },
                                             onMove: { t in holdMoved(window: window, index: index, count: windows.count, slot: slot, translation: t) },
                                             onEnd: { holdEnded(window: window) })
@@ -3207,20 +3209,32 @@ struct AppDrawer: View {
 
     /// While the Mac opens apps on its Virtual Desktop (HostSettingsState.opensAppsOnVirtualDesktop) and this device streams
     /// the Desktop, which shows it: an app picked here goes there, the Mac picks nothing, and the device stays where it is.
-    private var opensThere: Bool { client.active == .desktop && client.settings.host?.opensAppsOnVirtualDesktop == true }
+    /// Only with a Mac on Sill 0.7.x (DesktopPick.legacyOpensThere): a newer one has Bring Windows to the Desktop instead.
+    private var opensThere: Bool {
+        client.active == .desktop
+            && DesktopPick.legacyOpensThere(host: client.hostDesktopPick,
+                                            opensAppsOnVirtualDesktop: client.settings.host?.opensAppsOnVirtualDesktop == true)
+    }
 
     /// An app of All apps opened on the Mac: its first window is picked for this device, as before, so the list stays until
-    /// the picture changes; on the Virtual Desktop nothing is picked, and the list closes at once.
+    /// the picture changes; on the Virtual Desktop nothing is picked, and the list closes at once. With Bring Windows to the
+    /// Desktop on (DesktopPick), it comes to the Desktop shown instead, and the list closes at once too.
     private func launch(_ bundleID: String) {
+        if client.bringsToDesktop {
+            client.bringToDesktop(app: bundleID)
+            withAnimation(.easeOut(duration: 0.18)) { drawerOpen = false }
+            return
+        }
         let there = opensThere
         client.launch(bundleID: bundleID)
         if there { withAnimation(.easeOut(duration: 0.18)) { drawerOpen = false } }
     }
 
     /// First window of the app, or the next one if this app is already showing. On the Virtual Desktop, the app is sent as
-    /// a launch instead (`opensThere`): the Mac brings its window over, or forward where it is on it already.
+    /// a launch instead (`opensThere`): the Mac brings its window over, or forward where it is on it already. With Bring
+    /// Windows to the Desktop on, the app goes to the Desktop shown (its main window, as the Mac takes it).
     private func show(_ app: OpenApp) {
-        if opensThere {
+        if opensThere || client.bringsToDesktop {
             launch(app.bundleID)
             return
         }

@@ -1083,6 +1083,8 @@ let W1on = "Virtual Desktop makes this iPad another screen for Mac mini. Tap Des
 let W1onVO = "Virtual Desktop makes this iPad another screen for Mac mini: Desktop reaches it."
 let W1apps = "Virtual Desktop makes this iPad another screen for Mac mini. Tap Desktop to reach it; apps open there."
 let W1appsVO = "Virtual Desktop makes this iPad another screen for Mac mini: Desktop reaches it, and apps open there."
+let W1bring = "Virtual Desktop makes this iPad another screen for Mac mini. Tap Desktop to reach it; windows you pick come there."
+let W1bringVO = "Virtual Desktop makes this iPad another screen for Mac mini: Desktop reaches it, and windows you pick come there."
 let W1off = "Virtual Desktop, in Settings, makes this iPad another screen for Mac mini."
 let W1none = "Virtual Desktop: update Sill on Mac mini to make this iPad another screen for it."
 let W3pad = "Touch Mode is Trackpad: the picture works as Mac mini’s trackpad."
@@ -1324,6 +1326,18 @@ check(texts(words(.whatsNew, L, features: with(newPadOn) { $0.trackpadMode = nil
 check(texts(words(.whatsNew, P, mac: "Studio", features: with(newPadOn) { $0.virtualDesktop = false })).first == "Virtual Desktop, in Settings, makes this iPad another screen for Studio.",
       "the Mac's name in What's New")
 check(texts(words(.whatsNew, L, mac: "", features: newPadOn)).last == "Darken your Mac’s screen while you use it: Sill on your Mac, Settings › Devices.", "…and its fallback")
+// Bring Windows to the Desktop (#541) took Open Apps on the Virtual Desktop's place: with a Mac that takes it, the row says
+// what a pick does now, whatever the Mac's old switch says.
+check(texts(words(.whatsNew, L, features: with(newPadOn) { $0.bringWindows = true })).first == W1bring, "Bring Windows on: windows you pick come there")
+check(texts(words(.whatsNew, L, voiceOver: true, features: with(newPadOn) { $0.bringWindows = true })).first == W1bringVO, "…under VoiceOver")
+check(texts(words(.whatsNew, L, features: with(newPadOn) { $0.bringWindows = false })).first == W1on
+      && texts(words(.whatsNew, L, voiceOver: true, features: with(newPadOn) { $0.bringWindows = false })).first == W1onVO,
+      "Bring Windows off: the Desktop alone, though the Mac's old switch is on")
+check(texts(words(.whatsNew, L, features: with(newPadOn) { $0.bringWindows = true; $0.virtualDesktopApps = false })).first == W1bring,
+      "Bring Windows on, the Mac's old switch off: windows still come there")
+check(texts(words(.whatsNew, L, features: with(newPadOn) { $0.bringWindows = true; $0.virtualDesktop = false })).first == W1off,
+      "the Virtual Desktop off: where it is, whatever Bring Windows says")
+check(!W1bring.contains("apps open"), "never that apps open on the Virtual Desktop")
 // Every combination of what What's New follows, in every layout, on both devices, with and without VoiceOver.
 func expectedNew(_ f: TourFeatures, voiceOver: Bool) -> [String] {
     var rows: [String]

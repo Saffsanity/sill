@@ -111,6 +111,15 @@ MUTANTS = [
     ("kind 34 as 36", "StreamMessage.swift", "case fileChunk = 34", "case fileChunk = 36"),
     ("FileChunk offset read at wrong byte", "Files.swift", "let offset = d.readBigEndian(UInt64.self, at: 14 + n)", "let offset = d.readBigEndian(UInt64.self, at: 6 + n)"),
     ("kind 49 as 48", "StreamMessage.swift", "case fileTransfer = 49", "case fileTransfer = 48"),
+    # Bring Windows to the Desktop (DesktopPick): kind 54, the list's and the hello's desktopPick, kind 54's payload.
+    ("kind 54 as 52 (#486's)", "StreamMessage.swift", "case bringToDesktop = 54", "case bringToDesktop = 52"),
+    ("desktopPick not on the wire", "Switcher.swift", "    public var desktopPick: Int?\n", "    public var desktopPick: Int? { get { nil } set {} }\n"),
+    ("the hello's desktopPick not on the wire", "Compatibility.swift", "    public var desktopPick: Int?\n",
+     "    public var desktopPick: Int? { get { nil } set {} }\n"),
+    ("desktopPick's generation 2", "DesktopPick.swift", "    public static let generation = 1\n", "    public static let generation = 2\n"),
+    ("kind 54 with both taken", "DesktopPick.swift", "        case (.some, nil): return self\n", "        case (.some, _): return self\n"),
+    ("kind 54 with an empty app taken", "DesktopPick.swift", "where !a.isEmpty && a.count <= 255: return self", "where a.count <= 255: return self"),
+    ("kind 54 with any app taken", "DesktopPick.swift", "where !a.isEmpty && a.count <= 255: return self", "where !a.isEmpty: return self"),
 ]
 caught = 0
 for name, file, old, new in MUTANTS:

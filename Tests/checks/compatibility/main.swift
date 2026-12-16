@@ -617,6 +617,41 @@ check(Wire.decode(ReaderBefore.self, from: Wire.encode(records)).map { $0.macNam
 check(Wire.decode(ReaderOf173.self, from: Wire.encode(records)).map { $0.desktopDisplays == 2 && $0.desktopDisplay == 1 } == true,
       "a reader of 0.6.2's list skips recordings")
 
+// Bring Windows to the Desktop (DesktopPick, 2026-12-15): kind 54 (BringToDesktop), the window list's `desktopPick` and the
+// hello's. Additive: an older host's list decodes with it nil (a device then sends no kind 54), an older reader skips the
+// key, an older host maps kind 54 to `.unknown` and skips it, and an older host reads the hello without it.
+check(StreamMessageKind.bringToDesktop.rawValue == 54 && StreamMessageKind(rawValue: 54) == .bringToDesktop, "kind 54 is bringToDesktop")
+check([51, 52, 53, 55].allSatisfy { StreamMessageKind(rawValue: $0) == nil }, "51, 52 and 53 (#506's and #486's claims) and 55 not this build's")
+var brings = records
+brings.desktopPick = DesktopPick.generation
+check(DesktopPick.generation == 1 && json(brings).contains(#""desktopPick":1"#) && !json(records).contains("desktopPick"),
+      "the list's desktopPick: 1, left out when nil: \(json(brings))")
+check(decodedOld != nil && decodedOld?.desktopPick == nil, "an older host's list decodes, desktopPick nil")
+check(Wire.decode(WindowList.self, from: Wire.encode(brings)).map { $0.desktopPick == 1 && $0.recordings == 1 && $0.desktopDisplays == 2 } == true,
+      "desktopPick round-trips beside recordings and the Desktop's stops")
+check(Wire.decode(ReaderBefore.self, from: Wire.encode(brings)).map { $0.macName == "Mac mini" && $0.clipboard == 2 } == true,
+      "a reader from before it skips desktopPick")
+var picksHello = Hello(appVersion: "0.8.0", files: 1)
+picksHello.desktopPick = DesktopPick.generation
+check(json(picksHello).contains(#""desktopPick":1"#) && !json(Hello(appVersion: "0.8.0")).contains("desktopPick"), "the hello's desktopPick: additive")
+struct HelloBefore: Decodable { var appVersion: String?; var files: Int? }
+check(Wire.decode(HelloBefore.self, from: Wire.encode(picksHello)).map { $0.appVersion == "0.8.0" && $0.files == 1 } == true,
+      "an older host reads the hello, desktopPick skipped")
+check(Wire.decode(Hello.self, from: Data(#"{"appVersion":"0.7.1","files":1}"#.utf8)).map { $0.desktopPick == nil } == true,
+      "a 0.7.x device's hello: desktopPick nil (the host keeps Open Apps on the Virtual Desktop for it)")
+let bringWindow = BringToDesktop(window: 812, fill: true), bringApp = BringToDesktop(app: "com.apple.Notes")
+check(json(bringWindow) == #"{"fill":true,"window":812}"# && json(bringApp) == #"{"app":"com.apple.Notes"}"#, "kind 54's JSON: \(json(bringWindow)) \(json(bringApp))")
+check(Wire.decode(BringToDesktop.self, from: Data(#"{"window":812,"fill":true,"later":2}"#.utf8))?.checked() == bringWindow,
+      "kind 54 read with a field from later skipped")
+check(BringToDesktop().checked() == nil && BringToDesktop(window: 1, app: "a").checked() == nil && BringToDesktop(app: "").checked() == nil
+      && BringToDesktop(app: String(repeating: "a", count: 256)).checked() == nil && BringToDesktop(app: String(repeating: "a", count: 255)).checked() != nil,
+      "kind 54 with neither, both, an empty or an over-long app: dropped")
+let bringMessage = StreamMessage(kind: .bringToDesktop, timestamp: 1, isKeyframe: false, payload: Wire.encode(bringWindow)).serialized()
+check(StreamMessage.parseHeader(bringMessage)?.kind == .bringToDesktop && bringMessage.first == 54, "kind 54's header parses")
+var olderHeader = bringMessage
+olderHeader[olderHeader.startIndex] = 55     // what an older build sees: a kind it does not know
+check(StreamMessage.parseHeader(olderHeader)?.kind == .unknown, "a kind a reader does not know parses as unknown, so it is skipped")
+
 // For H4: what cb0ec55's StreamProtocol must read.
 let out = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : nil
 if let out {
