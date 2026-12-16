@@ -20,6 +20,11 @@ enum UnlockPolicy {
     /// How long a request waits for the Mac's answer before the button says it didn't answer.
     static let answerWait: TimeInterval = 4
 
+    /// With a Mac that says what became of a typing (`hostFollows`): how long the button waits for its word before it
+    /// says still locked anyway (the Mac follows a typing 30 s; its word lost), and after it said unlocking while the
+    /// lock screen stays.
+    static let followWait: TimeInterval = 34
+
     /// The Keychain's service for the passwords (one item per saved Mac, its Mac ID the account). A new name for the
     /// biometry-only items: those an earlier build of #506 kept under `oldServices` allowed the passcode
     /// (`.userPresence`), and are deleted, never read.
@@ -33,6 +38,16 @@ enum UnlockPolicy {
         case waiting(token: Int, at: TimeInterval)
         /// The Mac typed it.
         case typed(at: TimeInterval)
+        /// The Mac said, after the typing, that its own witnesses still read locked `retryAfter` later (a Mac whose list
+        /// says `unlockTyping` 2: `hostFollows`).
+        case macStillLocked
+        /// The Mac said its witnesses read unlocked after the typing: the lock screen goes in a moment.
+        case macUnlocking(at: TimeInterval)
+    }
+
+    /// What the Mac said of a typing (StreamProtocol's UnlockTyping.Follow).
+    enum MacSays: Equatable {
+        case unlocking, stillLocked
     }
 
     /// What the button over the stream offers.
@@ -72,7 +87,7 @@ enum UnlockPolicy {
     /// the password itself (`hostTypes`), only with a password kept. Not while an answer is awaited; after a typing,
     /// nothing until `retryAfter`, then `stillLocked`. A locked-out Face ID says so instead of offering.
     static func offer(screenLocked: Bool, sessionPaired: Bool?, verified: Bool, hostTypes: Bool, saved: Bool,
-                      availability: Availability, phase: Phase, now: TimeInterval) -> Offer? {
+                      availability: Availability, phase: Phase, now: TimeInterval, follows: Bool = false) -> Offer? {
         guard screenLocked, sessionPaired == true, verified, hostTypes, saved else { return nil }
         switch availability {
         case .ready: break
@@ -82,8 +97,24 @@ enum UnlockPolicy {
         switch phase {
         case .idle: return .unlock
         case .waiting: return nil
-        case .typed(let at): return now - at >= retryAfter ? .stillLocked : nil
+        case .typed(let at):
+            // A Mac that follows a typing says when it is still locked; macOS may only be slow to check the password.
+            if follows { return now - at >= followWait ? .stillLocked : nil }
+            return now - at >= retryAfter ? .stillLocked : nil
+        case .macStillLocked: return .stillLocked
+        case .macUnlocking(let at): return now - at >= followWait ? .stillLocked : nil
         }
+    }
+
+    /// Whether this session's Mac follows a typing with what its own witnesses say (`WindowList.unlockTyping` 2 or more,
+    /// UnlockTyping.followsGeneration): then "still locked" is the Mac's word, not this device's clock.
+    static func hostFollows(_ unlockTyping: Int?) -> Bool { (unlockTyping ?? 0) >= 2 }
+
+    /// The phase once the Mac said what became of the typing: only after one (an earlier phase, or an answer awaited,
+    /// changes nothing).
+    static func phase(after phase: Phase, macSays: MacSays, now: TimeInterval) -> Phase {
+        guard case .typed = phase else { return phase }
+        return macSays == .stillLocked ? .macStillLocked : .macUnlocking(at: now)
     }
 
     /// The lock screen's clock and date are in the picture's top `clockShare`; its account, password field and their words

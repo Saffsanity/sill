@@ -14,8 +14,37 @@ import Foundation
 /// arrive as the person typed them (#257). Neither end ever logs the password. Pure but for Codable; checked with
 /// both ends' rules (Tests/checks/unlock-typing).
 public enum UnlockTyping {
-    /// `WindowList.unlockTyping`: 1, this host types a device's kind 51 at its own lock screen.
-    public static let generation = 1
+    /// `WindowList.unlockTyping`: 1, this host types a device's kind 51 at its own lock screen; 2, it also follows each
+    /// typing with what its own fresh witnesses then say (`UnlockAnswer.follow`), so a device says "still locked" only
+    /// when the Mac knows it is. A device of 1 reads 2 as 1 or more and keeps its own timer.
+    public static let generation = 2
+    /// The least `unlockTyping` whose host sends the follow.
+    public static let followsGeneration = 2
+
+    /// How long after a typing the Mac's own witnesses must still say locked, with nothing unlocking, before it says
+    /// still locked: its settle (2 s) and macOS's own check of the password.
+    public static let stillLockedAfter: Double = 5
+    /// How long the Mac follows a typing at all, and how often it looks meanwhile.
+    public static let followFor: Double = 30
+    public static let followEvery: Double = 0.25
+
+    /// What the Mac says of a typing `elapsed` seconds ago (`UnlockAnswer.follow`), from what it knows at that moment:
+    /// `unlocking` as soon as any of its witnesses says unlocked (`screenLockedNow` false, `unlocking`, the settled
+    /// reading no longer locked); `stillLocked` only once `stillLockedAfter` has passed with every witness still saying
+    /// locked; nil, nothing yet (macOS may be checking the password). Past `followFor`, nil: it says no more.
+    public static func follow(elapsed: Double, screenLockedNow: Bool, locked: Bool, unlocking: Bool) -> Follow? {
+        guard elapsed >= 0, elapsed < followFor else { return nil }
+        if unlocking || !screenLockedNow || !locked { return .unlocking }
+        return elapsed >= stillLockedAfter ? .stillLocked : nil
+    }
+
+    /// `UnlockAnswer.follow`: what became of a typing, as the Mac's own witnesses say it.
+    public enum Follow: String, Codable, Equatable, Sendable {
+        /// The Mac's witnesses say unlocked: the lock screen goes in a moment (the settle).
+        case unlocking
+        /// Still locked `stillLockedAfter` after the typing, nothing unlocking: the password may be wrong.
+        case stillLocked
+    }
 
     /// The longest password the host types (characters). macOS takes far longer ones; one this size is a typo.
     public static let maxLength = 256
@@ -95,7 +124,16 @@ public struct UnlockRequest: Codable, Equatable, Sendable {
 public struct UnlockAnswer: Codable, Equatable, Sendable {
     public var token: Int
     public var result: String
-    public init(token: Int, result: UnlockTyping.Result) { self.token = token; self.result = result.rawValue }
+    /// A second answer to a typed request, from a host whose list says `unlockTyping` 2 or more: `result` "typed" again,
+    /// and what the Mac's own witnesses said after it (UnlockTyping.Follow's raw value). A device before it reads it
+    /// as the same answer again, which changes nothing.
+    public var follow: String?
+    public init(token: Int, result: UnlockTyping.Result, follow: UnlockTyping.Follow? = nil) {
+        self.token = token; self.result = result.rawValue; self.follow = follow?.rawValue
+    }
+
+    /// The follow, or nil for none or one this build does not know.
+    public var knownFollow: UnlockTyping.Follow? { follow.flatMap(UnlockTyping.Follow.init(rawValue:)) }
 
     /// The result, or nil for one this build does not know (refused, to a device).
     public var known: UnlockTyping.Result? { UnlockTyping.Result(rawValue: result) }

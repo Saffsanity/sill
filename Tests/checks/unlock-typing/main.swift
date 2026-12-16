@@ -25,7 +25,9 @@ func check(_ ok: Bool, _ what: @autoclosure () -> String, line: Int = #line) {
 
 // MARK: Constants and the wire
 
-check(T.generation == 1, "generation 1")
+check(T.generation == 2 && T.followsGeneration == 2, "generation 2: it types, and follows each typing")
+check(UnlockPolicy.hostTypes(T.generation) && UnlockPolicy.hostFollows(T.generation) && !UnlockPolicy.hostFollows(1),
+      "the device reads this host's generation as typing and following; one of 1 as typing alone")
 check(T.maxLength == 256 && T.maxLength == UnlockPolicy.maxLength, "256 characters at most, the device's too")
 check(T.spacing == 2, "2 s between typings")
 check(StreamMessageKind.unlockTyping.rawValue == 51 && StreamMessageKind(rawValue: 51) == .unlockTyping, "kind 51")
@@ -45,6 +47,28 @@ check(UnlockAnswer(token: 1, result: .typed).known == .typed, "a known result")
 check(UnlockAnswer(token: 1, result: "later" == "" ? .typed : .tooSoon).known == .tooSoon, "a known refusal")
 var later = UnlockAnswer(token: 1, result: .typed); later.result = "later"
 check(later.known == nil, "a result this build does not know: nil")
+
+// MARK: the follow: what the Mac's own witnesses say after a typing
+
+check(json(UnlockAnswer(token: 4, result: .typed, follow: .stillLocked)) == #"{"follow":"stillLocked","result":"typed","token":4}"#, "a follow's JSON")
+check(!json(UnlockAnswer(token: 4, result: .typed)).contains("follow"), "a first answer leaves the follow out")
+check(UnlockAnswer(token: 4, result: .typed, follow: .unlocking).knownFollow == .unlocking, "a follow read back")
+var laterFollow = UnlockAnswer(token: 1, result: .typed); laterFollow.follow = "later"
+check(laterFollow.knownFollow == nil, "a follow this build does not know: none")
+struct OlderAnswer: Decodable { var token: Int; var result: String }
+check(Wire.decode(OlderAnswer.self, from: Wire.encode(UnlockAnswer(token: 9, result: .typed, follow: .stillLocked)))?.result == "typed",
+      "a device before it reads a follow as the same typed answer")
+check(T.stillLockedAfter == 5 && T.followFor == 30 && T.followEvery <= 0.25, "still locked after 5 s; followed 30 s, looked at 4 times a second")
+for elapsed in [-1.0, 0, 1, 4.99, 5, 6, 29.9, 30, 31] { for fresh in [false, true] { for settled in [false, true] { for unlocking in [false, true] {
+    let got = T.follow(elapsed: elapsed, screenLockedNow: fresh, locked: settled, unlocking: unlocking)
+    var want: T.Follow?
+    if elapsed >= 0 && elapsed < 30 {
+        if unlocking || !fresh || !settled { want = .unlocking } else if elapsed >= 5 { want = .stillLocked }
+    }
+    check(got == want, "follow at \(elapsed) s, fresh \(fresh), settled \(settled), unlocking \(unlocking): \(String(describing: got)) wanted \(String(describing: want))")
+}}}}
+check(T.follow(elapsed: 4.9, screenLockedNow: true, locked: true, unlocking: false) == nil, "macOS still checking the password: nothing said yet")
+check(T.follow(elapsed: 12, screenLockedNow: true, locked: true, unlocking: true) == .unlocking, "unlocking, however late: never still locked")
 
 // MARK: decide, against an oracle
 

@@ -232,7 +232,8 @@ final class UnlockModel: ObservableObject {
                                   verified: Self.verified(client),
                                   hostTypes: UnlockPolicy.hostTypes(client.hostUnlockTyping),
                                   saved: saved, availability: availability, phase: phase,
-                                  now: ProcessInfo.processInfo.systemUptime)
+                                  now: ProcessInfo.processInfo.systemUptime,
+                                  follows: UnlockPolicy.hostFollows(client.hostUnlockTyping))
     }
 
     /// The Mac's answer to kind 51 (StreamClient.unlockAnswer): typed, the button waits before "still locked"; a
@@ -240,11 +241,18 @@ final class UnlockModel: ObservableObject {
     func answered(_ answer: UnlockAnswer?, mac: String) {
         guard let answer else { return }
         let before = phase
+        // The Mac's word after a typing (a Mac of `unlockTyping` 2): still locked only when its own witnesses say so.
+        if let follow = answer.knownFollow {
+            phase = UnlockPolicy.phase(after: phase, macSays: follow == .stillLocked ? .stillLocked : .unlocking,
+                                       now: ProcessInfo.processInfo.systemUptime)
+            if case .macUnlocking = phase, phase != before { bump(after: UnlockPolicy.followWait) }
+            return
+        }
         phase = UnlockPolicy.phase(after: phase, answer: answer.token, result: answer.result,
                                    now: ProcessInfo.processInfo.systemUptime)
         guard phase != before else { return }
         note = UnlockPolicy.Copy.refusal(answer.result, mac: mac)
-        if case .typed = phase { bump(after: UnlockPolicy.retryAfter) }
+        if case .typed = phase { bump(after: UnlockPolicy.retryAfter); bump(after: UnlockPolicy.followWait) }
     }
 
     private func bump(after seconds: TimeInterval) {

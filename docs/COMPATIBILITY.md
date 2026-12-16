@@ -109,7 +109,11 @@ device keeps working with Macs from the first public build on, or each says why
   host whose list says 1 or more, on a session the Mac says is paired, over TLS pinned to the saved Mac's key; host →
   that device alone (JSON `UnlockAnswer`: the same `token`, `result` a raw value of UnlockTyping.Result: `typed`,
   `unlocked`, `offConsole`, `notPaired`, `invalid`, `tooSoon`, `off`, `untypable`, `capsLock`). A device reads a
-  `result` it does not know as a refusal, so a later host may add one; the raw values never change. An older
+  `result` it does not know as a refusal, so a later host may add one; the raw values never change. A host whose
+  list says 2 (polish-071) also follows each typing with a second `UnlockAnswer` of the same `token`, `result`
+  `typed` again and `follow` (`unlocking` or `stillLocked`, what its own witnesses then say); a device of 1 reads it
+  as the same answer, which changes nothing, and keeps its own 5 s clock; a device of 2 says "still locked" only on
+  the host's word. An older
   device never sends 51; an older host never says `unlockTyping`, so no device sends it 51, and one that came anyway
   is skipped as `.unknown`. A host refuses 51 whatever it says once its switch is off.
 - Kind 56 (DictatedBreaks.swift's `DictatedBreak`, Dictated Line Breaks across a chat box's lines), once

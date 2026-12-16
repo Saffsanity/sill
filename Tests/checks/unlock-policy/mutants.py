@@ -8,6 +8,12 @@ os.makedirs(OUT, exist_ok=True)
 SRC = os.path.join(ROOT, "iOSClient/UnlockPolicy.swift")
 orig = open(SRC).read()
 MUTANTS = [
+    ("U80 still locked at 5 s with a Mac that follows", 'if follows { return now - at >= followWait ? .stillLocked : nil }', 'if follows { return now - at >= retryAfter ? .stillLocked : nil }'),
+    ("U81 the Mac's still locked not said", 'case .macStillLocked: return .stillLocked', 'case .macStillLocked: return nil'),
+    ("U82 unlocking said as still locked", 'case .macUnlocking(let at): return now - at >= followWait ? .stillLocked : nil', 'case .macUnlocking: return .stillLocked'),
+    ("U83 a Mac of 1 read as following", '{ (unlockTyping ?? 0) >= 2 }', '{ (unlockTyping ?? 0) >= 1 }'),
+    ("U84 a follow taken with no typing", 'guard case .typed = phase else { return phase }\n        return macSays', 'return macSays'),
+    ("U85 the Mac's words swapped", 'return macSays == .stillLocked ? .macStillLocked : .macUnlocking(at: now)', 'return macSays == .unlocking ? .macStillLocked : .macUnlocking(at: now)'),
     ("U86 the button over the clock (the letterbox's room ignored)", '        if clear + height + gap <= picture.minY { return clear }\n', ''),
     ("U87 the button at the top of the picture", '        let middle = (lo + hi - height) / 2', '        let middle = picture.minY + gap'),
     ("U88 the button over the field", '        let middle = (lo + hi - height) / 2', '        let middle = hi'),

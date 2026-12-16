@@ -7187,6 +7187,32 @@ package final class StreamCoordinator {
         let answer = UnlockAnswer(token: request.token, result: result)
         server.send(StreamMessage(kind: .unlockTyping, timestamp: Date().timeIntervalSince1970, isKeyframe: false,
                                   payload: Wire.encode(answer)), to: connection)
+        if result == .typed { followUnlock(token: request.token, connection: connection, typedAt: now, device: device) }
+    }
+
+    /// After a typing (UnlockTyping.follow): this Mac's own witnesses, read fresh every followEvery seconds, and the
+    /// settled reading say what became of it, to that device alone, once: unlocking as soon as one reads unlocked, still
+    /// locked only once stillLockedAfter has passed with every one still locked. macOS may take a while to check a
+    /// password; the device says "still locked" on this word, not on its own clock. Ends with its connection.
+    private func followUnlock(token: Int, connection: NWConnection, typedAt: CFAbsoluteTime, device: String) {
+        let id = ObjectIdentifier(connection)
+        Task { @MainActor in
+            while true {
+                try? await Task.sleep(for: .seconds(UnlockTyping.followEvery))
+                guard self.connections[id] != nil, !self.shuttingDown else { return }
+                let elapsed = CFAbsoluteTimeGetCurrent() - typedAt
+                guard elapsed < UnlockTyping.followFor else { return }
+                let reading = self.lockGate.reading
+                guard let follow = UnlockTyping.follow(elapsed: elapsed, screenLockedNow: SessionLock.shared.lockScreenUpNow(),
+                                                       locked: reading == .screenLocked, unlocking: self.lockGate.unlocking) else { continue }
+                print(follow == .stillLocked
+                      ? "Unlock from \(device): this Mac is still locked \(Int(UnlockTyping.stillLockedAfter)) s after the typing."
+                      : "Unlock from \(device): this Mac is unlocking (\(String(format: "%.1f", elapsed)) s after the typing).")
+                self.server.send(StreamMessage(kind: .unlockTyping, timestamp: Date().timeIntervalSince1970, isKeyframe: false,
+                                               payload: Wire.encode(UnlockAnswer(token: token, result: .typed, follow: follow))), to: connection)
+                return
+            }
+        }
     }
 
     private static func unlockRefusal(_ result: UnlockTyping.Result) -> String {

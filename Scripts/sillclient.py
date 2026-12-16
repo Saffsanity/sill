@@ -1549,7 +1549,10 @@ while time.time() - t0 < dur:
                 aud_last = at
         elif kind == 51:
             u = json.loads(payload)
-            print(f"  unlock answer at {time.time()-t0:.3f}s: token {u.get('token')}: {u.get('result')}")
+            if u.get('follow'):
+                print(f"  unlock follow at {time.time()-t0:.3f}s: token {u.get('token')}: {u.get('result')} then {u.get('follow')}")
+            else:
+                print(f"  unlock answer at {time.time()-t0:.3f}s: token {u.get('token')}: {u.get('result')}")
         elif kind == 22:
             g = json.loads(payload)
             extra = "".join(f"; {k}: {json.dumps(g[k], ensure_ascii=False)}" for k in ("message", "minimumVersion", "reconnect") if k in g)

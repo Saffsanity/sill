@@ -49,4 +49,12 @@ its account and password field (from 66 % down), never above the link's line nor
 is under it), in every layout; StreamScreen measures the button and the picture (PictureFit.rect). unlock-policy:
 the cases (an iPad's picture filling its pane, a phone's letterboxed one, a card taller than the band), five mutants.
 
+**polish-071: "still locked" only when the Mac knows it.** The button said "still locked" 5 s after a typing by the
+device's own clock, also while macOS was only slow to check the password (the device's view of the lock is the
+settled list, 2 s behind). The Mac now follows each typing (UnlockTyping.follow, `unlockTyping` 2): four times a
+second it reads its own witnesses fresh and says once, to that device, `unlocking` as soon as one reads unlocked, or
+`stillLocked` only after 5 s with every one still locked and nothing unlocking (a second UnlockAnswer, `follow`; a
+device of 1 reads it as the same answer). The device says "still locked" on that word (UnlockPolicy.macStillLocked),
+or 34 s after the typing if the word never came. unlock-typing and unlock-policy: the follow over every input, its
+JSON, the phases; the lock-check unlock gate: the follow, `unlocking` once the test screen unlocks.
 

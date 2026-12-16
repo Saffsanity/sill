@@ -8,6 +8,16 @@ L = "Sources/SillHost/LockPolicy.swift"
 K = "Sources/SillHost/UnlockKeys.swift"
 GUARD = "guard locked, screenLockedNow, !unlocking else { return .unlocked }"
 M = [
+    # The follow: still locked only when every witness says so, past 5 s.
+    ("still locked within 5 s", U, "        return elapsed >= stillLockedAfter ? .stillLocked : nil", "        return .stillLocked"),
+    ("still locked while unlocking", U, "        if unlocking || !screenLockedNow || !locked { return .unlocking }", "        if !screenLockedNow || !locked { return .unlocking }"),
+    ("still locked though a fresh witness says unlocked", U, "        if unlocking || !screenLockedNow || !locked { return .unlocking }", "        if unlocking || !locked { return .unlocking }"),
+    ("still locked though the settled reading is not", U, "        if unlocking || !screenLockedNow || !locked { return .unlocking }", "        if unlocking || !screenLockedNow { return .unlocking }"),
+    ("followed for ever", U, "        guard elapsed >= 0, elapsed < followFor else { return nil }", "        guard elapsed >= 0 else { return nil }"),
+    ("the follow 2 s", U, "    public static let stillLockedAfter: Double = 5", "    public static let stillLockedAfter: Double = 2"),
+    ("the follow never sent", U, "        self.token = token; self.result = result.rawValue; self.follow = follow?.rawValue",
+     "        self.token = token; self.result = result.rawValue; self.follow = nil"),
+    ("the list's generation 1 still", U, "    public static let generation = 2\n", "    public static let generation = 1\n"),
     # The decision: every witness must say locked.
     ("typed by the settled reading alone (the race again)", U, GUARD, "guard locked, !unlocking else { return .unlocked }"),
     ("typed while unlocking", U, GUARD, "guard locked, screenLockedNow else { return .unlocked }"),

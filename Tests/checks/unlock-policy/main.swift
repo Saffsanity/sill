@@ -28,15 +28,15 @@ check(U.retryAfter == 5, "retry after 5 s")
 check(U.answerWait == 4, "an answer awaited 4 s")
 
 // The offer, over every combination against an oracle.
-let phases: [U.Phase] = [.idle, .waiting(token: 3, at: 100), .typed(at: 100)]
-let nows: [TimeInterval] = [100, 102, 104.999, 105, 105.001, 500]
+let phases: [U.Phase] = [.idle, .waiting(token: 3, at: 100), .typed(at: 100), .macStillLocked, .macUnlocking(at: 100)]
+let nows: [TimeInterval] = [100, 102, 104.999, 105, 105.001, 133.999, 134, 500]
 let availabilities: [U.Availability] = [.ready(.faceID), .ready(.touchID), .none, .notEnrolled(.faceID), .lockedOut(.touchID), .noPasscode]
 var offers = 0
 for locked in [false, true] { for paired in [nil, false, true] as [Bool?] { for verified in [false, true] { for hostTypes in [false, true] {
-    for saved in [false, true] { for availability in availabilities { for phase in phases { for now in nows {
+    for saved in [false, true] { for availability in availabilities { for phase in phases { for now in nows { for follows in [false, true] {
         offers += 1
         let got = U.offer(screenLocked: locked, sessionPaired: paired, verified: verified, hostTypes: hostTypes, saved: saved,
-                          availability: availability, phase: phase, now: now)
+                          availability: availability, phase: phase, now: now, follows: follows)
         var want: U.Offer?
         if locked, paired == true, verified, hostTypes, saved {
             switch availability {
@@ -44,22 +44,43 @@ for locked in [false, true] { for paired in [nil, false, true] as [Bool?] { for 
                 switch phase {
                 case .idle: want = .unlock
                 case .waiting: want = nil
-                case .typed(let at): want = now - at >= 5 ? .stillLocked : nil
+                case .typed(let at): want = now - at >= (follows ? 34 : 5) ? .stillLocked : nil
+                case .macStillLocked: want = .stillLocked
+                case .macUnlocking(let at): want = now - at >= 34 ? .stillLocked : nil
                 }
             case .lockedOut: want = .lockedOut
             default: want = nil
             }
         }
-        check(got == want, "offer locked \(locked) paired \(String(describing: paired)) verified \(verified) host \(hostTypes) saved \(saved) \(availability) \(phase) now \(now): \(String(describing: got)) wanted \(String(describing: want))")
+        check(got == want, "offer locked \(locked) paired \(String(describing: paired)) verified \(verified) host \(hostTypes) saved \(saved) \(availability) \(phase) now \(now) follows \(follows): \(String(describing: got)) wanted \(String(describing: want))")
         let ready: Bool = { if case .ready = availability { return true }; return false }()
         if got == .unlock { check(locked && paired == true && verified && hostTypes && saved && ready, "offered with something not saying so") }
-    }}}}
+    }}}}}
 }}}}
-check(offers == 2 * 3 * 2 * 2 * 2 * availabilities.count * phases.count * nows.count, "every combination")
+check(offers == 2 * 3 * 2 * 2 * 2 * availabilities.count * phases.count * nows.count * 2, "every combination")
 func o(_ phase: U.Phase = .idle, now: TimeInterval = 0, paired: Bool? = true, verified: Bool = true, host: Bool = true,
        availability: U.Availability = .ready(.faceID)) -> U.Offer? {
     U.offer(screenLocked: true, sessionPaired: paired, verified: verified, hostTypes: host, saved: true, availability: availability, phase: phase, now: now)
 }
+// A Mac that follows a typing (unlockTyping 2): "still locked" is its word, never this device's clock.
+func of(_ phase: U.Phase, now: TimeInterval) -> U.Offer? {
+    U.offer(screenLocked: true, sessionPaired: true, verified: true, hostTypes: true, saved: true, availability: .ready(.faceID),
+            phase: phase, now: now, follows: true)
+}
+check(of(.typed(at: 100), now: 105) == nil && of(.typed(at: 100), now: 133.9) == nil, "with a Mac that follows: nothing at 5 s, macOS may be slow")
+check(of(.typed(at: 100), now: 134) == .stillLocked, "…its word lost: still locked after 34 s anyway")
+check(of(.macStillLocked, now: 101) == .stillLocked && o(.macStillLocked, now: 101) == .stillLocked, "the Mac said still locked: said at once")
+check(of(.macUnlocking(at: 100), now: 133.9) == nil && of(.macUnlocking(at: 100), now: 134) == .stillLocked,
+      "the Mac said unlocking: nothing while the lock screen goes; still there 34 s later, still locked")
+check(U.followWait == 34, "the follow waited 34 s (the Mac follows 30, an answer 4)")
+check(U.hostFollows(2) && U.hostFollows(3) && !U.hostFollows(1) && !U.hostFollows(nil), "a Mac of 2 or later follows; 1 and none do not")
+check(U.phase(after: .typed(at: 100), macSays: .stillLocked, now: 106) == .macStillLocked, "the Mac's still locked")
+check(U.phase(after: .typed(at: 100), macSays: .unlocking, now: 103) == .macUnlocking(at: 103), "the Mac's unlocking")
+for other in [U.Phase.idle, .waiting(token: 1, at: 1), .macStillLocked, .macUnlocking(at: 1)] {
+    check(U.phase(after: other, macSays: .stillLocked, now: 9) == other, "a follow with no typing before it changes nothing: \(other)")
+}
+check(U.phaseAfterUnlock(.macStillLocked, screenLocked: false) == .idle && U.phaseAfterUnlock(.macUnlocking(at: 1), screenLocked: false) == .idle,
+      "unlocked forgets what the Mac said")
 // The button's place: neither the lock screen's clock, its password field nor the key row.
 func band(_ top: CGFloat, _ height: CGFloat, _ picture: CGRect) -> Bool {
     top >= picture.minY + picture.height * U.clockShare - 0.5 && top + height <= picture.minY + picture.height * U.fieldShare + 0.5

@@ -380,7 +380,9 @@ def run_unlock(out):
     """Kind 51 (docs/unlock-biometric-plan.md): with --let-devices-unlock, a paired session's Unlock is typed at a locked
     test screen only, as real keys (the log counts them, never names them), at most once in 2 s, never for an unpaired
     session, never with a character no key of this Mac's layout types, never once the test screen unlocks (the fresh
-    witness, before the settle); the lists say unlockTyping 1. Without the switch: refused, and the lists leave it out.
+    witness, before the settle); the lists say unlockTyping 2, and the typing is followed by what the Mac's own witnesses
+    then say (unlocking, once the file says unlocked at 10 s, 3 s after it). Without the switch: refused, and the lists
+    leave it out.
     A test password only; it appears nowhere in the host's log or the clients'."""
     pw = "Test-Pa55 word!"
     for case in ("on", "off"):
@@ -420,7 +422,12 @@ def run_unlock(out):
             verdict(len(typed) == 1 and n >= 6 + 2 * len(pw) + 2, f"on: typed once, {n} key events (⌘A, Delete, {len(pw)} keys with their Shifts, Return), in {ms} ms")
             keys = h.all(r"^Test input: key \d+ (down|up)", 6.5, 9.9)
             verdict(not keys, f"on: the test log names no key of the password: {keys[:2]}")
-            verdict(bool(re.search(r"unlockTyping=1", pl)), "on: the paired session's lists say unlockTyping=1")
+            verdict(bool(re.search(r"unlockTyping=2", pl)), "on: the paired session's lists say unlockTyping=2")
+            follows = re.findall(r"unlock follow at ([\d.]+)s: token (\d+): typed then (\w+)", pl)
+            typed_token = answers[0][0] if answers else None
+            verdict(len(follows) == 1 and follows[0][1] == typed_token and follows[0][2] == "unlocking" and 3.6 <= float(follows[0][0]) <= 5.0,
+                    f"on: the typing followed once, unlocking as the test screen unlocks (10 s, 4 s into the client): {follows}")
+            verdict(bool(h.first(r"^Unlock from .*: this Mac is unlocking")[0]), "on: the Mac's line for the follow")
             print(f"  unlock timing: {n} key events posted in {ms} ms after the decision (a dry run: counted, not posted)", flush=True)
         else:
             verdict(got and all(r == "off" for r in got), f"off: every request refused as off: {got}")
