@@ -1035,7 +1035,7 @@ private enum Key {
 /// a typed space into ⌘Space). Escape, tab and the arrows are down on the
 /// Mac while a finger holds them, so the Mac repeats them (HeldCap, #162), but for the phone's at the
 /// accessibility text sizes, whose long press shows the cap large (`capsHold`).
-private struct KeyRow: View {
+struct KeyRow: View {
     enum Keys { case full, phone }
 
     let metrics: PortraitMetrics

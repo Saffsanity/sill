@@ -70,6 +70,9 @@ final class StreamServer {
         /// When it was admitted (registered), which is when the dead-peer grace starts.
         var connectedAt = Date().timeIntervalSince1970
         var needsKeyframe = true
+        /// It is only the Mac's trackpad (kind 51, TrackpadOnly): no picture, thumbnails, sound or pointer go
+        /// to it, and it asks for no keyframe. Its window lists, settings, pongs and ticks go as ever.
+        var pictureless = false
         var lastStatsPrint = 0.0  // CFAbsoluteTime of the last clientStats line, to rate-limit the log
         /// The worst frame age and rtt reported since that line, -1 for none. The next line prints
         /// them, so a report the rate limit skips still shows its spike. Only newer clients send maxima.
@@ -374,14 +377,14 @@ final class StreamServer {
             setPointerSampler(interval: nil)
             return []
         }
-        let ready = clients.compactMap { $0.value.connection.state == .ready ? $0.key : nil }
+        let ready = clients.compactMap { $0.value.connection.state == .ready && !$0.value.pictureless ? $0.key : nil }
         guard let watch = pointerWatch, let reading = watch.sample(devices: ready) else {
             setPointerSampler(interval: nil)
             return []
         }
         var sent = Set<ObjectIdentifier>()
         var watched = false
-        for (id, client) in clients where client.connection.state == .ready && !client.evicted {
+        for (id, client) in clients where client.connection.state == .ready && !client.evicted && !client.pictureless {
             guard let report = reading.report(for: id, seen: client.inputsRead) else {
                 client.lastPointer = nil
                 continue
@@ -1438,7 +1441,8 @@ final class StreamServer {
                 client.connection.cancel()
                 continue
             }
-            if client.route.isRemote {
+            // At home a device with no picture has no frames whose pile-up would tell that it is gone.
+            if client.route.isRemote || client.pictureless {
                 if now - client.connectedAt >= Self.remoteSilence, silent > Self.remoteSilence {
                     client.evicted = true
                     print("Client silent for \(Int(silent)) s, dropping: \(client.connection.endpoint)")
@@ -1450,6 +1454,7 @@ final class StreamServer {
             // A clipboard image waits for it or crosses it: its frames are withheld, so the drain eviction
             // (`evicts`) never meets it; silence does (ClipboardPolicy.dropsSilentWhileImage, at home).
             if !client.imageBusy, evicts(client, now: now, uptime: uptime) { continue }
+            if client.pictureless, !client.imageBusy { continue }      // it waits for no keyframe
             guard client.route.isRemote else {
                 if client.imageBusy {
                     if ClipboardPolicy.dropsSilentWhileImage(silentFor: silent, connectedFor: now - client.connectedAt) {
@@ -1668,7 +1673,7 @@ final class StreamServer {
         }
         let since = lastFrameAt.map { ProcessInfo.processInfo.systemUptime - $0 }
         guard client.connection.state == .ready,
-              FileFlow.hostMaySend(pendingBytes: client.pendingBytes, needsKeyframe: client.needsKeyframe,
+              FileFlow.hostMaySend(pendingBytes: client.pendingBytes, needsKeyframe: client.needsKeyframe && !client.pictureless,
                                    keyframesInFlight: client.keyframesInFlight.count, sinceFrame: since) else { return }
         client.fileSlot = nil
         client.lastSentAt = Date().timeIntervalSince1970
@@ -1925,7 +1930,7 @@ final class StreamServer {
             var otherHomeInFlight = false
             var calmHome = 0
             if message.kind == .frame {
-                for c in clients.values where !c.route.isRemote && c.connection.state == .ready && !c.evicted {
+                for c in clients.values where !c.route.isRemote && c.connection.state == .ready && !c.evicted && !c.pictureless {
                     if c.homePacing.keyframesInFlight > 0 { otherHomeInFlight = true }
                     if c.homePacing.calm(now: uptime) { calmHome += 1 }
                 }
@@ -1944,6 +1949,7 @@ final class StreamServer {
                 if wantKeyframe { onKeyframeNeeded?() }
             }
             for client in clients.values where client.connection.state == .ready && !client.evicted {
+                if client.pictureless, Self.ofThePicture(message.kind) { continue }
                 if message.kind == .parameterSets, !client.route.isRemote {
                     // Every admitted home keyframe sends `lastParameterSets` right ahead of itself,
                     // so parameter sets never raise `inflight` before `decide` or go out alone.
@@ -2032,6 +2038,29 @@ final class StreamServer {
         queue.async { [self] in clients[id]?.clipboardImages = on }
     }
 
+    /// Whether `connection` is only the Mac's trackpad (kind 51): nothing of the picture goes to it while it
+    /// is. Back with a picture, it starts as a device that just joined, at the next keyframe. Thread-safe.
+    func setPictureless(_ connection: NWConnection, _ on: Bool) {
+        let id = ObjectIdentifier(connection)
+        queue.async { [self] in
+            guard let client = clients[id], client.pictureless != on else { return }
+            client.pictureless = on
+            client.needsKeyframe = true
+            client.awaitingFirstKeyframe = true
+            client.keyframeWanted = false
+            client.lastPointer = nil
+            if client.audioCodec != nil { updateAudioListeners() }
+        }
+    }
+
+    /// What a device with no picture is not sent of what goes to every device (`broadcast`).
+    private static func ofThePicture(_ kind: StreamMessageKind) -> Bool {
+        switch kind {
+        case .frame, .parameterSets, .thumbnail, .cursorShape, .cursorKind: return true
+        default: return false
+        }
+    }
+
     /// A clipboard image (a whole kind 32) to each of `connections`, on the path above: withheld from all
     /// while the Mac reads locked (LockPolicy), as `send(each:)` withholds a kind 32. Thread-safe.
     func sendClipboardImage(_ message: StreamMessage, to connections: [NWConnection]) {
@@ -2096,6 +2125,7 @@ final class StreamServer {
         }
         guard !client.imageBusy, clients[ObjectIdentifier(client.connection)] === client else { return }
         client.imageSince = nil
+        if client.pictureless { return }     // it has no picture to bring back
         client.needsKeyframe = true
         if client.route.isRemote {
             client.keyframeWanted = true     // asked for when its queue is idle and one is due (`paceRemote`, `sweep`)
@@ -2131,7 +2161,7 @@ final class StreamServer {
 
     /// On `queue`: the count of devices that play the sound, reported when it changed.
     private func updateAudioListeners() {
-        let n = clients.values.filter { $0.audioCodec == AudioCodec.aacELD }.count
+        let n = clients.values.filter { $0.audioCodec == AudioCodec.aacELD && !$0.pictureless }.count
         guard n != audioListeners else { return }
         audioListeners = n
         onAudioListenersChanged?(n)
@@ -2149,7 +2179,7 @@ final class StreamServer {
     func broadcastAudio(packets: Data, epoch: Int) {
         queue.async { [self] in
             if lockGate.withholds(.audio) { withheld(.audio, for: nil); return }
-            for client in clients.values where client.audioCodec == AudioCodec.aacELD && client.connection.state == .ready {
+            for client in clients.values where client.audioCodec == AudioCodec.aacELD && !client.pictureless && client.connection.state == .ready {
                 if client.audioEpochSent != epoch {
                     guard let format = audioFormat, format.epoch == epoch else { continue }
                     sendAudio(format.data, to: client)

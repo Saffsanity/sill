@@ -50,6 +50,13 @@ public enum InputEvent: Codable, Hashable {
     /// turns the other way). Under the same `pinch` as `magnify`, and only while the device's Rotate on
     /// ‹Mac› is on as well. The review of #261, 2026-11-18.
     case rotate(PinchPhase, x: Double, y: Double, degrees: Double)
+
+    /// The pointer moved by this much from where it is, as a trackpad moves it: from a device that shows no
+    /// picture (`TrackpadOnly`), which cannot know where the Mac's pointer is. Both are fractions of the
+    /// width of the display the pointer is on, so a stroke goes as far up as it does across; positive dx is
+    /// right and positive dy down. Only to a host whose window list says `trackpad` 1 or more, after kind
+    /// 51 said so: an older host cannot decode the case and would drop the message. Issue #551.
+    case nudge(dx: Double, dy: Double)
 }
 
 /// Where a two-finger pinch or turn is (`InputEvent.magnify`, `.rotate`): NSEvent's phases of a gesture.

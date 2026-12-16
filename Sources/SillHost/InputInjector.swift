@@ -95,7 +95,9 @@ final class InputInjector {
     /// come up or it leaves (`releaseKeys`). `rect` is the streamed source's rectangle, or `.null` for
     /// input with nowhere to land that still goes (`isUpOfSomethingDown`: StreamCoordinator), a
     /// button's up then going where the pointer is.
-    func apply(_ event: InputEvent, in rect: CGRect, from device: KeyStrokes.Device) {
+    /// `scale`: the pixel scale of the display `rect` is, when it is not the streamed source's
+    /// (`displayScale`): a device that is only the trackpad lands on any of the Mac's displays.
+    func apply(_ event: InputEvent, in rect: CGRect, scale: CGFloat? = nil, from device: KeyStrokes.Device) {
         // A Mac off console takes nothing from a device but the up of what it holds down (LockPolicy,
         // docs/locked-mac-plan.md): the coordinator decides first; this is the last word before a post.
         if lockReading?() == .offConsole, !releasesWhatItHolds(event, from: device) {
@@ -103,6 +105,7 @@ final class InputInjector {
             return
         }
         if !dryRun { remindAboutAccessibilityIfNeeded() }
+        func point(_ x: Double, _ y: Double, in rect: CGRect) -> CGPoint { self.point(x, y, in: rect, scale: scale) }
         switch event {
         case .pointer(let action, let x, let y):
             // Jitter probe: how evenly do pointer moves arrive? A Pencil or trackpad drag should
@@ -130,20 +133,22 @@ final class InputInjector {
             pinch(.magnify, phase, at: point(x, y, in: rect), value: amount)
         case .rotate(let phase, let x, let y, let degrees):
             pinch(.rotate, phase, at: point(x, y, in: rect), value: degrees)
+        case .nudge:
+            break       // a place by now (TrackpadPointer, the coordinator's): one that is not moves nothing
         }
     }
 
     /// Where a device's position lands on the Mac: its fraction of `rect`, held to the rectangle's
     /// last pixel row and column (InputLanding: a device's bottom edge, y = 1, is `rect.maxY`, the row
     /// past the last); with no source to place it on (`.null`), where the pointer is now.
-    private func point(_ x: Double, _ y: Double, in rect: CGRect) -> CGPoint {
+    private func point(_ x: Double, _ y: Double, in rect: CGRect, scale: CGFloat? = nil) -> CGPoint {
         if rect.isNull { return pointerNow() }
-        return InputLanding.point(x: x, y: y, in: rect, displayScale: displayScale)
+        return InputLanding.point(x: x, y: y, in: rect, displayScale: scale ?? displayScale)
     }
 
     /// Where the Mac's pointer is: read (no permission) on a host that posts; on a synthetic host,
     /// which never reads the real pointer, where its last pointer event went.
-    private func pointerNow() -> CGPoint {
+    func pointerNow() -> CGPoint {
         if !dryRun, let location = CGEvent(source: nil)?.location { return location }
         return lastPointerLocation
     }

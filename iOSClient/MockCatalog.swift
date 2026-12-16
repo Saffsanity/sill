@@ -527,6 +527,8 @@ enum MockCatalog {
         client.hostClipboard = c == .legacy ? nil : generation
         // …and a two-finger pinch and turn (`WindowList.pinch` 1): the Settings panel's Pinch row, which `legacy` dims.
         client.hostPinch = c == .legacy ? nil : Pinch.generation
+        // …and a device with no picture (`WindowList.trackpad` 1, #551): the panel's Trackpad Only row, which `legacy` dims.
+        client.hostTrackpad = c == .legacy ? nil : TrackpadOnly.generation
         // …and shows in its menu that a device records the stream (`WindowList.recordings` 1, #284).
         client.hostRecordings = c == .legacy ? nil : 1
         // …and takes files (`WindowList.files` 1, docs/files-plan.md): the panel's Files rows. The CLI's plain

@@ -110,6 +110,8 @@ device keeps working with Macs from the first public build on, or each says why
   knows. So a two-finger pinch and turn (`InputEvent.magnify` and `.rotate` with their `PinchPhase`,
   PR #261) go only to a host whose window list says `pinch` 1 or more, and a device whose Mac does not
   say it zooms its picture instead; they join the list above once a public build carries them.
+  Likewise `InputEvent.nudge` and kind 51 (TrackpadOnly.swift; #551) go only to a host whose window list
+  says `trackpad` 1 or more.
 - A device is refused, never served wrong. A host that can no longer serve older devices raises
   `DeviceGate.minimumDeviceVersion` ("0" today) by the plan's §4.6, and they get kind 22 "update"
   before anything else. A device from 2026-09-25 on that receives it shows the host's message word

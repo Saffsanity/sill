@@ -37,7 +37,7 @@ struct Trackpad: View {
     var body: some View {
         ZStack {
             Palette.trackpad
-            DotGrid().allowsHitTesting(false)
+            TrackpadDots().allowsHitTesting(false)
             TrackpadView(send: send, setPointer: setPointer, feed: feed, onFingers: onFingers,
                          latched: latched, onModifiersConsumed: onModifiersConsumed, locked: locked,
                          verticalSpan: verticalSpan, sendGesture: sendGesture, fingersSilent: fingersSilent)
@@ -58,7 +58,7 @@ struct Trackpad: View {
 }
 
 /// 1 pt dots on an 18 pt grid, the board's texture for "this surface is the one you drag on".
-private struct DotGrid: View {
+struct TrackpadDots: View {
     var body: some View {
         Canvas { context, size in
             let step: CGFloat = 18
@@ -122,6 +122,8 @@ struct TrackpadView: UIViewRepresentable {
     /// picture's input view (`InputOverlayView.takePointerTouch`), which takes them where they point.
     var pointerTouch: (UITouch.Phase, UITouch, UIEvent?) -> Void = { _, _, _ in }
     var fingersSilent: (TimeInterval) -> Bool = { _ in false }
+    /// Trackpad Only (#551): no picture, so a move is how far the finger went (`TrackpadSurface.pictureless`).
+    var pictureless = false
 
     func makeUIView(context: Context) -> TrackpadSurface {
         let view = TrackpadSurface(frame: .zero, overPicture: overPicture)
@@ -142,6 +144,7 @@ struct TrackpadView: UIViewRepresentable {
         uiView.lockedModifiers = locked
         uiView.latchedModifiers = latched
         uiView.verticalSpan = verticalSpan
+        uiView.pictureless = pictureless
         uiView.sendGesture = sendGesture
         uiView.pointerTouch = pointerTouch
         uiView.fingersSilent = fingersSilent
@@ -177,8 +180,18 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
     /// pointer as far down as across on a 16:10 picture, and the extra height is room, not a slower
     /// pointer. Pointer motion, two-finger scrolling and its coast all use it.
     var verticalSpan: CGFloat?
-    /// `verticalSpan`, or the pad's height.
-    private var ySpan: CGFloat { verticalSpan.flatMap { $0 > 0 ? $0 : nil } ?? bounds.height }
+    /// Trackpad Only (#551): there is no picture to have a place in, and the pointer is the Mac's own, so a move
+    /// goes as how far the finger went (`InputEvent.nudge`) and every other event's place is unread by the Mac,
+    /// which lands it where its pointer is.
+    var pictureless = false
+    /// How far a finger travels across for a share of the frame's width: the pad's width, or with no picture its
+    /// shorter side, so the pointer is as fast under a finger whichever way the device is held.
+    private var xSpan: CGFloat { pictureless ? min(bounds.width, bounds.height) : bounds.width }
+    /// `verticalSpan`, or the pad's height; with no picture, `xSpan` on a 16:10 screen.
+    private var ySpan: CGFloat {
+        if pictureless { return xSpan / 1.6 }
+        return verticalSpan.flatMap { $0 > 0 ? $0 : nil } ?? bounds.height
+    }
     /// A three- or four-finger gesture the pad decided, for the Mac (`StreamClient.sendGesture`,
     /// which checks this device's switch and the Mac's `gestures`, and shows the Desktop first while
     /// a window streams). True when it went, which the light tick follows.
@@ -385,6 +398,11 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
 
     private func moveCursor(dx: CGFloat, dy: CGFloat) {
         guard bounds.width > 0, bounds.height > 0 else { return }
+        if pictureless {
+            // Both as shares of the width of the display the pointer is on, so a stroke keeps its direction.
+            send(.nudge(dx: Double(dx / xSpan * Self.travel), dy: Double(dy / xSpan * Self.travel)))
+            return
+        }
         catchUp()
         // Follow the Pointer (StreamZoom.FollowPointer, PR #327; off unless turned on), read at each move.
         // On: frame fractions are magnified with the picture, so the step is undone by its zoom, and
@@ -557,7 +575,7 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
         guard bounds.width > 0, bounds.height > 0 else { return }
         catchUp()
         send(.scroll(x: cursor.x, y: cursor.y,
-                     dx: dx / bounds.width * scrollFactor, dy: dy / ySpan * scrollFactor))
+                     dx: dx / xSpan * scrollFactor, dy: dy / ySpan * scrollFactor))
     }
 
     /// Closes the gesture and, given a lift-off velocity fast enough to be a flick, coasts. The
@@ -579,7 +597,7 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
                 // Converted to frame fractions exactly as live two-finger deltas are.
                 guard let self, self.bounds.width > 0, self.bounds.height > 0 else { return }
                 self.send(.scroll(x: at.x, y: at.y,
-                                  dx: step.x / self.bounds.width, dy: step.y / self.ySpan))
+                                  dx: step.x / self.xSpan, dy: step.y / self.ySpan))
             },
             onEnd: { send(.scrollGesture(.momentumEnded, x: at.x, y: at.y)) })
     }
