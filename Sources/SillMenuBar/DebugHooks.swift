@@ -17,7 +17,7 @@ import StreamProtocol
 ///                                              prioritizeSpeed, virtualDisplay, directWireless,
 ///                                              sendAudio, remoteAccess, remotePort, internetAccess,
 ///                                              shareClipboard, shareClipboardImages, offConsoleView, lockAfterSession,
-///                                              lockSleepsDisplay, lockOnlyAfterAway, lockWait=5|30,
+///                                              lockSleepsDisplay, lockOnlyAfterAway, lockWait=5|30, unlockByDevices,
 ///                                              darkenScreen=off|away|any, darkenKeysLock,
 ///                                              darkenHidesPointer, darkenWait=5|30,
 ///                                              darkenCoversDrops, darkenVoiceOverLocks,
@@ -382,6 +382,7 @@ enum DebugHooks {
         case "shareClipboardImages": config.shareClipboardImages = flag
         case "offConsoleView": config.offConsoleView = flag
         case "lockAfterSession": config.lockAfterSession = flag
+        case "unlockByDevices": config.unlockByDevices = flag
         case "lockSleepsDisplay": config.lockSleepsDisplay = flag
         case "lockOnlyAfterAway": config.lockOnlyAfterAway = flag
         case "lockWait":
@@ -441,6 +442,7 @@ enum DebugHooks {
                                    lockSleepsDisplay: .constant(sample.lockSleepsDisplay),
                                    lockOnlyAfterAway: .constant(sample.lockOnlyAfterAway),
                                    lockWait: .constant(sample.lockWait),
+                                   unlockByDevices: .constant(sample.unlockByDevices),
                                    darkenScreen: .constant(sample.darkenScreen),
                                    darkenOnlyAway: .constant(sample.darkenOnlyAway),
                                    darkenKeysLock: .constant(sample.darkenKeysLock),
@@ -1233,6 +1235,7 @@ extension DebugHooks {
         var lockSleepsDisplay = true
         var lockOnlyAfterAway = false
         var lockWait = HostConfig.LockWait.long
+        var unlockByDevices = false
         var privacyLock = PrivacyLockStatus()
         var darkenScreen = false
         var darkenOnlyAway = true
@@ -1312,6 +1315,7 @@ extension DebugHooks {
             DevicesPaneSample(name: "screensharing", status: RemoteStatus(homeDoor: .pairingRequired),
                               showPairingWindowToScreenSharing: true),
             DevicesPaneSample(name: "offconsoleview", status: RemoteStatus(homeDoor: .pairingRequired), offConsoleView: true),
+            DevicesPaneSample(name: "unlockon", status: RemoteStatus(homeDoor: .pairingRequired), unlockByDevices: true),
         ] + privacyLockSamples().map {
             DevicesPaneSample(name: $0.name, status: RemoteStatus(homeDoor: .pairingRequired), lockAfterSession: true,
                               lockSleepsDisplay: $0.sleeps, lockOnlyAfterAway: $0.onlyAway,

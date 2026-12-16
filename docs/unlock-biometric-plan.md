@@ -5,6 +5,36 @@ Touch ID, fill it in when the Mac is at its login screen; Noah answered on 2026-
 the stream's corner that unlocks the Mac with the device's Face ID or Touch ID instead of typing its password. Scope
 taken: the lock screen only; no manual "type password" button for other fields.
 
+## Since 2026-12-15 (branch unlock-biometric-080, on #506; Noah: "no passcode fallback allowed")
+What follows this section is #506 as mrandika wrote it; where they differ, this section holds. The audit:
+next/unlock-080/AUDIT.md in the handoff folder (twelve findings, all fixed here).
+- **Biometry only.** The item's access control is `.biometryCurrentSet` (service `me.saffer.sill.unlock.biometry`,
+  `WhenPasscodeSetThisDeviceOnly`, not synchronizable), the sheet's fallback button hidden; no method is the passcode.
+  The biometry's state (`LAContext.domainState`, or `evaluatedPolicyDomainState` before iOS 18) is kept beside it: a
+  face or finger added or removed is found before any sheet, the password deleted and asked for again. #506's
+  `.userPresence` items (service `me.saffer.sill.unlock`) are deleted at the first look, never read. No Face ID or
+  Touch ID set up, or no passcode: the switch is off and dimmed, with the reason. Locked out: the button says to type
+  the password on the Mac.
+- **Real keys** (#257): `UnlockKeys` (pure) and `UnlockLayout` (the layout's table) on the Mac, after #258's LayoutKeys:
+  each character's key with Shift and Option pressed as keys, the character on the event too; ⌘A with the layout's
+  own "a"; a password with a character no key types (Shift and Option at most, no dead key) refused whole,
+  `untypable`, never sent as text; Caps Lock on at the Mac refused, `capsLock`. The dry run's test log says one line,
+  never the keys.
+- **The Mac's switch**: Settings › Devices, Let devices unlock this Mac, off by default (`HostConfig.unlockByDevices`,
+  `--let-devices-unlock`). Off: no `unlockTyping` in the lists, kind 51 refused `off`.
+- **The device's switch**: Settings › This iPhone, Unlock ‹Mac› with Face ID, per saved Mac, off until a password is
+  kept; on asks once in a masked dialog; Change Password…; off deletes it.
+- **The button**: by itself at the top middle of the picture, while a locked Mac's password is kept, the session is
+  verified (TLS, the connection's own signed kind 18 naming the saved Mac: `UnlockPolicy.verified`), the Mac's
+  switch on and Face ID ready. Face ID starts only from its tap. Still locked 5 s after a typing: Enter Password or
+  Try Again; never again by itself.
+- **The spacing** (2 s) per device key, across reconnects.
+- **Speed**: nothing waits between the passed check and Return: the device sends at once; the Mac decides and posts
+  every key event in one turn. The waits that remain: the Face ID sheet itself, the link, and the window server's own
+  queue.
+- **Open, Noah's to try**: whether the lock screen takes posted keys with Shift (and Option); the lock screen's own
+  layout when it differs from the session's; the closed lid's blind lock screen (fix-071-headless).
+
 ## What it does
 - Settings › This iPad (or iPhone), after the clipboard group: **Unlock ‹Mac› with Face ID** (On/Off). Tap, type the
   Mac's password once into the alert's secure field, Save (or Remove).
@@ -63,9 +93,9 @@ StreamClient+Remote (Forget, and the sweep in `storeSavedMacs`). pbxproj AB51/FB
 1. **Unverified: macOS's password field may refuse posted keys** (locked-mac-plan, open question 2, never tried).
    If it does, the chip types and nothing happens; it offers "Try again" after 5 s. Test by typing the password by
    hand from the iPad first.
-2. The Mac's lock is as strong as the device's check: anyone who passes Face ID (or the passcode fallback) on that
-   device unlocks the Mac. The footnote says so. Alternative: biometry only (`.biometryCurrentSet`), no passcode
-   fallback, invalidated when a face/finger is added.
+2. The Mac's lock is as strong as the device's check: anyone who passes Face ID on that device unlocks the Mac. The
+   footnote says so. Decided 2026-12-15 (Noah): biometry only (`.biometryCurrentSet`), no passcode fallback,
+   invalidated when a face or finger is added or removed.
 3. Simulator: the Keychain item with a user-presence ACL needs a passcode set and enrolled Face ID (Features ›
    Face ID › Enrolled) to be saved.
 4. Public words (support, README, What's New) wait for Noah's device test (decision D3 of the 0.6.0 release).

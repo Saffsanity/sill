@@ -1,22 +1,29 @@
 import Foundation
 
-/// Unlocking a locked Mac with this device's Face ID or Touch ID (docs/unlock-biometric-plan.md): the
-/// Mac's password is kept once in this device's Keychain, and a small chip over the stream sends it after the
-/// person passes the check, as kind 51 (StreamProtocol's UnlockTyping): the Mac types it at its own lock screen
-/// only if its own witnesses say, at that moment, that the screen is locked, and answers what became of it.
-/// Only to a Mac that says it does (`WindowList.unlockTyping`): typing it from here as kind 8 could land it,
-/// with Return, in the app in front of a Mac unlocked at the Mac meanwhile. Pure, so
-/// `Tests/checks/unlock-policy` can check every rule and word.
+/// Unlocking a locked Mac with this device's Face ID or Touch ID (docs/unlock-biometric-plan.md; #506 by mrandika,
+/// built on by branch unlock-biometric-080): the Mac's password is kept once in this device's Keychain behind biometry
+/// alone (`.biometryCurrentSet`: never the passcode; Noah, 2026-12-15, "no passcode fallback allowed"), and a button
+/// over the stream sends it after the person taps it and passes the check, as kind 51 (StreamProtocol's
+/// UnlockTyping): the Mac types it at its own lock screen only if its own witnesses say, at that moment, that the
+/// screen is locked, and answers what became of it. Only to a Mac that says it does (`WindowList.unlockTyping`, left
+/// out unless its own switch, Let devices unlock this Mac, is on), only on a session the Mac says is paired, and only
+/// over TLS pinned to the saved Mac's key (`verified`). Pure, so `Tests/checks/unlock-policy` can check every rule
+/// and word.
 enum UnlockPolicy {
     /// The longest password kept (characters). macOS takes far longer ones; a field this size is a typo.
     static let maxLength = 256
 
-    /// How long after typing a Mac still locked is asked about again: a wrong password, or a field that
-    /// did not take the keys, shows the chip again with "Try again" rather than typing at once.
+    /// How long after a typing a Mac still locked is said to be still locked: the Mac's own settle (2 s) and the link.
     static let retryAfter: TimeInterval = 5
 
-    /// How long a request waits for the Mac's answer before the chip says it didn't answer.
+    /// How long a request waits for the Mac's answer before the button says it didn't answer.
     static let answerWait: TimeInterval = 4
+
+    /// The Keychain's service for the passwords (one item per saved Mac, its Mac ID the account). A new name for the
+    /// biometry-only items: those an earlier build of #506 kept under `oldServices` allowed the passcode
+    /// (`.userPresence`), and are deleted, never read.
+    static let service = "me.saffer.sill.unlock.biometry"
+    static let oldServices = ["me.saffer.sill.unlock"]
 
     /// What this device has done at the lock screen. Uptime stamps, which a sleep does not skip.
     enum Phase: Equatable {
@@ -27,34 +34,78 @@ enum UnlockPolicy {
         case typed(at: TimeInterval)
     }
 
+    /// What the button over the stream offers.
     enum Offer: Equatable {
+        /// "Unlock with Face ID": a tap, then the check, then the Mac types.
         case unlock
-        case tryAgain
+        /// The Mac typed it and is still locked `retryAfter` later: the password may be wrong. Enter it again, or try
+        /// once more; nothing is ever tried again by itself.
+        case stillLocked
+        /// Face ID or Touch ID is locked after too many tries: nothing to tap; the person types at the Mac.
+        case lockedOut
     }
 
-    /// Whether the chip shows, and with which words. Only this session's own locked screen (the Mac
-    /// streams its lock screen; off console nothing typed reaches it), only a session the Mac says is
-    /// paired (`sessionPaired`: it takes keys at a locked screen from no other, and a host from before it
-    /// says nothing), only a Mac that types the password itself (`hostTypes`: `WindowList.unlockTyping` 1 or
-    /// more), only with a password kept for this Mac. Not while an answer is awaited; after a typing, not
-    /// again for `retryAfter`.
-    static func offer(screenLocked: Bool, sessionPaired: Bool?, hostTypes: Bool, saved: Bool, phase: Phase,
-                      now: TimeInterval) -> Offer? {
-        guard screenLocked, sessionPaired == true, hostTypes, saved else { return nil }
-        switch phase {
-        case .idle: return .unlock
-        case .waiting: return nil
-        case .typed(let at): return now - at >= retryAfter ? .tryAgain : nil
+    /// Whether this device can keep a password at all (LocalAuthentication's answer, `UnlockPasswordStore`).
+    enum Availability: Equatable {
+        case ready(Method)
+        /// No Face ID, Touch ID or Optic ID on this device.
+        case none
+        /// The sensor is there but nothing is set up.
+        case notEnrolled(Method)
+        /// Too many failed tries: the device's passcode turns it back on, in the system's own place.
+        case lockedOut(Method)
+        /// No passcode on this device: the Keychain keeps nothing behind biometry then.
+        case noPasscode
+
+        var method: Method? {
+            switch self {
+            case .ready(let m), .notEnrolled(let m), .lockedOut(let m): return m
+            case .none, .noPasscode: return nil
+            }
         }
     }
 
-    /// Whether this session's Mac types the password itself (`WindowList.unlockTyping`, UnlockTyping's
-    /// generation 1): nil and 0 from a Mac before it, which is sent nothing.
+    /// What the button shows, if anything. Only this session's own locked screen (the Mac streams its lock screen;
+    /// off console nothing typed reaches it), only a session the Mac says is paired (`sessionPaired`; nil from a host
+    /// from before it counts as not), only over TLS pinned to this saved Mac's key (`verified`), only a Mac that types
+    /// the password itself (`hostTypes`), only with a password kept. Not while an answer is awaited; after a typing,
+    /// nothing until `retryAfter`, then `stillLocked`. A locked-out Face ID says so instead of offering.
+    static func offer(screenLocked: Bool, sessionPaired: Bool?, verified: Bool, hostTypes: Bool, saved: Bool,
+                      availability: Availability, phase: Phase, now: TimeInterval) -> Offer? {
+        guard screenLocked, sessionPaired == true, verified, hostTypes, saved else { return nil }
+        switch availability {
+        case .ready: break
+        case .lockedOut: return .lockedOut
+        case .none, .notEnrolled, .noPasscode: return nil
+        }
+        switch phase {
+        case .idle: return .unlock
+        case .waiting: return nil
+        case .typed(let at): return now - at >= retryAfter ? .stillLocked : nil
+        }
+    }
+
+    /// Whether this session's Mac types the password itself (`WindowList.unlockTyping`, UnlockTyping's generation
+    /// 1): nil and 0 from a Mac before it or with its switch off, which is sent nothing.
     static func hostTypes(_ unlockTyping: Int?) -> Bool { (unlockTyping ?? 0) >= 1 }
 
-    /// The phase once the Mac answered `token` with `result` (UnlockTyping.Result's raw value): typed, the
-    /// chip waits `retryAfter`; anything else, back to idle with its note. An answer to another request (an
-    /// older one, or none awaited) changes nothing.
+    /// Whether the password may be sent now, asked again once the check has passed (it can take a while, and the Mac
+    /// may have unlocked or the session moved meanwhile).
+    static func mayType(screenLocked: Bool, sessionPaired: Bool?, verified: Bool, hostTypes: Bool) -> Bool {
+        screenLocked && sessionPaired == true && verified && hostTypes
+    }
+
+    /// Whether the session is with the saved Mac itself: its connection speaks TLS (`plain` false: a DEBUG build's
+    /// plain door has no key) and its signed kind 18 is signed by the key that connection showed and names a saved Mac
+    /// with that key (`macInfoSaved`), the one the password is kept for (`sameMac`). A Mac's own claim that the session
+    /// is paired is not enough: a look-alike could make it, and the password must reach only the real Mac.
+    static func verified(plain: Bool, macInfoSaved: Bool, sameMac: Bool) -> Bool {
+        !plain && macInfoSaved && sameMac
+    }
+
+    /// The phase once the Mac answered `token` with `result` (UnlockTyping.Result's raw value): typed, the button waits
+    /// `retryAfter`; anything else, back to idle with its note. An answer to another request (an older one, or none
+    /// awaited) changes nothing.
     static func phase(after phase: Phase, answer token: Int, result: String, now: TimeInterval) -> Phase {
         guard case .waiting(let awaited, _) = phase, awaited == token else { return phase }
         return result == "typed" ? .typed(at: now) : .idle
@@ -66,108 +117,127 @@ enum UnlockPolicy {
         return .idle
     }
 
-    /// Whether the password may be typed now, asked again once the check has passed (it can take a while,
-    /// and the Mac may have unlocked meanwhile: the keys would land in whatever has the focus).
-    static func mayType(screenLocked: Bool, sessionPaired: Bool?) -> Bool {
-        screenLocked && sessionPaired == true
-    }
-
-    /// The phase after the Mac's screen reads unlocked (or off console): a new lock starts afresh (an answer
-    /// still awaited then is dropped).
+    /// The phase after the Mac's screen reads unlocked (or off console): a new lock starts afresh (an answer still
+    /// awaited then is dropped).
     static func phaseAfterUnlock(_ phase: Phase, screenLocked: Bool) -> Phase {
         screenLocked ? phase : .idle
     }
 
-    /// The passwords to remove: those kept for a Mac this device no longer saves (Forget, a record a
-    /// re-pairing or a newer key retired). A password is only ever kept for a saved Mac.
+    /// The passwords to remove: those kept for a Mac this device no longer saves (Forget, a record a re-pairing or a
+    /// newer key retired). A password is only ever kept for a saved Mac.
     static func orphans(kept: Set<String>, saved: Set<String>) -> Set<String> {
         kept.subtracting(saved)
     }
 
-    /// A password worth keeping: not empty, `maxLength` characters at most, no control character (a Return
-    /// or a Tab typed into it would end or leave the field before the end; the Return is sent by itself).
+    /// Whether the faces or fingerprints changed since the password was kept (the biometry's state then and now):
+    /// `.biometryCurrentSet` makes the item unreadable then, so it is deleted and asked for again. Unknown either way
+    /// (an item from before the state was kept, or a state the system won't give): not changed, and the Keychain's own
+    /// answer decides.
+    static func biometryChanged(kept: Data?, now: Data?) -> Bool {
+        guard let kept, let now, !kept.isEmpty, !now.isEmpty else { return false }
+        return kept != now
+    }
+
+    /// A password worth keeping: not empty, `maxLength` characters at most, no control character (a Return or a Tab
+    /// typed into it would end or leave the field before the end; the Return is sent by itself).
     static func isValid(_ password: String) -> Bool {
         guard !password.isEmpty, password.count <= maxLength else { return false }
         return !password.unicodeScalars.contains { $0.value < 0x20 || $0.value == 0x7F }
     }
 
-    /// The check this device offers, for the words.
+    /// The check this device has, for the words. Never the passcode.
     enum Method: Equatable {
-        case faceID, touchID, opticID, passcode
+        case faceID, touchID, opticID
 
         var name: String {
             switch self {
             case .faceID: return "Face ID"
             case .touchID: return "Touch ID"
             case .opticID: return "Optic ID"
-            case .passcode: return "your passcode"
             }
         }
     }
 
-    /// Every word the feature shows.
+    /// Every word the feature shows. `device` is "iPhone" or "iPad".
     enum Copy {
         static func mac(_ name: String) -> String { name.isEmpty ? "the Mac" : name }
+        /// "‹Mac›’s", or "the Mac’s".
+        static func macs(_ name: String) -> String { "\(mac(name))’s" }
 
-        static func rowTitle(mac: String, method: Method) -> String {
-            "Unlock \(Copy.mac(mac)) with \(method.name)"
+        // Settings › This iPhone: the switch, one for each Mac, off until a password is kept.
+        static func rowTitle(mac: String, method: Method) -> String { "Unlock \(Copy.mac(mac)) with \(method.name)" }
+        static let changePassword = "Change Password…"
+        static func footnote(mac: String, method: Method, device: String) -> String {
+            "Keeps \(macs(mac)) password on this \(device), readable only with \(method.name), never with the passcode. When \(Copy.mac(mac)) is locked, tap Unlock and it types the password on its lock screen. Anyone who can pass \(method.name) on this \(device) can unlock \(Copy.mac(mac))."
         }
-        static let rowOn = "On"
-        static let rowOff = "Off"
-
-        static func chipTitle(offer: Offer, method: Method) -> String {
-            offer == .tryAgain ? "Still locked" : "Unlock with \(method.name)"
+        /// Under the switch when the Mac doesn't take it (an older Sill, or its switch off).
+        static func turnOnMac(mac: String) -> String {
+            "To unlock \(Copy.mac(mac)) from here, turn on Let devices unlock this Mac in Sill’s Settings on \(Copy.mac(mac)), under Devices. Update Sill there if it isn’t listed."
         }
-        static func chipSubtitle(offer: Offer, mac: String) -> String {
-            offer == .tryAgain ? "Try again?" : "Types \(Copy.mac(mac))’s password."
-        }
-        static let chipButton = "Unlock"
-        static let chipButtonAgain = "Try Again"
-        static let dismiss = "Dismiss"
-
-        /// The system prompt's reason line.
-        static func reason(mac: String) -> String { "Unlock \(Copy.mac(mac))" }
-
-        static func spoken(offer: Offer, mac: String, method: Method) -> String {
-            switch offer {
-            case .unlock: return "\(Copy.mac(mac)) is locked. Unlock it with \(method.name)."
-            case .tryAgain: return "\(Copy.mac(mac)) is still locked. Try again with \(method.name)."
+        /// Why the switch is off and can't be turned on.
+        static func unavailable(_ availability: Availability, device: String) -> String? {
+            switch availability {
+            case .ready: return nil
+            case .none: return "This \(device) has no Face ID or Touch ID, so it can’t keep a Mac’s password."
+            case .notEnrolled(let m): return "Set up \(m.name) in the Settings app to unlock a Mac from this \(device)."
+            case .lockedOut(let m): return "\(m.name) is locked after too many tries. Unlock this \(device) with its passcode, then try again."
+            case .noPasscode: return "Set a passcode on this \(device) to keep a Mac’s password behind Face ID or Touch ID."
             }
         }
 
-        static func footnote(mac: String, method: Method, hostTypes: Bool) -> String {
-            let m = Copy.mac(mac)
-            let text = "Keeps \(m)’s password in this device’s Keychain, protected by \(method.name), and sends it to \(m) when you tap Unlock; \(m) types it only on its own lock screen. Anyone who can pass \(method.name) here can unlock \(m)."
-            return hostTypes ? text : text + " " + updateMac(mac: mac)
+        // The one-time dialog: a masked field, shown when the switch is turned on and by Change Password… only.
+        static func alertTitle(mac: String) -> String { "\(macs(mac)) Password" }
+        static func alertMessage(mac: String, method: Method, device: String) -> String {
+            "Kept on this \(device) only, behind \(method.name), and never shown again. \(Copy.mac(mac)) types it on its lock screen when you tap Unlock."
         }
-
-        static let fieldTitle = "Mac Password"
-        static func alertTitle(mac: String) -> String { "\(Copy.mac(mac))’s Password" }
-        static let alertMessage = "It is kept in this device’s Keychain and typed on the lock screen after you pass the check."
+        static let fieldTitle = "Password"
         static let save = "Save"
         static let cancel = "Cancel"
-        static let remove = "Remove"
-
         static let notValid = "That password can’t be kept: it is empty, too long, or has a line break in it."
         static let couldNotSave = "This device couldn’t keep the password (the Keychain didn’t take it)."
-        static let canceled = "Not unlocked."
 
-        /// The note for the Mac's answer (UnlockTyping.Result's raw value): nil when it typed; a value this
-        /// build does not know reads as refused.
+        // The button over the stream.
+        static func button(method: Method) -> String { "Unlock with \(method.name)" }
+        static func stillLockedTitle(mac: String) -> String { "\(Copy.mac(mac)) is still locked" }
+        static let stillLockedNote = "The password may be wrong."
+        static let enterAgain = "Enter Password"
+        static let tryAgain = "Try Again"
+        static let dismiss = "Dismiss"
+        static func lockedOut(mac: String, method: Method) -> String {
+            "\(method.name) is locked. Type the password on \(macs(mac)) screen."
+        }
+        /// The system sheet's reason line.
+        static func reason(mac: String) -> String { "Unlock \(Copy.mac(mac))" }
+        static func spoken(offer: Offer, mac: String, method: Method) -> String {
+            switch offer {
+            case .unlock: return "\(Copy.mac(mac)) is locked. Unlock it with \(method.name)."
+            case .stillLocked: return "\(Copy.mac(mac)) is still locked. The password may be wrong."
+            case .lockedOut: return lockedOut(mac: mac, method: method)
+            }
+        }
+
+        /// The note for the Mac's answer (UnlockTyping.Result's raw value): nil when it typed; a value this build does
+        /// not know reads as refused.
         static func refusal(_ result: String, mac: String) -> String? {
             let m = Copy.mac(mac)
             switch result {
             case "typed": return nil
             case "unlocked": return "\(m) was already unlocked. Nothing was typed."
-            case "offConsole": return "Another user is on \(m)’s screen. Nothing was typed."
+            case "offConsole": return "Another user is on \(macs(mac)) screen. Nothing was typed."
             case "notPaired": return "\(m) takes this only from a paired device."
             case "invalid": return notValid
             case "tooSoon": return "Wait a moment, then try again."
+            case "off": return "Let devices unlock this Mac is off on \(m). Nothing was typed."
+            case "untypable": return "\(macs(mac)) keyboard has no key for a character of this password. Nothing was typed; type it on the Mac."
+            case "capsLock": return "Caps Lock is on at \(m). Nothing was typed."
             default: return "\(m) didn’t type it."
             }
         }
         static func noAnswer(mac: String) -> String { "\(Copy.mac(mac)) didn’t answer. Try again." }
-        static func updateMac(mac: String) -> String { "Update Sill on \(Copy.mac(mac)) to unlock it from here." }
+        static func changed(method: Method) -> String {
+            "\(method.name) changed on this device, so the kept password was deleted. Add it again in Settings."
+        }
         static let gone = "The kept password is gone. Add it again in Settings."
+        static let couldNotRead = "This device couldn’t read the kept password. Add it again in Settings."
     }
 }

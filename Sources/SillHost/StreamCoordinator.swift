@@ -402,9 +402,11 @@ package final class StreamCoordinator {
     /// A device asks once per interruption, again only when the keyframe has not come in 4 s or more,
     /// 2 s apart at least (KeyframeRecovery), and each costs a keyframe to every device.
     private var keyframeRequestAt: [ObjectIdentifier: CFAbsoluteTime] = [:]
-    /// When the Mac last typed a device's password at its lock screen for each connection (kind 51,
-    /// UnlockTyping.spacing).
-    private var unlockTypedAt: [ObjectIdentifier: CFAbsoluteTime] = [:]
+    /// When the Mac last typed a device's password at its lock screen, for each paired device by its key (kind 51,
+    /// UnlockTyping.spacing), so a reconnect does not start the spacing afresh. A few entries at most; kept.
+    private var unlockTypedAt: [Data: CFAbsoluteTime] = [:]
+    /// The keyboard layout's keys for kind 51 (UnlockKeys), read when the layout changes.
+    private let unlockLayout = UnlockLayout()
     /// Each connected device's recording lines (#284, RecordingNotice): what the log last said of its
     /// reports, at most a line every 10 s. Forgotten when its connection closes, after its last line.
     private var recordingLines: [ObjectIdentifier: RecordingNotice.Lines] = [:]
@@ -863,7 +865,6 @@ package final class StreamCoordinator {
                 let id = ObjectIdentifier(connection)
                 self.gestureArrivals[id] = nil
                 self.keyframeRequestAt[id] = nil
-                self.unlockTypedAt[id] = nil
                 self.viewportRefusedLineAt[id] = nil
                 self.viewports[id] = nil
                 if self.newestViewport == id { self.newestViewport = nil }
@@ -1308,8 +1309,11 @@ package final class StreamCoordinator {
         darken.switched(new)
         guard new != target else { return false }
         let filesWere = target.shareFiles
+        let unlockWas = target.unlockByDevices
         pendingConfig = new
         publishSettings()
+        // Let devices unlock this Mac, at once: the lists say `unlockTyping` (or no longer), and kind 51 follows `target`.
+        if new.unlockByDevices != unlockWas { broadcastList() }
         // Share files with devices, at once: off stops every transfer (FileHub), and the lists say files 0 or 1.
         if new.shareFiles != filesWere { broadcastList() }
         pushFilesContext()
@@ -6074,8 +6078,10 @@ package final class StreamCoordinator {
         // characters as keys.
         list.keyRepeat = KeyRepeat.generation
         // This host types a device's password at its own lock screen itself, deciding by its own witnesses at
-        // that moment (kind 51, UnlockTyping), so a device offers its Unlock with Face ID. Kept while locked.
-        list.unlockTyping = UnlockTyping.generation
+        // that moment (kind 51, UnlockTyping), so a device offers its Unlock with Face ID; only with the Mac's own
+        // switch on (Let devices unlock this Mac, off by default), else left out and no device offers it. Kept while
+        // locked (LockPolicy.list).
+        list.unlockTyping = target.unlockByDevices ? UnlockTyping.generation : nil
         // This host shows a device's recording of the stream (#284) in its menu and its log, in every
         // list (a locked Mac's too: LockPolicy.list keeps it), so the device's Settings can say so.
         list.recordings = RecordingNotice.generation
@@ -6287,22 +6293,28 @@ package final class StreamCoordinator {
     private func handleUnlock(_ message: StreamMessage, from connection: NWConnection) {
         guard let request = Wire.decode(UnlockRequest.self, from: message.payload) else { return }
         let id = ObjectIdentifier(connection)
+        let key = routes[id]?.fingerprint
         let now = CFAbsoluteTimeGetCurrent()
         let reading = lockGate.reading
-        let result = UnlockTyping.decide(screenLockedNow: SessionLock.shared.lockScreenUpNow(),
+        // The layout's keys and Caps Lock, read only for a request that could be typed (both cost nothing to read).
+        let typing = UnlockKeys.typing(request.password, table: unlockLayout.current())
+        let result = UnlockTyping.decide(allowed: target.unlockByDevices,
+                                         screenLockedNow: SessionLock.shared.lockScreenUpNow(),
                                          locked: reading == .screenLocked, offConsole: reading == .offConsole,
                                          unlocking: lockGate.unlocking, paired: sessionPaired(id),
-                                         password: request.password, lastTypedAt: unlockTypedAt[id], now: now)
+                                         password: request.password, lastTypedAt: key.flatMap { unlockTypedAt[$0] }, now: now,
+                                         typable: typing != nil, capsLock: !injector.dryRun && UnlockLayout.capsLockOn())
         let device = deviceName(connection)
-        if result == .typed {
-            unlockTypedAt[id] = now
-            injector.stopRepeating()                 // a held key repeats no more
+        if result == .typed, let typing {
+            if let key { unlockTypedAt[key] = now }
             // Straight to the injector: input is held only for an app coming forward, which a locked Mac never
-            // has, and the decision above holds for this moment, not for a queue's.
-            for event in UnlockTyping.events(for: request.password) { injector.apply(event, in: .null, from: id) }
+            // has, and the decision above holds for this moment, not for a queue's. No wait between the keys: the
+            // window server takes them in order from its own queue.
+            let sent = injector.typeUnlock(typing, from: id)
             darken.deviceInputAtLockedScreen(device)  // the unlock that follows is the device's (rule 8)
             Stats.shared.bump("unlock.typed")
-            print("Unlock from \(device): typed its password at this Mac's lock screen.")
+            let took = (CFAbsoluteTimeGetCurrent() - now) * 1000
+            print("Unlock from \(device): typed its password at this Mac's lock screen (\(sent) key events in \(String(format: "%.1f", took)) ms).")
         } else {
             Stats.shared.bump("unlock.refused")
             print("Unlock from \(device) refused: \(Self.unlockRefusal(result)); nothing typed.")
@@ -6320,6 +6332,9 @@ package final class StreamCoordinator {
         case .notPaired: return "the device is not paired"
         case .invalid: return "the password is empty, too long or has a control character"
         case .tooSoon: return "under \(Int(UnlockTyping.spacing)) s since the last one"
+        case .off: return "Let devices unlock this Mac is off"
+        case .untypable: return "a character of it has no key on this Mac's keyboard layout"
+        case .capsLock: return "Caps Lock is on"
         }
     }
 

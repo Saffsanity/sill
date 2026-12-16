@@ -5,6 +5,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import module
 U = "Sources/StreamProtocol/UnlockTyping.swift"
 L = "Sources/SillHost/LockPolicy.swift"
+K = "Sources/SillHost/UnlockKeys.swift"
 GUARD = "guard locked, screenLockedNow, !unlocking else { return .unlocked }"
 M = [
     # The decision: every witness must say locked.
@@ -18,20 +19,35 @@ M = [
     ("spacing up to its end", U, "now - last < spacing { return .tooSoon }", "now - last <= spacing { return .tooSoon }"),
     ("a clock set back holds it off", U, "if let last = lastTypedAt, now >= last, now - last < spacing", "if let last = lastTypedAt, now - last < spacing"),
     ("spacing 1 s", U, "public static let spacing: Double = 2", "public static let spacing: Double = 1"),
-    # The keys.
-    ("the field not cleared", U, ".key(hidUsage: deleteUsage, down: true, modifiers: 0),\n                .key(hidUsage: deleteUsage, down: false, modifiers: 0),\n", ""),
-    ("⌘ left down", U, ".key(hidUsage: commandUsage, down: false, modifiers: 0),\n", ""),
-    ("⌘ carried into Delete", U, ".key(hidUsage: deleteUsage, down: true, modifiers: 0)", ".key(hidUsage: deleteUsage, down: true, modifiers: commandFlag)"),
-    ("Return not sent", U, ".key(hidUsage: returnUsage, down: true, modifiers: 0),\n                .key(hidUsage: returnUsage, down: false, modifiers: 0)]", "]"),
-    ("typed though invalid", U, "guard isValid(password) else { return [] }", ""),
-    ("the wrong Return", U, "public static let returnUsage: UInt16 = 40", "public static let returnUsage: UInt16 = 88"),
+    # The Mac's switch, Caps Lock, an untypable password.
+    ("typed with the switch off", U, "guard allowed else { return .off }", ""),
+    ("typed an untypable password", U, "guard typable else { return .untypable }", ""),
+    ("typed with Caps Lock on", U, "guard !capsLock else { return .capsLock }", ""),
+    ("Caps Lock said before an unlocked Mac", U, "        guard !capsLock else { return .capsLock }\n        return .typed", "        return .typed"),
+    # The keys (UnlockKeys).
+    ("the field not cleared", K, "            Event(virtualKey: deleteKey, down: true, flags: 0, character: nil),\n            Event(virtualKey: deleteKey, down: false, flags: 0, character: nil),\n", ""),
+    ("⌘ left down", K, "            Event(virtualKey: commandKey, down: false, flags: 0, character: nil),\n", ""),
+    ("⌘ carried into Delete", K, "Event(virtualKey: deleteKey, down: true, flags: 0, character: nil)", "Event(virtualKey: deleteKey, down: true, flags: commandFlag, character: nil)"),
+    ("Return not sent", K, "        out.append(Event(virtualKey: returnKey, down: true, flags: 0, character: nil))\n", ""),
+    ("the wrong Return", K, "static let returnKey: UInt16 = 36", "static let returnKey: UInt16 = 76"),
+    ("Shift not pressed as a key", K, "                out.append(Event(virtualKey: shiftKey, down: true, flags: flags, character: nil))\n", ""),
+    ("Shift left down", K, "                out.append(Event(virtualKey: shiftKey, down: false, flags: flags, character: nil))\n", ""),
+    ("Option not pressed as a key", K, "                out.append(Event(virtualKey: optionKey, down: true, flags: flags, character: nil))\n", ""),
+    ("Option's flag kept after its up", K, "                flags &= ~optionFlag\n", ""),
+    ("a capital without its flag", K, "            out.append(Event(virtualKey: press.virtualKey, down: true, flags: flags, character: character))", "            out.append(Event(virtualKey: press.virtualKey, down: true, flags: 0, character: character))"),
+    ("no character on the event", K, "            out.append(Event(virtualKey: press.virtualKey, down: true, flags: flags, character: character))", "            out.append(Event(virtualKey: press.virtualKey, down: true, flags: flags, character: nil))"),
+    ("an untypable character skipped", K, "            guard let press = table[character] else { return nil }", "            guard let press = table[character] else { continue }"),
+    ("⌘A always kVK_ANSI_A", K, "table[\"a\"].flatMap { $0.modifiers == 0 ? $0.virtualKey : nil } ?? ansiA", "ansiA"),
+    ("⌘A with a Shifted a", K, "table[\"a\"].flatMap { $0.modifiers == 0 ? $0.virtualKey : nil } ?? ansiA", "table[\"a\"]?.virtualKey ?? ansiA"),
+    ("more modifiers kept", K, "return press.modifiers < old.modifiers", "return press.modifiers <= old.modifiers"),
     # The password's rule.
     ("length in bytes", U, "password.count <= maxLength", "password.utf8.count <= maxLength"),
     ("control characters allowed", U, "$0.value < 0x20 || $0.value == 0x7F", "$0.value == 0x7F"),
     ("255 characters", U, "public static let maxLength = 256", "public static let maxLength = 255"),
     # The wire.
     ("a result's raw value changed", U, "        case offConsole\n", "        case offConsole = \"otherUser\"\n"),
-    ("kind 52", "Sources/StreamProtocol/StreamMessage.swift", "case unlockTyping = 51", "case unlockTyping = 52"),
+    ("a new result's raw value changed", U, "        case untypable\n", "        case untypable = \"layout\"\n"),
+    ("kind 51 renumbered (250, kept for the mutants)", "Sources/StreamProtocol/StreamMessage.swift", "case unlockTyping = 51", "case unlockTyping = 250"),
     # lockScreenUpNow: nothing unknown counts as locked.
     ("another user's console up", L, "guard console == .thisUser else { return false }", ""),
     ("an unreadable screen up", L, "if screenWitnessed, screen != .locked { return false }", "if screenWitnessed, screen == .unlocked { return false }"),

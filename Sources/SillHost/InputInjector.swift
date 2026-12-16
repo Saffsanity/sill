@@ -154,7 +154,7 @@ final class InputInjector {
         OwnPosts.posted(keyDown: event.type == .keyDown)
         if Self.isKeyboard(event.type) { lastKeyFlags = event.flags.rawValue & (KeyStrokes.capsLock | Self.modifierBits) }
         if dryRun {
-            if testLog { logTest(event) }
+            if testLog, !quietLog { logTest(event) }
             Stats.shared.bump("in.dry")
             return false
         }
@@ -689,6 +689,38 @@ final class InputInjector {
             _ = post(event)
         }
     }
+
+    // MARK: Unlock (kind 51)
+
+    /// A device's password at this Mac's own lock screen (UnlockTyping, UnlockKeys): the coordinator has decided,
+    /// at this moment, that the lock screen is up; the keys go now, in one go, nothing queued between them. Any key the
+    /// device still holds goes up first and a held key stops repeating. Each event is made from `source` with exactly
+    /// its flags, a character's with its string as well, so an app or field that reads either gets the same. A dry
+    /// run's test log says one line, never which keys (they would spell the password): `quietLog` holds its lines.
+    /// Returns how many events went (posted, or counted in a dry run).
+    @discardableResult
+    func typeUnlock(_ events: [UnlockKeys.Event], from device: KeyStrokes.Device) -> Int {
+        guard lockReading?() != .offConsole else { Stats.shared.bump("in.locked"); return 0 }   // the last word, as `apply`'s
+        post(keys.text(from: device))
+        stopRepeating()
+        quietLog = true
+        defer { quietLog = false }
+        var count = 0
+        for e in events {
+            guard let event = CGEvent(keyboardEventSource: source, virtualKey: e.virtualKey, keyDown: e.down) else { continue }
+            event.flags = CGEventFlags(rawValue: e.flags)
+            if let character = e.character {
+                let units = Array(String(character).utf16)
+                event.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)
+            }
+            _ = post(event)
+            count += 1
+        }
+        return count
+    }
+
+    /// True while `typeUnlock` posts: the dry run's test log prints nothing per event.
+    private var quietLog = false
 
     // MARK: Keys
 

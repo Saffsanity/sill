@@ -233,6 +233,12 @@ package struct HostConfig: Equatable, Sendable {
     /// Where files from devices are kept: a folder's path, nil for Downloads › Sill (FileStore.defaultDestination),
     /// a folder Sill makes, so macOS asks nothing. The Mac's alone, as `shareFiles`.
     package var filesFolder: String?
+    /// Let devices unlock this Mac (Settings › Devices; kind 51, UnlockTyping; docs/unlock-biometric-plan.md): a paired
+    /// device that keeps this Mac's password behind its Face ID or Touch ID may have this Mac type it at its own lock
+    /// screen. Off in both `standard` and `app`: a Mac takes its password from a device only once its user says so.
+    /// The Mac's alone, as `shareFiles`: no device turns it on. Applied at once (`StreamCoordinator.setTarget`): off,
+    /// the lists leave `unlockTyping` out and kind 51 is refused.
+    package var unlockByDevices: Bool
 
     /// How long after the last device leaves this Mac locks (`lockWait`): Settings' two choices, in seconds (their raw
     /// values, as saved and as the CLI's `--lock-wait=5|30` takes them), as the darkening's are.
@@ -258,7 +264,8 @@ package struct HostConfig: Equatable, Sendable {
                  darkenWait: DarkenWait, darkenHidesPointer: Bool, virtualDesktopApps: Bool,
                  shareFiles: Bool, filesFolder: String?,
                  darkenCoversDrops: Bool, darkenVoiceOverLocks: Bool, lockNotAfterUnlockHere: Bool,
-                 virtualDesktopWait: VirtualDesktopWait, darkenSilencesSpeakers: Bool = false, lockWait: LockWait = .long) {
+                 virtualDesktopWait: VirtualDesktopWait, darkenSilencesSpeakers: Bool = false, lockWait: LockWait = .long,
+                 unlockByDevices: Bool = false) {
         self.maxFPS = maxFPS
         self.captureScale = captureScale
         self.bitrate = bitrate
@@ -295,6 +302,7 @@ package struct HostConfig: Equatable, Sendable {
         self.darkenSilencesSpeakers = darkenSilencesSpeakers
         self.virtualDesktopWait = virtualDesktopWait
         self.lockWait = lockWait
+        self.unlockByDevices = unlockByDevices
     }
 
     /// The spike's knobs, formerly the `let`s at the top of the CLI's main.swift: the CLI's values, and
@@ -469,6 +477,9 @@ package struct HostConfig: Equatable, Sendable {
             parts.append("apps on the virtual desktop \(onOff(virtualDesktopApps)) → \(onOff(new.virtualDesktopApps))")
         }
         if shareFiles != new.shareFiles { parts.append("share files \(onOff(shareFiles)) → \(onOff(new.shareFiles))") }
+        if unlockByDevices != new.unlockByDevices {
+            parts.append("let devices unlock this Mac \(onOff(unlockByDevices)) → \(onOff(new.unlockByDevices))")
+        }
         if filesFolder != new.filesFolder { parts.append("files folder \(filesFolder == nil ? "Downloads/Sill" : "another") → \(new.filesFolder == nil ? "Downloads/Sill" : "another")") }
         if virtualDesktopWait != new.virtualDesktopWait {
             parts.append("virtual desktop kept after no device shows it \(virtualDesktopWait.rawValue) → \(new.virtualDesktopWait.rawValue) s")

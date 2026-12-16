@@ -49,9 +49,10 @@ usage: sillclient.py PORT [seconds] [desktop|none|window:ID] [flags...]
   --stop-read@T      from T seconds in, read nothing more (pings go on): a client that stopped draining
   --pairing-wanted@T send kind 21 ("show your pairing code") T seconds in
   --unlock=PASSWORD@T  send kind 51 (Unlock with Face ID: UnlockRequest, tokens 1, 2, 3…) T seconds in; the host
-                     types PASSWORD at its lock screen only if it is locked at that moment, and its answer
-                     (kind 51, UnlockAnswer) is printed. Only to a --synthetic host on this Mac, which posts
-                     nothing (SILL_TEST_INPUT_LOG shows what it would type; never the password itself)
+                     types PASSWORD at its lock screen only if its switch is on (--let-devices-unlock) and it is
+                     locked at that moment, and its answer (kind 51, UnlockAnswer) is printed. Only to a --synthetic
+                     host on this Mac, which posts nothing (its log says how many key events it would have posted,
+                     never which). A test password only, never a real one; this client prints its length alone
   --keyframe@T       send kind 44 (a keyframe request, empty: a device's picture was interrupted) T
                      seconds in: the host's encoder makes a keyframe, which every client gets (the
                      summary's "keyframes at"), at most one request a second per connection
@@ -1242,7 +1243,8 @@ while time.time() - t0 < dur:
                   + (f" offConsole={1 if d['offConsole'] else 0}" if "offConsole" in d else "")
                   + (f" offConsoleView={1 if d['offConsoleView'] else 0}" if "offConsoleView" in d else "")
                   + (f" recordings={d['recordings']}" if "recordings" in d else "")
-                  + (f" files={d['files']}" if "files" in d else ""))
+                  + (f" files={d['files']}" if "files" in d else "")
+                  + (f" unlockTyping={d['unlockTyping']}" if "unlockTyping" in d else ""))
         elif kind == 32:
             try:
                 d = json.loads(payload)

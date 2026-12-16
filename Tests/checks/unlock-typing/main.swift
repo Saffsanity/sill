@@ -3,7 +3,9 @@
 // lock screen only if, at that very moment, its own witnesses say the screen is locked.
 //   - decide: every combination against an oracle, the spacing at its edges, a clock set back.
 //   - lockScreenUpNow: every console, screen and test reading; nothing unknown counts as locked.
-//   - events: exactly what is typed, nothing for an invalid password, no modifier left down.
+//   - UnlockKeys (the host's): the layout's keys typed for each character, Shift and Option pressed around them as
+//     keys, ⌘A with the layout's own "a", nothing at all for a character no key types (#257), no modifier left down.
+//   - The Mac's switch (Let devices unlock this Mac), Caps Lock and an untypable password: refused, nothing typed.
 //   - isValid: the same rule as the device's (UnlockPolicy), on edge cases and random strings.
 //   - Result: its raw values, a note on the device for each refusal, an unknown one read as refused.
 //   - The JSON of the request and the answer.
@@ -15,6 +17,7 @@ typealias T = UnlockTyping
 typealias L = LockPolicy
 var checks = 0
 var failures = 0
+var rng = SystemRandomNumberGenerator()
 func check(_ ok: Bool, _ what: @autoclosure () -> String, line: Int = #line) {
     checks += 1
     if !ok { failures += 1; print("FAIL (line \(line)): \(what())") }
@@ -26,7 +29,14 @@ check(T.generation == 1, "generation 1")
 check(T.maxLength == 256 && T.maxLength == UnlockPolicy.maxLength, "256 characters at most, the device's too")
 check(T.spacing == 2, "2 s between typings")
 check(StreamMessageKind.unlockTyping.rawValue == 51 && StreamMessageKind(rawValue: 51) == .unlockTyping, "kind 51")
-check(T.Result.allCases.map(\.rawValue) == ["typed", "unlocked", "offConsole", "notPaired", "invalid", "tooSoon"], "the results' raw values never change")
+check(T.Result.allCases.map(\.rawValue) == ["typed", "unlocked", "offConsole", "notPaired", "invalid", "tooSoon", "off", "untypable", "capsLock"],
+      "the results' raw values never change")
+check(T.Words.toggle == "Let devices unlock this Mac", "the Mac's switch")
+check(T.Words.footnoteOn.contains("never keeps it") && T.Words.footnoteOff.contains("once this is on") && T.Words.footnoteOn != T.Words.footnoteOff,
+      "the switch's footnotes")
+for w in [T.Words.toggle, T.Words.footnoteOn, T.Words.footnoteOff] {
+    check(!w.contains("'") && !w.lowercased().contains("passcode"), "the Mac's words: curly apostrophes, no passcode: \(w)")
+}
 let enc = JSONEncoder(); enc.outputFormatting = .sortedKeys
 func json<E: Encodable>(_ e: E) -> String { String(decoding: try! enc.encode(e), as: UTF8.self) }
 check(json(UnlockRequest(password: "pw", token: 4)) == #"{"password":"pw","token":4}"#, "the request's JSON: \(json(UnlockRequest(password: "pw", token: 4)))")
@@ -38,40 +48,53 @@ check(later.known == nil, "a result this build does not know: nil")
 
 // MARK: decide, against an oracle
 
-func oracle(fresh: Bool, locked: Bool, off: Bool, unlocking: Bool, paired: Bool, valid: Bool, last: Double?, now: Double) -> T.Result {
+func oracle(allowed: Bool, fresh: Bool, locked: Bool, off: Bool, unlocking: Bool, paired: Bool, valid: Bool, last: Double?, now: Double,
+            typable: Bool, caps: Bool) -> T.Result {
+    if !allowed { return .off }
     if !paired { return .notPaired }
     if !valid { return .invalid }
     if off { return .offConsole }
     if !(fresh && locked && !unlocking) { return .unlocked }
     if let last, now >= last, now - last < 2 { return .tooSoon }
+    if !typable { return .untypable }
+    if caps { return .capsLock }
     return .typed
 }
 let lasts: [Double?] = [nil, 100, 98.0001, 98, 97.9999, 150]
 var combos = 0
-for fresh in [false, true] { for locked in [false, true] { for off in [false, true] { for unlocking in [false, true] {
-    for paired in [false, true] { for pw in ["hunter2", "", "a\nb"] { for last in lasts {
+for allowed in [false, true] { for fresh in [false, true] { for locked in [false, true] { for off in [false, true] { for unlocking in [false, true] {
+    for paired in [false, true] { for pw in ["hunter2", "", "a\nb"] { for last in lasts { for typable in [false, true] { for caps in [false, true] {
         combos += 1
-        let got = T.decide(screenLockedNow: fresh, locked: locked, offConsole: off, unlocking: unlocking, paired: paired,
-                           password: pw, lastTypedAt: last, now: 100)
-        let want = oracle(fresh: fresh, locked: locked, off: off, unlocking: unlocking, paired: paired, valid: T.isValid(pw), last: last, now: 100)
-        check(got == want, "decide fresh \(fresh) locked \(locked) off \(off) unlocking \(unlocking) paired \(paired) pw \(pw.debugDescription) last \(String(describing: last)): \(got) wanted \(want)")
-        // The property the kind exists for: typed only with every witness saying locked.
-        if got == .typed { check(fresh && locked && !unlocking && !off && paired, "typed with a witness not saying locked") }
-    }}}
-}}}}
-check(combos == 2 * 2 * 2 * 2 * 2 * 3 * lasts.count, "every combination")
+        let got = T.decide(allowed: allowed, screenLockedNow: fresh, locked: locked, offConsole: off, unlocking: unlocking, paired: paired,
+                           password: pw, lastTypedAt: last, now: 100, typable: typable, capsLock: caps)
+        let want = oracle(allowed: allowed, fresh: fresh, locked: locked, off: off, unlocking: unlocking, paired: paired, valid: T.isValid(pw),
+                          last: last, now: 100, typable: typable, caps: caps)
+        check(got == want, "decide allowed \(allowed) fresh \(fresh) locked \(locked) off \(off) unlocking \(unlocking) paired \(paired) pw \(pw.debugDescription) last \(String(describing: last)) typable \(typable) caps \(caps): \(got) wanted \(want)")
+        // The property the kind exists for: typed only with every witness saying locked, the switch on, every
+        // character a key and Caps Lock off.
+        if got == .typed { check(allowed && fresh && locked && !unlocking && !off && paired && typable && !caps, "typed with something not saying so") }
+    }}}}}
+}}}}}
+check(combos == 2 * 2 * 2 * 2 * 2 * 2 * 3 * lasts.count * 2 * 2, "every combination")
 func d(_ last: Double?, _ now: Double) -> T.Result {
-    T.decide(screenLockedNow: true, locked: true, offConsole: false, unlocking: false, paired: true, password: "pw", lastTypedAt: last, now: now)
+    T.decide(allowed: true, screenLockedNow: true, locked: true, offConsole: false, unlocking: false, paired: true, password: "pw",
+             lastTypedAt: last, now: now, typable: true, capsLock: false)
+}
+func dd(allowed: Bool = true, fresh: Bool = true, locked: Bool = true, unlocking: Bool = false, typable: Bool = true, caps: Bool = false) -> T.Result {
+    T.decide(allowed: allowed, screenLockedNow: fresh, locked: locked, offConsole: false, unlocking: unlocking, paired: true, password: "pw",
+             lastTypedAt: nil, now: 0, typable: typable, capsLock: caps)
 }
 check(d(nil, 0) == .typed, "the first typing")
 check(d(10, 11.999) == .tooSoon && d(10, 12) == .typed, "2 s apart at least, exactly 2 s typed")
 check(d(10, 5) == .typed, "a clock set back does not hold it off")
-check(T.decide(screenLockedNow: false, locked: true, offConsole: false, unlocking: false, paired: true, password: "pw", lastTypedAt: nil, now: 0) == .unlocked,
-      "the settled reading says locked, the fresh witnesses say unlocked: nothing typed (the race)")
-check(T.decide(screenLockedNow: true, locked: true, offConsole: false, unlocking: true, paired: true, password: "pw", lastTypedAt: nil, now: 0) == .unlocked,
-      "a witness already unlocking: nothing typed")
-check(T.decide(screenLockedNow: true, locked: false, offConsole: false, unlocking: false, paired: true, password: "pw", lastTypedAt: nil, now: 0) == .unlocked,
-      "the settled reading unlocked: nothing typed")
+check(dd(fresh: false) == .unlocked, "the settled reading says locked, the fresh witnesses say unlocked: nothing typed (the race)")
+check(dd(unlocking: true) == .unlocked, "a witness already unlocking: nothing typed")
+check(dd(locked: false) == .unlocked, "the settled reading unlocked: nothing typed")
+check(dd(allowed: false) == .off, "the Mac's switch off: nothing typed")
+check(dd(typable: false) == .untypable, "a character with no key: nothing typed")
+check(dd(caps: true) == .capsLock, "Caps Lock on: nothing typed")
+check(dd(allowed: false, fresh: false) == .off && dd(fresh: false, typable: false, caps: true) == .unlocked,
+      "the switch first; an unlocked Mac says unlocked before anything about the password")
 
 // MARK: lockScreenUpNow, every combination
 
@@ -96,39 +119,88 @@ check(L.lockScreenUpNow(console: .thisUser, screen: .notRead, test: .screenLocke
 check(!L.lockScreenUpNow(console: .thisUser, screen: .unlocked, test: .screenLocked, screenWitnessed: true),
       "a test reading never overrides the real screen saying unlocked")
 
-// MARK: The keys typed
+// MARK: The keys typed (UnlockKeys)
 
-let cmd = T.commandFlag
-check(cmd == 1 << 20, "⌘ is bit 20")
-check(T.events(for: "hunter2") == [
-    .key(hidUsage: 0xE3, down: true, modifiers: cmd), .key(hidUsage: 4, down: true, modifiers: cmd),
-    .key(hidUsage: 4, down: false, modifiers: cmd), .key(hidUsage: 0xE3, down: false, modifiers: 0),
-    .key(hidUsage: 42, down: true, modifiers: 0), .key(hidUsage: 42, down: false, modifiers: 0),
-    .text("hunter2"),
-    .key(hidUsage: 40, down: true, modifiers: 0), .key(hidUsage: 40, down: false, modifiers: 0)], "⌘A, Delete, the text, Return")
-for bad in ["", "a\nb", "a\rb", "a\tb", "\u{7F}", "\u{0}", String(repeating: "x", count: 257)] {
-    check(T.events(for: bad).isEmpty, "nothing typed for \(bad.prefix(8).debugDescription)")
-}
-// Every key that goes down comes up, and nothing typed after ⌘'s up carries ⌘.
-func balanced(_ events: [InputEvent]) -> Bool {
+typealias K = UnlockKeys
+typealias P = UnlockKeys.Press
+check(K.shiftKey == 56 && K.optionKey == 58 && K.commandKey == 55 && K.deleteKey == 51 && K.returnKey == 36 && K.ansiA == 0,
+      "kVK_Shift, kVK_Option, kVK_Command, kVK_Delete, kVK_Return, kVK_ANSI_A")
+check(K.shiftFlag == 0x02_0000 && K.optionFlag == 0x08_0000 && K.commandFlag == 0x10_0000, "the flags' bits")
+check(K.keypad.count == 18 && !K.keypad.contains(0) && K.keypad.contains(82), "the keypad's keys left out")
+// A US-like table: lower case plain, capitals with Shift, "@" Shift-2, "é" none (a dead key there), "π" Option-P,
+// "∏" Shift-Option-P.
+let us: [Character: P] = ["a": P(virtualKey: 0), "A": P(virtualKey: 0, shift: true), "h": P(virtualKey: 4), "H": P(virtualKey: 4, shift: true),
+                          "2": P(virtualKey: 19), "@": P(virtualKey: 19, shift: true), "p": P(virtualKey: 35),
+                          "π": P(virtualKey: 35, option: true), "∏": P(virtualKey: 35, shift: true, option: true), " ": P(virtualKey: 49)]
+check(K.presses(for: "aH@", table: us) == [P(virtualKey: 0), P(virtualKey: 4, shift: true), P(virtualKey: 19, shift: true)], "each character's key")
+check(K.presses(for: "aé", table: us) == nil && K.typing("aé", table: us) == nil, "a character no key types: nothing at all (never sent as text)")
+check(K.presses(for: "", table: us) == [], "nothing for nothing")
+check(K.better(P(virtualKey: 1), than: nil) && K.better(P(virtualKey: 1), than: P(virtualKey: 2, shift: true))
+      && !K.better(P(virtualKey: 1, shift: true), than: P(virtualKey: 2)) && !K.better(P(virtualKey: 1), than: P(virtualKey: 2))
+      && K.better(P(virtualKey: 1, option: true), than: P(virtualKey: 2, shift: true, option: true)),
+      "the table keeps the press with the fewest modifiers, the first found among equals")
+func E(_ k: UInt16, _ down: Bool, _ flags: UInt64, _ c: Character? = nil) -> K.Event { K.Event(virtualKey: k, down: down, flags: flags, character: c) }
+let clear = [E(55, true, K.commandFlag), E(0, true, K.commandFlag), E(0, false, K.commandFlag), E(55, false, 0), E(51, true, 0), E(51, false, 0)]
+let enter = [E(36, true, 0), E(36, false, 0)]
+check(K.typing("aH", table: us) == clear + [E(0, true, 0, "a"), E(0, false, 0, "a"),
+                                             E(56, true, K.shiftFlag), E(4, true, K.shiftFlag, "H"), E(4, false, K.shiftFlag, "H"), E(56, false, 0)] + enter,
+      "⌘A, Delete, a, Shift down H Shift up, Return")
+let pi = E(35, true, K.shiftFlag | K.optionFlag, "∏")
+check(K.typing("∏", table: us) == clear + [E(56, true, K.shiftFlag), E(58, true, K.shiftFlag | K.optionFlag), pi,
+                                            E(35, false, K.shiftFlag | K.optionFlag, "∏"), E(58, false, K.shiftFlag), E(56, false, 0)] + enter,
+      "Shift and Option both down around the key, up in the reverse order")
+check(K.typing("π", table: us) == clear + [E(58, true, K.optionFlag), E(35, true, K.optionFlag, "π"), E(35, false, K.optionFlag, "π"), E(58, false, 0)] + enter,
+      "Option alone")
+// AZERTY: "a" is kVK_ANSI_Q's key (12); ⌘A must be ⌘ with that key, never kVK_ANSI_A (that is ⌘Q there).
+let azerty: [Character: P] = ["a": P(virtualKey: 12), "q": P(virtualKey: 0), "A": P(virtualKey: 12, shift: true)]
+check(K.typing("q", table: azerty).map { Array($0.prefix(3)).map(\.virtualKey) } == [55, 12, 12], "⌘A takes the layout's own a")
+check(K.typing("q", table: ["q": P(virtualKey: 12)]).map { Array($0.prefix(3)).map(\.virtualKey) } == [55, 0, 0], "no a on the layout: kVK_ANSI_A")
+check(K.typing("q", table: ["q": P(virtualKey: 12), "a": P(virtualKey: 7, shift: true)]).map { Array($0.prefix(3)).map(\.virtualKey) } == [55, 0, 0],
+      "an a that needs Shift is not ⌘A's key")
+// Every key that goes down comes up, nothing typed carries ⌘, the last event leaves no flag, each modifier's event
+// carries the flags then held, each character's event the flags of the modifiers held, and the characters spell it.
+func balanced(_ events: [K.Event], _ password: String) -> Bool {
     var down: Set<UInt16> = []
-    var commandUp = false
-    for e in events {
-        switch e {
-        case .key(let usage, let isDown, let mods):
-            if isDown { if down.contains(usage) { return false }; down.insert(usage) } else { if !down.contains(usage) { return false }; down.remove(usage) }
-            if usage == T.commandUsage, !isDown { commandUp = true } else if commandUp, mods & cmd != 0 { return false }
-        case .text: if !commandUp { return false }
-        default: return false
+    var held: UInt64 = 0
+    var typed: [Character] = []
+    for (i, e) in events.enumerated() {
+        if e.down { if down.contains(e.virtualKey) { return false }; down.insert(e.virtualKey) }
+        else { if !down.contains(e.virtualKey) { return false }; down.remove(e.virtualKey) }
+        switch e.virtualKey {
+        case K.shiftKey where i >= 6: held = e.down ? held | K.shiftFlag : held & ~K.shiftFlag; if e.flags != held { return false }
+        case K.optionKey where i >= 6: held = e.down ? held | K.optionFlag : held & ~K.optionFlag; if e.flags != held { return false }
+        case K.commandKey: if e.flags != (e.down ? K.commandFlag : 0) { return false }
+        default:
+            if i >= 6, e.flags & K.commandFlag != 0 { return false }
+            if i >= 6, e.character != nil, e.flags != held { return false }
+            if let c = e.character, e.down { typed.append(c) }
         }
     }
-    return down.isEmpty
+    return down.isEmpty && events.last?.flags == 0 && String(typed) == password
 }
-check(balanced(T.events(for: "hunter2")), "every key up, no ⌘ after ⌘'s up, the text typed with nothing held")
+let fullTable: [Character: P] = {
+    var t: [Character: P] = [:]
+    for (i, c) in "abcdefghijklmnopqrstuvwxyz0123456789 ".enumerated() { t[c] = P(virtualKey: UInt16(i)) }
+    for (i, c) in "ABCDEFGHIJKLMNOPQRSTUVWXYZ)!@#$%^&*(_".enumerated() where t[c] == nil { t[c] = P(virtualKey: UInt16(i), shift: true) }
+    for (i, c) in "å∫ç∂ƒ©˙∆˚¬µøπœ®ß†√∑≈¥Ω".enumerated() where t[c] == nil { t[c] = P(virtualKey: UInt16(i), option: true) }
+    for (i, c) in "ÅıÇÎÏ˝ÓÔÒÂØ∏Œ‰Í◊„˛Á¸".enumerated() where t[c] == nil { t[c] = P(virtualKey: UInt16(i), shift: true, option: true) }
+    return t
+}()
+let typables = Array(fullTable.keys)
+for _ in 0..<5_000 {
+    let n = Int.random(in: 1...40, using: &rng)
+    let pw = String((0..<n).map { _ in typables.randomElement(using: &rng)! })
+    guard let events = K.typing(pw, table: fullTable) else { check(false, "typable: \(pw)"); continue }
+    check(balanced(events, pw), "balanced and spelled: \(pw.debugDescription)")
+    check(events.prefix(6).map(\.virtualKey) == [55, 0, 0, 55, 51, 51] && Array(events.suffix(2)) == enter, "cleared first, Return last")
+    var withOne = pw; withOne.insert("é", at: withOne.index(withOne.startIndex, offsetBy: Int.random(in: 0...n, using: &rng)))
+    check(K.typing(withOne, table: fullTable) == nil, "one untypable character anywhere: nothing")
+}
+check(!balanced([E(56, true, K.shiftFlag)], ""), "the balance itself: a Shift left down fails it")
+check(!balanced(clear + [E(4, true, 0, "h"), E(4, false, 0, "h")] + enter, "H"), "the balance itself: a capital typed as its lower case fails it")
 
 // MARK: The password's rule, the same on both ends
 
-var rng = SystemRandomNumberGenerator()
 let alphabet: [Character] = Array("aZ9 é✓密👩‍👩‍👧") + ["\n", "\t", "\r", "\u{7F}", "\u{1}", "\u{20}"]
 for n in [0, 1, 255, 256, 257] {
     let s = String(repeating: "é", count: n)
@@ -173,8 +245,8 @@ for _ in 0..<50_000 {
     let fresh = arrives < unlockAt
     let settledLocked = arrives < unlockAt + L.Reader.settle
     let unlocking = arrives >= unlockAt && settledLocked
-    let r = T.decide(screenLockedNow: fresh, locked: settledLocked, offConsole: false, unlocking: unlocking, paired: true,
-                     password: "pw", lastTypedAt: nil, now: arrives)
+    let r = T.decide(allowed: true, screenLockedNow: fresh, locked: settledLocked, offConsole: false, unlocking: unlocking, paired: true,
+                     password: "pw", lastTypedAt: nil, now: arrives, typable: true, capsLock: false)
     if r == .typed { newTyped += 1; if arrives >= unlockAt { newLanded += 1 } }
 }
 check(trials > 10_000 && oldLanded > 0, "the model shows the race before kind 51: \(oldLanded) of \(trials) taps landed in the unlocked Mac")

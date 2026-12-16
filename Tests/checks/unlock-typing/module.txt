@@ -2,3 +2,4 @@
 Sources/StreamProtocol/*.swift
 Sources/SillHost/LockPolicy.swift
 iOSClient/UnlockPolicy.swift
+Sources/SillHost/UnlockKeys.swift
