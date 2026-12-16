@@ -107,6 +107,9 @@ struct HostSettingsPanel: View {
     /// This iPhone's Arrow Keys (#287; PhoneKeyRow.arrowKeysKey): off unless turned on, read by the key row
     /// (the four arrows after shift, in a row that scrolls), never sent; offered on an iPhone alone.
     @AppStorage(PhoneKeyRow.arrowKeysKey) private var arrowKeys = PhoneKeyRow.arrowKeysDefault
+    /// Dictated Line Breaks (#437, PR #440; SoftNewlines.switchKey): off unless turned on, read by the input view
+    /// at each edit, never sent; line breaks in dictated text go to the Mac as ⇧Return.
+    @AppStorage(SoftNewlines.switchKey) private var dictatedLineBreaks = SoftNewlines.defaultOn
     /// Shake to Show Controls (full screen, docs/full-screen-plan.md): on unless turned off, never sent.
     @AppStorage(FullScreenPolicy.shakeKey) private var shakeShowsControls = true
     /// Record Sound (#284, #303's key): the Mac's sound in the next recording, while it sends it; on unless turned
@@ -852,6 +855,17 @@ struct HostSettingsPanel: View {
         Footnote(text: TourPolicy.takeTourFootnote(device: device))
     }
 
+    #if DEBUG
+    /// DEBUG ONLY: the dictation record (DictationRecord), with which build and system made it, on the clipboard.
+    private func copyDictationRecord() {
+        let info = Bundle.main.infoDictionary
+        let version = info?["CFBundleShortVersionString"] as? String ?? "?"
+        let build = info?["CFBundleVersion"] as? String ?? "?"
+        UIPasteboard.general.string = DictationRecord.text(
+            header: "Dictation record: Sill \(version) (\(build)), iOS \(UIDevice.current.systemVersion), \(UIDevice.current.model)")
+    }
+    #endif
+
     private func tourButton(_ title: String, hint: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
@@ -1368,7 +1382,8 @@ struct HostSettingsPanel: View {
     /// Keys, this device's key row: on an iPhone, Arrow Keys (#287, PhoneKeyRow), off unless turned on, with
     /// what it does under it (PhoneKeyRow.Copy), nothing of it on an iPad, whose key row has the arrows; on every
     /// device, Hold to Lock Modifiers (#268, ModifierLock), off unless turned on, with what a hold does under it
-    /// (ModifierLock.Copy); on a Mac running the iPad app, Send ⌘ Shortcuts to ‹Mac› (#129, MacKeyCommands), on
+    /// (ModifierLock.Copy); on every device, Dictated Line Breaks (#437, PR #440, SoftNewlines), off unless turned
+    /// on, with what it does under it (SoftNewlines.Copy); on a Mac running the iPad app, Send ⌘ Shortcuts to ‹Mac› (#129, MacKeyCommands), on
     /// unless turned off, which is about a hardware keyboard's ⌘ shortcuts there. Its own group under This ‹device›,
     /// after the gestures and before Take the Tour, where the key row's switches join it. For every Mac: the row is
     /// this device's own, and the Mac sees only the keys it sends.
@@ -1397,6 +1412,30 @@ struct HostSettingsPanel: View {
             .rowFrame()
         }
         Footnote(text: ModifierLock.Copy.footnote)
+        Rows {
+            Toggle(isOn: $dictatedLineBreaks) {
+                Text(SoftNewlines.Copy.title).foregroundStyle(Palette.text)
+            }
+            .rowFrame()
+        }
+        Footnote(text: SoftNewlines.Copy.footnote)
+        #if DEBUG
+        // DEBUG ONLY (DictationRecord): while Dictated Line Breaks is on, the shape of what the keyboard and
+        // dictation sent, never the words, copied to paste into a mail.
+        if dictatedLineBreaks {
+            Rows {
+                Button(action: copyDictationRecord) {
+                    Text(DictationRecord.Copy.button)
+                        .foregroundStyle(Palette.accent)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .rowFrame()
+            }
+            Footnote(text: DictationRecord.Copy.footnote(DictationRecord.entries.count))
+        }
+        #endif
         // Send ⌘ Shortcuts to ‹Mac› (#129, PR #263; MacKeyCommands): on a Mac running the iPad app alone, on
         // unless turned off; the input view reads it at each ask for its key commands.
         if MacKeyCommands.offered(isiOSAppOnMac: Self.onAMac) {
