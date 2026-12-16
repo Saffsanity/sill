@@ -30,6 +30,9 @@ enum DictationRecord {
         var range: Int?
         /// Milliseconds since the call before, nil for the first.
         var ms: Int?
+        /// The same call with no text, over the same range, made this many times in a row (the text system reads
+        /// the field around the caret often): kept as one line.
+        var repeats: Int = 1
         /// The input mode's primary language as the call came ("en-US", "dictation"), or "none".
         var mode: String = "none"
         /// `UITextInputContext.current().isDictationInputExpected` as the call came.
@@ -45,7 +48,7 @@ enum DictationRecord {
 
     /// One line of the record: only numbers, the call's name and the input mode's language.
     static func line(_ e: Entry) -> String {
-        var parts = [e.ms.map { "+\($0)ms" } ?? "start", e.call]
+        var parts = [e.ms.map { "+\($0)ms" } ?? "start", e.call + (e.repeats > 1 ? " ×\(e.repeats)" : "")]
         if e.count > 0 || e.call.hasPrefix("insert") { parts.append("chars \(e.count)") }
         if e.breaks > 0 { parts.append(e.lone ? "return alone" : "breaks \(e.breaks)") }
         if let range = e.range { parts.append("range \(range)") }
@@ -60,6 +63,10 @@ enum DictationRecord {
 
     /// Keeps one call's shape, at `now` (seconds of uptime).
     static func note(_ call: String, text: String? = nil, range: Int? = nil, mode: String?, expected: Bool, at now: Double) {
+        if text == nil, let last = entries.last, last.call == call, last.range == range, last.count == 0 {
+            entries[entries.count - 1].repeats += 1
+            lastAt = now; return
+        }
         var entry = Entry(call: call, range: range, mode: mode ?? "none", expected: expected)
         if let text {
             let s = shape(text)

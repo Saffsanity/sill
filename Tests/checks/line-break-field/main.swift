@@ -66,6 +66,8 @@ check(edit == DictatedBreak(field: 3, backspaces: 2, text: "a\nb"), "an edit dec
 check(edit?.isEdit == true && edit?.events.count == 2 + 1 + 4 + 1, "it is an edit: two backspaces, a, ⇧Return, b")
 check(!DictatedBreak(field: 3).isEdit, "a field alone is no edit")
 check(!DictatedBreak(field: 3, backspaces: -1, text: "a").isEdit, "negative backspaces are no edit")
+check(!DictatedBreak(field: 3, backspaces: 4_001).isEdit && DictatedBreak(field: 3, backspaces: 4_000).isEdit,
+      "backspaces past the limit are no edit, at it one")
 check(!DictatedBreak(field: 3, text: String(repeating: "x", count: 4_001)).isEdit, "text past the limit is no edit")
 check(DictatedBreak(field: 3, text: String(repeating: "x", count: 4_000)).isEdit, "text at the limit is one")
 check(!DictatedBreak(ask: 1, field: 3, text: "a").isEdit && !DictatedBreak(answer: 1, field: 3, text: "a").isEdit

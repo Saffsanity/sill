@@ -15,6 +15,10 @@ M = [
      'let breaks = text.filter { $0 == "\\n" || $0 == "\\r" }.count'),
     ("no cap", R, "        if entries.count > capacity { entries.removeFirst(entries.count - capacity) }\n", ""),
     ("the newest dropped at the cap", R, "entries.removeFirst(entries.count - capacity)", "entries.removeLast(entries.count - capacity)"),
+    ("reads never folded", R, "        if text == nil, let last = entries.last, last.call == call, last.range == range, last.count == 0 {",
+     "        if false, let last = entries.last, last.call == call {"),
+    ("text folded too", R, "        if text == nil, let last = entries.last, last.call == call, last.range == range, last.count == 0 {",
+     "        if let last = entries.last, last.call == call, last.range == range {"),
     ("the time never kept", R, "        lastAt = now\n", ""),
     ("clear keeps the time", R, "        entries = []\n        lastAt = nil\n", "        entries = []\n"),
 ]

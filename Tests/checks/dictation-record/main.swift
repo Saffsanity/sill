@@ -46,13 +46,24 @@ for i in 0..<3_000 {
 }
 check(leak == nil, "3,000 random texts: no line holds a character of the text")
 if let leak { print("     \(leak)") }
-check(R.entries.count == R.capacity && R.capacity == 600, "at most 600 calls kept: \(R.entries.count)")
+R.note("the newest", mode: nil, expected: false, at: 99)
+check(R.entries.count == R.capacity && R.capacity == 600 && R.entries.last?.call == "the newest",
+      "at most 600 calls kept, the oldest going first: \(R.entries.count)")
 let copy = R.text(header: "h")
 check(!copy.contains("你") && !copy.contains("👋") && !copy.contains("Ж") && !copy.contains("Q"), "nor the copy")
 R.clear()
 check(R.entries.isEmpty && R.text(header: "h") == "h", "cleared: nothing")
 R.note("deleteBackward", mode: "en-US", expected: false, at: 1)
 check(R.line(R.entries[0]) == "start · deleteBackward · mode en-US", "a call with no text: \(R.line(R.entries[0]))")
+R.clear()
+for i in 0..<5 { R.note("read", range: 12, mode: "en-US", expected: false, at: Double(i)) }
+R.note("read", range: 3, mode: "en-US", expected: false, at: 5)
+R.note("read", range: 3, mode: "en-US", expected: false, at: 6)
+R.note("insertText", text: "a", mode: "en-US", expected: false, at: 7)
+R.note("insertText", text: "b", mode: "en-US", expected: false, at: 8)
+check(R.entries.count == 4 && R.line(R.entries[0]) == "start · read ×5 · range 12 · mode en-US"
+      && R.entries[1].repeats == 2 && R.entries[2].repeats == 1 && R.entries[3].repeats == 1,
+      "reads of one range in a row are one line; text is never folded: \(R.entries.map(R.line))")
 
 check(R.Copy.button == "Copy Dictation Record", "the button: \(R.Copy.button)")
 check(R.Copy.footnote(12).contains("never the words") && R.Copy.footnote(12).contains("12 so far"), "the footnote counts the calls and says no words")

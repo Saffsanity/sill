@@ -759,6 +759,75 @@ do {
           "the field changed: the Mac drops the correction, nothing is typed or run, and the device forgets",
           detail: "dropped=\(d.dropped) ran=\(d.submitted) sent=\(d.composition.sent.debugDescription)")
 
+    // The person's backspaces take back a Return that sent, down to where an older ask's edit ended: its yes,
+    // coming now, opens nothing (the line before went with the message).
+    var b = ChatHarness()
+    b.gate.asks = true
+    b.insert("a\nb", at: 1.0)
+    b.insert("\n", at: 1.1)
+    b.timerFired()
+    b.deleteBackward()
+    b.deleteBackward()
+    b.answer()
+    b.replace(NSRange(location: 0, length: 2), with: "A\n", at: 1.5)
+    check(b.gate.openField == nil && b.guardedTyped == 0 && b.strayBackspaces == 0 && b.submitted == ["a\nb"],
+          "an ask from before a Return that sent and the person's backspaces opens nothing",
+          detail: "open=\(String(describing: b.gate.openField)) guarded=\(b.guardedTyped) stray=\(b.strayBackspaces)")
+
+    // Two edits asked before either answer comes: both open, the later first, then the earlier.
+    var two = ChatHarness()
+    two.gate.asks = true
+    two.insert("one\ntwo", at: 1.0)
+    two.insert(" more\nthree", at: 1.2)
+    check(two.asks.count == 2, "two edits, two asks")
+    two.answer()
+    check(two.composition.fence == 0 && two.gate.openField == 1, "both open once both answers came: \(two.composition.fence)")
+    two.replace(NSRange(location: 0, length: 3), with: "One", at: 1.5)
+    check(two.draft == "One\ntwo more\nthree" && two.guardedTyped == 1 && two.submitted.isEmpty,
+          "a correction of the first line goes, guarded", detail: two.draft.debugDescription)
+
+    // An earlier edit's yes waits for the later one's: it never opens the later edit's breaks before the Mac
+    // said where those went.
+    var w = ChatHarness()
+    w.gate.asks = true
+    w.insert("one\ntwo", at: 1.0)
+    w.insert(" more\nthree", at: 1.2)
+    let wIDs = w.asks
+    w.asks = []
+    w.gate.answered(wIDs[0], field: 1, in: &w.composition)
+    check(w.composition.fence == 13 && w.gate.openField == nil, "a yes for the first edit alone opens nothing yet: \(w.composition.fence)")
+    w.gate.answered(wIDs[1], field: nil, in: &w.composition)
+    check(w.composition.fence == 13 && w.gate.openField == nil, "the second's no: nothing ever opens")
+
+    // The earlier edit's yes names another field than the later one's: only the later edit's breaks open.
+    var x = ChatHarness()
+    x.gate.asks = true
+    x.insert("one\ntwo", at: 1.0)
+    x.insert(" more\nthree", at: 1.2)
+    let xIDs = x.asks
+    x.asks = []
+    x.gate.answered(xIDs[0], field: 2, in: &x.composition)
+    x.gate.answered(xIDs[1], field: 1, in: &x.composition)
+    check(x.gate.openField == 1 && x.composition.fence == 4, "another field's yes before it stays closed: \(x.composition.fence)")
+
+    // A yes kept from a document forgotten since never opens the new one's lines, where its edit happened to end.
+    var g = ChatHarness()
+    g.gate.asks = true
+    g.insert("ab\ncd", at: 1.0)
+    g.insert("e\nf", at: 1.1)
+    let gOld = g.asks
+    g.asks = []
+    g.gate.answered(gOld[0], field: 1, in: &g.composition)
+    g.forgetTyped()
+    g.draft = ""
+    g.insert("xy\nz", at: 2.0)
+    g.insert("w\nv", at: 2.1)
+    let gNew = g.asks
+    g.asks = []
+    g.gate.answered(gNew[0], field: nil, in: &g.composition)
+    g.gate.answered(gNew[1], field: 1, in: &g.composition)
+    check(g.composition.fence == 3 && g.gate.openField == 1, "an old document's yes opens nothing in the new: \(g.composition.fence)")
+
     // The wire's ⇧Return is the device's own.
     check(DictatedBreak.shiftReturn == KeyChord.press(0x28, with: .shift), "kind 56's ⇧Return is KeyChord.press(Return, shift)")
     let e = DictatedBreak(field: 3, backspaces: 2, text: "a\r\nb\nc")

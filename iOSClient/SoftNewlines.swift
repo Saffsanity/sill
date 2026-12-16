@@ -156,6 +156,12 @@ enum SoftNewlines {
         /// of the composition's documents, and which field was open then.
         private var asked: [Int: Asked] = [:]
         private var lastAsk = 0
+        /// The asks the Mac said yes to that could not open yet (a later edit, asked before this answer came,
+        /// is still closed after them), by ask, with the field: each opens once what follows it has.
+        private var yes: [Int: Int] = [:]
+        /// Counts every Return or Tab that went as Return or Tab: an ask from before one opens nothing (what it made
+        /// final is past the Mac's caret, even once the person's backspaces take the fence back to where it was).
+        private var finals = 0
         /// The Mac's number for the field the open line breaks went to (`answered`), while the fence is back at
         /// `openedTo` in document `openGeneration`; nil when none is open.
         private(set) var openField: Int?
@@ -164,6 +170,7 @@ enum SoftNewlines {
 
         private struct Asked: Equatable {
             var generation: Int
+            var finals: Int
             var before: Int
             var after: Int
             var openField: Int?
@@ -188,7 +195,7 @@ enum SoftNewlines {
             lastAsk += 1
             // The field open as this edit began (the fence back at `openedTo`): its line breaks lie before it.
             let wasOpen = openField != nil && generation == openGeneration && before == openedTo
-            asked[lastAsk] = Asked(generation: generation, before: before, after: composition.fence,
+            asked[lastAsk] = Asked(generation: generation, finals: finals, before: before, after: composition.fence,
                                    openField: wasOpen ? openField : nil)
             var out = actions
             out.insert(.ask(lastAsk), at: last + 1)
@@ -200,13 +207,35 @@ enum SoftNewlines {
         /// it was before that edit, so dictation may correct across its line breaks there; never across those
         /// another field took (a field open when it was asked that is not this one).
         mutating func answered(_ ask: Int, field: Int?, in composition: inout TextComposition) {
-            guard let edit = asked.removeValue(forKey: ask), let field, enabled, asks,
-                  composition.generation == edit.generation else { return }
-            if let open = edit.openField, open != field { return }
-            guard composition.reopen(at: edit.after, to: edit.before) else { return }
-            openField = field
-            openedTo = edit.before
-            openGeneration = edit.generation
+            guard let edit = asked[ask], let field, enabled, asks,
+                  composition.generation == edit.generation, edit.finals == finals else {
+                asked[ask] = nil
+                return
+            }
+            yes[ask] = field
+            // Each yes whose edit ends where the fence is now opens, back to where that edit began; then the one
+            // before it, if the Mac said yes to it too.
+            var opened = true
+            while opened {
+                opened = false
+                for (id, f) in yes {
+                    guard let e = asked[id] else { yes[id] = nil; continue }
+                    guard e.generation == composition.generation, e.finals == finals else {
+                        asked[id] = nil; yes[id] = nil; continue
+                    }
+                    if let open = e.openField, open != f { asked[id] = nil; yes[id] = nil; continue }
+                    if isOpen(composition), let open = openField, open != f, e.after == openedTo {
+                        asked[id] = nil; yes[id] = nil; continue
+                    }
+                    guard composition.reopen(at: e.after, to: e.before) else { continue }
+                    asked[id] = nil; yes[id] = nil
+                    openField = f
+                    openedTo = e.before
+                    openGeneration = e.generation
+                    opened = true
+                    break
+                }
+            }
         }
 
         /// `change` made to the composition, its line breaks as ⇧Return when `soft`, run through `asking`.
@@ -214,6 +243,7 @@ enum SoftNewlines {
                                     _ change: (inout TextComposition) -> [TextComposition.Output]) -> [Action] {
             let before = composition.fence, generation = composition.generation
             let actions = SoftNewlines.actions(for: change(&composition), soft: soft)
+            for case .text(let typed) in actions where TextInputRules.carriesReturnOrTab(typed) { finals += 1 }
             return soft ? asking(actions, before: before, generation: generation, in: composition) : actions
         }
 
@@ -243,7 +273,7 @@ enum SoftNewlines {
             expectsHandReturn = false
             guard enabled else {
                 let flushed = flushPendingAsHard(in: &composition)
-                return flushed + SoftNewlines.actions(for: composition.insert(text), soft: false)
+                return flushed + typing(false, in: &composition) { $0.insert(text) }
             }
             let effective: String
             if composition.marked == nil, composition.selection == nil,
@@ -262,7 +292,7 @@ enum SoftNewlines {
             let settled = settle(before: text, at: now, in: &composition)
             if alone {
                 if handReturn {
-                    return settled + SoftNewlines.actions(for: composition.insert(text), soft: false)
+                    return settled + typing(false, in: &composition) { $0.insert(text) }
                 }
                 pendingReturnAt = now
                 pendingReturns = [text]

@@ -1370,6 +1370,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
                 sendingTyped = false
             case .ask(let ask):
                 Self.textinput("asked the Mac whether ⇧Return is a new line there (ask \(ask))")
+                note("asked the Mac whether ⇧Return is a new line there")
                 dictatedBreaks.send(DictatedBreak(ask: ask))
             case .guarded(let field, let backspaces, let text):
                 Self.textinput("sent a correction across a dictated line break, for field \(field) alone: \(backspaces) backspaces, \(text.debugDescription)")
