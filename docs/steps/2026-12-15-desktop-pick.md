@@ -111,3 +111,10 @@ GitHub's run on 7ad90a46 failed one check, `display-wake` ("every kind there is 
 not been counted there. Now 39, with 54 not a person at the device, as a pick is not (the rule already said so). Local:
 `swift build -c release`; the compatibility mutants of this branch 7 of 7; `Scripts/desktop-check/bring.py` 17 of 17;
 `Tests/checks/run-all.sh` every check but display-wake, then display-wake (325) and repo-rules (13 of 13) after the fix.
+
+**polish-071 (2026-12-16), the combined 0.7.1 tree's known defects.** What's New said apps open on the Virtual
+Desktop (#452's way, which this replaced). With a Mac that takes Bring Windows to the Desktop, its Virtual Desktop
+row now follows this device's switch (TourFeatures.bringWindows): on, "Tap Desktop to reach it; windows you pick come
+there."; off, the Desktop alone. A Mac before it keeps the old row. tour: the cases, three mutants.
+
+

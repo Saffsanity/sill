@@ -1642,6 +1642,7 @@ struct StreamScreen: View {
                             holdToLock: holdToLock,
                             appIcon: AppIconPicker.offered,
                             virtualDesktopApps: client.settings.displayed?.virtualDesktopApps,
+                            bringWindows: DesktopPick.offered(host: client.hostDesktopPick) ? client.bringsToDesktop : nil,
                             files: client.filesOffering == .yes || client.filesOffering == .busy)
     }
 
@@ -1658,6 +1659,7 @@ struct StreamScreen: View {
                     has(f.fullScreen, "Full Screen"), offered(f.arrowKeys, "Arrow Keys"), offered(f.hideThumbnails, "Hide Thumbnails"),
                     offered(f.trackpadMode, "Trackpad mode"), has(f.holdToLock, "Hold to Lock"), has(f.appIcon, "App Icon"),
                     f.virtualDesktopApps.map { "Virtual Desktop apps " + ($0 ? "on" : "off") } ?? "no Virtual Desktop apps setting",
+                    f.bringWindows.map { "Bring Windows " + ($0 ? "on" : "off") } ?? "no Bring Windows",
                     has(f.files, "files")]
         return "tour: card \(run.at.rawValue) (\(copy.title)): \(copy.rows.count) rows; " + what.joined(separator: ", ")
     }
