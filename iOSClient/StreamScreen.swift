@@ -2061,6 +2061,7 @@ struct StreamScreen: View {
                              onModifiersConsumed: { latched = ModifierLock.spent(locked: locked) },
                              sendGesture: { client.sendGesture($0, fingers: $1) },
                              pen: client.penLink,
+                             dictatedBreaks: client.dictatedBreakLink,
                              macRepeatsKeys: { KeyTyping.macRepeats(keyRepeat: client.hostKeyRepeat) },
                              macTakesPinch: { PinchRouting.macTakes(client.hostPinch) },
                              macHasISOKeys: { ISOKeys.macHasThem(keyRepeat: client.hostKeyRepeat) },

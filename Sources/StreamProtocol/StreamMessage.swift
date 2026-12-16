@@ -132,7 +132,7 @@ public enum StreamMessageKind: UInt8 {
     //   48        the microphone (#191, redone): device → host, type 1 its format and type 2 its packets (kind
     //             43's `AudioFormat` and `AudioPackets`), type 3 its end
     //   52, 53    pull request #486 (the Mac's menu bar items)
-    //   55–59     free (51: unlockTyping, above; 54: bringToDesktop, below)
+    //   55, 57–59 free (51: unlockTyping, above; 54: bringToDesktop and 56: dictatedBreak, below)
     //   60, 61    pull request #195's relay (`relayInvite`, `relayJoin`)
     //   62–249    free
     //   250–254   never a kind: kept for the checks' mutants to renumber kinds onto (docs/audio-plan.md §3.1)
@@ -147,6 +147,14 @@ public enum StreamMessageKind: UInt8 {
                              // to the Desktop this device shows (moved there, in front, filling it with `fill`) in place
                              // of a pick or a launch. Only to a host whose window list says `desktopPick` 1 or more;
                              // refused while the Mac is locked, as a launch. Older hosts map it to `.unknown` and skip it
+    // Dictated Line Breaks across a chat box's lines (DictatedBreaks.swift), 56: the lowest number free in the
+    // claims of 2026-12-15 (the handoff's KINDS-IN-FLIGHT: 51 to 55 are open pull requests'). Older readers map it
+    // to `.unknown` and skip it.
+    case dictatedBreak = 56  // both ways: JSON DictatedBreak — a device's ask after a dictated line break's ⇧Return,
+                             // the Mac's answer (whether that field takes ⇧Return as a new line, by its number),
+                             // and a correction across such a break, typed only in that field. Only to a host
+                             // whose window list says `dictatedBreaks` 1 or more; a host sends it only in answer
+                             // to one
     case unknown = 255       // never sent: what parseHeader yields for a kind this build does not know
 }
 

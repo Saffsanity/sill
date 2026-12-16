@@ -114,13 +114,15 @@ for raw in 0...255 {
     eq(fresh.activity(msg(kind, kind == .input || kind == .pen ? tap : nil), at: 100), personKinds[UInt8(raw)], "kind \(raw) (\(kind))")
 }
 // A kind added to the wire fails this until it is decided here (and in the rule). 54 (Bring Windows to the Desktop,
-// 2026-12-15) is not a person at the device, as a pick (6) is not.
-eq(kinds, 40, "every kind there is decided (a new kind: say here whether it is a person at the device)")
+// 2026-12-15) is not a person at the device, as a pick (6) is not. 56 (Dictated Line Breaks, 2026-12-15) is not
+// either: its ask and its correction follow the dictation's own kind 8, which is.
+eq(kinds, 41, "every kind there is decided (a new kind: say here whether it is a person at the device)")
 for (raw, what) in [(6, "a pick, the device's own Desktop request among them"), (9, "the viewport"), (17, "a settings change"),
                     (21, "show your pairing code"), (27, "a menu fetched"), (32, "the clipboard"),
                     (43, "the Mac's sound, which only a host sends"), (44, "a keyframe request"),
                     (50, "the cursor's kind, which only a host sends"),
-                    (34, "a part of a file"), (49, "a file transfer's message (its offer is judged where FileHub reports it)")] as [(UInt8, String)] {
+                    (34, "a part of a file"), (49, "a file transfer's message (its offer is judged where FileHub reports it)"),
+                    (56, "a dictated line break's ask or correction, after the dictation's own kind 8")] as [(UInt8, String)] {
     let kind = Kind(rawValue: raw)!
     eq(fresh.activity(msg(kind), at: 100), nil, "never kind \(raw), \(what)")
     eq(fresh.activity(msg(kind, tap), at: 100), nil, "never kind \(raw), whatever input rides with it")

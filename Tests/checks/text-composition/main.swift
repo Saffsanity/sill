@@ -1113,5 +1113,25 @@ check("5,000 seeded random sequences with combining marks and skin tones: the Ma
       joining.fails == 0 && joining.fenced == 0 && joining.refused == 0)
 check("…\(joining.replaced) selections among them replaced", joining.replaced > 500)
 
+// Dictated Line Breaks across a chat box's lines (SoftNewlines.Gate.answered): the fence goes back, only from
+// where it is and never forward; `changes(before:)` asks of any place what `refusal` asks of the fence.
+do {
+    var c = TextComposition()
+    _ = c.insert("one\ntwo")
+    check("R1 a line break sets the fence after it", c.fence == 4)
+    check("R2 the fence goes back from where it is", c.reopen(at: 4, to: 0) && c.fence == 0)
+    check("R3 a correction across the reopened break goes",
+          c.replace(NSRange(location: 0, length: 7), with: "One\ntwo") == [.backspaces(7), .text("One\ntwo")])
+    check("R4 and the break it typed sets the fence again", c.fence == 4)
+    check("R5 never from elsewhere than the fence", !c.reopen(at: 3, to: 0) && c.fence == 4)
+    check("R6 never forward", !c.reopen(at: 4, to: 6) && c.fence == 4)
+    check("R7 never before the start", !c.reopen(at: 4, to: -1) && c.fence == 4)
+    check("R8 a correction of the first line changes before the break", c.changes(before: 4, NSRange(location: 0, length: 3), with: "ONE"))
+    check("R9 one after it does not", !c.changes(before: 4, NSRange(location: 4, length: 3), with: "TWO"))
+    check("R10 one that leaves the first line as it is does not, wherever its range starts",
+          !c.changes(before: 4, NSRange(location: 0, length: 7), with: "One\ntwo, three"))
+    check("R11 a place past the end is the end", c.changes(before: 99, NSRange(location: 6, length: 1), with: "O"))
+}
+
 print("\(passes) passed, \(fails) failed")
 exit(fails == 0 ? 0 : 1)

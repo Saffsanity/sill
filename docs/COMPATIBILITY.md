@@ -112,6 +112,14 @@ device keeps working with Macs from the first public build on, or each says why
   `result` it does not know as a refusal, so a later host may add one; the raw values never change. An older
   device never sends 51; an older host never says `unlockTyping`, so no device sends it 51, and one that came anyway
   is skipped as `.unknown`. A host refuses 51 whatever it says once its switch is off.
+- Kind 56 (DictatedBreaks.swift's `DictatedBreak`, Dictated Line Breaks across a chat box's lines), once
+  a public build carries it: a device sends it only to a host whose window list says `dictatedBreaks` 1 or
+  more, and a host sends it only in answer to one. `{"ask":n}` follows the kind 8 ⇧Return of a dictated
+  line break; `{"answer":n}` or `{"answer":n,"field":f}` answers it (a field number only where ⇧Return is a
+  new line there); `{"field":f,"backspaces":b,"text":t}` is a correction the host types only while field
+  `f` has the keyboard and still takes ⇧Return as a new line (at most 4,000 of each), else
+  `{"dropped":f}`, after which the device forgets what it typed. Nothing of the field's text, app or kind
+  goes to the device. Every field optional; a later generation says 2 and goes only to a host that says so.
 - Pairing as 1.0 does it (docs/home-pairing-plan.md §3): the Bonjour TXT keys `r` (the recognition
   tag) and `p` ("1" pairing required, "0" open, no `p` a plain door, any other value read as "1");
   a `sill-pair/1` connection is exactly one kind 19, with no hello (the device gate judges sessions

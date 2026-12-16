@@ -27,6 +27,13 @@ struct ChatHarness {
     /// reach into a line that was sent or ran.
     var strayBackspaces = 0
     var personBackspace = false
+    /// The Mac's side of kind 56 (DictatedBreaks.swift): the asks sent and not yet answered, the field that has
+    /// the Mac's keyboard (its number), whether ⇧Return is a new line there, and the guarded edits it dropped.
+    var asks: [Int] = []
+    var field = 1
+    var fieldIsChat = true
+    var dropped = 0
+    var guardedTyped = 0
 
     mutating func send(_ event: InputEvent) {
         if TextInputRules.movesCaret(event), !sendingTyped {
@@ -74,8 +81,33 @@ struct ChatHarness {
                 sendingTyped = true
                 for ev in KeyChord.press(0x28, with: .shift) { send(ev) }
                 sendingTyped = false
+            case .ask(let id):
+                asks.append(id)
+            case .guarded(let f, let backspaces, let text):
+                // The Mac (LineBreakField.types): typed only while that field has the keyboard and takes ⇧Return
+                // as a new line, as DictatedBreak.events says; else dropped, and the device forgets.
+                if f == field, fieldIsChat {
+                    guardedTyped += 1
+                    sendingTyped = true
+                    for ev in DictatedBreak(field: f, backspaces: backspaces, text: text).events { send(ev) }
+                    sendingTyped = false
+                } else {
+                    dropped += 1
+                    forgetTyped()
+                }
             }
         }
+    }
+
+    /// The Mac answers every ask sent so far: the field's number where ⇧Return is a new line, else nothing.
+    mutating func answer() {
+        let pending = asks
+        asks = []
+        for id in pending { gate.answered(id, field: fieldIsChat && !terminal ? field : nil, in: &composition) }
+    }
+
+    mutating func insertDictated(_ text: String, at now: Double) {
+        apply(gate.insertDictated(text, into: &composition, at: now))
     }
 
     mutating func forgetTyped() {
@@ -572,6 +604,298 @@ do {
     check(h2.draft == "para 1\npara 2" && h2.submitted.isEmpty && h2.composition.sent.isEmpty && !h2.composition.isComposing,
           "forgetTyped commits multi-line marked text with dictated breaks before forgetting")
 }
+
+// 12. A Return on its own over a selection is the person's: it goes as Return (the mutant of e706dd1b's run that
+// no case caught).
+do {
+    var h = ChatHarness()
+    h.insert("hello", at: 1.0)
+    h.select(NSRange(location: 1, length: 2))
+    h.insert("\n", at: 1.5)
+    check(h.submitted == ["h"] && h.draft == "lo", "a Return over a selection sends, as Return",
+          detail: "sent=\(h.submitted) draft=\(h.draft.debugDescription)")
+}
+
+// 13. Dictation's own call (insertDictationResult, which no key reaches): every line break in it is dictated, a
+// Return on its own too, at once and however small its pieces; a Return through insertText is still the
+// keyboard's and goes by its own rule.
+do {
+    var h = ChatHarness()
+    h.insertDictated("first line", at: 1.0)
+    h.insertDictated("\n", at: 1.4)
+    check(!h.gate.hasPendingReturn && h.submitted.isEmpty && h.draft == "first line\n",
+          "dictation's own Return on its own is a line break at once, nothing held")
+    h.insertDictated("I", at: 2.0)
+    h.insertDictated("\r\n", at: 3.0)
+    h.insertDictated("ok", at: 3.5)
+    check(h.submitted.isEmpty && h.draft == "first line\nI\nok", "dictation's slow, one-character pieces stay one draft",
+          detail: "sent=\(h.submitted) draft=\(h.draft.debugDescription)")
+    h.insert("\n", at: 4.0)
+    h.timerFired()
+    check(h.submitted == ["first line\nI\nok"], "a Return through insertText while dictating is the keyboard's: it sends")
+
+    var off = ChatHarness()
+    off.gate.enabled = false
+    off.insertDictated("a\nb", at: 1.0)
+    check(off.submitted == ["a"] && off.draft == "b", "switch off: dictation's own call types as insertText did")
+
+    var held = ChatHarness()
+    held.insert("x", at: 1.0)
+    held.insert("\n", at: 1.010)
+    held.insertDictated("y", at: 1.020)
+    check(held.submitted == ["x"] && held.draft == "y", "a keyboard Return held before dictation's call goes by its own rule: one character after it, it sends")
+}
+
+// 14. The Mac says where ⇧Return went (kind 56). In a chat box: a correction across the line breaks goes, as one
+// guarded edit for that field, so dictation's capitals and full stops reach the lines before a break.
+do {
+    var c = ChatHarness()
+    c.gate.asks = true
+    c.insert("hello there\nhow are you", at: 1.0)
+    check(c.asks.count == 1 && c.draft == "hello there\nhow are you", "a dictated break to a Mac that answers asks once")
+    c.answer()
+    check(c.gate.openField == 1 && c.composition.fence == 0, "the Mac's yes opens the break: nothing before it is final")
+    c.replace(NSRange(location: 0, length: 23), with: "Hello there.\nHow are you?", at: 1.5)
+    check(c.submitted.isEmpty && c.draft == "Hello there.\nHow are you?" && c.guardedTyped == 1 && c.strayBackspaces == 0,
+          "chat box: the correction across the break goes, guarded, and nothing is sent",
+          detail: "draft=\(c.draft.debugDescription) guarded=\(c.guardedTyped)")
+    check(normalizeBreaks(c.composition.sent) == c.transcript, "the Mac has what the device holds after a guarded correction")
+    c.replace(NSRange(location: 0, length: 5), with: "Hi", at: 1.6)
+    check(c.draft == "Hi there.\nHow are you?" && c.guardedTyped == 2, "it stays open for the next correction")
+    c.replace(NSRange(location: 21, length: 1), with: "!", at: 1.7)
+    check(c.draft == "Hi there.\nHow are you!" && c.guardedTyped == 2, "a correction after the last break goes as any does, unguarded")
+    c.insert("\n", at: 2.0)
+    c.timerFired()
+    check(c.submitted == ["Hi there.\nHow are you!"], "Return on its own still sends the whole message")
+    c.replace(NSRange(location: 0, length: 2), with: "Yo", at: 2.5)
+    check(c.submitted == ["Hi there.\nHow are you!"] && c.draft.isEmpty && c.strayBackspaces == 0,
+          "after a Return that sent, no correction crosses it")
+
+    // The Mac's no, an older Mac, Terminal: nothing opens, as before.
+    var n = ChatHarness()
+    n.gate.asks = true
+    n.fieldIsChat = false
+    n.insert("one\ntwo", at: 1.0)
+    n.answer()
+    n.replace(NSRange(location: 0, length: 7), with: "One\ntwo", at: 1.5)
+    check(n.gate.openField == nil && n.guardedTyped == 0 && n.submitted.isEmpty && n.draft == "one\ntwo",
+          "the Mac's no: a correction across the break is refused, as before")
+    var t = ChatHarness()
+    t.gate.asks = true
+    t.terminal = true
+    t.insert("echo one\necho two", at: 1.0)
+    t.answer()
+    t.replace(NSRange(location: 0, length: 17), with: "Echo one\necho two.", at: 1.5)
+    check(t.submitted == ["echo one"] && t.draft == "echo two" && t.strayBackspaces == 0 && t.guardedTyped == 0,
+          "Terminal (the Mac says no): nothing is typed or run a second time")
+    var o = ChatHarness()
+    o.insert("one\ntwo", at: 1.0)
+    check(o.asks.isEmpty, "an older Mac is asked nothing")
+    var offAsk = ChatHarness()
+    offAsk.gate.enabled = false
+    offAsk.gate.asks = true
+    offAsk.insert("one\ntwo", at: 1.0)
+    check(offAsk.asks.isEmpty && offAsk.submitted == ["one"], "switch off: nothing asked, a Return as before")
+    var tab = ChatHarness()
+    tab.gate.asks = true
+    tab.insert("name\tvalue\nnext", at: 1.0)
+    check(tab.asks.isEmpty, "an edit with a Tab of its own asks nothing: it stays final")
+    var hard = ChatHarness()
+    hard.gate.asks = true
+    hard.insert("ok", at: 1.0)
+    hard.insert("\n", at: 1.010)
+    hard.insert("z", at: 1.020)
+    check(hard.asks.isEmpty, "a Return that went as Return asks nothing")
+}
+
+// 15. The answer comes late, or about another field: never across what another field or a Return made final.
+do {
+    // An answer after the composition forgot (a click): nothing opens.
+    var f = ChatHarness()
+    f.gate.asks = true
+    f.insert("one\ntwo", at: 1.0)
+    f.forgetTyped()
+    f.draft = ""
+    f.insert("three", at: 1.2)
+    f.answer()
+    check(f.gate.openField == nil, "an answer about a document forgotten since opens nothing")
+
+    // A Return typed before the answer comes: what it sent stays final.
+    var r = ChatHarness()
+    r.gate.asks = true
+    r.insert("one\ntwo", at: 1.0)
+    r.insert("\n", at: 1.1)
+    r.timerFired()
+    r.answer()
+    r.replace(NSRange(location: 0, length: 3), with: "One", at: 1.5)
+    check(r.submitted == ["one\ntwo"] && r.draft.isEmpty && r.guardedTyped == 0 && r.strayBackspaces == 0,
+          "an answer after a Return that sent opens nothing before it")
+
+    // Open in field 1; the Mac's keyboard moves to field 2 (a chat box too) by the Mac's own doing: a break there
+    // is answered with field 2, which never opens field 1's lines.
+    var m = ChatHarness()
+    m.gate.asks = true
+    m.insert("a1\na2", at: 1.0)
+    m.answer()
+    m.field = 2
+    m.draft = ""
+    m.insert("b1\nb2", at: 1.2)
+    m.answer()
+    check(m.gate.openField == 1 && m.composition.fence > 0, "another field's yes does not open the first field's lines")
+
+    // Open in field 1, then the Mac's keyboard goes to Terminal by the Mac's own doing: the guarded correction is
+    // dropped, typed nowhere, and the device forgets.
+    var d = ChatHarness()
+    d.gate.asks = true
+    d.insert("ls\npwd", at: 1.0)
+    d.answer()
+    d.field = 2
+    d.fieldIsChat = false
+    d.terminal = true
+    d.draft = ""
+    let before = d.transcript
+    d.replace(NSRange(location: 0, length: 6), with: "LS\npwd", at: 1.5)
+    check(d.dropped == 1 && d.submitted.isEmpty && d.draft.isEmpty && d.composition.sent.isEmpty && before == "ls\npwd",
+          "the field changed: the Mac drops the correction, nothing is typed or run, and the device forgets",
+          detail: "dropped=\(d.dropped) ran=\(d.submitted) sent=\(d.composition.sent.debugDescription)")
+
+    // The person's backspaces take back a Return that sent, down to where an older ask's edit ended: its yes,
+    // coming now, opens nothing (the line before went with the message).
+    var b = ChatHarness()
+    b.gate.asks = true
+    b.insert("a\nb", at: 1.0)
+    b.insert("\n", at: 1.1)
+    b.timerFired()
+    b.deleteBackward()
+    b.deleteBackward()
+    b.answer()
+    b.replace(NSRange(location: 0, length: 2), with: "A\n", at: 1.5)
+    check(b.gate.openField == nil && b.guardedTyped == 0 && b.strayBackspaces == 0 && b.submitted == ["a\nb"],
+          "an ask from before a Return that sent and the person's backspaces opens nothing",
+          detail: "open=\(String(describing: b.gate.openField)) guarded=\(b.guardedTyped) stray=\(b.strayBackspaces)")
+
+    // Two edits asked before either answer comes: both open, the later first, then the earlier.
+    var two = ChatHarness()
+    two.gate.asks = true
+    two.insert("one\ntwo", at: 1.0)
+    two.insert(" more\nthree", at: 1.2)
+    check(two.asks.count == 2, "two edits, two asks")
+    two.answer()
+    check(two.composition.fence == 0 && two.gate.openField == 1, "both open once both answers came: \(two.composition.fence)")
+    two.replace(NSRange(location: 0, length: 3), with: "One", at: 1.5)
+    check(two.draft == "One\ntwo more\nthree" && two.guardedTyped == 1 && two.submitted.isEmpty,
+          "a correction of the first line goes, guarded", detail: two.draft.debugDescription)
+
+    // An earlier edit's yes waits for the later one's: it never opens the later edit's breaks before the Mac
+    // said where those went.
+    var w = ChatHarness()
+    w.gate.asks = true
+    w.insert("one\ntwo", at: 1.0)
+    w.insert(" more\nthree", at: 1.2)
+    let wIDs = w.asks
+    w.asks = []
+    w.gate.answered(wIDs[0], field: 1, in: &w.composition)
+    check(w.composition.fence == 13 && w.gate.openField == nil, "a yes for the first edit alone opens nothing yet: \(w.composition.fence)")
+    w.gate.answered(wIDs[1], field: nil, in: &w.composition)
+    check(w.composition.fence == 13 && w.gate.openField == nil, "the second's no: nothing ever opens")
+
+    // The earlier edit's yes names another field than the later one's: only the later edit's breaks open.
+    var x = ChatHarness()
+    x.gate.asks = true
+    x.insert("one\ntwo", at: 1.0)
+    x.insert(" more\nthree", at: 1.2)
+    let xIDs = x.asks
+    x.asks = []
+    x.gate.answered(xIDs[0], field: 2, in: &x.composition)
+    x.gate.answered(xIDs[1], field: 1, in: &x.composition)
+    check(x.gate.openField == 1 && x.composition.fence == 4, "another field's yes before it stays closed: \(x.composition.fence)")
+
+    // A yes kept from a document forgotten since never opens the new one's lines, where its edit happened to end.
+    var g = ChatHarness()
+    g.gate.asks = true
+    g.insert("ab\ncd", at: 1.0)
+    g.insert("e\nf", at: 1.1)
+    let gOld = g.asks
+    g.asks = []
+    g.gate.answered(gOld[0], field: 1, in: &g.composition)
+    g.forgetTyped()
+    g.draft = ""
+    g.insert("xy\nz", at: 2.0)
+    g.insert("w\nv", at: 2.1)
+    let gNew = g.asks
+    g.asks = []
+    g.gate.answered(gNew[0], field: nil, in: &g.composition)
+    g.gate.answered(gNew[1], field: 1, in: &g.composition)
+    check(g.composition.fence == 3 && g.gate.openField == 1, "an old document's yes opens nothing in the new: \(g.composition.fence)")
+
+    // The wire's ⇧Return is the device's own.
+    check(DictatedBreak.shiftReturn == KeyChord.press(0x28, with: .shift), "kind 56's ⇧Return is KeyChord.press(Return, shift)")
+    let e = DictatedBreak(field: 3, backspaces: 2, text: "a\r\nb\nc")
+    check(e.events == [.text("\u{8}"), .text("\u{8}"), .text("a")] + DictatedBreak.shiftReturn + [.text("b")]
+          + DictatedBreak.shiftReturn + [.text("c")], "a guarded edit types its backspaces, then its text, breaks as ⇧Return")
+    check(!DictatedBreak(ask: 1).isEdit && !DictatedBreak(field: 3).isEdit
+          && !DictatedBreak(field: 3, backspaces: DictatedBreak.maxEdit + 1).isEdit
+          && DictatedBreak(field: 3, backspaces: DictatedBreak.maxEdit).isEdit
+          && DictatedBreak(ask: 1).events.isEmpty, "only a field with backspaces or text, within the limit, is an edit")
+}
+
+// 16. 3,000 seeded random chat and Terminal sessions with a Mac that answers kind 56 at random moments: what the
+// Mac was typed matches what the device holds, nothing reaches into a line that was sent or ran, and in
+// Terminal no correction is ever guarded.
+var rng2 = RNG(state: 0x0554_2026_1215)
+var askFailure: String?
+asking: for session in 0..<3_000 {
+    var h = ChatHarness()
+    h.gate.asks = true
+    h.terminal = rng2.int(3) == 0
+    h.fieldIsChat = !h.terminal
+    var now = 1.0
+    for step in 0..<25 {
+        switch rng2.int(10) {
+        case 0...2:
+            now += rng2.int(2) == 0 ? 0.015 : 0.120
+            if rng2.int(2) == 0 { h.insert(rng2.pick(chunks), at: now) } else { h.insertDictated(rng2.pick(chunks + singleBreaks), at: now) }
+        case 3:
+            now += rng2.int(2) == 0 ? 0.015 : 0.120
+            h.insert(rng2.pick(singleBreaks), at: now)
+            if h.gate.hasPendingReturn && rng2.int(2) == 0 { now += 0.060; h.timerFired() }
+        case 4, 5:
+            if !h.gate.hasPendingReturn, !h.composition.isComposing {
+                let ns = h.composition.document as NSString
+                if ns.length > 0 {
+                    let a = rng2.int(ns.length + 1), b = rng2.int(ns.length + 1)
+                    let r = ns.rangeOfComposedCharacterSequences(for: NSRange(location: min(a, b), length: abs(a - b)))
+                    if r.location + r.length <= ns.length {
+                        now += 0.020
+                        h.replace(r, with: rng2.pick(chunks), at: now)
+                    }
+                }
+            }
+        case 6:
+            now += 0.020
+            h.deleteBackward()
+        case 7, 8:
+            h.answer()
+        default:
+            now += 0.080
+            h.forgetTyped()
+            h.draft = ""
+        }
+        if h.strayBackspaces != 0 {
+            askFailure = "session \(session) step \(step): an edit reached into a line that was sent or ran"
+            break asking
+        }
+        if h.terminal && h.guardedTyped + h.dropped > 0 {
+            askFailure = "session \(session) step \(step): a correction was guarded in Terminal"
+            break asking
+        }
+        if !h.gate.hasPendingReturn && !h.composition.isComposing && normalizeBreaks(h.composition.sent) != h.transcript {
+            askFailure = "session \(session) step \(step): the Mac has \(h.transcript.debugDescription), the device \(normalizeBreaks(h.composition.sent).debugDescription)"
+            break asking
+        }
+    }
+}
+check(askFailure == nil, "3,000 random sessions with a Mac that answers kind 56", detail: askFailure ?? "")
 
 print("soft-newlines: \(passed) passed, \(failed) failed")
 exit(failed == 0 ? 0 : 1)

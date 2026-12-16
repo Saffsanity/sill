@@ -191,6 +191,11 @@ MUTANTS = [
      "static func macRepeats(keyRepeat: Int?) -> Bool { keyRepeat == 1 }"),
     ("K17 a Mac that says nothing counted as repeating", "static func macRepeats(keyRepeat: Int?) -> Bool { (keyRepeat ?? 0) >= 1 }",
      "static func macRepeats(keyRepeat: Int?) -> Bool { (keyRepeat ?? 1) >= 1 }"),
+    # Dictated Line Breaks: the fence goes back only from where it is, never forward (R1–R11)
+    ("R1 reopen from anywhere", "guard fence == at, to >= 0, to <= at else { return false }", "guard to >= 0, to <= at else { return false }"),
+    ("R2 reopen forward", "guard fence == at, to >= 0, to <= at else { return false }", "guard fence == at, to >= 0 else { return false }"),
+    ("R3 reopen before the start", "guard fence == at, to >= 0, to <= at else { return false }", "guard fence == at, to <= at else { return false }"),
+    ("R4 changes(before:) asks of the fence", "units.prefix(min(max(position, 0), units.count))", "units.prefix(fence)"),
     ("K18 keyRepeat 0 counted as repeating", "static func macRepeats(keyRepeat: Int?) -> Bool { (keyRepeat ?? 0) >= 1 }",
      "static func macRepeats(keyRepeat: Int?) -> Bool { (keyRepeat ?? -1) >= 0 }"),
     # A keyboard switch not yet arrived (KeyboardSwitchWait)

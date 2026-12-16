@@ -19,6 +19,17 @@ struct PenLink {
     var settings: () -> PencilSettings = { PencilSettings() }
 }
 
+/// Kind 56 (DictatedBreaks.swift): what the stream's input view needs of the session for Dictated Line
+/// Breaks across a chat box's lines (`SoftNewlines.Gate.asks`). `StreamClient.dictatedBreakLink`.
+struct DictatedBreakLink {
+    /// Whether the session's Mac answers kind 56 (`WindowList.dictatedBreaks` 1 or more), asked at each edit.
+    var macAnswers: () -> Bool = { false }
+    /// One kind 56 message, behind the input already on its way.
+    var send: (DictatedBreak) -> Void = { _ in }
+    /// Where the Mac's answers and drops go: the input view's handler, on the main queue.
+    var listen: (@escaping (DictatedBreak) -> Void) -> Void = { _ in }
+}
+
 /// The touch layer over the streamed video. Direct-touch model: where you touch is where the Mac's
 /// pointer goes, and the Apple Pencil is the mouse. Everything leaves here as an `InputEvent` whose
 /// position is a fraction of the *video frame*, not of this view — the video is drawn aspect-fit by
@@ -65,6 +76,10 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// Dictated Line Breaks (`SoftNewlines`, off unless turned on): which line breaks go as ⇧Return, a
     /// Return on its own from the text system held at most 45 ms (`pendingReturnTimer` sends it then).
     private var softNewlinesGate = SoftNewlines.Gate()
+    /// Kind 56 (Dictated Line Breaks across a chat box's lines): the Mac's answers come back here.
+    var dictatedBreaks = DictatedBreakLink() {
+        didSet { dictatedBreaks.listen { [weak self] in self?.dictatedBreakReceived($0) } }
+    }
     private var pendingReturnTimer: DispatchWorkItem?
     private var scheduledReturnAt: Double?
     /// A dictated line break's ⇧Return is going out: it is typing, not a move of the Mac's caret.
@@ -1195,7 +1210,34 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     // locked on the key row (Hold to Lock Modifiers, ModifierLock), which stays for every key after.
 
     func insertText(_ text: String) {
-        Self.textinput("insertText \(text.debugDescription)" + (composition.isComposing ? " over the composition" : "")
+        note("insertText", text: text)
+        insert(text, dictated: false)
+    }
+
+    /// Dictation's own call, which it makes instead of `insertText` when the view has it (UITextInput.h:
+    /// "If they do not implement this method, dictation will just insert the most likely interpretation of
+    /// what was spoken via -insertText:"), and which no key ever reaches: with Dictated Line Breaks on, every
+    /// line break in it goes as ⇧Return (`SoftNewlines.Gate.insertDictated`). The phrases' likeliest text, as
+    /// `insertText` would have had it; with the switch off, exactly that.
+    func insertDictationResult(_ dictationResult: [UIDictationPhrase]) {
+        let text = dictationResult.map(\.text).joined()
+        note("insertDictationResult \(dictationResult.count) phrases", text: text)
+        insert(text, dictated: true)
+    }
+
+    /// The text system's text with others it might have been (dictation's or a keyboard's), as `insertText`.
+    func insertText(_ text: String, alternatives: [String], style: UITextAlternativeStyle) {
+        note("insertText with \(alternatives.count) alternatives, style \(style.rawValue)", text: text)
+        insert(text, dictated: false)
+    }
+
+    /// Dictation stopped listening; its last results may still come. Only noted (DEBUG).
+    func dictationRecordingDidEnd() { note("dictationRecordingDidEnd") }
+    /// Dictation heard nothing it could use. Only noted (DEBUG).
+    func dictationRecognitionFailed() { note("dictationRecognitionFailed") }
+
+    private func insert(_ text: String, dictated: Bool) {
+        Self.textinput((dictated ? "insertDictationResult " : "insertText ") + text.debugDescription + (composition.isComposing ? " over the composition" : "")
                        + (composition.retype.isEmpty ? "" : ", after a deletion that left \(composition.retype.debugDescription) before the fence"))
         setOwnPointer(nil, .none)
         if !composition.isComposing, !latchedModifiers.isDisjoint(with: .shortcutMakers), text.count == 1,
@@ -1214,11 +1256,43 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
             sendLatched(usage)
             return
         }
-        softNewlinesGate.enabled = SoftNewlines.isEnabled()
+        refreshGate()
         let now = ProcessInfo.processInfo.systemUptime
-        typedActions(softNewlinesGate.insert(text, into: &composition, at: now))
+        typedActions(dictated ? softNewlinesGate.insertDictated(text, into: &composition, at: now)
+                              : softNewlinesGate.insert(text, into: &composition, at: now))
         syncSoftNewlinesTimer()
         consumeLatch()
+    }
+
+    /// The gate reads this device's switch and whether the Mac answers kind 56 at each edit.
+    private func refreshGate() {
+        softNewlinesGate.enabled = SoftNewlines.isEnabled()
+        softNewlinesGate.asks = dictatedBreaks.macAnswers()
+    }
+
+    /// Kind 56 from the Mac: an answer opens the line breaks it asked about where the field is a chat box
+    /// (`SoftNewlines.Gate.answered`); a guarded edit dropped (the field no longer has the keyboard) forgets
+    /// what was typed, as a move of the Mac's caret does.
+    private func dictatedBreakReceived(_ message: DictatedBreak) {
+        if let ask = message.answer {
+            note(message.field == nil ? "Mac: no new line there" : "Mac: a chat box")
+            softNewlinesGate.answered(ask, field: message.field, in: &composition)
+        } else if message.dropped != nil {
+            note("Mac: correction dropped")
+            Self.textinput("the Mac typed no correction across a dictated line break: forgetting what was typed")
+            forgetTyped()
+        }
+    }
+
+    /// DEBUG, while Dictated Line Breaks is on: one call's shape in Settings' dictation record (`DictationRecord`),
+    /// never its text. Nothing in a Release build.
+    private func note(_ call: @autoclosure () -> String, text: String? = nil, range: Int? = nil) {
+        #if DEBUG
+        guard SoftNewlines.isEnabled() else { return }
+        DictationRecord.note(call(), text: text, range: range, mode: textInputMode?.primaryLanguage,
+                             expected: UITextInputContext.current().isDictationInputExpected,
+                             at: ProcessInfo.processInfo.systemUptime)
+        #endif
     }
 
     private func syncSoftNewlinesTimer() {
@@ -1247,9 +1321,10 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     }
 
     func deleteBackward() {
+        note("deleteBackward")
         Self.textinput("deleteBackward" + (composition.isComposing ? " in the composition" : ""))
         setOwnPointer(nil, .none)
-        softNewlinesGate.enabled = SoftNewlines.isEnabled()
+        refreshGate()
         if !composition.isComposing, !latchedModifiers.isDisjoint(with: .shortcutMakers) {
             sendLatched(HIDKey.deleteBackward)
             return
@@ -1284,6 +1359,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         for action in actions {
             switch action {
             case .text(let text):
+                if TextInputRules.carriesReturnOrTab(text) { note("sent text with Return or Tab", text: text) }
                 Self.textinput("sent \(text.debugDescription)" + (TextInputRules.carriesReturnOrTab(text)
                     ? "; what was typed up to its last Return or Tab is final: \(composition.fence) of \(composition.sent.utf16.count) units" : ""))
                 send(.text(text))
@@ -1292,9 +1368,18 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
                 for _ in 0..<count { send(.text("\u{8}")) }
             case .softNewline:
                 Self.textinput("sent a dictated line break (⇧Return); what was typed up to it is final: \(composition.fence) of \(composition.sent.utf16.count) units")
+                note("sent ⇧Return")
                 sendingTyped = true
                 KeyChord.press(0x28, with: .shift).forEach(send)
                 sendingTyped = false
+            case .ask(let ask):
+                Self.textinput("asked the Mac whether ⇧Return is a new line there (ask \(ask))")
+                note("asked the Mac whether ⇧Return is a new line there")
+                dictatedBreaks.send(DictatedBreak(ask: ask))
+            case .guarded(let field, let backspaces, let text):
+                Self.textinput("sent a correction across a dictated line break, for field \(field) alone: \(backspaces) backspaces, \(text.debugDescription)")
+                note("sent a correction across a line break", text: text, range: backspaces)
+                dictatedBreaks.send(DictatedBreak(field: field, backspaces: backspaces, text: text))
             }
         }
         showComposition()
@@ -1322,7 +1407,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// A dictated line break's ⇧Return (`sendingTyped`) is typing: it forgets nothing.
     func forgetTyped() {
         guard !sendingTyped else { return }
-        softNewlinesGate.enabled = SoftNewlines.isEnabled()
+        refreshGate()
         if softNewlinesGate.hasPendingReturn {
             typedActions(softNewlinesGate.flushPendingAsHard(in: &composition))
             syncSoftNewlinesTimer()
@@ -1359,7 +1444,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// go to an input method that no longer composes it (`pressesBegan`).
     /// With Dictated Line Breaks on, line breaks within the composition go to the Mac as ⇧Return.
     private func commitComposition(_ why: String) {
-        softNewlinesGate.enabled = SoftNewlines.isEnabled()
+        refreshGate()
         if softNewlinesGate.hasPendingReturn {
             typedActions(softNewlinesGate.flushPendingAsHard(in: &composition))
             syncSoftNewlinesTimer()
@@ -1851,6 +1936,7 @@ extension InputOverlayView {
 
     func text(in range: UITextRange) -> String? {
         guard let range = offsets(range)?.range else { return nil }
+        note("read", range: range.length)
         let length = composition.length
         let lower = min(range.location, length), upper = min(range.location + range.length, length)
         return (composition.document as NSString).substring(with: NSRange(location: lower, length: upper - lower))
@@ -1858,7 +1944,8 @@ extension InputOverlayView {
 
     func replace(_ range: UITextRange, withText text: String) {
         guard let (range, taken) = offsets(range) else { return }
-        softNewlinesGate.enabled = SoftNewlines.isEnabled()
+        note("replace", text: text, range: range.length)
+        refreshGate()
         Self.textinput("replace (\(range.location),\(range.length)) with \(text.debugDescription)"
                        + (composition.refusal(range, with: text, taken: taken).map { ", \($0.rawValue): nothing sent" } ?? ""))
         setOwnPointer(nil, .none)
@@ -1875,6 +1962,7 @@ extension InputOverlayView {
             // moved without a selection stays at the end, as the Mac's caret cannot be moved from here. A
             // range taken before a forget or a trim points at nothing now.
             guard let (asked, taken) = newValue.flatMap(offsets) else { return }
+            note("select", range: asked.length)
             if softNewlinesGate.hasPendingReturn {
                 typedActions(softNewlinesGate.willSelect(in: &composition))
                 syncSoftNewlinesTimer()
@@ -1899,17 +1987,19 @@ extension InputOverlayView {
     var markedTextRange: UITextRange? { composition.markedRange.map { Range($0, composition.generation) } }
 
     func setMarkedText(_ markedText: String?, selectedRange: NSRange) {
+        note("setMarkedText", text: markedText ?? "")
         Self.textinput("setMarkedText \(markedText?.debugDescription ?? "nil") (\(selectedRange.location),\(selectedRange.length))")
         setOwnPointer(nil, .none)
-        softNewlinesGate.enabled = SoftNewlines.isEnabled()
+        refreshGate()
         let now = ProcessInfo.processInfo.systemUptime
         typedActions(softNewlinesGate.setMarked(markedText, selected: selectedRange, in: &composition, at: now))
         syncSoftNewlinesTimer()
     }
 
     func unmarkText() {
+        note("unmarkText")
         Self.textinput("unmarkText" + (composition.isComposing ? "" : ", nothing composed"))
-        softNewlinesGate.enabled = SoftNewlines.isEnabled()
+        refreshGate()
         let now = ProcessInfo.processInfo.systemUptime
         typedActions(softNewlinesGate.unmark(in: &composition, at: now))
         syncSoftNewlinesTimer()
@@ -2649,6 +2739,8 @@ struct InputOverlay: UIViewRepresentable {
     var sendGesture: (TrackpadGestures.Gesture, Int) -> Bool = { _, _ in false }
     /// `StreamClient.penLink`; see `InputOverlayView.pen`.
     var pen = PenLink()
+    /// `StreamClient.dictatedBreakLink`; see `InputOverlayView.dictatedBreaks`.
+    var dictatedBreaks = DictatedBreakLink()
     /// Whether the session's Mac repeats a held key (`StreamClient.hostKeyRepeat`); see
     /// `InputOverlayView.macRepeatsKeys`.
     var macRepeatsKeys: () -> Bool = { false }
@@ -2682,6 +2774,7 @@ struct InputOverlay: UIViewRepresentable {
         uiView.latchedModifiers = latchedModifiers
         uiView.sendGesture = sendGesture
         uiView.pen = pen
+        uiView.dictatedBreaks = dictatedBreaks
         uiView.macRepeatsKeys = macRepeatsKeys
         uiView.macHasISOKeys = macHasISOKeys
         uiView.macHasLanguageKeys = macHasLanguageKeys
