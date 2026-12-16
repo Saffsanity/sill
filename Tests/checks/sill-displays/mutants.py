@@ -78,11 +78,15 @@ MUTANTS = [
     (COORD, "W47 the darkening never hears SillDisplays' changes", "            self.darken.displaysReconfigured()\n", ""),
     (COORD, "W48 the darkening hears them after the coordinator's look and wait",
      "            self.darken.displaysReconfigured()\n            self.lookAtDisplays(changed: true)\n"
+     "            self.arrangeMain()                      // put back before the never-main rule reads the main display\n"
      "            self.lookAtVirtualDesktop()             // its role, the never-main rule (VirtualDesktopLife)\n"
-     "            self.releaseHeadlessDisplayIfDone()\n            await self.followDesktopDisplay(look: true)\n",
+     "            self.releaseHeadlessDisplayIfDone()\n            self.lookAtLid()\n"
+     "            await self.followDesktopDisplay(look: true)\n",
      "            self.lookAtDisplays(changed: true)\n"
+     "            self.arrangeMain()                      // put back before the never-main rule reads the main display\n"
      "            self.lookAtVirtualDesktop()             // its role, the never-main rule (VirtualDesktopLife)\n"
-     "            self.releaseHeadlessDisplayIfDone()\n            await self.followDesktopDisplay(look: true)\n"
+     "            self.releaseHeadlessDisplayIfDone()\n            self.lookAtLid()\n"
+     "            await self.followDesktopDisplay(look: true)\n"
      "            self.darken.displaysReconfigured()\n"),
     (SCREEN, "W49 PrivacyScreen drops the change", "    func displaysReconfigured() {\n        displays?.reconfigured()\n    }\n",
      "    func displaysReconfigured() {\n    }\n"),
