@@ -175,6 +175,8 @@ struct HostSettingsPanel: View {
     /// The Files rows' pickers (docs/files-plan.md §8.1): the system's Files picker and its Photos picker.
     @State private var filesPickerShown = false
     @State private var photosPickerShown = false
+    /// The thank-you page (ThanksPage, issue #154) over the pane. DEBUG `-SillThanks 1` opens it at once, for a photo.
+    @State private var thanksShown = HostSettingsPanel.thanksAtStart
     /// Files from the Mac (docs/files-plan.md §9): Ask Before Receiving Files, on unless turned off; Save Photos and
     /// Videos to Photos, off unless turned on (it asks for add-only access as it goes on). Read by StreamClient+Files.
     @AppStorage(StreamClient.askBeforeReceivingKey) private var askBeforeReceiving = true
@@ -221,6 +223,16 @@ struct HostSettingsPanel: View {
     /// `pencil`, to the iPad's Pencil Pressure and Tilt row and the rows under it.
     /// `speed`, to Trackpad Speed's row and its footnote (TrackpadSpeed, #86).
     /// `files`, to the Files rows (Send Files, Send Photos; docs/files-plan.md §9) and their footnote.
+    /// `thanks`, to Sponsors and Contributors' row (issue #154), its footnote and the version under it.
+    /// DEBUG `-SillThanks 1`: the thank-you page open as the pane appears (a harness photo of it); never in Release.
+    private static var thanksAtStart: Bool {
+        #if DEBUG
+        UserDefaults.standard.bool(forKey: "SillThanks")
+        #else
+        false
+        #endif
+    }
+
     private static var startsAt: String? {
         #if DEBUG
         switch UserDefaults.standard.string(forKey: "SillSettingsScroll") {
@@ -246,6 +258,7 @@ struct HostSettingsPanel: View {
         case "recording"?: return recordingRowsID
         case "pencil"?: return pencilRowID
         case "files"?: return filesRowsID
+        case "thanks"?: return thanksRowID
         default: return nil
         }
         #else
@@ -274,6 +287,7 @@ struct HostSettingsPanel: View {
     private static let hideThumbnailsRowID = "hideThumbnails"
     private static let appIconID = "appIcon"
     private static let filesRowsID = "files"
+    private static let thanksRowID = "thanks"
     /// `UIAccessibility.isVoiceOverRunning`; DEBUG `-SillVoiceOver 1` says it is, for the harness's
     /// photos of the group's VoiceOver footnote.
     static var voiceOverRunning: Bool {
@@ -331,6 +345,8 @@ struct HostSettingsPanel: View {
         .fileImporter(isPresented: $filesPickerShown, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
             if case .success(let urls) = result { client.sendFiles(FilePickers.sources(files: urls)) }
         }
+        // Sponsors and Contributors' page, here once for the same reason.
+        .sheet(isPresented: $thanksShown) { ThanksPage() }
         .sheet(isPresented: $photosPickerShown) {
             PhotosPickerSheet { results in
                 photosPickerShown = false
@@ -815,6 +831,7 @@ struct HostSettingsPanel: View {
             thisDevice
             tour
             appIcon
+            thanks
             versionLine
         }
     }
@@ -835,6 +852,29 @@ struct HostSettingsPanel: View {
             Rows { AppIconPicker() }
             Footnote(text: AppIconChoice.Copy.footnote(device: device))
         }
+    }
+
+    /// Sponsors and Contributors (issue #154): one row, before the version, that opens the thank-you page (ThanksPage,
+    /// its list built in from `Thanks`), with its footnote. On every device; nothing is sent or fetched.
+    @ViewBuilder private var thanks: some View {
+        Rows {
+            Button { thanksShown = true } label: {
+                HStack(spacing: 10) {
+                    Text(Thanks.Copy.rowTitle).foregroundStyle(Palette.accent)
+                    Spacer(minLength: 8)
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Palette.muted)
+                        .accessibilityHidden(true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .rowFrame()
+        }
+        .id(Self.thanksRowID)
+        Footnote(text: Thanks.Copy.rowFootnote)
     }
 
     /// The last line, after Take the Tour's footnote (Noah, 2026-11-11: "at the bottom of settings";

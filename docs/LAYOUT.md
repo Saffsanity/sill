@@ -726,6 +726,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   paired devices, Remove and rename), `RemoteAccessPane`
   (Settings › Remote Access), `PairDeviceWindow` (the QR code and the typed
   code; the window a device's ask opens, and the cable notice),
+  `Thanks` (issue #154: the people both apps thank, sponsors by the name they show on GitHub and their account,
+  the private sponsors' count, the month, contributors with what each brought and its pull request, as
+  `site/contribute.html` shows them, and the rules and words both pages use; Foundation only, compiled into the iOS
+  app too; pure, `Tests/checks/thanks`, which fails while it and the page differ; refreshed at each release),
+  `ThanksView` (Settings › General's Sponsors and Contributors… sheet, drawn from `Thanks`),
   `PairingWindowSharing` (whether screen sharing shows that window: hidden
   unless Settings › Devices' switch is on, whoever opened it, and the
   window's `NSWindow.SharingType` for each, `.none` or `.readOnly`; issue #108;
@@ -1378,6 +1383,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   them, CFBundleShortVersionString and CFBundleVersion cleaned: "Sill 0.6.2 (1400)", spoken "Sill version 0.6.2,
   build 1400"; pure, `Tests/checks/version-label`; pbxproj AE01/FE01; `VersionLine` in ContentView.swift shows it,
   with Copy on a long press, at the bottom of the connect screen's footer and as the Settings panel's last line),
+  `ThanksPage` (issue #154: the thank-you page, a sheet from the Settings panel's Sponsors and Contributors row above
+  the version: the sponsors, how many more sponsor privately, the contributors and what each brought, every name
+  opening the person's GitHub page; its list is `Thanks`, `Sources/SillMenuBar/Thanks.swift`, compiled in from Sill for
+  Mac's folder, pbxproj B155/C155; no tip link; pbxproj B154/C154),
   `AppIconChoice` (the Home Screen icon, the person's choice: the original, the primary, or one of ten alternates,
   the community's three and Sill's own seven; their categories, Sill, Community, Devices, Retro and Playful; which
   shows for any name iOS keeps, what a tap asks; pure, `Tests/checks/app-icon`, which checks the project's icon

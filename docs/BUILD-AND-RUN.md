@@ -135,8 +135,8 @@ menu click; the CLI keeps a device's change until SillHost quits. Test arguments
 defaults domain `SillMenuBar`; delete it after): `--synthetic` (test pattern,
 off Bonjour; the port is in the "Status: Test Pattern Mode" line),
 `-SillLogFile <path>`, `-SillSetAfter '<s> key=value[,key=value][; <s> …]'`,
-`-SillQuitAfter <s>`, `-SillRenderPreviews <dir>` (panes, cards, glyphs,
-menu.txt; no permission needed), and for the Settings window's height
+`-SillQuitAfter <s>`, `-SillRenderPreviews <dir>` (panes, cards, glyphs, the thank-you sheet as
+`thanks-light.png` and `thanks-dark.png`, menu.txt; no permission needed), and for the Settings window's height
 `-SillSettingsAfter '<s> <tab>|close|report|end|height=<points>[; …]'` (opens it,
 then prints its frame, the pane's whole height and how much shows),
 `-SillTestScreenHeight <points>` and `-SillSettingsShot <dir>`
@@ -530,6 +530,8 @@ chip over the stream and the line under the Settings panel's Files rows, or a fi
 Sill asking to be sent; `-SillFiles incoming|picking|receiving|received|received3|photosSaved|
 receiveStopped`: a transfer from the Mac, the mock Mac then giving files, so Get Files and the
 receiving switches show; `-SillSettingsScroll files` starts the panel at the Files rows),
+`-SillSettingsScroll thanks` (the panel at Sponsors and Contributors' row over the version) and `-SillThanks 1` (with
+`-SillSettings 1`: its thank-you page open over the panel, issue #154; DEBUG only),
 `-SillMacLocked 1|2|unlocking` (the mock Mac's screen locked, switched to another
 user, or just unlocked: no windows, apps or clipboard, the cover over the stream,
 the drawer's and the panel header's line, docs/locked-mac-plan.md), and in
