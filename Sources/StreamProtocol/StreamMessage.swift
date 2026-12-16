@@ -115,6 +115,12 @@ public enum StreamMessageKind: UInt8 {
     // overview, §1.1).
     case cursorKind = 50     // host → client: JSON CursorKind — whether the cursor of the kind 14 that follows it is one
                              // of macOS's standard ones or an app's own (a brush outline). Older devices skip it
+    // Unlocking a locked Mac with a device's Face ID or Touch ID (UnlockTyping.swift,
+    // docs/unlock-biometric-plan.md), the first of 51–59. Older readers map it to `.unknown` and skip it.
+    case unlockTyping = 51   // both ways: device → host JSON UnlockRequest, the Mac's password, which the Mac
+                             // types at its own lock screen only if its own fresh reading says this session's
+                             // screen is locked at that moment; host → device JSON UnlockAnswer. Only to a
+                             // host whose window list says `unlockTyping` 1 or more, on a paired session
     // The numbers held for work being built (2026-11-18), so that no two branches take one. None is a case
     // here yet: this build maps each to `.unknown` and skips it, and each joins the compatibility floor once
     // a public build carries it. A number becomes a case only in the work named for it, which takes its line
@@ -125,7 +131,7 @@ public enum StreamMessageKind: UInt8 {
     //             host → device (`CameraDemand`)
     //   48        the microphone (#191, redone): device → host, type 1 its format and type 2 its packets (kind
     //             43's `AudioFormat` and `AudioPackets`), type 3 its end
-    //   51–59     free
+    //   52–59     free (51: unlockTyping, above)
     //   60, 61    pull request #195's relay (`relayInvite`, `relayJoin`)
     //   62–249    free
     //   250–254   never a kind: kept for the checks' mutants to renumber kinds onto (docs/audio-plan.md §3.1)
