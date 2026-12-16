@@ -116,6 +116,15 @@ jobs:
             -destination 'generic/platform=iOS Simulator' -configuration Debug \
             -derivedDataPath "$RUNNER_TEMP/DerivedData" CODE_SIGNING_ALLOWED=NO ARCHS=arm64 build
 
+      # Release too, as TestFlight and the App Store get it: what only `#if DEBUG` declares is missing
+      # there, so code can build in Debug and not in Release (found on 2026-12-16, on a pull request
+      # this job had passed).
+      - name: Build the iOS app for the simulator (Release, arm64, not signed)
+        run: |
+          xcodebuild -project iOSClient/Sill.xcodeproj -scheme Sill \
+            -destination 'generic/platform=iOS Simulator' -configuration Release \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" CODE_SIGNING_ALLOWED=NO ARCHS=arm64 build
+
       # Only the CLI's paths that end before the host starts: a refused flag, and
       # --print-reachability, which reads this machine's network configuration once (read-only)
       # and prints the addresses a paired device would be given away from home.
