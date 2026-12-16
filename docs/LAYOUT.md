@@ -481,7 +481,14 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   acts: Sill.app itself alone), `PrivacyLock` (main actor: the rule's state and tick,
   each departure told before its count, the status) and `ScreenLocker`
   (SACLockScreenImmediate and `pmset displaysleepnow` on `sill.privacy.lock` in Sill.app
-  itself; the dry run anywhere else), `RecordingNotice` (#284,
+  itself; the dry run anywhere else), the closed lid (Noah, 2026-12-15: "Closing the Mac
+  lid should lock the mac even if Sill is connected"): `LidLock` (the lock once a closing
+  with no real screen, after the Lock Screen setting's delay as `sysadminctl -screenLock
+  status` words it; Sill's Desktop display made the main one while no real screen works,
+  for this app only, and put back; the list's `lockOnSills`; pure, `Tests/checks/lid-lock`,
+  which also reads the wiring as text), `LidWatcher` (IOPMrootDomain's
+  kIOPMMessageClamshellStateChange on the main queue) and the coordinator's `lidChanged`,
+  `lookAtLid`, `arrangeMain` and `restoreMain`, the lock through `PrivacyLock.lockForLid`, `RecordingNotice` (#284,
   docs/recording-plan.md: a device recording the stream, as the Mac says it;
   `generation`, said in every window list as `recordings`, a locked Mac's too;
   each connection's log lines from its device's `ClientStats.recording`,
