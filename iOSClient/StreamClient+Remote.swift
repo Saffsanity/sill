@@ -159,7 +159,11 @@ extension StreamClient {
             savedMacs = list
             // The layout harness's mock: in memory only. The record it holds is made up, and writing
             // it would replace this device's own saved Macs (and prune their pictures and groups).
+            #if DEBUG
             if !mockDiscovery { persistSavedMacs() }
+            #else
+            persistSavedMacs()
+            #endif
             #if DEBUG
             print("remote: typed address added to \(name) (\(macID)): \(parsed.text)")
             #endif
@@ -179,7 +183,11 @@ extension StreamClient {
         let list = SavedMacs.removingTyped(address, from: macID, in: savedMacs)
         guard list != savedMacs else { return }
         savedMacs = list
+        #if DEBUG
         if !mockDiscovery { persistSavedMacs() }
+        #else
+        persistSavedMacs()
+        #endif
         #if DEBUG
         print("remote: typed address removed from \(savedMac(macID)?.name ?? macID) (\(macID)): \(address.host)\(address.port.map { ":\($0)" } ?? "")")
         #endif
