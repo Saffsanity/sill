@@ -5805,11 +5805,11 @@ package final class StreamCoordinator {
         gestureChords.forget()              // a window comes forward, which closes a view a gesture opened
         guard testApps != nil || AXIsProcessTrusted() else {
             print(DesktopBring.byItselfLine(app: bringName(window: req.window, app: req.app), why: .noAccessibility, device: device))
-            await bringAsBefore(req)
+            await bringAsBefore(req, device: device)
             return
         }
         desktopAsker = asker
-        if active != .desktop { await handlePick(.desktop) }
+        if active != .desktop { await handlePick(.desktop, why: .picked(device: device, fromNothing: active == .none)) }
         if let bundleID = req.app {
             pendingLaunch = nil             // nothing is picked, an earlier launch's window neither
             desktopLaunches.took(bundleID)  // asked again: waited for afresh below if it still has no window
@@ -5869,8 +5869,9 @@ package final class StreamCoordinator {
     }
 
     /// What a kind 54 is without Accessibility or a Desktop: a thumbnail's window picked, an app launched, as before.
-    private func bringAsBefore(_ req: BringToDesktop) async {
-        if let id = req.window { await handlePick(.window(id)) } else if let b = req.app { launchAsBefore(b) }
+    private func bringAsBefore(_ req: BringToDesktop, device: String) async {
+        if let id = req.window { await handlePick(.window(id), why: .picked(device: device, fromNothing: active == .none)) }
+        else if let b = req.app { launchAsBefore(b) }
     }
 
     /// The Desktop a window comes to now (DesktopBring.target): the Virtual Desktop's stop by its display once made (waited
@@ -5897,7 +5898,7 @@ package final class StreamCoordinator {
             // No Desktop to bring it to (the Virtual Desktop not made within 4 s): as before, by itself.
             print(DesktopBring.byItselfLine(app: bringName(window: window, app: bundleID), why: .noDesktop, device: device))
             if let bundleID { desktopLaunches.took(bundleID); bringFills[bundleID] = nil }
-            await bringAsBefore(BringToDesktop(window: window, app: window == nil ? bundleID : nil))
+            await bringAsBefore(BringToDesktop(window: window, app: window == nil ? bundleID : nil), device: device)
             return true
         }
         if testApps != nil {   // TEST ONLY: the said windows through the same rules; nothing moved, picked or activated
@@ -5941,16 +5942,16 @@ package final class StreamCoordinator {
                 print(DesktopBring.thereLine(app: app, on: target.name, filled: fill, device: device))
             case .refused:
                 print(DesktopBring.byItselfLine(app: app, why: .refused, device: device))
-                await handlePick(.window(id))
+                await handlePick(.window(id), why: .picked(device: device, fromNothing: false))
             case .gone:
                 break
             }
         case .fullScreen(let id):
             print(DesktopBring.byItselfLine(app: app, why: .fullScreen, device: device))
-            await handlePick(.window(id))
+            await handlePick(.window(id), why: .picked(device: device, fromNothing: false))
         case .cannotMove(let id):
             print(DesktopBring.byItselfLine(app: app, why: .cannotMove, device: device))
-            await handlePick(.window(id))
+            await handlePick(.window(id), why: .picked(device: device, fromNothing: false))
         case .none:
             break
         }
