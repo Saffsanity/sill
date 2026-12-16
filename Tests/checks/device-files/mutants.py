@@ -6,6 +6,8 @@ import module
 D = "iOSClient/DeviceFiles.swift"
 L = "iOSClient/SessionLink.swift"
 M = [
+    # The person's own files go first (polish-071)
+    ("a person's send behind the folder's transfer (dropped)", D, "        if !sources.isEmpty { yieldSync(outgoing: true) }\n", ""),
     # The window and the uplink ledger
     ("the window ignored", D, "guard let action = o.sender.next(window: window(now: Self.clock())) else { return }",
      "guard let action = o.sender.next(window: Int.max) else { return }"),
