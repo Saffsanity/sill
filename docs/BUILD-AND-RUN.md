@@ -261,6 +261,21 @@ of a host that does not advertise (a device below it, or one that sends no
 hello, gets kind 22 "update" and is closed; a value that does not parse is
 ignored with one line), and `SILL_TEST_GOODBYE='<JSON Goodbye>'` makes its
 refusals send that payload instead (a reason the device does not know).
+Pairing from the terminal (issue #180, TerminalPairing; docs/steps/2026-12-15-pairing-cli.md):
+`/Applications/Sill.app/Contents/MacOS/Sill --pair-code [--no-qr]` in Terminal or over SSH, with Sill.app
+running as the same user, asks for this Mac's password (Open Directory checks it, in Sill) and prints the code
+and the link's QR code; it waits, and Control-C closes the window it opened. `--pair-code --help` says so.
+Settings › Devices' "Pair from the terminal" (`terminalPairing`, on unless set; `-terminalPairing 0` for one
+run, `-SillSetAfter '<s> terminalPairing=0|1'` in the bare app). The socket is
+`~/Library/Application Support/Sill/Terminal/pair.sock` (its folder 0700); its lines in Sill.log start
+"Pairing from the terminal:" and never carry the code. TEST ONLY, the bare binary alone (Sill.app ignores both):
+it listens, and its `--pair-code` dials, only with `SILL_TEST_TERMINAL_PAIRING_DIR=<a 0700 folder>`, and with
+`SILL_TEST_TERMINAL_PASSWORD=<text>` a `--synthetic` host takes that text instead of asking Open Directory and the
+command sends it instead of reading the terminal. The live tries, as the branch ran them: a bare
+`SillMenuBar --synthetic` host with the usual loopback variables, `SILL_TEST_REMOTE_DIR`, both of these and
+`-SillQuitAfter 50`; then `.build/release/SillMenuBar --pair-code` with the same two, and
+`sillclient.py PORT 3 none --pair-code=CODE --identity=DIR` with the code it printed. Never with a real
+password, and never against Sill.app.
 Pairing at home, headless: `SillHost --synthetic --pairing` (the bare app's
 home door always speaks TLS, as Sill.app's does) with `SILL_TEST_REMOTE_DIR`,
 `SILL_TEST_NO_ROUTER=1`, `SILL_TEST_SOFTWARE_ENCODER=1` and

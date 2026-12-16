@@ -70,7 +70,8 @@ enum StatusText {
     /// `now`: the clock the menu's items that last a while are judged by (fixed in the previews).
     /// `virtualDesktopOn`: the Virtual Desktop's switch (HostConfig.virtualDesktop), for its menu item's subtitle.
     static func present(snapshot s: HostStatusSnapshot, permissions: PermissionState,
-                        startupError: String?, hasCoordinator: Bool, now: Date = Date(), virtualDesktopOn: Bool = false) -> StatusPresentation {
+                        startupError: String?, hasCoordinator: Bool, now: Date = Date(), virtualDesktopOn: Bool = false,
+                        pairingWindowShown: Bool = false) -> StatusPresentation {
         let (header, explanation) = headline(s, permissions, startupError, hasCoordinator)
         // A device recording the stream (#284) is said first, whatever else the headline says (test
         // pattern mode and Screen Recording off included): the one thing #284 asks the Mac to say.
@@ -102,7 +103,7 @@ enum StatusText {
                                    action: .showRemoteAccess))
         }
         // Pairing at home (docs/home-pairing-plan.md §6.4).
-        let request = pairingRequest(s.remote, now: now)
+        let request = pairingRequest(s.remote, now: now, windowShown: pairingWindowShown)
         if let request { attention.append(request) }
         if let at = s.remote?.olderDeviceAt, now.timeIntervalSince(at) < olderDeviceShownFor {
             attention.append(.init(title: "An iPhone or iPad Needs Sill Updated", subtitle: "It tried to connect with an older Sill.",
@@ -153,15 +154,19 @@ enum StatusText {
     /// window is up, "Click to show a code." when the ask limits kept one from opening, the unlock
     /// line when this Mac was locked. Sentences with a full stop, as every attention subtitle is.
     /// Never for an ask from this Mac itself (the host sets none).
-    private static func pairingRequest(_ r: RemoteStatus?, now: Date) -> StatusPresentation.Attention? {
+    /// While the pairing window is hidden from screen sharing (Settings › Devices' switch off), "Hidden from screen
+    /// sharing." follows the first two (PairingWindowSharing.requestNote).
+    private static func pairingRequest(_ r: RemoteStatus?, now: Date, windowShown: Bool) -> StatusPresentation.Attention? {
         guard let request = r?.pairingRequest, now.timeIntervalSince(request.at) < RemoteStatus.PairingRequest.shownFor else { return nil }
         let short = shortName(request.name)
-        let subtitle: String
+        var subtitle: String
         switch request.reason {
         case "showing": subtitle = "A code is showing."
         case "locked": subtitle = "Unlock this Mac, then tap it on the \(short) again."
         default: subtitle = "Click to show a code."
         }
+        let note = request.reason == "locked" ? nil : PairingWindowSharing.requestNote(switchOn: windowShown)
+        if let note { subtitle += " " + note }
         return .init(title: "\(short) Wants to Pair", subtitle: subtitle,
                      action: .pairingRequest(name: request.name, showing: request.reason == "showing"))
     }

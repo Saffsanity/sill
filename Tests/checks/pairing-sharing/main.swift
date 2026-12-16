@@ -78,5 +78,9 @@ check("the two lines differ", onLine == offLine, false)
 check("neither line carries a digit (never a code)",
       (onLine + offLine).contains(where: { $0.isNumber }), false)
 
+// The menu's "‹device› Wants to Pair" (#502, #515): its note while the window is hidden, none while shown.
+check("the request's note while hidden", PairingWindowSharing.requestNote(switchOn: false), "Hidden from screen sharing.")
+check("no note while shown", PairingWindowSharing.requestNote(switchOn: true), nil)
+
 print(failures == 0 ? "PASS: \(checks) checks" : "FAIL: \(failures) of \(checks) checks")
 exit(failures == 0 ? 0 : 1)

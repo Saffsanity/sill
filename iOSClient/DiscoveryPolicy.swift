@@ -1549,6 +1549,11 @@ enum DiscoveryPolicy {
         /// what VoiceOver says for the viewfinder.
         static func cardTitle(mac: String) -> String { "Pair with \(mac)" }
         static func typeCode(mac: String) -> String { "Type the code \(mac) shows." }
+        /// Under the typed path's line while the code field is not being typed in (#502, #515): a Mac nobody can
+        /// see shows its code only to the cable or to Screen Sharing with the Mac's switch on.
+        static func cantSeeScreen(mac: String, device: String) -> String {
+            "Can\u{2019}t see \(mac)\u{2019}s screen? Connect this \(device) to it with a cable, or turn on Show the pairing window to screen sharing in Sill\u{2019}s Settings \u{203A} Devices on the Mac."
+        }
         static func viewfinderCaption(mac: String) -> String { "Point at the code on \(mac)" }
         static func viewfinderLabel(mac: String) -> String { "Camera. Point it at the code on \(mac)." }
         /// Pair This iPad… over a session at home that needs no pairing (the Settings panel's
