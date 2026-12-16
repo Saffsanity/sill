@@ -161,7 +161,10 @@ check(coordinator.contains("private var headlessDisplay: VirtualDisplay? { displ
       && coordinator.contains("private var hasHeadlessDisplay: Bool { displays.exists(.desktop) }"),
       "the coordinator keeps no display of its own: it reads SillDisplays'")
 if let quit = coordinator.range(of: "package func shutdownForExit() {") {
-    let body = String(coordinator[quit.upperBound...].prefix(1000))
+    // The whole function, to its closing brace, as stage-release reads it: 1,000 characters cut it short once #533's
+    // lid lines and #537's stage refresh were both in it (2026-12-16).
+    let rest = coordinator[quit.upperBound...]
+    let body = String(rest[..<(rest.range(of: "\n    }\n")?.lowerBound ?? rest.endIndex)])
     let release = body.range(of: "stage.release()"), all = body.range(of: "displays.removeAll()")
     let out = body.range(of: "if desktopLife.role == .virtualDesktop { _ = moveVirtualDesktopWindowsOut(waitsForFullScreen: false) }")
     check(release != nil && all != nil && release!.lowerBound < all!.lowerBound,

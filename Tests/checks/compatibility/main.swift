@@ -649,7 +649,7 @@ check(Wire.decode(ReaderOf173.self, from: Wire.encode(records)).map { $0.desktop
 // hello's. Additive: an older host's list decodes with it nil (a device then sends no kind 54), an older reader skips the
 // key, an older host maps kind 54 to `.unknown` and skips it, and an older host reads the hello without it.
 check(StreamMessageKind.bringToDesktop.rawValue == 54 && StreamMessageKind(rawValue: 54) == .bringToDesktop, "kind 54 is bringToDesktop")
-check([51, 52, 53, 55].allSatisfy { StreamMessageKind(rawValue: $0) == nil }, "51, 52 and 53 (#506's and #486's claims) and 55 not this build's")
+check([52, 53, 55].allSatisfy { StreamMessageKind(rawValue: $0) == nil }, "52 and 53 (#486's claims) and 55 not this build's (51 is the unlock's)")
 var brings = records
 brings.desktopPick = DesktopPick.generation
 check(DesktopPick.generation == 1 && json(brings).contains(#""desktopPick":1"#) && !json(records).contains("desktopPick"),
