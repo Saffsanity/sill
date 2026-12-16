@@ -78,3 +78,15 @@ hand always sends, at once or within the 45 ms, and a line that ran in Terminal 
   iOS expected dictation, and what went out (⇧Return, Return, an ask, a guarded correction, the Mac's answer); never a
   character. Settings › This ‹device› › Keys › Copy Dictation Record, under the switch while it is on. The file is
   inside `#if DEBUG`, and `Tests/checks/dictation-record/release.py` fails any use outside one.
+- **Found by the random sessions, fixed.** A Return that sent, then the person's backspaces taking the fence back to
+  exactly where an older ask's edit ended, let that ask's late yes open a line already sent (a guarded backspace past
+  the chat box's empty draft). Each ask now carries how many Returns and Tabs had gone (`Gate.finals`), and an
+  earlier edit's yes waits until the edit after it has opened (two edits asked before either answer comes).
+- **Verified (2026-12-16, on ae7fbf47's tree).** `swift build -c release`; the iOS app Debug and Release for the
+  simulator (Xcode 27.1), and the Release app holds no "Copy Dictation Record" (the Debug one does); soft-newlines 90
+  of 90 and its 45 mutants (14 new: dictation's own call, asks, answers, chaining, guarded corrections), text-composition
+  205 (R1 to R11 new) and its R1 to R4 mutants (the other 105 patterns match, parse only), line-break-field 75 and 22
+  mutants, dictation-record (shapes, 3,000 random texts with no character leaking, 600 kept, reads folded) and 9
+  mutants plus release.py's 3, protocol, compatibility 292, repo-rules 13 of 13. Not verified: any dictation (no
+  device here), the Mac's Accessibility reading against a real app (no agent reads Noah's Mac), whether iOS 27 calls
+  `insertDictationResult` at all.
