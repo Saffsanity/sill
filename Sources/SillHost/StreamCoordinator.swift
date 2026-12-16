@@ -5656,11 +5656,27 @@ package final class StreamCoordinator {
         desktopLaunches.ask(bundleID, at: CFAbsoluteTimeGetCurrent(), by: device)
         bringFills[bundleID] = fill
         let wait = testApps?.wait ?? VirtualDesktopApps.Waits.seconds
+        if testApps == nil { lookForBrought(bundleID, wait: wait) }
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(wait + 0.05))
             for b in self.desktopLaunches.expire(at: CFAbsoluteTimeGetCurrent(), seconds: wait) {
                 print(self.bringFills.removeValue(forKey: b) != nil ? DesktopBring.expiredLine(app: self.appName(b), seconds: wait)
                                                                     : VirtualDesktopApps.expiredLine(app: self.appName(b), seconds: wait))
+            }
+        }
+    }
+
+    /// An app opened or brought back for a device is looked at every DesktopBring.lookEvery seconds (Accessibility's windows,
+    /// not the catalog's 2 s poll) until its first window is brought, so that window shows on its own screen only as long as
+    /// the launch takes to give it to Accessibility.
+    private func lookForBrought(_ bundleID: String, wait: Double) {
+        let start = CFAbsoluteTimeGetCurrent()
+        Task { @MainActor in
+            while !self.shuttingDown, DesktopBring.looksAgain(fill: self.bringFills[bundleID], waited: self.desktopLaunches.asked[bundleID] != nil,
+                                                              elapsed: CFAbsoluteTimeGetCurrent() - start, wait: wait) {
+                try? await Task.sleep(for: .seconds(DesktopBring.lookEvery))
+                guard !self.switching, NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first != nil else { continue }
+                _ = await self.desktopLaunchesLooked([bundleID])
             }
         }
     }

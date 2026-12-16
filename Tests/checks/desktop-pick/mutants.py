@@ -33,6 +33,12 @@ MUTANTS = [
     ("W3 off's footnote without the way on", "pick", " Turn this on to bring it to the Desktop you’re showing instead.\"", "\""),
     ("W4 an older Mac's line without its name", "pick", "on \\(mac.isEmpty ? \"the Mac\" : mac).\"", "on the Mac.\""),
     ("W5 the Mac's footnote without the way back", "pick", " One brought to the Virtual Desktop goes back where it was when the Virtual Desktop goes.\"", "\""),
+    # How often a waited app is looked at
+    ("K1 the catalog's 2 s again", "bring", "    static let lookEvery = 0.1\n", "    static let lookEvery = 2.0\n"),
+    ("K2 looked at after it was brought", "bring", "        fill != nil && waited && elapsed >= 0 && elapsed < wait", "        waited && elapsed >= 0 && elapsed < wait"),
+    ("K3 looked at when no longer waited for", "bring", "        fill != nil && waited && elapsed >= 0 && elapsed < wait", "        fill != nil && elapsed >= 0 && elapsed < wait"),
+    ("K4 looked at past the wait", "bring", "        fill != nil && waited && elapsed >= 0 && elapsed < wait", "        fill != nil && waited && elapsed >= 0"),
+    ("K5 a clock gone back", "bring", "        fill != nil && waited && elapsed >= 0 && elapsed < wait", "        fill != nil && waited && elapsed < wait"),
     # When a launch is a plain pick
     ("L1 a device with the switch routed the old way", "bring", "        knows ? .pick : VirtualDesktopApps.route(", "        VirtualDesktopApps.route("),
     ("L2 every launch a plain pick", "bring", "        knows ? .pick : VirtualDesktopApps.route(appsOn: appsOn, shown: shown, exists: exists)", "        .pick"),

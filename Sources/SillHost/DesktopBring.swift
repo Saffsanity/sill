@@ -185,6 +185,16 @@ enum DesktopBring {
         "Desktop: \(app)'s window stays where it is (\(why.words)); it streams by itself for \(device)."
     }
 
+    /// How often an app opened or brought back for a device is looked at until its first window comes (`looksAgain`): the
+    /// window shows on its own screen until a look finds it, so no longer than this after Accessibility knows it (the
+    /// catalog's 2 s poll alone left it there up to 2 s).
+    static let lookEvery = 0.1
+
+    /// Whether a waited app is looked at once more: still waited for (`waited`, its `fill` still kept) and within the wait.
+    static func looksAgain(fill: Bool?, waited: Bool, elapsed: Double, wait: Double) -> Bool {
+        fill != nil && waited && elapsed >= 0 && elapsed < wait
+    }
+
     /// "Desktop: opening Notes for iPad mini; its first window comes to the main display when it appears."
     static func openingLine(app: String, to target: String, device: String) -> String {
         "Desktop: opening \(app) for \(device); its first window comes to \(target) when it appears."
