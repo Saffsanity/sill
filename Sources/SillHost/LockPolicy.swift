@@ -419,6 +419,8 @@ enum LockPolicy {
         switch t.knownOp {
         case .cancel?: return true
         case .answer?: return t.accept != true
+        // The Sill Folder's refusal of a listing (its reason alone, no step): says only that no round runs.
+        case .syncPlan?: return t.steps == nil && t.reason != nil
         default: return false
         }
     }
@@ -549,6 +551,7 @@ enum LockPolicy {
         l.desktopDisplayNames = nil
         l.desktopVirtual = nil
         l.files = nil
+        l.sync = nil
         l.locked = true
         l.offConsole = r == .offConsole ? true : nil
         if view, r == .offConsole { l.windows = list.windows; l.offConsoleView = true }

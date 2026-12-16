@@ -233,6 +233,11 @@ package struct HostConfig: Equatable, Sendable {
     /// Where files from devices are kept: a folder's path, nil for Downloads › Sill (FileStore.defaultDestination),
     /// a folder Sill makes, so macOS asks nothing. The Mac's alone, as `shareFiles`.
     package var filesFolder: String?
+    /// Sync the Sill Folder with Devices (docs/files-sync-plan.md, FolderSync): ~/Sill Folder kept in sync with each
+    /// paired device that turns on its own Sync the Sill Folder, while it is connected. Off unless turned on (Noah's
+    /// rule for new behaviour), and only on a host with an identity (`WindowList.sync` is left out at the CLI's plain
+    /// door). The Mac's alone, as `shareFiles`; applied at once: off stops every round and its transfers.
+    package var syncFolder: Bool
 
     /// How long after the last device leaves this Mac locks (`lockWait`): Settings' two choices, in seconds (their raw
     /// values, as saved and as the CLI's `--lock-wait=5|30` takes them), as the darkening's are.
@@ -258,7 +263,8 @@ package struct HostConfig: Equatable, Sendable {
                  darkenWait: DarkenWait, darkenHidesPointer: Bool, virtualDesktopApps: Bool,
                  shareFiles: Bool, filesFolder: String?,
                  darkenCoversDrops: Bool, darkenVoiceOverLocks: Bool, lockNotAfterUnlockHere: Bool,
-                 virtualDesktopWait: VirtualDesktopWait, darkenSilencesSpeakers: Bool = false, lockWait: LockWait = .long) {
+                 virtualDesktopWait: VirtualDesktopWait, darkenSilencesSpeakers: Bool = false, lockWait: LockWait = .long,
+                 syncFolder: Bool = false) {
         self.maxFPS = maxFPS
         self.captureScale = captureScale
         self.bitrate = bitrate
@@ -295,6 +301,7 @@ package struct HostConfig: Equatable, Sendable {
         self.darkenSilencesSpeakers = darkenSilencesSpeakers
         self.virtualDesktopWait = virtualDesktopWait
         self.lockWait = lockWait
+        self.syncFolder = syncFolder
     }
 
     /// The spike's knobs, formerly the `let`s at the top of the CLI's main.swift: the CLI's values, and
@@ -469,6 +476,7 @@ package struct HostConfig: Equatable, Sendable {
             parts.append("apps on the virtual desktop \(onOff(virtualDesktopApps)) → \(onOff(new.virtualDesktopApps))")
         }
         if shareFiles != new.shareFiles { parts.append("share files \(onOff(shareFiles)) → \(onOff(new.shareFiles))") }
+        if syncFolder != new.syncFolder { parts.append("sync the Sill Folder \(onOff(syncFolder)) → \(onOff(new.syncFolder))") }
         if filesFolder != new.filesFolder { parts.append("files folder \(filesFolder == nil ? "Downloads/Sill" : "another") → \(new.filesFolder == nil ? "Downloads/Sill" : "another")") }
         if virtualDesktopWait != new.virtualDesktopWait {
             parts.append("virtual desktop kept after no device shows it \(virtualDesktopWait.rawValue) → \(new.virtualDesktopWait.rawValue) s")

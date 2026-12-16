@@ -12,6 +12,8 @@ struct StatusPresentation: Equatable {
         var symbol: String
         var title: String
         var detail: String?
+        /// The title's lines at most (a file's name with what became of it takes two).
+        var lines = 1
     }
 
     /// Something that needs the user, shown in the menu with an orange warning.
@@ -53,6 +55,22 @@ struct StatusPresentation: Equatable {
     /// Every connected device is away from home, so the away quality is the target: the menu's
     /// Quality subtitle says so (docs/remote-bundle-plan.md §5.7).
     var away = false
+    /// The devices the menu's Send Files to ‹device›… offers files to (the host's FilesMenu.targets), each by
+    /// its short name.
+    var fileTargets: [HostStatusSnapshot.FileTarget] = []
+    /// Each transfer either way, in the card under the devices (FilesMenu.title and detail), in the order they began;
+    /// one that ended for FilesMenu.endShownFor. Never in the log's "Status:" lines (a file's name).
+    var files: [Row] = []
+    /// Stop Transfer under the card, one for each transfer running.
+    var fileStops: [FileStop] = []
+    /// Show in Finder under the card: the files from devices the card says were received.
+    var fileReveal: [URL] = []
+
+    struct FileStop: Equatable {
+        var id: ObjectIdentifier
+        var toDevice: Bool
+        var title: String
+    }
 }
 
 /// Whether Sill holds its two permissions, as last read.
@@ -145,7 +163,49 @@ enum StatusText {
                                   virtualDesktopNote: virtualDesktopNote(s, on: virtualDesktopOn),
                                   tooltip: "Sill — \(header)", accessibilityLabel: "Sill, \(header)",
                                   advertisedName: name, remoteAccessNote: remoteAccessNote(s.remote),
-                                  canPair: s.remote.map { $0.identityProblem == nil } ?? false, away: s.away)
+                                  canPair: s.remote.map { $0.identityProblem == nil } ?? false, away: s.away,
+                                  fileTargets: s.fileTargets.map { .init(id: $0.id, name: shortName($0.name)) },
+                                  files: fileRows(s), fileStops: fileStops(s), fileReveal: fileReveal(s))
+    }
+
+    /// The transfers as the menu says them, each device by its short name.
+    private static func shownTransfers(_ s: HostStatusSnapshot) -> [(id: ObjectIdentifier, transfer: FilesMenu.Transfer)] {
+        s.fileActivity.map { a in
+            var t = a.transfer
+            t.device = shortName(t.device)
+            return (a.id, t)
+        }
+    }
+
+    /// The card's line for each transfer: an arrow up to a device, down from one; a check at its end, a warning when
+    /// it stopped.
+    static func fileRows(_ s: HostStatusSnapshot) -> [StatusPresentation.Row] {
+        shownTransfers(s).map { id, t in
+            let symbol: String
+            switch t.state {
+            case .waiting, .moving: symbol = t.way == .toDevice ? "arrow.up.circle" : "arrow.down.circle"
+            case .done: symbol = "checkmark.circle"
+            case .stopped: symbol = "exclamationmark.circle"
+            }
+            return StatusPresentation.Row(id: "file-\(id.hashValue)-\(t.way == .toDevice ? "to" : "from")",
+                                          symbol: symbol, title: FilesMenu.title(t), detail: FilesMenu.detail(t), lines: 2)
+        }
+    }
+
+    /// Stop Transfer for each transfer running (which one, with several).
+    static func fileStops(_ s: HostStatusSnapshot) -> [StatusPresentation.FileStop] {
+        let running = shownTransfers(s).filter { !$0.transfer.isOver }
+        return running.map { id, t in
+            .init(id: id, toDevice: t.way == .toDevice, title: FilesMenu.stopTitle(t, several: running.count > 1))
+        }
+    }
+
+    /// The files kept from devices that the card says were received.
+    static func fileReveal(_ s: HostStatusSnapshot) -> [URL] {
+        s.fileActivity.flatMap { a -> [URL] in
+            guard a.transfer.way == .fromDevice, a.transfer.state == .done, let folder = a.transfer.folder else { return [] }
+            return a.transfer.names.map { folder.appendingPathComponent($0) }
+        }
     }
 
     /// "iPad Wants to Pair", for 5 minutes after a device's ask (the host ends it sooner: when the

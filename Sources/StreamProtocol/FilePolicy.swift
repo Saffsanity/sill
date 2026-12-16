@@ -685,6 +685,7 @@ public enum FilesCopy {
         case .nothingChosen?: return "No files were chosen on \(mac)."
         case .background?: return "Sending stopped when Sill left the screen. Send it again."
         case .cancelled?: return "The transfer was stopped."
+        case .dark?: return "\(mac)’s screen is dark, so nobody can choose files there now. Send them with Sill’s menu on \(mac) when you’re at it."
         case nil:
             let own = SafeText.label(message ?? "", limit: 200)
             return own.isEmpty ? "\(mac) couldn’t take the files." : own
@@ -776,7 +777,299 @@ public enum FilesCopy {
         case .nothingChosen?: return "nothing chosen"
         case .background?: return "Sill left the screen"
         case .cancelled?: return "its person stopped it"
+        case .dark?: return "the Mac's screen is dark"
         case nil: return "a reason this build does not know"
         }
+    }
+}
+
+// MARK: - Sill's menu on the Mac
+
+/// Send Files to ‹device›… in Sill's status menu (docs/files-plan.md §7.5), and the Open panel it and a device's
+/// Get Files show: which connected devices the menu offers files to, how the item reads for one device or for
+/// several (a submenu, a name said twice numbered), and the panel's words. The menu offers what the Mac would send
+/// (FilePolicy.macOffers): a device whose hello takes files, paired, while Share files with devices is on and the
+/// Mac unlocked; a transfer already going to a device leaves it listed (the hub's `busy` says so in the log). The
+/// coordinator publishes the targets (`targets`), the menu draws them (`item`).
+public enum FilesMenu {
+    /// One connected device as the menu reads it: its short name, its hello's `files`, its pairing now.
+    public struct Device: Equatable, Sendable {
+        public var name: String
+        public var helloFiles: Int?
+        public var paired: Bool
+
+        public init(name: String, helloFiles: Int?, paired: Bool) {
+            self.name = name; self.helloFiles = helloFiles; self.paired = paired
+        }
+    }
+
+    /// One line of the item: its title, for the target at `index`.
+    public struct Choice: Equatable, Sendable {
+        public var index: Int
+        public var title: String
+
+        public init(index: Int, title: String) { self.index = index; self.title = title }
+    }
+
+    /// The item as the menu shows it: nothing, one item for one device ("Send Files to iPad…"), or a submenu of the
+    /// devices ("Send Files To" ▸ "iPad…", "iPhone…").
+    public enum Item: Equatable, Sendable {
+        case none
+        case one(Choice)
+        case several(title: String, items: [Choice])
+    }
+
+    /// The submenu's title with two devices or more.
+    public static let submenuTitle = "Send Files To"
+    /// The Open panel's button.
+    public static let panelPrompt = "Send"
+
+    /// "Send Files to iPad…"
+    public static func itemTitle(device: String) -> String { "Send Files to \(device)…" }
+    /// The Open panel's title: "Send Files to iPad".
+    public static func panelTitle(device: String) -> String { "Send Files to \(device)" }
+    /// The Open panel's message for a device's own Get Files.
+    public static func pickMessage(device: String) -> String { "\(device) asked for files from this Mac. Choose what to send." }
+
+    /// The devices the menu offers files to, in their order: those the Mac would offer to now.
+    public static func targets(shareFiles: Bool, locked: Bool, devices: [Device]) -> [Int] {
+        devices.indices.filter { i in
+            FilePolicy.macOffers(helloFiles: devices[i].helloFiles, paired: devices[i].paired, locked: locked,
+                                 shareFiles: shareFiles, sendingToDevice: false) == nil
+        }
+    }
+
+    /// The item for the targets' names, in their order (`targets`' devices). Two with one name are told apart by
+    /// their order: "iPad…", "iPad (2)…".
+    public static func item(names: [String]) -> Item {
+        guard let first = names.first else { return .none }
+        if names.count == 1 { return .one(Choice(index: 0, title: itemTitle(device: first))) }
+        var seen: [String: Int] = [:]
+        let items = names.indices.map { i -> Choice in
+            seen[names[i], default: 0] += 1
+            let n = seen[names[i]] ?? 1
+            return Choice(index: i, title: n == 1 ? "\(names[i])…" : "\(names[i]) (\(n))…")
+        }
+        return .several(title: submenuTitle, items: items)
+    }
+}
+
+// MARK: - Sill's menu on the Mac: its own transfers, the icon's drop, what it sends, the pick's panel
+
+/// What the Mac shows of its own transfers and how it sends (docs/files-plan.md §7.5, #417's defects of 2026-12-15):
+/// each transfer either way in the status menu's card, with its percentage and Stop Transfer while it runs and its end
+/// for `endShownFor` after; which of the Mac's items it sends and how (a document saved as a package goes as a .zip, an
+/// app or a folder never); what a drop of files on Sill's menu bar icon does; and where a device's Get Files shows the
+/// Open panel, or why nobody could answer it.
+extension FilesMenu {
+    /// One transfer as Sill's menu shows it. The hub publishes it at each change (a whole percent at most).
+    public struct Transfer: Equatable, Sendable {
+        public enum Way: Equatable, Sendable { case toDevice, fromDevice }
+        public enum State: Equatable, Sendable {
+            /// The Mac's offer, waiting for the device's person to accept it.
+            case waiting
+            case moving
+            /// Every file kept at the other end (`toDevice`), or here.
+            case done
+            /// Refused or stopped, by this Mac or (`byPeer`) by the device, with its reason.
+            case stopped(String, byPeer: Bool)
+        }
+
+        public var way: Way
+        /// The device's short name.
+        public var device: String
+        /// The files' names in order (as kept here, once a transfer from a device is done).
+        public var names: [String]
+        /// Bytes moved: acknowledged by the device, or written here.
+        public var done: UInt64
+        public var total: UInt64
+        public var state: State
+        /// Where a finished transfer from a device is kept, in the Mac's words ("Downloads › Sill").
+        public var place: String?
+        /// That folder, for Show in Finder (with `names`, as kept).
+        public var folder: URL?
+
+        public init(way: Way, device: String, names: [String], done: UInt64 = 0, total: UInt64, state: State, place: String? = nil,
+                    folder: URL? = nil) {
+            self.way = way; self.device = device; self.names = names; self.done = done; self.total = total; self.state = state
+            self.place = place; self.folder = folder
+        }
+
+        public var isOver: Bool {
+            switch state {
+            case .waiting, .moving: return false
+            case .done, .stopped: return true
+            }
+        }
+
+        public var percent: Int { FilesMenu.percent(done: done, total: total) }
+    }
+
+    /// How long a transfer's end stays in the menu.
+    public static let endShownFor = 30.0
+    /// The item under the card that shows files from a device in Finder.
+    public static let showInFinder = "Show in Finder"
+
+    /// The item under the card that stops a running transfer: "Stop Transfer", or with several running, which:
+    /// "Stop Sending to iPad", "Stop Receiving from iPad".
+    public static func stopTitle(_ t: Transfer, several: Bool) -> String {
+        guard several else { return "Stop Transfer" }
+        return t.way == .toDevice ? "Stop Sending to \(t.device)" : "Stop Receiving from \(t.device)"
+    }
+
+    /// A whole percent, never 100 before the last byte nor past it.
+    public static func percent(done: UInt64, total: UInt64) -> Int {
+        guard total > 0 else { return 0 }
+        if done >= total { return 100 }
+        return min(99, Int(Double(done) * 100 / Double(total)))
+    }
+
+    static func what(_ names: [String]) -> String { names.count == 1 ? "“\(names[0])”" : "\(names.count) files" }
+
+    /// The card's line: "Sending “a.pdf” to iPad", "Received 3 files from iPad", "“a.pdf” wasn’t sent to iPad".
+    public static func title(_ t: Transfer) -> String {
+        let w = what(t.names)
+        switch (t.state, t.way) {
+        case (.waiting, .toDevice), (.moving, .toDevice): return "Sending \(w) to \(t.device)"
+        case (.waiting, .fromDevice), (.moving, .fromDevice): return "Receiving \(w) from \(t.device)"
+        case (.done, .toDevice): return "Sent \(w) to \(t.device)"
+        case (.done, .fromDevice): return "Received \(w) from \(t.device)"
+        case (.stopped, .toDevice): return "\(w) \(t.names.count == 1 ? "wasn’t" : "weren’t") sent to \(t.device)"
+        case (.stopped, .fromDevice): return "\(w) from \(t.device) \(t.names.count == 1 ? "wasn’t" : "weren’t") saved"
+        }
+    }
+
+    /// Under it: the percentage while it moves, whom it waits for, where the files are, or why it stopped.
+    public static func detail(_ t: Transfer) -> String? {
+        switch t.state {
+        case .waiting: return "Waiting for \(t.device) to accept"
+        case .moving: return "\(t.percent)%"
+        case .done: return t.way == .fromDevice ? t.place.map { "In \($0)" } : nil
+        case .stopped(let reason, let byPeer): return why(reason, byPeer: byPeer, way: t.way, device: t.device)
+        }
+    }
+
+    /// Why a transfer ended, in the Mac's words.
+    public static func why(_ reason: String, byPeer: Bool, way: Transfer.Way, device: String) -> String {
+        switch FileReason(rawValue: reason) {
+        case .declined?: return "\(device) declined."
+        case .noAnswer?: return "Nobody answered on \(device)."
+        case .cancelled?: return byPeer ? "Stopped on \(device)." : "Stopped on this Mac."
+        case .locked?: return "This Mac locked."
+        case .off?: return byPeer ? "\(device) doesn’t take files now." : "Share files with devices is off."
+        case .notPaired?: return "\(device) isn’t paired with this Mac."
+        case .busy?: return "Another transfer with \(device) is still going."
+        case .tooMany?: return "That’s more than \(FilePolicy.maxFiles) files."
+        case .tooBig?: return "That’s more than \(FilePolicy.maxBytes / 1_000_000_000) GB."
+        case .noRoom?: return way == .toDevice ? "There isn’t enough room on \(device)." : "There isn’t enough room on this Mac."
+        case .rate?: return "Too many at once. Try again in a moment."
+        case .stalled?: return "It stopped moving."
+        case .damaged?: return "It didn’t arrive whole."
+        case .lost?: return "The connection to \(device) ended."
+        case .cantSave?: return byPeer ? "\(device) couldn’t save it." : "This Mac couldn’t save it."
+        case .cantRead?: return byPeer ? "\(device) couldn’t read it." : "Sill couldn’t read it on this Mac."
+        case .nothingChosen?: return "No files were chosen."
+        case .background?: return "Sill left the screen on \(device)."
+        case .dark?: return "This Mac’s screen is dark."
+        case nil: return byPeer ? "\(device) couldn’t take the files." : "It stopped."
+        }
+    }
+
+    // MARK: What the Mac sends
+
+    /// One of the Mac's items as the Open panel, a drop or a test host hands it over.
+    public enum MacItem: Equatable, Sendable {
+        case file
+        /// A document saved as a package (a folder Finder shows as one file: Pages, Keynote, an .rtfd).
+        case package
+        case app
+        case folder
+        /// Anything else: an alias not followed, a pipe, a socket, a device, a file that cannot be read.
+        case other
+    }
+
+    public enum Sending: Equatable, Sendable { case asIs, zipped, refused }
+
+    /// A file goes as it is, a document saved as a package as a .zip of it (made on the Mac, named as the document:
+    /// `zipName`), an app or a folder never (docs/files-plan.md §17 Q14: folders not in this version).
+    public static func sends(_ item: MacItem) -> Sending {
+        switch item {
+        case .file: return .asIs
+        case .package: return .zipped
+        case .app, .folder, .other: return .refused
+        }
+    }
+
+    /// "Report.pages" goes as "Report.pages.zip": the device's Files app opens it back into the document.
+    public static func zipName(_ name: String) -> String { name + ".zip" }
+
+    /// The Open panel's note: what it dims and how a package goes.
+    public static let panelNote = "Apps can’t be sent. Documents saved as packages go as .zip files."
+
+    // MARK: A drop on Sill's menu bar icon
+
+    public enum Drop: Equatable, Sendable {
+        /// Not taken: macOS shows the drop refused (the files slide back).
+        case refused
+        /// To the target at this index (`targets`' order).
+        case send(Int)
+        /// Several targets: the Send Files To submenu opens at the icon.
+        case choose
+    }
+
+    /// The menu a drop with several targets opens at the icon: its title, and each device by name (a name said twice
+    /// numbered, as `item` does), no ellipsis: a choice sends at once.
+    public static let dropTitle = "Send Files To"
+    public static func dropChoices(names: [String]) -> [Choice] {
+        var seen: [String: Int] = [:]
+        return names.indices.map { i in
+            seen[names[i], default: 0] += 1
+            let n = seen[names[i]] ?? 1
+            let title = n == 1 ? names[i] : "\(names[i]) (\(n))"
+            return Choice(index: i, title: title)
+        }
+    }
+
+    /// `targets`: how many devices the menu offers files to now (`targets`, so none while Share files with devices
+    /// is off, the Mac locked, or no paired device that takes files is connected). Any item that cannot be sent
+    /// refuses the whole drop, as one folder refuses a whole offer.
+    public static func drop(targets: Int, items: [MacItem]) -> Drop {
+        guard targets > 0, !items.isEmpty, !items.contains(where: { sends($0) == .refused }) else { return .refused }
+        return targets == 1 ? .send(0) : .choose
+    }
+
+    // MARK: A device's Get Files: where the Open panel shows
+
+    /// What streams when a device asks (one stream for every device): nothing, one window, or a desktop (one of the
+    /// Mac's displays or the Virtual Desktop).
+    public enum PickStream: Equatable, Sendable { case nothing, window, desktop }
+
+    public enum PickPlace: Equatable, Sendable {
+        /// On the display the devices are shown: it is in their picture.
+        case streamed
+        /// Where macOS puts it, for the person at the Mac; the device's chip says to choose on the Mac.
+        case mac
+        /// Nobody could see it: it closes at once and the device is told why (`FileReason.dark`).
+        case refuse
+    }
+
+    /// `panelInStreams`: whether the panel's window would be in a desktop's capture, which leaves Sill's own windows
+    /// out (true: its window belongs to another process; false: to Sill; nil: not known). A window's stream never has
+    /// the panel. A dark screen (Darken this Mac's screen) hides it from the person at the Mac.
+    public static func pickPlace(stream: PickStream, dark: Bool, panelInStreams: Bool?) -> PickPlace {
+        if stream == .desktop, panelInStreams == true { return .streamed }
+        return dark ? .refuse : .mac
+    }
+
+    /// The log's line for where a pick's panel went: "Files: the Open panel for iPad's Get Files is Sill's own window,
+    /// left on this Mac's screen." `owner`: whose window it is, in the log's words.
+    public static func pickPanelLine(device: String, owner: String, place: PickPlace) -> String {
+        let went: String
+        switch place {
+        case .streamed: went = "moved to the display the devices are shown"
+        case .mac: went = "left on this Mac's screen"
+        case .refuse: went = "closed, as this Mac's screen is dark and no stream shows it"
+        }
+        return "Files: the Open panel for \(device)'s Get Files is \(owner), \(went)."
     }
 }

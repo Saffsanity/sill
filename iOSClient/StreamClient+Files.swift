@@ -50,7 +50,36 @@ extension StreamClient {
     func updateFilesContext() {
         let away = remoteRoute != nil
         let behind = settings.host?.link.map { $0.state == LinkReport.behind || $0.state == LinkReport.stalled } ?? false
-        deviceFiles.update(DeviceFiles.Context(away: away, linkBehind: behind, askBefore: Self.askBeforeReceivingOn, mac: macName))
+        var c = DeviceFiles.Context(away: away, linkBehind: behind, askBefore: Self.askBeforeReceivingOn, mac: macName)
+        c.syncOn = Self.syncFolderOn
+        c.syncs = syncs
+        deviceFiles.update(c)
+    }
+
+    // MARK: The Sill Folder (docs/files-sync-plan.md)
+
+    /// This device's switch, Sync the Sill Folder: off unless turned on (Noah's rule for new behaviour). The device's
+    /// own preference, never sent; with it on and the Mac's on, Files › Sill › Sill Folder is kept in sync with the Mac's.
+    static let syncFolderKey = "Sill.syncFolder"
+    static var syncFolderOn: Bool { UserDefaults.standard.bool(forKey: syncFolderKey) }
+
+    /// Each window list's `sync`.
+    func hostSyncChanged(_ value: Int?) {
+        if hostSync != value { hostSync = value }
+        updateFilesContext()
+    }
+
+    /// Whether the folder syncs now (SyncPolicy.deviceSyncs).
+    var syncs: Bool {
+        SyncPolicy.deviceSyncs(on: Self.syncFolderOn, connected: connected, hostSync: hostSync, locked: macLocked,
+                               sessionPaired: settings.host?.sessionPaired)
+    }
+
+    /// The line under the switch, nil where the row is not shown (the CLI, nothing of the Mac's yet).
+    var syncState: SyncCopy.DeviceState? {
+        SyncCopy.deviceState(on: Self.syncFolderOn, hostSync: hostSync, hostVersion: hostVersion, syncs: syncs, running: syncStatus.running,
+                             lastRefusal: syncStatus.refusal, skipped: syncStatus.skipped, unreadable: syncStatus.unreadable,
+                             unread: syncStatus.unread)
     }
 
     // MARK: Files from the Mac
@@ -271,6 +300,8 @@ extension StreamClient {
     func filesSessionEnded() {
         deviceFiles.stop(.lost, tellPeer: false)
         hostFiles = nil
+        hostSync = nil
+        updateFilesContext()
         lastFileProgressAt = nil
     }
 
