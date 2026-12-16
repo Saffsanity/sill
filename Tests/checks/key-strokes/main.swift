@@ -193,7 +193,7 @@ struct Mac {
             for s in strokes { post(s) }
         case .text(let string):
             for s in keys.text(from: d) { post(s) }
-            for _ in string { log.append(.text); table = 0; real = 0 }   // a character's down, with no flags
+            for _ in string { log.append(.text); table = 0; real = 0 }   // a character (TypedKeys): no flag left after it
             judge("after text")
         case .pointer, .scroll, .scrollGesture, .magnify, .rotate:
             log.append(.pointer(table))

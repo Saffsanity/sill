@@ -30,8 +30,9 @@ import StreamProtocol
 //     held before it.
 // Pointer and scroll events are made from the source as before, so they start from what is held.
 // Inferred, not observed: nothing may be posted while this is built, so every key's up is checked a
-// quarter of a second later (`KeyUpCheck`). Typed text is InputInjector's: it goes out with no flags,
-// after `text` has let go of the device's modifier keys.
+// quarter of a second later (`KeyUpCheck`). Typed text is InputInjector's (TypedKeys): after `text` has
+// let go of the device's modifier keys, it goes out with no flags but Shift's, Shift's own key pressed around
+// the characters that need it and let go before the text ends, so it too leaves no flag in the table.
 //
 // Pure: Foundation and StreamProtocol only, checked on its own with swiftc (Tests/checks/key-strokes;
 // its `package` access needs -package-name sill). Nothing here posts anything: InputInjector makes
