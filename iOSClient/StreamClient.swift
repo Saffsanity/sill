@@ -531,6 +531,49 @@ final class StreamClient: ObservableObject {
     /// running reads it. Main thread.
     private(set) var pictureInPictureState = PictureInPicturePolicy.State.off
 
+    // MARK: Picture Smoothing (issue #106, addhumal's #107; PictureSmoothing)
+
+    /// This device's Picture Smoothing as last set (This iPad's row in Settings; Automatic unless chosen, never
+    /// sent). Main thread.
+    private(set) var smoothing = PictureSmoothing.automatic
+    /// Its renderer, made when a level other than Automatic is first chosen, let go at Automatic. Main thread.
+    private var smoothingRenderer: MetalStreamRenderer?
+    /// Whether this window's picture is offered to Picture in Picture now (PictureInPicture.setOffered): with
+    /// Picture Smoothing, the system's layer is fed then too (PictureSmoothing.route). Main thread.
+    var pictureInPictureOffered = false {
+        didSet { if oldValue != pictureInPictureOffered { routeSmoothing() } }
+    }
+
+    /// Picture Smoothing (PictureSmoothing): Automatic draws with the system's video layer, today's path exactly;
+    /// every other level with Sill's own renderer and that level's filter. A change between those levels draws
+    /// the last frame again; a change of who draws starts at a keyframe (`HEVCDisplayView.useRoute`). Main thread.
+    func setSmoothing(_ level: PictureSmoothing) {
+        smoothing = level
+        if let filter = level.filter {
+            if let renderer = smoothingRenderer {
+                renderer.setFilter(filter)
+            } else if let made = MetalStreamRenderer(filter: filter) {
+                smoothingRenderer = made
+            } else {
+                print("smoothing: \(level.title) needs Metal; the system's layer draws instead")
+            }
+        } else {
+            smoothingRenderer = nil
+        }
+        routeSmoothing()
+    }
+
+    /// Who is fed the frames now (PictureSmoothing.route), told to the display view: its layers on main, its
+    /// frames on the stream's queue. From the level, Picture in Picture's offer and its state. Main thread.
+    func routeSmoothing() {
+        let route = PictureSmoothing.route(smoothing, metal: smoothingRenderer != nil, pipOffered: pictureInPictureOffered,
+                                           pipActive: pictureInPictureState.active)
+        let own = route.own ? smoothingRenderer : nil
+        let view = displayView
+        view.showRenderer(own)
+        queue.async { view.useRoute(system: route.system, own: own) }
+    }
+
     /// When the device asks the Mac for a keyframe after its picture was interrupted (issue #101).
     /// Main thread.
     private var keyframeRecovery = KeyframeRecovery()
@@ -1225,6 +1268,13 @@ final class StreamClient: ObservableObject {
         savedMacs = SavedMacs.decode(UserDefaults.standard.string(forKey: SavedMacs.defaultsKey))
         macGroups = ConnectionList.decodeGroups(UserDefaults.standard.string(forKey: ConnectionList.groupsKey))
         #endif
+        // Picture Smoothing (PictureSmoothing): this device's level, as stored; and again whenever any window's
+        // Settings changes it, since it is the device's, not one window's.
+        let storedSmoothing = PictureSmoothing.stored(UserDefaults.standard.string(forKey: PictureSmoothing.defaultsKey))
+        if storedSmoothing.usesOwnRenderer { setSmoothing(storedSmoothing) }
+        NotificationCenter.default.addObserver(forName: PictureSmoothing.changed, object: nil, queue: .main) { [weak self] _ in
+            self?.setSmoothing(PictureSmoothing.stored(UserDefaults.standard.string(forKey: PictureSmoothing.defaultsKey)))
+        }
         syncPreviews(to: connectionStyle)
         // Back from the background: the pings stopped while the app was suspended, which is no loss;
         // and the browsers, whose connection to mDNSResponder iOS may have made defunct meanwhile, are
@@ -1328,6 +1378,7 @@ final class StreamClient: ObservableObject {
     /// the device's own pointer move held or let go (PictureInPicturePolicy). Main thread.
     func pictureInPictureChanged(from old: PictureInPicturePolicy.State, to new: PictureInPicturePolicy.State) {
         pictureInPictureState = new
+        if old.active != new.active { routeSmoothing() }    // Picture Smoothing yields to it while it shows
         let frozen = PictureInPicturePolicy.frozen(new)
         let view = displayView
         queue.async { view.setFrozen(frozen) }

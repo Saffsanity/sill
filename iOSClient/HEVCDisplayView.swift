@@ -20,6 +20,15 @@ final class HEVCDisplayView: UIView {
     /// Picture in Picture paused (PictureInPicturePolicy.frozen): no frame goes onto the layer, which keeps
     /// the last one it showed, until it plays again (`setFrozen`). On `renderQueue`.
     private var frozen = false
+    /// Picture Smoothing's renderer while a level other than Automatic is chosen and its route says so
+    /// (PictureSmoothing.route): it is fed the frames. On `renderQueue` (`useRoute`).
+    private var ownRenderer: MetalStreamRenderer?
+    /// Whether the system's layer is fed the frames: always but with Picture Smoothing, and then while Picture in
+    /// Picture is offered (PictureSmoothing.route). On `renderQueue` (`useRoute`).
+    private var feedsSystem = true
+    /// The renderer whose layer shows over the system layer's, under the pointer sprite, laid out here
+    /// (`layoutRenderer`). Main thread.
+    private var shownRenderer: MetalStreamRenderer?
 
     /// The streamed frame's pixel size, reported on main whenever new parameter sets arrive.
     /// Input needs it: touches are normalized against the video, not against this view.
@@ -131,11 +140,13 @@ final class HEVCDisplayView: UIView {
         super.didMoveToWindow()
         // A standalone layer renders at 1× unless told otherwise; the arrow should be crisp.
         if let scale = window?.screen.scale { cursorLayer.contentsScale = scale }
+        if shownRenderer != nil { setNeedsLayout() }      // Picture Smoothing's drawable: this screen's pixels
     }
 
     override func layoutSubviews() {
         super.layoutSubviews()
         placeCursor()   // rotation and letterbox changes move the video rect under it
+        layoutRenderer()
         #if DEBUG
         if let debugFrame {
             CATransaction.begin()
@@ -158,6 +169,7 @@ final class HEVCDisplayView: UIView {
         guard new != zoom else { return }
         zoom = new
         placeCursor()
+        layoutRenderer()        // Picture Smoothing draws the part that shows, at its zoomed size
         #if DEBUG
         if hud != nil { setNeedsLayout() }
         #endif
@@ -318,6 +330,7 @@ final class HEVCDisplayView: UIView {
         guard status == noErr, let desc else { print("format description failed: \(status)"); return }
         formatDescription = desc
         waitingForKeyframe = true
+        ownRenderer?.setFormat(desc)
         let dimensions = CMVideoFormatDescriptionGetDimensions(desc)
         let size = CGSize(width: CGFloat(dimensions.width), height: CGFloat(dimensions.height))
         DispatchQueue.main.async { [weak self] in
@@ -326,6 +339,7 @@ final class HEVCDisplayView: UIView {
             self.onVideoSize?(size)
             self.placeCursor()
             self.onVideoSizeForPointer?(size)
+            self.layoutRenderer()      // Picture Smoothing's renderer fits the new size
         }
         // Remove the last frame too: switching sources should show black until the new keyframe,
         // not the previous window frozen in place.
@@ -352,6 +366,56 @@ final class HEVCDisplayView: UIView {
     func blank() {
         waitingForKeyframe = true
         displayLayer.flushAndRemoveImage()
+        ownRenderer?.blank()
+    }
+
+    // MARK: Picture Smoothing (PictureSmoothing, MetalStreamRenderer)
+
+    /// Where Picture Smoothing's renderer draws: the picture's rect (PictureFit), and zoomed only the part that
+    /// shows, at its zoomed size (PictureSmoothing.plan). From layout, a new frame size and the zoom. Main thread.
+    private func layoutRenderer() {
+        guard let shownRenderer else { return }
+        let scale = screenScale ?? 2
+        let rect = Self.videoRect(in: bounds, videoSize: pointerVideoSize, screenScale: screenScale)
+        // The view sits at the pane's top-left (ZoomedStreamView), so the pane's points are the view's.
+        let pane = zoom.pane.width > 0 && zoom.pane.height > 0 ? zoom.pane : bounds.size
+        shownRenderer.layout(PictureSmoothing.plan(bounds: bounds.size, screenScale: scale, videoRect: rect,
+                                                   zoomScale: zoom.scale, visible: zoom.visibleRect(in: pane)),
+                             screenScale: scale)
+    }
+
+    /// Picture Smoothing: whose layer shows over the system's (nil: none, the system's layer alone). Main thread;
+    /// the stream's queue then hands the frames over (`useRoute`).
+    func showRenderer(_ renderer: MetalStreamRenderer?) {
+        guard shownRenderer !== renderer else { return }
+        shownRenderer?.layer.removeFromSuperlayer()
+        shownRenderer = renderer
+        if let renderer {
+            layer.insertSublayer(renderer.layer, below: cursorLayer)
+            layoutRenderer()
+        }
+    }
+
+    /// The stream's side of a route (PictureSmoothing.route), on `renderQueue`: which of the system's layer and
+    /// Sill's renderer are fed the frames. One that starts being fed starts at the next keyframe, as both then
+    /// do, and one is asked for (`onNeedsKeyframe`: a still window on the Mac never sends one); one that stops
+    /// being fed needs none: a renderer is cleared, and the system's layer keeps no picture that Picture in
+    /// Picture could show later. (So Picture in Picture's start, from both to the system's layer alone, never
+    /// holds its picture back.)
+    func useRoute(system: Bool, own renderer: MetalStreamRenderer?) {
+        guard system != feedsSystem || renderer !== ownRenderer else { return }
+        let starts = (system && !feedsSystem) || (renderer != nil && renderer !== ownRenderer)
+        if renderer !== ownRenderer {
+            ownRenderer?.clear()
+            ownRenderer = renderer
+            renderer?.onNeedsKeyframe = { [weak self] in self?.onNeedsKeyframe?() }
+            if let renderer, let desc = formatDescription { renderer.setFormat(desc) }
+        }
+        feedsSystem = system
+        if !system { displayLayer.flushAndRemoveImage() }
+        guard starts, formatDescription != nil else { return }
+        waitingForKeyframe = true
+        onNeedsKeyframe?()
     }
 
     /// Session over: drop the picture and forget the format so the next Mac starts clean. (A frozen picture
@@ -364,6 +428,7 @@ final class HEVCDisplayView: UIView {
         interruptedAt = nil
         #endif
         displayLayer.flushAndRemoveImage()
+        ownRenderer?.clear()
         // The pointer's copy of the size is main-thread state; the client zeroes its own alongside.
         DispatchQueue.main.async { [weak self] in
             self?.pointerVideoSize = .zero
@@ -405,6 +470,13 @@ final class HEVCDisplayView: UIView {
             first[kCMSampleAttachmentKey_DisplayImmediately as String] = true
         }
 
+        // Picture Smoothing (`useRoute`): Sill's renderer decodes its own copy; the system's layer is fed only
+        // when the route says so (always but with Picture Smoothing).
+        ownRenderer?.decode(sample)
+        guard feedsSystem else {
+            if resuming { onPictureBack?() }
+            return
+        }
         var lost: Error?
         #if DEBUG
         if resuming, interruptedAt != nil, keyframesToLose > 0 {     // -SillKeyframeLost
@@ -443,6 +515,7 @@ final class HEVCDisplayView: UIView {
     @discardableResult
     func checkLayer(_ why: String, failedToDecode: Error? = nil, droppingKeyframe: Bool = false) -> Bool {
         guard formatDescription != nil else { return false }    // no picture yet: nothing to lose
+        guard feedsSystem else { return false }     // Picture Smoothing alone draws: the layer holds nothing
         let failed = displayLayer.status == .failed || displayLayer.error != nil
         let needsFlush = displayLayer.requiresFlushToResumeDecoding
         guard failed || needsFlush || failedToDecode != nil else { return false }

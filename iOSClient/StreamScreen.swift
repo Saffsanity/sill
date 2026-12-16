@@ -1031,6 +1031,19 @@ struct StreamScreen: View {
                 textScale = off ? nil : scale
             }
         }
+        // `-SillSmoothingAt '<s> <level>[; <s> <level>…]'`: Picture Smoothing set at those seconds (automatic,
+        // none, low, medium, high), as its row in Settings sets it (PictureSmoothing.store).
+        for step in (defaults.string(forKey: "SillSmoothingAt") ?? "").split(separator: ";") {
+            let parts = step.split(separator: " ")
+            guard parts.count == 2, let at = Double(parts[0]), let level = PictureSmoothing(rawValue: String(parts[1])) else {
+                print("harness: -SillSmoothingAt: “\(step.trimmingCharacters(in: .whitespaces))” is not “<s> <level>”; skipped")
+                continue
+            }
+            after(at) {
+                print("harness: Picture Smoothing \(level.title) at \(at) s")
+                PictureSmoothing.store(level)
+            }
+        }
     }
     private static var launchArgumentsRan = false
 
