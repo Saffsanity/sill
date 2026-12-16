@@ -96,6 +96,22 @@ MUTANTS = [
      "touch and hold right-clicks, as on a trackpad."),
     ("Follow the Pointer's line in Trackpad mode without the pinch", "\"In Trackpad mode, a pinch doesn’t zoom the picture, so it has nothing to follow.\"",
      "\"In Trackpad mode, it has nothing to follow.\""),
+    # Trackpad Speed (issues #86 and #428; PR #172)
+    ("TrackpadSpeed.stored ignores saved value", "raw.flatMap(TrackpadSpeed.init(rawValue:)) ?? standard", "standard"),
+    ("TrackpadSpeed read without its case", "raw.flatMap(TrackpadSpeed.init(rawValue:)) ?? standard", "raw.flatMap { TrackpadSpeed(rawValue: $0.lowercased()) } ?? standard"),
+    ("TrackpadSpeed default slow", "static let standard: TrackpadSpeed = .normal", "static let standard: TrackpadSpeed = .slow"),
+    ("Normal's travel not today's", "        case .normal: return 1.25\n", "        case .normal: return 1.2\n"),
+    ("Slowest as Slow", "        case .slowest: return 0.625\n", "        case .slowest: return 0.9375\n"),
+    ("Fastest slower than Fast", "        case .fastest: return 2.25\n", "        case .fastest: return 1.5\n"),
+    ("the speed ignored across", "return CGPoint(x: dx / width * travel, y: dy / ySpan * travel)", "return CGPoint(x: dx / width * 1.25, y: dy / ySpan * travel)"),
+    ("the speed ignored down", "return CGPoint(x: dx / width * travel, y: dy / ySpan * travel)", "return CGPoint(x: dx / width * travel, y: dy / ySpan * 1.25)"),
+    ("down measured by the width", "return CGPoint(x: dx / width * travel, y: dy / ySpan * travel)", "return CGPoint(x: dx / width * travel, y: dy / width * travel)"),
+    ("the speed squared (an acceleration)", "return CGPoint(x: dx / width * travel, y: dy / ySpan * travel)", "return CGPoint(x: dx * abs(dx) / width * travel, y: dy / ySpan * travel)"),
+    ("a pad with no size moves", "        guard width > 0, ySpan > 0 else { return .zero }\n", "        guard width != 0, ySpan != 0 else { return .zero }\n"),
+    ("the footnote without Trackpad mode", '(TouchMode.offered(isiOSAppOnMac: isiOSAppOnMac) ? ", and on the picture in Trackpad mode." : ".")', '"."'),
+    ("the footnote's iPad sentence on a Mac", 'device == "iPad" && !isiOSAppOnMac ?', 'device == "iPad" ?'),
+    ("the footnote's iPad sentence on an iPhone", 'device == "iPad" && !isiOSAppOnMac ?', '!isiOSAppOnMac ?'),
+    ("the picker's words swapped", '        case .slow: return "Slow"\n', '        case .slow: return "Slower"\n'),
 ]
 caught = 0
 for name, old, new in MUTANTS:

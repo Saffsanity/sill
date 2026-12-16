@@ -455,3 +455,68 @@ enum TouchMode: String, CaseIterable, Equatable, Sendable {
     /// After Follow the Pointer's footnote, in Trackpad mode.
     static let followPointerInTrackpadMode = "In Trackpad mode, a pinch doesn’t zoom the picture, so it has nothing to follow."
 }
+
+/// Trackpad Speed (issues #86 and #428; PR #172 by addhumal, built on here): how far the Mac's pointer moves for a
+/// stroke on Sill's trackpad, the pane below the picture and the whole picture in Trackpad mode (TouchMode), both
+/// `TrackpadSurface`. This device's own, stored under `Sill.trackpadSpeed` (`-Sill.trackpadSpeed slow` for one run),
+/// read as each stroke begins, never sent: the Mac sees the pointer's positions as before. Normal, the default, is
+/// exactly the movement before the setting (1.25 frames for a stroke across the pad's width), and each step scales a
+/// stroke the same across and down, so a picture taller than wide (#538's span, the pad's `verticalSpan`) and Follow
+/// the Pointer's zoom (`StreamZoom.FollowPointer.padStep`, applied after) keep their own rules. Linear, as before: no
+/// acceleration. Two-finger scrolling is not changed. A trackpad connected to an iPad points with the iPad's own
+/// pointer, at its own Tracking Speed, never through this.
+enum TrackpadSpeed: String, CaseIterable, Equatable, Sendable {
+    case slowest, slow, normal, fast, fastest
+
+    static let defaultsKey = "Sill.trackpadSpeed"
+    /// The default, and what a device that never chose or holds a stray value moves at: today's movement.
+    static let standard: TrackpadSpeed = .normal
+
+    /// What `Sill.trackpadSpeed` holds: one of the five raw values, and anything else, nothing included, Normal.
+    static func stored(_ raw: String?) -> TrackpadSpeed {
+        raw.flatMap(TrackpadSpeed.init(rawValue:)) ?? standard
+    }
+
+    /// Frames of pointer travel for one stroke across the pad's width (and down its span): Normal's 1.25 is the
+    /// constant the pad had before the setting; the others are ½×, ¾×, 1.4× and 1.8× of it.
+    var travel: CGFloat {
+        switch self {
+        case .slowest: return 0.625
+        case .slow: return 0.9375
+        case .normal: return 1.25
+        case .fast: return 1.75
+        case .fastest: return 2.25
+        }
+    }
+
+    /// One move of a finger on the pad, `dx` across a pad `width` wide and `dy` down its span `ySpan` (its height, or
+    /// the layout's span for the picture's shape), as fractions of the frame the pointer moves: the pointer's whole
+    /// rule before Follow the Pointer's zoom. Nothing for a pad with no size.
+    func step(dx: CGFloat, dy: CGFloat, width: CGFloat, ySpan: CGFloat) -> CGPoint {
+        guard width > 0, ySpan > 0 else { return .zero }
+        return CGPoint(x: dx / width * travel, y: dy / ySpan * travel)
+    }
+
+    /// The picker's words.
+    var title: String {
+        switch self {
+        case .slowest: return "Slowest"
+        case .slow: return "Slow"
+        case .normal: return "Normal"
+        case .fast: return "Fast"
+        case .fastest: return "Fastest"
+        }
+    }
+
+    /// The row's title in Settings › This ‹device›.
+    static let rowTitle = "Trackpad Speed"
+
+    /// Under the row, for this ‹device› ("iPad" or "iPhone"): what it changes; on an iPhone and an iPad, that the
+    /// picture in Trackpad mode moves at it too (`TouchMode.offered`: never on a Mac running the iPad app, which says
+    /// "iPad" too and has no Touch Mode); and on an iPad, that a connected trackpad keeps the iPad's own speed.
+    static func footnote(device: String, isiOSAppOnMac: Bool) -> String {
+        "How far the pointer moves when you drag on the trackpad"
+            + (TouchMode.offered(isiOSAppOnMac: isiOSAppOnMac) ? ", and on the picture in Trackpad mode." : ".")
+            + (device == "iPad" && !isiOSAppOnMac ? " A trackpad connected to this iPad moves at the iPad’s own speed." : "")
+    }
+}
