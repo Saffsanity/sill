@@ -171,6 +171,8 @@ final class InputInjector {
         case .keyDown, .keyUp, .flagsChanged:
             let key = event.getIntegerValueField(.keyboardEventKeycode)
             let repeated = event.type == .keyDown && event.getIntegerValueField(.keyboardEventAutorepeat) != 0
+            // Typed text's key down says first what it types (TypedKeys), on a line of its own.
+            if event.type == .keyDown, !repeated, let typed = Self.typedString(event) { print("Test input: typing \(typed)") }
             what = "key \(key) " + (repeated ? "repeat" : event.type == .keyDown ? "down" : event.type == .keyUp ? "up" : "flags changed")
             print("Test input: \(what) (\(KeyStrokes.names(lastKeyFlags)))")
             return
@@ -212,6 +214,17 @@ final class InputInjector {
             }
         }
         print("Test input: \(what) (\(KeyStrokes.names(lastKeyFlags)))\(at)\(pen)")
+    }
+
+    /// TEST ONLY: the Unicode string set on a key event, quoted ("\"H\""; a control character as its U+ code), or nil.
+    private static func typedString(_ event: CGEvent) -> String? {
+        var length = 0
+        var units = [UniChar](repeating: 0, count: 8)
+        event.keyboardGetUnicodeString(maxStringLength: units.count, actualStringLength: &length, unicodeString: &units)
+        guard length > 0 else { return nil }
+        let text = String(utf16CodeUnits: units, count: min(length, units.count))
+        let shown = text.unicodeScalars.map { $0.value < 0x20 || $0.value == 0x7F ? String(format: "U+%04X", $0.value) : String($0) }.joined()
+        return "\"\(shown)\""
     }
 
     /// TEST ONLY: a scroll event as the log gives it, "scroll dy 12 dx 0, gesture changed": its point
@@ -654,48 +667,39 @@ final class InputInjector {
 
     private func type(_ string: String, from device: KeyStrokes.Device) {
         // A device types text with none of its modifier keys down: any it still holds goes up first
-        // (KeyStrokes.text), as the characters carry no flags either. Its characters are keys pressed
-        // after the held one, which stops repeating (KeyRepeat).
+        // (KeyStrokes.text), as the characters carry no flags but their own Shift. Its characters are keys
+        // pressed after the held one, which stops repeating (KeyRepeat).
         post(keys.text(from: device))
         stopRepeating()
-        for character in string {
-            switch TypedText.step(for: character) {
-            case .returnKey: tap(virtualKey: 36)        // Return ("\n", "\r", "\r\n")
-            case .tabKey: tap(virtualKey: 48)           // Tab
-            case .backspaceKey: tap(virtualKey: 51)     // Delete (backspace)
-            case .unicode(let units):
-                // The key that types the character on the Mac's layout, when there is one, with the
-                // Unicode string beside it: an app that reads the keycode (the iOS Simulator, a VM, a
-                // game) gets the right key, and AppKit gets the string. Without such a key, virtual
-                // key 0 and the string alone, which arrives whatever the layout is.
-                let press = layoutKeys.press(for: character)
-                guard let down = CGEvent(keyboardEventSource: source, virtualKey: press?.virtualKey ?? 0, keyDown: true),
-                      let up = CGEvent(keyboardEventSource: source, virtualKey: press?.virtualKey ?? 0, keyDown: false) else { continue }
-                down.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)
-                up.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)
-                // Shift only where the key needs it, as the Shift key itself pressed around the
-                // character (flags-changed, as KeyStrokes posts a modifier's own key): an app that
-                // reads keycodes (the iOS Simulator) takes its Shift from that key and ignores the
-                // flag, so `@` came out as `2`. No other modifier, explicitly: an event made from
-                // this source after a ⌘Space (the Spotlight key) could otherwise inherit ⌘, which
-                // Spotlight's field ignores (typing into Spotlight did nothing, 2026-09-23). Shift's
-                // up leaves the HID state table with no flags, for the next click (KeyStrokes' rule).
-                let shift = press?.shift == true
-                let flags: CGEventFlags = shift ? .maskShift : []
-                if shift { post([KeyStroke(virtualKey: Self.shiftKey, down: true, flags: KeyStrokes.shift)]) }
-                down.flags = flags
-                up.flags = flags
-                _ = post(down)
-                _ = post(up)
-                if shift { post([KeyStroke(virtualKey: Self.shiftKey, down: false, flags: 0)]) }
+        // The Mac's layout's own keys, the string on each (TypedKeys, #258): what reads the keycode and Shift (the
+        // iOS Simulator, a virtual machine, the lock screen's password field) gets the key a person would press,
+        // and AppKit the string. Key 0 and the string alone, as before, for a character no key types plain or with
+        // Shift, and for everything while an input method is the Mac's input source (LayoutKeys.typing). Read
+        // once per text, so one text is typed with one layout.
+        let typing = LayoutKeys.typing(inputMethod: layout.inputMethod(), locked: lockReading?().locked == true)
+        let table = typing == .keys ? layout.current() : [:]
+        for event in TypedKeys.events(for: string, table: table, typing: typing) {
+            if event.virtualKey == TypedKeys.shiftKey, event.units.isEmpty {
+                // Shift's own key, as KeyStrokes posts a modifier's (a flags-changed event; its up checked a
+                // quarter of a second later, KeyUpCheck): its up leaves no flag in the HID state table.
+                post([KeyStroke(virtualKey: event.virtualKey, down: event.down, flags: event.flags)])
+                continue
             }
-            if !dryRun { Stats.shared.bump("in.text") }
+            guard let posted = CGEvent(keyboardEventSource: source, virtualKey: event.virtualKey, keyDown: event.down) else { continue }
+            if !event.units.isEmpty {
+                posted.keyboardSetUnicodeString(stringLength: event.units.count, unicodeString: event.units)
+            }
+            // Exactly the flags TypedKeys gives (Shift or none), explicitly: an event made from this source after
+            // a ⌘Space (the Spotlight key) could otherwise inherit ⌘, which Spotlight's field ignores (typing into
+            // Spotlight did nothing, 2026-09-23).
+            posted.flags = CGEventFlags(rawValue: event.flags)
+            _ = post(posted)
         }
+        if !dryRun { for _ in string { Stats.shared.bump("in.text") } }
     }
 
-    private var layoutKeys = LayoutKeys()
-    /// kVK_Shift, the left Shift key.
-    private static let shiftKey: UInt16 = 56
+    /// The Mac's keyboard layout and input source, for typed text (LayoutReader).
+    private let layout = LayoutReader()
 
     private func tap(virtualKey: CGKeyCode) {
         for down in [true, false] {
