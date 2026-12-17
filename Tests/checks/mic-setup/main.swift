@@ -23,6 +23,17 @@ check(M.buildNumber("1304") == 1304 && M.buildNumber(1304) == 1304, "a build num
 check(M.buildNumber("13a") == nil && M.buildNumber("") == nil && M.buildNumber("-3") == nil && M.buildNumber(-3) == nil
       && M.buildNumber("1234567890") == nil && M.buildNumber("１２") == nil && M.buildNumber(nil) == nil, "no other")
 
+// Selecting the hidden output can itself post a configuration change. Resetting it on
+// every notification made the Duo start seven recordings and hit the host's limit.
+check(M.feedChange(feed: 7, output: 7, running: true) == .keep, "selecting the feed leaves a running engine alone")
+check(M.feedChange(feed: 7, output: 7, running: false) == .resume, "restart the same stopped engine on its feed")
+for running in [true, false] {
+    check(M.feedChange(feed: 7, output: 8, running: running) == .reset, "never resume on another output")
+    check(M.feedChange(feed: nil, output: 7, running: running) == .reset, "the feed disappeared")
+    check(M.feedChange(feed: 7, output: nil, running: running) == .reset, "the output cannot be read")
+    check(M.feedChange(feed: nil, output: nil, running: running) == .reset, "two missing devices never match")
+}
+
 // Words.
 let all = M.State.allCases
 check(all.count == 5, "five states")

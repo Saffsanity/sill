@@ -52,6 +52,15 @@ package enum MicrophoneSetup {
     /// Whether Sill can play into it now: loaded, whatever its version.
     package static func ready(_ s: State) -> Bool { s == .setUp || s == .old }
 
+    /// Selecting the hidden feed can itself change the engine's configuration. Only a
+    /// verified route back to that feed may keep playing without a new recording.
+    enum FeedChange { case keep, resume, reset }
+
+    static func feedChange(feed: UInt32?, output: UInt32?, running: Bool) -> FeedChange {
+        guard let feed, output == feed else { return .reset }
+        return running ? .keep : .resume
+    }
+
     /// A bundle's CFBundleVersion as a build number: the digits of a whole number, nothing else.
     package static func buildNumber(_ value: Any?) -> Int? {
         if let n = value as? Int { return n >= 0 ? n : nil }

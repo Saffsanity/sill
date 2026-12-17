@@ -71,6 +71,11 @@ final class MicrophoneReceiver: @unchecked Sendable {
         queue.async { [self] in
             output.onReady = { [weak self] ready in self?.handle(.readyChanged(ready)) }
             output.onApp = { [weak self] uses in self?.handle(.appChanged(uses)) }
+            output.onTimelineReset = { [weak self] in
+                guard let self else { return }
+                self.apply(self.model.reset(.playback))
+                self.armDeadline()
+            }
             handle(.switchChanged(switchOn))
             handle(.readyChanged(output.ready))
             handle(.appChanged(output.appUses))
@@ -353,6 +358,7 @@ final class MicrophoneReceiver: @unchecked Sendable {
             print("Test microphone: delay \(Int((s.delay * 1000).rounded())) ms (cover \(Int((s.cover * 1000).rounded())) ms), placed \(s.placed), late \(s.late), "
                   + "jumps \(s.jumps), frames +\(s.framesAdded) -\(s.framesDropped), joins \(s.joins), duplicates \(s.duplicates)")
         }
+        Stats.shared.bump("mic.placed", by: s.placed)
         Stats.shared.bump("mic.late", by: s.late)
         if let since = idleSince, t - since >= Self.idleAfter, output.running {
             output.stop()
