@@ -130,6 +130,12 @@ Sill has layouts of its own.
   plays it a moment behind the picture, never ahead of it. Your Mac keeps
   playing it too, and Mute in a device's Settings silences it on that
   device alone.
+- **Share Microphone (beta)** keeps your iPhone or iPad
+  awake while Sill is in front, shows a stream and sends sound to an app
+  on your Mac. A listening app can keep it awake even in silence. Turn off
+  Share Microphone in Sill's Settings to stop sending sound. Sill counts its
+  usual ten minutes from the last sound sent or the last time you used
+  the stream, whichever came later. Leaving Sill lets your device lock as usual.
 - **On iPhone Duo**, Sill follows the hinge: open it flat and your Mac fills
   the inner display; half open, the picture is above the fold with a trackpad
   and keys below; closed, Sill runs on the cover display. Nothing you touch

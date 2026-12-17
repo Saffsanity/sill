@@ -282,6 +282,8 @@ extension StreamClient {
         micDeviceLink = MicrophonePolicy.DeviceLink()
         micState = nil
         hostMicrophone = nil
+        // A late packet on the capture queue can only update the old session's time.
+        microphoneActivity = MicrophoneActivity()
     }
 
     /// The rule, stepped: this connection's offers and ends go out, and the recording starts or stops. Main thread.
@@ -321,6 +323,7 @@ extension StreamClient {
         let capture = micCapture ?? MicrophoneCapture()
         micCapture = capture
         let link = sessionLink
+        let activity = microphoneActivity
         capture.onMessage = { message, kind in
             switch kind {
             case .format: link.send(message.serialized())          // in order, as every type 1 goes
@@ -329,7 +332,9 @@ extension StreamClient {
                 #if DEBUG
                 if sent == .behind { print("mic: skipped a message (\(Int(MicrophonePolicy.maxUnsentSeconds * 1000)) ms unsent)") }
                 #endif
-                _ = sent
+                if sent == .sent, activity.sent(at: ProcessInfo.processInfo.systemUptime) {
+                    DispatchQueue.main.async { DeviceIdleTimer.shared.used() }
+                }
             }
         }
         micRecording = true

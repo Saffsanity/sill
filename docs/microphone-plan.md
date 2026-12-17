@@ -199,6 +199,8 @@ Both ends' rules and every word, as ClipboardPolicy holds the clipboard's; check
    takes what the device plays, the Mac's sound included, out of the microphone.
 9. **Auto-lock.** While the microphone sends, the device's auto-lock hold (DeviceIdlePolicy, #230) counts
    it as use, so a call where the person only talks does not lock the device (open question 10).
+   The hold counts from the last packets handed to the connection. Offers and skipped packets
+   do not count. A listening app can keep a stream awake even in silence.
 
 **On the Mac:**
 1. **Takes** a device's microphone while all hold: Microphones from devices on; Sill Microphone set up
@@ -756,3 +758,6 @@ word while a device's microphone is heard; on the device, `MicrophoneLight`, the
 Mac hears it. Not yet: the device's auto-lock hold; the remaining gates (M7, M8, M11); the docs for people (the
 site, the review notes) for the release that ships it; everything only a Mac with Sill Microphone installed can
 show (the pull request's steps for Noah).
+
+**Auto-lock (2026-12-16, proposed for #415).** The device now counts microphone packets under
+rule 9. See [the step file](steps/2026-12-16-microphone-auto-lock.md) for the checks and limits.

@@ -7,9 +7,11 @@ import Foundation
 /// controls, the start of a session the person started, the moment the window came to the front, or
 /// the window's recording of the stream (#284, docs/recording-plan.md, decision 9: every look while it
 /// records counts as use, so a long recording nobody touches is not ended by the device's own lock).
+/// Sending microphone audio also counts, even during silence. A Mac app that keeps listening can
+/// keep the device awake until the person stops sharing or leaves Sill.
 /// So a picture being read or watched does not lock under the person, and a device left alone still
 /// locks by its own Auto-Lock setting, `idleLimit` later than it would have, and its session then
-/// ends as before: no device left on a desk keeps the Mac streaming all night. What the device does
+/// ends as before when no recording, transfer or microphone is active. What the device does
 /// by itself never counts (`sessionStart`, the verification's N1): the automatic reconnect, the
 /// Desktop it asks for again after the Mac stopped one, its pointer's move to a new frame's middle;
 /// a link or a Mac that keeps dropping would otherwise hold a device with nobody at it awake for good.
@@ -51,11 +53,13 @@ enum DeviceIdlePolicy {
         /// keeps the device awake as the person's use does (the overview's §2.3), so a long one is never
         /// cut off by auto-lock; once it ends, `idleLimit` counts from its last progress.
         var transfer: Double?
+        /// The last microphone packets handed to the connection while an app on the Mac listened.
+        var microphone: Double? = nil
     }
 
     /// A window's last use: the latest of its uses; nil when it has none.
     static func lastUse(_ uses: Uses) -> Double? {
-        [uses.input, uses.control, uses.session, uses.front, uses.recording, uses.transfer].compactMap { $0 }.max()
+        [uses.input, uses.control, uses.session, uses.front, uses.recording, uses.transfer, uses.microphone].compactMap { $0 }.max()
     }
 
     /// What a session's start leaves as `Uses.session`, at `now` as it connects (StreamClient's
@@ -82,5 +86,30 @@ enum DeviceIdlePolicy {
         }
         guard let end = ends.max(), end > now else { return nil }
         return end
+    }
+}
+
+/// One session's microphone progress. The capture queue writes and the main thread reads.
+/// The timer checks again when the hold expires. Clear an expired stamp under the same lock
+/// that stores the next one. Even a packet timed just before this look but stored just after
+/// it must ask the main thread to restart the timer.
+final class MicrophoneActivity {
+    private let lock = NSLock()
+    private var last: Double?
+
+    func recentSend(now: Double, limit: Double) -> Double? {
+        lock.withLock {
+            if let time = last, now >= time + limit { last = nil }
+            return last
+        }
+    }
+
+    /// True on the first send and the first after the timer let go.
+    func sent(at now: Double) -> Bool {
+        lock.withLock {
+            let needsLook = last == nil
+            last = now
+            return needsLook
+        }
     }
 }
