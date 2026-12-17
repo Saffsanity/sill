@@ -46,8 +46,9 @@ MUTANTS = {
     "M16 the tail not faded when the next does not follow": (
         "        if let h = hand { out.schedules.append(h.tail(fadeOut: !p.contiguous,",
         "        if let h = hand { out.schedules.append(h.tail(fadeOut: false,"),
-    "M17 no jump for a large error": ("            if ear >= picture, abs(decision.error) <= Self.jumpOver {",
+    "M17 no jump for a large error": ("            if ear >= picture, shrinking || abs(decision.error) <= Self.jumpOver {",
                                       "            if ear >= picture {"),
+    "MIC shrink cuts speech": ("let shrinking = mode == .microphone && (-0.100..<0).contains(decision.error)", "let shrinking = false"),
     "M18 frames the wrong way": ("        } else if error > Self.correctFrom {\n            correcting = 1",
                                  "        } else if error > Self.correctFrom {\n            correcting = -1"),
     "M19 two frames a packet": ("? correction(decision.error) : 0", "? 2 * correction(decision.error) : 0"),

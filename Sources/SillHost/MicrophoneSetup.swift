@@ -61,6 +61,28 @@ package enum MicrophoneSetup {
         return running ? .keep : .resume
     }
 
+    /// Allow the initial device switch and one correction. A broken route must
+    /// not spin the engine or exhaust the phone's six recording starts a minute.
+    struct Recovery {
+        private var resumes: [Double] = []
+        private var failures: [Double] = []
+
+        mutating func mayResume(at now: Double) -> Bool {
+            resumes.removeAll { $0 + 60 <= now }
+            guard resumes.count < 6, resumes.suffix(2).filter({ $0 + 1 > now }).count < 2 else { return false }
+            resumes.append(now)
+            return true
+        }
+
+        mutating func retryDelay(at now: Double) -> Double {
+            failures.removeAll { now - $0 >= 60 }
+            let delays = [1.0, 4, 15, 60]
+            let delay = delays[min(failures.count, delays.count - 1)]
+            failures.append(now)
+            return delay
+        }
+    }
+
     /// A bundle's CFBundleVersion as a build number: the digits of a whole number, nothing else.
     package static func buildNumber(_ value: Any?) -> Int? {
         if let n = value as? Int { return n >= 0 ? n : nil }

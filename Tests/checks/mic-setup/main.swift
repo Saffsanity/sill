@@ -34,6 +34,16 @@ for running in [true, false] {
     check(M.feedChange(feed: nil, output: nil, running: running) == .reset, "two missing devices never match")
 }
 
+var recovery = M.Recovery()
+check(recovery.mayResume(at: 0) && recovery.mayResume(at: 0.1), "allow startup and a second configuration change")
+check(!recovery.mayResume(at: 0.2), "bound repeated engine stops")
+check(recovery.mayResume(at: 1.1), "a later route change can resume")
+var periodic = M.Recovery()
+let attempts = (0..<20).filter { periodic.mayResume(at: Double($0) * 1.01) }
+check(attempts.count <= 6, "periodic configuration changes back off too")
+check([0.0, 1, 5, 20, 80].map { recovery.retryDelay(at: $0) } == [1, 4, 15, 60, 1],
+      "failed starts back off, then recover after a quiet minute")
+
 // Words.
 let all = M.State.allCases
 check(all.count == 5, "five states")

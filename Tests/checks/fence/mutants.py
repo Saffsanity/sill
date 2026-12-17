@@ -70,7 +70,7 @@ MUTANTS = {
     "C11 dropHandOver keeps counting what it dropped": ("        inputs -= waitingInputs\n", ""),
     # The microphone's packets (docs/microphone-plan.md §3.3, rule 7): never queued behind a fence, and capped.
     "MIC1 the microphone's packets queued behind a fence": ("        guard fences.isEmpty && holding == nil else { return .fenced }\n", ""),
-    "MIC2 the microphone's packets uncapped": ("        guard micUnsent < unsentAtMost else { return .behind }\n", ""),
+    "MIC2 the microphone's packets uncapped": ("        guard ledger.microphoneMessages(for: ObjectIdentifier(c)) < unsentAtMost else { return .behind }\n", ""),
     "C12 unhold restarts the count": ("        guard let h = holding, h.connection === c else { return nil }\n        holding = nil\n        return endedLocked(since: h.since)\n",
                                       "        guard let h = holding, h.connection === c else { return nil }\n        holding = nil\n        inputs = 0\n        return endedLocked(since: h.since)\n"),
 }

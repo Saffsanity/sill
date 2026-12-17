@@ -304,6 +304,43 @@ public enum MicrophonePolicy {
             public var frames: Int
         }
 
+        /// Allow different clocks, but never let a bogus stamp set the delay baseline.
+        public static func validCaptureTime(_ stamp: Double, wallTime: Double) -> Bool {
+            stamp.isFinite && abs(stamp - wallTime) < 86_400
+        }
+
+        /// A full queue may run at normal speed for seconds before it drains.
+        /// Keep its estimated depth separate from the evidence that it is draining.
+        struct CatchUp: Equatable, Sendable {
+            private var received: Double?
+            private var capturedEnd = 0.0
+            private var queued = 0.0
+            private var gained = 0.0
+
+            mutating func skip(capturedAt stamp: Double?, duration: Double, now: Double) -> Bool {
+                guard let stamp, stamp.isFinite, duration > 0 else { self = CatchUp(); return false }
+                let end = stamp + duration
+                defer { received = now; capturedEnd = end }
+                guard let previous = received else { return false }
+                let gap = max(0, now - previous)
+                // Only a local wait can increase the estimate. A pause at the
+                // source or omitted buffers consume time without adding a backlog.
+                // 32 seconds is the receiver's 256 KiB limit at 64 kbps.
+                let produced = max(duration, end - capturedEnd)
+                let available = min(32, max(0, queued + gap - (produced - duration)))
+                queued = max(0, available - duration)
+
+                // Track excess audio above 1.2x delivery. Normal pacing drains
+                // the evidence by 20 ms per 100 ms buffer, so a spike cannot
+                // latch the gate. A normal interval between two packet pairs
+                // does not erase the whole burst. Require more than the 120 ms
+                // swing of ±60 ms jitter and never drop a normally paced buffer.
+                let excess = duration - 1.2 * gap
+                gained = queued == 0 ? 0 : min(0.2, max(0, gained + excess))
+                return excess > 0 && gained >= 0.150 && available > MicrophonePolicy.maxUnsentSeconds
+            }
+        }
+
         public struct Session: Equatable, Sendable {
             public var key: String?
             public var paired: Bool
@@ -317,6 +354,7 @@ public enum MicrophonePolicy {
             public var offersThisSecond = 0
             public var epochTimes: [Double] = []
             public var sound: [Sound] = []
+            var catchUp = CatchUp()
             public var lastPacketAt: Double?
             public var silenceSaid = false
             public var refusalLineAt: [Refusal: Double] = [:]
@@ -469,13 +507,17 @@ public enum MicrophonePolicy {
 
         /// One type 2 of `packets` packets of `framesPerPacket` frames, of epoch `epoch`, from session `id` at
         /// `now`: whether the playout takes it, and what follows (a refusal, its line, counts).
-        public mutating func takesPackets(_ id: Int, epoch: Int, packets: Int, framesPerPacket: Int, at now: Double) -> (take: Bool, effects: [Effect]) {
+        public mutating func takesPackets(_ id: Int, epoch: Int, packets: Int, framesPerPacket: Int, capturedAt: Double? = nil, at now: Double) -> (take: Bool, effects: [Effect]) {
             if let r = refusal(id, at: now) {
                 return (false, [.count("mic.refused.\(r.rawValue)")])
             }
             guard wanted(id, at: now) else { return (false, [.count("mic.dropped.notWanted")]) }
             guard let s = sessions[id], s.epoch?.format.epoch == epoch else { return (false, [.count("mic.dropped.epoch")]) }
             let frames = min(max(0, packets), AudioPackets.maxCount) * min(max(0, framesPerPacket), 8192)
+            let duration = Double(frames) / Double(MicrophoneCodec.sampleRate)
+            if sessions[id]?.catchUp.skip(capturedAt: capturedAt, duration: duration, now: now) == true {
+                return (false, [.count("mic.dropped.stale")])
+            }
             var sound = s.sound.filter { now - $0.at < Self.soundWindow }
             sound.append(Sound(at: now, frames: frames))
             let total = sound.reduce(0) { $0 + $1.frames }
@@ -522,9 +564,10 @@ public enum MicrophonePolicy {
             // The limits: type 1 a second, epochs a minute.
             if now - s.secondStart >= 1 { s.secondStart = now; s.offersThisSecond = 0 }
             s.offersThisSecond += 1
-            if f.isEpoch {
-                s.epochTimes = s.epochTimes.filter { now - $0 < 60 } + [now]
-            }
+            // The first retry after a refusal is a plain offer. Expire old starts
+            // before checking it too, or it renews the same refusal indefinitely.
+            s.epochTimes.removeAll { $0 + 60 <= now }
+            if f.isEpoch { s.epochTimes.append(now) }
             sessions[id] = s
             if s.offersThisSecond > Self.maxOffersPerSecond {
                 return refuse(id, line: Copy.tooManyOffers(name: s.name), at: now) + [.count("mic.refused.refused")]
@@ -534,7 +577,10 @@ public enum MicrophonePolicy {
             }
             guard let key = s.key else { return [] }
             var out: [Effect] = []
-            if f.isEpoch { sessions[id]?.epoch = f }
+            if f.isEpoch {
+                if s.epoch?.format.epoch != f.format.epoch { sessions[id]?.catchUp = CatchUp() }
+                sessions[id]?.epoch = f
+            }
             var o = offers[key] ?? Offer(session: id, name: s.name, since: now, leftAt: nil, pause: nil)
             o.session = id
             o.name = s.name

@@ -4,6 +4,8 @@ import os, subprocess, sys, tempfile
 ROOT = sys.argv[1]; HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(ROOT, "Sources/SillHost/MicrophoneSetup.swift")
 MUTANTS = [
+    ("unlimited periodic resumes", "resumes.count < 6, ", ""),
+    ("no backoff", "let delays = [1.0, 4, 15, 60]", "let delays = [1.0]"),
     ("selecting the feed always tears down", "return running ? .keep : .resume", "return .reset"),
     ("a stopped engine stays stopped", "return running ? .keep : .resume", "return .keep"),
     ("another output can play", "guard let feed, output == feed", "guard let feed"),

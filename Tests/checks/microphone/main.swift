@@ -577,6 +577,11 @@ for i in 0..<6 { _ = ep.handle(.format(1, epoch(i)), at: Double(i) * 5) }
 check(ep.refusal(1, at: 30) == nil, "six epochs a minute: taken")
 fx = ep.handle(.format(1, epoch(6)), at: 30)
 check(ep.refusal(1, at: 30) == .refused && lines(fx) == ["Microphone: iPad started more than 6 recordings in a minute: refused for a minute."], "the seventh: refused")
+_ = ep.handle(.tick, at: 90)
+_ = ep.handle(.format(1, F()), at: 90)
+check(ep.refusal(1, at: 90) == nil && ep.wanted(1, at: 90), "a plain offer after the minute must recover")
+_ = ep.handle(.format(1, epoch(8)), at: 90.1)
+check(ep.takesPackets(1, epoch: 8, packets: 10, framesPerPacket: 480, at: 90.2).take, "same connection sends after cooldown")
 var ep2 = H(); ready(&ep2); _ = ep2.handle(.appChanged(true), at: 0)
 _ = ep2.handle(.joined(1, key: "k", paired: true, name: "iPad"), at: 0)
 _ = ep2.handle(.format(1, F(claim: true)), at: 0)
@@ -599,6 +604,125 @@ _ = steady.handle(.format(1, F(claim: true)), at: 0); _ = steady.handle(.format(
 var all = true
 for i in 0..<3600 { all = all && steady.takesPackets(1, epoch: 1, packets: 10, framesPerPacket: 480, at: Double(i) * 0.1).take }
 check(all, "an hour of one second a second: every message taken")
+// A stalled ordered connection delivers a burst of old audio. Wall clocks can differ.
+// A genuine fast sender with no receive gap still faces the same limit.
+for offset in [-3600.0, 3600.0] {
+    var stalled = steady
+    var skipped = 0
+    for i in 0..<100 {
+        let sent = 400 + Double(i) / 10
+        let arrival = (30..<45).contains(i) ? 404.5 : sent
+        let result = stalled.takesPackets(1, epoch: 1, packets: 10, framesPerPacket: 480, capturedAt: sent + offset, at: arrival)
+        if result.effects.contains(.count("mic.dropped.stale")) { skipped += 1 }
+        if i >= 45 { check(result.take, "live packets after a stall keep flowing") }
+    }
+    check((12...14).contains(skipped) && stalled.refusal(1, at: 410) == nil, "skip stale audio without a minute of silence")
+    var flood = steady
+    for i in 0..<31 {
+        _ = flood.takesPackets(1, epoch: 1, packets: 10, framesPerPacket: 480, capturedAt: offset - Double(i), at: 400 + Double(i) * 0.04)
+    }
+    check(flood.refusal(1, at: 402) == .refused, "old timestamps cannot excuse a sustained flood")
+}
+check(H.validCaptureTime(3600, wallTime: 0) && !H.validCaptureTime(100_000, wallTime: 0)
+      && !H.validCaptureTime(.nan, wallTime: 0), "validate stamps before tracking transit time")
+// A permanent path or clock step is not a backlog. The first packet after
+// a gap and all packets arriving at the recording rate must still play.
+for pause in [0.0, 3.0, 10.0] {
+    var path = steady
+    var lost = 0
+    for i in 0..<160 {
+        let capture = 500 + Double(i) / 10 + (i >= 40 ? pause : 0)
+        let arrival = capture + (i >= 40 ? 0.25 : 0)
+        if !path.takesPackets(1, epoch: 1, packets: 10, framesPerPacket: 480, capturedAt: capture, at: arrival).take { lost += 1 }
+    }
+    check(lost == 0, "steady arrivals after a path step and \(pause) s pause: \(lost) lost")
+}
+for gradual in [true, false] {
+    var path = steady
+    var skipped = 0
+    for i in 0..<240 {
+        let t = 600 + Double(i) / 10
+        let arrival = gradual ? (i < 40 ? t : max(t, min(604 + Double(i - 40) * 0.25, 608))) :
+            (i < 40 ? t : max(t, 617.5))
+        let r = path.takesPackets(1, epoch: 1, packets: 10, framesPerPacket: 480, capturedAt: t, at: arrival)
+        if r.effects.contains(.count("mic.dropped.stale")) { skipped += 1 }
+    }
+    check(skipped >= (gradual ? 19 : 130) && path.refusal(1, at: 624) == nil,
+          "recover from \(gradual ? "gradual buildup" : "13.5 second stall") without refusal")
+}
+// A small deficit every buffer adds up. Let four seconds accumulate, then
+// drain the ordered backlog at 5 ms per 100 ms message before resuming live.
+for spacing in [0.101, 0.105, 0.110, 0.115, 0.120, 0.124, 0.130, 0.250] {
+    var path = steady
+    let count = Int((4 / (spacing - 0.1)).rounded(.up))
+    var arrival = 500.0
+    var skipped = 0
+    for i in 1...(count + 120) {
+        let stamp = 500 + Double(i) / 10
+        arrival = i <= count ? 500 + Double(i) * spacing : max(stamp, arrival + 0.005)
+        let result = path.takesPackets(1, epoch: 1, packets: 10, framesPerPacket: 480, capturedAt: stamp, at: arrival)
+        if result.effects.contains(.count("mic.dropped.stale")) { skipped += 1 }
+    }
+    check(skipped >= 36 && path.refusal(1, at: arrival) == nil, "drain after spacing \(spacing) s: \(skipped) stale")
+}
+// A single fast arrival after a path change is not evidence of a drain.
+var jitter = steady
+for i in 0..<80 {
+    let t = 500 + Double(i) / 10
+    let latency = i < 20 ? 0.0 : 0.30 + 0.05 * sin(Double(i))
+    let result = jitter.takesPackets(1, epoch: 1, packets: 10, framesPerPacket: 480, capturedAt: t, at: t + latency)
+    check(result.take, "jitter on a new path still delivers fresh speech")
+}
+// A full queue can stay full at normal pacing before it drains.
+for plateau in [0, 10, 20, 30, 50, 100] {
+    var path = steady
+    var arrival = 500.0
+    var skipped = 0
+    for i in 1...(380 + plateau) {
+        let stamp = 500 + Double(i) / 10
+        if i <= 267 { arrival += 0.115 }
+        else if i <= 267 + plateau { arrival += 0.100 }
+        else { arrival = max(stamp, arrival + 0.005) }
+        let r = path.takesPackets(1, epoch: 1, packets: 10, framesPerPacket: 480, capturedAt: stamp, at: arrival)
+        if r.effects.contains(.count("mic.dropped.stale")) { skipped += 1 }
+    }
+    check(skipped >= 36 && path.refusal(1, at: arrival) == nil, "drain after \(plateau) buffers at capacity")
+}
+// TCP can also drain in pairs, with a full buffer interval between pairs.
+var pairs = steady
+var atPair = 500.0
+for i in 1...220 {
+    let t = 500 + Double(i) / 10
+    if i < 30 { atPair = t }
+    else if i == 30 { atPair = t + 4 }
+    else { atPair = max(t, atPair + (i.isMultiple(of: 2) ? 0.101 : 0.005)) }
+    _ = pairs.takesPackets(1, epoch: 1, packets: 10, framesPerPacket: 480, capturedAt: t, at: atPair)
+}
+check(pairs.refusal(1, at: atPair) == nil, "paired delivery during a drain is not a flood")
+// A spike must not keep classifying later, normally jittery speech as stale.
+for seed in 1...20 {
+    for ms in [15, 25, 55, 60] {
+        var noise = Rand(state: UInt64(seed))
+        var path = steady
+        var arrival = 500.0
+        var lost = 0
+        for i in 0..<600 {
+            let stamp = 500 + Double(i) / 10
+            let extra = i == 30 ? 0.1 : i > 35 ? Double(noise.int(-ms...ms)) / 1000 : 0
+            arrival = max(arrival, stamp + (i >= 20 ? 0.3 : 0) + extra)
+            if !path.takesPackets(1, epoch: 1, packets: 10, framesPerPacket: 480, capturedAt: stamp, at: arrival).take { lost += 1 }
+        }
+        check(lost == 0, "seed \(seed), jitter ±\(ms) ms after a spike lost \(lost) live messages")
+    }
+}
+var exact = H()
+ready(&exact)
+_ = exact.handle(.appChanged(true), at: 0)
+_ = exact.handle(.joined(1, key: "k", paired: true, name: "phone"), at: 0)
+let lastStart = 65535.9
+for i in 0...6 { _ = exact.handle(.format(1, epoch(i)), at: lastStart - Double(6-i)) }
+_ = exact.handle(.format(1, F()), at: lastStart + 60)
+check(exact.wanted(1, at: lastStart + 60), "plain offer at the exact end of the cooldown")
 // Silence.
 fx = steady.handle(.tick, at: 360.5)
 check(lines(fx).isEmpty, "1.6 s without a packet: nothing")

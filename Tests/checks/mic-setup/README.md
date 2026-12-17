@@ -5,4 +5,7 @@
 The feed checks cover the notification when Sill selects its own output. Only that
 output can keep playing or resume. A missing or different output requires a reset.
 
+The recovery cases bound engine restarts during repeated notifications and
+verify the retry delays after failures and after a quiet minute.
+
 **Compiles:** `Sources/SillHost/MicrophoneSetup.swift` (Foundation only) with `main.swift`; runs `/bin/sh` and `osascript` only to echo strings back, never as root and never installing anything.

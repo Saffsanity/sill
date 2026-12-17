@@ -457,6 +457,38 @@ func countMode(_ c0: NWConnection) -> Never {
     exit(bad == 0 ? 0 : 1)
 }
 
+if mode == "microphone" {
+    var ledger = UplinkLedger()
+    let oldToken = NSObject(), newToken = NSObject()
+    let a = ObjectIdentifier(oldToken), b = ObjectIdentifier(newToken)
+    let prior = ledger.handed(100, .microphone, to: a)
+    let current = ledger.handed(100, .microphone, to: b)
+    _ = ledger.taken(100, .microphone, epoch: prior)
+    guard ledger.microphoneMessages(for: b) == 1 else { print("FAIL late completion changed the new budget"); exit(1) }
+    _ = ledger.taken(100, .microphone, epoch: current)
+    guard ledger.microphoneMessages(for: b) == 0 else { print("FAIL microphone budget never clears"); exit(1) }
+
+    // Unstarted loopback connections hold their completions until cancelled. Fill the old
+    // one's microphone budget, then move with and without a control message going first.
+    for controlFirst in [true, false] {
+        let test = SessionLink()
+        let first = NWConnection(host: "127.0.0.1", port: stub.port, using: .tcp)
+        let next = NWConnection(host: "127.0.0.1", port: stub.port, using: .tcp)
+        test.connection = first
+        func packet() -> SessionLink.MicrophoneSend { test.sendMicrophone(Data([48, 2]), unsentAtMost: 2) }
+        let old = [packet(), packet(), packet()]
+        test.connection = next
+        if controlFirst { test.send(Data([48, 1])) }
+        let fresh = [packet(), packet(), packet()]
+        first.cancel()
+        next.cancel()
+        guard old == [.sent, .sent, .behind], fresh == old else {
+            print("FAIL microphone budget followed the old connection: \(old), \(fresh)")
+            exit(1)
+        }
+    }
+}
+
 let old = connect(tls: remoteModes.contains(mode))
 link.connection = old
 if mode == "count" { countMode(old) }

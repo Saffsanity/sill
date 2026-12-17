@@ -591,7 +591,20 @@ public struct AudioPlayout {
         guard let begun = sessionStart, now - begun >= Self.coverGrace, let floor,
               let top = buckets.compactMap(\.max).max() else { return start }
         let bounds = away ? Self.coverAway : Self.coverHome
-        return min(max(top - floor, bounds.lowerBound), bounds.upperBound)
+        var peak = top - floor
+        if mode == .microphone, peak > start {
+            // One exceptional second is often an ordered backlog. Require a
+            // second bucket of evidence before growing above the startup cover.
+            var ignoredPeak = false
+            var sustained = start
+            for bucket in buckets {
+                guard let value = bucket.max else { continue }
+                if !ignoredPeak && value == top { ignoredPeak = true; continue }
+                sustained = max(sustained, value - floor)
+            }
+            peak = sustained
+        }
+        return min(max(peak, bounds.lowerBound), bounds.upperBound)
     }
 
     /// Rule 2.
@@ -640,7 +653,11 @@ public struct AudioPlayout {
             let ear = time(ofSample: start) + outputLatency
             let decision = Decision(due: due, ear: ear, picture: picture)
             lastError = decision.error
-            if ear >= picture, abs(decision.error) <= Self.jumpOver {
+            // When a microphone's jitter peak expires, keep contiguous speech
+            // and repay the excess delay a frame at a time (rule 11). Jumping
+            // backwards here would throw away a second piece of the phrase.
+            let shrinking = mode == .microphone && (-0.100..<0).contains(decision.error)
+            if ear >= picture, shrinking || abs(decision.error) <= Self.jumpOver {
                 let change = a.frames - min(Self.fadeFrames, a.frames) >= 4 ? correction(decision.error) : 0
                 placed = Planned(packet: a, start: start, contiguous: true, change: change, fadeIn: false, decision: decision)
             } else {

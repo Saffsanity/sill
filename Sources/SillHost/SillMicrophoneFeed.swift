@@ -24,10 +24,13 @@ final class SillMicrophoneFeed: MicrophoneOutput {
     var onReady: ((Bool) -> Void)?
     var onApp: ((Bool) -> Void)?
     var onTimelineReset: (() -> Void)?
+    var onLatencyChanged: (() -> Void)?
     /// What Settings shows; read on any thread through `snapshot`.
     var onState: ((MicrophoneSetup.State) -> Void)?
     private(set) var state = MicrophoneSetup.State.unavailable
     private var feed: AudioObjectID?
+    private var recovery = MicrophoneSetup.Recovery()
+    private var retryPending = false
     private var watcher: SillMicrophoneDevice.Watcher?
     private var engine: AVAudioEngine?
     private var player: AVAudioPlayerNode?
@@ -66,27 +69,58 @@ final class SillMicrophoneFeed: MicrophoneOutput {
         if r.state != state { state = r.state; onState?(r.state) }
         if r.feed != feed {
             // Another feed device (Sill Microphone reinstalled or its server restarted): the old engine is gone.
-            if running { teardown() }
+            if running { suspendFeed() }
             feed = r.feed
         }
-        let isReady = MicrophoneSetup.ready(r.state) && r.feed != nil
+        let isReady = !retryPending && MicrophoneSetup.ready(r.state) && r.feed != nil
         if isReady != ready { ready = isReady; onReady?(isReady) }
         if r.appUses != appUses { appUses = r.appUses; onApp?(r.appUses) }
     }
 
+    /// Defer the notification so an unsuccessful start cannot re-enter the
+    /// receiver while it is still applying the current format.
+    private func suspendFeed() {
+        teardown()
+        guard !retryPending else { return }
+        retryPending = true
+        let delay = recovery.retryDelay(at: MicrophoneClock.now())
+        queue.async { [weak self] in self?.reread() }
+        queue.asyncAfter(deadline: .now() + delay) { [weak self] in
+            guard let self else { return }
+            self.retryPending = false
+            self.reread()
+        }
+    }
+
+    private func updateLatency(_ engine: AVAudioEngine, feed: AudioObjectID) {
+        ioBuffer = Double(SillMicrophoneDevice.bufferFrames(feed) ?? 480) / 48_000
+        outputLatency = engine.outputNode.presentationLatency
+    }
+
     func start() -> Bool {
         if running { return true }
-        guard ready, let feed else { return false }
+        guard ready, !retryPending, let feed else { return false }
         let engine = AVAudioEngine()
         let player = AVAudioPlayerNode()
+        defer { if !running { suspendFeed() } }
         guard let unit = engine.outputNode.audioUnit else { return false }
         var device = feed
         let set = AudioUnitSetProperty(unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0,
                                        &device, UInt32(MemoryLayout<AudioObjectID>.size))
-        guard set == noErr, Self.outputDevice(engine) == feed else {
+        guard set == noErr else {
             print("Microphone: could not play into Sill Microphone: its feed refused (\(set)).")
             return false
         }
+        guard Self.outputDevice(engine) == feed else { return false }
+        configObserver = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil) {
+            [weak self, weak engine] _ in
+            self?.queue.async { [weak self, weak engine] in
+                guard let self, let engine, self.engine === engine else { return }
+                self.configurationChanged(engine)
+            }
+        }
+        self.engine = engine
+        self.player = player
         engine.attach(player)
         engine.connect(player, to: engine.mainMixerNode, format: format)
         engine.prepare()
@@ -98,17 +132,7 @@ final class SillMicrophoneFeed: MicrophoneOutput {
         }
         guard Self.outputDevice(engine) == feed else { engine.stop(); return false }
         player.play()
-        if let frames = SillMicrophoneDevice.bufferFrames(feed) { ioBuffer = Double(frames) / 48_000 }
-        outputLatency = engine.outputNode.presentationLatency
-        configObserver = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil) {
-            [weak self, weak engine] _ in
-            self?.queue.async { [weak self, weak engine] in
-                guard let self, let engine, self.engine === engine else { return }
-                self.configurationChanged(engine)
-            }
-        }
-        self.engine = engine
-        self.player = player
+        updateLatency(engine, feed: feed)
         running = true
         return true
     }
@@ -128,18 +152,25 @@ final class SillMicrophoneFeed: MicrophoneOutput {
         let current = SillMicrophoneDevice.device(uid: MicrophoneSetup.feedUID)
         let change = MicrophoneSetup.feedChange(feed: current, output: Self.outputDevice(engine),
                                                 running: engine.isRunning)
-        if current == feed, change != .reset, let player {
+        if let current, current == feed, change != .reset, let player {
+            if change == .keep && player.isPlaying {
+                updateLatency(engine, feed: current)
+                onLatencyChanged?()
+                return
+            }
+            guard recovery.mayResume(at: MicrophoneClock.now()) else { suspendFeed(); return }
             do {
-                if change == .keep && player.isPlaying { return }
                 // A configuration stop can leave isPlaying true but the player's clock
                 // stalled. Drop queued buffers and start both timelines together.
                 player.stop()
                 if change == .resume {
                     engine.reset()
                     engine.prepare()
+                    guard Self.outputDevice(engine) == current else { suspendFeed(); return }
                     try engine.start()
                 }
                 if Self.outputDevice(engine) == current {
+                    updateLatency(engine, feed: current)
                     player.play()
                     onTimelineReset?()
                     return
@@ -149,9 +180,7 @@ final class SillMicrophoneFeed: MicrophoneOutput {
             }
         }
         // The device went away, the route changed or the engine failed to resume.
-        teardown()
-        if ready { ready = false; onReady?(false) }
-        reread()
+        suspendFeed()
     }
 
     func stop() { teardown() }

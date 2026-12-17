@@ -28,6 +28,7 @@ final class MicrophoneReceiver: @unchecked Sendable {
     private var keys: [Int: String] = [:]
     private var paired: [Int: Bool] = [:]
     private var away: [Int: Bool] = [:]
+    private var roundTrips: [Int: Double] = [:]
     private var nextID = 1
     private var advertised: Int?
     private var inUse: ObjectIdentifier??
@@ -46,8 +47,6 @@ final class MicrophoneReceiver: @unchecked Sendable {
     /// before they are queued (latency beats quality): about 30 s of sound at 64 kbps.
     private let backlog = OSAllocatedUnfairLock(initialState: 0)
     static let maxBacklog = 256 << 10
-    /// How far a packet's stamp may be from this Mac's wall clock.
-    static let maxClockSkew: Double = 86_400
 
     /// Each connection's kind 16 microphone when it changes (nil: none), the window list's `microphone` (1 or
     /// 0) when it changes, and the connection whose sound is Sill Microphone's while an app records it (nil:
@@ -71,8 +70,13 @@ final class MicrophoneReceiver: @unchecked Sendable {
         queue.async { [self] in
             output.onReady = { [weak self] ready in self?.handle(.readyChanged(ready)) }
             output.onApp = { [weak self] uses in self?.handle(.appChanged(uses)) }
+            output.onLatencyChanged = { [weak self] in
+                self?.updateLatency()
+                self?.armDeadline()
+            }
             output.onTimelineReset = { [weak self] in
                 guard let self else { return }
+                self.updateLatency()
                 self.apply(self.model.reset(.playback))
                 self.armDeadline()
             }
@@ -113,6 +117,7 @@ final class MicrophoneReceiver: @unchecked Sendable {
         queue.async { [self] in
             guard let id = ids.removeValue(forKey: oid) else { return }
             handle(.left(id))
+            roundTrips[id] = nil
             oids[id] = nil; names[id] = nil; keys[id] = nil; paired[id] = nil; away[id] = nil
         }
     }
@@ -136,6 +141,16 @@ final class MicrophoneReceiver: @unchecked Sendable {
                 paired[id] = isPaired
                 if !isPaired, let key = keys[id] { handle(.removed(key: key)) } else { handle(.paired(id, isPaired)) }
             }
+        }
+    }
+
+    /// Use only the active phone's measured RTT when distinguishing jitter from a clock step.
+    func roundTrip(_ connection: NWConnection, milliseconds: Int) {
+        let oid = ObjectIdentifier(connection)
+        queue.async { [self] in
+            guard let id = ids[oid] else { return }
+            roundTrips[id] = milliseconds > 0 ? Double(milliseconds) / 1000 : nil
+            if source?.session == id { model.rtt(median: roundTrips[id]) }
         }
     }
 
@@ -196,16 +211,14 @@ final class MicrophoneReceiver: @unchecked Sendable {
     }
 
     private func packets(_ p: AudioPackets, from id: Int, stamp: Double) {
-        let fpp = source?.session == id ? source!.framesPerPacket : MicrophoneCodec.framesPerPacket
-        let r = policy.takesPackets(id, epoch: p.epoch, packets: p.packets.count, framesPerPacket: fpp, at: now)
-        apply(r.effects)
-        guard r.take, let src = source, src.session == id, src.epoch == p.epoch, let decoder else { return }
-        // A stamp more than a day from this Mac's clock is no capture time (a device's clock is seconds or minutes off at
-        // most): dropped, so no placement the playout makes of it can leave the timeline's range.
-        guard stamp.isFinite, abs(stamp - Date().timeIntervalSince1970) < Self.maxClockSkew else {
+        guard MicrophonePolicy.Host.validCaptureTime(stamp, wallTime: Date().timeIntervalSince1970) else {
             Stats.shared.bump("mic.dropped.stamp")
             return
         }
+        let fpp = source?.session == id ? source!.framesPerPacket : MicrophoneCodec.framesPerPacket
+        let r = policy.takesPackets(id, epoch: p.epoch, packets: p.packets.count, framesPerPacket: fpp, capturedAt: stamp, at: now)
+        apply(r.effects)
+        guard r.take, let src = source, src.session == id, src.epoch == p.epoch, let decoder else { return }
         let t = now
         feedReading(t)
         // The message's ten packets came together: they count for the floor and the cover before the first is
@@ -272,6 +285,7 @@ final class MicrophoneReceiver: @unchecked Sendable {
             playingKey = key
         }
         model.away(away[session] ?? false)
+        model.rtt(median: roundTrips[session])
         if model.format(epoch: epoch, framesPerPacket: fpp, primingFrames: f.format.primingFrames ?? 0, cookie: f.format.cookie ?? Data()) || decoder == nil {
             do {
                 decoder = try AudioDecoder(framesPerPacket: fpp, cookie: f.format.cookie ?? Data(), channels: MicrophoneCodec.channels)
@@ -280,15 +294,21 @@ final class MicrophoneReceiver: @unchecked Sendable {
                 print("Microphone: could not decode \(names[session] ?? "a device")’s sound: \(error).")
             }
         }
-        source = (session, epoch, fpp)
-        idleSince = nil
+        guard decoder != nil else { stopPlayout(); return }
         if !output.running {
             guard output.start() else {
+                stopPlayout()
                 print("Microphone: could not play into Sill Microphone.")
                 return
             }
             apply(model.reset(.playback))
         }
+        source = (session, epoch, fpp)
+        idleSince = nil
+        updateLatency()
+    }
+
+    private func updateLatency() {
         model.latency(output: output.outputLatency, io: output.ioBuffer, refresh: 1.0 / 60, streamFPS: 60)
     }
 
@@ -332,20 +352,25 @@ final class MicrophoneReceiver: @unchecked Sendable {
 
     /// The tail in hand goes out at its deadline (the playout's rule 10).
     private func armDeadline() {
-        deadlineTimer?.cancel()
-        deadlineTimer = nil
-        guard let d = model.deadline else { return }
-        let t = DispatchSource.makeTimerSource(queue: queue)
-        t.schedule(deadline: .now() + max(0, d - now), leeway: .nanoseconds(0))
-        t.setEventHandler { [weak self] in
-            guard let self else { return }
-            let t = self.now
-            self.feedReading(t)
-            self.apply(self.model.tick(now: max(t, self.model.deadline ?? t)))
-            self.armDeadline()
+        guard let deadline = model.deadline else {
+            deadlineTimer?.schedule(deadline: .distantFuture)
+            return
         }
-        t.resume()
-        deadlineTimer = t
+        if deadlineTimer == nil {
+            let timer = DispatchSource.makeTimerSource(queue: queue)
+            timer.setEventHandler { [weak self] in
+                guard let self, let due = self.model.deadline else { return }
+                let t = self.now
+                // A rearm can leave an old event queued. Never advance to a later deadline.
+                guard t >= due else { self.armDeadline(); return }
+                self.feedReading(t)
+                self.apply(self.model.tick(now: t))
+                self.armDeadline()
+            }
+            deadlineTimer = timer
+            timer.resume()
+        }
+        deadlineTimer?.schedule(deadline: .now() + max(0, deadline - now), leeway: .nanoseconds(0))
     }
 
     /// Once a second: the policy's time (the grace, the silence, a refusal's end), the output's idle stop, and
@@ -358,8 +383,16 @@ final class MicrophoneReceiver: @unchecked Sendable {
             print("Test microphone: delay \(Int((s.delay * 1000).rounded())) ms (cover \(Int((s.cover * 1000).rounded())) ms), placed \(s.placed), late \(s.late), "
                   + "jumps \(s.jumps), frames +\(s.framesAdded) -\(s.framesDropped), joins \(s.joins), duplicates \(s.duplicates)")
         }
+        if s.placed > 0, let error = s.error, error.isFinite {
+            // Negative error means the sound trails the target. Keep the sign
+            // out of the counter and bound the conversion even for skewed clocks.
+            Stats.shared.bump("mic.behindMs", by: Int((min(60, max(0, -error)) * 1000).rounded()))
+        }
         Stats.shared.bump("mic.placed", by: s.placed)
         Stats.shared.bump("mic.late", by: s.late)
+        Stats.shared.bump("mic.jumps", by: s.jumps)
+        Stats.shared.bump("mic.jumpDrops", by: s.jumpDrops)
+        Stats.shared.bump("mic.joins", by: s.joins)
         if let since = idleSince, t - since >= Self.idleAfter, output.running {
             output.stop()
             apply(model.reset(.playback))

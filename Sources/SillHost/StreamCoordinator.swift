@@ -1143,6 +1143,7 @@ package final class StreamCoordinator {
                 self?.recordingReported(connection, recording)
                 // How long this device waits for a menu (the second's worst round trip; the median
                 // from an older device): a request whose turn comes later is not read.
+                self?.microphone?.roundTrip(connection, milliseconds: stats.rttMs)
                 self?.menus.clientStats(connection, rttMs: stats.rttMaxMs ?? stats.rttMs)
             }
         }

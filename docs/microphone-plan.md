@@ -193,8 +193,10 @@ Both ends' rules and every word, as ClipboardPolicy holds the clipboard's; check
    on the new connection, then goes on with the next seq (the Mac drops duplicates by epoch and seq).
    While a fence or a hold stands, microphone messages are dropped, never queued (`SessionLink`): stale
    sound is worth nothing; the next packet after carries a segment start.
-7. **Never behind.** At most 200 ms of microphone audio unsent on the session's connection (counted by
-   `contentProcessed` completions); past it a message is skipped and the next starts a segment.
+7. **A slow connection.** At most two microphone messages at a time await local
+   `contentProcessed` callbacks. At the usual buffer size this covers 200 ms of sound.
+   A completion means the local network stack accepted the data. The next connection
+   gets its own budget, even if old callbacks have yet to run.
 8. **Echo.** While the microphone is on, this window's sound engine runs in voice mode (§3.5), so iOS
    takes what the device plays, the Mac's sound included, out of the microphone.
 9. **Auto-lock.** While the microphone sends, the device's auto-lock hold (DeviceIdlePolicy, #230) counts
@@ -215,6 +217,18 @@ Both ends' rules and every word, as ClipboardPolicy holds the clipboard's; check
    most 1.5 s of audio accepted per second per connection, measured over 2 s; at most 1 s of sound
    queued for the feed (past it, one jump forward); a format that does not decode, more than 6 formats a
    minute or a codec the Mac does not take: that connection's microphone refused for a minute, one line.
+   After a stall the Mac tracks how much sound could be waiting, separately
+   from how fast it arrives. The time spent waiting on the Mac bounds the
+   estimate. A pause in capture or skipped buffers subtract from it. It tops
+   out at 32 seconds, about the receiver's 256 KiB limit at 64 kbps.
+   If more than 200 ms could be waiting, discard a buffer only while sound
+   arrives above 1.2 times its normal rate and that excess has accumulated
+   to at least 150 ms. Normal pacing drains the excess without forgetting
+   a queue that might still be full. A single jitter spike cannot keep the
+   discard rule active.
+   The rate check still applies to sound admitted for playback. A new recording
+   starts with a fresh timing reference. A plain offer after a refusal also expires
+   old recording starts, so the same session can resume.
 4. **The end**: a type 3, the connection leaving, a revocation (at once, `clientRevoked`), a lock, the
    Mac's switch off, or 2 s without a packet: the feed plays out what it holds, fades over 5 ms, and plays
    silence; the card and the log say so.
@@ -233,7 +247,17 @@ Both ends' rules and every word, as ClipboardPolicy holds the clipboard's; check
   fed), the jitter cover starting at 110 ms at home (a tap buffer and a packet; 150 ms away) instead of
   40, the feed engine's IO buffer and its output latency in the need, every other rule as for the Mac's
   sound: the floor over 10 s, late packets dropped and the cover raised, drift by single frames, jumps over
-  40 ms, a segment's priming dropped, dedupe of the last 256, fades.
+  40 ms, a segment's priming dropped, dedupe of the last 256, fades. When the
+  microphone's target delay falls by up to 100 ms, continuous packets follow
+  one another and give back a frame at a time. Larger errors still jump to keep
+  calls interactive. Raising the cover above its starting value now requires
+  elevated delays in two separate one-second buckets. A new segment or clock
+  step still resets timing.
+  The Mac uses the active device's round trip for clock steps. The counters
+  `mic.jumps`, `mic.jumpDrops`, `mic.joins` and `mic.dropped.stale` distinguish
+  those corrections, joins and stale messages from packets that missed a deadline.
+  `mic.behindMs` reports how far behind target the last continuous packet was,
+  rounded to milliseconds, when the second had packets to play.
 - **Shared code** (open question 13 has the alternative): AudioEncoder, AudioDecoder, AudioPacketizer
   and AudioPlayout move into a new SwiftPM library target `SillAudio` (`Sources/SillAudio/`,
   AudioToolbox and Foundation only, public API), a product for iOS and macOS beside StreamProtocol, which
