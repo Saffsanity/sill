@@ -18,3 +18,13 @@ In three five-second runs the longest gap was 460–1,027 ms before and 16–25 
 The timer fired 12–26 times a second before and 117–120 after. These numbers measure the
 main queue on that Mac, not video throughput. The window server can still be slow to draw
 the desktop or deliver frames to ScreenCaptureKit.
+
+## Ethernet for the home listener
+
+Sill.app reads an opt-in `wiredHomeOnly` preference at launch. With Direct Wireless
+off, the home listener requires a wired Ethernet interface. With Direct Wireless
+on, the listener can use the usual network paths, including peer-to-peer Wi-Fi.
+The existing listener replacement applies this rule on each Direct Wireless change.
+The test loopback restriction takes priority. See `docs/DEVELOPMENT.md` for the
+defaults commands. The `home-txt` check verifies the resulting Network.framework
+parameters without opening sockets.

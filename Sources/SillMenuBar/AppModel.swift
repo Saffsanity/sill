@@ -192,7 +192,8 @@ final class AppModel {
                                               displayGuard: Self.bundled,
                                               // Sill Microphone's feed: Sill.app's own, whose bundle ID alone the plug-in
                                               // takes it from (docs/microphone-plan.md §3.2); never a synthetic host's.
-                                              microphoneFeed: Self.bundled && !synthetic, cameraOutput: cameraSink)
+                                              microphoneFeed: Self.bundled && !synthetic, cameraOutput: cameraSink,
+                                              wiredHomeOnly: settings.wiredHomeOnly)
                 c.keepRunningOnListenerFailure()
                 coordinator = c
                 // Files to a device (docs/files-plan.md §7.5): a device's Get Files from ‹Mac›… shows Sill's Open

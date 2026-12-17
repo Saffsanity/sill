@@ -45,6 +45,7 @@ final class HostSettings {
         static let prioritizeSpeed = "prioritizeSpeed", virtualDisplay = "virtualDisplay", directWireless = "directWireless"
         /// Whether Direct Wireless is used (DirectUse): since when not, and that its hint was answered.
         static let directUnusedSince = "directUnusedSince", directHintAnswered = "directHintAnswered"
+        static let wiredHomeOnly = "wiredHomeOnly"
         static let remoteAccess = "remoteAccess", remotePort = "remotePort", internetAccess = "internetAccess"
         static let remoteAddressName = "remoteAddressName", remoteDevicesSeen = "remoteDevicesSeen"
         static let settingsTab = "settingsTab", permissionsOnboardingDismissed = "permissionsOnboardingDismissed"
@@ -122,6 +123,9 @@ final class HostSettings {
 
     /// Called after `config` changed and was saved, on the main actor, before the assignment returns.
     @ObservationIgnored var onChange: (@MainActor () -> Void)?
+
+    /// Read at launch. Direct Wireless can suspend this restriction while the app runs.
+    let wiredHomeOnly: Bool
 
     /// The Settings tab shown last, reopened next time.
     var settingsTab: SettingsTab { didSet { defaults.set(settingsTab.rawValue, forKey: Key.settingsTab) } }
@@ -283,6 +287,7 @@ final class HostSettings {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        wiredHomeOnly = defaults.bool(forKey: Key.wiredHomeOnly)
         let base = HostConfig.app
         // An update keeps what its user had (issue #419): a Mac coming from 0.5.x, which had no Send
         // Audio, keeps it off; one on 0.6.x and a fresh install get the default. Before `register`, so
