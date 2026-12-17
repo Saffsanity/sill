@@ -151,7 +151,7 @@ final class AppModel {
                 let c = try StreamCoordinator(config: settings.config, synthetic: synthetic, appKitLoop: true, remote: remote,
                                               homePairing: true, testHooks: !Self.bundled,
                                               hostVersion: SillVersion(Self.version) != nil ? Self.version : nil,
-                                              displayGuard: Self.bundled)
+                                              displayGuard: Self.bundled, wiredHomeOnly: settings.wiredHomeOnly)
                 c.keepRunningOnListenerFailure()
                 coordinator = c
                 // One path from the controls to the host, synchronous: the host's target equals

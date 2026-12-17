@@ -317,6 +317,15 @@ check(VDS.rate(viewportFPS: 10, limit: 120) == 24, "a rate under 24: 24")
 check(VDS.rate(viewportFPS: 500, limit: 120) == 120, "a rate past the limit: the limit")
 check(VDS.rate(viewportFPS: nil, limit: 10) == 24, "a limit under 24 is no limit under 24")
 
+let lateProMotion = VDS.rate(viewportFPS: 120, limit: 120)
+check(VDS.raisesHeadlessRate(Double(VDS.rate(viewportFPS: nil, limit: 120)), wantedFPS: lateProMotion),
+      "a ProMotion viewport arriving after a headless display was made at 60 qualifies for 120 Hz")
+check(VDS.raisesHeadlessRate(Double(VDS.rate(viewportFPS: 120, limit: 60)), wantedFPS: lateProMotion),
+      "a headless display made with a 60 fps limit qualifies when the limit rises to 120")
+check(!VDS.raisesHeadlessRate(60, wantedFPS: 60) && !VDS.raisesHeadlessRate(120, wantedFPS: 120)
+      && !VDS.raisesHeadlessRate(30, wantedFPS: 60) && !VDS.raisesHeadlessRate(nil, wantedFPS: 120),
+      "no change when demand is capped, the display already runs at 120, or its 60 Hz mode is unconfirmed")
+
 // MARK: Whose viewport sizes it: the asking device's, else the newest, else none
 
 check(VDS.matched(asker: "ipad", newest: "iphone", sent: ["ipad", "iphone"]) == "ipad", "the asker's when it sent one")

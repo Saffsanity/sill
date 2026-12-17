@@ -134,5 +134,31 @@ check("the remote door's parameters as before: never peer-to-peer, the video cla
       && tcp(remote).map { $0.noDelay && $0.connectionDropTime == 15 && $0.keepaliveIdle == 5 && $0.keepaliveInterval == 2 && $0.keepaliveCount == 3 && $0.connectionTimeout == 0 } == true)
 check("the remote door's dialing parameters as before: a 10 s connect timeout", tcp(remoteDial)?.connectionTimeout == 10 && !remoteDial.includePeerToPeer)
 
+// MARK: Home listener interfaces (no sockets)
+
+let unrestricted = NWParameters.tcp.requiredInterfaceType
+let homePort = NWEndpoint.Port(rawValue: 7454)!
+for (wired, direct, loopback, expected): (Bool, Bool, Bool, NWInterface.InterfaceType) in [
+    (false, false, false, unrestricted),
+    (false, true, false, unrestricted),
+    (false, false, true, .loopback),
+    (false, true, true, .loopback),
+    (true, false, false, .wiredEthernet),
+    (true, true, false, unrestricted),
+    (true, false, true, .loopback),
+    (true, true, true, .loopback),
+] {
+    let params = NWParameters.tcp
+    params.includePeerToPeer = direct
+    ListenerInterfaces.configureHome(params, port: homePort, loopback: loopback, wiredHomeOnly: wired)
+    let endpoint: NWEndpoint? = loopback ? .hostPort(host: .ipv4(.loopback), port: homePort) : nil
+    check("home listener with wired \(wired), Direct Wireless \(direct), loopback \(loopback)",
+          params.requiredInterfaceType == expected && params.requiredLocalEndpoint == endpoint && params.includePeerToPeer == direct)
+}
+let ephemeralLoopback = NWParameters.tcp
+ListenerInterfaces.configureHome(ephemeralLoopback, port: nil, loopback: true, wiredHomeOnly: true)
+check("home listener on loopback without a fixed port", ephemeralLoopback.requiredInterfaceType == .loopback
+      && ephemeralLoopback.requiredLocalEndpoint == .hostPort(host: .ipv4(.loopback), port: .any))
+
 print(fails == 0 ? "ALL PASS (\(passes))" : "\(fails) FAIL, \(passes) pass")
 if fails > 0 { exit(1) }

@@ -273,8 +273,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   through a hardware session at launch; for the re-check a short quiet run at
   the stream's size, one frame at a time like a stream, the rate it keeps and
   the rate a return needs), `EncoderSelfTest`
-  (`--encoder-selftest`), `CursorShapeWatcher` (NSCursor.currentSystem →
-  `.cursorShape`), `StreamServer` (Network.framework + Bonjour `_sill._tcp`, both
+  (`--encoder-selftest`), `CursorShapeWatcher` (reads NSCursor.currentSystem on its own
+  queue, one read at a time, for `.cursorShape`, tested by `Tests/checks/cursor-shape`),
+  `ListenerInterfaces` (home Ethernet preference, Direct Wireless override and
+  both listeners' test loopback binding, checked by `Tests/checks/home-txt`),
+  `StreamServer` (Network.framework + Bonjour `_sill._tcp`, both
   directions, keepalive, ping echo, client-stats print; a client too far
   behind or no longer reading dropped once, with one line, before a frame and
   at the sweep, nothing more queued for it (`evicts`, Backlog); a home client's
@@ -1374,6 +1377,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   frame, at its notifications and when the window becomes active, and says so,
   `onNeedsKeyframe`, then `onPictureBack`, both, back first, for a keyframe the
   flush throws away; DEBUG `-SillLayerFail` and `-SillKeyframeLost`),
+  `HEVCDecoderReadiness` (in KeyframeRecovery.swift, the usable format and
+  whether a keyframe is required, tested by `Tests/checks/keyframe-recovery`),
   `KeyframeRecovery` (when the device asks the Mac for a keyframe, kind 44,
   after its picture was interrupted: one ask per interruption while its keyframe
   is due, again when none came within `answerWait`, max(4 s, 4 round trips);
@@ -1382,7 +1387,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   again after a trip away; pure, `Tests/checks/keyframe-recovery`; pbxproj
   AC11/FC11),
   `DiagnosticsHUD` (client stats reporter),
-  `StreamClient+Viewport`, `ContentView` (connect screen with rows ending in
+  `StreamClient+Viewport`, `StreamFrameRate` (the viewport's requested fps from the screen, Low Power Mode,
+  the route and High Frame Rate Away, tested by `remote-rules`), `ContentView` (connect screen with rows ending in
   Wired, Wi-Fi, Direct or Remote, the hint and Search Nearby, Add a Mac…, and
   a footer along the bottom, "Needs the free Sill app on your Mac." with links
   to the download, support and the privacy policy, which open in Safari (one

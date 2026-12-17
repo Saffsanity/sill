@@ -227,6 +227,11 @@ package enum VirtualDesktopSize {
         min(max(24, limit), max(24, viewportFPS ?? 60))
     }
 
+    /// A 60 Hz headless display can have been made before the first ProMotion viewport or while the limit was 60.
+    static func raisesHeadlessRate(_ refreshHz: Double?, wantedFPS: Int) -> Bool {
+        refreshHz == 60 && wantedFPS == 120
+    }
+
     /// Whose viewport sizes the display: the device that asked for the Desktop (`asker`) when it has sent one, else the
     /// device whose viewport came last (`newest`) when it has, else none (`fallback`).
     static func matched<ID: Hashable>(asker: ID?, newest: ID?, sent: Set<ID>) -> ID? {

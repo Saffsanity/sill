@@ -30,6 +30,7 @@ Phase 2a (virtual-desktop-2a, 2026-11-18; Noah: "should default to resolution an
 - size: a screenless Mac, locked (#298); an iPad mini's viewport (1133×744 at 30 Hz, a rate the software encoder can
   show held) asks for the Desktop: made at 1218×800 at 30 Hz for it; an iPhone at 60 joins: the Desktop stays at 30.
 - nosize: a client that sends no viewport: #200's 1920×1080 at 60, and the line says no device's screen is known.
+- software120: a late 120 fps viewport leaves the software stream and its 60 Hz headless display alone.
 - guard: the guard for #380 (SILL_TEST_MAKE_GUARD, a folder of the test's own): the last run left a marker with one
   stop kept: two in a row, it holds; the Desktop with no real screen makes nothing, one line; the marker taken.
 - guardok: one stop kept and no marker: made as before, the marker gone, the count back to 0.
@@ -42,7 +43,7 @@ Phase 2a (virtual-desktop-2a, 2026-11-18; Noah: "should default to resolution an
 Each host lives under 40 s and is killed at the end.
 
     Scripts/headless-check/live.py OUT [switch|view|screenless|flicker|waiting|sleep|goneasleep|dropoff|after|nodevice|
-                                        lidclose|tapwake|size|nosize|guard|guardok|offconsole|kept|
+                                        lidclose|tapwake|size|nosize|software120|guard|guardok|offconsole|kept|
                                         switchoff|all]
 
 Needs .build/release/SillHost (swift build -c release), or another build's in HEADLESS_CHECK_HOST. Exits 1 when a verdict
@@ -393,6 +394,19 @@ def run_nosize(out):
             f"no viewport: #200's 1920×1080 at 60, said so: {created!r}")
 
 
+def run_software120(out):
+    print("== software120: a late 120 fps viewport on the software encoder", flush=True)
+    d, l = files(out, "software120", STANDIN, "0")
+    h = Host(out, "software120", {"SILL_TEST_HEADLESS": d, "SILL_TEST_LOCKED_FILE": l})
+    c = client(h, out, "software120-c1", 10, ["desktop", "--fps=60", "--fps-after=120@6"], start=1.0)
+    c.join(); h.stop()
+    made_at, created = h.first(CREATED)
+    verdict(created is not None and " at 60 Hz " in created and len(h.all(CREATED)) == 1,
+            f"one display made at 60 Hz: {created!r}")
+    rates = streaming_fps(h, made_at or 99)
+    verdict(rates == [60], f"the late 120 fps request did not restart the 60 fps software stream: {rates}")
+
+
 def run_guard(out):
     print("== guard: the last two runs ended while making a display (#380): none made by itself", flush=True)
     d, l = files(out, "guard", STANDIN, "1")
@@ -495,7 +509,8 @@ def main():
     for name, run in (("switch", run_switch), ("view", run_view), ("screenless", run_screenless), ("flicker", run_flicker),
                       ("waiting", run_waiting), ("sleep", run_sleep), ("goneasleep", run_goneasleep), ("dropoff", run_dropoff),
                       ("after", run_after), ("nodevice", run_nodevice), ("lidclose", run_lidclose), ("tapwake", run_tapwake),
-                      ("size", run_size), ("nosize", run_nosize), ("guard", run_guard), ("guardok", run_guardok),
+                      ("size", run_size), ("nosize", run_nosize), ("software120", run_software120),
+                      ("guard", run_guard), ("guardok", run_guardok),
                       ("offconsole", run_offconsole), ("kept", run_kept), ("switchoff", run_switchoff)):
         if which in (name, "all"): run(out)
     bad = [w for ok, w in verdicts if not ok]

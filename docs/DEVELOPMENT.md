@@ -499,7 +499,12 @@ in its points at Retina, grown evenly to 800 points on its shorter side and held
 to 4096 (an iPad mini's 1133×744 is 1218×800), at that device's rate held to
 Frame Rate's limit; 1920×1080 at 60 when no device has sent its size
 (`VirtualDesktopSize`); it is never resized. The Desktop's rate is held to its
-refresh rate as to a stop's. Sill's displays are told apart by role
+refresh rate as to a stop's. When a device later asks for 120 fps and the
+Mac allows it, Sill tries once to raise its existing 60 Hz headless Retina
+display to 120 Hz in place while unlocked. It checks the refresh rate and
+both the point size and pixel size before using the new mode. The display
+can stay at 120 Hz when a later session asks for less.
+Sill's displays are told apart by role
 (`DesktopDisplays.role`): the stage's display is never the Desktop's. Sill.log:
 "Headless display: no real screen; looking again in 1.0 s before making one.",
 "Headless display: created 1218×800 pt @2× at 60 Hz (id 66) for iPad mini, its
@@ -530,7 +535,7 @@ Headless, on test hosts only (`--synthetic`, never Sill.app's own executable):
 `real asleep`, `standin`, `standin asleep`, `lid closed`, `screens asleep`), read
 at each change, with Sill's display only said to be made and removed; and
 `SILL_TEST_MAKE_GUARD=<folder>` gives it the guard in a folder of its own.
-`Scripts/headless-check/live.py OUT all` runs 19 scenarios on loopback test hosts
+`Scripts/headless-check/live.py OUT all` runs 20 scenarios on loopback test hosts
 (about 8 minutes; `swift build -c release` first), and
 `Tests/checks/virtual-display-api` and `virtual-desktop` check the rules. No agent
 or test makes a real display on a Mac someone uses: the steps that need one are
@@ -2133,6 +2138,27 @@ paired connect, unless Require pairing is off (Pairing at home, below).
 Turning Wi-Fi off in Control Center does not end a direct connection (it
 leaves the radio on for AirDrop); Settings › Wi-Fi does.
 
+### Require Ethernet on the Mac for connections at home
+
+On a Mac with Ethernet and Wi-Fi both active, Sill.app can restrict its home
+listener to wired Ethernet. Quit Sill, run the following,
+then reopen Sill. This preference is off by default.
+
+```sh
+defaults write me.saffer.sill.mac wiredHomeOnly -bool true
+```
+
+The Mac needs an active Ethernet connection. An iPhone or iPad can still use
+Wi-Fi if that network can reach the Mac over Ethernet. Direct Wireless Connection
+takes priority while it is on. Turning it off reapplies the Ethernet restriction
+when Sill replaces its home listener. Remote Access uses its own listener.
+
+To restore the default, quit Sill, run the following, then reopen Sill.
+
+```sh
+defaults delete me.saffer.sill.mac wiredHomeOnly
+```
+
 ## Pairing at home
 
 Sill.app's home door speaks TLS 1.3 with each end pinned to the other's key,
@@ -2336,8 +2362,12 @@ device away that picks a Quality or Resolution sets the away pair, never the
 home one; Sill.app saves both (`awayBitrate` and `awayCaptureScale` beside
 `bitrate` and `captureScale`), Settings › Streaming shows both, and the menu's
 Quality says "Away from home now: …" while the away pair runs. The device's
-Settings panel says which runs ("Away: Low · Standard"). A device away also
-asks for 60 fps even if its screen shows 120, which halves what the Mac sends.
+Settings panel says which runs ("Away: Low · Standard"). Over a VPN or the
+internet, the device asks for up to 60 fps by default. On a ProMotion display,
+Settings › This iPhone (or This iPad) › High Frame Rate Away lets it ask for up
+to 120 fps. Low Power Mode still limits the request to 60 fps. At 120 fps the
+Mac doubles the selected bitrate, so a connection that just carries 60 fps
+may need a lower Quality setting.
 
 When the link cannot carry the quality (the Mac held frames back in three
 seconds of five), the Mac says so in its log ("Link to iPad …: cannot carry Pro

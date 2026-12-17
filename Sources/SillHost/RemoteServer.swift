@@ -88,12 +88,12 @@ final class RemoteServer {
         let l: NWListener
         do {
             if port == 0 {
-                if server.loopbackOnly { StreamServer.bindToLoopback(params, port: nil) }   // TEST ONLY
+                if server.loopbackOnly { ListenerInterfaces.bindToLoopback(params, port: nil) }   // TEST ONLY
                 l = try NWListener(using: params)
             } else {
                 guard let p = NWEndpoint.Port(rawValue: UInt16(port)) else { failed(.posix(.EINVAL)); return }
                 if server.loopbackOnly {   // TEST ONLY: SILL_TEST_LOOPBACK (StreamServer)
-                    StreamServer.bindToLoopback(params, port: p)
+                    ListenerInterfaces.bindToLoopback(params, port: p)
                     l = try NWListener(using: params)
                 } else {
                     l = try NWListener(using: params, on: p)
