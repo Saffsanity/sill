@@ -1383,7 +1383,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   again after a trip away; pure, `Tests/checks/keyframe-recovery`; pbxproj
   AC11/FC11),
   `DiagnosticsHUD` (client stats reporter),
-  `StreamClient+Viewport`, `ContentView` (connect screen with rows ending in
+  `StreamClient+Viewport`, `StreamFrameRate` (the viewport's requested fps from the screen, Low Power Mode,
+  the route and High Frame Rate Away, tested by `remote-rules`), `ContentView` (connect screen with rows ending in
   Wired, Wi-Fi, Direct or Remote, the hint and Search Nearby, Add a Mac…, and
   a footer along the bottom, "Needs the free Sill app on your Mac." with links
   to the download, support and the privacy policy, which open in Safari (one
