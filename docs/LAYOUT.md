@@ -273,8 +273,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   through a hardware session at launch; for the re-check a short quiet run at
   the stream's size, one frame at a time like a stream, the rate it keeps and
   the rate a return needs), `EncoderSelfTest`
-  (`--encoder-selftest`), `CursorShapeWatcher` (NSCursor.currentSystem →
-  `.cursorShape`), `StreamServer` (Network.framework + Bonjour `_sill._tcp`, both
+  (`--encoder-selftest`), `CursorShapeWatcher` (reads NSCursor.currentSystem on its own
+  queue, one read at a time, for `.cursorShape`, tested by `Tests/checks/cursor-shape`),
+  `StreamServer` (Network.framework + Bonjour `_sill._tcp`, both
   directions, keepalive, ping echo, client-stats print; a client too far
   behind or no longer reading dropped once, with one line, before a frame and
   at the sweep, nothing more queued for it (`evicts`, Backlog); a home client's
