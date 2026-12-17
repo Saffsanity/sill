@@ -47,6 +47,36 @@ package enum SillMicrophoneDevice {
         return status == noErr && id != kAudioObjectUnknown ? id : nil
     }
 
+    /// Sill.app alone creates this controller. It can change only the default *input*.
+    static func inputRoute() -> MicrophoneSetup.InputRoute {
+        let key = "SillPreviousMicrophoneUID"
+        let defaults = UserDefaults.standard
+        return MicrophoneSetup.InputRoute(previous: defaults.string(forKey: key), read: defaultInputUID,
+                                          select: selectInput, save: { defaults.set($0, forKey: key) })
+    }
+
+    private static func defaultInputUID() -> String? {
+        var a = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultInputDevice,
+                                           mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+        var id = AudioObjectID(kAudioObjectUnknown)
+        var size = UInt32(MemoryLayout<AudioObjectID>.size)
+        guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &a, 0, nil, &size, &id) == noErr,
+              id != kAudioObjectUnknown else { return nil }
+        a.mSelector = kAudioDevicePropertyDeviceUID
+        var uid: Unmanaged<CFString>?
+        size = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
+        guard AudioObjectGetPropertyData(id, &a, 0, nil, &size, &uid) == noErr else { return nil }
+        return uid?.takeRetainedValue() as String?
+    }
+
+    private static func selectInput(from expected: String, to uid: String) -> Bool {
+        var a = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultInputDevice,
+                                           mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+        guard var id = device(uid: uid), defaultInputUID() == expected else { return false }
+        return AudioObjectSetPropertyData(AudioObjectID(kAudioObjectSystemObject), &a, 0, nil,
+                                          UInt32(MemoryLayout<AudioObjectID>.size), &id) == noErr
+    }
+
     /// Whether any process runs IO on `device`.
     package static func runningSomewhere(_ device: AudioObjectID) -> Bool {
         var address = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyDeviceIsRunningSomewhere,
@@ -76,6 +106,8 @@ package enum SillMicrophoneDevice {
         private var deviceBlock: AudioObjectPropertyListenerBlock?
         private static let devices = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDevices,
                                                                 mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+        private static let input = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultInputDevice,
+                                                              mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
         private static let running = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyDeviceIsRunningSomewhere,
                                                                 mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
 
@@ -91,12 +123,18 @@ package enum SillMicrophoneDevice {
             block = b
             var a = Self.devices
             AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &a, queue, b)
+            a = Self.input
+            AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &a, queue, b)
             follow(SillMicrophoneDevice.device(uid: MicrophoneSetup.microphoneUID))
         }
 
         package func stop() {
             var a = Self.devices
-            if let b = block { AudioObjectRemovePropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &a, queue, b) }
+            if let b = block {
+                AudioObjectRemovePropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &a, queue, b)
+                a = Self.input
+                AudioObjectRemovePropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &a, queue, b)
+            }
             block = nil
             follow(nil)
         }

@@ -25,6 +25,7 @@ final class SillMicrophoneFeed: MicrophoneOutput {
     var onApp: ((Bool) -> Void)?
     var onTimelineReset: (() -> Void)?
     var onLatencyChanged: (() -> Void)?
+    var onInputChange: (() -> Void)?
     /// What Settings shows; read on any thread through `snapshot`.
     var onState: ((MicrophoneSetup.State) -> Void)?
     private(set) var state = MicrophoneSetup.State.unavailable
@@ -57,7 +58,10 @@ final class SillMicrophoneFeed: MicrophoneOutput {
 
     func watch() {
         guard watcher == nil else { return }
-        let w = SillMicrophoneDevice.Watcher(queue: queue) { [weak self] in self?.reread() }
+        let w = SillMicrophoneDevice.Watcher(queue: queue) { [weak self] in
+            self?.reread()
+            self?.onInputChange?()
+        }
         watcher = w
         w.start()
         onState?(state)

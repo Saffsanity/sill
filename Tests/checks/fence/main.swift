@@ -368,6 +368,9 @@ func countMode(_ c0: NWConnection) -> Never {
         link.handOver(from: from, to: to, fencePing: message(.ping, nonce), nonce: nonce)
         return nonce
     }
+    var request = MicrophoneFormat(claim: true)
+    request.inputRequest = UUID()
+    let tap = message(.microphone, MicrophoneMessage.format(request).serialized()!)
     expect("a new session's connection", 0)
     inputs(3); notInput()
     expect("three inputs and a viewport on it", 3)
@@ -381,6 +384,7 @@ func countMode(_ c0: NWConnection) -> Never {
     inputs(1)
     expect("one more, sent at once", 3)
     _ = link.hold(c1)
+    link.send(tap, micTap: true)
     inputs(2)
     expect("two held", 5)
     let c2 = connect()
@@ -389,12 +393,16 @@ func countMode(_ c0: NWConnection) -> Never {
     inputs(1)
     expect("one more on it", 3)
     _ = link.hold(c2)
+    link.send(tap, micTap: true)
+    link.cancelWaitingMicTap()
+    link.send(tap, micTap: true)
     inputs(2)
     expect("two held on it", 5)
     _ = link.unhold(c2)
     expect("unhold leaves it: what was held goes out on the connection it was counted for", 5)
     let c3 = connect()
     let n3 = fence(c2, c3)
+    link.send(tap, micTap: true)
     inputs(2)
     expect("a second hand-over, two kept", 2)
     let c4 = connect()
@@ -453,6 +461,11 @@ func countMode(_ c0: NWConnection) -> Never {
     let got = script.map { c in stubIndex(of: c).map { i in stub.queue.sync { stub.inputsOn[i] ?? 0 } } ?? -1 }
     print("count: the stand-in read \(got) inputs on the eleven connections, want \(want)")
     if got != want { bad += 1 }
+    let taps = stub.queue.sync { stub.micOn }
+    if taps != [2: [1]] {
+        print("FAIL only a hold ending on the same connection should deliver a Mic tap: \(taps)")
+        bad += 1
+    }
     print(bad == 0 ? "PASS" : "FAIL")
     exit(bad == 0 ? 0 : 1)
 }

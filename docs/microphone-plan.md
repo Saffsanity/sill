@@ -7,6 +7,36 @@ Mac's speakers, is redone, not built on: what it gave is kind 43's two types the
 Microphone. The assessment it rests on is kept beside the plan in the handoff folder. The "Progress" section at the
 end says what is built.
 
+### Local follow-up, 2026-12-17
+
+The Desktop Mic button borrows the Mac’s default input for one foreground
+stream. The original Share Microphone setting still offers the microphone
+without changing the default. Stopping Mic silences this stream even when
+another window has enabled manual sharing. That window keeps its setting.
+To resume manual sharing here, turn Share Microphone back on. A connection
+move ends the tap. Manual sharing can move without a new claim.
+
+Only a tap tied to the current connection can change the input. SessionLink
+discards queued tap requests under its lock when the connection changes,
+before flushing held sends. A stop cancels a waiting tap even on the same
+connection. A device that sees a stale selection while off sends one end
+for that request even when no Mac app is listening. A permission reply is
+consumed on the first active scene update, even if another window won.
+
+In kind 16, `microphone.defaultInput` (optional Bool) advertises support.
+A tap on a paired, unlocked connection sends a fresh `inputRequest` (UUID)
+with its kind 48 type 1 claim. Only the holder can keep the request, and
+only while available and unpaused. Readback on the Mac supplies the same
+ID and the result in kind 16. The app still waits for a reader to record.
+An end, pause, lock, revocation or lost session releases the input without
+waiting for the normal offer grace. The previous input’s UID is kept
+locally for recovery. A user’s subsequent selection takes precedence.
+The Mac watches default input changes and waits for each outstanding
+write to take effect before confirming a subsequent tap. If the write never
+becomes visible, only a new tap can retry selection. A pending restoration
+can retry every two seconds while Sill remains selected. A normal quit
+allows up to 250 ms for readback before relying on recovery at launch.
+
 ## 0. As settled on 2026-11-18, over this plan's first draft
 
 The overview of the night's six plans settled where they disagreed. Where it differs, it wins, and the code follows it:

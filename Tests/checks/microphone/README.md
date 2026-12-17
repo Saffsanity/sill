@@ -7,4 +7,8 @@ plain offer once the minute expires. Stalled capture messages with either sign
 of clock offset are discarded before live sound resumes. Forged timestamps on
 a sustained flood still trigger the sound limit.
 
+The Desktop Mic cases check an explicit request before a reader opens,
+compatibility with a host that omits the field, replies for earlier taps,
+manual sharing and release at each session boundary.
+
 **Compiles:** `Sources/StreamProtocol/*.swift`

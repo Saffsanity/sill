@@ -8,4 +8,8 @@ output can keep playing or resume. A missing or different output requires a rese
 The recovery cases bound engine restarts during repeated notifications and
 verify the retry delays after failures and after a quiet minute.
 
+The default input cases use a fake selection and readback. They cover
+takeover, a preselected Sill input, manual overrides, delayed selection,
+a missing device and recovery on restart. They leave the test Mac alone.
+
 **Compiles:** `Sources/SillHost/MicrophoneSetup.swift` (Foundation only) with `main.swift`; runs `/bin/sh` and `osascript` only to echo strings back, never as root and never installing anything.

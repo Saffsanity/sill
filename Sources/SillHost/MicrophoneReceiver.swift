@@ -22,6 +22,9 @@ final class MicrophoneReceiver: @unchecked Sendable {
     private let output: MicrophoneOutput
     private let gate: LockGate
     private let testLog: Bool
+    private var inputRoute: MicrophoneSetup.InputRoute?
+    private var lastRequest: MicrophonePolicy.Host.InputRequest?
+    private var lastSelection: Bool?
     private var ids: [ObjectIdentifier: Int] = [:]
     private var oids: [Int: ObjectIdentifier] = [:]
     private var names: [Int: String] = [:]
@@ -61,6 +64,10 @@ final class MicrophoneReceiver: @unchecked Sendable {
         self.output = output
         self.gate = gate
         self.testLog = testLog
+        if let feed = output as? SillMicrophoneFeed {
+            inputRoute = SillMicrophoneDevice.inputRoute()
+            feed.onInputChange = { [weak self] in self?.apply([] as [MicrophonePolicy.Host.Effect]) }
+        }
     }
 
     /// Starts: the switch, Sill Microphone's readiness, the apps and the lock's reading pushed in, the output's
@@ -90,6 +97,14 @@ final class MicrophoneReceiver: @unchecked Sendable {
             t.setEventHandler { [weak self] in self?.second() }
             t.resume()
             timer = t
+        }
+    }
+
+    /// Stop accepting taps before shutdown and give back the input even on a signal.
+    func releaseInput() {
+        queue.sync {
+            inputRoute?.finish(at: now) { Thread.sleep(forTimeInterval: 0.01) }
+            inputRoute = nil
         }
     }
 
@@ -217,7 +232,7 @@ final class MicrophoneReceiver: @unchecked Sendable {
         }
         let fpp = source?.session == id ? source!.framesPerPacket : MicrophoneCodec.framesPerPacket
         let r = policy.takesPackets(id, epoch: p.epoch, packets: p.packets.count, framesPerPacket: fpp, capturedAt: stamp, at: now)
-        apply(r.effects)
+        apply(r.effects, refreshInput: !r.take && policy.inputRequest != lastRequest)
         guard r.take, let src = source, src.session == id, src.epoch == p.epoch, let decoder else { return }
         let t = now
         feedReading(t)
@@ -249,7 +264,7 @@ final class MicrophoneReceiver: @unchecked Sendable {
     }
 
     /// What the policy says: kind 16 and the list to the coordinator, the playout's source, lines and counts.
-    private func apply(_ effects: [MicrophonePolicy.Host.Effect]) {
+    private func apply(_ effects: [MicrophonePolicy.Host.Effect], refreshInput: Bool = true) {
         var states: [ObjectIdentifier: MicrophoneState?] = [:]
         for e in effects {
             switch e {
@@ -263,6 +278,34 @@ final class MicrophoneReceiver: @unchecked Sendable {
                 print(l)
             case .count(let k):
                 Stats.shared.bump(k)
+            }
+        }
+        // A change of default alone need not change appUses. Reply to the tap even then.
+        // Never query Core Audio on the packet path. The policy's tick also sees manual overrides.
+        if let inputRoute, refreshInput {
+            let request = gate.reading == .unlocked ? policy.inputRequest : nil
+            let selected = inputRoute.update(request?.token, at: now)
+            if request != lastRequest || selected != lastSelection {
+                for owner in [lastRequest, request].compactMap({ $0 }) {
+                    if let oid = oids[owner.session] {
+                        states[oid] = .some(policy.state(of: owner.session, at: now))
+                    }
+                }
+                lastRequest = request
+                lastSelection = selected
+            }
+        }
+        // A packet refusal can promote another session even when the default did not change.
+        // Always include the capability and the most recent readback in a published state.
+        if inputRoute != nil, !states.isEmpty {
+            for (oid, state) in states {
+                guard var state, state.takesOffers else { continue }
+                state.defaultInput = false
+                if let request = lastRequest, let selected = lastSelection, ids[oid] == request.session {
+                    state.inputRequest = request.token
+                    state.defaultInput = selected
+                }
+                states[oid] = state
             }
         }
         if !states.isEmpty { onStates?(states) }

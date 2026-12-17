@@ -78,13 +78,19 @@ final class SessionLink {
     }
 
     private let lock = NSLock()
-    private var current: NWConnection?
+    private var current: NWConnection? {
+        didSet {
+            // A tap can wait for this connection, never for the next one. Adopt can flush
+            // the queue before StreamClient hears about the move. Drop it under the same lock.
+            if oldValue !== current { waiting.removeAll { $0.micTap } }
+        }
+    }
     /// Hand-overs whose fence is still up, oldest first.
     private var fences: [Fence] = []
     /// The session's connection has lost its path, and a move to another is under way.
     private var holding: Hold?
     /// What waits for the fences and the hold, in the order sent.
-    private var waiting: [Data] = []
+    private var waiting: [(data: Data, micTap: Bool)] = []
     /// The old connections of hand-overs whose fence is down, until what waited has gone out.
     private var fencedOff: [NWConnection] = []
     /// Input messages counted for the session's connection: those handed to it since it became the
@@ -143,7 +149,7 @@ final class SessionLink {
     private static func isInput(_ data: Data) -> Bool { data.first == 8 || data.first == 45 }
 
     /// The input messages among those waiting. Under the lock.
-    private var waitingInputs: Int { waiting.reduce(0) { $0 + (Self.isInput($1) ? 1 : 0) } }
+    private var waitingInputs: Int { waiting.reduce(0) { $0 + (Self.isInput($1.data) ? 1 : 0) } }
 
     /// The session's connection: the one read, and the one sent on outside a hand-over or a hold.
     /// Setting it leaves the fences and the hold alone; `dropHandOver` ends them.
@@ -154,11 +160,19 @@ final class SessionLink {
 
     /// One message to the Mac: on the session's connection, or kept, in order, while a fence or a
     /// hold stands.
-    func send(_ data: Data) {
+    func send(_ data: Data) { send(data, micTap: false) }
+
+    /// A tap can also be cancelled while this connection is held and eventually resumes.
+    func cancelWaitingMicTap() {
+        lock.lock(); defer { lock.unlock() }
+        waiting.removeAll { $0.micTap }
+    }
+
+    func send(_ data: Data, micTap: Bool) {
         lock.lock(); defer { lock.unlock() }
         if Self.isInput(data) { lastInput = ProcessInfo.processInfo.systemUptime }
         if !fences.isEmpty || holding != nil {
-            waiting.append(data)
+            waiting.append((data, micTap))
             if Self.isInput(data) { inputs += 1 }
             return
         }
@@ -305,7 +319,7 @@ final class SessionLink {
         }
         let out = waiting
         waiting = []
-        if let c = current { for data in out { handLocked(data, .first, to: c) } }
+        if let c = current { for item in out { handLocked(item.data, .first, to: c) } }
         let close = fencedOff
         fencedOff = []
         return Released(held: out.count, waiting: 0, clear: true, seconds: seconds, close: close)

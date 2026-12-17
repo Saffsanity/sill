@@ -16,6 +16,120 @@ import Foundation
 /// docs/DEVELOPMENT.md for a person who prefers Terminal; Sill shows them nowhere and never runs anything without
 /// the person's click and password.
 package enum MicrophoneSetup {
+    /// One explicit tap, on sill.mic. A nil result is a write awaiting Core Audio readback.
+    /// A device UID survives a server restart. A process-local object ID does not.
+    final class InputRoute {
+        private var previous: String?
+        private var token: UUID?
+        private var selected = false
+        private enum Pending { case selecting, restoring }
+        private var pending: Pending?
+        private var retryAt = 0.0
+        private let read: () -> String?
+        private let select: (String, String) -> Bool
+        private let save: (String?) -> Void
+
+        init(previous: String?, read: @escaping () -> String?, select: @escaping (String, String) -> Bool,
+             save: @escaping (String?) -> Void) {
+            self.previous = previous
+            self.read = read
+            self.select = select
+            self.save = save
+        }
+
+        private func remember(_ uid: String?) {
+            guard previous != uid else { return }
+            previous = uid
+            save(uid)
+        }
+
+        func update(_ request: UUID?, at now: Double) -> Bool? {
+            var fresh = request != token
+            token = request
+            if fresh, pending == nil { retryAt = 0 }
+            guard request != nil || previous != nil else { return false }
+            guard let current = read() else { selected = false; return false }
+            let sill = MicrophoneSetup.microphoneUID
+            // The next tap can arrive before the last write completes. Never confirm the old
+            // value, and never forget what to restore just because a timer fired.
+            switch pending {
+            case .selecting:
+                if current == previous {
+                    // Acknowledged but still unobserved. Keep the recovery UID for
+                    // a late completion. Only a new, explicit tap may retry the write.
+                    guard fresh, request != nil else { return nil }
+                    // A failed retry cannot cancel the first write. Keep its recovery UID.
+                    guard select(current, sill) else { return false }
+                    guard read() == sill else { return nil }
+                    pending = nil
+                    selected = true
+                    return true
+                }
+                selected = current == sill
+                fresh = false
+            case .restoring:
+                if current == sill {
+                    // Retry an unobserved restore at the same cadence as a failed
+                    // one. Never acknowledge a new tap from this stale readback.
+                    if let previous, now >= retryAt {
+                        retryAt = now + 2
+                        _ = select(sill, previous)
+                        if read() == previous { return update(request, at: now) }
+                    }
+                    return nil
+                }
+                fresh = request != nil && current == previous
+                selected = false
+            case nil: break
+            }
+            pending = nil
+            if current != sill { remember(nil) }
+            guard request != nil else {
+                selected = false
+                if let previous, current == sill, now >= retryAt {
+                    // A disconnected original device can come back. Never substitute another microphone.
+                    retryAt = now + 2
+                    if select(sill, previous) {
+                        if let actual = read(), actual != sill { remember(nil) }
+                        else { pending = .restoring }
+                    }
+                }
+                return false
+            }
+            if !fresh {
+                selected = selected && current == sill
+                return selected
+            }
+            selected = true
+            if current == sill { return true }
+            remember(current)
+            guard select(current, sill) else {
+                remember(nil)
+                selected = false
+                return false
+            }
+            if read() == sill { return true }
+            pending = .selecting
+            return nil
+        }
+
+        /// Quit gets a final restore attempt even during a retry delay. Allow a bounded
+        /// quarter second for in-flight changes. Keep the recovery UID until confirmed.
+        func finish(at now: Double, wait: () -> Void) {
+            retryAt = 0
+            _ = update(nil, at: now)
+            for _ in 0..<25 {
+                guard pending != nil else { return }
+                wait()
+                _ = update(nil, at: now)
+            }
+            if pending == .selecting, let previous, read() == previous {
+                // Queue the original behind the pending write if the server is still busy.
+                _ = select(previous, previous)
+            }
+        }
+    }
+
     /// The plug-in's bundle inside Sill.app, and where macOS's audio server loads plug-ins from.
     package static let bundledSubpath = "Contents/Library/Audio/Sill Microphone.driver"
     package static let installedPath = "/Library/Audio/Plug-Ins/HAL/Sill Microphone.driver"

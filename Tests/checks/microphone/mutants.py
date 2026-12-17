@@ -8,6 +8,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 MP = "MicrophonePolicy.swift"
 MW = "Microphone.swift"
 MUTANTS = [
+    ("old host gets an input request", MP, "pause == nil, d.state?.defaultInput != nil", "pause == nil"),
+    ("a lock keeps the input", MP, "if !available || offer?.session", "if offer?.session"),
+    ("a pause keeps the input", MP, " || offer?.pause != nil", ""),
+    ("lost input request", MW, "try c.encodeIfPresent(inputRequest, forKey: .inputRequest)", ""),
+    ("grant while inactive", MP, "guard answered, foreground else", "guard answered else"),
+    ("manual overrides tap off", MP, "manual && !manualPaused", "manual"),
+    ("late permission starts", MP, "if permissionID == mark { answered = true }", "answered = true"),
+    ("idle input never released", MP, " || d.state?.defaultInput == true || request != nil", ""),
     # The wire.
     ("kind 48 as 250", "StreamMessage.swift", "case microphone = 48", "case microphone = 250"),
     ("the end as type 4", MW, "public static let typeEnd: UInt8 = 3", "public static let typeEnd: UInt8 = 4"),
@@ -38,9 +46,9 @@ MUTANTS = [
     ("kind 48 to a Mac that says 0", MP, "(d.list ?? 0) >= MicrophoneCodec.generation", "(d.list ?? 0) >= 0"),
     ("kind 48 to a locked Mac", MP, ">= MicrophoneCodec.generation && !d.locked", ">= MicrophoneCodec.generation"),
     ("no end when the switch goes off", MP, "if offered, !d.switchOn || d.permission == .denied {", "if false {"),
-    ("an end at every step while inUse", MP, "} else if d.state?.wanted == true, !endedInUse {", "} else if d.state?.wanted == true {"),
-    ("no end for an inUse it will not record", MP, "} else if d.state?.wanted == true, !endedInUse {", "} else if false {"),
-    ("the claim never spent", MP, "return ([.format(MicrophoneFormat(claim: claimOwed ? true : nil, pause: pause))], claimOwed)", "return ([.format(MicrophoneFormat(claim: claimOwed ? true : nil, pause: pause))], false)"),
+    ("an end at every step while inUse", MP, "} else if needsEnd, !endedInUse || request != endedRequest {", "} else if needsEnd {"),
+    ("no end for an inUse it will not record", MP, "} else if needsEnd, !endedInUse || request != endedRequest {", "} else if false {"),
+    ("the claim never spent", MP, "return ([.format(f)], claimOwed)", "return ([.format(f)], false)"),
     ("the window used first", MP, "if (w.lastUsedAt ?? -.infinity) > (b.lastUsedAt ?? -.infinity) { best = w }", "if (w.lastUsedAt ?? -.infinity) < (b.lastUsedAt ?? -.infinity) { best = w }"),
     ("300 ms unsent", MP, "public static let maxUnsentSeconds = 0.2", "public static let maxUnsentSeconds = 0.3"),
     # The Mac.

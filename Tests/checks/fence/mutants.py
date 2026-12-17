@@ -12,6 +12,8 @@ MODES = ["microphone", "ok", "timeout", "oldcloses", "hold", "holdclosed", "unho
 ADOPT_END = "        holding = nil\n        return endedLocked(since: h.since)\n    }\n\n    /// Ends the hold on `c`"
 UNHOLD_END = "        guard let h = holding, h.connection === c else { return nil }\n        holding = nil\n        return endedLocked(since: h.since)\n"
 MUTANTS = {
+    "M2 a cancelled tap still goes": ("        waiting.removeAll { $0.micTap }\n", ""),
+    "M1 a held tap follows a move": ("if oldValue !== current { waiting.removeAll { $0.micTap } }", "if false { waiting.removeAll { $0.micTap } }"),
     "H1 adopt drops what waited": (ADOPT_END, "        holding = nil; waiting = []\n        return Released(held: 0, waiting: 0, clear: true, seconds: 0, close: [])\n    }\n\n    /// Ends the hold on `c`"),
     "H2 hold holds nothing": ("        if holding == nil { holding = Hold(connection: c) }\n", ""),
     "H3 a closing connection releases its hold onto itself": (
@@ -60,7 +62,7 @@ MUTANTS = {
     "C5 adopt keeps counting": ("        current = new\n        inputs = waitingInputs\n        guard let h = holding", "        current = new\n        guard let h = holding"),
     "C6 adopt restarts at 0, not at what was held": ("        current = new\n        inputs = waitingInputs\n        guard let h = holding",
                                                      "        current = new\n        inputs = 0\n        guard let h = holding"),
-    "C7 what waits is not counted": ("            waiting.append(data)\n            if Self.isInput(data) { inputs += 1 }\n", "            waiting.append(data)\n"),
+    "C7 what waits is not counted": ("            waiting.append((data, micTap))\n            if Self.isInput(data) { inputs += 1 }\n", "            waiting.append((data, micTap))\n"),
     "C8 what goes out at once is not counted": ("        if current != nil, Self.isInput(data) { inputs += 1 }\n", ""),
     "C9 an input with no connection counted": ("        if current != nil, Self.isInput(data) { inputs += 1 }\n", "        if Self.isInput(data) { inputs += 1 }\n"),
     "C10 every message counted, not only inputs": ("private static func isInput(_ data: Data) -> Bool { data.first == 8 || data.first == 45 }",

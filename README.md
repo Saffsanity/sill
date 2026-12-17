@@ -133,10 +133,21 @@ Sill has layouts of its own.
 - **Share Microphone (beta)** lets you use your iPhone or iPad as a microphone
   for calls, recordings and dictation on your Mac. In Sill for Mac, go to
   Settings › Streaming, turn on Use iPhone and iPad microphones and install
-  Sill Microphone. Turn on Share Microphone in Sill on your device each time
-  you launch it. Choose Sill Microphone in the Mac app you want to use, or
-  in System Settings › Sound › Input for apps that use the default. If you
-  change the default, switch it back when you finish.
+  Sill Microphone.
+  - **Use the Mac’s default input.** While viewing Desktop, tap **Mic** in
+    place of the dimmed text size control. Wait for **Mic on**, then start
+    voice in your Mac app. All apps listening to the system input can hear
+    the phone. The orange Microphone sign shows when Sill is sending sound.
+    Tap again to stop and restore the previous input. Leaving the stream,
+    changing connections or locking the Mac also ends the switch. Tap Mic
+    again after reconnecting. If you choose another input yourself,
+    Sill leaves it alone. **Mute your call separately.** An open call may
+    pick up the original microphone again.
+  - **Choose a microphone in one app.** An app set to a specific device
+    keeps using that device. To use Sill there, turn on Share Microphone in
+    Sill’s settings on your device and select Sill Microphone in that app.
+    This also works with an older companion that has no Mic button.
+
   While Sill streams in front and sends sound, your device stays awake.
   A listening app can keep it awake even in silence. Turn off
   Share Microphone in Sill's Settings to stop sending sound. Sill counts its

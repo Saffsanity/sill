@@ -1052,8 +1052,19 @@ struct HostSettingsPanel: View {
     @ViewBuilder private var microphoneRows: some View {
         if case .shown(let enabled, let footnote) = client.microphoneRow {
             Rows {
-                Toggle(isOn: Binding(get: { microphoneSwitch.on || microphoneSwitch.asking },
-                                     set: { on in client.noteAction(); microphoneSwitch.set(on) })) {
+                Toggle(isOn: Binding(get: { client.micButton.sharing(manual: microphoneSwitch.on) || microphoneSwitch.asking },
+                                     set: { on in
+                                         client.noteAction()
+                                         if on {
+                                             client.micButton.resumeManual()
+                                             microphoneSwitch.set(true)
+                                             client.microphoneUpdate()
+                                         } else if client.micTap != nil {
+                                             client.endMicTap()
+                                         } else {
+                                             microphoneSwitch.set(false)
+                                         }
+                                     })) {
                     HStack(spacing: 8) {
                         Text(MicrophonePolicy.Copy.rowTitle).foregroundStyle(Palette.text)
                         BetaTag()

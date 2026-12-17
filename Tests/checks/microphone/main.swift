@@ -66,6 +66,10 @@ check(MicrophoneCodec.choose(taken: ["aac-eld", "opus"], makes: ["opus", "aac-el
 
 // MARK: - Type 1: offers, claims, pauses and epochs
 
+// The Mic button sends a per-tap ID. A plain Share Microphone claim has no such authority.
+let requestJSON = #"{"claim":true,"inputRequest":"DEADBEEF-0000-4000-8000-123456789123"}"#
+let tapped = try! JSONDecoder().decode(F.self, from: Data(requestJSON.utf8))
+check(json(tapped) == requestJSON, "retain the explicit default input request across the wire")
 let offer = F(claim: true)
 check(json(offer) == #"{"claim":true}"#, "an offer with its claim: \(json(offer))")
 check(roundTrips(.format(offer)) && !offer.isEpoch && offer.isValid, "an offer round-trips, no epoch")
@@ -743,6 +747,112 @@ _ = empty.handle(.joined(2, key: "k2", paired: true, name: "Other"), at: 0)
 _ = empty.handle(.format(1, F(claim: true)), at: 0)
 check(empty.state(of: 2, at: 0)?.device == "A device", "an empty name: A device")
 check(P.Copy.switchChange(from: false, to: true) == "Settings: device microphones off → on", "the settings line")
+
+// The permission alert may dismiss before the scene becomes active. A stale answer cannot start a new tap.
+do {
+    var button = P.InputButton()
+    let first = button.ask()
+    button.answer(first)
+    check(!button.takeAnswer(foreground: false), "permission waits for activation")
+    check(button.takeAnswer(foreground: true) && !button.takeAnswer(foreground: true), "activate exactly once")
+    let second = button.ask()
+    check(!button.takeAnswer(foreground: true), "wait for the answer after activation")
+    button.answer(second)
+    check(button.takeAnswer(foreground: true), "already active when answer arrives")
+    let stale = button.ask()
+    button.stop(manual: false)
+    button.answer(stale)
+    check(!button.takeAnswer(foreground: true), "no permission callback after disconnect")
+    let tap = P.InputTap()
+    var other = P.InputButton()
+    button.begin(tap)
+    var d = P.Device()
+    d.connected = true; d.list = 1; d.permission = .granted
+    d.switchOn = button.sharing(manual: false)
+    d.state = S(state: S.inUse, codecs: MicrophoneCodec.hostTakes)
+    d.state?.defaultInput = false
+    var link = P.DeviceLink()
+    _ = link.step(d, claimOwed: true, inputRequest: tap.token)
+    button.stop(manual: true)
+    d.switchOn = button.sharing(manual: true)
+    check(!P.records(d) && link.step(d, claimOwed: false).send == [.end], "tap off ends even with another manual window")
+    check(other.sharing(manual: true), "other window keeps its setting")
+    button.resumeManual()
+    check(button.sharing(manual: true), "explicit re-enable works")
+    button.begin(tap)
+    button.stop(manual: true)
+    var moved = P.DeviceLink()
+    d.switchOn = button.sharing(manual: true)
+    d.state?.state = S.idle
+    check(button.tap == nil && moved.step(d, claimOwed: false).send.isEmpty, "a move never renews a tap")
+    other.stop(manual: true)
+    d.switchOn = other.sharing(manual: true)
+    check(moved.step(d, claimOwed: false).send == [.format(F())], "manual share survives a move without claiming")
+}
+
+// A normal offer, including a manual claim, never changes the system input.
+do {
+    let token = tapped.inputRequest!
+    var d = P.Device()
+    d.switchOn = true; d.connected = true; d.permission = .granted; d.list = 1
+    d.state = S(state: S.idle, codecs: MicrophoneCodec.hostTakes)
+    var link = P.DeviceLink()
+    check(link.step(d, claimOwed: true, inputRequest: token).send == [.format(offer)], "old host: no input request")
+    d.state?.defaultInput = false
+    check(link.step(d, claimOwed: true, inputRequest: token).send == [.format(tapped)], "tap while idle requests the default")
+    check(!P.records(d), "selecting the default does not start capture")
+    var abandoned = P.DeviceLink()
+    var off = d
+    off.switchOn = false
+    off.state?.defaultInput = true
+    off.state?.inputRequest = token
+    check(abandoned.step(off, claimOwed: false).send == [.end], "release an orphaned idle input")
+    check(abandoned.step(off, claimOwed: false).send.isEmpty, "release an orphan only once")
+    off.state?.inputRequest = UUID()
+    check(abandoned.step(off, claimOwed: false).send == [.end], "a different orphan needs its own end")
+    check(link.step(d, claimOwed: false, inputRequest: token).send.isEmpty, "no repeated input change")
+    var tap = P.InputTap()
+    d.state?.inputRequest = token
+    check(tap.update(d, streaming: true) == .keep && !tap.selected, "late reply to another tap ignored")
+    d.state?.inputRequest = tap.token
+    check(tap.update(d, streaming: true) == .failed, "selection refused")
+    d.state?.defaultInput = true
+    check(tap.update(d, streaming: true) == .keep && tap.selected, "selection confirmed without a listener")
+    check(tap.update(d, streaming: false) == .stop, "no stream")
+    for change: (inout P.Device) -> Void in [{ $0.chosen = false }, { $0.locked = true }, { $0.interrupted = true },
+            { $0.permission = .denied }, { $0.foreground = false }, { $0.state?.defaultInput = false },
+            { $0.state?.inputRequest = nil }, { $0.inputAvailable = false }, { $0.connected = false }] {
+        var other = d
+        change(&other)
+        check(tap.update(other, streaming: true) == .stop, "inactive or superseded tap releases")
+    }
+    d.foreground = false
+    check(link.step(d, claimOwed: true, inputRequest: token).send == [.format(F(claim: true, pause: F.background))], "no request while paused")
+    var host = H()
+    ready(&host)
+    _ = host.handle(.joined(1, key: "a", paired: true, name: "A"), at: 1)
+    _ = host.handle(.format(1, offer), at: 2)
+    check(host.inputRequest == nil, "manual share leaves the default alone")
+    _ = host.handle(.format(1, tapped), at: 3)
+    check(host.inputRequest?.token == token && host.inputRequest?.session == 1 && !host.wanted(1, at: 3), "select before demand")
+    _ = host.handle(.appChanged(true), at: 4)
+    _ = host.handle(.format(1, epoch()), at: 5)
+    _ = host.handle(.appChanged(false), at: 6)
+    check(host.inputRequest?.token == token, "recording starts and stops do not undo the tap")
+    _ = host.handle(.joined(2, key: "b", paired: false, name: "B"), at: 7)
+    _ = host.handle(.format(2, tapped), at: 8)
+    check(host.inputRequest?.session == 1, "unpaired request ignored")
+    _ = host.handle(.paired(2, true), at: 9)
+    for event: H.Event in [.left(1), .end(1), .paired(1, false), .removed(key: "a"), .unlockedChanged(false),
+                           .switchChanged(false), .readyChanged(false), .format(2, offer), .format(1, F(pause: F.background))] {
+        var x = host
+        _ = x.handle(event, at: 10)
+        check(x.inputRequest == nil, "release on \(event)")
+        _ = x.handle(.unlockedChanged(true), at: 11)
+        _ = x.handle(.format(1, F()), at: 12)
+        check(x.inputRequest == nil, "no automatic reclaim")
+    }
+}
 
 // MARK: - Random sessions of devices and a Mac
 

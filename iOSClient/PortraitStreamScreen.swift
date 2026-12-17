@@ -445,11 +445,17 @@ struct PortraitStreamScreen: View {
                     .transition(.opacity)
             }
 
-            TextScaleControl(scale: $textScale, open: $scaleOpen,
-                             width: metrics.buttonWidth, height: metrics.buttonHeight,
-                             radius: metrics.buttonRadius, pointsPerStep: 36,
-                             offered: client.textScaleOffersOff, available: client.textScaleSelectable,
-                             unavailableHint: client.textScaleUnavailableHint)
+            if client.showsMicButton && !scaleOpen {
+                barButton(open: client.micTap?.selected == true, symbol: client.micButtonSymbol, label: client.micButtonLabel,
+                       accessibilityLabel: client.micButtonSpoken, action: client.toggleMicInput)
+                    .accessibilityHint("Apps using the Mac’s default input will hear the selected microphone.")
+            } else {
+                TextScaleControl(scale: $textScale, open: $scaleOpen,
+                                 width: metrics.buttonWidth, height: metrics.buttonHeight,
+                                 radius: metrics.buttonRadius, pointsPerStep: 36,
+                                 offered: client.textScaleOffersOff, available: client.textScaleSelectable,
+                                 unavailableHint: client.textScaleUnavailableHint)
+            }
 
             desktopButton()
                 .opacity(scaleOpen ? 0 : 1)
@@ -593,12 +599,18 @@ struct PortraitStreamScreen: View {
                     .transition(.opacity)
             }
 
-            TextScaleControl(scale: $textScale, open: $scaleOpen,
-                             width: width, height: layout.row1.height,
-                             radius: metrics.buttonRadius, pointsPerStep: menus ? layout.rulerStepBesideMenus : layout.rulerStep,
-                             iconBox: PortraitMetrics.phoneIconBox, iconSpacing: metrics.buttonSpacing,
-                             offered: client.textScaleOffersOff, available: client.textScaleSelectable,
-                             unavailableHint: client.textScaleUnavailableHint)
+            if client.showsMicButton && !scaleOpen {
+                barButton(open: client.micTap?.selected == true, symbol: client.micButtonSymbol, label: client.micButtonLabel, width: width,
+                       accessibilityLabel: client.micButtonSpoken, action: client.toggleMicInput)
+                    .accessibilityHint("Apps using the Mac’s default input will hear the selected microphone.")
+            } else {
+                TextScaleControl(scale: $textScale, open: $scaleOpen,
+                                 width: width, height: layout.row1.height,
+                                 radius: metrics.buttonRadius, pointsPerStep: menus ? layout.rulerStepBesideMenus : layout.rulerStep,
+                                 iconBox: PortraitMetrics.phoneIconBox, iconSpacing: metrics.buttonSpacing,
+                                 offered: client.textScaleOffersOff, available: client.textScaleSelectable,
+                                 unavailableHint: client.textScaleUnavailableHint)
+            }
 
             barButton(open: keyboardShown, symbol: "keyboard", label: "Keyboard", width: width,
                       accessibilityLabel: keyboardShown ? "Hide the keyboard" : "Show the keyboard",
