@@ -86,16 +86,13 @@ extension StreamClient {
         viewportHeld = nil
     }
 
-    /// The rate the host should stream at for this device: the panel's ceiling (120 on ProMotion
-    /// iPads and iPhones, 60 on the iPad mini and other 60 Hz panels), or 60 while Low Power Mode
-    /// is on, which caps the panel at 60 anyway, or while `remote` (away from home through a VPN or
-    /// over the internet: `RemoteRoute.capsFrameRate`). `StreamScreen` re-sends the viewport when
-    /// the first two change, and the host restarts its capture and encoder at the new rate. A LAN
-    /// device at 120 beside a remote one still keeps the shared stream at 120.
-    static func wantedFPS(remote: Bool = false) -> Int {
-        let ceiling = screenMaximumFPS()
-        let rate = ProcessInfo.processInfo.isLowPowerModeEnabled ? min(60, ceiling) : ceiling
-        return remote ? min(60, rate) : rate
+    /// The rate this device wants on its current screen and route (`StreamFrameRate`). The stream
+    /// screen re-sends its viewport when these change, or when Low Power Mode or the preference changes.
+    static func wantedFPS(route: RemoteRoute? = nil,
+                          highFrameRateAway: Bool = StreamFrameRate.highFrameRateAwayDefault) -> Int {
+        StreamFrameRate.wanted(screenMaximum: screenMaximumFPS(),
+                               lowPowerMode: ProcessInfo.processInfo.isLowPowerModeEnabled,
+                               route: route, highFrameRateAway: highFrameRateAway)
     }
 
     /// The screen this device's picture is on now, for every viewport (`Viewport.screen`): its own pixels held upright
@@ -111,16 +108,13 @@ extension StreamClient {
                               phone: UIDevice.current.userInterfaceIdiom == .phone)
     }
 
-    /// This session is away from home through a VPN or over the internet, so it asks for 60 fps.
-    var awayCapsFrameRate: Bool { remoteRoute?.capsFrameRate ?? false }
-
     /// The fastest rate this device's screen shows, Low Power Mode aside: 120 on ProMotion, 60 on
     /// the iPad mini and other 60 Hz panels. The Settings panel's frame rate note tells the two
     /// reasons for a 60 fps stream apart with it.
     static func screenMaximumFPS() -> Int {
         #if DEBUG
         // `-SillScreenFPS 120`: the simulator's 60 Hz screen stands in for a ProMotion one, so the
-        // 60 fps request away from home and its footnote can be checked there (S8).
+        // frame rate request and its footnote can be checked there (S8).
         let forced = UserDefaults.standard.integer(forKey: "SillScreenFPS")
         if forced > 0 { return forced }
         #endif

@@ -90,41 +90,6 @@ enum SessionRoute: Equatable {
     var isRemote: Bool { if case .remote = self { return true }; return false }
 }
 
-/// A remote session's way in, from the winning address and the path it took.
-enum RemoteRoute: Equatable {
-    /// The path went through a tunnel: the VPN's service name when the address carried one.
-    case vpn(String?)
-    /// An internet-kind address (a port forward).
-    case internet
-    /// Anything else: an address reached directly (the tests' 127.0.0.1, a LAN address).
-    case address
-
-    /// Through a VPN or over the internet this device asks for at most 60 fps (§7.6): half the data
-    /// of a 120 fps stream, on the link that is usually the slow part. By address (a LAN address,
-    /// the tests' loopback) runs as at home.
-    var capsFrameRate: Bool { self != .address }
-
-    /// "through Tailscale", "through your VPN", "over the internet", "by address".
-    var phrase: String {
-        switch self {
-        case .vpn(let name?): return "through \(name)"
-        case .vpn(nil): return "through your VPN"
-        case .internet: return "over the internet"
-        case .address: return "by address"
-        }
-    }
-
-    /// What `SavedMac.lastRoute` keeps: "Tailscale", "your VPN", "the internet", "by address".
-    var saved: String {
-        switch self {
-        case .vpn(let name?): return name
-        case .vpn(nil): return "your VPN"
-        case .internet: return "the internet"
-        case .address: return "by address"
-        }
-    }
-}
-
 /// Finds Macs over Bonjour, connects, and splits the byte stream into messages.
 /// Frame callbacks fire on the network queue; published state hops to main.
 final class StreamClient: ObservableObject {
@@ -170,7 +135,7 @@ final class StreamClient: ObservableObject {
     /// (`remoteRoute`), and such a session never follows a path here (DiscoveryPolicy.pathPlan).
     @Published var route: DiscoveryPolicy.Method?
     /// A remote session's way in (the panel's route line, "Connected through Tailscale · 48 ms",
-    /// the 60 fps request and the slow-link callout); nil at home and while disconnected. Set at
+    /// the frame rate request and the slow-link callout); nil at home and while disconnected. Set at
     /// its first window list, with `connected`.
     @Published var remoteRoute: RemoteRoute?
 
@@ -2932,7 +2897,7 @@ final class StreamClient: ObservableObject {
         homeInfo.moveStarted()
         homeMoveViewport = lastViewport.map { v -> Viewport in
             var home = v
-            home.fps = StreamClient.wantedFPS(remote: false)
+            home.fps = StreamClient.wantedFPS()
             return home
         }
         if let wired = wiredDial(for: mac) {
@@ -3408,7 +3373,7 @@ final class StreamClient: ObservableObject {
         // The Mac keeps a frame rate per connection: this one's viewport is the first thing the new
         // connection carries once the fence is down, and the old one closes half a second after
         // that (`fenceEnded`), so the stream's rate never falls back to the default. After the move
-        // home, the home viewport it already sent at `.ready` (the away one's 60 fps would take the
+        // home, the home viewport it already sent at `.ready` (a lower away rate would take the
         // new connection's rate down, and StreamScreen's re-send on `remoteRoute` up again: two more
         // restarts); through `sendViewport` it becomes `lastViewport`, and the Mac finds it unchanged.
         if let v = kind == .fromRemote ? (homeMoveViewport ?? lastViewport) : lastViewport { sendViewport(v) }

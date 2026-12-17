@@ -22,8 +22,8 @@ MUTANTS = [
     ("B2 a menu renamed", M, 'case .look: return "Look"', 'case .look: return "Appearance"'),
     ("B3 the heading renamed", M, 'static let moreSettings = "More Settings"', 'static let moreSettings = "More"'),
     # The order rules.
-    ("C1 this device's row before the Mac's", M, "case .connection: return [.directWireless, .sillHostNote, .awayFromHome, .name,",
-     "case .connection: return [.name, .directWireless, .sillHostNote, .awayFromHome,"),
+    ("C1 this device's row before the Mac's", M, "case .connection: return [.directWireless, .sillHostNote, .awayFromHome, .highFrameRateAway, .name,",
+     "case .connection: return [.name, .directWireless, .sillHostNote, .awayFromHome, .highFrameRateAway,"),
     ("C2 Picture in Picture not next to last", M, ".smoothing, .largerPicture, .startInFullScreen, .shake, .pictureInPicture, .statsForNerds]",
      ".smoothing, .largerPicture, .pictureInPicture, .startInFullScreen, .shake, .statsForNerds]"),
     ("C6 Stats for Nerds before Picture in Picture", M, ".shake, .pictureInPicture, .statsForNerds]", ".shake, .statsForNerds, .pictureInPicture]"),
@@ -53,6 +53,7 @@ MUTANTS = [
     ("D8b a device-only page's odd row on the trailing page", M, "let half = (device.count + 1) / 2", "let half = device.count / 2"),
     ("D8c a device-only page all on the leading page", M, "return (Array(device.prefix(half)), Array(device.dropFirst(half)))",
      "return (device, [])"),
+    ("D11 High Frame Rate Away on a 60 Hz screen", M, "        case .highFrameRateAway: return h.fastScreen\n", "        case .highFrameRateAway: return true\n"),
     ("D10 Stats for Nerds on an iPad alone", M, ".name, .keepInBackground, .tour, .thanks, .statsForNerds:\n            return true",
      ".name, .keepInBackground, .tour, .thanks:\n            return true\n        case .statsForNerds: return h.iPad"),
     ("D9 Full Screen without the stream screen's", M,

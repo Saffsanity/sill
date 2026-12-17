@@ -100,6 +100,8 @@ enum SettingsMenus {
         case sillHostNote
         /// Away from home: Paired, or Pair This iPad….
         case awayFromHome
+        /// High Frame Rate Away: this device's, right under it (#561).
+        case highFrameRateAway
         /// This device's name.
         case name, keepInBackground, unlock
         // Look.
@@ -150,7 +152,7 @@ enum SettingsMenus {
         case .pencil: return [.pencil]
         case .files: return [.sendFiles, .getFiles, .syncFolder, .camera]
         case .recording: return [.recording]
-        case .connection: return [.directWireless, .sillHostNote, .awayFromHome, .name, .keepInBackground, .unlock]
+        case .connection: return [.directWireless, .sillHostNote, .awayFromHome, .highFrameRateAway, .name, .keepInBackground, .unlock]
         case .look: return [.appIcon, .cameraCorner]
         case .about: return [.tour, .thanks]
         }
@@ -185,6 +187,8 @@ enum SettingsMenus {
         /// The three switches under Pencil Pressure and Tilt.
         var pencilRowsUnder = false
         var pictureInPicture = false
+        /// This device's screen shows more than 60 fps (High Frame Rate Away).
+        var fastScreen = false
         var largerPicture = false
         /// Hide Thumbnails While Typing (an iPhone's).
         var hideThumbnails = false
@@ -225,6 +229,7 @@ enum SettingsMenus {
             return true
         case .largerPicture: return h.largerPicture
         case .pictureInPicture: return h.pictureInPicture
+        case .highFrameRateAway: return h.fastScreen
         case .microphone: return h.microphone
         case .touchMode: return h.touchMode
         case .hideThumbnails: return h.hideThumbnails
@@ -400,6 +405,7 @@ enum SettingsMenus {
         case "background": return .keepInBackground
         case "direct": return .directWireless
         case "away": return .awayFromHome
+        case "awayrate": return .highFrameRateAway
         case "smoothing": return .smoothing
         case "tour": return .tour
         case "stats": return .statsForNerds
@@ -411,7 +417,7 @@ enum SettingsMenus {
     static let anchorKeys = ["gestures", "sound", "mute", "reverse", "follow", "touch", "speed", "commands", "hold", "typing",
                              "clipboard", "clipboardgroup", "pinch", "pip", "holddrag", "fullscreen", "vdesk", "bring", "keys",
                              "camera", "cameracorner", "appicon", "recording", "pencil", "files", "getfiles", "sync", "thanks",
-                             "name", "gamepad", "mic", "unlock", "background", "direct", "away", "smoothing", "tour",
+                             "name", "gamepad", "mic", "unlock", "background", "direct", "away", "awayrate", "smoothing", "tour",
                              "stats"]
 
     /// DEBUG `-SillSettingsPage <page>` (a Page's raw value): Settings opens on that page, for a harness photo; else the

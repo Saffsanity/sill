@@ -7,6 +7,7 @@ cp "$WT/Sources/StreamProtocol/"*.swift "$T/"
 for f in "${3:-$WT/iOSClient/DiscoveryPolicy.swift}" "${4:-$WT/iOSClient/RemoteDialPolicy.swift}" "${5:-$WT/iOSClient/SavedMacs.swift}"; do
   sed '/^import StreamProtocol$/d' "$f" > "$T/$(basename "$f")"
 done
+cp "$WT/iOSClient/StreamFrameRate.swift" "$T/"
 cp "$SELF/main.swift" "$T/main.swift"
 cp "$SELF/home.swift" "$T/home.swift"
 cp "$SELF/launch.swift" "$T/launch.swift"

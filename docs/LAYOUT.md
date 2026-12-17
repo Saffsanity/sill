@@ -1820,7 +1820,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   panel with Copy and the minute's graph; `StatsSampler`, the figures once a second from `linkStats` only while the
   switch is on, the display layer's renderer's shown and dropped frames, battery monitoring while on; the client's ask,
   `updateStatsAsk`; `.statsKeepOff()`, what the overlay keeps off; pbxproj A5D2/F5D2),
-  `StreamClient+Viewport`, `ContentView` (connect screen with rows ending in
+  `StreamClient+Viewport`, `StreamFrameRate` (the viewport's requested fps from the screen, Low Power Mode,
+  the route and High Frame Rate Away, tested by `remote-rules`), `ContentView` (connect screen with rows ending in
   Wired, Wi-Fi, Direct or Remote, the hint and Search Nearby, Add a Mac…, and
   a footer along the bottom, "Needs the free Sill app on your Mac." with links
   to the download, support and the privacy policy, which open in Safari (one

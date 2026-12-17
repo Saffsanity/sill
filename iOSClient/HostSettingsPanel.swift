@@ -27,7 +27,7 @@ import StreamProtocol
 /// revised it on 2026-10-27), with Mute right under it (this device's own of the Mac's sound, off by
 /// default, `StreamClient.soundMuted`, while the Mac has sound, on or off; Noah, 2026-10-27). Errors show
 /// inline, never in alerts. After the Mac's settings come the device's own groups: This iPad (or
-/// iPhone), whose switches are preferences here and send nothing to the Mac (Picture in Picture,
+/// iPhone), whose switches are local preferences (High Frame Rate Away, Picture in Picture,
 /// `StreamClient.pictureInPictureKey`, where iOS has it, #291; Larger Picture,
 /// `StreamClient.largerPictureKey`,
 /// on an iPhone without a hinge whose picture it makes larger, `largerPictureOffered`; Hide Thumbnails While
@@ -87,8 +87,9 @@ struct HostSettingsPanel: View {
     @AccessibilityFocusState private var headerFocused: Bool
     /// Two seconds on this connection and still no state: the Mac runs a Sill without settings.
     @State private var olderMac = false
-    /// Bumped when Low Power Mode toggles, so the frame rate note is read again.
-    @State private var powerState = 0
+    /// Bumped when Low Power Mode or the screen's mode changes, so the frame rate rows update.
+    @State private var frameRateRevision = 0
+    @AppStorage(StreamFrameRate.highFrameRateAwayKey) private var highFrameRateAway = StreamFrameRate.highFrameRateAwayDefault
     /// This device's switch for three-finger gestures (docs/trackpad-gestures-plan.md §8): on unless
     /// turned off, read by `StreamClient.sendGesture` at each gesture, never sent.
     @AppStorage(StreamClient.gesturesKey) private var gesturesOn = true
@@ -386,7 +387,10 @@ struct HostSettingsPanel: View {
             if !Task.isCancelled { olderMac = true }
         }
         .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange).receive(on: RunLoop.main)) { _ in
-            powerState += 1
+            frameRateRevision += 1
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIScreen.modeDidChangeNotification).receive(on: RunLoop.main)) { _ in
+            frameRateRevision += 1
         }
         .onReceive(NotificationCenter.default.publisher(for: UIAccessibility.voiceOverStatusDidChangeNotification).receive(on: RunLoop.main)) { _ in
             voiceOver = Self.voiceOverRunning
@@ -1015,6 +1019,7 @@ struct HostSettingsPanel: View {
         h.iPad = device == "iPad"
         h.pencilRowsUnder = PencilSettings(pressure: pencilOn).showsRowsUnder(hostPencil: client.hostPencil)
         h.pictureInPicture = PictureInPicture.supported
+        h.fastScreen = offersHighFrameRateAway
         h.largerPicture = offersLargerPicture
         h.hideThumbnails = PhoneKeyboardLift.offered(phoneArrangement: DuoLayout.phoneArrangement)
         h.arrowKeys = PhoneKeyRow.offered(phoneArrangement: DuoLayout.phoneArrangement)
@@ -1090,6 +1095,7 @@ struct HostSettingsPanel: View {
         case .awayFromHome: return AnyView(awayFromHome)
         case .name: return AnyView(nameRow)
         case .keepInBackground: return AnyView(keepInBackgroundRow)
+        case .highFrameRateAway: return AnyView(highFrameRateAwayRow)
         case .unlock: return AnyView(unlockRow)
         case .appIcon: return AnyView(appIcon)
         case .cameraCorner: return AnyView(cameraCorner)
@@ -1574,7 +1580,7 @@ struct HostSettingsPanel: View {
     }
 
     /// This device's own group, after the Mac's: recording the stream first (#284, `recordingRows`), then Picture
-    /// in Picture where iOS has it (#291); Full Screen and Shake to
+    /// in Picture where iOS has it (#291) and High Frame Rate Away on faster screens. Full Screen and Shake to
     /// Show Controls while the Mac's settings do not show; on an iPhone Larger Picture and Hide Thumbnails While
     /// Typing (PhoneKeyboardLift); Share Clipboard while the Mac shares its clipboard, with Paste on ‹Mac› Right Away
     /// (whether a Paste also presses ⌘V there) and Paste on ‹Mac› (the system's Paste control) under it while on;
@@ -1585,8 +1591,8 @@ struct HostSettingsPanel: View {
     /// with what each does when the Mac takes them; then Keys (`keys`: the key row's switches); Take the Tour
     /// follows it. After the Mac's rows because it is the least changed, and the compact halves' 259 pt show the
     /// Mac's rows first. For every Mac: each changes only what this device sends (a drag being the left button's
-    /// down, moves and up), which every Sill for Mac takes. The switches reach nothing on the Mac but the
-    /// clipboard's, which subscribes or stops; a gesture row, activated by VoiceOver, Voice Control or Switch
+    /// down, moves and up), which every Sill for Mac takes. The clipboard switch subscribes or stops, and
+    /// High Frame Rate Away sets this device's viewport request. A gesture row, activated by VoiceOver, Voice Control or Switch
     /// Control, does its gesture on the Mac as three fingers would (`sendGesture`: the switch, the Mac's
     /// `gestures`, the Desktop first while a window streams).
     /// The Name field committed: the cleaned name stored, or the key removed for an empty one (the default); the
@@ -1679,6 +1685,19 @@ struct HostSettingsPanel: View {
             }
         }
         Footnote(text: Self.keepInBackgroundFooter(mac: mac))
+    }
+
+    /// High Frame Rate Away (#561, by mrkinglollipop): on Connection and Security, under Away from home, where this
+    /// device's screen shows more than 60 fps. Off unless turned on; it changes what this device asks for alone.
+    @ViewBuilder private var highFrameRateAwayRow: some View {
+        Rows {
+            Toggle(isOn: $highFrameRateAway) {
+                Text(StreamFrameRate.awayTitle).foregroundStyle(Palette.text)
+            }
+            .rowFrame()
+            .onChange(of: highFrameRateAway) { _, _ in client.noteAction() }
+        }
+        Footnote(text: StreamFrameRate.awayFootnote(device: device))
     }
 
     @ViewBuilder private var smoothingRow: some View {
@@ -2364,22 +2383,22 @@ struct HostSettingsPanel: View {
         return text
     }
 
-    /// Under the stream rows: what Quality counts and what its top presets need (the Mac's
-    /// Settings › Streaming says the same). A frame rate limit above what this screen shows changes
-    /// nothing for it, which is worth saying on a 60 Hz device; away from home this device asks
-    /// for 60 fps.
+    /// The preference is useful on screens that can show more than 60 fps, even while Low Power Mode is on.
+    private var offersHighFrameRateAway: Bool {
+        _ = frameRateRevision
+        return StreamClient.screenMaximumFPS() > 60
+    }
+
+    /// Under the stream rows, describe the device's request separately from the Mac's limit.
     private var streamFooter: String {
-        _ = powerState
         var text = "Quality is per 60 fps; a 120 fps stream gets twice as much. " + QualityPreset.fastLinkNote
-        let away = client.awayCapsFrameRate
-        let wanted = StreamClient.wantedFPS(remote: away)
-        guard wanted < 120 else { return text }
-        if away, StreamClient.wantedFPS() > wanted {
-            text += " Away from home, this \(device) asks for \(wanted) fps, which halves the data your Mac sends."
-        } else if ProcessInfo.processInfo.isLowPowerModeEnabled, StreamClient.screenMaximumFPS() >= 120 {
-            text += " Low Power Mode holds this \(device) to \(wanted) fps."
-        } else {
+        let wanted = StreamClient.wantedFPS(route: client.remoteRoute, highFrameRateAway: highFrameRateAway)
+        if !offersHighFrameRateAway {
             text += " This \(device) shows up to \(wanted) fps."
+        } else if ProcessInfo.processInfo.isLowPowerModeEnabled {
+            text += " Low Power Mode holds this \(device) to \(wanted) fps."
+        } else if client.remoteRoute?.capsFrameRateByDefault == true, !highFrameRateAway {
+            text += " Away from home, this \(device) asks for \(wanted) fps, which halves the data your Mac sends; High Frame Rate Away, in Connection and Security, asks for more."
         }
         return text
     }
