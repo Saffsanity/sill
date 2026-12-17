@@ -622,6 +622,52 @@ extension DuoPosture {
     }
 }
 
+// MARK: - The inner display sideways: the key row on demand (#371)
+
+extension DuoPosture {
+    /// The bar's Keys button, on or off (this device's own, never sent): off unless turned on.
+    static let sidewaysKeysKey = "Sill.sidewaysKeys"
+
+    /// Where the bar has the Keys button: on the inner display held sideways, in the book pose and open flat.
+    /// Upright the key row is always there; the cover, an iPhone and an iPad are as before.
+    static func offersSidewaysKeys(_ pose: Pose) -> Bool { pose == .book || pose == .flatLandscape }
+
+    /// The caps' height, the halves' key row's, and the black under them, the halves' too (clear of the home
+    /// indicator's bar).
+    static let sidewaysKeysCaps: CGFloat = 48
+    static let sidewaysKeysFoot: CGFloat = 22
+    /// What the picture's panel leaves at the screen's foot while the row shows: the row, the black under it and
+    /// the panel's own margin above it. The same with the software keyboard up, which lies over the panel as it
+    /// does without the row, so a show or a hide of the keyboard never resizes the Mac's window.
+    static let sidewaysKeysRoom: CGFloat = sidewaysKeysFoot + sidewaysKeysCaps + paneInset
+
+    /// The row in the area under the bar.
+    struct SidewaysKeys: Equatable {
+        var row: CGRect
+        /// The book pose: how wide the caps before the fold are together, and the fold's band between them and
+        /// the rest; nil where nothing is folded across the row.
+        var split: Split?
+        struct Split: Equatable {
+            var leading: CGFloat
+            var gap: CGFloat
+        }
+    }
+
+    /// The key row in an area `area` large (under the bar, down to the screen's foot), `sides` from its edges:
+    /// at the foot, or, while a software keyboard covers that (`glassTop`, where it begins, in the area's space;
+    /// nil without one), `keyboardRowGlassGap` above the keyboard, never above the area. No cap on the fold.
+    static func sidewaysKeys(area: CGSize, fold: FoldInfo, glassTop: CGFloat?, sides: CGFloat) -> SidewaysKeys {
+        let atFoot = area.height - sidewaysKeysFoot
+        let foot = glassTop.map { min(atFoot, $0 - keyboardRowGlassGap) } ?? atFoot
+        let row = CGRect(x: sides, y: max(0, foot - sidewaysKeysCaps), width: max(0, area.width - 2 * sides),
+                         height: sidewaysKeysCaps)
+        guard let band = fold.verticalBand, band.minX > row.minX, band.maxX < row.maxX else {
+            return SidewaysKeys(row: row, split: nil)
+        }
+        return SidewaysKeys(row: row, split: .init(leading: band.minX - row.minX, gap: band.width))
+    }
+}
+
 // MARK: - The harness's stand-in (ContentView's -SillLayout and -SillHinge)
 
 extension DuoPosture {

@@ -252,6 +252,20 @@ MUTANTS = {
                                                    "guard let toggle, toggle.intersects(panel) else { return most }"),
     "W7 below nothing": ("return min(most, max(0, beside - 16))", "return min(most, beside - 16)"),
     "W8 the pane's whole width": ("let most = max(0, panel.width - 16)", "let most = max(0, panel.width)"),
+    # The key row on demand sideways (#371).
+    "K1 the Keys button under another name": ('"Sill.sidewaysKeys"', '"Sill.keys"'),
+    "K2 the Keys button on the cover on its side": ("{ pose == .book || pose == .flatLandscape }", "{ pose == .book || pose == .flatLandscape || pose == .closedSide }"),
+    "K3 no Keys button in the book pose": ("{ pose == .book || pose == .flatLandscape }", "{ pose == .flatLandscape }"),
+    "K4 the panel against the row": ("sidewaysKeysFoot + sidewaysKeysCaps + paneInset", "sidewaysKeysFoot + sidewaysKeysCaps"),
+    "K5 the row at the foot under a keyboard": ("let foot = glassTop.map { min(atFoot, $0 - keyboardRowGlassGap) } ?? atFoot", "let foot = atFoot"),
+    "K6 the row on the keyboard": ("min(atFoot, $0 - keyboardRowGlassGap)", "min(atFoot, $0)"),
+    "K7 the row under the foot with a keyboard gone": ("min(atFoot, $0 - keyboardRowGlassGap)", "($0 - keyboardRowGlassGap)"),
+    "K8 the row over the bar": ("y: max(0, foot - sidewaysKeysCaps)", "y: foot - sidewaysKeysCaps"),
+    "K9 a cap on the fold": ("return SidewaysKeys(row: row, split: .init(leading: band.minX - row.minX, gap: band.width))", "return SidewaysKeys(row: row, split: nil)"),
+    "K10 the caps before the fold into it": ("leading: band.minX - row.minX", "leading: band.minX"),
+    "K11 a split at a fold off the row's end": ("band.minX > row.minX, band.maxX < row.maxX", "band.minX > row.minX"),
+    "K12 a split at a fold before the row": ("band.minX > row.minX, band.maxX < row.maxX", "band.maxX < row.maxX"),
+    "K13 the row to the screen's edge": ("width: max(0, area.width - 2 * sides)", "width: max(0, area.width - sides)"),
 }
 caught = 0
 for name, (old, new) in MUTANTS.items():

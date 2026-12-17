@@ -1010,13 +1010,15 @@ private enum Key {
     case keyboard
     /// Spotlight on the Mac: always exactly ⌘Space, whatever is latched.
     case spotlight
+    /// This device's Touch Mode, Direct Touch or Trackpad (`KeyRow.Keys.sideways`).
+    case trackpad
 
     #if DEBUG
     /// What the cap says, for `-SillInputTest` to find it by.
     var title: String? {
         switch self {
         case .press(let title, _, _), .modifier(let title, _, _): return title
-        case .arrow, .keyboard, .spotlight: return nil
+        case .arrow, .keyboard, .spotlight, .trackpad: return nil
         }
     }
     #endif
@@ -1035,8 +1037,10 @@ private enum Key {
 /// a typed space into ⌘Space). Escape, tab and the arrows are down on the
 /// Mac while a finger holds them, so the Mac repeats them (HeldCap, #162), but for the phone's at the
 /// accessibility text sizes, whose long press shows the cap large (`capsHold`).
-private struct KeyRow: View {
-    enum Keys { case full, phone }
+struct KeyRow: View {
+    /// `.sideways`: the Duo's inner display on its side (#371): the halves' caps less Keyboard, which the bar
+    /// there has, and then the Trackpad cap, as that layout has no trackpad of its own.
+    enum Keys { case full, phone, sideways }
 
     let metrics: PortraitMetrics
     let keys: Keys
@@ -1053,6 +1057,10 @@ private struct KeyRow: View {
     /// stands alone above the software keyboard, #215): a cap held as that happens comes up at once, as
     /// it would leaving the screen, not when the finger that held it lifts.
     var hidden: Bool = false
+    /// The book pose's fold across the row (`.sideways`): the six caps that name a key before it, the rest after.
+    var split: DuoPosture.SidewaysKeys.Split? = nil
+    /// This device's Touch Mode, which the Trackpad cap switches (TouchMode, #178): Settings' own choice.
+    @AppStorage(TouchMode.defaultsKey) private var touchModeRaw = TouchMode.direct.rawValue
     /// Escape, tab or an arrow held down (HeldCap): its key is down on the Mac until the finger leaves.
     @State private var heldCap = HeldCap()
     /// Hold to Lock Modifiers (Settings › This iPad › Keys; ModifierLock.switchKey): off unless turned on.
@@ -1094,6 +1102,14 @@ private struct KeyRow: View {
         // Spotlight, which a phone has elsewhere.
         case .phone: return Array(Self.all.prefix(PhoneKeyRow.capCount(arrowKeys: arrowKeys)))
         case .full: return showSpotlight ? Self.all : Self.all.filter { if case .spotlight = $0 { return false } else { return true } }
+        case .sideways:
+            return Self.all.filter {
+                switch $0 {
+                case .keyboard: return false
+                case .spotlight: return showSpotlight
+                default: return true
+                }
+            } + [.trackpad]
         }
     }
 
@@ -1111,15 +1127,15 @@ private struct KeyRow: View {
                 PhoneKeyStrip(count: shown.count, gap: metrics.keyGap, height: metrics.capHeight) { index in
                     key(shown[index])
                 }
+            } else if let split {
+                HStack(spacing: split.gap) {
+                    caps(Array(shown.prefix(6))).frame(width: split.leading)
+                    caps(Array(shown.dropFirst(6)))
+                }
             } else {
                 VStack(spacing: metrics.keyRowGap) {
                     ForEach(rows.indices, id: \.self) { row in
-                        HStack(spacing: metrics.keyGap) {
-                            ForEach(rows[row].indices, id: \.self) { index in
-                                key(rows[row][index])
-                            }
-                        }
-                        .frame(height: metrics.capHeight)
+                        caps(rows[row])
                     }
                 }
             }
@@ -1127,6 +1143,8 @@ private struct KeyRow: View {
         // Arrow Keys turned on or off with a cap held (another finger in Settings): the row it was in has
         // gone, and no release comes from it, so it comes up here.
         .onChange(of: arrowKeys) { _, _ in heldCap.releaseAll().forEach(send) }
+        // The Duo folded or opened flat with a cap held (`.sideways`): the same, its row is drawn anew.
+        .onChange(of: split == nil) { _, _ in heldCap.releaseAll().forEach(send); stopHolds() }
         .frame(height: metrics.keyBlockHeight)
         // Gone from the screen (a turn, the stream's end) with a cap held: no release comes, so it
         // comes up here, and a modifier's hold under way locks nothing; and hidden under the key row
@@ -1136,6 +1154,16 @@ private struct KeyRow: View {
         #if DEBUG
         .onAppear(perform: runInputTest)
         #endif
+    }
+
+    /// Equal caps side by side.
+    private func caps(_ keys: [Key]) -> some View {
+        HStack(spacing: metrics.keyGap) {
+            ForEach(keys.indices, id: \.self) { index in
+                key(keys[index])
+            }
+        }
+        .frame(height: metrics.capHeight)
     }
 
     @ViewBuilder private func key(_ key: Key) -> some View {
@@ -1164,6 +1192,14 @@ private struct KeyRow: View {
                 Image(systemName: Spotlight.symbol)
                     .font(.system(size: 19))
                     .foregroundStyle(Palette.text)
+            }
+        case .trackpad:
+            let on = TouchMode.stored(touchModeRaw) == .trackpad
+            cap(open: on, label: on ? "Touch the picture directly" : "Use the picture as a trackpad",
+                action: { tap(key) }) {
+                Image(systemName: "rectangle.and.hand.point.up.left")
+                    .font(.system(size: 19))
+                    .foregroundStyle(on ? Palette.accent : Palette.text)
             }
         }
     }
@@ -1199,6 +1235,8 @@ private struct KeyRow: View {
             (latched, locked) = ModifierLock.tapped(flag, latched: latched, locked: locked)
         case .keyboard:
             toggleKeyboard()
+        case .trackpad:
+            touchModeRaw = (TouchMode.stored(touchModeRaw) == .trackpad ? TouchMode.direct : .trackpad).rawValue
         case .spotlight:
             // Latched modifiers do not join ⌘Space, but the tap still spends them.
             Spotlight.press(send: send)
