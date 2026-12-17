@@ -130,3 +130,36 @@ struct KeyframeRecovery {
         return .askNow
     }
 }
+
+/// The format the display can use and whether its next sample must start a new reference chain.
+struct HEVCDecoderReadiness<Format> {
+    enum FormatUpdate {
+        case unchanged
+        case installed(Format)
+        case failed
+    }
+
+    private var installed: (parameterSets: Data, format: Format)?
+    private(set) var waitingForKeyframe = true
+    var format: Format? { installed?.format }
+
+    mutating func updateFormat(parameterSets: Data, makeFormat: () -> Format?) -> FormatUpdate {
+        if installed?.parameterSets == parameterSets { return .unchanged }
+        waitForKeyframe()
+        guard let format = makeFormat() else {
+            installed = nil
+            return .failed
+        }
+        installed = (parameterSets, format)
+        return .installed(format)
+    }
+
+    func formatForSample(isKeyframe: Bool) -> Format? {
+        guard !waitingForKeyframe || isKeyframe else { return nil }
+        return format
+    }
+
+    mutating func waitForKeyframe() { waitingForKeyframe = true }
+
+    mutating func keyframeEnqueued() { waitingForKeyframe = false }
+}

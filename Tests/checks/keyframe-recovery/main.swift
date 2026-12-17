@@ -18,6 +18,42 @@ extension KeyframeRecovery {
     mutating func consider(_ now: TimeInterval) -> Decision { consider(now: now, active: true, streaming: true, wait: W) }
 }
 
+// MARK: - Decoder readiness
+
+var decoder = HEVCDecoderReadiness<Int>()
+let initialSets = Data([1])
+let replacementSets = Data([2])
+check(decoder.formatForSample(isKeyframe: true) == nil, "a keyframe needs an installed format")
+_ = decoder.updateFormat(parameterSets: initialSets) { 1 }
+check(decoder.formatForSample(isKeyframe: true) == 1 && decoder.formatForSample(isKeyframe: false) == nil,
+      "a new format accepts only a keyframe")
+decoder.keyframeEnqueued()
+var repeatedSetsRebuilt = false
+_ = decoder.updateFormat(parameterSets: initialSets) {
+    repeatedSetsRebuilt = true
+    return 99
+}
+check(!repeatedSetsRebuilt && decoder.formatForSample(isKeyframe: false) == 1,
+      "a repeat preserves the current format and reference chain")
+
+_ = decoder.updateFormat(parameterSets: replacementSets) { nil }
+check(decoder.format == nil && decoder.formatForSample(isKeyframe: true) == nil,
+      "a failed format disables decoding with the previous format")
+_ = decoder.updateFormat(parameterSets: replacementSets) { 2 }
+check(decoder.formatForSample(isKeyframe: true) == 2 && decoder.formatForSample(isKeyframe: false) == nil,
+      "the same parameter sets can install a format on retry and require a keyframe")
+decoder.waitForKeyframe()    // Creating the resumed keyframe sample failed.
+check(decoder.formatForSample(isKeyframe: false) == nil && decoder.formatForSample(isKeyframe: true) == 2,
+      "a failed keyframe sample keeps deltas out and accepts another keyframe")
+decoder.keyframeEnqueued()
+check(decoder.formatForSample(isKeyframe: false) == 2,
+      "a keyframe that reaches the layer restores delta eligibility")
+decoder.waitForKeyframe()    // A delta sample failed or the display was flushed.
+check(decoder.format == 2 && decoder.formatForSample(isKeyframe: false) == nil,
+      "interrupting an active stream preserves the format and requires a new keyframe")
+decoder = HEVCDecoderReadiness()
+check(decoder.formatForSample(isKeyframe: true) == nil, "ending the session clears the format")
+
 // MARK: - Cases
 
 // How long an ask waits for its keyframe.
