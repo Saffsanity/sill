@@ -577,7 +577,8 @@ package final class StreamCoordinator {
     /// version for the window lists, when it has one that parses. `displayGuard`: keep the guard for #380 in
     /// Application Support (DisplayMakeGuard: Sill.app's; the CLI keeps none).
     package init(config: HostConfig, synthetic: Bool = false, appKitLoop: Bool, remote: RemoteAccess? = nil,
-                 homePairing: Bool = false, testHooks: Bool = true, hostVersion: String? = nil, displayGuard: Bool = false) throws {
+                 homePairing: Bool = false, testHooks: Bool = true, hostVersion: String? = nil, displayGuard: Bool = false,
+                 wiredHomeOnly: Bool = false) throws {
         var config = config.validated()
         if !appKitLoop { config.virtualDisplay = false }
         self.config = config
@@ -656,7 +657,7 @@ package final class StreamCoordinator {
             }
         }
         // The test pattern is for test clients, not devices.
-        server = try StreamServer(advertise: !synthetic, home: home, testHooks: testHooks)
+        server = try StreamServer(advertise: !synthetic, home: home, testHooks: testHooks, wiredHomeOnly: wiredHomeOnly)
         server.macName = macName                           // the update goodbye names this Mac (DeviceGate)
         TestHooks.reportIgnored(testHost: server.isTestHost)
         // A host that does not advertise, `--synthetic` in the CLI and in the app alike (as

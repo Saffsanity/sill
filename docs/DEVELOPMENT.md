@@ -2138,6 +2138,27 @@ paired connect, unless Require pairing is off (Pairing at home, below).
 Turning Wi-Fi off in Control Center does not end a direct connection (it
 leaves the radio on for AirDrop); Settings › Wi-Fi does.
 
+### Require Ethernet on the Mac for connections at home
+
+On a Mac with Ethernet and Wi-Fi both active, Sill.app can restrict its home
+listener to wired Ethernet. Quit Sill, run the following,
+then reopen Sill. This preference is off by default.
+
+```sh
+defaults write me.saffer.sill.mac wiredHomeOnly -bool true
+```
+
+The Mac needs an active Ethernet connection. An iPhone or iPad can still use
+Wi-Fi if that network can reach the Mac over Ethernet. Direct Wireless Connection
+takes priority while it is on. Turning it off reapplies the Ethernet restriction
+when Sill replaces its home listener. Remote Access uses its own listener.
+
+To restore the default, quit Sill, run the following, then reopen Sill.
+
+```sh
+defaults delete me.saffer.sill.mac wiredHomeOnly
+```
+
 ## Pairing at home
 
 Sill.app's home door speaks TLS 1.3 with each end pinned to the other's key,

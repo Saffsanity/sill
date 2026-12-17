@@ -275,6 +275,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   the rate a return needs), `EncoderSelfTest`
   (`--encoder-selftest`), `CursorShapeWatcher` (reads NSCursor.currentSystem on its own
   queue, one read at a time, for `.cursorShape`, tested by `Tests/checks/cursor-shape`),
+  `ListenerInterfaces` (home Ethernet preference, Direct Wireless override and
+  both listeners' test loopback binding, checked by `Tests/checks/home-txt`),
   `StreamServer` (Network.framework + Bonjour `_sill._tcp`, both
   directions, keepalive, ping echo, client-stats print; a client too far
   behind or no longer reading dropped once, with one line, before a frame and
