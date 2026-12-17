@@ -328,9 +328,11 @@ package final class StreamCoordinator {
     private var viewports: [ObjectIdentifier: Viewport] = [:]
     private var newestViewport: ObjectIdentifier?
     private var desktopAsker: ObjectIdentifier?
-    /// Sill's display's refresh rate as it came up (its mode's; a test host's said one): the Desktop's rate is held to it
+    /// Sill's display's last confirmed refresh rate (a test host's said one): the Desktop's rate is held to it
     /// while the Desktop shows it (`streamRate`, VirtualDesktopSize.refreshHeld).
     private var headlessHz: Double?
+    /// Try the in-place 120 Hz mode once per display. A refused mode must not restart capture on every viewport.
+    private weak var triedHeadless120: VirtualDisplay?
     /// The guard for #380 (DisplayMakeGuard): Sill.app's marker in Application Support and its count, or a test host's
     /// under SILL_TEST_MAKE_GUARD; nil in the CLI, which keeps none.
     private let displayGuard: DisplayMakeGuard.Store?
@@ -1752,7 +1754,9 @@ package final class StreamCoordinator {
     private func restartNeeded(for new: HostConfig, away: Bool) -> Bool {
         guard active != .none else { return false }
         let wanted = min(new.maxFPS, max(24, clientFPS.values.max() ?? 60))
-        let newFPS = streamRate(for: active, wanted: useSoftwareEncoder ? min(wanted, 60) : wanted)
+        let effective = useSoftwareEncoder ? min(wanted, 60) : wanted
+        if active == .desktop, new.headlessDisplay, headless120Candidate(wanted: effective) != nil { return true }
+        let newFPS = streamRate(for: active, wanted: effective)
         let pair = new.effective(away: away)
         let newScale = useSoftwareEncoder ? min(pair.captureScale, 1.0) : pair.captureScale
         if newFPS != fps || newScale != captureScale { return true }
@@ -1973,21 +1977,47 @@ package final class StreamCoordinator {
             // The mode it came up at, not the one asked for (the stage's rule since 2026-10-27; #200's line said "@2×"
             // whatever macOS made it), and the rate it reads, which the Desktop's rate is held to.
             let came = VirtualDesktopSize.Size(widthPt: Int(b.width), heightPt: Int(b.height), scale: d.currentScale)
-            let cameHz = CGDisplayCopyDisplayMode(d.displayID).map { Int($0.refreshRate.rounded()) }.flatMap { $0 > 0 ? $0 : nil } ?? hz
+            let cameHz = d.reading.flatMap { $0.hz > 0 ? $0.hz : nil } ?? min(hz, 60)
             headlessHz = Double(cameHz)
             print(VirtualDesktopSize.createdLine(came: came, asked: asked, hz: cameHz, id: d.displayID, device: device))
             status.update { $0.sillDisplay = HostStatusSnapshot.SillDisplay(widthPt: came.widthPt, heightPt: came.heightPt, scale: came.scale, hz: cameHz, device: device) }
         }
-        guard headlessDisplay != nil else { return }      // a test host's said display has no look to wait for
+        await raiseHeadlessRefreshRate()
         // Until the catalog's look has it (macOS's stand-in may still be listed beside it).
-        let made = headlessDisplay?.displayID
-        let onIt = { [catalog] in made != nil && catalog.display?.displayID == made }
+        guard let made = headlessDisplay?.displayID else { return }
+        let onIt = { [catalog] in catalog.display?.displayID == made }
         let deadline = Date().addingTimeInterval(3)
         while !onIt(), Date() < deadline {
             await catalog.refreshWindows()
             if onIt() { break }
             try? await Task.sleep(for: .milliseconds(100))
         }
+    }
+
+    /// A Desktop restart can raise a headless Retina display after a 120 fps viewport or a higher Frame Rate limit.
+    private func headless120Candidate(wanted: Int) -> VirtualDisplay? {
+        guard VirtualDesktopSize.raisesHeadlessRate(headlessHz, wantedFPS: wanted),
+              desktopLife.role == .headless, !lockReading.locked, !displayWatch.asleep, !releasingHeadless,
+              let display = headlessDisplay, display !== triedHeadless120, display.displayID == CGMainDisplayID(),
+              CGDisplayIsActive(display.displayID) != 0, headlessGateAllows() else { return nil }
+        return display
+    }
+
+    /// Called between Desktop captures. Keep the sole display in place and count only a verified mode change.
+    private func raiseHeadlessRefreshRate() async {
+        guard let display = headless120Candidate(wanted: effectiveFPS) else { return }
+        triedHeadless120 = display
+        let raised = await display.changeRefreshRateInPlace(from: 60, to: 120)
+        guard !shuttingDown, headlessDisplay === display else { return }
+        guard raised else {
+            print("Headless display: could not verify its Retina mode at 120 Hz (id \(display.displayID)).")
+            return
+        }
+        headlessHz = 120
+        virtualDesktopNow?.hz = 120   // a real screen can return while the mode is settling
+        status.update { $0.sillDisplay?.hz = 120 }
+        print("Headless display: raised its Retina mode to 120 Hz in place (id \(display.displayID)).")
+        await catalog.refreshWindows()
     }
 
     /// Waits as `Watch.make` says and looks again each time it said to: true when Sill's display is to be made on the
@@ -3061,7 +3091,9 @@ package final class StreamCoordinator {
     private func applyViewportToActiveWindow(retryStage: Bool) async {
         // A different rate (a ProMotion device joined, Low Power Mode toggled) needs a new capture
         // interval and encoder session: one restart, whatever the source.
-        if active != .none, streamRate(for: active) != fps { await select(active); return }
+        if active != .none, streamRate(for: active) != fps || (active == .desktop && headless120Candidate(wanted: effectiveFPS) != nil) {
+            await select(active); return
+        }
         if virtualDisplay, stage.isStaged, case .window(let id) = active {
             // One restart: prepare re-places the window on the same display (the display is only
             // recreated if the envelope grew). The client's identical re-send after a switch is a
