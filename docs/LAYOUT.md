@@ -455,8 +455,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   through a hardware session at launch; for the re-check a short quiet run at
   the stream's size, one frame at a time like a stream, the rate it keeps and
   the rate a return needs), `EncoderSelfTest`
-  (`--encoder-selftest`), `CursorShapeWatcher` (NSCursor.currentSystem →
-  `.cursorShape`; `showsTextCursor`, whether the Mac shows its text cursor now), `TextFocusWatcher` (kind 64: when the
+  (`--encoder-selftest`), `CursorShapeWatcher` (reads NSCursor.currentSystem on its
+  own queue, one read at a time, for `.cursorShape`, `Tests/checks/cursor-shape`; `showsTextCursor`, whether the Mac shows its text cursor now), `TextFocusWatcher` (kind 64: when the
   Mac's focus is looked at, while something streams, pointer state is allowed and a device wants it: at each focus
   notification, a 500 ms fallback poll, and a few times after a device's click; main-actor lifecycle),
   `TextFocusReader` (the questions to Accessibility, on a queue of their own: what has the keyboard, its role, whether it
