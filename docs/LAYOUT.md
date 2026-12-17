@@ -1377,6 +1377,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   frame, at its notifications and when the window becomes active, and says so,
   `onNeedsKeyframe`, then `onPictureBack`, both, back first, for a keyframe the
   flush throws away; DEBUG `-SillLayerFail` and `-SillKeyframeLost`),
+  `HEVCDecoderReadiness` (in KeyframeRecovery.swift, the usable format and
+  whether a keyframe is required, tested by `Tests/checks/keyframe-recovery`),
   `KeyframeRecovery` (when the device asks the Mac for a keyframe, kind 44,
   after its picture was interrupted: one ask per interruption while its keyframe
   is due, again when none came within `answerWait`, max(4 s, 4 round trips);

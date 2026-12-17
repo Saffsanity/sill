@@ -28,3 +28,13 @@ The existing listener replacement applies this rule on each Direct Wireless chan
 The test loopback restriction takes priority. See `docs/DEVELOPMENT.md` for the
 defaults commands. The `home-txt` check verifies the resulting Network.framework
 parameters without opening sockets.
+
+## Recover after a failed format change or sample
+
+The iOS display now caches a set of HEVC parameters only when Core Media
+creates a usable format. A failed change clears the previous image and
+format, so the same parameters can be tried again. If a sample cannot be
+constructed, the display requests a keyframe through the existing retry
+policy. It accepts dependent frames again after enqueueing a keyframe.
+The keyframe-recovery checks exercise these transitions using a stand-in
+format and failed creation attempts.
