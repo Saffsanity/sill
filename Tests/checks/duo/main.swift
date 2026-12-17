@@ -687,5 +687,40 @@ for y in stride(from: CGFloat(400), through: 960, by: 0.5) {
     }
 }
 
+// MARK: - The inner display sideways: the key row on demand (#371)
+
+do {
+    check(DuoPosture.sidewaysKeysKey == "Sill.sidewaysKeys", "the stored name")
+    for (pose, has) in [(DuoPosture.Pose.book, true), (.flatLandscape, true), (.laptop, false), (.flatPortrait, false),
+                        (.closedSide, false), (.closedUpright, false)] {
+        check(DuoPosture.offersSidewaysKeys(pose) == has, "\(pose): the Keys button \(has)")
+    }
+    check(DuoPosture.sidewaysKeysRoom == 78, "the panel leaves 22 under the row, the row's 48 and its own 8: \(DuoPosture.sidewaysKeysRoom)")
+    // The bar with the Keys button, a sixth of the right group: it still clears the fold.
+    let six = bar(951, .known(bookFold), buttons: 6)
+    check(six.clears && groupStart(951, six, buttons: 6) >= bookFold.maxX, "951, six buttons: \(six)")
+
+    let area = size(951, 583)           // under the 86 pt bar
+    func keys(_ glass: CGFloat? = nil, fold: FoldInfo = .known(nil), area: CGSize = area) -> DuoPosture.SidewaysKeys {
+        DuoPosture.sidewaysKeys(area: area, fold: fold, glassTop: glass, sides: 22)
+    }
+    check(keys() == .init(row: rect(22, 513, 907, 48), split: nil), "open flat: at the foot: \(keys())")
+    check(keys(300).row == rect(22, 248, 907, 48), "over a keyboard: 4 above it")
+    check(keys(583).row == keys().row && keys(900).row == keys().row, "a keyboard gone below the foot: at the foot")
+    let book = keys(fold: .known(bookFold))
+    check(book.row == keys().row && book.split == .init(leading: 433.5, gap: 40), "the book pose: split at the fold: \(book)")
+    check(keys(300, fold: .known(bookFold)).split == book.split, "the same split over a keyboard")
+    check(keys(fold: .known(laptopFold)).split == nil && keys(fold: .inferred).split == nil, "no fold down the screen: one row")
+    check(keys(fold: .known(rect(10, 0, 40, 669))).split == nil && keys(fold: .known(rect(915, 0, 40, 669))).split == nil,
+          "a fold at the row's ends: one row")
+    for top in stride(from: CGFloat(-50), through: 700, by: 0.5) {
+        let r = keys(top).row
+        check(r.minY >= 0 && r.maxY <= 561 && r.height == 48, "\(top): in the area, never under its foot's black")
+        if top >= 52 { check(r.maxY <= top - 4, "\(top): never under the keyboard") }
+        // Without the keyboard the row is all under the panel, whose foot is the room above the area's.
+        check(keys().row.minY - (area.height - DuoPosture.sidewaysKeysRoom) == 8, "the panel's margin over the row")
+    }
+}
+
 print(failures == 0 ? "ok: \(checks) checks" : "FAILED: \(failures) of \(checks) checks")
 exit(failures == 0 ? 0 : 1)

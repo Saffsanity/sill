@@ -109,12 +109,13 @@ enum ModifierLock {
     }
 
     /// Whether a key row is on screen to show what is latched and locked: in a layout held upright (the
-    /// halves, a phone's; none on its side has a key row), its controls shown (full screen hides them),
+    /// halves, a phone's), or on its side with the Duo's Keys button on (`sideways`, #371; no other layout on
+    /// its side has a key row), its controls shown (full screen hides them),
     /// and its caps in view (`rowDisplaced`: the laptop pose's software keyboard has taken their place
     /// with no row of its own, only the Keyboard toggle, or nothing while a reading of the keyboard is on
     /// its way: DuoPosture.KeyboardStandIn without a `row`).
-    static func keyRowOnScreen(upright: Bool, controlsHidden: Bool, rowDisplaced: Bool) -> Bool {
-        upright && !controlsHidden && !rowDisplaced
+    static func keyRowOnScreen(upright: Bool, sideways: Bool = false, controlsHidden: Bool, rowDisplaced: Bool) -> Bool {
+        (upright || sideways) && !controlsHidden && !rowDisplaced
     }
 
     /// What a key, a character or a click carries of `modifiers` (what is latched, or what of it is

@@ -303,9 +303,10 @@ MUTANTS = [
     ("the switch off leaves a lock latched for one more use", CHORDS, "(latched.subtracting(locked), [])", "(latched, [])"),
     ("the switch off drops a tapped latch too", CHORDS, "(latched.subtracting(locked), [])", "([], [])"),
     # The hidden lock (#268's review): what rides a key only while a key row shows it
-    ("a key row on its side", CHORDS, "upright && !controlsHidden && !rowDisplaced", "!controlsHidden && !rowDisplaced"),
-    ("a key row in full screen", CHORDS, "upright && !controlsHidden && !rowDisplaced", "upright && !rowDisplaced"),
-    ("a key row under the laptop pose's keyboard toggle", CHORDS, "upright && !controlsHidden && !rowDisplaced", "upright && !controlsHidden"),
+    ("a key row on its side", CHORDS, "(upright || sideways) && !controlsHidden && !rowDisplaced", "!controlsHidden && !rowDisplaced"),
+    ("the Duo's sideways key row taken for none", CHORDS, "(upright || sideways) && !controlsHidden && !rowDisplaced", "upright && !controlsHidden && !rowDisplaced"),
+    ("a key row in full screen", CHORDS, "(upright || sideways) && !controlsHidden && !rowDisplaced", "(upright || sideways) && !rowDisplaced"),
+    ("a key row under the laptop pose's keyboard toggle", CHORDS, "(upright || sideways) && !controlsHidden && !rowDisplaced", "(upright || sideways) && !controlsHidden"),
     ("everything latched carried with no key row on screen (the hidden lock)", CHORDS, "keyRowOnScreen ? modifiers : []", "modifiers"),
     ("nothing latched ever carried", CHORDS, "keyRowOnScreen ? modifiers : []", "[]"),
     # The words

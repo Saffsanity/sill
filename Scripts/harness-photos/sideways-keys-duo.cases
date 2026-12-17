@@ -1,0 +1,13 @@
+# The key row on demand on the Duo's inner display sideways (#371): the bar with the Keys button, off and on,
+# open flat and in the book pose, with a window's and the Desktop's caps, and where nothing changes.
+#   Scripts/harness-photos.sh Scripts/harness-photos/sideways-keys-duo.cases --baseline origin/main
+flat-off            -SillLayout 951x669 -SillHinge flat
+flat-on             -SillLayout 951x669 -SillHinge flat -Sill.sidewaysKeys 1
+flat-on-desktop     -SillLayout 951x669 -SillHinge flat -Sill.sidewaysKeys 1 -SillActive desktop
+flat-on-trackpad    -SillLayout 951x669 -SillHinge flat -Sill.sidewaysKeys 1 -Sill.touchMode trackpad
+flat-on-drawer      -SillLayout 951x669 -SillHinge flat -Sill.sidewaysKeys 1 -SillDrawer 1
+book-off            -SillLayout 951x669 -SillHinge half
+book-on             -SillLayout 951x669 -SillHinge half -Sill.sidewaysKeys 1
+book-on-desktop     -SillLayout 951x669 -SillHinge half -Sill.sidewaysKeys 1 -SillActive desktop
+upright-on          -SillLayout 669x951 -SillHinge flat -Sill.sidewaysKeys 1
+cover-side-on       -SillLayout 678x466 -SillHinge closed -Sill.sidewaysKeys 1
