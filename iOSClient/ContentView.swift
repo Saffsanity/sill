@@ -109,6 +109,12 @@ struct ContentView: View {
 ///   ruler only while a window streams, so never over a synthetic host's Desktop.
 ///   `-SillDrawerSearch <text>`: the open drawer searches for that text with the keyboard up for its
 ///   field (in a live session the real keyboard), so a photo shows what the keyboard leaves in view.
+///   `-SillDrawerOpenAt <s>`: the drawer opened s seconds in as the Apps button opens it, its motion and all (the mock
+///   too), and `-SillSlowMotion F` every motion on the stream screen F times slower (SwiftUI's and Core Animation's,
+///   StreamScreen's `SlowMotion`), so a photo at a wait catches a frame of a motion (the harness takes one a launch).
+/// * `-SillSpotlightPlace bar|menus` — Spotlight on its side (issue #549) as a button after Keyboard, or as the Menus
+///   pull-down's first item, whatever the bar's room, while the Desktop streams (DuoPosture.spotlightPlace decides
+///   without it), so each place can be photographed in each pose.
 /// * `-SillScaleOpen 1` — start with the Aa slider unfolded (as while a finger holds it), where Aa
 ///   can be used: while a window streams (`-SillActive desktop` or `none`: Aa dimmed, no ruler;
 ///   TextScale.selectable); `-SillScale 1.5` sets the scale it opens at (none, or 0.25, Off's place: Off).

@@ -50,6 +50,10 @@ private struct DuoFoldKey: EnvironmentKey {
     static let defaultValue: FoldInfo = .inferred
 }
 
+private struct DuoFoldBandKey: EnvironmentKey {
+    static let defaultValue: CGRect? = nil
+}
+
 extension EnvironmentValues {
     /// The hinge, from the app's root (`readsDuoPosture`) or the harness.
     var duoEnvironment: DuoEnvironment {
@@ -62,6 +66,13 @@ extension EnvironmentValues {
     var duoFold: FoldInfo {
         get { self[DuoFoldKey.self] }
         set { self[DuoFoldKey.self] = newValue }
+    }
+
+    /// Where the fold lies across the stream screen, in the way or not (DuoPosture.foldBand): only the keyboard's rule
+    /// reads it (DuoPosture.keyboardFold); the layouts go by `duoFold`.
+    var duoFoldBand: CGRect? {
+        get { self[DuoFoldBandKey.self] }
+        set { self[DuoFoldBandKey.self] = newValue }
     }
 }
 
@@ -84,8 +95,8 @@ extension View {
     /// The stream screen's fold for everything under it, and, in DEBUG, one console line each time
     /// the posture changes ("duo: stream screen: book, the fold x 455.5–495.5 in the way, 951×669").
     func duoFold(_ posture: DuoPosture, size: CGSize, screen: String) -> some View {
-        modifier(DuoFoldSetter(fold: posture.info(in: size), line: posture.describe(size), screen: screen,
-                               known: posture.hinge != .unknown))
+        modifier(DuoFoldSetter(fold: posture.info(in: size), band: posture.foldBand(in: size), line: posture.describe(size),
+                               screen: screen, known: posture.hinge != .unknown))
     }
 
     /// The same console line for a screen that keeps its fold to itself (the connect screen).
@@ -210,6 +221,7 @@ extension DuoPosture {
 
 private struct DuoFoldSetter: ViewModifier {
     let fold: FoldInfo
+    let band: CGRect?
     let line: String
     let screen: String
     let known: Bool
@@ -217,6 +229,7 @@ private struct DuoFoldSetter: ViewModifier {
     func body(content: Content) -> some View {
         content
             .environment(\.duoFold, fold)
+            .environment(\.duoFoldBand, band)
             .modifier(DuoLogger(line: line, screen: screen, known: known))
     }
 }

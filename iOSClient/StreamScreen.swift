@@ -3364,9 +3364,16 @@ struct AppDrawer: View {
             }
         }
         .padding(14)
+        // The list appears in its box (Noah, 2026-12-20, the Duo sideways: "the list scrolls in from off the screen
+        // instead of in the UI box that is drawn"): the search field and the list are UIKit's views, which SwiftUI would
+        // otherwise move from wherever they start to their place with the opening's animation. Inside the box nothing
+        // moves as it opens or closes (only the whole drawer fades, its `.transition(.opacity)`), and nothing inside is
+        // drawn outside the box. The rows change without motion as before (a search, a new window).
+        .transaction { $0.animation = nil }
         .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Palette.bar))
         .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
             .strokeBorder(Color.white.opacity(0.10), lineWidth: 1))
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         .shadow(color: .black.opacity(0.65), radius: 30, x: 0, y: 24)
     }
 
