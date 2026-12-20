@@ -1301,7 +1301,23 @@ struct HostSettingsPanel: View {
         }
     }
 
+    /// This ‹device›'s rows, in parts: each part its own property, so the type of the whole is a few parts deep and
+    /// not one level for every row. With every row in one builder the type was deep enough that making it overflowed
+    /// the main thread's stack when Settings opened (an iPhone Duo on iOS 27.3, 2026-12-20: SIGSEGV in the Swift
+    /// runtime's type decoder under `thisDevice.getter`). A new row goes into the part it belongs to; a ninth part
+    /// before any part passes ten rows.
     @ViewBuilder private var thisDevice: some View {
+        thisDevice1
+        thisDevice2
+        thisDevice3
+        thisDevice4
+        thisDevice5
+        thisDevice6
+        thisDevice7
+        thisDevice8
+    }
+
+    @ViewBuilder private var thisDevice1: some View {
         Text("This \(device)")
             .font(.footnote.weight(.medium))
             .foregroundStyle(Palette.muted)
@@ -1332,6 +1348,9 @@ struct HostSettingsPanel: View {
         .id(Self.nameRowID)
         Footnote(text: CustomDeviceName.Copy.footnote(device: device)
                  + (client.connected && client.sessionPinnedMacID == nil ? " " + CustomDeviceName.Copy.notPaired(mac: mac, device: device) : ""))
+    }
+
+    @ViewBuilder private var thisDevice2: some View {
         // Recording the stream (#284): this device's action, its first rows.
         recordingRows
         // Picture in Picture (#291, docs/picture-in-picture-plan.md): where iOS has it. The group's first row:
@@ -1368,6 +1387,9 @@ struct HostSettingsPanel: View {
             }
         }
         Footnote(text: Self.keepInBackgroundFooter(mac: mac))
+    }
+
+    @ViewBuilder private var thisDevice3: some View {
         // Picture Smoothing (issue #106, addhumal's #107; PictureSmoothing): how the picture is scaled to fit, this
         // device's own, never sent; Automatic (the system's layer, as always) unless chosen. Beside Picture in
         // Picture, the other row about the picture itself. The control shows what is stored (`stored`: anything
@@ -1408,6 +1430,9 @@ struct HostSettingsPanel: View {
             .id(Self.hideThumbnailsRowID)
             Footnote(text: PhoneKeyboardLift.Copy.footnote)
         }
+    }
+
+    @ViewBuilder private var thisDevice4: some View {
         // Files and photos (docs/files-plan.md §9), before the clipboard as the overview's §2.2 orders This
         // ‹device›: they move into settings-pane's whole-screen pane with the rest of this group.
         filesRows
@@ -1451,6 +1476,9 @@ struct HostSettingsPanel: View {
                                                          images: ClipboardPolicy.hostTakesImages(client.hostClipboard) ? clipboardImages : nil,
                                                          mac: mac, device: device))
         }
+    }
+
+    @ViewBuilder private var thisDevice5: some View {
         // Unlocking this Mac with Face ID or Touch ID (docs/unlock-biometric-plan.md): for a saved Mac,
         // on a session the Mac says is paired.
         if let macID = client.session?.macID, client.settings.host?.sessionPaired == true {
@@ -1488,6 +1516,9 @@ struct HostSettingsPanel: View {
             .id(Self.touchModeRowID)
             Footnote(text: TouchMode.footnote(mac: mac, device: device))
         }
+    }
+
+    @ViewBuilder private var thisDevice6: some View {
         // Trackpad Speed (issues #86 and #428, TrackpadSpeed; PR #172): how far the pointer moves for a stroke on the
         // trackpad below the picture and on the picture in Trackpad mode, this device's own, never sent; Normal, the
         // default, is the movement before it. On every device, since the trackpad below the picture shows wherever a
@@ -1525,6 +1556,9 @@ struct HostSettingsPanel: View {
         }
         .id(Self.reverseScrollRowID)
         Footnote(text: Self.reverseScrollFooter(device: device))
+    }
+
+    @ViewBuilder private var thisDevice7: some View {
         // Follow the Pointer (PR #327, issue #311; StreamZoom.FollowPointer): off unless turned on, on every
         // device (the on-screen trackpad shows wherever a portrait layout does: a phone or the iPhone Duo
         // upright, an iPad's narrow window). Beside Reverse Scrolling, the other row about the trackpad and
@@ -1560,6 +1594,9 @@ struct HostSettingsPanel: View {
             }
         }
         Footnote(text: gesturesFooter)
+    }
+
+    @ViewBuilder private var thisDevice8: some View {
         // Pinch (PinchRouting; issue #260, PR #261 and its review of 2026-11-18): Zoom Picture or Zoom on ‹Mac›, this
         // device's own, never sent, and Rotate on ‹Mac› under it while Zoom on ‹Mac› is. For every Mac: one that cannot
         // take the pinch shows Zoom Picture, dimmed, whatever is stored (the picture zooms there), and says to update
