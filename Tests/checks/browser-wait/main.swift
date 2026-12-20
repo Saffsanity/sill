@@ -36,15 +36,15 @@ check(waits(20.3, 20.4) == (false, 25.3) && waits(20.3, 25.3) == (true, nil), "t
 var made = [0.0], count = 0, started = 0.0
 for _ in 0..<2 {
     let since = started + 0.5
-    var t = since
-    while !waits(since, t).0 { t = waits(since, t).1! }
+    var t = since, looks = 0
+    while !waits(since, t).0, looks < 20 { t = waits(since, t).1 ?? t + 1; looks += 1 }   // bounded: a mutant fails, not hangs
     let failedAt = t
     count = P.browserFailures(previous: count, startedAt: started, now: failedAt)
     var r = failedAt
-    while true {
+    for _ in 0..<20 {
         let due = P.rebuildBrowser(failedAt: failedAt, failures: count, cameForward: false, foreground: true, now: r)
         if due.rebuild { break }
-        r = due.recheckAt!
+        r = due.recheckAt ?? r + 1
     }
     made.append(r); started = r
 }

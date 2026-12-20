@@ -47,7 +47,7 @@ check(R.Cause.allCases.allSatisfy { c in (1...5).allSatisfy { !R.tryNeeded(c, tr
 // 1280 s, then it stops; with a registration at 21 s, two tries and nothing more.
 func series(_ cause: R.Cause, registeredAt: Double?) -> [(at: Double, step: R.Step)] {
     var made: [(at: Double, step: R.Step)] = [], t = 0.0, n = 1
-    while let d = R.delay(beforeTry: n) {
+    while let d = R.delay(beforeTry: n), n <= 50 {   // bounded: a mutant that never stops fails here, not hangs
         t += d
         let reg = registeredAt.map { t >= $0 } ?? false
         guard R.tryNeeded(cause, try: n, registered: reg, listenerFailing: false) else { break }

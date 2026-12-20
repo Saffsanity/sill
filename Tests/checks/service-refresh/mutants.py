@@ -92,7 +92,10 @@ for name, path, old, new in MUTANTS:
                             "-o", os.path.join(OUT, "mutant")], capture_output=True, text=True, cwd=ROOT)
         if b.returncode != 0:
             print(f"MISSED {name}: DOES NOT COMPILE\n{b.stderr[:600]}"); continue
-        r = subprocess.run([os.path.join(OUT, "mutant")], capture_output=True, text=True, timeout=120, cwd=ROOT)
+        try:
+            r = subprocess.run([os.path.join(OUT, "mutant")], capture_output=True, text=True, timeout=120, cwd=ROOT)
+        except subprocess.TimeoutExpired:   # a check that never ends is no pass: the mutant counts as missed
+            print(f"MISSED {name}: the check did not end in 120 s"); continue
     finally:
         open(full, "w").write(orig)
     failed = [l[5:] for l in r.stdout.splitlines() if l.startswith("FAIL")]
