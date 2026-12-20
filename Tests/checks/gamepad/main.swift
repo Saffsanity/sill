@@ -256,6 +256,7 @@ check(L.Style.standard.title == "Standard" && L.Style.compact.title == "Compact"
 // The Duo's poses (the picture's pane sideways, open flat and on the cover; the controls' room in the laptop pose), an
 // iPhone either way, an iPad either way.
 let areas: [(String, CGSize)] = [("Duo open sideways", CGSize(width: 935, height: 545)), ("Duo cover sideways", CGSize(width: 662, height: 390)),
+                                 ("Duo cover sideways, its pane", CGSize(width: 575, height: 369)), ("Duo laptop, the trackpad's room", CGSize(width: 637, height: 300)),
                                  ("Duo laptop, below the fold", CGSize(width: 669, height: 360)), ("Duo upright, under the bar", CGSize(width: 669, height: 380)),
                                  ("iPhone sideways", CGSize(width: 836, height: 377)), ("iPhone upright, the lower half", CGSize(width: 393, height: 426)),
                                  ("iPad sideways", CGSize(width: 1350, height: 900)), ("iPad upright, under the bar", CGSize(width: 1008, height: 640))]
@@ -294,6 +295,7 @@ for style in L.Style.allCases {
         let leftStick = cs[0], rightStick = cs[2]
         check(leftStick.frame.maxY >= size.height - L.margin - 12 && rightStick.frame.maxY >= size.height - L.margin - 12, "\(what): the sticks at the bottom")
         check(leftStick.floating == (style == .compact) && !rightStick.floating, "\(what): only Compact's left stick floats")
+        if size.width >= 560 { check(abs(cs[3].center.y - rightStick.center.y) < rightStick.radius * 2 && cs[3].center.x > rightStick.center.x, "\(what): wide, the face buttons beside the right stick") }
         // Between the controls the picture takes the touch (Standard: everywhere but the controls; Compact: but its zone).
         let middle = CGPoint(x: size.width / 2, y: size.height * 0.6)
         check(L.control(at: middle, in: cs) == nil, "\(what): the middle of the picture is the picture's")
@@ -302,7 +304,7 @@ for style in L.Style.allCases {
             if L.control(at: p, in: cs.filter { !$0.floating }) == nil { check(L.control(at: p, in: cs) == 0, "\(what): the lower left floats the left stick") }
         }
         // The narrow layout stacks: the right stick under the face buttons.
-        if size.width < L.narrowWidth { check(cs[3].center.y < rightStick.center.y && abs(cs[3].center.x - rightStick.center.x) < rightStick.radius * 1.5, "\(what): narrow, the face buttons above the right stick") }
+        if size.width < 450 { check(cs[3].center.y < rightStick.center.y && abs(cs[3].center.x - rightStick.center.x) < rightStick.radius * 1.5, "\(what): narrow, the face buttons above the right stick") }
     }
 }
 check(L.controls(.standard, size: CGSize(width: 935, height: 545), fold: CGRect(x: 400, y: 0, width: 140, height: 545))

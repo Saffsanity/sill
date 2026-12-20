@@ -280,14 +280,15 @@ struct PortraitStreamScreen: View {
                 }
             }
 
-            // The touch controller (TouchPadLayer; off unless turned on), held upright: under the window bar, over the key
-            // row and the trackpad (below the fold in the laptop pose); full screen, below the fold, or over the
+            // The touch controller (TouchPadLayer; off unless turned on), held upright: over the trackpad, under the
+            // window bar and the key row (below the fold in the laptop pose); full screen, below the fold, or over the
             // picture's lower half without one.
             if !preview {
                 let top = hidden ? (duoFold.horizontalBand?.maxY ?? size.height * 0.5)
-                                 : split.controls + metrics.padTop + metrics.barHeight + 8
+                                 : split.controls + metrics.padTop + metrics.barHeight + metrics.keyBlockHeight + 2 * metrics.rowGap
+                let bottom = hidden ? size.height : size.height - metrics.padBottom
                 TouchPadLayer(shown: client.touchPadShown, onState: { [client] in client.gamepads.touch($0) })
-                    .frame(width: size.width, height: max(0, size.height - top))
+                    .frame(width: size.width, height: max(0, bottom - top))
                     .offset(y: top)
             }
 

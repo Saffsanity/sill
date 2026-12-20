@@ -12,8 +12,9 @@ import StreamProtocol
 /// - **Standard**: every control at a controller's own size and place, the left stick and the D-pad on the left, the
 ///   face buttons and the right stick on the right, the shoulders and triggers in the top corners.
 /// - **Compact**: smaller and fainter, the left stick wherever the left thumb lands in the lower left (it comes back to
-///   its place when let go), the shoulders and triggers as tabs on the side edges.
-/// An area narrower than `narrowWidth` (an iPhone held upright) stacks each side's two controls in a column.
+///   its place when let go), the shoulders and triggers as smaller tabs.
+/// An area too narrow for the left stick, the right stick and the face buttons side by side (an iPhone held upright)
+/// stacks each side's two controls in a column (`narrow`).
 enum TouchPadLayout {
     enum Style: String, CaseIterable, Equatable {
         case standard, compact
@@ -49,7 +50,6 @@ enum TouchPadLayout {
     }
 
     static let margin: CGFloat = 16
-    static let narrowWidth: CGFloat = 600
     static let minHit: CGFloat = 44
     /// A stick reads nothing within this share of its radius, and the D-pad within `dpadDead` of its.
     static let stickDead: CGFloat = 0.06
@@ -71,7 +71,9 @@ enum TouchPadLayout {
         let face = compact ? clamp(short * 0.052, 20, 25) : clamp(short * 0.062, 22, 30)
         let pad = compact ? clamp(short * 0.095, 34, 46) : clamp(short * 0.115, 40, 58)
         let spread = face * 2.05
-        let narrow = size.width < narrowWidth
+        // Narrow when the wide arrangement does not fit across: the left stick, a gap, the right stick and the face
+        // buttons side by side.
+        let narrow = w < (2 * stick + 6) + 40 + (2 * stick + 22) + 2 * (spread + face) + 4
         var out: [Control] = []
 
         func circle(_ kind: Kind, _ c: CGPoint, _ r: CGFloat, _ label: String) -> Control {
@@ -102,14 +104,16 @@ enum TouchPadLayout {
         for (b, dx, dy, label) in faces {
             out.append(circle(.button(b), CGPoint(x: faceAt.x + dx * spread, y: faceAt.y + dy * spread), face, label))
         }
-        // Shoulders and triggers: the top corners (the trigger above the shoulder), or compact, tabs on the side edges
-        // halfway up.
+        // Shoulders and triggers: the top corners, the trigger above the shoulder, or side by side (the trigger at the
+        // edge) where the area is too short for that over the D-pad and the stick.
         let tab = compact ? CGSize(width: face * 2.6, height: face * 1.5) : CGSize(width: face * 2.9, height: face * 1.45)
+        let stacked = h >= 2 * tab.height + 10 + 12 + 2 * pad + 18 + 2 * stick + 6
         for rightSide in [false, true] {
-            let x = rightSide ? right - tab.width : left
-            let y0 = compact ? top + h * 0.22 : top
             for (i, kind) in [Kind.trigger(right: rightSide), .button(rightSide ? .rightShoulder : .leftShoulder)].enumerated() {
-                let frame = CGRect(x: x, y: y0 + CGFloat(i) * (tab.height + 10), width: tab.width, height: tab.height)
+                let along = stacked ? 0 : CGFloat(i) * (tab.width + 8)
+                let x = rightSide ? right - tab.width - along : left + along
+                let y = top + (stacked ? CGFloat(i) * (tab.height + 10) : 0)
+                let frame = CGRect(x: x, y: y, width: tab.width, height: tab.height)
                 let label = i == 0 ? (rightSide ? "RT" : "LT") : (rightSide ? "RB" : "LB")
                 out.append(Control(kind: kind, frame: frame, hit: grown(frame, to: minHit, by: 4), label: label, round: false))
             }
