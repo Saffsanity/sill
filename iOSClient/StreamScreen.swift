@@ -2759,10 +2759,11 @@ struct WindowStrip: View {
         }
         .onDisappear { lifted = nil; liftOffset = 0 }
         #if DEBUG
-        // Harness: `-SillWindowMenu 1` opens the first window's submenu at launch.
+        // Harness: `-SillWindowMenu 1` opens the first window's submenu at launch, `-SillWindowMenu N` the Nth's.
         .onAppear {
             Self.logHold(hold)
-            if UserDefaults.standard.bool(forKey: "SillWindowMenu"), let first = client.orderedWindows.first { menuFor = first.id }
+            let n = UserDefaults.standard.integer(forKey: "SillWindowMenu"), windows = client.orderedWindows
+            if n > 0, !windows.isEmpty { menuFor = windows[min(n, windows.count) - 1].id }
         }
         .onChange(of: hold) { _, now in Self.logHold(now) }
         #endif

@@ -112,7 +112,7 @@ struct ContentView: View {
 ///   `-SillScaleScript '<s> <scale|off>[; …]'`, in a live session, sets Aa's value s seconds in as the
 ///   ruler's release does, whatever streams (a synthetic host streams only its Desktop): the console's
 ///   `viewport: …` lines, and the host's `win.fitOff` in its `[1s]` lines for a scale then Off (issue #179).
-/// * `-SillWindowMenu 1` — open the first thumbnail's traffic lights and keep them open.
+/// * `-SillWindowMenu 1` — open the first thumbnail's traffic lights and keep them open (`N`: the Nth's).
 /// * `-SillKeyboard 1` — start with the software keyboard shown: in the mock only the Keyboard
 ///   button lights (a real keyboard upsets the fake screen); under `-SillLive 1` and in the normal
 ///   app (with `-SillConnect`) the input view takes first responder half a second after the stream

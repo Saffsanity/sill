@@ -275,7 +275,7 @@ struct TourOverlay: View {
                             room: room, bottomInset: bottomInset, targets: union, isStream: run.at == .touch,
                             width: TourPolicy.width(screen: screen, layout: layout, accessibilityText: typeSize.isAccessibilitySize,
                                                     fold: duoFold, targets: union),
-                            fold: duoFold)
+                            fold: duoFold, cover: cover)
     }
 
     var body: some View {
@@ -338,10 +338,22 @@ struct TourGeometry: Equatable {
     var isStream: Bool
     var width: CGFloat
     var fold: FoldInfo = .inferred
+    /// The Duo's cover upright (TourOverlay's `cover`): the camera's column past the screen's trailing edge.
+    var cover: PhonePortraitLayout.Column? = nil
 
     func place(height: CGFloat) -> TourPlacement {
+        let placed = place(height: height, width: screen.width)
+        // The Duo's cover upright: a card below what iOS keeps of the camera's column goes on over the column too,
+        // toward targets that reach into it (Settings), while it stays below.
+        guard let cover, cover.reach(from: placed.card.minY) > 0 else { return placed }
+        let over = place(height: height, width: screen.width + cover.width)
+        return cover.reach(from: over.card.minY) > 0 ? over : placed
+    }
+
+    private func place(height: CGFloat, width screenWidth: CGFloat) -> TourPlacement {
         TourPolicy.place(card: CGSize(width: width, height: height), targets: targets, isStream: isStream,
-                         screen: screen, layout: layout, stream: stream, room: room, bottomInset: bottomInset, fold: fold)
+                         screen: CGSize(width: screenWidth, height: screen.height), layout: layout, stream: stream, room: room,
+                         bottomInset: bottomInset, fold: fold)
     }
 }
 
