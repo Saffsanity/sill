@@ -473,6 +473,11 @@ p = dplan(tree, macTree, [f("u"), e("u/a", "A"), f("u/s"), e("u/s/b", "B")])
 eq(p.mac, [SyncStep(.rename, "t", to: "u", sha256: SyncPaths.digest([("a", h("A")), ("s", nil), ("s/b", h("B"))]), folder: true)],
    "a folder renamed on the device: one rename on the Mac")
 check(p.device.isEmpty && p.push.isEmpty && p.pull.isEmpty, "…nothing removed, nothing sent")
+p = dplan([pk("D"): M, pk("F"): M, pk("G"): M, pk("G/a.txt"): h("A"), pk("G/H"): M], [f("D"), f("D/E"), e("D/E/a.txt", "A"), f("D/E/H")],
+          [f("D"), f("F"), f("G"), e("G/a.txt", "A"), f("G/H")])
+eq(p.device, [SyncStep(.rename, "G", to: "D/E", sha256: SyncPaths.digest([("H", nil), ("a.txt", h("A"))]), folder: true),
+              SyncStep(.remove, "F", sha256: SyncPaths.digest([]), folder: true)],
+   "a folder moved into a new place and an empty one deleted: the outer matched first, the empty one never taken for the folder inside it")
 p = dplan(tree.merging([pk("x"): M]) { a, _ in a }, macTree + [f("x")], [f("x"), f("x/t"), e("x/t/a", "A"), f("x/t/s"), e("x/t/s/b", "B")])
 eq(p.mac.map(\.op), ["rename"], "a folder moved into another on the device: one rename"); eq(p.mac.first?.to, "x/t", "…to its new place")
 p = dplan(tree, [f("u"), e("u/a", "A"), f("u/s"), e("u/s/b", "B")], [f("t"), e("t/a", "A"), f("t/s"), e("t/s/b", "B")])
@@ -636,7 +641,8 @@ for _ in 0..<20_000 {
     for (k, v) in agreedTree { base[k] = v.content.map(h) ?? M }
     func drift(_ t: Tree) -> Tree {
         var out = t
-        for (k, v) in t where out[k] != nil {
+        for k in t.keys.sorted() where out[k] != nil {
+            let v = t[k]!
             if v.content == nil {
                 if rng.chance(0.1) { for (j, _) in out where j == k || SyncPaths.inside(j, k) { out[j] = nil } }          // folder deleted
                 else if rng.chance(0.1) {                                                                                   // folder renamed or moved

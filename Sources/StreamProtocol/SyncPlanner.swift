@@ -377,14 +377,16 @@ public enum SyncPlanner {
         var macMoved = Set<String>(), devMoved = Set<String>()
 
         // Renamed folders: a folder gone from one side whose other copy holds what was agreed, and a new folder on that
-        // side holding the same, is one rename on the other side.
+        // side holding the same, is one rename on the other side. The new folders are matched outer first, so a folder
+        // that lands inside another one's new place is never matched before that one (which would leave the outer's
+        // place taken by a folder made for it).
         func folderRenames(renamer: [String: SyncEntry], other: [String: SyncEntry], into steps: inout [SyncStep], moved: inout Set<String>) {
             let gone = keys.filter { k in base[k] == mark && renamer[k]?.isFolder == true && other[k] == nil && whole(k, renamer) }
             let new = keys.filter { k in base[k] == nil && renamer[k] == nil && other[k]?.isFolder == true }
-            for a in gone where !handled.contains(a) {
-                let was = shape(a, renamer)
-                guard let b = new.first(where: { b in !handled.contains(b) && !SyncPaths.inside(b, a) && !SyncPaths.inside(a, b)
-                                                      && shape(b, other) == was }) else { continue }
+            for b in new where !handled.contains(b) {
+                let now = shape(b, other)
+                guard let a = gone.first(where: { a in !handled.contains(a) && !SyncPaths.inside(b, a) && !SyncPaths.inside(a, b)
+                                                       && shape(a, renamer) == now }) else { continue }
                 steps.append(SyncStep(.rename, renamer[a]!.name, to: translate(other[b]!.name, into: renamer), sha256: digest(a, renamer), folder: true))
                 moved.insert(a); for j in under(a) { moved.insert(j) }
                 cover(a); cover(b)
