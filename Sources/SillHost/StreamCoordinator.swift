@@ -639,6 +639,11 @@ package final class StreamCoordinator {
     private var syncTakers = Set<ObjectIdentifier>()
     /// TEST ONLY (a test host): SILL_TEST_SYNC_DIR, the Sill Folder on in this folder whatever the switch says.
     private let syncTestFolder: URL?
+    /// Devices' game controllers (kind 55, PadHub; docs/game-controller-plan.md): every state on its own queue,
+    /// `sill.pad`. The main actor pushes the switch, the lock and the sessions (`pushPadContext`).
+    let pads: PadHub
+    /// The devices whose hello says they send their controllers and read the Mac's answer (Hello.gamepads).
+    private var padTakers = Set<ObjectIdentifier>()
     /// TEST ONLY (a test host): SILL_TEST_FILES_PICK's files, which answer a device's pick with no Open panel (the
     /// list then says `files` 2), and SILL_TEST_FILES_OFFER's, offered on cue as Sill's menu would.
     private let filesTestPick: [URL]?
@@ -760,9 +765,13 @@ package final class StreamCoordinator {
         filesTestOffer = fileHooks.offer
         syncTestFolder = fileHooks.sync
         filesIdentity = remote?.identity != nil
+        // Game controllers (PadHub): a synthetic host never makes a device (SILL_TEST_PADS=log prints each report);
+        // any other makes one only with the entitlement in its own signature (VirtualPads).
+        let padHook = PadHub.testHook(synthetic: synthetic, environment: env)
         testHookLines = [path.line, software.line, inputLog.line, userActive.line, keyframeIgnore.line, desktopFail.line,
                          noScreen.line, firewallTest.line, displayAsleep.line, displaysHook.line, testHeadless.line,
                          guardHook.line, penClock.line].compactMap { $0 } + vdHook.lines + [vdSteps.line, encoderHook.line, appsHook.line].compactMap { $0 } + fileHooks.lines
+            + [padHook.line].compactMap { $0 }
         status = HostStatus()
         privacy = PrivacyLock(on: config.lockAfterSession, sleeps: config.lockSleepsDisplay, onlyAway: config.lockOnlyAfterAway,
                               spares: Self.sparesUnlockHere(config), wait: config.lockWait.seconds,
@@ -803,6 +812,12 @@ package final class StreamCoordinator {
                         send: { t, c in fileServer.sendFileMessage(t, to: c) },
                         sendPart: { data, c in fileServer.sendFilePart(data, to: c) },
                         lastInput: { c in fileServer.lastInput(from: ObjectIdentifier(c)) })
+        pads = PadHub(mode: VirtualPads.mode(synthetic: synthetic, testPads: padHook.value),
+                      testSwitch: padHook.value.map { $0 != "off" },
+                      sendStatus: { status, c in
+                          fileServer.send(StreamMessage(kind: .gamepad, timestamp: Date().timeIntervalSince1970, isKeyframe: false,
+                                                        payload: status.encoded()), to: c)
+                      })
         let hook = Self.testMenuHook(synthetic: synthetic)
         testMenuPID = hook.pid
         testMenuLine = hook.line
@@ -1016,6 +1031,7 @@ package final class StreamCoordinator {
                 self.filesTakers.remove(id)
                 self.desktopPickers.remove(id)
                 self.syncTakers.remove(id)
+                self.padTakers.remove(id)
                 self.pushFilesContext()
                 self.displayWake.forget(id)
                 // Its keys go up, and its buttons when the Mac no longer served it (`revoked`, read before
@@ -1102,6 +1118,13 @@ package final class StreamCoordinator {
         }
         // A part of the Mac's file went to a device's connection: the next is read (FileHub, on its queue).
         server.onFileRoom = { [files] connection in files.room(connection) }
+        // A device's controllers go from the network queue straight to their own (PadHub), with the reading as they
+        // arrived: input's priority, never the main actor's.
+        server.onPadMessage = { [pads] message, connection, arrived in pads.received(message, from: connection, arrived: arrived) }
+        pads.onPlayers = { [weak self] players in
+            let words = players.map { PadCopy.playerWords($0) }
+            Task { @MainActor in self?.status.update { $0.controllerPlayers = words } }
+        }
         // A device's pick (its Get Files): the Open panel. A test host answers it with SILL_TEST_FILES_PICK's files.
         files.onPick = { [weak self] id, transfer in
             Task { @MainActor in
@@ -1208,6 +1231,14 @@ package final class StreamCoordinator {
                     guard let self, self.connections[id] != nil else { return }
                     self.syncTakers.insert(id)
                     self.pushFilesContext()
+                }
+            }
+            // The Mac's answer about its controllers goes only to a device whose hello reads it (PadHub).
+            if (hello.gamepads ?? 0) >= Gamepad.generation {
+                Task { @MainActor in
+                    guard let self, self.connections[id] != nil else { return }
+                    self.padTakers.insert(id)
+                    self.pushPadContext()
                 }
             }
             // Its model description, and the name it gives itself, taken only from a key on the trust list
@@ -1464,6 +1495,7 @@ package final class StreamCoordinator {
         let filesWere = target.shareFiles
         let syncWas = target.syncFolder
         let unlockWas = target.unlockByDevices
+        let padsWere = target.deviceControllers
         pendingConfig = new
         publishSettings()
         // Let devices unlock this Mac, at once: the lists say `unlockTyping` (or no longer), and kind 51 follows `target`.
@@ -1471,6 +1503,8 @@ package final class StreamCoordinator {
         // Share files with devices, at once: off stops every transfer (FileHub), and the lists say files 0 or 1.
         // Sync the Sill Folder with Devices, the same: off stops every round, and the lists say sync 0 or 1.
         if new.shareFiles != filesWere || new.syncFolder != syncWas { broadcastList() }
+        // Use iPhone and iPad controllers, at once: off removes every player (PadHub), and the lists say 0 or 1.
+        if new.deviceControllers != padsWere { broadcastList() }
         pushFilesContext()
         Task { @MainActor in await self.applyPending() }   // a burst before it runs is one restart
         return true
@@ -2497,6 +2531,7 @@ package final class StreamCoordinator {
             files.stopAll(.locked, tellPeer: true)   // every transfer, its partial files deleted
         }
         publishFileTargets(share: filesContext?.share ?? false)   // Sill's menu offers no files while locked
+        pushPadContext()                     // players let go while locked, removed off console (PadHub)
         // Off console (another user, or the login window, on the screen): Sill's own Desktop display goes at once
         // (LockPolicy.makesDesktopDisplay: never off console).
         if now == .offConsole, hasHeadlessDisplay {
@@ -4944,6 +4979,7 @@ package final class StreamCoordinator {
         privacy.quit()       // nothing locks this Mac from here on (a wait under way says so)
         darken.quit()        // and its screen is lit at once
         files.quit()                 // every transfer stopped, its partial files deleted
+        pads.quit()                  // every game controller removed
         injector.releaseAll()
         server.goodbyeAll(Goodbye(reason: Goodbye.quit), within: 0.1)
         shuttingDown = true
@@ -6251,6 +6287,7 @@ package final class StreamCoordinator {
         privacy.quit()       // nothing locks this Mac from here on (a wait under way says so)
         darken.quit()        // and its screen is lit at once
         files.quit()
+        pads.quit()
         injector.releaseAll()
         restoreFits(keeping: nil)
     }
@@ -7002,6 +7039,10 @@ package final class StreamCoordinator {
         list.sync = SyncPolicy.listValue(identity: filesIdentity, on: syncOn)
         // The Mac's battery (MacBattery.swift), `{}` for a Mac without one; a locked Mac's list keeps it (LockPolicy.list).
         list.macBattery = macBattery
+        // Game controllers (PadHub, docs/game-controller-plan.md §8.3): 1 while Use iPhone and iPad controllers is on
+        // and this build can make one, else 0; nothing from a host without an identity (no device can pair with the
+        // CLI's plain door, so its stdout is what it was), and none while locked or off console (LockPolicy.list).
+        if filesIdentity { list.gamepads = padsOn && pads.canMake ? Gamepad.generation : 0 }
         let stops = catalog.desktopCandidates
         if !synthetic || catalog.testDisplays != nil, stops.count > 1 {
             list.desktopDisplays = stops.count
@@ -7163,7 +7204,25 @@ package final class StreamCoordinator {
     /// What FileHub knows (docs/files-plan.md §7.2): the switch on a host with an identity, the folder, its
     /// words, and each connected session's name and pairing. Sent only when it changed, so it is cheap to call
     /// at every publish.
+    /// Use iPhone and iPad controllers as this host applies it: the Mac's switch, or a test host's SILL_TEST_PADS.
+    private var padsOn: Bool { pads.testSwitch ?? target.deviceControllers }
+
+    /// What PadHub knows (docs/game-controller-plan.md §7.3): the switch, the lock, and each connected session's name,
+    /// pairing, key and hello. Pushed at the same moments as files' context, and at each lock change.
+    private func pushPadContext() {
+        pads.update(on: target.deviceControllers, lock: lockReading)
+        var peers: [ObjectIdentifier: (GamepadHostPolicy.Peer, NWConnection)] = [:]
+        for (id, connection) in connections {
+            let paired = sessionPaired(id)
+            peers[id] = (GamepadHostPolicy.Peer(name: deviceName(connection), paired: paired,
+                                                key: paired ? routes[id]?.fingerprint?.base64EncodedString() : nil,
+                                                takes: padTakers.contains(id)), connection)
+        }
+        pads.update(peers: peers)
+    }
+
     private func pushFilesContext() {
+        pushPadContext()         // the same moments: a session's name, pairing and hello, the trust list (PadHub)
         var c = FileHub.Context()
         c.share = filesIdentity && target.shareFiles
         c.gives = c.share && filesGives

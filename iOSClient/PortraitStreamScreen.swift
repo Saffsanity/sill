@@ -225,6 +225,13 @@ struct PortraitStreamScreen: View {
                 // over it, below); where this screen could not, drawn from its top leading corner, wider than it.
                 let size = CGSize(width: cover == nil ? geo.size.width : max(geo.size.width, coverScreen), height: geo.size.height)
                 phone(PhonePortraitLayout(size: size, keyboard: largerKeyboard, column: cover), origin: geo.frame(in: .global).origin)
+                    // The touch controller on an iPhone held upright: over the lower half.
+                    .overlay(alignment: .bottom) {
+                        if !preview {
+                            TouchPadLayer(shown: client.touchPadShown, onState: { [client] in client.gamepads.touch($0) })
+                                .frame(height: geo.size.height * 0.5)
+                        }
+                    }
                     .frame(width: size.width, height: size.height, alignment: .topLeading)
             } else {
                 halves(geo.size, origin: geo.frame(in: .global).origin)
@@ -287,6 +294,18 @@ struct PortraitStreamScreen: View {
                         .frame(height: size.height - split.controls)
                         .transition(chromeTransition)
                 }
+            }
+
+            // The touch controller (TouchPadLayer; off unless turned on), held upright: over the trackpad, under the
+            // window bar and the key row (below the fold in the laptop pose); full screen, below the fold, or over the
+            // picture's lower half without one.
+            if !preview {
+                let top = hidden ? (duoFold.horizontalBand?.maxY ?? size.height * 0.5)
+                                 : split.controls + metrics.padTop + metrics.barHeight + metrics.keyBlockHeight + 2 * metrics.rowGap
+                let bottom = hidden ? size.height : size.height - metrics.padBottom
+                TouchPadLayer(shown: client.touchPadShown, onState: { [client] in client.gamepads.touch($0) })
+                    .frame(width: size.width, height: max(0, bottom - top))
+                    .offset(y: top)
             }
 
             if let row = standIn?.row {
@@ -781,7 +800,8 @@ struct PortraitStreamScreen: View {
                  locked: locked,
                  verticalSpan: verticalSpan,
                  sendGesture: { client.sendGesture($0, fingers: $1) },
-                 fingersSilent: { client.fingersSilent(strokeBeganAt: $0) })
+                 fingersSilent: { client.fingersSilent(strokeBeganAt: $0) },
+                 hintShown: !client.touchPadShown && TouchPadDebug.forced == nil)
             .tourTarget(.trackpad)
     }
 

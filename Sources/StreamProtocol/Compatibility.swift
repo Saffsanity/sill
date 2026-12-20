@@ -137,6 +137,10 @@ public struct Hello: Codable, Sendable, Equatable {
     /// host answers its `syncList` with a plan, asks it to list again, and offers it the folder's files. Nil from every
     /// device before: a host sends it none of them. Set after the initializer, as `WindowList.files`.
     public var sync: Int?
+    /// 1 from a device that sends its game controllers (kind 55 types 1 and 2, Gamepad.swift) and reads the
+    /// Mac's answer (type 4): a host sends it type 4. Nil from every device before 2026-12-15: a host sends it
+    /// no kind 55. Said whatever the device's own Game Controller switch says; set after the initializer.
+    public var gamepads: Int?
 
     public init(appVersion: String? = nil, build: String? = nil, protocol: Int? = nil, device: String? = nil,
                 audio: [String]? = nil, offConsoleView: Int? = nil, files: Int? = nil, name: String? = nil) {

@@ -159,6 +159,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `WindowList.pencil` is 1 or more (docs/pencil-pressure-plan.md). Viewport.swift's
   `CursorKind` is kind 50 (host → device, just before each kind 14: whether the
   cursor is one of macOS's standard ones; 50, not 46, which the camera holds).
+  `Gamepad.swift` — kind 55, game controllers (docs/game-controller-plan.md §8): `PadButtons` (bits by
+  position), `PadState`, `PadStates` (type 1, binary, device → host, 88 bytes at most), `PadList` (type 2, JSON,
+  the controllers attached), `PadStatus` (type 4, JSON, host → device: why taken or refused, and the players);
+  type 3 is kept for rumble. `Gamepad.read` never traps. `Hello.gamepads` and `WindowList.gamepads` say who takes
+  it (`Tests/checks/gamepad-wire`).
 - `Sources/StreamProtocol/UnlockTyping.swift` — kind 51, Unlock with Face ID or Touch ID (docs/unlock-biometric-plan.md;
   #506 by mrandika): `UnlockRequest`, `UnlockAnswer`, `UnlockTyping.decide` (the Mac types only with its switch on, a
   paired session, its fresh witnesses, the settled reading and "not unlocking" all saying locked, 2 s apart per
@@ -757,6 +762,14 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   sound read and dropped in a private aggregate device; `DrySpeakers`
   elsewhere; `AudioCaptureAccess`, System Audio Recording read from TCC's
   preflight, never prompting, and asked once).
+  Devices' game controllers (docs/game-controller-plan.md §7): `PadHub` (kind 55 off the network queue onto
+  `sill.pad`, user-interactive, never `onMessage`; the main actor pushes the switch, the lock and the sessions),
+  `GamepadHostPolicy` (pure: taken or refused, players 1–4 by paired key and slot, taps, the 1 s watchdog, the
+  10 s grace, the lock, rates; `PadCopy`, the log's words), `PadReports` (pure: the identity, its HID
+  descriptor and each state's 17-byte input report; `Tests/checks/gamepad-host`) and `VirtualPads` (one
+  IOHIDUserDevice per player, made only by a build whose signature carries
+  `com.apple.developer.hid.virtual.device`, `PadEntitlement`; a synthetic host never makes one: SILL_TEST_PADS=log
+  prints each report instead). `HostConfig.deviceControllers`, off.
   The Apple Pencil as a pen (docs/pencil-pressure-plan.md §4): `PenTablet`
   (kind 45's messages as what the Mac posts: the pen entering range before its
   first point and leaving at a device's leave, 1 s after an up with no hover
@@ -816,7 +829,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   answer, System Audio Recording and Removable Volumes, read on demand), `RemovableVolumesPermission` (Removable Volumes' row in Settings ›
   Permissions in each of macOS's answers, and the files section's warning while it is refused; pure,
   `Tests/checks/permission-rows`) + `RemovableVolumesAccess` (its reader: TCC.framework's preflight, which never
-  prompts; `unknown` where it is not found), `LoginItem`,
+  prompts; `unknown` where it is not found), `ControllerPermission` (Game Controllers' row in Settings ›
+  Permissions, Apple's HID Virtual Device approval in this build's signature or not, and Settings › Streaming's
+  Use iPhone and iPad controllers with its line; pure, `Tests/checks/permission-rows`; `ControllersRow` and
+  `ControllersSection` in SettingsPanes.swift), `LoginItem`,
   `LogWindow`, `MainMenu` (key
   equivalents), `DebugHooks`, `AppLog` (its print shadow), `DevicesPane`
   (Settings › Devices: Require pairing, Show the pairing window to screen
@@ -1747,7 +1763,16 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   from ‹Mac›…, Ask Before Receiving Files and Save Photos and Videos to
   Photos; both Info.plists declare one document type (`public.item`,
   Alternate), open documents in place, share Documents in the Files app
-  (UIFileSharingEnabled) and ask for add-only Photos access. The Apple Pencil as a pen
+  (UIFileSharingEnabled) and ask for add-only Photos access. Game controllers (docs/game-controller-plan.md §6):
+  `GamepadPolicy` (pure: when states go, the coalescer with its taps, 1 ms spacing and 250 ms heartbeat, the
+  paddles from a grip's extra buttons, the live readout, the rows' words; `Tests/checks/gamepad`),
+  `StreamClient+Gamepad` (`GamepadLink`: every controller, Bluetooth or wired, read report by report from
+  GameController's buffered input on `sill.pad`, and the touch controller's states, sent through
+  `SessionLink.sendPad`, never kept behind a fence; `PadReadings`, the live lines for Settings; the switch
+  `Sill.gameController`, off), `TouchPadLayout` (pure: the touch controller's two layouts, which control a touch
+  takes, the sticks, the D-pad and the fingers' tracker; `Tests/checks/gamepad`) and `TouchPadView`
+  (`TouchPadLayer` where the stream screens put it, `TouchPadView` its UIKit view; the switch
+  `Sill.touchController`, off, and `Sill.touchControllerLayout`, Standard; docs/game-controller-plan.md §10). The Apple Pencil as a pen
   (docs/pencil-pressure-plan.md §5): `PenStrokes` (whether a stroke goes to the
   Mac as a pen's, kind 45, or the mouse's, kind 8, fixed as the tip lands: this
   device's switch `Sill.pencilPressure` and the Mac's `pencil`; a touch's force

@@ -47,7 +47,36 @@ MUTANTS = [
     ("never warns", "        return filesRefused\n", "        return nil\n"),
     ("the warning names no row", "Allow Removable Volumes in Settings › Permissions.", "Allow it in System Settings."),
 ]
+# Game Controllers' words (ControllerPermission.swift), compiled in its place by build.sh's NAME=PATH.
+CF = os.path.join(WT, "Sources/SillMenuBar/ControllerPermission.swift")
+CONTROLLER = [
+    ("a version that can't reads Allowed", "canMake ? .allowed : .words(notApproved)", ".allowed"),
+    ("the row's words changed", 'static let notApproved = "Not in this version"', 'static let notApproved = "Not allowed"'),
+    ("the button goes to Privacy", "com.apple.Game-Controller-Settings.extension", "com.apple.settings.PrivacySecurity.extension"),
+    ("a line with the switch off", "        guard on else { return nil }\n", ""),
+    ("no word of the missing approval", "        guard canMake else {", "        guard canMake || true else {"),
+    ("a line with nobody playing", "        guard !players.isEmpty else { return nil }\n", ""),
+    ("Players for one", '(players.count == 1 ? "Player " : "Players ")', '"Players "'),
+    ("the warning with the switch off", "static func lineWarns(on: Bool, canMake: Bool) -> Bool { on && !canMake }", "static func lineWarns(on: Bool, canMake: Bool) -> Bool { !canMake }"),
+]
 caught = 0
+for name, old, new in CONTROLLER:
+    src = open(CF).read()
+    if src.count(old) != 1:
+        print(f"{name}: NOT APPLIED (pattern found {src.count(old)} times)"); continue
+    with tempfile.TemporaryDirectory() as t:
+        exe = os.path.join(t, "c"); mf = os.path.join(t, "ControllerPermission.swift")
+        open(mf, "w").write(src.replace(old, new, 1))
+        subprocess.run([os.path.join(HERE, "build.sh"), WT, exe, f"ControllerPermission.swift={mf}"], capture_output=True, text=True)
+        if not os.path.exists(exe):
+            print(f"{name}: did not compile"); continue
+        r = subprocess.run([exe], capture_output=True, text=True, timeout=300)
+        if r.returncode != 0:
+            caught += 1
+            failed = [l for l in r.stdout.splitlines() if l.startswith("FAIL")]
+            print(f"{name}: caught ({failed[0][:100] if failed else f'exit {r.returncode}'})")
+        else:
+            print(f"{name}: NOT CAUGHT")
 for name, old, new in MUTANTS:
     src = open(F).read()
     if src.count(old) != 1:
@@ -65,5 +94,6 @@ for name, old, new in MUTANTS:
             print(f"{name}: caught ({failed[0][:100] if failed else f'exit {r.returncode}'})")
         else:
             print(f"{name}: NOT CAUGHT")
-print(f"mutants caught: {caught} of {len(MUTANTS)}")
-sys.exit(0 if caught == len(MUTANTS) else 1)
+total = len(MUTANTS) + len(CONTROLLER)
+print(f"mutants caught: {caught} of {total}")
+sys.exit(0 if caught == total else 1)

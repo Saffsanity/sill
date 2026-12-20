@@ -31,6 +31,8 @@ struct Trackpad: View {
     /// Whether a finger stroke that began at this time says nothing: the hand that holds the Pencil
     /// rests here while it draws on the picture above (`StreamClient.fingersSilent`).
     var fingersSilent: (TimeInterval) -> Bool = { _ in false }
+    /// The hint at its foot: hidden while the touch controller lies over the pad (TouchPadLayer).
+    var hintShown = true
 
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 22, style: .continuous) }
 
@@ -41,15 +43,17 @@ struct Trackpad: View {
             TrackpadView(send: send, setPointer: setPointer, feed: feed, onFingers: onFingers,
                          latched: latched, onModifiersConsumed: onModifiersConsumed, locked: locked,
                          verticalSpan: verticalSpan, sendGesture: sendGesture, fingersSilent: fingersSilent)
-            VStack {
-                Spacer(minLength: 0)
-                Text("Drag to move the pointer. Tap to click, two fingers to scroll.")
-                    .font(.system(size: 13))
-                    .foregroundStyle(Palette.muted)
-                    .multilineTextAlignment(.center)
+            if hintShown {
+                VStack {
+                    Spacer(minLength: 0)
+                    Text("Drag to move the pointer. Tap to click, two fingers to scroll.")
+                        .font(.system(size: 13))
+                        .foregroundStyle(Palette.muted)
+                        .multilineTextAlignment(.center)
+                }
+                .padding(18)
+                .allowsHitTesting(false)
             }
-            .padding(18)
-            .allowsHitTesting(false)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .clipShape(shape)

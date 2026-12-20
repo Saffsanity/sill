@@ -647,6 +647,10 @@ private struct StreamingPane: View {
             } footer: {
                 Footnote("Beta. Devices play the sound of what you stream: all of the streamed window’s app, or every app for the Desktop. The Mac keeps playing it too. A connected iPhone or iPad can also turn this on or off from Sill’s settings there, and mute it for itself alone. Nothing is recorded.")
             }
+            // Devices' game controllers (PadHub, docs/game-controller-plan.md), a beta: at once, no restart; off removes
+            // every player.
+            ControllersSection(on: $settings.config.deviceControllers, canMake: PadEntitlement.present(),
+                               players: model.coordinator?.status.snapshot.controllerPlayers ?? [])
             if let snapshot = model.coordinator?.status.snapshot, snapshot.softwareEncoder {
                 Section {
                     Label(snapshot.hardwareEncoderStuck
@@ -1018,6 +1022,10 @@ private struct PermissionsPane: View {
                 RemovableVolumesRow(access: permissions.removableVolumes) {
                     permissions.openPrivacyPane(RemovableVolumesPermission.anchor)
                 }
+                // AGENT-RULES rule 16: Game Controllers, Apple's approval for devices' controllers (PadHub).
+                ControllersRow(canMake: PadEntitlement.present()) {
+                    if let url = URL(string: ControllerPermission.settingsURL) { NSWorkspace.shared.open(url) }
+                }
             } footer: {
                 Footnote("Access belongs to Sill itself. Access you gave Terminal for the SillHost command-line tool doesn’t carry over.")
             }
@@ -1077,6 +1085,52 @@ struct PermissionRow: View {
         } label: {
             Text(title)
             Text(explanation)
+        }
+    }
+}
+
+/// Game Controllers' row (Settings › Permissions; AGENT-RULES rule 16) in the form of PermissionRow: "Allowed" for a
+/// version of Sill that carries Apple's approval, else plain words; the button opens System Settings › Game
+/// Controllers either way (ControllerPermission). DebugHooks draws it in each state.
+struct ControllersRow: View {
+    let canMake: Bool
+    let open: () -> Void
+
+    var body: some View {
+        LabeledContent {
+            HStack(spacing: 6) {
+                switch ControllerPermission.status(canMake: canMake) {
+                case .allowed:
+                    Label(RemovableVolumesPermission.allowed, systemImage: "checkmark.circle.fill")
+                        .foregroundStyle(.green)
+                case .words(let words):
+                    Text(words)
+                        .foregroundStyle(.secondary)
+                }
+                Button(ControllerPermission.openSettings, action: open)
+            }
+        } label: {
+            Text(ControllerPermission.title)
+            Text(ControllerPermission.explanation)
+        }
+    }
+}
+
+/// Settings › Streaming's game controllers: the switch, what is missing or who plays, and the footnote
+/// (ControllerPermission's words).
+struct ControllersSection: View {
+    @Binding var on: Bool
+    let canMake: Bool
+    let players: [String]
+
+    var body: some View {
+        Section {
+            Toggle(ControllerPermission.toggle, isOn: $on)
+            if let line = ControllerPermission.line(on: on, canMake: canMake, players: players) {
+                if ControllerPermission.lineWarns(on: on, canMake: canMake) { Warning(line) } else { Text(line).foregroundStyle(.secondary) }
+            }
+        } footer: {
+            Footnote(ControllerPermission.footnote)
         }
     }
 }

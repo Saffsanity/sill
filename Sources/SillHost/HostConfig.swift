@@ -246,6 +246,11 @@ package struct HostConfig: Equatable, Sendable {
     /// The Mac's alone, as `shareFiles`: no device turns it on. Applied at once (`StreamCoordinator.setTarget`): off,
     /// the lists leave `unlockTyping` out and kind 51 is refused.
     package var unlockByDevices: Bool
+    /// Use iPhone and iPad controllers (docs/game-controller-plan.md, PadHub): a controller connected to a paired
+    /// device becomes a game controller on this Mac while it plays. Off in `standard` and `app`. The Mac's alone, as
+    /// `shareFiles`: absent from StreamSettings, HostSettingsChange and DeviceSettings, so no device turns it on.
+    /// Applied at once (`StreamCoordinator.setTarget`): off removes every player.
+    package var deviceControllers: Bool
 
     /// How long after the last device leaves this Mac locks (`lockWait`): Settings' two choices, in seconds (their raw
     /// values, as saved and as the CLI's `--lock-wait=5|30` takes them), as the darkening's are.
@@ -272,7 +277,7 @@ package struct HostConfig: Equatable, Sendable {
                  shareFiles: Bool, filesFolder: String?,
                  darkenCoversDrops: Bool, darkenVoiceOverLocks: Bool, lockNotAfterUnlockHere: Bool,
                  virtualDesktopWait: VirtualDesktopWait, darkenSilencesSpeakers: Bool = false, lockWait: LockWait = .long,
-                 syncFolder: Bool = false, unlockByDevices: Bool = false) {
+                 syncFolder: Bool = false, unlockByDevices: Bool = false, deviceControllers: Bool = false) {
         self.maxFPS = maxFPS
         self.captureScale = captureScale
         self.bitrate = bitrate
@@ -311,6 +316,7 @@ package struct HostConfig: Equatable, Sendable {
         self.lockWait = lockWait
         self.syncFolder = syncFolder
         self.unlockByDevices = unlockByDevices
+        self.deviceControllers = deviceControllers
     }
 
     /// The spike's knobs, formerly the `let`s at the top of the CLI's main.swift: the CLI's values, and
@@ -488,6 +494,9 @@ package struct HostConfig: Equatable, Sendable {
         if syncFolder != new.syncFolder { parts.append("sync the Sill Folder \(onOff(syncFolder)) → \(onOff(new.syncFolder))") }
         if unlockByDevices != new.unlockByDevices {
             parts.append("let devices unlock this Mac \(onOff(unlockByDevices)) → \(onOff(new.unlockByDevices))")
+        }
+        if deviceControllers != new.deviceControllers {
+            parts.append("device controllers \(onOff(deviceControllers)) → \(onOff(new.deviceControllers))")
         }
         if filesFolder != new.filesFolder { parts.append("files folder \(filesFolder == nil ? "Downloads/Sill" : "another") → \(new.filesFolder == nil ? "Downloads/Sill" : "another")") }
         if virtualDesktopWait != new.virtualDesktopWait {

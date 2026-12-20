@@ -77,6 +77,8 @@ final class HostSettings {
         static let unlockByDevices = "unlockByDevices"
         static let filesFolder = "filesFolder"
         static let syncFolder = "syncFolder"
+        /// Use iPhone and iPad controllers (docs/game-controller-plan.md): off unless turned on.
+        static let deviceControllers = "deviceControllers"
         static let showPairingWindowToScreenSharing = "showPairingWindowToScreenSharing"
         static let terminalPairing = "terminalPairing"
     }
@@ -282,6 +284,8 @@ final class HostSettings {
             // On, like the CLI with an identity: a paired device's files, kept in Downloads › Sill.
             Key.shareFiles: base.shareFiles,
             Key.unlockByDevices: base.unlockByDevices,
+            // Off, like the CLI: a device's controller becomes a game controller here only once turned on.
+            Key.deviceControllers: base.deviceControllers,
             // Kept 5 s once no device shows it (or 30), like the CLI (Noah, 2026-11-29: "a choice in Settings of 5 or 30
             // seconds, with 5 as the default"). Seconds, as saved: a value that is neither reads as 5. A key no Sill for Mac
             // saved before, so every Mac starts at 5, one that had the Virtual Desktop on included.
@@ -341,7 +345,8 @@ final class HostSettings {
                             darkenSilencesSpeakers: defaults.bool(forKey: Key.darkenSilencesSpeakers),
                             lockWait: HostConfig.LockWait(rawValue: defaults.integer(forKey: Key.lockWait)) ?? base.lockWait,
                             syncFolder: defaults.bool(forKey: Key.syncFolder),
-                            unlockByDevices: defaults.bool(forKey: Key.unlockByDevices)).validated()
+                            unlockByDevices: defaults.bool(forKey: Key.unlockByDevices),
+                            deviceControllers: defaults.bool(forKey: Key.deviceControllers)).validated()
         darkenOnlyAway = defaults.bool(forKey: Key.darkenOnlyAway)
         remoteAddressName = defaults.string(forKey: Key.remoteAddressName) ?? ""
         macName = defaults.string(forKey: Key.macName) ?? ""
@@ -396,6 +401,7 @@ final class HostSettings {
         if config.shareFiles != old.shareFiles { defaults.set(config.shareFiles, forKey: Key.shareFiles) }
         if config.syncFolder != old.syncFolder { defaults.set(config.syncFolder, forKey: Key.syncFolder) }
         if config.unlockByDevices != old.unlockByDevices { defaults.set(config.unlockByDevices, forKey: Key.unlockByDevices) }
+        if config.deviceControllers != old.deviceControllers { defaults.set(config.deviceControllers, forKey: Key.deviceControllers) }
         if config.filesFolder != old.filesFolder {
             if let folder = config.filesFolder { defaults.set(folder, forKey: Key.filesFolder) } else { defaults.removeObject(forKey: Key.filesFolder) }
         }

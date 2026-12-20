@@ -411,6 +411,7 @@ enum DebugHooks {
         case "virtualDesktopApps": config.virtualDesktopApps = flag
         case "shareFiles": config.shareFiles = flag
         case "syncFolder": config.syncFolder = flag
+        case "deviceControllers": config.deviceControllers = flag
         case "virtualDesktopWait":
             if let wait = Int(value).flatMap(HostConfig.VirtualDesktopWait.init(rawValue:)) { config.virtualDesktopWait = wait } else { print("SillSetAfter: virtualDesktopWait=5 or 30") }
         case "remoteAddressName": addressName = value
@@ -585,6 +586,26 @@ enum DebugHooks {
                 render(Form { RemovableVolumesRow(access: access) {} }
                     .formStyle(.grouped).frame(width: 520).background(Color(nsColor: .windowBackgroundColor)),
                        appearance: appearance, to: out.appendingPathComponent("pane-permissions-volumes-\(state)-\(name).png"))
+            }
+        }
+        // AGENT-RULES rule 16: Game Controllers' row in each state (pane-permissions-controllers-<state>), and Settings ›
+        // Streaming's section: off, on in a version without Apple's approval, on with two players.
+        for (state, canMake) in [("allowed", true), ("notapproved", false)] {
+            for (name, appearance) in appearances {
+                render(Form { ControllersRow(canMake: canMake) {} }
+                    .formStyle(.grouped).frame(width: 520).background(Color(nsColor: .windowBackgroundColor)),
+                       appearance: appearance, to: out.appendingPathComponent("pane-permissions-controllers-\(state)-\(name).png"))
+            }
+        }
+        let controllerSamples: [(String, Bool, Bool, [String])] = [
+            ("off", false, true, []), ("notapproved", true, false, []), ("none", true, true, []),
+            ("players", true, true, ["1: iPad (Xbox Wireless Controller)", "2: iPhone (DualSense Wireless Controller)"]),
+        ]
+        for (sampleName, on, canMake, players) in controllerSamples {
+            for (name, appearance) in appearances {
+                render(Form { ControllersSection(on: .constant(on), canMake: canMake, players: players) }
+                    .formStyle(.grouped).frame(width: 520).background(Color(nsColor: .windowBackgroundColor)),
+                       appearance: appearance, to: out.appendingPathComponent("pane-controllers-\(sampleName)-\(name).png"))
             }
         }
         for (name, appearance) in appearances {

@@ -145,6 +145,8 @@ final class StreamClient: ObservableObject {
             guard connected != oldValue else { return }
             DeviceIdleTimer.shared.update()          // auto-lock (PR #230)
             PictureInPictureHub.shared.update()      // Picture in Picture's offer (#291)
+            gamepads.connectionChanged()             // game controllers: nothing in flight on a new session
+            gamepadsChanged()
         }
     }
     /// The nearby (peer-to-peer) browser runs: the status line says so, or under the hint the line
@@ -1201,6 +1203,38 @@ final class StreamClient: ObservableObject {
     var clipboardReceiptExpiry: DispatchWorkItem?
     /// Whether the Mac takes an Apple Pencil as a pen (`WindowList.pencil`); nil from a Mac before it.
     @Published var hostPencil: Int?
+    /// Whether the Mac makes game controllers of this device's (`WindowList.gamepads`; GamepadPolicy): nil from a
+    /// Mac before 2026-12-15 and while it is locked, 0 with its switch off or a version that can't, 1 when it does.
+    @Published var hostGamepads: Int? { didSet { if hostGamepads != oldValue { gamepadsChanged() } } }
+    /// What the Mac makes of this device's controllers (kind 55 type 4): its reason, and each controller's player.
+    @Published var padStatus: PadStatus?
+    /// This device's controllers' names by slot (GamepadLink), for Settings' lines.
+    @Published var padNames: [UInt8: String] = [:]
+    /// Sill's window is in front and active, for the controllers (GamepadPolicy.sends). Main thread.
+    var gamepadActive = true { didSet { if gamepadActive != oldValue { gamepadsChanged() } } }
+    /// Something covers the stream (Settings, the tour, pairing, the drawer, the menus: StreamScreen's takers), for
+    /// the controllers. Main thread.
+    var gamepadCovered = false { didSet { if gamepadCovered != oldValue { gamepadsChanged() } } }
+    /// This device's game controllers (kind 55, StreamClient+Gamepad): read and sent on their own queue.
+    private(set) lazy var gamepads: GamepadLink = {
+        let g = GamepadLink(send: { [weak self] data, taken in self?.link.sendPad(data, taken: taken) ?? false })
+        g.onNames = { [weak self] names in DispatchQueue.main.async { self?.padNames = names } }
+        g.onUse = { [weak self] in DispatchQueue.main.async { self?.gamepadUsed() } }
+        g.onReadings = { [weak self] lines in DispatchQueue.main.async { self?.padReadings.lines = lines } }
+        return g
+    }()
+    /// The touch controller shows (GamepadPolicy.touchShown; TouchPadLayer). Main thread.
+    @Published var touchPadShown = false
+    /// The controllers' live readings, for Settings (GamepadLink.onReadings).
+    let padReadings = PadReadings()
+
+    /// A controller pressed or moved while its states go to the Mac: the person's use, for the tour's rule and the
+    /// device's auto-lock hold, as `sendInput` counts it. Main thread.
+    func gamepadUsed() {
+        lastInputAt = ProcessInfo.processInfo.systemUptime
+        lastPersonInputAt = lastInputAt
+        DeviceIdleTimer.shared.used()
+    }
     /// A receipt's ⌘V (paste right away: ClipboardPolicy.pastesOnReceipt) during its `pasteDelay`;
     /// the session's end cancels it.
     var clipboardPasteWork: DispatchWorkItem?
@@ -1399,6 +1433,7 @@ final class StreamClient: ObservableObject {
                 // The person is at Sill again: the device's own pointer move and viewport held while Picture in
                 // Picture showed the picture elsewhere go now (#291), once the scene reads its new state.
                 DispatchQueue.main.async { self.pictureBackInSill() }
+                self.gamepadActive = true            // game controllers send again (GamepadPolicy)
             }
         }
         for name in [UIApplication.willResignActiveNotification, UIScene.willDeactivateNotification] {
@@ -1406,6 +1441,7 @@ final class StreamClient: ObservableObject {
                 guard let self, ours(note) else { return }
                 self.keyframeRecovery.leftForeground()
                 self.keyframeAskWork?.cancel(); self.keyframeAskWork = nil
+                self.gamepadActive = false           // game controllers go neutral before Sill leaves (GamepadPolicy)
             }
         }
     }
@@ -2631,10 +2667,13 @@ final class StreamClient: ObservableObject {
         // plain picks, its own switch deciding (on, it sends kind 54 instead).
         // `sync`: it takes the Sill Folder's messages (docs/files-sync-plan.md §5); it lists its folder only with its own
         // Sync the Sill Folder on.
+        // `gamepads`: it sends its game controllers and reads the Mac's answer (kind 55; GamepadPolicy), whatever its
+        // own Game Controller switch says.
         var hello = Hello(appVersion: version, build: build, protocol: SillProtocol.current, device: ClientStatsReporter.deviceName,
                           audio: AudioCodec.devicePlays, offConsoleView: LockedMac.viewGeneration, files: FilePolicy.deviceTakes)
         hello.desktopPick = DesktopPick.generation
         hello.sync = SyncPolicy.generation
+        hello.gamepads = Gamepad.generation
         return hello
     }()
 
@@ -4222,6 +4261,8 @@ final class StreamClient: ObservableObject {
         hostGestures = nil
         hostPinch = nil
         hostPencil = nil
+        hostGamepads = nil
+        padStatus = nil
         hostKeyRepeat = nil
         hostDictatedBreaks = nil
         hostRecordings = nil
@@ -5116,6 +5157,8 @@ final class StreamClient: ObservableObject {
                 // The clipboard: subscribe (or stop) as the Mac's word and this device's switch say.
                 self.hostClipboardChanged(list.clipboard)
                 if self.hostPencil != list.pencil { self.hostPencil = list.pencil }
+                // Game controllers: whether their states go (GamepadPolicy).
+                if self.hostGamepads != list.gamepads { self.hostGamepads = list.gamepads }
                 // Files and photos: what the rows and the share sheet's question offer.
                 self.hostFilesChanged(list.files)
                 self.hostSyncChanged(list.sync)
@@ -5309,6 +5352,9 @@ final class StreamClient: ObservableObject {
                     self.receiveClipboard(clip)
                 }
             }
+        case .gamepad:
+            // What the Mac makes of this device's controllers (StreamClient+Gamepad).
+            gamepadMessage(data)
         case .fileTransfer:
             // A transfer either way (StreamClient+Files, DeviceFiles): to the Mac, its answer, acknowledgements,
             // `done` or a cancel; from it, its offer, each file's end or a cancel; for this connection only.

@@ -1,0 +1,254 @@
+import SwiftUI
+import UIKit
+import StreamProtocol
+
+/// The touch controller over the picture (TouchPadLayout's rules; docs/game-controller-plan.md §10), where the stream
+/// screens put it: over the picture's pane held sideways, under the window bar held upright (below the fold in the Duo's
+/// laptop pose). Shown while `shown` (StreamClient.touchPadShown: its switch, a session, Sill in front, nothing over the
+/// stream), or in the DEBUG harness with `-SillTouchPad standard|compact` (`-SillTouchPadDemo 1`: a stick pushed and
+/// two buttons held, for photos).
+struct TouchPadLayer: View {
+    let shown: Bool
+    /// Each change of the controller's state, nil once it is gone (GamepadLink.touch). Main thread.
+    let onState: (PadState?) -> Void
+    @AppStorage(GamepadPolicy.touchLayoutKey) private var layoutRaw = TouchPadLayout.Style.standard.rawValue
+
+    var body: some View {
+        if let style = TouchPadDebug.forced ?? (shown ? TouchPadLayout.Style.stored(layoutRaw) : nil) {
+            TouchPadOverlay(style: style, demo: TouchPadDebug.demo, onState: onState)
+                .accessibilityLabel(GamepadPolicy.touchName)
+        }
+    }
+}
+
+/// DEBUG harness arguments (ContentView's contract): `-SillTouchPad standard|compact`, `-SillTouchPadDemo 1`.
+enum TouchPadDebug {
+    static var forced: TouchPadLayout.Style? {
+        #if DEBUG
+        UserDefaults.standard.string(forKey: "SillTouchPad").flatMap(TouchPadLayout.Style.init(rawValue:))
+        #else
+        nil
+        #endif
+    }
+    static var demo: Bool {
+        #if DEBUG
+        UserDefaults.standard.bool(forKey: "SillTouchPadDemo")
+        #else
+        false
+        #endif
+    }
+}
+
+struct TouchPadOverlay: UIViewRepresentable {
+    var style: TouchPadLayout.Style
+    var demo = false
+    var onState: (PadState?) -> Void
+
+    func makeUIView(context: Context) -> TouchPadView { TouchPadView() }
+
+    func updateUIView(_ view: TouchPadView, context: Context) {
+        view.onState = onState
+        view.demo = demo
+        if view.style != style { view.style = style }
+    }
+
+    static func dismantleUIView(_ view: TouchPadView, coordinator: ()) { view.gone() }
+}
+
+/// The touch controller's UIKit view: every finger tracked on its own (multi-touch), each change of the state handed on
+/// at once from `touchesMoved` (no recognizer, no animation, nothing between the touch and GamepadLink). It takes only
+/// the touches that land on a control (`point(inside:)`); every other touch goes on to the picture under it.
+final class TouchPadView: UIView {
+    var style = TouchPadLayout.Style.standard { didSet { controls = []; setNeedsLayout() } }
+    var demo = false
+    var onState: (PadState?) -> Void = { _ in }
+    private var controls: [TouchPadLayout.Control] = []
+    private var tracker = TouchPadLayout.Tracker()
+    private var last: PadState?
+    private var lit: Set<Int> = []
+    private var bases: [CAShapeLayer] = []
+    private var knobs: [Int: CAShapeLayer] = [:]
+    private var marks: [CALayer] = []
+    private let tap = UIImpactFeedbackGenerator(style: .light)
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = .clear
+        isMultipleTouchEnabled = true
+        isAccessibilityElement = true
+        accessibilityTraits = .allowsDirectInteraction
+    }
+
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    /// Gone from the screen: the controller goes neutral and its slot is given back.
+    func gone() {
+        tracker.cancelAll()
+        last = nil
+        onState(nil)
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let safe = safeAreaInsets
+        let now = TouchPadLayout.controls(style, size: bounds.size,
+                                          insets: .init(top: safe.top, left: safe.left, bottom: safe.bottom, right: safe.right))
+        guard now != controls else { return }
+        controls = now
+        tracker.cancelAll()
+        rebuild()
+        if demo { pose() }
+        emit()
+    }
+
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        TouchPadLayout.control(at: point, in: controls) != nil
+    }
+
+    // MARK: Touches
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        for t in touches { _ = tracker.began(id(t), at: t.location(in: self), time: t.timestamp, controls: controls) }
+        emit()
+    }
+
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
+        for t in touches { tracker.moved(id(t), to: t.location(in: self)) }
+        emit()
+    }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) { lift(touches) }
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { lift(touches) }
+
+    private func lift(_ touches: Set<UITouch>) {
+        var clicked: PadButtons = []
+        for t in touches { clicked.formUnion(tracker.ended(id(t), time: t.timestamp, controls: controls)) }
+        if !clicked.isEmpty {
+            // A quick tap on a stick: its click pressed and let go (the coalescer keeps it as a tap).
+            var press = tracker.state(slot: 0, controls: controls)
+            press.held.formUnion(clicked)
+            onState(press)
+            last = press
+        }
+        emit()
+    }
+
+    private func id(_ t: UITouch) -> Int { ObjectIdentifier(t).hashValue }
+
+    /// The state the fingers make, handed on when it changed, and the controls lit and the knobs moved to match.
+    private func emit() {
+        let s = tracker.state(slot: 0, controls: controls)
+        if s != last { last = s; onState(s) }
+        let held = tracker.held(controls)
+        let pressed = held.subtracting(lit).filter { if case .stick = controls[$0].kind { return false }; return true }
+        if !pressed.isEmpty { tap.impactOccurred() }
+        if held != lit || !tracker.touches.isEmpty || !knobs.isEmpty { redraw(held) }
+        lit = held
+    }
+
+    /// DEBUG `-SillTouchPadDemo 1`: the left stick pushed up and right, A and the right trigger held.
+    private func pose() {
+        for (n, c) in controls.enumerated() {
+            switch c.kind {
+            case .stick(right: false):
+                _ = tracker.began(100 + n, at: c.center, time: 0, controls: controls)
+                tracker.moved(100 + n, to: CGPoint(x: c.center.x + c.radius * 0.55, y: c.center.y - c.radius * 0.5))
+            case .button(.south), .trigger(right: true):
+                _ = tracker.began(100 + n, at: c.center, time: 0, controls: controls)
+            default: break
+            }
+        }
+    }
+
+    // MARK: Drawing
+
+    private func rebuild() {
+        layer.sublayers?.forEach { $0.removeFromSuperlayer() }
+        bases = []; knobs = [:]; marks = []
+        let scale = traitCollection.displayScale
+        for (i, c) in controls.enumerated() {
+            let base = CAShapeLayer()
+            base.lineWidth = 1.5
+            layer.addSublayer(base)
+            bases.append(base)
+            switch c.kind {
+            case .stick:
+                let knob = CAShapeLayer()
+                knob.fillColor = UIColor.white.withAlphaComponent(style == .compact ? 0.28 : 0.36).cgColor
+                knob.strokeColor = UIColor.white.withAlphaComponent(0.5).cgColor
+                knob.lineWidth = 1
+                layer.addSublayer(knob)
+                knobs[i] = knob
+            case .dpad:
+                let cross = CAShapeLayer()
+                cross.fillColor = UIColor.white.withAlphaComponent(style == .compact ? 0.3 : 0.4).cgColor
+                cross.path = Self.cross(in: c.frame).cgPath
+                layer.addSublayer(cross)
+                marks.append(cross)
+            case .button(let b) where b == .view || b == .menu:
+                let symbol = UIImage(systemName: b == .view ? "rectangle.on.rectangle" : "line.3.horizontal",
+                                     withConfiguration: UIImage.SymbolConfiguration(pointSize: c.radius * 0.8, weight: .semibold))?
+                    .withTintColor(.white, renderingMode: .alwaysOriginal)
+                let image = CALayer()
+                if let symbol {
+                    let size = symbol.size
+                    image.frame = CGRect(x: c.frame.midX - size.width / 2, y: c.frame.midY - size.height / 2, width: size.width, height: size.height)
+                    image.contents = UIGraphicsImageRenderer(size: size).image { _ in symbol.draw(at: .zero) }.cgImage
+                    image.contentsScale = scale
+                }
+                image.opacity = 0.9
+                layer.addSublayer(image)
+                marks.append(image)
+            default:
+                let text = CATextLayer()
+                let size = c.round ? c.radius * 0.85 : c.frame.height * 0.42
+                text.string = NSAttributedString(string: c.label, attributes: [
+                    .font: UIFont.systemFont(ofSize: size, weight: .semibold),
+                    .foregroundColor: UIColor.white.withAlphaComponent(0.92)])
+                text.alignmentMode = .center
+                text.contentsScale = scale
+                let h = size * 1.25
+                text.frame = CGRect(x: c.frame.minX, y: c.frame.midY - h / 2, width: c.frame.width, height: h)
+                layer.addSublayer(text)
+                marks.append(text)
+            }
+        }
+        redraw([])
+    }
+
+    private func redraw(_ held: Set<Int>) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        let faint = style == .compact
+        let at = tracker.knobs(controls)
+        // A floating stick is drawn where its thumb landed while held.
+        var origins: [Int: CGPoint] = [:]
+        for t in tracker.touches.values where controls.indices.contains(t.control) && controls[t.control].floating { origins[t.control] = t.origin }
+        for (i, c) in controls.enumerated() {
+            let base = bases[i]
+            let on = held.contains(i)
+            var frame = c.frame
+            if let o = origins[i] { frame = CGRect(x: o.x - c.radius, y: o.y - c.radius, width: c.frame.width, height: c.frame.height) }
+            base.path = c.round ? UIBezierPath(ovalIn: frame).cgPath
+                : UIBezierPath(roundedRect: frame, cornerRadius: frame.height / 2).cgPath
+            let fill: CGFloat = on ? 0.42 : (faint ? 0.2 : 0.3)
+            base.fillColor = (on ? UIColor.white.withAlphaComponent(fill) : UIColor.black.withAlphaComponent(fill + 0.08)).cgColor
+            base.strokeColor = UIColor.white.withAlphaComponent(faint ? 0.3 : 0.45).cgColor
+            if let knob = knobs[i] {
+                let r = c.radius * 0.45
+                let p = at[i] ?? CGPoint(x: frame.midX, y: frame.midY)
+                knob.path = UIBezierPath(ovalIn: CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r)).cgPath
+            }
+        }
+        CATransaction.commit()
+    }
+
+    /// The D-pad's cross: four arms a third of its width wide, rounded at the ends.
+    private static func cross(in r: CGRect) -> UIBezierPath {
+        let arm = r.width * 0.3, reach = r.width * 0.36
+        let c = CGPoint(x: r.midX, y: r.midY)
+        let path = UIBezierPath(roundedRect: CGRect(x: c.x - reach, y: c.y - arm / 2, width: reach * 2, height: arm), cornerRadius: arm * 0.25)
+        path.append(UIBezierPath(roundedRect: CGRect(x: c.x - arm / 2, y: c.y - reach, width: arm, height: reach * 2), cornerRadius: arm * 0.25))
+        return path
+    }
+}

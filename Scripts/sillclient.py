@@ -186,6 +186,15 @@ kind 49 from the host is printed on a line but its acknowledgements, which are c
                      (or rN for N random bytes)
   --expect-files=OP[:REASON]  at exit, the last kind 49 from the host that is not an ack must have this op (and
                      reason): done, answer:locked, cancel:stalled…; prints EXPECT-FILES ok or EXPECT-FILES FAIL (exit 1)
+Game controllers (kind 55, docs/game-controller-plan.md; only to a --synthetic host on this Mac, which makes no
+controller: with SILL_TEST_PADS=log it prints each report):
+  --pads             the hello (sent even without --hello) says gamepads 1: the host sends this client kind 55 type 4,
+                     printed as "pads: {json}"; lists print gamepads= when they say it
+  --pad=SLOT,HELD,TAPPED,LX,LY,RX,RY,LT,RT@T  one type 1 T seconds in: one controller's state (HELD and TAPPED as
+                     numbers, 0x… allowed; sticks −32767…32767; triggers 0…65535), printed "PADSENT seq=N wall=W"
+  --pad-script=FILE  a type 1 for each line of FILE: "T SLOT HELD TAPPED LX LY RX RY LT RT" (# starts a comment)
+  --pad-list=JSON@T  a type 2 T seconds in: this literal PadList JSON
+  --raw55=HEX@T      this literal kind 55 payload T seconds in
 Files from the Mac (the hello says files 1 with any of these, sent even without --hello):
   --accept-files=DIR take the host's offers as a device does with Ask Before Receiving Files off: each part written
                      at once into DIR/.incoming, acknowledged, each file kept in DIR under its name (numbered when
@@ -275,17 +284,27 @@ LIST_KEYS = {"desktopDisplay", "desktopDisplays", "desktopVirtual", "recordings"
 EXPECT_KEYS = SET_KEYS | {"persistent", "virtualDisplayAvailable", "sessionPaired", "linkState", "clipboard"} | AWAY_KEYS | LIST_KEYS | VD_KEYS
 TIMED = ("set", "raw17", "raw9", "pick", "fps-after", "room-after", "view-after", "stop-ping", "stop-read", "pairing-wanted", "keyframe", "fetch", "press", "raw25",
          "raw27", "move", "tap", "key", "input", "gesture", "raw28", "copy", "copy-bytes", "copy-image", "raw32", "raw7", "raw15", "raw54", "next-display",
-         "recording", "recording-off", "pen", "raw45",
+         "recording", "recording-off", "pen", "raw45", "pad", "pad-list", "raw55",
          "send-file", "cancel-files", "raw49", "raw34", "pick-files", "cancel-receive", "unlock")
 INPUT = ("move", "tap", "key", "input")
 # What --gesture may send: TrackpadGesture's six names (Gesture.swift). Anything else goes with --raw28.
 GESTURES = ("swipeUp", "swipeDown", "swipeLeft", "swipeRight", "pinch", "spread")
 VALUED = ("host", "device", "big-payload", "flood", "identity", "pair-url", "pair-code", "pin", "hello", "hello-delay", "then-code",
           "pair-hold", "expect-pair", "pair-v", "expect-menus", "ping", "dump", "room", "panel", "screen", "files-window", "expect-files", "files-pace",
-          "accept-files", "expect-received", "receive-pace", "sync-dir")
+          "accept-files", "expect-received", "receive-pace", "sync-dir", "pad-script")
 PAIR_RESULTS = ("ok", "cable", "shown", "openOnMac", "locked", "closed", "code", "busy", "expired", "stopped")
 # Sends that read or press the host's menus: only against a host started with the fixture's pid.
 MENU_SENDS = ("fetch", "press", "raw25", "raw27")
+
+def pad_state(text):
+    """--pad's SLOT,HELD,TAPPED,LX,LY,RX,RY,LT,RT as the numbers of one type 1 controller."""
+    bits = [b for b in text.replace(" ", ",").split(",") if b]
+    if len(bits) != 9: raise ValueError(f"--pad: SLOT,HELD,TAPPED,LX,LY,RX,RY,LT,RT, got {text!r}")
+    v = [int(b, 0) for b in bits]
+    if not (0 <= v[0] <= 255 and 0 <= v[1] < 2**32 and 0 <= v[2] < 2**32 and all(-32768 <= x <= 32767 for x in v[3:7])
+            and all(0 <= x <= 65535 for x in v[7:])):
+        raise ValueError(f"--pad: a number out of its range in {text!r}")
+    return tuple(v)
 
 def msg(kind, payload=b"", key=False):
     return struct.pack(">BdBI", kind, time.time(), 1 if key else 0, len(payload)) + payload
@@ -678,6 +697,8 @@ try:
                           else "x" * number(text, "--copy-bytes") if name == "copy-bytes"
                           else open(text, "rb").read() if name == "copy-image"
                           else pen(text) if name == "pen"
+                          else pad_state(text) if name == "pad"
+                          else bytes.fromhex(text) if name == "raw55"
                           else held_key(text) if name == "key" else text)
             at_t = number(t, f"--{name}'s @T", float)
             if name == "key" and parsed[1] is not None:
@@ -690,10 +711,18 @@ try:
         elif name in VALUED:
             if not body: raise ValueError(f"--{name} needs a value")
             if name in ("big-payload", "flood") and number(body, f"--{name}") < 1: raise ValueError(f"--{name} must be at least 1")
-        elif a not in ("--junk", "--stats", "--tls", "--expect-tls-fail", "--menus", "--pointer", "--audio", "--no-select", "--pair-ask",
+        elif a not in ("--junk", "--stats", "--tls", "--pads", "--expect-tls-fail", "--menus", "--pointer", "--audio", "--no-select", "--pair-ask",
                        "--off-console-view", "--decline-files", "--ignore-files", "--desktop-pick", "--sync-until-still",
                        "--clipboard", "--clipboard-images", "--pair-ask=cable", "--pair-cancel") and not a.startswith(("--fps=", "--expect=")):
             raise ValueError(f"unknown flag {a!r}")
+    # --pad-script: a type 1 per line.
+    script = next((a.partition("=")[2] for a in flags if a.startswith("--pad-script=")), None)
+    if script is not None:
+        for n, line in enumerate(open(script)):
+            line = line.split("#")[0].split()
+            if not line: continue
+            if len(line) != 10: raise ValueError(f"--pad-script line {n + 1}: T SLOT HELD TAPPED LX LY RX RY LT RT")
+            events.append((number(line[0], "--pad-script's T", float), len(flags) + n, "pad", " ".join(line[1:]), pad_state(",".join(line[1:]))))
     events.sort(key=lambda e: (e[0], e[1]))
     expect = next((pairs(a[9:], EXPECT_KEYS, "--expect") for a in flags if a.startswith("--expect=")), None)
     fps_now = next((number(a[6:], "--fps") for a in flags if a.startswith("--fps=")), None)
@@ -768,6 +797,9 @@ try:
             raise ValueError(f"--next-display only goes to a --synthetic host on this Mac; nothing on port {port} is one.")
     # The Pencil likewise (docs/pencil-pressure-plan.md): a --synthetic host posts nothing; any other
     # host would post its strokes on this Mac.
+    if any(e[2] in ("pad", "pad-list", "raw55") for e in events):
+        if host not in ("127.0.0.1", "::1", "localhost") or not synthetic_listener(port):
+            raise ValueError(f"--pad, --pad-script, --pad-list and --raw55 only go to a --synthetic host on this Mac, which makes no controller; nothing on port {port} is one.")
     if any(e[2] in ("pen", "raw45") for e in events):
         if host not in ("127.0.0.1", "::1", "localhost") or not synthetic_listener(port):
             raise ValueError(f"--pen and --raw45 only go to a --synthetic host on this Mac, which never posts input; nothing on port {port} is one.")
@@ -831,6 +863,10 @@ if takes_files:
     hello = dict(hello if hello is not None else {"device": device}, files=1)
 if sync_dir is not None:
     hello = dict(hello, sync=1)
+# --pads: this client sends game controllers and reads the Mac's answer (kind 55; docs/game-controller-plan.md).
+if "--pads" in flags:
+    hello = dict(hello if hello is not None else {"device": device}, gamepads=1)
+pad_seq = 0
 
 if flood:
     # Connections that are reset before a byte is sent: the door must not keep them (no descriptor
@@ -1281,6 +1317,15 @@ def fire(e, now):
         s.sendall(msg(45, json.dumps(parsed).encode())); print(f"  sent pen {json.dumps(parsed)} at {at}")
     elif name == "raw45":
         s.sendall(msg(45, text.encode())); print(f"  sent raw kind 45 {text} at {at}")
+    elif name == "pad":
+        global pad_seq
+        pad_seq = (pad_seq + 1) % 65536
+        body = struct.pack(">BHB", 1, pad_seq, 1) + struct.pack(">BIIhhhhHH", *parsed)
+        s.sendall(msg(55, body)); print(f"  PADSENT seq={pad_seq} wall={time.time():.4f} state={','.join(map(str, parsed))}")
+    elif name == "pad-list":
+        s.sendall(msg(55, b"\x02" + text.encode())); print(f"  sent pad list {text} at {at}")
+    elif name == "raw55":
+        s.sendall(msg(55, parsed)); print(f"  sent raw kind 55 {text} at {at}")
     elif name in ("raw7", "raw15", "raw54"):
         s.sendall(msg(int(name[3:]), text.encode())); print(f"  sent raw kind {name[3:]} {text} at {at}")
     elif name == "send-file":
@@ -1398,6 +1443,7 @@ while time.time() - t0 < dur:
                   + (f" desktopPick={d['desktopPick']}" if "desktopPick" in d else "")
                   + (f" sync={d['sync']}" if "sync" in d else "")
                   + (f" unlockTyping={d['unlockTyping']}" if "unlockTyping" in d else "")
+                  + (f" gamepads={d['gamepads']}" if "gamepads" in d else "")
                   + (f" battery={battery_word(d['macBattery'])} at {time.time()-t0:.1f}s" if "macBattery" in d else ""))
             if sync_dir is not None and d.get("sync") == 1 and not sync["listed"]: sync_list()
         elif kind == 32:
@@ -1413,6 +1459,9 @@ while time.time() - t0 < dur:
             clipboards.append(t)
             shown = "no text" if t is None else f"{len(t.encode())} bytes {t[:60]!r}" + ("…" if len(t) > 60 else "")
             print(f"  clipboard at {time.time()-t0:.3f}s: {shown}" + (f" keys={sorted(d)}" if set(d) - {"text"} else ""))
+        elif kind == 55:
+            if payload[:1] == b"\x04": print(f"  pads: {payload[1:].decode(errors='replace')}")
+            else: print(f"  kind 55 type {payload[0] if payload else '-'} ({len(payload)} bytes)")
         elif kind == 49:
             try:
                 d = json.loads(payload)
