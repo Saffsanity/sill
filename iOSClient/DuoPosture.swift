@@ -566,6 +566,57 @@ extension DuoPosture {
         return BookBar(buttonWidth: button, gap: g, stripWidth: strip, clears: start(button, g) >= band.maxX)
     }
 
+    /// Whether a landscape bar's row, `width` wide less its side padding, holds `buttons` buttons `buttonWidth` wide with
+    /// `gap` between every two of its parts (the strip one of them) and still one whole thumbnail `thumbWidth` wide (the
+    /// strip pads its thumbnails 8 pt at each end). Narrower, the bar would push its last buttons off the window
+    /// (MacMenuButton.fits, which leaves Menus out then).
+    static func barHolds(width: CGFloat, buttons: Int, buttonWidth: CGFloat, gap: CGFloat, thumbWidth: CGFloat) -> Bool {
+        width >= CGFloat(buttons) * (buttonWidth + gap) + thumbWidth + 16
+    }
+
+    /// The landscape bar's buttons besides Menus and Spotlight: Apps, Aa, Keyboard, Desktop and Settings.
+    static let barButtons = 5
+
+    /// Where a layout on its side offers Spotlight on the Mac (issue #549: iPadOS and iOS keep ⌘Space from a hardware
+    /// keyboard; upright, the key row's last cap is Spotlight): only while the Desktop streams, as upright (its panel is a
+    /// Mac window of its own, in the picture only on the Desktop).
+    enum SpotlightPlace: String, Equatable {
+        /// Nowhere: something else streams, or there is no room for it.
+        case none
+        /// A button in the bar, after Keyboard.
+        case bar
+        /// The first item of the Menus pull-down.
+        case menus
+    }
+
+    /// Spotlight's place in the landscape bar `width` wide (the whole bar, its `padding` at each end, its buttons
+    /// `buttonWidth` wide with `gap` between, one thumbnail `thumbWidth` wide at least; `fold`, the book pose's band):
+    /// - The bar, after Keyboard, wherever it costs nothing else: the row holds it beside every other button, Menus
+    ///   among them while the Mac sends menus (`menus`), and still a whole thumbnail (`barHolds`), and in the book pose
+    ///   its right group keeps its buttons' width and gaps (`bookBar`, which counts Menus whether or not it shows, so
+    ///   Spotlight takes Menus' room there while the Mac sends none). The Duo open flat sideways, an iPad.
+    /// - Else, while the Mac sends menus and the bar holds Menus, the first item of the Menus pull-down: the Duo's cover
+    ///   sideways (Menus would go, or the last thumbnail) and the book pose (the right group would shrink).
+    /// - Else nowhere: nothing streams but the Desktop, or the bar has no room for either.
+    static func spotlightPlace(desktop: Bool, menus: Bool, width: CGFloat, fold: FoldInfo, padding: CGFloat, gap: CGFloat,
+                               buttonWidth: CGFloat, compactButtonWidth: CGFloat, thumbWidth: CGFloat) -> SpotlightPlace {
+        guard desktop else { return .none }
+        let row = width - 2 * padding
+        let others = barButtons + (menus ? 1 : 0)
+        let plain = bookBar(width: width, fold: fold, padding: padding, gap: gap, buttonWidth: buttonWidth,
+                            compactButtonWidth: compactButtonWidth, buttons: 5)
+        let with = bookBar(width: width, fold: fold, padding: padding, gap: gap, buttonWidth: buttonWidth,
+                           compactButtonWidth: compactButtonWidth, buttons: menus ? 6 : 5)
+        let bookKeeps = with.buttonWidth == plain.buttonWidth && with.gap == plain.gap && with.clears == plain.clears
+        if bookKeeps, barHolds(width: row, buttons: others + 1, buttonWidth: buttonWidth, gap: gap, thumbWidth: thumbWidth) {
+            return .bar
+        }
+        if menus, barHolds(width: row, buttons: others, buttonWidth: buttonWidth, gap: gap, thumbWidth: thumbWidth) {
+            return .menus
+        }
+        return .none
+    }
+
     /// Something `width` wide at `x` on a screen `screenWidth` wide, kept off a vertical fold's band
     /// (a tour card): moved as little as it takes, against the fold, onto the page its middle is on
     /// (the leading one on a tie) when that page holds it within `margin` of the screen's edge, else

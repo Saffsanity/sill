@@ -30,6 +30,9 @@ struct MacMenuButton: View {
     /// The pull-down went: what opening it put away comes back (the keyboard the Settings panel had
     /// taken down, StreamScreen's `menusClosed`).
     var onClose: () -> Void = {}
+    /// The landscape bar's Spotlight where the bar has no room for its own button (DuoPosture.spotlightPlace `.menus`):
+    /// the pull-down's first item, ⌘Space on the Mac; nil for none.
+    var spotlight: (() -> Void)? = nil
 
     /// The pull-down shows: the button is drawn open (the accent), as the bar's buttons are.
     @State private var open = false
@@ -52,7 +55,7 @@ struct MacMenuButton: View {
         .allowsHitTesting(false)
         .accessibilityHidden(true)
         .overlay {
-            MacMenuTrigger(client: client, open: $open, onOpen: onOpen, onClose: onClose)
+            MacMenuTrigger(client: client, open: $open, onOpen: onOpen, onClose: onClose, spotlight: spotlight)
                 .frame(width: width, height: height)
         }
         // The first-run tour's bar card lights it wherever it is drawn, and only then (TourPolicy):
@@ -66,7 +69,7 @@ struct MacMenuButton: View {
     /// (the strip one of them). Narrower, the bar would push its last buttons off the window (a
     /// Slide Over, 320 pt), so the button is left out: the iPad's menu bar has the menus on iPadOS 26.
     static func fits(width: CGFloat, buttons: Int, buttonWidth: CGFloat, gap: CGFloat, thumbWidth: CGFloat) -> Bool {
-        width >= CGFloat(buttons) * (buttonWidth + gap) + thumbWidth + 16
+        DuoPosture.barHolds(width: width, buttons: buttons, buttonWidth: buttonWidth, gap: gap, thumbWidth: thumbWidth)
     }
 }
 
@@ -78,10 +81,12 @@ struct MacMenuTrigger: UIViewRepresentable {
     @Binding var open: Bool
     let onOpen: () -> Void
     let onClose: () -> Void
+    var spotlight: (() -> Void)? = nil
 
     final class Coordinator {
-        /// The top level the button's menu was last built from.
+        /// The top level the button's menu was last built from, and whether Spotlight led it.
         var built: MacMenuState.Top?
+        var builtSpotlight = false
     }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
@@ -119,9 +124,17 @@ struct MacMenuTrigger: UIViewRepresentable {
         }
         button.accessibilityLabel = "\(client.menus.app ?? "Mac") menus"
         let top = client.menus.top
-        guard context.coordinator.built != top else { return }
+        guard context.coordinator.built != top || context.coordinator.builtSpotlight != (spotlight != nil) else { return }
         context.coordinator.built = top
-        button.menu = UIMenu(children: MacMenuElements.topMenus(client, barIdentifiers: false))
+        context.coordinator.builtSpotlight = spotlight != nil
+        button.menu = UIMenu(children: Self.spotlightSection(spotlight) + MacMenuElements.topMenus(client, barIdentifiers: false))
+    }
+
+    /// Spotlight as the pull-down's first item, in a section of its own above the Mac's menus; nothing without it.
+    static func spotlightSection(_ spotlight: (() -> Void)?) -> [UIMenuElement] {
+        guard let spotlight else { return [] }
+        let item = UIAction(title: "Spotlight", image: UIImage(systemName: Spotlight.symbol)) { _ in spotlight() }
+        return [UIMenu(options: .displayInline, children: [item])]
     }
 }
 

@@ -213,6 +213,69 @@ check(bar(669, .known(laptopFold)) == unchanged, "a fold across: not the book po
 check(bar(951, .known(rect(100, 300, 600, 40))) == unchanged, "a fold across, however placed: not the book pose's bar")
 check(bar(951, .known(rect(10, 0, 40, 669))) == unchanged && bar(951, .known(rect(915, 0, 40, 669))) == unchanged, "a fold at the bar's ends: as before")
 check(bar(594, .known(nil), regular: false) == DuoPosture.BookBar(buttonWidth: 64, gap: 12, stripWidth: nil, clears: true), "the cover on its side: as before")
+
+// MARK: - Spotlight on its side (issue #549)
+
+/// The place in a bar `w` wide with the regular (the inner display, an iPad) or the compact metrics (the cover).
+func spot(_ w: CGFloat, _ fold: FoldInfo, regular: Bool = true, desktop: Bool = true, menus: Bool = true) -> DuoPosture.SpotlightPlace {
+    regular ? DuoPosture.spotlightPlace(desktop: desktop, menus: menus, width: w, fold: fold, padding: 22, gap: 12,
+                                        buttonWidth: 66, compactButtonWidth: 64, thumbWidth: 104)
+            : DuoPosture.spotlightPlace(desktop: desktop, menus: menus, width: w, fold: fold, padding: 14, gap: 12,
+                                        buttonWidth: 64, compactButtonWidth: 64, thumbWidth: 92)
+}
+// The bar's room for its buttons and a thumbnail: MacMenuButton.fits's own sum, at its edge.
+check(DuoPosture.barHolds(width: 640, buttons: 7, buttonWidth: 64, gap: 12, thumbWidth: 92)
+      && !DuoPosture.barHolds(width: 639.5, buttons: 7, buttonWidth: 64, gap: 12, thumbWidth: 92), "7 compact buttons and a thumbnail in 640")
+check(DuoPosture.barHolds(width: 564, buttons: 6, buttonWidth: 64, gap: 12, thumbWidth: 92)
+      && !DuoPosture.barHolds(width: 563, buttons: 6, buttonWidth: 64, gap: 12, thumbWidth: 92), "6 compact buttons and a thumbnail in 564")
+check(DuoPosture.barButtons == 5, "Apps, Aa, Keyboard, Desktop and Settings")
+// Only while the Desktop streams, as upright.
+for (w, fold, regular) in [(CGFloat(951), FoldInfo.known(nil), true), (951, .known(bookFold), true), (594, .known(nil), false),
+                           (1194, .inferred, true), (400, .inferred, false)] {
+    for menus in [true, false] {
+        check(spot(w, fold, regular: regular, desktop: false, menus: menus) == .none, "\(w) \(fold): a window streams, no Spotlight")
+    }
+}
+// The Duo open flat sideways and an iPad: room for it beside Menus, in the bar.
+check(spot(951, .known(nil)) == .bar && spot(951, .known(nil), menus: false) == .bar, "open flat sideways: the bar")
+check(spot(1194, .inferred) == .bar && spot(1366, .inferred) == .bar, "an iPad on its side: the bar")
+// The book pose: beside Menus the right group would shrink (it begins at 473, in the fold), so Menus' first item; with
+// no menus from the Mac it takes Menus' room in the group, which keeps its size.
+check(spot(951, .known(bookFold)) == .menus, "the book pose with menus: the pull-down")
+check(spot(951, .known(bookFold), menus: false) == .bar, "the book pose without menus: Menus' room in the bar")
+check(spot(867, .known(bookFold)) == .menus && spot(867, .known(bookFold), menus: false) == .bar, "the book pose at 867: the same")
+// The cover on its side, 594 pt: 566 hold Menus and a thumbnail (564) but not Spotlight too (640): the pull-down; with no
+// menus the bar.
+check(spot(594, .known(nil), regular: false) == .menus, "the cover with menus: the pull-down")
+check(spot(594, .known(nil), regular: false, menus: false) == .bar, "the cover without menus: the bar")
+// At the edges: 668 (640 inside) holds all seven, 667 not; 592 (564) holds six, 591 none.
+check(spot(668, .known(nil), regular: false) == .bar && spot(667, .known(nil), regular: false) == .menus, "the seventh button's edge")
+check(spot(592, .known(nil), regular: false) == .menus && spot(591, .known(nil), regular: false) == .none, "Menus' edge: nowhere below it")
+check(spot(592, .known(nil), regular: false, menus: false) == .bar && spot(591, .known(nil), regular: false, menus: false) == .none,
+      "no menus: the sixth button's edge")
+// A fold across (the laptop pose's) is not the book pose's: the bar where the row holds it.
+check(spot(951, .known(laptopFold)) == .bar, "a fold across: the row's room alone")
+// Every width and pose: the bar only where the row holds every button with it and a thumbnail, and the book pose's group
+// keeps its size; Menus' item only where Menus shows (the Mac sends menus and the row holds Menus).
+for w in stride(from: CGFloat(300), through: 1400, by: 0.5) {
+    for regular in [true, false] {
+        let (pad, bw, th): (CGFloat, CGFloat, CGFloat) = regular ? (22, 66, 104) : (14, 64, 92)
+        for fold in [FoldInfo.inferred, .known(nil), .known(bookFold)] {
+            for menus in [true, false] {
+                let place = spot(w, fold, regular: regular, menus: menus)
+                let others = 5 + (menus ? 1 : 0)
+                let holdsAll = DuoPosture.barHolds(width: w - 2 * pad, buttons: others + 1, buttonWidth: bw, gap: 12, thumbWidth: th)
+                let holdsMenus = DuoPosture.barHolds(width: w - 2 * pad, buttons: others, buttonWidth: bw, gap: 12, thumbWidth: th)
+                let book = { (n: Int) in regular ? bar(w, fold, buttons: n) : bar(w, fold, regular: false, buttons: n) }
+                let keeps = book(menus ? 6 : 5) == DuoPosture.BookBar(buttonWidth: book(5).buttonWidth, gap: book(5).gap,
+                                                                      stripWidth: book(menus ? 6 : 5).stripWidth, clears: book(5).clears)
+                let want: DuoPosture.SpotlightPlace = holdsAll && keeps ? .bar : (menus && holdsMenus ? .menus : .none)
+                if place != want { check(false, "\(w) \(regular ? "regular" : "compact") \(fold) menus \(menus): \(place), not \(want)") }
+                checks += 1
+            }
+        }
+    }
+}
 // Too narrow for any step: the strip still ends short of the fold, and it says so.
 let b700 = bar(700, .known(rect(330, 0, 40, 500)))
 check(b700.buttonWidth == 64 && b700.gap == 6 && !b700.clears && 22 + 64 + 6 + b700.stripWidth! + 6 == 330, "700: \(b700)")

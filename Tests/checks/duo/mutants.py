@@ -8,6 +8,22 @@ os.makedirs(OUT, exist_ok=True)
 SRC = os.path.join(ROOT, "iOSClient/DuoPosture.swift")
 orig = open(SRC).read()
 MUTANTS = {
+    # Spotlight on its side (issue #549, 2026-12-20).
+    "SP1 Spotlight while a window streams": ("        guard desktop else { return .none }\n        let row", "        let row"),
+    "SP2 the row without its padding": ("let row = width - 2 * padding", "let row = width"),
+    "SP3 Menus not counted beside it": ("let others = barButtons + (menus ? 1 : 0)", "let others = barButtons"),
+    "SP4 the bar without room for Spotlight": ("barHolds(width: row, buttons: others + 1,", "barHolds(width: row, buttons: others,"),
+    "SP5 the book pose's group allowed to shrink": ("if bookKeeps, barHolds", "if barHolds"),
+    "SP6 the book pose counting Spotlight beside no Menus": ("compactButtonWidth: compactButtonWidth, buttons: menus ? 6 : 5)", "compactButtonWidth: compactButtonWidth, buttons: 6)"),
+    "SP7 the book's gaps not compared": ("with.buttonWidth == plain.buttonWidth && with.gap == plain.gap", "with.buttonWidth == plain.buttonWidth"),
+    "SP8 Menus' item with no menus": ("        if menus, barHolds(width: row, buttons: others,", "        if barHolds(width: row, buttons: others,"),
+    "SP9 Menus' item where Menus does not fit": ("        if menus, barHolds(width: row, buttons: others, buttonWidth: buttonWidth, gap: gap, thumbWidth: thumbWidth) {",
+                                                "        if menus {"),
+    "SP10 nowhere becomes the pull-down": ("            return .menus\n        }\n        return .none", "            return .menus\n        }\n        return .menus"),
+    "SP11 the thumbnail's padding forgotten": ("width >= CGFloat(buttons) * (buttonWidth + gap) + thumbWidth + 16", "width >= CGFloat(buttons) * (buttonWidth + gap) + thumbWidth"),
+    "SP12 the thumbnail forgotten": ("width >= CGFloat(buttons) * (buttonWidth + gap) + thumbWidth + 16", "width >= CGFloat(buttons) * (buttonWidth + gap) + 16"),
+    "SP13 the bar's buttons four": ("static let barButtons = 5", "static let barButtons = 4"),
+    "SP14 the book's clearing not compared": (" && with.clears == plain.clears\n", "\n"),
     # The cover's camera column (2026-12-20).
     "CC1 the column on the sideways cover too": ("pose == .closedUpright ? max(0, trailingInset) : 0", "pose == .closedUpright || pose == .closedSide ? max(0, trailingInset) : 0"),
     "CC2 the column in every pose": ("pose == .closedUpright ? max(0, trailingInset) : 0", "max(0, trailingInset)"),
