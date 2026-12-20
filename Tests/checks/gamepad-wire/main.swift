@@ -15,7 +15,7 @@ func json<T: Encodable>(_ v: T) -> String {
 
 // MARK: The kind
 check(StreamMessageKind.gamepad.rawValue == 55 && StreamMessageKind(rawValue: 55) == .gamepad, "kind 55 is gamepad")
-check([51, 52, 53, 54, 56].allSatisfy { StreamMessageKind(rawValue: $0) == nil }, "51 to 54 (open pull requests') and 56 not this build's")
+check([52, 53].allSatisfy { StreamMessageKind(rawValue: $0) == nil }, "52 and 53 (#486's) not this build's; 51, 54 and 56 are the unlock's, Bring Windows' and the dictated break's")
 let framed = StreamMessage(kind: .gamepad, timestamp: 1, isKeyframe: false, payload: Data([1])).serialized()
 check(StreamMessage.parseHeader(framed)?.kind == .gamepad, "a framed kind 55 reads back as gamepad")
 

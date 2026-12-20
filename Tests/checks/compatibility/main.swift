@@ -722,7 +722,7 @@ check(Wire.decode(ReaderOf173.self, from: Wire.encode(records)).map { $0.desktop
 // hello's. Additive: an older host's list decodes with it nil (a device then sends no kind 54), an older reader skips the
 // key, an older host maps kind 54 to `.unknown` and skips it, and an older host reads the hello without it.
 check(StreamMessageKind.bringToDesktop.rawValue == 54 && StreamMessageKind(rawValue: 54) == .bringToDesktop, "kind 54 is bringToDesktop")
-check([52, 53, 55].allSatisfy { StreamMessageKind(rawValue: $0) == nil }, "52 and 53 (#486's claims) and 55 not this build's (51 is the unlock's)")
+check([52, 53].allSatisfy { StreamMessageKind(rawValue: $0) == nil }, "52 and 53 (#486's claims) not this build's (51 is the unlock's, 55 the game controllers')")
 var brings = records
 brings.desktopPick = DesktopPick.generation
 check(DesktopPick.generation == 1 && json(brings).contains(#""desktopPick":1"#) && !json(records).contains("desktopPick"),
@@ -750,7 +750,7 @@ check(BringToDesktop().checked() == nil && BringToDesktop(window: 1, app: "a").c
 let bringMessage = StreamMessage(kind: .bringToDesktop, timestamp: 1, isKeyframe: false, payload: Wire.encode(bringWindow)).serialized()
 check(StreamMessage.parseHeader(bringMessage)?.kind == .bringToDesktop && bringMessage.first == 54, "kind 54's header parses")
 var olderHeader = bringMessage
-olderHeader[olderHeader.startIndex] = 55     // what an older build sees: a kind it does not know
+olderHeader[olderHeader.startIndex] = 57     // what an older build sees: a kind it does not know (57-59 are free)
 check(StreamMessage.parseHeader(olderHeader)?.kind == .unknown, "a kind a reader does not know parses as unknown, so it is skipped")
 
 // For H4: what cb0ec55's StreamProtocol must read.

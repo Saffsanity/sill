@@ -48,7 +48,7 @@ func packets(_ epoch: Int = 7, seq: UInt32 = 0, count: Int = 10, bytes: Int = 80
 // MARK: - The kind, the types, the caps
 
 check(StreamMessageKind.microphone.rawValue == 48 && StreamMessageKind(rawValue: 48) == .microphone, "kind 48 is the microphone")
-check(StreamMessageKind(rawValue: 45) == .pen && StreamMessageKind(rawValue: 46) == nil, "45 is the pen's, 46 not this build's (the camera's)")
+check(StreamMessageKind(rawValue: 45) == .pen && StreamMessageKind(rawValue: 46) == .camera, "45 is the pen's, 46 the camera's")
 check(M.typeFormat == 1 && M.typePackets == 2 && M.typeEnd == 3, "types 1, 2 and 3")
 check(M.maxFormatPayload == 4096 && M.maxPacketsPayload == 16384, "kind 43's caps: 4,096 and 16,384 bytes")
 check(MicrophoneCodec.generation == 1 && MicrophoneCodec.aacELD == "aac-eld" && MicrophoneCodec.hostTakes == ["aac-eld"]
