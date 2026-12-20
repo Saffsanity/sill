@@ -99,7 +99,7 @@ straight to `GamepadLink`, as a controller's report is: one slot of the four, na
 - **Switch:** Settings › This iPhone (This iPad) › **Touch Controller**, under Game Controller, **off**; with it on, a
   **Layout** row: Standard or Compact. Its states go to the Mac by the same rule as a controller's (either switch on).
 - **Where:** sideways, over the picture's pane (open flat, the cover, the book pose: View and Menu either side of the
-  fold); upright, under the window bar, over the key row and the trackpad (below the fold in the laptop pose; full
+  fold); upright, over the trackpad, under the window bar and the key row (below the fold in the laptop pose; full
   screen, below the fold, or over the picture's lower half without one); an iPhone upright, its lower half.
 - **Touch:** UIKit, every finger on its own, no recognizer, no animation: `touchesMoved` hands the new state to the link
   at once. A touch that lands between the controls goes on to the picture (`point(inside:)`). A finger may slide
@@ -108,8 +108,9 @@ straight to `GamepadLink`, as a controller's report is: one slot of the four, na
   says, so it can be tried with any Mac.
 - **Standard:** a controller's arrangement: the left stick in the lower left with the D-pad above it, the face buttons
   in the lower right with the right stick inward of them, the triggers and shoulders in the top corners, View and Menu
-  at the top. **Compact:** smaller and fainter; the left stick wherever the thumb lands in the lower left; the triggers
-  and shoulders as tabs on the side edges. An area under 600 points wide stacks each side in a column.
+  at the top (side by side where the area is short). **Compact:** smaller and fainter; the left stick wherever the
+  thumb lands in the lower left. An area too narrow for both sticks and the face buttons side by side (an iPhone
+  upright) stacks each side in a column.
 - **Not final:** Noah picks from the harness photos (Scripts/harness-photos/touch-controller-duo.cases); until then
   both are in the build.
 
