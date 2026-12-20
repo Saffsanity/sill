@@ -1362,17 +1362,24 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   pbxproj AB01/FB01), `DuoPostureReader` (iOS 27.1: `onHingeChange` at the
   app's root into `\.duoEnvironment`, `DuoPosture.read`, the `.division`
   region as a screen's own GeometryReader sees it, and the `.occlusion` regions
-  (`DuoPosture.occlusions`: the cover's camera and clock, for the rows past its
-  column); StreamScreen hands it to
+  read once over the whole window at the app's root (`DuoEnvironment.windowOcclusions`,
+  as on the device a view gets only those inside its own frame) and moved into
+  each screen's space (`DuoPosture.occlusions`, `DuoPosture.screen`: the cover's
+  camera, for the rows and the picture past its column; DEBUG's `duo: cover:` line,
+  `coverReport`, `duoCoverLog`); StreamScreen hands it to
   its layouts as `\.duoFold` and hides the status bar with `duoStatusBar`;
   AB02/FB02), `CameraCorner` (2026-12-20, docs/steps/2026-12-20-duo-corner.md: the style
   around the Duo's cover camera, closed: None, Ripples, Dots, Sun Rays, Mac Battery, Dots the default, kept under
   `SillCameraCorner`; which are offered (the Mac Battery while the Mac says a battery), what shows, a swipe's step,
-  when they move, where from the occlusions iOS reports (`placement`), the shapes, the battery's colours, the words;
+  when they move; the camera iOS reports and what of its column is kept, from the lens (`Camera`, `camera`, `kept`:
+  on its side the lens and 8 pt round it, upright the box and the pill iOS draws, docs/steps/2026-12-20-duo-real.md),
+  where from (`placement`: upright the halo's area round the pill and the words under it, on its side the box to the
+  bar's bottom edge), the shapes round the lens and the halo's round the pill, the battery's colours, the words;
   pure, `Tests/checks/camera-corner`; pbxproj AC0D01/FC0D01) and `CameraCornerView` (the stream screen's
   `CameraCornerLayer` in the closed poses: Core Animation layers the render server animates at 15 to 30 fps, made
-  again only when the style, place or motion changes, the Mac Battery's still ring and percent, the swipe and its
-  name, VoiceOver's adjustable element; AC0D02/FC0D02; the Settings panel's Around the Camera row on the Duo),
+  again only when the style, place or motion changes, upright masked to outside the pill, the Mac Battery's still ring
+  or outline and percent, the swipe and its name, VoiceOver's adjustable element; AC0D02/FC0D02; Settings' Around the
+  Camera group under App Icon on the Duo, `CameraCornerPicker`'s tiles and `CameraCornerPreview`'s still pictures),
   `InputOverlay` (direct touch, Pencil, keyboard, scroll momentum; each input
   says what drew this device's pointer; hardware keys through `ForwardedKeys`,
   the characters too while `KeyTyping` says the Mac types them, let go when the

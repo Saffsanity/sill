@@ -77,36 +77,140 @@ check(C.frameRate.maximum <= 30 && C.frameRate.minimum <= C.frameRate.preferred 
 // MARK: Where
 func r(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> CGRect { CGRect(x: x, y: y, width: w, height: h) }
 let upright = CGSize(width: 466, height: 678), side = CGSize(width: 678, height: 466)
-let up = C.placement(closed: true, occlusions: [r(399.7, 29.3, 37, 37), r(382, 0, 84, 170)], screen: upright)
-check(up?.area == r(382, 0, 84, 84) && up?.lens == r(399.7, 29.3, 37, 37) && up?.corner == .topLeading,
-      "upright: the column's top, as long as it is wide, clear of the clock under it; words at its top-left \(String(describing: up))")
-let sd = C.placement(closed: true, occlusions: [r(29.3, 29.3, 37, 37), r(0, 0, 84, 82)], screen: side)
-check(sd?.area == r(0, 0, 84, 82) && sd?.corner == .topTrailing, "on its side: the whole box; words at its top-right, not the screen's corner")
+func near(_ a: CGRect?, _ b: CGRect, _ e: CGFloat = 0.01) -> Bool {
+    guard let a else { return false }
+    return abs(a.minX - b.minX) < e && abs(a.minY - b.minY) < e && abs(a.width - b.width) < e && abs(a.height - b.height) < e
+}
+let screenUp = CGRect(origin: .zero, size: upright), screenSide = CGRect(origin: .zero, size: side)
+let lensUp = r(399.7, 29.3, 37, 37), lensSide = r(29.3, 29.3, 37, 37)
+// What the real Duo reported on iOS 27.3 (2026-12-20): upright the lens and an 82×84 box round it, nothing of the pill.
+let devicePill = r(391.2, 20.8, 54, 142.625)
+let deviceCam = C.camera([lensUp, r(384, 0, 82, 84)], screen: screenUp)
+check(deviceCam?.upright == true && deviceCam?.lens == lensUp && deviceCam?.box == r(384, 0, 82, 84),
+      "the device upright: the lens in its box, upright")
+check(near(deviceCam?.pill, devicePill), "the device upright: the pill iOS draws, 54 wide round the lens, 20.8 to 163.4 (\(String(describing: deviceCam?.pill)))")
+check(near(deviceCam?.halo, r(384, 0, 82, 170.425)) && near(deviceCam?.kept, r(384, 0, 82, 170.425)),
+      "the device upright: the halo's area and what is kept, to 7 under the pill")
+let up = C.placement(closed: true, occlusions: [lensUp, r(384, 0, 82, 84)], screen: upright)
+check(near(up?.area, r(384, 0, 82, 170.425)) && up?.lens == lensUp && near(up?.pill, devicePill) && up?.words == nil,
+      "upright: the halo round the pill, words only with room \(String(describing: up))")
+check(near(up?.pillInArea, devicePill.offsetBy(dx: -384, dy: 0)), "the pill in the area's own space")
+check(near(C.placement(closed: true, occlusions: [lensUp, r(384, 0, 82, 84)], screen: upright, freeTo: 260)?.words, r(384, 170.425, 82, 22)),
+      "upright: the words under the halo, where the rows leave room")
+check(C.placement(closed: true, occlusions: [lensUp, r(384, 0, 82, 84)], screen: upright, freeTo: 190)?.words == nil,
+      "upright: no words without 22 pt of room")
+check(near(C.placement(closed: true, occlusions: [lensUp, r(384, 0, 82, 84)], screen: upright, bottom: 78)?.area, r(384, 0, 82, 170.425)),
+      "upright: the bar's bottom is not its end")
+// The simulator's box upright (iOS 27.1): it runs on under the lens for the clock; the pill to 7 above its bottom.
+let simCam = C.camera([r(382, 0, 84, 170), lensUp], screen: screenUp)
+check(near(simCam?.pill, r(391.2, 20.8, 54, 142.2)) && near(simCam?.halo, r(382, 0, 84, 170)) && near(simCam?.kept, r(382, 0, 84, 170)),
+      "the simulator upright: the pill to its box's bottom less 7")
+check(C.placement(closed: true, occlusions: [r(382, 0, 84, 170), lensUp], screen: upright)?.area == simCam?.halo, "in any order")
+// The whole column reported: kept all of it, the halo only round the pill as measured, no words in the column.
+let colCam = C.camera([lensUp, r(382, 0, 84, 678)], screen: screenUp)
+check(near(colCam?.pill, r(391.2, 20.8, 54, 142.625)) && near(colCam?.halo, r(382, 0, 84, 170.425)) && colCam?.kept == r(382, 0, 84, 678),
+      "the whole column: kept, the halo round the measured pill")
+check(C.placement(closed: true, occlusions: [lensUp, r(382, 0, 84, 678)], screen: upright, freeTo: 260)?.words == nil,
+      "the whole column kept: no words in it")
+// What the rules take: the camera's box and lens as what is kept; anything else across its column left out.
+check(C.kept([lensUp, r(384, 0, 82, 84)], screen: screenUp).map { $0.count == 1 && near($0[0], r(384, 0, 82, 170.425)) } == true,
+      "kept upright: the box and the pill")
+check(C.kept([lensUp, r(384, 0, 82, 84), r(0, 644, 466, 34), r(0, 0, 40, 40)], screen: screenUp).map { $0.count == 2 && $0[1] == r(0, 0, 40, 40) } == true,
+      "kept: something across the column's foot left out, something beside it kept")
+check(C.kept(nil, screen: screenUp) == nil && C.kept([], screen: screenUp) == [] && C.kept([r(0, 644, 466, 34)], screen: screenUp) == [r(0, 644, 466, 34)],
+      "kept: nothing read stays nil; without a camera, as reported")
+// On its side (the device and the simulator alike): the lens and 8 round it kept, whatever the box.
+let sideKept = r(21.3, 21.3, 53, 53)
+check(C.camera([lensSide, r(0, 0, 84, 82)], screen: screenSide).map { !$0.upright && $0.pill == nil && $0.halo == nil && near($0.kept, sideKept) } == true,
+      "on its side: no pill; the lens and 8 round it kept (to 74.3, above the bar's bottom)")
+check(C.camera([lensSide, r(0, 0, 84, 90)], screen: screenSide).map { near($0.kept, sideKept) } == true
+      && C.camera([lensSide, r(0, 0, 84, 466)], screen: screenSide).map { near($0.kept, sideKept) && !$0.upright } == true,
+      "on its side: a taller box, or the whole column, keeps no more")
+let sd = C.placement(closed: true, occlusions: [lensSide, r(0, 0, 84, 82)], screen: side)
+check(sd?.area == r(0, 0, 84, 82) && sd?.corner == .topTrailing && sd?.pill == nil, "on its side: the whole box; words at its top-right, not the screen's corner")
+check(C.placement(closed: true, occlusions: [lensSide, r(0, 0, 84, 82)], screen: side, bottom: 78)?.area == r(0, 0, 84, 78),
+      "on its side: the area ends on the bar's bottom edge")
+check(near(C.placement(closed: true, occlusions: [lensSide, r(0, 0, 84, 82)], screen: side, bottom: 74.3)?.area, r(0, 0, 84, 74.3)),
+      "on its side, Full Screen: on the picture's top")
+check(C.placement(closed: true, occlusions: [lensSide, r(0, 0, 84, 82)], screen: side, bottom: 60)?.area == r(0, 0, 84, 82),
+      "on its side: an end over the lens ignored")
+check(C.placement(closed: true, occlusions: [lensSide, r(0, 0, 84, 466)], screen: side, bottom: 78)?.area == r(0, 0, 84, 78),
+      "on its side, the whole column: its top, to the bar's bottom")
+check(C.placement(closed: true, occlusions: [lensSide, r(0, 0, 84, 466)], screen: side)?.area == r(0, 0, 84, 84),
+      "on its side, the whole column, no bar's bottom given: its square at the lens")
+check(C.placement(closed: true, occlusions: [r(29.3, 120, 37, 37), r(0, 0, 84, 300)], screen: side) == nil,
+      "on its side, a lens in a long box's middle, past the area: nothing")
+check(C.placement(closed: true, occlusions: [r(611.7, 399.7, 37, 37), r(594, 0, 84, 466)], screen: side)?.area == r(594, 382, 84, 84),
+      "on its other side, the whole column: its end at the lens")
 let turned = C.placement(closed: true, occlusions: [r(611.7, 399.7, 37, 37), r(594, 384, 84, 82)], screen: side)
 check(turned?.area == r(594, 384, 84, 82) && turned?.corner == .bottomLeading, "on its other side: the box at the bottom right")
-check(C.placement(closed: true, occlusions: [r(382, 0, 84, 170), r(399.7, 29.3, 37, 37)], screen: upright) == up, "in any order")
-let low = C.placement(closed: true, occlusions: [r(399.7, 611.7, 37, 37), r(382, 508, 84, 170)], screen: upright)
-check(low?.area == r(382, 594, 84, 84), "a lens at the box's far end: that end")
-check(C.placement(closed: true, occlusions: [r(399.7, 29.3, 37, 37), r(382, 0, 84, 400)], screen: upright)?.area == r(382, 0, 84, 84),
-      "a box taken further down: still the top")
-check(C.placement(closed: false, occlusions: [r(29.3, 29.3, 37, 37), r(0, 0, 84, 82)], screen: side) == nil, "open: nothing")
+check(C.placement(closed: true, occlusions: [r(611.7, 399.7, 37, 37), r(594, 384, 84, 82)], screen: side, bottom: 78) == turned
+      && C.placement(closed: true, occlusions: [r(611.7, 399.7, 37, 37), r(594, 384, 84, 82)], screen: side, bottom: 450) == turned,
+      "on its other side: the bar's bottom is not its end, wherever it is")
+check(C.corner(r(100, 100, 80, 80), lens: r(130, 130, 20, 20), screen: screenSide) == .topLeading,
+      "words: four corners as far from the lens, the upper leading first")
+check(C.placement(closed: false, occlusions: [lensSide, r(0, 0, 84, 82)], screen: side) == nil, "open: nothing")
 check(C.placement(closed: true, occlusions: nil, screen: side) == nil, "nothing read: nothing")
 check(C.placement(closed: true, occlusions: [], screen: side) == nil, "nothing occluded: nothing")
-check(C.placement(closed: true, occlusions: [r(29.3, 29.3, 37, 37)], screen: side) == nil, "a lens without its box: nothing")
+check(C.placement(closed: true, occlusions: [lensSide], screen: side) == nil, "a lens without its box: nothing")
 check(C.placement(closed: true, occlusions: [r(0, 0, 84, 82)], screen: side) == nil, "a box without its lens: nothing")
 check(C.placement(closed: true, occlusions: [r(129.3, 129.3, 37, 37), r(100, 100, 84, 82)], screen: side) == nil, "a box off the edges: nothing")
-check(C.placement(closed: true, occlusions: [r(29.3, 29.3, 37, 37), r(0, 0, 84, 82)], screen: .zero) == nil, "no screen: nothing")
+check(C.placement(closed: true, occlusions: [lensSide, r(0, 0, 84, 82)], screen: .zero) == nil, "no screen: nothing")
 check(C.placement(closed: true, occlusions: [r(70, 29.3, 37, 37), r(0, 0, 84, 82)], screen: side) == nil, "a lens across the box's edge: nothing")
-check(C.placement(closed: true, occlusions: [r(399.7, 120, 37, 37), r(382, 0, 84, 300)], screen: upright) == nil,
-      "a lens in a long box's middle, past the area: nothing")
-check(C.placement(closed: true, occlusions: [r(382, 0, 84, 170), r(390, 10, 70, 70), r(399.7, 29.3, 37, 37)], screen: upright)?.lens
-      == r(399.7, 29.3, 37, 37), "two inside the box: the smaller is the lens")
-for p in [up, sd, turned, low].compactMap({ $0 }) {
+check(C.placement(closed: true, occlusions: [r(382, 0, 84, 170), r(390, 10, 70, 70), lensUp], screen: upright)?.lens == lensUp,
+      "two inside the box: the smaller is the lens")
+for p in [up, sd, turned].compactMap({ $0 }) {
     check(p.lensRadius == 18.5 && abs(p.centre.x - (p.lens.midX - p.area.minX)) < 0.001, "the lens in the area's own space")
 }
 
-// MARK: The shapes, clear of the lens
-for p in [up, sd].compactMap({ $0 }) {
+// MARK: The halo upright, outside the pill
+let pill = up!.pillInArea!, haloSize = up!.area.size
+check(abs(C.outside(CGPoint(x: pill.midX, y: pill.minY - 5), pill: pill) - 5) < 0.001
+      && abs(C.outside(CGPoint(x: pill.maxX + 3, y: pill.midY), pill: pill) - 3) < 0.001
+      && C.outside(CGPoint(x: pill.midX, y: pill.midY), pill: pill) < 0, "outside the outline: above, beside, inside")
+check(pill.minX >= 0 && pill.maxX <= haloSize.width && pill.minY >= 0 && pill.maxY <= haloSize.height, "the pill inside the halo's area")
+let halo = C.haloDots(size: haloSize, pill: pill)
+check(halo.count > 50, "halo dots: a grid's worth (\(halo.count))")
+check(halo.allSatisfy { C.outside($0.centre, pill: pill) - $0.radius >= C.clearance }, "no dot on or under the pill")
+check(halo.allSatisfy { $0.centre.x > 0 && $0.centre.y > 0 && $0.centre.x < haloSize.width && $0.centre.y < haloSize.height && $0.band >= 0 },
+      "every halo dot in the area")
+check(halo.contains { $0.band == 0 } && Set(halo.map(\.band)).count <= 20, "bands from the outline, 20 at most")
+let hn = halo.min { $0.band < $1.band }!, hf = halo.max { $0.band < $1.band }!
+check(hn.radius > hf.radius && C.dotAlpha(hn.band) > C.dotAlpha(hf.band), "strongest at the outline, fading outward")
+check(C.haloRipple(0).out == C.clearance && C.haloRipple(0).alpha == C.rippleAlpha, "ripples start just outside the pill")
+for i in 1..<C.rippleCount {
+    check(C.haloRipple(i).out > C.haloRipple(i - 1).out && C.haloRipple(i).alpha < C.haloRipple(i - 1).alpha && C.haloRipple(i).alpha > 0,
+          "each pill-shaped ring farther out and fainter")
+}
+check(abs(C.haloRipplePeriod - Double(C.haloRippleTravel) / 7) < 0.0001, "as fast as round the lens")
+check(C.grown(pill, by: 3) == pill.insetBy(dx: -3, dy: -3), "a ring: the pill grown")
+for (t, x, y, a) in [(0.0, pill.midX, pill.minY, -CGFloat.pi / 2), (0.25, pill.maxX, pill.midY, 0), (0.5, pill.midX, pill.maxY, CGFloat.pi / 2),
+                     (0.75, pill.minX, pill.midY, CGFloat.pi), (1.0, pill.midX, pill.minY, -CGFloat.pi / 2)] {
+    let at = C.around(pill, CGFloat(t))
+    check(abs(at.point.x - x) < 0.01 && abs(at.point.y - y) < 0.01 && abs(cos(at.angle) - cos(a)) < 0.001 && abs(sin(at.angle) - sin(a)) < 0.001,
+          "round the outline at \(t): \(at)")
+}
+check(C.around(pill, 0.05).point.x > pill.midX && C.around(pill, 0.95).point.x < pill.midX, "clockwise from the top: to the right first")
+check(abs(C.around(pill, 1.25).point.x - C.around(pill, 0.25).point.x) < 0.01 && abs(C.around(pill, 1.25).point.y - C.around(pill, 0.25).point.y) < 0.01,
+      "round again past a whole turn")
+for i in 0..<40 {
+    let at = C.around(pill, CGFloat(i) / 40)
+    check(abs(C.outside(at.point, pill: pill)) < 0.01, "point \(i) on the outline")
+    let out = CGPoint(x: at.point.x + 2 * cos(at.angle), y: at.point.y + 2 * sin(at.angle))
+    check(abs(C.outside(out, pill: pill) - 2) < 0.01, "point \(i)'s direction outward")
+}
+check(near(C.outline(pill).boundingBoxOfPath, pill), "the outline: the pill's own bounds")
+check(C.haloRayCount == 40 && C.haloRayMaximum(0) > C.haloRayMaximum(1) && C.haloRayMaximum(1) == C.haloRayMaximum(2)
+      && C.haloRayMaximum(0) <= 14, "short rays round the outline, every third longer")
+for i in 0..<C.haloRayCount {
+    let l = C.haloRayLengths(i)
+    check(l.allSatisfy { $0 > 0 && $0 <= 1.0001 } && abs((l.max() ?? 0) - 1) < 0.001 && abs(l.first! - l.last!) < 0.0001, "halo ray \(i)'s swing")
+}
+check(C.batteryOut - C.ringWidth / 2 >= C.clearance, "the battery's outline clear of the pill")
+check(pill.minX - C.batteryOut - C.ringWidth / 2 >= 0, "the battery's outline inside the area beside the pill")
+
+// MARK: The shapes, clear of the lens (on its side)
+for p in [sd, turned].compactMap({ $0 }) {
     let rl = p.lensRadius
     check(C.rippleStart(lensRadius: rl) >= rl + C.clearance && C.ripple(0, lensRadius: rl).radius == C.rippleStart(lensRadius: rl),
           "ripples start clear of the lens")

@@ -488,7 +488,10 @@ struct StreamScreen: View {
                 // the layouts, under the panels; moving only while nothing is over this screen. Nothing on any other
                 // device or pose.
                 if duoEnvironment.hinge == .closed {
-                    CameraCornerLayer(battery: client.macBattery, front: !overlayShown && tour == nil && !settingsOpen)
+                    let ends = cornerEnds(geo, layout: layout, hidden: hidden, insets: insets, room: room, cover: cover, side: side,
+                                          largerKeyboard: largerKeyboard)
+                    CameraCornerLayer(battery: client.macBattery, front: !overlayShown && tour == nil && !settingsOpen,
+                                      bottom: ends.bottom, freeTo: ends.freeTo)
                 }
                 // The swipe in from the left bezel, while it drags: the interface as it will be, coming in
                 // with the finger over the hidden picture, which shows through its picture's pane.
@@ -632,6 +635,10 @@ struct StreamScreen: View {
             // The layouts and the overlays share this screen's space, and so its fold; the inner
             // display gives the picture the status bar's strip in every pose.
             .duoFold(posture, size: geo.size, screen: "stream screen")
+            // DEBUG: what the cover's rules read on the device and decide from it ("duo: cover: stream screen: …").
+            .duoCoverLog(DuoPosture.coverReport(geo, posture) + coverDecisions(geo, posture: posture, insets: insets,
+                                                                               hidden: hidden, sideTop: sideTop),
+                         screen: "stream screen", known: posture.hinge != .unknown)
             .duoStatusBar(posture, size: geo.size)
             .modifier(FullScreenSystem(hidden: hidden))
             .environment(\.largerPictureOffered, offersLarger)
@@ -1427,9 +1434,46 @@ struct StreamScreen: View {
         let width = DuoPosture.coverColumn(posture.pose(geo.size), trailingInset: insets.right)
         guard width > 0, width < geo.size.width else { return nil }
         let x = hidden ? geo.size.width - width : geo.size.width
-        return .reading(CGRect(x: x, y: 0, width: width, height: geo.size.height),
-                        occlusions: DuoPosture.occlusions(geo, duoEnvironment))
+        return .reading(CGRect(x: x, y: 0, width: width, height: geo.size.height), occlusions: coverOcclusions(geo))
     }
+
+    /// What iOS reports as occluded, in this reader's space, as the cover's rules take it (CameraCorner.kept: what is
+    /// kept of the camera's column, from the lens; read over the whole window, DuoPosture.occlusions).
+    private func coverOcclusions(_ geo: GeometryProxy) -> [CGRect]? {
+        CameraCorner.kept(DuoPosture.occlusions(geo, duoEnvironment), screen: DuoPosture.screen(geo, duoEnvironment))
+    }
+
+    /// Where the camera's style ends, for CameraCornerLayer, measured down from the screen's top: `bottom`, on its side,
+    /// the bar's bottom edge while the controls show, and in Full Screen the top of the picture's room beside the camera
+    /// where the picture reaches into the column (else nil: the box iOS reports); `freeTo`, upright, how far down the
+    /// column is free for words under the style (the first row's top while the controls show, the screen's foot less the
+    /// home indicator's inset in Full Screen where the picture keeps out of the column; else nil).
+    private func cornerEnds(_ geo: GeometryProxy, layout: TourLayout, hidden: Bool, insets: FullScreenPolicy.Insets, room: CGRect,
+                            cover: PhonePortraitLayout.Column?, side: CoverSide?,
+                            largerKeyboard: CGFloat?) -> (bottom: CGFloat?, freeTo: CGFloat?) {
+        let top = -DuoPosture.screen(geo, duoEnvironment).minY
+        switch posture(geo).pose(geo.size) {
+        case .closedSide:
+            if !hidden { return (top + BarMetrics.compact.height, nil) }
+            return (side?.taken.map { top + $0.upperBound }, nil)
+        case .closedUpright:
+            guard let cover else { return (nil, nil) }
+            if !hidden {
+                let rows = PhonePortraitLayout(size: CGSize(width: geo.size.width + cover.width, height: geo.size.height),
+                                               keyboard: largerKeyboard, column: cover)
+                return (nil, top + rows.row1.minY - Self.cornerWordsGap)
+            }
+            return (nil, room.maxX <= geo.size.width - cover.width ? top + geo.size.height - insets.bottom : nil)
+        default:
+            return (nil, nil)
+        }
+    }
+
+    /// The gap kept between the words under the camera's style and the first row upright.
+    private static let cornerWordsGap: CGFloat = 6
+
+    /// The posture this screen's reader reads (DuoPosture.read).
+    private func posture(_ geo: GeometryProxy) -> DuoPosture { DuoPosture.read(geo, duoEnvironment) }
 
     /// The iPhone Duo's cover held sideways (CoverSide.place): the camera's column at the screen's leading or trailing
     /// edge, the window's safe area there, and what iOS keeps of it, read from what it reports in this reader's space
@@ -1447,8 +1491,52 @@ struct StreamScreen: View {
         case .trailing: x = hidden ? geo.size.width - place.width : geo.size.width
         }
         let side = CoverSide.reading(CGRect(x: x, y: 0, width: place.width, height: geo.size.height), edge: place.edge,
-                                     occlusions: DuoPosture.occlusions(geo, duoEnvironment))
+                                     occlusions: coverOcclusions(geo))
         return side.reach(pictureTop: pictureTop) > 0 ? side : nil
+    }
+
+    /// DEBUG's line (`duoCoverLog`): what the cover's rules decide from what iOS reports here: the window's insets as
+    /// this screen takes them, whether the interface is hidden, the upright column's reading and reach for the first row,
+    /// the sideways column's reading, the picture's top and reach, and where the camera's style goes (in this reader's
+    /// space; the layer reads over the whole window).
+    private func coverDecisions(_ geo: GeometryProxy, posture: DuoPosture, insets: FullScreenPolicy.Insets, hidden: Bool,
+                                sideTop: CGFloat) -> String {
+        func n(_ v: CGFloat) -> String { v == v.rounded() ? String(Int(v)) : String(format: "%.1f", Double(v)) }
+        func r(_ c: CGRect) -> String { "(\(n(c.minX)),\(n(c.minY)) \(n(c.width))×\(n(c.height)))" }
+        let read = DuoPosture.occlusions(geo, duoEnvironment)
+        let occlusions = coverOcclusions(geo)
+        var words = " | insets t\(n(insets.top)) l\(n(insets.left)) b\(n(insets.bottom)) r\(n(insets.right))"
+            + (hidden ? ", hidden" : ", shown") + ", screen \(r(DuoPosture.screen(geo, duoEnvironment)))"
+            + ", occlusions read \(read.map { $0.map(r).joined(separator: " ") } ?? "nil")"
+            + ", kept \(occlusions.map { $0.map(r).joined(separator: " ") } ?? "nil")"
+        let pose = posture.pose(geo.size)
+        let upright = DuoPosture.coverColumn(pose, trailingInset: insets.right)
+        if upright > 0 {
+            let x = hidden ? geo.size.width - upright : geo.size.width
+            let column = PhonePortraitLayout.Column.reading(CGRect(x: x, y: 0, width: upright, height: geo.size.height),
+                                                            occlusions: occlusions)
+            words += ", upright column w\(n(column.width)) taken to \(column.takenTo.map(n) ?? "all")"
+        }
+        if let place = CoverSide.place(pose, leadingInset: insets.left, trailingInset: insets.right) {
+            let x: CGFloat
+            switch place.edge {
+            case .leading: x = hidden ? 0 : -place.width
+            case .trailing: x = hidden ? geo.size.width - place.width : geo.size.width
+            }
+            let side = CoverSide.reading(CGRect(x: x, y: 0, width: place.width, height: geo.size.height), edge: place.edge,
+                                         occlusions: occlusions)
+            words += ", side column \(place.edge == .leading ? "leading" : "trailing") w\(n(place.width)) x\(n(x))"
+                + " taken \(side.taken.map { "\(n($0.lowerBound))–\(n($0.upperBound))" } ?? "all")"
+                + ", bar bottom \(n(BarMetrics.compact.height)), picture top \(n(sideTop)), reach \(n(side.reach(pictureTop: sideTop)))"
+        }
+        let screen = DuoPosture.screen(geo, duoEnvironment)
+        let window = read?.map { $0.offsetBy(dx: -screen.minX, dy: -screen.minY) }
+        if let place = CameraCorner.placement(closed: posture.hinge == .closed, occlusions: window, screen: screen.size) {
+            words += ", corner (in the window) area \(r(place.area)) lens \(r(place.lens))" + (place.pill.map { " pill \(r($0))" } ?? "")
+        } else {
+            words += ", corner none"
+        }
+        return words
     }
 
     /// Where the picture's panel starts on the Duo's cover held sideways while the controls show: the compact bar and

@@ -12,7 +12,7 @@ import Foundation
 public struct MacBattery: Codable, Equatable, Sendable {
     /// The charge, 0 to 100; nil: this Mac has no battery.
     public var percent: Int?
-    /// It is charging now (on power and filling, not held full); nil or false: it is not.
+    /// It is on power (filling, or held full on its charger: the bolt shows for both); nil or false: on battery.
     public var charging: Bool?
 
     public init(percent: Int?, charging: Bool? = nil) {

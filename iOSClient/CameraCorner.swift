@@ -113,49 +113,143 @@ enum CameraCorner {
 
     /// Where a style is drawn, in the space of the reader that measured the occlusions (the window's): `area`, the part
     /// of the column around the lens; `lens`, the camera's cut-out; `corner`, the area's corner for words (the Mac
-    /// Battery's percent, a swipe's name).
+    /// Battery's percent, a swipe's name) on its side; `pill`, upright, the pill iOS draws over the column (the style is
+    /// a halo outside it, never under it), nil on its side (a circle round the lens); `words`, upright, where words go
+    /// under the area (nil: no room, VoiceOver says them).
     struct Placement: Equatable {
         var area: CGRect
         var lens: CGRect
         var corner: Corner
+        var pill: CGRect? = nil
+        var words: CGRect? = nil
 
         /// The lens's centre and radius in the area's own space (its origin the area's top-left).
         var centre: CGPoint { CGPoint(x: lens.midX - area.minX, y: lens.midY - area.minY) }
         var lensRadius: CGFloat { min(lens.width, lens.height) / 2 }
+        /// The pill in the area's own space.
+        var pillInArea: CGRect? { pill.map { $0.offsetBy(dx: -area.minX, dy: -area.minY) } }
     }
 
     enum Corner: Equatable { case topLeading, topTrailing, bottomLeading, bottomTrailing }
 
-    /// Where to draw on a screen of `size`, from what iOS reports as occluded there (the reserved regions of kind
-    /// occlusion, DuoPosture.occlusions; nil: nothing could be read). Only `closed` (the cover, in either closed
-    /// pose). The box: an occlusion at the screen's edge that holds a smaller one, the lens (the smallest it holds).
-    /// The area: the whole box when it is about square (on its side), else its end nearest the lens, as long as the
-    /// column is wide (upright the box runs on under the lens for the clock and the Wi-Fi, which are left alone). Nil when nothing like it is reported: nothing is drawn.
-    static func placement(closed: Bool, occlusions: [CGRect]?, screen size: CGSize) -> Placement? {
-        guard closed, let occlusions, size.width > 0, size.height > 0 else { return nil }
-        let screen = CGRect(origin: .zero, size: size)
+    /// The cover's camera as iOS reports it (`camera`), and what of its column is kept in fact (`kept`): what the rows
+    /// upright (PhonePortraitLayout.Column), the picture on its side (CoverSide) and the style's area are measured from.
+    /// What the real iPhone Duo reported on iOS 27.3 (2026-12-20, docs/steps/2026-12-20-duo-real.md): the lens (37×37)
+    /// and a box round it, 82×84 at the top right upright and 84×82 at the top left on its side; nothing for the pill iOS
+    /// draws over the column upright (the location arrow, the clock, Wi-Fi), down to about 163 pt. The simulator's box
+    /// upright ran on to 170.
+    struct Camera: Equatable {
+        /// The lens's cut-out: the smallest occlusion the box holds.
+        var lens: CGRect
+        /// The occlusion at the screen's edge that holds the lens.
+        var box: CGRect
+        /// Held upright (the screen taller than wide): iOS draws its pill down from the lens.
+        var upright: Bool
+        /// Upright, the pill iOS draws: as wide as the lens and `pillPad` each side, its top a half circle round the lens,
+        /// its bottom `pillGap` above the bottom of a box that runs on below the lens for the clock (the simulator's,
+        /// taller than wide but short of the screen's middle), else `pillReach` lens radii below the lens's centre (as
+        /// measured on the device, whose box is only the lens's square). Nil on its side.
+        var pill: CGRect?
+        /// What is kept: upright the box and the pill with `pillGap` under it; on its side the lens and `lensMargin`
+        /// round it, whatever the box (the box's last points beside the bar hold nothing; a box a few points taller must
+        /// not keep the picture out).
+        var kept: CGRect
+        /// Upright, the halo's area: the column from the box's top to `pillGap` under the pill (all of what is kept but a
+        /// box that runs on further, which stays black). Nil on its side.
+        var halo: CGRect?
+    }
+
+    /// The pill's width each side of the lens, its gap above the bottom of what is kept, and its length below the lens's
+    /// centre in lens radii where iOS reports nothing of it (the device: 54 pt wide, 20 to 163 pt, the lens at 29.3,
+    /// 37 pt).
+    static let pillPad: CGFloat = 8.5
+    static let pillGap: CGFloat = 7
+    static let pillReach: CGFloat = 6.25
+    /// On its side, what is kept round the lens.
+    static let lensMargin: CGFloat = 8
+
+    /// The camera in what iOS reports as occluded (`occlusions`, nil: nothing read) on a screen `screen` (in the same
+    /// space): the box, an occlusion at the screen's edge that holds a smaller one, the lens (the smallest it holds); the
+    /// largest such box first. Nil when nothing like it is reported.
+    static func camera(_ occlusions: [CGRect]?, screen: CGRect) -> Camera? {
+        guard let occlusions, screen.width > 0, screen.height > 0 else { return nil }
         let boxes = occlusions.filter { !$0.isEmpty && atEdge($0, screen) }
             .sorted { $0.width * $0.height > $1.width * $1.height }
         for box in boxes {
             let inside = occlusions.filter { $0 != box && !$0.isEmpty && box.contains($0) }
             guard let lens = inside.min(by: { $0.width * $0.height < $1.width * $1.height }) else { continue }
-            let side = min(box.width, box.height)
-            var area = box
-            if max(box.width, box.height) <= side * 1.5 {
-                // About square (on its side, 84×82): the whole box.
-            } else if box.height > box.width {
-                area.size.height = side
-                if lens.midY - box.minY > box.maxY - lens.midY { area.origin.y = box.maxY - side }
-            } else if box.width > box.height {
-                area.size.width = side
-                if lens.midX - box.minX > box.maxX - lens.midX { area.origin.x = box.maxX - side }
+            let r = min(lens.width, lens.height) / 2
+            guard screen.height > screen.width else {
+                let kept = lens.insetBy(dx: -lensMargin, dy: -lensMargin).intersection(screen)
+                return Camera(lens: lens, box: box, upright: false, pill: nil, kept: kept, halo: nil)
             }
-            area = area.intersection(screen)
-            guard !area.isNull, area.contains(lens) else { continue }
-            return Placement(area: area, lens: lens, corner: corner(area, lens: lens, screen: screen))
+            let half = r + pillPad
+            let top = lens.midY - half
+            // The box runs on below the lens for the clock (taller than wide, but not the whole column): the pill to
+            // its bottom; else as measured.
+            let runsOn = box.height > box.width * 1.5 && box.height < screen.height / 2
+            let bottom = runsOn ? box.maxY - pillGap : lens.midY + pillReach * r
+            let pill = CGRect(x: lens.midX - half, y: top, width: 2 * half, height: bottom - top)
+            let halo = CGRect(x: box.minX, y: box.minY, width: box.width, height: bottom + pillGap - box.minY).intersection(screen)
+            return Camera(lens: lens, box: box, upright: true, pill: pill, kept: box.union(halo).intersection(screen), halo: halo)
         }
         return nil
     }
+
+    /// What iOS reports as occluded, `occlusions` (nil: nothing read), as the cover's rules take it: the camera's box and
+    /// lens replaced by what is kept of them (`Camera.kept`), and anything else across the camera's column (between the
+    /// box's two sides) left out, as nothing of Sill's sits under it; everything as reported where no camera is.
+    static func kept(_ occlusions: [CGRect]?, screen: CGRect) -> [CGRect]? {
+        guard let occlusions else { return nil }
+        guard let camera = camera(occlusions, screen: screen) else { return occlusions }
+        return [camera.kept] + occlusions.filter { $0.maxX <= camera.box.minX || $0.minX >= camera.box.maxX }
+    }
+
+    /// Where to draw on a screen of `size`, from what iOS reports as occluded there (the reserved regions of kind
+    /// occlusion, DuoPosture.occlusions; nil: nothing could be read). Only `closed` (the cover, in either closed
+    /// pose). Upright the area is the halo's (`Camera.halo`: the column down to just under the pill iOS draws, a halo
+    /// round the pill's outline), and the words go under it down to `freeTo` when there is `wordsHeight` of room. On its side the whole
+    /// box when it is about square, else its end nearest the lens, its bottom at `bottom` (the bar's bottom edge, or the
+    /// picture's top in Full Screen) when that is below the lens. Nil when nothing like it is reported: nothing is drawn.
+    static func placement(closed: Bool, occlusions: [CGRect]?, screen size: CGSize, bottom: CGFloat? = nil,
+                          freeTo: CGFloat? = nil) -> Placement? {
+        guard closed, size.width > 0, size.height > 0 else { return nil }
+        let screen = CGRect(origin: .zero, size: size)
+        guard let camera = camera(occlusions, screen: screen) else { return nil }
+        let lens = camera.lens, box = camera.box
+        if camera.upright, let area = camera.halo {
+            guard !area.isNull, area.contains(lens) else { return nil }
+            var words: CGRect? = nil
+            // Under all that is kept (a box that runs on further keeps the words below it too).
+            let under = max(area.maxY, camera.kept.maxY)
+            if let freeTo, freeTo - under >= wordsHeight {
+                words = CGRect(x: area.minX, y: under, width: area.width, height: wordsHeight)
+            }
+            return Placement(area: area, lens: lens, corner: .bottomLeading, pill: camera.pill, words: words)
+        }
+        let side = min(box.width, box.height)
+        var area = box
+        if max(box.width, box.height) <= side * 1.5 {
+            // About square (on its side, 84×82): the whole box.
+        } else if box.height > box.width {
+            area.size.height = side
+            if lens.midY - box.minY > box.maxY - lens.midY { area.origin.y = box.maxY - side }
+        } else if box.width > box.height {
+            area.size.width = side
+            if lens.midX - box.minX > box.maxX - lens.midX { area.origin.x = box.maxX - side }
+        }
+        // Its bottom on the bar's bottom edge (or the picture's top), when the lens is clear above it and the area's top
+        // is the screen's: the camera at the top.
+        if let bottom, area.minY <= screen.minY + 1, bottom >= lens.maxY + clearance {
+            area.size.height = bottom - area.minY
+        }
+        area = area.intersection(screen)
+        guard !area.isNull, area.contains(lens) else { return nil }
+        return Placement(area: area, lens: lens, corner: corner(area, lens: lens, screen: screen))
+    }
+
+    /// The words' height under the area upright (the percent, a swipe's name).
+    static let wordsHeight: CGFloat = 22
 
     private static func atEdge(_ r: CGRect, _ screen: CGRect) -> Bool {
         r.minX <= screen.minX + 1 || r.minY <= screen.minY + 1 || r.maxX >= screen.maxX - 1 || r.maxY >= screen.maxY - 1
@@ -279,6 +373,104 @@ enum CameraCorner {
     static func rayPhase(_ i: Int) -> Double {
         (Double(i) * 1.9 / 1.4).truncatingRemainder(dividingBy: rayPeriod)
     }
+
+    // MARK: The halo upright (Noah, 2026-12-20: "A halo around the whole pill looks good to me.")
+    //
+    // Upright iOS draws its own dark pill over the column (the lens, the location arrow, the clock, Wi-Fi), and whatever
+    // is under it is hidden or dimmed: each style is drawn outside the pill's outline alone, strongest at it and fading
+    // outward (duo/mock/upright-halo-all-styles.png). The pill (`Placement.pill`) is in the area's own space here.
+
+    /// How far `p` lies outside the pill's outline (less than zero inside): its distance from the pill's middle line, less
+    /// the pill's radius.
+    static func outside(_ p: CGPoint, pill: CGRect) -> CGFloat {
+        let rho = pill.width / 2
+        let top = pill.minY + rho, bottom = max(top, pill.maxY - rho)
+        return hypot(p.x - pill.midX, p.y - min(max(p.y, top), bottom)) - rho
+    }
+
+    /// Dots round the pill: the grid over an area of `size`, none within `dotGap` of the outline, in bands `dotBand` deep
+    /// counted outward from it (the same sizes and brightness as round the lens).
+    static func haloDots(size: CGSize, pill: CGRect) -> [Dot] {
+        var dots: [Dot] = []
+        var y = dotSpacing / 2
+        while y < size.height {
+            var x = dotSpacing / 2
+            while x < size.width {
+                let d = outside(CGPoint(x: x, y: y), pill: pill)
+                if d >= dotGap {
+                    let band = Int((d - dotGap) / dotBand)
+                    dots.append(Dot(centre: CGPoint(x: x, y: y), radius: 0.5 + 1.28 * dotNearness(band), band: band))
+                }
+                x += dotSpacing
+            }
+            y += dotSpacing
+        }
+        return dots
+    }
+
+    /// Ripples round the pill: rings in its shape, each growing from `clearance` outside the outline by
+    /// `haloRippleTravel` in `haloRipplePeriod` (as fast as round the lens) as it fades; ring `i` still: how far out, how
+    /// bright.
+    static let haloRippleTravel: CGFloat = 24
+    static let haloRipplePeriod: Double = 24.0 / 7
+    static func haloRipple(_ i: Int) -> (out: CGFloat, alpha: CGFloat) {
+        let along = haloRippleTravel * CGFloat(i) / CGFloat(rippleCount)
+        return (clearance + along, rippleAlpha * (1 - along / haloRippleTravel))
+    }
+
+    /// The pill grown by `by` on every side, its ends still half circles.
+    static func grown(_ pill: CGRect, by: CGFloat) -> CGRect { pill.insetBy(dx: -by, dy: -by) }
+
+    /// The pill's outline from its top's middle, clockwise: the point `t` of the way round (0 to 1) and the outward
+    /// direction there (radians, 0 to the right, a quarter turn down).
+    static func around(_ pill: CGRect, _ t: CGFloat) -> (point: CGPoint, angle: CGFloat) {
+        let rho = pill.width / 2
+        let straight = max(0, pill.height - 2 * rho)
+        let top = CGPoint(x: pill.midX, y: pill.minY + rho), bottom = CGPoint(x: pill.midX, y: pill.minY + rho + straight)
+        let arc = CGFloat.pi * rho
+        var s = (t - t.rounded(.down)) * (2 * arc + 2 * straight)
+        func on(_ c: CGPoint, _ a: CGFloat) -> (point: CGPoint, angle: CGFloat) { (CGPoint(x: c.x + rho * cos(a), y: c.y + rho * sin(a)), a) }
+        if s < arc / 2 { return on(top, -.pi / 2 + s / rho) }
+        s -= arc / 2
+        if s < straight { return (CGPoint(x: pill.maxX, y: top.y + s), 0) }
+        s -= straight
+        if s < arc { return on(bottom, s / rho) }
+        s -= arc
+        if s < straight { return (CGPoint(x: pill.minX, y: bottom.y - s), .pi) }
+        s -= straight
+        return on(top, .pi + s / rho)
+    }
+
+    /// The pill's outline as a path from its top's middle, clockwise (the Mac Battery's level runs along it).
+    static func outline(_ pill: CGRect) -> CGPath {
+        let rho = pill.width / 2
+        let top = CGPoint(x: pill.midX, y: pill.minY + rho), bottom = CGPoint(x: pill.midX, y: max(top.y, pill.maxY - rho))
+        let path = CGMutablePath()
+        path.move(to: CGPoint(x: pill.midX, y: pill.minY))
+        path.addRelativeArc(center: top, radius: rho, startAngle: -.pi / 2, delta: .pi / 2)
+        path.addLine(to: CGPoint(x: pill.maxX, y: bottom.y))
+        path.addRelativeArc(center: bottom, radius: rho, startAngle: 0, delta: .pi)
+        path.addLine(to: CGPoint(x: pill.minX, y: top.y))
+        path.addRelativeArc(center: top, radius: rho, startAngle: .pi, delta: .pi / 2)
+        return path
+    }
+
+    /// Sun Rays round the pill: `haloRayCount` short rays along the outline, pointing outward from `rayGap` outside it,
+    /// every third longer and brighter, each growing and shrinking as round the lens (no turn: a pill does not turn).
+    static let haloRayCount = 40
+    static let haloRayShortest: CGFloat = 4
+    static let haloRaySwing: CGFloat = 5
+    static let haloRayLonger: CGFloat = 4
+    static func haloRayMaximum(_ i: Int) -> CGFloat { haloRayShortest + haloRaySwing + (rayLong(i) ? haloRayLonger : 0) }
+    static func haloRayLengths(_ i: Int, samples: Int = 12) -> [CGFloat] {
+        (0...samples).map { s in
+            let w = 0.5 + 0.5 * sin(2 * Double.pi * Double(s) / Double(samples))
+            return (haloRayShortest + haloRaySwing * CGFloat(w) + (rayLong(i) ? haloRayLonger : 0)) / haloRayMaximum(i)
+        }
+    }
+
+    /// The Mac Battery upright: the level along the pill's outline, grown so the stroke (`ringWidth`) stays outside it.
+    static let batteryOut: CGFloat = ringWidth / 2 + clearance
 
     // MARK: The Mac Battery
 

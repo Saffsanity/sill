@@ -775,7 +775,7 @@ struct LayoutHarness: View {
             return DuoEnvironment(hinge: hinge, source: .standIn(hinge == .closed ? nil : DuoPosture.standInFold(size)),
                                   occlusions: turned
                                       ? occlusions?.map { CGRect(x: size.width - $0.maxX, y: size.height - $0.maxY, width: $0.width, height: $0.height) }
-                                      : occlusions)
+                                      : occlusions, window: CGRect(origin: .zero, size: size))
         }
 
         static var fromLaunchArguments: Spec? {
@@ -1475,6 +1475,8 @@ struct ConnectScreen: View {
                 footer(layout)
             }
             .duoLog(posture, size: geo.size, screen: "connect screen")
+            // DEBUG: what iOS reports here ("duo: cover: connect screen: …").
+            .duoCoverLog(DuoPosture.coverReport(geo, posture), screen: "connect screen", known: posture.hinge != .unknown)
         }
         .ignoresSafeArea(.keyboard, edges: .bottom)
         // After a session ended while this window recorded (#284): where the movie went, for a moment.

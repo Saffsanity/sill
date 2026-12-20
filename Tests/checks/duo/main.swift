@@ -81,13 +81,19 @@ check(DuoPosture.coverColumn(.closedUpright, trailingInset: 84) == 84 && DuoPost
       && DuoPosture.coverColumn(.closedUpright, trailingInset: -3) == 0, "the cover upright: its trailing inset, never less than none")
 check(DuoPosture(hinge: .closed).pose(size(382, 678)) == .closedUpright && DuoPosture(hinge: .closed).pose(size(466, 678)) == .closedUpright,
       "the cover upright whether the screen keeps to the safe area or covers the display (full screen)")
-// The harness's stand-in for what iOS reports in the column (the probe's numbers, the status bar shown).
-check(DuoPosture.standInOcclusions(size(466, 678), boxBottom: nil) == [rect(399.7, 29.3, 37, 37), rect(382, 0, 84, 170)],
-      "the stand-in: the camera and the clock's box, 170 pt, as the probe measured")
-check(DuoPosture.standInOcclusions(size(466, 678), boxBottom: "300") == [rect(399.7, 29.3, 37, 37), rect(382, 0, 84, 300)]
-      && DuoPosture.standInOcclusions(size(466, 678), boxBottom: "none") == nil && DuoPosture.standInOcclusions(size(678, 466), boxBottom: nil) == [rect(29.3, 29.3, 37, 37), rect(0, 0, 84, 82)]
-      && DuoPosture.standInOcclusions(size(678, 466), boxBottom: "none") == nil && DuoPosture.standInOcclusions(size(669, 951), boxBottom: nil) == [],
-      "the stand-in: -SillCoverBox N, none (nothing read), and nothing at another size")
+// The harness's stand-in for what iOS reports in the column: the real iPhone Duo's reading on iOS 27.3 (2026-12-20).
+check(DuoPosture.standInOcclusions(size(466, 678), boxBottom: nil) == [rect(399.7, 29.3, 37, 37), rect(384, 0, 82, 84)],
+      "the stand-in upright: the camera and its box, 82×84, as the device reported")
+check(DuoPosture.standInOcclusions(size(466, 678), boxBottom: "170") == [rect(399.7, 29.3, 37, 37), rect(382, 0, 84, 170)]
+      && DuoPosture.standInOcclusions(size(466, 678), boxBottom: "300") == [rect(399.7, 29.3, 37, 37), rect(382, 0, 84, 300)],
+      "the stand-in: -SillCoverBox N, the simulator's box N tall")
+check(DuoPosture.standInOcclusions(size(466, 678), boxBottom: "column") == [rect(399.7, 29.3, 37, 37), rect(382, 0, 84, 678)]
+      && DuoPosture.standInOcclusions(size(678, 466), boxBottom: "Column") == [rect(29.3, 29.3, 37, 37), rect(0, 0, 84, 466)],
+      "the stand-in: -SillCoverBox column, the whole column in either pose")
+check(DuoPosture.standInOcclusions(size(466, 678), boxBottom: "none") == nil && DuoPosture.standInOcclusions(size(678, 466), boxBottom: nil) == [rect(29.3, 29.3, 37, 37), rect(0, 0, 84, 82)]
+      && DuoPosture.standInOcclusions(size(678, 466), boxBottom: "none") == nil && DuoPosture.standInOcclusions(size(669, 951), boxBottom: nil) == []
+      && DuoPosture.standInOcclusions(size(669, 951), boxBottom: "column") == [],
+      "the stand-in: none (nothing read), on its side the device's box, and nothing at another size")
 check(DuoPosture(hinge: .partiallyOpen).onInnerDisplay && DuoPosture(hinge: .fullyOpen).onInnerDisplay
       && !DuoPosture(hinge: .closed).onInnerDisplay && !DuoPosture.unknown.onInnerDisplay, "the inner display: the hinge open")
 // Before the hinge's first report: the fold says which display and whether it is folded.

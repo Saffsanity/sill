@@ -382,9 +382,12 @@ have none), `-SillHinge
 closed|half|flat` (the hinge and a 40 pt fold across the middle of the longer
 side; without it the harness knows no hinge, even on the Duo's simulator;
 `closed` at 466x678 also stands in for what iOS reports in the cover's camera
-column upright, the camera and the clock's box 170 pt tall, which the stream
-screen's rows reach past; `-SillCoverBox N` makes that box N pt tall,
-`-SillCoverBox none` reads nothing, as before iOS 27.1; at 678x466 the camera
+column upright, as the real Duo reported it on iOS 27.3: the camera and its box
+(384, 0, 82×84), nothing for the pill iOS draws under it; the stream screen's
+rows reach past what is kept (the box and that pill, CameraCorner.kept);
+`-SillCoverBox N` puts the iOS 27.1 simulator's box instead, 84 wide and N pt
+tall (170 the simulator's), `-SillCoverBox column` a box down the whole column
+(in either pose), `-SillCoverBox none` reads nothing, as before iOS 27.1; at 678x466 the camera
 and its box (0, 0, 84×82) on the cover sideways, whose picture under the bar
 reaches past them, and with `-SillSafeArea 0,0,34,84` the other turn's, half a
 turn round at the bottom trailing corner),
@@ -704,7 +707,15 @@ for the camera and its box on both sides, `-SillCoverBox none` for nothing read,
 `-SillCameraCorner none|ripples|dots|sunRays|macBattery` chooses it for the run (the normal app too), and
 `-SillMockBattery 57,charging|9|none|unknown` says the mock Mac's battery (64% without it; `none` a Mac without one,
 `unknown` an older one: no Mac Battery offered, Dots shown). The console prints `camera corner: layers …` each time
-its layers are made and `camera corner: swiped to …`.
+its layers are made and `camera corner: swiped to …`, and (2026-12-20, docs/steps/2026-12-20-duo-real.md) on a device
+with a hinge, or one that reports a reserved region, `duo: cover: <connect screen|stream screen>: …` each time what it
+reads changes: the pose, the hinge, the size and where the view is in the window, its safe area, every reserved region
+of both kinds (active or not) with its frame and margins as that view gets them; on the stream screen also the insets it
+takes, the window's frame in its space, the occlusions read over the whole window and what is kept of them, the upright
+column's and the sideways column's readings, the bar's bottom, the picture's top, the reach, and where the style goes
+(its area, lens and pill, in the window's space); and `duo: cover: touch in the column at x, y` for a touch past the
+window's safe area at the side. Upright the style is a halo round the pill iOS draws (`-SillCameraCorner macBattery`
+puts the percent under it where the rows leave room).
 `-SillAXDump <s>` lists the stream screen's accessibility elements in the
 tree's order (VoiceOver's), on a private simulator once `xcrun simctl spawn
 UDID defaults write com.apple.Accessibility ApplicationAccessibilityEnabled

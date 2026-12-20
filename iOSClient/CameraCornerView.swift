@@ -18,6 +18,11 @@ struct CameraCornerLayer: View {
     let battery: MacBattery?
     /// The stream screen is in front: no Settings, tour or pairing overlay over it.
     let front: Bool
+    /// Measured down from the screen's top (StreamScreen's `cornerEnds`): on its side where the area ends (the bar's
+    /// bottom edge; in Full Screen the picture's top beside the camera), upright how far down the column words may go
+    /// under the halo. Nil: the box iOS reports; no words under it.
+    var bottom: CGFloat? = nil
+    var freeTo: CGFloat? = nil
 
     @Environment(\.duoEnvironment) private var duoEnvironment
     @Environment(\.scenePhase) private var scenePhase
@@ -31,8 +36,10 @@ struct CameraCornerLayer: View {
     var body: some View {
         GeometryReader { geo in
             let posture = DuoPosture.read(geo, duoEnvironment)
+            let top = DuoPosture.screen(geo, duoEnvironment).minY
             if let place = CameraCorner.placement(closed: posture.hinge == .closed,
-                                                  occlusions: DuoPosture.occlusions(geo, duoEnvironment), screen: geo.size) {
+                                                  occlusions: DuoPosture.occlusions(geo, duoEnvironment), screen: geo.size,
+                                                  bottom: bottom.map { $0 + top }, freeTo: freeTo.map { $0 + top }) {
                 let style = CameraCorner.shown(CameraCorner.stored(storedRaw), battery: battery)
                 if style != .none {
                     corner(style, place)
@@ -53,6 +60,13 @@ struct CameraCornerLayer: View {
                             }
                         }
                         .position(x: place.area.midX, y: place.area.midY)
+                    // Upright, the words under the halo (the percent, a swipe's name), where there is room.
+                    if let words = place.words {
+                        wordsUnder(style)
+                            .frame(width: words.width, height: words.height)
+                            .position(x: words.midX, y: words.midY)
+                            .allowsHitTesting(false)
+                    }
                 }
             }
         }
@@ -68,14 +82,57 @@ struct CameraCornerLayer: View {
                                              lowPower: lowPower)
         ZStack(alignment: .topLeading) {
             Color.black
-            if style == .macBattery, let percent = battery?.percent {
-                BatteryRing(percent: percent, place: place)
-            } else if style.moves {
-                CornerAnimation(config: .init(style: style, size: place.area.size, centre: place.centre,
-                                              lensRadius: place.lensRadius, animates: animates))
+            Group {
+                if style == .macBattery, let percent = battery?.percent {
+                    if let pill = place.pillInArea {
+                        BatteryOutline(percent: percent, pill: pill)
+                    } else {
+                        BatteryRing(percent: percent, place: place)
+                    }
+                } else if style.moves {
+                    CornerAnimation(config: .init(style: style, size: place.area.size, centre: place.centre,
+                                                  lensRadius: place.lensRadius, pill: place.pillInArea, animates: animates))
+                }
             }
-            words(style, place)
+            // Upright nothing under iOS's pill: the style outside its outline alone.
+            .mask {
+                if let pill = place.pillInArea {
+                    Path { path in
+                        path.addRect(CGRect(origin: .zero, size: place.area.size))
+                        path.addPath(Path(CameraCorner.outline(pill)))
+                    }
+                    .fill(style: FillStyle(eoFill: true))
+                } else {
+                    Color.black
+                }
+            }
+            if place.pill == nil { words(style, place) }
         }
+    }
+
+    /// Upright, under the halo: a swipe's name for a moment, else the Mac Battery's percent (and its bolt while charging),
+    /// centred in the column.
+    @ViewBuilder private func wordsUnder(_ style: CameraCorner.Style) -> some View {
+        Group {
+            if let flashed {
+                Text(flashed)
+                    .font(.system(size: 11, weight: .semibold))
+                    .transition(.opacity)
+            } else if style == .macBattery, let percent = battery?.percent {
+                HStack(spacing: 2) {
+                    if battery?.charging == true {
+                        Image(systemName: "bolt.fill").font(.system(size: 10, weight: .bold))
+                    }
+                    Text(CameraCorner.Copy.percent(percent))
+                        .font(.system(size: 13, weight: .semibold))
+                        .monospacedDigit()
+                }
+            }
+        }
+        .foregroundStyle(.white)
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .accessibilityHidden(true)
     }
 
     /// The percent (the Mac Battery) or, for a moment after a swipe, the style's name, in the area's corner for words.
@@ -148,11 +205,29 @@ private struct BatteryRing: View, Equatable {
         .frame(width: place.area.width, height: place.area.height)
     }
 
-    private var colour: Color {
+    private var colour: Color { Self.colour(percent) }
+
+    static func colour(_ percent: Int) -> Color {
         switch CameraCorner.tint(percent) {
         case .green: return Color(red: 76 / 255, green: 217 / 255, blue: 128 / 255)
         case .amber: return Color(red: 1, green: 184 / 255, blue: 60 / 255)
         case .red: return Color(red: 1, green: 90 / 255, blue: 80 / 255)
+        }
+    }
+}
+
+/// The Mac Battery upright: the level along the pill's outline (grown by CameraCorner.batteryOut, so the stroke stays
+/// outside the pill), from the top's middle clockwise, in its tint, over a faint whole outline; still.
+private struct BatteryOutline: View, Equatable {
+    let percent: Int
+    let pill: CGRect
+
+    var body: some View {
+        let path = Path(CameraCorner.outline(CameraCorner.grown(pill, by: CameraCorner.batteryOut)))
+        ZStack {
+            path.stroke(Color.white.opacity(0.13), lineWidth: CameraCorner.ringWidth)
+            path.trim(from: 0, to: CameraCorner.fill(percent))
+                .stroke(BatteryRing.colour(percent), style: StrokeStyle(lineWidth: CameraCorner.ringWidth, lineCap: .round))
         }
     }
 }
@@ -165,6 +240,8 @@ private struct CornerAnimation: UIViewRepresentable {
         var size: CGSize
         var centre: CGPoint
         var lensRadius: CGFloat
+        /// Upright, the pill (in the area's space): the style is a halo round it.
+        var pill: CGRect? = nil
         var animates: Bool
     }
     let config: Config
@@ -206,11 +283,14 @@ private final class CornerLayersView: UIView {
         if let config {
             root.frame = CGRect(origin: .zero, size: config.size)
             root.contentsScale = traitCollection.displayScale > 0 ? traitCollection.displayScale : 3
-            switch config.style {
-            case .ripples: ripples(config)
-            case .dots: dots(config)
-            case .sunRays: rays(config)
-            case .none, .macBattery: break
+            switch (config.style, config.pill) {
+            case (.ripples, nil): ripples(config)
+            case (.dots, nil): dots(config)
+            case (.sunRays, nil): rays(config)
+            case (.ripples, let pill?): haloRipples(config, pill)
+            case (.dots, let pill?): haloDots(config, pill)
+            case (.sunRays, let pill?): haloRays(config, pill)
+            case (.none, _), (.macBattery, _): break
             }
         }
         CATransaction.commit()
@@ -343,5 +423,219 @@ private final class CornerLayersView: UIView {
             wheel.add(Self.repeating(turn, duration: CameraCorner.rayTurn, offset: 0), forKey: "turn")
         }
         root.addSublayer(wheel)
+    }
+
+    // MARK: Halos round the pill, upright
+
+    /// The pill grown by `by`, as a path whose ends stay half circles.
+    private static func capsule(_ pill: CGRect, _ by: CGFloat) -> CGPath {
+        let r = CameraCorner.grown(pill, by: by)
+        return CGPath(roundedRect: r, cornerWidth: r.width / 2, cornerHeight: r.width / 2, transform: nil)
+    }
+
+    /// Ripples: rings in the pill's shape, growing outward from just outside it as they fade.
+    private func haloRipples(_ c: CornerAnimation.Config, _ pill: CGRect) {
+        let n = CameraCorner.rippleCount, period = CameraCorner.haloRipplePeriod
+        for i in 0..<n {
+            let ring = CAShapeLayer()
+            ring.frame = root.bounds
+            ring.fillColor = nil
+            ring.strokeColor = Self.blue.cgColor
+            ring.lineWidth = 1.2
+            let still = CameraCorner.haloRipple(i)
+            ring.path = Self.capsule(pill, still.out)
+            ring.opacity = Float(still.alpha)
+            if c.animates {
+                let grow = CABasicAnimation(keyPath: "path")
+                grow.fromValue = Self.capsule(pill, CameraCorner.clearance)
+                grow.toValue = Self.capsule(pill, CameraCorner.clearance + CameraCorner.haloRippleTravel)
+                let fade = CABasicAnimation(keyPath: "opacity")
+                fade.fromValue = CameraCorner.rippleAlpha
+                fade.toValue = 0
+                let group = CAAnimationGroup()
+                group.animations = [grow, fade]
+                group.timingFunction = CAMediaTimingFunction(name: .linear)
+                ring.add(Self.repeating(group, duration: period, offset: period * Double(i) / Double(n)), forKey: "ripple")
+            }
+            root.addSublayer(ring)
+        }
+    }
+
+    /// Dots: the grid round the pill, a layer a band counted from its outline, the wave running outward from it.
+    private func haloDots(_ c: CornerAnimation.Config, _ pill: CGRect) {
+        let all = CameraCorner.haloDots(size: c.size, pill: pill)
+        let bands = Dictionary(grouping: all, by: \.band)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = root.contentsScale
+        format.opaque = false
+        let renderer = UIGraphicsImageRenderer(size: c.size, format: format)
+        for (band, dots) in bands.sorted(by: { $0.key < $1.key }) {
+            let layer = CALayer()
+            layer.frame = root.bounds
+            layer.contentsScale = root.contentsScale
+            layer.contents = renderer.image { context in
+                Self.blue.withAlphaComponent(CameraCorner.dotAlpha(band)).setFill()
+                for dot in dots {
+                    context.cgContext.fillEllipse(in: CGRect(x: dot.centre.x - dot.radius, y: dot.centre.y - dot.radius,
+                                                             width: 2 * dot.radius, height: 2 * dot.radius))
+                }
+            }.cgImage
+            let opacities = CameraCorner.dotOpacities(band)
+            let phase = CameraCorner.dotPhase(band, lensRadius: 0)
+            let period = CameraCorner.dotPeriod
+            let at = Int((phase / period * Double(opacities.count - 1)).rounded()) % (opacities.count - 1)
+            layer.opacity = Float(opacities[at])
+            if c.animates {
+                let wave = CAKeyframeAnimation(keyPath: "opacity")
+                wave.values = opacities.map { Float($0) }
+                wave.calculationMode = .cubic
+                layer.add(Self.repeating(wave, duration: period, offset: phase), forKey: "wave")
+            }
+            root.addSublayer(layer)
+        }
+    }
+
+    /// Sun Rays: short rays along the outline, pointing outward, each swinging in length; they do not turn.
+    private func haloRays(_ c: CornerAnimation.Config, _ pill: CGRect) {
+        let n = CameraCorner.haloRayCount
+        let start = CameraCorner.grown(pill, by: CameraCorner.rayGap)
+        let width: CGFloat = 1.6
+        for i in 0..<n {
+            let at = CameraCorner.around(start, CGFloat(i) / CGFloat(n))
+            let holder = CALayer()
+            holder.bounds = CGRect(x: 0, y: 0, width: 1, height: 1)
+            holder.position = at.point
+            holder.setAffineTransform(CGAffineTransform(rotationAngle: at.angle))
+            let ray = CALayer()
+            ray.anchorPoint = CGPoint(x: 0, y: 0.5)
+            ray.bounds = CGRect(x: 0, y: 0, width: CameraCorner.haloRayMaximum(i), height: width)
+            ray.position = CGPoint(x: 0.5, y: 0.5)
+            ray.cornerRadius = width / 2
+            ray.backgroundColor = Self.amber.withAlphaComponent(CameraCorner.rayAlpha(i)).cgColor
+            let lengths = CameraCorner.haloRayLengths(i)
+            let phase = CameraCorner.rayPhase(i)
+            let still = Int((phase / CameraCorner.rayPeriod * Double(lengths.count - 1)).rounded()) % (lengths.count - 1)
+            ray.setAffineTransform(CGAffineTransform(scaleX: lengths[still], y: 1))
+            if c.animates {
+                let swing = CAKeyframeAnimation(keyPath: "transform.scale.x")
+                swing.values = lengths.map { Double($0) }
+                swing.calculationMode = .cubic
+                ray.add(Self.repeating(swing, duration: CameraCorner.rayPeriod, offset: phase), forKey: "swing")
+            }
+            holder.addSublayer(ray)
+            root.addSublayer(holder)
+        }
+    }
+}
+
+/// Settings' Around the Camera group (HostSettingsPanel's `cameraCorner`, under App Icon; Noah, 2026-12-20): each style a
+/// tile as App Icon's are, its picture over its name, the one the cover shows ringed and checked; a tap chooses it, the
+/// same choice a swipe on the cover makes. Each picture is the style itself, still, drawn by the cover's own code round a
+/// lens, scaled down. None and the Mac Battery included, the Mac Battery only while the Mac says its battery
+/// (CameraCorner.offered). One row that scrolls sideways when the tiles do not fit (larger text, a narrow screen).
+struct CameraCornerPicker: View {
+    let battery: MacBattery?
+    @Binding var stored: String
+
+    /// As App Icon's: a 60 pt picture growing with the text to 96, its column room for the name.
+    @ScaledMetric(relativeTo: .body) private var scaledSide: CGFloat = 60
+    private var side: CGFloat { min(scaledSide, 96) }
+    @ScaledMetric(relativeTo: .footnote) private var scaledColumn: CGFloat = 92
+    private var column: CGFloat { max(scaledColumn, side + 20) }
+
+    var body: some View {
+        let shown = CameraCorner.shown(CameraCorner.stored(stored), battery: battery)
+        ScrollView(.horizontal) {
+            HStack(alignment: .top, spacing: 8) {
+                ForEach(CameraCorner.offered(battery: battery), id: \.self) { style in
+                    tile(style, selected: style == shown)
+                        .frame(width: column)
+                }
+            }
+            .padding(.horizontal, max(0, 14 - (column - side - 10) / 2))
+        }
+        .scrollIndicators(.hidden)
+        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+        // Never wider than the group: asked its ideal width (the Settings pane measures its column so), the row says
+        // none, so five tiles on the narrow cover scroll inside the group instead of widening the pane.
+        .frame(minWidth: 0, idealWidth: 0, maxWidth: .infinity, alignment: .leading)
+        .clipped()
+        .padding(.vertical, 12)
+    }
+
+    private func tile(_ style: CameraCorner.Style, selected: Bool) -> some View {
+        Button {
+            stored = style.rawValue
+            #if DEBUG
+            print("camera corner: chose \(style.rawValue) in Settings")
+            #endif
+        } label: {
+            VStack(spacing: 7) {
+                CameraCornerPreview(style: style, battery: battery)
+                    .frame(width: side, height: side)
+                    .clipShape(RoundedRectangle(cornerRadius: side * 0.22, style: .continuous))
+                    .padding(5)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: side * 0.22 + 5, style: .continuous)
+                            .strokeBorder(Palette.accent, lineWidth: 2.5)
+                            .opacity(selected ? 1 : 0)
+                    }
+                    .overlay(alignment: .bottomTrailing) {
+                        if selected {
+                            Image(systemName: "checkmark.circle.fill")
+                                .symbolRenderingMode(.palette)
+                                .foregroundStyle(Palette.control, Palette.accent)
+                                .font(.system(size: side * 0.3, weight: .semibold))
+                                .background(Circle().fill(Palette.control).padding(-2.5))
+                                .offset(x: 3, y: 3)
+                        }
+                    }
+                Text(style.name)
+                    .font(.footnote.weight(selected ? .semibold : .regular))
+                    .foregroundStyle(Palette.text)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(style.name)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// A style's still picture for its tile: the cover's own drawing round a lens, in a square of `CameraCornerPreview.side`
+/// points scaled to the tile; the lens a dark circle in its middle. The Mac Battery at the Mac's level (64% where it says
+/// none, as a picture of the style).
+struct CameraCornerPreview: View {
+    let style: CameraCorner.Style
+    let battery: MacBattery?
+
+    static let side: CGFloat = 86
+    static let lensRadius: CGFloat = 18.5
+
+    var body: some View {
+        GeometryReader { geo in
+            let s = Self.side, r = Self.lensRadius
+            let place = CameraCorner.Placement(area: CGRect(x: 0, y: 0, width: s, height: s),
+                                               lens: CGRect(x: s / 2 - r, y: s / 2 - r, width: 2 * r, height: 2 * r), corner: .topTrailing)
+            ZStack(alignment: .topLeading) {
+                Color.black
+                if style == .macBattery {
+                    BatteryRing(percent: battery?.percent ?? 64, place: place)
+                } else if style.moves {
+                    CornerAnimation(config: .init(style: style, size: place.area.size, centre: place.centre, lensRadius: r,
+                                                  animates: false))
+                }
+                Circle()
+                    .fill(Color(white: 0.16))
+                    .frame(width: 2 * r, height: 2 * r)
+                    .position(place.centre)
+            }
+            .frame(width: s, height: s)
+            .scaleEffect(geo.size.width / s, anchor: .topLeading)
+        }
+        .accessibilityHidden(true)
     }
 }
