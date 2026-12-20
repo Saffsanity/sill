@@ -776,7 +776,8 @@ struct PortraitStreamScreen: View {
                  locked: locked,
                  verticalSpan: verticalSpan,
                  sendGesture: { client.sendGesture($0, fingers: $1) },
-                 fingersSilent: { client.fingersSilent(strokeBeganAt: $0) })
+                 fingersSilent: { client.fingersSilent(strokeBeganAt: $0) },
+                 hintShown: !client.touchPadShown && TouchPadDebug.forced == nil)
             .tourTarget(.trackpad)
     }
 
