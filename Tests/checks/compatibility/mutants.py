@@ -110,7 +110,7 @@ MUTANTS = [
     # 16's camera; the rest of its wire is camera-wire's.
     ("kind 46 as 252", "StreamMessage.swift", "case camera = 46", "case camera = 252"),
     ("the camera's generation 2", "Camera.swift", "    public static let generation = 1\n", "    public static let generation = 2\n"),
-    ("a later camera state read as idle", "HostSettings.swift", "Self.states.contains(state) ? state : Self.off }", "Self.states.contains(state) ? state : Self.idle }"),
+    ("a later camera state read as idle", "HostSettings.swift", "self.state = state; self.holder = holder; self.app = app\n    }\n\n    /// The state as this build reads it: one of `states`, an unknown one as `off`.\n    public var knownState: String { Self.states.contains(state) ? state : Self.off }", "self.state = state; self.holder = holder; self.app = app\n    }\n\n    /// The state as this build reads it: one of `states`, an unknown one as `off`.\n    public var knownState: String { Self.states.contains(state) ? state : Self.idle }"),
     ("a frame's capture time lost", "Camera.swift", "StreamMessage(kind: .camera, timestamp: captured,", "StreamMessage(kind: .camera, timestamp: 0,"),
     # Recording the stream (#284): ClientStats' `recording` and the window list's `recordings`.
     ("recording never kept", "Viewport.swift", "        self.recording = recording\n", "        self.recording = nil\n"),

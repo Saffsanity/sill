@@ -56,8 +56,8 @@ MUTANTS = [
     ("a later pause read as waiting", "Camera.swift", "return Self.pauses.contains(pause) ? pause : Self.unavailable", "return Self.pauses.contains(pause) ? pause : Self.waiting"),
     ("thermal left out of the pauses", "Camera.swift", "busy, scanner, thermal, denied, unavailable]", "busy, scanner, denied, unavailable]"),
     ("any position but front the back", "Camera.swift", "raw == positionBack ? positionBack : positionFront", "raw == positionFront || raw == nil ? positionFront : positionBack"),
-    ("a later state read as idle", "HostSettings.swift", "public var knownState: String { Self.states.contains(state) ? state : Self.off }", "public var knownState: String { Self.states.contains(state) ? state : Self.idle }"),
-    ("wanted while idle too", "HostSettings.swift", "public var wanted: Bool { state == Self.inUse }", "public var wanted: Bool { state == Self.inUse || state == Self.idle }"),
+    ("a later state read as idle", "HostSettings.swift", "self.state = state; self.holder = holder; self.app = app\n    }\n\n    /// The state as this build reads it: one of `states`, an unknown one as `off`.\n    public var knownState: String { Self.states.contains(state) ? state : Self.off }", "self.state = state; self.holder = holder; self.app = app\n    }\n\n    /// The state as this build reads it: one of `states`, an unknown one as `off`.\n    public var knownState: String { Self.states.contains(state) ? state : Self.idle }"),
+    ("wanted while idle too", "HostSettings.swift", "    /// The device sends frames.\n    public var wanted: Bool { state == Self.inUse }", "    /// The device sends frames.\n    public var wanted: Bool { state == Self.inUse || state == Self.idle }"),
     ("kind 46 as 253", "StreamMessage.swift", "    case camera = 46 ", "    case camera = 253 "),
 ]
 caught = 0
