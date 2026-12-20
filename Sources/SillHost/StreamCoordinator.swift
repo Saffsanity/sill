@@ -5265,8 +5265,10 @@ package final class StreamCoordinator {
     private func virtualDesktopViewport(_ v: Viewport, before: Viewport?, from id: ObjectIdentifier) {
         if target.virtualDesktop { publishSettings() }
         if before?.screen != v.screen || before?.fps != v.fps { lookAtVirtualDesktopBudget() }   // a chosen size: each device's budget
+        // Its own rate (Low Power Mode, ProMotion), if it is the one whose rate the display has: after the size's follow
+        // below, which takes the rate with it when it changes the size too.
+        defer { if before?.fps != v.fps { followVirtualDesktopRate() } }
         adoptVirtualDesktopDevice()                     // the one it was for left: this device's space may be the one now
-        if before?.fps != v.fps { followVirtualDesktopRate() }   // its own rate (Low Power Mode, ProMotion), if it is the one
         // Only This device follows a device (a size the person chose, or the main display's, stays as chosen).
         guard VirtualDesktopSize.choice(config.virtualDesktopSize) == .device, virtualDesktopShown,
               var follow = desktopFollow, virtualDesktopNow?.device == id, desktopLife.role == .virtualDesktop,
@@ -5340,8 +5342,9 @@ package final class StreamCoordinator {
         case .later:
             return
         case .inPlace:
-            // The rate the device asks for (as at a make: the person's choice, else the device's, held to the Frame Rate limit).
-            let hz = virtualDesktopWanted(target: config, viewport: vd.device.flatMap { viewports[$0] }).hz
+            // The rate it should have, taken with the size (as at a make: the person's choice, else the rate of the device it is
+            // for, held to the Frame Rate limit; VirtualDesktopSize.rateWanted), else the rate it was last asked for.
+            let hz = virtualDesktopRateWanted ?? vd.askedHz
             virtualDesktopChanging = true               // a look meanwhile is left to its end, which looks again
             virtualDesktopResizing = true               // and the Desktop's display follower too
             follow.started(size)                        // a space back at the size it has meanwhile is followed after it
@@ -5426,11 +5429,13 @@ package final class StreamCoordinator {
 
     /// The rate the Virtual Desktop should have now, as at a make (`virtualDesktopWanted`): the person's chosen rate, else the
     /// rate of the device it is for (VirtualDesktopSize.rateDevice: the one it was made for or that stepped onto it, else the
-    /// make's rule's), held to the Frame Rate limit. Nil with no Virtual Desktop.
+    /// make's rule's), held to the Frame Rate limit (VirtualDesktopSize.rateWanted). Nil with no Virtual Desktop, or no
+    /// device connected and no rate chosen (it keeps the rate it has).
     private var virtualDesktopRateWanted: Int? {
         guard let vd = virtualDesktopNow else { return nil }
         let id = VirtualDesktopSize.rateDevice(current: vd.device, asker: desktopAsker, newest: newestViewport, sent: Set(viewports.keys))
-        return VirtualDesktopSize.rate(choice: config.virtualDesktopHz, viewportFPS: id.flatMap { viewports[$0]?.fps }, limit: config.maxFPS)
+        return VirtualDesktopSize.rateWanted(choice: config.virtualDesktopHz, device: id != nil, deviceFPS: id.flatMap { viewports[$0]?.fps },
+                                             limit: config.maxFPS)
     }
 
     /// Noah, 2026-12-20: a change of the rate the Virtual Desktop should have (the Frame Rate limit from the Mac or a device,
@@ -5441,7 +5446,10 @@ package final class StreamCoordinator {
     private func followVirtualDesktopRate() {
         guard !shuttingDown, let vd = virtualDesktopNow, desktopLife.role == .virtualDesktop, displays.exists(.desktop),
               let wanted = virtualDesktopRateWanted else { return }
-        let busy = virtualDesktopChanging || switching || releasingHeadless
+        // A size follow due while it shows takes the rate with it (`followVirtualDesktop`: one change of the display, one
+        // restart); its end looks again.
+        let sizeDue = virtualDesktopShown && followDue(now: CFAbsoluteTimeGetCurrent()) != nil
+        let busy = virtualDesktopChanging || switching || releasingHeadless || sizeDue
         guard VirtualDesktopSize.rateStep(wanted: wanted, asked: vd.askedHz, locked: lockReading.locked, busy: busy) == .inPlace else { return }
         virtualDesktopChanging = true                   // a look meanwhile is left to its end, which looks again
         virtualDesktopResizing = true                   // and the Desktop's display follower too
@@ -5572,7 +5580,7 @@ package final class StreamCoordinator {
                 if let d = display {
                     answered = (try? d.applyModes([mode(s)], refreshHz: Double(rate))) ?? false
                 } else {
-                    answered = testVirtualDisplay?.apply(s, at: CFAbsoluteTimeGetCurrent()) ?? false
+                    answered = testVirtualDisplay?.apply(s, hz: rate, at: CFAbsoluteTimeGetCurrent()) ?? false
                 }
                 action = machine.applied(answered, reading: read(), at: CFAbsoluteTimeGetCurrent())
             case .switchTo(let s):

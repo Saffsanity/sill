@@ -598,8 +598,10 @@ MUTANTS = [
     ("R1 the device it is for kept once it left", "size", "        if let current, sent.contains(current) { return current }",
      "        if let current { return current }"),
     ("R2 the device it is for never first", "size", "        if let current, sent.contains(current) { return current }\n", ""),
-    ("R3 a lower rate never followed", "size", "        if wanted == asked { return .nothing }", "        if wanted <= asked { return .nothing }"),
-    ("R4 a higher rate never followed", "size", "        if wanted == asked { return .nothing }", "        if wanted >= asked { return .nothing }"),
+    ("R3 a lower rate never followed", "size", "        guard let wanted, wanted != asked else { return .nothing }",
+     "        guard let wanted, wanted > asked else { return .nothing }"),
+    ("R4 a higher rate never followed", "size", "        guard let wanted, wanted != asked else { return .nothing }",
+     "        guard let wanted, wanted < asked else { return .nothing }"),
     ("R5 followed while locked", "size", "        if locked || busy { return .later }", "        if busy { return .later }"),
     ("R6 followed while a change is under way", "size", "        if locked || busy { return .later }", "        if locked { return .later }"),
     ("R7 a NO taken as a YES", "size", "            guard answered else { return end(.refused, at: now) }", "            guard answered || true else { return end(.refused, at: now) }"),
@@ -623,6 +625,14 @@ MUTANTS = [
     ("R22 TEST ONLY: a rate lands under late", "size", "            guard !knobs.late, !(knobs.stuck && refused), size == now else { return true }",
      "            guard !(knobs.stuck && refused), size == now else { return true }"),
     ("R23 TEST ONLY: made at 60 whatever asked", "size", "            self.hz = hz\n", "            self.hz = 60\n"),
+    ("R25 the last device gone: 60 taken", "size", "        guard device || (choice != 0 && customRates.contains(choice)) else { return nil }\n", ""),
+    ("R26 a chosen rate waits for a device", "size", "        guard device || (choice != 0 && customRates.contains(choice)) else { return nil }",
+     "        guard device else { return nil }"),
+    ("R27 any choice taken with no device", "size", "        guard device || (choice != 0 && customRates.contains(choice)) else { return nil }",
+     "        guard device || choice != 0 else { return nil }"),
+    ("R28 TEST ONLY: a size's rate never lands", "size", "            if let rate { pendingHz = (rate, t + Self.lands) }\n", ""),
+    ("R24 the rate's time in seconds", "size", "        func ms(_ now: Double) -> Int { Int((1000 * (now - started)).rounded()) }",
+     "        func ms(_ now: Double) -> Int { Int((now - started).rounded()) }"),
 ]
 caught = 0
 for name, which, old, new in MUTANTS:

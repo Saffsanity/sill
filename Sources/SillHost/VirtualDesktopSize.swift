@@ -841,6 +841,15 @@ package enum VirtualDesktopSize {
         return matched(asker: asker, newest: newest, sent: sent)
     }
 
+    /// The rate it should have now: the person's chosen rate, else the rate of the device whose rate it has (`deviceFPS`:
+    /// its viewport's, nil before it said one: 60), held to the Mac's Frame Rate limit (`rate(choice:viewportFPS:limit:)`,
+    /// as at a make). Nil while no device is connected to say one (`device` false) and no rate is chosen: it keeps the rate
+    /// it has (the last device leaving changes nothing, and the next one's rate is taken when it comes).
+    static func rateWanted(choice: Int, device: Bool, deviceFPS: Int?, limit: Int) -> Int? {
+        guard device || (choice != 0 && customRates.contains(choice)) else { return nil }
+        return rate(choice: choice, viewportFPS: deviceFPS, limit: limit)
+    }
+
     /// What a look at the rate does.
     enum RateStep: Equatable {
         /// The display was last asked for that rate (made at it, or followed to it).
@@ -852,12 +861,13 @@ package enum VirtualDesktopSize {
         case inPlace
     }
 
-    /// The step for the rate `wanted` (`rate(choice:viewportFPS:limit:)` for `rateDevice`) on a display last asked for
-    /// `asked` (not the rate it came up at: a display macOS keeps at another rate is not asked again and again): nothing
-    /// for the same; later while locked or `busy`; else in place, whether a device shows it or not (a display no device
-    /// shows keeps its windows, and is the one shown again within its wait), lower or higher.
-    static func rateStep(wanted: Int, asked: Int, locked: Bool, busy: Bool) -> RateStep {
-        if wanted == asked { return .nothing }
+    /// The step for the rate `wanted` (`rateWanted`; nil: none known) on a display last asked for `asked` (not the rate it
+    /// came up at: a display macOS keeps at another rate is not asked again and again): nothing for none or the same; later
+    /// while locked or `busy` (a make, a removal, a follow or a switch under way, or a size follow due while it shows, which
+    /// takes the rate with it); else in place, whether a device shows it or not (a display no device shows keeps its
+    /// windows, and is the one shown again within its wait), lower or higher.
+    static func rateStep(wanted: Int?, asked: Int, locked: Bool, busy: Bool) -> RateStep {
+        guard let wanted, wanted != asked else { return .nothing }
         if locked || busy { return .later }
         return .inPlace
     }
@@ -921,7 +931,7 @@ package enum VirtualDesktopSize {
             return .remake(why, ms: ms(now))
         }
 
-        func ms(_ now: Double) -> Int { Int(((now - started) * 1000).rounded()) }
+        func ms(_ now: Double) -> Int { Int((1000 * (now - started)).rounded()) }
     }
 
     /// The rate's line once it is done: "Virtual Desktop: 120 Hz now (was 30 Hz), in place in 318 ms: 1402×850 pt @2×."; or
@@ -1088,10 +1098,12 @@ package enum VirtualDesktopSize {
             return listed == size
         }
 
-        /// applySettings: with `size` alone at `t`: YES, and what it lands at on its way.
-        mutating func apply(_ size: Size, at t: Double) -> Bool {
+        /// applySettings: with `size` alone at `t` (at the rate `rate`, which lands with it; nil: the rate it has): YES, and
+        /// what it lands at on its way.
+        mutating func apply(_ size: Size, hz rate: Int? = nil, at t: Double) -> Bool {
             _ = read(at: t)
             guard !knobs.late, !(knobs.stuck && refused), VirtualDesktopSize.fits(size, backing) else { return true }
+            if let rate { pendingHz = (rate, t + Self.lands) }
             if !Self.keeps(size, knobs: knobs) {
                 pending = (Self.atOneX(size), t + Self.lands, nil)
             } else if Self.oneXFirst(size, made: made) {

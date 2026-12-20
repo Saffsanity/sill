@@ -943,6 +943,14 @@ check(VDS.rateStep(wanted: 30, asked: 120, locked: false, busy: false) == .inPla
 check(VDS.rateStep(wanted: 60, asked: 30, locked: true, busy: false) == .later, "rate step: locked: later")
 check(VDS.rateStep(wanted: 60, asked: 30, locked: false, busy: true) == .later, "rate step: busy: later")
 check(VDS.rateStep(wanted: 60, asked: 60, locked: true, busy: true) == .nothing, "rate step: the same, locked and busy: nothing")
+check(VDS.rateStep(wanted: nil, asked: 60, locked: false, busy: false) == .nothing, "rate step: none known: nothing")
+// The rate it should have: the chosen one, else the device's (60 before it said one), held to the limit; none with no
+// device and no choice (the last device gone changes nothing), a chosen one with no device all the same.
+check(VDS.rateWanted(choice: 0, device: true, deviceFPS: 120, limit: 60) == 60 && VDS.rateWanted(choice: 0, device: true, deviceFPS: nil, limit: 120) == 60
+      && VDS.rateWanted(choice: 30, device: true, deviceFPS: 120, limit: 120) == 30, "rate wanted: the device's held to the limit, 60 unsaid, a chosen one")
+check(VDS.rateWanted(choice: 0, device: false, deviceFPS: nil, limit: 120) == nil, "rate wanted: no device, no choice: none (it keeps its rate)")
+check(VDS.rateWanted(choice: 120, device: false, deviceFPS: nil, limit: 60) == 60, "rate wanted: no device, a chosen rate: taken, held to the limit")
+check(VDS.rateWanted(choice: 7, device: false, deviceFPS: nil, limit: 120) == nil, "rate wanted: no device, a choice not allowed: none")
 
 // Noah's evening (the log of 2026-12-20): an iPhone Duo at 120 Hz, the limit 30: made at 30; the limit 120: 120 now, in place.
 let duoMade = VDS.rate(choice: 0, viewportFPS: 120, limit: 30)
@@ -997,6 +1005,9 @@ if case .remake(.late, let ms) = rLate.end { check(ms >= 2000 && ms <= 2100, "la
 let rOther = driveRate(from: 30, to: 120, at: miniUp, made: mini)
 check(rOther.end == .remake(.elsewhere(mini), ms: 0) && rOther.display.hz == 30, "asked at a size it does not have: elsewhere, remade (\(rOther.end))")
 var tdOther = VDS.TestDisplay(made: mini, backing: bk(4096, 4096), hz: 30)
+var tdSize = VDS.TestDisplay(made: mini, backing: bk(4096, 4096), hz: 60)
+check(tdSize.apply(size(1446, 800), hz: 120, at: 0) && tdSize.readHz(at: 0.3) == 60 && tdSize.readHz(at: 0.33) == 120
+      && tdSize.apply(mini, at: 1) && tdSize.readHz(at: 2) == 120, "the said display: a size's applySettings: carries its rate, or keeps the one it has")
 check(tdOther.applyRate(miniUp, hz: 120, at: 0) && tdOther.readHz(at: 1) == 30 && tdOther.applyRate(mini, hz: 120, at: 1)
       && tdOther.readHz(at: 1.3) == 30 && tdOther.readHz(at: 1.33) == 120, "the said display: a rate lands at its own size alone, 0.32 s later")
 // By hand: elsewhere, no mode, no rate read, a rate other than asked, and nothing out of turn.
@@ -1113,12 +1124,16 @@ for _ in 0..<2000 {
         if VDS.rateStep(wanted: wanted(), asked: asked, locked: false, busy: false) == .inPlace {
             var m = RIP(size: mini, from: asked, to: wanted(), at: t)
             var a = m.first
-            while true {
+            for _ in 0..<1000 {                 // bounded: a machine that never ends fails, never hangs the check
                 if case .apply(let s, let hz) = a { a = m.applied(display.applyRate(s, hz: hz, at: t), reading: display.read(at: t), hz: display.readHz(at: t), at: t); continue }
                 if case .wait = a { t += 0.02; a = m.saw(display.read(at: t), hz: display.readHz(at: t), at: t); continue }
                 break
             }
-            if case .remake = a { display = VDS.TestDisplay(made: mini, backing: bk(4096, 4096), hz: wanted(), knobs: knobs) }
+            switch a {
+            case .remake: display = VDS.TestDisplay(made: mini, backing: bk(4096, 4096), hz: wanted(), knobs: knobs)
+            case .done: break
+            default: rateWrong += 1; if rateFirst.count < 3 { rateFirst.append("the last change never ended: \(a)") }
+            }
             asked = wanted()
         }
     }
