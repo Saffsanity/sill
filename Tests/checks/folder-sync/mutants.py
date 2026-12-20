@@ -61,7 +61,7 @@ M = [
     ("a package's ending of any characters", S, "            else if !(s >= \"0\" && s <= \"9\") { return false }", "            else if false { return false }"),
     ("every ending a package's", S, "        return letter\n", "        return true\n"),
     ("a digest in the order given", S, "        for i in items.sorted(by: { $0.path.utf8.lexicographicallyPrecedes($1.path.utf8) }) {", "        for i in items {"),
-    ("a digest without the bytes", S, "\"f\\u{0}\\(i.path)\\u{0}\\($0)\\n\"", "\"f\\u{0}\\(i.path)\\n\""),
+    ("a digest without the bytes", S, "\"f\\u{0}\\(i.path)\\u{0}\\($0)\\n\"", "\"f\\u{0}\\(i.path)\\u{0}\\($0.prefix(0))\\n\""),
     # The index.
     ("a new device folder keeps what was agreed", S, "if mac == nil || device == nil || mac != macFolder || device != deviceFolder { base = [:] }",
      "if mac == nil || device == nil || mac != macFolder { base = [:] }"),

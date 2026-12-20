@@ -986,6 +986,11 @@ func deepDiskChecks(useStat: Bool) {
     mk("K"); try! fm.createSymbolicLink(atPath: url("K/l").path, withDestinationPath: url("secret", in: outside).path)
     eq(disk.folderDigest("K"), nil, "a folder that holds a link: none")
     try! fm.removeItem(at: url("K"))
+    mk("K2/Inner.app/Contents"); put("K2/Inner.app/Contents/x", "x")
+    eq(disk.folderDigest("K2"), nil, "a folder that holds a package: none")
+    try! fm.removeItem(at: url("K2"))
+    try! fm.removeItem(at: url(deep + "/too-deep")); mk(deep + "/empty-too-deep")
+    eq(disk.folderDigest(deep), nil, "a folder that holds an empty one too deep: none")
     // Folders made.
     check(disk.make("N") && disk.make("N/M") && there("N/M"), "folders made, one in the other")
     check(disk.make("N"), "one already there: there")
