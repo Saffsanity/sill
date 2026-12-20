@@ -1551,10 +1551,15 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Photos; both Info.plists declare one document type (`public.item`,
   Alternate), open documents in place, share Documents in the Files app
   (UIFileSharingEnabled) and ask for add-only Photos access. Game controllers (docs/game-controller-plan.md §6):
-  `GamepadPolicy` (pure: when states go, the coalescer with its taps, 4 ms spacing and 250 ms heartbeat, the
-  row's words; `Tests/checks/gamepad`) and `StreamClient+Gamepad` (`GamepadLink`: GameController's controllers
-  read on `sill.pad`, sent through `SessionLink.sendPad`, never kept behind a fence; the switch
-  `Sill.gameController`, off). The Apple Pencil as a pen
+  `GamepadPolicy` (pure: when states go, the coalescer with its taps, 1 ms spacing and 250 ms heartbeat, the
+  paddles from a grip's extra buttons, the live readout, the rows' words; `Tests/checks/gamepad`),
+  `StreamClient+Gamepad` (`GamepadLink`: every controller, Bluetooth or wired, read report by report from
+  GameController's buffered input on `sill.pad`, and the touch controller's states, sent through
+  `SessionLink.sendPad`, never kept behind a fence; `PadReadings`, the live lines for Settings; the switch
+  `Sill.gameController`, off), `TouchPadLayout` (pure: the touch controller's two layouts, which control a touch
+  takes, the sticks, the D-pad and the fingers' tracker; `Tests/checks/gamepad`) and `TouchPadView`
+  (`TouchPadLayer` where the stream screens put it, `TouchPadView` its UIKit view; the switch
+  `Sill.touchController`, off, and `Sill.touchControllerLayout`, Standard; docs/game-controller-plan.md §10). The Apple Pencil as a pen
   (docs/pencil-pressure-plan.md §5): `PenStrokes` (whether a stroke goes to the
   Mac as a pen's, kind 45, or the mouse's, kind 8, fixed as the tip lands: this
   device's switch `Sill.pencilPressure` and the Mac's `pencil`; a touch's force

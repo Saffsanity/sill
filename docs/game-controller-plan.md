@@ -62,3 +62,102 @@ Mac: StreamServer's network queue → PadHub on `sill.pad` (user-interactive; ne
 
 Whether making the device asks the person for a grant (V3); that the kernel removes it if Sill crashes (V4); iOS 27's
 handling of Home, Share and Create (V5); Game Mode's effect on Sill while a full-screen game runs (V6).
+
+## 9. Bluetooth and wired alike (2026-12-20, Noah: "both connected Bluetooth controllers, wired controllers")
+
+Read from the iOS 27.1 SDK's GameController headers. iOS hands every controller over as one `GCController`, with the
+same `GCControllerDidConnect` and `GCControllerDidDisconnect`, whatever carries it: Bluetooth, a cable in the USB-C
+port, or a grip the phone sits in (`isAttachedToDevice` is the only public difference, and #548 never filtered on
+anything but `extendedGamepad`). So nothing left the wired ones out but the words: the footnote said "Connect one in
+Settings › Bluetooth", and now says "by Bluetooth or a cable" and "Pair one in Settings › Bluetooth, or plug one in".
+
+- **Unplugged or switched off mid-game:** the disconnect detaches it; its neutral state goes at once and the list drops
+  it, so the Mac lets its player go (the 10 s grace is for the session, not a controller).
+- **Two at once:** slots 0–3, the first free, each its own player on the Mac; one message carries every changed one.
+- **A grip's extra buttons:** read by name from the controller's live input, not only an Xbox Elite's paddles: the back
+  buttons iOS names by side and position (`backRightButton(position:)`, `backLeftButton(position:)`, iOS 17.4: a
+  DualSense Edge's, a grip's), and the side buttons of iOS 26.4 (`rightSideButton`, `leftSideButton`) in a paddle's
+  place still free (`GamepadPolicy.paddles`). Share is read on every controller that has one, not only an Xbox. The
+  list says `attached` for a grip.
+- **Home and Share:** while states go, both are the Mac's (`preferredSystemGestureState = .disabled`; iOS 27 honours it
+  where the person's Game Controller settings let an app have Home), and iOS's again when they stop.
+- **The Duo's poses:** a controller does not care how the phone is held; folding moves Sill's one scene between the
+  displays, and if iOS deactivates it on the way, the controllers go neutral once and come back with the scene
+  (GamepadPolicy.sends' `active`). Not seen yet on a device.
+
+## 10. The touch controller (2026-12-20, Noah: "a virtual touch controller please!")
+
+**Apple's `GCVirtualController` was not good enough.** What it can do (iOS 15, 17): draw Apple's own sticks, D-pad,
+face buttons, shoulders and triggers, Menu and Options over the app as a real `GCController`; hide elements, give a
+button a custom shape, make a stick a touchpad; or (hidden, iOS 17) take an app's `setValue`/`setPosition` and turn
+them into controller events. What it cannot: choose where any control goes or how large it is (so no layout for the
+Duo's laptop pose, the cover or the book pose's fold), keep clear of Sill's own controls, analog triggers, or say how
+long its events take. Its hidden mode would only add a trip through GameController between Sill's own drawing and
+Sill's own link. So Sill draws its own (`TouchPadLayout`, pure and checked; `TouchPadView`, UIKit) and hands each change
+straight to `GamepadLink`, as a controller's report is: one slot of the four, named "Touch Controller" (kind `touch`).
+
+- **Switch:** Settings › This iPhone (This iPad) › **Touch Controller**, under Game Controller, **off**; with it on, a
+  **Layout** row: Standard or Compact. Its states go to the Mac by the same rule as a controller's (either switch on).
+- **Where:** sideways, over the picture's pane (open flat, the cover, the book pose: View and Menu either side of the
+  fold); upright, under the window bar, over the key row and the trackpad (below the fold in the laptop pose; full
+  screen, below the fold, or over the picture's lower half without one); an iPhone upright, its lower half.
+- **Touch:** UIKit, every finger on its own, no recognizer, no animation: `touchesMoved` hands the new state to the link
+  at once. A touch that lands between the controls goes on to the picture (`point(inside:)`). A finger may slide
+  between the face buttons; a quick tap on a stick clicks it (L3, R3); a light tap of the system's haptics on each
+  press. Shown only while a session runs, Sill is in front and nothing covers the stream; it shows whatever the Mac
+  says, so it can be tried with any Mac.
+- **Standard:** a controller's arrangement: the left stick in the lower left with the D-pad above it, the face buttons
+  in the lower right with the right stick inward of them, the triggers and shoulders in the top corners, View and Menu
+  at the top. **Compact:** smaller and fainter; the left stick wherever the thumb lands in the lower left; the triggers
+  and shoulders as tabs on the side edges. An area under 600 points wide stacks each side in a column.
+- **Not final:** Noah picks from the harness photos (Scripts/harness-photos/touch-controller-duo.cases); until then
+  both are in the build.
+
+## 11. Latency (2026-12-20, Noah: "Lowest latency highest performance possible!")
+
+The path: the controller's report → iOS (Bluetooth or USB) → GameController's buffered input on `sill.pad` → the
+coalescer → TCP (no Nagle) on the session's connection → the Mac's network queue → `sill.pad` → the report a game reads.
+
+- **Cut on the device:** each report is read whole from GameController's buffered input (`GCController.input`,
+  `inputStateQueueDepth` 16), not element by element: one state per report, none dropped, no tap lost however fast.
+  The coalescer's spacing went from 4 ms to 1 ms, so it never holds back a controller (Bluetooth reports every 4–8 ms,
+  a cable every 1–4 ms); the Mac takes up to 1,000 states a second (500 before). Still one in flight at most (the
+  newest wins, a tap rides along), straight to the connection, never behind a file or a fence.
+- **Measured:** the device's part by the `gamepad` check (the coalescer on a virtual clock, reports at 125–1,000 a
+  second), the Mac's part by the loopback gate's `rates` (250 and 800 states a second) on the build before and this one;
+  the numbers are in the step file.
+- **Not cut, and why:** the Mac reads a header and a payload in two receives (shared by every kind; microseconds);
+  PadHub hops from the network queue to `sill.pad` (one dispatch, tens of microseconds, keeps every rule on one queue).
+- **What only hardware decides:** the controller's own report rate and Bluetooth's interval (4–8 ms; iOS's Game Mode
+  shortens a wireless controller's: §12's last paragraph), Wi-Fi's uplink (a few ms at home, more over peer-to-peer
+  Wi-Fi, and the power-save sawtooth Sill's ticks already keep away), the game's own polling, and the picture's way back.
+
+## 12. Without Apple's entitlement (2026-12-20)
+
+Read from the macOS 27 SDK and Apple's documentation; nothing tried on this Mac.
+
+- `IOHIDUserDeviceCreateWithProperties` and CoreHID's `HIDVirtualDevice`: "the entitlement
+  com.apple.developer.hid.virtual.device is required to validate the source of the device" (IOHIDUserDevice.h).
+- A DriverKit virtual HID driver: `com.apple.developer.driverkit.family.hid.virtual.device`, which Apple's page says to
+  request through the system-extension request form; also Apple's to grant, then a system extension the person
+  approves, and Sill in /Applications. Not sooner, and heavier.
+- GameController on the Mac makes "synthetic HID devices" only for itself (GCSyntheticDeviceKeys.h); it has no way for
+  an app to make one, and `GCVirtualController` is iOS's alone.
+- The phone as a Bluetooth controller to the Mac directly: iOS gives apps no way to be a HID device over Bluetooth.
+- So **no sound way** exists without the entitlement. The one thing a Developer ID app may do today is post keys and
+  pointer moves (CGEvent, under the Accessibility grant Sill already has): see the fallback below, Noah's to decide.
+
+**The fallback, described, not built:** "Controller as Keys and Mouse": Sill for Mac's Settings › Streaming, under Use
+iPhone and iPad controllers, off by default, and only while this build can't make a controller. The left stick as
+W A S D (or the arrow keys), the right stick as the pointer's movement, the face buttons as Space, E, Q and R, the
+triggers as the mouse's two buttons, Menu as Escape. Costs: a mapping games each expect differently (a list to keep,
+or a per-game editor, which is a feature of its own); keys are on or off, so a stick loses its analog range; the
+pointer's movement fights the Mac's own pointer while the device also moves it; a game reading controllers sees none;
+and the input goes through the Accessibility grant as typed keys would, so a locked or other user's screen must still
+stop it (the rules exist). About two days with its checks.
+
+**Noah's to decide, Game Mode on the device:** Info.plist's `LSSupportsGameMode` (iOS 18.6; it replaced
+`GCSupportsGameMode`) makes iOS's Game Mode available while Sill runs: fewer background tasks, and for wireless
+controllers and AirPods a shorter Bluetooth interval (Apple's words for iOS 18). It is the one latency cut left on the
+device that Sill cannot make by itself, but it is the whole app's, for every session, and cannot be a switch in Sill
+(iOS reads it from the bundle). Not added.

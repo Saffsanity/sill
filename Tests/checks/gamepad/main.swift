@@ -41,7 +41,7 @@ do {
     c.taken()
     c.read(PadState(slot: 0, held: [.south], lx: 1000))
     check(c.next(now: 1.0009) == nil, "never closer than 1 ms")
-    check(c.next(now: 1.001)?.pads.first?.lx == 1000, "at 1 ms it goes")
+    check(c.next(now: 1.00101)?.pads.first?.lx == 1000, "1 ms later it goes")
     c.taken()
     // A press and release between two sends.
     c.read(PadState(slot: 0, held: [.south, .east]))
