@@ -25,7 +25,8 @@ final class HelloRelay: @unchecked Sendable {
     let queue = DispatchQueue(label: "relay")
     private let listener: NWListener
     private let target: NWEndpoint
-    private var records: [Record] = []
+    private var records: [Int: Record] = [:]
+    private var accepted = 0
     private var open: [NWConnection] = []
     let ready = DispatchSemaphore(value: 0)
 
@@ -43,17 +44,19 @@ final class HelloRelay: @unchecked Sendable {
 
     var port: NWEndpoint.Port { listener.port! }
 
-    /// The records so far, in accept order.
-    var all: [Record] { queue.sync { records } }
-    func reset() { queue.sync { records = [] } }
+    /// The records since the last `reset`, in accept order.
+    var all: [Record] { queue.sync { records.sorted { $0.key < $1.key }.map(\.value) } }
+    /// Forgets the records so far; a connection still open goes on relaying, unrecorded.
+    func reset() { queue.sync { records = [:] } }
 
     func stop() { queue.sync { open.forEach { $0.cancel() }; open = []; listener.cancel() } }
 
     private static func now() -> Double { Double(clock_gettime_nsec_np(CLOCK_UPTIME_RAW)) / 1e9 }
 
     private func accept(_ inbound: NWConnection) {
-        let i = records.count
-        records.append(Record())
+        let i = accepted
+        accepted += 1
+        records[i] = Record()
         let t0 = Self.now()
         let p = NWParameters.tcp
         p.requiredInterfaceType = .loopback
@@ -62,9 +65,8 @@ final class HelloRelay: @unchecked Sendable {
         func pipe(_ from: NWConnection, _ to: NWConnection, up: Bool) {
             from.receive(minimumIncompleteLength: 1, maximumLength: 65536) { [weak self] data, _, done, error in
                 guard let self else { return }
-                if let data, !data.isEmpty {
+                if let data, !data.isEmpty, var r = self.records[i] {
                     let t = Self.now() - t0
-                    var r = self.records[i]
                     if up {
                         if r.rawUp.count < Self.keep { r.rawUp += data.prefix(Self.keep - r.rawUp.count) }
                         if !r.up.isFinished, r.up.add(data) { r.helloUp = t }
@@ -75,10 +77,10 @@ final class HelloRelay: @unchecked Sendable {
                         if r.firstDown == nil { r.firstDown = t }
                     }
                     self.records[i] = r
-                    to.send(content: data, completion: .contentProcessed { _ in })
                 }
+                if let data, !data.isEmpty { to.send(content: data, completion: .contentProcessed { _ in }) }
                 if done || error != nil {
-                    self.records[i].ended = true
+                    self.records[i]?.ended = true
                     to.send(content: nil, contentContext: .finalMessage, isComplete: true, completion: .contentProcessed { _ in })
                     return
                 }

@@ -183,7 +183,7 @@ for observe in [false, true, false, true] {
     let t = DispatchTime.now().uptimeNanoseconds
     let r = session(alpn: RemoteTLS.sessionALPN, pin: mac.fingerprint, observe: observe, payload: mb << 20)
     let s = Double(DispatchTime.now().uptimeNanoseconds - t) / 1e9
-    check(r.ready && r.echo, String(format: "%d MB %@ the observer: all arrived, %.0f MB/s (handshake included)", mb, observe ? "with" : "without", Double(mb) / s))
+    check(r.ready && r.echo, "\(mb) MB \(observe ? "with" : "without") the observer: all arrived, " + String(format: "%.0f MB/s (handshake included)", Double(mb) / s))
 }
 
 print(failures == 0 ? "tls-hello (live): all passed" : "tls-hello (live): \(failures) FAILED")

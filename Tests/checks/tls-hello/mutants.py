@@ -15,7 +15,7 @@ MUTANTS = [
     ("TH6 a message of any size waited for", HELLO, "pure", "if length + 4 > maxBytes { return .invalid", "if length + 4 > Int.max - 4 { return .invalid"),
     ("TH7 the extensions need not end the hello", HELLO, "pure", "guard let n = r.u16(), n == r.left else { return nil }", "guard let n = r.u16(), n <= r.left else { return nil }"),
     ("TH8 the first group dropped", HELLO, "pure", "hello.groups = list", "hello.groups = Array(list.dropFirst())"),
-    ("TH9 the shares reversed", HELLO, "pure", "hello.keyShares.append(group)", "hello.keyShares.insert(group, at: 0)"),
+    ("TH9 the shares reversed", HELLO, "pure", "hello.keyShares.append(UInt16(group))", "hello.keyShares.insert(UInt16(group), at: 0)"),
     ("TH10 TLS 1.2 taken for 1.3", HELLO, "pure", "hello.offersTLS13 = list.contains(0x0304)", "hello.offersTLS13 = list.contains(0x0303)"),
     ("TH11 a ServerHello read as a retry", HELLO, "pure", "                    if !retry {", "                    if retry {"),
     ("TH12 the hybrid not post-quantum", HELLO, "pure", "case 0x0200, 0x0201, 0x0202, 0x11EB, 0x11EC, 0x11ED, 0x6399: return true", "case 0x0200, 0x0201, 0x0202, 0x11EB, 0x11ED, 0x6399: return true"),

@@ -117,7 +117,7 @@ public enum TLSHello {
                 if message.count >= length + 4 { return hello(type: message[0], body: Array(message[4..<(4 + length)])) }
             }
             guard bytes.count - at >= 5 else { return bytes.count > maxBytes ? .invalid("no hello in \(bytes.count) bytes") : .needMore }
-            guard bytes[at] == 22 else { return .invalid(String(format: "a record of type %d, not a handshake", Int(bytes[at]))) }
+            guard bytes[at] == 22 else { return .invalid("a record of type \(bytes[at]), not a handshake") }
             guard bytes[at + 1] == 3 else { return .invalid("not TLS") }
             let length = Int(bytes[at + 3]) << 8 | Int(bytes[at + 4])
             guard length > 0, length <= 16384 else { return .invalid("a record of \(length) bytes") }
@@ -147,7 +147,7 @@ public enum TLSHello {
                     guard let n = e.u16(), n == e.left else { return .invalid("malformed key_share") }
                     while e.left > 0 {
                         guard let group = e.u16(), let k = e.u16(), k > 0, e.skip(Int(k)) else { return .invalid("malformed key_share") }
-                        hello.keyShares.append(group)
+                        hello.keyShares.append(UInt16(group))
                     }
                 case 43:
                     guard let n = e.u8(), n % 2 == 0, Int(n) == e.left, let list = e.list16(Int(n)) else { return .invalid("malformed supported_versions") }
@@ -170,7 +170,7 @@ public enum TLSHello {
                     if !retry {
                         guard let k = e.u16(), k > 0, Int(k) == e.left else { return .invalid("malformed key_share") }
                     } else if e.left != 0 { return .invalid("malformed key_share") }
-                    hello.group = group
+                    hello.group = UInt16(group)
                 case 43:
                     guard data.count == 2, let v = e.u16() else { return .invalid("malformed supported_versions") }
                     hello.version = UInt16(v)
@@ -273,8 +273,8 @@ public enum TLSHello {
             if o.failure == nil, o.server != nil { return "key exchange unknown: the ServerHello has no key share" }
             return "key exchange unknown: \(o.failure ?? "no ServerHello")"
         }
-        var line = String(format: "key exchange %@ (0x%04X, %@)", name(group), group,
-                          isPostQuantum(group) ? "post-quantum hybrid" : "classical")
+        var line = "key exchange \(name(group)) (" + String(format: "0x%04X", group)
+            + (isPostQuantum(group) ? ", post-quantum hybrid)" : ", classical)")
         if s.isRetry { line += " after a HelloRetryRequest" }
         if let c = o.client {
             line += "; offered " + (c.groups.isEmpty ? "no groups" : c.groups.map(name).joined(separator: " "))

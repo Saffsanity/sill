@@ -19,36 +19,57 @@ func handshake(_ type: UInt8, _ body: [UInt8]) -> [UInt8] { [type] + u24(body.co
 func records(_ message: [UInt8], split: [Int] = [], type: UInt8 = 22, version: [UInt8] = [3, 1]) -> [UInt8] {
     var out: [UInt8] = [], at = 0
     for end in split + [message.count] where end > at {
-        out += [type] + version + u16(end - at) + message[at..<end]
+        out.append(type)
+        out += version
+        out += u16(end - at)
+        out += message[at..<end]
         at = end
     }
     return out
 }
 func clientBody(groups: [Int], shares: [(Int, Int)], versions: [Int] = [0x0304, 0x0303], session: Int = 32, extra: [UInt8] = []) -> [UInt8] {
     var e: [UInt8] = []
-    e += ext(0, u16(5) + [0] + u16(2) + Array("ab".utf8))                         // server_name
+    e += ext(0, [0, 5, 0, 0, 2] + Array("ab".utf8))                              // server_name
     e += ext(10, u16(groups.count * 2) + groups.flatMap(u16))
     e += ext(43, [UInt8(versions.count * 2)] + versions.flatMap(u16))
-    let ks = shares.flatMap { u16($0.0) + u16($0.1) + [UInt8](repeating: 0xAB, count: $0.1) }
+    var ks: [UInt8] = []
+    for (group, length) in shares { ks += u16(group); ks += u16(length); ks += [UInt8](repeating: 0xAB, count: length) }
     e += ext(51, u16(ks.count) + ks)
-    e += ext(16, u16(7) + [6] + Array("sill/1".utf8))                              // ALPN
+    e += ext(16, [0, 7, 6] + Array("sill/1".utf8))                                // ALPN
     e += extra
-    return u16(0x0303) + [UInt8](repeating: 7, count: 32) + [UInt8(session)] + [UInt8](repeating: 1, count: session)
-        + u16(6) + u16(0x1301) + u16(0x1302) + u16(0x1303) + [1, 0] + u16(e.count) + e
+    var b: [UInt8] = u16(0x0303)
+    b += [UInt8](repeating: 7, count: 32)
+    b.append(UInt8(session))
+    b += [UInt8](repeating: 1, count: session)
+    b += [0, 6, 0x13, 0x01, 0x13, 0x02, 0x13, 0x03]                               // three suites
+    b += [1, 0]                                                                   // no compression
+    b += u16(e.count)
+    b += e
+    return b
 }
 let retryRandom: [UInt8] = [0xCF, 0x21, 0xAD, 0x74, 0xE5, 0x9A, 0x61, 0x11, 0xBE, 0x1D, 0x8C, 0x02, 0x1E, 0x65, 0xB8, 0x91,
                             0xC2, 0xA2, 0x11, 0x16, 0x7A, 0xBB, 0x8C, 0x5E, 0x07, 0x9E, 0x09, 0xE2, 0xC8, 0xA8, 0x33, 0x9C]
 func serverBody(group: Int?, keyLength: Int = 32, retry: Bool = false, version: Int? = 0x0304, session: Int = 32) -> [UInt8] {
     var e: [UInt8] = []
     if let version { e += ext(43, u16(version)) }
-    if let group { e += ext(51, retry ? u16(group) : u16(group) + u16(keyLength) + [UInt8](repeating: 0xCD, count: keyLength)) }
-    return u16(0x0303) + (retry ? retryRandom : [UInt8](repeating: 9, count: 32)) + [UInt8(session)] + [UInt8](repeating: 1, count: session)
-        + u16(0x1302) + [0] + u16(e.count) + e
+    if let group {
+        var share = u16(group)
+        if !retry { share += u16(keyLength); share += [UInt8](repeating: 0xCD, count: keyLength) }
+        e += ext(51, share)
+    }
+    var b: [UInt8] = u16(0x0303)
+    b += retry ? retryRandom : [UInt8](repeating: 9, count: 32)
+    b.append(UInt8(session))
+    b += [UInt8](repeating: 1, count: session)
+    b += [0x13, 0x02, 0]                                                          // the suite, no compression
+    b += u16(e.count)
+    b += e
+    return b
 }
 
 let hybridFirst = [0x11EC, 0x001D, 0x0017, 0x0018, 0x0019]
 let ch = handshake(1, clientBody(groups: hybridFirst, shares: [(0x11EC, 1216), (0x001D, 32)]))
-let wantClient = TLSHello.ClientHello(groups: hybridFirst.map(UInt16.init), keyShares: [0x11EC, 0x001D], offersTLS13: true, size: ch.count)
+let wantClient = TLSHello.ClientHello(groups: hybridFirst.map { UInt16($0) }, keyShares: [0x11EC, 0x001D], offersTLS13: true, size: ch.count)
 eq(TLSHello.parse(records(ch)), .done(.client(wantClient)), "a ClientHello with a hybrid and an X25519 share, \(ch.count) bytes")
 eq(TLSHello.parse(records(ch, split: [3])), .done(.client(wantClient)), "the same, its header split across two records")
 eq(TLSHello.parse(records(ch, split: [200, 900, 1300])), .done(.client(wantClient)), "the same in four records")

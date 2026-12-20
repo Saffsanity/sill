@@ -85,7 +85,8 @@ func apple(alpn: String) -> [String: Any] {
     c.cancel()
     Thread.sleep(forTimeInterval: 0.1)
     var d = relay.all.last.map(wire) ?? [:]
-    d["client"] = "RemoteTLS"; d["alpn"] = alpn; d["ready"] = ready; d["toReadyMs"] = ms
+    d["client"] = "RemoteTLS"; d["alpn"] = alpn; d["ready"] = ready
+    if ms.isFinite { d["toReadyMs"] = ms }
     if let failure { d["failure"] = failure }
     let reports = seen.all
     d["observerReports"] = reports.count
