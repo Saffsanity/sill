@@ -1016,8 +1016,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   as it goes, back on it as it returns; the CLI's `--no-virtual-desktop-apps`; the switch from a paired device and an
   unpaired one; it imports live.py's host and client.
   `Scripts/desktop-check/rate.py OUT` (TEST ONLY; the Virtual Desktop's rate followed in place, Noah, 2026-12-20) runs it
-  on two test hosts (under a minute each): the Frame Rate limit from a device up and down while it shows, once while no
-  device shows it, a device's own rate, each in place with the Desktop restarted only when its rate changes, and a said
+  on two test hosts (under a minute each): a device's own rate and its Frame Rate limit, up and down, while it shows
+  and while no device shows it, each in place with the Desktop restarted only when its rate changes, and a said
   display that refuses a rate (`rate-refused`) removed and made again at it; it imports live.py's host and client.
   `Scripts/privacy-check/live.py OUT [case…|all]` (TEST ONLY;
   docs/privacy-mode-plan.md, part 1) runs Lock this Mac when the last device leaves on
