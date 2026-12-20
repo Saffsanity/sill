@@ -8,11 +8,14 @@ folder under OUT), pairs a test client by the host's link, and drives Scripts/si
 SILL_TEST_FILES_PICK on the host with the client's --accept-files, --decline-files, --pick-files, --cancel-receive and
 --receive-pace. Every host runs under a minute. Prints a verdict per rule; exits 1 on any FAIL.
 
-    python3 Scripts/files-check/live.py OUT [send|refuse|hostile|lock|give|sync|all]   OUT new or empty, else refused
+    python3 Scripts/files-check/live.py OUT [send|refuse|hostile|lock|give|sync|syncdeep|all]   OUT new or empty, else refused
 
 sync (docs/files-sync-plan.md §9): the Sill Folder, a test host's SILL_TEST_SYNC_DIR against the client's --sync-dir,
 four runs with the host started anew each time (its index on disk carries) and files changed on both sides between
-them, then a hostile device; nothing is read or written outside the two folders and their own .removed and .index.
+them, then a hostile device; nothing is read or written outside the two folders and their own .removed and .index. The
+client plays a device before folders (--sync-flat): this Mac keeps syncing such a device's top level.
+syncdeep (§11): folders inside it, four runs (folders made, renamed, moved and deleted on both sides between them; the
+fourth against a host that says sync 1, as a Mac before folders), then a hostile device's paths, 300 folders and offers.
     python3 Scripts/files-check/live.py OUT h2 --base=MAIN_SILLHOST   H2: the CLI's stdout against main's (about 75 s)
     python3 Scripts/files-check/live.py OUT h2 --logs=DIR             H2 judged again on the logs a run saved in DIR"""
 import base64, hashlib, json, os, plistlib, random, re, shutil, signal, subprocess, sys, threading, time
@@ -478,7 +481,8 @@ def case_sync(out):
         try:
             ident = os.path.join(out, "sync1.id") if label != "sync1" else paired(h, out)
             if ident is None: return None, ""
-            text, _ = client(h, label, seconds, "--tls", f"--sync-dir={dev}", "--sync-until-still", "--device=Test iPhone", identity=ident)
+            # A device before folders inside it (--sync-flat): this Mac syncs its top level as before.
+            text, _ = client(h, label, seconds, "--tls", f"--sync-dir={dev}", "--sync-until-still", "--sync-flat", "--device=Test iPhone", identity=ident)
         finally:
             h.stop()
         return h, text
@@ -581,6 +585,159 @@ def case_sync_hostile(out):
     verdict(visible(mac) == {"m.txt": b"mac"}, "the Mac's folder holds only its own file")
 
 
+def tree(d):
+    """A folder as the Sill Folder syncs it, folders inside it too: path → bytes, or None for a folder (hidden items,
+    links, packages and what they hold left out)."""
+    out = {}
+    for dp, dns, fns in os.walk(d):
+        rel = os.path.relpath(dp, d)
+        level = 0 if rel == "." else rel.count("/") + 1
+        keep = []
+        for n in sorted(dns):
+            p = os.path.join(dp, n)
+            if n.startswith(".") or os.path.islink(p) or re.search(r"\.[A-Za-z0-9]*[A-Za-z][A-Za-z0-9]*$", n) or level + 1 > 8: continue
+            keep.append(n); out[n if rel == "." else f"{rel}/{n}"] = None
+        dns[:] = keep
+        for n in sorted(fns):
+            p = os.path.join(dp, n)
+            if n.startswith(".") or os.path.islink(p) or not os.path.isfile(p): continue
+            b = open(p, "rb").read()
+            if b[:4] == b"book" and b[8:12] == b"mark": continue
+            out[n if rel == "." else f"{rel}/{n}"] = b
+    return out
+
+
+def mkput(d, rel, content):
+    os.makedirs(os.path.dirname(os.path.join(d, rel)) or d, exist_ok=True)
+    put(d, rel, content)
+
+
+def case_sync_deep(out):
+    print("== syncdeep: folders inside the Sill Folder, four runs, folders made, renamed, moved and deleted on both sides between them", flush=True)
+    mac = os.path.join(out, "deep.mac"); dev = os.path.join(out, "deep.dev"); outside = os.path.join(out, "deep.outside")
+    for d in (mac, dev, outside): os.makedirs(d, exist_ok=True)
+    put(outside, "secret.txt", "SECRET")
+    logo = os.urandom(1_500_000)
+    mkput(mac, "Projects/Plan.txt", "mac plan"); mkput(mac, "Projects/Assets/logo.bin", logo); os.makedirs(os.path.join(mac, "Empty"))
+    mkput(mac, "Projects/Old/notes.txt", "notes"); mkput(mac, "Projects/Old/Deeper/more.txt", "more")
+    mkput(mac, "Tool.app/Contents/Info.plist", "package"); os.symlink(outside, os.path.join(mac, "Projects/outside-link"))
+    mkput(dev, "Photos/2024/a.jpg", "jpeg a"); mkput(dev, "Photos/2024/b.jpg", "jpeg b"); os.makedirs(os.path.join(dev, "DevEmpty"))
+    mkput(dev, "Projects/Plan.txt", "device plan"); mkput(dev, ".git/config", "hidden")
+    chain = "/".join(f"L{i}" for i in range(1, 9))
+    mkput(dev, chain + "/nine.txt", "9 parts"); mkput(dev, chain + "/L9/ten.txt", "too deep")
+    remote = os.path.join(out, "deep1.remote")
+
+    def run(label, seconds=55, extra=()):
+        h = Host(out, label, env={"SILL_TEST_SYNC_DIR": mac, "SILL_TEST_REMOTE_DIR": remote})
+        try:
+            ident = os.path.join(out, "deep1.id") if label != "deep1" else paired(h, out)
+            if ident is None: return None, ""
+            text, _ = client(h, label, seconds, "--tls", f"--sync-dir={dev}", "--sync-until-still", "--device=Test iPhone", *extra, identity=ident)
+        finally:
+            h.stop()
+        return h, text
+
+    def secret_nowhere():
+        return all(b != b"SECRET" for d in (mac, dev) for b in tree(d).values())
+
+    h, text = run("deep1")
+    if h is None: return
+    m, d = tree(mac), tree(dev)
+    verdict("SYNC still" in text and m == d, f"run 1: both trees the same ({sorted(set(m) ^ set(d))} differ)")
+    verdict(any("(depth 9)" in l for l in h.all("Test sync: round with")), "run 1: the round has folders (the client said sync 2)")
+    verdict(d.get("Projects/Assets/logo.bin") == logo and m.get("Photos/2024/a.jpg") == b"jpeg a" and d.get("Projects/Old/Deeper/more.txt") == b"more",
+            "run 1: files in folders, two and three deep, both ways")
+    verdict(m.get("Empty", 1) is None and d.get("Empty", 1) is None and m.get("DevEmpty", 1) is None, "run 1: empty folders made on the other side")
+    verdict(m.get("Projects/Plan.txt") == b"mac plan" and m.get("Projects/Plan (Test iPhone).txt") == b"device plan",
+            "run 1: changed on both sides in a folder: the Mac's keeps the name, the device's beside it")
+    verdict(m.get(chain + "/nine.txt") == b"9 parts" and not os.path.exists(os.path.join(mac, chain, "L9")), "run 1: 8 folders deep synced, the 9th left out")
+    verdict(not os.path.exists(os.path.join(dev, "Tool.app")) and not os.path.lexists(os.path.join(dev, "Projects/outside-link"))
+            and not os.path.exists(os.path.join(mac, ".git")), "run 1: a package, a link and a hidden folder stay where they are")
+    verdict(secret_nowhere(), "run 1: no link followed")
+    # Between runs: on the Mac a folder renamed, an empty one deleted, a file added; on the device a folder deleted,
+    # an empty one moved into another, a file moved between folders.
+    os.rename(os.path.join(mac, "Projects/Old"), os.path.join(mac, "Projects/Archive"))
+    os.rmdir(os.path.join(mac, "Empty")); mkput(mac, "Projects/Assets/new.txt", "new on the Mac")
+    shutil.rmtree(os.path.join(dev, "Photos")); os.rename(os.path.join(dev, "DevEmpty"), os.path.join(dev, "Projects/DevEmpty"))
+    os.rename(os.path.join(dev, "Projects/Plan (Test iPhone).txt"), os.path.join(dev, "Projects/Assets/Plan (Test iPhone).txt"))
+    h, text = run("deep2")
+    m, d = tree(mac), tree(dev)
+    verdict("SYNC still" in text and m == d, f"run 2: in sync again ({sorted(set(m) ^ set(d))} differ)")
+    verdict(d.get("Projects/Archive/Deeper/more.txt") == b"more" and "Projects/Old" not in d
+            and not os.path.exists(os.path.join(dev + ".removed", "Old")), "run 2: a folder renamed on the Mac: renamed on the device, nothing removed")
+    verdict(os.path.isfile(os.path.join(mac + ".removed", "Photos/2024/a.jpg")) and "Photos" not in m,
+            "run 2: a folder deleted on the device: on the Mac moved whole into the test host's own folder (never the Trash), all it held with it")
+    verdict(os.path.isdir(os.path.join(dev + ".removed", "Empty")) and "Empty" not in d, "run 2: an empty folder deleted on the Mac: into the device's removed folder")
+    verdict(m.get("Projects/DevEmpty", 1) is None and "DevEmpty" not in m, "run 2: an empty folder moved on the device: moved on the Mac")
+    verdict(m.get("Projects/Assets/Plan (Test iPhone).txt") == b"device plan" and "Projects/Plan (Test iPhone).txt" not in m,
+            "run 2: a file moved between folders on the device: moved on the Mac")
+    renames = [l for l in h.all("Sync: ") if "rename" in l]
+    verdict(any("3 renames" in l for l in renames), f"run 2: the host's log counts three renames ({renames[-1:] if renames else 'none'})")
+    verdict(any("folder to the Trash" in l for l in h.all("Sync: ")), "run 2: and the folder to the Trash, by count")
+    h, text = run("deep3", 30)
+    verdict("SYNC still" in text and "0 files placed" in text and "offered" not in text and tree(mac) == tree(dev), "run 3: nothing changed, nothing moves")
+    verdict(not [l for l in h.all("Sync") for n in ("Projects", "Archive", "Photos", "logo") if n in l], "run 3: no file's or folder's name in the host's log")
+    # Run 4: a Mac before folders (SILL_TEST_SYNC_FLAT: its list says sync 1): the top level alone, nothing in a folder touched.
+    mkput(dev, "flat-top.txt", "top"); mkput(dev, "Projects/flat-inner.txt", "inner")
+    before_mac = tree(mac)
+    h4 = Host(out, "deep4", env={"SILL_TEST_SYNC_DIR": mac, "SILL_TEST_REMOTE_DIR": remote, "SILL_TEST_SYNC_FLAT": "1"})
+    try: text, _ = client(h4, "deep4", 40, "--tls", f"--sync-dir={dev}", "--sync-until-still", "--device=Test iPhone", identity=os.path.join(out, "deep1.id"))
+    finally: h4.stop()
+    m = tree(mac)
+    verdict("SYNC still" in text and "sync=1" in text and any("(depth 1)" in l for l in h4.all("Test sync: round with")),
+            "run 4: a Mac that says sync 1: the client lists the top level, the round has no folders")
+    verdict(m.get("flat-top.txt") == b"top" and "Projects/flat-inner.txt" not in m and all(m.get(k) == v for k, v in before_mac.items()),
+            "run 4: the top level synced; nothing in a folder sent, moved or removed")
+    verdict(sorted(os.listdir(outside)) == ["secret.txt"] and open(os.path.join(outside, "secret.txt")).read() == "SECRET",
+            "nothing outside the folders written")
+
+
+def case_sync_deep_hostile(out):
+    print("== syncdeep-hostile: a device that sends hostile paths, 300 folders and offers into places the plan never named", flush=True)
+    mac = os.path.join(out, "deeph.mac"); dev = os.path.join(out, "deeph.dev"); outside = os.path.join(out, "deeph.outside")
+    for d in (mac, dev, outside): os.makedirs(d, exist_ok=True)
+    put(outside, "secret.txt", "SECRET"); mkput(mac, "Keep/m.txt", "mac")
+    os.symlink(outside, os.path.join(mac, "Link"))
+    h = Host(out, "deeph", env={"SILL_TEST_SYNC_DIR": mac})
+    try:
+        ident = paired(h, out)
+        if ident is None: return
+        sha = lambda b: base64.urlsafe_b64encode(hashlib.sha256(b).digest()).decode().rstrip("=")
+        folder = lambda n: {"name": n, "size": 0, "sha256": "", "folder": True}
+        fileent = lambda n: {"name": n, "size": 5, "sha256": sha(b"EVIL!")}
+        hostile = [fileent(n) for n in ["../escape.txt", "Keep/../../escape.txt", "/tmp/sill-escape.txt", "Link/through.txt", "nofolder/x.txt",
+                                        "a//b.txt", "Keep/.hidden", "Keep/x\u0000y"]]
+        # "Link" is a folder on the device and a link on the Mac: its files are planned, and never written through the link.
+        hostile += [folder(n) for n in ["../up", "Link", "Evil.app", "/abs", ".git"]] + [fileent("Evil.app/x"), fileent("Link/x")]
+        hostile += [folder(f"F{i:03d}") for i in range(300)]
+        listing = json.dumps({"op": "syncList", "folder": "11111111-2222-3333-4444-555555555555", "depth": 9, "entries": hostile + [folder("Keep"), {"name": "Keep/m.txt", "size": 3, "sha256": sha(b"mac")}]})
+        offer1 = json.dumps({"op": "offer", "transfer": 77, "sync": True, "files": [{"id": 1, "name": "Keep/../../escape.txt", "size": 5, "sha256": sha(b"EVIL!")}]})
+        offer2 = json.dumps({"op": "offer", "transfer": 78, "sync": True, "files": [{"id": 2, "name": "Link/through.txt", "size": 5, "sha256": sha(b"EVIL!")}]})
+        offer3 = json.dumps({"op": "offer", "transfer": 79, "sync": True, "files": [{"id": 3, "name": "Keep/other.txt", "size": 5, "sha256": sha(b"EVIL!")}]})
+        text, _ = client(h, "hostile", 25, "--tls", f"--sync-dir={dev}", "--device=Test iPhone", f"--raw49={listing}@8", f"--raw49={offer1}@12",
+                         f"--raw49={offer2}@13", f"--raw49={offer3}@14", identity=ident)
+    finally:
+        h.stop()
+    rounds = h.all("Test sync: round with")
+    folders = [n for n in os.listdir(mac) if not n.startswith(".") and os.path.isdir(os.path.join(mac, n)) and not os.path.islink(os.path.join(mac, n))]
+    verdict(len(folders) == 250 and any("(depth 9)" in l for l in rounds),
+            f"300 folders listed: folders made on the Mac up to 250 in all, no more ({len(folders)}; {rounds[-1:] if rounds else 'no round'})")
+    refused = []
+    for l in text.splitlines():
+        m_ = re.match(r"  files at [0-9.]+s: (\{.*\})$", l)
+        if not m_: continue
+        try: d_ = json.loads(m_.group(1))
+        except ValueError: continue
+        if d_.get("op") == "answer" and d_.get("transfer") in (77, 79) and d_.get("accept") is False: refused.append((str(d_["transfer"]), d_.get("reason")))
+    verdict(sorted(t for t, _ in refused) == ["77", "79"] and all(r_ == "declined" for _, r_ in refused),
+            f"offers of a path out of the folder and of a file the plan never asked for: each refused declined ({refused})")
+    verdict(not os.path.lexists(os.path.join(out, "escape.txt")) and not os.path.lexists("/tmp/sill-escape.txt")
+            and sorted(os.listdir(outside)) == ["secret.txt"] and open(os.path.join(outside, "secret.txt")).read() == "SECRET",
+            "nothing written outside the folder, nothing through its link")
+    verdict(not os.path.exists(os.path.join(mac, "Evil.app")) and not os.path.exists(os.path.join(mac, ".git")) and tree(mac).get("Keep/m.txt") == b"mac",
+            "no package or hidden folder made; the Mac's own file as it was")
+
+
 def main():
     if len(sys.argv) < 2: raise SystemExit(__doc__)
     out = os.path.abspath(sys.argv[1]); os.makedirs(out, exist_ok=True)
@@ -599,7 +756,7 @@ def main():
         # send.many holds 501 files (set-070-b, 2026-12-08: a second run into the same OUT read 49 of 56).
         raise SystemExit(f"{out} is not empty: give the gate a new folder")
     for name, case in [("send", case_send), ("refuse", case_refuse), ("hostile", case_hostile), ("lock", case_lock), ("give", case_give),
-                       ("sync", case_sync), ("sync", case_sync_hostile)]:
+                       ("sync", case_sync), ("sync", case_sync_hostile), ("syncdeep", case_sync_deep), ("syncdeep", case_sync_deep_hostile)]:
         if which in (name, "all"): case(out)
     if which == "h2": case_h2(out, base)
     failed = [w for ok, w in verdicts if not ok]

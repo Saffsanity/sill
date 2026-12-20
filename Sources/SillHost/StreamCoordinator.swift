@@ -657,6 +657,8 @@ package final class StreamCoordinator {
     private var filesTakers = Set<ObjectIdentifier>()
     /// The devices whose hello says they take the Sill Folder's messages (Hello.sync; docs/files-sync-plan.md §5).
     private var syncTakers = Set<ObjectIdentifier>()
+    /// Those whose hello says they take folders inside it too (Hello.sync 2, SyncPolicy.folders).
+    private var syncFolderTakers = Set<ObjectIdentifier>()
     /// TEST ONLY (a test host): SILL_TEST_SYNC_DIR, the Sill Folder on in this folder whatever the switch says.
     private let syncTestFolder: URL?
     /// Devices' game controllers (kind 55, PadHub; docs/game-controller-plan.md): every state on its own queue,
@@ -664,6 +666,9 @@ package final class StreamCoordinator {
     let pads: PadHub
     /// The devices whose hello says they send their controllers and read the Mac's answer (Hello.gamepads).
     private var padTakers = Set<ObjectIdentifier>()
+    /// TEST ONLY (a test host): SILL_TEST_SYNC_FLAT=1, the list says `sync` 1 and every round is the top level alone, as
+    /// a Mac before folders inside the Sill Folder.
+    private let syncTestFlat: Bool
     /// TEST ONLY (a test host): SILL_TEST_FILES_PICK's files, which answer a device's pick with no Open panel (the
     /// list then says `files` 2), and SILL_TEST_FILES_OFFER's, offered on cue as Sill's menu would.
     private let filesTestPick: [URL]?
@@ -797,6 +802,7 @@ package final class StreamCoordinator {
         filesTestPick = fileHooks.pick
         filesTestOffer = fileHooks.offer
         syncTestFolder = fileHooks.sync
+        syncTestFlat = fileHooks.syncFlat
         filesIdentity = remote?.identity != nil
         // Game controllers (PadHub): a synthetic host never makes a device (SILL_TEST_PADS=log prints each report);
         // any other makes one only with the entitlement in its own signature (VirtualPads).
@@ -1098,6 +1104,7 @@ package final class StreamCoordinator {
                 self.desktopPickers.remove(id)
                 self.syncTakers.remove(id)
                 self.padTakers.remove(id)
+                self.syncFolderTakers.remove(id)
                 self.pushFilesContext()
                 self.microphone?.left(connection)
                 self.micStates[id] = nil
@@ -1325,6 +1332,7 @@ package final class StreamCoordinator {
                 Task { @MainActor in
                     guard let self, self.connections[id] != nil else { return }
                     self.syncTakers.insert(id)
+                    if (hello.sync ?? 0) >= SyncPolicy.folders { self.syncFolderTakers.insert(id) }
                     self.pushFilesContext()
                 }
             }
@@ -7147,9 +7155,10 @@ package final class StreamCoordinator {
         // off console either (LockPolicy.list).
         // 2 where the host also gives files to a device that asks (filesGives).
         if filesIdentity { list.files = target.shareFiles ? (filesGives ? FilePolicy.gives : FilePolicy.takes) : 0 }
-        // The Sill Folder (docs/files-sync-plan.md §5): 1 while Sync the Sill Folder with Devices is on (or a test host's
-        // SILL_TEST_SYNC_DIR), 0 while off, nothing without an identity; none while locked or off console (LockPolicy.list).
-        list.sync = SyncPolicy.listValue(identity: filesIdentity, on: syncOn)
+        // The Sill Folder (docs/files-sync-plan.md §5, §11): 2 (folders inside it too) while Sync the Sill Folder with
+        // Devices is on (or a test host's SILL_TEST_SYNC_DIR; 1 with SILL_TEST_SYNC_FLAT), 0 while off, nothing without an
+        // identity; none while locked or off console (LockPolicy.list).
+        list.sync = SyncPolicy.listValue(identity: filesIdentity, on: syncOn).map { syncTestFlat ? min($0, SyncPolicy.generation) : $0 }
         // The Mac's battery (MacBattery.swift), `{}` for a Mac without one; a locked Mac's list keeps it (LockPolicy.list).
         list.macBattery = macBattery
         // Game controllers (PadHub, docs/game-controller-plan.md §8.3): 1 while Use iPhone and iPad controllers is on
@@ -7393,7 +7402,8 @@ package final class StreamCoordinator {
         for (id, connection) in connections {
             c.peers[id] = FileHub.Peer(name: deviceName(connection), paired: sessionPaired(id), takesFiles: filesTakers.contains(id),
                                        away: routes[id]?.isRemote == true, linkBehind: linkReports[id] != nil,
-                                       takesSync: syncTakers.contains(id), key: FolderSync.key(fingerprint: routes[id]?.fingerprint))
+                                       takesSync: syncTakers.contains(id), takesFolders: syncFolderTakers.contains(id) && !syncTestFlat,
+                                       key: FolderSync.key(fingerprint: routes[id]?.fingerprint))
         }
         publishFileTargets(share: c.share)
         guard c != filesContext else { return }

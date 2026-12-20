@@ -2702,14 +2702,14 @@ final class StreamClient: ObservableObject {
         // (asked about here first, unless Ask Before Receiving Files is off) and answers its Get Files.
         // `desktopPick`: it has Bring Windows to the Desktop (DesktopPick), so a Mac that says it too takes its launches as
         // plain picks, its own switch deciding (on, it sends kind 54 instead).
-        // `sync`: it takes the Sill Folder's messages (docs/files-sync-plan.md §5); it lists its folder only with its own
-        // Sync the Sill Folder on.
+        // `sync`: it takes the Sill Folder's messages (docs/files-sync-plan.md §5), folders inside it too (2, §11); it
+        // lists its folder only with its own Sync the Sill Folder on.
         // `gamepads`: it sends its game controllers and reads the Mac's answer (kind 55; GamepadPolicy), whatever its
         // own Game Controller switch says.
         var hello = Hello(appVersion: version, build: build, protocol: SillProtocol.current, device: ClientStatsReporter.deviceName,
                           audio: AudioCodec.devicePlays, offConsoleView: LockedMac.viewGeneration, files: FilePolicy.deviceTakes)
         hello.desktopPick = DesktopPick.generation
-        hello.sync = SyncPolicy.generation
+        hello.sync = SyncPolicy.current
         hello.gamepads = Gamepad.generation
         // Share Camera (docs/camera-plan.md §5): this device sends its camera as generation 1 and reads type 3, so
         // a Mac that takes cameras sends it kind 46's demands; whether the camera ever runs is the switch's.

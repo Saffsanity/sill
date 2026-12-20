@@ -118,12 +118,16 @@ package final class FolderSync {
             send(.syncRefused(.cantSave), c)
             return
         }
-        let mine = disk.list()
-        // More files than a listing holds: which are listed would shift, so a file missing from it is not one deleted.
+        // Folders inside it only with a device whose hello said it takes them and whose listing went that deep
+        // (docs/files-sync-plan.md §11): any other round is the top level alone, as before them.
+        let depth = SyncPolicy.roundDepth(hello: peer.takesFolders ? SyncPolicy.folders : SyncPolicy.generation, listed: t.depth)
+        let mine = disk.list(depth: depth)
+        // More items than a listing holds: which are listed would shift, so an item missing from it is not one deleted.
         // A file that is too big or cannot be read now is held back by name instead (the plan leaves it alone).
         guard mine.complete else {
             send(.syncRefused(.tooMany), c)
-            print("Sync: the Sill Folder was not synced with \(SafeText.label(peer.name)): it holds more than \(SyncPolicy.maxEntries) files.")
+            print("Sync: the Sill Folder was not synced with \(SafeText.label(peer.name)): it holds more than 1,000 items or "
+                  + "\(SyncPolicy.maxFolders) folders.")
             return
         }
         if mine.unreadable > 0 {
@@ -133,19 +137,15 @@ package final class FolderSync {
         var index = loadIndex(key)
         index.adopt(mac: disk.token(), device: t.folder.flatMap { SyncNames.validToken($0) ? $0 : nil })
         let plan = SyncPlanner.plan(base: index.base, mac: mine.entries, device: entries, device: peer.name,
-                                    macHeld: mine.held, deviceHeld: t.held ?? [])
-        // The Mac's own steps first: each only if its file is still what the plan saw.
+                                    macHeld: mine.held, deviceHeld: t.held ?? [], depth: depth)
+        // The Mac's own steps first, in order (folders made, renames, removals): each only if its item is still what the
+        // plan saw.
         var done = 0
-        for s in plan.mac {
-            switch s.knownOp {
-            case .rename?: if let to = s.to, disk.rename(s.name, to: to, sha256: s.sha256) { done += 1 }
-            case .remove?: if disk.remove(s.name, sha256: s.sha256, away: removeAway) { done += 1 }
-            default: break
-            }
-        }
+        for s in plan.mac where disk.apply(s, away: removeAway) { done += 1 }
         index.base = plan.base
         saveIndex(index, key)
-        send(.syncPlan(steps: plan.device, skipped: mine.skipped, unreadable: mine.unreadable), c)
+        // A name that is a file on one side and a folder on the other is left out on both: counted with the Mac's.
+        send(.syncPlan(steps: plan.device, skipped: mine.skipped + plan.clashes, unreadable: mine.unreadable), c)
         connections[id] = c
         let signature = SyncPolicy.signature(plan)
         let stuck = !plan.isEmpty && SyncPolicy.stuck(signature, recent: dev.recent)
@@ -159,9 +159,10 @@ package final class FolderSync {
         if !plan.isEmpty || !dev.logged { print(SyncCopy.roundLine(device: peer.name, plan: plan)) }
         dev.logged = true
         if testLog {
-            print("Test sync: round with \(peer.name): mac \(mine.entries.count) files (\(mine.skipped) left out), device \(entries.count) "
+            print("Test sync: round with \(peer.name) (depth \(depth)): mac \(mine.entries.count) items, \(mine.folders) folders (\(mine.skipped) left out), device \(entries.count) "
                   + "(\(plan.skippedDevice) left out), \(plan.held) held back; \(plan.mac.count) Mac steps (\(done) done), \(plan.device.count) device steps, "
-                  + "\(plan.push.count) to it (\(round.pushing ? "offered" : "none offered")), \(plan.pull.count) from it, \(plan.conflicts) both kept"
+                  + "\(plan.push.count) to it (\(round.pushing ? "offered" : "none offered")), \(plan.pull.count) from it, \(plan.conflicts) both kept, "
+                  + "\(plan.clashes) file-and-folder names, \(plan.later) later"
                   + "\(stuck ? ", the same plan again: no next round asked" : "")")
         }
         if round.pulling || round.pushing { dev.round = round } else {

@@ -163,7 +163,8 @@ public struct WindowList: Codable {
     /// The Sill Folder (docs/files-sync-plan.md §5): 1, this host syncs it with a device that lists its own
     /// (SyncPolicy.generation: Sync the Sill Folder with Devices on); 0, the switch is off. Left out by every host
     /// before, by a host without an identity, and while the Mac is locked or another user is on its screen
-    /// (LockPolicy.list, as `files`). A device sends `syncList` only at 1. Set after the initializer, as `files`.
+    /// (LockPolicy.list, as `files`). A device sends `syncList` only at 1 or more. 2 (SyncPolicy.folders, §11): folders
+    /// inside it sync too, with a device whose hello said 2. Set after the initializer, as `files`.
     public var sync: Int?
 
     /// Whether this host takes kind 56 (DictatedBreaks.swift): 1 (`DictatedBreak.generation`) answers a device's

@@ -49,7 +49,7 @@ few optional fields. **No new message kind**, so nothing is taken from `next/KIN
 | 1 | One folder for all of a Mac's devices, or one for each pair | **One** `~/Sill Folder` for all; each device keeps one `Sill Folder` | one place to look on each side; each pair keeps its own record of what it last agreed on, so a second device fills in from the Mac |
 | 2 | Both sides changed a file | **Keep both**: the Mac's copy keeps the name on both sides, the device's copy is renamed `‹name› (‹device›).‹ext›` on both | nothing is lost; the Mac's file stays where its person left it |
 | 3 | A deletion | **Follows to the other side, recoverably**: the Mac's copy to the Trash, the device's to Removed from Sill Folder; only when the other side's copy is unchanged since they last agreed, else the changed copy is kept and comes back. A folder made anew (or replaced) deletes nothing on either side | nothing is lost by surprise; a deleted or replaced folder is not read as "delete everything" |
-| 4 | Size limit, what is left out | Files up to **2 GB** each, **1,000** files a side; left out: hidden files (a name starting with a dot), folders (so packages, and subfolders in this try), links (never followed), names Sill would have to change to keep (`/`, `:`, invisible characters), and what is over the limits. What is left out is counted and said | a first try kept flat and small |
+| 4 | Size limit, what is left out | Files up to **2 GB** each, **1,000** items a side (files and folders; §11); left out: hidden files (a name starting with a dot), packages, folders more than 8 deep (§11), links (never followed), aliases, names Sill would have to change to keep (`/`, `:`, invisible characters), and what is over the limits. What is left out is counted and said | small, and every limit says why |
 | 5 | While the Mac is locked | **Never**, as the files work: the list leaves `sync` out and a sync message is refused | the files work's rule |
 | 6 | Names | Mac: **Sync the Sill Folder with Devices** (Settings › General, the Files section), folder `~/Sill Folder`. Device: **Sync the Sill Folder** (Settings, the Files rows), folder On My iPhone › Sill › Sill Folder | plain words, the folder named by what it is |
 | 7 | Defaults of the switches | **Off** on both sides; both must be on. The Mac's off-switch stops it for every device at once | Noah's rule for new behaviour |
@@ -142,7 +142,7 @@ checked by the pure check and by the loopback gate's hostile case: nothing is re
 
 ## 8. What is left after this try
 
-Subfolders; a folder the Mac's person chooses (and its permission row); the menu's line for the folder; a status
+A folder the Mac's person chooses (and its permission row); the menu's line for the folder; a status
 line richer than counts; file provider integration on iOS (the folder in sync while Sill is closed); hashing off
 the files queue for very large folders; resuming a transfer; a size limit Noah picks; the device's folder per Mac.
 
@@ -164,3 +164,88 @@ the files queue for very large folders; resuming a transfer; a size limit Noah p
 
 Steps in the pull request's description: turn both switches on, put a file in each side, change one on both,
 delete one; what he should see, and what a failure looks like.
+
+## 11. Folders inside it (sync-folders, 2026-12-20)
+
+Noah, 2026-12-20: "Work on these: Folders inside the Sill Folder." Until this, only the top level synced. Built on
+`files-sync` as its own draft (branch `sync-folders`, step file `docs/steps/2026-12-20-sync-folders.md`).
+
+**What a person sees.** Folders inside the Sill Folder sync like its files: a folder made on one side is made on the
+other (an empty one too), a file in it goes across into it, a folder renamed or moved on one side is renamed or moved
+on the other, and a folder deleted on one side goes to the Trash on the Mac (or Removed from Sill Folder on the device)
+with everything it held, as files do. Nothing is deleted for good, with one exception that loses nothing: a folder a
+rename emptied (all it held moved elsewhere this round) is deleted when it is empty.
+
+**Limits, and why.**
+
+| Limit | Number | Why |
+|---|---|---|
+| How deep | folders **8** deep, a file in the 8th (a path of 9 parts) | deep enough for real project folders; each level is a folder opened on the way to every item, so it is bounded |
+| A path | **400** bytes of UTF-8 | 1,000 items with paths that long still fit one listing (`FileTransfer.maxPayload`, 512 KiB), every `/` escaped |
+| Items a side | **1,000** files and folders together (was 1,000 files) | the listing's size; more, and nothing syncs until there are fewer (which items are listed would shift with each new one, and an item missing from a listing would read as deleted) |
+| Folders a side | **250** of those items | a peer's listing can make at most this many folders on the other side, and `SyncDisk.make` makes none past it, so a hostile list cannot make thousands; a quarter of the items |
+| A file | 2 GB, as before | |
+
+**Left out, and why** (each counted in the line under the device's switch; hidden ones not counted):
+- Links (symbolic links) and Finder aliases: never followed, never read, never created. An alias is a regular file to
+  the system, so it is known by its bytes (a bookmark: "book", 4 bytes, "mark"), the same on both sides; a received
+  file with those bytes is never placed.
+- Packages: a folder whose name ends in an extension of ASCII letters and digits with a letter (`Pages.app`,
+  `Photos Library.photoslibrary`, `Notes.rtfd`), with all it holds. A package is one document to a person, and half
+  of one synced is a broken document; the same rule by name on both sides, because the device cannot know what the
+  Mac's apps call a package. A plain folder whose name has such an ending ("Notes.old") is left out too: leaving out is
+  the safe side, and the line says so.
+- Hidden files and folders (a name that starts with a dot): never the person's to sync (`.DS_Store`, `.git`), and the
+  folder's own token and staging live there. A folder removed whole takes its hidden files with it, as Finder does.
+- A folder more than 8 deep, with all it holds; a name Sill would have to change; names that differ only by case or
+  Unicode form (§6: the first in UTF-8 order syncs, the other is left out with all it holds).
+
+**A device or a Mac before folders.** The wire's `sync` value becomes 2 in this build's hello and window list
+(docs/COMPATIBILITY.md). A round has folders only when the device's hello said 2 and its listing says `depth` 9, which it
+does only to a Mac whose list says 2. Every other round is the top level alone, exactly as §5: a device before folders is
+never sent a path or a folder step, and this device lists its top level alone for a Mac before folders. What the index
+agreed on inside folders is forgotten by a round of the top level (both sides list nothing there), so going back and
+forth between generations never removes anything: a file on one side only comes back.
+
+**How the planner reads trees.** The same three-way comparison (§4), item by item by key (each part's NFC, lower case),
+parents before what they hold. A folder is an item with a mark in the index instead of a SHA-256. Added to §3:
+- A folder new on one side is made on the other; every folder a file, a rename or a conflict's copy lands in is made
+  first, parents first, in the receiving side's own names (a folder whose case differs between the sides keeps each
+  side's).
+- A folder deleted on one side is removed whole on the other only if everything it holds there is as both last agreed
+  and it holds nothing left out or held back; the step names a digest of what it holds (each item's path, SHA-256 or
+  folder mark), and the side doing it reads the folder again and does it only if the digest is the same. Otherwise what
+  is unchanged in it is removed one by one and the rest comes back, its folder made again.
+- A folder gone from one side whose other copy is whole as agreed, and a new folder there that holds the same (by
+  relative key and SHA-256), is one rename of the folder: a rename or a move. Else files are matched one by one (§4),
+  across folders too, and a folder its files all left is pruned.
+- A name that is a file on one side and a folder on the other is left alone on both, with all under it, and counted.
+- The device's steps go in one message: what does not fit waits for the next round, its sends first (each with its
+  pull), so a step's folder is always made before it.
+
+**Threat list (a hostile peer, or a race on the disk), and the check case for each** (`Tests/checks/folder-sync`, the
+loopback gate `live.py OUT syncdeep`):
+
+| # | Threat | What stops it | Checked by |
+|---|---|---|---|
+| T1 | A path that climbs out: `..`, `a/../b`, `./a` | every part must be a name `SyncNames.valid` takes (no dot first, so never `.` or `..`) | "not a path the folder takes"; the hostile tree; `apply` on a hostile path; gate hostile listing and offer |
+| T2 | An absolute path, an empty part (`/a`, `a/`, `a//b`), a NUL, a `:` | the same: an empty part is no name, `/` splits parts, NUL and `:` are never in a name | the same cases |
+| T3 | A separator smuggled in a name: a slash look-alike (`∕`, `／`) or a combining mark right after `/` | only U+002F splits, by scalars; a look-alike is a character of one part; a part may start with a mark and stays its own | "a slash look-alike is a character of one part", "cut at the "/" before it" |
+| T4 | A path too long or too deep | 400 bytes, 9 parts; a folder 8 | the 10-part, 401-byte, 9-deep-folder cases; the disk's "never 9 deep" |
+| T5 | A step or a write through a link: a folder in the folder that is a link to elsewhere, or one swapped for a link after the listing | every step reaches its item through the folders on its way, each opened `O_DIRECTORY | O_NOFOLLOW` from the folder's own, and acts from there (`openat`, `mkdirat`, `renameatx_np`) | "never through a link" for make, rename, place and open; "a folder swapped for a link: nothing through it read, moved, removed or written"; gate: the Mac's link named as a device folder |
+| T6 | A link read or followed by the listing | `lstat` (Mac) or FileManager's attributes (device) never follow; a link is left out; the listing descends only into what a look saw as a folder | "a link's target never read"; gate "no link followed" |
+| T7 | A link or an alias created | no step makes a link; a received alias is never placed | "a received alias never placed" |
+| T8 | A removal of something the person changed meanwhile, or of a folder holding something left out | a file's removal names its SHA-256, a folder's its digest, read again before; never a folder that holds something left out | "a folder that changed since: not removed", "a folder holding an alias: never removed whole", the random trees |
+| T9 | Thousands of folders made by a hostile list | 250 folders a listing, `SyncDisk.make` none past 250 on its side | "300 folders: 250 made"; "folders made up to 250 in all, none past"; gate 300 folders |
+| T10 | Two names of one key overwriting each other (case or Unicode form, Mac vs device) | one key per item; a twin is left out with all it holds; a move into place never replaces what it did not see (RENAME_EXCL) | the case and NFD twins cases |
+| T11 | An offer of a file the plan never asked for, or into a folder it never named | the Mac takes a device's sync offer only by name, size and SHA-256 of the round's pulls; the device only valid paths at its listing's depth | gate offers 77 and 79; `deviceTakes` at depth |
+| T12 | A rename into itself, or onto something | `to` never inside `name`, nothing at `to` | "never into itself", "never onto a file" |
+| T13 | A package or hidden folder made | `make` refuses a package's name and a hidden part | "never a package"; gate "no package or hidden folder made" |
+| T14 | A message too big for the wire | 1,000 items of 400 bytes fit; the device's steps are cut to one message | the payload cases; "300 conflicts on long paths" |
+| T15 | A path sent to a peer before folders | a round has folders only when both said 2 | `roundDepth`; gate run 4 against a Mac that says 1, and the `sync` gate with a client before folders |
+
+**Not done here.** A folder the Mac's person chooses (§8); renames of a folder whose files also changed are files
+moved one by one (correct, just more steps); a folder renamed only in case is not renamed on the other side (as a file,
+§6); a folder that holds something left out is never removed whole, so after the other side deleted it, the synced
+files in it go and the folder stays with what was left out.
+

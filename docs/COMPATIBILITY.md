@@ -156,6 +156,14 @@ device keeps working with Macs from the first public build on, or each says why
   `syncList`'s optional `held` names the device's files that are there but left out of the round (over 2 GB,
   unreadable now), which the Mac neither removes nor replaces; `syncPlan`'s optional `unreadable` counts the Mac's
   own (polish-071). A Mac without `held` read a held file as gone: the field came before any public build.
+  Folders inside it (docs/files-sync-plan.md §11, the sync-folders draft): generation 2 of the same `sync` values, an
+  Int that every reader compares with `>= 1`, so a peer of generation 1 reads 2 as "syncs". The window list says 2
+  (`SyncPolicy.current`) where it said 1; the hello says 2. A device lists folders and paths (`SyncEntry.folder` and
+  `leftOut`, both optional; `syncList`'s optional `depth`) only to a host whose list says 2, and a host plans with
+  paths (the steps `make` and `prune`, a step's optional `folder`, paths in steps and sync offers) only for a device
+  whose hello said 2 and whose listing says `depth` above 1. Every other round is the top level alone, as before:
+  a generation-1 device lists its top level and is never sent a path, and a generation-1 Mac is never sent a folder
+  or a path by this device (it lists the top level for it). Both generations came before any public build.
 - Additive only (HostSettings.swift's rules): new fields optional, never renamed or retyped; kind
   numbers never reused; no new case in an enum an older peer decodes. `StreamSource` keeps its
   three cases (a new source goes in an optional field, with `active` still one of the three). A new
