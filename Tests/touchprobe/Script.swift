@@ -1,11 +1,12 @@
 // TEST ONLY (Tests/touchprobe/README.md): the script the probe's virtual device plays, and where its points land.
-// Pure: Foundation only (CGRect from CoreGraphics' Foundation re-export), so `run.sh selftest` checks it.
+// Pure: Foundation and CoreGraphics' geometry only, so `run.sh selftest` checks it.
 //
 // Every point is a fraction of the probe's target window (0,0 its top left, 1,1 its bottom right), turned into a
 // fraction of the display the device is meant to belong to (`displayFraction`), which is what a touchscreen's or a
 // pen's absolute X and Y say. A touch display maps 0...32767 onto its whole display; which display macOS picks for a
 // virtual one is exactly what the probe is there to find out, so the report compares where each step was aimed with
 // where its events landed.
+import CoreGraphics
 import Foundation
 
 enum ProbeStep: String, CaseIterable {

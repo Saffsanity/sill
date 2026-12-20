@@ -276,6 +276,7 @@ final class ProbeApp: NSObject, NSApplicationDelegate {
         let log = ProbeLog.shared
         log.status = "Trial \(index) of \(total): \(kind.rawValue) for \(label)"
         log.note("trial \(index): \(kind.rawValue) for \(label)")
+        log.liveTouches = [:]
         guard let target = cover(target: display), let view = target.contentView else {
             results.append(TrialResult(index: index, kind: kind, displayLabel: label, displayID: display, created: false,
                                        why: "no screen for display \(display)"))
@@ -452,14 +453,17 @@ if config.listDisplays {
     }
     exit(0)
 }
-let app = NSApplication.shared
-let delegate = ProbeApp(config: config)
-app.delegate = delegate
-app.setActivationPolicy(.regular)
-// The one menu: Quit (⌘Q), which writes the report and, in trials, drops the device as the process ends.
-let menu = NSMenu(), appItem = NSMenuItem()
-menu.addItem(appItem)
-appItem.submenu = NSMenu()
-appItem.submenu?.addItem(withTitle: "Quit Sill Touch Probe", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-app.mainMenu = menu
-app.run()
+// The process's first thread is the main thread, where AppKit runs.
+MainActor.assumeIsolated {
+    let app = NSApplication.shared
+    let delegate = ProbeApp(config: config)
+    app.delegate = delegate
+    app.setActivationPolicy(.regular)
+    // The one menu: Quit (⌘Q), which writes the report and, in trials, drops the device as the process ends.
+    let menu = NSMenu(), appItem = NSMenuItem()
+    menu.addItem(appItem)
+    appItem.submenu = NSMenu()
+    appItem.submenu?.addItem(withTitle: "Quit Sill Touch Probe", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+    app.mainMenu = menu
+    withExtendedLifetime(delegate) { app.run() }
+}

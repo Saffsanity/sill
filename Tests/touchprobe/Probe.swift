@@ -24,7 +24,7 @@ final class ProbeLog {
     var status = ""
     var onChange: (() -> Void)?
     /// Direct touches down now, global Quartz points, for the dots.
-    var liveTouches: [ObjectIdentifier: CGPoint] = [:]
+    var liveTouches: [Int: CGPoint] = [:]
 
     func add(_ e: ProbeEvent) {
         events.append(e)
@@ -119,7 +119,7 @@ enum Record {
             default: phase = "phase \(touch.phase.rawValue)"
             }
             var r = ProbeEvent(t: e.timestamp, source: source, kind: "touch.\(phase)", type: Int(e.type.rawValue))
-            let key = ObjectIdentifier(touch.identity as AnyObject)
+            let key = touch.identity.hash
             if touch.type == .direct {
                 r.touchType = "direct"
                 let local = touch.location(in: view)

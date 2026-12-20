@@ -53,6 +53,40 @@ find_profile() {
 build() {
     local sign=0
     [ "${1:-}" = --sign ] && sign=1
+    local identity="" profile="" tmp=""
+    if [ "$sign" = 1 ]; then
+        # Everything about the signing is checked before anything compiles, so a missing profile costs nothing.
+        identity="${TOUCHPROBE_IDENTITY:-$(security find-identity -v -p codesigning 2>/dev/null | awk '/"Apple Development: / { print $2; exit }' || true)}"
+        [ -n "$identity" ] || { echo "error: no Apple Development identity in the keychain (Xcode › Settings › Accounts makes one)" >&2; exit 1; }
+        profile="$(find_profile)"
+        [ -n "$profile" ] && [ -f "$profile" ] || {
+            echo "error: no development profile for $team.$bundle_id: make one (README, \"Signing\") and save it as $here/TouchProbe.provisionprofile" >&2; exit 1; }
+        tmp="$(mktemp -d)"
+        security cms -D -i "$profile" -o "$tmp/p.plist" 2>/dev/null || { rm -rf "$tmp"; echo "error: $profile could not be decoded" >&2; exit 1; }
+        # What macOS checks at launch, checked here first: the profile grants each entitlement the file asks for, with
+        # the same value; lists this Mac; has not expired. (As Scripts/make-app.sh does for Sill.app.)
+        local key want got
+        for key in com.apple.application-identifier com.apple.developer.team-identifier "$entitlement"; do
+            want="$(/usr/libexec/PlistBuddy -c "Print :$key" "$here/TouchProbe.entitlements")"
+            got="$(/usr/libexec/PlistBuddy -c "Print :Entitlements:$key" "$tmp/p.plist" 2>/dev/null || echo nothing)"
+            if [ "$got" != "$want" ]; then
+                rm -rf "$tmp"
+                echo "error: the profile $(basename "$profile") grants $key '$got', not '$want'; the probe would be killed at launch." >&2
+                [ "$key" = "$entitlement" ] && echo "       Its App ID needs \"HID Virtual Device (development)\" ticked under Additional Capabilities, then a new profile." >&2
+                exit 1
+            fi
+        done
+        local udid
+        udid="$(system_profiler SPHardwareDataType 2>/dev/null | awk -F': ' '/Provisioning UDID/ { print $2; exit }')"
+        if [ -n "$udid" ] && ! plutil -extract ProvisionedDevices xml1 -o - "$tmp/p.plist" 2>/dev/null | grep -q "<string>$udid</string>"; then
+            rm -rf "$tmp"; echo "error: the profile does not list this Mac ($udid): add it under Devices, then make the profile again." >&2; exit 1
+        fi
+        local exp
+        exp="$(plutil -extract ExpirationDate raw -o - "$tmp/p.plist" 2>/dev/null || true)"
+        if [ -n "$exp" ] && [ "$(TZ=UTC date -j -f '%Y-%m-%dT%H:%M:%SZ' "$exp" +%s 2>/dev/null || echo 0)" -le "$(date +%s)" ]; then
+            rm -rf "$tmp"; echo "error: the profile expired on $exp" >&2; exit 1
+        fi
+    fi
     rm -rf "$app"
     mkdir -p "$app/Contents/MacOS"
     cp "$here/Info.plist" "$app/Contents/Info.plist"
@@ -64,36 +98,6 @@ build() {
         codesign --force --sign - "$app"
         echo "built $app (ad hoc: no entitlement, so it can show its window but never make a device)"
         return
-    fi
-    local identity profile tmp
-    identity="${TOUCHPROBE_IDENTITY:-$(security find-identity -v -p codesigning 2>/dev/null | awk '/"Apple Development: / { print $2; exit }' || true)}"
-    [ -n "$identity" ] || { echo "error: no Apple Development identity in the keychain (Xcode › Settings › Accounts makes one)" >&2; exit 1; }
-    profile="$(find_profile)"
-    [ -n "$profile" ] && [ -f "$profile" ] || {
-        echo "error: no development profile for $team.$bundle_id: make one (README, \"Signing\") and save it as $here/TouchProbe.provisionprofile" >&2; exit 1; }
-    tmp="$(mktemp -d)"
-    security cms -D -i "$profile" -o "$tmp/p.plist" 2>/dev/null || { echo "error: $profile could not be decoded" >&2; exit 1; }
-    # What macOS checks at launch, checked here first: the profile grants each entitlement the file asks for, with the
-    # same value; lists this Mac; has not expired. (As Scripts/make-app.sh does for Sill.app.)
-    local key want got
-    for key in com.apple.application-identifier com.apple.developer.team-identifier "$entitlement"; do
-        want="$(/usr/libexec/PlistBuddy -c "Print :$key" "$here/TouchProbe.entitlements")"
-        got="$(/usr/libexec/PlistBuddy -c "Print :Entitlements:$key" "$tmp/p.plist" 2>/dev/null || echo nothing)"
-        if [ "$got" != "$want" ]; then
-            echo "error: the profile grants $key '$got', not '$want'; the probe would be killed at launch." >&2
-            [ "$key" = "$entitlement" ] && echo "       Its App ID needs \"HID Virtual Device (development)\" ticked under Additional Capabilities, then a new profile." >&2
-            exit 1
-        fi
-    done
-    local udid
-    udid="$(system_profiler SPHardwareDataType 2>/dev/null | awk -F': ' '/Provisioning UDID/ { print $2; exit }')"
-    if [ -n "$udid" ] && ! plutil -extract ProvisionedDevices xml1 -o - "$tmp/p.plist" 2>/dev/null | grep -q "<string>$udid</string>"; then
-        echo "error: the profile does not list this Mac ($udid): add it under Devices, then make the profile again." >&2; exit 1
-    fi
-    local exp
-    exp="$(plutil -extract ExpirationDate raw -o - "$tmp/p.plist" 2>/dev/null || true)"
-    if [ -n "$exp" ] && [ "$(TZ=UTC date -j -f '%Y-%m-%dT%H:%M:%SZ' "$exp" +%s 2>/dev/null || echo 0)" -le "$(date +%s)" ]; then
-        echo "error: the profile expired on $exp" >&2; exit 1
     fi
     cat "$profile" > "$app/Contents/embedded.provisionprofile"
     codesign --force --entitlements "$here/TouchProbe.entitlements" --sign "$identity" "$app"
@@ -108,7 +112,7 @@ build() {
     rm -rf "$tmp"
     case " $listed " in
         *" $signer "*) ;;
-        *) echo "error: the profile does not list the certificate that signed the probe ($signer): make the profile again with this Mac's Apple Development certificate ticked" >&2; exit 1 ;;
+        *) rm -rf "$app"; echo "error: the profile does not list the certificate that signed the probe ($signer): make the profile again with this Mac's Apple Development certificate ticked" >&2; exit 1 ;;
     esac
     codesign -d --entitlements - "$app" 2>/dev/null | grep -q "$entitlement" || { echo "error: the signature lacks $entitlement" >&2; exit 1; }
     echo "built $app (signed by $identity with $entitlement, profile $(basename "$profile"))"
