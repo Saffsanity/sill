@@ -230,3 +230,59 @@ extension StreamClient {
         return DuoPosture.paneAspect(video: videoSize, fitsWindowToPane: fitted)
     }
 }
+
+// MARK: - DEBUG: what the device reports on the cover
+
+extension DuoPosture {
+    /// DEBUG: everything iOS reports to the view `geo` measures, for the console ("duo: cover: …"): its size and where it
+    /// sits in the window, its safe area, and every reserved region of each kind, active or not, with its frame (in that
+    /// view's space) and margins. What the cover's rules (PhonePortraitLayout.Column, CoverSide, CameraCorner.placement)
+    /// read on the real iPhone Duo, which the simulator's numbers were not (docs/steps/2026-12-20-duo-real.md).
+    static func coverReport(_ geo: GeometryProxy, _ posture: DuoPosture) -> String {
+        func n(_ v: CGFloat) -> String { v == v.rounded() ? String(Int(v)) : String(format: "%.1f", Double(v)) }
+        func r(_ c: CGRect) -> String { "(\(n(c.minX)),\(n(c.minY)) \(n(c.width))×\(n(c.height)))" }
+        func e(_ i: EdgeInsets) -> String { "t\(n(i.top)) l\(n(i.leading)) b\(n(i.bottom)) r\(n(i.trailing))" }
+        let global = geo.frame(in: .global)
+        var words = "\(posture.pose(geo.size).rawValue), hinge \(posture.hinge.rawValue), \(n(geo.size.width))×\(n(geo.size.height))"
+            + " at \(r(global)) in the window, safe area \(e(geo.safeAreaInsets))"
+        if #available(iOS 27.1, *) {
+            for (name, kind) in [("occlusion", ReservedRegion.Kind.occlusion), ("division", ReservedRegion.Kind.division)] {
+                let regions = geo.reservedRegions(kind: kind, options: .includeInactive)
+                if regions.isEmpty { words += "; \(name): none" }
+                for region in regions {
+                    words += "; \(name) \(region.isActive ? "active" : "inactive") \(r(region.frame)) margins \(e(region.margins))"
+                }
+            }
+        } else {
+            words += "; regions: unreadable before iOS 27.1"
+        }
+        return words
+    }
+}
+
+extension View {
+    /// DEBUG: one console line "duo: cover: <screen>: …" each time what it says changes (DuoPosture.coverReport, and
+    /// what the screen decides from it, `extra`), on a device with a hinge or one that reports a reserved region. Nothing
+    /// in Release.
+    @ViewBuilder func duoCoverLog(_ line: @autoclosure () -> String, screen: String, known: Bool) -> some View {
+        #if DEBUG
+        modifier(DuoCoverLogger(line: line(), screen: screen, known: known))
+        #else
+        self
+        #endif
+    }
+}
+
+#if DEBUG
+private struct DuoCoverLogger: ViewModifier {
+    let line: String
+    let screen: String
+    let known: Bool
+
+    func body(content: Content) -> some View {
+        content.onChange(of: line, initial: true) { _, now in
+            if known || now.contains(" active ") || now.contains(" inactive ") { print("duo: cover: \(screen): \(now)") }
+        }
+    }
+}
+#endif

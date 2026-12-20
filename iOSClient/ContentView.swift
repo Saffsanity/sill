@@ -1458,6 +1458,8 @@ struct ConnectScreen: View {
                 footer(layout)
             }
             .duoLog(posture, size: geo.size, screen: "connect screen")
+            // DEBUG: what iOS reports here ("duo: cover: connect screen: …").
+            .duoCoverLog(DuoPosture.coverReport(geo, posture), screen: "connect screen", known: posture.hinge != .unknown)
         }
         .ignoresSafeArea(.keyboard, edges: .bottom)
         // After a session ended while this window recorded (#284): where the movie went, for a moment.
