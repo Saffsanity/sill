@@ -87,8 +87,8 @@ struct DuoPosture: Equatable {
     /// (`keyboardFold`): every layout goes by `info(in:)`.
     func foldBand(in size: CGSize) -> CGRect? {
         guard onInnerDisplay, let fold else { return nil }
-        let band = fold.intersection(CGRect(origin: .zero, size: size))
-        return band.isNull || band.isEmpty ? nil : band
+        let onScreen = fold.intersection(CGRect(origin: .zero, size: size))
+        return onScreen.isNull || onScreen.isEmpty ? nil : onScreen
     }
 
     /// Which of the six poses a screen of `size` is in.

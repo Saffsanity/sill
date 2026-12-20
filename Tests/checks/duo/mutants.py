@@ -35,8 +35,7 @@ MUTANTS = {
     "KF7 the controls on the band": ("return max(controlsTop, band.maxY.rounded(.up))", "return max(controlsTop, band.minY.rounded(.up))"),
     "KF8 the band's foot rounded down": ("return max(controlsTop, band.maxY.rounded(.up))", "return max(controlsTop, band.maxY.rounded(.down))"),
     "KF9 the fold band on the cover": ("        guard onInnerDisplay, let fold else { return nil }", "        guard let fold else { return nil }"),
-    "KF10 the fold band unclipped": ("        let band = fold.intersection(CGRect(origin: .zero, size: size))\n        return band.isNull || band.isEmpty ? nil : band\n    }\n\n    /// Which",
-                                     "        return fold\n    }\n\n    /// Which"),
+    "KF10 the fold band unclipped": ("        return onScreen.isNull || onScreen.isEmpty ? nil : onScreen", "        return fold"),
     # The cover's camera column (2026-12-20).
     "CC1 the column on the sideways cover too": ("pose == .closedUpright ? max(0, trailingInset) : 0", "pose == .closedUpright || pose == .closedSide ? max(0, trailingInset) : 0"),
     "CC2 the column in every pose": ("pose == .closedUpright ? max(0, trailingInset) : 0", "max(0, trailingInset)"),

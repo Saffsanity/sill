@@ -1232,7 +1232,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   the cover alone); `CoverSide` (the cover sideways: the camera's column at the
   edge the safe area keeps, what iOS keeps of it read from the occlusions, how
   far the area under the bar reaches into it, what it leaves out under the bar,
-  full screen's room under the box); the harness's stand-ins (the fold, the cover's occlusions)
+  full screen's room under the box); the landscape bar's room (`barHolds`, MacMenuButton.fits) and Spotlight on its side
+  (`spotlightPlace`, issue #549: a bar button after Keyboard, else the Menus pull-down's first item, while the Desktop
+  streams); the keyboard's fold (`keyboardFold`, `keyboardControlsTop`, `foldBand`: the key row under the fold as soon
+  as UIKit reports its laptop page, docs/steps/2026-12-20-duo-small.md); the harness's stand-ins (the fold, the cover's occlusions)
   and the displays' safe areas; pure, `Tests/checks/duo`;
   pbxproj AB01/FB01), `DuoPostureReader` (iOS 27.1: `onHingeChange` at the
   app's root into `\.duoEnvironment`, `DuoPosture.read`, the `.division`
@@ -1242,7 +1245,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   each screen's space (`DuoPosture.occlusions`, `DuoPosture.screen`: the cover's
   camera, for the rows and the picture past its column; DEBUG's `duo: cover:` line,
   `coverReport`, `duoCoverLog`); StreamScreen hands it to
-  its layouts as `\.duoFold` and hides the status bar with `duoStatusBar`;
+  its layouts as `\.duoFold` (and where the fold lies, in the way or not, as `\.duoFoldBand`, for the keyboard's
+  rule alone) and hides the status bar with `duoStatusBar`;
   AB02/FB02), `CameraCorner` (2026-12-20, docs/steps/2026-12-20-duo-corner.md: the style
   around the Duo's cover camera, closed: None, Ripples, Dots, Sun Rays, Mac Battery, Dots the default, kept under
   `SillCameraCorner`; which are offered (the Mac Battery while the Mac says a battery), what shows, a swipe's step,
