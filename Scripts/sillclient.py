@@ -193,6 +193,8 @@ The Sill Folder (docs/files-sync-plan.md; the hello says files 1 and sync 1, the
                      (into DIR.removed, never anywhere else) only on files still as the plan names them, offer the files
                      it asks for as a sync offer, and keep the host's sync offers in DIR only where their base says
   --sync-until-still end the run once a plan asks nothing and no file moves either way for 3 s (prints SYNC still)
+  --sync-flat        play a device before folders inside the Sill Folder: the hello says sync 1, the top level alone
+                     (without it the hello says sync 2, and the folders inside DIR sync too with a host whose list says 2)
 The remote door (TLS 1.3, both keys pinned; PORT is the remote door's):
   --tls              a session (ALPN sill/1) with this client's identity, pinning the Mac's key saved by
                      an earlier pairing in --identity (or given with --pin)
@@ -677,7 +679,7 @@ try:
             if not body: raise ValueError(f"--{name} needs a value")
             if name in ("big-payload", "flood") and number(body, f"--{name}") < 1: raise ValueError(f"--{name} must be at least 1")
         elif a not in ("--junk", "--stats", "--tls", "--expect-tls-fail", "--menus", "--pointer", "--audio", "--no-select", "--pair-ask",
-                       "--off-console-view", "--decline-files", "--ignore-files", "--sync-until-still",
+                       "--off-console-view", "--decline-files", "--ignore-files", "--sync-until-still", "--sync-flat",
                        "--clipboard", "--clipboard-images", "--pair-ask=cable", "--pair-cancel") and not a.startswith(("--fps=", "--expect=")):
             raise ValueError(f"unknown flag {a!r}")
     events.sort(key=lambda e: (e[0], e[1]))
@@ -797,7 +799,7 @@ if sync_dir is not None:
 if takes_files:
     hello = dict(hello if hello is not None else {"device": device}, files=1)
 if sync_dir is not None:
-    hello = dict(hello, sync=1)
+    hello = dict(hello, sync=1 if "--sync-flat" in flags else 2)
 
 if flood:
     # Connections that are reset before a byte is sent: the door must not keep them (no descriptor
@@ -1009,78 +1011,180 @@ def send_all(data):
 def files_msg(d): return msg(49, json.dumps(d, ensure_ascii=False).encode())
 def chunk_msg(fid, total, offset, data):
     return msg(34, struct.pack(">IH", fid, 0) + struct.pack(">QQ", total, offset) + data)
-# The Sill Folder, a device's side (docs/files-sync-plan.md §4): its listing, the plan's steps, its sync offer.
+# The Sill Folder, a device's side (docs/files-sync-plan.md §4, §11): its listing (folders inside it too with a host
+# whose list says sync 2, unless --sync-flat), the plan's steps, its sync offer. Its own reading of the rules, so the
+# gate checks the host against a second implementation: every path checked, every step through real folders only.
 import unicodedata, stat as stat_mod
 sync = {"inflight": False, "listed": False, "sig": None, "next_look": 0.0, "quiet_since": None, "rounds": 0, "plans": 0, "steps": 0,
-        "still": False, "placed": 0, "left": 0, "listed_at": 0.0, "retry_at": None}
+        "still": False, "placed": 0, "left": 0, "listed_at": 0.0, "retry_at": None, "host": None, "depth": 1, "refused": 0}
+SYNC_DEPTH, SYNC_PATH_BYTES, SYNC_ITEMS, SYNC_FOLDERS = 9, 400, 1000, 250
 def sync_valid(n):
     """SyncNames.valid, as a test client reads it: one component FileNames.clean would keep."""
     if not isinstance(n, str) or not n or len(n.encode()) > 200: return False
     f = unicodedata.normalize("NFC", n)
     if f.startswith(".") or f != f.strip() or f.endswith(".") or any(c in "/:\0" for c in f): return False
     return not any(unicodedata.category(c) in ("Cc", "Cf", "Zl", "Zp") for c in f)
-def sync_key(n): return unicodedata.normalize("NFC", n).lower()
+def sync_valid_path(p_, depth):
+    """SyncPaths.valid: parts a name each, at most `depth` (and 9) of them, at most 400 bytes."""
+    if not isinstance(p_, str) or len(p_.encode()) > SYNC_PATH_BYTES: return False
+    parts = p_.split("/")
+    return len(parts) <= min(depth, SYNC_DEPTH) and all(sync_valid(x) for x in parts)
+def sync_package(name):
+    dot = name.rfind(".")
+    if dot <= 0 or dot == len(name) - 1: return False
+    ext = name[dot + 1:]
+    return len(ext.encode()) <= 16 and all(c.isascii() and c.isalnum() for c in ext) and any(c.isalpha() for c in ext)
+def sync_valid_folder(p_, depth): return sync_valid_path(p_, depth - 1) and not sync_package(p_.split("/")[-1])
+def sync_key(n): return "/".join(unicodedata.normalize("NFC", x).lower() for x in n.split("/"))
 def sync_path(n): return os.path.join(sync_dir, n)
-def sync_sha(path): return b64u(hashlib.sha256(open(path, "rb").read()).digest())
+def sync_alias(head): return len(head) >= 12 and head[:4] == b"book" and head[8:12] == b"mark"
+def sync_parent_fd(n):
+    """The folder n is in, opened from DIR through each folder on the way without following a link; None if one is not."""
+    fd = os.open(sync_dir, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    for part in n.split("/")[:-1]:
+        try: nxt = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
+        except OSError: os.close(fd); return None
+        os.close(fd); fd = nxt
+    return fd
+def sync_read(n):
+    """(sha, alias) of file n, read through real folders and O_NOFOLLOW; None if it cannot be."""
+    pfd = sync_parent_fd(n)
+    if pfd is None: return None
+    try: fd = os.open(n.split("/")[-1], os.O_RDONLY | os.O_NOFOLLOW, dir_fd=pfd)
+    except OSError: return None
+    finally: os.close(pfd)
+    with os.fdopen(fd, "rb") as f_: data = f_.read()
+    return b64u(hashlib.sha256(data).digest()), sync_alias(data[:12])
 def sync_state(n):
-    """None: nothing at n; its SHA-256 for a regular file; "other" for a link, a folder or a name not taken."""
-    if not sync_valid(n): return "other"
+    """None: nothing at n; its SHA-256 for a regular file; "other" for a link, a folder, an alias, a path not taken."""
+    if not sync_valid_path(n, SYNC_DEPTH): return "other"
+    pfd = sync_parent_fd(n)
+    if pfd is None: return "other"
+    os.close(pfd)
     try: st = os.lstat(sync_path(n))
     except FileNotFoundError: return None
     if not stat_mod.S_ISREG(st.st_mode): return "other"
-    fd = os.open(sync_path(n), os.O_RDONLY | os.O_NOFOLLOW)
-    with os.fdopen(fd, "rb") as f: return b64u(hashlib.sha256(f.read()).digest())
+    r_ = sync_read(n)
+    return "other" if r_ is None or r_[1] else r_[0]
+def sync_digest(items):
+    h_ = hashlib.sha256()
+    for path_, sha_ in sorted(items, key=lambda x: x[0].encode()):
+        h_.update((f"f\0{path_}\0{sha_}\n" if sha_ is not None else f"d\0{path_}\n").encode())
+    return b64u(h_.digest())
+def sync_walk(rel, depth, out):
+    """Lists folder rel ("" the top) as the app does; returns whether it holds something left out."""
+    names = sorted(os.listdir(sync_path(rel) if rel else sync_dir), key=lambda x: x.encode())
+    keys, left = set(), False
+    for n in names:
+        if n.startswith("."): continue
+        if out["overflow"]: break
+        r_ = f"{rel}/{n}" if rel else n
+        level = r_.count("/") + 1
+        try: st = os.lstat(sync_path(r_))
+        except OSError: st = None
+        if st is None or not sync_valid_path(r_, level) or not (stat_mod.S_ISREG(st.st_mode) or stat_mod.S_ISDIR(st.st_mode)) or sync_key(n) in keys:
+            out["skipped"] += 1; left = True; continue
+        keys.add(sync_key(n))
+        if stat_mod.S_ISDIR(st.st_mode):
+            if not sync_valid_folder(r_, depth): out["skipped"] += 1; left = True; continue
+            if len(out["entries"]) + len(out["held"]) >= SYNC_ITEMS or out["folders"] >= SYNC_FOLDERS: out["overflow"] = True; break
+            e_ = {"name": r_, "size": 0, "sha256": "", "folder": True}; out["entries"].append(e_); out["folders"] += 1
+            if sync_walk(r_, depth, out): e_["leftOut"] = True
+            continue
+        if len(out["entries"]) + len(out["held"]) >= SYNC_ITEMS: out["overflow"] = True; break
+        if st.st_size > 2_000_000_000: out["skipped"] += 1; out["held"].append(r_); left = True; continue
+        rd = sync_read(r_)
+        if rd is None: out["held"].append(r_); left = True; continue
+        if rd[1]: out["skipped"] += 1; left = True; continue
+        out["entries"].append({"name": r_, "size": st.st_size, "sha256": rd[0]})
+    return left
+def sync_folder_digest(n):
+    """SyncDisk.folderDigest: what folder n holds now, None if it is not a real folder or holds something left out."""
+    if not sync_valid_folder(n, SYNC_DEPTH) or sync_parent_fd(n) is None: return None
+    try:
+        if not stat_mod.S_ISDIR(os.lstat(sync_path(n)).st_mode): return None
+    except OSError: return None
+    out = {"entries": [], "held": [], "skipped": 0, "folders": 0, "overflow": False}
+    if sync_walk(n, SYNC_DEPTH, out) or out["skipped"] or out["held"] or out["overflow"]: return None
+    return sync_digest([(e_["name"][len(n) + 1:], None if e_.get("folder") else e_["sha256"]) for e_ in out["entries"]])
 def sync_token():
     p_ = os.path.join(sync_dir, ".sill-folder")
     if os.path.lexists(p_): return open(p_).read().strip()
     t_ = str(__import__("uuid").uuid4()).upper(); open(p_, "w").write(t_); return t_
 def sync_signature():
     out = []
-    for n in sorted(os.listdir(sync_dir)):
-        if n.startswith("."): continue
-        st = os.lstat(sync_path(n)); out.append((n, st.st_ino, st.st_size, st.st_mtime_ns, st.st_mode))
+    for dp, dns, fns in os.walk(sync_dir):
+        dns[:] = sorted(d_ for d_ in dns if not d_.startswith("."))
+        for n in sorted(dns + fns):
+            if n.startswith("."): continue
+            st = os.lstat(os.path.join(dp, n)); out.append((os.path.relpath(os.path.join(dp, n), sync_dir), st.st_ino, st.st_size, st.st_mtime_ns, st.st_mode))
     return hash(tuple(out))
 def sync_list():
     if sync["inflight"]: return
-    names = sorted(os.listdir(sync_dir), key=lambda x: x.encode())
-    entries, keys, skipped = [], set(), 0
-    for n in names:
-        if n.startswith("."): continue
-        st = os.lstat(sync_path(n))
-        if not stat_mod.S_ISREG(st.st_mode) or not sync_valid(n) or st.st_size > 2_000_000_000 or len(entries) >= 1000 or sync_key(n) in keys:
-            skipped += 1; continue
-        keys.add(sync_key(n)); entries.append({"name": n, "size": st.st_size, "sha256": sync_sha(sync_path(n))})
-    rx_send({"op": "syncList", "folder": sync_token(), "entries": entries, "skipped": skipped})
+    depth = 1 if "--sync-flat" in flags or (sync["host"] or 0) < 2 else SYNC_DEPTH
+    out = {"entries": [], "held": [], "skipped": 0, "folders": 0, "overflow": False}
+    sync_walk("", depth, out)
+    if out["overflow"]:
+        print(f"  sync: more than 1,000 items or 250 folders: no listing"); sync["retry_at"] = time.time() + 5; return
+    msg_ = {"op": "syncList", "folder": sync_token(), "entries": out["entries"], "skipped": out["skipped"]}
+    if out["held"]: msg_["held"] = out["held"]
+    if depth > 1: msg_["depth"] = depth
+    rx_send(msg_)
     sync["inflight"] = True; sync["listed"] = True; sync["sig"] = sync_signature(); sync["rounds"] += 1; sync["listed_at"] = time.time()
-    print(f"  sync: listed {len(entries)} files ({skipped} left out) at {time.time()-t0:.3f}s")
+    sync["depth"] = depth
+    print(f"  sync: listed {len(out['entries'])} items, {out['folders']} folders ({out['skipped']} left out), depth {depth} at {time.time()-t0:.3f}s")
 def sync_away(n):
     """A removal: into DIR.removed under a free name, never anywhere else."""
     dest = sync_dir.rstrip("/") + ".removed"; os.makedirs(dest, exist_ok=True)
-    stem, dot, ext = n.rpartition(".")
-    cand, k_ = n, 2
-    while os.path.lexists(os.path.join(dest, cand)): cand = f"{stem} {k_}.{ext}" if dot and stem else f"{n} {k_}"; k_ += 1
+    last = n.split("/")[-1]
+    stem, dot, ext = last.rpartition(".")
+    cand, k_ = last, 2
+    while os.path.lexists(os.path.join(dest, cand)): cand = f"{stem} {k_}.{ext}" if dot and stem else f"{last} {k_}"; k_ += 1
     os.rename(sync_path(n), os.path.join(dest, cand))
+def sync_holds(n, sha, folder):
+    return sync_folder_digest(n) == sha if folder else sync_state(n) == sha
+def sync_step(st_):
+    """One of the plan's steps on this side, only as the disk would do it."""
+    op, n, sha, folder = st_.get("op"), st_.get("name"), st_.get("sha256"), st_.get("folder") is True
+    if op == "make":
+        if not sync_valid_folder(n, sync["depth"]): return False
+        pfd = sync_parent_fd(n)
+        if pfd is None: return False
+        try:
+            if os.path.isdir(sync_path(n)) and not os.path.islink(sync_path(n)): return True
+            os.mkdir(n.split("/")[-1], dir_fd=pfd); return True
+        except OSError: return False
+        finally: os.close(pfd)
+    if not sync_holds(n, sha, folder): print(f"  sync: {op} skipped (it changed)"); return False
+    if op == "rename":
+        to = st_.get("to")
+        ok_ = sync_valid_folder(to, sync["depth"]) if folder else sync_valid_path(to, sync["depth"])
+        if not ok_ or sync_state(to) is not None or sync_key(to).startswith(sync_key(n) + "/"): print(f"  sync: rename to a path not free: {to!r}"); return False
+        a_, b_ = sync_parent_fd(n), sync_parent_fd(to)
+        try: os.rename(n.split("/")[-1], to.split("/")[-1], src_dir_fd=a_, dst_dir_fd=b_); return True
+        finally: os.close(a_); os.close(b_)
+    if op == "remove": sync_away(n); return True
+    if op == "prune" and folder:
+        try: os.rmdir(sync_path(n))
+        except OSError: sync_away(n)
+        return True
+    return False
 def sync_plan(d):
     global files_out
     sync["inflight"] = False; sync["plans"] += 1
     if d.get("reason") is not None and d.get("steps") is None:
-        print(f"  sync: the host refused the listing: {d.get('reason')}")
+        print(f"  sync: the host refused the listing: {d.get('reason')}"); sync["refused"] += 1
         if d.get("reason") != "busy": sync["retry_at"] = time.time() + 5     # busy: the host asks at its round's end
         return
     steps = d.get("steps") or []
     sync["steps"] += len(steps)
     sends = []
     for st_ in steps:
-        op, n, sha = st_.get("op"), st_.get("name"), st_.get("sha256")
-        if not sync_valid(n): print(f"  sync: a step on a name not taken: {n!r}"); continue
-        if op == "send": sends.append((n, sha)); continue
-        if sync_state(n) != sha: print(f"  sync: {op} skipped (the file changed)"); continue
-        if op == "rename":
-            to = st_.get("to")
-            if not sync_valid(to) or sync_state(to) is not None: print(f"  sync: rename to a name not free: {to!r}"); continue
-            os.rename(sync_path(n), sync_path(to))
-        elif op == "remove":
-            sync_away(n)
+        n, to = st_.get("name"), st_.get("to")
+        if not sync_valid_path(n, sync["depth"]) or (to is not None and not sync_valid_path(to, sync["depth"])):
+            print(f"  sync: a step on a path not taken: {n!r} {to!r}"); continue
+        if st_.get("op") == "send": sends.append((n, st_.get("sha256"))); continue
+        sync_step(st_)
     print(f"  sync: plan with {len(steps)} steps ({len(sends)} to send) at {time.time()-t0:.3f}s")
     sync["still"] = not steps
     sync["quiet_since"] = time.time()
@@ -1353,7 +1457,8 @@ while time.time() - t0 < dur:
                   + (f" recordings={d['recordings']}" if "recordings" in d else "")
                   + (f" files={d['files']}" if "files" in d else "")
                   + (f" sync={d['sync']}" if "sync" in d else ""))
-            if sync_dir is not None and d.get("sync") == 1 and not sync["listed"]: sync_list()
+            if sync_dir is not None and "sync" in d: sync["host"] = d.get("sync")
+            if sync_dir is not None and (d.get("sync") or 0) >= 1 and not sync["listed"]: sync_list()
         elif kind == 32:
             try:
                 d = json.loads(payload)
@@ -1391,9 +1496,9 @@ while time.time() - t0 < dur:
                 continue
             if d.get("op") == "offer" and d.get("sync") is True:
                 tr = d.get("transfer"); fl = d.get("files") or []
-                keys_ = [sync_key(f_.get("name") or "") for f_ in fl]
+                keys_ = [sync_key(f_.get("name") or "") if isinstance(f_.get("name"), str) else "" for f_ in fl]
                 ok_ = (sync_dir is not None and sync["listed"] and isinstance(tr, int) and fl and len(set(keys_)) == len(keys_)
-                       and all(sync_valid(f_.get("name")) and isinstance(f_.get("sha256"), str) and len(f_["sha256"]) == 43 for f_ in fl))
+                       and all(sync_valid_path(f_.get("name"), sync["depth"]) and isinstance(f_.get("sha256"), str) and len(f_["sha256"]) == 43 for f_ in fl))
                 if r is not None or not ok_:
                     rx_send({"op": "answer", "transfer": tr, "accept": False, "reason": "busy" if r is not None else "declined"}); continue
                 files_rx = {"transfer": tr, "files": [(f_["id"], f_["name"], int(f_["size"])) for f_ in fl], "current": 0, "kept": [],
@@ -1409,7 +1514,8 @@ while time.time() - t0 < dur:
                 want, base_ = r["sync"][fid]
                 if d.get("file") != fid or r["written"] != size or d.get("sha256") != digest or digest != want: rx_stop("damaged"); continue
                 now_ = sync_state(name)
-                if (base_ is None and now_ is None) or (base_ is not None and now_ == base_):
+                staged_alias = sync_alias(open(r["path"], "rb").read(12))
+                if not staged_alias and ((base_ is None and now_ is None) or (base_ is not None and now_ == base_)):
                     os.replace(r["path"], sync_path(name)); sync["placed"] += 1
                 else:
                     os.remove(r["path"]); sync["left"] += 1; print(f"  sync: a file left for the next round (the file there changed)")

@@ -2366,11 +2366,11 @@ final class StreamClient: ObservableObject {
         // The codecs of the Mac's sound it plays: a Mac sends kind 43 only to a device that lists one.
         // `files`: it takes files from the Mac (docs/files-plan.md §5.1): a Mac offers it the files its person sends
         // (asked about here first, unless Ask Before Receiving Files is off) and answers its Get Files.
-        // `sync`: it takes the Sill Folder's messages (docs/files-sync-plan.md §5); it lists its folder only with its own
-        // Sync the Sill Folder on.
+        // `sync`: it takes the Sill Folder's messages (docs/files-sync-plan.md §5), folders inside it too (2, §11); it
+        // lists its folder only with its own Sync the Sill Folder on.
         var hello = Hello(appVersion: version, build: build, protocol: SillProtocol.current, device: ClientStatsReporter.deviceName,
                           audio: AudioCodec.devicePlays, offConsoleView: LockedMac.viewGeneration, files: FilePolicy.deviceTakes)
-        hello.sync = SyncPolicy.generation
+        hello.sync = SyncPolicy.current
         return Wire.encode(hello)
     }()
 

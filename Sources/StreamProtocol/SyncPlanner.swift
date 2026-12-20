@@ -1,22 +1,41 @@
 import Foundation
+import CryptoKit
 
 // The Sill Folder (docs/files-sync-plan.md): one folder kept in sync between the Mac and a paired device while they
-// are connected. Pure: the wire's entries and steps, which names are taken (SyncNames), what to do with each file
-// (SyncPlanner, a three-way comparison of the Mac's folder, the device's and the index of what both last agreed
-// on; no clock decides which copy is newer), the index (SyncIndex), who may sync when (SyncPolicy) and the words
-// (SyncCopy). The disk is SyncDisk.swift's; the Mac's rounds Sources/SillHost/FolderSync.swift's, the device's
+// are connected, folders inside it too (§11, generation 2). Pure: the wire's entries and steps, which names and paths
+// are taken (SyncNames, SyncPaths), what to do with each file and folder (SyncPlanner, a three-way comparison of the
+// Mac's folder, the device's and the index of what both last agreed on; no clock decides which copy is newer), the
+// index (SyncIndex), who may sync when (SyncPolicy) and the words (SyncCopy). The disk is SyncDisk.swift's; the Mac's rounds Sources/SillHost/FolderSync.swift's, the device's
 // iOSClient/DeviceFiles.swift's. Checked by Tests/checks/folder-sync with mutants.
 
-/// One file of a folder's listing (`syncList`'s `entries`; the Mac's own the same): its name in the folder, its
-/// size, and the base64url (unpadded) SHA-256 of its bytes.
+/// One item of a folder's listing (`syncList`'s `entries`; the Mac's own the same): a file's path in the folder (its
+/// name alone at the top; SyncPaths), its size, and the base64url (unpadded) SHA-256 of its bytes; or, in a round with
+/// folders (SyncPolicy.folders), a folder's path with `folder` true.
 public struct SyncEntry: Codable, Hashable, Sendable {
     public var name: String
     public var size: UInt64
+    /// A file's SHA-256; "" for a folder.
     public var sha256: String
+    /// True: a folder (`sha256` "", `size` 0), whose items are listed by their own paths after it. Nil: a file. Only in a
+    /// listing of a round with folders: a build before them never sends or reads one.
+    public var folder: Bool?
+    /// A folder that holds something Sill leaves out (a link, an alias, a package, a folder too deep, a file too big or
+    /// unreadable now, a name Sill would change; hidden files do not count): it is never removed whole.
+    public var leftOut: Bool?
 
     public init(name: String, size: UInt64, sha256: String) {
         self.name = name; self.size = size; self.sha256 = sha256
     }
+
+    /// A folder's entry.
+    public static func folder(_ path: String, leftOut: Bool = false) -> SyncEntry {
+        var e = SyncEntry(name: path, size: 0, sha256: "")
+        e.folder = true
+        e.leftOut = leftOut ? true : nil
+        return e
+    }
+
+    public var isFolder: Bool { folder == true }
 }
 
 /// One of the device's steps (`syncPlan`'s `steps`), or one the Mac does itself. `op` a String on the wire: a step a
@@ -30,18 +49,28 @@ public struct SyncStep: Codable, Hashable, Sendable {
         case remove
         /// The device offers `name` to the Mac (a sync offer).
         case send
+        /// Folder `name` made (its folder there already). Only in a round with folders.
+        case make
+        /// Folder `name`, whose items this round's renames moved out, removed: emptied it is deleted (nothing in it to
+        /// keep), else it goes where a removal goes. Only in a round with folders.
+        case prune
     }
 
     public var op: String
     public var name: String
     public var to: String?
+    /// A file's SHA-256; for a step on a folder (`folder` true) what it holds now (SyncPaths.digest); "" for `make`.
     public var sha256: String
+    /// True: `rename`, `remove` or `prune` of a folder, with all it holds. Nil: of a file.
+    public var folder: Bool?
 
-    public init(_ op: Op, _ name: String, to: String? = nil, sha256: String) {
+    public init(_ op: Op, _ name: String, to: String? = nil, sha256: String, folder: Bool = false) {
         self.op = op.rawValue; self.name = name; self.to = to; self.sha256 = sha256
+        self.folder = folder ? true : nil
     }
 
     public var knownOp: Op? { Op(rawValue: op) }
+    public var isFolder: Bool { folder == true }
 }
 
 /// A file one side sends the other in a round: `name` is the sender's (read from), `target` the receiver's (written
@@ -105,6 +134,85 @@ public enum SyncNames {
     public static let tries = 99
 }
 
+/// Paths inside the Sill Folder (docs/files-sync-plan.md §11): its parts joined by "/", each one SyncNames.valid takes,
+/// at most `maxDepth` parts and `maxBytes` of UTF-8. Every part is cut, joined and compared by Unicode scalars, never by
+/// characters: a part that starts with a combining mark never merges with the "/" before it. A peer is never trusted
+/// with one: it is taken only whole and valid, and used only inside the folder, a part at a time (SyncDisk).
+public enum SyncPaths {
+    /// The most parts a file's path has: folders 8 deep, a file in the last.
+    public static let maxDepth = 9
+    /// The most UTF-8 bytes a path has: 1,000 items whose paths are that long fit in one listing (FileTransfer.maxPayload).
+    public static let maxBytes = 400
+    /// The index's value for a folder (never a SHA-256: base64url has no "/").
+    public static let folderMark = "/"
+
+    /// `path`'s parts, empty ones kept (so "a//b", "/a" and "a/" each have an empty part, which no name is).
+    public static func parts(_ path: String) -> [String] {
+        path.unicodeScalars.split(separator: "/", omittingEmptySubsequences: false).map { String(String.UnicodeScalarView($0)) }
+    }
+
+    /// A file's path in a round of `depth` (1: the top level alone): at most `depth` parts (and SyncPaths.maxDepth),
+    /// each a name the folder takes, at most `maxBytes`.
+    public static func valid(_ path: String, depth: Int) -> Bool {
+        guard path.utf8.count <= maxBytes else { return false }
+        let ps = parts(path)
+        return ps.count <= min(depth, maxDepth) && ps.allSatisfy(SyncNames.valid)
+    }
+
+    /// A folder's path in a round of `depth`: a file's path one part shorter (so a file fits in it), and not a package.
+    public static func validFolder(_ path: String, depth: Int) -> Bool {
+        valid(path, depth: depth - 1) && !package(last(path))
+    }
+
+    /// Two paths are one item when their keys are equal: each part's SyncNames.key.
+    public static func key(_ path: String) -> String { parts(path).map(SyncNames.key).joined(separator: "/") }
+
+    /// The folder `path` is in (nil at the top), and its last part.
+    public static func parent(_ path: String) -> String? {
+        let ps = parts(path)
+        return ps.count > 1 ? ps.dropLast().joined(separator: "/") : nil
+    }
+    public static func last(_ path: String) -> String { parts(path).last ?? path }
+    public static func join(_ parent: String?, _ name: String) -> String { parent.map { $0 + "/" + name } ?? name }
+
+    /// Whether `key` is inside folder `folderKey` (both keys, or both a side's own paths), by UTF-8.
+    public static func inside(_ key: String, _ folderKey: String) -> Bool {
+        key.utf8.count > folderKey.utf8.count + 1 && key.utf8.starts(with: folderKey.utf8)
+            && key.utf8.dropFirst(folderKey.utf8.count).first == UInt8(ascii: "/")
+    }
+
+    /// `path` relative to folder `folder` (`path` inside it).
+    public static func relative(_ path: String, to folder: String) -> String {
+        String(decoding: path.utf8.dropFirst(folder.utf8.count + 1), as: UTF8.self)
+    }
+
+    /// A package by its name: a folder whose name ends in an extension of ASCII letters and digits with a letter
+    /// ("Photos Library.photoslibrary", "Pages.app", "Notes.rtfd"). Left out with all it holds: a package is one
+    /// document to a person, and a package half synced is a broken document. The same rule on both sides (never what
+    /// the Mac's apps say a package is, which the device cannot know).
+    public static func package(_ name: String) -> Bool {
+        guard let ext = FileNames.split(name).ext else { return false }
+        var letter = false
+        for s in ext.unicodeScalars {
+            if (s >= "a" && s <= "z") || (s >= "A" && s <= "Z") { letter = true }
+            else if !(s >= "0" && s <= "9") { return false }
+        }
+        return letter
+    }
+
+    /// What a folder holds, as one base64url SHA-256: each item under it by its path relative to it (its own names), a
+    /// file with its SHA-256, a folder marked, in UTF-8 order. A step on a folder names it; the side doing the step
+    /// reads the folder again (SyncDisk.folderDigest) and does it only if the digest is the same.
+    public static func digest(_ items: [(path: String, sha256: String?)]) -> String {
+        var h = SHA256()
+        for i in items.sorted(by: { $0.path.utf8.lexicographicallyPrecedes($1.path.utf8) }) {
+            let line = i.sha256.map { "f\u{0}\(i.path)\u{0}\($0)\n" } ?? "d\u{0}\(i.path)\n"
+            h.update(data: Data(line.utf8))
+        }
+        return Base64URL.encode(Data(h.finalize()))
+    }
+}
+
 // MARK: - The index
 
 /// What the Mac keeps for each device (docs/files-sync-plan.md §4): each file's SHA-256 as both sides last agreed,
@@ -130,25 +238,28 @@ public struct SyncIndex: Codable, Equatable, Sendable {
 
 /// One round's plan (SyncPlanner.plan).
 public struct SyncPlan: Equatable, Sendable {
-    /// The Mac's own steps: renames and removals.
+    /// The Mac's own steps: folders made, renames, removals (files, then folders).
     public var mac: [SyncStep] = []
-    /// The device's steps: renames and removals first, then the files it sends (`send`).
+    /// The device's steps: folders made, renames, removals, then the files it sends (`send`).
     public var device: [SyncStep] = []
     /// The Mac's files to the device.
     public var push: [SyncMove] = []
     /// The device's files to the Mac (each a `send` step in `device`), by the device's name.
     public var pull: [SyncMove] = []
-    /// The index after the round: set only where both sides agree now, gone only where both lack the file.
+    /// The index after the round: set only where both sides agree now, gone only where both lack the item.
     public var base: [String: String] = [:]
     /// Files both sides changed (each kept twice).
     public var conflicts = 0
-    /// Files waiting for a later round (more than one offer holds) or that no free name could keep.
+    /// Items waiting for a later round (more than one offer holds, more steps than one message holds) or that no free
+    /// name could keep.
     public var later = 0
-    /// Items left out of the listings (invalid names, case twins, too big, too many, a malformed hash).
+    /// Items left out of the listings (invalid paths, case twins, too big, too many, a malformed hash).
     public var skippedMac = 0
     public var skippedDevice = 0
     /// Files a side has but held back this round (too big, unreadable now): each left as it is on both sides.
     public var held = 0
+    /// Names that are a file on one side and a folder on the other: each left as it is, with all under it, on both.
+    public var clashes = 0
 
     public init() {}
 
@@ -157,117 +268,262 @@ public struct SyncPlan: Equatable, Sendable {
 }
 
 public enum SyncPlanner {
-    /// A side's listing as the planner reads it: valid names with a well-formed hash, at most SyncPolicy.maxFileBytes
-    /// each, by key (of two names with one key, the first in name order), at most SyncPolicy.maxEntries in name
-    /// order; the rest counted.
-    public static func side(_ entries: [SyncEntry]) -> (byKey: [String: SyncEntry], skipped: Int) {
+    /// A side's listing as the planner reads it, for a round of `depth` (SyncPolicy.roundDepth; 1: the top level
+    /// alone): valid paths (a folder's one part shorter, never a package), a file with a well-formed hash at most
+    /// SyncPolicy.maxFileBytes, a folder with none; each item inside a folder the listing took by that exact path
+    /// (so a case twin's items go with it, and an item whose folder is not listed is not taken); by key (of two paths
+    /// with one key, the first in UTF-8 order); at most SyncPolicy.maxEntries items and SyncPolicy.maxFolders folders
+    /// in UTF-8 order; the rest counted.
+    public static func side(_ entries: [SyncEntry], depth: Int = 1) -> (byKey: [String: SyncEntry], skipped: Int) {
         var byKey: [String: SyncEntry] = [:]
+        var folders = Set<[UInt8]>()      // by bytes: two forms of one name are two folders here, as on a disk that keeps both
         var skipped = 0
         for e in entries.sorted(by: { $0.name.utf8.lexicographicallyPrecedes($1.name.utf8) }) {
-            guard SyncNames.valid(e.name), SyncNames.validHash(e.sha256), e.size <= SyncPolicy.maxFileBytes,
+            let ok = e.isFolder
+                ? SyncPaths.validFolder(e.name, depth: depth) && e.sha256.isEmpty && folders.count < SyncPolicy.maxFolders
+                : SyncPaths.valid(e.name, depth: depth) && SyncNames.validHash(e.sha256) && e.size <= SyncPolicy.maxFileBytes
+            guard ok, SyncPaths.parent(e.name).map({ folders.contains(Array($0.utf8)) }) ?? true,
                   byKey.count < SyncPolicy.maxEntries else { skipped += 1; continue }
-            let k = SyncNames.key(e.name)
+            let k = SyncPaths.key(e.name)
             if byKey[k] != nil { skipped += 1; continue }
             byKey[k] = e
+            if e.isFolder { folders.insert(Array(e.name.utf8)) }
         }
         return (byKey, skipped)
     }
 
     /// The keys of the files a side has but holds back this round (SyncDisk.Listing.held: over SyncPolicy.maxFileBytes,
-    /// or unreadable now): valid names only, at most SyncPolicy.maxEntries. Never a step's or a move's name: a hostile
-    /// one only leaves a file alone.
-    public static func heldKeys(_ names: [String]) -> Set<String> {
+    /// or unreadable now): valid paths only, at most SyncPolicy.maxEntries. Never a step's or a move's name: a hostile
+    /// one only leaves an item alone.
+    public static func heldKeys(_ names: [String], depth: Int = 1) -> Set<String> {
         var out = Set<String>()
-        for n in names where SyncNames.valid(n) && out.count < SyncPolicy.maxEntries { out.insert(SyncNames.key(n)) }
+        for n in names where SyncPaths.valid(n, depth: depth) && out.count < SyncPolicy.maxEntries { out.insert(SyncPaths.key(n)) }
         return out
     }
 
-    /// What to do with each file (docs/files-sync-plan.md §3, §4), from the index's `base` (key → SHA-256 both last
-    /// agreed on), the Mac's listing and the device's. `device` names the device for a conflict's copy.
+    /// What to do with each file and folder (docs/files-sync-plan.md §3, §4, §11), from the index's `base` (key →
+    /// SHA-256 both last agreed on, SyncPaths.folderMark for a folder), the Mac's listing and the device's, in a round
+    /// of `depth`. `device` names the device for a conflict's copy.
     ///
-    /// For each file, by its key: the same on both sides, agreed (the index takes it); on one side only: new there
-    /// (it goes across) unless the index has it unchanged there (deleted on the other side: it is removed, or, when
-    /// another file there is new with the same bytes, renamed to that); on both, different: whichever side still
-    /// has what the index has takes the other's, and when neither does, both are kept (the device's copy renamed,
-    /// SyncNames.conflict). A file deleted on one side and changed on the other comes back. A file a side holds back
-    /// (`macHeld`, `deviceHeld`: too big, unreadable now) is there: nothing is done to it or to the other side's copy of
-    /// its name, what was agreed on it is kept, and no conflict's copy takes its name.
+    /// For each item, by its key: the same on both sides, agreed (the index takes it); on one side only: new there (it
+    /// goes across, its folders made first) unless the index has it unchanged there (deleted on the other side: it is
+    /// removed, or, when another item there is new with the same bytes, renamed to that); on both, different: whichever
+    /// side still has what the index has takes the other's, and when neither does, both are kept (the device's copy
+    /// renamed, SyncNames.conflict). A file deleted on one side and changed on the other comes back. A folder deleted on
+    /// one side is removed whole on the other only if all it holds there is as both last agreed and it holds nothing
+    /// Sill leaves out; else what is unchanged in it is removed and the rest comes back. A folder renamed or moved on
+    /// one side with all it holds the same is one rename on the other. A file a side holds back (`macHeld`,
+    /// `deviceHeld`: too big, unreadable now), and a name that is a file on one side and a folder on the other, is left
+    /// as it is with all under it, what was agreed on it kept, and no conflict's copy takes its name.
     public static func plan(base: [String: String], mac macEntries: [SyncEntry], device deviceEntries: [SyncEntry],
-                            device deviceName: String, macHeld: [String] = [], deviceHeld: [String] = []) -> SyncPlan {
+                            device deviceName: String, macHeld: [String] = [], deviceHeld: [String] = [], depth: Int = 1) -> SyncPlan {
         var p = SyncPlan()
-        let (mac, ms) = side(macEntries)
-        let (dev, ds) = side(deviceEntries)
+        let mark = SyncPaths.folderMark
+        let (mac, ms) = side(macEntries, depth: depth)
+        let (dev, ds) = side(deviceEntries, depth: depth)
         p.skippedMac = ms; p.skippedDevice = ds
-        let held = heldKeys(macHeld).union(heldKeys(deviceHeld))
+        let held = heldKeys(macHeld, depth: depth).union(heldKeys(deviceHeld, depth: depth))
         p.held = held.count
-        let keys = Set(mac.keys).union(dev.keys).union(base.keys).union(held).sorted()
+        let keys = Set(mac.keys).union(dev.keys).union(base.keys).union(held).sorted { $0.utf8.lexicographicallyPrecedes($1.utf8) }
         var taken = Set(keys)
-        var handled = held
+        var handled = Set<String>()
         var newBase = base
 
-        // Renames: a file gone from one side whose other copy is unchanged, and a new file on that side with the same
-        // bytes, is one rename on the other side.
-        func renames(gone isGone: (String) -> Bool, new isNew: (String) -> Bool, from: [String: SyncEntry], to: [String: SyncEntry],
-                     into steps: inout [SyncStep]) {
+        /// The keys under folder `k`, in order.
+        func under(_ k: String) -> [String] { keys.filter { SyncPaths.inside($0, k) } }
+        /// `k` and all under it left alone from here on.
+        func cover(_ k: String) { handled.insert(k); for j in under(k) { handled.insert(j) } }
+        for k in held { cover(k) }
+        for k in keys where !handled.contains(k) {
+            if let m = mac[k], let d = dev[k], m.isFolder != d.isFolder { cover(k); p.clashes += 1 }
+        }
+
+        /// `path` (one side's) in the other side's names: each folder it is in by the name that side gives it, where it
+        /// has it (a folder's case may differ between the sides); the rest, and the last part, as they are.
+        func translate(_ path: String, into other: [String: SyncEntry]) -> String {
+            let ps = SyncPaths.parts(path)
+            var out: [String] = [], key = ""
+            for (i, part) in ps.enumerated() {
+                key = i == 0 ? SyncNames.key(part) : key + "/" + SyncNames.key(part)
+                if i < ps.count - 1, let f = other[key], f.isFolder { out.append(SyncPaths.last(f.name)) } else { out.append(part) }
+            }
+            return out.joined(separator: "/")
+        }
+        /// What is under folder `k` on `side`, by relative key: SHA-256s and folder marks.
+        func shape(_ k: String, _ side: [String: SyncEntry]) -> [String: String] {
+            var out: [String: String] = [:]
+            for j in under(k) { if let e = side[j] { out[SyncPaths.relative(j, to: k)] = e.isFolder ? mark : e.sha256 } }
+            return out
+        }
+        /// The digest of what folder `k` holds on `side` (its own names), less what this round's renames move out.
+        func digest(_ k: String, _ side: [String: SyncEntry], less moved: Set<String> = []) -> String {
+            guard let f = side[k] else { return "" }
+            return SyncPaths.digest(under(k).compactMap { j in
+                guard !moved.contains(j), let e = side[j] else { return nil }
+                return (SyncPaths.relative(e.name, to: f.name), e.isFolder ? nil : e.sha256)
+            })
+        }
+        /// Whether folder `k` on `side` holds only what both last agreed on, and nothing left out or held back.
+        func whole(_ k: String, _ side: [String: SyncEntry]) -> Bool {
+            guard side[k]?.leftOut != true, !held.contains(where: { SyncPaths.inside($0, k) }) else { return false }
+            return under(k).allSatisfy { j in
+                guard let e = side[j] else { return true }
+                return e.isFolder ? base[j] == mark && e.leftOut != true : base[j] == e.sha256
+            }
+        }
+
+        var macMakes: [SyncStep] = [], macRenames: [SyncStep] = [], macRemoves: [SyncStep] = [], macFolderRemoves: [SyncStep] = []
+        var devMakes: [SyncStep] = [], devRenames: [SyncStep] = [], devRemoves: [SyncStep] = [], devFolderRemoves: [SyncStep] = []
+        var macMoved = Set<String>(), devMoved = Set<String>()
+
+        // Renamed folders: a folder gone from one side whose other copy holds what was agreed, and a new folder on that
+        // side holding the same, is one rename on the other side.
+        func folderRenames(renamer: [String: SyncEntry], other: [String: SyncEntry], into steps: inout [SyncStep], moved: inout Set<String>) {
+            let gone = keys.filter { k in base[k] == mark && renamer[k]?.isFolder == true && other[k] == nil && whole(k, renamer) }
+            let new = keys.filter { k in base[k] == nil && renamer[k] == nil && other[k]?.isFolder == true }
+            for a in gone where !handled.contains(a) {
+                let was = shape(a, renamer)
+                guard let b = new.first(where: { b in !handled.contains(b) && !SyncPaths.inside(b, a) && !SyncPaths.inside(a, b)
+                                                      && shape(b, other) == was }) else { continue }
+                steps.append(SyncStep(.rename, renamer[a]!.name, to: translate(other[b]!.name, into: renamer), sha256: digest(a, renamer), folder: true))
+                moved.insert(a); for j in under(a) { moved.insert(j) }
+                cover(a); cover(b)
+            }
+        }
+        // Renamed files: a file gone from one side whose other copy is unchanged, and a new file on that side with the
+        // same bytes, is one rename on the other side.
+        func renames(renamer: [String: SyncEntry], other: [String: SyncEntry], into steps: inout [SyncStep], moved: inout Set<String>) {
             var newByHash: [String: [String]] = [:]
-            for k in keys where isNew(k) { newByHash[to[k]!.sha256, default: []].append(k) }
-            for a in keys where isGone(a) && !handled.contains(a) {
-                let h = base[a]!
+            for k in keys where !handled.contains(k) && base[k] == nil && renamer[k] == nil && other[k]?.isFolder == false {
+                newByHash[other[k]!.sha256, default: []].append(k)
+            }
+            for a in keys where !handled.contains(a) {
+                guard let h = base[a], h != mark, other[a] == nil, let f = renamer[a], !f.isFolder, f.sha256 == h else { continue }
                 guard var list = newByHash[h], let b = list.first(where: { !handled.contains($0) }) else { continue }
                 list.removeAll { $0 == b }
                 newByHash[h] = list
-                steps.append(SyncStep(.rename, from[a]!.name, to: to[b]!.name, sha256: h))
-                handled.insert(a); handled.insert(b)
+                steps.append(SyncStep(.rename, f.name, to: translate(other[b]!.name, into: renamer), sha256: h))
+                handled.insert(a); handled.insert(b); moved.insert(a)
             }
         }
-        // Renamed on the device: the Mac renames.
-        renames(gone: { k in base[k] != nil && dev[k] == nil && mac[k]?.sha256 == base[k] },
-                new: { k in base[k] == nil && mac[k] == nil && dev[k] != nil },
-                from: mac, to: dev, into: &p.mac)
-        // Renamed on the Mac: the device renames.
-        renames(gone: { k in base[k] != nil && mac[k] == nil && dev[k]?.sha256 == base[k] },
-                new: { k in base[k] == nil && dev[k] == nil && mac[k] != nil },
-                from: dev, to: mac, into: &p.device)
+        // Renamed on the device: the Mac renames. Renamed on the Mac: the device renames.
+        folderRenames(renamer: mac, other: dev, into: &macRenames, moved: &macMoved)
+        folderRenames(renamer: dev, other: mac, into: &devRenames, moved: &devMoved)
+        renames(renamer: mac, other: dev, into: &macRenames, moved: &macMoved)
+        renames(renamer: dev, other: mac, into: &devRenames, moved: &devMoved)
+
+        /// Folder `k` deleted on the other side, removed whole on `side`: only if `whole` but for what this round's
+        /// renames move out of it; emptied by them alone, pruned.
+        func removal(_ k: String, _ side: [String: SyncEntry], moved: Set<String>) -> SyncStep? {
+            guard let f = side[k], f.leftOut != true, !held.contains(where: { SyncPaths.inside($0, k) }) else { return nil }
+            var stays = 0, anyMoved = false
+            for j in under(k) {
+                guard let e = side[j] else { continue }
+                if moved.contains(j) { anyMoved = true; continue }
+                guard !handled.contains(j), e.isFolder ? base[j] == mark && e.leftOut != true : base[j] == e.sha256 else { return nil }
+                stays += 1
+            }
+            return SyncStep(stays == 0 && anyMoved ? .prune : .remove, f.name, sha256: digest(k, side, less: moved), folder: true)
+        }
 
         var sends: [SyncStep] = []
         var pushBytes: UInt64 = 0, pullBytes: UInt64 = 0
+        var macWants: [String] = [], devWants: [String] = []     // folders each side must have, in its own names
         func push(_ m: SyncEntry, target: String, base b: String?) {
             guard p.push.count < FilePolicy.maxFiles, pushBytes &+ m.size <= FilePolicy.maxBytes else { p.later += 1; return }
             pushBytes &+= m.size
             p.push.append(SyncMove(name: m.name, target: target, size: m.size, sha256: m.sha256, base: b))
+            if let parent = SyncPaths.parent(target) { devWants.append(parent) }
         }
         func pull(_ d: SyncEntry, name: String, target: String, base b: String?) {
             guard p.pull.count < FilePolicy.maxFiles, pullBytes &+ d.size <= FilePolicy.maxBytes else { p.later += 1; return }
             pullBytes &+= d.size
             p.pull.append(SyncMove(name: name, target: target, size: d.size, sha256: d.sha256, base: b))
             sends.append(SyncStep(.send, name, sha256: d.sha256))
+            if let parent = SyncPaths.parent(target) { macWants.append(parent) }
         }
+        for s in macRenames { if let to = s.to, let parent = SyncPaths.parent(to) { macWants.append(parent) } }
+        for s in devRenames { if let to = s.to, let parent = SyncPaths.parent(to) { devWants.append(parent) } }
 
         for k in keys where !handled.contains(k) {
             let b = base[k], m = mac[k], d = dev[k]
+            if m?.isFolder == true || d?.isFolder == true {
+                switch (m, d) {
+                case (_?, _?):
+                    newBase[k] = mark
+                case (let m?, nil):
+                    if b == mark {
+                        // Deleted on the device: removed whole here, or what is unchanged in it removed one by one.
+                        if let step = removal(k, mac, moved: macMoved) { macFolderRemoves.append(step); cover(k) }
+                    } else { devWants.append(translate(m.name, into: dev)) }
+                case (nil, let d?):
+                    if b == mark {
+                        if let step = removal(k, dev, moved: devMoved) { devFolderRemoves.append(step); cover(k) }
+                    } else { macWants.append(translate(d.name, into: mac)) }
+                case (nil, nil):
+                    break
+                }
+                continue
+            }
             switch (m, d) {
             case (nil, nil):
                 newBase[k] = nil
             case (let m?, nil):
-                if let b, b == m.sha256 { p.mac.append(SyncStep(.remove, m.name, sha256: m.sha256)) }
-                else { push(m, target: m.name, base: nil) }
+                if let b, b == m.sha256 { macRemoves.append(SyncStep(.remove, m.name, sha256: m.sha256)) }
+                else { push(m, target: translate(m.name, into: dev), base: nil) }
             case (nil, let d?):
-                if let b, b == d.sha256 { p.device.append(SyncStep(.remove, d.name, sha256: d.sha256)) }
-                else { pull(d, name: d.name, target: d.name, base: nil) }
+                if let b, b == d.sha256 { devRemoves.append(SyncStep(.remove, d.name, sha256: d.sha256)) }
+                else { pull(d, name: d.name, target: translate(d.name, into: mac), base: nil) }
             case (let m?, let d?):
                 if m.sha256 == d.sha256 { newBase[k] = m.sha256; continue }
                 if let b, b == m.sha256 { pull(d, name: d.name, target: m.name, base: m.sha256); continue }
                 if let b, b == d.sha256 { push(m, target: d.name, base: d.sha256); continue }
-                // Both changed (or never agreed): both kept. The device's copy takes a new name on both sides.
-                guard let c = SyncNames.conflict(d.name, device: deviceName, taken: { taken.contains($0) }) else { p.later += 1; continue }
-                taken.insert(SyncNames.key(c))      // defensive: two conflicts' names never coincide (each keeps its own base)
+                // Both changed (or never agreed): both kept. The device's copy takes a new name, in its folder, on both sides.
+                let folderKey = SyncPaths.parent(k)
+                guard let c = SyncNames.conflict(SyncPaths.last(d.name), device: deviceName,
+                                                 taken: { taken.contains(SyncPaths.join(folderKey, $0)) }).map({ SyncPaths.join(SyncPaths.parent(d.name), $0) }),
+                      SyncPaths.valid(c, depth: depth) else { p.later += 1; continue }
+                taken.insert(SyncPaths.key(c))      // defensive: two conflicts' names never coincide (each keeps its own base)
                 p.conflicts += 1
-                p.device.append(SyncStep(.rename, d.name, to: c, sha256: d.sha256))
-                pull(d, name: c, target: c, base: nil)
-                push(m, target: m.name, base: nil)
+                devRenames.append(SyncStep(.rename, d.name, to: c, sha256: d.sha256))
+                pull(d, name: c, target: translate(c, into: mac), base: nil)
+                push(m, target: translate(m.name, into: dev), base: nil)
             }
         }
-        p.device += sends
+        /// The folders `wants` names (each with all it is in) that `side` lacks, made in order, parents first.
+        func makes(_ wants: [String], _ side: [String: SyncEntry]) -> [SyncStep] {
+            var made: [String: String] = [:]
+            for path in wants {
+                var prefix = "", key = ""
+                for (i, part) in SyncPaths.parts(path).enumerated() {
+                    prefix = i == 0 ? part : prefix + "/" + part
+                    key = i == 0 ? SyncNames.key(part) : key + "/" + SyncNames.key(part)
+                    if side[key] == nil, made[key] == nil { made[key] = prefix }
+                }
+            }
+            return made.keys.sorted { $0.utf8.lexicographicallyPrecedes($1.utf8) }.map { SyncStep(.make, made[$0]!, sha256: "") }
+        }
+        macMakes = makes(macWants, mac)
+        devMakes = makes(devWants, dev)
+
+        p.mac = macMakes + macRenames + macRemoves + macFolderRemoves
+        // The device's steps go in one message (FileTransfer.maxPayload): what does not fit waits for a later round, from
+        // the end (its sends first, with their pulls), so a step's folder is always made before it.
+        var steps = devMakes + devRenames + devRemoves + devFolderRemoves + sends
+        var bytes = 256, fits = 0
+        for s in steps {
+            bytes += 2 * (s.name.utf8.count + (s.to?.utf8.count ?? 0)) + 128
+            if bytes > FileTransfer.maxPayload { break }
+            fits += 1
+        }
+        if fits < steps.count {
+            for s in steps[fits...] {
+                p.later += 1
+                if s.knownOp == .send { p.pull.removeAll { $0.name == s.name } }
+            }
+            steps.removeSubrange(fits...)
+        }
+        p.device = steps
         p.base = newBase
         return p
     }
@@ -276,12 +532,20 @@ public enum SyncPlanner {
 // MARK: - Who, when
 
 public enum SyncPolicy {
-    /// `Hello.sync` and `WindowList.sync`: this generation.
+    /// `Hello.sync` and `WindowList.sync` at 1 or more: the Sill Folder's messages, its top level alone.
     public static let generation = 1
+    /// At 2 or more: folders inside it too (docs/files-sync-plan.md §11). A round has them only when both sides said so.
+    public static let folders = 2
+    /// What this build says in its hello and its list.
+    public static let current = 2
     /// The most a file may be; a larger one is left out.
     public static let maxFileBytes: UInt64 = 2_000_000_000
-    /// The most files a side syncs; the rest (in name order) are left out.
+    /// The most items (files and folders) a side syncs; more, and nothing syncs until there are fewer (which are listed
+    /// would shift with each new one).
     public static let maxEntries = 1_000
+    /// The most folders a side syncs, of those items: more, the same. So a peer's listing makes at most this many
+    /// folders on the other side, and SyncDisk.make makes none past it.
+    public static let maxFolders = 250
     /// How often a side looks at its folder for a change while it syncs, in seconds.
     public static let lookEvery = 5.0
     /// How often the device lists anyway (a change its look missed: on the device the look sees no file dates).
@@ -295,11 +559,21 @@ public enum SyncPolicy {
     /// The device's folder for removed files, beside the Sill Folder.
     public static let removedName = "Removed from Sill Folder"
 
-    /// The window list's `sync`: 1 or 0 by the switch, on a host with an identity; nil on one without (the CLI's plain
-    /// door). Left out while locked by LockPolicy.list, as `files`.
+    /// The window list's `sync`: `current` or 0 by the switch, on a host with an identity; nil on one without (the CLI's
+    /// plain door). Left out while locked by LockPolicy.list, as `files`.
     public static func listValue(identity: Bool, on: Bool) -> Int? {
         guard identity else { return nil }
-        return on ? generation : 0
+        return on ? current : 0
+    }
+
+    /// How deep a side lists for a peer whose hello or list said `sync` `peer`: SyncPaths.maxDepth for one that takes
+    /// folders, else the top level alone (a peer before them is never sent a path).
+    public static func depth(peer: Int?) -> Int { (peer ?? 0) >= folders ? SyncPaths.maxDepth : 1 }
+
+    /// The Mac's round with a device whose hello said `sync` `hello` and whose listing says it listed `listed` deep (nil:
+    /// the top level): the shallower, never deeper than this build lists.
+    public static func roundDepth(hello: Int?, listed: Int?) -> Int {
+        min(depth(peer: hello), max(1, min(listed ?? 1, SyncPaths.maxDepth)))
     }
 
     /// Whether the device lists its folder for this Mac now: its own switch on, the Mac's list says `sync` 1 or more,
@@ -334,13 +608,13 @@ public enum SyncPolicy {
     }
 
     /// The device's reading of the Mac's sync offer: its switch on and a round of its own on this connection, every
-    /// name valid and no key twice, every hash and base well formed. Nil: refused (`declined`).
-    public static func deviceTakes(_ offer: FilePolicy.Offer, on: Bool, listed: Bool) -> [UInt32: SyncMove]? {
+    /// path valid in that round's `depth` and no key twice, every hash and base well formed. Nil: refused (`declined`).
+    public static func deviceTakes(_ offer: FilePolicy.Offer, on: Bool, listed: Bool, depth: Int = 1) -> [UInt32: SyncMove]? {
         guard on, listed else { return nil }
         var out: [UInt32: SyncMove] = [:]
         var keys = Set<String>()
         for f in offer.files {
-            guard SyncNames.valid(f.name), keys.insert(SyncNames.key(f.name)).inserted, f.size <= maxFileBytes,
+            guard SyncPaths.valid(f.name, depth: depth), keys.insert(SyncPaths.key(f.name)).inserted, f.size <= maxFileBytes,
                   let sha = f.sha256, SyncNames.validHash(sha) else { return nil }
             let base = f.base.flatMap { $0.isEmpty ? nil : $0 }
             if let base, !SyncNames.validHash(base) { return nil }
@@ -369,7 +643,7 @@ public enum SyncCopy {
     /// Sill for Mac's switch (Settings › General, the Files section).
     public static let macSwitch = "Sync the Sill Folder with Devices"
     /// Its footnote.
-    public static let macFootnote = "Keeps the Sill Folder in your home folder the same on this Mac and on each iPhone or iPad that turns on Sync the Sill Folder, while it’s connected. A file deleted on one side goes to the Trash on the Mac, or to Removed from Sill Folder on the device. When both sides changed a file, both copies are kept."
+    public static let macFootnote = "Keeps the Sill Folder in your home folder the same on this Mac and on each iPhone or iPad that turns on Sync the Sill Folder, while it’s connected. A file or folder deleted on one side goes to the Trash on the Mac, or to Removed from Sill Folder on the device. When both sides changed a file, both copies are kept."
     /// The device's switch.
     public static let deviceSwitch = "Sync the Sill Folder"
 
@@ -380,8 +654,13 @@ public enum SyncCopy {
         func n(_ count: Int, _ one: String, _ many: String) { if count > 0 { parts.append(count == 1 ? "1 \(one)" : "\(count) \(many)") } }
         n(p.push.count, "file to the device", "files to the device")
         n(p.pull.count, "file from it", "files from it")
-        n(p.mac.filter { $0.op == SyncStep.Op.remove.rawValue }.count, "file to the Trash", "files to the Trash")
-        n(p.device.filter { $0.op == SyncStep.Op.remove.rawValue }.count, "file removed on the device", "files removed on the device")
+        func count(_ steps: [SyncStep], _ op: SyncStep.Op, folder: Bool) -> Int { steps.filter { $0.op == op.rawValue && $0.isFolder == folder }.count }
+        n(count(p.mac, .remove, folder: false), "file to the Trash", "files to the Trash")
+        n(count(p.mac, .remove, folder: true), "folder to the Trash", "folders to the Trash")
+        n(count(p.device, .remove, folder: false), "file removed on the device", "files removed on the device")
+        n(count(p.device, .remove, folder: true), "folder removed on the device", "folders removed on the device")
+        n(count(p.mac, .make, folder: false), "folder made on this Mac", "folders made on this Mac")
+        n(count(p.device, .make, folder: false), "folder made on the device", "folders made on the device")
         n(p.mac.filter { $0.op == SyncStep.Op.rename.rawValue }.count + p.device.filter { $0.op == SyncStep.Op.rename.rawValue }.count - p.conflicts,
           "rename", "renames")
         n(p.conflicts, "file changed on both sides, both kept", "files changed on both sides, both kept")
@@ -412,8 +691,9 @@ public enum SyncCopy {
         /// A round runs.
         case syncing
         /// The last round found nothing to do; `skipped` items left out (either side's), `unread` files left out of
-        /// it because they could not be read now (either side's: each syncs once it can).
-        case inSync(skipped: Int, unread: Int = 0)
+        /// it because they could not be read now (either side's: each syncs once it can); `folders`: folders inside it
+        /// sync too (the Mac takes them).
+        case inSync(skipped: Int, unread: Int = 0, folders: Bool = false)
         /// The Mac refused the round, why.
         case refused(String)
         /// The device's folder cannot be made or its token read: no listing goes until it can.
@@ -428,10 +708,12 @@ public enum SyncCopy {
         case .off: return "Keeps Files › Sill › Sill Folder the same as the Sill Folder on \(m) while connected."
         case .waiting: return "Files › Sill › Sill Folder syncs with \(m) while connected."
         case .syncing: return "Syncing with \(m)…"
-        case .inSync(let skipped, let unread):
+        case .inSync(let skipped, let unread, let folders):
             var line = "In sync with \(m)."
             if skipped > 0 {
-                line += " " + (skipped == 1 ? "1 item is" : "\(skipped) items are") + " left out: folders, links, hidden files and files over 2 GB aren’t synced."
+                line += " " + (skipped == 1 ? "1 item is" : "\(skipped) items are") + " left out: "
+                    + (folders ? "links, aliases, packages, hidden files, files over 2 GB and folders more than 8 deep aren’t synced."
+                               : "folders, links, aliases, hidden files and files over 2 GB aren’t synced.")
             }
             if unread > 0 {
                 line += " " + (unread == 1 ? "1 file can’t be read now and syncs once it can." : "\(unread) files can’t be read now and sync once they can.")
@@ -443,7 +725,7 @@ public enum SyncCopy {
             case .notPaired?: return "Pair with \(m) to sync the folder."
             case .off?: return "Turn on \(macSwitch) in Sill’s Settings on \(m)."
             case .cantRead?: return "A file in the Sill Folder on \(m) can’t be read now, so nothing syncs until it can."
-            case .tooMany?: return "The Sill Folder here or on \(m) holds more than 1,000 files, so nothing syncs."
+            case .tooMany?: return "The Sill Folder here or on \(m) holds more than 1,000 items or 250 folders, so nothing syncs."
             default: return "Syncing with \(m)…"
             }
         case .unreadable: return "A file in the Sill Folder can’t be read now, so nothing syncs until it can."
@@ -453,6 +735,7 @@ public enum SyncCopy {
     /// The device's line in the order its state is read: older Mac, Mac's switch, its own, then the round.
     public static func deviceState(on: Bool, hostSync: Int?, hostVersion: String?, syncs: Bool, running: Bool, lastRefusal: String?,
                                    skipped: Int?, unreadable: Bool = false, unread: Int = 0) -> DeviceState? {
+        let folders = SyncPolicy.depth(peer: hostSync) > 1
         guard let hostSync else { return hostVersion == nil ? nil : .older }
         guard hostSync >= SyncPolicy.generation else { return .macOff }
         guard on else { return .off }
@@ -460,7 +743,7 @@ public enum SyncCopy {
         if unreadable { return .unreadable }
         if let lastRefusal { return .refused(lastRefusal) }
         if running { return .syncing }
-        if let skipped { return .inSync(skipped: skipped, unread: unread) }
+        if let skipped { return .inSync(skipped: skipped, unread: unread, folders: folders) }
         return .syncing
     }
 }

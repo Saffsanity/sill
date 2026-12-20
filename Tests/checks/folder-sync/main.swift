@@ -72,7 +72,7 @@ list.sync = 1
 check(json(list).contains(#""sync":1"#) && Wire.decode(WindowList.self, from: Wire.encode(list))?.sync == 1, "the list's sync: 1, read back")
 eq(SyncPolicy.listValue(identity: false, on: true), nil, "no identity (the CLI's plain door): left out")
 eq(SyncPolicy.listValue(identity: true, on: false), 0, "the switch off: 0")
-eq(SyncPolicy.listValue(identity: true, on: true), 1, "on: 1")
+eq(SyncPolicy.listValue(identity: true, on: true), 2, "on: 2 (folders inside it too)")
 let bigList = FileTransfer.syncList(folder: UUID().uuidString, entries: (0..<SyncPolicy.maxEntries).map {
     SyncEntry(name: FileNames.clean(String(repeating: "あ", count: 66) + "\($0)"), size: SyncPolicy.maxFileBytes, sha256: h("\($0)"))
 }, skipped: 0)
@@ -347,6 +347,359 @@ for _ in 0..<20_000 {
 }
 print("ok   \(cases) random three-way states: each in sync after one round, \(rounds2Empty) second rounds empty")
 
+// MARK: - Folders inside it (docs/files-sync-plan.md §11): paths, the wire's generation 2, the plan over trees
+
+let D = SyncPaths.maxDepth
+func f(_ path: String, leftOut: Bool = false) -> SyncEntry { SyncEntry.folder(path, leftOut: leftOut) }
+func dplan(_ base: [String: String], _ mac: [SyncEntry], _ dev: [SyncEntry], macHeld: [String] = [], deviceHeld: [String] = []) -> SyncPlan {
+    Plan.plan(base: base, mac: mac, device: dev, device: "iPhone", macHeld: macHeld, deviceHeld: deviceHeld, depth: D)
+}
+func pk(_ path: String) -> String { SyncPaths.key(path) }
+let M = SyncPaths.folderMark
+// Paths: every part a name the folder takes, at most 9 parts and 400 bytes, cut and joined by scalars.
+for bad in ["", "/", "/a", "a/", "a//b", "../a", "a/../b", "a/./b", "a/.hidden", "./a", "a/b\u{0}c", "a:b/c", "a/b:c", "a/ b", "a/b ",
+            "a/x\u{202E}y", "a/\u{200B}", (1...10).map { "p\($0)" }.joined(separator: "/"), "a/" + String(repeating: "b", count: 399),
+            [String](repeating: String(repeating: "x", count: 133), count: 3).joined(separator: "/")] {
+    check(!SyncPaths.valid(bad, depth: D), "not a path the folder takes: \(bad.debugDescription)")
+}
+for good in ["a", "a/b.txt", "Docs/Résumé (final).pdf", "e\u{301}/x", (1...9).map { "p\($0)" }.joined(separator: "/"), "back\\slash/x",
+             "a\u{2215}b", String(repeating: "c", count: 200) + "/" + String(repeating: "d", count: 199)] {
+    check(SyncPaths.valid(good, depth: D), "a path the folder takes: \(good.debugDescription)")
+}
+check(!SyncPaths.valid("a/b", depth: 1) && SyncPaths.valid("a", depth: 1), "a round of the top level alone takes no path")
+check(!SyncPaths.valid("a/b/c", depth: 2) && SyncPaths.valid("a/b", depth: 2), "a round's depth bounds a path")
+check(!SyncPaths.valid((1...10).map { "p\($0)" }.joined(separator: "/"), depth: 50), "never deeper than SyncPaths.maxDepth, whatever is asked")
+eq(SyncPaths.parts("a\u{2215}b"), ["a\u{2215}b"], "a slash look-alike is a character of one part, never a separator")
+eq(SyncPaths.parts("a/\u{301}b"), ["a", "\u{301}b"], "a part that starts with a combining mark is cut at the \"/\" before it")
+eq(SyncPaths.parent("a/\u{301}b"), "a", "…and its folder is the part before it"); eq(SyncPaths.last("a/\u{301}b"), "\u{301}b", "…its last part")
+check(SyncPaths.inside("a/\u{301}b", "a") && SyncPaths.inside(pk("a/\u{301}b"), pk("a")), "…inside its folder, by scalars")
+check(SyncPaths.inside("a/b", "a") && !SyncPaths.inside("ab", "a") && !SyncPaths.inside("a", "a") && !SyncPaths.inside("a/", "a")
+      && SyncPaths.inside("a/b/c", "a/b") && !SyncPaths.inside("a/bc", "a/b"), "inside a folder: its path, a \"/\", more")
+eq(SyncPaths.key("Docs/A.TXT"), SyncPaths.key("docs/a.txt"), "a path's key: each part's")
+eq(SyncPaths.key("Cafe\u{301}/x"), SyncPaths.key("Café/X"), "NFD and NFC, case: one key")
+eq(SyncPaths.relative("a/b/c", to: "a"), "b/c", "a path relative to its folder")
+for pkg in ["Pages.app", "Photos Library.photoslibrary", "Notes.rtfd", "Song.band", "x.v2"] { check(SyncPaths.package(pkg), "a package: \(pkg)") }
+for plain in ["Docs", "v1.2", "Mr. Smith", "2024.12", "Notes.", "a.b c", "x.\u{E9}t\u{E9}"] { check(!SyncPaths.package(plain), "not a package: \(plain)") }
+check(!SyncPaths.validFolder("Pages.app", depth: D) && SyncPaths.validFolder("Docs", depth: D) && !SyncPaths.validFolder("Docs", depth: 1),
+      "a folder: never a package, never in a round of the top level")
+check(SyncPaths.validFolder((1...8).map { "p\($0)" }.joined(separator: "/"), depth: D)
+      && !SyncPaths.validFolder((1...9).map { "p\($0)" }.joined(separator: "/"), depth: D), "a folder 8 deep holds files; 9 deep is left out")
+let dg = SyncPaths.digest([("a", h("1")), ("b", nil), ("b/c", h("2"))])
+eq(SyncPaths.digest([("b/c", h("2")), ("b", nil), ("a", h("1"))]), dg, "a folder's digest: in any order the same")
+check(SyncPaths.digest([("a", h("1")), ("b", nil), ("b/c", h("3"))]) != dg && SyncPaths.digest([("a", h("1")), ("b", nil)]) != dg
+      && SyncPaths.digest([("A", h("1")), ("b", nil), ("b/c", h("2"))]) != dg && SyncPaths.digest([("a", nil), ("b", nil), ("b/c", h("2"))]) != dg
+      && SyncPaths.digest([]) != dg, "…and other for other bytes, a missing item, another name, a folder for a file")
+
+// The wire: generation 2, the listing's depth and its folders, a step on a folder; nothing new to a peer before them.
+eq(SyncPolicy.depth(peer: nil), 1, "a peer that said nothing: the top level"); eq(SyncPolicy.depth(peer: 1), 1, "sync 1: the top level")
+eq(SyncPolicy.depth(peer: 2), D, "sync 2: folders inside it"); eq(SyncPolicy.depth(peer: 7), D, "a later generation: folders inside it")
+eq(SyncPolicy.roundDepth(hello: 2, listed: D), D, "both took folders: the round has them")
+eq(SyncPolicy.roundDepth(hello: 1, listed: D), 1, "a hello that said 1: the top level, whatever its listing says")
+eq(SyncPolicy.roundDepth(hello: 2, listed: nil), 1, "a listing that says no depth: the top level")
+eq(SyncPolicy.roundDepth(hello: 2, listed: 3), 3, "a shallower listing: as deep as it went")
+eq(SyncPolicy.roundDepth(hello: 2, listed: 99), D, "never deeper than this build"); eq(SyncPolicy.roundDepth(hello: 2, listed: -4), 1, "nor shallower than the top")
+var hello2 = Hello(appVersion: "0.8.0", files: 1); hello2.sync = SyncPolicy.current
+check(json(hello2).contains(#""sync":2"#) && SyncPolicy.macTakes(on: true, helloSync: 2, paired: true, locked: false, roundRunning: false) == nil,
+      "this build's hello says sync 2, and a Mac takes its listing")
+check(SyncPolicy.deviceSyncs(on: true, connected: true, hostSync: 2, locked: false, sessionPaired: true), "a device lists to a Mac that says 2")
+eq(json(FileTransfer.syncList(folder: "T", entries: [f("d", leftOut: true), e("d/a", "a")], skipped: 0, depth: D)),
+   #"{"depth":9,"entries":[{"folder":true,"leftOut":true,"name":"d","sha256":"","size":0},{"name":"d\/a","sha256":"\#(h("a"))","size":1}],"folder":"T","op":"syncList","skipped":0}"#,
+   "a listing with a folder, deep")
+check(!json(FileTransfer.syncList(folder: "T", entries: [e("a", "a")], skipped: 0)).contains("depth")
+      && !json(FileTransfer.syncList(folder: "T", entries: [e("a", "a")], skipped: 0)).contains("folder\":true"), "a top-level listing: no depth, no folder")
+eq(json(SyncStep(.remove, "d", sha256: "S", folder: true)), #"{"folder":true,"name":"d","op":"remove","sha256":"S"}"#, "a step on a folder")
+eq(json(SyncStep(.make, "d/e", sha256: "")), #"{"name":"d\/e","op":"make","sha256":""}"#, "a folder made")
+check(!json(SyncStep(.remove, "d", sha256: "S")).contains("folder"), "a step on a file: no folder key")
+struct OlderEntry: Decodable { var name: String; var size: UInt64; var sha256: String }
+check(Wire.decode(OlderEntry.self, from: Wire.encode(f("d"))) != nil, "a folder's entry still reads as an entry to a reader before it")
+let olderStep = Wire.decode(SyncStep.self, from: Data(#"{"op":"make","name":"d","sha256":""}"#.utf8))
+check(olderStep?.knownOp == .make && Wire.decode(SyncStep.self, from: Data(#"{"op":"prune","name":"d","sha256":"S","folder":true}"#.utf8))?.isFolder == true,
+      "make and prune decode")
+let deepList = FileTransfer.syncList(folder: UUID().uuidString, entries: (0..<SyncPolicy.maxEntries).map { i in
+    SyncEntry(name: (0..<8).map { _ in String(repeating: "あ", count: 16) }.joined(separator: "/") + "/\(i)", size: SyncPolicy.maxFileBytes, sha256: h("\(i)"))
+}, skipped: 0, held: [], depth: D)
+check(deepList.entries!.allSatisfy { SyncPaths.valid($0.name, depth: D) } && (deepList.payload?.count ?? .max) < FileTransfer.maxPayload,
+      "1,000 items of long, deep Japanese paths fit under the cap (\(deepList.payload?.count ?? -1) bytes)")
+let slashy = FileTransfer.syncList(folder: UUID().uuidString, entries: (0..<SyncPolicy.maxEntries).map { i in
+    SyncEntry(name: (0..<8).map { _ in String(repeating: "x", count: 48) }.joined(separator: "/") + String(format: "/%04d", i),
+              size: SyncPolicy.maxFileBytes, sha256: h("\(i)"))
+}, skipped: 0, held: [], depth: D)
+check(slashy.entries!.allSatisfy { SyncPaths.valid($0.name, depth: D) } && (slashy.payload?.count ?? .max) < FileTransfer.maxPayload,
+      "1,000 items of 400-byte paths, every \"/\" escaped: under the cap (\(slashy.payload?.count ?? -1) bytes)")
+
+// The plan, case by case.
+p = dplan([:], [f("a"), e("a/x.txt", "X")], [])
+eq(p.device, [SyncStep(.make, "a", sha256: "")], "a new folder on the Mac: made on the device")
+eq(p.push, [SyncMove(name: "a/x.txt", target: "a/x.txt", size: 1, sha256: h("X"), base: nil)], "…and its file sent into it")
+p = dplan([:], [], [f("e"), f("e/f")])
+eq(p.mac, [SyncStep(.make, "e", sha256: ""), SyncStep(.make, "e/f", sha256: "")], "empty folders new on the device: made on the Mac, parents first")
+check(p.pull.isEmpty && p.device.isEmpty, "…and nothing sent")
+p = dplan([pk("e"): M, pk("e/f"): M], [f("e"), f("e/f")], [f("e"), f("e/f")])
+check(p.isEmpty && p.base == [pk("e"): M, pk("e/f"): M], "folders on both: agreed, marked in the index")
+p = dplan([:], [f("e")], [f("e")])
+check(p.isEmpty && p.base[pk("e")] == M, "a folder made on both sides alike: agreed")
+p = dplan([pk("Docs"): M, pk("Docs/n.txt"): h("N")], [f("Docs"), e("Docs/n.txt", "N")], [f("docs"), e("docs/n.txt", "N2")])
+eq(p.pull, [SyncMove(name: "docs/n.txt", target: "Docs/n.txt", size: 2, sha256: h("N2"), base: h("N"))],
+   "changed on the device in a folder whose case differs: kept in the Mac's own folder")
+p = dplan([pk("Docs"): M], [f("Docs"), e("Docs/new.txt", "W")], [f("docs")])
+eq(p.push.first?.target, "docs/new.txt", "a new file sent into the device's own folder (its case)"); check(p.device.isEmpty, "…no folder made: it is there")
+// A folder deleted on one side.
+let tree: [String: String] = [pk("t"): M, pk("t/a"): h("A"), pk("t/s"): M, pk("t/s/b"): h("B")]
+let macTree = [f("t"), e("t/a", "A"), f("t/s"), e("t/s/b", "B")]
+p = dplan(tree, macTree, [])
+eq(p.mac, [SyncStep(.remove, "t", sha256: SyncPaths.digest([("a", h("A")), ("s", nil), ("s/b", h("B"))]), folder: true)],
+   "a folder deleted on the device, all it holds as agreed: one removal of the whole folder on the Mac, naming what it holds")
+check(p.device.isEmpty && p.push.isEmpty && p.base == tree, "…nothing sent, the index as it was until both lack it")
+p = dplan(tree, [], [f("t"), e("t/a", "A"), f("t/s"), e("t/s/b", "B")])
+check(p.device.count == 1 && p.device[0].op == "remove" && p.device[0].isFolder && p.device[0].name == "t", "deleted on the Mac: removed whole on the device")
+p = dplan(tree, [f("t"), e("t/a", "A2"), f("t/s"), e("t/s/b", "B")], [])
+check(!p.mac.contains { $0.isFolder && $0.name == "t" } && p.mac.contains(SyncStep(.remove, "t/s", sha256: SyncPaths.digest([("b", h("B"))]), folder: true)),
+      "deleted on the device but a file in it changed on the Mac: the folder stays, its unchanged subfolder goes whole")
+eq(p.push.map(\.name), ["t/a"], "…the changed file goes back"); eq(p.device.first, SyncStep(.make, "t", sha256: ""), "…into the folder made again there")
+p = dplan(tree, [f("t", leftOut: true), e("t/a", "A"), f("t/s"), e("t/s/b", "B")], [])
+check(!p.mac.contains { $0.isFolder && $0.name == "t" } && p.mac.contains(SyncStep(.remove, "t/a", sha256: h("A"))),
+      "a folder that holds something left out: never removed whole, its files one by one")
+p = dplan(tree, [f("t"), e("t/a", "A"), f("t/s", leftOut: true), e("t/s/b", "B")], [])
+check(!p.mac.contains { $0.isFolder } && p.mac.contains(SyncStep(.remove, "t/s/b", sha256: h("B"))), "…nor one whose subfolder holds something left out")
+p = dplan(tree, [f("t"), e("t/a", "A"), f("t/s")], [], macHeld: ["t/s/b"])
+check(!p.mac.contains { $0.isFolder } && !p.mac.contains { $0.name == "t/s/b" }, "…nor one that holds a file held back")
+p = dplan(tree, [f("t"), e("t/a", "A"), f("t/s"), e("t/s/b", "B"), e("t/s/new", "Q")], [])
+check(!p.mac.contains { $0.isFolder && $0.op == "remove" && $0.name != "t/s" } && p.push.map(\.name) == ["t/s/new"]
+      && p.device == [SyncStep(.make, "t", sha256: ""), SyncStep(.make, "t/s", sha256: "")], "…and a new file in it comes back, its folders made")
+p = dplan([pk("t"): M], [f("t")], [])
+eq(p.mac, [SyncStep(.remove, "t", sha256: SyncPaths.digest([]), folder: true)], "an empty folder deleted on the device: to the Trash on the Mac")
+// Renamed and moved.
+p = dplan(tree, macTree, [f("u"), e("u/a", "A"), f("u/s"), e("u/s/b", "B")])
+eq(p.mac, [SyncStep(.rename, "t", to: "u", sha256: SyncPaths.digest([("a", h("A")), ("s", nil), ("s/b", h("B"))]), folder: true)],
+   "a folder renamed on the device: one rename on the Mac")
+check(p.device.isEmpty && p.push.isEmpty && p.pull.isEmpty, "…nothing removed, nothing sent")
+p = dplan(tree.merging([pk("x"): M]) { a, _ in a }, macTree + [f("x")], [f("x"), f("x/t"), e("x/t/a", "A"), f("x/t/s"), e("x/t/s/b", "B")])
+eq(p.mac.map(\.op), ["rename"], "a folder moved into another on the device: one rename"); eq(p.mac.first?.to, "x/t", "…to its new place")
+p = dplan(tree, [f("u"), e("u/a", "A"), f("u/s"), e("u/s/b", "B")], [f("t"), e("t/a", "A"), f("t/s"), e("t/s/b", "B")])
+check(p.device.count == 1 && p.device[0].op == "rename" && p.device[0].isFolder && p.device[0].to == "u", "renamed on the Mac: one rename on the device")
+p = dplan(tree, macTree, [f("u"), e("u/a", "A"), f("u/s"), e("u/s/b", "B"), e("u/new", "N")])
+eq(p.mac, [SyncStep(.make, "u", sha256: ""), SyncStep(.rename, "t/s", to: "u/s", sha256: SyncPaths.digest([("b", h("B"))]), folder: true),
+           SyncStep(.rename, "t/a", to: "u/a", sha256: h("A")), SyncStep(.prune, "t", sha256: SyncPaths.digest([]), folder: true)],
+   "renamed with a new file in it: the new folder made, its unchanged subfolder and file moved in, the emptied one pruned")
+eq(p.pull.map(\.name), ["u/new"], "…the new file pulled into it")
+p = dplan([pk("a"): M, pk("b"): M, pk("a/f"): h("F")], [f("a"), f("b"), e("a/f", "F")], [f("a"), f("b"), e("b/f", "F")])
+eq(p.mac, [SyncStep(.rename, "a/f", to: "b/f", sha256: h("F"))], "a file moved between folders on the device: moved on the Mac")
+p = dplan([pk("a"): M, pk("a/f"): h("F")], [f("a"), e("a/f", "F")], [f("a"), f("n"), e("n/f", "F")])
+eq(p.mac, [SyncStep(.make, "n", sha256: ""), SyncStep(.rename, "a/f", to: "n/f", sha256: h("F"))], "…into a new folder: made first")
+p = dplan([pk("a"): M, pk("a/f"): h("F")], [f("a"), f("n"), e("n/f", "F")], [f("a"), e("a/f", "F")])
+eq(p.device, [SyncStep(.make, "n", sha256: ""), SyncStep(.rename, "a/f", to: "n/f", sha256: h("F"))], "moved on the Mac into a new folder: made first on the device")
+p = dplan([pk("a"): M, pk("n"): M, pk("a/f"): h("F")], [f("a"), e("a/f", "F")], [f("a"), f("n"), e("n/f", "F")])
+eq(p.mac, [SyncStep(.make, "n", sha256: ""), SyncStep(.rename, "a/f", to: "n/f", sha256: h("F"))],
+   "moved on the device into a folder the Mac deleted: the folder made again for it")
+p = dplan([pk("a"): M, pk("n"): M, pk("a/f"): h("F")], [f("a"), f("n"), e("n/f", "F")], [f("a"), e("a/f", "F")])
+eq(p.device, [SyncStep(.make, "n", sha256: ""), SyncStep(.rename, "a/f", to: "n/f", sha256: h("F"))], "…and the other way")
+p = dplan([:], [f("e")], [])
+eq(p.device, [SyncStep(.make, "e", sha256: "")], "an empty folder new on the Mac: made on the device")
+p = dplan(tree, [], [f("t"), e("t/a", "A2"), f("t/s"), e("t/s/b", "B")])
+check(p.mac == [SyncStep(.make, "t", sha256: "")] && p.pull.map(\.name) == ["t/a"], "deleted on the Mac, changed on the device: its folder made again, the file back")
+p = dplan(tree, [f("t", leftOut: true), e("t/a", "A"), f("t/s"), e("t/s/b", "B")], [f("u"), e("u/a", "A"), f("u/s"), e("u/s/b", "B")])
+check(!p.mac.contains { $0.isFolder && $0.op == "rename" && $0.name == "t" }, "a folder that holds something left out: never renamed whole")
+// A file on one side, a folder on the other.
+p = dplan([pk("x"): h("X")], [e("x", "X")], [f("x"), e("x/y", "Y")])
+check(p.isEmpty && p.clashes == 1 && p.base == [pk("x"): h("X")], "a file and a folder of one name: both left as they are, counted")
+p = dplan([:], [f("x"), e("x/y", "Y")], [e("X", "X")])
+check(p.isEmpty && p.clashes == 1, "…whichever side has which, any case")
+// Case twins and Unicode forms on the device.
+p = dplan([:], [], [f("A"), e("A/1", "1"), f("a"), e("a/2", "2")])
+check(p.skippedDevice == 2 && p.mac == [SyncStep(.make, "A", sha256: "")] && p.pull.map(\.name) == ["A/1"],
+      "folders that differ only by case on the device: the first synced, the other left out with all it holds")
+p = dplan([:], [], [f("Cafe\u{301}"), e("Cafe\u{301}/x", "1"), f("Café"), e("Café/y", "2")])
+check(p.skippedDevice == 2 && p.pull.count == 1, "…or only by Unicode form")
+p = dplan([:], [f("Café")], [f("Cafe\u{301}"), e("Cafe\u{301}/x", "1")])
+check(p.mac.isEmpty && p.pull.first?.target == "Café/x", "one folder in two forms on the two sides: one folder, its file kept in the Mac's")
+// Conflicts in a folder, nested removals, a hostile tree.
+p = dplan([pk("d"): M, pk("d/n.txt"): h("N")], [f("d"), e("d/n.txt", "Nm")], [f("d"), e("d/n.txt", "Nd")])
+eq(p.device.first, SyncStep(.rename, "d/n.txt", to: "d/n (iPhone).txt", sha256: h("Nd")), "changed on both in a folder: the device's copy beside it")
+p = dplan([pk("a"): M, pk("a/b"): M, pk("a/b/c"): h("C")], [f("a"), f("a/b"), e("a/b/c", "C")], [])
+eq(p.mac.count, 1, "a folder and the one in it deleted: one removal, of the outer"); eq(p.mac.first?.name, "a", "…the outer")
+let hostileTree = [SyncEntry(name: "../x", size: 1, sha256: h("1")), SyncEntry(name: "a/../b", size: 1, sha256: h("2")), f("/abs"), f("a//b"),
+                   SyncEntry(name: "nofolder/x", size: 1, sha256: h("3")), { var x = f("s"); x.sha256 = h("4"); return x }(),
+                   f("Evil.app"), SyncEntry(name: "Evil.app/x", size: 1, sha256: h("5")), f((1...9).map { "p\($0)" }.joined(separator: "/")),
+                   f("ok/"), f(".git"), SyncEntry(name: ".git/config", size: 1, sha256: h("6")), SyncEntry(name: String(repeating: "q", count: 401), size: 1, sha256: h("7"))]
+p = dplan([:], [], hostileTree)
+check(p.isEmpty && p.skippedDevice == hostileTree.count, "a hostile tree: every path, folder and package left out, nothing done (\(p.skippedDevice))")
+p = Plan.plan(base: [:], mac: [], device: [f("d"), e("d/x", "1")], device: "iPhone")
+check(p.isEmpty && p.skippedDevice == 2, "folders and paths in a round of the top level: left out")
+p = Plan.plan(base: [pk("a"): M, pk("a/f"): h("F")], mac: [], device: [], device: "iPhone")
+check(p.isEmpty && p.base.isEmpty, "a round of the top level after one with folders: what was agreed in them forgotten, nothing done")
+p = dplan([:], [], (0..<300).flatMap { [f(String(format: "f%03d", $0)), e(String(format: "f%03d/x", $0), "\($0)")] })
+check(p.mac.filter { $0.op == "make" }.count == SyncPolicy.maxFolders && p.skippedDevice == 100,
+      "a listing of 300 folders: 250 made at most, the rest left out with what they hold (\(p.mac.filter { $0.op == "make" }.count) made)")
+// The device's steps fit one message: what does not waits, its sends first, each with its pull.
+let longDir = (0..<6).map { _ in String(repeating: "L", count: 50) }.joined(separator: "/")
+var bigMac: [SyncEntry] = [], bigDev: [SyncEntry] = [], bigBase: [String: String] = [:]
+var prefix = ""
+for part in SyncPaths.parts(longDir) { prefix = prefix.isEmpty ? part : prefix + "/" + part; bigMac.append(f(prefix)); bigDev.append(f(prefix)); bigBase[pk(prefix)] = M }
+for i in 0..<300 { let n = longDir + String(format: "/%04d-", i) + String(repeating: "z", count: 60) + ".txt"; bigMac.append(e(n, "m\(i)")); bigDev.append(e(n, "d\(i)")) }
+p = dplan(bigBase, bigMac, bigDev)
+let stepsPayload = FileTransfer.syncPlan(steps: p.device, skipped: 0).payload
+check(stepsPayload != nil && p.later > 0 && p.device.contains { $0.op == "send" }, "300 conflicts on long paths: the device's steps fit one message (\(stepsPayload?.count ?? -1) bytes), the rest later (\(p.later))")
+check(Set(p.device.filter { $0.op == "send" }.map(\.name)) == Set(p.pull.map(\.name)), "…every send with its pull, every pull with its send")
+check((p.device.firstIndex { $0.op == "send" } ?? .max) > (p.device.lastIndex { $0.op == "rename" } ?? -1), "…the renames before the sends")
+
+// The plan's properties over trees: 20,000 random three-way states with folders, applied through a model of both
+// folders that does each step only as SyncDisk would (the item still what the step names, a file's folder there, a
+// folder's digest the same), then checked: nothing lost, both sides the same after one round, the second round empty.
+/// A tree: key → (its path there, its bytes' name, or nil for a folder).
+typealias Tree = [String: (name: String, content: String?)]
+func treeEntries(_ t: Tree) -> [SyncEntry] { t.values.map { v in v.content.map { e(v.name, $0) } ?? f(v.name) } }
+func treeDigest(_ t: Tree, _ k: String) -> String? {
+    guard let top = t[k], top.content == nil else { return nil }
+    return SyncPaths.digest(t.filter { SyncPaths.inside($0.key, k) }.map { (SyncPaths.relative($0.value.name, to: top.name), $0.value.content.map(h)) })
+}
+/// Whether `path`'s folder is there in `t` (by key, and by its exact name where `exact`: a device's volume may not
+/// ignore case).
+func folderThere(_ t: Tree, _ path: String) -> Bool {
+    guard let parent = SyncPaths.parent(path) else { return true }
+    guard let pf = t[pk(parent)], pf.content == nil else { return false }
+    return pf.name == parent
+}
+func applyTree(_ p: SyncPlan, mac: inout Tree, dev: inout Tree, bin: inout [String]) {
+    func step(_ s: SyncStep, _ t: inout Tree) {
+        let key = pk(s.name)
+        switch s.knownOp {
+        case .make?:
+            guard t[key] == nil, folderThere(t, s.name) else { return }
+            t[key] = (s.name, nil)
+        case .rename?:
+            guard let to = s.to, t[pk(to)] == nil, folderThere(t, to), !SyncPaths.inside(pk(to), key), let it = t[key], it.name == s.name else { return }
+            if s.isFolder {
+                guard treeDigest(t, key) == s.sha256 else { return }
+                for (j, v) in t where SyncPaths.inside(j, key) {
+                    t[j] = nil
+                    t[pk(to) + "/" + SyncPaths.relative(j, to: key)] = (to + "/" + SyncPaths.relative(v.name, to: it.name), v.content)
+                }
+                t[key] = nil; t[pk(to)] = (to, nil)
+            } else {
+                guard let c = it.content, h(c) == s.sha256 else { return }
+                t[key] = nil; t[pk(to)] = (to, c)
+            }
+        case .remove?, .prune?:
+            guard let it = t[key], it.name == s.name else { return }
+            if s.isFolder {
+                guard it.content == nil, treeDigest(t, key) == s.sha256 else { return }
+                for (j, v) in t where SyncPaths.inside(j, key) { if let c = v.content { bin.append(c) }; t[j] = nil }
+                t[key] = nil
+            } else {
+                guard s.knownOp == .remove, let c = it.content, h(c) == s.sha256 else { return }
+                bin.append(c); t[key] = nil
+            }
+        default: break
+        }
+    }
+    for s in p.mac { step(s, &mac) }
+    for s in p.device where s.op != "send" { step(s, &dev) }
+    let macBefore = mac
+    for m in p.push {
+        guard let it = macBefore[pk(m.name)], it.name == m.name, let c = it.content, h(c) == m.sha256, folderThere(dev, m.target) else { continue }
+        let now = dev[pk(m.target)]
+        if let b = m.base { guard let now, now.content.map(h) == b else { continue } } else { guard now == nil else { continue } }
+        dev[pk(m.target)] = (now?.name ?? m.target, c)
+    }
+    for s in p.device where s.op == "send" {
+        guard let it = dev[pk(s.name)], it.name == s.name, let c = it.content, h(c) == s.sha256,
+              let m = p.pull.first(where: { $0.name == s.name }),
+              SyncPaths.parent(m.target).map({ mac[pk($0)] != nil && mac[pk($0)]?.content == nil }) ?? true else { continue }
+        let now = mac[pk(m.target)]
+        if let b = m.base { guard let now, now.content.map(h) == b else { continue } } else { guard now == nil else { continue } }
+        mac[pk(m.target)] = (now?.name ?? m.target, c)
+    }
+}
+func sameTrees(_ a: Tree, _ b: Tree) -> Bool { Set(a.keys) == Set(b.keys) && a.allSatisfy { b[$0.key]?.content == $0.value.content } }
+let folderPool = ["D", "D/E", "F", "G", "G/H"]
+let filePool = ["t.txt", "u.txt", "D/a.txt", "D/E/b.txt", "D/E/a.txt", "F/c", "F/a.txt", "G/a.txt", "G/H/d"]
+var deepCases = 0, deepSecondEmpty = 0, deepFolderRenames = 0, deepFolderRemovals = 0, deepPrunes = 0
+for _ in 0..<20_000 {
+    func closed(_ t: Tree) -> Tree {
+        // Every item's folders there, or the item gone with them.
+        var out = t
+        var changed = true
+        while changed {
+            changed = false
+            for (k, v) in out where !folderThere(out, v.name) { out[k] = nil; changed = true }
+        }
+        return out
+    }
+    func randomTree(_ fill: Double) -> Tree {
+        var t: Tree = [:]
+        for n in folderPool where rng.chance(fill) { t[pk(n)] = (n, nil) }
+        for n in filePool where rng.chance(fill) { t[pk(n)] = (n, contents[rng.int(contents.count)]) }
+        return closed(t)
+    }
+    let agreedTree = randomTree(0.6)
+    var base: [String: String] = [:]
+    for (k, v) in agreedTree { base[k] = v.content.map(h) ?? M }
+    func drift(_ t: Tree) -> Tree {
+        var out = t
+        for (k, v) in t where out[k] != nil {
+            if v.content == nil {
+                if rng.chance(0.1) { for (j, _) in out where j == k || SyncPaths.inside(j, k) { out[j] = nil } }          // folder deleted
+                else if rng.chance(0.1) {                                                                                   // folder renamed or moved
+                    let to = folderPool[rng.int(folderPool.count)]
+                    if out[pk(to)] == nil, !SyncPaths.inside(pk(to), k), folderThere(out, to) {
+                        for (j, w) in out where SyncPaths.inside(j, k) {
+                            out[j] = nil; out[pk(to) + "/" + SyncPaths.relative(j, to: k)] = (to + "/" + SyncPaths.relative(w.name, to: v.name), w.content)
+                        }
+                        out[k] = nil; out[pk(to)] = (to, nil)
+                    }
+                }
+            } else if rng.chance(0.15) { out[k] = nil }
+            else if rng.chance(0.2) { out[k] = (v.name, contents[rng.int(contents.count)]) }
+            else if rng.chance(0.1) {
+                let to = filePool[rng.int(filePool.count)]
+                if out[pk(to)] == nil, folderThere(out, to) { out[k] = nil; out[pk(to)] = (to, v.content) }
+            }
+        }
+        for n in folderPool where rng.chance(0.1) && out[pk(n)] == nil && folderThere(out, n) { out[pk(n)] = (n, nil) }
+        for n in filePool where rng.chance(0.1) && out[pk(n)] == nil && folderThere(out, n) { out[pk(n)] = (n, contents[rng.int(contents.count)]) }
+        return closed(out)
+    }
+    var mac = drift(agreedTree), dev = drift(agreedTree)
+    if rng.chance(0.1) { base = [:] }
+    deepCases += 1
+    let before = Set(mac.values.compactMap(\.content)).union(dev.values.compactMap(\.content))
+    let p1 = dplan(base, treeEntries(mac), treeEntries(dev))
+    deepFolderRenames += (p1.mac + p1.device).filter { $0.op == "rename" && $0.isFolder }.count
+    deepFolderRemovals += (p1.mac + p1.device).filter { $0.op == "remove" && $0.isFolder }.count
+    deepPrunes += (p1.mac + p1.device).filter { $0.op == "prune" }.count
+    for (s, side) in p1.mac.map({ ($0, mac) }) + p1.device.map({ ($0, dev) }) {
+        check(SyncPaths.valid(s.name, depth: D) && (s.to.map { SyncPaths.valid($0, depth: D) } ?? true), "a step on a valid path: \(s)")
+        if s.op == "remove" && !s.isFolder { check(base[pk(s.name)] == s.sha256, "a file's removal only of what both last agreed on: \(s)") }
+        if s.isFolder && s.op != "rename" {
+            // A folder goes only with what both last agreed on in it.
+            for (j, v) in side where SyncPaths.inside(j, pk(s.name)) {
+                if let c = v.content, !(p1.mac + p1.device).contains(where: { $0.op == "rename" && pk($0.name) == j }) {
+                    check(base[j] == h(c), "a folder removed only with what both agreed on in it: \(s) holds \(v.name)")
+                }
+            }
+        }
+    }
+    check(p1.mac.filter { $0.op == "make" }.count + p1.device.filter { $0.op == "make" }.count <= 2 * SyncPolicy.maxFolders, "folders made within the cap")
+    for (key, sha) in p1.base where base[key] != sha {
+        let mv = mac[key].map { $0.content.map(h) ?? M }, dv = dev[key].map { $0.content.map(h) ?? M }
+        check(mv == sha && dv == sha, "the index set only where both agree: \(key)")
+    }
+    for key in base.keys where p1.base[key] == nil { check(mac[key] == nil && dev[key] == nil, "forgotten only where both lack it: \(key)") }
+    var bin: [String] = []
+    applyTree(p1, mac: &mac, dev: &dev, bin: &bin)
+    let after = Set(mac.values.compactMap(\.content)).union(dev.values.compactMap(\.content)).union(bin)
+    let lost = before.subtracting(after).filter { !Set(base.values).contains(h($0)) }
+    check(lost.isEmpty, "nothing lost in a round of folders (\(lost)) plan \(p1)")
+    guard p1.clashes == 0, p1.later == 0 else { continue }
+    check(sameTrees(mac, dev), "both trees the same after one round: mac \(mac.mapValues(\.name)) device \(dev.mapValues(\.name)) plan \(p1)")
+    let p2 = dplan(p1.base, treeEntries(mac), treeEntries(dev))
+    if p2.isEmpty { deepSecondEmpty += 1 }
+    check(p2.isEmpty, "a second round after a whole first is empty: \(p2)")
+}
+check(deepFolderRenames > 100 && deepFolderRemovals > 100 && deepPrunes > 10,
+      "the random trees reach folder renames (\(deepFolderRenames)), removals (\(deepFolderRemovals)) and prunes (\(deepPrunes))")
+print("ok   \(deepCases) random trees: each in sync after one round, \(deepSecondEmpty) second rounds empty; \(deepFolderRenames) folder renames, \(deepFolderRemovals) folder removals, \(deepPrunes) prunes")
+
 // MARK: - Who, when
 
 eq(SyncPolicy.macTakes(on: false, helloSync: nil, paired: false, locked: true, roundRunning: true), .off, "the switch first")
@@ -387,6 +740,9 @@ for (bad, what) in [(FileTransfer.File(id: 1, name: "../a", size: 1, sha256: h("
                     (FileTransfer.File(id: 1, name: "a", size: SyncPolicy.maxFileBytes + 1, sha256: h("A")), "too big")] {
     check(SyncPolicy.deviceTakes(offer([bad]), on: true, listed: true) == nil, "the device refuses \(what)")
 }
+check(SyncPolicy.deviceTakes(offer([FileTransfer.File(id: 1, name: "d/a", size: 1, sha256: h("A"))]), on: true, listed: true) == nil
+      && SyncPolicy.deviceTakes(offer([FileTransfer.File(id: 1, name: "d/a", size: 1, sha256: h("A"))]), on: true, listed: true, depth: D)?[1]?.target == "d/a",
+      "a path taken only in a round with folders")
 check(SyncPolicy.deviceTakes(offer([FileTransfer.File(id: 1, name: "a", size: 1, sha256: h("A")), FileTransfer.File(id: 2, name: "A", size: 1, sha256: h("A"))]),
                              on: true, listed: true) == nil, "two names of one key: refused")
 check(!SyncPolicy.stuck(5, recent: []) && SyncPolicy.stuck(5, recent: [5]) && !SyncPolicy.stuck(5, recent: [4]) && SyncPolicy.stuck(5, recent: [3, 5]),
@@ -408,14 +764,14 @@ eq(SyncCopy.deviceLine(.older, mac: "Mac mini"), "Update Sill on Mac mini to syn
 eq(SyncCopy.deviceLine(.macOff, mac: "Mac mini"), "Turn on Sync the Sill Folder with Devices in Sill’s Settings on Mac mini.", "the Mac's switch off")
 eq(SyncCopy.deviceLine(.inSync(skipped: 0), mac: "Mac mini"), "In sync with Mac mini.", "in sync")
 eq(SyncCopy.deviceLine(.inSync(skipped: 2), mac: "Mac mini"),
-   "In sync with Mac mini. 2 items are left out: folders, links, hidden files and files over 2 GB aren’t synced.", "in sync, two left out")
+   "In sync with Mac mini. 2 items are left out: folders, links, aliases, hidden files and files over 2 GB aren’t synced.", "in sync, two left out")
 eq(SyncCopy.deviceLine(.inSync(skipped: 1, unread: 1), mac: "Mac mini"),
-   "In sync with Mac mini. 1 item is left out: folders, links, hidden files and files over 2 GB aren’t synced. 1 file can’t be read now and syncs once it can.",
+   "In sync with Mac mini. 1 item is left out: folders, links, aliases, hidden files and files over 2 GB aren’t synced. 1 file can’t be read now and syncs once it can.",
    "in sync, one left out, one unreadable")
 eq(SyncCopy.deviceLine(.inSync(skipped: 0, unread: 3), mac: "Mac mini"), "In sync with Mac mini. 3 files can’t be read now and sync once they can.",
    "in sync, three unreadable")
-eq(SyncCopy.deviceLine(.refused("tooMany"), mac: "Mac mini"), "The Sill Folder here or on Mac mini holds more than 1,000 files, so nothing syncs.",
-   "more than 1,000 files")
+eq(SyncCopy.deviceLine(.refused("tooMany"), mac: "Mac mini"), "The Sill Folder here or on Mac mini holds more than 1,000 items or 250 folders, so nothing syncs.",
+   "more than 1,000 items or 250 folders")
 eq(SyncCopy.deviceState(on: true, hostSync: 1, hostVersion: "0.8.0", syncs: true, running: false, lastRefusal: nil, skipped: 2, unread: 1),
    .inSync(skipped: 2, unread: 1), "in sync with files unreadable: said in the line")
 eq(SyncCopy.deviceLine(.refused("locked"), mac: "Mac mini"), "Mac mini is locked. The folder syncs once it’s unlocked.", "the Mac locked")
@@ -431,6 +787,16 @@ eq(SyncCopy.deviceState(on: false, hostSync: 1, hostVersion: "0.8.0", syncs: fal
 eq(SyncCopy.deviceState(on: true, hostSync: 1, hostVersion: "0.8.0", syncs: true, running: false, lastRefusal: nil, skipped: 0), .inSync(skipped: 0), "in sync")
 eq(SyncCopy.deviceState(on: true, hostSync: 1, hostVersion: "0.8.0", syncs: true, running: true, lastRefusal: nil, skipped: 0), .syncing, "a round running")
 for s in [SyncCopy.macSwitch, SyncCopy.macFootnote, SyncCopy.deviceSwitch] { check(!s.lowercased().contains("movie"), "recordings are videos") }
+eq(SyncCopy.roundLine(device: "iPhone", plan: dplan(tree, macTree, [])), "Sync: iPhone: 1 folder to the Trash.", "a folder to the Trash, counted")
+eq(SyncCopy.roundLine(device: "iPhone", plan: dplan(tree, [], macTree)), "Sync: iPhone: 1 folder removed on the device.", "a folder removed on the device")
+eq(SyncCopy.roundLine(device: "iPhone", plan: dplan([:], [f("a"), f("b")], [f("c")])), "Sync: iPhone: 1 folder made on this Mac, 2 folders made on the device.",
+   "folders made on each side")
+eq(SyncCopy.deviceState(on: true, hostSync: 2, hostVersion: "0.8.0", syncs: true, running: false, lastRefusal: nil, skipped: 1),
+   .inSync(skipped: 1, unread: 0, folders: true), "a Mac that takes folders: the line says so")
+eq(SyncCopy.deviceLine(.inSync(skipped: 1, folders: true), mac: "Mac mini"),
+   "In sync with Mac mini. 1 item is left out: links, aliases, packages, hidden files, files over 2 GB and folders more than 8 deep aren’t synced.",
+   "in sync with folders, one left out")
+check(SyncCopy.macFootnote.contains("A file or folder deleted on one side"), "the Mac's footnote: a folder deleted goes where a file does")
 
 // MARK: - The disk: SyncDisk and FileStore.finishSync on a scratch folder
 
@@ -552,6 +918,159 @@ func diskChecks(useStat: Bool) {
 }
 diskChecks(useStat: true)
 diskChecks(useStat: false)
+
+/// SyncDisk over a tree, both ways of looking: the listing's folders, what it leaves out, each step only on what the plan
+/// saw and never outside the folder or through a link, a folder's digest the same as the planner's from the listing.
+func deepDiskChecks(useStat: Bool) {
+    let root = scratch.appendingPathComponent(useStat ? "deep-stat" : "deep-attributes", isDirectory: true)
+    let folder = root.appendingPathComponent("Sill Folder", isDirectory: true)
+    let outside = root.appendingPathComponent("outside", isDirectory: true)
+    let removed = root.appendingPathComponent("removed", isDirectory: true)
+    try! fm.createDirectory(at: outside, withIntermediateDirectories: true)
+    func url(_ rel: String, in dir: URL? = nil) -> URL { (dir ?? folder).appendingPathComponent(rel) }
+    func put(_ rel: String, _ content: String, in dir: URL? = nil) { try! Data(content.utf8).write(to: url(rel, in: dir)) }
+    func mk(_ rel: String, in dir: URL? = nil) { try! fm.createDirectory(at: url(rel, in: dir), withIntermediateDirectories: true) }
+    func read(_ rel: String, in dir: URL? = nil) -> String? { (try? Data(contentsOf: url(rel, in: dir))).map { String(decoding: $0, as: UTF8.self) } }
+    func there(_ rel: String, in dir: URL? = nil) -> Bool { var st = stat(); return lstat(url(rel, in: dir).path, &st) == 0 }
+    let disk = SyncDisk(folder: folder, useStat: useStat)
+    try! disk.prepare()
+    _ = disk.token()
+    put("secret", "SECRET", in: outside)
+    mk("D/E"); put("D/a.txt", "A"); put("D/E/b.txt", "B"); mk("F"); put("top.txt", "T")
+    mk("Pkg.app/Contents"); put("Pkg.app/Contents/x", "X")
+    mk("D/.git"); put("D/.git/config", "G"); put("D/.DS_Store", "x")
+    try! fm.createSymbolicLink(atPath: url("L").path, withDestinationPath: outside.path)
+    try! fm.createSymbolicLink(atPath: url("D/E/link").path, withDestinationPath: url("secret", in: outside).path)
+    // An alias by its bytes, and one the system writes.
+    try! Data([0x62, 0x6F, 0x6F, 0x6B, 0, 0, 0, 0, 0x6D, 0x61, 0x72, 0x6B, 0, 0, 0, 0, 1, 2, 3]).write(to: url("F/alias-bytes"))
+    var systemAlias = false
+    if let bm = try? url("D/a.txt").bookmarkData(options: .suitableForBookmarkFile, includingResourceValuesForKeys: nil, relativeTo: nil),
+       (try? URL.writeBookmarkData(bm, to: url("F/alias-made"))) != nil {
+        systemAlias = true
+        let head = (try? Data(contentsOf: url("F/alias-made")))?.prefix(12)
+        check(head.map { SyncDisk.aliasBytes($0) } == true, "a Finder alias the system writes starts as an alias does: \(head.map { Array($0) } ?? [])")
+    }
+    let deep = (1...8).map { "d\($0)" }.joined(separator: "/")
+    mk(deep + "/too-deep"); put(deep + "/f9", "9"); put(deep + "/too-deep/x", "x")
+    var l = disk.list(depth: D)
+    let names = l.entries.map(\.name)
+    check(l.complete && names.contains("D") && names.contains("D/E") && names.contains("D/a.txt") && names.contains("D/E/b.txt")
+          && names.contains("F") && names.contains("top.txt") && names.contains(deep + "/f9"), "the tree listed: folders and the files in them, 8 deep: \(names)")
+    check(names.firstIndex(of: "D")! < names.firstIndex(of: "D/a.txt")! && names.firstIndex(of: "D/E")! < names.firstIndex(of: "D/E/b.txt")!,
+          "each folder before what it holds")
+    check(!names.contains { $0.hasPrefix("Pkg.app") || $0.hasPrefix("L") || $0.contains(".git") || $0.contains(".DS_Store") || $0.contains("alias")
+                             || $0.contains("too-deep") || $0.hasSuffix("link") }, "a package, links, hidden items, aliases and a folder 9 deep left out")
+    eq(l.skipped, 5 + (systemAlias ? 1 : 0), "counted: the package, two links, the alias, the folder 9 deep (hidden ones not)")
+    eq(l.folders, 3 + 8, "its folders counted")
+    let byName = Dictionary(uniqueKeysWithValues: l.entries.map { ($0.name, $0) })
+    check(byName["D/E"]?.leftOut == true && byName["F"]?.leftOut == true && byName[deep]?.leftOut == true && byName["D"]?.leftOut == nil,
+          "a folder that holds something left out says so; hidden items do not count")
+    check(!l.entries.contains { $0.sha256 == h("SECRET") }, "a link's target never read")
+    let flat = disk.list(depth: 1)
+    eq(flat.entries.map(\.name), ["top.txt"], "a round of the top level: its files alone"); eq(flat.skipped, 5, "…its three folders, the package and the link counted")
+    // The listing as the planner reads it, and the folder's digest on disk: the same.
+    put("D/E/link2", "plain")      // a file, so D/E's digest is read
+    try! fm.removeItem(at: url("D/E/link"))
+    l = disk.list(depth: D)
+    let planned = SyncPaths.digest(l.entries.filter { SyncPaths.inside($0.name, "D") }.map { (SyncPaths.relative($0.name, to: "D"), $0.isFolder ? nil : $0.sha256) })
+    eq(disk.folderDigest("D"), planned, "a folder's digest on disk is the one the planner reads from the listing")
+    eq(disk.folderDigest("F"), nil, "a folder that holds an alias: no digest (never removed or renamed whole)")
+    eq(disk.folderDigest("L"), nil, "a link to a folder: no digest"); eq(disk.folderDigest("Pkg.app"), nil, "a package: none")
+    eq(disk.folderDigest(deep), nil, "a folder that holds one too deep: none")
+    mk("K"); try! fm.createSymbolicLink(atPath: url("K/l").path, withDestinationPath: url("secret", in: outside).path)
+    eq(disk.folderDigest("K"), nil, "a folder that holds a link: none")
+    try! fm.removeItem(at: url("K"))
+    // Folders made.
+    check(disk.make("N") && disk.make("N/M") && there("N/M"), "folders made, one in the other")
+    check(disk.make("N"), "one already there: there")
+    check(!disk.make("Q/R") && !there("Q"), "never in a folder that is not there")
+    check(!disk.make("L/x") && !fm.fileExists(atPath: url("x", in: outside).path), "never through a link")
+    check(!disk.make("New.app") && !there("New.app"), "never a package"); check(!disk.make("../up") && !there("../up"), "never out of the folder")
+    check(!disk.make(deep + "/d9") && !there(deep + "/d9"), "never 9 deep")
+    check(!disk.make("top.txt"), "never over a file")
+    // Renames, files and folders.
+    check(disk.rename("D/a.txt", to: "N/a.txt", sha256: h("A")) && read("N/a.txt") == "A" && !there("D/a.txt"), "a file moved between folders")
+    check(!disk.rename("N/a.txt", to: "Q/a.txt", sha256: h("A")), "never into a folder that is not there")
+    check(!disk.rename("N/a.txt", to: "L/a.txt", sha256: h("A")) && !fm.fileExists(atPath: url("a.txt", in: outside).path), "never through a link")
+    check(!disk.rename("N/a.txt", to: "D/E/b.txt", sha256: h("A")) && read("D/E/b.txt") == "B", "never onto a file")
+    let dDigest = disk.folderDigest("D")!
+    check(!disk.rename("D", to: "D2", sha256: h("wrong"), folder: true) && there("D"), "a folder renamed only if it holds what the plan saw")
+    check(!disk.rename("D", to: "D/E/in", sha256: dDigest, folder: true), "never into itself")
+    check(!disk.rename("D", to: "Big.app", sha256: dDigest, folder: true), "never to a package's name")
+    check(disk.rename("D", to: "N/D2", sha256: dDigest, folder: true) && read("N/D2/E/b.txt") == "B" && !there("D"), "a folder moved with all it holds")
+    check(!disk.rename("F", to: "F2", sha256: SyncPaths.digest([]), folder: true) && there("F/alias-bytes"), "a folder that holds an alias: never renamed whole")
+    // Removals: a folder whole, only as the plan saw it.
+    let away: (URL) throws -> Void = { try SyncDisk.moveAway($0, into: removed) }
+    let d2 = disk.folderDigest("N/D2")!
+    put("N/D2/E/late.txt", "L")
+    check(!disk.remove("N/D2", sha256: d2, folder: true, away: away) && there("N/D2/E/late.txt"), "a folder that changed since: not removed")
+    let d2b = disk.folderDigest("N/D2")!
+    check(disk.remove("N/D2", sha256: d2b, folder: true, away: away) && !there("N/D2") && read("D2/E/late.txt", in: removed) == "L",
+          "removed whole into the bin, all it held with it")
+    check(!disk.remove("L", sha256: SyncPaths.digest([]), folder: true, away: away) && read("secret", in: outside) == "SECRET", "a link never removed as a folder")
+    check(!disk.remove("F", sha256: SyncPaths.digest([("alias-bytes", nil)]), folder: true, away: away) && there("F"), "a folder holding an alias: never removed whole")
+    // Prune: an emptied folder deleted, one with hidden items to the bin.
+    mk("P1"); mk("P2"); put("P2/.DS_Store", "x")
+    check(disk.prune("P1", sha256: SyncPaths.digest([]), away: away) && !there("P1") && !there("P1", in: removed), "an empty folder pruned: deleted")
+    check(disk.prune("P2", sha256: SyncPaths.digest([]), away: away) && !there("P2") && there("P2/.DS_Store", in: removed), "one with a hidden file: to the bin")
+    mk("P3"); put("P3/keep", "K")
+    check(!disk.prune("P3", sha256: SyncPaths.digest([]), away: away) && read("P3/keep") == "K", "one that holds a file: never pruned")
+    // apply: each op, a step from the other side checked again here.
+    check(disk.apply(SyncStep(.make, "S", sha256: ""), away: away) && there("S"), "apply: make")
+    check(!disk.apply(SyncStep(.make, "../S", sha256: ""), away: away) && !disk.apply(SyncStep(.rename, "top.txt", to: "/tmp/x", sha256: h("T")), away: away)
+          && !disk.apply(SyncStep(.remove, "../outside/secret", sha256: h("SECRET")), away: away) && read("secret", in: outside) == "SECRET",
+          "apply: a hostile path never acted on")
+    check(!disk.apply(SyncStep(.prune, "S", sha256: SyncPaths.digest([])), away: away) && there("S"), "apply: a prune that does not say folder: not done")
+    check(!disk.apply(SyncStep(.send, "top.txt", sha256: h("T")), away: away), "apply: a send is not the disk's")
+    // A received file into a folder; never through a link, never an alias.
+    let staging = url(SyncDisk.stagingName)
+    try! fm.createDirectory(at: staging, withIntermediateDirectories: true)
+    func staged(_ bytes: Data) -> URL { let u = staging.appendingPathComponent(UUID().uuidString); try! bytes.write(to: u); return u }
+    var s1 = staged(Data("IN".utf8))
+    check(disk.place(s1, as: "S/in.txt", base: nil) && read("S/in.txt") == "IN", "a file placed into a folder")
+    s1 = staged(Data("IN".utf8))
+    check(!disk.place(s1, as: "Q/in.txt", base: nil) && !there("Q"), "never into a folder that is not there")
+    check(!disk.place(s1, as: "L/in.txt", base: nil) && !fm.fileExists(atPath: url("in.txt", in: outside).path), "never through a link")
+    let aliasStaged = staged(Data([0x62, 0x6F, 0x6F, 0x6B, 9, 9, 9, 9, 0x6D, 0x61, 0x72, 0x6B, 0]))
+    check(!disk.place(aliasStaged, as: "S/alias", base: nil) && !there("S/alias"), "a received alias never placed")
+    // Reading: never through a link on the way.
+    eq(disk.open("L/secret"), -1, "a file through a link: never opened"); eq(disk.open(url: url("secret", in: outside)), -1, "a file outside: never opened")
+    try! fm.createSymbolicLink(atPath: url("S/lf").path, withDestinationPath: url("secret", in: outside).path)
+    eq(disk.open("S/lf"), -1, "a link to a file: never opened")
+    let fd = disk.open("S/in.txt")
+    check(fd >= 0 && SyncDisk.sha256(fd: fd) == h("IN"), "a file in a folder opened and read"); if fd >= 0 { Darwin.close(fd) }
+    // A folder on the way swapped for a link after the listing: every step through it fails, nothing outside touched.
+    mk("W"); put("W/w.txt", "W")
+    l = disk.list(depth: D)
+    try! fm.moveItem(at: url("W"), to: url("W-moved", in: root))
+    try! fm.createSymbolicLink(atPath: url("W").path, withDestinationPath: outside.path)
+    put("w.txt", "OUT", in: outside)
+    check(disk.state("W/w.txt") == .other && !disk.rename("W/w.txt", to: "w.txt", sha256: h("OUT"))
+          && !disk.remove("W/w.txt", sha256: h("OUT"), away: away) && read("w.txt", in: outside) == "OUT" && !there("w.txt"),
+          "a folder swapped for a link: nothing through it read, moved or removed")
+    s1 = staged(Data("X".utf8))
+    check(!disk.place(s1, as: "W/new", base: nil) && !fm.fileExists(atPath: url("new", in: outside).path), "…nor written")
+    // The folders' cap: none made past it.
+    let capRoot = root.appendingPathComponent("cap", isDirectory: true)
+    try! fm.createDirectory(at: capRoot, withIntermediateDirectories: true)
+    for i in 0..<(SyncPolicy.maxFolders - 1) { try! fm.createDirectory(at: capRoot.appendingPathComponent(String(format: "c%03d", i)), withIntermediateDirectories: true) }
+    let capDisk = SyncDisk(folder: capRoot, useStat: useStat)
+    check(capDisk.list(depth: D).complete && capDisk.make("last") && !capDisk.make("one-more") && !fm.fileExists(atPath: capRoot.appendingPathComponent("one-more").path),
+          "folders made up to 250 in all, none past")
+    try! fm.createDirectory(at: capRoot.appendingPathComponent("by-hand"), withIntermediateDirectories: true)
+    check(!capDisk.list(depth: D).complete, "251 folders: the listing is not complete (nothing syncs)")
+    // FileStore.finishSync into a folder.
+    let store = FileStore(destination: folder)
+    let st1 = try! store.open(transfer: 8, file: 1); try! store.write(Data("Q".utf8), to: st1)
+    check((try? store.finishSync(st1, size: 1, sha256: h("Q"), name: "S/q.txt", base: nil, device: "iPad", disk: disk)) == true && read("S/q.txt") == "Q",
+          "finishSync: kept in a folder")
+    let st2 = try! store.open(transfer: 8, file: 2); try! store.write(Data("Q".utf8), to: st2)
+    check((try? store.finishSync(st2, size: 1, sha256: h("Q"), name: "../q.txt", base: nil, device: "iPad", disk: disk)) == false && !there("q.txt", in: root),
+          "finishSync: never out of the folder")
+}
+deepDiskChecks(useStat: true)
+deepDiskChecks(useStat: false)
+
 
 print(failures == 0 ? "ok   folder-sync: \(checks) checks" : "FAIL folder-sync: \(failures) of \(checks) checks failed")
 exit(failures == 0 ? 0 : 1)

@@ -104,11 +104,14 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   (`Transfer`, its percentage and end, Stop Transfer's title), what the Mac sends (`sends`: a package as a .zip, an
   app or a folder never), a drop on the icon (`drop`), where a device's Get Files shows the panel (`pickPlace`); pure,
   `Tests/checks/files`). `SyncPlanner.swift` — the Sill Folder (docs/files-sync-plan.md; kind 49's ops
-  `syncList`, `syncPlan`, `syncAsk`): its wire's entries and steps, which names it takes (SyncNames), what to do with
-  each file from the index and both listings (SyncPlanner), the index (SyncIndex), who syncs when (SyncPolicy), the
-  words (SyncCopy); pure. `SyncDisk.swift` — the folder on disk, both ends: its listing (with a hash cache on the Mac;
-  none on the device, which uses no file dates for the privacy manifest), its token, a rename, a removal and a move
-  into place each only on a file still as a plan saw it, links never followed; both `Tests/checks/folder-sync`. `ISOKeys.swift` — the ISO keyboards'
+  `syncList`, `syncPlan`, `syncAsk`): its wire's entries and steps, which names and paths it takes (SyncNames,
+  SyncPaths: folders inside it, §11), what to do with each file and folder from the index and both listings
+  (SyncPlanner), the index (SyncIndex), who syncs when (SyncPolicy), the words (SyncCopy); pure. `SyncDisk.swift` — the
+  folder on disk, both ends: its listing, folders inside it too (with a hash cache on the Mac; none on the device, which
+  uses no file dates for the privacy manifest), its token, a folder made, a rename, a removal, a prune and a move into
+  place each only on an item still as a plan saw it (a folder by its digest), every step through real folders only
+  (`openat` with `O_NOFOLLOW`), links, aliases and packages never followed, made or placed; both
+  `Tests/checks/folder-sync`. `ISOKeys.swift` — the ISO keyboards'
   two extra keys (asked for by mail, 2026-11-29: Non-US \ and #, HID 0x64 and 0x32;
   0x64 is Apple's ISO keyboards' key left of 1, º on a Spanish one, whose ⌥ is the
   backslash): their usages, the window list's `keyRepeat` from which a Mac has them
@@ -178,7 +181,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   the answer to a device's pick, read in parts within its acknowledgement
   window and handed to StreamServer's `sendFilePart` one at a time; stops at
   a lock, a cut-off, a leave and a quit; the TEST ONLY SILL_TEST_FILES_DIR,
-  _LOG, _FREE, _PICK and _OFFER; its Sill Folder (`FolderSync`, FolderSync.swift,
+  _LOG, _FREE, _PICK and _OFFER; its Sill Folder (`FolderSync`, FolderSync.swift, folders inside it with a device
+  whose hello says `sync` 2 (TEST ONLY SILL_TEST_SYNC_FLAT: the top level alone),
   docs/files-sync-plan.md: a device's listing answered with a plan, the Mac's own steps,
   the index in Application Support/Sill/Sync, removed files to the Trash, the folder
   looked at every 5 s, the sync offers both ways through the hub, `FileStore.finishSync`;

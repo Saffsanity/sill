@@ -64,6 +64,9 @@ final class DeviceFiles: @unchecked Sendable {
         var syncOn = false
         /// The Sill Folder syncs now (SyncPolicy.deviceSyncs: both switches, connected, unlocked, paired).
         var syncs = false
+        /// How deep it lists for this Mac (SyncPolicy.depth of its list's `sync`): folders inside it too only with a Mac
+        /// that takes them.
+        var syncDepth = 1
     }
 
     /// The Sill Folder as the Files rows show it (docs/files-sync-plan.md).
@@ -174,8 +177,10 @@ final class DeviceFiles: @unchecked Sendable {
     private var syncSignature: Int?
     private var syncListedAt = 0.0
     private var syncRetryAt: Double?
-    /// Each file of the last listing, by name (a send step's size), and what it left out and could not read.
+    /// Each file of the last listing, by its path (a send step's size), and what it left out and could not read.
     private var syncLast: [String: SyncEntry] = [:]
+    /// How deep the last listing went: a step's or an offer's path deeper than it is refused.
+    private var syncListedDepth = 1
     private var syncListed = (skipped: 0, unread: 0)
     private var syncTimer: DispatchSourceTimer?
     private var syncStatus = SyncStatus()
@@ -532,8 +537,8 @@ final class DeviceFiles: @unchecked Sendable {
             o.reading = nil
             let handle: FileHandle
             if o.sync {
-                // A Sill Folder file: never through a link.
-                let fd = Darwin.open(o.sources[index].url.path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC)
+                // A Sill Folder file: never through a link, on its way or at its end.
+                let fd = syncDisk.open(url: o.sources[index].url)
                 guard fd >= 0 else { return nil }
                 handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
             } else {
@@ -784,7 +789,8 @@ final class DeviceFiles: @unchecked Sendable {
     private func syncList(on c: NWConnection, now: Double) {
         syncRetryAt = nil
         do { try syncDisk.prepare() } catch { syncStatus.unreadable = true; onSync?(syncStatus); return }
-        let listing = syncDisk.list()
+        let depth = context.syncDepth
+        let listing = syncDisk.list(depth: depth)
         syncSignature = syncDisk.signature()
         syncListedAt = now
         // A file too big or that cannot be read now is held back by name (never listed as gone); more files than a
@@ -796,13 +802,15 @@ final class DeviceFiles: @unchecked Sendable {
             return
         }
         guard let token = syncDisk.token(),
-              let payload = FileTransfer.syncList(folder: token, entries: listing.entries, skipped: listing.skipped, held: listing.held).payload else {
+              let payload = FileTransfer.syncList(folder: token, entries: listing.entries, skipped: listing.skipped, held: listing.held,
+                                                  depth: depth).payload else {
             syncStatus.unreadable = true; syncStatus.running = false
             syncRetryAt = now + 30
             onSync?(syncStatus)
             return
         }
-        syncLast = Dictionary(listing.entries.map { ($0.name, $0) }, uniquingKeysWith: { a, _ in a })
+        syncLast = Dictionary(listing.entries.filter { !$0.isFolder }.map { ($0.name, $0) }, uniquingKeysWith: { a, _ in a })
+        syncListedDepth = depth
         link.send(Self.message(.fileTransfer, payload))
         syncConnection = c
         syncSentAt = now
@@ -822,14 +830,12 @@ final class DeviceFiles: @unchecked Sendable {
             onSync?(syncStatus)
             return
         }
+        // Each step in order (folders made, renames, removals), only on paths as deep as this device listed, each only
+        // if its item is still what the plan saw; then the files it asked for.
         var sends: [SyncStep] = []
-        for s in t.steps ?? [] where SyncNames.valid(s.name) {
-            switch s.knownOp {
-            case .rename?: if let to = s.to { syncDisk.rename(s.name, to: to, sha256: s.sha256) }
-            case .remove?: syncDisk.remove(s.name, sha256: s.sha256, away: { [syncRemoved] in try SyncDisk.moveAway($0, into: syncRemoved) })
-            case .send?: sends.append(s)
-            case nil: break
-            }
+        let away: (URL) throws -> Void = { [syncRemoved] in try SyncDisk.moveAway($0, into: syncRemoved) }
+        for s in t.steps ?? [] where SyncPaths.valid(s.name, depth: syncListedDepth) && (s.to.map { SyncPaths.valid($0, depth: syncListedDepth) } ?? true) {
+            if s.knownOp == .send { sends.append(s) } else { syncDisk.apply(s, away: away) }
         }
         syncStatus.refusal = nil
         syncStatus.skipped = syncListed.skipped + max(0, min(t.skipped ?? 0, SyncPolicy.maxEntries))
@@ -875,7 +881,9 @@ final class DeviceFiles: @unchecked Sendable {
             if let payload = FileTransfer.refused(transfer: o.transfer, reason: why).payload { link.send(Self.message(.fileTransfer, payload)) }
         }
         guard inn == nil else { refuse(.busy); return }
-        guard let moves = SyncPolicy.deviceTakes(o, on: context.syncOn, listed: syncConnection === connection) else { refuse(.declined); return }
+        guard let moves = SyncPolicy.deviceTakes(o, on: context.syncOn, listed: syncConnection === connection, depth: syncListedDepth) else {
+            refuse(.declined); return
+        }
         inSerials += 1
         let receiver = FileReceiver(offer: o, place: SyncPolicy.folderName, now: now)
         let i = Incoming(serial: inSerials, connection: connection, receiver: receiver,

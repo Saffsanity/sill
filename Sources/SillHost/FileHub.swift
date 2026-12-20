@@ -61,6 +61,8 @@ final class FileHub: @unchecked Sendable {
         var linkBehind = false
         /// Its hello said `sync` 1 (Hello.sync): the Mac may answer its listing and offer it the Sill Folder's files.
         var takesSync = false
+        /// Its hello said `sync` 2 (SyncPolicy.folders): folders inside the Sill Folder sync with it too.
+        var takesFolders = false
         /// Its paired key's index name (FolderSync.key), nil for a session with no key.
         var key: String?
     }
@@ -768,8 +770,8 @@ final class FileHub: @unchecked Sendable {
             o.reading = nil
             let handle: FileHandle
             if o.sync {
-                // A Sill Folder file: never through a link.
-                let fd = Darwin.open(o.urls[index].path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC)
+                // A Sill Folder file: never through a link, on its way or at its end.
+                let fd = folderSync.disk.open(url: o.urls[index])
                 guard fd >= 0 else { return nil }
                 handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
             } else {
@@ -885,10 +887,13 @@ final class FileHub: @unchecked Sendable {
         var offer: (seconds: Double, urls: [URL])?
         /// SILL_TEST_SYNC_DIR (docs/files-sync-plan.md §7): the Sill Folder on, in this folder.
         var sync: URL?
+        /// SILL_TEST_SYNC_FLAT=1 with it (docs/files-sync-plan.md §11): the host says `sync` 1 and syncs the top level
+        /// alone with every device, as a Mac before folders.
+        var syncFlat = false
         var lines: [String] = []
 
         static func == (a: Hooks, b: Hooks) -> Bool {
-            a.folder == b.folder && a.log == b.log && a.free == b.free && a.pick == b.pick && a.sync == b.sync
+            a.folder == b.folder && a.log == b.log && a.free == b.free && a.pick == b.pick && a.sync == b.sync && a.syncFlat == b.syncFlat
                 && a.offer?.seconds == b.offer?.seconds && a.offer?.urls == b.offer?.urls && a.lines == b.lines
         }
     }
@@ -913,7 +918,9 @@ final class FileHub: @unchecked Sendable {
         }
         if let d = env["SILL_TEST_SYNC_DIR"], !d.isEmpty {
             h.sync = URL(fileURLWithPath: d, isDirectory: true)
-            h.lines.append("Test sync: the Sill Folder on, in \(d) (its index in \(d).index, removed files in \(d).removed, never the Trash)")
+            h.syncFlat = env["SILL_TEST_SYNC_FLAT"] == "1"
+            h.lines.append("Test sync: the Sill Folder on, in \(d) (its index in \(d).index, removed files in \(d).removed, never the Trash)"
+                           + (h.syncFlat ? ", its top level alone (sync 1)" : ""))
         }
         // One line, only when one of them is set: a host's output is otherwise what it was (the CLI's stdout).
         if dir || h.log || h.free != nil || h.pick != nil || h.offer != nil {

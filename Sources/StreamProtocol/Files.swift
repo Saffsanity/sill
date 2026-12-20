@@ -154,6 +154,10 @@ public struct FileTransfer: Codable, Hashable, Sendable {
     public var held: [String]?
     /// `syncPlan`: how many of the Mac's files could not be read now and were left out of the round.
     public var unreadable: Int?
+    /// `syncList`: how deep the device listed (SyncPaths.maxDepth: folders inside it too, docs/files-sync-plan.md §11),
+    /// only from a device whose hello said `sync` 2 to a host whose list said 2. Nil: the top level alone, as every
+    /// device before.
+    public var depth: Int?
 
     public init(op: String, transfer: UInt32? = nil, files: [File]? = nil, drop: Point? = nil, asked: Bool? = nil,
                 accept: Bool? = nil, file: UInt32? = nil, offset: UInt64? = nil, sha256: String? = nil,
@@ -166,10 +170,11 @@ public struct FileTransfer: Codable, Hashable, Sendable {
     }
 
     /// The device's listing of its Sill Folder.
-    public static func syncList(folder: String, entries: [SyncEntry], skipped: Int, held: [String] = []) -> FileTransfer {
+    public static func syncList(folder: String, entries: [SyncEntry], skipped: Int, held: [String] = [], depth: Int = 1) -> FileTransfer {
         var t = FileTransfer(op: FileOp.syncList.rawValue)
         t.folder = folder; t.entries = entries; t.skipped = skipped
         t.held = held.isEmpty ? nil : held
+        t.depth = depth > 1 ? depth : nil
         return t
     }
     /// The Mac's plan for the device's side.

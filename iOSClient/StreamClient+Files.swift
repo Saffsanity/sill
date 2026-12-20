@@ -53,6 +53,7 @@ extension StreamClient {
         var c = DeviceFiles.Context(away: away, linkBehind: behind, askBefore: Self.askBeforeReceivingOn, mac: macName)
         c.syncOn = Self.syncFolderOn
         c.syncs = syncs
+        c.syncDepth = SyncPolicy.depth(peer: hostSync)
         deviceFiles.update(c)
     }
 
