@@ -22,7 +22,8 @@ choice is kept (`SillCameraCorner`).
   changes. No Canvas, TimelineView, display link or timer. Still with Reduce Motion, in Low Power Mode, with the app
   inactive and while Settings, the tour or the pairing overlay is over the screen; the animations are removed then, not
   paused. Simplified from the mockup to fit: Dots' wave moves each ring of dots' brightness only (one layer per 3 pt
-  ring, about 13), not each dot's size; Sun Rays' 36 rays swing their length by their stroke's end and turn as one layer.
+  ring, about 13, each drawn once into a bitmap), not each dot's size; Sun Rays' 36 rays are plain rounded bars whose length
+  swings by a scale (a transform, nothing redrawn), turning as one layer.
 - Where: from what iOS reports, the occlusion regions (`DuoPosture.occlusions`, duo-cover-rows' reading, merged in):
   the box at the screen's edge that holds the lens; on its side the whole box (84x82), upright its top as long as the
   column is wide (84x84 of the 84x170 box, the clock and the Wi-Fi under it left alone); nothing when no such pair is
@@ -39,3 +40,23 @@ a test host ("57", "57,charging", "none", "unknown", steps separated by ";" each
 
 Checks: `Tests/checks/camera-corner` (new; the rules, the shapes, the wire's round trip, the host watch's steps), and
 `Tests/checks/duo` (the harness's stand-in for the camera and its box on the cover's side, 678x466, for photos).
+
+Verified (2026-12-20). `swift build -c release`; the iOS app for the simulator in Debug and Release; `camera-corner`
+(362 checks) with its mutants (70 of 70) and `duo` with its mutants (177 of 177); `run-all` all passed. A loopback test
+host with SILL_TEST_BATTERY `57;57;58,charging;58,charging;none;9` and sillclient: lists said 57 at the start, 58,charging
+at 3.4 s, none at 7.4 s and 9 at 9.4 s, the repeats nothing; `unknown`: no field; no hook: this Mac's own reading (100).
+Harness photos (`Scripts/harness-photos/camera-corner-duo.cases`, against main 43765e5): every style in both closed
+poses, the battery's colours and bolt, a Mac without a battery (Dots), nothing read (nothing drawn, identical to main),
+None (identical to main on its side), the Settings row; the inner display's book, flat-landscape and flat-portrait
+identical to main, laptop 4009 pixels by 2 levels at most in the window strip's fade (noise, nothing of this branch's).
+
+Cost, measured with `ps` only on the agents' Duo simulator, the mock stream screen on the cover's side, 20 s or more per
+style after launch: the app's own process 0.1 to 0.4% of a core with every style and with None (no work per frame). The
+simulator's render server (backboardd, which runs Core Animation there on the Mac): about 3% (2.3 to 5) with None or the Mac Battery,
+13% Ripples, 12% Dots, 10% Sun Rays (Sun Rays 15% and Dots 14% before the changes above). The simulator may not honour the rate asked
+for: 20 to 15 a second changed it little. Not measured: the stream's frame rate and frame age with a style showing, which need a live
+session in the simulator, which the agents' rules leave out (harness-photos.sh refuses -SillConnect); and a device's GPU.
+
+Untested, for Noah's Duo: the touch so near the camera (a swipe there, against iOS's own edge gestures), whether the box
+iOS reports on the device is the simulator's, the 9 pt percent's legibility, the motion's smoothness at 15 fps, and the
+stream's frames with a style moving.
