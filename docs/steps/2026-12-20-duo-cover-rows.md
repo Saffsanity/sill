@@ -40,3 +40,15 @@ the picture, and anything beside the camera and the clock, stays where it is. No
   corner inside the display's 59 pt corner, a grid of sizes, column widths and depths), `phone-keyboard-lift` (lifts
   that keep the rows wide and lifts that narrow them, a grid of depths and keyboards), `duo` (`coverColumn` in every
   pose, the stand-in); new mutants C1–C18, C1–C4, CC1–CC6.
+- Verified (2026-12-20): harness photos on "Sill agents Duo" (iOS 27.1) against main 43765e5, pixel by pixel
+  (`~/Downloads/sill-handoff/next/duo-cover-rows/photos*`): the closed-upright stream screen as mockup A (rows 438 pt,
+  14 to 452), and identical to main: the other five poses, the sideways cover's tour, the connect screen and the
+  Settings pane on the upright cover, the upright cover with nothing read (`-SillCoverBox none`), and a keyboard tall
+  enough to lift row 1 beside the box (every row back to today's width). Taken to 300 (`-SillCoverBox 300`): row 1 as
+  before, the rows under it to the edge. The tour's bar and Settings cards, the far thumbnail's lights, the swipe in's
+  preview and Arrow Keys on, looked at one by one. Checks: phone-portrait 490 (mutants 89 of 89), phone-keyboard-lift
+  195 (48 of 48), duo 315,502 (the six new mutants caught; the others' patterns all still apply), run-all for the
+  touched checks; the iOS app for the simulator in Debug and Release; CI green.
+- Untested, for Noah on his iPhone Duo: what the real device reports for the camera and the clock (the simulator's
+  box is 84×170); touches on the rows' new right parts (the harness never taps; the rows are inside the view's real
+  bounds there); a real keyboard on the cover.
