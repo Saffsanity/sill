@@ -205,7 +205,7 @@ private final class CornerLayersView: UIView {
         root.sublayers?.forEach { $0.removeFromSuperlayer() }
         if let config {
             root.frame = CGRect(origin: .zero, size: config.size)
-            root.contentsScale = window?.screen.scale ?? 3
+            root.contentsScale = traitCollection.displayScale > 0 ? traitCollection.displayScale : 3
             switch config.style {
             case .ripples: ripples(config)
             case .dots: dots(config)
@@ -265,20 +265,26 @@ private final class CornerLayersView: UIView {
         }
     }
 
-    /// Dots: one layer per ring of dots, its opacity running through the wave a little after the ring inside it.
+    /// Dots: one layer per ring of dots, drawn once into a bitmap (nothing drawn again per frame), its opacity running
+    /// through the wave a little after the ring inside it.
     private func dots(_ c: CornerAnimation.Config) {
         let all = CameraCorner.dots(size: c.size, centre: c.centre, lensRadius: c.lensRadius)
         let bands = Dictionary(grouping: all, by: \.band)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = root.contentsScale
+        format.opaque = false
+        let renderer = UIGraphicsImageRenderer(size: c.size, format: format)
         for (band, dots) in bands.sorted(by: { $0.key < $1.key }) {
-            let layer = CAShapeLayer()
+            let layer = CALayer()
             layer.frame = root.bounds
-            let path = CGMutablePath()
-            for dot in dots {
-                path.addEllipse(in: CGRect(x: dot.centre.x - dot.radius, y: dot.centre.y - dot.radius,
-                                           width: 2 * dot.radius, height: 2 * dot.radius))
-            }
-            layer.path = path
-            layer.fillColor = Self.blue.withAlphaComponent(CameraCorner.dotAlpha(band)).cgColor
+            layer.contentsScale = root.contentsScale
+            layer.contents = renderer.image { context in
+                Self.blue.withAlphaComponent(CameraCorner.dotAlpha(band)).setFill()
+                for dot in dots {
+                    context.cgContext.fillEllipse(in: CGRect(x: dot.centre.x - dot.radius, y: dot.centre.y - dot.radius,
+                                                             width: 2 * dot.radius, height: 2 * dot.radius))
+                }
+            }.cgImage
             let opacities = CameraCorner.dotOpacities(band)
             let phase = CameraCorner.dotPhase(band, lensRadius: c.lensRadius)
             let period = CameraCorner.dotPeriod
