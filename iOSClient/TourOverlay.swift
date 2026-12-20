@@ -242,6 +242,12 @@ struct TourOverlay: View {
     /// The stream screen's size, and the home indicator's inset its frame runs under.
     let screen: CGSize
     let bottomInset: CGFloat
+    /// The Duo's cover upright (StreamScreen's `coverColumn`): the rows reach into the camera's column past the
+    /// screen's trailing edge below what iOS keeps of it, so a step's lit part may too; nil everywhere else.
+    var cover: PhonePortraitLayout.Column? = nil
+    /// The Duo's cover sideways (StreamScreen's `coverSide`): the picture reaches into the camera's column past the
+    /// screen's leading or trailing edge, so the touch step's lit part may too; nil everywhere else.
+    var side: CoverSide? = nil
     let next: () -> Void
     let skip: () -> Void
     /// What's New's Open Settings: its card passed, then Settings.
@@ -257,6 +263,20 @@ struct TourOverlay: View {
 
     private var stepTargets: [CGRect] { TourPolicy.targets(run.at, layout, thumbnails: thumbnails).compactMap { targets[$0] } }
 
+    /// The step's lit part (TourPolicy.cutout); on the Duo's cover upright, where it starts below what iOS keeps
+    /// of the camera's column, the targets' parts in the column lit too.
+    private var cutout: CGRect? {
+        // The Duo's cover sideways: the screen with the camera's column the picture reaches into.
+        if let side {
+            let dx = side.edge == .leading ? side.width : 0
+            return TourPolicy.cutout(stepTargets.map { $0.offsetBy(dx: dx, dy: 0) },
+                                     screen: CGSize(width: screen.width + side.width, height: screen.height))?.offsetBy(dx: -dx, dy: 0)
+        }
+        let lit = TourPolicy.cutout(stepTargets, screen: screen)
+        guard let lit, let cover, cover.reach(from: lit.minY) > 0 else { return lit }
+        return TourPolicy.cutout(stepTargets, screen: CGSize(width: screen.width + cover.width, height: screen.height))
+    }
+
     private var geometry: TourGeometry {
         let found = stepTargets
         let union = found.first.map { first in found.dropFirst().reduce(first) { $0.union($1) } }
@@ -264,7 +284,7 @@ struct TourOverlay: View {
                             room: room, bottomInset: bottomInset, targets: union, isStream: run.at == .touch,
                             width: TourPolicy.width(screen: screen, layout: layout, accessibilityText: typeSize.isAccessibilitySize,
                                                     fold: duoFold, targets: union),
-                            fold: duoFold)
+                            fold: duoFold, cover: cover)
     }
 
     var body: some View {
@@ -272,7 +292,7 @@ struct TourOverlay: View {
         ZStack(alignment: .topLeading) {
             // A card that had to cover its targets (a room too small beside them) leaves no cutout
             // and no ring: what showed of them would be slivers beside the card.
-            TourDim(cutout: card?.coversTargets == true ? nil : TourPolicy.cutout(stepTargets, screen: screen),
+            TourDim(cutout: card?.coversTargets == true ? nil : cutout,
                     radius: TourPolicy.radius(run.at), card: card?.frame, step: run.at, nudge: nudge)
                 // Reduce Motion: the lit part cross-fades to the next instead of travelling.
                 .id(reduceMotion ? run.at.rawValue : "dim")
@@ -327,10 +347,22 @@ struct TourGeometry: Equatable {
     var isStream: Bool
     var width: CGFloat
     var fold: FoldInfo = .inferred
+    /// The Duo's cover upright (TourOverlay's `cover`): the camera's column past the screen's trailing edge.
+    var cover: PhonePortraitLayout.Column? = nil
 
     func place(height: CGFloat) -> TourPlacement {
+        let placed = place(height: height, width: screen.width)
+        // The Duo's cover upright: a card below what iOS keeps of the camera's column goes on over the column too,
+        // toward targets that reach into it (Settings), while it stays below.
+        guard let cover, cover.reach(from: placed.card.minY) > 0 else { return placed }
+        let over = place(height: height, width: screen.width + cover.width)
+        return cover.reach(from: over.card.minY) > 0 ? over : placed
+    }
+
+    private func place(height: CGFloat, width screenWidth: CGFloat) -> TourPlacement {
         TourPolicy.place(card: CGSize(width: width, height: height), targets: targets, isStream: isStream,
-                         screen: screen, layout: layout, stream: stream, room: room, bottomInset: bottomInset, fold: fold)
+                         screen: CGSize(width: screenWidth, height: screen.height), layout: layout, stream: stream, room: room,
+                         bottomInset: bottomInset, fold: fold)
     }
 }
 

@@ -24,6 +24,9 @@ struct DuoEnvironment: Equatable {
     /// Where the fold comes from: iOS's reserved regions, or the harness's stand-in (in the fake
     /// display's space, `DuoPosture.displaySpace`; nil for none, as on the cover).
     var source: Source = .reservedRegions
+    /// The harness's stand-in for the occlusions iOS reports (`DuoPosture.standInOcclusions`, in the fake
+    /// display's space; nil: nothing read). Only with `source` a stand-in.
+    var occlusions: [CGRect]? = nil
 
     enum Source: Equatable {
         case reservedRegions
@@ -139,6 +142,25 @@ extension DuoPosture {
                 return DuoPosture(hinge: hinge, fold: region?.frame)
             }
             return .unknown
+        }
+    }
+}
+
+extension DuoPosture {
+    /// What iOS 27.1 reports as occluded on this screen (the camera, the status bar's box), in the space of the
+    /// view `geo` measures, active ones only: `GeometryProxy.reservedRegions(kind: .occlusion)`, which gives
+    /// them in that view's own space, not clipped to it (docs/iphone-duo-plan.md, the probe); or the harness's
+    /// stand-in, moved into that space. Nil where nothing can be read (before iOS 27.1).
+    static func occlusions(_ geo: GeometryProxy, _ environment: DuoEnvironment) -> [CGRect]? {
+        switch environment.source {
+        case .standIn:
+            let origin = geo.frame(in: .named(displaySpace)).origin
+            return environment.occlusions?.map { $0.offsetBy(dx: -origin.x, dy: -origin.y) }
+        case .reservedRegions:
+            if #available(iOS 27.1, *) {
+                return geo.reservedRegions(kind: .occlusion).map(\.frame)
+            }
+            return nil
         }
     }
 }

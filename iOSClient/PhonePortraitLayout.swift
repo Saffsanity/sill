@@ -25,6 +25,9 @@ import CoreGraphics
 ///
 /// `DuoLayout.outerPortrait` on an iPhone draws this (`DuoLayout.phoneArrangement`): every iPhone
 /// upright, and the Duo's outer display upright; an iPad window that narrow keeps the compact halves.
+/// On the iPhone Duo's cover upright (`column`; Noah, 2026-12-20, mockup A) the screen runs on past the
+/// camera's column at its trailing edge: the picture keeps to the screen less the column, and every row
+/// that starts below what iOS keeps of the column reaches the screen's edge.
 /// The vertical rhythm is the approved mockup's, with the compact halves' paddings and gaps: 24 pt
 /// from the picture to the buttons and 22 from the buttons to the thumbnails, as the compact window
 /// bar centres its 50 pt buttons in 62 (so 412×389 pt of trackpad on an 18 Pro Max, 374×331 on an
@@ -101,13 +104,55 @@ struct PhonePortraitLayout: Equatable {
     /// touch target's least, so the arrangement needs a stream screen 332 pt wide or more.
     static let minButtonWidth: CGFloat = 44
 
+    /// The iPhone Duo's cover held upright (docs/iphone-duo-plan.md, (c1)): iOS keeps a column down the
+    /// screen's trailing edge, its safe area there (84 pt), for the camera and the status bar's clock and
+    /// Wi-Fi, but only its top holds anything (the simulator reports a box 170 pt tall with the status bar
+    /// shown). Noah, 2026-12-20, with his iPhone Duo in hand: every row under the picture runs on to the
+    /// screen's edge, with the leading edge's margin (mockup A); the picture, and anything beside what iOS
+    /// keeps, stays where it was. How far down iOS keeps it is read on the device (`reading`), never written
+    /// down: where nothing can be read, nothing reaches into it.
+    struct Column: Equatable {
+        /// Its width, at the screen's trailing edge.
+        let width: CGFloat
+        /// How far down from the screen's top iOS keeps it: the lowest bottom of what it reports there; nil
+        /// when nothing could be read, so all of it.
+        let takenTo: CGFloat?
+
+        /// The column `column` (its rect: the screen's trailing edge, the full height) and what iOS reports
+        /// in it: `occlusions`, the reserved regions of kind occlusion in the same space (the camera, and the
+        /// box the clock and Wi-Fi take), or nil where they cannot be read (before iOS 27.1). Taken to the
+        /// lowest bottom of those that overlap the column, never past the screen's foot; nil (all of it) when
+        /// none does, as iOS then says nothing of what keeps it.
+        static func reading(_ column: CGRect, occlusions: [CGRect]?) -> Column {
+            let bottoms = (occlusions ?? []).filter { $0.intersects(column) }.map { min($0.maxY, column.maxY) - column.minY }
+            return Column(width: column.width, takenTo: bottoms.max())
+        }
+
+        /// How much wider than without the column a row whose top is at `top` may be: the column's width
+        /// once the row starts at or below what iOS keeps of it, else none.
+        func reach(from top: CGFloat) -> CGFloat {
+            guard let takenTo, top >= takenTo else { return 0 }
+            return width
+        }
+
+        /// What of the column nothing is drawn in and nothing takes a touch in, on a screen of `size`: from its
+        /// top to `takenTo`, all of it while that is unknown.
+        func taken(in size: CGSize) -> CGRect {
+            CGRect(x: size.width - width, y: 0, width: width, height: min(size.height, max(0, takenTo ?? size.height)))
+        }
+    }
+
     /// Row 1, in the landscape bar's order.
     enum Button: Int, CaseIterable { case apps, textSize, keyboard, desktop, settings }
     /// Row 3's caps: esc, tab, ctrl, opt, cmd, shift.
     static let capCount = 6
 
-    /// The stream screen's size, which everything below is measured in (origin at its top left).
+    /// The stream screen's size, which everything below is measured in (origin at its top left); on the
+    /// Duo's cover upright the camera's column included (`column`).
     let size: CGSize
+    /// The Duo's cover upright: the camera's column at the screen's trailing edge, which rows below what iOS
+    /// keeps of it reach into; nil everywhere else.
+    let column: Column?
     /// Larger Picture's keyboard: the software keyboard's height the rows are kept above, which makes
     /// this the Larger Picture arrangement; nil for the standard one.
     let keyboard: CGFloat?
@@ -171,11 +216,15 @@ struct PhonePortraitLayout: Equatable {
     }
 
     /// `keyboard`: Larger Picture above a software keyboard this tall (`PhonePortraitLayout.keyboard(for:…)`),
-    /// or nil for the standard arrangement.
-    init(size: CGSize, keyboard: CGFloat? = nil) {
+    /// or nil for the standard arrangement. `column`: the Duo's cover upright, `size` with its column.
+    init(size: CGSize, keyboard: CGFloat? = nil, column: Column? = nil) {
         self.size = size
         self.keyboard = keyboard
-        let width = size.width, height = size.height
+        self.column = column
+        // `width`: the screen less the cover's column, as before it; each row then reaches into the column
+        // where it starts below what iOS keeps of it (`reaching`).
+        let width = size.width - (column?.width ?? 0), height = size.height
+        func reach(_ top: CGFloat) -> CGFloat { column?.reach(from: top) ?? 0 }
 
         // The picture: full width less the margins, 16:10, unless the trackpad would drop under
         // its least height; then the picture gives way (to nothing, at worst).
@@ -191,7 +240,7 @@ struct PhonePortraitLayout: Equatable {
         // Row 1: five equal buttons across the row, `gap` apart, centred in their band.
         let rowWidth = max(0, width - 2 * Self.side)
         row1 = CGRect(x: Self.side, y: picture.maxY + Self.margin + Self.underPicture + Self.band,
-                      width: rowWidth, height: Self.buttonHeight)
+                      width: rowWidth, height: Self.buttonHeight).reaching(column)
         buttons = Self.split(row1, count: Button.allCases.count, gap: Self.gap)
 
         let settingsButton = buttons[Button.settings.rawValue]
@@ -199,8 +248,10 @@ struct PhonePortraitLayout: Equatable {
             // Row 2: the strip, under row 1's band, wider than the rows by its own padding. With the
             // Mac's menus, the Menus button under Settings, and the strip up to `gap` before it.
             strip = CGRect(x: Self.side - Self.stripInset, y: row1.maxY + Self.band + Self.rowGap,
-                           width: max(0, width - 2 * (Self.side - Self.stripInset)), height: Self.stripHeight)
-            menus = CGRect(x: settingsButton.minX, y: strip.minY + (Self.stripHeight - Self.buttonHeight) / 2,
+                           width: max(0, width - 2 * (Self.side - Self.stripInset)), height: Self.stripHeight).reaching(column)
+            // Under Settings, or at the strip's end where only one of the two reaches into the column.
+            menus = CGRect(x: settingsButton.minX + reach(strip.minY) - reach(row1.minY),
+                           y: strip.minY + (Self.stripHeight - Self.buttonHeight) / 2,
                            width: settingsButton.width, height: Self.buttonHeight)
             stripBesideMenus = CGRect(x: strip.minX, y: strip.minY, width: max(0, menus.minX - Self.gap - strip.minX), height: strip.height)
             buttonsBesideMenus = buttons
@@ -209,7 +260,7 @@ struct PhonePortraitLayout: Equatable {
             // button joins row 1 after Apps, six sharing the row.
             let six = Self.split(row1, count: Button.allCases.count + 1, gap: Self.gap)
             let gone = CGRect(origin: CGPoint(x: Self.side - Self.stripInset, y: row1.maxY + Self.band),
-                              size: CGSize(width: max(0, width - 2 * (Self.side - Self.stripInset)), height: 0))
+                              size: CGSize(width: max(0, width - 2 * (Self.side - Self.stripInset)), height: 0)).reaching(column)
             strip = gone
             stripBesideMenus = gone
             menus = six[1]
@@ -217,14 +268,14 @@ struct PhonePortraitLayout: Equatable {
         }
 
         // Row 3: six equal caps, `gap` apart.
-        keys = CGRect(x: Self.side, y: strip.maxY + Self.rowGap, width: rowWidth, height: Self.capHeight)
+        keys = CGRect(x: Self.side, y: strip.maxY + Self.rowGap, width: rowWidth, height: Self.capHeight).reaching(column)
         caps = Self.split(keys, count: Self.capCount, gap: Self.gap)
 
         // The trackpad: the rest, to `bottom` above the screen's edge. With Larger Picture the
         // keyboard's footprint, from its top (`keyboardClearance` under the key row).
         var padTop = keys.maxY + Self.rowGap
         if let footprint { padTop = max(keys.maxY + Self.keyboardClearance, height - footprint) }
-        trackpad = CGRect(x: Self.side, y: padTop, width: rowWidth, height: max(0, height - Self.bottom - padTop))
+        trackpad = CGRect(x: Self.side, y: padTop, width: rowWidth, height: max(0, height - Self.bottom - padTop)).reaching(column)
         trackpadSpan = trackpad.width / Self.aspect
 
         // The ruler, centred on Aa: as wide as the room between Aa's centre and the row's leading
@@ -239,13 +290,42 @@ struct PhonePortraitLayout: Equatable {
         let panelTop = row1.maxY + Self.panelGap
         let panelHeight = max(0, height - Self.bottom - panelTop)
         if footprint == nil {
-            drawer = CGRect(x: Self.side, y: panelTop, width: rowWidth, height: panelHeight)
+            drawer = CGRect(x: Self.side, y: panelTop, width: row1.width, height: panelHeight)
         } else {
-            drawer = CGRect(x: Self.side, y: Self.margin, width: rowWidth, height: max(0, row1.minY - Self.panelGap - Self.margin))
+            drawer = CGRect(x: Self.side, y: Self.margin, width: rowWidth, height: max(0, row1.minY - Self.panelGap - Self.margin)).reaching(column)
         }
 
-        dim = [CGRect(x: 0, y: 0, width: width, height: row1.minY),
-               CGRect(x: 0, y: row1.maxY, width: width, height: max(0, height - row1.maxY))]
+        dim = Self.dim(around: row1, size: size, column: column)
+    }
+
+    /// What the drawer's dim covers with row 1 at `row1`: the screen but row 1, in two pieces; on the Duo's
+    /// cover upright, of the camera's column only what is below what iOS keeps of it, but row 1 (PhoneKeyboardLift's
+    /// too, as the keyboard lifts row 1).
+    static func dim(around row1: CGRect, size: CGSize, column: Column?) -> [CGRect] {
+        let width = size.width - (column?.width ?? 0)
+        let height = size.height
+        var dim = [CGRect(x: 0, y: 0, width: width, height: row1.minY),
+                   CGRect(x: 0, y: row1.maxY, width: width, height: max(0, height - row1.maxY))]
+        if let column, let from = column.takenTo, from < height {
+            // Row 1 in the column (it reaches into it) is left out of it, as on the rest of the screen.
+            let spans: [(CGFloat, CGFloat)] = row1.maxX > width ? [(from, row1.minY), (max(from, row1.maxY), height)] : [(from, height)]
+            dim += spans.filter { $0.1 > $0.0 }.map { CGRect(x: width, y: $0.0, width: column.width, height: $0.1 - $0.0) }
+        }
+        return dim
+    }
+
+    /// This arrangement with nothing reaching into the Duo's cover column: every row as without it
+    /// (PhoneKeyboardLift, while the keyboard would lift a row that reaches into it up beside what iOS keeps).
+    var narrowed: PhonePortraitLayout {
+        PhonePortraitLayout(size: size, keyboard: keyboard, column: column.map { Column(width: $0.width, takenTo: nil) })
+    }
+
+    /// Whether `rect` stays out of what iOS keeps of the Duo's cover column (always, without one): no area in common,
+    /// so a row against its foot or its side is clear.
+    func clearOfColumn(_ rect: CGRect) -> Bool {
+        guard let column else { return true }
+        let common = rect.intersection(column.taken(in: size))
+        return common.isNull || common.width <= 0 || common.height <= 0
     }
 
     /// The frame the video is drawn in, for a picture of `video`'s shape (pixels; zero before the
@@ -371,5 +451,12 @@ struct PhonePortraitLayout: Equatable {
         return (0..<count).map { i in
             CGRect(x: row.minX + CGFloat(i) * (each + gap), y: row.minY, width: each, height: row.height)
         }
+    }
+}
+
+private extension CGRect {
+    /// This row, wider by what the Duo's cover column lends a row that starts where it does (none without one).
+    func reaching(_ column: PhonePortraitLayout.Column?) -> CGRect {
+        CGRect(x: minX, y: minY, width: width + (column?.reach(from: minY) ?? 0), height: height)
     }
 }

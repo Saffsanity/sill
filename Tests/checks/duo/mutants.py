@@ -8,6 +8,15 @@ os.makedirs(OUT, exist_ok=True)
 SRC = os.path.join(ROOT, "iOSClient/DuoPosture.swift")
 orig = open(SRC).read()
 MUTANTS = {
+    # The cover's camera column (2026-12-20).
+    "CC1 the column on the sideways cover too": ("pose == .closedUpright ? max(0, trailingInset) : 0", "pose == .closedUpright || pose == .closedSide ? max(0, trailingInset) : 0"),
+    "CC2 the column in every pose": ("pose == .closedUpright ? max(0, trailingInset) : 0", "max(0, trailingInset)"),
+    "CC3 a negative inset kept": ("pose == .closedUpright ? max(0, trailingInset) : 0", "pose == .closedUpright ? trailingInset : 0"),
+    "CC4 the stand-in's box to 82 (the status bar hidden)": ("?? 170", "?? 82"),
+    "CC5 the stand-in reads nothing never": ('if boxBottom?.lowercased() == "none" { return nil }', ''),
+    "CC6 the stand-in at every size": ("guard size == CGSize(width: 466, height: 678) else { return [] }", ""),
+    "CC7 the stand-in's box on its side another size (the camera's style, 2026-12-20)": ("CGRect(x: 0, y: 0, width: 84, height: 82)]", "CGRect(x: 0, y: 0, width: 84, height: 170)]"),
+    "CC8 the stand-in on its side reads, none or not": ('return boxBottom?.lowercased() == "none" ? nil : [CGRect(x: 29.3', 'return [CGRect(x: 29.3'),
     # The posture.
     "M1 the fold in the way open flat too": ("var foldActive: Bool { hinge == .partiallyOpen && fold != nil }",
                                              "var foldActive: Bool { hinge != .closed && fold != nil }"),
@@ -252,6 +261,33 @@ MUTANTS = {
                                                    "guard let toggle, toggle.intersects(panel) else { return most }"),
     "W7 below nothing": ("return min(most, max(0, beside - 16))", "return min(most, beside - 16)"),
     "W8 the pane's whole width": ("let most = max(0, panel.width - 16)", "let most = max(0, panel.width)"),
+    # The cover sideways: the picture under the controls reaches the camera's edge (2026-12-20, "Do 1").
+    "CS1 a sideways column upright too": ("guard pose == .closedSide, max(leadingInset, trailingInset) > 0 else { return nil }",
+                                          "guard pose == .closedSide || pose == .closedUpright, max(leadingInset, trailingInset) > 0 else { return nil }"),
+    "CS2 a column with no strip": ("guard pose == .closedSide, max(leadingInset, trailingInset) > 0 else { return nil }",
+                                   "guard pose == .closedSide else { return nil }"),
+    "CS3 always the leading edge": ("return leadingInset >= trailingInset ? (.leading, leadingInset) : (.trailing, trailingInset)",
+                                    "return (.leading, max(leadingInset, trailingInset))"),
+    "CS4 nothing read is nothing kept": ("            return CoverSide(edge: edge, width: column.width, taken: nil)\n",
+                                         "            return CoverSide(edge: edge, width: column.width, taken: 0...0)\n"),
+    "CS5 what lies outside the column read": ("let inside = (occlusions ?? []).filter { $0.intersects(column) }", "let inside = occlusions ?? []"),
+    "CS6 the taken part not cut at the column": ("let bottom = inside.map({ min($0.maxY, column.maxY) }).max()", "let bottom = inside.map({ $0.maxY }).max()"),
+    "CS7 the highest bottom, not the lowest": ("let bottom = inside.map({ min($0.maxY, column.maxY) }).max()", "let bottom = inside.map({ min($0.maxY, column.maxY) }).min()"),
+    "CS8 reaches beside the box": ("guard let taken, taken.upperBound <= pictureTop else { return 0 }", "guard let taken, taken.lowerBound <= pictureTop else { return 0 }"),
+    "CS9 reaches with nothing read": ("guard let taken, taken.upperBound <= pictureTop else { return 0 }",
+                                      "guard taken.map({ $0.upperBound <= pictureTop }) ?? true else { return 0 }"),
+    "CS10 the box to the picture's top excluded": ("guard let taken, taken.upperBound <= pictureTop else { return 0 }", "guard let taken, taken.upperBound < pictureTop else { return 0 }"),
+    "CS11 no hole": ("guard reach(pictureTop: pictureTop) > 0, let taken, taken.upperBound > areaTop else { return nil }",
+                     "guard reach(pictureTop: pictureTop) > 1000, let taken, taken.upperBound > areaTop else { return nil }"),
+    "CS12 the hole on the leading side always": ("CGRect(x: edge == .leading ? 0 : areaWidth - width, y: 0,", "CGRect(x: 0, y: 0,"),
+    "CS13 the hole to the box's bottom from the screen's top": ("height: taken.upperBound - areaTop)", "height: taken.upperBound)"),
+    "CS14 full screen's room as it was": ("guard reach(pictureTop: pictureTop) > 0, let taken else { return room }",
+                                          "guard reach(pictureTop: pictureTop) > 1000, let taken else { return room }"),
+    "CS15 full screen's room from the top, under the box": ("let top = max(room.minY, taken.upperBound)", "let top = room.minY"),
+    "CS16 full screen's room past an edge it reaches already": ("guard room.minX >= width else { return room }\n", ""),
+    "CS17 the trailing room not widened": ("return CGRect(x: room.minX, y: top, width: room.width + width, height: room.maxY - top)",
+                                          "return CGRect(x: room.minX, y: top, width: room.width, height: room.maxY - top)"),
+    "CS18 moved the wrong way": ("taken: taken.map { ($0.lowerBound + dy)...($0.upperBound + dy) })", "taken: taken.map { ($0.lowerBound - dy)...($0.upperBound - dy) })"),
 }
 caught = 0
 for name, (old, new) in MUTANTS.items():

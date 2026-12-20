@@ -96,7 +96,10 @@ struct ContentView: View {
 ///   its fold (the `.division` reserved region): `half` the fold in the way, 40 pt across the middle
 ///   of the fake screen's longer side (the book pose sideways, the laptop pose upright); `flat` the
 ///   same fold, open flat; `closed` none, as on the cover. Without it the harness knows no hinge,
-///   on the Duo's simulator too, and every layout is what the size alone gives, as before.
+///   on the Duo's simulator too, and every layout is what the size alone gives, as before. With
+///   `closed` at 466x678 it also stands in for what iOS reports in the cover's camera column (the
+///   camera, and the clock's box 170 pt tall: DuoPosture.standInOcclusions), which the stream screen's
+///   rows reach past; `-SillCoverBox N` makes the box N pt tall, `-SillCoverBox none` reads nothing.
 /// * `-SillDrawer 1` — start with the app drawer open. This, `-SillScaleOpen 1` and `-SillSettings 1`
 ///   also work in a live session (the normal app with `-SillConnect`, and `-SillLive 1`), where each
 ///   opens 1.5 s after the stream screen shows, once the Desktop has started (StreamScreen); the Aa
@@ -109,7 +112,7 @@ struct ContentView: View {
 ///   `-SillScaleScript '<s> <scale|off>[; …]'`, in a live session, sets Aa's value s seconds in as the
 ///   ruler's release does, whatever streams (a synthetic host streams only its Desktop): the console's
 ///   `viewport: …` lines, and the host's `win.fitOff` in its `[1s]` lines for a scale then Off (issue #179).
-/// * `-SillWindowMenu 1` — open the first thumbnail's traffic lights and keep them open.
+/// * `-SillWindowMenu 1` — open the first thumbnail's traffic lights and keep them open (`N`: the Nth's).
 /// * `-SillKeyboard 1` — start with the software keyboard shown: in the mock only the Keyboard
 ///   button lights (a real keyboard upsets the fake screen); under `-SillLive 1` and in the normal
 ///   app (with `-SillConnect`) the input view takes first responder half a second after the stream
@@ -759,7 +762,16 @@ struct LayoutHarness: View {
         /// fold, which DuoPosture.read goes by before a hinge is reported, never reaches the screen).
         var duoEnvironment: DuoEnvironment {
             guard let hinge else { return DuoEnvironment(hinge: .unknown, source: .standIn(nil)) }
-            return DuoEnvironment(hinge: hinge, source: .standIn(hinge == .closed ? nil : DuoPosture.standInFold(size)))
+            // Closed, the cover's occlusions as the probe measured them (`-SillCoverBox N|none` for others).
+            // On its side with the strip at the trailing edge (`-SillSafeArea 0,0,34,84`), the other turn: the same
+            // occlusions half a turn round, the camera and its box at the bottom trailing corner, as the probe measured.
+            let turned = size == CGSize(width: 678, height: 466) && (insets?.trailing ?? 0) > (insets?.leading ?? 0)
+            let occlusions = hinge == .closed
+                ? DuoPosture.standInOcclusions(size, boxBottom: UserDefaults.standard.string(forKey: "SillCoverBox")) : nil
+            return DuoEnvironment(hinge: hinge, source: .standIn(hinge == .closed ? nil : DuoPosture.standInFold(size)),
+                                  occlusions: turned
+                                      ? occlusions?.map { CGRect(x: size.width - $0.maxX, y: size.height - $0.maxY, width: $0.width, height: $0.height) }
+                                      : occlusions)
         }
 
         static var fromLaunchArguments: Spec? {

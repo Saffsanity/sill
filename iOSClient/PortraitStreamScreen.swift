@@ -181,6 +181,13 @@ struct PortraitStreamScreen: View {
     /// switch on: `PhonePortraitLayout.largerPicture(switchOn:streaming:)`); nil for the phone's usual
     /// arrangement (the switch off, the Desktop or nothing streaming), and in the halves.
     var largerKeyboard: CGFloat? = nil
+    /// The iPhone Duo's cover upright (StreamScreen's `coverColumn`): the camera's column at the screen's trailing
+    /// edge, which the phone's rows under the picture reach into below what iOS keeps of it (Noah, 2026-12-20,
+    /// mockup A); nil everywhere else. `coverScreen`: the screen's width with the column, from this screen's
+    /// leading edge: this screen reaches over the column (it ignores the safe area there), and where it cannot
+    /// (the swipe in's preview, framed in the safe area) the arrangement is drawn that wide all the same.
+    var cover: PhonePortraitLayout.Column? = nil
+    var coverScreen: CGFloat = 0
     /// This device's touch mode on the stream picture (`TouchMode`, issue #178).
     @AppStorage(TouchMode.defaultsKey) private var touchModeRaw = TouchMode.direct.rawValue
     /// The picture's pinch zoom (StreamScreen's; StreamZoom): not watched here, only by the picture's
@@ -214,11 +221,18 @@ struct PortraitStreamScreen: View {
     var body: some View {
         GeometryReader { geo in
             if metrics.phone {
-                phone(PhonePortraitLayout(size: geo.size, keyboard: largerKeyboard), origin: geo.frame(in: .global).origin)
+                // On the Duo's cover upright the arrangement runs on over the camera's column (this screen reaches
+                // over it, below); where this screen could not, drawn from its top leading corner, wider than it.
+                let size = CGSize(width: cover == nil ? geo.size.width : max(geo.size.width, coverScreen), height: geo.size.height)
+                phone(PhonePortraitLayout(size: size, keyboard: largerKeyboard, column: cover), origin: geo.frame(in: .global).origin)
+                    .frame(width: size.width, height: size.height, alignment: .topLeading)
             } else {
                 halves(geo.size, origin: geo.frame(in: .global).origin)
             }
         }
+        // The Duo's cover upright: over the camera's column, which the safe area keeps it out of (its rows reach
+        // into it below what iOS keeps of it, and only there; PhonePortraitLayout.Column). Nowhere else.
+        .ignoresSafeArea(.container, edges: cover != nil && metrics.phone ? .trailing : [])
         // Follow the Pointer (StreamZoom.FollowPointer, PR #327; off unless turned on), for every trackpad on
         // this screen (TrackpadFollow): each reads the picture's zoom at each move of its pointer and, with the
         // switch on, the zoomed picture follows that pointer near the pane's edges.
@@ -490,12 +504,13 @@ struct PortraitStreamScreen: View {
     /// room), so the Mac fits a window to all of it; a switch between the Desktop and a window
     /// changes the arrangement and so sends one new viewport, as a rotation does.
     private func phone(_ layout: PhonePortraitLayout, origin: CGPoint) -> some View {
-        let span = layout.trackpadSpan(video: client.videoSize)
         // The rows over the person's keyboard, whatever its height (PhoneKeyboardLift): placed from its real top,
         // and with Hide Thumbnails While Typing in the thumbnails' place. Never in full screen or the swipe in's
-        // preview, whose rows are hidden or the layout's own.
+        // preview, whose rows are hidden or the layout's own. On the Duo's cover a lift up beside the camera's
+        // column takes every row back to its width without the column (`lift.layout`, the widths drawn).
         let lift = PhoneKeyboardLift(layout, glass: hidden || preview ? nil : phoneGlass(origin: origin),
                                      tuck: hideThumbnailsWhileTyping)
+        let span = lift.layout.trackpadSpan(video: client.videoSize)
         return phoneStack(layout, lift: lift, span: span)
             // The rows go up and come back with the keyboard (its own animation carries the frame's reports;
             // this one too a change that `keyboardShown` makes a moment after it).
@@ -534,9 +549,12 @@ struct PortraitStreamScreen: View {
             // (RevealCut.phone): the black from the bottom of the picture's room down, so the gap above row 1
             // stays as it is once they land; never from the pane at the video's shape.
             if preview {
+                // Never over what iOS keeps of the Duo's cover column, should that reach below the picture.
                 Color.black.placed(RevealCut.shown(RevealCut.phone(layout), in: layout.size), in: layout.size)
+                    .clipShape(RectWithout(hole: layout.column?.taken(in: layout.size)), style: FillStyle(eoFill: true))
             } else {
                 Color.black
+                    .clipShape(RectWithout(hole: layout.column?.taken(in: layout.size)), style: FillStyle(eoFill: true))
             }
 
             // While the drawer is open VoiceOver skips what it dims (a double-tap there would reach
@@ -547,10 +565,10 @@ struct PortraitStreamScreen: View {
                 picturePane(measured: false, keys: ModifierLock.keyRowOnScreen(upright: true, controlsHidden: hidden, rowDisplaced: false))
                     .accessibilityHidden(drawerOpen)
                 if !hidden {
-                    phoneRow1(layout, menus: larger && client.menus.hasMenus)
+                    phoneRow1(lift.layout, menus: larger && client.menus.hasMenus)
                         .transition(chromeTransition)
                     if !larger {
-                        phoneRow2(layout)
+                        phoneRow2(lift.layout)
                             .opacity(drawerOpen ? 0 : 1)
                             .accessibilityHidden(drawerOpen)
                             .modifier(TuckedAway(tucked: lift.tucked))
