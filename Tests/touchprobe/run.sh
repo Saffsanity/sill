@@ -1,0 +1,182 @@
+#!/bin/bash
+# Sill Touch Probe (TEST ONLY; README.md): does macOS take a virtual HID touchscreen as a real one?
+#
+#   Tests/touchprobe/run.sh build            compile .build/touchprobe/Sill Touch Probe.app, signed ad hoc (no device can be made)
+#   Tests/touchprobe/run.sh build --sign     the same, signed with your Apple Development identity, the HID Virtual Device
+#                                            entitlement and the probe's development profile (README, "Signing")
+#   Tests/touchprobe/run.sh selftest         compile and run the pure self-test: no device, no window, nothing posted
+#   Tests/touchprobe/run.sh trials [OPTIONS] Noah, on macOS 27.3: open the signed probe, which makes one virtual device at
+#                                            a time and plays a tap, a drag and a pinch at its own window; the report
+#                                            goes to .build/touchprobe/reports/<time>/report.txt
+#   Tests/touchprobe/run.sh window           open the probe's window alone, no device: touch it over Sidecar for a baseline
+#   Tests/touchprobe/run.sh displays         list the displays and their IDs (Sill's Virtual Desktop among them while it is on)
+#   Tests/touchprobe/run.sh clean            unregister the app and remove .build/touchprobe
+#
+# OPTIONS (passed to the app): --kinds touchscreen,touchscreen-builtin,pen,touchpad  --displays main,second,ID
+# --steps tap,drag,pinch  --settle S; and run.sh's own --anyway, to run below macOS 27.3. TOUCHPROBE_NATIVE=0 builds
+# without NSIsTouchNative (mouse emulation for the probe itself); TOUCHPROBE_PROFILE=FILE names the profile.
+set -euo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+root="$(cd "$here/../.." && pwd)"
+out="$root/.build/touchprobe"
+app="$out/Sill Touch Probe.app"
+bin="$app/Contents/MacOS/TouchProbe"
+team=9B2KKVM937
+bundle_id=me.saffer.sill.touchprobe
+entitlement=com.apple.developer.hid.virtual.device
+sources=("$here/Descriptors.swift" "$here/Script.swift" "$here/Report.swift" "$here/Sender.swift" "$here/Probe.swift" "$here/main.swift")
+lsregister=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+
+usage() { sed -n '4,18p' "$0" | sed 's/^# \{0,1\}//' >&2; }
+
+# The probe's development profile: TOUCHPROBE_PROFILE, else Tests/touchprobe/TouchProbe.provisionprofile (git ignores
+# it), else one Xcode downloaded whose application identifier is the probe's.
+find_profile() {
+    if [ -n "${TOUCHPROBE_PROFILE:-}" ]; then echo "$TOUCHPROBE_PROFILE"; return; fi
+    if [ -f "$here/TouchProbe.provisionprofile" ]; then echo "$here/TouchProbe.provisionprofile"; return; fi
+    local dir f
+    for dir in "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles" "$HOME/Library/MobileDevice/Provisioning Profiles"; do
+        [ -d "$dir" ] || continue
+        for f in "$dir"/*.provisionprofile; do
+            [ -f "$f" ] || continue
+            local probe_plist
+            probe_plist="$(mktemp)"
+            security cms -D -i "$f" -o "$probe_plist" 2>/dev/null || true
+            if [ "$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:com.apple.application-identifier' "$probe_plist" 2>/dev/null)" = "$team.$bundle_id" ]; then
+                rm -f "$probe_plist"; echo "$f"; return
+            fi
+            rm -f "$probe_plist"
+        done
+    done
+}
+
+build() {
+    local sign=0
+    [ "${1:-}" = --sign ] && sign=1
+    rm -rf "$app"
+    mkdir -p "$app/Contents/MacOS"
+    cp "$here/Info.plist" "$app/Contents/Info.plist"
+    if [ "${TOUCHPROBE_NATIVE:-1}" = 0 ]; then /usr/libexec/PlistBuddy -c 'Delete :NSIsTouchNative' "$app/Contents/Info.plist"; fi
+    xcrun --sdk macosx swiftc -swift-version 5 -O -target arm64-apple-macos15.0 \
+        -framework AppKit -framework CoreHID -framework IOKit -framework Security \
+        "${sources[@]}" -o "$bin"
+    if [ "$sign" = 0 ]; then
+        codesign --force --sign - "$app"
+        echo "built $app (ad hoc: no entitlement, so it can show its window but never make a device)"
+        return
+    fi
+    local identity profile tmp
+    identity="${TOUCHPROBE_IDENTITY:-$(security find-identity -v -p codesigning 2>/dev/null | awk '/"Apple Development: / { print $2; exit }' || true)}"
+    [ -n "$identity" ] || { echo "error: no Apple Development identity in the keychain (Xcode › Settings › Accounts makes one)" >&2; exit 1; }
+    profile="$(find_profile)"
+    [ -n "$profile" ] && [ -f "$profile" ] || {
+        echo "error: no development profile for $team.$bundle_id: make one (README, \"Signing\") and save it as $here/TouchProbe.provisionprofile" >&2; exit 1; }
+    tmp="$(mktemp -d)"
+    security cms -D -i "$profile" -o "$tmp/p.plist" 2>/dev/null || { echo "error: $profile could not be decoded" >&2; exit 1; }
+    # What macOS checks at launch, checked here first: the profile grants each entitlement the file asks for, with the
+    # same value; lists this Mac; has not expired. (As Scripts/make-app.sh does for Sill.app.)
+    local key want got
+    for key in com.apple.application-identifier com.apple.developer.team-identifier "$entitlement"; do
+        want="$(/usr/libexec/PlistBuddy -c "Print :$key" "$here/TouchProbe.entitlements")"
+        got="$(/usr/libexec/PlistBuddy -c "Print :Entitlements:$key" "$tmp/p.plist" 2>/dev/null || echo nothing)"
+        if [ "$got" != "$want" ]; then
+            echo "error: the profile grants $key '$got', not '$want'; the probe would be killed at launch." >&2
+            [ "$key" = "$entitlement" ] && echo "       Its App ID needs \"HID Virtual Device (development)\" ticked under Additional Capabilities, then a new profile." >&2
+            exit 1
+        fi
+    done
+    local udid
+    udid="$(system_profiler SPHardwareDataType 2>/dev/null | awk -F': ' '/Provisioning UDID/ { print $2; exit }')"
+    if [ -n "$udid" ] && ! plutil -extract ProvisionedDevices xml1 -o - "$tmp/p.plist" 2>/dev/null | grep -q "<string>$udid</string>"; then
+        echo "error: the profile does not list this Mac ($udid): add it under Devices, then make the profile again." >&2; exit 1
+    fi
+    local exp
+    exp="$(plutil -extract ExpirationDate raw -o - "$tmp/p.plist" 2>/dev/null || true)"
+    if [ -n "$exp" ] && [ "$(TZ=UTC date -j -f '%Y-%m-%dT%H:%M:%SZ' "$exp" +%s 2>/dev/null || echo 0)" -le "$(date +%s)" ]; then
+        echo "error: the profile expired on $exp" >&2; exit 1
+    fi
+    cat "$profile" > "$app/Contents/embedded.provisionprofile"
+    codesign --force --entitlements "$here/TouchProbe.entitlements" --sign "$identity" "$app"
+    # The certificate that signed it must be one the profile lists, or macOS kills it at launch.
+    local signer=none listed="" j=0 cert
+    codesign -d --extract-certificates="$tmp/signer" "$app" 2>/dev/null || true
+    [ -f "$tmp/signer0" ] && signer="$(shasum -a 1 "$tmp/signer0" | awk '{ print toupper($1) }')"
+    while cert="$(plutil -extract "DeveloperCertificates.$j" raw -o - "$tmp/p.plist" 2>/dev/null)"; do
+        listed="$listed $( { printf '%s' "$cert" | base64 --decode | shasum -a 1 | awk '{ print toupper($1) }'; } 2>/dev/null || true)"
+        j=$((j + 1))
+    done
+    rm -rf "$tmp"
+    case " $listed " in
+        *" $signer "*) ;;
+        *) echo "error: the profile does not list the certificate that signed the probe ($signer): make the profile again with this Mac's Apple Development certificate ticked" >&2; exit 1 ;;
+    esac
+    codesign -d --entitlements - "$app" 2>/dev/null | grep -q "$entitlement" || { echo "error: the signature lacks $entitlement" >&2; exit 1; }
+    echo "built $app (signed by $identity with $entitlement, profile $(basename "$profile"))"
+}
+
+selftest() {
+    mkdir -p "$out"
+    xcrun --sdk macosx swiftc -swift-version 5 -O -target arm64-apple-macos15.0 \
+        "$here/Descriptors.swift" "$here/Script.swift" "$here/Report.swift" "$here/selftest/main.swift" -o "$out/selftest"
+    "$out/selftest"
+}
+
+# Opens the app through LaunchServices (as a person's double-click would), waits for it to quit, then adds what the
+# system log said about HID, touch and the probe while it ran.
+launch() {
+    local stamp dir since
+    stamp="$(date +%Y%m%d-%H%M%S)"
+    dir="$out/reports/$stamp"
+    mkdir -p "$dir"
+    since="$(date '+%Y-%m-%d %H:%M:%S')"
+    # Ctrl-C here stops the probe too (its SIGTERM handler ends the trial, drops the device and writes the report).
+    trap 'pkill -TERM -f "Sill Touch Probe.app/Contents/MacOS/TouchProbe" || true' INT
+    open -W -n "$app" --args "$@" --out "$dir" || true
+    trap - INT
+    {
+        echo
+        echo "System log while it ran (HID, touch, permissions; the first 400 lines; all of it in system.log):"
+    } >> "$dir/report.txt"
+    /usr/bin/log show --style compact --start "$since" --predicate \
+        'subsystem BEGINSWITH "com.apple.iohid" OR subsystem BEGINSWITH "com.apple.CoreHID" OR process == "hidd"
+         OR process == "tccd" OR eventMessage CONTAINS[c] "touchprobe" OR eventMessage CONTAINS[c] "Sill Touch Probe"
+         OR (process == "WindowServer" AND (eventMessage CONTAINS[c] "touch" OR eventMessage CONTAINS[c] "digitizer"))' \
+        > "$dir/system.log" 2>&1 || true
+    grep -v '^Timestamp\|^Filtering' "$dir/system.log" | grep -i -E 'touch|digitiz|entitle|denied|reject|tcc|virtual|probe|error' \
+        | head -400 | cut -c1-300 >> "$dir/report.txt" || true
+    echo "report: $dir/report.txt"
+    sed -n '1,200p' "$dir/report.txt"
+}
+
+case "${1:-}" in
+    build) shift; build "$@" ;;
+    selftest) selftest ;;
+    trials)
+        shift
+        [ -x "$bin" ] || { echo "error: build it first: $0 build --sign" >&2; exit 1; }
+        codesign -d --entitlements - "$app" 2>/dev/null | grep -q "$entitlement" \
+            || { echo "error: this build has no $entitlement: $0 build --sign (README, \"Signing\")" >&2; exit 1; }
+        version="$(sw_vers -productVersion)"
+        anyway=0; args=()
+        for a in "$@"; do if [ "$a" = --anyway ]; then anyway=1; else args+=("$a"); fi; done
+        if [ "$anyway" = 0 ] && [ "$(printf '%s\n27.3\n' "$version" | sort -V | head -1)" != 27.3 ]; then
+            echo "error: the probe is for macOS 27.3 or later and this Mac has $version; add --anyway to run it here all the same" >&2; exit 1
+        fi
+        launch --send ${args[@]+"${args[@]}"}
+        ;;
+    window)
+        shift
+        [ -x "$bin" ] || build >/dev/null
+        launch "$@"
+        ;;
+    displays)
+        [ -x "$bin" ] || build >/dev/null
+        "$bin" --list-displays
+        ;;
+    clean)
+        [ -d "$app" ] && "$lsregister" -u "$app" 2>/dev/null || true
+        rm -rf "$out"
+        echo "removed $out"
+        ;;
+    *) usage; exit 2 ;;
+esac

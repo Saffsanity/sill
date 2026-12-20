@@ -1822,6 +1822,15 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   a key: `13:down,wait:2,13:up`), `run.sh UDID point SCRIPT`;
   only a booted simulator of your own, by UDID (its README has what it showed:
   after its keys UIKit there counts a hardware keyboard for good).
+- `Tests/touchprobe/` — TEST ONLY, NOAH ONLY to run: Sill Touch Probe (`me.saffer.sill.touchprobe`, never
+  part of Sill.app), the native-touch plan's route B probe: one virtual HID digitizer at a time made with
+  CoreHID's `HIDVirtualDevice` (a touchscreen, the same presented as built in, a pen, a touchpad;
+  `Descriptors.swift`), playing a tap, a drag and a pinch at the probe's own window (`Script.swift`); every
+  touch, mouse, tablet and gesture event that arrives is logged with its time, place and display, and sorted
+  into a verdict per step (`Report.swift`) in `report.txt`, `events.log` and `summary.json`; `run.sh build
+  [--sign]`, `selftest` (pure, no device), `trials` (Noah, macOS 27.3, the signed build with the HID Virtual
+  Device entitlement and its development profile), `window` (no device: a Sidecar baseline), `displays`,
+  `clean` (its README: signing, outcomes, the table to fill in).
 - `Scripts/harness-photos/` — the DEBUG harness photographed on the agents' shared simulators,
   never one an agent makes for itself: `Scripts/agent-simulators.sh create` makes them once ("Sill
   agents Duo", iPhone Duo on iOS 27.1, and "Sill agents iPad", iPad Pro 13-inch (M5) on iOS 27.0,
