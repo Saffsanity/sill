@@ -1533,10 +1533,10 @@ struct StreamScreen: View {
         }
     }
 
-    /// The layout for a screen of `size`: the real one, or (`preview`) the swipe in's picture of it.
+    /// The layout for a screen of `size`: the real one, or (`preview`) the swipe in's picture of it. `cover`: the
+    /// Duo's cover upright, its camera's column and the screen's width with it from this screen's leading edge
+    /// (`coverColumn`).
     @ViewBuilder
-    /// `cover`: the Duo's cover upright, its camera's column and the screen's width with it from this screen's leading
-    /// edge (`coverColumn`).
     private func layouts(_ duo: DuoLayout, size: CGSize, posture: DuoPosture, largerKeyboard: CGFloat?, hidden: Bool,
                          room: CGRect, preview: Bool = false, cover: (PhonePortraitLayout.Column, CGFloat)? = nil) -> some View {
         switch duo {
