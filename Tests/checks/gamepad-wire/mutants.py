@@ -5,7 +5,7 @@ WT = sys.argv[1]
 HERE = os.path.dirname(os.path.abspath(__file__))
 G = "Gamepad.swift"
 MUTANTS = [
-    ("kind 56", "StreamMessage.swift", "case gamepad = 55", "case gamepad = 56"),
+    ("kind 251 (56 is the dictated break's)", "StreamMessage.swift", "case gamepad = 55", "case gamepad = 251"),
     ("the held bits sent unmasked", G, "d.appendBigEndian(p.held.intersection(.known).rawValue)", "d.appendBigEndian(p.held.rawValue)"),
     ("the tapped bits sent unmasked", G, "d.appendBigEndian(p.tapped.intersection(.known).rawValue)", "d.appendBigEndian(p.tapped.rawValue)"),
     ("held read unmasked", G, "held: PadButtons(rawValue: d.readBigEndian(UInt32.self, at: at + 1)).intersection(.known)",

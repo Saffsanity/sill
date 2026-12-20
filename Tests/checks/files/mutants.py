@@ -11,7 +11,7 @@ K = "Sources/StreamProtocol/StreamMessage.swift"
 M = [
     # The wire.
     ("kind 34 as 35", K, "case fileChunk = 34", "case fileChunk = 35"),
-    ("kind 49 as 48", K, "case fileTransfer = 49", "case fileTransfer = 48"),
+    ("kind 49 as 251 (48 is the microphone's)", K, "case fileTransfer = 49", "case fileTransfer = 251"),
     ("a part's offset read at the size", W, "let offset = d.readBigEndian(UInt64.self, at: 14 + n)", "let offset = d.readBigEndian(UInt64.self, at: 6 + n)"),
     ("a part's name not cut at 1024 bytes", W, "let n = Data(name.utf8.prefix(1024))", "let n = Data(name.utf8)"),
     ("a 1 MiB cap on kind 49", W, "public static let maxPayload = 512 * 1024", "public static let maxPayload = 1024 * 1024"),

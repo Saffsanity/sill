@@ -30,8 +30,8 @@ MUTANTS = [
      '        if offConsoleView != new.offConsoleView { parts.append("off-console view \\(onOff(offConsoleView)) → \\(onOff(new.offConsoleView))") }\n', ""),
     ("AQ-O3 the off-console view's switch never stored", H + "HostConfig.swift", "        self.offConsoleView = offConsoleView\n", "        self.offConsoleView = false\n"),
     # Use iPhone and iPad microphones (docs/microphone-plan.md §3.3), the Mac's alone.
-    ("AQ-M1 standard takes devices' microphones", H + "HostConfig.swift", "lockWait: .long, deviceMicrophone: false)",
-     "lockWait: .long, deviceMicrophone: true)"),
+    ("AQ-M1 standard takes devices' microphones", H + "HostConfig.swift", "lockWait: .long, deviceMicrophone: false, deviceCamera: false)",
+     "lockWait: .long, deviceMicrophone: true, deviceCamera: false)"),
     ("AQ-M2 the device microphones' change unnamed", H + "HostConfig.swift",
      '        if deviceMicrophone != new.deviceMicrophone { parts.append("device microphones \\(onOff(deviceMicrophone)) → \\(onOff(new.deviceMicrophone))") }\n', ""),
     ("AQ-M3 the device microphones' switch never stored", H + "HostConfig.swift", "        self.deviceMicrophone = deviceMicrophone\n", "        self.deviceMicrophone = false\n"),
@@ -86,8 +86,8 @@ MUTANTS = [
      '        if headlessDisplay != new.headlessDisplay { parts.append("headless display \\(onOff(headlessDisplay)) → \\(onOff(new.headlessDisplay))") }\n', ""),
     ("AQ-H4 its switch never stored", H + "HostConfig.swift", "        self.headlessDisplay = headlessDisplay\n", "        self.headlessDisplay = true\n"),
     # Use iPhone and iPad cameras (docs/camera-plan.md §10): off in both, named, stored.
-    ("AQ-C1 standard takes devices' cameras", H + "HostConfig.swift", "lockWait: .long, deviceCamera: false)",
-     "lockWait: .long, deviceCamera: true)"),
+    ("AQ-C1 standard takes devices' cameras", H + "HostConfig.swift", "deviceMicrophone: false, deviceCamera: false)",
+     "deviceMicrophone: false, deviceCamera: true)"),
     ("AQ-C2 the cameras' change unnamed", H + "HostConfig.swift",
      '        if deviceCamera != new.deviceCamera { parts.append("device cameras \\(onOff(deviceCamera)) → \\(onOff(new.deviceCamera))") }\n', ""),
     ("AQ-C3 the cameras' switch never stored", H + "HostConfig.swift", "        self.deviceCamera = deviceCamera\n", "        self.deviceCamera = false\n"),

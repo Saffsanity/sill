@@ -48,7 +48,7 @@ MUTANTS = [
     ("a negative time kept", "Pen.swift", "sample.t = t.map { max($0, 0) }", "sample.t = t"),
     ("a non-finite pressure let through", "Pen.swift", "guard x.isFinite, y.isFinite, [p, alt, az, t].allSatisfy({ $0?.isFinite ?? true }) else { return nil }", "guard x.isFinite, y.isFinite else { return nil }"),
     ("a non-finite position let through", "Pen.swift", "guard x.isFinite, y.isFinite, [p, alt, az, t]", "guard [p, alt, az, t]"),
-    ("kind 47 as 46 (held for the camera)", "StreamMessage.swift", "case nextDisplay = 47", "case nextDisplay = 46"),
+    ("kind 47 as 251 (46 is the camera's)", "StreamMessage.swift", "case nextDisplay = 47", "case nextDisplay = 251"),
     ("kind 47 as 254", "StreamMessage.swift", "case nextDisplay = 47", "case nextDisplay = 254"),
     ("device never nil", "Compatibility.swift", "self.appVersion = appVersion; self.build = build; self.protocol = `protocol`; self.device = device", "self.appVersion = appVersion; self.build = build; self.protocol = `protocol`; self.device = device ?? \"\""),
     # The Mac's sound (docs/audio-plan.md §3.4): the hello's codecs, the host's pick, Send Audio, the note, the stats.
@@ -121,7 +121,7 @@ MUTANTS = [
     ("recordings not on the wire", "Switcher.swift", "    public var recordings: Int?\n", "    public var recordings: Int? { get { nil } set {} }\n"),
     ("kind 34 as 36", "StreamMessage.swift", "case fileChunk = 34", "case fileChunk = 36"),
     ("FileChunk offset read at wrong byte", "Files.swift", "let offset = d.readBigEndian(UInt64.self, at: 14 + n)", "let offset = d.readBigEndian(UInt64.self, at: 6 + n)"),
-    ("kind 49 as 46 (held for the camera)", "StreamMessage.swift", "case fileTransfer = 49", "case fileTransfer = 46"),
+    ("kind 49 as 251 (46 is the camera's)", "StreamMessage.swift", "case fileTransfer = 49", "case fileTransfer = 251"),
     ("frame rates: 30 not a choice", "HostSettings.swift", "public static let maxFPS = [30, 60, 120]", "public static let maxFPS = [60, 120]"),
     ("frame rates: a Mac that says nothing offered 30", "HostSettings.swift", "let takes = Set(offered ?? maxFPSBefore080)", "let takes = Set(offered ?? maxFPS)"),
     ("frame rates: a Mac's own list offered whole", "HostSettings.swift", "return maxFPS.filter(takes.contains)", "return offered ?? maxFPSBefore080"),

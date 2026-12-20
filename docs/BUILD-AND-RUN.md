@@ -180,6 +180,11 @@ step), and the bare binary draws the pre-26 look. `--encoder-selftest` and
 `--virtual-display-selftest` work in the app too.
 iOS side: open `iOSClient/Sill.xcodeproj`, set your team, run on a real
 device on the same Wi-Fi (or with the Mac's Direct Wireless Connection on).
+The app's main thread has a 16 MB stack (the Sill target's `OTHER_LDFLAGS` `-Wl,-stack_size,0x1000000`
+in Debug and Release, and `ENABLE_DEBUG_DYLIB = NO` in Debug so the flag reaches the app's own binary;
+`otool -l` shows `LC_MAIN` `stacksize 16777216`; never on an extension): on an iPhone Duo on iOS 27.3
+opening Settings overflowed the 1 MB one inside the Swift runtime's type decoder (thisDevice, then
+filesRows; docs/steps/2026-12-20-build-b.md).
 AWDL, headless and without touching a running Sill.app: the synthetic hosts do
 not advertise, but `SILL_TEST_SERVICE_TYPE=_silltest._tcp` registers them as
 "Sill test ‹pid›" under that test type (never `_sill._tcp`, so no device sees

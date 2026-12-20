@@ -1947,6 +1947,27 @@ struct HostSettingsPanel: View {
     /// 0, with the Mac's words), "Update Sill" for a Sill.app from before it, nothing for the CLI or a locked Mac
     /// (CameraPolicy.row); Camera: Front | Back under the switch while it is on; the footnote from kind 16's word, this
     /// device's pause and the switch (CameraPolicy.Copy.footnote), and Open Settings when iOS refuses the camera.
+    /// Share Camera's Camera: Front | Back, a getter of its own so cameraRows' type stays shallow (the Settings
+    /// panel's getters on iOS 27.3: docs/steps/2026-12-20-build-b.md).
+    private var cameraPositionRow: some View {
+        HStack(spacing: 12) {
+            Text(CameraPolicy.Copy.position).foregroundStyle(Palette.text)
+            Spacer(minLength: 8)
+            Picker(CameraPolicy.Copy.position, selection: $cameraPosition) {
+                Text(CameraPolicy.Copy.front).tag(CameraCodec.positionFront)
+                Text(CameraPolicy.Copy.back).tag(CameraCodec.positionBack)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+        }
+        .rowFrame()
+        .onChange(of: cameraPosition) { _, _ in
+            client.noteAction()
+            client.cameraPositionChanged()
+        }
+    }
+
     @ViewBuilder private var cameraRows: some View {
         let row = CameraPolicy.row(hostCamera: client.hostCamera, hostVersion: client.hostVersion, locked: client.macLocked)
         if row != .hidden {
@@ -1967,22 +1988,7 @@ struct HostSettingsPanel: View {
                 }
                 if shareCamera, row == .enabled {
                     RowDivider()
-                    HStack(spacing: 12) {
-                        Text(CameraPolicy.Copy.position).foregroundStyle(Palette.text)
-                        Spacer(minLength: 8)
-                        Picker(CameraPolicy.Copy.position, selection: $cameraPosition) {
-                            Text(CameraPolicy.Copy.front).tag(CameraCodec.positionFront)
-                            Text(CameraPolicy.Copy.back).tag(CameraCodec.positionBack)
-                        }
-                        .pickerStyle(.segmented)
-                        .labelsHidden()
-                        .fixedSize()
-                    }
-                    .rowFrame()
-                    .onChange(of: cameraPosition) { _, _ in
-                        client.noteAction()
-                        client.cameraPositionChanged()
-                    }
+                    cameraPositionRow
                 }
             }
             .id(Self.cameraRowsID)
