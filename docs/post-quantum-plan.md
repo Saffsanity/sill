@@ -1,6 +1,7 @@
 # Post-quantum cryptography in Sill: the plan
 
-Written 2026-12-15 (key `pqc-plan`) for Noah's request of 2026-12-09 ("I want to plan to move to post
+Written 2026-12-15 (key `pqc-plan`), and corrected on 2026-12-20 by step 1's measurements (branch
+`pqc-measure`: section 3's step 1 has the results, section 5 the answers), for Noah's request of 2026-12-09 ("I want to plan to move to post
 quantum cryptography for the next major release. How could we best do that for the project? Please give
 me some detail."), on his 0.8.0 list as "NEW: Post-quantum cryptography", and asked for in issue #476.
 Read from `origin/main` 43765e50 (2026-12-15) and from the SDKs of the Xcode 27.1 (27A9275) in
@@ -13,9 +14,12 @@ cannot prove is marked **not verified**.
 1. **The urgent part is the key exchange, and Apple's own TLS is the only place it can happen.** On the
    OS 26 releases, Network.framework has a hybrid group, X25519MLKEM768, inside it, but **no public API
    chooses it or reports it**. The controls exist only as private symbols. So Sill cannot ask for it.
-   It can only find out whether it got it, and refuse a session that didn't. Apple said in 2025 that
-   the OS 26 releases offer this group by default (**not verified** on this Mac: only a handshake
-   can show it, and none was run).
+   It can only find out whether it got it, and refuse a session that didn't. **Measured on
+   2026-12-20 (step 1): Sill already gets it.** On macOS 27.2, Sill's own TLS settings offer
+   X25519MLKEM768 first, send its key share beside X25519's, and a Sill host takes it at once, with no
+   extra round trip: 40 of 40 connections to a synthetic host, both `sill/1` and `sill-pair/1`. A
+   client that offers only X25519 or P-256 (as an iOS 17/18 device is expected to) still connects,
+   classically. An iOS device's own TLS was not measured (the simulator could not dial a host).
 2. **CryptoKit has everything Sill needs for its own signatures, from macOS 26 and iOS 26 only:**
    ML-KEM-768/1024, ML-DSA-65/87, X-Wing, HPKE with X-Wing, and Secure Enclave versions of ML-KEM and
    ML-DSA. **Nothing post-quantum exists on macOS 14/15 or iOS 17/18**, and TLS certificates cannot
@@ -26,10 +30,12 @@ cannot prove is marked **not verified**.
    every keystroke typed on the Mac (passwords included), the clipboard, files, and with draft #506
    the Mac's own login password (kind 51).
 
-The first step to build: **see what a session negotiated.** (a) A test-only loopback relay that reads
+The first step: **see what a session negotiated.** (a) A test-only loopback relay that reads
 the group out of the plaintext ServerHello, run by a gate against a synthetic host; (b) in the apps, an
 observer *below* TLS that does the same through public Network.framework API and writes one log line
 per connection. No user-visible change, no wire change, and every later step depends on its numbers.
+Built on 2026-12-20 (`pqc-measure`); a framer **can** sit below TLS, so the observer works and the
+"require" switch (step 4) can exist.
 
 ## 1. The threat, in plain words
 
@@ -115,15 +121,16 @@ byte-identical in the iPhoneOS 27.1 SDK).
 | The new Swift `Network.TLS` (`@available(macOS 26.0, iOS 26.0, …) public struct TLS : Network::StreamProtocol`, Network.swiftinterface line 1403) | Offers `cipherSuites`, `cipherSuiteGroups`, `applicationProtocols`, `version(min:max:)`, `ticketsEnabled`, `peerAuthentication`, `certificateValidator`: **no key-exchange group.** |
 | Does the OS have it inside? | **Yes, privately.** Network.tbd exports `Network.SwiftTLSOptions.KeyExchangeGroup` with cases `x25519MLKEM768`, `x25519`, `secp256`, `secp384` (mangled `s7Network15SwiftTLSOptionsV16KeyExchangeGroupO14x25519MLKEM768yA2EmFWC`), not in the public interface. Security.tbd (macOS and iOS) exports `_sec_protocol_options_set_pqtls_mode`, `_sec_protocol_options_append_tls_key_exchange_group`, `_sec_protocol_metadata_get_tls_negotiated_group`, declared in no public header. **Private API: never to be called** (section 4). |
 | Ciphersuite groups (public) | `typedef CF_ENUM(uint16_t, tls_ciphersuite_group_t) { tls_ciphersuite_group_default, …, tls_ciphersuite_group_ats_fcp_v2_1 API_AVAILABLE(macos(26.5), ios(26.5), …) }` (SecProtocolTypes.h). These pick *ciphersuites* (AES/ChaCha), not the key exchange; what `ats_fcp_v2_1` changes is undocumented: **not verified**. |
-| What the OS does by default | Apple said (WWDC 2025, "Get ahead with quantum-secure cryptography") that from the OS 26 releases URLSession and Network.framework offer X25519MLKEM768 by default. **Not verified here**: no header says it, and only a handshake can show it. Whether Sill's own settings (TLS 1.3 only, mutual authentication, a custom verify block, tickets off) keep that default is also **not verified**. On macOS 14/15 and iOS 17/18, expected: classical only (**not verified**). |
+| What the OS does by default | Apple said (WWDC 2025, "Get ahead with quantum-secure cryptography") that from the OS 26 releases URLSession and Network.framework offer X25519MLKEM768 by default. **Measured on macOS 27.2.1 (2026-12-20, step 1), with Sill's own settings** (TLS 1.3 only, mutual authentication, a custom verify block, tickets off): the client offers GREASE, X25519MLKEM768, X25519, P-256, P-384, P-521, with key shares for GREASE, X25519MLKEM768 and X25519; the server picks X25519MLKEM768 (0x11EC) at once. iOS's TLS: **not measured** (the simulator could not dial a host). On macOS 14/15 and iOS 17/18, expected: classical only (**not verified**: no such OS here). |
 
 What an app *can* do with public API to **observe** the group:
 
 - `nw_framer_pass_through_input` / `passThroughInput()` and `passThroughOutput()` (framer_options.h:
   `API_AVAILABLE(macos(10.15), ios(13.0), watchos(6.0), tvos(13.0)) void nw_framer_pass_through_input(nw_framer_t framer);`;
   Network.swiftinterface lines 1189 and 1204): a framer that reads the plaintext TLS hellos and then
-  steps aside, so it costs nothing after the handshake. That a framer may sit **below** TLS in
-  `NWParameters.defaultProtocolStack.applicationProtocols` is **not verified** (the first step tests it).
+  steps aside, so it costs nothing after the handshake. A framer **may** sit below TLS in
+  `NWParameters.defaultProtocolStack.applicationProtocols` (inserted right after the TLS options):
+  verified on macOS 27.2 on 2026-12-20, on both ends of a connection (`TLSGroupObserver`, step 1).
 - A loopback TCP relay in a test: TLS 1.3's ServerHello is plaintext and names the chosen group in its
   `key_share` extension (0x11EC X25519MLKEM768, 0x001D X25519, 0x0017 P-256). Public API only, no
   root, no packet capture.
@@ -178,7 +185,7 @@ Sill supports macOS 14 and iOS 17 (Package.swift `.macOS(.v14), .iOS(.v17)`; IPH
 
 | Piece | Needs | On macOS 14/15, iOS 17/18 |
 |---|---|---|
-| Hybrid TLS key exchange | both ends on OS 26+ (Apple's claim; to measure) | classical X25519/P-256, as today |
+| Hybrid TLS key exchange | both ends on OS 26+ (measured macOS 27 to macOS 27, step 1; iOS still to measure) | classical X25519/P-256, as today |
 | Observing the group (framer, relay) | macOS 10.15 / iOS 13 | works; reports the classical group |
 | ML-DSA identity proof | CryptoKit 26 on **both** ends | not offered; P-256 only, as today |
 | ML-DSA update signature | CryptoKit 26 on the Mac that installs | Ed25519 + Developer ID only, as today |
@@ -198,25 +205,60 @@ room, else 0.8.x. It should ship well before step 4. Step 6 is a later release.
 
 ### Step 1: measure what a session negotiates (test only, then the log)
 
-**What.** (a) `Tests/checks/tls-group` (a gate under heavy.sh): a synthetic host on 127.0.0.1
-(`SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 SILL_TEST_NO_SCREEN=1
-SILL_TEST_LOCK_IGNORE_MAC=1`, `--pairing`), a test client using `RemoteTLS.options` exactly as the
-device does, and between them a byte relay that parses the TLS records of the first flight each way:
-the ClientHello's `supported_groups` and `key_share` groups, the ServerHello's chosen group, whether a
-HelloRetryRequest happened, both hellos' sizes, and the time to `.ready`. For `sill/1` and `sill-pair/1`
-(and `sill-lane/1` if #485 lands). Pure parser in its own file (`TLSHello.swift`, StreamProtocol), checked
-on recorded byte vectors with mutants (wrong group, truncated record, HRR, two records).
-(b) An observer framer below TLS on both doors and on the device (`TLSGroupObserver`): reads the
-hellos, then `passThroughInput()`/`passThroughOutput()`. Host log: `home: key exchange X25519MLKEM768
-(0x11EC), hello 1.6 KB / 1.2 KB`; the device logs the same. If a framer can't sit below TLS, (b) is
-dropped and step 2 waits for another way to read the group. Never guess it from OS versions.
+**What, as built (2026-12-20, branch `pqc-measure`).**
+(a) `Sources/StreamProtocol/TLSHello.swift`: a pure parser of the first flight each way (the
+ClientHello's `supported_groups`, its `key_share` groups and `supported_versions`, the ServerHello's
+chosen group, a HelloRetryRequest, each hello's size; records split anywhere), checked by
+`Tests/checks/tls-hello` on hand-built hellos, on the hellos captured from this Mac's own TLS and on
+5,000 damaged copies, with mutants (a wrong group, a truncated record, a retry, two records, GREASE).
+`Scripts/tls-check` (a gate under heavy.sh): a synthetic host on 127.0.0.1 (`SILL_TEST_LOOPBACK=1
+SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 SILL_TEST_NO_SCREEN=1 SILL_TEST_LOCK_IGNORE_MAC=1`,
+`--pairing`), a byte relay in front of its home door that parses both hellos and times them, a test
+client using `RemoteTLS.options` exactly as the device does, for `sill/1` and `sill-pair/1`, and
+`openssl s_client` (OpenSSL 3.6, already on this Mac) offering other groups, so the same host's TLS
+meets a classical client too. (`sill-lane/1` does not exist on main.)
+(b) `Sources/StreamProtocol/TLSGroupObserver.swift`: a framer right below TLS, on both of the Mac's
+doors (Door.observeKeyExchange) and on every TLS connection the device opens (DeviceTLS.observe,
+RemoteConnector). It copies each direction until its hello has passed, hands every byte on unchanged,
+then `passThroughInput()`/`passThroughOutput()`. It never refuses anything. One line per connection:
+the Mac's log (`~/Library/Logs/Sill/Sill.log`) says
+
+    Home door: key exchange X25519MLKEM768 (0x11EC, post-quantum hybrid); offered X25519MLKEM768 X25519 P-256 P-384 P-521, shares X25519MLKEM768 X25519; ClientHello 1471 B, ServerHello 1210 B (127.0.0.1)
+
+and the device's log the same after `home: ` or `remote: `. A connection whose group is not known
+says why ("key exchange unknown: a record of type 21, not a handshake" for a refused ALPN, "… the
+connection ended before the ServerHello").
+
+**Results on this Mac** (macOS 27.2.1, an M-series Mac, loopback; 2026-12-20):
+
+| | Measured |
+|---|---|
+| Sill's client (RemoteTLS) to Sill's host, `sill/1` and `sill-pair/1` | 40 of 40: **X25519MLKEM768 at once, no retry**. Offered: GREASE, X25519MLKEM768, X25519, P-256, P-384, P-521; key shares: GREASE, X25519MLKEM768, X25519 |
+| The same in-process (`tls-hello`'s live half) | the same, both ALPNs; a refused pin (-9808) still saw the group |
+| ClientHello | 1,466–1,471 B as a handshake message (1,471–1,476 B as a record); a classical one from OpenSSL: 241 B (X25519), 274 B (P-256) |
+| ServerHello | 1,210 B with the hybrid; 122 B with X25519, 155 B with P-256; 88 B for a HelloRetryRequest |
+| Time to ready, Sill's client (median of 20 each) | 6.95 ms `sill-pair/1`, 6.98 ms `sill/1` (the hybrid: there is no classical Apple-to-Apple handshake to compare) |
+| The host's first flight after the ClientHello (median of 20, openssl client) | 2.82 ms hybrid, 2.83 ms X25519, 2.82 ms P-256: **no measurable cost** on the server |
+| The client's second flight after the server's (openssl) | 0.74 ms hybrid, 0.68 ms X25519 |
+| CryptoKit on this Mac (mean of 2,000) | ML-KEM-768 key pair 91 µs, encapsulate 57 µs, decapsulate 61 µs; X25519 agreement 59 µs: at most about 0.2 ms per handshake for both ends together |
+| A classical client (openssl offering only X25519, or only P-256) | 20 of 20 each: the host takes X25519 or P-256, no retry: an older device still connects |
+| A client that offers the hybrid first but sends only an X25519 share | 20 of 20: the host asks for the hybrid with a **HelloRetryRequest** (one more round trip) |
+| A client that offers X25519 first, then the hybrid, with an X25519 share | 20 of 20: X25519, no retry (the host follows the client's order among the shares it got) |
+| The observer's cost (in-process, 20 each) | time to ready 6.16 ms without, 6.23 ms with; 32 MB at 132 and 131–134 MB/s |
+| The host's own log | 140 lines for 140 connections, each group the wire's |
+
+**Not measured, and why.** iOS's TLS: the agents' Duo simulator could not be used, since its harness
+refuses any case that dials a host and the rules allow simulators only through it. Real routes (Wi-Fi,
+Direct Wireless, the cable, Tailscale, a forwarded port) and older OSes (macOS 14/15, iOS 17/18): none
+here. Each is a step for Noah below; the Mac's log line shows what each device offered, so his Mac's
+log alone measures his devices.
 
 **Cost.** None on the wire. The framer copies only the first few KB of each connection.
 **An older peer** sees nothing.
 **Test on real devices.** Noah's iPhone 15 Pro and iPad mini against his Mac, each route: home Wi-Fi,
 Direct Wireless (AWDL), the cable, remote over Tailscale, remote over a forwarded port (the larger
 ClientHello through a router). Then any Mac or device still on 14/15 or 17/18, if one exists.
-**Expected** (Apple's claim, to be checked): 0x11EC when both ends run OS 26+, 0x001D otherwise.
+**Expected:** 0x11EC when both ends run OS 26+ (measured macOS to macOS), 0x001D otherwise.
 
 ### Step 2: show it
 
@@ -299,7 +341,7 @@ connection isn't quantum-safe"). A ratchet beside it, on by default: a device th
 quantum-safe *warns* (never refuses) when a later session to it isn't.
 **Default.** Off, while Sill supports macOS 14 and iOS 17; it turns away every older device.
 Whether it ever becomes on by default is Noah's decision (likely only with a minimum OS of 26).
-Needs step 1(b) working: without observing the group, Sill can't require it.
+Needs step 1(b) working: without observing the group, Sill can't require it. It works (step 1).
 **Cost.** None. **An older peer** with the switch on: refused with the words above, never served
 wrong; with it off: nothing. **Test on real devices:** the refusal's words on an older device, if one
 exists; the switch on with a 26+ pair changes nothing.
@@ -373,18 +415,34 @@ are refused with kind 22, never served wrong.
 
 ## 5. What is uncertain
 
+Items 1 to 5 were measured by step 1 on 2026-12-20 (macOS 27.2.1, loopback); the answers follow each.
+
 1. Whether Apple's TLS really offers X25519MLKEM768 by default on OS 26+ (Apple's word, not this SDK's),
-   and whether **Sill's** settings keep it (TLS 1.3 only, mutual auth, custom verify, tickets off). Step 1
-   answers both.
+   and whether **Sill's** settings keep it (TLS 1.3 only, mutual auth, custom verify, tickets off).
+   **Answered for macOS: yes and yes.** Sill's client offers it first with its key share, and Sill's host
+   takes it at once (40 of 40 through the gate, both ALPNs, and the check's in-process cases). iOS's
+   TLS: **not measured** (no simulator could dial a host); Noah's Mac's log shows it from his devices.
 2. Whether an older client (iOS 17/18) or server (macOS 14/15) negotiates hybrid at all (expected: no),
    and whether a 26+ client facing an older server pays a HelloRetryRequest (+1 round trip) or sends both
-   key shares up front.
+   key shares up front. **Partly answered.** A 26+ client sends both shares up front (X25519MLKEM768 and
+   X25519), so a classical server can take X25519 with no retry. A classical client (OpenSSL offering
+   only X25519, or only P-256, as an older device is expected to) still connects to Sill's host, with
+   X25519 or P-256 and no retry. A client that lists the hybrid first but sends only an X25519 share gets
+   a HelloRetryRequest from Sill's host (one more round trip); Apple's own client never does that. No
+   macOS 14/15 or iOS 17/18 was here to run.
 3. Whether a framer can sit **below** TLS (step 1(b)); without it, the apps can't see the group, and
-   step 4 can't exist.
-4. Whether the ~1.2 KB larger ClientHello (about 1.5–1.8 KB, two TCP segments) trips a router, VPN or
-   carrier middlebox on the remote route (estimates, from the group's sizes; step 1 measures them).
-5. The handshake's time: 12–20 ms on loopback today (RemoteTLS.swift, 2026-09-24); the hybrid's cost is
-   expected to be small but is **not measured**.
+   step 4 can't exist. **Answered: yes**, through public API, on both ends, with no change to the session;
+   it matched the wire on every connection (40 through the gate, 4 in-process, the host's 140 lines).
+4. Whether the ~1.2 KB larger ClientHello trips a router, VPN or carrier middlebox on the remote route.
+   **Its size, measured:** 1,466–1,471 B (1,471–1,476 B as a TLS record), against about 250 B for a
+   classical one; the ServerHello is 1,210 B against 122 B. A 1,476-byte record is just over one TCP
+   segment on Ethernet or Wi-Fi (1,460 B for IPv4, 1,440 B for IPv6, less through a VPN), so it always
+   takes two. Whether a middlebox minds: **not measured** (loopback only); Noah's remote routes show it.
+5. The handshake's time. Was 12–20 ms on loopback (RemoteTLS.swift, 2026-09-24). **Measured:** 6.95–6.98 ms
+   to ready today, with the hybrid already in it. The host's first flight takes 2.82 ms after a hybrid
+   ClientHello and 2.83 ms after an X25519 one (no measurable difference); the client's next flight
+   0.74 ms against 0.68 ms; CryptoKit's ML-KEM-768 work is about 0.2 ms per handshake for both ends.
+   The observer adds 0.07 ms (6.16 against 6.23 ms) and nothing to a 32 MB transfer.
 6. Secure Enclave ML-DSA/ML-KEM: which Macs (T2 Intel on macOS 26) and which iPhones and iPads support it.
 7. Whether Developer ID code signing will carry a post-quantum signature that the updater can check (2.4).
 8. What `tls_ciphersuite_group_ats_fcp_v2_1` (macOS 26.5) changes.
