@@ -172,8 +172,11 @@ final class GamepadLink {
         let input = c.input
         input.queue = queue
         input.inputStateQueueDepth = 16
-        input.inputStateAvailableHandler = { [weak self, weak input, weak c] _ in
-            guard let self, let input, let c, self.controllers[slot] === c else { return }
+        // GameController's objects refuse weak references (objc_initWeak aborted on the iOS 27.1 simulator, 2026-12-20),
+        // so the handler holds neither the controller nor its input: it finds the controller by its slot, on this queue.
+        input.inputStateAvailableHandler = { [weak self] _ in
+            guard let self, let c = self.controllers[slot] else { return }
+            let input = c.input
             var read = false
             while let state = input.nextInputState() {
                 if self.padsOn { self.read(state, slot: slot) }
