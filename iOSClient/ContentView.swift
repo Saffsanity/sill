@@ -763,9 +763,15 @@ struct LayoutHarness: View {
         var duoEnvironment: DuoEnvironment {
             guard let hinge else { return DuoEnvironment(hinge: .unknown, source: .standIn(nil)) }
             // Closed, the cover's occlusions as the probe measured them (`-SillCoverBox N|none` for others).
+            // On its side with the strip at the trailing edge (`-SillSafeArea 0,0,34,84`), the other turn: the same
+            // occlusions half a turn round, the camera and its box at the bottom trailing corner, as the probe measured.
+            let turned = size == CGSize(width: 678, height: 466) && (insets?.trailing ?? 0) > (insets?.leading ?? 0)
+            let occlusions = hinge == .closed
+                ? DuoPosture.standInOcclusions(size, boxBottom: UserDefaults.standard.string(forKey: "SillCoverBox")) : nil
             return DuoEnvironment(hinge: hinge, source: .standIn(hinge == .closed ? nil : DuoPosture.standInFold(size)),
-                                  occlusions: hinge == .closed
-                                      ? DuoPosture.standInOcclusions(size, boxBottom: UserDefaults.standard.string(forKey: "SillCoverBox")) : nil)
+                                  occlusions: turned
+                                      ? occlusions?.map { CGRect(x: size.width - $0.maxX, y: size.height - $0.maxY, width: $0.width, height: $0.height) }
+                                      : occlusions)
         }
 
         static var fromLaunchArguments: Spec? {

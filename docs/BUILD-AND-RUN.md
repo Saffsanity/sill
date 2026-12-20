@@ -362,7 +362,10 @@ side; without it the harness knows no hinge, even on the Duo's simulator;
 `closed` at 466x678 also stands in for what iOS reports in the cover's camera
 column upright, the camera and the clock's box 170 pt tall, which the stream
 screen's rows reach past; `-SillCoverBox N` makes that box N pt tall,
-`-SillCoverBox none` reads nothing, as before iOS 27.1),
+`-SillCoverBox none` reads nothing, as before iOS 27.1; at 678x466 the camera
+and its box (0, 0, 84×82) on the cover sideways, whose picture under the bar
+reaches past them, and with `-SillSafeArea 0,0,34,84` the other turn's, half a
+turn round at the bottom trailing corner),
 `-SillLive 1` (real client inside the frame), `-SillDrawer 1`, `-SillWindowMenu N`
 (the Nth thumbnail's lights open; 1 the first),
 `-SillActive none|desktop|<windowID>` (mock), `-SillHUD 1` (diagnostics overlay),

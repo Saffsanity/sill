@@ -329,8 +329,16 @@ Each one a default the approval left open, reversible in a line or two (where is
    How far down iOS keeps it is read on the device (`GeometryProxy.reservedRegions(kind: .occlusion)`,
    the lowest bottom in the column: 170 on the simulator with the status bar shown), never written
    down; where nothing can be read, or a row starts above it, that row is as before
-   (`PhonePortraitLayout.Column`; docs/steps/2026-12-20-duo-cover-rows.md). The sideways cover (c2) is
-   unchanged: not decided.
+   (`PhonePortraitLayout.Column`; docs/steps/2026-12-20-duo-cover-rows.md). Revised for (c2) the same day
+   (Noah, "Do 1", the middle panel of `duo/mock/landscape-options-closed-side.png`): the controls stay across
+   the top beside the camera; the picture under them, with its letterbox, gestures, drawer and tour light, runs
+   on into the camera's column to the screen's edge, with the other edge's margin (its panel 662 pt wide
+   instead of 578, the viewport the Mac is told with it), whenever all iOS keeps of the column ends above the
+   picture's panel (the box, 82 pt on the simulator, against the panel's top at 86: the bar's 78 and its
+   margin; the box's last 4 pt under the bar are left out). Full screen there takes the room under the box to
+   the edge (678×384 instead of 594×466). In the other turn the camera and its box are at the bottom trailing
+   corner, beside the picture, so that turn stays as before, as does every turn where nothing can be read
+   (`CoverSide`, DuoPosture.swift).
 8. **The harness**: `-SillLayout 951x669`, `669x951`, `466x678`, `678x466` with the safe areas the
    probe measured, the status bar's strip as this build shows it on that screen (revised at the
    finish: hidden only on the stream screen upright with `-SillHinge half` or `flat`), and

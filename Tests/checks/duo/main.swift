@@ -703,5 +703,89 @@ for y in stride(from: CGFloat(400), through: 960, by: 0.5) {
     }
 }
 
+// MARK: - The cover sideways: the picture under the controls reaches the camera's edge (Noah, 2026-12-20, "Do 1")
+
+// Where the column is: the sideways cover alone, at the edge with the larger inset.
+check(CoverSide.place(.closedSide, leadingInset: 84, trailingInset: 0).map { $0.edge == .leading && $0.width == 84 } == true,
+      "sideways, the strip on the left (landscapeRight): the leading column, 84 pt")
+check(CoverSide.place(.closedSide, leadingInset: 0, trailingInset: 84).map { $0.edge == .trailing && $0.width == 84 } == true,
+      "sideways, the strip on the right (the other turn): the trailing column")
+check(CoverSide.place(.closedSide, leadingInset: 0, trailingInset: 0) == nil, "sideways with no strip: no column")
+for pose in [DuoPosture.Pose.unknown, .book, .laptop, .flatLandscape, .flatPortrait, .closedUpright] {
+    check(CoverSide.place(pose, leadingInset: 84, trailingInset: 84) == nil && CoverSide.place(pose, leadingInset: 84, trailingInset: 0) == nil,
+          "no sideways column: \(pose.rawValue)")
+}
+// What iOS reports, as the probe measured it, in the stream screen's reader: inside the safe area while the controls
+// show (the column past its leading edge), the whole display full screen.
+let sideBox = rect(0, 0, 84, 82), sideCamera = rect(29.3, 29.3, 37, 37)
+let shownSide = CoverSide.reading(rect(-84, 0, 84, 466), edge: .leading,
+                                  occlusions: [sideCamera, sideBox].map { $0.offsetBy(dx: -84, dy: 0) })
+check(shownSide == CoverSide(edge: .leading, width: 84, taken: 0...82), "shown: the camera and its box, 0 to 82 (\(shownSide))")
+let hiddenSide = CoverSide.reading(rect(0, 0, 84, 466), edge: .leading, occlusions: [sideCamera, sideBox])
+check(hiddenSide == CoverSide(edge: .leading, width: 84, taken: 0...82), "full screen: the same, in the display's space")
+check(CoverSide.reading(rect(-84, 0, 84, 466), edge: .leading, occlusions: nil).taken == nil
+      && CoverSide.reading(rect(-84, 0, 84, 466), edge: .leading, occlusions: []).taken == nil
+      && CoverSide.reading(rect(-84, 0, 84, 466), edge: .leading, occlusions: [rect(100, 0, 40, 40)]).taken == nil,
+      "nothing read, nothing reported, or nothing in the column: all of it kept")
+check(CoverSide.reading(rect(0, 0, 84, 466), edge: .leading, occlusions: [rect(-10, -20, 200, 50), rect(20, 400, 30, 100)]).taken == 0...466,
+      "reported past the column: within it, from the highest top to the lowest bottom")
+// The other turn: the camera and its box at the bottom trailing corner, beside the picture: nothing reaches.
+let otherTurn = CoverSide.reading(rect(594, 0, 84, 466), edge: .trailing,
+                                  occlusions: [rect(611.7, 399.7, 37, 37), rect(594, 384, 84, 82)])
+check(otherTurn.taken == 384...466 && otherTurn.reach(pictureTop: 86) == 0, "the other turn: the box beside the picture, today's layout")
+// How far the area under the controls reaches: the column's width when all iOS keeps ends at or above the picture's top.
+check(shownSide.reach(pictureTop: 86) == 84 && shownSide.reach(pictureTop: 82) == 84, "the box (82) above the picture (86): to the edge")
+check(shownSide.reach(pictureTop: 81.5) == 0, "the box past the picture's top: today's layout")
+check(CoverSide(edge: .leading, width: 84, taken: nil).reach(pictureTop: 466) == 0, "nothing read: today's layout")
+check(CoverSide(edge: .leading, width: 84, taken: 0...170).reach(pictureTop: 86) == 0, "a box taller than the controls: today's layout")
+// What of the column the area leaves out: under the bar (78) to the box's bottom, in the area's own space.
+check(shownSide.hole(areaTop: 78, areaWidth: 678, pictureTop: 86) == rect(0, 0, 84, 4), "leading: the box's last 4 pt under the bar left out")
+check(CoverSide(edge: .trailing, width: 84, taken: 0...82).hole(areaTop: 78, areaWidth: 678, pictureTop: 86) == rect(594, 0, 84, 4),
+      "trailing: at the area's trailing edge")
+check(CoverSide(edge: .leading, width: 84, taken: 0...70).hole(areaTop: 78, areaWidth: 678, pictureTop: 86) == nil
+      && CoverSide(edge: .leading, width: 84, taken: 0...78).hole(areaTop: 78, areaWidth: 678, pictureTop: 86) == nil,
+      "a box within the bar: nothing left out")
+check(otherTurn.hole(areaTop: 78, areaWidth: 678, pictureTop: 86) == nil && CoverSide(edge: .leading, width: 84, taken: nil)
+      .hole(areaTop: 78, areaWidth: 678, pictureTop: 86) == nil, "not reaching: no hole")
+// Full screen: the room under the box, on to its edge; else as it was.
+let fullRoom = rect(84, 0, 594, 466)
+check(hiddenSide.room(fullRoom, size: size(678, 466), pictureTop: 86) == rect(0, 82, 678, 384),
+      "full screen: under the box, to the edge (\(hiddenSide.room(fullRoom, size: size(678, 466), pictureTop: 86)))")
+check(hiddenSide.room(rect(0, 0, 678, 466), size: size(678, 466), pictureTop: 86) == rect(0, 0, 678, 466),
+      "a room already at the edge (the whole screen's): as it was")
+check(CoverSide(edge: .trailing, width: 84, taken: 0...82).room(rect(0, 0, 594, 466), size: size(678, 466), pictureTop: 86) == rect(0, 82, 678, 384),
+      "trailing: the same on the other side")
+check(otherTurn.room(rect(0, 0, 594, 466), size: size(678, 466), pictureTop: 86) == rect(0, 0, 594, 466)
+      && CoverSide(edge: .leading, width: 84, taken: nil).room(fullRoom, size: size(678, 466), pictureTop: 86) == fullRoom
+      && CoverSide(edge: .leading, width: 84, taken: 0...170).room(fullRoom, size: size(678, 466), pictureTop: 86) == fullRoom,
+      "full screen where the shown picture does not reach: as it was")
+check(hiddenSide.movedDown(10) == CoverSide(edge: .leading, width: 84, taken: 10...92) && CoverSide(edge: .leading, width: 84, taken: nil).movedDown(10).taken == nil,
+      "moved into a space whose top is higher")
+// Every box and both edges: what reaches never lies beside what iOS keeps; the hole and the area below it fill the
+// column under the bar; the room never overlaps what it keeps and is never smaller across.
+for edge in [CoverSide.Edge.leading, .trailing] {
+    for top in stride(from: CGFloat(0), through: 466, by: 23) {
+        for bottom in stride(from: top, through: 466, by: 7) {
+            let s = CoverSide(edge: edge, width: 84, taken: top...bottom)
+            let x: CGFloat = edge == .leading ? 0 : 594
+            let kept = rect(x, top, 84, bottom - top)
+            let reaches = s.reach(pictureTop: 86) > 0
+            check(reaches == (bottom <= 86), "\(edge) \(top)–\(bottom): reaches only above the picture")
+            if reaches { check(!rect(x, 86, 84, 466 - 86).intersects(kept) || bottom - top == 0, "\(edge) \(top)–\(bottom): nothing kept beside the picture") }
+            if let h = s.hole(areaTop: 78, areaWidth: 678, pictureTop: 86) {
+                check(reaches && h.minY == 0 && abs(h.maxY + 78 - bottom) < 0.001 && h.minX == (edge == .leading ? 0 : 594) && h.width == 84,
+                      "\(edge) \(top)–\(bottom): the hole from the bar to the box's bottom")
+            } else {
+                check(!reaches || bottom <= 78, "\(edge) \(top)–\(bottom): no hole only where nothing kept lies under the bar")
+            }
+            let base = edge == .leading ? rect(84, 0, 594, 466) : rect(0, 0, 594, 466)
+            let r = s.room(base, size: size(678, 466), pictureTop: 86)
+            check(r == base || (reaches && r.width == 678 && r.minY == max(0, bottom) && r.maxY == 466 && !r.intersects(kept.insetBy(dx: 0.01, dy: 0.01))),
+                  "\(edge) \(top)–\(bottom): the room \(r) under what is kept, or as it was")
+            check(reaches == (r != base) || bottom == 466, "\(edge) \(top)–\(bottom): the room changes exactly where the picture reaches")
+        }
+    }
+}
+
 print(failures == 0 ? "ok: \(checks) checks" : "FAILED: \(failures) of \(checks) checks")
 exit(failures == 0 ? 0 : 1)
