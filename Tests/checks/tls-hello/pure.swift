@@ -169,6 +169,13 @@ let refused = TLSHello.Observation(done(ch), alert)
 check(refused.isSettled && refused.group == nil, "an alert for a ServerHello: settled, no group")
 eq(TLSHello.logLine(refused), "key exchange unknown: a record of type 21, not a handshake", "its line")
 eq(TLSHello.logLine(TLSHello.Observation(done(ch), done(tls12))), "key exchange unknown: the ServerHello has no key share", "a ServerHello without a share")
+let greased = handshake(1, clientBody(groups: [0x2A2A, 0x11EC, 0x001D], shares: [(0x2A2A, 1), (0x11EC, 1216), (0x001D, 32)]))
+let greasedObservation = TLSHello.Observation(done(greased), done(sh))
+eq(greasedObservation.client?.keyShares, [0x2A2A, 0x11EC, 0x001D], "a GREASE group and share are kept as they came")
+eq(TLSHello.logLine(greasedObservation), "key exchange X25519MLKEM768 (0x11EC, post-quantum hybrid); offered X25519MLKEM768 X25519, shares X25519MLKEM768 X25519; ClientHello \(greased.count) B, ServerHello \(sh.count) B",
+   "…and left out of the line")
+check([0x0A0A, 0x1A1A, 0x9A9A, 0xFAFA].allSatisfy { TLSHello.isGrease(UInt16($0)) && TLSHello.name(UInt16($0)) == "GREASE" }
+      && ![0x11EC, 0x001D, 0x0A1A, 0x0A0B, 0x1A0A].contains { TLSHello.isGrease(UInt16($0)) }, "GREASE: the sixteen 0x?A?A values, nothing else")
 for (g, n, pq) in [(0x11EC, "X25519MLKEM768", true), (0x001D, "X25519", false), (0x0017, "P-256", false), (0x11EB, "SecP256r1MLKEM768", true),
                    (0x11ED, "SecP384r1MLKEM1024", true), (0x6399, "X25519Kyber768Draft00", true), (0x0201, "MLKEM768", true), (0x1234, "0x1234", false)] {
     check(TLSHello.name(UInt16(g)) == n && TLSHello.isPostQuantum(UInt16(g)) == pq, "group 0x\(String(g, radix: 16)): \(n), \(pq ? "post-quantum" : "classical")")
@@ -185,8 +192,9 @@ if let text = try? String(contentsOf: here.appendingPathComponent("captured.txt"
     }
     if let c = captured["client"], let s = captured["server"] {
         let o = TLSHello.Observation(done2(c), done2(s))
-        check(o.group == 0x11EC && o.server?.isRetry == false && o.client?.keyShares == [0x11EC, 0x001D] && o.client?.offersTLS13 == true,
-              "captured: \(TLSHello.logLine(o))")
+        check(o.group == 0x11EC && o.server?.isRetry == false && o.client?.offersTLS13 == true
+              && o.client?.keyShares.filter { !TLSHello.isGrease($0) } == [0x11EC, 0x001D] && o.client?.keyShares.contains(where: TLSHello.isGrease) == true,
+              "captured: a GREASE share, then X25519MLKEM768's and X25519's; the hybrid chosen at once: \(TLSHello.logLine(o))")
         var damaged = 0, parsed = 0
         var rng = SystemRandomNumberGenerator()
         for i in 0..<5000 {

@@ -25,6 +25,8 @@ MUTANTS = [
     ("TH16 an ended connection without a ServerHello still open", HELLO, "pure", "if failure == nil, ended, server == nil {", "if failure == nil, ended, client == nil {"),
     ("TH17 the retry left out of the line", HELLO, "pure", '        if s.isRetry { line += " after a HelloRetryRequest" }\n', ""),
     ("TH18 the group of a ServerHello without a share", HELLO, "pure", "public var group: UInt16? { failure == nil ? server?.group : nil }", "public var group: UInt16? { server?.group ?? (failure == nil ? 0x001D : nil) }"),
+    ("TH19 GREASE in the line", HELLO, "pure", "let groups = c.groups.filter { !isGrease($0) }, shares = c.keyShares.filter { !isGrease($0) }", "let groups = c.groups, shares = c.keyShares"),
+    ("TH20 GREASE by its low byte alone", HELLO, "pure", "group & 0x0F0F == 0x0A0A && group >> 8 == group & 0xFF", "group & 0x0F0F == 0x0A0A"),
     ("TO1 the observer above TLS", OBSERVER, "live", "stack.applicationProtocols.insert(options, at: tls + 1)", "stack.applicationProtocols.insert(options, at: tls)"),
     ("TO2 input consumed, not handed up", OBSERVER, "live", "return 0   // nothing consumed: the same bytes go up below", "return buffer.count"),
     ("TO3 output consumed, not written", OBSERVER, "live", "return 0   // nothing consumed: written as it is below", "return buffer.count"),

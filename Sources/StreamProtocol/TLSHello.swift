@@ -23,8 +23,13 @@ public enum TLSHello {
     public static let x25519: UInt16 = 0x001D
     public static let secp256r1: UInt16 = 0x0017
 
+    /// RFC 8701's GREASE values (0x0A0A, 0x1A1A, … 0xFAFA): a client offers one, with a one-byte
+    /// share, to keep servers tolerant of groups they don't know; never chosen. Apple's TLS sends one.
+    public static func isGrease(_ group: UInt16) -> Bool { group & 0x0F0F == 0x0A0A && group >> 8 == group & 0xFF }
+
     /// The group's name as the IANA registry has it, short; an unknown one in hex.
     public static func name(_ group: UInt16) -> String {
+        if isGrease(group) { return "GREASE" }
         switch group {
         case 0x0017: return "P-256"
         case 0x0018: return "P-384"
@@ -266,8 +271,8 @@ public enum TLSHello {
         public var isPostQuantum: Bool { group.map(TLSHello.isPostQuantum) ?? false }
     }
 
-    /// The log line for `o`, after the caller's own words for the connection ("home door: ",
-    /// "remote: "). Facts only: the groups by name and number, the sizes in bytes.
+    /// The log line for `o`, after the caller's own words for the connection ("Home door: ",
+    /// "remote: "). Facts only: the groups by name and number (GREASE left out), the sizes in bytes.
     public static func logLine(_ o: Observation) -> String {
         guard let s = o.server, let group = o.group else {
             if o.failure == nil, o.server != nil { return "key exchange unknown: the ServerHello has no key share" }
@@ -277,8 +282,9 @@ public enum TLSHello {
             + (isPostQuantum(group) ? ", post-quantum hybrid)" : ", classical)")
         if s.isRetry { line += " after a HelloRetryRequest" }
         if let c = o.client {
-            line += "; offered " + (c.groups.isEmpty ? "no groups" : c.groups.map(name).joined(separator: " "))
-            line += ", shares " + (c.keyShares.isEmpty ? "none" : c.keyShares.map(name).joined(separator: " "))
+            let groups = c.groups.filter { !isGrease($0) }, shares = c.keyShares.filter { !isGrease($0) }
+            line += "; offered " + (groups.isEmpty ? "no groups" : groups.map(name).joined(separator: " "))
+            line += ", shares " + (shares.isEmpty ? "none" : shares.map(name).joined(separator: " "))
             line += "; ClientHello \(c.size) B"
         }
         line += ", ServerHello \(s.size) B"
