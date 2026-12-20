@@ -174,6 +174,19 @@ final class Door {
         }
     }
 
+    /// The observer below TLS on this door's listener (TLSGroupObserver; docs/post-quantum-plan.md,
+    /// step 1): one line per connection saying which key-exchange group its handshake negotiated,
+    /// what the device offered, and the hellos' sizes. Nothing else changes: it reads the two hellos
+    /// in plain and steps aside, and it never refuses a connection.
+    func observeKeyExchange(_ params: NWParameters) {
+        let door = kind == .home ? "Home door" : "Remote door"
+        TLSGroupObserver.add(to: params) { o, remote in
+            var from = ""
+            if case .hostPort(let host, _)? = remote { from = " (\(StreamServer.addressText(host).text))" }
+            print("\(door): \(TLSHello.logLine(o))\(from)")
+        }
+    }
+
     // MARK: Admission
 
     /// What DoorPolicy knows about a key, from the snapshot as it is now.

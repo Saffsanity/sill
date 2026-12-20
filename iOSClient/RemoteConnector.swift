@@ -127,7 +127,7 @@ final class RemoteConnector {
         let others: [Data] = { if case .session = mode { return successors[candidate.key] ?? [] }; return [] }()
         let tls = DeviceTLS.options(identity: identity, alpn: alpn, pin: pin, queue: queue, alsoAccept: others)
         let connection = NWConnection(host: NWEndpoint.Host(candidate.host), port: port,
-                                      using: RemoteTLS.parameters(tls: tls, dialing: true))
+                                      using: DeviceTLS.observe(RemoteTLS.parameters(tls: tls, dialing: true), route: "remote"))
         let attempt = Attempt(candidate, connection)
         attempts.append(attempt)
         connection.stateUpdateHandler = { [weak self, weak attempt] state in
