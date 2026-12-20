@@ -2000,8 +2000,9 @@ struct StreamScreen: View {
         let (bar, stripWidth) = plain.clearing(fold, width: width)
         // The Duo's cover sideways (Noah, 2026-12-20, "Do 1"): the area under the bar, its picture, letterbox, gestures
         // and drawer, on into the camera's column to the screen's edge, with the other edge's margin; what iOS keeps of
-        // the column above the picture's panel (the box's last points under the bar) left out, drawn on and touched by
-        // nothing. Full screen has its room (CoverSide.room); the swipe in's preview draws nothing there.
+        // the column above the picture's panel (the box's last points under the bar) left out of its black and the
+        // drawer's dim, so nothing is drawn or touched there. Full screen has its room (CoverSide.room); the swipe in's
+        // preview draws nothing there.
         let reach = hidden || preview ? 0 : side?.reach(pictureTop: Self.sidePictureTop) ?? 0
         let hole = reach > 0 ? side?.hole(areaTop: bar.height, areaWidth: width + reach, pictureTop: Self.sidePictureTop) : nil
         return VStack(spacing: 0) {
@@ -2019,8 +2020,7 @@ struct StreamScreen: View {
                        menusOpened: menusOpened, menusClosed: menusClosed)
                     .transition(chromeTransition)
             }
-            contentArea(screen: screen, hidden: hidden, room: room, preview: preview)
-                .modifier(CoverSideHole(hole: hole))
+            contentArea(screen: screen, hidden: hidden, room: room, preview: preview, hole: hole)
                 .padding(side?.edge == .trailing ? .trailing : .leading, -reach)
         }
     }
@@ -2056,20 +2056,23 @@ struct StreamScreen: View {
     /// the bar, by construction (Noah, 2026-11-12: "no bezel gets rendered above or below the controls until
     /// they are fully summoned").
     @ViewBuilder
-    private func contentArea(screen: CGSize, hidden: Bool, room: CGRect, preview: Bool) -> some View {
+    private func contentArea(screen: CGSize, hidden: Bool, room: CGRect, preview: Bool, hole: CGRect? = nil) -> some View {
         if preview {
             Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            liveContentArea(screen: screen, hidden: hidden, room: room)
+            liveContentArea(screen: screen, hidden: hidden, room: room, hole: hole)
         }
     }
 
-    private func liveContentArea(screen: CGSize, hidden: Bool, room: CGRect) -> some View {
+    /// `hole`: the Duo's cover sideways, what iOS keeps of the camera's column under the bar, in this area's space
+    /// (CoverSide.hole): its black and the drawer's dim leave it out and take no touch there. Only those two: the
+    /// picture's panel starts below it, and a clip of the whole area would mask the video's layer.
+    private func liveContentArea(screen: CGSize, hidden: Bool, room: CGRect, hole: CGRect? = nil) -> some View {
         // A layout on its side has no key row, so nothing typed or clicked in it carries what the portrait
         // row latched or locked (ModifierLock.carried, #268).
         let keys = ModifierLock.keyRowOnScreen(upright: false, controlsHidden: hidden, rowDisplaced: false)
         return ZStack(alignment: .topLeading) {
-            Color.black
+            HoleFill(color: .black, hole: hole)
 
             ZStack {
                 // Scaled and moved by the picture's zoom, inside the clip below.
@@ -2133,8 +2136,7 @@ struct StreamScreen: View {
             // The dim comes after the overlay on purpose: with the drawer open a tap on the dim
             // closes the drawer instead of clicking the Mac.
             if drawerOpen {
-                Color.black.opacity(0.58)
-                    .contentShape(Rectangle())
+                HoleFill(color: .black.opacity(0.58), hole: hole)
                     .onTapGesture { withAnimation(.easeOut(duration: 0.18)) { drawerOpen = false } }
                     .accessibilityHidden(true)
                     .transition(.opacity)
@@ -2910,17 +2912,17 @@ struct HoldDragOverlay: UIViewRepresentable {
     }
 }
 
-/// The Duo's cover sideways: the area under the bar, reaching into the camera's column, with what iOS keeps of the
-/// column under the bar left out (CoverSide.hole): nothing drawn there and no touch taken. Nothing changes without one.
-private struct CoverSideHole: ViewModifier {
+/// `color` over its whole frame, taking touches there; with `hole` (the Duo's cover sideways: what iOS keeps of the
+/// camera's column under the bar, CoverSide.hole) left out of both.
+private struct HoleFill: View {
+    let color: Color
     let hole: CGRect?
-    func body(content: Content) -> some View {
+    var body: some View {
         if let hole {
-            content
-                .clipShape(RectWithout(hole: hole), style: FillStyle(eoFill: true))
+            RectWithout(hole: hole).fill(color, style: FillStyle(eoFill: true))
                 .contentShape(RectWithout(hole: hole), eoFill: true)
         } else {
-            content
+            color.contentShape(Rectangle())
         }
     }
 }
