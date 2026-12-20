@@ -632,7 +632,7 @@ final class StreamClient: ObservableObject {
         var settleWork: DispatchWorkItem?
         /// The running browser said it is ready; since when it waits (any error but PolicyDenied), and the
         /// look at that wait's end (DiscoveryPolicy.waitingBrowserFails); it was made at the return from the
-        /// background and the app has not become active since (DiscoveryPolicy.rebuildAtActive).
+        /// background and the app has not become active since (DiscoveryPolicy.watchAtActive).
         var ready = false
         var waitingSince: Double?
         var waitError: NWError?
@@ -1701,18 +1701,23 @@ final class StreamClient: ObservableObject {
         }
     }
 
-    /// Sill became active. The network browser made at the return from the background is made once more if it
-    /// has not said it is ready (DiscoveryPolicy.rebuildAtActive); one that waits counts as failed at once
-    /// (DiscoveryPolicy.waitingBrowserFails). Main thread.
+    /// Sill became active. A network browser that waits counts as failed at once (DiscoveryPolicy.waitingBrowserFails);
+    /// the one made at the return from the background that has not said it is ready is watched as a waiting one
+    /// from now (DiscoveryPolicy.watchAtActive), so it is made again unless it is ready within the wait's limit.
+    /// Main thread.
     private func becameActive() {
         guard browsing else { return }
         let madeAtReturn = networkLife.madeAtReturn
         networkLife.madeAtReturn = false
-        if DiscoveryPolicy.rebuildAtActive(madeAtReturn: madeAtReturn, ready: networkLife.ready), networkLife.failedAt == nil {
-            rebuildBrowser(.network, cameForward: true, atActive: true)
-            discoveryChanged()
-        } else {
+        if networkLife.waitingSince != nil {
             lookAtWaitingBrowser(.network, becameActive: true)
+        } else if DiscoveryPolicy.watchAtActive(madeAtReturn: madeAtReturn, ready: networkLife.ready), networkLife.failedAt == nil {
+            networkLife.waitingSince = ProcessInfo.processInfo.systemUptime
+            #if DEBUG
+            print("browser: Sill became active and the network browser made at the return is not ready; made again if it is not in "
+                  + "\(Int(DiscoveryPolicy.browserWaitLimit)) s")
+            #endif
+            lookAtWaitingBrowser(.network, becameActive: false)
         }
     }
 
@@ -1771,12 +1776,11 @@ final class StreamClient: ObservableObject {
     /// `kind`'s browser, made again: the rows' results so far kept beside the new one's until it
     /// settles (DiscoveryPolicy.rebuildSettle), so a Mac that stays listed never leaves them and its
     /// sightings keep their times. The return from the background starts the count of failures again.
-    /// Main thread. `atActive`: made again as the app became active, the one made at the return not ready.
-    private func rebuildBrowser(_ kind: BrowserKind, cameForward: Bool, atActive: Bool = false) {
+    /// Main thread.
+    private func rebuildBrowser(_ kind: BrowserKind, cameForward: Bool) {
         let key = lifeKey(kind)
         var life = self[keyPath: key]
-        let why = atActive ? "as Sill became active, the one made at the return not ready"
-            : cameForward ? "back from the background"
+        let why = cameForward ? "back from the background"
             : "after \(life.failures) failure\(life.failures == 1 ? "" : "s") in a row"
         life.rebuildWork?.cancel()
         life.rebuildWork = nil
@@ -1786,7 +1790,7 @@ final class StreamClient: ObservableObject {
         life.settleEnds = ProcessInfo.processInfo.systemUptime + DiscoveryPolicy.rebuildSettle
         life.failedAt = nil
         if cameForward { life.failures = 0 }
-        life.madeAtReturn = cameForward && !atActive   // looked at again as the app becomes active
+        life.madeAtReturn = cameForward   // looked at again as the app becomes active (`becameActive`)
         let settle = DispatchWorkItem { [weak self] in self?.showResults(kind) }
         life.settleWork = settle
         self[keyPath: key] = life

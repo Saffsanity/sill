@@ -735,8 +735,10 @@ enum DiscoveryPolicy {
     }
 
     /// Whether the browser made at the return from the background (`madeAtReturn`, not yet looked at) is
-    /// made once more as the app becomes active: it has not said it is ready by then. Once per return.
-    static func rebuildAtActive(madeAtReturn: Bool, ready: Bool) -> Bool {
+    /// watched as a waiting one from the moment the app becomes active: it has not said it is ready by then
+    /// (it may have been made before Wi-Fi was back), so unless it does within `browserWaitLimit` it counts as
+    /// failed and is made again. Once per return. Not made again at once: its ready may be on its way.
+    static func watchAtActive(madeAtReturn: Bool, ready: Bool) -> Bool {
         madeAtReturn && !ready
     }
 

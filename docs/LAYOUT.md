@@ -1175,7 +1175,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Direct Wireless on, the Remote rows and when a lost saved Mac is dialed away
   from home; when a browser is made again and what the rows show meanwhile
   (`rebuildBrowser`, `browserFailures`, `browserResults`; a browser left waiting, and the one made at the
-  return not ready when Sill becomes active: `waitingBrowserFails`, `rebuildAtActive`, pure,
+  return not ready when Sill becomes active: `waitingBrowserFails`, `watchAtActive`, pure,
   `Tests/checks/browser-wait`, which also reads StreamClient's glue as text), when the automatic
   reconnect dials a row that stays listed and its line (`redialRow`,
   `reconnectLine`), and when the device asks for the Desktop by itself

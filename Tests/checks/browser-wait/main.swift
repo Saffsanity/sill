@@ -25,9 +25,11 @@ check(waits(10, fg: false, 15) == (false, nil) && waits(10, fg: false, active: t
 
 // MARK: The browser made at the return, as Sill becomes active
 
-check(P.rebuildAtActive(madeAtReturn: true, ready: false), "made at the return and not ready when Sill becomes active: made again")
-check(!P.rebuildAtActive(madeAtReturn: true, ready: true), "made at the return and ready: left alone")
-check(!P.rebuildAtActive(madeAtReturn: false, ready: false), "not made at the return (Control Center, a call): left alone")
+check(P.watchAtActive(madeAtReturn: true, ready: false), "made at the return and not ready when Sill becomes active: watched as a waiting one")
+check(!P.watchAtActive(madeAtReturn: true, ready: true), "made at the return and ready: left alone")
+check(!P.watchAtActive(madeAtReturn: false, ready: false), "not made at the return (Control Center, a call): left alone")
+// Watched from the activation: its ready a moment later ends it; still not ready 5 s on, it counts as failed.
+check(waits(20.3, 20.4) == (false, 25.3) && waits(20.3, 25.3) == (true, nil), "the one made at the return, not ready at 20.3: failed at 25.3 unless ready")
 
 // MARK: A model of `-SillBrowserWait 2` as the glue runs it (StreamClient.browserWaiting, lookAtWaitingBrowser,
 // browserFailed, rebuildIfDue): each of the first two browsers says it waits 0.5 s after it starts; the third does not.
@@ -91,7 +93,7 @@ has("""
     guard self[keyPath: key].waitingSince == nil else { return }
     self[keyPath: key].waitingSince = ProcessInfo.processInfo.systemUptime
     """, "the clock starts at the first wait only")
-has("lookAtWaitingBrowser(kind, becameActive: false)\n }", "the wait is looked at as it begins")
+has("#endif\n lookAtWaitingBrowser(kind, becameActive: false)\n }", "the wait is looked at as it begins")
 has("""
     let due = DiscoveryPolicy.waitingBrowserFails(waitingSince: life.waitingSince, foreground: appInForeground,
     becameActive: becameActive, now: now)
@@ -107,15 +109,14 @@ has("""
     }
     """, "Sill becoming active looks at the browser")
 has("""
-    if DiscoveryPolicy.rebuildAtActive(madeAtReturn: madeAtReturn, ready: networkLife.ready), networkLife.failedAt == nil {
-    rebuildBrowser(.network, cameForward: true, atActive: true)
-    discoveryChanged()
-    } else {
+    if networkLife.waitingSince != nil {
     lookAtWaitingBrowser(.network, becameActive: true)
-    }
-    """, "as Sill becomes active: the browser made at the return made again if not ready, else a wait judged at once")
+    } else if DiscoveryPolicy.watchAtActive(madeAtReturn: madeAtReturn, ready: networkLife.ready), networkLife.failedAt == nil {
+    networkLife.waitingSince = ProcessInfo.processInfo.systemUptime
+    """, "as Sill becomes active: a wait judged at once, else the browser made at the return watched as waiting if not ready")
+has("lookAtWaitingBrowser(.network, becameActive: false)\n }\n }", "that watch is looked at at its end")
 has("networkLife.madeAtReturn = false", "once per return")
-has("life.madeAtReturn = cameForward && !atActive", "marked when made at the return, not when made again as Sill becomes active")
+has("life.madeAtReturn = cameForward", "marked when made at the return")
 has("""
     self[keyPath: lifeKey(kind)].ready = false
     self[keyPath: lifeKey(kind)].waitingSince = nil
