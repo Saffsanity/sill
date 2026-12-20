@@ -40,7 +40,28 @@ on 27.3 can settle it, so this branch builds the probe and leaves running it to 
 
 ## Verified, and not
 
-- (filled in below once the hold has run)
+Verified on 2026-12-20, through heavy.sh, on this Mac (macOS 27.2.1, Xcode 27.1, the macOS 27.0 SDK):
+- `run.sh build` compiles the probe with no errors or warnings. It is signed ad hoc as `me.saffer.sill.touchprobe`.
+  It was never launched.
+- `run.sh selftest`: 116 cases pass. They cover:
+  - each descriptor read back by an independent parser: five finger collections, the bit offsets, the extents, the
+    physical size, the feature reports;
+  - a hand-written known frame;
+  - two contacts, one lifting, packed and read back field by field;
+  - the pen's bits and pressure;
+  - the builder's signed encodings;
+  - the script's frames and timings;
+  - the window-to-display mapping;
+  - the report's sorting of made-up events into each verdict, and the "what it means" lines.
+- The signing checks refuse correctly before anything compiles:
+  - with no profile at all;
+  - with each of the two profiles on this Mac (both are Sill's Developer ID profiles, so both fail as the wrong App
+    ID).
+
+Not verified, by the rules (AGENT-RULES 6): the window was never opened, no device was made, no touches were played,
+and no permission was asked for. Whether macOS 27.3 takes the device, which display it maps to, and what it asks
+for are what Noah's run is for. The signed build waits on a development profile for the probe's App ID, which does
+not exist yet.
 
 ## For Noah
 
