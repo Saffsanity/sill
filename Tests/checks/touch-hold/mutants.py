@@ -46,6 +46,11 @@ MUTANTS = [
     # The words.
     ("W1 the title", 'static let title = "Hold, Then Drag"', 'static let title = "Hold Then Drag"'),
     ("W2 the footnote's last sentence gone", " Off, touch and hold right-clicks at once.\"", "\""),
+    # A finger's landing (branch game-touch).
+    ("T1 every finger's landing moves the pointer", "fingersDown == 1 && !silent && !palm", "fingersDown >= 1 && !silent && !palm"),
+    ("T2 a silent stroke's finger moves it", "fingersDown == 1 && !silent && !palm", "fingersDown == 1 && !palm"),
+    ("T3 a palm moves it", "fingersDown == 1 && !silent && !palm", "fingersDown == 1 && !silent"),
+    ("T4 no finger's landing moves it", "fingersDown == 1 && !silent && !palm", "fingersDown == -1 && !silent && !palm"),
 ]
 caught = 0
 for name, old, new in MUTANTS:

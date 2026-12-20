@@ -192,5 +192,17 @@ check(stuck == 0, "no random hold leaves the button down: \(stuck)")
 check(wrong == 0, "every random hold as the model says, nothing held after it: \(wrong) wrong (\(drags) drags, \(rights) right clicks at the lift, \(offs) with the switch off)")
 check(drags > 1000 && rights > 1000 && offs > 1000, "the random holds reach every end: \(drags) drags, \(rights) right clicks at the lift, \(offs) with the switch off")
 
+// MARK: - A finger's landing puts the Mac's pointer under it (branch game-touch)
+
+// The stroke's first finger only, never a silent stroke's (three fingers) or a palm's: a tap's move then goes a
+// tap's length ahead of its press, and a scroll's or a pinch's second finger leaves the pointer where it began.
+check(H.landingMoves(fingersDown: 1, silent: false, palm: false), "landing: the stroke's first finger moves the pointer")
+check(!H.landingMoves(fingersDown: 2, silent: false, palm: false), "landing: a second finger moves nothing")
+check(!H.landingMoves(fingersDown: 3, silent: false, palm: false), "landing: a third moves nothing")
+check(!H.landingMoves(fingersDown: 0, silent: false, palm: false), "landing: no finger counted, nothing")
+check(!H.landingMoves(fingersDown: 1, silent: true, palm: false), "landing: a silent stroke's finger moves nothing")
+check(!H.landingMoves(fingersDown: 1, silent: false, palm: true), "landing: a resting palm moves nothing")
+check(!H.landingMoves(fingersDown: 1, silent: true, palm: true), "landing: silent and a palm, nothing")
+
 print("\(passes) passed, \(fails) failed")
 exit(fails == 0 ? 0 : 1)

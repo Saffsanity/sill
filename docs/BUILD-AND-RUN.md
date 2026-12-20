@@ -47,6 +47,7 @@ python3 Scripts/sillclient.py PORT 5 desktop --pen=hover,0.3,0.5@1.5 --pen=down,
 python3 Scripts/sillclient.py PORT 5 desktop --pen=down,0.3,0.5,0.2@2 --pen=move,0.31,0.5,0.4,1.0,0,4.2@2.3 --pen=move,0.32,0.5,0.5,1.0,0,8.3@2.3 --pen=up,0.32,0.5,0,1.0,0,12.5@2.3   # the stroke clock: three points sent 0.3 s late in a burst, each logged "timed … ms back" by its own MS (SILL_TEST_PEN_CLOCK=arrival on the host: none)
 python3 Scripts/sillclient.py PORT 6 desktop --key=80,1.2@2   # ← held 1.2 s (pinging four a second, as a device): with the input log, "Test input: key 123 down (none)", repeats from 0.5 s on ("… repeat (none)", 30 a second on this Mac), then its up
 python3 Scripts/sillclient.py PORT 3 desktop --input='{"key":{"hidUsage":100,"down":true,"modifiers":524288}}@1' --input='{"key":{"hidUsage":100,"down":false,"modifiers":524288}}@1.05'   # ⌥ with the ISO keyboards' Non-US \ (a Spanish keyboard's ⌥º, the backslash): "Test input: key 10 down (option)" (ISOKeys; a host before dropped it); its window lists print keyRepeat=2
+Scripts/click-check/live.py OUT [HOST]   # TEST ONLY: one synthetic host on loopback with the input log; a device's taps, a Trackpad tap, a latched shift, Hold, Then Drag, a right click at a hold's lift, a double tap and a scroll, each event with its milliseconds, and a verdict per rule of ButtonHold (50 ms down at least) and PointerDelta (needs .build/release/SillHost, or HOST; ~12 s)
 Scripts/iso-keys-check/live.py OUT     # TEST ONLY: one synthetic host on loopback with the input log; ⌥º from a device of 0.6.2, ⌘ with it, ⌥ with Non-US #, and a backslash typed as text with ⌥ held, each as it would be posted (needs .build/release/SillHost; ~10 s)
 python3 Scripts/sillclient.py PORT 8 none --gesture=swipeUp@3 --gesture=swipeDown@4   # a synthetic host logs "Gesture from …: swipe up → Mission Control (shortcut 108: key 160, fn) (not posted: a test host)"
 SILL_TEST_LOOPBACK=1 SILL_TEST_HOTKEYS='108=off,173=off' .build/release/SillHost --synthetic   # TEST ONLY: the gestures read this table (over macOS 27's own; `defaults` alone) instead of this Mac's shortcuts
@@ -230,7 +231,11 @@ in the HID state table, a button's with where it goes ("Test input: left mouse
 down (none) at 756,474"), a scroll's with its point deltas, phase and place
 ("Test input: scroll dy -12 dx 0, gesture changed (none) at 833,442": positive
 dy moves the content down, so the sign shows which way a device's scroll went,
-and every event of one scroll lands at one place), and each
+and every event of one scroll lands at one place), a move's and a drag's with the
+travel it carries ("Test input: left mouse drag (none) at 300,240 delta 12,-3",
+PointerDelta), and every pointer and scroll event with the milliseconds since the
+event before it ("…, +50.1 ms": how long a click's button stays down, ButtonHold),
+and each
 check a key's up arms ("Test input: key 55
 up: the table read again in 0.25 s for command"): what a device's keys and
 buttons leave for its next click (KeyStrokes), without posting anything; and

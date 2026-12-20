@@ -95,10 +95,70 @@ final class InputInjector {
     /// come up or it leaves (`releaseKeys`). `rect` is the streamed source's rectangle, or `.null` for
     /// input with nowhere to land that still goes (`isUpOfSomethingDown`: StreamCoordinator), a
     /// button's up then going where the pointer is.
+    ///
+    /// Through the button rule (ButtonHold, branch game-touch): a button's up goes out no sooner than
+    /// `ButtonHoldTiming.minimum` after its down, and whatever comes after it waits behind it; everything
+    /// else goes at once, as before.
     func apply(_ event: InputEvent, in rect: CGRect, from device: KeyStrokes.Device) {
+        postLetOut(buttonHold.take(.input(event, rect, device), ButtonHoldTiming.kind(of: event), now: Self.clock()))
+    }
+
+    // MARK: The button rule (ButtonHold)
+
+    /// A message the button rule lets out in order: kind 8's, or an Apple Pencil's (kind 45), which never
+    /// waits for itself but never overtakes an up that waits either.
+    private enum Waiting {
+        case input(InputEvent, CGRect, KeyStrokes.Device)
+        case pen(PenInput, CGRect, KeyStrokes.Device)
+    }
+    private var buttonHold = ButtonHold<Waiting>()
+    /// Sleeps until the up that waits may go, then lets it and what waits behind it out.
+    private var buttonHoldTimer: Task<Void, Never>?
+
+    private func postLetOut(_ items: [Waiting]) {
+        for item in items {
+            switch item {
+            case .input(let event, let rect, let device): applyNow(event, in: rect, from: device)
+            case .pen(let input, let rect, let device): penNow(input, in: rect, from: device)
+            }
+        }
+        armButtonHoldTimer()
+    }
+
+    private func armButtonHoldTimer() {
+        guard buttonHoldTimer == nil, buttonHold.nextDue != nil else { return }
+        buttonHoldTimer = Task { [weak self] in
+            // Main actor, inherited from this method, as the pen's idle task.
+            while let self, let due = self.buttonHold.nextDue {
+                let wait = due - Self.clock()
+                if wait > 0 {
+                    try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000) + 1)
+                    continue
+                }
+                for item in self.buttonHold.due(now: Self.clock()) {
+                    switch item {
+                    case .input(let event, let rect, let device): self.applyNow(event, in: rect, from: device)
+                    case .pen(let input, let rect, let device): self.penNow(input, in: rect, from: device)
+                    }
+                }
+            }
+            self?.buttonHoldTimer = nil
+        }
+    }
+
+    /// Everything the button rule holds goes out now, in order: before the host's end, a device's leaving, a
+    /// gesture's shortcut, and a question about what the Mac has down, which must find the Mac as the device
+    /// left it.
+    /// The timer is left to wake: it finds nothing waiting, or what came since, and goes on from there.
+    private func settleButtonHold() {
+        guard !buttonHold.isEmpty else { return }
+        postLetOut(buttonHold.flush(now: Self.clock()))
+    }
+
+    private func applyNow(_ event: InputEvent, in rect: CGRect, from device: KeyStrokes.Device) {
         // A Mac off console takes nothing from a device but the up of what it holds down (LockPolicy,
         // docs/locked-mac-plan.md): the coordinator decides first; this is the last word before a post.
-        if lockReading?() == .offConsole, !releasesWhatItHolds(event, from: device) {
+        if lockReading?() == .offConsole, !holdsAndLetsGo(event, from: device) {
             Stats.shared.bump("in.locked")
             return
         }
@@ -166,6 +226,11 @@ final class InputInjector {
 
     /// TEST ONLY: one line for an event a dry run would have posted (`testLog`).
     private func logTest(_ event: CGEvent) {
+        // How long after the event before it this one would have been posted, in milliseconds, for a
+        // pointer's line: a click's button down for how long, a move how far ahead of its press (ButtonHold).
+        let now = Self.clock()
+        let since = lastLoggedAt.map { String(format: ", +%.1f ms", (now - $0) * 1000) } ?? ""
+        lastLoggedAt = now
         let what: String
         switch event.type {
         case .keyDown, .keyUp, .flagsChanged:
@@ -199,7 +264,11 @@ final class InputInjector {
         // So does a scroll event: the window under its location is the one it scrolls, every event of
         // a gesture (`postScroll`).
         let placed = event.type != .mouseMoved
-        let at = placed ? " at \(Int(event.location.x.rounded())),\(Int(event.location.y.rounded()))" : ""
+        var at = placed ? " at \(Int(event.location.x.rounded())),\(Int(event.location.y.rounded()))" : ""
+        // A move's and a drag's travel (PointerDelta), as the event carries it.
+        if [.mouseMoved, .leftMouseDragged, .rightMouseDragged].contains(event.type) {
+            at += " delta \(event.getIntegerValueField(.mouseEventDeltaX)),\(event.getIntegerValueField(.mouseEventDeltaY))"
+        }
         // A pen's point says its pressure and tilt, as the event carries them, and how far back the stroke
         // clock timed it (PenClock: a point of a stroke whose samples came in a burst is timed as drawn).
         var pen = ""
@@ -211,8 +280,11 @@ final class InputInjector {
                 pen += String(format: ", timed %.1f ms back", max(back, 0))
             }
         }
-        print("Test input: \(what) (\(KeyStrokes.names(lastKeyFlags)))\(at)\(pen)")
+        print("Test input: \(what) (\(KeyStrokes.names(lastKeyFlags)))\(at)\(pen)\(since)")
     }
+
+    /// When the TEST ONLY log last printed an event (`Self.clock()`), for the next pointer line's time.
+    private var lastLoggedAt: Double?
 
     /// TEST ONLY: a scroll event as the log gives it, "scroll dy 12 dx 0, gesture changed": its point
     /// deltas, vertical first as the event's axes are (`postScroll`'s wheel1 and wheel2, the device's dy
@@ -352,6 +424,13 @@ final class InputInjector {
         guard let event = CGEvent(mouseEventSource: source, mouseType: type,
                                   mouseCursorPosition: location, mouseButton: button) else { return }
         if type != .mouseMoved { event.setIntegerValueField(.mouseEventClickState, value: clicks) }
+        // A move and a drag carry the pointer's travel, as a mouse's motion does (PointerDelta): from where
+        // the pointer is (a synthetic host's, where its last pointer event went) to where this one puts it.
+        if type == .mouseMoved || type == .leftMouseDragged || type == .rightMouseDragged {
+            let travel = PointerDelta.between(pointerNow(), location)
+            event.setIntegerValueField(.mouseEventDeltaX, value: travel.dx)
+            event.setIntegerValueField(.mouseEventDeltaY, value: travel.dy)
+        }
         // One synthetic "finger": a constant event number keeps a down/drag/up sequence coherent.
         event.setIntegerValueField(.mouseEventNumber, value: 0)
         if let pen { PenEvents.stamp(event, with: pen) }
@@ -378,6 +457,10 @@ final class InputInjector {
     /// One device's pen message (kind 45), already `checked()`. `rect` as for `apply`: `.null` for
     /// one with nowhere to land that still goes (`penStillGoes`).
     func pen(_ input: PenInput, in rect: CGRect, from device: KeyStrokes.Device) {
+        postLetOut(buttonHold.take(.pen(input, rect, device), .other, now: Self.clock()))
+    }
+
+    private func penNow(_ input: PenInput, in rect: CGRect, from device: KeyStrokes.Device) {
         if !dryRun { remindAboutAccessibilityIfNeeded() }
         perform(penTablet.take(input, from: device, now: CFAbsoluteTimeGetCurrent()), in: rect, from: device)
         armPenIdle()
@@ -385,7 +468,10 @@ final class InputInjector {
 
     /// Whether a pen message with nowhere to land still goes (PenTablet.stillGoes): the up of the
     /// pen's tip, and a leave.
-    func penStillGoes(_ input: PenInput) -> Bool { PenTablet.stillGoes(input, tipDown: penTablet.tipDown) }
+    func penStillGoes(_ input: PenInput) -> Bool {
+        settleButtonHold()
+        return PenTablet.stillGoes(input, tipDown: penTablet.tipDown)
+    }
 
     private func perform(_ posts: [PenTablet.Post], in rect: CGRect, from device: KeyStrokes.Device? = nil) {
         for item in posts {
@@ -438,7 +524,8 @@ final class InputInjector {
     /// input has nowhere to land (DroppedInput, StreamCoordinator): its down was posted, its up has
     /// not been.
     func isUpOfSomethingDown(_ event: InputEvent) -> Bool {
-        DroppedInput.stillGoes(event, keyDown: keys.isDown, leftDown: left.isDown, rightDown: right.isDown)
+        settleButtonHold()
+        return DroppedInput.stillGoes(event, keyDown: keys.isDown, leftDown: left.isDown, rightDown: right.isDown)
     }
 
     /// Whether this input of `device`, a device the Mac no longer serves (its pairing removed, Remote
@@ -446,6 +533,12 @@ final class InputInjector {
     /// button it pressed and the Mac still has down: the only input of it that still goes
     /// (RevokedInput, StreamCoordinator), a button's where the pointer is (`.null`).
     func releasesWhatItHolds(_ event: InputEvent, from device: KeyStrokes.Device) -> Bool {
+        settleButtonHold()
+        return holdsAndLetsGo(event, from: device)
+    }
+
+    /// `releasesWhatItHolds` as the Mac is now, for a message the button rule is letting out.
+    private func holdsAndLetsGo(_ event: InputEvent, from device: KeyStrokes.Device) -> Bool {
         RevokedInput.stillGoes(event, from: device, keyOwner: { keys.down[$0] },
                                leftOwner: left.isDown ? left.owner : nil, rightOwner: right.isDown ? right.owner : nil)
     }
@@ -735,6 +828,7 @@ final class InputInjector {
     /// no longer served (`revoked`) lets go of a button it holds down too, where the pointer is
     /// (RevokedInput.buttonsLetGo), or every later move would be a drag.
     func releaseKeys(of device: KeyStrokes.Device, revoked: Bool = false) {
+        settleButtonHold()
         post(keys.release(device), letGo: true)
         perform(penTablet.deviceLeft(device), in: .null)   // its pen's button up, the pen out of range
         for action in RevokedInput.buttonsLetGo(by: device, revoked: revoked, leftOwner: left.isDown ? left.owner : nil,
@@ -747,6 +841,7 @@ final class InputInjector {
     /// any device holds down goes up (KeyStrokes.releaseAll), then a button still down, where the pointer
     /// is, so nothing a device pressed outlives Sill on the Mac.
     func releaseAll() {
+        settleButtonHold()
         for p in pinches.releaseAll() { postGesture(p) }
         pinchWatchdog?.cancel()
         post(keys.releaseAll(), letGo: true)
@@ -907,6 +1002,7 @@ final class InputInjector {
     func chord(keyCode: UInt16, flags: UInt64) {
         // No gesture's shortcut at a locked Mac (LockPolicy): the coordinator refuses it first.
         if lockReading?().locked == true { Stats.shared.bump("in.locked"); return }
+        settleButtonHold()                    // a click just before the gesture goes first, whole
         if !dryRun { remindAboutAccessibilityIfNeeded() }
         let before = CGEventSource.flagsState(.hidSystemState).rawValue
         let strokes = KeyStrokes.chord(virtualKey: keyCode, flags: flags, before: before)
