@@ -1,0 +1,3 @@
+**A Mac at home shown as Remote after about a day: Sill for Mac sets its Bonjour registration again, and the device makes a waiting browser again (2026-12-20, branch `remote-fix` from #536's head e862262, which is main at 43765e5 plus `fix-071-network`).** Asked for by mail; Noah, 2026-12-20: "Work on these: A fix for a Mac at home showing as Remote after a day." The reading before it: `~/Downloads/sill-handoff/next/remote-label/REPORT.md` (no cause proven; two gaps). Branched from #536 because both change StreamServer's listener handlers and the coordinator's wake.
+
+Work in progress: the notes are completed when the branch is verified.

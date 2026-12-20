@@ -712,6 +712,34 @@ enum DiscoveryPolicy {
         return now >= due ? (true, nil) : (false, due)
     }
 
+    // A Mac at home shown as Remote after about a day (asked for by mail, 2026-12-20): a network browser
+    // NWBrowser left `.waiting` (any error but Local Network's PolicyDenied) was never made again, only a
+    // failed one was; and the one made at the return from the background is made at willEnterForeground,
+    // before the app is active and perhaps before Wi-Fi is back. Whether iOS ever moves such a browser to
+    // `.ready` by itself is not known; if it does not, the Mac's row stays unlisted until Sill is relaunched.
+
+    /// How long the network browser may wait (`.waiting`, any error but PolicyDenied) in the foreground
+    /// before it counts as failed, and is made again after `browserRetryDelay` as a failed one is.
+    static let browserWaitLimit = 5.0
+
+    /// Whether a network browser waiting since `waitingSince` counts as failed now, or when to look again:
+    /// `browserWaitLimit` after it began to wait, and at once when the app becomes active (`becameActive`),
+    /// only in the foreground (one in the background is made again at the return anyway). One that does
+    /// not wait (nil) is left alone.
+    static func waitingBrowserFails(waitingSince: Double?, foreground: Bool, becameActive: Bool,
+                                    now: Double) -> (fails: Bool, recheckAt: Double?) {
+        guard foreground, let waitingSince else { return (false, nil) }
+        if becameActive { return (true, nil) }
+        let due = waitingSince + browserWaitLimit
+        return now >= due ? (true, nil) : (false, due)
+    }
+
+    /// Whether the browser made at the return from the background (`madeAtReturn`, not yet looked at) is
+    /// made once more as the app becomes active: it has not said it is ready by then. Once per return.
+    static func rebuildAtActive(madeAtReturn: Bool, ready: Bool) -> Bool {
+        madeAtReturn && !ready
+    }
+
     /// What a browser's rows are read from: while a browser made again settles (before `settleEnds`),
     /// its own results (`fresh`), then those of the browser it replaced (`kept`) whose names it does
     /// not list yet; after that, its own alone. A name in both is the new browser's.
