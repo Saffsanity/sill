@@ -32,7 +32,7 @@ M = [
      "offered(battery: battery).contains(chosen) ? chosen : .none"),
     # A swipe.
     ("a swipe from the choice, not what shows", C, "let from = shown(chosen, battery: battery)", "let from = chosen"),
-    ("None steps", C, "guard from != .none, let at", "guard let at"),
+    ("None steps", C, "guard let at = order.firstIndex(of: from) else { return from }", "guard let at = order.firstIndex(of: from) ?? order.indices.first else { return from }"),
     ("no wrap below", C, "return order[((at + by) % n + n) % n]", "return order[max(0, min(n - 1, at + by))]"),
     ("a step of two", C, "return order[((at + by) % n + n) % n]", "return order[((at + 2 * by) % n + n) % n]"),
     ("left steps back", C, "return dx < 0 ? 1 : -1", "return dx < 0 ? -1 : 1"),

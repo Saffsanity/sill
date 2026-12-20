@@ -78,7 +78,7 @@ enum CameraCorner {
     static func step(_ chosen: Style, by: Int, battery: MacBattery?) -> Style {
         let from = shown(chosen, battery: battery)
         let order = swipeOrder(battery: battery)
-        guard from != .none, let at = order.firstIndex(of: from), !order.isEmpty else { return from }
+        guard let at = order.firstIndex(of: from) else { return from }   // None is in no swipe's order
         let n = order.count
         return order[((at + by) % n + n) % n]
     }

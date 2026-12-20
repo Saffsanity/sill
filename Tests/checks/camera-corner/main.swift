@@ -97,6 +97,10 @@ check(C.placement(closed: true, occlusions: [r(0, 0, 84, 82)], screen: side) == 
 check(C.placement(closed: true, occlusions: [r(129.3, 129.3, 37, 37), r(100, 100, 84, 82)], screen: side) == nil, "a box off the edges: nothing")
 check(C.placement(closed: true, occlusions: [r(29.3, 29.3, 37, 37), r(0, 0, 84, 82)], screen: .zero) == nil, "no screen: nothing")
 check(C.placement(closed: true, occlusions: [r(70, 29.3, 37, 37), r(0, 0, 84, 82)], screen: side) == nil, "a lens across the box's edge: nothing")
+check(C.placement(closed: true, occlusions: [r(399.7, 120, 37, 37), r(382, 0, 84, 300)], screen: upright) == nil,
+      "a lens in a long box's middle, past the area: nothing")
+check(C.placement(closed: true, occlusions: [r(382, 0, 84, 170), r(390, 10, 70, 70), r(399.7, 29.3, 37, 37)], screen: upright)?.lens
+      == r(399.7, 29.3, 37, 37), "two inside the box: the smaller is the lens")
 for p in [up, sd, turned, low].compactMap({ $0 }) {
     check(p.lensRadius == 18.5 && abs(p.centre.x - (p.lens.midX - p.area.minX)) < 0.001, "the lens in the area's own space")
 }
@@ -177,7 +181,8 @@ struct OlderList: Decodable { var macName: String; var windows: [WindowInfo] }
 check((try? JSONDecoder().decode(OlderList.self, from: enc.encode(list)))?.macName == "Mac", "an older device's list skips it")
 check((try? JSONDecoder().decode(MacBattery.self, from: Data(#"{"percent":50,"later":1}"#.utf8)))?.percent == 50, "a later field skipped")
 check(MacBattery.reading(present: true, current: 57, maximum: 100, charging: true) == MacBattery(percent: 57, charging: true), "a reading")
-check(MacBattery.reading(present: true, current: 4, maximum: 7, charging: nil) == MacBattery(percent: 57), "a reading's percent, rounded")
+check(MacBattery.reading(present: true, current: 4, maximum: 7, charging: nil) == MacBattery(percent: 57)
+      && MacBattery.reading(present: true, current: 2, maximum: 3, charging: false) == MacBattery(percent: 67), "a reading's percent, rounded")
 check(MacBattery.reading(present: false, current: 57, maximum: 100, charging: true) == .noBattery
       && MacBattery.reading(present: true, current: 57, maximum: 0, charging: false) == .noBattery
       && MacBattery.reading(present: true, current: nil, maximum: 100, charging: false) == .noBattery, "no battery, or no sense: none")
