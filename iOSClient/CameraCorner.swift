@@ -105,8 +105,9 @@ enum CameraCorner {
     }
 
     /// The frame rate the animations ask the render server for (CAFrameRateRange): as low as still looks smooth for
-    /// motion this slow, never above 30.
-    static let frameRate = (minimum: Float(15), maximum: Float(30), preferred: Float(20))
+    /// motion this slow (7 pt a second at most: half a point a frame at 15), never above 30; what it costs is measured in
+    /// docs/steps/2026-12-20-duo-corner.md.
+    static let frameRate = (minimum: Float(10), maximum: Float(20), preferred: Float(15))
 
     // MARK: Where
 

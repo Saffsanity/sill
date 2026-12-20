@@ -72,7 +72,7 @@ for s in C.Style.allCases {
     } } }
 }
 check(C.frameRate.maximum <= 30 && C.frameRate.minimum <= C.frameRate.preferred && C.frameRate.preferred <= C.frameRate.maximum
-      && C.frameRate.minimum >= 10 && C.frameRate.preferred <= 24, "a low frame rate, 30 at most")
+      && C.frameRate.minimum >= 10 && C.frameRate.preferred <= 15, "a low frame rate, 30 at most")
 
 // MARK: Where
 func r(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> CGRect { CGRect(x: x, y: y, width: w, height: h) }

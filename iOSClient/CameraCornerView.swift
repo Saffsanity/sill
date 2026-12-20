@@ -295,37 +295,39 @@ private final class CornerLayersView: UIView {
         }
     }
 
-    /// Sun Rays: one layer per ray whose stroke's end swings, all in one layer turning round the lens.
+    /// Sun Rays: each ray a plain rounded bar in a holder turned to its angle, its length swinging by its horizontal scale
+    /// (a transform: nothing drawn again), all of them in one layer turning round the lens.
     private func rays(_ c: CornerAnimation.Config) {
         let n = CameraCorner.rayCount
         let inner = c.lensRadius + CameraCorner.rayGap
         let reach = inner + CameraCorner.rayMaximum(0) + 2
         let wheel = CALayer()
         wheel.frame = CGRect(x: c.centre.x - reach, y: c.centre.y - reach, width: 2 * reach, height: 2 * reach)
-        let mid = CGPoint(x: reach, y: reach)
+        let width: CGFloat = 1.6
         for i in 0..<n {
-            let a = Double(i) * 2 * Double.pi / Double(n)
-            let long = CameraCorner.rayMaximum(i)
-            let ray = CAShapeLayer()
-            ray.frame = wheel.bounds
-            let path = CGMutablePath()
-            path.move(to: CGPoint(x: mid.x + cos(a) * inner, y: mid.y + sin(a) * inner))
-            path.addLine(to: CGPoint(x: mid.x + cos(a) * (inner + long), y: mid.y + sin(a) * (inner + long)))
-            ray.path = path
-            ray.strokeColor = Self.amber.withAlphaComponent(CameraCorner.rayAlpha(i)).cgColor
-            ray.lineWidth = 1.6
-            ray.lineCap = .round
+            let a = CGFloat(i) * 2 * .pi / CGFloat(n)
+            let holder = CALayer()
+            holder.bounds = CGRect(x: 0, y: 0, width: 1, height: 1)
+            holder.position = CGPoint(x: reach, y: reach)
+            holder.setAffineTransform(CGAffineTransform(rotationAngle: a))
+            let ray = CALayer()
+            ray.anchorPoint = CGPoint(x: 0, y: 0.5)
+            ray.bounds = CGRect(x: 0, y: 0, width: CameraCorner.rayMaximum(i), height: width)
+            ray.position = CGPoint(x: inner + 0.5, y: 0.5)
+            ray.cornerRadius = width / 2
+            ray.backgroundColor = Self.amber.withAlphaComponent(CameraCorner.rayAlpha(i)).cgColor
             let lengths = CameraCorner.rayLengths(i)
             let phase = CameraCorner.rayPhase(i)
             let at = Int((phase / CameraCorner.rayPeriod * Double(lengths.count - 1)).rounded()) % (lengths.count - 1)
-            ray.strokeEnd = lengths[at]
+            ray.setAffineTransform(CGAffineTransform(scaleX: lengths[at], y: 1))
             if c.animates {
-                let swing = CAKeyframeAnimation(keyPath: "strokeEnd")
+                let swing = CAKeyframeAnimation(keyPath: "transform.scale.x")
                 swing.values = lengths.map { Double($0) }
                 swing.calculationMode = .cubic
                 ray.add(Self.repeating(swing, duration: CameraCorner.rayPeriod, offset: phase), forKey: "swing")
             }
-            wheel.addSublayer(ray)
+            holder.addSublayer(ray)
+            wheel.addSublayer(holder)
         }
         if c.animates {
             let turn = CABasicAnimation(keyPath: "transform.rotation.z")

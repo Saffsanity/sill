@@ -44,7 +44,7 @@ M = [
     ("moves behind a panel", C, "style.moves && front && !reduceMotion && !lowPower", "style.moves && !reduceMotion && !lowPower"),
     ("moves with Reduce Motion", C, "style.moves && front && !reduceMotion && !lowPower", "style.moves && front && !lowPower"),
     ("moves in Low Power Mode", C, "style.moves && front && !reduceMotion && !lowPower", "style.moves && front && !reduceMotion"),
-    ("60 fps", C, "(minimum: Float(15), maximum: Float(30), preferred: Float(20))", "(minimum: Float(15), maximum: Float(60), preferred: Float(60))"),
+    ("60 fps", C, "(minimum: Float(10), maximum: Float(20), preferred: Float(15))", "(minimum: Float(10), maximum: Float(60), preferred: Float(60))"),
     # Where.
     ("drawn open too", C, "guard closed, let occlusions, size.width > 0", "guard let occlusions, size.width > 0"),
     ("a box anywhere", C, ".filter { !$0.isEmpty && atEdge($0, screen) }", ".filter { !$0.isEmpty }"),
