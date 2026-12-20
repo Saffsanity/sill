@@ -8,6 +8,34 @@ os.makedirs(OUT, exist_ok=True)
 SRC = os.path.join(ROOT, "iOSClient/DuoPosture.swift")
 orig = open(SRC).read()
 MUTANTS = {
+    # Spotlight on its side (issue #549, 2026-12-20).
+    "SP1 Spotlight while a window streams": ("        guard desktop else { return .none }\n        let row", "        let row"),
+    "SP2 the row without its padding": ("let row = width - 2 * padding", "let row = width"),
+    "SP3 Menus not counted beside it": ("let others = barButtons + (menus ? 1 : 0)", "let others = barButtons"),
+    "SP4 the bar without room for Spotlight": ("barHolds(width: row, buttons: others + 1,", "barHolds(width: row, buttons: others,"),
+    "SP5 the book pose's group allowed into the fold": ("        if group.clears, barHolds", "        if barHolds"),
+    "SP6 the book pose counting Spotlight beside no Menus": ("compactButtonWidth: compactButtonWidth, buttons: menus ? 6 : 5)", "compactButtonWidth: compactButtonWidth, buttons: 6)"),
+    "SP7 the book pose not counting Spotlight": ("compactButtonWidth: compactButtonWidth, buttons: menus ? 6 : 5)", "compactButtonWidth: compactButtonWidth, buttons: 5)"),
+    "SP8 Menus' item with no menus": ("        if menus, barHolds(width: row, buttons: others,", "        if barHolds(width: row, buttons: others,"),
+    "SP9 Menus' item where Menus does not fit": ("        if menus, barHolds(width: row, buttons: others, buttonWidth: buttonWidth, gap: gap, thumbWidth: thumbWidth) {",
+                                                "        if menus {"),
+    "SP10 nowhere becomes the pull-down": ("            return .menus\n        }\n        return .none", "            return .menus\n        }\n        return .menus"),
+    "SP11 the thumbnail's padding forgotten": ("width >= CGFloat(buttons) * (buttonWidth + gap) + thumbWidth + 16", "width >= CGFloat(buttons) * (buttonWidth + gap) + thumbWidth"),
+    "SP12 the thumbnail forgotten": ("width >= CGFloat(buttons) * (buttonWidth + gap) + thumbWidth + 16", "width >= CGFloat(buttons) * (buttonWidth + gap) + 16"),
+    "SP13 the bar's buttons four": ("static let barButtons = 5", "static let barButtons = 4"),
+    # The keyboard's fold (2026-12-20): UIKit's laptop page before the fold reads in the way.
+    "KF1 no keyboard's fold": ("              abs(reportedTop - band.minY) <= 1 else { return fold }\n        return .known(band)",
+                               "              abs(reportedTop - band.minY) <= 1 else { return fold }\n        return fold"),
+    "KF2 any keyboard's top": ("              abs(reportedTop - band.minY) <= 1 else { return fold }", "              true else { return fold }"),
+    "KF3 the page's top a point off": ("abs(reportedTop - band.minY) <= 1 else", "abs(reportedTop - band.minY) <= 0.25 else"),
+    "KF4 a fold down the screen too": ("band.width > band.height, let reportedTop", "let reportedTop"),
+    "KF5 over a fold in the way": ("guard case .known(nil) = fold, let band", "guard fold != .inferred, let band"),
+    "KF6 the controls from the split alone": ("        guard let band = keyboardFold.horizontalBand else { return controlsTop }\n        return max(controlsTop, band.maxY.rounded(.up))",
+                                             "        return controlsTop"),
+    "KF7 the controls on the band": ("return max(controlsTop, band.maxY.rounded(.up))", "return max(controlsTop, band.minY.rounded(.up))"),
+    "KF8 the band's foot rounded down": ("return max(controlsTop, band.maxY.rounded(.up))", "return max(controlsTop, band.maxY.rounded(.down))"),
+    "KF9 the fold band on the cover": ("        guard onInnerDisplay, let fold else { return nil }", "        guard let fold else { return nil }"),
+    "KF10 the fold band unclipped": ("        return onScreen.isNull || onScreen.isEmpty ? nil : onScreen", "        return fold"),
     # The cover's camera column (2026-12-20).
     "CC1 the column on the sideways cover too": ("pose == .closedUpright ? max(0, trailingInset) : 0", "pose == .closedUpright || pose == .closedSide ? max(0, trailingInset) : 0"),
     "CC2 the column in every pose": ("pose == .closedUpright ? max(0, trailingInset) : 0", "max(0, trailingInset)"),

@@ -417,7 +417,13 @@ tall (170 the simulator's), `-SillCoverBox column` a box down the whole column
 and its box (0, 0, 84×82) on the cover sideways, whose picture under the bar
 reaches past them, and with `-SillSafeArea 0,0,34,84` the other turn's, half a
 turn round at the bottom trailing corner),
-`-SillLive 1` (real client inside the frame), `-SillDrawer 1`, `-SillWindowMenu N`
+`-SillLive 1` (real client inside the frame), `-SillDrawer 1`, `-SillDrawerOpenAt <s>`
+(the Apps list opened s seconds in as its button opens it, motion and all),
+`-SillSlowMotion F` (every motion on the stream screen F times slower, SwiftUI's
+and Core Animation's, so a photo at a wait shows one frame of it),
+`-SillSpotlightPlace bar|menus` (Spotlight on its side, issue #549, as a bar button
+after Keyboard or as the Menus pull-down's first item whatever the room, while the
+Desktop streams; DuoPosture.spotlightPlace without it), `-SillWindowMenu N`
 (the Nth thumbnail's lights open; 1 the first),
 `-SillActive none|desktop|<windowID>` (mock), `-SillHUD 1` (diagnostics overlay),
 `-SillTouchPad standard|compact` (the touch controller in that layout, whatever its switch; `-SillTouchPadDemo 1` a

@@ -667,6 +667,9 @@ struct StreamScreen: View {
         .onChange(of: windowMenu) { _, menu in if menu != nil { closeSettings(.bar) } }
         // Full screen takes the whole screen; otherwise the bottom alone, under the home indicator, as before.
         .ignoresSafeArea(edges: chromeHidden ? .all : .bottom)
+        #if DEBUG
+        .modifier(SlowMotion())
+        #endif
         .onAppear {
             // Where the software keyboard is, from now on: the laptop pose's key row follows it (#215).
             _ = KeyboardFrameMonitor.shared
@@ -1070,6 +1073,17 @@ struct StreamScreen: View {
             }
         }
         if fullScreen.startHidden, fullScreen.hint == .every { showHint() }
+        // `-SillDrawerOpenAt <s>`: the Apps list opened s seconds in as the Apps button opens it, its motion and all (the
+        // mock too; `-SillDrawer 1` opens it from the start there), so the harness can photograph its frames with
+        // `-SillSlowMotion`.
+        let drawerAt = defaults.double(forKey: "SillDrawerOpenAt")
+        if drawerAt > 0 {
+            after(drawerAt) {
+                print("harness: the Apps button tapped at " + Self.points(CGFloat(drawerAt)) + " s")
+                closeSettings(.bar)
+                withAnimation(.easeOut(duration: 0.18)) { drawerOpen = true }
+            }
+        }
         guard live else { return }
         client.runSoundArguments()
         // `-SillDesktopTapAt <s>[,<s>…]` (live): the Desktop button tapped at those seconds, as a finger does
@@ -2163,8 +2177,12 @@ struct StreamScreen: View {
     /// camera's column the area under the bar reaches into while the bar shows (StreamScreen's `coverSide`).
     private func landscape(bar plain: BarMetrics, width: CGFloat, fold: FoldInfo, screen: CGSize, hidden: Bool = false,
                            room: CGRect = .zero, preview: Bool = false, side: CoverSide? = nil) -> some View {
+        // Spotlight on its side (issue #549): a button after Keyboard where the bar holds it at no cost, else the Menus
+        // pull-down's first item (DuoPosture.spotlightPlace; DEBUG `-SillSpotlightPlace bar|menus` puts it there anyway).
+        let spotlight = Self.spotlightPlace(desktop: client.active == .desktop, menus: client.menus.hasMenus, width: width,
+                                            fold: fold, bar: plain)
         // The book pose (docs/iphone-duo-plan.md, (a)): nothing on the fold's band; elsewhere as before.
-        let (bar, stripWidth) = plain.clearing(fold, width: width)
+        let (bar, stripWidth) = plain.clearing(fold, width: width, spotlightBeside: spotlight == .bar && client.menus.hasMenus)
         // The Duo's cover sideways (Noah, 2026-12-20, "Do 1"): the area under the bar, its picture, letterbox, gestures
         // and drawer, on into the camera's column to the screen's edge, with the other edge's margin; what iOS keeps of
         // the column above the picture's panel (the box's last points under the bar) left out of its black and the
@@ -2178,10 +2196,12 @@ struct StreamScreen: View {
                        keyboardShown: $keyboardShown,
                        textScale: $textScale, scaleOpen: $scaleOpen, windowMenu: $windowMenu,
                        settingsOpen: settingsOpen,
-                       // Apps, Menus, Aa, Keyboard, Desktop, Settings, and the strip. The Mac's sound has no
-                       // button: Send Audio and Mute are the Settings panel's switches (Noah, 2026-10-27).
-                       menusFit: MacMenuButton.fits(width: width - 2 * bar.padding, buttons: 6, buttonWidth: bar.buttonWidth,
-                                                    gap: bar.gap, thumbWidth: bar.thumbWidth),
+                       // Apps, Menus, Aa, Keyboard, Desktop, Settings, and the strip (and Spotlight, where it is in the
+                       // bar). The Mac's sound has no button: Send Audio and Mute are the Settings panel's switches (Noah,
+                       // 2026-10-27).
+                       menusFit: MacMenuButton.fits(width: width - 2 * bar.padding, buttons: spotlight == .bar ? 7 : 6,
+                                                    buttonWidth: bar.buttonWidth, gap: bar.gap, thumbWidth: bar.thumbWidth),
+                       spotlight: spotlight,
                        toggleKeyboard: { overlay.toggleKeyboard() },
                        setSettings: { setSettings($0, restoreKeyboard: $1) },
                        menusOpened: menusOpened, menusClosed: menusClosed)
@@ -2190,6 +2210,20 @@ struct StreamScreen: View {
             contentArea(screen: screen, hidden: hidden, room: room, preview: preview, hole: hole)
                 .padding(side?.edge == .trailing ? .trailing : .leading, -reach)
         }
+    }
+
+    /// Spotlight's place in a landscape bar `width` wide with these metrics (DuoPosture.spotlightPlace); DEBUG
+    /// `-SillSpotlightPlace bar|menus` (ContentView's contract) puts it there whatever the room, while the Desktop streams,
+    /// so the harness can photograph each placement in each pose.
+    static func spotlightPlace(desktop: Bool, menus: Bool, width: CGFloat, fold: FoldInfo, bar: BarMetrics) -> DuoPosture.SpotlightPlace {
+        #if DEBUG
+        if desktop, let forced = UserDefaults.standard.string(forKey: "SillSpotlightPlace").flatMap(DuoPosture.SpotlightPlace.init(rawValue:)) {
+            return forced
+        }
+        #endif
+        return DuoPosture.spotlightPlace(desktop: desktop, menus: menus, width: width, fold: fold, padding: bar.padding, gap: bar.gap,
+                                         buttonWidth: bar.buttonWidth, compactButtonWidth: BarMetrics.compact.buttonWidth,
+                                         thumbWidth: bar.thumbWidth)
     }
 
     /// `largerKeyboard`: Larger Picture's keyboard on a phone (see `body`), nil otherwise. `hidden`, `room`,
@@ -2328,6 +2362,31 @@ struct StreamScreen: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
+
+#if DEBUG
+/// `-SillSlowMotion F` (ContentView's contract): every motion on the stream screen F times slower, SwiftUI's (each
+/// transaction's animation) and Core Animation's (the scene's windows' layers, UIKit's animations and the keyboard's
+/// in this process), so the harness, which photographs one still a launch, can catch a motion's frames at their waits.
+struct SlowMotion: ViewModifier {
+    static let factor: Double = max(1, UserDefaults.standard.double(forKey: "SillSlowMotion"))
+
+    func body(content: Content) -> some View {
+        if Self.factor > 1 {
+            content
+                .transaction { transaction in
+                    if let animation = transaction.animation { transaction.animation = animation.speed(1 / Self.factor) }
+                }
+                .onAppear {
+                    let windows = UIApplication.shared.connectedScenes.flatMap { ($0 as? UIWindowScene)?.windows ?? [] }
+                    windows.forEach { $0.layer.speed = Float(1 / Self.factor) }
+                    print("harness: slow motion, \(Self.factor)× slower, \(windows.count) windows")
+                }
+        } else {
+            content
+        }
+    }
+}
+#endif
 
 // MARK: - The link's line
 
@@ -2493,6 +2552,8 @@ private struct TopBar: View {
     let settingsOpen: Bool
     /// Whether the bar holds the Menus button and still a whole thumbnail (`MacMenuButton.fits`).
     let menusFit: Bool
+    /// Where Spotlight is (DuoPosture.spotlightPlace): a button after Keyboard, Menus' first item, or nowhere.
+    let spotlight: DuoPosture.SpotlightPlace
     let toggleKeyboard: () -> Void
     /// Opens or closes the Settings panel; the second argument says whether closing puts the
     /// keyboard back (see `StreamScreen.setSettings`).
@@ -2525,7 +2586,8 @@ private struct TopBar: View {
             // strip takes its room back.
             if client.menus.hasMenus, menusFit {
                 MacMenuButton(client: client, width: metrics.buttonWidth, height: metrics.buttonHeight,
-                              spacing: metrics.buttonSpacing, onOpen: menusOpened, onClose: menusClosed)
+                              spacing: metrics.buttonSpacing, onOpen: menusOpened, onClose: menusClosed,
+                              spotlight: spotlight == .menus ? { Spotlight.press(send: { client.sendInput($0) }) } : nil)
                     .opacity(scaleOpen ? 0 : 1)    // under the Aa ruler, as the buttons after Aa
                     .allowsHitTesting(!scaleOpen)
                     .transition(.opacity)
@@ -2545,6 +2607,16 @@ private struct TopBar: View {
                    action: { setSettings(false, false); toggleKeyboard() })
                 .opacity(scaleOpen ? 0 : 1)
                 .allowsHitTesting(!scaleOpen)
+
+            // Spotlight on the Mac, exactly ⌘Space, while the Desktop streams, where the bar holds it (issue #549; upright
+            // it is the key row's last cap). A layout on its side has no key row, so no latch to spend.
+            if spotlight == .bar {
+                button(open: false, symbol: Spotlight.symbol, label: "Spotlight", accessibilityLabel: "Open Spotlight on the Mac",
+                       action: { setSettings(false, false); Spotlight.press(send: { client.sendInput($0) }) })
+                    .opacity(scaleOpen ? 0 : 1)
+                    .allowsHitTesting(!scaleOpen)
+                    .transition(.opacity)
+            }
 
             // The Desktop on the Mac's stop it shows, and with two stops or more the next at a tap
             // (DesktopDisplays): "Desktop 2", a dot per stop while the Desktop streams.
@@ -2567,6 +2639,7 @@ private struct TopBar: View {
         }
         .animation(.easeOut(duration: 0.16), value: scaleOpen)
         .animation(.easeOut(duration: 0.18), value: client.menus.hasMenus)
+        .animation(.easeOut(duration: 0.18), value: spotlight)
         .frame(height: metrics.height)
         .padding(.horizontal, metrics.padding)
         // The bar's colour runs to the screen edge; its contents stay inside the safe area.
@@ -3389,9 +3462,16 @@ struct AppDrawer: View {
             }
         }
         .padding(14)
+        // The list appears in its box (Noah, 2026-12-20, the Duo sideways: "the list scrolls in from off the screen
+        // instead of in the UI box that is drawn"): the search field and the list are UIKit's views, which SwiftUI would
+        // otherwise move from wherever they start to their place with the opening's animation. Inside the box nothing
+        // moves as it opens or closes (only the whole drawer fades, its `.transition(.opacity)`), and nothing inside is
+        // drawn outside the box. The rows change without motion as before (a search, a new window).
+        .transaction { $0.animation = nil }
         .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Palette.bar))
         .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
             .strokeBorder(Color.white.opacity(0.10), lineWidth: 1))
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         .shadow(color: .black.opacity(0.65), radius: 30, x: 0, y: 24)
     }
 

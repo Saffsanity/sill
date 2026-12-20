@@ -82,6 +82,15 @@ struct DuoPosture: Equatable {
         return .known(band.isNull || band.isEmpty ? nil : band)
     }
 
+    /// Where the fold lies across a screen of `size`, in the way or not (open flat iOS reports it inactive), clipped to the
+    /// screen; nil off the inner display (the cover, no hinge) and where none is reported. Only the keyboard's rule reads it
+    /// (`keyboardFold`): every layout goes by `info(in:)`.
+    func foldBand(in size: CGSize) -> CGRect? {
+        guard onInnerDisplay, let fold else { return nil }
+        let onScreen = fold.intersection(CGRect(origin: .zero, size: size))
+        return onScreen.isNull || onScreen.isEmpty ? nil : onScreen
+    }
+
     /// Which of the six poses a screen of `size` is in.
     func pose(_ size: CGSize) -> Pose {
         let sideways = size.width > size.height
@@ -450,6 +459,30 @@ extension DuoPosture {
     static let keyboardToggleSize: CGFloat = 44
     static let keyboardToggleInset: CGFloat = 8
 
+    /// The fold the keyboard's stand-in goes by on the inner display upright (`fold`, what the layouts read; `band`, where
+    /// the fold lies in the way or not, `foldBand`; `reportedTop`, the top of the keyboard UIKit reports, nil while none is
+    /// up): the fold across in the way as soon as UIKit reports its laptop page, which begins at the fold's top edge
+    /// (455.5 on the Duo), though the layouts still read it flat. On Noah's Duo (2026-12-20, laptop pose, the Virtual
+    /// Desktop) the picture's pane went from the picture's shape (396 pt) to the fold's (439) as the keyboard came: the
+    /// fold read flat until then, and the flat rule took the page's top for the glass and put the key row, or the toggle,
+    /// on the upper page over the picture until the fold read in the way. With this the key row goes where the laptop pose
+    /// puts it, under the fold, and stays there when the fold reads in the way (keys flashed over the picture, Noah: "keys
+    /// flash above streamed picture"). Anything else (a fold in the way already, none, a keyboard that begins elsewhere, a
+    /// fold down the screen): `fold` as it is.
+    static func keyboardFold(_ fold: FoldInfo, band: CGRect?, reportedTop: CGFloat?) -> FoldInfo {
+        guard case .known(nil) = fold, let band, band.width > band.height, let reportedTop,
+              abs(reportedTop - band.minY) <= 1 else { return fold }
+        return .known(band)
+    }
+
+    /// Where the controls begin for the keyboard's stand-in: under the fold's band while the keyboard's fold is across
+    /// (`keyboardFold`), never above `controlsTop` (the split's, at the fold in the laptop pose, the picture's pane's foot
+    /// open flat).
+    static func keyboardControlsTop(_ keyboardFold: FoldInfo, controlsTop: CGFloat) -> CGFloat {
+        guard let band = keyboardFold.horizontalBand else { return controlsTop }
+        return max(controlsTop, band.maxY.rounded(.up))
+    }
+
     /// What stands in for the window bar and the key row while the person's software keyboard covers them.
     struct KeyboardStandIn: Equatable {
         /// The key row alone, its caps in the screen's space; nil where it would not be in view.
@@ -564,6 +597,57 @@ extension DuoPosture {
         let stripStart = padding + button + g          // after Apps
         let strip = max(0, band.minX - g - stripStart)
         return BookBar(buttonWidth: button, gap: g, stripWidth: strip, clears: start(button, g) >= band.maxX)
+    }
+
+    /// Whether a landscape bar's row, `width` wide less its side padding, holds `buttons` buttons `buttonWidth` wide with
+    /// `gap` between every two of its parts (the strip one of them) and still one whole thumbnail `thumbWidth` wide (the
+    /// strip pads its thumbnails 8 pt at each end). Narrower, the bar would push its last buttons off the window
+    /// (MacMenuButton.fits, which leaves Menus out then).
+    static func barHolds(width: CGFloat, buttons: Int, buttonWidth: CGFloat, gap: CGFloat, thumbWidth: CGFloat) -> Bool {
+        width >= CGFloat(buttons) * (buttonWidth + gap) + thumbWidth + 16
+    }
+
+    /// The landscape bar's buttons besides Menus and Spotlight: Apps, Aa, Keyboard, Desktop and Settings.
+    static let barButtons = 5
+
+    /// Where a layout on its side offers Spotlight on the Mac (issue #549: iPadOS and iOS keep ⌘Space from a hardware
+    /// keyboard; upright, the key row's last cap is Spotlight): only while the Desktop streams, as upright (its panel is a
+    /// Mac window of its own, in the picture only on the Desktop).
+    enum SpotlightPlace: String, Equatable {
+        /// Nowhere: something else streams, or there is no room for it.
+        case none
+        /// A button in the bar, after Keyboard.
+        case bar
+        /// The first item of the Menus pull-down.
+        case menus
+    }
+
+    /// Spotlight's place in the landscape bar `width` wide (the whole bar, its `padding` at each end, its buttons
+    /// `buttonWidth` wide with `gap` between, one thumbnail `thumbWidth` wide at least; `fold`, the book pose's band):
+    /// - The bar, after Keyboard, wherever it takes nothing else away: the row holds it beside every other button, Menus
+    ///   among them while the Mac sends menus (`menus`), and still a whole thumbnail (`barHolds`), and in the book pose
+    ///   the right group still begins past the fold (`bookBar`, which counts Menus whether or not it shows, so Spotlight
+    ///   takes Menus' room there while the Mac sends none; beside Menus the group takes the approved step, the compact
+    ///   width and smaller gaps, as with the status bar shown). The Duo open, flat or in the book pose, and an iPad.
+    /// - Else, while the Mac sends menus and the bar holds Menus, the first item of the Menus pull-down: the Duo's cover
+    ///   sideways, where Menus or the last thumbnail would go.
+    /// - Else nowhere: nothing streams but the Desktop, or the bar has no room for either.
+    static func spotlightPlace(desktop: Bool, menus: Bool, width: CGFloat, fold: FoldInfo, padding: CGFloat, gap: CGFloat,
+                               buttonWidth: CGFloat, compactButtonWidth: CGFloat, thumbWidth: CGFloat) -> SpotlightPlace {
+        guard desktop else { return .none }
+        let row = width - 2 * padding
+        let others = barButtons + (menus ? 1 : 0)
+        // The book pose's right group: Menus (counted whether or not it shows), Aa, Keyboard, Desktop and Settings, and
+        // Spotlight, in Menus' room while it does not show, else beside it.
+        let group = bookBar(width: width, fold: fold, padding: padding, gap: gap, buttonWidth: buttonWidth,
+                            compactButtonWidth: compactButtonWidth, buttons: menus ? 6 : 5)
+        if group.clears, barHolds(width: row, buttons: others + 1, buttonWidth: buttonWidth, gap: gap, thumbWidth: thumbWidth) {
+            return .bar
+        }
+        if menus, barHolds(width: row, buttons: others, buttonWidth: buttonWidth, gap: gap, thumbWidth: thumbWidth) {
+            return .menus
+        }
+        return .none
     }
 
     /// Something `width` wide at `x` on a screen `screenWidth` wide, kept off a vertical fold's band
