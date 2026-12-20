@@ -136,6 +136,10 @@ check(C.placement(closed: true, occlusions: [lensSide, r(0, 0, 84, 82)], screen:
       "on its side: an end over the lens ignored")
 check(C.placement(closed: true, occlusions: [lensSide, r(0, 0, 84, 466)], screen: side, bottom: 78)?.area == r(0, 0, 84, 78),
       "on its side, the whole column: its top, to the bar's bottom")
+check(C.placement(closed: true, occlusions: [lensSide, r(0, 0, 84, 466)], screen: side)?.area == r(0, 0, 84, 84),
+      "on its side, the whole column, no bar's bottom given: its square at the lens")
+check(C.placement(closed: true, occlusions: [r(29.3, 120, 37, 37), r(0, 0, 84, 300)], screen: side) == nil,
+      "on its side, a lens in a long box's middle, past the area: nothing")
 check(C.placement(closed: true, occlusions: [r(611.7, 399.7, 37, 37), r(594, 0, 84, 466)], screen: side)?.area == r(594, 382, 84, 84),
       "on its other side, the whole column: its end at the lens")
 let turned = C.placement(closed: true, occlusions: [r(611.7, 399.7, 37, 37), r(594, 384, 84, 82)], screen: side)

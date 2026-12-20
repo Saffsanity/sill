@@ -556,6 +556,10 @@ struct CameraCornerPicker: View {
         }
         .scrollIndicators(.hidden)
         .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+        // Never wider than the group: asked its ideal width (the Settings pane measures its column so), the row says
+        // none, so five tiles on the narrow cover scroll inside the group instead of widening the pane.
+        .frame(minWidth: 0, idealWidth: 0, maxWidth: .infinity, alignment: .leading)
+        .clipped()
         .padding(.vertical, 12)
     }
 

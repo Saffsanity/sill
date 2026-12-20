@@ -85,6 +85,14 @@ occlusion (the under-display camera stays an inactive region). The cover keeps i
 right 84 and bottom 34, the camera (399.7, 29.3, 37×37) and a box (382, 0, 84×82); on its side left 84
 and bottom 34, the camera (29.3, 29.3, 37×37) and a box (0, 0, 84×82).
 
+**The real iPhone Duo, iOS 27.3 (2026-12-20, docs/steps/2026-12-20-duo-real.md; DEBUG's `duo: cover:` lines):**
+a view gets only the reserved regions inside its own frame. The stream screen, inside the safe area, read no
+occlusion at all on the cover in either pose while the controls showed; a view over the whole window (the
+camera's style, Full Screen) read them. Upright the box is (384, 0, 82×84), the lens's square: the pill iOS draws
+over the column (the location arrow, the clock, Wi-Fi, to about 163 pt) is not reported. On its side the camera
+(29.3, 29.3, 37×37) and its box (0, 0, 84×82), as on the simulator. Sill reads the occlusions once over the whole
+window, and keeps the pill from the lens's rectangle (CameraCorner.kept).
+
 ### The fold (reserved regions)
 
 - One `.division` region on the inner display: 40 pt wide, centred on the crease at 475.5 (the
