@@ -103,7 +103,7 @@ package enum ServiceRefresh {
     /// from the last one seen. The first one seen (at launch) is none, and one that is not usable is
     /// none (the next usable one is).
     package static func networkChanged(from old: Network?, to new: Network) -> Bool {
-        guard let old else { return new.satisfied }
+        guard let old else { return false }
         return new.satisfied && new != old
     }
 

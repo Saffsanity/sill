@@ -101,8 +101,15 @@ has("""
     self[keyPath: key].waitingSince = nil
     browserFailed(kind, life.waitError ?? .posix(.ENETDOWN))
     """, "a wait that lasts becomes a failure, with #69's count and back-off")
-has("DispatchQueue.main.asyncAfter(deadline: .now() + max(0.01, at - now), execute: work)\n }\n }\n\n /// Sill became active.",
-    "the wait is looked at again at its end")
+has("""
+    let work = DispatchWorkItem { [weak self] in self?.lookAtWaitingBrowser(kind, becameActive: false) }
+    self[keyPath: key].waitWork = work
+    DispatchQueue.main.asyncAfter(deadline: .now() + max(0.01, at - now), execute: work)
+    }
+    }
+
+    /// Sill became active.
+    """, "the wait is looked at again at its end")
 has("""
     NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
     self?.becameActive()
