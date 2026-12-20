@@ -403,9 +403,10 @@ enum LockPolicy {
 
     /// What the server drops at `r`: every picture of the Mac but the placeholder (the display too,
     /// unless it streams at a locked screen), its thumbnails, icons and installed apps, its sound, its
-    /// clipboard, its pointer and cursor shape, and files (kinds 34 and 49; a refusal or a cancel of kind 49
-    /// still goes, `passesLocked`). The window list, settings, the Mac's identity, the menus' answers (none
-    /// has items while locked), pongs and ticks go as ever.
+    /// clipboard, its pointer and cursor shape, files (kinds 34 and 49; a refusal or a cancel of kind 49
+    /// still goes, `passesLocked`), and the camera's demands (kind 46: a device's camera is refused at any
+    /// lock, docs/camera-plan.md §6.3). The window list, settings, the Mac's identity, the menus' answers
+    /// (none has items while locked), pongs and ticks go as ever.
     static func withheld(_ kind: StreamMessageKind, picture: Picture?, reading r: Reading, offConsoleView view: Bool = false) -> Bool {
         // The off-console view: its pictures, thumbnails, icons and apps go; nothing of the console's.
         if view, r == .offConsole { return viewWithholds(kind) }
@@ -418,6 +419,8 @@ enum LockPolicy {
             case .window: return true
             }
         case .thumbnail, .appIcon, .appList, .audio, .clipboard, .cursorShape, .cursorKind, .macPointer, .fileChunk, .fileTransfer:
+            return true
+        case .camera:
             return true
         default:
             return false
@@ -438,11 +441,12 @@ enum LockPolicy {
     }
 
     /// The off-console view's gate (`offConsoleViewAllowed`): the sound, the clipboard, the pointer and the
-    /// cursor shape, and files (a refusal or a cancel still goes, `passesLocked`); every picture (a window's,
-    /// the display's, the placeholder's) and the catalog go.
+    /// cursor shape, files (a refusal or a cancel still goes, `passesLocked`), and the camera's demands;
+    /// every picture (a window's, the display's, the placeholder's) and the catalog go.
     static func viewWithholds(_ kind: StreamMessageKind) -> Bool {
         switch kind {
         case .audio, .clipboard, .cursorShape, .cursorKind, .macPointer, .fileChunk, .fileTransfer: return true
+        case .camera: return true
         default: return false
         }
     }
@@ -479,6 +483,10 @@ enum LockPolicy {
         /// queue, never through the main actor; docs/microphone-plan.md §3.3). Refused at any lock, a paired
         /// device's too: Sill Microphone is every app's on this Mac, and off console another user's.
         case microphone
+        /// Kind 46 from a device: its camera's offer, pause, format or frame (CameraReceiver, on its own queue,
+        /// never through the main actor; docs/camera-plan.md §6.3). Refused at any lock, a paired device's
+        /// too: nothing a device sends acts on a locked Mac but the password typed at its lock screen.
+        case camera
         /// Anything else: settings (17), the viewport (9), a keyframe (44), Pair This iPad… (21, whose
         /// ask answers "locked" by itself), pings, stats, the hello.
         case other
@@ -486,7 +494,7 @@ enum LockPolicy {
 
     /// What the lock refuses, one line each a minute at most.
     enum Refusal: String, CaseIterable, Equatable {
-        case pick, launch, windowCommand, menus, gesture, clipboard, input, files, microphone
+        case pick, launch, windowCommand, menus, gesture, clipboard, input, files, microphone, camera
     }
 
     enum Decision: Equatable {
@@ -516,6 +524,7 @@ enum LockPolicy {
         case .files(let cancels): return cancels ? .take : .refuse(.files)
         case .input(let letsGo): return takesInput(r, paired: paired) ? .take : (letsGo ? .letGo : .refuse(.input))
         case .microphone: return .refuse(.microphone)
+        case .camera: return .refuse(.camera)
         case .menuSubscription, .clipboardSubscription, .other: return .take
         }
     }
@@ -552,8 +561,8 @@ enum LockPolicy {
 
     /// The window list a device is sent: locked, no windows, no `clipboard` (a device sends no kind 32
     /// then, and offers no Paste), no `files` (it offers no file), no `gamepads` (it sends no controller), no
-    /// `microphone` (a device sends no kind 48, and stops recording), no `desktopDisplays`, `desktopDisplay`,
-    /// `desktopDisplayNames` or `desktopVirtual` (one
+    /// `microphone` (a device sends no kind 48, and stops recording), no `camera` (a device sends no kind 46, and its
+    /// camera stops), no `desktopDisplays`, `desktopDisplay`, `desktopDisplayNames` or `desktopVirtual` (one
     /// stop, the main display: no kind 47, and nothing of the Mac's screens), `locked` true and, off
     /// console, `offConsole` true; unlocked, `list` as it is, both left out, so the bytes are what they
     /// were before this change.
@@ -566,6 +575,7 @@ enum LockPolicy {
         l.windows = []
         l.clipboard = nil
         l.microphone = nil
+        l.camera = nil
         l.desktopDisplays = nil
         l.desktopDisplay = nil
         l.desktopDisplayNames = nil
@@ -772,6 +782,9 @@ enum LockPolicy {
         case .microphone:
             return "Locked: dropped " + (n == 1 ? "a device's microphone message" : "\(n) microphone messages from devices")
                 + "; Sill Microphone waits for this Mac to be unlocked."
+        case .camera:
+            return "Locked: dropped " + (n == 1 ? "a device's camera message" : "\(n) camera messages from devices")
+                + "; Sill Camera waits for this Mac to be unlocked."
         }
         return "Locked: refused \(what); devices see none of this Mac until it is unlocked."
     }

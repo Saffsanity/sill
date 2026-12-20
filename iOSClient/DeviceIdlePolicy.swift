@@ -6,7 +6,8 @@ import Foundation
 /// that window's session (`lastUse`): input the person sent to the Mac, one of the stream screen's
 /// controls, the start of a session the person started, the moment the window came to the front, or
 /// the window's recording of the stream (#284, docs/recording-plan.md, decision 9: every look while it
-/// records counts as use, so a long recording nobody touches is not ended by the device's own lock).
+/// records counts as use, so a long recording nobody touches is not ended by the device's own lock),
+/// and the last second its camera ran for an app on the Mac (Share Camera: a call keeps it awake).
 /// So a picture being read or watched does not lock under the person, and a device left alone still
 /// locks by its own Auto-Lock setting, `idleLimit` later than it would have, and its session then
 /// ends as before: no device left on a desk keeps the Mac streaming all night. What the device does
@@ -51,11 +52,16 @@ enum DeviceIdlePolicy {
         /// keeps the device awake as the person's use does (the overview's §2.3), so a long one is never
         /// cut off by auto-lock; once it ends, `idleLimit` counts from its last progress.
         var transfer: Double?
+        /// The last second the device's camera ran for an app on the Mac (StreamClient+Camera; Share Camera,
+        /// docs/camera-plan.md §6.1 point 10, Q13): a call on the Mac keeps the device awake as a call keeps a
+        /// phone awake, while Sill is in front (the camera never runs otherwise); once it stops, `idleLimit`
+        /// counts from its last second.
+        var camera: Double? = nil
     }
 
     /// A window's last use: the latest of its uses; nil when it has none.
     static func lastUse(_ uses: Uses) -> Double? {
-        [uses.input, uses.control, uses.session, uses.front, uses.recording, uses.transfer].compactMap { $0 }.max()
+        [uses.input, uses.control, uses.session, uses.front, uses.recording, uses.transfer, uses.camera].compactMap { $0 }.max()
     }
 
     /// What a session's start leaves as `Uses.session`, at `now` as it connects (StreamClient's

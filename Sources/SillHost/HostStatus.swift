@@ -50,6 +50,10 @@ package struct HostStatusSnapshot: Equatable {
         /// Its link while it does not keep up (LinkJudge, docs/remote-bundle-plan.md §6); nil while it
         /// does. The card names it.
         package var link: LinkStatus?
+        /// Its camera while it is Sill Camera's and an app on this Mac uses it (kind 16's `inUse`,
+        /// docs/camera-plan.md §11): the app's name, "" when Sill Camera cannot tell; nil otherwise. The
+        /// card's camera line and Settings › Streaming's camera line say it.
+        package var camera: String?
         /// It records the stream, as its last report said (`ClientStats.recording`, #284). The menu's
         /// headline and its row say so (StatusText); shown, never acted on (RecordingNotice).
         package var recording: Bool

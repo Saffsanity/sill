@@ -118,10 +118,11 @@ for raw in 0...255 {
 // either: its ask and its correction follow the dictation's own kind 8, which is.
 // 55, a game controller's (PadHub, docs/game-controller-plan.md): not one, since PadHub takes it off the network queue
 // and DisplayWake never sees it in generation 1.
-eq(kinds, 43, "every kind there is decided (a new kind: say here whether it is a person at the device)")
+eq(kinds, 44, "every kind there is decided (a new kind: say here whether it is a person at the device)")
 for (raw, what) in [(6, "a pick, the device's own Desktop request among them"), (9, "the viewport"), (17, "a settings change"),
                     (21, "show your pairing code"), (27, "a menu fetched"), (32, "the clipboard"),
                     (43, "the Mac's sound, which only a host sends"), (44, "a keyframe request"),
+                    (46, "the device's camera, whose frames come by themselves"),
                     (50, "the cursor's kind, which only a host sends"),
                     (34, "a part of a file"), (49, "a file transfer's message (its offer is judged where FileHub reports it)"),
                     (56, "a dictated line break's ask or correction, after the dictation's own kind 8"),

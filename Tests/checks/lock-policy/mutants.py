@@ -327,6 +327,13 @@ M = [
     # A device's microphone (kind 48, docs/microphone-plan.md §3.3).
     ("decide: a device's microphone taken while locked", F, "        case .microphone: return .refuse(.microphone)", "        case .microphone: return .take"),
     ("list: a locked list keeps the microphone", F, "        l.microphone = nil\n", ""),
+    # The camera (kind 46, docs/camera-plan.md §6.3): refused at any lock, left out of a locked list, no demand sent.
+    ("decide: the camera taken while locked", F, "        case .camera: return .refuse(.camera)", "        case .camera: return .take"),
+    ("decide: the camera taken at a locked screen", F, "        case .camera: return .refuse(.camera)", "        case .camera: return r == .offConsole ? .refuse(.camera) : .take"),
+    ("list: a locked list keeps the camera", F, "        l.camera = nil\n", ""),
+    ("withheld: the camera's demand sent while locked", F, "        case .camera:\n            return true\n", ""),
+    ("withheld: the camera's demand sent in the view", F, "        case .camera: return true\n", ""),
+    ("refusedLine: the camera's line the input's", F, "                + \"; Sill Camera waits for this Mac to be unlocked.\"", "                + \"; only a paired device types at a locked Mac, and no device at one switched to another user.\""),
     ("list: a locked list drops `recordings`", F, "        l.locked = true\n", "        l.recordings = nil\n        l.locked = true\n"),
     ("list: a locked list keeps files", F, "        l.files = nil\n", ""),
     ("list: a locked list keeps sync", F, "        l.sync = nil\n", ""),

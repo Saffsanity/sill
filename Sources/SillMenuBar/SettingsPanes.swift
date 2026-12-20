@@ -658,6 +658,13 @@ private struct StreamingPane: View {
                               busy: model.microphoneInstaller.busy, failure: model.microphoneInstaller.failure) { action in
                 model.microphoneInstaller.run(action)
             }
+            // Sill Camera (docs/camera-plan.md §10, step 8), after Send audio as the 2026-11-18 overview's Q15 places it:
+            // off by default, and off asks nothing of macOS; on, Sill asks macOS to activate Sill Camera and says here
+            // what it needs. At once, no restart.
+            CameraSection(on: $settings.config.deviceCamera, state: model.cameraState, macOS: CameraExtensionManager.macOS,
+                          actions: CameraSection.Actions(open: { CameraExtensionManager.open($0) },
+                                                         tryAgain: { model.camera.tryAgain() },
+                                                         remove: { model.removeSillCamera() }))
             if let snapshot = model.coordinator?.status.snapshot, snapshot.softwareEncoder {
                 Section {
                     Label(snapshot.hardwareEncoderStuck
@@ -667,6 +674,59 @@ private struct StreamingPane: View {
                         .foregroundStyle(.orange)
                 }
             }
+        }
+    }
+}
+
+// MARK: Camera
+
+/// Settings › Streaming's "Camera and Microphone (beta)" section (docs/camera-plan.md §10, §11): Use iPhone and iPad
+/// cameras, Sill Camera's line in the state it is in (CameraExtensionPolicy.words), its button and Remove Sill
+/// Camera…. Plain values in, so the previews draw every state (DebugHooks); the buttons only call back.
+struct CameraSection: View {
+    @Binding var on: Bool
+    let state: CameraExtensionState
+    let macOS: Int
+    var actions = Actions()
+
+    struct Actions {
+        var open: (CameraExtensionPolicy.Pane) -> Void = { _ in }
+        var tryAgain: () -> Void = {}
+        var remove: () -> Void = {}
+    }
+
+    var body: some View {
+        let words = CameraExtensionPolicy.words(state, macOS: macOS)
+        Section {
+            Toggle(CameraExtensionPolicy.Copy.toggle, isOn: $on)
+            if let line = words.line {
+                VStack(alignment: .leading, spacing: 6) {
+                    if words.attention {
+                        Warning(line)
+                    } else {
+                        Text(line).fixedSize(horizontal: false, vertical: true)
+                    }
+                    if words.button != nil || words.remove {
+                        HStack {
+                            switch words.button {
+                            case .openSettings(let pane)?:
+                                Button(CameraExtensionPolicy.Copy.openSettings) { actions.open(pane) }
+                            case .tryAgain?:
+                                Button(CameraExtensionPolicy.Copy.tryAgain) { actions.tryAgain() }
+                            case nil:
+                                EmptyView()
+                            }
+                            if words.remove {
+                                Button(CameraExtensionPolicy.Copy.remove) { actions.remove() }
+                            }
+                        }
+                    }
+                }
+            }
+        } header: {
+            Text(CameraExtensionPolicy.Copy.header)
+        } footer: {
+            Footnote(CameraExtensionPolicy.Copy.footnote)
         }
     }
 }
@@ -1045,6 +1105,18 @@ private struct PermissionsPane: View {
                 ControllersRow(canMake: PadEntitlement.present()) {
                     if let url = URL(string: ControllerPermission.settingsURL) { NSWorkspace.shared.open(url) }
                 }
+                // AGENT-RULES rule 16: Sill Camera's approval and Sill's camera access (docs/camera-plan.md), as Settings ›
+                // Streaming offers Use iPhone and iPad cameras: every Sill for Mac with it.
+                CameraPermissionRow(title: CameraExtensionPolicy.RowCopy.extensionTitle,
+                                    explanation: CameraExtensionPolicy.RowCopy.extensionExplanation,
+                                    row: CameraExtensionPolicy.extensionRow(model.cameraState, macOS: CameraExtensionManager.macOS)) {
+                    CameraExtensionManager.open($0)
+                }
+                CameraPermissionRow(title: CameraExtensionPolicy.RowCopy.cameraTitle,
+                                    explanation: CameraExtensionPolicy.RowCopy.cameraExplanation,
+                                    row: CameraExtensionPolicy.cameraRow(permissions.camera)) {
+                    CameraExtensionManager.open($0)
+                }
             } footer: {
                 Footnote("Access belongs to Sill itself. Access you gave Terminal for the SillHost command-line tool doesn’t carry over.")
             }
@@ -1150,6 +1222,39 @@ struct ControllersSection: View {
             }
         } footer: {
             Footnote(ControllerPermission.footnote)
+        }
+    }
+}
+
+/// Sill Camera's and Camera's rows (Settings › Permissions; AGENT-RULES rule 16) in the form of PermissionRow, with
+/// plain words where there is nothing to allow (CameraExtensionPolicy.Row). DebugHooks draws them in each state.
+struct CameraPermissionRow: View {
+    let title: String
+    let explanation: String
+    let row: CameraExtensionPolicy.Row
+    let open: (CameraExtensionPolicy.Pane) -> Void
+
+    var body: some View {
+        LabeledContent {
+            switch row {
+            case .allowed:
+                Label(CameraExtensionPolicy.RowCopy.allowed, systemImage: "checkmark.circle.fill")
+                    .foregroundStyle(.green)
+            case .button(let button, let warning, let pane):
+                HStack(spacing: 6) {
+                    if warning {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.orange)
+                    }
+                    Button(button) { open(pane) }
+                }
+            case .words(let words):
+                Text(words)
+                    .foregroundStyle(.secondary)
+            }
+        } label: {
+            Text(title)
+            Text(explanation)
         }
     }
 }

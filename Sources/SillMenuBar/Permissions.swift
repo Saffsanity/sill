@@ -1,5 +1,6 @@
 import AppKit
 import ApplicationServices
+import AVFoundation
 import CoreGraphics
 import Observation
 import SillHostCore
@@ -30,6 +31,9 @@ final class PermissionsModel {
     /// System Audio Recording, for Silence this Mac's speakers too (DarkenPolicy.Speakers, run 9 of PR #400): its row in
     /// Settings › Permissions on macOS 14.2 and later, read with the rest (AudioCaptureAccess, which never prompts).
     private(set) var systemAudio = AudioCaptureAccess.read()
+    /// Sill's own access to cameras, which feeding Sill Camera may need (CameraExtensionPolicy.cameraRow): its row in
+    /// Settings › Permissions (AGENT-RULES rule 16), read with the rest (AVCaptureDevice's status, which never prompts).
+    private(set) var camera = PermissionsModel.cameraAccess()
 
     var allGranted: Bool { screenRecording && accessibility }
 
@@ -52,6 +56,8 @@ final class PermissionsModel {
         if clipboard != clipboardAccess { clipboardAccess = clipboard }
         let audio = AudioCaptureAccess.read()
         if audio != systemAudio { systemAudio = audio }
+        let cam = Self.cameraAccess()
+        if cam != camera { camera = cam }
         if sr && ax && settings.permissionsOnboardingDismissed { settings.permissionsOnboardingDismissed = false }
     }
 
@@ -99,6 +105,15 @@ final class PermissionsModel {
                 self?.refresh()
                 self?.openPrivacyPane("Privacy_Pasteboard")
             }
+        }
+    }
+
+    /// Sill's camera access as macOS says it, never asking: restricted counts as refused (System Settings shows why).
+    nonisolated static func cameraAccess() -> CameraExtensionPolicy.CameraAccess {
+        switch AVCaptureDevice.authorizationStatus(for: .video) {
+        case .authorized: return .allowed
+        case .denied, .restricted: return .denied
+        default: return .notAsked
         }
     }
 

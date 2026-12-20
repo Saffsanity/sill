@@ -72,6 +72,7 @@ final class HostSettings {
         static let darkenSilencesSpeakers = "darkenSilencesSpeakers"
         static let virtualDesktopDevices = "virtualDesktopDevices"
         static let deviceMicrophone = "deviceMicrophone"
+        static let deviceCamera = "deviceCamera"
         /// Share files with devices (docs/files-plan.md §9) and where they are kept (a folder's path; none for
         /// Downloads › Sill).
         static let shareFiles = "shareFiles"
@@ -302,6 +303,9 @@ final class HostSettings {
             // Off, like the CLI: nothing of a device's microphone until this Mac's user turns it on, which the
             // Settings pane of Sill Microphone (the microphone plan's next part) does.
             Key.deviceMicrophone: base.deviceMicrophone,
+            // Off, like the CLI's (which has no camera at all): Use iPhone and iPad cameras installs Sill Camera into
+            // macOS, so it starts off, and off asks macOS nothing (docs/camera-plan.md §10).
+            Key.deviceCamera: base.deviceCamera,
             // Off: whoever can see this Mac's screen remotely could read a code (PairingWindowSharing).
             Key.showPairingWindowToScreenSharing: false,
             // On: it asks for this Mac's password, and a Mac nobody can see could not turn it on (TerminalPairing).
@@ -351,7 +355,10 @@ final class HostSettings {
                             syncFolder: defaults.bool(forKey: Key.syncFolder),
                             unlockByDevices: defaults.bool(forKey: Key.unlockByDevices),
                             deviceControllers: defaults.bool(forKey: Key.deviceControllers),
-                            deviceMicrophone: defaults.bool(forKey: Key.deviceMicrophone)).validated()
+                            deviceMicrophone: defaults.bool(forKey: Key.deviceMicrophone),
+                            // Use iPhone and iPad cameras (Settings › Streaming; docs/camera-plan.md §10): the Mac's
+                            // alone, never set by a device.
+                            deviceCamera: defaults.bool(forKey: Key.deviceCamera)).validated()
         darkenOnlyAway = defaults.bool(forKey: Key.darkenOnlyAway)
         remoteAddressName = defaults.string(forKey: Key.remoteAddressName) ?? ""
         macName = defaults.string(forKey: Key.macName) ?? ""
@@ -420,6 +427,7 @@ final class HostSettings {
             defaults.set(config.darkenSilencesSpeakers, forKey: Key.darkenSilencesSpeakers)
         }
         if config.deviceMicrophone != old.deviceMicrophone { defaults.set(config.deviceMicrophone, forKey: Key.deviceMicrophone) }
+        if config.deviceCamera != old.deviceCamera { defaults.set(config.deviceCamera, forKey: Key.deviceCamera) }
     }
 
     // MARK: Remote devices seen (display only)

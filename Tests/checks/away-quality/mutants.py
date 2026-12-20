@@ -85,6 +85,12 @@ MUTANTS = [
     ("AQ-H3 its change unnamed", H + "HostConfig.swift",
      '        if headlessDisplay != new.headlessDisplay { parts.append("headless display \\(onOff(headlessDisplay)) → \\(onOff(new.headlessDisplay))") }\n', ""),
     ("AQ-H4 its switch never stored", H + "HostConfig.swift", "        self.headlessDisplay = headlessDisplay\n", "        self.headlessDisplay = true\n"),
+    # Use iPhone and iPad cameras (docs/camera-plan.md §10): off in both, named, stored.
+    ("AQ-C1 standard takes devices' cameras", H + "HostConfig.swift", "lockWait: .long, deviceCamera: false)",
+     "lockWait: .long, deviceCamera: true)"),
+    ("AQ-C2 the cameras' change unnamed", H + "HostConfig.swift",
+     '        if deviceCamera != new.deviceCamera { parts.append("device cameras \\(onOff(deviceCamera)) → \\(onOff(new.deviceCamera))") }\n', ""),
+    ("AQ-C3 the cameras' switch never stored", H + "HostConfig.swift", "        self.deviceCamera = deviceCamera\n", "        self.deviceCamera = false\n"),
     # Under it (run 6 of PR #400, Noah, 2026-11-24): Stay dark after the last device leaves (5 s) and Hide the pointer too (on).
     # (Their pattern since #452 put Open Apps on the Virtual Desktop on their line, and vd-keep the Virtual Desktop's wait under it.)
     ("AQ-D10 standard stays dark 30 s", H + "HostConfig.swift", "darkenWait: .short, darkenHidesPointer: true, virtualDesktopApps: true,\n",
@@ -270,8 +276,8 @@ MUTANTS = [
     ("AQ-W8 a device's Virtual Desktop sets the wait", H + "DeviceSettings.swift", "        if let v = change.virtualDesktopApps { c.virtualDesktopApps = v }\n",
      "        if let v = change.virtualDesktopApps { c.virtualDesktopApps = v; c.virtualDesktopWait = v ? .short : .long }\n"),
     # Wait before locking (2026-12-08; HostConfig.lockWait): 30 s by default, the Mac's alone.
-    ("AQ-K1 standard locks after 5 s", H + "HostConfig.swift", "                                             lockWait: .long, deviceMicrophone: false)",
-     "                                             lockWait: .short, deviceMicrophone: false)"),
+    ("AQ-K1 standard locks after 5 s", H + "HostConfig.swift", "                                             lockWait: .long, deviceMicrophone: false, deviceCamera: false)",
+     "                                             lockWait: .short, deviceMicrophone: false, deviceCamera: false)"),
     ("AQ-K2 a HostConfig made without it locks after 5 s", H + "HostConfig.swift", "darkenSilencesSpeakers: Bool = false, lockWait: LockWait = .long,\n",
      "darkenSilencesSpeakers: Bool = false, lockWait: LockWait = .short,\n"),
     ("AQ-K3 the lock's wait never stored", H + "HostConfig.swift", "        self.lockWait = lockWait\n", "        self.lockWait = .long\n"),

@@ -263,6 +263,36 @@ the host says it, and each kind 16's line in mic=STATE (mic=- for none). As a de
                      EXPECT-MIC FAIL, exits 1 on failure
                      --mic and the rest go only to a --synthetic host on this Mac: a real one would hand the
                      sound to Sill Microphone, which every app on it can hear
+The camera (kind 46; docs/camera-plan.md §13.2), only to a --synthetic test host with SILL_TEST_CAMERA. Each type 3
+(the Mac's demand) is printed on one line, "camera demand at 1.234s: 640x360@30 keyframe=1 maxBitrate=625000 token=1",
+each change of kind 16's camera as "camera state at 1.234s: inUse app=Test" (holder= with another), and the window
+list's camera= when it says it:
+  --camera=FILE      the hello (sent even without --hello) says camera 1; when a list says camera 1 this client
+                     offers its front camera (type 1), and while kind 16's camera says inUse it sends FILE's
+                     frames (Scripts/camera/fixture-640x360.bin, made by Scripts/camera/make-fixture.swift with
+                     VideoToolbox's software encoder) at their rate: a new epoch's format each time it becomes
+                     wanted, then type 2 frames from the keyframe on, looping, again from the keyframe when a
+                     demand asks for one. A CAMERA line at exit counts them
+  --camera-claim@T   a type 1 claim T seconds in: Share Camera just turned on, so this client becomes the camera
+  --camera-stop@T    a type 1 stop T seconds in: Share Camera off; no frame after it
+  --camera-pause=REASON@T  a type 1 pause (background, multitasking, busy, scanner, thermal, denied, unavailable,
+                     or none to end it) T seconds in; no frame while it pauses
+  --raw46=HEX@T      this literal kind 46 payload T seconds in, as hex (a hostile or malformed one)
+  --camera-corrupt=N with --camera: the Nth frame this session sends (from 1) carries bytes no decoder reads instead of
+                     its access unit (its header and keyframe flag kept), once; a line says when it went
+  --expect=cameraState=S,camera=N  (with --expect's other keys, or alone) at exit, the last kind 16's
+                     camera state (none when it said none) and the last window list's camera (none)
+  --camera-pad=N     with --camera: each frame padded to N bytes with a filler-data NAL unit (HEVC type 38, which a
+                     decoder skips), so the fixture loads a slow link as a 720p camera does (H11)
+  --camera-pace      with --camera: a stand-in for the device's pacing (CameraPacing, docs/camera-plan.md §6.2): a frame
+                     goes only while the bytes this Mac's kernel holds for the connection unacknowledged (SO_NWRITE)
+                     are within the budget, the larger of 16 KB and 40 ms of what the connection carried in the last
+                     second; otherwise it is skipped, and the next to go is the fixture's keyframe. The CAMERA line
+                     counts the skips
+  --wall             each key and tap's line also says when it was due and when it went, in this Mac's wall clock
+                     ("due 1732456789.123456 sent 1732456789.124001"), so a gate can time its arrival at the host
+The camera's flags (and the input flags) may also go to a Scripts/sillrelay.py on this Mac whose --to is a --synthetic
+host's port on this Mac.
 A pin mismatch exits 3 before sending a byte. Kinds 18 (verified with `openssl dgst -sha256 -verify`
 and against the Mac ID), 20 and 22 (its reason, then message, minimumVersion and reconnect when sent)
 are printed one line each; a session prints the order of the
@@ -284,7 +314,7 @@ with status 2 (--raw17, --raw9 and --input go out as written). Find PORT with: l
 The --synthetic hosts do not advertise over Bonjour, so this is the only way to reach them."""
 import json, re, socket, struct, sys, time
 
-KIND = {0:"ps",1:"frame",2:"list",3:"thumb",4:"icon",5:"apps",11:"pong",13:"tick",14:"cursor",16:"settings",18:"macinfo",20:"pairresult",22:"goodbye",24:"menu",26:"pointer",32:"clipboard",43:"audio",50:"cursorkind"}
+KIND = {0:"ps",1:"frame",2:"list",3:"thumb",4:"icon",5:"apps",11:"pong",13:"tick",14:"cursor",16:"settings",18:"macinfo",20:"pairresult",22:"goodbye",24:"menu",26:"pointer",32:"clipboard",43:"audio",46:"camera",50:"cursorkind"}
 BOOL = {"1": True, "0": False, "true": True, "false": False, "on": True, "off": False, "yes": True, "no": False}
 BOOL_KEYS = {"prioritizeSpeed", "virtualDisplay", "directWireless", "sendAudio", "persistent", "virtualDisplayAvailable",
              "thisConnectionAway", "awayRunning", "sessionPaired", "virtualDesktop", "virtualDesktopAvailable", "virtualDesktopShown",
@@ -300,12 +330,16 @@ VD_KEYS = {"virtualDesktopAvailable", "virtualDesktopShown", "virtualDesktopSize
 AWAY_KEYS = {"homeBitrate", "homeCaptureScale", "awayBitrate", "awayCaptureScale", "thisConnectionAway", "awayRunning"}
 # The Desktop's stops (DesktopDisplays), from the last window list: a number, or none for a list without it.
 LIST_KEYS = {"desktopDisplay", "desktopDisplays", "desktopVirtual", "recordings"}
-EXPECT_KEYS = SET_KEYS | {"persistent", "virtualDisplayAvailable", "sessionPaired", "linkState", "clipboard"} | AWAY_KEYS | LIST_KEYS | VD_KEYS
+# The camera (kind 46): kind 16's camera state, and the window list's camera.
+CAMERA_KEYS = {"cameraState", "camera"}
+CAMERA_PAUSES = ("waiting", "background", "multitasking", "busy", "scanner", "thermal", "denied", "unavailable", "none")
+EXPECT_KEYS = SET_KEYS | {"persistent", "virtualDisplayAvailable", "sessionPaired", "linkState", "clipboard"} | AWAY_KEYS | LIST_KEYS | VD_KEYS | CAMERA_KEYS
 TIMED = ("set", "raw17", "raw9", "pick", "fps-after", "room-after", "view-after", "stop-ping", "stop-read", "pairing-wanted", "keyframe", "fetch", "press", "raw25",
          "raw27", "move", "tap", "key", "input", "gesture", "raw28", "copy", "copy-bytes", "copy-image", "raw32", "raw7", "raw15", "raw54", "next-display",
          "recording", "recording-off", "pen", "raw45", "pad", "pad-list", "raw55",
          "send-file", "cancel-files", "raw49", "raw34", "pick-files", "cancel-receive", "unlock",
-         "mic", "mic-claim", "mic-end", "mic-flood", "mic-formats", "raw48")
+         "mic", "mic-claim", "mic-end", "mic-flood", "mic-formats", "raw48",
+         "camera-claim", "camera-stop", "camera-pause", "raw46")
 # A device's microphone (kind 48): the flags that send it, only to a --synthetic host on this Mac.
 MIC_SENDS = ("mic", "mic-claim", "mic-end", "mic-flood", "mic-formats", "raw48")
 INPUT = ("move", "tap", "key", "input")
@@ -313,7 +347,7 @@ INPUT = ("move", "tap", "key", "input")
 GESTURES = ("swipeUp", "swipeDown", "swipeLeft", "swipeRight", "pinch", "spread")
 VALUED = ("host", "device", "big-payload", "flood", "identity", "pair-url", "pair-code", "pin", "hello", "hello-delay", "then-code",
           "pair-hold", "expect-pair", "pair-v", "expect-menus", "ping", "dump", "room", "panel", "screen", "files-window", "expect-files", "files-pace",
-          "accept-files", "expect-received", "receive-pace", "sync-dir", "pad-script", "expect-mic")
+          "accept-files", "expect-received", "receive-pace", "sync-dir", "pad-script", "expect-mic", "camera", "camera-corrupt", "camera-pad")
 PAIR_RESULTS = ("ok", "cable", "shown", "openOnMac", "locked", "closed", "code", "busy", "expired", "stopped")
 # Sends that read or press the host's menus: only against a host started with the fixture's pid.
 MENU_SENDS = ("fetch", "press", "raw25", "raw27")
@@ -350,9 +384,11 @@ def value(k, v):
         return v
     if k == "clipboard":
         return None if v == "none" else unescape(v)
-    if k in LIST_KEYS:
+    if k in LIST_KEYS or k == "camera":
         return None if v == "none" else number(v, k)
     if k == "virtualDesktopSize":
+        return None if v == "none" else v
+    if k == "cameraState":
         return None if v == "none" else v
     if k in ("captureScale", "homeCaptureScale", "awayCaptureScale"):
         f = number(v, k, float); return int(f) if f.is_integer() else f   # an integer, as a device-less script would send it
@@ -429,16 +465,24 @@ def held_key(text):
     if not (h == h and 0 < h < 3600): raise ValueError(f"--key: HOLD is seconds, more than 0, got {hold!r}")
     return usage(u), h
 
-def synthetic_listener(port):
+def synthetic_listener(port, through_relay=True):
     """Whether every process listening on this Mac's TCP `port` is a --synthetic host (lsof, ps): the only
-    hosts that never post input, whatever their launcher may do. Nothing listening is not one."""
+    hosts that never post input, whatever their launcher may do. Nothing listening is not one. A
+    Scripts/sillrelay.py counts when its --to is 127.0.0.1 (or ::1, localhost) and a --synthetic host listens
+    there (one relay deep): the camera's pacing gate (H11) shapes the link in front of a test host."""
     try:
         pids = subprocess.run(["/usr/sbin/lsof", "-nP", f"-iTCP:{port}", "-sTCP:LISTEN", "-t"],
                               capture_output=True, text=True, timeout=10).stdout.split()
         if not pids: return False
         for pid in set(pids):
             args = subprocess.run(["/bin/ps", "-o", "args=", "-p", pid], capture_output=True, text=True, timeout=10).stdout.split()
-            if "--synthetic" not in args: return False
+            if "--synthetic" in args: continue
+            if not through_relay or not any(a.endswith("/sillrelay.py") or a == "sillrelay.py" for a in args): return False
+            to = next((args[i + 1] for i, a in enumerate(args[:-1]) if a == "--to"), None) \
+                or next((a[len("--to="):] for a in args if a.startswith("--to=")), None)
+            h, _, p = (to or "").rpartition(":")
+            if h.strip("[]") not in ("127.0.0.1", "::1", "localhost") or not p.isdigit(): return False
+            if not synthetic_listener(int(p), through_relay=False): return False
         return True
     except (OSError, subprocess.SubprocessError):
         return False
@@ -692,14 +736,18 @@ try:
     port = number(pos[0], "PORT"); dur = number(pos[1], "seconds", float) if len(pos) > 1 else 12
     sel = source(pos[2] if len(pos) > 2 else "desktop")
     for i, a in enumerate(flags):
-        bare = re.fullmatch(r"--(stop-ping|stop-read|pairing-wanted|keyframe|next-display|recording|recording-off|cancel-files|pick-files|cancel-receive|mic-claim|mic-end|mic-flood)@([^=]*)", a)     # timed flags without a value
+        bare = re.fullmatch(r"--(stop-ping|stop-read|pairing-wanted|keyframe|next-display|recording|recording-off|cancel-files|pick-files|cancel-receive|mic-claim|mic-end|mic-flood|camera-claim|camera-stop)@([^=]*)", a)     # timed flags without a value
         name, _, body = (bare.group(1), "", "@" + bare.group(2)) if bare else a[2:].partition("=")
         if name in TIMED:
             text, at, t = body.rpartition("@")
             if not at: raise ValueError(f"--{name}: no @T (seconds in) in {a!r}")
             if name in ("stop-ping", "stop-read", "pairing-wanted", "keyframe", "next-display", "recording", "recording-off", "cancel-files", "pick-files",
-                        "cancel-receive", "mic-claim", "mic-end", "mic-flood") and text:
+                        "cancel-receive", "mic-claim", "mic-end", "mic-flood", "camera-claim", "camera-stop") and text:
                 raise ValueError(f"--{name}@T takes no value")
+            if name == "camera-pause" and text not in CAMERA_PAUSES: raise ValueError(f"--camera-pause: one of {', '.join(CAMERA_PAUSES)}")
+            if name == "raw46":
+                try: bytes.fromhex(text)
+                except ValueError: raise ValueError(f"--raw46: hex bytes, got {text[:40]!r}") from None
             if name in MENU_SENDS and not os.environ.get("SILL_TEST_MENU_PID"):
                 raise ValueError("--fetch and --press would open and choose the menus of whatever app this Mac has in front; "
                                  "run them against a host started with SILL_TEST_MENU_PID.")
@@ -753,7 +801,7 @@ try:
             if not body: raise ValueError(f"--{name} needs a value")
             if name in ("big-payload", "flood") and number(body, f"--{name}") < 1: raise ValueError(f"--{name} must be at least 1")
         elif a not in ("--junk", "--stats", "--tls", "--pads", "--expect-tls-fail", "--menus", "--pointer", "--audio", "--no-select", "--pair-ask",
-                       "--off-console-view", "--decline-files", "--ignore-files", "--desktop-pick", "--sync-until-still",
+                       "--off-console-view", "--camera-pace", "--wall", "--decline-files", "--ignore-files", "--desktop-pick", "--sync-until-still",
                        "--clipboard", "--clipboard-images", "--pair-ask=cable", "--pair-cancel") and not a.startswith(("--fps=", "--expect=")):
             raise ValueError(f"unknown flag {a!r}")
     # --pad-script: a type 1 per line.
@@ -872,6 +920,31 @@ try:
     if any(e[2] in MIC_SENDS for e in events):
         if host not in ("127.0.0.1", "::1", "localhost") or not synthetic_listener(port):
             raise ValueError(f"--mic and the other microphone flags only go to a --synthetic host on this Mac; nothing on port {port} is one.")
+    # The camera: only to a --synthetic test host on this Mac (one with SILL_TEST_CAMERA decodes into a counter
+    # or PNGs of its own; no other host takes a camera from this script).
+    camera_file = valued("camera")
+    camera_corrupt = number(valued("camera-corrupt"), "--camera-corrupt") if valued("camera-corrupt") is not None else None
+    if camera_corrupt is not None and (camera_file is None or camera_corrupt < 1):
+        raise ValueError("--camera-corrupt=N takes a frame's number from 1, with --camera")
+    camera_pad = number(valued("camera-pad"), "--camera-pad") if valued("camera-pad") is not None else 0
+    if valued("camera-pad") is not None and (camera_file is None or not 16 <= camera_pad <= 200_000):
+        raise ValueError("--camera-pad=N takes 16 to 200000 bytes, with --camera")
+    camera_pace = "--camera-pace" in flags
+    if camera_pace and camera_file is None: raise ValueError("--camera-pace needs --camera")
+    wall = "--wall" in flags
+    if camera_file is not None or any(e[2] in ("camera-claim", "camera-stop", "camera-pause", "raw46") for e in events):
+        if host not in ("127.0.0.1", "::1", "localhost") or not synthetic_listener(port):
+            raise ValueError(f"--camera and its flags only go to a --synthetic host on this Mac; nothing on port {port} is one.")
+    camera_frames = []; camera_ps = b""; camera_size = (0, 0, 30)
+    if camera_file is not None:
+        raw = open(camera_file, "rb").read()
+        if raw[:8] != b"SILLCAM1": raise ValueError(f"--camera: {camera_file} is not a camera fixture (make-fixture.swift's)")
+        cw, ch, cfps, cn = struct.unpack(">HHHH", raw[8:16]); off = 16
+        (pl,) = struct.unpack(">I", raw[off:off + 4]); camera_ps = raw[off + 4:off + 4 + pl]; off += 4 + pl
+        for _ in range(cn):
+            k = raw[off] == 1; (fl,) = struct.unpack(">I", raw[off + 1:off + 5]); camera_frames.append((k, raw[off + 5:off + 5 + fl])); off += 5 + fl
+        if not camera_frames or not camera_frames[0][0]: raise ValueError(f"--camera: {camera_file}'s first frame is not a keyframe")
+        camera_size = (cw, ch, cfps)
 except ValueError as e:
     print(f"sillclient.py: {e}", file=sys.stderr); sys.exit(2)
 show_pointer = "--pointer" in flags
@@ -896,6 +969,9 @@ if "--off-console-view" in flags:
 # --desktop-pick: a device with Bring Windows to the Desktop (the hello says desktopPick 1; DesktopPick).
 if "--desktop-pick" in flags:
     hello = dict(hello if hello is not None else {"device": device}, desktopPick=1)
+# --camera: this client sends its camera as generation 1 and reads type 3 (the hello says camera 1).
+if camera_file is not None:
+    hello = dict(hello if hello is not None else {"device": device}, camera=1)
 # Files from the Mac (docs/files-plan.md §5.4): with --accept-files, --decline-files, --ignore-files or --pick-files the
 # hello says files 1 (a device from the files-to-device build on), so a host offers this client files.
 takes_files = valued("accept-files") is not None or "--decline-files" in flags or "--ignore-files" in flags or any(
@@ -1320,11 +1396,51 @@ def mic_step(now):
         body += b"".join(struct.pack(">H", len(x)) + x for x in packets)
         mic_send(body, mic_w0 + (first * F - mic["priming"]) / 48000)
         mic_next += 1; mic_msgs += 1; mic_pkts += 10
+# The camera (kind 46): offered to the Mac (its list said camera 1), the last kind 16 camera, sending now, the
+# epoch and the fixture's next frame, and what went and came.
+cam_offered = False; cam_state = None; cam_sending = False; cam_paused = False; cam_stopped = False
+cam_epoch = 0; cam_index = 0; cam_seq = 0; cam_next = 0.0
+cam_sent = 0; cam_keys = 0; cam_epochs = 0; cam_demands = 0; cam_demand_keys = 0; cam_states = []; last_camera_list = None
+cam_sec_frames = 0; cam_sec_bytes = 0; cam_pause_reason = ""
+cam_skipped = 0; cam_carried = []   # --camera-pace: frames skipped for the budget; (time, bytes carried in all) samples
+SO_NWRITE = 0x1024                  # macOS: the bytes in a socket's send buffer, not yet acknowledged
+def camera_unsent():
+    try: return s.getsockopt(socket.SOL_SOCKET, SO_NWRITE)
+    except OSError: return 0
+def camera_budget(now):
+    """§6.2's budget: the larger of 16 KB and 40 ms of what the connection carried over the last second (the camera's
+    bytes handed over less what still waits, as this stand-in reads them)."""
+    carried = cam_handed - camera_unsent()
+    cam_carried.append((now, carried))
+    while cam_carried and now - cam_carried[0][0] > 1: cam_carried.pop(0)
+    rate = (carried - cam_carried[0][1]) / max(0.25, now - cam_carried[0][0]) if len(cam_carried) > 1 else 0
+    return max(16384, 0.04 * rate)
+cam_handed = 0
+def camera_filler(n):
+    """An HEVC filler-data NAL unit (type 38) of n bytes with its 4-byte length: decoders skip it."""
+    body = b"\x4c\x01" + b"\xff" * max(0, n - 4 - 3) + b"\x80"
+    return struct.pack(">I", len(body)) + body
+def camera_send(payload, key=False, stamp=None):
+    s.sendall(struct.pack(">BdBI", 46, stamp if stamp is not None else time.time(), 1 if key else 0, len(payload)) + payload)
+def camera_format(body):
+    camera_send(bytes([1]) + json.dumps(body).encode())
+def camera_start(now):
+    """Wanted: a new epoch's format, then frames from the keyframe on."""
+    global cam_sending, cam_epoch, cam_index, cam_seq, cam_next, cam_epochs
+    cam_epoch = (cam_epoch + 1) % 65536; cam_index = 0; cam_seq = 0; cam_next = now; cam_epochs += 1; cam_sending = True
+    w, h, f = camera_size
+    camera_format({"position": "front", "codec": "hevc", "width": w, "height": h, "fps": f, "epoch": cam_epoch,
+                   "parameterSets": base64.b64encode(camera_ps).decode(), "bitrate": 400000})
+    print(f"  camera epoch {cam_epoch} at {now - t0:.3f}s: {w}x{h}@{f}")
 def bump(k, n=1):
     per[k] = per.get(k, 0) + n; tot[k] = tot.get(k, 0) + n
 def stats_message():
     """Kind 12 as a device sends it once a second; with "recording": true while --recording is in force."""
     body = {"fps": 0, "frameAgeMs": 0, "rttMs": 0, "device": device, **({"recording": True} if recording_now else {})}
+    if cam_sent > 0:
+        # The camera's second, once it has run this session, as a device reports it (ClientStats' camera fields).
+        body.update(cameraFps=cam_sec_frames, cameraKbps=cam_sec_bytes * 8 // 1000, cameraDropped=0)
+        if cam_paused: body["cameraPause"] = cam_pause_reason
     return msg(12, json.dumps(body).encode())
 
 def fire(e, now):
@@ -1389,11 +1505,12 @@ def fire(e, now):
         s.sendall(pointer_input("move", *parsed)); print(f"  sent move {text} at {at}")
     elif name == "tap":
         s.sendall(pointer_input("move", *parsed) + pointer_input("leftDown", *parsed) + pointer_input("leftUp", *parsed))
-        print(f"  sent tap {text} (move, down, up) at {at}")
+        print(f"  sent tap {text} (move, down, up) at {at}" + (f" due {t0 + e[0]:.6f} sent {time.time():.6f}" if wall else ""))
     elif name == "key":
         u, part = parsed
         if part is None:
-            s.sendall(key_input(u, True) + key_input(u, False)); print(f"  sent key {u} (down, up) at {at}")
+            s.sendall(key_input(u, True) + key_input(u, False))
+            print(f"  sent key {u} (down, up) at {at}" + (f" due {t0 + e[0]:.6f} sent {time.time():.6f}" if wall else ""))
         else:
             s.sendall(key_input(u, part == "down")); print(f"  sent key {u} {part} at {at}")
             if part == "down":
@@ -1452,6 +1569,20 @@ def fire(e, now):
         print(f"  sent {parsed} mic formats at {at}")
     elif name == "raw48":
         mic_send(parsed); print(f"  sent raw kind 48 {parsed.hex()[:80]} at {at}")
+    elif name == "camera-claim":
+        global cam_offered, cam_stopped
+        camera_format({"position": "front", "claim": True}); cam_offered = True; cam_stopped = False; print(f"  sent camera claim at {at}")
+    elif name == "camera-stop":
+        global cam_sending
+        camera_format({"stop": True}); cam_offered = False; cam_sending = False; cam_stopped = True; print(f"  sent camera stop at {at}")
+    elif name == "camera-pause":
+        global cam_paused, cam_pause_reason
+        cam_paused = text != "none"; cam_pause_reason = text
+        camera_format({"position": "front", **({"pause": text} if cam_paused else {})}); print(f"  sent camera pause {text} at {at}")
+        if cam_paused: cam_sending = False
+        elif cam_state == "inUse" and not cam_stopped: camera_start(now)
+    elif name == "raw46":
+        camera_send(bytes.fromhex(text)); print(f"  sent raw kind 46, {len(text) // 2} bytes, at {at}")
     elif name == "send-file":
         global files_out
         paths, point = parsed
@@ -1497,6 +1628,23 @@ while time.time() - t0 < dur:
             nextping = now + (min(0.25, ping_every) if any(a <= now - t0 < b for a, b in holds) else ping_every)
         if pinging and stats and now >= nextstats:
             s.sendall(stats_message()); nextstats = now + 1
+            cam_sec_frames = 0; cam_sec_bytes = 0
+        while cam_sending and now >= cam_next:
+            k, data = camera_frames[cam_index]
+            if camera_pace and camera_unsent() > camera_budget(now):
+                # Over the budget: this picture is skipped, and the next to go is a keyframe (the fixture's first), as
+                # the device's encoder would make one after a gap; nothing waits in front of input meanwhile.
+                cam_skipped += 1; cam_index = 0; cam_next += 1 / camera_size[2]
+                continue
+            if camera_pad and len(data) < camera_pad: data = data + camera_filler(camera_pad - len(data))
+            if camera_corrupt is not None and cam_sent + 1 == camera_corrupt:
+                # A length of 0xFFFFFFFF before the first NAL unit: no decoder reads it.
+                data = b"\xff" * len(data)
+                print(f"  camera frame {cam_sent + 1} (epoch {cam_epoch}, seq {cam_seq}) sent corrupted at {time.time()-t0:.3f}s")
+            camera_send(bytes([2]) + struct.pack(">HI", cam_epoch, cam_seq) + data, key=k, stamp=time.time())
+            cam_handed += 14 + 7 + len(data)
+            cam_sent += 1; cam_keys += 1 if k else 0; cam_seq += 1; cam_sec_frames += 1; cam_sec_bytes += 7 + len(data)
+            cam_index = (cam_index + 1) % len(camera_frames); cam_next += 1 / camera_size[2]
     except OSError as e:
         print(f"send failed at {now - t0:.2f}s: {e}"); break
     try:
@@ -1512,6 +1660,7 @@ while time.time() - t0 < dur:
     wait = 0.25 if not events else min(0.25, max(0.001, t0 + events[0][0] - now))
     if (holds or ping_every < 1) and pinging: wait = min(wait, max(0.001, nextping - now))    # pings on time
     if mic_recording: wait = min(wait, max(0.001, mic_due(mic_next) - now))                  # the microphone's messages on time
+    if cam_sending: wait = min(wait, max(0.001, cam_next - now))                              # camera frames on time
     s.settimeout(wait)
     try:
         chunk = s.recv(1 << 20)
@@ -1574,8 +1723,16 @@ while time.time() - t0 < dur:
                   + (f" unlockTyping={d['unlockTyping']}" if "unlockTyping" in d else "")
                   + (f" gamepads={d['gamepads']}" if "gamepads" in d else "")
                   + (f" microphone={d['microphone']}" if "microphone" in d else "")
+                  + (f" camera={d['camera']}" if "camera" in d else "")
                   + (f" battery={battery_word(d['macBattery'])} at {time.time()-t0:.1f}s" if "macBattery" in d else ""))
             if sync_dir is not None and d.get("sync") == 1 and not sync["listed"]: sync_list()
+            last_camera_list = d.get("camera")
+            if camera_file is not None:
+                # Offered once each time the Mac says camera 1 anew; nothing to a Mac that says none or 0.
+                if (d.get("camera") or 0) >= 1 and not cam_offered and not cam_stopped:
+                    camera_format({"position": "front"}); cam_offered = True; print(f"  sent camera offer at {time.time()-t0:.3f}s")
+                elif (d.get("camera") or 0) < 1:
+                    cam_offered = False; cam_sending = False
         elif kind == 32:
             try:
                 d = json.loads(payload)
@@ -1740,6 +1897,18 @@ while time.time() - t0 < dur:
                 print(f"  unlock follow at {time.time()-t0:.3f}s: token {u.get('token')}: {u.get('result')} then {u.get('follow')}")
             else:
                 print(f"  unlock answer at {time.time()-t0:.3f}s: token {u.get('token')}: {u.get('result')}")
+        elif kind == 46:
+            if payload[:1] == b"\x03":
+                try:
+                    dm = json.loads(payload[1:])
+                except ValueError:
+                    print(f"  camera demand at {time.time()-t0:.3f}s: undecodable"); continue
+                cam_demands += 1; cam_demand_keys += 1 if dm.get("keyframe") else 0
+                print(f"  camera demand at {time.time()-t0:.3f}s: {dm.get('width')}x{dm.get('height')}@{dm.get('fps')} "
+                      f"keyframe={1 if dm.get('keyframe') else 0} maxBitrate={dm.get('maxBitrate')} token={dm.get('token')}")
+                if dm.get("keyframe") and cam_sending: cam_index = 0       # the fixture's keyframe next, as an encoder makes one
+            else:
+                print(f"  camera message at {time.time()-t0:.3f}s of type {payload[:1].hex() or 'none'} (a host sends type 3 alone)")
         elif kind == 22:
             g = json.loads(payload)
             extra = "".join(f"; {k}: {json.dumps(g[k], ensure_ascii=False)}" for k in ("message", "minimumVersion", "reconnect") if k in g)
@@ -1777,6 +1946,15 @@ while time.time() - t0 < dur:
             if not mic_states or mic_states[-1][1] != ms:
                 mic_states.append((round(time.time() - t0, 3), ms))
                 print(f"  mic state at {time.time()-t0:.3f}s: {ms or 'none'}" + (f" device={d['microphone'].get('device')}" if ms == "another" else ""))
+            c = d.get("camera") if isinstance(d.get("camera"), dict) else None
+            st = c.get("state") if c else None
+            if st != cam_state:
+                cam_state = st; cam_states.append(st or "none")
+                print(f"  camera state at {time.time()-t0:.3f}s: {st or 'none'}" + (f" app={c['app']}" if c and c.get("app") else "")
+                      + (f" holder={c['holder']}" if c and c.get("holder") else ""))
+                if camera_file is not None:
+                    if st == "inUse" and cam_offered and not cam_paused and not cam_stopped: camera_start(time.time())
+                    elif st != "inUse": cam_sending = False
     try:
         files_pump()
         if rx_pace: rx_release()
@@ -1817,6 +1995,9 @@ if plays_audio:
 if mic is not None or mic_states or valued("expect-mic") is not None:
     seen = " ".join(f"{t}:{m or 'none'}" for t, m in mic_states) or "none"
     print(f"MIC sent {mic_msgs} messages ({mic_pkts} packets) in epochs {mic_epochs}; states {seen}")
+if camera_file is not None or cam_states:
+    print(f"CAMERA sent {cam_sent} frames ({cam_keys} keyframes) in {cam_epochs} epochs; {cam_demands} demands ({cam_demand_keys} with a keyframe); "
+          f"states {' > '.join(cam_states) or 'none'}" + (f"; skipped {cam_skipped} for the budget" if camera_pace else ""))
 s.close()
 mic_failed = False
 if valued("expect-mic") is not None:
@@ -1832,6 +2013,12 @@ if expect is not None:
     if "clipboard" in expect:
         want = expect.pop("clipboard"); got = clipboards[-1] if clipboards else None
         if got != want: problems.append(f"clipboard: want {want!r}, got {got!r} ({len(clipboards)} received)")
+    if "cameraState" in expect:
+        want = expect.pop("cameraState"); got = ((last_state or {}).get("camera") or {}).get("state")
+        if got != want: problems.append(f"cameraState: want {want}, got {got}")
+    if "camera" in expect:
+        want = expect.pop("camera")
+        if last_camera_list != want: problems.append(f"camera: want {want}, got {last_camera_list}")
     for k in sorted(LIST_KEYS & set(expect)):
         want = expect.pop(k); got = (last_list or {}).get(k)
         if got != want: problems.append(f"{k}: want {want}, got {got}" + ("" if last_list is not None else " (no window list)"))

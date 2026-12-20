@@ -32,7 +32,7 @@
 	</array>
 	<!-- Add a Mac: the embedded scanner reads the pairing code the Mac shows. -->
 	<key>NSCameraUsageDescription</key>
-	<string>Sill scans the code on your Mac to pair with it.</string>
+	<string>Sill scans the code on your Mac to pair with it. With Share Camera on, apps on your Mac can use this camera through Sill.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Unlocks your Mac from this device by typing its saved password after Face ID.</string>
 	<key>NSMicrophoneUsageDescription</key>

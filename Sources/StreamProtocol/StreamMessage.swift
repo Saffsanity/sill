@@ -101,9 +101,17 @@ public enum StreamMessageKind: UInt8 {
                              // stroke with its samples (position, pressure, tilt), which the Mac posts as the mouse
                              // events of kind 8 carrying a tablet pen's fields. Only to a host whose window list says
                              // `pencil` 1 or more; any other host gets the Pencil as kind 8
-    // The Desktop's displays (DesktopDisplays.swift, issue #91), after the pen's 45 and 46, which is held for the
-    // camera (the list below). Older hosts map it to `.unknown` and skip it. In the compatibility floor since both
-    // apps' 0.6.2, with the window list's `desktopDisplays`, `desktopDisplay` and `desktopDisplayNames`.
+    // The device's camera as a camera on the Mac (Camera.swift, docs/camera-plan.md; #193's number, held for it
+    // since). Older readers map it to `.unknown` and skip it.
+    case camera = 46         // both ways: CameraMessage. Device → host: type 1 (JSON CameraFormat: the offer, a
+                             // pause, an epoch's format) and type 2 (binary CameraFrame: one HEVC access unit,
+                             // the header's timestamp its capture time and isKeyframe its flag), only to a host
+                             // whose window list says `camera` 1 or more, frames only while kind 16's `camera`
+                             // says `inUse`. Host → device: type 3 (JSON CameraDemand: size, rate, a keyframe),
+                             // only to a device whose hello says `camera` 1 or more. Never a person (DisplayWake)
+    // The Desktop's displays (DesktopDisplays.swift, issue #91), after the pen's 45 and the camera's 46. Older hosts
+    // map it to `.unknown` and skip it. In the compatibility floor since both apps' 0.6.2, with the window list's
+    // `desktopDisplays`, `desktopDisplay` and `desktopDisplayNames`.
     case nextDisplay = 47    // device → host, empty payload: the Desktop button tapped while the Desktop
                              // streams, so the Desktop moves to the Mac's next stop (DesktopDisplays: the
                              // main display first, then each display to its right, wrapping). Only to a host
@@ -127,8 +135,6 @@ public enum StreamMessageKind: UInt8 {
     // out of this list as it adds the case; a new claim adds its line here first.
     //   29–31, 33, 35–42  pull request #66 (Sill Viewer, with #72 and #73). #158 writes 33 too
     //                     (`editableFocus`): for #158 and #66 to settle
-    //   46        the camera (#193): types 1 and 2 device → host (`CameraFormat`, `CameraFrame`), type 3
-    //             host → device (`CameraDemand`)
     //   52, 53    pull request #486 (the Mac's menu bar items)
     //   57–59     free (51: unlockTyping, above; 54: bringToDesktop, 55: gamepad and 56: dictatedBreak, below)
     //   60, 61    pull request #195's relay (`relayInvite`, `relayJoin`)

@@ -32,7 +32,7 @@ final class ClientStatsReporter: ObservableObject {
     /// a sample; the maxima ride in the optional fields that only newer hosts read.
     private func report(_ s: StreamClient.LinkStats) {
         guard let client, client.connected else { return }
-        let stats = ClientStats(fps: s.fps,
+        var stats = ClientStats(fps: s.fps,
                                 frameAgeMs: s.frameAge?.median ?? -1,
                                 rttMs: s.rtt?.median ?? -1,
                                 device: Self.deviceName,
@@ -47,6 +47,8 @@ final class ClientStatsReporter: ObservableObject {
                                 // a name changed during a session reaches the Mac within a second.
                                 name: CustomDeviceName.sent(stored: UserDefaults.standard.string(forKey: CustomDeviceName.key),
                                                             pinned: client.sessionPinnedMacID != nil))
+        // Share Camera's second, once the camera has run this session (StreamClient+Camera).
+        client.cameraStatsFields(&stats)
         client.send(.clientStats, payload: Wire.encode(stats))
     }
 

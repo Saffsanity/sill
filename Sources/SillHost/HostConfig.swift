@@ -180,6 +180,15 @@ package struct HostConfig: Equatable, Sendable {
     /// Its refresh rate: 0 (the device's, the default), or 24 to 120 Hz (VirtualDesktopSize.rateAllowed: the picker's
     /// 30, 60 and 120, or one typed), held to the Frame Rate limit; anything else is the device's (`validated`).
     package var virtualDesktopHz: Int
+    /// Use iPhone and iPad cameras (docs/camera-plan.md §10): a paired device whose Share Camera is on may
+    /// be Sill Camera, the camera other apps on this Mac choose (CameraReceiver, kind 46). Off in both
+    /// `standard` and `app`: a switch that installs something into macOS starts off (the 2026-11-18
+    /// overview, §2.1). The Mac's alone, like Share clipboard: absent from StreamSettings,
+    /// HostSettingsChange, DeviceSettings.accepted, `applying` and `restartNeeded`, so no device turns it
+    /// on; applied at once (`StreamCoordinator.setTarget`). Counts only where a receiver runs: the CLI has
+    /// none (it cannot host Sill Camera, so it never says `camera`), a test host has one under
+    /// SILL_TEST_CAMERA, and Sill.app gets its own with Sill Camera's extension (the plan's step 8).
+    package var deviceCamera: Bool
     /// Open Apps on the Virtual Desktop (Noah, 2026-11-29: "I'd also like to have a settings toggle (on by default) when the app
     /// launcher is used when virtual desktop is selected, it launches it on the virtual desktop instead of in its own
     /// window"; VirtualDesktopApps): while the stream shows the Virtual Desktop, an app picked from a device's Apps list
@@ -287,7 +296,7 @@ package struct HostConfig: Equatable, Sendable {
                  darkenCoversDrops: Bool, darkenVoiceOverLocks: Bool, lockNotAfterUnlockHere: Bool,
                  virtualDesktopWait: VirtualDesktopWait, darkenSilencesSpeakers: Bool = false, lockWait: LockWait = .long,
                  syncFolder: Bool = false, unlockByDevices: Bool = false, deviceControllers: Bool = false,
-                 deviceMicrophone: Bool = false) {
+                 deviceMicrophone: Bool = false, deviceCamera: Bool = false) {
         self.maxFPS = maxFPS
         self.captureScale = captureScale
         self.bitrate = bitrate
@@ -328,6 +337,7 @@ package struct HostConfig: Equatable, Sendable {
         self.unlockByDevices = unlockByDevices
         self.deviceControllers = deviceControllers
         self.deviceMicrophone = deviceMicrophone
+        self.deviceCamera = deviceCamera
     }
 
     /// The spike's knobs, formerly the `let`s at the top of the CLI's main.swift: the CLI's values, and
@@ -365,7 +375,7 @@ package struct HostConfig: Equatable, Sendable {
                                              shareFiles: true, filesFolder: nil,
                                              darkenCoversDrops: true, darkenVoiceOverLocks: true, lockNotAfterUnlockHere: true,
                                              virtualDesktopWait: .short,
-                                             lockWait: .long, deviceMicrophone: false)
+                                             lockWait: .long, deviceMicrophone: false, deviceCamera: false)
 
     /// Sill.app's defaults: `standard` with the virtual display on (Noah, 2026-10-27: "have Virtual
     /// Desktop on by default. Of course, if a user changes a setting remember their choice for future
@@ -514,6 +524,7 @@ package struct HostConfig: Equatable, Sendable {
             parts.append("virtual desktop kept after no device shows it \(virtualDesktopWait.rawValue) → \(new.virtualDesktopWait.rawValue) s")
         }
         if deviceMicrophone != new.deviceMicrophone { parts.append("device microphones \(onOff(deviceMicrophone)) → \(onOff(new.deviceMicrophone))") }
+        if deviceCamera != new.deviceCamera { parts.append("device cameras \(onOff(deviceCamera)) → \(onOff(new.deviceCamera))") }
         return parts.isEmpty ? "no change" : parts.joined(separator: ", ")
     }
 
