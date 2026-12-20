@@ -545,9 +545,12 @@ struct PortraitStreamScreen: View {
             // (RevealCut.phone): the black from the bottom of the picture's room down, so the gap above row 1
             // stays as it is once they land; never from the pane at the video's shape.
             if preview {
+                // Never over what iOS keeps of the Duo's cover column, should that reach below the picture.
                 Color.black.placed(RevealCut.shown(RevealCut.phone(layout), in: layout.size), in: layout.size)
+                    .clipShape(RectWithout(hole: layout.column?.taken(in: layout.size)), style: FillStyle(eoFill: true))
             } else {
                 Color.black
+                    .clipShape(RectWithout(hole: layout.column?.taken(in: layout.size)), style: FillStyle(eoFill: true))
             }
 
             // While the drawer is open VoiceOver skips what it dims (a double-tap there would reach
