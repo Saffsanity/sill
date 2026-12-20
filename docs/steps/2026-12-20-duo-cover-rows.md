@@ -67,8 +67,9 @@ the top exactly where they are; everything under them reaches the column's edge.
   (`reach(pictureTop:)`) when all iOS keeps ends at or above the panel's top (the compact bar's 78 and the panel's 8
   pt margin: 86): the panel 662×372 from 8 to 670 instead of 578 wide, so the viewport the Mac is told (a Virtual
   Desktop, a fitted window) grows with it and touches map onto the wider picture as before (the input view is the
-  picture's frame). The box's last 4 pt under the bar (78 to 82) are left out of the area (`hole`: nothing drawn,
-  no touch). The column beside the bar stays empty (branch duo-corner draws its style there).
+  picture's frame). The box's last 4 pt under the bar (78 to 82) are left out of the area's black and the drawer's
+  dim (`hole`: nothing drawn, no touch; not a clip of the whole area, which would mask the video's layer). The column
+  beside the bar stays empty (branch duo-corner draws its style there).
 - The line: the brief said "the box reaches below the controls' bottom edge, today's layout"; the box is 82 pt and
   the bar 78, so that reading would change nothing. The picture's own top (86) is the line taken: the picture is
   never beside the box, and the 4 pt of margin beside it are left out.
@@ -84,3 +85,15 @@ the top exactly where they are; everything under them reaches the column's edge.
   half a turn round, to the bottom trailing corner.
 - Checks: `duo` (where the column is in every pose, the readings shown and full screen, the other turn, nothing read,
   the line at the picture's top, the hole, full screen's room, a grid of every box and both edges); mutants CS1–CS18.
+- Verified (2026-12-20): harness photos on "Sill agents Duo" (iOS 27.1) against part 1's head 979a2c3f, pixel by pixel
+  (`~/Downloads/sill-handoff/next/duo-cover-rows/photos-side*`): the sideways stream screen with its panel from 8 to
+  670 pt (24 to 2010 px) under the unchanged bar, the drawer at 22 pt from the edge, a thumbnail's lights, the tour's
+  touch card lit to the edge and its Settings card; full screen's hint at the room's new place (18 pt in, the room's
+  middle 274); identical to before: the other turn (`-SillSafeArea 0,0,34,84`) shown, with the drawer and full screen,
+  nothing read (`-SillCoverBox none`), the swipe in's preview, the Settings pane and the connect screen sideways, the
+  cover upright, book, laptop, both flat poses, book with the drawer and full screen. Checks: duo 321,353 (CC and CS
+  mutants 26 of 26, the other 169 patterns parse-checked), run-all for duo, full-screen, settings-pane, tour and
+  repo-rules; the iOS app for the simulator in Debug and Release.
+- Untested, for Noah on his iPhone Duo: what the real device reports for the camera's box sideways (the simulator's is
+  82 pt, the line 86); taps and drags on the picture's new left part; the panel's bottom-left corner against the
+  display's rounded corner (as the right one always was); the full-screen picture's shape with a real Mac.
