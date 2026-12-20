@@ -1197,7 +1197,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   streaming:)` and `Streaming`, and only where it is larger: `largerPictureGains`,
   `offersLargerPicture(screen:)`) no strip, the room over the keyboard, Menus in
   row 1 (`buttonsBesideMenus`), the drawer above row 1, the pane at the
-  picture's shape (`pane(video:)`) and its span (`trackpadSpan(video:)`); pure,
+  picture's shape (`pane(video:)`) and its span (`trackpadSpan(video:)`); on the
+  iPhone Duo's cover upright the camera's column (`Column`: its width and how far
+  down iOS keeps it, `Column.reading` from what iOS reports there; each row that
+  starts below that reaches the screen's edge, the picture stays beside it;
+  `narrowed`, `clearOfColumn`, `dim(around:size:column:)`); pure,
   `Tests/checks/phone-portrait`), `PhoneKeyboardLift` (a phone upright's rows
   over the person's software keyboard, from its real top, whatever its height:
   row 1, the thumbnails and the key row lifted together while the keyboard
@@ -1207,7 +1211,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   the moved key row, the drawer and the dim with row 1; Hide Thumbnails While
   Typing (`switchKey`, off: the thumbnails' row and its Menus button tucked
   away while a keyboard is up, the key row in their place, `tucked`), its
-  words and the console's `keys: …` line; pure,
+  words and the console's `keys: …` line; on the Duo's cover a lift that would
+  take a row up beside what iOS keeps of the camera's column places every row as
+  without the column (`layout`, `clearOfColumn`); pure,
   `Tests/checks/phone-keyboard-lift`; pbxproj A0B0/F0B0; PortraitStreamScreen
   places the phone's rows from it), `DuoPosture`
   (the iPhone Duo's posture and the rules that follow from it, docs/iphone-duo-plan.md:
@@ -1217,10 +1223,14 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   and the room above the laptop pose's fold, the pairing overlay and the
   window lights; the stream screen's status bar (hidden on the inner display
   in every pose); the hinge from the fold before its first report; the
-  harness's stand-in and the displays' safe areas; pure, `Tests/checks/duo`;
+  cover's camera column the phone's rows reach into (`coverColumn`, upright on
+  the cover alone); the harness's stand-ins (the fold, the cover's occlusions)
+  and the displays' safe areas; pure, `Tests/checks/duo`;
   pbxproj AB01/FB01), `DuoPostureReader` (iOS 27.1: `onHingeChange` at the
   app's root into `\.duoEnvironment`, `DuoPosture.read`, the `.division`
-  region as a screen's own GeometryReader sees it; StreamScreen hands it to
+  region as a screen's own GeometryReader sees it, and the `.occlusion` regions
+  (`DuoPosture.occlusions`: the cover's camera and clock, for the rows past its
+  column); StreamScreen hands it to
   its layouts as `\.duoFold` and hides the status bar with `duoStatusBar`;
   AB02/FB02),
   `InputOverlay` (direct touch, Pencil, keyboard, scroll momentum; each input

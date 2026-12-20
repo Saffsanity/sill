@@ -96,7 +96,10 @@ struct ContentView: View {
 ///   its fold (the `.division` reserved region): `half` the fold in the way, 40 pt across the middle
 ///   of the fake screen's longer side (the book pose sideways, the laptop pose upright); `flat` the
 ///   same fold, open flat; `closed` none, as on the cover. Without it the harness knows no hinge,
-///   on the Duo's simulator too, and every layout is what the size alone gives, as before.
+///   on the Duo's simulator too, and every layout is what the size alone gives, as before. With
+///   `closed` at 466x678 it also stands in for what iOS reports in the cover's camera column (the
+///   camera, and the clock's box 170 pt tall: DuoPosture.standInOcclusions), which the stream screen's
+///   rows reach past; `-SillCoverBox N` makes the box N pt tall, `-SillCoverBox none` reads nothing.
 /// * `-SillDrawer 1` — start with the app drawer open. This, `-SillScaleOpen 1` and `-SillSettings 1`
 ///   also work in a live session (the normal app with `-SillConnect`, and `-SillLive 1`), where each
 ///   opens 1.5 s after the stream screen shows, once the Desktop has started (StreamScreen); the Aa
@@ -755,7 +758,10 @@ struct LayoutHarness: View {
         /// fold, which DuoPosture.read goes by before a hinge is reported, never reaches the screen).
         var duoEnvironment: DuoEnvironment {
             guard let hinge else { return DuoEnvironment(hinge: .unknown, source: .standIn(nil)) }
-            return DuoEnvironment(hinge: hinge, source: .standIn(hinge == .closed ? nil : DuoPosture.standInFold(size)))
+            // Closed, the cover's occlusions as the probe measured them (`-SillCoverBox N|none` for others).
+            return DuoEnvironment(hinge: hinge, source: .standIn(hinge == .closed ? nil : DuoPosture.standInFold(size)),
+                                  occlusions: hinge == .closed
+                                      ? DuoPosture.standInOcclusions(size, boxBottom: UserDefaults.standard.string(forKey: "SillCoverBox")) : nil)
         }
 
         static var fromLaunchArguments: Spec? {

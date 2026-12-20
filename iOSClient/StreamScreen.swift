@@ -271,6 +271,9 @@ struct StreamScreen: View {
     @State private var tour: TourRun? = nil
     /// Where the tour's targets are, as the layout on screen reports them.
     @State private var tourTargets: [TourTarget: CGRect] = [:]
+    /// The Duo's cover upright: the camera's column (`coverColumn`), as the body last read it, for what is drawn
+    /// outside its reader (a thumbnail's lights); nil everywhere else.
+    @State private var coverNow: PhonePortraitLayout.Column? = nil
     /// The Keyboard toggle on the Duo's inner display (#215), while it shows: the clipboard's chip keeps clear.
     @State private var keyboardToggleFrame: CGRect? = nil
     /// This session's first picture (the Mac's name, a frame size, a source), systemUptime.
@@ -424,6 +427,9 @@ struct StreamScreen: View {
             // sensor housing, down to the bottom edge; above the fold in the Duo's laptop pose).
             let hidden = chromeHidden
             let insets = deviceInsets(geo)
+            // The Duo's cover upright: the camera's column, which the phone's rows reach into below what iOS keeps
+            // of it (Noah, 2026-12-20); nil everywhere else.
+            let cover = layout == .phone ? coverColumn(geo, posture: posture, insets: insets, hidden: hidden) : nil
             let room = FullScreenPolicy.room(size: geo.size, insets: insets, choice: Self.roomChoice,
                                              topIsStatusBar: !DuoLayout.phoneArrangement,
                                              foldTop: posture.info(in: geo.size).horizontalBand?.minY)
@@ -433,7 +439,8 @@ struct StreamScreen: View {
                                                          foldTop: posture.info(in: geo.size).horizontalBand?.minY)
             ZStack {
                 Group {
-                    layouts(duo, size: geo.size, posture: posture, largerKeyboard: largerKeyboard, hidden: hidden, room: room)
+                    layouts(duo, size: geo.size, posture: posture, largerKeyboard: largerKeyboard, hidden: hidden, room: room,
+                            cover: cover.map { ($0, hidden ? geo.size.width : geo.size.width + $0.width) })
                 }
                 // Under the pairing overlay, the tour and Settings nothing takes a touch: not the bar, and
                 // not the stream's UIKit input view (nor, so, the Pencil, a hover or a key).
@@ -455,7 +462,7 @@ struct StreamScreen: View {
                 // The swipe in from the left bezel, while it drags: the interface as it will be, coming in
                 // with the finger over the hidden picture, which shows through its picture's pane.
                 if hidden, let progress = reveal {
-                    revealPreview(progress, size: geo.size, posture: posture, insets: insets)
+                    revealPreview(progress, size: geo.size, posture: posture, insets: insets, cover: cover)
                 }
                 // The hint, the first few times the interface hides: how to bring it back, by the left edge.
                 if hidden, hintShown {
@@ -535,7 +542,7 @@ struct StreamScreen: View {
                                 layout: layout, targets: tourTargets,
                                 thumbnails: largerKeyboard == nil,
                                 room: largerKeyboard.map { PhonePortraitLayout(size: geo.size, keyboard: $0).picture },
-                                screen: geo.size, bottomInset: geo.safeAreaInsets.bottom,
+                                screen: geo.size, bottomInset: geo.safeAreaInsets.bottom, cover: cover,
                                 next: tourNext, skip: tourSkip, openSettings: tourOpenSettings)
                         .transition(.opacity)
                         #if DEBUG
@@ -556,6 +563,8 @@ struct StreamScreen: View {
             .onPreferenceChange(KeyboardToggleFrameKey.self) { keyboardToggleFrame = $0 }
             .onChange(of: layout, initial: true) { _, now in layoutChanged(to: now) }
             .onChange(of: hiddenRoom.size, initial: true) { _, size in hiddenRoomSize = size }
+            // The Duo's cover column, for a thumbnail's lights (drawn outside this reader).
+            .onChange(of: cover, initial: true) { _, now in coverNow = now }
             // A thumbnail's lights hang from the strip, which Larger Picture's arrangement has none
             // of: when the arrangement changes under them (what streams changed, or a turn), they
             // close rather than wait, unseen, to come back with the strip.
@@ -592,7 +601,9 @@ struct StreamScreen: View {
                 WindowLightsMenu(anchor: anchor, window: window,
                                  command: { action in client.command(action, window: id); closeWindowMenu() },
                                  dismiss: closeWindowMenu,
-                                 alwaysBelow: DuoLayout.drawsPhone)
+                                 alwaysBelow: DuoLayout.drawsPhone, cover: coverNow)
+                    // The Duo's cover upright: over the camera's column too, as the thumbnails are.
+                    .ignoresSafeArea(.container, edges: coverNow != nil ? .trailing : [])
             }
         }
         .animation(.spring(duration: 0.25, bounce: 0.2), value: windowMenu)
@@ -1324,6 +1335,20 @@ struct StreamScreen: View {
                                                hide: hideFromSettings)
     }
 
+    /// The iPhone Duo's cover held upright (DuoPosture.coverColumn): the camera's column at the screen's trailing
+    /// edge, the window's safe area there, and how far down iOS keeps it, read from what it reports in this
+    /// reader's space (DuoPosture.occlusions; the harness's stand-in). While the interface shows this reader keeps
+    /// to the safe area and the column lies past its trailing edge; full screen it covers the display, the
+    /// column its last points. Nil in every other pose and on every other device.
+    private func coverColumn(_ geo: GeometryProxy, posture: DuoPosture, insets: FullScreenPolicy.Insets,
+                             hidden: Bool) -> PhonePortraitLayout.Column? {
+        let width = DuoPosture.coverColumn(posture.pose(geo.size), trailingInset: insets.right)
+        guard width > 0, width < geo.size.width else { return nil }
+        let x = hidden ? geo.size.width - width : geo.size.width
+        return .reading(CGRect(x: x, y: 0, width: width, height: geo.size.height),
+                        occlusions: DuoPosture.occlusions(geo, duoEnvironment))
+    }
+
     /// The safe area as FullScreenPolicy takes it.
     private static func insets(_ e: EdgeInsets) -> FullScreenPolicy.Insets {
         FullScreenPolicy.Insets(top: e.top, left: e.leading, bottom: e.bottom, right: e.trailing)
@@ -1510,8 +1535,10 @@ struct StreamScreen: View {
 
     /// The layout for a screen of `size`: the real one, or (`preview`) the swipe in's picture of it.
     @ViewBuilder
+    /// `cover`: the Duo's cover upright, its camera's column and the screen's width with it from this screen's leading
+    /// edge (`coverColumn`).
     private func layouts(_ duo: DuoLayout, size: CGSize, posture: DuoPosture, largerKeyboard: CGFloat?, hidden: Bool,
-                         room: CGRect, preview: Bool = false) -> some View {
+                         room: CGRect, preview: Bool = false, cover: (PhonePortraitLayout.Column, CGFloat)? = nil) -> some View {
         switch duo {
         case .innerLandscape:
             landscape(bar: .regular, width: size.width, fold: posture.info(in: size), screen: size, hidden: hidden,
@@ -1523,7 +1550,7 @@ struct StreamScreen: View {
             portrait(metrics: .regular, hidden: hidden, room: room, preview: preview)
         case .outerPortrait:
             portrait(metrics: DuoLayout.phoneArrangement ? .phone : .compact, largerKeyboard: largerKeyboard,
-                     hidden: hidden, room: room, preview: preview)
+                     hidden: hidden, room: room, preview: preview, cover: cover)
         }
     }
 
@@ -1533,7 +1560,8 @@ struct StreamScreen: View {
     /// of the picture's place (RevealCut): no pane, panel, rim, margin or black there, by construction, and no
     /// mask or measurement that could arrive a frame late, so the hidden picture is all there is around the
     /// controls until they land. It takes no touch, says nothing to VoiceOver and reports no tour target.
-    private func revealPreview(_ progress: CGFloat, size: CGSize, posture: DuoPosture, insets now: FullScreenPolicy.Insets) -> some View {
+    private func revealPreview(_ progress: CGFloat, size: CGSize, posture: DuoPosture, insets now: FullScreenPolicy.Insets,
+                               cover: PhonePortraitLayout.Column?) -> some View {
         // Where the shown layout will be: the safe area now, down to the bottom edge; on an iPad with the status
         // bar's room it had while shown (hidden now, the status bar comes back as the controls land). An iPhone's
         // top inset is its sensor housing's, the same either way, and a turn while hidden changes it.
@@ -1545,7 +1573,9 @@ struct StreamScreen: View {
         let duo = DuoLayout.of(shown.size)
         let keyboard = DuoLayout.drawsPhone(shown.size)
             ? PhonePortraitLayout.keyboard(for: shown.size, largerPicture: largerPictureNow, foldable: posture.hinge != .unknown) : nil
-        return layouts(duo, size: shown.size, posture: posture, largerKeyboard: keyboard, hidden: false, room: .zero, preview: true)
+        // The Duo's cover upright: the rows over the camera's column past the safe area, as when shown.
+        return layouts(duo, size: shown.size, posture: posture, largerKeyboard: keyboard, hidden: false, room: .zero, preview: true,
+                       cover: duo == .outerPortrait ? cover.map { ($0, shown.width + $0.width) } : nil)
             .frame(width: shown.width, height: shown.height)
             .transformPreference(TourTargetsKey.self) { $0 = [:] }
             .transformPreference(KeyboardToggleFrameKey.self) { $0 = nil }
@@ -1950,7 +1980,7 @@ struct StreamScreen: View {
     /// `largerKeyboard`: Larger Picture's keyboard on a phone (see `body`), nil otherwise. `hidden`, `room`,
     /// `preview`: full screen's, as `landscape`'s.
     private func portrait(metrics: PortraitMetrics, largerKeyboard: CGFloat? = nil, hidden: Bool = false,
-                          room: CGRect = .zero, preview: Bool = false) -> some View {
+                          room: CGRect = .zero, preview: Bool = false, cover: (PhonePortraitLayout.Column, CGFloat)? = nil) -> some View {
         PortraitStreamScreen(client: client, metrics: metrics, drawerOpen: $drawerOpen,
                              keyboardShown: $keyboardShown,
                              textScale: $textScale, scaleOpen: $scaleOpen, windowMenu: $windowMenu,
@@ -1962,6 +1992,7 @@ struct StreamScreen: View {
                              linkLine: streamLine,
                              linkLineLines: streamLineLines,
                              largerKeyboard: largerKeyboard,
+                             cover: cover?.0, coverScreen: cover?.1 ?? 0,
                              zoom: zoom,
                              hidden: hidden, room: room, preview: preview,
                              chromeTransition: chromeTransition,
@@ -2843,6 +2874,16 @@ struct WindowMenuAnchorKey: PreferenceKey {
 /// always below it on a phone upright, where the strip sits under row 1 and the key row below has
 /// room on every phone (above, it would cover row 1 on the shortest). A tap anywhere else
 /// dismisses it. Drawn by the screen root, over everything.
+/// A rectangle with `hole` left out (even-odd): what of the Duo's cover column iOS keeps takes no touch.
+struct RectWithout: Shape {
+    var hole: CGRect?
+    func path(in rect: CGRect) -> Path {
+        var path = Path(rect)
+        if let hole { path.addRect(hole) }
+        return path
+    }
+}
+
 struct WindowLightsMenu: View {
     let anchor: Anchor<CGRect>
     let window: WindowInfo
@@ -2851,6 +2892,10 @@ struct WindowLightsMenu: View {
     /// Whether a screen of this size always puts the lights below the thumbnail (the phone's
     /// arrangement); otherwise they go on the side of the screen's middle away from it.
     var alwaysBelow: (CGSize) -> Bool = { _ in false }
+    /// The Duo's cover upright (StreamScreen's `coverColumn`): this reaches over the camera's column at the
+    /// screen's trailing edge, where the thumbnails do below what iOS keeps of it; the lights go there only below
+    /// that, and nothing here takes a touch above it. Nil everywhere else.
+    var cover: PhonePortraitLayout.Column? = nil
 
     private static let size = CGSize(width: 214, height: 62)
     /// The Duo's hinge (iOS 27.1): the lights keep off its fold.
@@ -2860,15 +2905,20 @@ struct WindowLightsMenu: View {
         GeometryReader { proxy in
             let frame = proxy[anchor]
             let w = Self.size.width, h = Self.size.height
+            // The screen less the Duo's cover column, and where the lights may go (below the thumbnail, into the
+            // column only below what iOS keeps of it).
+            let screen = CGSize(width: proxy.size.width - (cover?.width ?? 0), height: proxy.size.height)
+            let phoneBelow = alwaysBelow(screen)
+            let edge = screen.width + (phoneBelow ? cover?.reach(from: frame.maxY + 8) ?? 0 : 0)
             // Off the Duo's fold (iOS 27.1): onto a page beside it, below the thumbnail when above it
             // would sit on it; elsewhere as before.
-            let at = DuoPosture.lightsMenu(x: min(max(frame.midX, w / 2 + 8), proxy.size.width - w / 2 - 8),
-                                           below: alwaysBelow(proxy.size) || frame.midY < proxy.size.height / 2,
-                                           thumbnail: frame, size: Self.size, gap: 8, screenWidth: proxy.size.width,
-                                           fold: DuoPosture.read(proxy, duoEnvironment).info(in: proxy.size))
+            let at = DuoPosture.lightsMenu(x: min(max(frame.midX, w / 2 + 8), edge - w / 2 - 8),
+                                           below: phoneBelow || frame.midY < screen.height / 2,
+                                           thumbnail: frame, size: Self.size, gap: 8, screenWidth: screen.width,
+                                           fold: DuoPosture.read(proxy, duoEnvironment).info(in: screen))
             let below = at.below, x = at.x, y = at.y
             ZStack {
-                Color.clear.contentShape(Rectangle()).onTapGesture(perform: dismiss)
+                Color.clear.contentShape(RectWithout(hole: cover?.taken(in: proxy.size)), eoFill: true).onTapGesture(perform: dismiss)
                 HStack(spacing: 6) {
                     light(.close, Color(hex: 0xFF5F57), "xmark", "Close")
                     light(.minimize, Color(hex: 0xFEBC2E), "minus", "Minimize")

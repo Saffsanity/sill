@@ -8,6 +8,13 @@ os.makedirs(OUT, exist_ok=True)
 SRC = os.path.join(ROOT, "iOSClient/DuoPosture.swift")
 orig = open(SRC).read()
 MUTANTS = {
+    # The cover's camera column (2026-12-20).
+    "CC1 the column on the sideways cover too": ("pose == .closedUpright ? max(0, trailingInset) : 0", "pose == .closedUpright || pose == .closedSide ? max(0, trailingInset) : 0"),
+    "CC2 the column in every pose": ("pose == .closedUpright ? max(0, trailingInset) : 0", "max(0, trailingInset)"),
+    "CC3 a negative inset kept": ("pose == .closedUpright ? max(0, trailingInset) : 0", "pose == .closedUpright ? trailingInset : 0"),
+    "CC4 the stand-in's box to 82 (the status bar hidden)": ("?? 170", "?? 82"),
+    "CC5 the stand-in reads nothing never": ('if boxBottom?.lowercased() == "none" { return nil }', ''),
+    "CC6 the stand-in at every size": ("guard size == CGSize(width: 466, height: 678) else { return [] }", ""),
     # The posture.
     "M1 the fold in the way open flat too": ("var foldActive: Bool { hinge == .partiallyOpen && fold != nil }",
                                              "var foldActive: Bool { hinge != .closed && fold != nil }"),

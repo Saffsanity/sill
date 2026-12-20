@@ -257,7 +257,8 @@ laptop), 366×228 (closed-upright), 578×372 (closed-side).
   approved, but for the strip.
 - **Closed, upright (c1)**: the phone's arrangement at 382 pt wide (the right 84 pt are the camera
   and status strip, the time and Wi-Fi drawn in it), the picture 366×228 (16:10); the trackpad's hint
-  wraps to two lines. As approved.
+  wraps to two lines. As approved. (Since 2026-12-20 the rows under the picture reach the screen's
+  edge below the camera's and the clock's box: decision 7.)
 - **Closed, on its side (c2)**: the compact landscape layout at 594 pt wide (the left 84 pt hold the
   camera). As approved.
 - On every screen the status bar shows (the time and Wi-Fi in the strip), which is what makes the
@@ -320,7 +321,16 @@ Each one a default the approval left open, reversible in a line or two (where is
    open flat they use the whole height. The tour's words on the inner display say "Turn your iPhone
    on its side" for the keys and the trackpad, where an iPhone's say "Hold your iPhone upright".
 7. **(c1, c2) The cover** needed nothing: the phone's arrangement at 382×678 and the compact landscape
-   bar at 594×466 already sit beside the camera's strip (its safe area).
+   bar at 594×466 already sit beside the camera's strip (its safe area). Revised for (c1) on 2026-12-20
+   (Noah, with his own iPhone Duo in hand, mockup A of `duo/mock/controls-right-closed-upright.png`): the
+   strip's right 84 pt are black from top to bottom, but only its top holds anything, so every row under
+   the picture (row 1, the thumbnails, the key row, the trackpad, the drawer) now runs on to the screen's
+   edge, with the left edge's margin, below what iOS keeps of the column; the picture stays beside it.
+   How far down iOS keeps it is read on the device (`GeometryProxy.reservedRegions(kind: .occlusion)`,
+   the lowest bottom in the column: 170 on the simulator with the status bar shown), never written
+   down; where nothing can be read, or a row starts above it, that row is as before
+   (`PhonePortraitLayout.Column`; docs/steps/2026-12-20-duo-cover-rows.md). The sideways cover (c2) is
+   unchanged: not decided.
 8. **The harness**: `-SillLayout 951x669`, `669x951`, `466x678`, `678x466` with the safe areas the
    probe measured, the status bar's strip as this build shows it on that screen (revised at the
    finish: hidden only on the stream screen upright with `-SillHinge half` or `flat`), and

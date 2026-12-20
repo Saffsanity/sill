@@ -72,6 +72,21 @@ for (hinge, shown, hidden) in [(DuoPosture.Hinge.partiallyOpen, size(669, 869), 
     let p = DuoPosture(hinge: hinge)
     check(DuoPosture.hidesStatusBar(p.pose(shown)) == DuoPosture.hidesStatusBar(p.pose(hidden)), "\(hinge) \(shown): the same rule either way")
 }
+// The cover's camera column the stream screen's rows reach into (Noah, 2026-12-20, mockup A): upright on the
+// cover alone, the trailing inset there; never on the sideways cover (not decided) or anywhere else.
+for pose in [DuoPosture.Pose.unknown, .book, .laptop, .flatLandscape, .flatPortrait, .closedSide] {
+    check(DuoPosture.coverColumn(pose, trailingInset: 84) == 0, "no camera column to reach into: \(pose.rawValue)")
+}
+check(DuoPosture.coverColumn(.closedUpright, trailingInset: 84) == 84 && DuoPosture.coverColumn(.closedUpright, trailingInset: 0) == 0
+      && DuoPosture.coverColumn(.closedUpright, trailingInset: -3) == 0, "the cover upright: its trailing inset, never less than none")
+check(DuoPosture(hinge: .closed).pose(size(382, 678)) == .closedUpright && DuoPosture(hinge: .closed).pose(size(466, 678)) == .closedUpright,
+      "the cover upright whether the screen keeps to the safe area or covers the display (full screen)")
+// The harness's stand-in for what iOS reports in the column (the probe's numbers, the status bar shown).
+check(DuoPosture.standInOcclusions(size(466, 678), boxBottom: nil) == [rect(399.7, 29.3, 37, 37), rect(382, 0, 84, 170)],
+      "the stand-in: the camera and the clock's box, 170 pt, as the probe measured")
+check(DuoPosture.standInOcclusions(size(466, 678), boxBottom: "300") == [rect(399.7, 29.3, 37, 37), rect(382, 0, 84, 300)]
+      && DuoPosture.standInOcclusions(size(466, 678), boxBottom: "none") == nil && DuoPosture.standInOcclusions(size(678, 466), boxBottom: nil) == [],
+      "the stand-in: -SillCoverBox N, none (nothing read), and nothing at another size")
 check(DuoPosture(hinge: .partiallyOpen).onInnerDisplay && DuoPosture(hinge: .fullyOpen).onInnerDisplay
       && !DuoPosture(hinge: .closed).onInnerDisplay && !DuoPosture.unknown.onInnerDisplay, "the inner display: the hinge open")
 // Before the hinge's first report: the fold says which display and whether it is folded.

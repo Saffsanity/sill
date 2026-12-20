@@ -118,6 +118,14 @@ struct DuoPosture: Equatable {
         pose == .laptop || pose == .flatPortrait || pose == .book || pose == .flatLandscape
     }
 
+    /// The camera's column the stream screen's rows may reach into (PhonePortraitLayout.Column; Noah,
+    /// 2026-12-20, mockup A): on the cover held upright alone, the screen's trailing safe-area inset there (the
+    /// camera's and the clock's column, 84 pt); none in every other pose, the sideways cover among them (not
+    /// decided), so nothing else changes.
+    static func coverColumn(_ pose: Pose, trailingInset: CGFloat) -> CGFloat {
+        pose == .closedUpright ? max(0, trailingInset) : 0
+    }
+
     /// "book, the fold x 455.5–495.5 in the way, 951×669", for the DEBUG console.
     func describe(_ size: CGSize) -> String {
         func n(_ v: CGFloat) -> String { v == v.rounded() ? String(Int(v)) : String(format: "%.1f", Double(v)) }
@@ -643,6 +651,19 @@ extension DuoPosture {
     static func standInFold(_ size: CGSize) -> CGRect {
         size.width > size.height ? CGRect(x: size.width / 2 - 20, y: 0, width: 40, height: size.height)
                                  : CGRect(x: 0, y: size.height / 2 - 20, width: size.width, height: 40)
+    }
+
+    /// The harness's stand-in (`-SillHinge closed`) for what iOS 27.1 reports in the cover's column upright
+    /// (reserved regions of kind occlusion, in the display's own space), as the probe measured it on the
+    /// simulator with the status bar shown (docs/iphone-duo-plan.md): the camera (399.7, 29.3, 37×37) and the box
+    /// the clock and Wi-Fi take, (382, 0, 84×170). `-SillCoverBox N` sets another box's bottom (`boxBottom`), to
+    /// photograph a column taken further down; `-SillCoverBox none` reads nothing (nil), as before iOS 27.1.
+    /// Nothing at any other size. Only the harness uses it: the app reads what iOS reports.
+    static func standInOcclusions(_ size: CGSize, boxBottom: String?) -> [CGRect]? {
+        guard size == CGSize(width: 466, height: 678) else { return [] }
+        if boxBottom?.lowercased() == "none" { return nil }
+        let bottom = boxBottom.flatMap { Double($0) }.map { CGFloat($0) } ?? 170
+        return [CGRect(x: 399.7, y: 29.3, width: 37, height: 37), CGRect(x: 382, y: 0, width: 84, height: bottom)]
     }
 
     /// The safe area (top, leading, bottom, trailing) each of the Duo's displays gives Sill, as the

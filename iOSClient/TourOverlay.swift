@@ -242,6 +242,9 @@ struct TourOverlay: View {
     /// The stream screen's size, and the home indicator's inset its frame runs under.
     let screen: CGSize
     let bottomInset: CGFloat
+    /// The Duo's cover upright (StreamScreen's `coverColumn`): the rows reach into the camera's column past the
+    /// screen's trailing edge below what iOS keeps of it, so a step's lit part may too; nil everywhere else.
+    var cover: PhonePortraitLayout.Column? = nil
     let next: () -> Void
     let skip: () -> Void
     /// What's New's Open Settings: its card passed, then Settings.
@@ -256,6 +259,14 @@ struct TourOverlay: View {
     @State private var nudges = 0
 
     private var stepTargets: [CGRect] { TourPolicy.targets(run.at, layout, thumbnails: thumbnails).compactMap { targets[$0] } }
+
+    /// The step's lit part (TourPolicy.cutout); on the Duo's cover upright, where it starts below what iOS keeps
+    /// of the camera's column, the targets' parts in the column lit too.
+    private var cutout: CGRect? {
+        let lit = TourPolicy.cutout(stepTargets, screen: screen)
+        guard let lit, let cover, cover.reach(from: lit.minY) > 0 else { return lit }
+        return TourPolicy.cutout(stepTargets, screen: CGSize(width: screen.width + cover.width, height: screen.height))
+    }
 
     private var geometry: TourGeometry {
         let found = stepTargets
@@ -272,7 +283,7 @@ struct TourOverlay: View {
         ZStack(alignment: .topLeading) {
             // A card that had to cover its targets (a room too small beside them) leaves no cutout
             // and no ring: what showed of them would be slivers beside the card.
-            TourDim(cutout: card?.coversTargets == true ? nil : TourPolicy.cutout(stepTargets, screen: screen),
+            TourDim(cutout: card?.coversTargets == true ? nil : cutout,
                     radius: TourPolicy.radius(run.at), card: card?.frame, step: run.at, nudge: nudge)
                 // Reduce Motion: the lit part cross-fades to the next instead of travelling.
                 .id(reduceMotion ? run.at.rawValue : "dim")
