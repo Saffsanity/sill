@@ -187,8 +187,8 @@ do {
     var p = ready()
     _ = p.took(list([0]), from: ipad, now: 0)
     var dropped = 0
-    for i in 0..<520 { if p.took(states(PadState(slot: 0, lx: Int16(i))), from: ipad, now: 10.5) == [.rateDropped] { dropped += 1 } }
-    check(dropped == 20, "500 states a second, the rest dropped: \(dropped)")
+    for i in 0..<1020 { if p.took(states(PadState(slot: 0, lx: Int16(i))), from: ipad, now: 10.5) == [.rateDropped] { dropped += 1 } }
+    check(dropped == 20, "1,000 states a second, the rest dropped: \(dropped)")
     check(p.took(states(PadState(slot: 0, lx: -5)), from: ipad, now: 11.0) != [.rateDropped], "the next second counts again")
     var listsDropped = 0
     for _ in 0..<12 { if p.took(list([0]), from: ipad, now: 20.2) == [.rateDropped] { listsDropped += 1 } }

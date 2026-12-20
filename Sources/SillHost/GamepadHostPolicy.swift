@@ -94,7 +94,7 @@ package struct GamepadHostPolicy: Sendable {
 
     package static let quiet = 1.0
     package static let grace = 10.0
-    package static let maxStatesPerSecond = 500
+    package static let maxStatesPerSecond = 1000
     package static let maxListsPerSecond = 10
 
     package private(set) var mac = Mac()

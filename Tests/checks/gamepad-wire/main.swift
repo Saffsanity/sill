@@ -81,7 +81,7 @@ let listBytes = list.encoded()
 check(listBytes.first == 2, "type 2's first byte")
 check(PadList(payload: listBytes) == list && Gamepad.read(listBytes) == .list(list), "a list round-trips")
 check(PadList(payload: Data([2]) + Data("{}".utf8))?.pads == [], "{} reads as no controller")
-check(PadList.Pad(kind: "switch").family == "switch" && PadList.Pad(kind: "nes").family == "other" && PadList.Pad().family == "other",
+check(PadList.Pad(kind: "touch").family == "touch" && PadList.Pad(kind: "switch").family == "switch" && PadList.Pad(kind: "nes").family == "other" && PadList.Pad().family == "other",
       "an unknown kind reads as other")
 let messy = PadList(pads: [PadList.Pad(slot: 4), PadList.Pad(slot: -1), PadList.Pad(), PadList.Pad(slot: 2, name: "a"),
                            PadList.Pad(slot: 2, name: "b"), PadList.Pad(slot: 0), PadList.Pad(slot: 1), PadList.Pad(slot: 3)])

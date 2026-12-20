@@ -1,4 +1,4 @@
-"""Mutants of GamepadPolicy.swift (iOSClient): each changes it in one place, is compiled with the check by build.sh
+"""Mutants of GamepadPolicy.swift and TouchPadLayout.swift (iOSClient): each changes one in one place, is compiled with the check by build.sh
 and must make the check fail. usage: mutants.py WORKTREE"""
 import os, subprocess, sys, tempfile
 WT = sys.argv[1]; HERE = os.path.dirname(os.path.abspath(__file__))
@@ -17,9 +17,10 @@ MUTANTS = [
     ("presses never noted", "            pressedSinceSend[slot, default: []].formUnion(state.held.subtracting(was))\n", ""),
     ("taps kept after a send", "for p in pads { dirty.remove(p.slot); tapped[p.slot] = nil; pressedSinceSend[p.slot] = nil }",
      "for p in pads { dirty.remove(p.slot); pressedSinceSend[p.slot] = nil }"),
-    ("sends while in flight", "guard !inFlight, now - lastSent >= GamepadPolicy.spacing else { return nil }", "guard now - lastSent >= GamepadPolicy.spacing else { return nil }"),
-    ("no spacing", "guard !inFlight, now - lastSent >= GamepadPolicy.spacing else { return nil }", "guard !inFlight else { return nil }"),
-    ("8 ms spacing", "static let spacing = 0.004", "static let spacing = 0.008"),
+    ("sends while in flight", "guard !inFlight, now - lastSent >= spacing else { return nil }", "guard now - lastSent >= spacing else { return nil }"),
+    ("no spacing", "guard !inFlight, now - lastSent >= spacing else { return nil }", "guard !inFlight else { return nil }"),
+    ("4 ms spacing again", "static let spacing = 0.001", "static let spacing = 0.004"),
+    ("the coalescer ignores its spacing", "init(spacing: Double = GamepadPolicy.spacing) { self.spacing = spacing }", "init(spacing: Double = GamepadPolicy.spacing) { self.spacing = GamepadPolicy.spacing }"),
     ("no heartbeat", "                slots.formUnion(newest.filter { $0.value.holdsAnything }.map(\\.key))\n", ""),
     ("a heartbeat at rest", "slots.formUnion(newest.filter { $0.value.holdsAnything }.map(\\.key))", "slots.formUnion(newest.keys)"),
     ("half a second's heartbeat", "static let heartbeat = 0.25", "static let heartbeat = 0.5"),
@@ -41,17 +42,58 @@ MUTANTS = [
     ("an older Mac says to turn it on", 'if hostGamepads == nil { return what + " " + "Update Sill on \\(mac) to use it there." }\n', ""),
     ("a Mac that can't says to turn it on", "        case .notReady?:\n", "        case .notReady? where false:\n"),
     ("locked words when off console are missing", "        case .locked?, .offConsole?:", "        case .locked?:"),
+    ("wired left out of the words", "with a controller connected to this \\(device) by Bluetooth or a cable.", "with a controller connected to this \\(device). Connect one in Settings › Bluetooth."),
+    ("none connected: Bluetooth only", "Pair one in Settings › Bluetooth, or plug one in.", "Connect one in Settings › Bluetooth."),
+    ("touch shows while covered", "touchOn && connected && active && !covered\n", "touchOn && connected && active\n"),
+    ("touch shows in the background", "touchOn && connected && active && !covered\n", "touchOn && connected && !covered\n"),
+    ("touch shows without a session", "touchOn && connected && active && !covered\n", "touchOn && active && !covered\n"),
+    ("touch on unless turned off: another key", 'static let touchSwitchKey = "Sill.touchController"', 'static let touchSwitchKey = "Sill.touch"'),
+    ("side buttons override back buttons", "guard let side, let free = places.first(where: { slots[$0] == nil }) else { continue }", "guard let side, let free = places.first else { continue }"),
+    ("back buttons left and right swapped", "[backRight.first ?? nil, backRight.dropFirst().first ?? nil, backLeft.first ?? nil, backLeft.dropFirst().first ?? nil]",
+     "[backLeft.first ?? nil, backLeft.dropFirst().first ?? nil, backRight.first ?? nil, backRight.dropFirst().first ?? nil]"),
+    ("an Elite's paddles ignored", "xbox.count == 4 && xbox.contains(where: { $0 != nil }) ? xbox", "false ? xbox"),
+    ("the readout's y unsigned", '.replacingOccurrences(of: "-", with: "−")', '.replacingOccurrences(of: "-", with: "")'),
+    ("the readout says nothing when at rest", '[held.isEmpty ? "Nothing pressed" : held.joined(separator: " "),', '[held.joined(separator: " "),'),
+    ("the readout's time when there is none", "if let ms, ms.isFinite, ms >= 0 {", "if let ms {"),
     ("a controller line without its player", 'player.map { "\\(name) · Player \\($0)" } ?? name', "name"),
 ]
+T = "iOSClient/TouchPadLayout.swift"
+MUTANTS = [(F, *m) for m in MUTANTS] + [(T, *m) for m in [
+    ("no stick dead zone", "guard len > stickDead else { return (0, 0) }", "guard len > 0 else { return (0, 0) }"),
+    ("a stick's y down", "PadState.axis(Double(-offset.dy / radius * scale))", "PadState.axis(Double(offset.dy / radius * scale))"),
+    ("a stick never full", "let scale = min(1, (len - stickDead) / (1 - stickDead)) / len", "let scale = min(0.9, (len - stickDead) / (1 - stickDead)) / len"),
+    ("the D-pad four ways", "let ways: [PadButtons] = [.right, [.right, .up], .up, [.up, .left], .left, [.left, .down], .down, [.down, .right]]",
+     "let ways: [PadButtons] = [.right, .right, .up, .up, .left, .left, .down, .down]"),
+    ("no D-pad dead zone", "hypot(offset.dx, offset.dy) > radius * dpadDead", "hypot(offset.dx, offset.dy) >= 0"),
+    ("the far control wins", "fixed.min(by: { distance(controls[$0].center, p) < distance(controls[$1].center, p) })", "fixed.max(by: { distance(controls[$0].center, p) < distance(controls[$1].center, p) })"),
+    ("floating before fixed", "        let fixed = controls.indices.filter { !controls[$0].floating && controls[$0].hit.contains(p) }",
+     "        if let f = controls.indices.first(where: { controls[$0].floating && controls[$0].hit.contains(p) }) { return f }\n        let fixed = controls.indices.filter { !controls[$0].floating && controls[$0].hit.contains(p) }"),
+    ("hits under 44 points", "return Control(kind: kind, frame: frame, hit: grown(frame, to: minHit, by: 4), label: label)", "return Control(kind: kind, frame: frame, hit: frame, label: label)"),
+    ("no slide between face buttons", "            case .button(let b) where PadButtons.face.contains(b):", "            case .button(let b) where PadButtons.face.contains(b) && false:"),
+    ("a trigger never lets go", "return c.hit.insetBy(dx: -24, dy: -24).contains(t.point) ? t.control : nil", "return t.control"),
+    ("no click", "return right ? .rightStick : .leftStick", "return []"),
+    ("clicks swapped", "return right ? .rightStick : .leftStick", "return right ? .leftStick : .rightStick"),
+    ("a long hold clicks", "time - t.began <= TouchPadLayout.clickTime,", "time - t.began <= 10,"),
+    ("triggers half", "if right { s.rt = UInt16.max } else { s.lt = UInt16.max }", "if right { s.rt = UInt16.max / 2 } else { s.lt = UInt16.max / 2 }"),
+    ("sticks swapped", "if right { s.rx = v.x; s.ry = v.y } else { s.lx = v.x; s.ly = v.y }", "if !right { s.rx = v.x; s.ry = v.y } else { s.lx = v.x; s.ly = v.y }"),
+    ("the floating stick does not float", "            leftStickControl.floating = true\n", ""),
+    ("View and Menu on the fold", "let viewX = fold.map { $0.minX - small - 8 } ?? mid - small - 24", "let viewX = fold.map { $0.minX - small - 8 } ?? mid - small + 4"),
+    ("narrow never stacks", "let narrow = size.width < narrowWidth", "let narrow = false"),
+    ("the margin ignored", "let left = insets.left + margin, right = size.width - insets.right - margin", "let left = insets.left, right = size.width - insets.right"),
+    ("Compact stored reads as Standard", 'static func stored(_ raw: String?) -> Style { Style(rawValue: raw ?? "") ?? .standard }', "static func stored(_ raw: String?) -> Style { .standard }"),
+    ("the floating stick off centre", "origin = CGPoint(x: min(max(p.x, c.hit.minX + r), c.hit.maxX - r), y: min(max(p.y, c.hit.minY + r), c.hit.maxY - r))", "origin = c.center"),
+    ("cancel keeps touches", "    mutating func cancelAll() { touches = [:] }", "    mutating func cancelAll() {}"),
+]]
 caught = 0
-for name, old, new in MUTANTS:
-    src = open(os.path.join(WT, F)).read()
+for f, name, old, new in MUTANTS:
+    src = open(os.path.join(WT, f)).read()
     if src.count(old) != 1:
         print(f"{name}: NOT APPLIED (pattern found {src.count(old)} times)"); continue
     with tempfile.TemporaryDirectory() as t:
         exe = os.path.join(t, "c")
-        mf = os.path.join(t, "GamepadPolicy.swift"); open(mf, "w").write(src.replace(old, new, 1))
-        subprocess.run([os.path.join(HERE, "build.sh"), WT, exe, f"GamepadPolicy.swift={mf}"], capture_output=True, text=True)
+        base = os.path.basename(f)
+        mf = os.path.join(t, base); open(mf, "w").write(src.replace(old, new, 1))
+        subprocess.run([os.path.join(HERE, "build.sh"), WT, exe, f"{base}={mf}"], capture_output=True, text=True)
         if not os.path.exists(exe): print(f"{name}: did not compile"); continue
         try:
             r = subprocess.run([exe], capture_output=True, text=True, timeout=600)

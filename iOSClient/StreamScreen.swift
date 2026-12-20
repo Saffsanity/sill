@@ -2033,6 +2033,9 @@ struct StreamScreen: View {
                                  // A palm resting here while the Pencil draws on the picture under it (PenStrokes.Palm, #175) says nothing.
                                  fingersSilent: { client.fingersSilent(strokeBeganAt: $0) })
                 }
+                // The touch controller (TouchPadLayer; off unless turned on): over the picture held sideways, above its
+                // input view and the trackpad, taking only the touches that land on its controls.
+                TouchPadLayer(shown: client.touchPadShown, onState: { [client] in client.gamepads.touch($0) })
             }
             // Full screen's letterbox is black, as a film's; the panel's own grey otherwise.
             .background(hidden ? Color.black : Palette.panel)

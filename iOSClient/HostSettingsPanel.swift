@@ -137,6 +137,10 @@ struct HostSettingsPanel: View {
     /// Game Controller (docs/game-controller-plan.md, GamepadPolicy): off unless turned on; read by StreamClient at
     /// each change (`gamepadsChanged`), never sent.
     @AppStorage(GamepadPolicy.switchKey) private var gameControllerOn = false
+    /// Touch Controller (TouchPadLayout, GamepadPolicy): off unless turned on, and its layout, Standard unless changed;
+    /// read by StreamClient (`gamepadsChanged`) and the stream screens (TouchPadLayer), never sent.
+    @AppStorage(GamepadPolicy.touchSwitchKey) private var touchControllerOn = false
+    @AppStorage(GamepadPolicy.touchLayoutKey) private var touchLayoutRaw = TouchPadLayout.Style.standard.rawValue
     /// This device's hold before a thumbnail's lights (issue #113, ThumbnailHold): 0.5 s unless changed,
     /// read by every bar's thumbnails at once, never sent. Read for its changes; the length through
     /// `ThumbnailHold.seconds(stored:)`, which takes `-Sill.thumbnailHold 0.3`'s string too.
@@ -213,6 +217,7 @@ struct HostSettingsPanel: View {
     /// footnote and the version under it (docs/app-icons-plan.md).
     /// `pencil`, to the iPad's Pencil Pressure and Tilt row and the rows under it.
     /// `files`, to the Files rows (Send Files, Send Photos; docs/files-plan.md §9) and their footnote.
+    /// `gamepad`, to Game Controller's switch, Touch Controller's and its Layout (docs/game-controller-plan.md §10).
     private static var startsAt: String? {
         #if DEBUG
         switch UserDefaults.standard.string(forKey: "SillSettingsScroll") {
@@ -237,6 +242,7 @@ struct HostSettingsPanel: View {
         case "recording"?: return recordingRowsID
         case "pencil"?: return pencilRowID
         case "files"?: return filesRowsID
+        case "gamepad"?: return gameControllerRowID
         default: return nil
         }
         #else
@@ -246,6 +252,7 @@ struct HostSettingsPanel: View {
     private static let gesturesGroupID = "thisDevice"
     private static let keysGroupID = "keys"
     private static let pencilRowID = "pencil"
+    private static let gameControllerRowID = "gameController"
     private static let sendAudioID = "sendAudio"
     /// DEBUG `-SillSettingsScroll holddrag`: Hold, Then Drag's switch and its footnote (#292).
     private static let holdThenDragRowID = "holdThenDrag"
@@ -1378,9 +1385,33 @@ struct HostSettingsPanel: View {
             }
             .rowFrame()
         }
+        .id(Self.gameControllerRowID)
         .onChange(of: gameControllerOn) { _, _ in client.gamepadsChanged() }
-        Footnote(text: GamepadPolicy.footnote(on: gameControllerOn, device: device, mac: mac, hostGamepads: client.hostGamepads,
-                                              status: client.padStatus?.why, controllers: client.gamepadLines))
+        GameControllerNote(client: client, readings: client.padReadings, on: gameControllerOn || touchControllerOn,
+                           device: device, mac: mac)
+        // Touch Controller: sticks and buttons over the picture, its own switch, and while on its layout (two while
+        // Noah picks one).
+        Rows {
+            Toggle(isOn: $touchControllerOn) {
+                Text(GamepadPolicy.touchTitle).foregroundStyle(Palette.text)
+            }
+            .rowFrame()
+            if touchControllerOn {
+                RowDivider()
+                AdaptiveRow(title: GamepadPolicy.touchLayoutTitle, since: nil) {
+                    Picker(GamepadPolicy.touchLayoutTitle, selection: Binding(get: { TouchPadLayout.Style.stored(touchLayoutRaw) },
+                                                                             set: { touchLayoutRaw = $0.rawValue })) {
+                        ForEach(TouchPadLayout.Style.allCases, id: \.self) { style in
+                            Text(style.title).tag(style)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .fixedSize()
+                }
+            }
+        }
+        .onChange(of: touchControllerOn) { _, _ in client.gamepadsChanged() }
+        Footnote(text: GamepadPolicy.touchFootnote(mac: mac))
     }
 
     /// Keys, this device's key row: on an iPhone, Arrow Keys (#287, PhoneKeyRow), off unless turned on, with
@@ -1991,6 +2022,20 @@ private struct PendingSpinner: View {
 
 /// A group's footer: small, muted, from the leading edge; orange with a warning sign for a problem.
 /// `top` 0 continues the footer above it.
+/// Game Controller's footnote: what the Mac said, or each controller with its player and, live, what it reads
+/// (PadReadings, ten times a second while Settings shows).
+private struct GameControllerNote: View {
+    @ObservedObject var client: StreamClient
+    @ObservedObject var readings: PadReadings
+    let on: Bool
+    let device: String
+    let mac: String
+    var body: some View {
+        Footnote(text: GamepadPolicy.footnote(on: on, device: device, mac: mac, hostGamepads: client.hostGamepads,
+                                              status: client.padStatus?.why, controllers: client.gamepadLines(readings: readings.lines)))
+    }
+}
+
 private struct Footnote: View {
     let text: String
     var warning = false

@@ -213,6 +213,13 @@ struct PortraitStreamScreen: View {
         GeometryReader { geo in
             if metrics.phone {
                 phone(PhonePortraitLayout(size: geo.size, keyboard: largerKeyboard), origin: geo.frame(in: .global).origin)
+                    // The touch controller on an iPhone held upright: over the lower half.
+                    .overlay(alignment: .bottom) {
+                        if !preview {
+                            TouchPadLayer(shown: client.touchPadShown, onState: { [client] in client.gamepads.touch($0) })
+                                .frame(height: geo.size.height * 0.5)
+                        }
+                    }
             } else {
                 halves(geo.size, origin: geo.frame(in: .global).origin)
             }
@@ -271,6 +278,17 @@ struct PortraitStreamScreen: View {
                         .frame(height: size.height - split.controls)
                         .transition(chromeTransition)
                 }
+            }
+
+            // The touch controller (TouchPadLayer; off unless turned on), held upright: under the window bar, over the key
+            // row and the trackpad (below the fold in the laptop pose); full screen, below the fold, or over the
+            // picture's lower half without one.
+            if !preview {
+                let top = hidden ? (duoFold.horizontalBand?.maxY ?? size.height * 0.5)
+                                 : split.controls + metrics.padTop + metrics.barHeight + 8
+                TouchPadLayer(shown: client.touchPadShown, onState: { [client] in client.gamepads.touch($0) })
+                    .frame(width: size.width, height: max(0, size.height - top))
+                    .offset(y: top)
             }
 
             if let row = standIn?.row {

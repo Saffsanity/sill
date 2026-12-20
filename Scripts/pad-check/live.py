@@ -8,7 +8,8 @@ would hand macOS, in hex, with the wall clock. A test client (Scripts/sillclient
 --pad-list, --raw55) pairs by the host's link and plays scripted states. Every host runs under a minute. Prints a
 verdict per rule; exits 1 on any FAIL.
 
-    python3 -I Scripts/pad-check/live.py OUT [intact|rules|all]     OUT new or empty
+    python3 -I Scripts/pad-check/live.py OUT [intact|rules|rates|all]     OUT new or empty
+    SILL_PAD_HOST=PATH runs another build's SillHost (a "before" for `rates`)
 
 intact: 240 states at 120 a second, with taps, from a paired client: every report the host builds is the one this
 script computes from the state (PadReports' layout, written out again here), in order, taps as a down then an up, and
@@ -16,12 +17,14 @@ each within 50 ms of its send (the median and the worst printed); the device hea
 rules: the watchdog (a held button let go within 1.1 s of silence, one line), an unpaired client (`unpaired`, no
 player), the Mac's switch off (`gamepads=0`, `off`), a build that can't (`gamepads=0`, `notReady`), a locked Mac (no
 `gamepads` in its locked lists, no report), a client without --pads (no kind 55 at all), a host without an identity
-(no `gamepads` in its list), and junk (oversized, unknown types, bad counts) dropped without closing the session."""
+(no `gamepads` in its list), and junk (oversized, unknown types, bad counts) dropped without closing the session.
+rates (2026-12-20): 2 s of states at 250 a second (a Bluetooth controller) and at 800 (a wired one, through the device's
+1 ms spacing), each state its own report: how many reached a report, and each one's delay from its send (median, worst)."""
 import json, os, re, signal, statistics, subprocess, sys, threading, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-HOST = os.path.join(ROOT, ".build/release/SillHost")
+HOST = os.environ.get("SILL_PAD_HOST") or os.path.join(ROOT, ".build/release/SillHost")
 CLIENT = os.path.join(ROOT, "Scripts/sillclient.py")
 BASE_ENV = {"SILL_TEST_LOOPBACK": "1", "SILL_TEST_SOFTWARE_ENCODER": "1", "SILL_TEST_NO_ROUTER": "1", "SILL_TEST_NO_SCREEN": "1",
             "SILL_TEST_LOCK_IGNORE_MAC": "1"}
@@ -171,6 +174,42 @@ def intact(out):
         h.stop()
 
 
+def rates(out):
+    print("== rates: 250 and 800 states a second, each its own report", flush=True)
+    for rate in (250, 800):
+        h = Host(out, f"rate{rate}", {"SILL_TEST_PADS": "log"})
+        try:
+            ident = paired(h, out)
+            if not ident: continue
+            script = os.path.join(out, f"rate{rate}.pads")
+            n = rate * 2
+            want = []
+            with open(script, "w") as f:
+                for i in range(n):
+                    lx = (i * 7) % 30000 + 1
+                    f.write(f"{2 + i / rate:.5f} 0 0 0 {lx} 0 0 0 0 0\n")
+                    want.append(report(0, lx, 0, 0, 0, 0, 0))
+                f.write(f"{2 + n / rate + 0.3:.5f} 0 0 0 0 0 0 0 0 0\n")
+            text, code = client(h, "play", 6, "--tls", "--pads", "--stats",
+                                "--pad-list={\"pads\":[{\"slot\":0,\"kind\":\"dualsense\",\"name\":\"DualSense Wireless Controller\"}]}@1.5",
+                                f"--pad-script={script}", identity=ident)
+            sent = [float(w) for w in re.findall(r"PADSENT seq=\d+ wall=([0-9.]+)", text)]
+            got = [(m.group(1), float(m.group(2))) for t, l in h.lines for m in [re.search(r"Test pads: player 1 report ([0-9a-f]+) at ([0-9.]+)", l)] if m]
+            idx, lat = 0, []
+            for i in range(min(n, len(sent))):
+                k = idx
+                while k < len(got) and got[k][0] != want[i]: k += 1
+                if k < len(got): lat.append((got[k][1] - sent[i]) * 1000); idx = k + 1
+            dropped = n - len(lat)
+            if lat:
+                verdict(dropped == 0, f"{rate} a second: {len(lat)} of {n} states reached a report ({dropped} dropped); "
+                        f"send to report median {statistics.median(lat):.2f} ms, worst {max(lat):.2f} ms")
+            else:
+                verdict(False, f"{rate} a second: no state reached a report (client exit {code})")
+        finally:
+            h.stop()
+
+
 def rules(out):
     print("== rules: the watchdog, unpaired, off, unable, locked, older clients, no identity, junk", flush=True)
     h = Host(out, "watchdog", {"SILL_TEST_PADS": "log"})
@@ -252,6 +291,7 @@ if __name__ == "__main__":
     if not os.path.exists(HOST): raise SystemExit("no .build/release/SillHost: swift build -c release first")
     if which in ("intact", "all"): intact(out)
     if which in ("rules", "all"): rules(out)
+    if which in ("rates", "all"): rates(out)
     failed = [w for ok, w in verdicts if not ok]
     print(f"{len(verdicts) - len(failed)} of {len(verdicts)} verdicts ok" + (f"; FAILED: {failed}" if failed else ""))
     sys.exit(1 if failed else 0)

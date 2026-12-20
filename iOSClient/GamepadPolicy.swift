@@ -6,7 +6,9 @@ import StreamProtocol
 /// reads the controllers (GameController) and sends; this decides. Checked with Tests/checks/gamepad.
 ///
 /// Latency is the point: a state goes as soon as the connection took the one before it (never queued behind
-/// another, so a slow link carries the newest state, never a backlog), at most every `spacing`; a button pressed and
+/// another, so a slow link carries the newest state, never a backlog), at most every `spacing` (1 ms: faster than any
+/// controller reports, so the spacing never holds back a controller's own rate; StreamClient+Gamepad reads each
+/// controller report whole, never element by element); a button pressed and
 /// let go in between rides in `tapped`, so no press is lost; while anything is held the state goes again every
 /// `heartbeat`, so the Mac's watchdog never lets go of a held button; and when the device stops sending (Sill leaves
 /// the front, Settings opens, the switch goes off, the session ends) every controller goes neutral once.
@@ -15,7 +17,10 @@ enum GamepadPolicy {
     /// default").
     static let switchKey = "Sill.gameController"
 
-    static let spacing = 0.004
+    /// The least time between two states: 1 ms (2026-12-20; 4 ms before). A Bluetooth controller reports every 4 to
+    /// 8 ms and a wired one every 1 to 4 ms, so each report goes as it comes; the Mac takes up to 1,000 a second
+    /// (GamepadHostPolicy.maxStatesPerSecond).
+    static let spacing = 0.001
     static let heartbeat = 0.25
 
     /// Whether the controllers' states go to the Mac now: the switch on, a session, Sill in front and nothing over
@@ -23,6 +28,12 @@ enum GamepadPolicy {
     /// controllers (`WindowList.gamepads` 1; a locked Mac's list leaves it out).
     static func sends(switchOn: Bool, connected: Bool, active: Bool, covered: Bool, hostGamepads: Int?) -> Bool {
         switchOn && connected && active && !covered && (hostGamepads ?? 0) >= Gamepad.generation
+    }
+
+    /// Whether the touch controller shows: its switch on, a session, Sill in front and nothing over the stream. It shows
+    /// whatever the Mac says (its states go only as `sends` says), so it can be tried with any Mac.
+    static func touchShown(touchOn: Bool, connected: Bool, active: Bool, covered: Bool) -> Bool {
+        touchOn && connected && active && !covered
     }
 
     /// Whether the list of controllers goes to the Mac (type 2): as `sends`, since a Mac that makes none has no use
@@ -44,8 +55,10 @@ enum GamepadPolicy {
         private(set) var inFlight = false
         private(set) var lastSent = -Double.infinity
         private(set) var seq: UInt16 = 0
+        /// The least time between two sends (`GamepadPolicy.spacing`; another only in the check's measurement).
+        let spacing: Double
 
-        init() {}
+        init(spacing: Double = GamepadPolicy.spacing) { self.spacing = spacing }
 
         /// A controller's reading changed: a button that was held and is not any more, and was pressed since the
         /// last send, is a tap.
@@ -77,7 +90,7 @@ enum GamepadPolicy {
         /// What to send now, if anything: nothing while the last is with the connection or within `spacing` of it;
         /// the changed slots, or every held one when `heartbeat` has passed. Marks it in flight.
         mutating func next(now: Double) -> PadStates? {
-            guard !inFlight, now - lastSent >= GamepadPolicy.spacing else { return nil }
+            guard !inFlight, now - lastSent >= spacing else { return nil }
             var slots = dirty
             if now - lastSent >= GamepadPolicy.heartbeat {
                 slots.formUnion(newest.filter { $0.value.holdsAnything }.map(\.key))
@@ -131,6 +144,20 @@ enum GamepadPolicy {
         return b
     }
 
+    /// A controller's extra buttons as the four paddles, by place: an Xbox Elite's paddles as they are (P1 upper right,
+    /// P2 lower right, P3 upper left, P4 lower left); else the back buttons iOS names by side and position (a DualSense
+    /// Edge's, a grip's), right then left, the upper first; and a grip's side buttons (iOS 26.4) in a place still free,
+    /// the right one at P1 or P2, the left at P3 or P4. Nil for a button the controller does not have.
+    static func paddles(xbox: [Bool?], backRight: [Bool?], backLeft: [Bool?], sideRight: Bool?, sideLeft: Bool?) -> [Bool] {
+        var slots: [Bool?] = xbox.count == 4 && xbox.contains(where: { $0 != nil }) ? xbox
+            : [backRight.first ?? nil, backRight.dropFirst().first ?? nil, backLeft.first ?? nil, backLeft.dropFirst().first ?? nil]
+        for (side, places) in [(sideRight, [0, 1]), (sideLeft, [2, 3])] {
+            guard let side, let free = places.first(where: { slots[$0] == nil }) else { continue }
+            slots[free] = side
+        }
+        return slots.map { $0 ?? false }
+    }
+
     /// The family a controller's product category names (GCController.productCategory), for the Mac's log.
     static func kind(category: String) -> String {
         let c = category.lowercased()
@@ -141,13 +168,32 @@ enum GamepadPolicy {
         return "other"
     }
 
+    /// What a controller's state reads as, live, under its line in Settings (to try a controller before the Mac makes
+    /// one): the buttons held by their Xbox names, each stick's x and y, the triggers, and how long iOS took to hand
+    /// over its last report when it says (`ms`).
+    static func readout(_ s: PadState, ms: Double? = nil) -> String {
+        let names: [(PadButtons, String)] = [(.south, "A"), (.east, "B"), (.west, "X"), (.north, "Y"), (.leftShoulder, "LB"),
+                                             (.rightShoulder, "RB"), (.leftStick, "L3"), (.rightStick, "R3"), (.view, "View"),
+                                             (.menu, "Menu"), (.home, "Home"), (.share, "Share"), (.up, "↑"), (.down, "↓"),
+                                             (.left, "←"), (.right, "→"), (.paddle1, "P1"), (.paddle2, "P2"), (.paddle3, "P3"),
+                                             (.paddle4, "P4"), (.touchpad, "Touchpad"), (.mute, "Mute")]
+        let held = names.filter { s.held.contains($0.0) }.map(\.1)
+        func axis(_ v: Int16) -> String { String(format: "%.2f", Double(v) / 32767).replacingOccurrences(of: "-", with: "−") }
+        func trigger(_ v: UInt16) -> String { String(format: "%.2f", Double(v) / 65535) }
+        var parts = [held.isEmpty ? "Nothing pressed" : held.joined(separator: " "),
+                     "L \(axis(s.lx)) \(axis(s.ly))", "R \(axis(s.rx)) \(axis(s.ry))",
+                     "LT \(trigger(s.lt)) RT \(trigger(s.rt))"]
+        if let ms, ms.isFinite, ms >= 0 { parts.append("\(Int(ms.rounded())) ms from the controller") }
+        return parts.joined(separator: " · ")
+    }
+
     // MARK: Words (Settings › This iPad / This iPhone)
 
     static let title = "Game Controller"
 
     /// The footnote under the switch: what it does, and what the Mac said.
     static func footnote(on: Bool, device: String, mac: String, hostGamepads: Int?, status: PadStatus.State?, controllers: [String]) -> String {
-        let what = "Play games on \(mac) with a controller connected to this \(device). Connect one in Settings › Bluetooth."
+        let what = "Play games on \(mac) with a controller connected to this \(device) by Bluetooth or a cable."
         guard on else { return what }
         if hostGamepads == nil { return what + " " + "Update Sill on \(mac) to use it there." }
         switch status {
@@ -162,9 +208,25 @@ enum GamepadPolicy {
         case .locked?, .offConsole?:
             return what + " " + "It waits while \(mac) is locked."
         default:
-            if controllers.isEmpty { return "No controller is connected. Connect one in Settings › Bluetooth." }
+            if controllers.isEmpty { return "No controller is connected. Pair one in Settings › Bluetooth, or plug one in." }
             return controllers.joined(separator: "\n")
         }
+    }
+
+    // MARK: Words (the touch controller)
+
+    /// Touch Controller, this device's switch: off unless turned on.
+    static let touchSwitchKey = "Sill.touchController"
+    /// Its layout (TouchPadLayout.Style's raw value): Standard unless changed.
+    static let touchLayoutKey = "Sill.touchControllerLayout"
+    static let touchTitle = "Touch Controller"
+    static let touchLayoutTitle = "Layout"
+    /// The touch controller's name for the Mac and in Settings' lines.
+    static let touchName = "Touch Controller"
+
+    /// The footnote under the touch controller's switch.
+    static func touchFootnote(mac: String) -> String {
+        "Sticks and buttons over the picture, to play games on \(mac) without a controller. Touches between them still reach \(mac)."
     }
 
     /// One line per controller: "Xbox Wireless Controller · Player 1".

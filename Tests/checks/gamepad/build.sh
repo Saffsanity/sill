@@ -1,9 +1,10 @@
 #!/bin/bash
 # usage: build.sh WT OUT [FILE=OVERRIDE ...]
-# Compiles the check with StreamProtocol's sources as one module: iOSClient/GamepadPolicy.swift, with its
+# Compiles the check with StreamProtocol's sources as one module: iOSClient/GamepadPolicy.swift and
+# iOSClient/TouchPadLayout.swift, each with its
 # `import StreamProtocol` stripped. FILE=OVERRIDE (a basename, then a path) compiles OVERRIDE in FILE's place (the mutants').
 WT=$1; OUT=$2; shift 2; T=$(mktemp -d)
-FILES=(iOSClient/GamepadPolicy.swift)
+FILES=(iOSClient/GamepadPolicy.swift iOSClient/TouchPadLayout.swift)
 cp "$WT"/Sources/StreamProtocol/*.swift "$T"/
 for rel in "${FILES[@]}"; do
     f="$(basename "$rel")"; src="$WT/$rel"

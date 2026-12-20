@@ -1,0 +1,19 @@
+# The touch controller (docs/game-controller-plan.md §10, branch gamepad) on the agents' Duo (iOS 27.1): its two layouts,
+# Standard and Compact, in each pose Noah named (closed sideways, open flat sideways, the laptop pose with the controls
+# on the lower half), at rest and with a stick pushed and A and RT held (-SillTouchPadDemo 1); the book pose; full screen
+# open flat; and the Settings rows (Game Controller, Touch Controller and its Layout). Main has none of it.
+#   Scripts/harness-photos.sh Scripts/harness-photos/touch-controller-duo.cases
+flat-standard           -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillTouchPad standard
+flat-compact            -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillTouchPad compact
+flat-standard-held      -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillTouchPad standard -SillTouchPadDemo 1
+flat-compact-held       -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillTouchPad compact -SillTouchPadDemo 1
+cover-side-standard     -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillTouchPad standard
+cover-side-compact      -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillTouchPad compact
+laptop-standard         -SillLayout 669x951 -SillHinge half --pose=laptop -SillTouchPad standard
+laptop-compact          -SillLayout 669x951 -SillHinge half --pose=laptop -SillTouchPad compact
+laptop-standard-held    -SillLayout 669x951 -SillHinge half --pose=laptop -SillTouchPad standard -SillTouchPadDemo 1
+book-standard           -SillLayout 951x669 -SillHinge half --pose=book -SillTouchPad standard
+book-compact            -SillLayout 951x669 -SillHinge half --pose=book -SillTouchPad compact
+settings-rows           -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillSettings 1 -SillSettingsScroll gamepad -Sill.gameController 1 -Sill.touchController 1 --wait=5
+flat-fullscreen-standard   -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillFullScreen 1 -SillTouchPad standard
+laptop-fullscreen-compact  -SillLayout 669x951 -SillHinge half --pose=laptop -SillFullScreen 1 -SillTouchPad compact

@@ -1099,8 +1099,13 @@ final class StreamClient: ObservableObject {
         let g = GamepadLink(send: { [weak self] data, taken in self?.link.sendPad(data, taken: taken) ?? false })
         g.onNames = { [weak self] names in DispatchQueue.main.async { self?.padNames = names } }
         g.onUse = { [weak self] in DispatchQueue.main.async { self?.gamepadUsed() } }
+        g.onReadings = { [weak self] lines in DispatchQueue.main.async { self?.padReadings.lines = lines } }
         return g
     }()
+    /// The touch controller shows (GamepadPolicy.touchShown; TouchPadLayer). Main thread.
+    @Published var touchPadShown = false
+    /// The controllers' live readings, for Settings (GamepadLink.onReadings).
+    let padReadings = PadReadings()
 
     /// A controller pressed or moved while its states go to the Mac: the person's use, for the tour's rule and the
     /// device's auto-lock hold, as `sendInput` counts it. Main thread.

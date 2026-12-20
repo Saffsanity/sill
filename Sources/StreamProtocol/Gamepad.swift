@@ -170,11 +170,13 @@ public struct PadStates: Equatable, Sendable {
 public struct PadList: Codable, Equatable, Sendable {
     public struct Pad: Codable, Equatable, Sendable {
         public var slot: Int?
-        /// `xbox`, `dualsense`, `dualshock`, `switch` or `other`: an unknown string reads as `other` (`family`).
+        /// `xbox`, `dualsense`, `dualshock`, `switch`, `touch` (the device's touch controller, 2026-12-20) or `other`: an
+        /// unknown string reads as `other` (`family`), as a host before `touch` reads it.
         public var kind: String?
         /// The controller's product name, as iOS gives it. The Mac cleans it (`Gamepad.name`).
         public var name: String?
-        /// What it has beyond the extended gamepad: `rumble`, `paddles`, `share`, `touchpad`. Logged only in
+        /// What it has beyond the extended gamepad: `rumble`, `paddles`, `share`, `touchpad`, `attached` (a grip the device
+        /// sits in: GCController.isAttachedToDevice). Logged only in
         /// generation 1.
         public var has: [String]?
 
@@ -182,7 +184,7 @@ public struct PadList: Codable, Equatable, Sendable {
             self.slot = slot; self.kind = kind; self.name = name; self.has = has
         }
 
-        public static let kinds = ["xbox", "dualsense", "dualshock", "switch", "other"]
+        public static let kinds = ["xbox", "dualsense", "dualshock", "switch", "touch", "other"]
         public var family: String { Self.kinds.contains(kind ?? "") ? kind! : "other" }
     }
 
