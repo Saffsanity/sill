@@ -85,7 +85,8 @@ check(DuoPosture(hinge: .closed).pose(size(382, 678)) == .closedUpright && DuoPo
 check(DuoPosture.standInOcclusions(size(466, 678), boxBottom: nil) == [rect(399.7, 29.3, 37, 37), rect(382, 0, 84, 170)],
       "the stand-in: the camera and the clock's box, 170 pt, as the probe measured")
 check(DuoPosture.standInOcclusions(size(466, 678), boxBottom: "300") == [rect(399.7, 29.3, 37, 37), rect(382, 0, 84, 300)]
-      && DuoPosture.standInOcclusions(size(466, 678), boxBottom: "none") == nil && DuoPosture.standInOcclusions(size(678, 466), boxBottom: nil) == [],
+      && DuoPosture.standInOcclusions(size(466, 678), boxBottom: "none") == nil && DuoPosture.standInOcclusions(size(678, 466), boxBottom: nil) == [rect(29.3, 29.3, 37, 37), rect(0, 0, 84, 82)]
+      && DuoPosture.standInOcclusions(size(678, 466), boxBottom: "none") == nil && DuoPosture.standInOcclusions(size(669, 951), boxBottom: nil) == [],
       "the stand-in: -SillCoverBox N, none (nothing read), and nothing at another size")
 check(DuoPosture(hinge: .partiallyOpen).onInnerDisplay && DuoPosture(hinge: .fullyOpen).onInnerDisplay
       && !DuoPosture(hinge: .closed).onInnerDisplay && !DuoPosture.unknown.onInnerDisplay, "the inner display: the hinge open")

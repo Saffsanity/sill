@@ -15,6 +15,8 @@ MUTANTS = {
     "CC4 the stand-in's box to 82 (the status bar hidden)": ("?? 170", "?? 82"),
     "CC5 the stand-in reads nothing never": ('if boxBottom?.lowercased() == "none" { return nil }', ''),
     "CC6 the stand-in at every size": ("guard size == CGSize(width: 466, height: 678) else { return [] }", ""),
+    "CC7 the stand-in's box on its side another size (the camera's style, 2026-12-20)": ("CGRect(x: 0, y: 0, width: 84, height: 82)]", "CGRect(x: 0, y: 0, width: 84, height: 170)]"),
+    "CC8 the stand-in on its side reads, none or not": ('return boxBottom?.lowercased() == "none" ? nil : [CGRect(x: 29.3', 'return [CGRect(x: 29.3'),
     # The posture.
     "M1 the fold in the way open flat too": ("var foldActive: Bool { hinge == .partiallyOpen && fold != nil }",
                                              "var foldActive: Bool { hinge != .closed && fold != nil }"),

@@ -90,7 +90,10 @@ device keeps working with Macs from the first public build on, or each says why
   `seen` counts every input message the host read on that connection, kinds 8 and 45 (SessionLink's
   `inputsOnSession` counts the same on the device); kind 50 (Viewport.swift's CursorKind,
   `standard`; 46 when it was written, now the camera's) goes just before the kind 14 it describes,
-  and a device that gets none takes the cursor as standard.
+  and a device that gets none takes the cursor as standard; the window list's `macBattery` (MacBattery.swift,
+  2026-12-20; once a public build carries it): `percent` 0 to 100 and `charging` true or left out, `{}` for a Mac
+  without a battery, the field left out by a host that says nothing, in every list (a locked Mac's too) and the list
+  sent again to every device when it changes, which a device from before it takes as the same list.
 - Pairing as 1.0 does it (docs/home-pairing-plan.md §3): the Bonjour TXT keys `r` (the recognition
   tag) and `p` ("1" pairing required, "0" open, no `p` a plain door, any other value read as "1");
   a `sill-pair/1` connection is exactly one kind 19, with no hello (the device gate judges sessions

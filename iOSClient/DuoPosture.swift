@@ -658,8 +658,13 @@ extension DuoPosture {
     /// simulator with the status bar shown (docs/iphone-duo-plan.md): the camera (399.7, 29.3, 37×37) and the box
     /// the clock and Wi-Fi take, (382, 0, 84×170). `-SillCoverBox N` sets another box's bottom (`boxBottom`), to
     /// photograph a column taken further down; `-SillCoverBox none` reads nothing (nil), as before iOS 27.1.
-    /// Nothing at any other size. Only the harness uses it: the app reads what iOS reports.
+    /// On its side (678×466, for the camera's style, CameraCorner) the camera (29.3, 29.3, 37×37) and its box (0, 0,
+    /// 84×82), the probe's too; `none` reads nothing there either. Nothing at any other size. Only the harness uses it:
+    /// the app reads what iOS reports.
     static func standInOcclusions(_ size: CGSize, boxBottom: String?) -> [CGRect]? {
+        if size == CGSize(width: 678, height: 466) {
+            return boxBottom?.lowercased() == "none" ? nil : [CGRect(x: 29.3, y: 29.3, width: 37, height: 37), CGRect(x: 0, y: 0, width: 84, height: 82)]
+        }
         guard size == CGSize(width: 466, height: 678) else { return [] }
         if boxBottom?.lowercased() == "none" { return nil }
         let bottom = boxBottom.flatMap { Double($0) }.map { CGFloat($0) } ?? 170

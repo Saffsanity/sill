@@ -100,6 +100,9 @@ struct ContentView: View {
 ///   `closed` at 466x678 it also stands in for what iOS reports in the cover's camera column (the
 ///   camera, and the clock's box 170 pt tall: DuoPosture.standInOcclusions), which the stream screen's
 ///   rows reach past; `-SillCoverBox N` makes the box N pt tall, `-SillCoverBox none` reads nothing.
+///   At 678x466 it stands in for the camera and its box on the cover's side too (CameraCorner's style around it).
+///   `-SillCameraCorner none|ripples|dots|sunRays|macBattery` chooses that style for the run, `-SillMockBattery
+///   57,charging|none|unknown` the mock Mac's battery (64% without it).
 /// * `-SillDrawer 1` — start with the app drawer open. This, `-SillScaleOpen 1` and `-SillSettings 1`
 ///   also work in a live session (the normal app with `-SillConnect`, and `-SillLive 1`), where each
 ///   opens 1.5 s after the stream screen shows, once the Desktop has started (StreamScreen); the Aa
@@ -231,6 +234,7 @@ struct ContentView: View {
 ///   short screen), `-SillSettingsScroll sound` at the Send Audio row, `-SillSettingsScroll mute` at
 ///   the Mute row under Send Audio, `-SillSettingsScroll reverse` at its Reverse Scrolling switch, and
 ///   `-SillSettingsScroll hold` at its Hold to Show Window Controls stepper.
+///   `-SillSettingsScroll camera` at Around the Camera (the iPhone Duo's).
 ///   `-SillSettingsScroll clipboardgroup` at the clipboard group's first row (its switches, Include Images among them),
 ///   `-SillSettingsScroll clipboard` at the clipboard's Paste row (it and the group's footnote, which
 ///   a short screen's `gestures` leaves under the two switches above them).

@@ -529,6 +529,10 @@ enum MockCatalog {
         client.hostPinch = c == .legacy ? nil : Pinch.generation
         // …and shows in its menu that a device records the stream (`WindowList.recordings` 1, #284).
         client.hostRecordings = c == .legacy ? nil : 1
+        // …and says its battery (`WindowList.macBattery`): 64%, or `-SillMockBattery 57,charging|none|unknown` (SILL_TEST_
+        // BATTERY's words: a Mac without one, or one that says nothing, as an older Mac). The Duo's Mac Battery style.
+        let battery = defaults.string(forKey: "SillMockBattery").flatMap(MacBattery.test) ?? .some(MacBattery(percent: 64))
+        client.macBattery = c == .legacy ? nil : battery
         // …and takes files (`WindowList.files` 1, docs/files-plan.md): the panel's Files rows. The CLI's plain
         // door says nothing of files, and an older Mac neither.
         client.hostFiles = c == .legacy || c == .cli ? nil : FilePolicy.takes

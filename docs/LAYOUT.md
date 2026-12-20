@@ -21,7 +21,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   locked, `locked` and `offConsole`; `WindowInfo`, `AppInfo`, `StreamSource`),
   `LockedMac` (the device's words for a locked Mac: why, the drawer's and the
   panel's line, the cover over the stream and its "Unlocking…", checked with the
-  host's LockPolicy) and image blob framing. `Viewport.swift` —
+  host's LockPolicy) and image blob framing; its `macBattery`, `MacBattery.swift` (2026-12-20: the Mac's battery,
+  its percent and whether it charges, `{}` without one, in every list from a host that reads it and the list sent
+  again on a change; `reading`, the test hook's words; checked in `Tests/checks/camera-corner`). `Viewport.swift` —
   `Viewport` (kind 9: the device's panel, the space its picture has, which the stage fits a window to and sizes
   the Virtual Desktop, Aa's scale and its rate, and from phase 2b its
   `room`, `ViewportRoom`: the picture's room with Sill's controls hidden, which tells the
@@ -481,7 +483,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   acts: Sill.app itself alone), `PrivacyLock` (main actor: the rule's state and tick,
   each departure told before its count, the status) and `ScreenLocker`
   (SACLockScreenImmediate and `pmset displaysleepnow` on `sill.privacy.lock` in Sill.app
-  itself; the dry run anywhere else), `RecordingNotice` (#284,
+  itself; the dry run anywhere else), `MacBatteryWatch` (2026-12-20: the Mac's battery for its devices'
+  window lists, from IOKit's power sources, no permission, read again on macOS's power-source notices and handed on
+  only when it changed; a test host's SILL_TEST_BATTERY steps instead; `Tests/checks/camera-corner`),
+  `RecordingNotice` (#284,
   docs/recording-plan.md: a device recording the stream, as the Mac says it;
   `generation`, said in every window list as `recordings`, a locked Mac's too;
   each connection's log lines from its device's `ClientStats.recording`,
@@ -1232,7 +1237,14 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   (`DuoPosture.occlusions`: the cover's camera and clock, for the rows past its
   column); StreamScreen hands it to
   its layouts as `\.duoFold` and hides the status bar with `duoStatusBar`;
-  AB02/FB02),
+  AB02/FB02), `CameraCorner` (2026-12-20, docs/steps/2026-12-20-duo-corner.md: the style
+  around the Duo's cover camera, closed: None, Ripples, Dots, Sun Rays, Mac Battery, Dots the default, kept under
+  `SillCameraCorner`; which are offered (the Mac Battery while the Mac says a battery), what shows, a swipe's step,
+  when they move, where from the occlusions iOS reports (`placement`), the shapes, the battery's colours, the words;
+  pure, `Tests/checks/camera-corner`; pbxproj AC0D01/FC0D01) and `CameraCornerView` (the stream screen's
+  `CameraCornerLayer` in the closed poses: Core Animation layers the render server animates at 15 to 30 fps, made
+  again only when the style, place or motion changes, the Mac Battery's still ring and percent, the swipe and its
+  name, VoiceOver's adjustable element; AC0D02/FC0D02; the Settings panel's Around the Camera row on the Duo),
   `InputOverlay` (direct touch, Pencil, keyboard, scroll momentum; each input
   says what drew this device's pointer; hardware keys through `ForwardedKeys`,
   the characters too while `KeyTyping` says the Mac types them, let go when the

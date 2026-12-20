@@ -958,6 +958,10 @@ final class StreamClient: ObservableObject {
     /// Mac whose menu and log say it, nil from one before it. Settings' recording footnote says which. Cleared
     /// with the session.
     @Published var hostRecordings: Int?
+    /// This session's Mac's battery (`WindowList.macBattery`): its percent and whether it charges, `{}` for a Mac without
+    /// one, nil from a Mac that says nothing (before 2026-12-20). The iPhone Duo's Mac Battery style around the cover's
+    /// camera (CameraCorner) is offered only while it says a battery. Cleared with the session.
+    @Published var macBattery: MacBattery?
     /// How many stops this session's Mac's Desktop has and which it shows, or comes back to, from 1 (the
     /// main display), with their names (`WindowList.desktopDisplays`, `desktopDisplay`,
     /// `desktopDisplayNames`; DesktopDisplays): the Desktop button's "Desktop 2", its dots, VoiceOver's
@@ -3919,6 +3923,7 @@ final class StreamClient: ObservableObject {
         hostPencil = nil
         hostKeyRepeat = nil
         hostRecordings = nil
+        macBattery = nil
         hostDesktopDisplays = nil
         hostDesktopDisplay = nil
         hostDesktopDisplayNames = nil
@@ -4742,6 +4747,7 @@ final class StreamClient: ObservableObject {
                 if self.hostPinch != list.pinch { self.hostPinch = list.pinch }
                 self.hostKeyRepeat = list.keyRepeat
                 if self.hostRecordings != list.recordings { self.hostRecordings = list.recordings }
+                if self.macBattery != list.macBattery { self.macBattery = list.macBattery }
                 self.desktopStopsChanged(list)
                 // A locked Mac's list has no windows: the drawer and the panel say why, the cover over the
                 // stream too (LockedMac).

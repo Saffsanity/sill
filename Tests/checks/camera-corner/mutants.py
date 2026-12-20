@@ -1,0 +1,115 @@
+"""Mutants of the camera's style around the iPhone Duo's cover camera: iOSClient/CameraCorner.swift (the rules),
+Sources/StreamProtocol/MacBattery.swift (the Mac's battery on the wire) and Sources/SillHost/MacBatteryWatch.swift (the
+host's watch): each changes one place, is compiled with the check as one module (../module.py) and must make it fail.
+usage: mutants.py ROOT"""
+import os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import module
+
+C = "iOSClient/CameraCorner.swift"
+B = "Sources/StreamProtocol/MacBattery.swift"
+W = "Sources/SillHost/MacBatteryWatch.swift"
+M = [
+    # The styles.
+    ("the default Ripples", C, "static let defaultStyle: Style = .dots", "static let defaultStyle: Style = .ripples"),
+    ("an unknown value reads as None", C, "raw.flatMap(Style.init(rawValue:)) ?? defaultStyle", "raw.flatMap(Style.init(rawValue:)) ?? .none"),
+    ("the Mac Battery moves", C, "var moves: Bool { self == .ripples || self == .dots || self == .sunRays }",
+     "var moves: Bool { self != .none }"),
+    ("Sun Rays still", C, "var moves: Bool { self == .ripples || self == .dots || self == .sunRays }",
+     "var moves: Bool { self == .ripples || self == .dots }"),
+    ("Sun Rays named Rays", C, 'case .sunRays: return "Sun Rays"', 'case .sunRays: return "Rays"'),
+    ("the order Dots first", C, "static let order: [Style] = [.none, .ripples, .dots, .sunRays, .macBattery]",
+     "static let order: [Style] = [.none, .dots, .ripples, .sunRays, .macBattery]"),
+    # Offered.
+    ("the Mac Battery always offered", C, "order.filter { $0 != .macBattery || batteryShown(battery) }", "order"),
+    ("offered with an older Mac", C, "static func batteryShown(_ battery: MacBattery?) -> Bool { battery?.present == true }",
+     "static func batteryShown(_ battery: MacBattery?) -> Bool { battery?.present != false }"),
+    ("offered with a Mac without one", C, "static func batteryShown(_ battery: MacBattery?) -> Bool { battery?.present == true }",
+     "static func batteryShown(_ battery: MacBattery?) -> Bool { battery != nil }"),
+    ("a swipe steps to None", C, "offered(battery: battery).filter { $0 != .none }", "offered(battery: battery)"),
+    ("the chosen shows though not offered", C, "offered(battery: battery).contains(chosen) ? chosen : defaultStyle", "chosen"),
+    ("not offered shows None", C, "offered(battery: battery).contains(chosen) ? chosen : defaultStyle",
+     "offered(battery: battery).contains(chosen) ? chosen : .none"),
+    # A swipe.
+    ("a swipe from the choice, not what shows", C, "let from = shown(chosen, battery: battery)", "let from = chosen"),
+    ("None steps", C, "guard from != .none, let at", "guard let at"),
+    ("no wrap below", C, "return order[((at + by) % n + n) % n]", "return order[max(0, min(n - 1, at + by))]"),
+    ("a step of two", C, "return order[((at + by) % n + n) % n]", "return order[((at + 2 * by) % n + n) % n]"),
+    ("left steps back", C, "return dx < 0 ? 1 : -1", "return dx < 0 ? -1 : 1"),
+    ("a diagonal counts", C, "guard abs(dx) >= swipeDistance, abs(dx) > abs(dy) * 1.5 else { return nil }",
+     "guard abs(dx) >= swipeDistance else { return nil }"),
+    ("a short drag counts", C, "static let swipeDistance: CGFloat = 24", "static let swipeDistance: CGFloat = 12"),
+    ("the distance's edge left out", C, "guard abs(dx) >= swipeDistance,", "guard abs(dx) > swipeDistance,"),
+    # When it moves.
+    ("moves behind a panel", C, "style.moves && front && !reduceMotion && !lowPower", "style.moves && !reduceMotion && !lowPower"),
+    ("moves with Reduce Motion", C, "style.moves && front && !reduceMotion && !lowPower", "style.moves && front && !lowPower"),
+    ("moves in Low Power Mode", C, "style.moves && front && !reduceMotion && !lowPower", "style.moves && front && !reduceMotion"),
+    ("60 fps", C, "(minimum: Float(15), maximum: Float(30), preferred: Float(20))", "(minimum: Float(15), maximum: Float(60), preferred: Float(60))"),
+    # Where.
+    ("drawn open too", C, "guard closed, let occlusions, size.width > 0", "guard let occlusions, size.width > 0"),
+    ("a box anywhere", C, ".filter { !$0.isEmpty && atEdge($0, screen) }", ".filter { !$0.isEmpty }"),
+    ("a square box trimmed too", C, "if max(box.width, box.height) <= side * 1.5 {", "if false {"),
+    ("every box whole", C, "if max(box.width, box.height) <= side * 1.5 {", "if true {"),
+    ("the box's whole length", C, "                area.size.height = side\n", ""),
+    ("always the top end", C, "if lens.midY - box.minY > box.maxY - lens.midY { area.origin.y = box.maxY - side }", ""),
+    ("the largest inside as the lens", C, "inside.min(by: { $0.width * $0.height < $1.width * $1.height })",
+     "inside.max(by: { $0.width * $0.height < $1.width * $1.height })"),
+    ("a lens across the edge kept", C, "guard !area.isNull, area.contains(lens) else { continue }", "guard !area.isNull else { continue }"),
+    ("words in the screen's corner", C, "let open = all.filter { !screenCorner($0.1) }", "let open = all"),
+    ("words nearest the lens", C, "let far = open.map { hypot($0.1.x - centre.x, $0.1.y - centre.y) }.max() ?? 0",
+     "let far = open.map { hypot($0.1.x - centre.x, $0.1.y - centre.y) }.min() ?? 0"),
+    ("a tie to the lower", C, "return open.first { hypot($0.1.x - centre.x", "return open.last { hypot($0.1.x - centre.x"),
+    # The shapes.
+    ("ripples over the lens", C, "static func rippleStart(lensRadius r: CGFloat) -> CGFloat { r + clearance }",
+     "static func rippleStart(lensRadius r: CGFloat) -> CGFloat { r - 4 }"),
+    ("ripples all as bright", C, "return (rippleStart(lensRadius: r) + along, rippleAlpha * (1 - along / rippleTravel))",
+     "return (rippleStart(lensRadius: r) + along, rippleAlpha)"),
+    ("dots over the lens", C, "let inner = r + dotGap\n", "let inner = r\n"),
+    ("dots off the grid's edge", C, "var y = dotSpacing / 2\n", "var y = -dotSpacing / 2\n"),
+    ("dots one size", C, "radius: 0.5 + 1.28 * dotNearness(band)", "radius: 1.1"),
+    ("a band 1 pt deep", C, "static let dotBand: CGFloat = 3", "static let dotBand: CGFloat = 1"),
+    ("the wave's crest dimmed", C, "return (0.15 + 0.8 * k * CGFloat(w)) / top", "return (0.15 + 0.8 * k * CGFloat(w)) / top * 0.8"),
+    ("the wave not looping", C, "let w = 0.6 + 0.4 * sin(2 * Double.pi * Double(s) / Double(samples))",
+     "let w = 0.6 + 0.4 * sin(1.5 * Double.pi * Double(s) / Double(samples))"),
+    ("the wave standing", C, "let lag = d / Double(dotWaveSpan) / dotWave", "let lag = 0.0"),
+    ("a phase past its period", C, "return (p - lag.truncatingRemainder(dividingBy: p)).truncatingRemainder(dividingBy: p)", "return p - lag.truncatingRemainder(dividingBy: p) + p"),
+    ("rays at the lens", C, "static let rayGap: CGFloat = 5.5", "static let rayGap: CGFloat = 0"),
+    ("every ray long", C, "static func rayLong(_ i: Int) -> Bool { i % 3 == 0 }", "static func rayLong(_ i: Int) -> Bool { true }"),
+    ("rays past their longest", C, "return (rayShortest + raySwing * CGFloat(w) + (rayLong(i) ? rayLonger : 0)) / rayMaximum(i)",
+     "return (rayShortest + raySwing * CGFloat(w) + rayLonger) / rayMaximum(i)"),
+    ("rays all in step", C, "(Double(i) * 1.9 / 1.4).truncatingRemainder(dividingBy: rayPeriod)", "(Double(i) * 1.9 / 1.4)"),
+    ("rays turning fast", C, "static let rayTurn: Double = 2 * Double.pi / 0.06", "static let rayTurn: Double = 2 * Double.pi / 0.6"),
+    # The Mac Battery.
+    ("amber at 25", C, "percent <= 10 ? .red : (percent <= 20 ? .amber : .green)", "percent <= 10 ? .red : (percent <= 25 ? .amber : .green)"),
+    ("amber from 21", C, "percent <= 10 ? .red : (percent <= 20 ? .amber : .green)", "percent <= 10 ? .red : (percent < 20 ? .amber : .green)"),
+    ("red at 15", C, "percent <= 10 ? .red : (percent <= 20 ? .amber : .green)", "percent <= 15 ? .red : (percent <= 20 ? .amber : .green)"),
+    ("never red", C, "percent <= 10 ? .red : (percent <= 20 ? .amber : .green)", "percent <= 20 ? .amber : .green"),
+    ("the ring past full", C, "CGFloat(min(100, max(0, percent))) / 100", "CGFloat(max(0, percent)) / 100"),
+    ("the ring over the lens", C, "static func ringRadius(lensRadius r: CGFloat) -> CGFloat { r + 8.5 }",
+     "static func ringRadius(lensRadius r: CGFloat) -> CGFloat { r + 2 }"),
+    ("not charging said", C, 'return "Mac Battery, \\(percent) percent" + (battery?.charging == true ? ", charging" : "")',
+     'return "Mac Battery, \\(percent) percent" + (battery?.charging != nil ? ", charging" : ", charging")'),
+    ("no percent sign", C, 'static func percent(_ percent: Int) -> String { "\\(percent)%" }', 'static func percent(_ percent: Int) -> String { "\\(percent)" }'),
+    # The wire.
+    ("no clamp", B, "self.percent = percent.map { min(100, max(0, $0)) }", "self.percent = percent"),
+    ("not charging sent as false", B, "self.charging = percent == nil ? nil : (charging == true ? true : nil)",
+     "self.charging = percent == nil ? nil : charging"),
+    ("charging without a battery", B, "self.charging = percent == nil ? nil : (charging == true ? true : nil)",
+     "self.charging = charging == true ? true : nil"),
+    ("absent battery read", B, "guard present, let current, let maximum, maximum > 0 else { return .noBattery }",
+     "guard let current, let maximum, maximum > 0 else { return .noBattery }"),
+    ("a reading truncated", B, "let percent = Int((Double(current) * 100 / Double(maximum)).rounded())",
+     "let percent = Int(Double(current) * 100 / Double(maximum))"),
+    ("101 parses", B, "guard let percent = Int(first), (0...100).contains(percent) else { return nil }",
+     "guard let percent = Int(first) else { return nil }"),
+    ("unknown read as none", B, 'if parts.count == 1, first == "unknown" { return .some(nil) }', 'if parts.count == 1, first == "unknown" { return .some(MacBattery.noBattery) }'),
+    ("any second word charges", B, 'case 2 where parts[1] == "charging":', "case 2:"),
+    # The host's watch.
+    ("the hook on any host", W, 'if testHost, let raw = environment["SILL_TEST_BATTERY"], !raw.isEmpty {',
+     'if let raw = environment["SILL_TEST_BATTERY"], !raw.isEmpty {'),
+    ("a repeat sent", W, "guard !read || word != last else { return }", "guard !read || word != last || true else { return }"),
+    ("the first not sent", W, "guard !read || word != last else { return }", "guard read, word != last else { return }"),
+    ("a bad step skipped", W, "guard let step = MacBattery.test(String(part)) else { return nil }",
+     "guard let step = MacBattery.test(String(part)) else { continue }"),
+]
+sys.exit(0 if module.mutate("camera-corner", M, sys.argv[1]) else 1)

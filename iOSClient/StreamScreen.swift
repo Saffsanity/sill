@@ -459,6 +459,12 @@ struct StreamScreen: View {
                 .onChange(of: clipboardChipOnScreen, initial: true) { _, onScreen in
                     client.clipboardChipShown(onScreen)
                 }
+                // The iPhone Duo closed: Sill's style around the cover's camera (CameraCorner), in the column beside
+                // the layouts, under the panels; moving only while nothing is over this screen. Nothing on any other
+                // device or pose.
+                if duoEnvironment.hinge == .closed {
+                    CameraCornerLayer(battery: client.macBattery, front: !overlayShown && tour == nil && !settingsOpen)
+                }
                 // The swipe in from the left bezel, while it drags: the interface as it will be, coming in
                 // with the finger over the hidden picture, which shows through its picture's pane.
                 if hidden, let progress = reveal {
