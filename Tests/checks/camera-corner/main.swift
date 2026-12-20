@@ -144,8 +144,11 @@ check(C.placement(closed: true, occlusions: [r(611.7, 399.7, 37, 37), r(594, 0, 
       "on its other side, the whole column: its end at the lens")
 let turned = C.placement(closed: true, occlusions: [r(611.7, 399.7, 37, 37), r(594, 384, 84, 82)], screen: side)
 check(turned?.area == r(594, 384, 84, 82) && turned?.corner == .bottomLeading, "on its other side: the box at the bottom right")
-check(C.placement(closed: true, occlusions: [r(611.7, 399.7, 37, 37), r(594, 384, 84, 82)], screen: side, bottom: 78) == turned,
-      "on its other side: the bar's bottom is not its end")
+check(C.placement(closed: true, occlusions: [r(611.7, 399.7, 37, 37), r(594, 384, 84, 82)], screen: side, bottom: 78) == turned
+      && C.placement(closed: true, occlusions: [r(611.7, 399.7, 37, 37), r(594, 384, 84, 82)], screen: side, bottom: 450) == turned,
+      "on its other side: the bar's bottom is not its end, wherever it is")
+check(C.corner(r(100, 100, 80, 80), lens: r(130, 130, 20, 20), screen: screenSide) == .topLeading,
+      "words: four corners as far from the lens, the upper leading first")
 check(C.placement(closed: false, occlusions: [lensSide, r(0, 0, 84, 82)], screen: side) == nil, "open: nothing")
 check(C.placement(closed: true, occlusions: nil, screen: side) == nil, "nothing read: nothing")
 check(C.placement(closed: true, occlusions: [], screen: side) == nil, "nothing occluded: nothing")
@@ -187,6 +190,9 @@ for (t, x, y, a) in [(0.0, pill.midX, pill.minY, -CGFloat.pi / 2), (0.25, pill.m
     check(abs(at.point.x - x) < 0.01 && abs(at.point.y - y) < 0.01 && abs(cos(at.angle) - cos(a)) < 0.001 && abs(sin(at.angle) - sin(a)) < 0.001,
           "round the outline at \(t): \(at)")
 }
+check(C.around(pill, 0.05).point.x > pill.midX && C.around(pill, 0.95).point.x < pill.midX, "clockwise from the top: to the right first")
+check(abs(C.around(pill, 1.25).point.x - C.around(pill, 0.25).point.x) < 0.01 && abs(C.around(pill, 1.25).point.y - C.around(pill, 0.25).point.y) < 0.01,
+      "round again past a whole turn")
 for i in 0..<40 {
     let at = C.around(pill, CGFloat(i) / 40)
     check(abs(C.outside(at.point, pill: pill)) < 0.01, "point \(i) on the outline")
