@@ -29,7 +29,7 @@ MUTANTS = [
     ("TH20 GREASE by its low byte alone", HELLO, "pure", "group & 0x0F0F == 0x0A0A && group >> 8 == group & 0xFF", "group & 0x0F0F == 0x0A0A"),
     ("TO1 the observer above TLS", OBSERVER, "live", "stack.applicationProtocols.insert(options, at: tls + 1)", "stack.applicationProtocols.insert(options, at: tls)"),
     ("TO2 input consumed, not handed up", OBSERVER, "live", "return 0   // nothing consumed: the same bytes go up below", "return buffer.count"),
-    ("TO3 output consumed, not written", OBSERVER, "live", "return 0   // nothing consumed: written as it is below", "return buffer.count"),
+    ("TO3 output consumed, not written", OBSERVER, "live", "return 0   // nothing consumed: written as it is below", "return buffer?.count ?? 0"),
     ("TO4 no report", OBSERVER, "live", "options[reportKey] = Box(report)", "options[reportKey] = nil"),
     ("TO5 reported before the ServerHello", OBSERVER, "live", "if o.isSettled { send(o, framer) }", "if o.client != nil { send(o, framer) }"),
 ]

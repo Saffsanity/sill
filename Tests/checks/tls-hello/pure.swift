@@ -118,6 +118,8 @@ check(invalid(TLSHello.parse(records(ch, split: [600]).enumerated().map { $0.off
 check(invalid(TLSHello.parse(records(handshake(4, [0, 0, 0, 0])))), "a NewSessionTicket first: not a hello")
 check(invalid(TLSHello.parse(records([1] + u24(70000) + [UInt8](repeating: 0, count: 16000), split: [8000]))), "a hello said to be 70,000 bytes: invalid")
 check(invalid(TLSHello.parse(records(handshake(1, clientBody(groups: [0x1D], shares: [(0x1D, 32)]) + [0])))), "a byte past the extensions: invalid")
+check(invalid(TLSHello.parse(records(handshake(1, clientBody(groups: [0x1D], shares: [(0x1D, 32)]) + [0xFF, 0x01, 0, 0])))),
+      "an empty extension past the extensions' length: invalid")
 var shortExt = clientBody(groups: [0x1D], shares: [(0x1D, 32)])
 shortExt.removeLast()
 check(invalid(TLSHello.parse(records(handshake(1, shortExt)))), "an extension cut short: invalid")
