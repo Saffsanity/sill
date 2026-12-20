@@ -324,6 +324,9 @@ M = [
     ("list: a locked list keeps which display", F, "        l.desktopDisplay = nil\n", ""),
     ("list: a locked list keeps the displays' names", F, "        l.desktopDisplayNames = nil\n", ""),
     ("list: a locked list keeps the Virtual Desktop's stop", F, "        l.desktopVirtual = nil\n", ""),
+    # A device's microphone (kind 48, docs/microphone-plan.md §3.3).
+    ("decide: a device's microphone taken while locked", F, "        case .microphone: return .refuse(.microphone)", "        case .microphone: return .take"),
+    ("list: a locked list keeps the microphone", F, "        l.microphone = nil\n", ""),
     ("list: a locked list drops `recordings`", F, "        l.locked = true\n", "        l.recordings = nil\n        l.locked = true\n"),
     ("list: a locked list keeps files", F, "        l.files = nil\n", ""),
     ("list: a locked list keeps sync", F, "        l.sync = nil\n", ""),

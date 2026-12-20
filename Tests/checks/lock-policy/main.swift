@@ -420,7 +420,7 @@ let everyRequest: [(R, String)] = [
     (.menuRequest, "a menu fetched or chosen"), (.gesture, "a gesture"), (.clipboardSet, "a device's clipboard text or image"),
     (.clipboardSubscription, "the clipboard's subscription or stop"), (.input(letsGo: false), "input"),
     (.input(letsGo: true), "the up of what the device holds down"), (.other, "settings, the viewport, a keyframe, Pair This iPad…"),
-    (.nextDisplay, "the Desktop's next display (kind 47)"),
+    (.nextDisplay, "the Desktop's next display (kind 47)"), (.microphone, "a device's microphone (kind 48)"),
     (.files(cancels: false), "a device's files (kinds 34 and 49)"), (.files(cancels: true), "a transfer's cancel"),
 ]
 func expectedDecision(_ r: R, _ rd: Reading, paired: Bool) -> P.Decision {
@@ -436,6 +436,7 @@ func expectedDecision(_ r: R, _ rd: Reading, paired: Bool) -> P.Decision {
     case .gesture: return .refuse(.gesture)
     case .clipboardSet: return .refuse(.clipboard)
     case .files(let cancels): return cancels ? .take : .refuse(.files)
+    case .microphone: return .refuse(.microphone)
     case .input(let letsGo):
         let types = rd == .screenLocked && paired
         return types ? .take : (letsGo ? .letGo : .refuse(.input))
@@ -449,8 +450,8 @@ check(P.decide(.input(letsGo: false), reading: .offConsole, paired: true) == .re
       "off console a paired session's input is dropped too (nothing typed here reaches another session's login window)")
 check(P.decide(.input(letsGo: true), reading: .offConsole, paired: true) == .letGo, "off console the up of a key or button held down still goes")
 check(P.decide(.input(letsGo: false), reading: .screenLocked, paired: true) == .take, "at a locked screen a paired session types (the owner's password)")
-check(P.Refusal.allCases.map(\.rawValue) == ["pick", "launch", "windowCommand", "menus", "gesture", "clipboard", "input", "files"],
-      "eight refusal kinds, each its own summary line")
+check(P.Refusal.allCases.map(\.rawValue) == ["pick", "launch", "windowCommand", "menus", "gesture", "clipboard", "input", "files", "microphone"],
+      "nine refusal kinds, each its own summary line")
 // A device's kind 32 as the lock weighs it (#300's D2: an image has no text, so it counted as a subscription,
 // taken at any reading, and one sent while the Mac read locked landed on its clipboard after the unlock).
 func kind32(_ json: String) -> Clipboard? { Wire.decode(Clipboard.self, from: Data(json.utf8)) }
@@ -486,6 +487,10 @@ check(P.passesLocked(.syncRefused(.locked)), "a refused listing passes the gate"
 check(!P.passesLocked(.syncPlan(steps: [SyncStep(.remove, "a", sha256: "x")], skipped: 0)) && !P.passesLocked(.syncPlan(steps: [], skipped: 0))
       && !P.passesLocked(.syncAsk) && !P.passesLocked(.syncOffer(transfer: 1, files: [])) && !P.passesLocked(.syncList(folder: "f", entries: [], skipped: 0)),
       "a plan, an ask, a sync offer or a listing never does")
+check(P.decide(.microphone, reading: .screenLocked, paired: true) == .refuse(.microphone)
+      && P.decide(.microphone, arrived: .screenLocked, now: .unlocked, paired: true) == .refuse(.microphone)
+      && P.decide(.microphone, arrived: .unlocked, now: .unlocked, paired: false) == .take,
+      "a device's microphone: refused at any lock, a paired one's too, and judged at its arrival; taken unlocked")
 // Judged at the more restrictive of the reading at arrival and now: what came while locked never acts after.
 for arrived in readings { for now in readings {
     let rd = P.restrictive(arrived, now)
@@ -508,6 +513,7 @@ full.desktopVirtual = 2          // phase 2b: the second stop the Virtual Deskto
 full.files = 1
 full.sync = 1
 full.gamepads = 1
+full.microphone = 1
 let unlockedList = P.list(full, reading: .unlocked)
 check(sortedJSON(unlockedList) == sortedJSON(full) && Wire.encode(unlockedList).count == Wire.encode(full).count,
       "unlocked: the list as it is, byte for byte: \(sortedJSON(unlockedList))")
@@ -518,6 +524,7 @@ for rd in [Reading.screenLocked, .offConsole] {
     check(l.files == nil && !json(l).contains(#""files""#), "\(rd): no files (a device offers none)")
     check(l.sync == nil && !json(l).contains(#""sync""#), "\(rd): no sync (a device lists nothing)")
     check(l.gamepads == nil && !json(l).contains("gamepads"), "\(rd): no gamepads (a device sends no controller)")
+    check(l.microphone == nil && !json(l).contains("microphone"), "\(rd): no microphone (a device sends no kind 48, and stops recording)")
     check(l.desktopDisplays == nil && l.desktopDisplay == nil && l.desktopDisplayNames == nil && !json(l).contains("desktopDisplay")
           && !json(l).contains("DELL"), "\(rd): no displays or their names either (one stop: a device sends no kind 47, and learns nothing of the Mac's screens)")
     check(l.desktopVirtual == nil && !json(l).contains("desktopVirtual"), "\(rd): no Virtual Desktop's stop either (phase 2b)")
@@ -667,6 +674,8 @@ let words: [(P.Refusal, String, String)] = [
      "Locked: dropped 3 input events; only a paired device types at a locked Mac, and no device at one switched to another user."),
     (.files, "Locked: refused a device's file transfer; files wait for this Mac to be unlocked.",
      "Locked: refused 3 file transfers from devices; files wait for this Mac to be unlocked."),
+    (.microphone, "Locked: dropped a device's microphone message; Sill Microphone waits for this Mac to be unlocked.",
+     "Locked: dropped 3 microphone messages from devices; Sill Microphone waits for this Mac to be unlocked."),
 ]
 for (kind, one, three) in words {
     check(P.refusedLine(kind, count: 1) == one, "\(kind)'s line for one: \(P.refusedLine(kind, count: 1))")

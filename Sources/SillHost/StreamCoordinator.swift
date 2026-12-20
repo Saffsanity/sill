@@ -622,6 +622,17 @@ package final class StreamCoordinator {
     /// subscribed, while Share clipboard with devices (`HostConfig.shareClipboard`) is on. Looks at
     /// nothing while nobody subscribes.
     let clipboard: HostClipboard
+    /// The devices' microphones (kind 48, MicrophoneReceiver on its own queue `sill.mic`; docs/microphone-plan.md):
+    /// nil on the CLI, which cannot feed Sill Microphone and never says `microphone`, and in Sill.app until Sill
+    /// Microphone (the plan's next part); a TEST ONLY output's on a test host (SILL_TEST_MIC_SINK).
+    private let microphone: MicrophoneReceiver?
+    /// Sill.app's Sill Microphone feed (the receiver's output), whose setup state the status carries; nil elsewhere.
+    private let micFeed: SillMicrophoneFeed?
+    /// What the window list says of the microphone: the receiver's word (1, or 0 while the switch is off or Sill
+    /// Microphone is not set up), nil without a receiver. LockPolicy.list leaves it out while locked.
+    private var micAdvertised: Int?
+    /// Each connection's kind 16 microphone as the receiver last said it (absent: none).
+    private var micStates: [ObjectIdentifier: MicrophoneState] = [:]
     /// Files from devices (kinds 34 and 49, FileHub; docs/files-plan.md): every transfer on its own queue,
     /// `sill.files`. The main actor pushes what it knows (`pushFilesContext`) and stops a device's transfer
     /// when it leaves or is cut off, and every transfer when the Mac locks.
@@ -704,9 +715,12 @@ package final class StreamCoordinator {
     /// hook that bears on who gets in or what pairing needs (§4.3): with it false, or on a host
     /// that advertises, those hooks are ignored with one line each. `hostVersion`: Sill.app's
     /// version for the window lists, when it has one that parses. `displayGuard`: keep the guard for #380 in
-    /// Application Support (DisplayMakeGuard: Sill.app's; the CLI keeps none).
+    /// Application Support (DisplayMakeGuard: Sill.app's; the CLI keeps none). `microphoneFeed`: take devices'
+    /// microphones into Sill Microphone (SillMicrophoneFeed; Sill.app's, whose bundle ID alone the plug-in takes a
+    /// feed from; never the CLI's). A test host's SILL_TEST_MIC_SINK wins over it.
     package init(config: HostConfig, synthetic: Bool = false, appKitLoop: Bool, remote: RemoteAccess? = nil,
-                 homePairing: Bool = false, testHooks: Bool = true, hostVersion: String? = nil, displayGuard: Bool = false) throws {
+                 homePairing: Bool = false, testHooks: Bool = true, hostVersion: String? = nil, displayGuard: Bool = false,
+                 microphoneFeed: Bool = false) throws {
         var config = config.validated()
         if !appKitLoop { config.virtualDisplay = false }
         self.config = config
@@ -724,6 +738,10 @@ package final class StreamCoordinator {
         let displaysHook = DesktopDisplaysHook.read(testHost: DoorPolicy.isTestHost(advertises: !synthetic, bundled: !testHooks),
                                                     environment: env)
         let penClock = PenClock.mode(environment: env)       // TEST ONLY, every host: the Pencil's stroke clock off
+        // TEST ONLY: a test host's Sill Microphone (MicrophoneTestHook), with its switch on.
+        let micHook = MicrophoneTestHook.read(testHost: DoorPolicy.isTestHost(advertises: !synthetic, bundled: !testHooks),
+                                              environment: env)
+        if micHook.hook != nil { config.deviceMicrophone = true; self.config = config }
         pointer = PointerWatch(synthetic: synthetic, path: path.path)
         softwareOnly = software.on
         let userActive = DisplayWake.userActive(environment: env, testHost: synthetic)
@@ -770,7 +788,7 @@ package final class StreamCoordinator {
         let padHook = PadHub.testHook(synthetic: synthetic, environment: env)
         testHookLines = [path.line, software.line, inputLog.line, userActive.line, keyframeIgnore.line, desktopFail.line,
                          noScreen.line, firewallTest.line, displayAsleep.line, displaysHook.line, testHeadless.line,
-                         guardHook.line, penClock.line].compactMap { $0 } + vdHook.lines + [vdSteps.line, encoderHook.line, appsHook.line].compactMap { $0 } + fileHooks.lines
+                         guardHook.line, penClock.line, micHook.line].compactMap { $0 } + vdHook.lines + [vdSteps.line, encoderHook.line, appsHook.line].compactMap { $0 } + fileHooks.lines
             + [padHook.line].compactMap { $0 }
         status = HostStatus()
         privacy = PrivacyLock(on: config.lockAfterSession, sleeps: config.lockSleepsDisplay, onlyAway: config.lockOnlyAfterAway,
@@ -818,6 +836,22 @@ package final class StreamCoordinator {
                           fileServer.send(StreamMessage(kind: .gamepad, timestamp: Date().timeIntervalSince1970, isKeyframe: false,
                                                         payload: status.encoded()), to: c)
                       })
+        if let hook = micHook.hook {
+            let micQueue = DispatchQueue(label: "sill.mic", qos: .userInteractive)
+            microphone = MicrophoneReceiver(queue: micQueue, output: MicrophoneTestOutput(hook: hook, queue: micQueue),
+                                            gate: lockGate, testLog: hook.log)
+            micFeed = nil
+        } else if microphoneFeed {
+            // Sill.app: Sill Microphone's feed, whether or not it is installed yet (the receiver says notReady to
+            // devices until it is; Settings offers the install).
+            let micQueue = DispatchQueue(label: "sill.mic", qos: .userInteractive)
+            let feed = SillMicrophoneFeed(queue: micQueue, app: Bundle.main.bundleURL)
+            microphone = MicrophoneReceiver(queue: micQueue, output: feed, gate: lockGate, testLog: false)
+            micFeed = feed
+        } else {
+            microphone = nil
+            micFeed = nil
+        }
         let hook = Self.testMenuHook(synthetic: synthetic)
         testMenuPID = hook.pid
         testMenuLine = hook.line
@@ -969,6 +1003,9 @@ package final class StreamCoordinator {
                 // A sleeping display gives black frames: the session's start wakes it, as a key would
                 // (not at a locked Mac, which streams none of it: DisplayWake's gate in `deviceActive`).
                 if !cut { self.deviceActive(.connect, connection) }
+                // The microphone knows the session before its catalog says `microphone`, so before any kind 48 of it.
+                self.microphone?.joined(connection, key: route.fingerprint, paired: !cut && self.sessionPaired(id),
+                                        name: route.pairedName ?? "\(connection.endpoint)", away: route.isAway)
                 // Catalog first: the client's UI needs it even if the keyframe is slow to come. A locked
                 // Mac's has no windows, icons or apps from the first (the gate's reading now, LockPolicy).
                 self.catalog.thumbnailsWanted = true
@@ -1033,6 +1070,8 @@ package final class StreamCoordinator {
                 self.syncTakers.remove(id)
                 self.padTakers.remove(id)
                 self.pushFilesContext()
+                self.microphone?.left(connection)
+                self.micStates[id] = nil
                 self.displayWake.forget(id)
                 // Its keys go up, and its buttons when the Mac no longer served it (`revoked`, read before
                 // it is forgotten below). Its input still held for an activation is judged as a departed
@@ -1106,6 +1145,25 @@ package final class StreamCoordinator {
             guard let self else { return }
             self.server.broadcast(StreamMessage(kind: .appList, timestamp: Date().timeIntervalSince1970,
                                                 isKeyframe: false, payload: Wire.encode(apps)))
+        }
+        // The devices' microphones (MicrophoneReceiver): kind 48 straight from the network queue to `sill.mic`, the
+        // receiver's word on kind 16 and the list back here when it changes, never per packet.
+        if let microphone {
+            server.onMicrophoneMessage = { [microphone] message, connection, arrived in
+                microphone.received(message, from: connection, arrived: arrived)
+            }
+            microphone.onStates = { [weak self] states in Task { @MainActor in self?.micStatesChanged(states) } }
+            microphone.onAdvertised = { [weak self] value in Task { @MainActor in self?.micAdvertisedChanged(value) } }
+            microphone.onInUse = { [weak self] id in Task { @MainActor in self?.micInUseChanged(id) } }
+            if let micFeed {
+                // Set on its queue before the receiver starts it watching.
+                let initial = micFeed.state
+                status.update { $0.microphoneSetup = initial }
+                microphone.queue.async {
+                    micFeed.onState = { [weak self] s in Task { @MainActor in self?.status.update { $0.microphoneSetup = s } } }
+                }
+            }
+            microphone.start(switchOn: config.deviceMicrophone)
         }
         // Each message with the gate's reading as it arrived (the network queue's): judged by the more
         // restrictive of that and the reading when it is handled (LockPolicy.restrictive).
@@ -1479,6 +1537,8 @@ package final class StreamCoordinator {
         if clipboard.setEnabled(new.shareClipboard) { broadcastList() }
         // Include images, the same way: the lists say 2 or 1 (ClipboardPolicy.hostGeneration).
         if clipboard.setImages(new.shareClipboardImages) { broadcastList() }
+        // Use iPhone and iPad microphones, at once too (MicrophoneReceiver: the lists and kind 16 follow its word).
+        microphone?.setSwitch(new.deviceMicrophone)
         // Show this account while another user is on the screen (docs/off-console-plan.md), at once too: the
         // gate takes it now (off stops this session's pictures before the next frame), the stream follows.
         let view = lockGate.setOffConsoleView(new.offConsoleView)
@@ -2492,6 +2552,8 @@ package final class StreamCoordinator {
         darken.readingChanged()
         let now = lockReading
         guard lockGate.established else { return }
+        // A device's microphone is refused at any lock (LockPolicy); the receiver hears every reading.
+        microphone?.setUnlocked(now == .unlocked)
         let was = lockActedOn, wasView = lockActedView
         let view = lockGate.offConsoleView
         lockActedOn = now
@@ -3763,6 +3825,8 @@ package final class StreamCoordinator {
         files.stop(connection: id, .notPaired, tellPeer: true)
         // A menu choice or fetch of it still waiting for its turn is neither made nor read.
         menus.clientRevoked(id)
+        // Its microphone is no longer Sill Microphone's (its kind 48 was dropped as revoked already).
+        if let c = connections[id] { microphone?.revoked(c) }
         // TEST ONLY (SILL_TEST_INPUT_LOG, a synthetic host): where its input stops landing, so a test
         // reads what was posted for it after this line.
         if injector.testLog {
@@ -7017,6 +7081,9 @@ package final class StreamCoordinator {
         // switch on (Let devices unlock this Mac, off by default), else left out and no device offers it. Kept while
         // locked (LockPolicy.list).
         list.unlockTyping = target.unlockByDevices ? UnlockTyping.generation : nil
+        // The devices' microphones: 1 while this host takes them, 0 while its switch is off or Sill Microphone is
+        // not set up, nothing from a host without a receiver (the CLI); never while locked (LockPolicy.list).
+        list.microphone = micAdvertised
         // This host shows a device's recording of the stream (#284) in its menu and its log, in every
         // list (a locked Mac's too: LockPolicy.list keeps it), so the device's Settings can say so.
         list.recordings = RecordingNotice.generation
@@ -7175,7 +7242,30 @@ package final class StreamCoordinator {
                                       sessionPaired: sessionPaired(id))
         state.virtualDesktopState = virtualDesktopState(target: t, snapshot: s, viewport: viewports[id])
         state.frameRates = SettingsChoices.maxFPS     // 30 too (#489): a device offers it only to a Mac that says so
+        // The microphone's word for this connection (MicrophoneReceiver), while the list says `microphone`.
+        if micAdvertised != nil { state.microphone = micStates[id] }
         return state
+    }
+
+    /// The device whose microphone Sill Microphone hears now (nil: none), for the menu.
+    private func micInUseChanged(_ id: ObjectIdentifier?) {
+        status.update { s in
+            for i in s.devices.indices { s.devices[i].microphone = s.devices[i].id == id }
+        }
+    }
+
+    /// The receiver's kind 16 microphone for the connections whose microphone changed.
+    private func micStatesChanged(_ states: [ObjectIdentifier: MicrophoneState?]) {
+        for (id, s) in states { micStates[id] = s }
+        publishSettings()
+    }
+
+    /// The receiver's word for the window list: the devices hear it at once.
+    private func micAdvertisedChanged(_ value: Int) {
+        guard micAdvertised != value else { return }
+        micAdvertised = value
+        broadcastList()
+        publishSettings()
     }
 
     /// The Virtual Desktop as connection `id` sees it (kind 16's `virtualDesktopState`, phase 2b): whether this Mac can make
@@ -7461,6 +7551,8 @@ package final class StreamCoordinator {
     /// it was sent. Prints nothing, so the CLI's output only changes when a device sends a change.
     private func publishSettings() {
         pushFilesContext()       // the trust list and the devices' names, which every publish follows
+        // The microphone follows the trust list (a device removed, or paired during its session) as kind 16 does.
+        if let microphone { microphone.syncPaired(Dictionary(uniqueKeysWithValues: connections.keys.map { ($0, sessionPaired($0)) })) }
         var messages: [(NWConnection, StreamMessage)] = []
         for (id, connection) in connections {
             let state = settingsState(for: id)

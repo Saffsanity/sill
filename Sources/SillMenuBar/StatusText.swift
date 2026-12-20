@@ -93,7 +93,9 @@ enum StatusText {
         let (header, explanation) = headline(s, permissions, startupError, hasCoordinator)
         // A device recording the stream (#284) is said first, whatever else the headline says (test
         // pattern mode and Screen Recording off included): the one thing #284 asks the Mac to say.
-        let notes = [recordingSubtitle(s), explanation].compactMap { $0 }
+        // A device's microphone that Sill Microphone hears comes next (docs/microphone-plan.md §8): the Mac's person
+        // sees whose microphone an app on this Mac records from.
+        let notes = [recordingSubtitle(s), microphoneSubtitle(s), explanation].compactMap { $0 }
         let subtitle = notes.isEmpty ? nil : notes.joined(separator: " ")
 
         var attention: [StatusPresentation.Attention] = []
@@ -321,6 +323,13 @@ enum StatusText {
         }
     }
 
+    /// Under the header while a device's microphone is Sill Microphone's input (`Device.microphone`): "Sill
+    /// Microphone hears iPad."; nil while none is.
+    static func microphoneSubtitle(_ s: HostStatusSnapshot) -> String? {
+        guard let d = s.devices.first(where: \.microphone) else { return nil }
+        return MicrophoneSetup.Copy.inUse(device: d.name.map(shortName))
+    }
+
     private static func isFailed(_ n: HostStatusSnapshot.Network) -> Bool {
         if case .failed = n { return true }
         return false
@@ -415,6 +424,7 @@ enum StatusText {
         let symbol = DeviceNames.symbol(model: d.model, name: name)   // from the model, never from a chosen name
         var parts: [String] = []
         if d.recording { parts.append("Recording") }
+        if d.microphone { parts.append(MicrophoneSetup.Copy.rowWord) }
         if let link = d.link {
             parts.append(linkWords(link, fps: d.fps, rttMs: d.rttMs))
         } else if let fps = d.fps, let age = d.frameAgeMs, let rtt = d.rttMs {

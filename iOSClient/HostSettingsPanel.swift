@@ -47,6 +47,8 @@ import StreamProtocol
 /// Screen icon, AppIconPicker), and last this app's version, "Sill 0.6.2 (1400)" (VersionLine).
 struct HostSettingsPanel: View {
     @ObservedObject var client: StreamClient
+    /// Share Microphone, the app's one switch (MicrophoneSwitch; docs/microphone-plan.md).
+    @ObservedObject private var microphoneSwitch = MicrophoneSwitch.shared
     /// Done, Esc or ⌘., and the VoiceOver escape gesture.
     let close: () -> Void
     /// Pair This iPad…: the stream screen puts the panel away and covers the stream with the
@@ -250,6 +252,7 @@ struct HostSettingsPanel: View {
     /// `pencil`, to the iPad's Pencil Pressure and Tilt row and the rows under it.
     /// `speed`, to Trackpad Speed's row and its footnote (TrackpadSpeed, #86).
     /// `files`, to the Files rows (Send Files, Send Photos; docs/files-plan.md §9) and their footnote.
+    /// `mic`, to Share Microphone's row and its footnote (docs/microphone-plan.md; `-SillMicCase` sets its state).
     /// `gamepad`, to Game Controller's switch, Touch Controller's and its Layout (docs/game-controller-plan.md §10).
     /// `thanks`, to Sponsors and Contributors' row (issue #154), its footnote and the version under it.
     /// DEBUG `-SillThanks 1`: the thank-you page open as the pane appears (a harness photo of it); never in Release.
@@ -291,6 +294,7 @@ struct HostSettingsPanel: View {
         case "thanks"?: return thanksRowID
         case "name"?: return nameRowID
         case "gamepad"?: return gameControllerRowID
+        case "mic"?: return microphoneRowID
         default: return nil
         }
         #else
@@ -325,6 +329,7 @@ struct HostSettingsPanel: View {
     private static let appIconID = "appIcon"
     private static let filesRowsID = "files"
     private static let thanksRowID = "thanks"
+    private static let microphoneRowID = "microphone"
     /// `UIAccessibility.isVoiceOverRunning`; DEBUG `-SillVoiceOver 1` says it is, for the harness's
     /// photos of the group's VoiceOver footnote.
     static var voiceOverRunning: Bool {
@@ -1212,6 +1217,42 @@ struct HostSettingsPanel: View {
 
     // MARK: This device
 
+    /// Share Microphone (docs/microphone-plan.md §7, §8; #191's name): this device's microphone as Sill Microphone
+    /// on the Mac, a beta. After the clipboard's rows, with the other Share switch, in the whole-screen Settings
+    /// pane's device part (#393), This ‹device›. Shown as MicrophonePolicy.row says: none for a Mac
+    /// that cannot take it (the CLI) or a locked one (the header says why); off and dimmed with the Mac's word
+    /// while it cannot; "Update Sill" for an older Sill.app. Turning it on asks for the permission the first time;
+    /// refused, the switch goes back off and the footnote says so, with Open Settings.
+    @ViewBuilder private var microphoneRows: some View {
+        if case .shown(let enabled, let footnote) = client.microphoneRow {
+            Rows {
+                Toggle(isOn: Binding(get: { microphoneSwitch.on || microphoneSwitch.asking },
+                                     set: { on in client.noteAction(); microphoneSwitch.set(on) })) {
+                    HStack(spacing: 8) {
+                        Text(MicrophonePolicy.Copy.rowTitle).foregroundStyle(Palette.text)
+                        BetaTag()
+                    }
+                }
+                .disabled(!enabled)
+                .accessibilityLabel("\(MicrophonePolicy.Copy.rowTitle), beta")
+                .accessibilityInputLabels([MicrophonePolicy.Copy.rowTitle])
+                .accessibilityHint(MicrophonePolicy.Copy.rowSpoken(mac: mac, device: device))
+                .rowFrame()
+                if microphoneSwitch.permission == .denied {
+                    RowDivider()
+                    Button {
+                        if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                    } label: {
+                        Text(MicrophonePolicy.Copy.openSettings).foregroundStyle(Palette.accent)
+                    }
+                    .rowFrame()
+                }
+            }
+            .id(Self.microphoneRowID)
+            Footnote(text: footnote)
+        }
+    }
+
     // MARK: Recording the stream (#284, docs/recording-plan.md)
 
     /// This iPad's (This iPhone's) first rows: Start Recording (Settings closes for the count over the picture;
@@ -1515,6 +1556,9 @@ struct HostSettingsPanel: View {
                                                          images: ClipboardPolicy.hostTakesImages(client.hostClipboard) ? clipboardImages : nil,
                                                          mac: mac, device: device))
         }
+        // Share Microphone (docs/microphone-plan.md), after the clipboard's rows as the 2026-11-18 overview's §2.2
+        // orders This ‹device›: in the whole-screen pane's device part (#393), with the rest of this group.
+        microphoneRows
     }
 
     @ViewBuilder private var thisDevice5: some View {

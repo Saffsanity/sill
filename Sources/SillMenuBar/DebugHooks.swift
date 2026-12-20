@@ -412,6 +412,7 @@ enum DebugHooks {
         case "shareFiles": config.shareFiles = flag
         case "syncFolder": config.syncFolder = flag
         case "deviceControllers": config.deviceControllers = flag
+        case "deviceMicrophone": config.deviceMicrophone = flag
         case "virtualDesktopWait":
             if let wait = Int(value).flatMap(HostConfig.VirtualDesktopWait.init(rawValue:)) { config.virtualDesktopWait = wait } else { print("SillSetAfter: virtualDesktopWait=5 or 30") }
         case "remoteAddressName": addressName = value
@@ -575,6 +576,28 @@ enum DebugHooks {
                 render(Form { SyncFolderSection(syncFolder: .constant(on)) }
                     .formStyle(.grouped).frame(width: 520).background(Color(nsColor: .windowBackgroundColor)),
                        appearance: appearance, to: out.appendingPathComponent("pane-sync-\(sampleName)-\(name).png"))
+            }
+        }
+        // Sill Microphone (docs/microphone-plan.md §10.3): Settings › Streaming's section off, and on in each state
+        // (pane-microphone-<state>), one installing and one failed; its row in Settings › Permissions in each state it
+        // shows (pane-permissions-microphone-<state>; AGENT-RULES rule 16).
+        var micSamples: [(String, Bool, MicrophoneSetup.State, MicrophoneSetup.Action?, String?)] = [("off", false, .missing, nil, nil),
+                                                                                                    ("off-installed", false, .setUp, nil, nil)]
+        for state in MicrophoneSetup.State.allCases { micSamples.append((state.rawValue, true, state, nil, nil)) }
+        micSamples.append(("installing", true, .missing, .install, nil))
+        micSamples.append(("failed", true, .missing, nil, MicrophoneSetup.Copy.failed(.install, detail: "The copy’s signature didn’t check out.")))
+        for (sampleName, on, state, busy, failure) in micSamples {
+            for (name, appearance) in appearances {
+                render(Form { MicrophoneSection(on: .constant(on), state: state, busy: busy, failure: failure) }
+                    .formStyle(.grouped).frame(width: 520).background(Color(nsColor: .windowBackgroundColor)),
+                       appearance: appearance, to: out.appendingPathComponent("pane-microphone-\(sampleName)-\(name).png"))
+            }
+        }
+        for state in MicrophoneSetup.State.allCases where state != .unavailable {
+            for (name, appearance) in appearances {
+                render(Form { MicrophoneRow(state: state) {} }
+                    .formStyle(.grouped).frame(width: 520).background(Color(nsColor: .windowBackgroundColor)),
+                       appearance: appearance, to: out.appendingPathComponent("pane-permissions-microphone-\(state.rawValue)-\(name).png"))
             }
         }
         // AGENT-RULES rule 16: Removable Volumes' row in Settings › Permissions in each state
@@ -1110,6 +1133,13 @@ enum DebugHooks {
         recording.devices = [recordingIPad]
         var recordingTwo = two
         recordingTwo.devices = [recordingIPad, iphone]
+        // A device's microphone that Sill Microphone hears (docs/microphone-plan.md §8): the subtitle names it and
+        // its row says "Microphone"; of two devices, the one whose it is.
+        var micIPhone = iphone
+        micIPhone.microphone = true
+        var microphoneTwo = two
+        microphoneTwo.devices = [ipad, micIPhone]
+        microphoneTwo.microphoneSetup = .setUp
         return [
             Sample(name: "idle", snapshot: idle),
             Sample(name: "registering", snapshot: registering),
@@ -1133,6 +1163,7 @@ enum DebugHooks {
             Sample(name: "virtual-desktop", snapshot: virtualDesktop),
             Sample(name: "recording", snapshot: recording),
             Sample(name: "recording-two", snapshot: recordingTwo),
+            Sample(name: "microphone", snapshot: microphoneTwo),
         ]
     }
 }

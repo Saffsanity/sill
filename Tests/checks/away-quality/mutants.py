@@ -29,6 +29,12 @@ MUTANTS = [
     ("AQ-O2 the off-console view's change unnamed", H + "HostConfig.swift",
      '        if offConsoleView != new.offConsoleView { parts.append("off-console view \\(onOff(offConsoleView)) → \\(onOff(new.offConsoleView))") }\n', ""),
     ("AQ-O3 the off-console view's switch never stored", H + "HostConfig.swift", "        self.offConsoleView = offConsoleView\n", "        self.offConsoleView = false\n"),
+    # Use iPhone and iPad microphones (docs/microphone-plan.md §3.3), the Mac's alone.
+    ("AQ-M1 standard takes devices' microphones", H + "HostConfig.swift", "lockWait: .long, deviceMicrophone: false)",
+     "lockWait: .long, deviceMicrophone: true)"),
+    ("AQ-M2 the device microphones' change unnamed", H + "HostConfig.swift",
+     '        if deviceMicrophone != new.deviceMicrophone { parts.append("device microphones \\(onOff(deviceMicrophone)) → \\(onOff(new.deviceMicrophone))") }\n', ""),
+    ("AQ-M3 the device microphones' switch never stored", H + "HostConfig.swift", "        self.deviceMicrophone = deviceMicrophone\n", "        self.deviceMicrophone = false\n"),
     # Lock this Mac when the last device leaves (docs/privacy-mode-plan.md, part 1; #283): the Mac's alone, off by default.
     ("AQ-L1 standard locks after the last device leaves", H + "HostConfig.swift", "offConsoleView: false, lockAfterSession: false,",
      "offConsoleView: false, lockAfterSession: true,"),
@@ -264,10 +270,10 @@ MUTANTS = [
     ("AQ-W8 a device's Virtual Desktop sets the wait", H + "DeviceSettings.swift", "        if let v = change.virtualDesktopApps { c.virtualDesktopApps = v }\n",
      "        if let v = change.virtualDesktopApps { c.virtualDesktopApps = v; c.virtualDesktopWait = v ? .short : .long }\n"),
     # Wait before locking (2026-12-08; HostConfig.lockWait): 30 s by default, the Mac's alone.
-    ("AQ-K1 standard locks after 5 s", H + "HostConfig.swift", "                                             lockWait: .long)",
-     "                                             lockWait: .short)"),
-    ("AQ-K2 a HostConfig made without it locks after 5 s", H + "HostConfig.swift", "darkenSilencesSpeakers: Bool = false, lockWait: LockWait = .long) {",
-     "darkenSilencesSpeakers: Bool = false, lockWait: LockWait = .short) {"),
+    ("AQ-K1 standard locks after 5 s", H + "HostConfig.swift", "                                             lockWait: .long, deviceMicrophone: false)",
+     "                                             lockWait: .short, deviceMicrophone: false)"),
+    ("AQ-K2 a HostConfig made without it locks after 5 s", H + "HostConfig.swift", "darkenSilencesSpeakers: Bool = false, lockWait: LockWait = .long,\n",
+     "darkenSilencesSpeakers: Bool = false, lockWait: LockWait = .short,\n"),
     ("AQ-K3 the lock's wait never stored", H + "HostConfig.swift", "        self.lockWait = lockWait\n", "        self.lockWait = .long\n"),
     ("AQ-K4 the lock's wait's change unnamed", H + "HostConfig.swift", "        if lockWait != new.lockWait {\n", "        if false {\n"),
     ("AQ-K5 the lock's wait's seconds swapped", H + "HostConfig.swift", "\\(lockWait.rawValue) → \\(new.lockWait.rawValue) s",
