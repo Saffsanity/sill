@@ -18,3 +18,19 @@ Notes as the work went:
   `live.py OUT syncdeep`.
 - Fixed on the way (it was #550's too): the device's steps could exceed one kind 49 message (512 KiB) with long names
   and many conflicts, and the Mac sent nothing; now what does not fit waits for the next round.
+- Found by the random trees and fixed: a folder moved into a new place while an empty folder was deleted could match
+  the empty one to a folder inside the new place first; new folders are now matched outer first (a check case).
+  Unicode-form twin folders on a disk that keeps both: the planner's folders are matched by bytes.
+
+Verified (2026-12-20): `swift build -c release`; the iOS app for the simulator, Debug and Release; CI green at f9228a40
+(build, run-all, the iOS build). `folder-sync` about 387,000 checks, 20,000 random trees among them; its mutants 164 of
+164 (162 in one run with three workers in 2,425 s, the two answered after it again). `file-hub` 115/115,
+`device-files` 140/140. Gates on loopback test hosts: `live.py OUT sync` 24/24 (a client before folders),
+`live.py OUT syncdeep` 25/25.
+
+Not verified: the device half on a real device (the Files app, the device's own file system and case rules), the Mac's
+real Trash for a folder (a test host uses its own folder), a Finder alias made by Finder itself, Sill for Mac's
+footnote previewed. Noah's steps are in the pull request (#570).
+
+Known: a folder renamed only in case does not follow (as files since #550: the index keeps keys, not names).
+

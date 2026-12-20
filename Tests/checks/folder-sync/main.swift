@@ -956,6 +956,7 @@ func deepDiskChecks(useStat: Bool) {
         let head = (try? Data(contentsOf: url("F/alias-made")))?.prefix(12)
         check(head.map { SyncDisk.aliasBytes($0) } == true, "a Finder alias the system writes starts as an alias does: \(head.map { Array($0) } ?? [])")
     }
+    if useStat { print(systemAlias ? "ok   a Finder alias the system writes: known by its bytes" : "note a Finder alias could not be written here: its bytes checked by hand only") }
     let deep = (1...8).map { "d\($0)" }.joined(separator: "/")
     mk(deep + "/too-deep"); put(deep + "/f9", "9"); put(deep + "/too-deep/x", "x")
     var l = disk.list(depth: D)
