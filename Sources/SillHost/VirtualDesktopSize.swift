@@ -821,6 +821,125 @@ package enum VirtualDesktopSize {
         }
     }
 
+    // MARK: Following the rate (Noah, 2026-12-20)
+
+    // Noah, 2026-12-20, on his iPhone Duo: the Virtual Desktop made at 30 fps stayed at 30 once he chose 120, until it was
+    // removed and made again. Its refresh rate was fixed at its make, and the Desktop's capture is held to it
+    // (`refreshHeld`). Now the rate it should have is looked at whenever what decides it changes (the Frame Rate limit from
+    // the Mac or a device, the person's rate choice, the device it is for or that device's own rate), shown or not, and the
+    // live display takes it in place: `applySettings:` with the size it has alone at the new rate, as a size is followed in
+    // place, the same display and its windows where they are. Only a display that will not take it is removed and made
+    // again at it, its windows out and back (DesktopWindowLedger), as a follow whose way back fails is.
+
+    /// Whose rate the Virtual Desktop has: the device it is for (`current`: plan §5's matched device, the one it was made
+    /// for or that stepped onto it since; nil once that one left), else the device the make's rule names now (`matched`:
+    /// the one that asked for the Desktop, else the one whose viewport came last), else none (60, `rate`). Two devices that
+    /// want different rates: the display has the one it is for's (held to the Mac's limit, or the person's chosen rate),
+    /// and another device beside it streams at the display's rate (`refreshHeld`), as since the assessment of 2026-11-18.
+    static func rateDevice<ID: Hashable>(current: ID?, asker: ID?, newest: ID?, sent: Set<ID>) -> ID? {
+        if let current, sent.contains(current) { return current }
+        return matched(asker: asker, newest: newest, sent: sent)
+    }
+
+    /// What a look at the rate does.
+    enum RateStep: Equatable {
+        /// The display was last asked for that rate (made at it, or followed to it).
+        case nothing
+        /// The Mac is locked, or a make, a removal or a follow is under way: looked at again at its end (the unlock's look,
+        /// each change's own look).
+        case later
+        /// The live display takes it (`RateInPlace`).
+        case inPlace
+    }
+
+    /// The step for the rate `wanted` (`rate(choice:viewportFPS:limit:)` for `rateDevice`) on a display last asked for
+    /// `asked` (not the rate it came up at: a display macOS keeps at another rate is not asked again and again): nothing
+    /// for the same; later while locked or `busy`; else in place, whether a device shows it or not (a display no device
+    /// shows keeps its windows, and is the one shown again within its wait), lower or higher.
+    static func rateStep(wanted: Int, asked: Int, locked: Bool, busy: Bool) -> RateStep {
+        if wanted == asked { return .nothing }
+        if locked || busy { return .later }
+        return .inPlace
+    }
+
+    /// One rate change in place, step by step, as `InPlace` changes a size: `applySettings:` with the size the display has
+    /// alone, at the new rate (`apply`); done once it reads that size at that rate; refused (applySettings: NO), late (not
+    /// at the rate within `InPlace.landWait`) or elsewhere (another size, or no mode): `remake`, the display removed, its
+    /// windows first to the main display, and made again at the rate by the Desktop that still shows its stop (or at its
+    /// next make), so it is never left at a rate it was not asked for. Times are seconds on one clock; `ms` from `started`.
+    struct RateInPlace: Equatable {
+        let size: Size
+        let from: Int
+        let to: Int
+        let started: Double
+        private(set) var landing = false
+        private(set) var ended = false
+        private(set) var deadline: Double = .infinity
+
+        enum Action: Equatable {
+            /// applySettings: with this size alone at this rate.
+            case apply(Size, hz: Int)
+            /// Look again a moment later.
+            case wait
+            /// At `to`, at its size.
+            case done(ms: Int)
+            /// Removed and made again at `to`.
+            case remake(InPlace.Failure, ms: Int)
+        }
+
+        init(size: Size, from: Int, to: Int, at now: Double) {
+            self.size = size
+            self.from = from
+            self.to = to
+            started = now
+        }
+
+        var first: Action { .apply(size, hz: to) }
+
+        /// applySettings: answered (`answered`: YES; false for NO or a throw); the display reads `reading` at `hz` now.
+        mutating func applied(_ answered: Bool, reading: Size?, hz: Int?, at now: Double) -> Action {
+            guard !landing, !ended else { return .wait }
+            guard answered else { return end(.refused, at: now) }
+            landing = true
+            deadline = now + InPlace.landWait
+            return saw(reading, hz: hz, at: now)
+        }
+
+        /// The display reads `reading` at `hz` now (nil: no mode, or no rate read).
+        mutating func saw(_ reading: Size?, hz: Int?, at now: Double) -> Action {
+            guard landing, !ended else { return .wait }
+            if let reading, reading != size { return end(.elsewhere(reading), at: now) }
+            if reading == size, hz == to {
+                ended = true
+                return .done(ms: ms(now))
+            }
+            return now >= deadline ? end(reading == nil ? .elsewhere(nil) : .late, at: now) : .wait
+        }
+
+        private mutating func end(_ why: InPlace.Failure, at now: Double) -> Action {
+            ended = true
+            return .remake(why, ms: ms(now))
+        }
+
+        func ms(_ now: Double) -> Int { Int(((now - started) * 1000).rounded()) }
+    }
+
+    /// The rate's line once it is done: "Virtual Desktop: 120 Hz now (was 30 Hz), in place in 318 ms: 1402×850 pt @2×."; or
+    /// "Virtual Desktop: did not take 120 Hz in place (applySettings: answered NO, after 2 ms); removed it: the next one is
+    /// made at 120 Hz." (the windows moved, and a test host's mark, added by the removal). Nil for anything else.
+    static func rateLine(_ machine: RateInPlace, outcome: RateInPlace.Action) -> String? {
+        switch outcome {
+        case .done(let ms):
+            return "Virtual Desktop: \(machine.to) Hz now (was \(machine.from) Hz), in place in \(ms) ms: "
+                + "\(machine.size.widthPt)×\(machine.size.heightPt) pt @\(machine.size.scale)×."
+        case .remake(let f, let ms):
+            return "Virtual Desktop: did not take \(machine.to) Hz in place (\(InPlace.failureWords(f)), after \(ms) ms); "
+                + "removed it: the next one is made at \(machine.to) Hz."
+        case .apply, .wait:
+            return nil
+        }
+    }
+
     // MARK: TEST ONLY: a display as the probes measured one (a test host's said Virtual Desktop, and the check)
 
     /// TEST ONLY: what SILL_TEST_VD_STEPS makes a test host's display do instead of what the probes measured:
@@ -829,20 +948,23 @@ package enum VirtualDesktopSize {
     /// `late`, no `applySettings:` lands at all (the display never changes: it falls back where it is); `shortOneX`, macOS
     /// keeping no size at 2x whose shorter side is under `TestDisplay.shortOneXLeast` (744) points, in place of P4's 540:
     /// a Mac where the line runs elsewhere, which the fall back is for (every iPhone's size is under it; a size not kept
-    /// then does what P3 and P4 saw one do, made or followed in place).
+    /// then does what P3 and P4 saw one do, made or followed in place); `rateRefused`, `applySettings:` with the size it
+    /// has at another rate answers NO (a Mac that will not change a live display's rate: it is made again at the rate).
     struct TestKnobs: Equatable {
         var switchRefused = false
         var stuck = false
         var late = false
         var shortOneX = false
-        init(switchRefused: Bool = false, stuck: Bool = false, late: Bool = false, shortOneX: Bool = false) {
+        var rateRefused = false
+        init(switchRefused: Bool = false, stuck: Bool = false, late: Bool = false, shortOneX: Bool = false, rateRefused: Bool = false) {
             self.switchRefused = switchRefused; self.stuck = stuck; self.late = late; self.shortOneX = shortOneX
+            self.rateRefused = rateRefused
         }
     }
 
     static let testStepsVariable = "SILL_TEST_VD_STEPS"
 
-    /// TEST ONLY: SILL_TEST_VD_STEPS (`switch-refused`, `stuck`, `late`, `short-1x`, separated by commas) on a test host whose
+    /// TEST ONLY: SILL_TEST_VD_STEPS (`switch-refused`, `stuck`, `late`, `short-1x`, `rate-refused`, separated by commas) on a test host whose
     /// Virtual Desktop is only said (`on`: SILL_TEST_VIRTUAL_DESKTOP took): its knobs and the line it prints at start; a
     /// word it does not know, or the variable without the hook, is a line and no knob.
     static func testSteps(environment: [String: String], on: Bool) -> (knobs: TestKnobs, line: String?) {
@@ -857,11 +979,12 @@ package enum VirtualDesktopSize {
             case "stuck": k.stuck = true
             case "late": k.late = true
             case "short-1x": k.shortOneX = true
+            case "rate-refused": k.rateRefused = true
             default: unknown.append(word)
             }
         }
         guard unknown.isEmpty else {
-            return (TestKnobs(), "\(testStepsVariable)=\(raw) ignored: it takes switch-refused, stuck, late and short-1x, separated by commas.")
+            return (TestKnobs(), "\(testStepsVariable)=\(raw) ignored: it takes switch-refused, stuck, late, short-1x and rate-refused, separated by commas.")
         }
         return (k, "Test Virtual Desktop: its said display's steps: \(raw) (\(testStepsVariable)), not as the probes measured them.")
     }
@@ -873,8 +996,9 @@ package enum VirtualDesktopSize {
     /// `lands` (0.32 s) later: a size not kept at its pixels at 1x, its 2x mode never listed usable (P3, P4); a size kept
     /// at 2x, or at its pixels at 1x first with the 2x mode then listed usable (`oneXFirst`: a turn upright on a display
     /// made lying down, P2c; a size whose pixels fit 1920 × 1080, P4); a size beyond the backing never. A CoreGraphics
-    /// switch to the listed 2x mode lands `lands` later. A change asked while one is on its way replaces it. `knobs` make a
-    /// step fail, or move the line (`shortOneX`).
+    /// switch to the listed 2x mode lands `lands` later. A change asked while one is on its way replaces it. Its rate is the
+    /// one it was made at until `applySettings:` with the size it has at another (`applyRate`) lands, `lands` later. `knobs`
+    /// make a step fail, or move the line (`shortOneX`).
     struct TestDisplay: Equatable {
         static let lands = 0.32
 
@@ -888,11 +1012,15 @@ package enum VirtualDesktopSize {
         private(set) var listed: Size?
         private var pending: (size: Size, at: Double, lists: Size?)?
         private var refused = false
+        /// Its rate now, and one on its way.
+        private(set) var hz: Int
+        private var pendingHz: (hz: Int, at: Double)?
 
-        init(made: Size, backing: Backing, knobs: TestKnobs = TestKnobs()) {
+        init(made: Size, backing: Backing, hz: Int = 60, knobs: TestKnobs = TestKnobs()) {
             self.made = made
             self.backing = backing
             self.knobs = knobs
+            self.hz = hz
             now = Self.madeAt(made, knobs: knobs)
         }
 
@@ -941,6 +1069,7 @@ package enum VirtualDesktopSize {
         static func == (a: TestDisplay, b: TestDisplay) -> Bool {
             a.made == b.made && a.backing == b.backing && a.knobs == b.knobs && a.now == b.now && a.listed == b.listed
                 && a.pending?.size == b.pending?.size && a.pending?.at == b.pending?.at && a.refused == b.refused
+                && a.hz == b.hz && a.pendingHz?.hz == b.pendingHz?.hz && a.pendingHz?.at == b.pendingHz?.at
         }
 
         /// What it reads at `t` (nil: no mode).
@@ -970,6 +1099,27 @@ package enum VirtualDesktopSize {
             } else {
                 pending = (size, t + Self.lands, nil)
             }
+            return true
+        }
+
+        /// The rate it reads at `t`.
+        mutating func readHz(at t: Double) -> Int {
+            if let p = pendingHz, t >= p.at {
+                hz = p.hz
+                pendingHz = nil
+            }
+            return hz
+        }
+
+        /// applySettings: with `size` alone at `rate` at `t`, a rate's change: NO under `rateRefused`; else YES, and the
+        /// rate lands `lands` later when `size` is the size it reads (never under `late`, nor under `stuck` once a switch
+        /// was refused).
+        mutating func applyRate(_ size: Size, hz rate: Int, at t: Double) -> Bool {
+            _ = read(at: t)
+            _ = readHz(at: t)
+            if knobs.rateRefused { return false }
+            guard !knobs.late, !(knobs.stuck && refused), size == now else { return true }
+            pendingHz = (rate, t + Self.lands)
             return true
         }
 

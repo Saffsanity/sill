@@ -883,7 +883,7 @@ check(VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "switch-refused, Stuck,l
 check(VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "switch-refused"], on: true).line
       == "Test Virtual Desktop: its said display's steps: switch-refused (SILL_TEST_VD_STEPS), not as the probes measured them.", "its line")
 check(VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "switch-refused,sideways"], on: true).knobs == VDS.TestKnobs()
-      && VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "sideways"], on: true).line?.contains("ignored: it takes switch-refused, stuck, late and short-1x") == true,
+      && VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "sideways"], on: true).line?.contains("ignored: it takes switch-refused, stuck, late, short-1x and rate-refused") == true,
       "an unknown word: ignored whole, said")
 check(VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "late"], on: false).knobs == VDS.TestKnobs()
       && VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "late"], on: false).line?.contains("ignored: it needs a test host's Virtual Desktop") == true,
@@ -926,6 +926,208 @@ for run in 0..<2_000 {
     if bad == nil, going == nil, taken != room { bad = "ended at \(taken), the space \(room)" }
     check(bad == nil, "random spaces \(run): \(bad ?? "")")
 }
+
+// MARK: Following the rate (Noah, 2026-12-20: made at 30, it stayed at 30 once he chose 120)
+
+// Whose rate: the device it is for while connected, else the make's rule's (the asker, else the newest), else none.
+check(VDS.rateDevice(current: 1, asker: 2, newest: 3, sent: [1, 2, 3]) == 1, "rate: the device it is for, beside others")
+check(VDS.rateDevice(current: 1, asker: 2, newest: 3, sent: [2, 3]) == 2, "rate: the one it was for gone: the asker")
+check(VDS.rateDevice(current: 1, asker: 2, newest: 3, sent: [3]) == 3, "rate: nor the asker: the newest")
+check(VDS.rateDevice(current: nil, asker: 2, newest: 3, sent: [2, 3]) == 2, "rate: none it is for: the make's rule")
+check(VDS.rateDevice(current: 1, asker: nil as Int?, newest: nil, sent: []) == nil, "rate: no device: none (60)")
+
+// The step: nothing for the rate last asked, later while locked or busy, else in place, higher and lower alike, shown or not.
+check(VDS.rateStep(wanted: 30, asked: 30, locked: false, busy: false) == .nothing, "rate step: the same: nothing")
+check(VDS.rateStep(wanted: 120, asked: 30, locked: false, busy: false) == .inPlace, "rate step: 30 to 120 in place")
+check(VDS.rateStep(wanted: 30, asked: 120, locked: false, busy: false) == .inPlace, "rate step: 120 to 30 in place")
+check(VDS.rateStep(wanted: 60, asked: 30, locked: true, busy: false) == .later, "rate step: locked: later")
+check(VDS.rateStep(wanted: 60, asked: 30, locked: false, busy: true) == .later, "rate step: busy: later")
+check(VDS.rateStep(wanted: 60, asked: 60, locked: true, busy: true) == .nothing, "rate step: the same, locked and busy: nothing")
+
+// Noah's evening (the log of 2026-12-20): an iPhone Duo at 120 Hz, the limit 30: made at 30; the limit 120: 120 now, in place.
+let duoMade = VDS.rate(choice: 0, viewportFPS: 120, limit: 30)
+let duoAfter = VDS.rate(choice: 0, viewportFPS: 120, limit: 120)
+check(duoMade == 30 && duoAfter == 120 && VDS.rateStep(wanted: duoAfter, asked: duoMade, locked: false, busy: false) == .inPlace,
+      "Noah's evening: made at 30, the limit 120: in place to 120 (\(duoMade) → \(duoAfter))")
+// Two devices: the Duo (120) it is for and an iPad at 60 beside it: the Duo's; the Duo gone, the iPad (the asker) at 60.
+let fpsOf = [1: 120, 2: 60]
+func wantedRate(current: Int?, sent: Set<Int>, choice: Int = 0, limit: Int = 120) -> Int {
+    VDS.rate(choice: choice, viewportFPS: VDS.rateDevice(current: current, asker: 2, newest: 2, sent: sent).flatMap { fpsOf[$0] }, limit: limit)
+}
+check(wantedRate(current: 1, sent: [1, 2]) == 120 && wantedRate(current: nil, sent: [2]) == 60,
+      "two devices: the one it is for's rate, then the other's once it left")
+check(wantedRate(current: 1, sent: [1, 2], choice: 60) == 60 && wantedRate(current: 1, sent: [1, 2], choice: 60, limit: 30) == 30,
+      "a chosen rate over the device's, held to the limit")
+
+// RateInPlace against the said display: applySettings: with its size alone at the new rate lands 0.32 s later.
+typealias RIP = VDS.RateInPlace
+struct RateDrive { var end: RIP.Action = .wait; var applies: [(VDS.Size, Int)] = []; var display: VDS.TestDisplay; var t = 0.0 }
+func driveRate(from: Int, to: Int, at sz: VDS.Size = mini, made: VDS.Size? = nil, knobs: VDS.TestKnobs = VDS.TestKnobs(),
+               poll: Double = 0.02) -> RateDrive {
+    var r = RateDrive(display: VDS.TestDisplay(made: made ?? sz, backing: bk(4096, 4096), hz: from, knobs: knobs))
+    var m = RIP(size: sz, from: from, to: to, at: 0)
+    var a = m.first
+    for _ in 0..<5000 {
+        switch a {
+        case .apply(let s, let hz):
+            r.applies.append((s, hz))
+            let ok = r.display.applyRate(s, hz: hz, at: r.t)
+            a = m.applied(ok, reading: r.display.read(at: r.t), hz: r.display.readHz(at: r.t), at: r.t)
+        case .wait:
+            r.t += poll
+            a = m.saw(r.display.read(at: r.t), hz: r.display.readHz(at: r.t), at: r.t)
+        case .done, .remake:
+            r.end = a
+            return r
+        }
+    }
+    return r
+}
+func rateMs(_ r: RateDrive) -> Int { if case .done(let ms) = r.end { return ms } else { return -1 } }
+let up = driveRate(from: 30, to: 120)
+check(rateMs(up) >= 300 && rateMs(up) <= 400 && up.applies.count == 1 && up.applies[0].0 == mini && up.applies[0].1 == 120
+      && up.display.hz == 120 && up.display.now == mini, "30 to 120 in place: one applySettings: with its size at 120, about 320 ms (\(up.end))")
+let down = driveRate(from: 120, to: 30)
+check(rateMs(down) >= 300 && rateMs(down) <= 400 && down.display.hz == 30, "120 to 30 in place, the same way (\(down.end))")
+check(RIP(size: mini, from: 30, to: 120, at: 0).first == .apply(mini, hz: 120), "the first action: its size alone at the new rate")
+let rRefused = driveRate(from: 30, to: 120, knobs: VDS.TestKnobs(rateRefused: true))
+check(rRefused.end == .remake(.refused, ms: 0) && rRefused.display.hz == 30, "refused: remade at once (\(rRefused.end))")
+let rLate = driveRate(from: 30, to: 120, knobs: VDS.TestKnobs(late: true))
+if case .remake(.late, let ms) = rLate.end { check(ms >= 2000 && ms <= 2100, "late: remade after 2 s (\(ms) ms)") } else { check(false, "late: remade (\(rLate.end))") }
+let rOther = driveRate(from: 30, to: 120, at: miniUp, made: mini)
+check(rOther.end == .remake(.elsewhere(mini), ms: 0) && rOther.display.hz == 30, "asked at a size it does not have: elsewhere, remade (\(rOther.end))")
+var tdOther = VDS.TestDisplay(made: mini, backing: bk(4096, 4096), hz: 30)
+check(tdOther.applyRate(miniUp, hz: 120, at: 0) && tdOther.readHz(at: 1) == 30 && tdOther.applyRate(mini, hz: 120, at: 1)
+      && tdOther.readHz(at: 1.3) == 30 && tdOther.readHz(at: 1.33) == 120, "the said display: a rate lands at its own size alone, 0.32 s later")
+// By hand: elsewhere, no mode, no rate read, a rate other than asked, and nothing out of turn.
+var h1 = RIP(size: mini, from: 30, to: 120, at: 0)
+check(h1.saw(miniUp, hz: 120, at: 0) == .wait, "rate by hand: nothing seen before applySettings:")
+check(h1.applied(true, reading: mini, hz: 30, at: 0) == .wait, "rate by hand: answered YES, still at 30: waits")
+check(h1.applied(true, reading: mini, hz: 30, at: 1.9) == .wait, "rate by hand: a second answer changes nothing")
+check(h1.saw(nil, hz: 120, at: 1.0) == .wait, "rate by hand: no mode read, the rate read: waits")
+check(h1.saw(mini, hz: 60, at: 1.5) == .wait, "rate by hand: another rate: waits")
+check(h1.saw(mini, hz: nil, at: 2.05) == .remake(.late, ms: 2050), "rate by hand: no rate by 2 s after the answer: late, from the first answer")
+check(h1.saw(mini, hz: 120, at: 2.1) == .wait, "rate by hand: nothing after the end")
+var h2 = RIP(size: mini, from: 30, to: 120, at: 0)
+_ = h2.applied(true, reading: mini, hz: 30, at: 0)
+check(h2.saw(miniUp, hz: 120, at: 0.3) == .remake(.elsewhere(miniUp), ms: 300), "rate by hand: another size: elsewhere at once")
+var h3 = RIP(size: mini, from: 30, to: 120, at: 0)
+_ = h3.applied(true, reading: nil, hz: nil, at: 0)
+check(h3.saw(nil, hz: nil, at: 2.0) == .remake(.elsewhere(nil), ms: 2000), "rate by hand: no mode at all by 2 s: elsewhere (none)")
+var h4 = RIP(size: mini, from: 30, to: 120, at: 0)
+check(h4.applied(true, reading: mini, hz: 120, at: 0) == .done(ms: 0), "rate by hand: at the rate as it answers: done")
+var h5 = RIP(size: mini, from: 30, to: 120, at: 0)
+check(h5.applied(false, reading: mini, hz: 30, at: 0.01) == .remake(.refused, ms: 10), "rate by hand: NO: refused")
+check(h5.applied(true, reading: mini, hz: 120, at: 0.5) == .wait, "rate by hand: nothing after a refusal")
+// Its lines.
+check(VDS.rateLine(RIP(size: size(1402, 850), from: 30, to: 120, at: 0), outcome: .done(ms: 318))
+      == "Virtual Desktop: 120 Hz now (was 30 Hz), in place in 318 ms: 1402×850 pt @2×.", "the rate's line, in place")
+check(VDS.rateLine(RIP(size: mini, from: 120, to: 30, at: 0), outcome: .remake(.refused, ms: 2))
+      == "Virtual Desktop: did not take 30 Hz in place (applySettings: answered NO, after 2 ms); removed it: the next one is made at 30 Hz.",
+      "the rate's line, remade")
+check(VDS.rateLine(RIP(size: mini, from: 30, to: 60, at: 0), outcome: .wait) == nil, "no line on the way")
+check(VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "rate-refused"], on: true).knobs == VDS.TestKnobs(rateRefused: true), "rate-refused read")
+
+// 2,000 random lives of a Virtual Desktop whose rate changes (the limit from the Mac or a device, a chosen rate, its device
+// coming and going, the Mac locked and unlocked, a change under way), each change in place against the said display, some
+// refusing (remade) or never landing (late, remade): once nothing is locked or under way, the display is at the rate it should
+// have, the same display unless one was refused, each change asked once, never at a size other than its own.
+struct RateMix: RandomNumberGenerator {           // seeded, so a failure is the same at each run
+    var state: UInt64
+    mutating func next() -> UInt64 {
+        state &+= 0x9E3779B97F4A7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58476D1CE4E5B9
+        z = (z ^ (z >> 27)) &* 0x94D049BB133111EB
+        return z ^ (z >> 31)
+    }
+}
+var rateRng = RateMix(state: 20261220)
+var rateLives = 0, rateWrong = 0, rateInPlace = 0, rateRemade = 0, rateLater = 0
+var rateFirst: [String] = []
+for _ in 0..<2000 {
+    let rates = [30, 60, 120]
+    let knobs = VDS.TestKnobs(late: Int.random(in: 0..<8, using: &rateRng) == 0, rateRefused: Int.random(in: 0..<8, using: &rateRng) == 0)
+    var limit = rates.randomElement(using: &rateRng)!, choice = [0, 0, 30, 60, 120].randomElement(using: &rateRng)!
+    var sent: Set<Int> = [1, 2]
+    var fps = [1: [60, 120].randomElement(using: &rateRng)!, 2: [60, 120].randomElement(using: &rateRng)!]
+    var current: Int? = 1
+    var locked = false
+    func wanted() -> Int {
+        VDS.rate(choice: choice, viewportFPS: VDS.rateDevice(current: current, asker: 2, newest: 2, sent: sent).flatMap { fps[$0] }, limit: limit)
+    }
+    var asked = wanted()
+    var display = VDS.TestDisplay(made: mini, backing: bk(4096, 4096), hz: asked, knobs: knobs)
+    var t = 0.0
+    var pendingLook = false
+    for _ in 0..<Int.random(in: 3...12, using: &rateRng) {
+        switch Int.random(in: 0..<6, using: &rateRng) {
+        case 0: limit = rates.randomElement(using: &rateRng)!
+        case 1: choice = [0, 30, 60, 120].randomElement(using: &rateRng)!
+        case 2: fps[Int.random(in: 1...2, using: &rateRng)] = [60, 120].randomElement(using: &rateRng)!
+        case 3: if current == 1 { current = nil; sent.remove(1) } else { sent.insert(1) }
+        case 4: locked.toggle()
+        default: break
+        }
+        t += Double.random(in: 0.05...3, using: &rateRng)
+        let busy = Int.random(in: 0..<6, using: &rateRng) == 0
+        switch VDS.rateStep(wanted: wanted(), asked: asked, locked: locked, busy: busy) {
+        case .nothing: pendingLook = false; continue
+        case .later: rateLater += 1; pendingLook = true; continue
+        case .inPlace: break
+        }
+        // The change in place, as the coordinator drives it.
+        var m = RIP(size: mini, from: asked, to: wanted(), at: t)
+        var a = m.first, applies = 0, steps = 0
+        loop: while steps < 1000 {
+            steps += 1
+            switch a {
+            case .apply(let s, let hz):
+                applies += 1
+                if s != mini { rateWrong += 1; if rateFirst.count < 3 { rateFirst.append("asked at another size: \(s)") } }
+                a = m.applied(display.applyRate(s, hz: hz, at: t), reading: display.read(at: t), hz: display.readHz(at: t), at: t)
+            case .wait:
+                t += 0.02
+                a = m.saw(display.read(at: t), hz: display.readHz(at: t), at: t)
+            case .done, .remake: break loop
+            }
+        }
+        if applies != 1 { rateWrong += 1; if rateFirst.count < 3 { rateFirst.append("\(applies) applySettings: for one change") } }
+        switch a {
+        case .done:
+            rateInPlace += 1
+            if knobs.rateRefused || knobs.late { rateWrong += 1; if rateFirst.count < 3 { rateFirst.append("done on a display that takes no rate") } }
+        case .remake:
+            rateRemade += 1
+            if !(knobs.rateRefused || knobs.late) { rateWrong += 1; if rateFirst.count < 3 { rateFirst.append("remade on a display that takes it: \(a)") } }
+            display = VDS.TestDisplay(made: mini, backing: bk(4096, 4096), hz: wanted(), knobs: knobs)   // made again at it
+        default:
+            rateWrong += 1; if rateFirst.count < 3 { rateFirst.append("never ended: \(a)") }
+        }
+        asked = wanted()
+        pendingLook = false
+        if display.readHz(at: t + 1) != asked { rateWrong += 1; if rateFirst.count < 3 { rateFirst.append("at \(display.hz), asked \(asked)") } }
+    }
+    // The last look, unlocked and nothing under way: at the rate it should have.
+    if pendingLook || locked {
+        if VDS.rateStep(wanted: wanted(), asked: asked, locked: false, busy: false) == .inPlace {
+            var m = RIP(size: mini, from: asked, to: wanted(), at: t)
+            var a = m.first
+            while true {
+                if case .apply(let s, let hz) = a { a = m.applied(display.applyRate(s, hz: hz, at: t), reading: display.read(at: t), hz: display.readHz(at: t), at: t); continue }
+                if case .wait = a { t += 0.02; a = m.saw(display.read(at: t), hz: display.readHz(at: t), at: t); continue }
+                break
+            }
+            if case .remake = a { display = VDS.TestDisplay(made: mini, backing: bk(4096, 4096), hz: wanted(), knobs: knobs) }
+            asked = wanted()
+        }
+    }
+    rateLives += 1
+    if display.readHz(at: t + 1) != wanted() { rateWrong += 1; if rateFirst.count < 3 { rateFirst.append("ended at \(display.hz), wanted \(wanted())") } }
+}
+check(rateWrong == 0, "2,000 random rate lives: \(rateWrong) wrong; first: \(rateFirst)")
+check(rateLives == 2000 && rateInPlace > 800 && rateRemade > 200 && rateLater > 500,
+      "the random rate lives exercised each way: \(rateInPlace) in place, \(rateRemade) remade, \(rateLater) later")
 
 // MARK: The person's choice of its size and rate (Noah, 2026-11-18: "allow the user to select resolution")
 
