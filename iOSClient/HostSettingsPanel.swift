@@ -808,6 +808,7 @@ struct HostSettingsPanel: View {
             thisDevice
             tour
             appIcon
+            cameraCorner
             versionLine
         }
     }
@@ -827,6 +828,28 @@ struct HostSettingsPanel: View {
                 .id(Self.appIconID)
             Rows { AppIconPicker() }
             Footnote(text: AppIconChoice.Copy.footnote(device: device))
+        }
+    }
+
+    /// Around the Camera (CameraCorner; Noah, 2026-12-20: "the settings page should show the effects in a select screen
+    /// the same way the icons are shown, also put them below the icons. This is only on the Duo for now."): what the
+    /// iPhone Duo's cover draws round its camera when it is closed, the same choice a swipe there makes, as App Icon's
+    /// tiles (CameraCornerPicker), right under them; only on the Duo. The Mac Battery only while the Mac says its battery,
+    /// and the tile marked is what the cover shows (the default while the choice is not offered). Its own getter, small:
+    /// the panel's type depth overflowed the main thread's stack on iOS 27.3.
+    @ViewBuilder private var cameraCorner: some View {
+        if duoEnvironment.hinge != .unknown {
+            let offered = CameraCorner.offered(battery: client.macBattery)
+            Text(CameraCorner.Copy.rowTitle)
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(Palette.muted)
+                .padding(.horizontal, 14)
+                .padding(.top, 6)
+                .padding(.bottom, 6)
+                .accessibilityAddTraits(.isHeader)
+                .id(Self.cameraCornerRowID)
+            Rows { CameraCornerPicker(battery: client.macBattery, stored: $cameraCornerRaw) }
+            Footnote(text: CameraCorner.Copy.footnote(mac: mac, batteryOffered: offered.contains(.macBattery)))
         }
     }
 
@@ -1215,27 +1238,6 @@ struct HostSettingsPanel: View {
             }
             .id(Self.hideThumbnailsRowID)
             Footnote(text: PhoneKeyboardLift.Copy.footnote)
-        }
-        // Around the Camera (CameraCorner, 2026-12-20): what the iPhone Duo's cover draws around its camera when it is
-        // closed, the same choice a swipe there makes; only on the Duo. The Mac Battery only while the Mac says its
-        // battery, and the menu shows what the cover shows (the default while the choice is not offered).
-        if duoEnvironment.hinge != .unknown {
-            let offered = CameraCorner.offered(battery: client.macBattery)
-            Rows {
-                AdaptiveRow(title: CameraCorner.Copy.rowTitle, since: nil) {
-                    Picker(CameraCorner.Copy.rowTitle, selection: Binding(
-                        get: { CameraCorner.shown(CameraCorner.stored(cameraCornerRaw), battery: client.macBattery) },
-                        set: { cameraCornerRaw = $0.rawValue })) {
-                        ForEach(offered, id: \.self) { style in
-                            Text(style.name).tag(style)
-                        }
-                    }
-                    .pickerStyle(.menu)
-                    .fixedSize()
-                }
-            }
-            .id(Self.cameraCornerRowID)
-            Footnote(text: CameraCorner.Copy.footnote(mac: mac, batteryOffered: offered.contains(.macBattery)))
         }
         // Files and photos (docs/files-plan.md §9), before the clipboard as the overview's §2.2 orders This
         // ‹device›: they move into settings-pane's whole-screen pane with the rest of this group.

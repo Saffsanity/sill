@@ -653,22 +653,26 @@ extension DuoPosture {
                                  : CGRect(x: 0, y: size.height / 2 - 20, width: size.width, height: 40)
     }
 
-    /// The harness's stand-in (`-SillHinge closed`) for what iOS 27.1 reports in the cover's column upright
-    /// (reserved regions of kind occlusion, in the display's own space), as the probe measured it on the
-    /// simulator with the status bar shown (docs/iphone-duo-plan.md): the camera (399.7, 29.3, 37×37) and the box
-    /// the clock and Wi-Fi take, (382, 0, 84×170). `-SillCoverBox N` sets another box's bottom (`boxBottom`), to
-    /// photograph a column taken further down; `-SillCoverBox none` reads nothing (nil), as before iOS 27.1.
-    /// On its side (678×466, for the camera's style, CameraCorner) the camera (29.3, 29.3, 37×37) and its box (0, 0,
-    /// 84×82), the probe's too; `none` reads nothing there either. Nothing at any other size. Only the harness uses it:
+    /// The harness's stand-in (`-SillHinge closed`) for what iOS reports in the cover's column (reserved regions of kind
+    /// occlusion, in the display's own space), as the real iPhone Duo reported it on iOS 27.3 (2026-12-20,
+    /// docs/steps/2026-12-20-duo-real.md): upright the camera (399.7, 29.3, 37×37) and its box (384, 0, 82×84), nothing for
+    /// the pill iOS draws under them; on its side (678×466) the camera (29.3, 29.3, 37×37) and its box (0, 0, 84×82).
+    /// `-SillCoverBox N` puts the simulator's box upright instead, the column's 84 pt wide and N tall (170: the clock and
+    /// Wi-Fi's box the iOS 27.1 simulator reports); `-SillCoverBox column` a box down the whole column, in either pose;
+    /// `-SillCoverBox none` reads nothing (nil), as before iOS 27.1. Nothing at any other size. Only the harness uses it:
     /// the app reads what iOS reports.
     static func standInOcclusions(_ size: CGSize, boxBottom: String?) -> [CGRect]? {
+        let word = boxBottom?.lowercased()
+        if word == "none" { return nil }
         if size == CGSize(width: 678, height: 466) {
-            return boxBottom?.lowercased() == "none" ? nil : [CGRect(x: 29.3, y: 29.3, width: 37, height: 37), CGRect(x: 0, y: 0, width: 84, height: 82)]
+            return [CGRect(x: 29.3, y: 29.3, width: 37, height: 37),
+                    word == "column" ? CGRect(x: 0, y: 0, width: 84, height: 466) : CGRect(x: 0, y: 0, width: 84, height: 82)]
         }
         guard size == CGSize(width: 466, height: 678) else { return [] }
-        if boxBottom?.lowercased() == "none" { return nil }
-        let bottom = boxBottom.flatMap { Double($0) }.map { CGFloat($0) } ?? 170
-        return [CGRect(x: 399.7, y: 29.3, width: 37, height: 37), CGRect(x: 382, y: 0, width: 84, height: bottom)]
+        let lens = CGRect(x: 399.7, y: 29.3, width: 37, height: 37)
+        if word == "column" { return [lens, CGRect(x: 382, y: 0, width: 84, height: 678)] }
+        if let bottom = word.flatMap({ Double($0) }) { return [lens, CGRect(x: 382, y: 0, width: 84, height: CGFloat(bottom))] }
+        return [lens, CGRect(x: 384, y: 0, width: 82, height: 84)]
     }
 
     /// The safe area (top, leading, bottom, trailing) each of the Duo's displays gives Sill, as the

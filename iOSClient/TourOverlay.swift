@@ -194,6 +194,20 @@ final class TouchWatchRecognizer: UIGestureRecognizer, UIGestureRecognizerDelega
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
         tracked += touches.count
         stamp()
+        #if DEBUG
+        // The iPhone Duo's cover: a touch that lands in the camera's column (past the window's safe area at the side),
+        // which iOS keeps for the camera and its pill: proof on the device that the rows reaching into it get touches.
+        if let window = view as? UIWindow {
+            let e = window.safeAreaInsets
+            for touch in touches {
+                let p = touch.location(in: window)
+                if (e.left > 0 && p.x < e.left) || (e.right > 0 && p.x > window.bounds.width - e.right) {
+                    print(String(format: "duo: cover: touch in the column at %.1f, %.1f (the window %.0f×%.0f, its safe area l%.0f r%.0f)",
+                                 p.x, p.y, window.bounds.width, window.bounds.height, e.left, e.right))
+                }
+            }
+        }
+        #endif
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) { lift(touches) }

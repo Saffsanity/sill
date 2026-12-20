@@ -771,7 +771,7 @@ struct LayoutHarness: View {
             return DuoEnvironment(hinge: hinge, source: .standIn(hinge == .closed ? nil : DuoPosture.standInFold(size)),
                                   occlusions: turned
                                       ? occlusions?.map { CGRect(x: size.width - $0.maxX, y: size.height - $0.maxY, width: $0.width, height: $0.height) }
-                                      : occlusions)
+                                      : occlusions, window: CGRect(origin: .zero, size: size))
         }
 
         static var fromLaunchArguments: Spec? {

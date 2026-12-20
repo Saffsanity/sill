@@ -27,6 +27,14 @@ struct DuoEnvironment: Equatable {
     /// The harness's stand-in for the occlusions iOS reports (`DuoPosture.standInOcclusions`, in the fake
     /// display's space; nil: nothing read). Only with `source` a stand-in.
     var occlusions: [CGRect]? = nil
+    /// What iOS reports as occluded, read once over the whole window at the app's root (`readsDuoPosture`), in the
+    /// window's space (`.global`), and the window's frame there; nil before iOS 27.1 and before the first reading. On the
+    /// real iPhone Duo (iOS 27.3) a view gets only the regions inside its own frame: the stream screen, inside the safe
+    /// area, read none of the camera's column beside it (docs/steps/2026-12-20-duo-real.md), so every screen takes them
+    /// from here instead (`DuoPosture.occlusions`).
+    var windowOcclusions: [CGRect]? = nil
+    /// The window's frame in that space (the harness: its fake display, in the display's space).
+    var window: CGRect? = nil
 
     enum Source: Equatable {
         case reservedRegions
@@ -88,11 +96,29 @@ extension View {
 
 private struct DuoPostureReader: ViewModifier {
     @State private var hinge: DuoPosture.Hinge = .unknown
+    /// The window's occlusions and frame, in the window's space (DuoEnvironment.windowOcclusions).
+    @State private var window: WindowReading? = nil
+
+    struct WindowReading: Equatable {
+        var occlusions: [CGRect]
+        var frame: CGRect
+    }
 
     func body(content: Content) -> some View {
         if #available(iOS 27.1, *) {
             content
-                .environment(\.duoEnvironment, DuoEnvironment(hinge: hinge))
+                .environment(\.duoEnvironment, DuoEnvironment(hinge: hinge, windowOcclusions: window?.occlusions, window: window?.frame))
+                // Over the whole window: what iOS reports as occluded, wherever it is (a reader inside the safe area gets
+                // nothing of what lies outside it on the device).
+                .background {
+                    GeometryReader { geo in
+                        let frame = geo.frame(in: .global)
+                        let now = WindowReading(occlusions: geo.reservedRegions(kind: .occlusion).map { $0.frame.offsetBy(dx: frame.minX, dy: frame.minY) },
+                                                frame: frame)
+                        Color.clear.onChange(of: now, initial: true) { _, now in window = now }
+                    }
+                    .ignoresSafeArea()
+                }
                 .onHingeChange { _, new in
                     let now = DuoPosture.Hinge(new)
                     guard now != hinge else { return }      // it repeats itself while it settles
@@ -157,11 +183,28 @@ extension DuoPosture {
             let origin = geo.frame(in: .named(displaySpace)).origin
             return environment.occlusions?.map { $0.offsetBy(dx: -origin.x, dy: -origin.y) }
         case .reservedRegions:
+            if let window = environment.windowOcclusions {
+                let origin = geo.frame(in: .global).origin
+                return window.map { $0.offsetBy(dx: -origin.x, dy: -origin.y) }
+            }
             if #available(iOS 27.1, *) {
                 return geo.reservedRegions(kind: .occlusion).map(\.frame)
             }
             return nil
         }
+    }
+
+    /// The screen (the window) in the space of the view `geo` measures: the app root's reading of the window, or the
+    /// harness's fake display (`window`, in its space); else the view's own frame grown by its safe area.
+    static func screen(_ geo: GeometryProxy, _ environment: DuoEnvironment) -> CGRect {
+        let origin: CGPoint
+        switch environment.source {
+        case .standIn: origin = geo.frame(in: .named(displaySpace)).origin
+        case .reservedRegions: origin = geo.frame(in: .global).origin
+        }
+        if let window = environment.window { return window.offsetBy(dx: -origin.x, dy: -origin.y) }
+        let e = geo.safeAreaInsets
+        return CGRect(x: -e.leading, y: -e.top, width: geo.size.width + e.leading + e.trailing, height: geo.size.height + e.top + e.bottom)
     }
 }
 
