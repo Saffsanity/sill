@@ -312,6 +312,14 @@ let insetCs = L.controls(.standard, size: CGSize(width: 935, height: 545), inset
 check(insetCs.allSatisfy { $0.frame.minX >= 47 + L.margin - 0.5 && $0.frame.maxX <= 935 - 47 - L.margin + 0.5 && $0.frame.maxY <= 545 - 21 - L.margin + 0.5 },
       "clear of the safe area")
 
+do {
+    // Two touch areas over one point: the control whose centre is nearer takes it.
+    let a = L.Control(kind: .button(.south), frame: CGRect(x: 0, y: 0, width: 40, height: 40), hit: CGRect(x: -10, y: -10, width: 100, height: 60), label: "A")
+    let b = L.Control(kind: .button(.east), frame: CGRect(x: 50, y: 0, width: 40, height: 40), hit: CGRect(x: 0, y: -10, width: 100, height: 60), label: "B")
+    check(L.control(at: CGPoint(x: 30, y: 20), in: [a, b]) == 0 && L.control(at: CGPoint(x: 60, y: 20), in: [a, b]) == 1,
+          "of two touch areas over a point, the nearer control takes it")
+}
+
 // Sticks and the D-pad
 check(L.stick(offset: CGVector(dx: 2, dy: 2), radius: 60) == (0, 0), "a stick's dead zone")
 check(L.stick(offset: CGVector(dx: 60, dy: 0), radius: 60) == (32767, 0), "full right at the rim")

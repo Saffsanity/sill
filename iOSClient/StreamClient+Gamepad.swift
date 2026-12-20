@@ -33,6 +33,9 @@ final class GamepadLink {
     private var touchSlot: UInt8?
     private var sends = false
     private var lists = false
+    /// Game Controller's switch: the connected controllers' states go only with it on (the touch controller's go with
+    /// its own switch alone).
+    private var padsOn = false
     private var listSent: PadList?
     private var pumpScheduled = false
     private var heartbeat: DispatchSourceTimer?
@@ -66,20 +69,24 @@ final class GamepadLink {
         queue.async { [self] in for c in existing { attach(c) } }
     }
 
-    /// Whether states go now and whether the list goes (GamepadPolicy.sends, sendsList). Stopping sends every
-    /// controller's neutral state once. Any thread.
-    func update(sends newSends: Bool, lists newLists: Bool) {
+    /// Whether states go now and whether the list goes (GamepadPolicy.sends, sendsList), and whether the connected
+    /// controllers are among them (`pads`: Game Controller's switch). Stopping sends every controller's neutral state
+    /// once; the controllers leaving lets theirs go. Any thread.
+    func update(sends newSends: Bool, lists newLists: Bool, pads: Bool) {
         queue.async { [self] in
             let was = sends
+            let padsWere = padsOn
             sends = newSends
             lists = newLists
+            padsOn = pads
+            if padsWere, !pads { for slot in controllers.keys { coalescer.detach(slot) } }
             if !newLists { listSent = nil }
             sendList()
             if was, !newSends, let m = coalescer.leave(now: now), let data = Self.message(m.encoded()) {
                 coalescer.reset()
                 _ = send(data) {}
             }
-            if was != newSends { for c in controllers.values { systemButtons(c) } }
+            if was != newSends || padsWere != pads { for c in controllers.values { systemButtons(c) } }
             updateHeartbeat()
             pump()
         }
@@ -169,7 +176,7 @@ final class GamepadLink {
             guard let self, let input, let c, self.controllers[slot] === c else { return }
             var read = false
             while let state = input.nextInputState() {
-                self.read(state, slot: slot)
+                if self.padsOn { self.read(state, slot: slot) }
                 read = true
             }
             if read { self.afterReads() }
@@ -192,7 +199,7 @@ final class GamepadLink {
 
     /// Home and Share are the Mac's while states go (the game reads them), iOS's otherwise.
     private func systemButtons(_ c: GCController) {
-        let state: GCControllerElement.SystemGestureState = sends ? .disabled : .enabled
+        let state: GCControllerElement.SystemGestureState = sends && padsOn ? .disabled : .enabled
         for name in [GCInputButtonHome, GCInputButtonShare] {
             c.physicalInputProfile.buttons[name]?.preferredSystemGestureState = state
         }
@@ -206,7 +213,7 @@ final class GamepadLink {
 
     private func sendList() {
         guard lists else { return }
-        var pads = controllers.keys.sorted().map { slot in
+        var pads = controllers.keys.sorted().filter { _ in padsOn }.map { slot in
             let c = controllers[slot]!
             var has: [String] = []
             if c.haptics != nil { has.append("rumble") }
@@ -333,7 +340,8 @@ extension StreamClient {
         let on = Self.gameControllerOn || touch
         gamepads.update(sends: GamepadPolicy.sends(switchOn: on, connected: connected, active: gamepadActive,
                                                    covered: gamepadCovered, hostGamepads: hostGamepads),
-                        lists: GamepadPolicy.sendsList(switchOn: on, connected: connected, hostGamepads: hostGamepads))
+                        lists: GamepadPolicy.sendsList(switchOn: on, connected: connected, hostGamepads: hostGamepads),
+                        pads: Self.gameControllerOn)
         let shown = GamepadPolicy.touchShown(touchOn: touch, connected: connected, active: gamepadActive, covered: gamepadCovered)
         if touchPadShown != shown { touchPadShown = shown }
         gamepads.readingsWanted(Self.gameControllerOn && gamepadCovered)
