@@ -571,6 +571,11 @@ package final class StreamCoordinator {
     /// The last window list built was a locked one (`listMessage`): an unlock `lockChanged` missed (its
     /// changes coalesced) still sends the devices the unlocked one.
     private var lockedListSent = false
+    /// The Mac's battery as every window list says it (`WindowList.macBattery`): nil until the first reading, and
+    /// under SILL_TEST_BATTERY's "unknown". MacBatteryWatch reads it, and a change sends the list again.
+    private var macBattery: MacBattery?
+    /// Reads it (IOKit's power sources: no permission) and calls back on a change; a test host's hook instead.
+    private var batteryWatch: MacBatteryWatch?
     /// The connections whose catalog brought the icons and the installed apps (`sendCatalog` while
     /// unlocked): one that connected while this Mac was locked gets all of them at the unlock.
     private var appsAndIconsSent: Set<ObjectIdentifier> = []
@@ -857,6 +862,10 @@ package final class StreamCoordinator {
         // And each settled unlock, at the Mac or from a device, told to the lock (Not if you unlocked it here meanwhile).
         darken.onUnlockedHere = { [weak self] here in self?.privacy.unlocked(here: here) }
         SessionLock.shared.start(testHost: server.isTestHost)
+        // The Mac's battery for the iPhone Duo's Mac Battery style: in every list, and the list sent again on a change.
+        batteryWatch = MacBatteryWatch(testHost: server.isTestHost, environment: ProcessInfo.processInfo.environment) { [weak self] word in
+            Task { @MainActor in self?.batteryChanged(word) }
+        }
         // The identity's TXT record (its tag, and `p` on a TLS home door) must be in the first
         // registration: set before `server.start()`.
         remote?.attach(server: server, status: status, macName: macName, requirePairing: config.requirePairing)
@@ -1325,6 +1334,8 @@ package final class StreamCoordinator {
         for line in darken.startLines { print(line) }
         // The guard for #380: one line, only when the last run ended while making a display.
         if let line = displayGuard?.launchLine { print(line) }
+        if let line = batteryWatch?.testLine { print(line) }   // TEST ONLY, and only with SILL_TEST_BATTERY set
+        batteryWatch?.start()                                   // the Mac's battery, then each change
         checkFirewall()                                         // at launch, beside the listener's own check
         watchDisplayChanges()                                   // the fallback display goes when a real one is back
         watchLid()                                              // the lid: its lock, Sill's display as main, the release
@@ -6863,6 +6874,8 @@ package final class StreamCoordinator {
         // The Sill Folder (docs/files-sync-plan.md §5): 1 while Sync the Sill Folder with Devices is on (or a test host's
         // SILL_TEST_SYNC_DIR), 0 while off, nothing without an identity; none while locked or off console (LockPolicy.list).
         list.sync = SyncPolicy.listValue(identity: filesIdentity, on: syncOn)
+        // The Mac's battery (MacBattery.swift), `{}` for a Mac without one; a locked Mac's list keeps it (LockPolicy.list).
+        list.macBattery = macBattery
         let stops = catalog.desktopCandidates
         if !synthetic || catalog.testDisplays != nil, stops.count > 1 {
             list.desktopDisplays = stops.count
@@ -6882,6 +6895,14 @@ package final class StreamCoordinator {
         if lockOnSillsSent { shown.lockOnSills = true }
         return StreamMessage(kind: .windowList, timestamp: Date().timeIntervalSince1970, isKeyframe: false,
                              payload: Wire.encode(shown))
+    }
+
+    /// The Mac's battery changed (MacBatteryWatch: a whole percent, charging, the battery itself): every device's list
+    /// again, which an older device takes as the same list. Nothing before the first reading's own change.
+    private func batteryChanged(_ word: MacBattery?) {
+        guard word != macBattery else { return }
+        macBattery = word
+        broadcastList()
     }
 
     private func broadcastList() {

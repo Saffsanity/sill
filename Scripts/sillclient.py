@@ -70,7 +70,8 @@ usage: sillclient.py PORT [seconds] [desktop|none|window:ID] [flags...]
                      in between counted in the next, and one as the connection closes)
   --recording-off@T  from T seconds in, the stats leave "recording" out again (one report at once). Each
                      window list prints recordings= when it says it (1: the host shows a recording);
-                     --expect=recordings=N (or none) checks the last list's at exit
+                     --expect=recordings=N (or none) checks the last list's at exit. A list that says the Mac's
+                     battery also prints battery=57,charging (or none: no battery) and the second it came
   --gesture=NAME[,FINGERS]@T  send a trackpad gesture (kind 28) T seconds in: swipeUp, swipeDown,
                      swipeLeft, swipeRight, pinch or spread, and 3 or 4 fingers (3 when left out)
   --raw28=JSON@T     send this literal kind 28 payload T seconds in (split on the last @)
@@ -986,6 +987,12 @@ def menu_line(it):
 pinging = True; reading = True; rtts = []; key_times = []; window_frames = {}; first_kinds = []; served = False; ages = []
 clipboards = []        # every kind 32's text, in order (--expect=clipboard checks the last)
 last_list = None       # the last window list (--expect=desktopDisplay checks it)
+
+
+def battery_word(b):
+    """A window list's macBattery (MacBattery.swift) as SILL_TEST_BATTERY spells it: 57, 57,charging or none."""
+    if not isinstance(b, dict) or "percent" not in b: return "none"
+    return f"{b['percent']}" + (",charging" if b.get("charging") else "")
 # Files (kinds 34 and 49): this client's one outgoing transfer, the host's kind 49s, and the acknowledgements.
 files_window = number(valued("files-window"), "--files-window") if valued("files-window") else 512 * 1024
 files_pace = number(valued("files-pace"), "--files-pace") if valued("files-pace") else None
@@ -1390,7 +1397,8 @@ while time.time() - t0 < dur:
                   + (f" files={d['files']}" if "files" in d else "")
                   + (f" desktopPick={d['desktopPick']}" if "desktopPick" in d else "")
                   + (f" sync={d['sync']}" if "sync" in d else "")
-                  + (f" unlockTyping={d['unlockTyping']}" if "unlockTyping" in d else ""))
+                  + (f" unlockTyping={d['unlockTyping']}" if "unlockTyping" in d else "")
+                  + (f" battery={battery_word(d['macBattery'])} at {time.time()-t0:.1f}s" if "macBattery" in d else ""))
             if sync_dir is not None and d.get("sync") == 1 and not sync["listed"]: sync_list()
         elif kind == 32:
             try:

@@ -184,6 +184,10 @@ struct HostSettingsPanel: View {
     /// The Duo's fold across the stream screen, in its space, which the pane shares (StreamScreen, iOS 27.1):
     /// the pane's parts keep off it (SettingsPane.Layout).
     @Environment(\.duoFold) private var duoFold
+    /// The iPhone Duo's hinge (any other device: unknown): Around the Camera's row shows only on the Duo.
+    @Environment(\.duoEnvironment) private var duoEnvironment
+    /// Around the Camera (CameraCorner): the style around the Duo's cover camera, this device's own, never sent.
+    @AppStorage(CameraCorner.key) private var cameraCornerRaw = CameraCorner.defaultStyle.rawValue
     /// Right to left (Arabic, Hebrew): the Mac's part is still on the leading side, and a fold's pages swap.
     @Environment(\.layoutDirection) private var layoutDirection
     /// The Files rows' pickers (docs/files-plan.md §8.1): the system's Files picker and its Photos picker.
@@ -262,6 +266,7 @@ struct HostSettingsPanel: View {
         case "commands"?: return macKeyCommandsRowID
         case "hold"?: return thumbnailHoldRowID
         case "typing"?: return hideThumbnailsRowID
+        case "camera"?: return cameraCornerRowID
         case "clipboard"?: return clipboardRowsID
         case "pinch"?: return pinchRowID
         case "clipboardgroup"?: return clipboardGroupID
@@ -306,6 +311,7 @@ struct HostSettingsPanel: View {
     private static let bringWindowsID = "bringWindows"
     private static let recordingRowsID = "recording"
     private static let hideThumbnailsRowID = "hideThumbnails"
+    private static let cameraCornerRowID = "cameraCorner"
     private static let appIconID = "appIcon"
     private static let filesRowsID = "files"
     private static let thanksRowID = "thanks"
@@ -1429,6 +1435,32 @@ struct HostSettingsPanel: View {
             }
             .id(Self.hideThumbnailsRowID)
             Footnote(text: PhoneKeyboardLift.Copy.footnote)
+        }
+        // Around the Camera, on the iPhone Duo alone, in its own getter so this part stays small (thisDevice).
+        cameraCornerRows
+    }
+
+    // Around the Camera (CameraCorner, 2026-12-20): what the iPhone Duo's cover draws around its camera when it is
+    // closed, the same choice a swipe there makes; only on the Duo. The Mac Battery only while the Mac says its
+    // battery, and the menu shows what the cover shows (the default while the choice is not offered).
+    @ViewBuilder private var cameraCornerRows: some View {
+        if duoEnvironment.hinge != .unknown {
+            let offered = CameraCorner.offered(battery: client.macBattery)
+            Rows {
+                AdaptiveRow(title: CameraCorner.Copy.rowTitle, since: nil) {
+                    Picker(CameraCorner.Copy.rowTitle, selection: Binding(
+                        get: { CameraCorner.shown(CameraCorner.stored(cameraCornerRaw), battery: client.macBattery) },
+                        set: { cameraCornerRaw = $0.rawValue })) {
+                        ForEach(offered, id: \.self) { style in
+                            Text(style.name).tag(style)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .fixedSize()
+                }
+            }
+            .id(Self.cameraCornerRowID)
+            Footnote(text: CameraCorner.Copy.footnote(mac: mac, batteryOffered: offered.contains(.macBattery)))
         }
     }
 

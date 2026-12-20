@@ -535,6 +535,10 @@ enum MockCatalog {
         // to the Desktop, which `legacy` and `bringold` dim. `-bringWindowsToDesktop 0` and `-bringWindowsFill 0` (launch
         // arguments, never saved) show the switches off.
         client.hostDesktopPick = c == .legacy || c == .bringold ? nil : DesktopPick.generation
+        // …and says its battery (`WindowList.macBattery`): 64%, or `-SillMockBattery 57,charging|none|unknown` (SILL_TEST_
+        // BATTERY's words: a Mac without one, or one that says nothing, as an older Mac). The Duo's Mac Battery style.
+        let battery = defaults.string(forKey: "SillMockBattery").flatMap(MacBattery.test) ?? .some(MacBattery(percent: 64))
+        client.macBattery = c == .legacy ? nil : battery
         // …and takes files (`WindowList.files` 1, docs/files-plan.md): the panel's Files rows. The CLI's plain
         // door says nothing of files, and an older Mac neither.
         client.hostFiles = c == .legacy || c == .cli ? nil : FilePolicy.takes

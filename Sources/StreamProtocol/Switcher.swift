@@ -167,6 +167,13 @@ public struct WindowList: Codable {
     /// Set after the initializer, as `keyRepeat`.
     public var unlockTyping: Int?
 
+    /// The Mac's battery (MacBattery.swift): its percent and whether it charges, `{}` for a Mac without one, in every
+    /// list from a host from 2026-12-20 on (a locked Mac's too: it shows nothing of the Mac's contents), which sends
+    /// the list again when it changes. Left out by every host before, and an older device skips it. A device offers its
+    /// Mac Battery style around the iPhone Duo's camera only while a Mac says it has one. Set after the initializer, as
+    /// `keyRepeat`.
+    public var macBattery: MacBattery?
+
     public init(macName: String, windows: [WindowInfo], active: StreamSource, launchID: String? = nil,
                 hostVersion: String? = nil, protocol: Int? = nil, gestures: Int? = nil, clipboard: Int? = nil,
                 pencil: Int? = nil) {

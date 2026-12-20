@@ -50,6 +50,7 @@ python3 Scripts/sillclient.py PORT 3 desktop --input='{"key":{"hidUsage":100,"do
 Scripts/iso-keys-check/live.py OUT     # TEST ONLY: one synthetic host on loopback with the input log; ⌥º from a device of 0.6.2, ⌘ with it, ⌥ with Non-US #, and a backslash typed as text with ⌥ held, each as it would be posted (needs .build/release/SillHost; ~10 s)
 Scripts/typed-keys-check/live.py OUT   # TEST ONLY: one synthetic host on loopback with the input log; typed text ("Hello, World! é 你好 😀 @#€", "WORD", "A⏎b", "x" with ⌘ held) as it would be posted on this Mac's layout: each key down's string on a line before it ("Test input: typing "H""), Shift's own key around capitals, a verdict per rule, OUT/posted.txt (needs .build/release/SillHost; ~10 s)
 python3 Scripts/sillclient.py PORT 8 none --gesture=swipeUp@3 --gesture=swipeDown@4   # a synthetic host logs "Gesture from …: swipe up → Mission Control (shortcut 108: key 160, fn) (not posted: a test host)"
+SILL_TEST_BATTERY='57;57;58,charging;none' SILL_TEST_NO_SCREEN=1 SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 .build/release/SillHost --synthetic   # TEST ONLY: the Mac's battery as these steps say, one every 2 s, never this Mac's read (MacBatteryWatch): "57", "57,charging", "none" (no battery), "unknown" (nothing said); each window list carries it and a change sends the list again (sillclient.py prints battery= and the second)
 SILL_TEST_LOOPBACK=1 SILL_TEST_HOTKEYS='108=off,173=off' .build/release/SillHost --synthetic   # TEST ONLY: the gestures read this table (over macOS 27's own; `defaults` alone) instead of this Mac's shortcuts
 swift run -c release SillHost --no-clipboard  # share nothing of the clipboard with devices (on by default, as in Sill.app)
 swift run -c release SillHost --no-clipboard-images   # the clipboard's text alone: the lists say clipboard 1, no image read, sent or taken (images on by default, as Sill.app's Include images)
@@ -696,7 +697,14 @@ with `-SillKeyboardToggle 1 -SillHardwareKeyboard 0` on the iPhone Duo's cover
 (`-SillLayout 466x678 -SillHinge closed`, `--pose=closed-upright` in a cases file) the
 harness photographs the rows over it. `-Sill.hideThumbnailsWhileTyping 1` turns Hide
 Thumbnails While Typing on for one run (the normal app too), `-SillSettingsScroll
-typing` scrolls the Settings panel to it.
+typing` scrolls the Settings panel to it (`camera`: to Around the Camera, on the Duo).
+The style around the Duo's cover camera (CameraCorner, 2026-12-20): on the cover in either closed pose
+(`-SillLayout 466x678 -SillHinge closed` or `678x466`, `--pose=closed-upright|closed-side`; the harness stands in
+for the camera and its box on both sides, `-SillCoverBox none` for nothing read, which draws nothing),
+`-SillCameraCorner none|ripples|dots|sunRays|macBattery` chooses it for the run (the normal app too), and
+`-SillMockBattery 57,charging|9|none|unknown` says the mock Mac's battery (64% without it; `none` a Mac without one,
+`unknown` an older one: no Mac Battery offered, Dots shown). The console prints `camera corner: layers …` each time
+its layers are made and `camera corner: swiped to …`.
 `-SillAXDump <s>` lists the stream screen's accessibility elements in the
 tree's order (VoiceOver's), on a private simulator once `xcrun simctl spawn
 UDID defaults write com.apple.Accessibility ApplicationAccessibilityEnabled

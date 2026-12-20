@@ -97,7 +97,10 @@ device keeps working with Macs from the first public build on, or each says why
   `seen` counts every input message the host read on that connection, kinds 8 and 45 (SessionLink's
   `inputsOnSession` counts the same on the device); kind 50 (Viewport.swift's CursorKind,
   `standard`; 46 when it was written, now the camera's) goes just before the kind 14 it describes,
-  and a device that gets none takes the cursor as standard.
+  and a device that gets none takes the cursor as standard; the window list's `macBattery` (MacBattery.swift,
+  2026-12-20; once a public build carries it): `percent` 0 to 100 and `charging` true or left out, `{}` for a Mac
+  without a battery, the field left out by a host that says nothing, in every list (a locked Mac's too) and the list
+  sent again to every device when it changes, which a device from before it takes as the same list.
 - The Bonjour TXT key `v` (VersionTXT, #496, Sill for Mac 0.8.0): the Mac's version of Sill, "0.8.0", or
   with a nightly's build "0.8.0 (1712)"; a device before 0.8.0 reads only `r` and `p` and skips it, a
   Mac before says none and its rows show nothing extra. A device shows only a value in that form and
