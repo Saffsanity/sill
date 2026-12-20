@@ -697,8 +697,16 @@ final class StreamClient: ObservableObject {
         /// The rebuild a failure waits for, and the settle's end.
         var rebuildWork: DispatchWorkItem?
         var settleWork: DispatchWorkItem?
+        /// The running browser said it is ready; since when it waits (any error but PolicyDenied), and the
+        /// look at that wait's end (DiscoveryPolicy.waitingBrowserFails); it was made at the return from the
+        /// background and the app has not become active since (DiscoveryPolicy.watchAtActive).
+        var ready = false
+        var waitingSince: Double?
+        var waitError: NWError?
+        var waitWork: DispatchWorkItem?
+        var madeAtReturn = false
         #if DEBUG
-        /// Browsers of this kind made so far (`-SillBrowserFail`).
+        /// Browsers of this kind made so far (`-SillBrowserFail`, `-SillBrowserWait`).
         var made = 0
         #endif
     }
@@ -727,6 +735,10 @@ final class StreamClient: ObservableObject {
     /// suspended app's: the simulator's browsers use the Mac's own mDNSResponder, which never makes an
     /// app's connection defunct.
     private static let browserFailCount = UserDefaults.standard.integer(forKey: "SillBrowserFail")
+    /// `-SillBrowserWait N`: each of the first N network browsers is reported waiting with ENETDOWN half a
+    /// second after it starts, as one made before Wi-Fi is back might be, so it is made again
+    /// DiscoveryPolicy.browserWaitLimit later (after the failures' back-off).
+    private static let browserWaitCount = UserDefaults.standard.integer(forKey: "SillBrowserWait")
     /// The automatic reconnect's last "next dial" line on the console, so that each prints once.
     var lastRedialNote: String?
     #endif
@@ -1345,6 +1357,11 @@ final class StreamClient: ObservableObject {
             self?.resetLiveness()
             self?.cameForward()
         }
+        // And once the app is active, the network browser is looked at again (`becameActive`): the one made at
+        // the return may have been made before Wi-Fi was back.
+        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.becameActive()
+        }
         NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
             self?.appInBackground = true
             self?.runningChanged()
@@ -1683,6 +1700,10 @@ final class StreamClient: ObservableObject {
             }
         }
         self[keyPath: lifeKey(kind)].startedAt = ProcessInfo.processInfo.systemUptime
+        self[keyPath: lifeKey(kind)].ready = false
+        self[keyPath: lifeKey(kind)].waitingSince = nil
+        self[keyPath: lifeKey(kind)].waitWork?.cancel()
+        self[keyPath: lifeKey(kind)].waitWork = nil
         browser.start(queue: queue)
         self[keyPath: key] = browser
         #if DEBUG
@@ -1692,6 +1713,12 @@ final class StreamClient: ObservableObject {
                 guard let self, let browser, self.networkBrowser === browser else { return }
                 print("browser: -SillBrowserFail: the network browser reported failed (-65569), as a suspended app's is")
                 self.browserChanged(.network, .failed(.dns(DNSServiceErrorType(kDNSServiceErr_DefunctConnection))))
+            }
+        } else if kind == .network, self[keyPath: lifeKey(kind)].made <= Self.browserFailCount + Self.browserWaitCount {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self, weak browser] in
+                guard let self, let browser, self.networkBrowser === browser else { return }
+                print("browser: -SillBrowserWait: the network browser reported waiting (ENETDOWN), as one made before Wi-Fi is back might be")
+                self.browserChanged(.network, .waiting(.posix(.ENETDOWN)))
             }
         }
         #endif
@@ -1774,16 +1801,87 @@ final class StreamClient: ObservableObject {
         guard kind == .network else { return }
         switch state {
         case .waiting(let e):
-            guard case .dns(let code) = e, code == DNSServiceErrorType(kDNSServiceErr_PolicyDenied), !localNetworkDenied else { return }
+            guard case .dns(let code) = e, code == DNSServiceErrorType(kDNSServiceErr_PolicyDenied) else {
+                browserWaiting(kind, e)   // any other wait: made again if it lasts (DiscoveryPolicy.waitingBrowserFails)
+                return
+            }
+            browserStoppedWaiting(kind)   // Local Network's denial is the status's, never a failure
+            guard !localNetworkDenied else { return }
             localNetworkDenied = true
             updateDiscovery()
         case .ready:
+            browserStoppedWaiting(kind)
+            networkLife.ready = true
             guard localNetworkDenied else { return }
             localNetworkDenied = false
             searchingSince = ProcessInfo.processInfo.systemUptime   // no hint before the network answers
             updateDiscovery()
         default:
             break
+        }
+    }
+
+    /// `kind`'s browser waits with `error` (anything but Local Network's PolicyDenied): from the first such
+    /// word, DiscoveryPolicy.browserWaitLimit in the foreground, or the app becoming active, makes it count as
+    /// failed (`lookAtWaitingBrowser`). Main thread.
+    private func browserWaiting(_ kind: BrowserKind, _ error: NWError) {
+        let key = lifeKey(kind)
+        self[keyPath: key].waitError = error
+        guard self[keyPath: key].waitingSince == nil else { return }
+        self[keyPath: key].waitingSince = ProcessInfo.processInfo.systemUptime
+        #if DEBUG
+        print("browser: the \(kind.rawValue) browser waits (\(error)); made again if it still waits in "
+              + "\(Int(DiscoveryPolicy.browserWaitLimit)) s" + (appInForeground ? "" : " in the foreground"))
+        #endif
+        lookAtWaitingBrowser(kind, becameActive: false)
+    }
+
+    /// `kind`'s browser no longer waits (ready, or Local Network's denial). Main thread.
+    private func browserStoppedWaiting(_ kind: BrowserKind) {
+        let key = lifeKey(kind)
+        self[keyPath: key].waitingSince = nil
+        self[keyPath: key].waitWork?.cancel()
+        self[keyPath: key].waitWork = nil
+    }
+
+    /// A waiting browser counts as failed when DiscoveryPolicy.waitingBrowserFails says so, and is made
+    /// again as a failed one is (`browserFailed`: its count of failures and back-off); else looked at again
+    /// when it says. Main thread.
+    private func lookAtWaitingBrowser(_ kind: BrowserKind, becameActive: Bool) {
+        let key = lifeKey(kind)
+        self[keyPath: key].waitWork?.cancel()
+        self[keyPath: key].waitWork = nil
+        let now = ProcessInfo.processInfo.systemUptime
+        let life = self[keyPath: key]
+        let due = DiscoveryPolicy.waitingBrowserFails(waitingSince: life.waitingSince, foreground: appInForeground,
+                                                      becameActive: becameActive, now: now)
+        if due.fails {
+            self[keyPath: key].waitingSince = nil
+            browserFailed(kind, life.waitError ?? .posix(.ENETDOWN))
+        } else if let at = due.recheckAt {
+            let work = DispatchWorkItem { [weak self] in self?.lookAtWaitingBrowser(kind, becameActive: false) }
+            self[keyPath: key].waitWork = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + max(0.01, at - now), execute: work)
+        }
+    }
+
+    /// Sill became active. A network browser that waits counts as failed at once (DiscoveryPolicy.waitingBrowserFails);
+    /// the one made at the return from the background that has not said it is ready is watched as a waiting one
+    /// from now (DiscoveryPolicy.watchAtActive), so it is made again unless it is ready within the wait's limit.
+    /// Main thread.
+    private func becameActive() {
+        guard browsing else { return }
+        let madeAtReturn = networkLife.madeAtReturn
+        networkLife.madeAtReturn = false
+        if networkLife.waitingSince != nil {
+            lookAtWaitingBrowser(.network, becameActive: true)
+        } else if DiscoveryPolicy.watchAtActive(madeAtReturn: madeAtReturn, ready: networkLife.ready), networkLife.failedAt == nil {
+            networkLife.waitingSince = ProcessInfo.processInfo.systemUptime
+            #if DEBUG
+            print("browser: Sill became active and the network browser made at the return is not ready; made again if it is not in "
+                  + "\(Int(DiscoveryPolicy.browserWaitLimit)) s")
+            #endif
+            lookAtWaitingBrowser(.network, becameActive: false)
         }
     }
 
@@ -1805,6 +1903,9 @@ final class StreamClient: ObservableObject {
         // delivers only joins them.
         self[keyPath: key].settleWork?.cancel()
         self[keyPath: key].settleWork = nil
+        self[keyPath: key].waitWork?.cancel()
+        self[keyPath: key].waitWork = nil
+        self[keyPath: key].waitingSince = nil
         self[keyPath: key].kept = self[keyPath: resultsKey(kind)]
         self[keyPath: key].fresh = []
         self[keyPath: key].settleEnds = .infinity
@@ -1853,6 +1954,7 @@ final class StreamClient: ObservableObject {
         life.settleEnds = ProcessInfo.processInfo.systemUptime + DiscoveryPolicy.rebuildSettle
         life.failedAt = nil
         if cameForward { life.failures = 0 }
+        life.madeAtReturn = cameForward   // looked at again as the app becomes active (`becameActive`)
         let settle = DispatchWorkItem { [weak self] in self?.showResults(kind) }
         life.settleWork = settle
         self[keyPath: key] = life

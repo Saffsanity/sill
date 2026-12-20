@@ -169,7 +169,11 @@ not advertise, but `SILL_TEST_SERVICE_TYPE=_silltest._tcp` registers them as
 "Sill test ‹pid›" under that test type (never `_sill._tcp`, so no device sees
 them) with the listener's own peer-to-peer flag, and prints which one it got;
 `SILL_TEST_SWAP_FAIL=port|all` makes a replacement's same-port (and any-port)
-bind fail; `SILL_TEST_PEER_TO_PEER_INTERFACE=en0` counts a client scoped to that
+bind fail; `SILL_TEST_REGISTRATION=drop@3,wake@30,network@45` (with
+SILL_TEST_SERVICE_TYPE) runs the registration's refresh (ServiceRefresh) on that
+test registration: at each second after its first registration the host acts as
+though Bonjour removed it, the Mac woke or its network changed, and prints the
+"Bonjour: …" lines Sill.app's log would show; `SILL_TEST_PEER_TO_PEER_INTERFACE=en0` counts a client scoped to that
 interface as one on peer-to-peer Wi-Fi, so a test client on the Mac's own en0
 link-local address (`ifconfig en0`, `fe80::…%en0`; Python's socket takes it)
 stands in for a device on awdl0 when Direct Wireless turns off (a local
@@ -547,7 +551,10 @@ three dials of it that did not connect), `-SillBrowserFail N` (the normal app
 and `-SillLive 1`: each of the first N network browsers is reported failed with
 -65569, as iOS reports a suspended app's, half a second after it starts, so it
 is made again after 1, 2, 4… s; the console's "browser: …" lines, and the
-reconnect's "reconnect: …"), `-SillLayerFail <s>[,<s>…]` (the normal app and
+reconnect's "reconnect: …"), `-SillBrowserWait N` (the same, but each of the
+first N network browsers after those is reported waiting with ENETDOWN, as one
+made before Wi-Fi is back might be, so it counts as failed 5 s later and is made
+again after the failures' back-off; the console's "browser: …" lines), `-SillLayerFail <s>[,<s>…]` (the normal app and
 `-SillLive 1`: at each of these seconds after the launch's first picture a frame
 that cannot decode goes onto the display layer, so the picture's recovery runs
 for real, issue #101; the console's "display: …" and "keyframe: …" lines; against

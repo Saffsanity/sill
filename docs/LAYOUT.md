@@ -333,7 +333,12 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   directions, keepalive, ping echo, client-stats print; in Sill.app a failed home listener built again
   after ListenerRetry's wait and at a wake, issue #318, `scheduleRetry`, `retryFailedListenerNow`, by the
   replacement Direct Wireless uses; `ListenerRetry` the waits, the end of a run of failures and the words,
-  pure, `Tests/checks/listener-retry`, which also reads the wiring as text; a client too far
+  pure, `Tests/checks/listener-retry`, which also reads the wiring as text; in Sill.app the home listener's
+  Bonjour registration set again when it was removed and no new one came, and after a wake or a network
+  change (`refreshRegistration`, `registrationRemoved`, `watchNetwork`: the service set, then the listener
+  replaced, five tries at most), and the registered name the status shows at ready (`registeredServiceName`);
+  `ServiceRefresh` the tries' waits and steps, what starts and ends a series, the network's changes and the
+  log's "Bonjour: …" lines, pure, `Tests/checks/service-refresh`, which also reads the wiring as text; a client too far
   behind or no longer reading dropped once, with one line, before a frame and
   at the sweep, nothing more queued for it (`evicts`, Backlog); a home client's
   frames paced by HomePacing, a remote client's by the bytes its connection
@@ -1273,7 +1278,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
 - `iOSClient/` — `Sill.xcodeproj` and its sources: `StreamClient` (Bonjour: a
   network browser and, when `DiscoveryPolicy` says, a nearby peer-to-peer one,
   each made again after the background and after a failure (`cameForward`,
-  `rebuildBrowser`); `FoundMac` rows; connection, parsing, reconnect, the move of a session over
+  `rebuildBrowser`), the network one also when it is left waiting and as Sill becomes active
+  (`browserWaiting`, `lookAtWaitingBrowser`, `becameActive`); `FoundMac` rows; connection, parsing, reconnect, the move of a session over
   AWDL to the network, a live session following the best path
   (`followBestPath`: to the cable, to Wi-Fi, made again over either), a remote
   session's move home (`moveHomeIfListed`, `MoveKind.fromRemote`), ping,
@@ -1302,7 +1308,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   as the move starts: `HomeMoveInfo`), the memory of Macs with
   Direct Wireless on, the Remote rows and when a lost saved Mac is dialed away
   from home; when a browser is made again and what the rows show meanwhile
-  (`rebuildBrowser`, `browserFailures`, `browserResults`), when the automatic
+  (`rebuildBrowser`, `browserFailures`, `browserResults`; a browser left waiting, and the one made at the
+  return not ready when Sill becomes active: `waitingBrowserFails`, `watchAtActive`, pure,
+  `Tests/checks/browser-wait`, which also reads StreamClient's glue as text), when the automatic
   reconnect dials a row that stays listed and its line (`redialRow`,
   `reconnectLine`), and when the device asks for the Desktop by itself
   (`autoDesktop`; issue #69); pairing at home's rows and words, a tap's dial, the device's
