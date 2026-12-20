@@ -430,17 +430,31 @@ struct StreamScreen: View {
             // The Duo's cover upright: the camera's column, which the phone's rows reach into below what iOS keeps
             // of it (Noah, 2026-12-20); nil everywhere else.
             let cover = layout == .phone ? coverColumn(geo, posture: posture, insets: insets, hidden: hidden) : nil
-            let room = FullScreenPolicy.room(size: geo.size, insets: insets, choice: Self.roomChoice,
-                                             topIsStatusBar: !DuoLayout.phoneArrangement,
-                                             foldTop: posture.info(in: geo.size).horizontalBand?.minY)
+            // The Duo's cover sideways: the camera's column, which the picture under the controls reaches into when all
+            // iOS keeps of it lies beside the controls (Noah, 2026-12-20, "Do 1"); nil everywhere else and where it does
+            // not reach. `sideTop`: where the shown picture's panel starts, in this reader's space.
+            let sideTop = (hidden ? insets.top : 0) + Self.sidePictureTop
+            let side = duo == .outerLandscape ? coverSide(geo, posture: posture, insets: insets, hidden: hidden, pictureTop: sideTop) : nil
+            let shownRoom = FullScreenPolicy.room(size: geo.size, insets: insets, choice: Self.roomChoice,
+                                                  topIsStatusBar: !DuoLayout.phoneArrangement,
+                                                  foldTop: posture.info(in: geo.size).horizontalBand?.minY)
+            // Full screen there: the same room under the camera's box, on to its edge (CoverSide.room).
+            let room = hidden ? side?.room(shownRoom, size: geo.size, pictureTop: sideTop) ?? shownRoom : shownRoom
             // The same room measured whether the controls show or not, for the Mac's Virtual Desktop (`Viewport.room`).
-            let hiddenRoom = FullScreenPolicy.hiddenRoom(reader: geo.size, readerInsets: Self.insets(geo.safeAreaInsets), insets: insets,
-                                                         choice: Self.roomChoice, topIsStatusBar: !DuoLayout.phoneArrangement,
-                                                         foldTop: posture.info(in: geo.size).horizontalBand?.minY)
+            let readerTop = geo.safeAreaInsets.top
+            let hiddenRoomPlain = FullScreenPolicy.hiddenRoom(reader: geo.size, readerInsets: Self.insets(geo.safeAreaInsets), insets: insets,
+                                                              choice: Self.roomChoice, topIsStatusBar: !DuoLayout.phoneArrangement,
+                                                              foldTop: posture.info(in: geo.size).horizontalBand?.minY)
+            let hiddenRoom = side.map {
+                $0.movedDown(readerTop).room(hiddenRoomPlain,
+                                             size: CGSize(width: geo.size.width + geo.safeAreaInsets.leading + geo.safeAreaInsets.trailing,
+                                                          height: geo.size.height + readerTop + geo.safeAreaInsets.bottom),
+                                             pictureTop: sideTop + readerTop)
+            } ?? hiddenRoomPlain
             ZStack {
                 Group {
                     layouts(duo, size: geo.size, posture: posture, largerKeyboard: largerKeyboard, hidden: hidden, room: room,
-                            cover: cover.map { ($0, hidden ? geo.size.width : geo.size.width + $0.width) })
+                            cover: cover.map { ($0, hidden ? geo.size.width : geo.size.width + $0.width) }, side: side)
                 }
                 // Under the pairing overlay, the tour and Settings nothing takes a touch: not the bar, and
                 // not the stream's UIKit input view (nor, so, the Pencil, a hover or a key).
@@ -542,7 +556,7 @@ struct StreamScreen: View {
                                 layout: layout, targets: tourTargets,
                                 thumbnails: largerKeyboard == nil,
                                 room: largerKeyboard.map { PhonePortraitLayout(size: geo.size, keyboard: $0).picture },
-                                screen: geo.size, bottomInset: geo.safeAreaInsets.bottom, cover: cover,
+                                screen: geo.size, bottomInset: geo.safeAreaInsets.bottom, cover: cover, side: side,
                                 next: tourNext, skip: tourSkip, openSettings: tourOpenSettings)
                         .transition(.opacity)
                         #if DEBUG
@@ -1349,6 +1363,30 @@ struct StreamScreen: View {
                         occlusions: DuoPosture.occlusions(geo, duoEnvironment))
     }
 
+    /// The iPhone Duo's cover held sideways (CoverSide.place): the camera's column at the screen's leading or trailing
+    /// edge, the window's safe area there, and what iOS keeps of it, read from what it reports in this reader's space
+    /// (DuoPosture.occlusions; the harness's stand-in). While the interface shows this reader keeps to the safe area and
+    /// the column lies past its edge; full screen it covers the display, the column its first or last points. Nil in
+    /// every other pose, on every other device, and where the shown picture, its panel `pictureTop` down, would not
+    /// reach into it (nothing read; the camera beside the picture, as in the turn that puts it at the bottom).
+    private func coverSide(_ geo: GeometryProxy, posture: DuoPosture, insets: FullScreenPolicy.Insets, hidden: Bool,
+                           pictureTop: CGFloat) -> CoverSide? {
+        guard let place = CoverSide.place(posture.pose(geo.size), leadingInset: insets.left, trailingInset: insets.right),
+              place.width < geo.size.width else { return nil }
+        let x: CGFloat
+        switch place.edge {
+        case .leading: x = hidden ? 0 : -place.width
+        case .trailing: x = hidden ? geo.size.width - place.width : geo.size.width
+        }
+        let side = CoverSide.reading(CGRect(x: x, y: 0, width: place.width, height: geo.size.height), edge: place.edge,
+                                     occlusions: DuoPosture.occlusions(geo, duoEnvironment))
+        return side.reach(pictureTop: pictureTop) > 0 ? side : nil
+    }
+
+    /// Where the picture's panel starts on the Duo's cover held sideways while the controls show: the compact bar and
+    /// the panel's 8 pt margin (`liveContentArea`). What iOS keeps of the camera's column must end above it.
+    static let sidePictureTop: CGFloat = BarMetrics.compact.height + 8
+
     /// The safe area as FullScreenPolicy takes it.
     private static func insets(_ e: EdgeInsets) -> FullScreenPolicy.Insets {
         FullScreenPolicy.Insets(top: e.top, left: e.leading, bottom: e.bottom, right: e.trailing)
@@ -1538,14 +1576,15 @@ struct StreamScreen: View {
     /// (`coverColumn`).
     @ViewBuilder
     private func layouts(_ duo: DuoLayout, size: CGSize, posture: DuoPosture, largerKeyboard: CGFloat?, hidden: Bool,
-                         room: CGRect, preview: Bool = false, cover: (PhonePortraitLayout.Column, CGFloat)? = nil) -> some View {
+                         room: CGRect, preview: Bool = false, cover: (PhonePortraitLayout.Column, CGFloat)? = nil,
+                         side: CoverSide? = nil) -> some View {
         switch duo {
         case .innerLandscape:
             landscape(bar: .regular, width: size.width, fold: posture.info(in: size), screen: size, hidden: hidden,
                       room: room, preview: preview)
         case .outerLandscape:
             landscape(bar: .compact, width: size.width, fold: posture.info(in: size), screen: size, hidden: hidden,
-                      room: room, preview: preview)
+                      room: room, preview: preview, side: side)
         case .innerPortrait:
             portrait(metrics: .regular, hidden: hidden, room: room, preview: preview)
         case .outerPortrait:
@@ -1953,11 +1992,18 @@ struct StreamScreen: View {
     /// margin, corner or rim, its letterbox black; the panel is the same view either way (its input view stays
     /// first responder, a composition and a coast go on), so its frame animates. `screen`: this layout's size.
     /// `preview`: the swipe in's picture of the shown layout: the bar alone, which carries its own background;
-    /// nothing under it, the picture's place (RevealCut.landscape), is drawn.
+    /// nothing under it, the picture's place (RevealCut.landscape), is drawn. `side`: the Duo's cover sideways, the
+    /// camera's column the area under the bar reaches into while the bar shows (StreamScreen's `coverSide`).
     private func landscape(bar plain: BarMetrics, width: CGFloat, fold: FoldInfo, screen: CGSize, hidden: Bool = false,
-                           room: CGRect = .zero, preview: Bool = false) -> some View {
+                           room: CGRect = .zero, preview: Bool = false, side: CoverSide? = nil) -> some View {
         // The book pose (docs/iphone-duo-plan.md, (a)): nothing on the fold's band; elsewhere as before.
         let (bar, stripWidth) = plain.clearing(fold, width: width)
+        // The Duo's cover sideways (Noah, 2026-12-20, "Do 1"): the area under the bar, its picture, letterbox, gestures
+        // and drawer, on into the camera's column to the screen's edge, with the other edge's margin; what iOS keeps of
+        // the column above the picture's panel (the box's last points under the bar) left out, drawn on and touched by
+        // nothing. Full screen has its room (CoverSide.room); the swipe in's preview draws nothing there.
+        let reach = hidden || preview ? 0 : side?.reach(pictureTop: Self.sidePictureTop) ?? 0
+        let hole = reach > 0 ? side?.hole(areaTop: bar.height, areaWidth: width + reach, pictureTop: Self.sidePictureTop) : nil
         return VStack(spacing: 0) {
             if !hidden {
                 TopBar(client: client, metrics: bar, stripWidth: stripWidth, drawerOpen: $drawerOpen,
@@ -1974,6 +2020,8 @@ struct StreamScreen: View {
                     .transition(chromeTransition)
             }
             contentArea(screen: screen, hidden: hidden, room: room, preview: preview)
+                .modifier(CoverSideHole(hole: hole))
+                .padding(side?.edge == .trailing ? .trailing : .leading, -reach)
         }
     }
 
@@ -2858,6 +2906,21 @@ struct HoldDragOverlay: UIViewRepresentable {
             case .ended, .cancelled, .failed: parent.onEnd()
             default: break
             }
+        }
+    }
+}
+
+/// The Duo's cover sideways: the area under the bar, reaching into the camera's column, with what iOS keeps of the
+/// column under the bar left out (CoverSide.hole): nothing drawn there and no touch taken. Nothing changes without one.
+private struct CoverSideHole: ViewModifier {
+    let hole: CGRect?
+    func body(content: Content) -> some View {
+        if let hole {
+            content
+                .clipShape(RectWithout(hole: hole), style: FillStyle(eoFill: true))
+                .contentShape(RectWithout(hole: hole), eoFill: true)
+        } else {
+            content
         }
     }
 }

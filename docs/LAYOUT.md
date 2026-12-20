@@ -1224,7 +1224,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   window lights; the stream screen's status bar (hidden on the inner display
   in every pose); the hinge from the fold before its first report; the
   cover's camera column the phone's rows reach into (`coverColumn`, upright on
-  the cover alone); the harness's stand-ins (the fold, the cover's occlusions)
+  the cover alone); `CoverSide` (the cover sideways: the camera's column at the
+  edge the safe area keeps, what iOS keeps of it read from the occlusions, how
+  far the area under the bar reaches into it, what it leaves out under the bar,
+  full screen's room under the box); the harness's stand-ins (the fold, the cover's occlusions)
   and the displays' safe areas; pure, `Tests/checks/duo`;
   pbxproj AB01/FB01), `DuoPostureReader` (iOS 27.1: `onHingeChange` at the
   app's root into `\.duoEnvironment`, `DuoPosture.read`, the `.division`

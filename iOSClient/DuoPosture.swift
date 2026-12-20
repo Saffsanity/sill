@@ -120,8 +120,8 @@ struct DuoPosture: Equatable {
 
     /// The camera's column the stream screen's rows may reach into (PhonePortraitLayout.Column; Noah,
     /// 2026-12-20, mockup A): on the cover held upright alone, the screen's trailing safe-area inset there (the
-    /// camera's and the clock's column, 84 pt); none in every other pose, the sideways cover among them (not
-    /// decided), so nothing else changes.
+    /// camera's and the clock's column, 84 pt); none in every other pose, so nothing else changes. The sideways cover
+    /// has its own rule (CoverSide: the picture under the controls reaches the camera's edge).
     static func coverColumn(_ pose: Pose, trailingInset: CGFloat) -> CGFloat {
         pose == .closedUpright ? max(0, trailingInset) : 0
     }
@@ -658,8 +658,13 @@ extension DuoPosture {
     /// simulator with the status bar shown (docs/iphone-duo-plan.md): the camera (399.7, 29.3, 37×37) and the box
     /// the clock and Wi-Fi take, (382, 0, 84×170). `-SillCoverBox N` sets another box's bottom (`boxBottom`), to
     /// photograph a column taken further down; `-SillCoverBox none` reads nothing (nil), as before iOS 27.1.
-    /// Nothing at any other size. Only the harness uses it: the app reads what iOS reports.
+    /// On its side (678×466, for the camera's style, CameraCorner) the camera (29.3, 29.3, 37×37) and its box (0, 0,
+    /// 84×82), the probe's too; `none` reads nothing there either. Nothing at any other size. Only the harness uses it:
+    /// the app reads what iOS reports.
     static func standInOcclusions(_ size: CGSize, boxBottom: String?) -> [CGRect]? {
+        if size == CGSize(width: 678, height: 466) {
+            return boxBottom?.lowercased() == "none" ? nil : [CGRect(x: 29.3, y: 29.3, width: 37, height: 37), CGRect(x: 0, y: 0, width: 84, height: 82)]
+        }
         guard size == CGSize(width: 466, height: 678) else { return [] }
         if boxBottom?.lowercased() == "none" { return nil }
         let bottom = boxBottom.flatMap { Double($0) }.map { CGFloat($0) } ?? 170
@@ -680,5 +685,83 @@ extension DuoPosture {
         case (678, 466): return (0, 84, 34, 0)
         default: return nil
         }
+    }
+}
+
+/// The iPhone Duo's cover held sideways (docs/iphone-duo-plan.md, (c2)): iOS keeps a column 84 pt wide down the edge the
+/// camera is on (the safe area there), but only part of it holds anything: the camera and its box, (0, 0, 84×82) at the top
+/// in one turn (landscapeRight), (594, 384, 84×82) at the bottom in the other, as the simulator reports them. Noah,
+/// 2026-12-20 ("Do 1", the middle panel of duo/mock/landscape-options-closed-side.png): the controls stay across the top
+/// where they are, and everything under them (the picture's panel and what belongs to it) runs on to that edge, with the
+/// other edge's margin, whenever nothing iOS keeps lies beside it. Where iOS keeps the column is read on the device
+/// (`reading`), never written down: where nothing can be read, nothing reaches into it.
+struct CoverSide: Equatable {
+    enum Edge: Equatable { case leading, trailing }
+    /// The screen's edge the column runs down.
+    let edge: Edge
+    /// Its width.
+    let width: CGFloat
+    /// What iOS keeps of it, from the top of what it reports there to the bottom, in the space it was read in; nil when
+    /// nothing could be read, so all of it.
+    let taken: ClosedRange<CGFloat>?
+
+    /// Where the column is on the cover held sideways: the edge with the larger safe-area inset, that inset its width;
+    /// nil in every other pose (the cover upright has PhonePortraitLayout.Column) and where neither edge keeps any.
+    static func place(_ pose: DuoPosture.Pose, leadingInset: CGFloat, trailingInset: CGFloat) -> (edge: Edge, width: CGFloat)? {
+        guard pose == .closedSide, max(leadingInset, trailingInset) > 0 else { return nil }
+        return leadingInset >= trailingInset ? (.leading, leadingInset) : (.trailing, trailingInset)
+    }
+
+    /// The column `column` (its rect: the edge, the full height) and what iOS reports in it: `occlusions`, the reserved
+    /// regions of kind occlusion in the same space (the camera and its box), or nil where they cannot be read (before iOS
+    /// 27.1). Taken from the highest top to the lowest bottom of those that overlap it, within the column; nil (all of
+    /// it) when none does, as iOS then says nothing of what keeps it.
+    static func reading(_ column: CGRect, edge: Edge, occlusions: [CGRect]?) -> CoverSide {
+        let inside = (occlusions ?? []).filter { $0.intersects(column) }
+        guard let top = inside.map({ max($0.minY, column.minY) }).min(),
+              let bottom = inside.map({ min($0.maxY, column.maxY) }).max() else {
+            return CoverSide(edge: edge, width: column.width, taken: nil)
+        }
+        return CoverSide(edge: edge, width: column.width, taken: top...bottom)
+    }
+
+    /// How much wider than without the column the area under the controls may be, its picture's panel starting
+    /// `pictureTop` down (the controls' bottom and the panel's margin): the column's width when all iOS keeps of it ends
+    /// at or above that, so nothing it keeps lies beside the picture; else none (nothing read, or the camera beside the
+    /// picture, as in the other turn).
+    func reach(pictureTop: CGFloat) -> CGFloat {
+        guard let taken, taken.upperBound <= pictureTop else { return 0 }
+        return width
+    }
+
+    /// What of the column the area under the controls, `areaTop` down and `areaWidth` wide with the column, leaves
+    /// out while it reaches into it (nothing drawn, no touch): from its top down to what iOS keeps' bottom, in the area's
+    /// own space; nil where it does not reach or nothing iOS keeps lies below its top.
+    func hole(areaTop: CGFloat, areaWidth: CGFloat, pictureTop: CGFloat) -> CGRect? {
+        guard reach(pictureTop: pictureTop) > 0, let taken, taken.upperBound > areaTop else { return nil }
+        return CGRect(x: edge == .leading ? 0 : areaWidth - width, y: 0, width: width, height: taken.upperBound - areaTop)
+    }
+
+    /// Full screen's room (FullScreenPolicy.room) on a screen of `size`, in the space the column was read in: where the
+    /// shown picture reaches into the column (`reach(pictureTop:)`) and the room stops at it, the room runs on to the
+    /// edge, from what iOS keeps' bottom down (Noah, 2026-12-20: the same room under the box); else as it was.
+    func room(_ room: CGRect, size: CGSize, pictureTop: CGFloat) -> CGRect {
+        guard reach(pictureTop: pictureTop) > 0, let taken else { return room }
+        let top = max(room.minY, taken.upperBound)
+        guard top < room.maxY else { return room }
+        switch edge {
+        case .leading:
+            guard room.minX >= width else { return room }
+            return CGRect(x: room.minX - width, y: top, width: room.width + width, height: room.maxY - top)
+        case .trailing:
+            guard room.maxX <= size.width - width else { return room }
+            return CGRect(x: room.minX, y: top, width: room.width + width, height: room.maxY - top)
+        }
+    }
+
+    /// The same column read in a space whose top is `dy` higher (a reader inside the safe area's top, moved to the
+    /// screen's).
+    func movedDown(_ dy: CGFloat) -> CoverSide {
+        CoverSide(edge: edge, width: width, taken: taken.map { ($0.lowerBound + dy)...($0.upperBound + dy) })
     }
 }
