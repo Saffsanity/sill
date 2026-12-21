@@ -80,8 +80,9 @@ MUTANTS = [(F, *m) for m in MUTANTS] + [(F, "the footnote says touches still rea
     # Arrangement A
     ("the margin ignored", "let left = insets.left + m, right = size.width - insets.right - m", "let left = insets.left, right = size.width - insets.right"),
     ("the safe area ignored", "let left = insets.left + m, right = size.width - insets.right - m", "let left = m, right = size.width - m"),
-    ("View and Menu close to the middle", "let apartFromMiddle = rows.viewBetween ? z.small + g / 2 : z.small + 24", "let apartFromMiddle = rows.viewBetween ? z.small + g / 2 : z.small - 4"),
-    ("View and Menu on the fold", "let viewX = fold.map { $0.minX - z.small - g } ?? mid - apartFromMiddle", "let viewX = fold.map { $0.minX + z.small } ?? mid - apartFromMiddle"),
+    ("View and Menu close to the middle", "let viewX = fold.map { $0.minX - z.small - g } ?? mid - z.small - 24", "let viewX = fold.map { $0.minX - z.small - g } ?? mid - z.small + 4"),
+    ("View and Menu on the fold", "let viewX = fold.map { $0.minX - z.small - g } ?? mid - z.small - 24", "let viewX = fold.map { $0.minX + z.small } ?? mid - z.small - 24"),
+    ("View and Menu low", "out.append(circle(.button(.menu), CGPoint(x: menuX, y: top + z.small + 4), z.small, \"Menu\"))", "out.append(circle(.button(.menu), CGPoint(x: menuX, y: top + z.small + 40), z.small, \"Menu\"))"),
     ("the sticks not inset", "let inset = max(0, min(max(least, (right - left) * 0.27), most))", "let inset = dpadX - left"),
     ("the sticks not mirrored", 'out.append(circle(.stick(right: true), CGPoint(x: right - inset, y: stickY), z.stick, "R"))',
      'out.append(circle(.stick(right: true), CGPoint(x: right - inset * 0.8, y: stickY), z.stick, "R"))'),
@@ -90,15 +91,10 @@ MUTANTS = [(F, *m) for m in MUTANTS] + [(F, "the footnote says touches still rea
     ("the face buttons off the edge", "let faceX = right - z.faceReach - 4", "let faceX = right - z.faceReach - 40"),
     ("the D-pad not level", 'out.append(circle(.dpad, CGPoint(x: dpadX, y: outerY), z.pad, "D-pad"))', 'out.append(circle(.dpad, CGPoint(x: dpadX, y: outerY - 6), z.pad, "D-pad"))'),
     ("overlaps allowed", "            if apart(cs[i], cs[j]) < gap - 0.5 { return false }\n", ""),
-    ("the fold allowed", "            if let fold, c.frame.intersects(fold) { return false }\n", ""),
     ("sticks across the fold", "let clearLeft = fold?.minX ?? mid, clearRight = fold?.maxX ?? mid", "let clearLeft = mid, clearRight = mid"),
     ("outside the area allowed", "            guard area.insetBy(dx: -0.5, dy: -0.5).contains(c.frame) else { return false }\n", ""),
-    ("the tabs never side by side", "static let tried = [Rows(stacked: true, viewBetween: false), Rows(stacked: false, viewBetween: false),",
-     "static let tried = [Rows(stacked: true, viewBetween: false), Rows(stacked: true, viewBetween: false),"),
-    ("View and Menu never between", "                            Rows(stacked: true, viewBetween: true), Rows(stacked: false, viewBetween: true)]",
-     "                            Rows(stacked: true, viewBetween: false), Rows(stacked: false, viewBetween: false)]"),
-    ("the tabs side by side first", "static let tried = [Rows(stacked: true, viewBetween: false), Rows(stacked: false, viewBetween: false),",
-     "static let tried = [Rows(stacked: false, viewBetween: false), Rows(stacked: true, viewBetween: false),"),
+    ("the tabs never side by side", "                for stacked in [true, false] {", "                for stacked in [true, true] {"),
+    ("the tabs side by side first", "                for stacked in [true, false] {", "                for stacked in [false, true] {"),
     ("no tight margin", "for (m, g) in [(margin, gap), (tightMargin, tightGap)] {", "for (m, g) in [(margin, gap)] {"),
     ("the smallest first", "let sizes = Sizes.at(1 - CGFloat(step) * 0.025)", "let sizes = Sizes.at(0.5 + CGFloat(step) * 0.025)"),
     ("the least face buttons crowded", "static let least = Sizes(stick: 34, pad: 32, face: 21, spread: 37,", "static let least = Sizes(stick: 34, pad: 32, face: 21, spread: 33,"),
@@ -115,6 +111,9 @@ MUTANTS = [(F, *m) for m in MUTANTS] + [(F, "the footnote says touches still rea
     ("the phone's area the trackpad alone", "keyRowShown ? trackpad : CGRect(x: trackpad.minX, y: keys.minY,", "true ? trackpad : CGRect(x: trackpad.minX, y: keys.minY,"),
     ("full screen on the fold", "let top = foldBand?.maxY ?? screen.height / 2", "let top = foldBand?.minY ?? screen.height / 2"),
 ]]
+# MUTANTS_ONLY=<text>: only the mutants of the file whose path holds it (a re-run after a change to that file alone).
+if os.environ.get("MUTANTS_ONLY"):
+    MUTANTS = [m for m in MUTANTS if os.environ["MUTANTS_ONLY"] in m[0]]
 caught = 0
 for f, name, old, new in MUTANTS:
     src = open(os.path.join(WT, f)).read()

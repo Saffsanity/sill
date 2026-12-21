@@ -303,16 +303,9 @@ func checkA(_ cs: [L.Control], size: CGSize, insets: L.Insets = L.Insets(), fold
     check(lb.frame.maxX <= mid && rb.frame.minX >= mid, "\(what): each shoulder on its side")
     let view = at(.button(.view)), menu = at(.button(.menu))
     check(view.frame.maxX <= (fold?.minX ?? mid) && menu.frame.minX >= (fold?.maxX ?? mid), "\(what): View and Menu either side of the middle")
-    if abs(view.center.y - dpad.center.y) < 0.5 {
-        // Too narrow for them beside the tabs: level with the D-pad, between it and the face buttons.
-        check(view.frame.minX > dpad.frame.maxX && menu.frame.maxX < faces[2].frame.minX && abs(menu.center.y - view.center.y) < 0.5,
-              "\(what): View and Menu between the D-pad and the face buttons")
-        check(size.width - insets.left - insets.right < 560, "\(what): View and Menu leave the top only where it is narrow")
-    } else {
-        check(view.frame.minY - insets.top <= L.margin + 4.5 && abs(menu.center.y - view.center.y) < 0.5 && dpad.frame.minY > view.frame.maxY,
-              "\(what): View and Menu at the top")
-        check(view.frame.maxX >= lb.frame.maxX && menu.frame.minX <= rb.frame.minX, "\(what): View and Menu between the shoulders")
-    }
+    check(view.frame.minY - insets.top <= L.margin + 4.5 && abs(menu.center.y - view.center.y) < 0.5 && dpad.frame.minY > view.frame.maxY,
+          "\(what): View and Menu at the top")
+    check(view.frame.maxX >= lb.frame.maxX && menu.frame.minX <= rb.frame.minX, "\(what): View and Menu between the shoulders")
 }
 // The areas, from the real panes and the phone's own layout: sideways the picture's pane, upright the trackpad's place (the
 // halves) or the trackpad's and the key row's (a phone), full screen the lower half or below the fold.
@@ -351,7 +344,7 @@ for (name, size, insets) in [("the cover, the column at the left", CGSize(width:
 }
 // The book pose: the fold down the middle of the pane (40 points, the Duo's), and a wider one; and off centre.
 for (name, fold) in [("the book pose", CGRect(x: 447.5, y: 0, width: 40, height: 545)), ("a wide fold", CGRect(x: 400, y: 0, width: 140, height: 545)),
-                     ("a fold off centre", CGRect(x: 480, y: 0, width: 40, height: 545))] {
+                     ("a fold off centre", CGRect(x: 480, y: 0, width: 40, height: 545)), ("a fold to the right", CGRect(x: 600, y: 0, width: 40, height: 545))] {
     checkA(L.controls(size: CGSize(width: 935, height: 545), fold: fold), size: CGSize(width: 935, height: 545), fold: fold, name)
 }
 // Every size in between, every control in place and nothing overlapping: widths 350 to 1,400 from 220 tall, and 300 to
