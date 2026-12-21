@@ -1232,7 +1232,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   the cover alone); `CoverSide` (the cover sideways: the camera's column at the
   edge the safe area keeps, what iOS keeps of it read from the occlusions, how
   far the area under the bar reaches into it, what it leaves out under the bar,
-  full screen's room under the box); the harness's stand-ins (the fold, the cover's occlusions)
+  whether its panel goes edge to edge there (`edgeToEdge`), full screen's room under the box where no
+  camera is read); the harness's stand-ins (the fold, the cover's occlusions)
   and the displays' safe areas; pure, `Tests/checks/duo`;
   pbxproj AB01/FB01), `DuoPostureReader` (iOS 27.1: `onHingeChange` at the
   app's root into `\.duoEnvironment`, `DuoPosture.read`, the `.division`
@@ -1250,7 +1251,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   on its side the lens and 8 pt round it, upright the box and the pill iOS draws, docs/steps/2026-12-20-duo-real.md),
   where from (`placement`: upright the column from its top to the bottom of what is beside it, the picture's bottom
   edge or Full Screen's room's, never shorter than the halo round the pill, and the words inside it under the pill,
-  docs/steps/2026-12-20-duo-real.md "Filled"; on its side the box to the bar's bottom edge), the shapes round the lens
+  docs/steps/2026-12-20-duo-real.md "Filled"; on its side the box to the bar's bottom edge; nothing in Full Screen),
+  Full Screen on the cover by the lens alone (`FullScreenRooms`, `fullScreenRooms`: the hole, the lens and 8 pt round
+  it, and the rooms under and beside it; `fullScreenPicture`: where a picture of its shape goes; `fullScreenSpace`:
+  what the Mac is told, a Virtual Desktop's size; docs/steps/2026-12-20-duo-real.md "Full Screen by the lens"), the shapes round the lens
   and the halo's round the pill through all of the area (`HaloRipples`, `haloRayReach`, `dotLayers`), the battery's
   colours, the words;
   pure, `Tests/checks/camera-corner`; pbxproj AC0D01/FC0D01) and `CameraCornerView` (the stream screen's

@@ -252,6 +252,10 @@ struct StreamScreen: View {
     /// whether they show now or not: the viewport's `room` (phase 2b), by which the Mac tells a turn from a tap on Full
     /// Screen; its Virtual Desktop is sized to the panel, the space the picture has.
     @State private var hiddenRoomSize: CGSize = .zero
+    /// Full Screen on the iPhone Duo's cover: the picture's space as the Mac is told it (CameraCorner.fullScreenSpace,
+    /// the same as the room then), sent as the panel in place of the picture's own frame, which follows the picture's
+    /// shape (CameraCorner.fullScreenPicture); zero everywhere else.
+    @State private var coverSpace: CGSize = .zero
     /// The picture's pinch zoom (StreamZoom, issue #65): one per stream screen, so a turn keeps it and
     /// the next session starts at 1×. Held, not watched (`@State`, as `overlay` is; a `@StateObject`
     /// would redraw this whole screen at every step of a pinch): only the picture's own view watches it
@@ -438,14 +442,24 @@ struct StreamScreen: View {
             let shownRoom = FullScreenPolicy.room(size: geo.size, insets: insets, choice: Self.roomChoice,
                                                   topIsStatusBar: !DuoLayout.phoneArrangement,
                                                   foldTop: posture.info(in: geo.size).horizontalBand?.minY)
-            // Full screen there: the same room under the camera's box, on to its edge (CoverSide.room).
-            let room = hidden ? side?.room(shownRoom, size: geo.size, pictureTop: sideTop) ?? shownRoom : shownRoom
+            // The closed cover, either way up, in Full Screen (Noah, 2026-12-21: "use all available area as long as you're
+            // not cutting it away with the camera hole"): only the lens and 8 pt round it keep the picture out; it goes
+            // where CameraCorner.fullScreenPicture puts one of its shape, and the Mac is told the space
+            // CameraCorner.fullScreenSpace gives (`coverSpace`; a Virtual Desktop is sized to it). Nil off the cover and
+            // where no camera is read: then, sideways, the same room under the camera's box, on to its edge
+            // (CoverSide.room), as before.
+            let coverRooms = posture.hinge == .closed
+                ? CameraCorner.fullScreenRooms(DuoPosture.occlusions(geo, duoEnvironment), screen: DuoPosture.screen(geo, duoEnvironment))
+                : nil
+            let room = hidden ? coverRooms.map { CameraCorner.fullScreenPicture($0, video: client.videoSize) }
+                ?? side?.room(shownRoom, size: geo.size, pictureTop: sideTop) ?? shownRoom : shownRoom
             // The same room measured whether the controls show or not, for the Mac's Virtual Desktop (`Viewport.room`).
             let readerTop = geo.safeAreaInsets.top
             let hiddenRoomPlain = FullScreenPolicy.hiddenRoom(reader: geo.size, readerInsets: Self.insets(geo.safeAreaInsets), insets: insets,
                                                               choice: Self.roomChoice, topIsStatusBar: !DuoLayout.phoneArrangement,
                                                               foldTop: posture.info(in: geo.size).horizontalBand?.minY)
-            let hiddenRoom = side.map {
+            let coverRoom = coverRooms.map { CGRect(origin: .zero, size: CameraCorner.fullScreenSpace($0).size) }
+            let hiddenRoom = coverRoom ?? side.map {
                 $0.movedDown(readerTop).room(hiddenRoomPlain,
                                              size: CGSize(width: geo.size.width + geo.safeAreaInsets.leading + geo.safeAreaInsets.trailing,
                                                           height: geo.size.height + readerTop + geo.safeAreaInsets.bottom),
@@ -477,10 +491,9 @@ struct StreamScreen: View {
                 // the layouts, under the panels; moving only while nothing is over this screen. Nothing on any other
                 // device or pose.
                 if duoEnvironment.hinge == .closed {
-                    let ends = cornerEnds(geo, layout: layout, hidden: hidden, insets: insets, room: room, cover: cover, side: side,
-                                          largerKeyboard: largerKeyboard)
+                    let ends = cornerEnds(geo, hidden: hidden, cover: cover, largerKeyboard: largerKeyboard)
                     CameraCornerLayer(battery: client.macBattery, front: !overlayShown && tour == nil && !settingsOpen,
-                                      bottom: ends.bottom, freeTo: ends.freeTo)
+                                      bottom: ends.bottom, freeTo: ends.freeTo, fullScreen: hidden)
                 }
                 // The swipe in from the left bezel, while it drags: the interface as it will be, coming in
                 // with the finger over the hidden picture, which shows through its picture's pane.
@@ -586,6 +599,8 @@ struct StreamScreen: View {
             .onPreferenceChange(KeyboardToggleFrameKey.self) { keyboardToggleFrame = $0 }
             .onChange(of: layout, initial: true) { _, now in layoutChanged(to: now) }
             .onChange(of: hiddenRoom.size, initial: true) { _, size in hiddenRoomSize = size }
+            // Full Screen on the Duo's cover: the space the Mac is told in place of the picture's own frame.
+            .onChange(of: hidden ? coverRoom?.size ?? .zero : .zero, initial: true) { _, size in coverSpace = size }
             // The Duo's cover column, for a thumbnail's lights (drawn outside this reader).
             .onChange(of: cover, initial: true) { _, now in coverNow = now }
             // A thumbnail's lights hang from the strip, which Larger Picture's arrangement has none
@@ -694,6 +709,7 @@ struct StreamScreen: View {
         .onChange(of: panelSize) { _, _ in sendViewport(after: 0.25) }
         // The room with the controls hidden (a turn, a fold, a resized window): the Mac tells a turn from a tap by it.
         .onChange(of: hiddenRoomSize) { _, _ in sendViewport(after: 0.25) }
+        .onChange(of: coverSpace) { _, _ in sendViewport(after: 0.25) }
         // Same wait for Aa: cycling from Off to 0.8× passes three sizes nobody wants the Mac to try.
         .onChange(of: textScale) { _, _ in sendViewport(after: 0.25) }
         // Hold to Lock Modifiers turned off (Settings): every lock on the key row is let go, as a tap on its
@@ -816,18 +832,19 @@ struct StreamScreen: View {
                 try? await Task.sleep(for: .seconds(delay))
                 if Task.isCancelled { return }
             }
-            guard client.connected, panelSize.width > 0, panelSize.height > 0 else { return }
+            let panel = coverSpace.width > 0 && coverSpace.height > 0 ? coverSpace : panelSize
+            guard client.connected, panel.width > 0, panel.height > 0 else { return }
             let fps = StreamClient.wantedFPS(remote: client.awayCapsFrameRate)
             // The room with the controls hidden (phase 2b): none before the screen has measured one.
             let room = hiddenRoomSize.width > 0 && hiddenRoomSize.height > 0
                 ? ViewportRoom(width: Double(hiddenRoomSize.width), height: Double(hiddenRoomSize.height)) : nil
             #if DEBUG
-            print("viewport: \(Self.points(panelSize.width))×\(Self.points(panelSize.height)) pt, scale "
+            print("viewport: \(Self.points(panel.width))×\(Self.points(panel.height)) pt, scale "
                   + (textScale.map { TextScaleControl.label($0) } ?? "off") + ", \(fps) fps"
                   + (room.map { ", room \(Self.points(CGFloat($0.width)))×\(Self.points(CGFloat($0.height))) pt" } ?? ""))
             #endif
-            client.sendViewport(Viewport(width: Double(panelSize.width),
-                                         height: Double(panelSize.height),
+            client.sendViewport(Viewport(width: Double(panel.width),
+                                         height: Double(panel.height),
                                          scale: textScale,
                                          fps: fps,
                                          room: room))
@@ -1381,28 +1398,22 @@ struct StreamScreen: View {
         CameraCorner.kept(DuoPosture.occlusions(geo, duoEnvironment), screen: DuoPosture.screen(geo, duoEnvironment))
     }
 
-    /// Where the camera's style ends, for CameraCornerLayer, measured down from the screen's top: `bottom`, on its side,
-    /// the bar's bottom edge while the controls show, and in Full Screen the top of the picture's room beside the camera
-    /// where the picture reaches into the column (else nil: the box iOS reports); `freeTo`, upright, the bottom of what is
-    /// beside the column, where the style ends (the picture's pane's bottom edge while the controls show, Larger Picture's
-    /// room included, the rows starting under it; the screen's foot less the home indicator's inset in Full Screen where
-    /// the picture's room keeps out of the column; else nil: the halo's own area).
-    private func cornerEnds(_ geo: GeometryProxy, layout: TourLayout, hidden: Bool, insets: FullScreenPolicy.Insets, room: CGRect,
-                            cover: PhonePortraitLayout.Column?, side: CoverSide?,
+    /// Where the camera's style ends, for CameraCornerLayer, measured down from the screen's top, while the controls show
+    /// (in Full Screen nothing is drawn there, CameraCorner.placement): `bottom`, on its side, the bar's bottom edge;
+    /// `freeTo`, upright, the bottom of what is beside the column, where the style ends (the picture's pane's bottom edge,
+    /// Larger Picture's room included, the rows starting under it; else nil: the halo's own area).
+    private func cornerEnds(_ geo: GeometryProxy, hidden: Bool, cover: PhonePortraitLayout.Column?,
                             largerKeyboard: CGFloat?) -> (bottom: CGFloat?, freeTo: CGFloat?) {
         let top = -DuoPosture.screen(geo, duoEnvironment).minY
+        guard !hidden else { return (nil, nil) }
         switch posture(geo).pose(geo.size) {
         case .closedSide:
-            if !hidden { return (top + BarMetrics.compact.height, nil) }
-            return (side?.taken.map { top + $0.upperBound }, nil)
+            return (top + BarMetrics.compact.height, nil)
         case .closedUpright:
             guard let cover else { return (nil, nil) }
-            if !hidden {
-                let rows = PhonePortraitLayout(size: CGSize(width: geo.size.width + cover.width, height: geo.size.height),
-                                               keyboard: largerKeyboard, column: cover)
-                return (nil, top + rows.picture.maxY)
-            }
-            return (nil, room.maxX <= geo.size.width - cover.width ? top + geo.size.height - insets.bottom : nil)
+            let rows = PhonePortraitLayout(size: CGSize(width: geo.size.width + cover.width, height: geo.size.height),
+                                           keyboard: largerKeyboard, column: cover)
+            return (nil, top + rows.picture.maxY)
         default:
             return (nil, nil)
         }
@@ -1475,9 +1486,10 @@ struct StreamScreen: View {
         return words
     }
 
-    /// Where the picture's panel starts on the Duo's cover held sideways while the controls show: the compact bar and
-    /// the panel's 8 pt margin (`liveContentArea`). What iOS keeps of the camera's column must end above it.
-    static let sidePictureTop: CGFloat = BarMetrics.compact.height + 8
+    /// Where the picture's panel starts on the Duo's cover held sideways while the controls show: the compact bar's
+    /// bottom edge, the panel edge to edge under it where it reaches into the camera's column (CoverSide.edgeToEdge;
+    /// Noah, 2026-12-21). What iOS keeps of the column must end above it.
+    static let sidePictureTop: CGFloat = BarMetrics.compact.height
 
     /// The safe area as FullScreenPolicy takes it.
     private static func insets(_ e: EdgeInsets) -> FullScreenPolicy.Insets {
@@ -2093,10 +2105,12 @@ struct StreamScreen: View {
         // The Duo's cover sideways (Noah, 2026-12-20, "Do 1"): the area under the bar, its picture, letterbox, gestures
         // and drawer, on into the camera's column to the screen's edge, with the other edge's margin; what iOS keeps of
         // the column above the picture's panel (the box's last points under the bar) left out of its black and the
-        // drawer's dim, so nothing is drawn or touched there. Full screen has its room (CoverSide.room); the swipe in's
-        // preview draws nothing there.
+        // drawer's dim, so nothing is drawn or touched there. Full screen has its room (CameraCorner.fullScreenPicture);
+        // the swipe in's preview draws nothing there. Reaching in, the picture's panel is edge to edge: no margin, square
+        // corners (CoverSide.edgeToEdge; Noah, 2026-12-21).
         let reach = hidden || preview ? 0 : side?.reach(pictureTop: Self.sidePictureTop) ?? 0
         let hole = reach > 0 ? side?.hole(areaTop: bar.height, areaWidth: width + reach, pictureTop: Self.sidePictureTop) : nil
+        let edgeToEdge = !hidden && !preview && side?.edgeToEdge(barBottom: Self.sidePictureTop) == true
         return VStack(spacing: 0) {
             if !hidden {
                 TopBar(client: client, metrics: bar, stripWidth: stripWidth, drawerOpen: $drawerOpen,
@@ -2112,7 +2126,7 @@ struct StreamScreen: View {
                        menusOpened: menusOpened, menusClosed: menusClosed)
                     .transition(chromeTransition)
             }
-            contentArea(screen: screen, hidden: hidden, room: room, preview: preview, hole: hole)
+            contentArea(screen: screen, hidden: hidden, room: room, preview: preview, hole: hole, edgeToEdge: edgeToEdge)
                 .padding(side?.edge == .trailing ? .trailing : .leading, -reach)
         }
     }
@@ -2148,18 +2162,23 @@ struct StreamScreen: View {
     /// the bar, by construction (Noah, 2026-11-12: "no bezel gets rendered above or below the controls until
     /// they are fully summoned").
     @ViewBuilder
-    private func contentArea(screen: CGSize, hidden: Bool, room: CGRect, preview: Bool, hole: CGRect? = nil) -> some View {
+    private func contentArea(screen: CGSize, hidden: Bool, room: CGRect, preview: Bool, hole: CGRect? = nil,
+                             edgeToEdge: Bool = false) -> some View {
         if preview {
             Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            liveContentArea(screen: screen, hidden: hidden, room: room, hole: hole)
+            liveContentArea(screen: screen, hidden: hidden, room: room, hole: hole, edgeToEdge: edgeToEdge)
         }
     }
 
     /// `hole`: the Duo's cover sideways, what iOS keeps of the camera's column under the bar, in this area's space
     /// (CoverSide.hole): its black and the drawer's dim leave it out and take no touch there. Only those two: the
-    /// picture's panel starts below it, and a clip of the whole area would mask the video's layer.
-    private func liveContentArea(screen: CGSize, hidden: Bool, room: CGRect, hole: CGRect? = nil) -> some View {
+    /// picture's panel starts below it, and a clip of the whole area would mask the video's layer. `edgeToEdge`: the
+    /// Duo's cover sideways reaching into the column (CoverSide.edgeToEdge): the panel is the whole area, square, its
+    /// letterbox black, as Full Screen's.
+    private func liveContentArea(screen: CGSize, hidden: Bool, room: CGRect, hole: CGRect? = nil, edgeToEdge: Bool = false) -> some View {
+        // Square and black, without a rim: Full Screen, and the cover's panel edge to edge.
+        let square = hidden || edgeToEdge
         // A layout on its side has no key row, so nothing typed or clicked in it carries what the portrait
         // row latched or locked (ModifierLock.carried, #268).
         let keys = ModifierLock.keyRowOnScreen(upright: false, controlsHidden: hidden, rowDisplaced: false)
@@ -2205,8 +2224,8 @@ struct StreamScreen: View {
                                  fingersSilent: { client.fingersSilent(strokeBeganAt: $0) })
                 }
             }
-            // Full screen's letterbox is black, as a film's; the panel's own grey otherwise.
-            .background(hidden ? Color.black : Palette.panel)
+            // Full screen's letterbox is black, as a film's (and edge to edge on the cover); the panel's own grey otherwise.
+            .background(square ? Color.black : Palette.panel)
             // A locked Mac: its cover over the picture (LockedMac), under the link's line.
             .overlay { LockedMacShade(client: client) }
             // A recording's count and light (#284), over the cover too: it records what the Mac sends.
@@ -2215,15 +2234,15 @@ struct StreamScreen: View {
             // Full screen: the picture as one element for VoiceOver, Switch Control and Voice Control.
             .overlay { HiddenPictureElement(hidden: hidden, mac: client.macName.isEmpty ? "The Mac" : client.macName,
                                             show: { showChrome(by: "an assistive technology") }) }
-            .clipShape(streamShape(hidden))
-            .overlay(streamShape(hidden).strokeBorder(Color.white.opacity(hidden ? 0 : 0.09), lineWidth: 1))
+            .clipShape(streamShape(square))
+            .overlay(streamShape(square).strokeBorder(Color.white.opacity(square ? 0 : 0.09), lineWidth: 1))
             // The panel itself, inside the padding: the size the host fits the Mac window to.
             .onGeometryChange(for: CGSize.self, of: { $0.size }, action: { panelSize = $0 })
             .tourTarget(.stream)
-            // 8 pt all round; full screen, the room (the panel's frame is the room, in this area's space).
+            // 8 pt all round (none edge to edge); full screen, the room (the panel's frame is the room, in this area's space).
             .padding(hidden ? EdgeInsets(top: room.minY, leading: room.minX, bottom: max(0, screen.height - room.maxY),
                                          trailing: max(0, screen.width - room.maxX))
-                            : EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
+                            : edgeToEdge ? EdgeInsets() : EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
 
             // The dim comes after the overlay on purpose: with the drawer open a tap on the dim
             // closes the drawer instead of clicking the Mac.

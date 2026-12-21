@@ -24,6 +24,8 @@ struct CameraCornerLayer: View {
     /// halo's own area.
     var bottom: CGFloat? = nil
     var freeTo: CGFloat? = nil
+    /// Full Screen: nothing is drawn round the camera and a swipe there changes nothing (CameraCorner.placement).
+    var fullScreen = false
 
     @Environment(\.duoEnvironment) private var duoEnvironment
     @Environment(\.scenePhase) private var scenePhase
@@ -40,7 +42,8 @@ struct CameraCornerLayer: View {
             let top = DuoPosture.screen(geo, duoEnvironment).minY
             if let place = CameraCorner.placement(closed: posture.hinge == .closed,
                                                   occlusions: DuoPosture.occlusions(geo, duoEnvironment), screen: geo.size,
-                                                  bottom: bottom.map { $0 + top }, freeTo: freeTo.map { $0 + top }) {
+                                                  bottom: bottom.map { $0 + top }, freeTo: freeTo.map { $0 + top },
+                                                  fullScreen: fullScreen) {
                 let style = CameraCorner.shown(CameraCorner.stored(storedRaw), battery: battery)
                 if style != .none {
                     corner(style, place)

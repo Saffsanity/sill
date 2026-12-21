@@ -753,6 +753,23 @@ check(CoverSide(edge: .leading, width: 84, taken: 0...70).hole(areaTop: 78, area
       "a box within the bar: nothing left out")
 check(otherTurn.hole(areaTop: 78, areaWidth: 678, pictureTop: 86) == nil && CoverSide(edge: .leading, width: 84, taken: nil)
       .hole(areaTop: 78, areaWidth: 678, pictureTop: 86) == nil, "not reaching: no hole")
+// Sideways with the bar, edge to edge (Noah, 2026-12-21, duo/mock/cover-side-bar-full-width-mock.png): the panel the
+// whole area under the bar's bottom (78) where it reaches, no margin, square; else as before. What the cover's rules take
+// on its side is the lens and 8 round it (to 74.3, CameraCorner.kept), whatever the box.
+let keptSide = CoverSide(edge: .leading, width: 84, taken: 21.3...74.3)
+check(keptSide.edgeToEdge(barBottom: 78) && CoverSide(edge: .trailing, width: 84, taken: 21.3...74.3).edgeToEdge(barBottom: 78)
+      && CoverSide(edge: .leading, width: 84, taken: 0...78).edgeToEdge(barBottom: 78),
+      "the lens kept above the bar's bottom: edge to edge")
+check(!otherTurn.edgeToEdge(barBottom: 78) && !CoverSide(edge: .leading, width: 84, taken: nil).edgeToEdge(barBottom: 78)
+      && !CoverSide(edge: .leading, width: 84, taken: 0...82).edgeToEdge(barBottom: 78)
+      && !CoverSide(edge: .leading, width: 84, taken: 0...170).edgeToEdge(barBottom: 78),
+      "the camera beside the picture, nothing read, or kept past the bar: the margin and corners as before")
+check(keptSide.hole(areaTop: 78, areaWidth: 678, pictureTop: 78) == nil, "edge to edge: nothing of the column left out under the bar")
+// The area edge to edge on the device: 678×388 from 78; a 16:9 picture whole in it, 678×381.4, 3.3 pt above and below.
+let edgeArea = rect(0, 78, 678, 466 - 78)
+let k169 = min(edgeArea.width / 16, edgeArea.height / 9)
+check(edgeArea.size == size(678, 388) && abs(16 * k169 - 678) < 0.001 && 9 * k169 <= 388 && 388 - 9 * k169 < 7,
+      "the area edge to edge: 678×388, a 16:9 picture the full width in it, whole")
 // Full screen: the room under the box, on to its edge; else as it was.
 let fullRoom = rect(84, 0, 594, 466)
 check(hiddenSide.room(fullRoom, size: size(678, 466), pictureTop: 86) == rect(0, 82, 678, 384),

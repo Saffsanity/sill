@@ -738,6 +738,14 @@ struct CoverSide: Equatable {
         return width
     }
 
+    /// Whether the picture's panel under the controls goes edge to edge (Noah, 2026-12-21, of
+    /// duo/mock/cover-side-bar-full-width-mock.png: "It's good except you rounded the edges. I want them to be not rounded
+    /// in this view", then "Now, it looks correct"): where the area under the controls, its top on the controls' bottom
+    /// edge `barBottom`, reaches into the column, the panel is all of it, the full width and down to the screen's foot, no
+    /// margin and square corners, the whole picture shown in it (a 16:9 one is 678×381 in 678×388 on the device); else
+    /// the 8 pt margin all round and rounded corners, as before.
+    func edgeToEdge(barBottom: CGFloat) -> Bool { reach(pictureTop: barBottom) > 0 }
+
     /// What of the column the area under the controls, `areaTop` down and `areaWidth` wide with the column, leaves
     /// out while it reaches into it (nothing drawn, no touch): from its top down to what iOS keeps' bottom, in the area's
     /// own space; nil where it does not reach or nothing iOS keeps lies below its top.

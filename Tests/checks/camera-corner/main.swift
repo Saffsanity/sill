@@ -185,6 +185,96 @@ for p in [up, sd, turned].compactMap({ $0 }) {
     check(p.lensRadius == 18.5 && abs(p.centre.x - (p.lens.midX - p.area.minX)) < 0.001, "the lens in the area's own space")
 }
 
+// MARK: Full Screen on the cover (Noah, 2026-12-21: "use all available area as long as you're not cutting it away with the
+// camera hole"; next/duo-full/BRIEF.md's table; duo/mock/fullscreen-cover-upright-shapes.png, -side-shapes.png)
+check(C.placement(closed: true, occlusions: [lensUp, r(384, 0, 82, 84)], screen: upright, freeTo: 664, fullScreen: true) == nil
+      && C.placement(closed: true, occlusions: [lensSide, r(0, 0, 84, 82)], screen: side, bottom: 74.3, fullScreen: true) == nil
+      && C.placement(closed: true, occlusions: [lensUp, r(384, 0, 82, 84)], screen: upright, fullScreen: false) != nil,
+      "Full Screen: nothing round the camera, either way up; with the controls as before")
+let roomsUp = C.fullScreenRooms([lensUp, r(384, 0, 82, 84)], screen: screenUp)!
+let roomsSide = C.fullScreenRooms([lensSide, r(0, 0, 84, 82)], screen: screenSide)!
+check(near(roomsUp.hole, r(391.7, 21.3, 53, 53)) && near(roomsUp.under, r(0, 74.3, 466, 603.7)) && near(roomsUp.beside, r(0, 0, 391.7, 678))
+      && roomsUp.upright, "upright: the hole the lens and 8 round it; under it the full width, beside it the full height \(roomsUp)")
+check(near(roomsSide.hole, r(21.3, 21.3, 53, 53)) && near(roomsSide.under, r(0, 74.3, 678, 391.7)) && near(roomsSide.beside, r(74.3, 0, 603.7, 466))
+      && !roomsSide.upright, "on its side: the same from the lens at the top left \(roomsSide)")
+check(C.fullScreenRooms([lensUp, r(382, 0, 84, 170)], screen: screenUp) == roomsUp && C.fullScreenRooms([lensUp, r(382, 0, 84, 678)], screen: screenUp) == roomsUp
+      && C.fullScreenRooms([lensSide, r(0, 0, 84, 466)], screen: screenSide) == roomsSide,
+      "only the lens counts: never the simulator's box, the whole column or the pill")
+check(C.fullScreenRooms(nil, screen: screenUp) == nil && C.fullScreenRooms([], screen: screenUp) == nil
+      && C.fullScreenRooms([lensUp], screen: screenUp) == nil, "no camera read: no rooms (Full Screen as before)")
+let shapes: [(String, CGSize)] = [("16:9", CGSize(width: 1920, height: 1080)), ("21:9", CGSize(width: 2100, height: 900)),
+                                  ("4:3", CGSize(width: 1600, height: 1200)), ("3:4", CGSize(width: 1200, height: 1600))]
+let tableUp = [r(0, 207.94, 466, 262.125), r(0, 239.14, 466, 199.71), r(0, 164.25, 466, 349.5), r(6.61, 74.3, 452.78, 603.7)]
+let tableSide = [r(0, 74.3, 678, 381.375), r(0, 87.71, 678, 290.57), r(74.3, 6.61, 603.7, 452.78), r(164.25, 0, 349.5, 466)]
+for (i, (name, shape)) in shapes.enumerated() {
+    let u = C.fullScreenPicture(roomsUp, video: shape), s = C.fullScreenPicture(roomsSide, video: shape)
+    check(near(u, tableUp[i], 0.02), "Full Screen upright, \(name): \(tableUp[i]) (\(u))")
+    check(near(s, tableSide[i], 0.02), "Full Screen on its side, \(name): \(tableSide[i]) (\(s))")
+}
+check(near(C.fullScreenSpace(roomsUp), r(0, 74.3, 466, 603.7)) && near(C.fullScreenSpace(roomsSide), r(0, 74.3, 678, 391.7)),
+      "the Virtual Desktop's space: upright the larger room, under the hole; on its side under the hole, never beside it")
+check(near(C.fullScreenPicture(roomsUp, video: .zero), C.fullScreenSpace(roomsUp)) && near(C.fullScreenPicture(roomsSide, video: .zero), C.fullScreenSpace(roomsSide)),
+      "no picture yet: the space")
+// A Virtual Desktop made to the space, pixel for pixel at 3x with even sides: it fills it under the hole.
+check(near(C.fullScreenPicture(roomsUp, video: CGSize(width: 1398, height: 1810)), r(0, 74.3, 466, 603.333), 0.01)
+      && near(C.fullScreenPicture(roomsSide, video: CGSize(width: 2034, height: 1174)), r(0, 74.3, 678, 391.333), 0.01),
+      "a Virtual Desktop sized to the space fills it, under the hole, both ways up")
+// A room wider than tall upright picks beside when that is larger (a lens far down the side): the rule, not the pose.
+let roomsTurned = C.fullScreenRooms([r(611.7, 399.7, 37, 37), r(594, 384, 84, 82)], screen: screenSide)!
+check(near(roomsTurned.under, r(0, 0, 678, 391.7)) && near(roomsTurned.beside, r(0, 0, 603.7, 466))
+      && near(C.fullScreenPicture(roomsTurned, video: CGSize(width: 1920, height: 1080)), r(0, 10.325, 678, 381.375), 0.02)
+      && near(C.fullScreenSpace(roomsTurned), r(0, 0, 678, 391.7)),
+      "on its other side (the camera at the bottom right): the rooms above and before it, the picture above the hole")
+// The sweep: shapes from 1:5 to 5:1, the lens anywhere in its column's corner, both ways up and both turns: the picture
+// never on the hole, never off the screen, its shape kept, at the middle when that clears, else moved no further than
+// it must, and never smaller than the old rule's (the room beside the 84 pt column upright, under the 82 pt box on its
+// side: Full Screen before 2026-12-21).
+var sweepFailures = 0
+func area(_ s: CGSize) -> CGFloat { s.width * s.height }
+// The check's own fit and overlap, so a fault in the rule's cannot hide itself.
+func fitIn(_ shape: CGSize, _ room: CGRect) -> CGSize {
+    let k = min(room.width / shape.width, room.height / shape.height)
+    return CGSize(width: shape.width * k, height: shape.height * k)
+}
+func onHole(_ a: CGRect, _ b: CGRect) -> Bool {
+    min(a.maxX, b.maxX) - max(a.minX, b.minX) > 0.001 && min(a.maxY, b.maxY) - max(a.minY, b.minY) > 0.001
+}
+check(!onHole(r(0, 74.3, 10, 10), r(0, 21.3, 53, 53)) && onHole(r(0, 74, 10, 10), r(0, 21.3, 53, 53))
+      && C.overlaps(r(0, 74, 10, 10), r(0, 21.3, 53, 53)) && !C.overlaps(r(0, 74.3, 10, 10), r(0, 21.3, 53, 53))
+      && !C.overlaps(r(60, 0, 10, 10), r(0, 0, 53, 53)), "overlapping: a shared edge is not, a point across is")
+check(C.fit(CGSize(width: 16, height: 9), in: r(0, 0, 678, 391.7)) == CGSize(width: 678, height: 381.375)
+      && C.fit(.zero, in: r(0, 0, 10, 10)) == .zero && C.fit(CGSize(width: 1, height: 1), in: .zero) == .zero, "the largest of a shape in a room")
+for ratio in stride(from: 0.2, through: 5.0, by: 0.05) {
+    let shape = CGSize(width: 1000 * ratio, height: 1000)
+    for cx in stride(from: 27.0, through: 54.0, by: 3.0) { for cy in stride(from: 27.0, through: 54.0, by: 3.0) {
+        for (screenSize, corner) in [(upright, 0), (side, 1), (side, 2)] {
+            let sc = CGRect(origin: .zero, size: screenSize)
+            // 0: upright, top right; 1: on its side, top left; 2: on its other side, bottom right.
+            let centre = corner == 0 ? CGPoint(x: sc.maxX - cx, y: cy) : corner == 1 ? CGPoint(x: cx, y: cy) : CGPoint(x: sc.maxX - cx, y: sc.maxY - cy)
+            let lens = r(centre.x - 18.5, centre.y - 18.5, 37, 37)
+            let box = corner == 0 ? r(sc.maxX - 84, 0, 84, 84) : corner == 1 ? r(0, 0, 84, 84) : r(sc.maxX - 84, sc.maxY - 84, 84, 84)
+            guard let rooms = C.fullScreenRooms([lens, box], screen: sc) else { sweepFailures += 1; continue }
+            let p = C.fullScreenPicture(rooms, video: shape)
+            let middle = CGRect(x: sc.midX - p.width / 2, y: sc.midY - p.height / 2, width: p.width, height: p.height)
+            let old: CGSize = corner == 0 ? fitIn(shape, r(0, 0, sc.width - 84, sc.height))
+                : corner == 1 ? fitIn(shape, r(0, 82, sc.width, sc.height - 82)) : fitIn(shape, r(0, 0, sc.width, sc.height - 82))
+            let hole = r(lens.minX - 8, lens.minY - 8, 53, 53).intersection(sc)
+            var ok = rooms.hole == hole && !onHole(p, hole) && p.minX >= -0.001 && p.minY >= -0.001 && p.maxX <= sc.maxX + 0.001 && p.maxY <= sc.maxY + 0.001
+            ok = ok && abs(p.width / p.height - shape.width / shape.height) < 0.001 && area(p.size) >= area(old) - 0.01
+            ok = ok && area(p.size) >= max(area(fitIn(shape, rooms.under)), area(fitIn(shape, rooms.beside))) - 0.01
+            if onHole(middle, hole) {
+                // Moved: half a point back towards the middle would be on the hole.
+                let dx = middle.minX - p.minX, dy = middle.minY - p.minY, d = max(hypot(dx, dy), 0.001)
+                ok = ok && onHole(p.offsetBy(dx: dx / d * 0.5, dy: dy / d * 0.5), hole)
+            } else {
+                ok = ok && near(p, middle, 0.001)
+            }
+            if !ok { sweepFailures += 1; if sweepFailures < 5 { print("  sweep: \(ratio) lens \(lens) screen \(screenSize): \(p)") } }
+        }
+    } }
+}
+check(sweepFailures == 0, "the sweep: shapes 1:5 to 5:1, lens places, both ways up and both turns (\(sweepFailures) wrong)")
+
 // MARK: The halo upright, outside the pill
 let pill = up!.pillInArea!, haloSize = up!.area.size
 check(abs(C.outside(CGPoint(x: pill.midX, y: pill.minY - 5), pill: pill) - 5) < 0.001
