@@ -1,5 +1,8 @@
 # Virtual-stage window aspect fitting after an app clamps its size
 
+(Pull request #385's own notes, kept as they came. What it became, with its wait and its retries replaced, is in
+docs/steps/2026-12-21-fit-large-windows.md.)
+
 The Mac host requests the phone pane size, but an app may take a larger minimum.
 In a ChatGPT window, a 404×252 request produced 480×600: fitting that complete
 window into the phone pane left wide side bars. Enlarge the requested rectangle

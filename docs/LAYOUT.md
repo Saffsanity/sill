@@ -254,7 +254,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `VirtualDisplaySize`, the size of Sill's virtual display, no side under 800
   points, which macOS kept at 2x (an iPhone's 754×784 came up at 1x), and of
   the window on it, 1 to 65536 points a side, the most a host takes, so a
-  full-screen window's crop keeps the panel's shape (`windowSize`); and `EncoderLimit` (#295, addhumal's, merged
+  full-screen window's crop keeps the panel's shape (`windowSize`), and the smallest size of the panel's shape that
+  holds the size an app insists on (`aspectSize`, conradwhitmore's, #385); and `EncoderLimit` (#295, addhumal's, merged
   2026-11-25: a stream past 4096 pixels on its longer side held to 4096, its shape kept, when this Mac's hardware
   encoder makes no session of its size, `HEVCEncoder.hardwareTakes`; `side` given for a test host's
   SILL_TEST_ENCODER); pure, `Tests/checks/capture-scale`), `SyntheticCapture` (test pattern for
@@ -378,7 +379,12 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   hidden), `StagePlacementWait` (PR #497: a move onto the stage seen in the window list before
   any size is written, one more try, `cross`; the wait for the window server to show a placement
   or a refit after a turn, `wait`; `StageSelectionHold`, a window whose move was refused streams
-  in place until it is picked again; pure, `Tests/checks/stage-placement`, with mutants), `SillDisplays` (phase 2b: every display Sill makes, in
+  in place until it is picked again; pure, `Tests/checks/stage-placement`, with mutants), `StageFill` (Fill the
+  Picture, issue #518, on #385: what a window whose app will not make it as small as the device's picture is asked for
+  next, so it fills the picture in its shape instead of coming with black bars; `Hold`, an app that does not keep the
+  size left alone after two losses; `room`, what Sill's display leaves for it; used by `VirtualStage.prepare` and, for a
+  window on the Mac's own screen, by `StreamCoordinator.fitToViewport`; pure, `Tests/checks/stage-fill`; its switch's
+  words are StreamProtocol's `FillPictureWords`), `SillDisplays` (phase 2b: every display Sill makes, in
   one place: made with its role's identity, the guard's marker around it, online, listed by
   ScreenCaptureKit, its lost callback, removed, the stage's IDs given to the catalog, macOS's one
   reconfiguration callback, the teardown at Quit, a test host's display only said to be made; the

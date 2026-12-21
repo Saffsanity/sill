@@ -549,26 +549,31 @@ for _ in 0..<20_000 {
     if max(w, h) <= 4096 || longer > 4096 || longer < 4094 || !even || shorter < 2 || !shapeKept { heldWrong += 1 }
 }
 check(heldWrong == 0, "20,000 sizes: held only past 4096, then 4094…4096 on the longer side, even, at least 2, the shorter within 2 pixels of its shape's (\(heldWrong) not)")
-check(VirtualDisplaySize.aspectSize(wanted: CGSize(width: 404, height: 252), accepted: CGSize(width: 480, height: 600)) == CGSize(width: 962, height: 600), "ChatGPT minimum height expands width to preserve phone aspect")
-check(VirtualDisplaySize.aspectSize(wanted: CGSize(width: 404, height: 700), accepted: CGSize(width: 480, height: 700)) == CGSize(width: 480, height: 832), "minimum width expands height for tall phone pane")
-check(VirtualDisplaySize.aspectSize(wanted: CGSize(width: 404, height: 252), accepted: CGSize(width: 404, height: 252)) == CGSize(width: 404, height: 252), "unconstrained windows stay unchanged")
-check(VirtualDisplaySize.aspectSize(wanted: CGSize(width: 0, height: 252), accepted: CGSize(width: 480, height: 600)) == nil, "invalid viewport is refused")
-check(VirtualDisplaySize.aspectSize(wanted: CGSize(width: 400, height: 100), accepted: CGSize(width: 480, height: 2000)) == nil, "unrepresentable aspect fit falls back without cropping")
-
-var settling = WindowFrameSettling()
-let oldFrame = CGRect(x: 0, y: 30, width: 482, height: 600)
-let intermediate = CGRect(x: 0, y: 30, width: 480, height: 600)
-let fitted = CGRect(x: 0, y: 30, width: 962, height: 600)
-check(!settling.observe(oldFrame, elapsed: 0), "old frame cannot complete a resize")
-check(!settling.observe(intermediate, elapsed: 0.11), "ChatGPT intermediate frame is not accepted immediately")
-check(!settling.observe(fitted, elapsed: 0.22), "new target must also settle")
-check(!settling.observe(fitted, elapsed: 0.30), "short target observation is insufficient")
-check(settling.observe(fitted, elapsed: 0.40), "stable corrected frame is accepted")
-check(!settling.observe(nil, elapsed: 0.41), "missing window resets settling")
-check(!settling.observe(fitted, elapsed: 0.42), "reappearing window needs a new quiet interval")
-var fixedWindow = WindowFrameSettling()
-check(!fixedWindow.observe(intermediate, elapsed: 0), "fixed window initially waits")
-check(fixedWindow.observe(intermediate, elapsed: 0.21), "fixed-size window settles without waiting to timeout")
+// The smallest size of the picture's shape that holds the size an app insists on (pull request #385; StageFill asks for it).
+func aspect(_ w: CGFloat, _ h: CGFloat, _ aw: CGFloat, _ ah: CGFloat) -> String {
+    VirtualDisplaySize.aspectSize(wanted: CGSize(width: w, height: h), accepted: CGSize(width: aw, height: ah)).map { "\(Int($0.width))×\(Int($0.height))" } ?? "nil"
+}
+check(aspect(404, 252, 480, 600) == "962×600", "a least height makes it wider: 962×600 (\(aspect(404, 252, 480, 600)))")
+check(aspect(404, 700, 480, 700) == "480×832", "a least width makes it taller: 480×832 (\(aspect(404, 700, 480, 700)))")
+check(aspect(404, 252, 404, 252) == "404×252", "a window that takes the size keeps it")
+check(aspect(404, 252, 300, 100) == "404×252", "never smaller than the picture")
+check(aspect(377, 340, 709, 340) == "709×640", "the side that decides comes out as it is, not a point over: 709×640 (\(aspect(377, 340, 709, 340)))")
+check(aspect(377, 235, 500, 375) == "602×375", "rounded up, so it holds the least on both sides: 602×375 (\(aspect(377, 235, 500, 375)))")
+check(aspect(0, 252, 480, 600) == "nil" && aspect(404, 0, 480, 600) == "nil" && aspect(-404, 252, 480, 600) == "nil"
+      && aspect(404, 252, 0, 600) == "nil" && aspect(404, 252, 480, -1) == "nil" && aspect(.nan, 252, 480, 600) == "nil"
+      && aspect(404, 252, .infinity, 600) == "nil", "a side that is none: nil")
+var aspectWrong = 0
+for _ in 0..<20_000 {
+    let want = CGSize(width: CGFloat(100 + next() % 1500), height: CGFloat(100 + next() % 1500))
+    let least = CGSize(width: CGFloat(50 + next() % 2000), height: CGFloat(50 + next() % 2000))
+    guard let z = VirtualDisplaySize.aspectSize(wanted: want, accepted: least) else { aspectWrong += 1; continue }
+    let scale = max(1, least.width / want.width, least.height / want.height)
+    // It holds the least and the picture, in the picture's shape, a point over it at most.
+    if z.width < max(least.width, want.width) - 0.002 || z.height < max(least.height, want.height) - 0.002
+        || z.width - want.width * scale >= 1 || z.height - want.height * scale >= 1
+        || z.width != z.width.rounded() || z.height != z.height.rounded() { aspectWrong += 1 }
+}
+check(aspectWrong == 0, "20,000 random pictures and least sizes: held, in shape, within a point (\(aspectWrong) not)")
 
 print("\(checks) checks, \(failures) failed")
 exit(failures == 0 ? 0 : 1)

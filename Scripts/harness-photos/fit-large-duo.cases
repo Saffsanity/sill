@@ -1,0 +1,20 @@
+# Fill the Picture (issue #518), on "Sill agents Duo" (iOS 27.1): a window whose app won't make it as small as the picture,
+# as it streams at the size the app insists on (bars), and at the filled size (StageFill's, twice the points). The mock's
+# frame takes the shape alone (-SillVideoSize); the sizes are the real apps' of the issue and of Sill.log.
+# An iPhone's 393x852 upright, Larger Picture on: its picture asks for 377x340.
+notes-before          -SillLayout 393x852 -SillSafeArea 59,0,34,0 -Sill.largerPicture 1 -SillVideoSize 1418x680
+notes-after           -SillLayout 393x852 -SillSafeArea 59,0,34,0 -Sill.largerPicture 1 -SillVideoSize 1418x1280
+terminal-before       -SillLayout 393x852 -SillSafeArea 59,0,34,0 -Sill.largerPicture 1 -SillVideoSize 1440x1044
+terminal-after        -SillLayout 393x852 -SillSafeArea 59,0,34,0 -Sill.largerPicture 1 -SillVideoSize 1440x1300
+# The same iPhone as it comes: 377x235, a browser at least 500x375.
+browser-before        -SillLayout 393x852 -SillSafeArea 59,0,34,0 -SillVideoSize 1000x750
+browser-after         -SillLayout 393x852 -SillSafeArea 59,0,34,0 -SillVideoSize 1204x750
+# On its side.
+side-before           -SillLayout 852x393 -SillSafeArea 0,59,21,59 -SillVideoSize 1200x800
+side-after            -SillLayout 852x393 -SillSafeArea 0,59,21,59 -SillVideoSize 1922x800
+# The switch in the device's Settings, under Virtual Display.
+settings-duo          -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsCase vdstream -SillSettingsScroll fill --wait=5
+settings-duo-off      -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsCase filloff -SillSettingsScroll fill --wait=5
+settings-phone        -SillLayout 393x852 -SillSafeArea 59,0,34,0 -SillSettings 1 -SillSettingsCase vdstream -SillSettingsScroll fill --wait=5
+settings-older-mac    -SillLayout 393x852 -SillSafeArea 59,0,34,0 -SillSettings 1 -SillSettingsCase nosound -SillSettingsScroll vdesk --wait=5
+settings-cover        -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsCase vdstream -SillSettingsScroll fill --pose=closed-upright --wait=5

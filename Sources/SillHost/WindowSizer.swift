@@ -26,6 +26,8 @@ final class WindowSizer {
     struct Fit {
         let placement: Placement
         let after: CGRect
+        /// The size went unanswered: the app is busy, and may still take it.
+        var timedOut = false
         var before: CGRect { placement.originalFrame }
     }
 
@@ -66,7 +68,7 @@ final class WindowSizer {
             return nil
         case .fitted(let before, let after, let timedOut):
             if timedOut { print("Window sizing: \(windows.name(p)) did not answer the size in time; if it takes it later, it still goes back.") }
-            return Fit(placement: p.homed(at: before), after: after)
+            return Fit(placement: p.homed(at: before), after: after, timedOut: timedOut)
         }
     }
 

@@ -209,6 +209,7 @@ struct HostSettingsPanel: View {
     /// Lock Modifiers and its footnote (#268; every device's).
     /// `fullscreen`, to Full Screen's row and its footnote (docs/full-screen-plan.md).
     /// `vdesk`, to the Virtual Desktop's switch and its footnotes (phase 2b of docs/virtual-desktop-plan.md).
+    /// `fill`, to Fill the Picture under Virtual Display, and their footnotes (issue #518).
     /// `appicon`, to the App Icon group's title, so a photo shows its categories, and on a tall screen its
     /// footnote and the version under it (docs/app-icons-plan.md).
     /// `pencil`, to the iPad's Pencil Pressure and Tilt row and the rows under it.
@@ -232,6 +233,7 @@ struct HostSettingsPanel: View {
         case "holddrag"?: return holdThenDragRowID
         case "fullscreen"?: return fullScreenRowID
         case "vdesk"?: return virtualDesktopID
+        case "fill"?: return fillPictureID
         case "keys"?: return keysGroupID
         case "appicon"?: return appIconID
         case "recording"?: return recordingRowsID
@@ -260,6 +262,7 @@ struct HostSettingsPanel: View {
     private static let clipboardGroupID = "clipboardGroup"
     private static let fullScreenRowID = "fullScreen"
     private static let virtualDesktopID = "virtualDesktop"
+    private static let fillPictureID = "fillPicture"
     private static let recordingRowsID = "recording"
     private static let hideThumbnailsRowID = "hideThumbnails"
     private static let appIconID = "appIcon"
@@ -651,11 +654,24 @@ struct HostSettingsPanel: View {
                     .disabled(unavailable)
                     .accessibilityHint(state.virtualDisplayNote ?? "")
                     .rowFrame()
+                    // Fill the Picture (issue #518), right under it: how a window that can't get as small as the picture
+                    // shows, on the virtual display or where it is. No row for a Mac without it.
+                    if let fills = shown.fillPicture {
+                        RowDivider()
+                        Toggle(isOn: binding(fills) { HostSettingsChange.fillPicture($0) }) {
+                            RowTitle(title: FillPictureWords.row, since: client.settings.pendingSince(.fillPicture))
+                        }
+                        .rowFrame()
+                        .id(Self.fillPictureID)
+                    }
                 }
                 if let note = state.virtualDisplayNote {
                     Footnote(text: note, warning: true)
                 } else {
                     Footnote(text: "The window you pick moves onto an invisible display on \(mac) while it streams, so it keeps updating when covered.")
+                }
+                if let fills = shown.fillPicture {
+                    Footnote(text: FillPictureWords.footnote(on: fills), top: 0)
                 }
                 // The Virtual Desktop (phase 2b of docs/virtual-desktop-plan.md): a desktop of the Mac's own after its screens, the
                 // Desktop button's last stop, for every device. Set from a paired device alone, home or away (the ledger's rule

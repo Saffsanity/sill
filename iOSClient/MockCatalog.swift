@@ -441,6 +441,7 @@ enum MockCatalog {
         // Open Apps on the Virtual Desktop (2026-11-29): its row under the Virtual Desktop's, on in each case above (the
         // Mac's default), disabled while the Virtual Desktop is off; and turned off with the Virtual Desktop on.
         case vdeskappsoff    // the Virtual Desktop on and shown, Open Apps on the Virtual Desktop off
+        case filloff         // Virtual Display on and Fill the Picture off (issue #518; on in every other case)
         case nosound         // a Mac without sound (Sill for Mac 0.5.1): the row off and disabled, "Update Sill…", no Mute
     }
 
@@ -542,6 +543,8 @@ enum MockCatalog {
             persistent: true, virtualDisplayAvailable: true, softwareEncoder: false,
             stream: RunningStream(width: 2880, height: 1800, fps: 60, mbps: 15, onVirtualDisplay: false),
             sessionPaired: true)
+        // Fill the Picture (issue #518), on as a Mac has it; none from an older Mac (`nodirect`, `nosound`).
+        state.settings.fillPicture = true
         switch c {
         case .cli:
             state.persistent = false
@@ -569,6 +572,7 @@ enum MockCatalog {
         case .nodirect:
             state.settings.directWireless = nil
             state.settings.sendAudio = nil
+            state.settings.fillPicture = nil
             state.sessionPaired = nil
         case .remote, .remoteslow:
             client.remoteRoute = .vpn("Tailscale")
@@ -607,6 +611,10 @@ enum MockCatalog {
             state.audioNote = "Couldn’t capture the sound of Safari: the stream did not start within 2 s."
         case .nosound:
             state.settings.sendAudio = nil
+            state.settings.fillPicture = nil
+        case .filloff:
+            state.settings.virtualDisplay = true
+            state.settings.fillPicture = false
         case .vdesk:
             state.settings.virtualDesktop = false
             state.settings.virtualDesktopApps = true

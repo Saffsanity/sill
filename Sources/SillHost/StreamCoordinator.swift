@@ -1403,6 +1403,8 @@ package final class StreamCoordinator {
         if newFPS != fps || newScale != captureScale { return true }
         if pair.bitrate != bitrate || new.prioritizeSpeed != config.prioritizeSpeed { return true }
         if new.virtualDisplay != config.virtualDisplay, case .window = active { return true }
+        // Fill the Picture: the window streaming is sized again (StageFill), as it comes up or goes back to its bars.
+        if new.fillPicture != config.fillPicture, case .window = active { return true }
         return false
     }
 
@@ -2553,6 +2555,10 @@ package final class StreamCoordinator {
     /// screen (WindowRestore.fit). Every resize the app took, or left unanswered (a busy app may take
     /// it later), is a fit for `fits`: the window goes back to its own frame when it stops streaming
     /// (`restoreFits`, issue #57). None once the host is shutting down: nothing would put it back.
+    ///
+    /// Fill the Picture (HostConfig.fillPicture) sizes an app that will not go that small as the virtual display does
+    /// (StageFill), where the Mac's own screen has room for it: each resize reads back the size the app took, so there is
+    /// nothing to wait for between them.
     private func fitToViewport(_ window: SCWindow) -> CGSize? {
         guard !shuttingDown, let v = viewport, let textScale = v.scale,
               let target = viewportFitSize else { return nil }
@@ -2562,8 +2568,27 @@ package final class StreamCoordinator {
         }
         let current = Self.liveBounds(of: window.windowID)?.size ?? window.frame.size
         if abs(current.width - target.width) <= 2, abs(current.height - target.height) <= 2 { return nil }
-        guard let fit = sizer.resize(window: window, to: target) else { return nil }
+        // Where the last fit for this picture left it, larger and in its shape: asked again, it would shrink and grow back
+        // at every viewport a device sends again.
+        if config.fillPicture, let left = pictureFilled, left.window == window.windowID, StageFill.same(left.picture, target),
+           StageFill.same(left.size, current) { return nil }
+        guard var fit = sizer.resize(window: window, to: target) else { return nil }
         fits.fitted(window.windowID, handle: fit.placement, before: fit.before, after: fit.after, asked: target)
+        if config.fillPicture {
+            var fill = StageFill(picture: target), had = fit.before.size
+            while !fit.timedOut, let room = WindowSizer.visibleArea(around: fit.after)?.size,
+                  let size = fill.next(had: had, took: fit.after.size, most: room, probe: room) {
+                if fill.ask == .filled {
+                    print(StageFill.line(app: window.owningApplication?.applicationName ?? "?", least: "\(ViewportBounds.whole(fit.after.size))",
+                                         filled: "\(ViewportBounds.whole(size))", picture: "\(ViewportBounds.whole(target))"))
+                }
+                guard let more = sizer.resize(window: window, to: size) else { break }
+                fits.fitted(window.windowID, handle: more.placement, before: more.before, after: more.after, asked: size)
+                had = more.before.size
+                fit = more
+            }
+            pictureFilled = StageFill.fills(fit.after.size, picture: target) ? (window.windowID, target, fit.after.size) : nil
+        }
         let actual = fit.after.size
         // Asked again for a size the app already refused (its minimum): nothing moved.
         guard abs(actual.width - current.width) >= 1 || abs(actual.height - current.height) >= 1 else { return nil }
@@ -2573,6 +2598,9 @@ package final class StreamCoordinator {
               + "(asked \(ViewportBounds.whole(target)) for a \(ViewportBounds.whole(CGSize(width: v.width, height: v.height))) panel at \(textScale)×)")
         return actual
     }
+
+    /// In regular mode, the window Fill the Picture left larger than the picture and in its shape, and for which picture.
+    private var pictureFilled: (window: CGWindowID, picture: CGSize, size: CGSize)?
 
     private var viewportFitSize: CGSize? {
         guard let v = viewport, let scale = v.scale, scale > 0, v.width > 0, v.height > 0 else { return nil }
@@ -2642,6 +2670,10 @@ package final class StreamCoordinator {
         // envelope to it would recreate the display under the full-screen Space.
         if !(stage.isStaged && stage.windowStillFullScreen) {
             env = CGSize(width: max(env.width, own.width), height: max(env.height, own.height))
+            // And room to fill the picture, for an app that won't go as small as it (StageFill.room).
+            if config.fillPicture, let room = StageFill.room(picture: size, window: own) {
+                env = CGSize(width: max(env.width, room.width), height: max(env.height, room.height))
+            }
         }
         return (size, env)
     }
@@ -2907,7 +2939,8 @@ package final class StreamCoordinator {
                     // Sill's own display is 2x: the knob, as before (CaptureScale.virtualDisplay).
                     let stageScale = CaptureScale.effective(knob: captureScale, displayScale: CaptureScale.virtualDisplay)
                     let prepared = try await stage.prepare(window: w, wanted: want.size, envelope: want.envelope, captureScale: stageScale,
-                                                           refreshHz: fps, home: home, explicitPick: bringForward)
+                                                           refreshHz: fps, home: home, explicitPick: bringForward,
+                                                           fills: config.fillPicture)
                     _ = fits.take(id)     // the stage puts it back from now on; a staging that failed keeps the record
                     guard !shuttingDown else { stage.release(); active = .none; broadcastList(); return }
                     filter = prepared.filter

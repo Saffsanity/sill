@@ -602,6 +602,11 @@ private struct VirtualDisplayPane: View {
         Form {
             Section {
                 Toggle("Stream from a virtual display", isOn: $settings.config.virtualDisplay)
+                // Whichever way a window streams (issue #518): on the virtual display, or sized where it is.
+                Toggle(isOn: $settings.config.fillPicture) {
+                    Text(FillPictureWords.macSwitch)
+                    Text(FillPictureWords.macNote)
+                }
             } footer: {
                 Footnote("Sill moves the window you pick onto an invisible display made for your device, so it keeps updating when other windows cover it and text is drawn at your device’s scale. The window leaves this screen while it streams and comes back when you stop streaming or quit Sill.")
             }

@@ -863,6 +863,22 @@ the console says where each click of a synthetic host's test tone was heard.
 
 ## Windows sized for a device
 
+An app may refuse to make its window as small as the picture: Notes is at least
+709 points wide, and an iPhone upright asks for 377×340. Fill the Picture (issue
+#518, on conradwhitmore's #385; on by default) then asks it for the smallest size
+of the picture's own shape that holds the size it insists on, 709×640, so the
+window fills the picture instead of coming with black bars. The text is no
+smaller for it: with the bars the picture was drawn at that scale too. It works
+on the virtual display and, where the Mac's own screen has room for the size,
+without it. A window that cannot grow (System Settings is 740 points wide on an
+iPad's 1117) keeps its bars. An app that does not keep the size it is given is
+left at the one it takes after two losses, until another window, a turn or
+another text size. The switch is in Sill for Mac's Settings › Displays (`defaults
+read me.saffer.sill.mac fillPicture`), in a device's Settings under Virtual
+Display, for every device, and the CLI's `--no-fill-picture`. Sill.log: "Fill the
+Picture: Notes is at least 709×340 pt for a picture of 377×340; asking for
+709×640.", then a second "Moved …" line; `vd.filled` in the `[1s]` lines.
+
 Without the virtual display (the command-line host's default; Sill.app's once
 it is turned off), Aa (text size) on the device resizes the window
 it streams on the Mac itself, through Accessibility, to the device's panel at

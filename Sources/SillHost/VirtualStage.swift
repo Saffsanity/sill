@@ -112,6 +112,11 @@ final class VirtualStage {
     /// The rectangle that size was asked as (global points): fitted into the display's usable
     /// area, which the Dock changes while the request stays the same. See `prepare` step (6).
     private var askedDest: CGRect?
+    /// Whether that placement filled the picture (HostConfig.fillPicture): a restart with the switch the other way finds
+    /// the window where it was left, and places it again.
+    private var askedFills = true
+    /// A window whose app does not keep the filled size (StageFill.Hold).
+    private var fillHold = StageFill.Hold()
     /// The staged window is in a full-screen Space on the display (a video made full screen): it
     /// fills the display and refuses moves and sizes, so the display is captured as it is.
     private(set) var fullScreen = false
@@ -295,9 +300,10 @@ final class VirtualStage {
     /// ProMotion device), and recreated when it changes. `home`: the way home for a window the
     /// coordinator had sized in regular mode (the virtual display turned on while it streamed), the
     /// frame it would have gone back to (WindowRestore), not the size the device gave it; nil takes
-    /// the window's frame as it is found. Only a window not already staged takes it.
+    /// the window's frame as it is found. Only a window not already staged takes it. `fills`: Fill the Picture
+    /// (HostConfig.fillPicture), for a window whose app will not make it as small as `wanted` (StageFill).
     func prepare(window: SCWindow, wanted: CGSize, envelope: CGSize, captureScale: CGFloat, refreshHz: Int = 60,
-                 home: CGRect? = nil, explicitPick: Bool = false) async throws -> Prepared {
+                 home: CGRect? = nil, explicitPick: Bool = false, fills: Bool = false) async throws -> Prepared {
         self.refreshHz = refreshHz
         if homeCorrection?.window == window.windowID {
             homeCorrection?.task.cancel()
@@ -399,17 +405,29 @@ final class VirtualStage {
             guard WindowSizer.liveBounds(of: p.windowID) != nil else { releaseWindow(); throw Failure.windowMissing }
         }
 
-        // (6) Place the window; grow the display once if the app enforces a larger minimum.
+        // (6) Place the window: at the picture's size, and with Fill the Picture on at the size StageFill asks an app for
+        // that will not go that small. The display grows once at most, for the app's minimum and the filled size together.
         var live = CGRect.zero
         var displayBounds = CGRect.zero
-        var dest = CGRect.zero
-        for attempt in 0..<2 {
+        var pictureDest = CGRect.zero
+        var fill: StageFill?                                  // from the first try's rectangle, once the display is known
+        var grew = false
+        if explicitPick { fillHold = StageFill.Hold() }
+        for attempt in 0..<8 {
             guard let d = display else { releaseWindow(); throw Failure.neverOnline }
             displayBounds = CGDisplayBounds(d.displayID)
             let usable = Self.usableArea(of: d.displayID) ?? displayBounds.divided(atDistance: menuInset, from: .minYEdge).remainder
-            dest = CGRect(origin: usable.origin,
-                          size: CGSize(width: min(wanted.width, usable.width), height: min(wanted.height, usable.height)))
+            pictureDest = CGRect(origin: usable.origin,
+                                 size: CGSize(width: min(wanted.width, usable.width), height: min(wanted.height, usable.height)))
             let before = WindowSizer.liveBounds(of: p.windowID, owner: p.pid)
+            if attempt == 0, fills, let before {
+                let may = fillHold.fills(p.windowID, picture: pictureDest.size, size: before.size, now: ProcessInfo.processInfo.systemUptime)
+                if may { fill = StageFill(picture: pictureDest.size) }
+                if fillHold.gaveUp { print(StageFill.lostLine(app: p.appName)) }
+            }
+            var sizeBefore = before?.size                     // what it had when it was asked, for StageFill
+            let asked = fill?.asked ?? pictureDest.size
+            let dest = CGRect(origin: usable.origin, size: CGSize(width: min(asked.width, usable.width), height: min(asked.height, usable.height)))
             // Where the last placement left the window, if it asked for this same rectangle. An app
             // that clamps (System Settings' fixed width, a minimum) never reaches `dest`, so a restart
             // finds it there with nothing left to move or wait for. Keyed on the rectangle, not the
@@ -419,13 +437,15 @@ final class VirtualStage {
             // second try the first try's move is the last placement, and a display `ensureDisplay`
             // reused still holds the previous prepare's sizes.
             var leftAt: CGRect?
-            if attempt == 0, !wasFullScreen, !retryKnownFixed, let placedSize, let askedDest,
+            if attempt == 0, !wasFullScreen, !retryKnownFixed, askedFills == fills, let placedSize, let askedDest,
                StagePlacementWait.close(askedDest, dest) {
                 leftAt = CGRect(origin: dest.origin, size: placedSize)
             }
             if let before, StagePlacementWait.close(before, dest) || leftAt.map({ StagePlacementWait.close(before, $0) }) == true,
                Self.fraction(of: before, inside: displayBounds) >= 0.9 {
                 live = before                                 // already there (encoder hang, keyframe restart, a clamped size): no flicker
+                // Where the last placement left it, filled or at the size its app takes: nothing more to ask.
+                if !StagePlacementWait.close(before, dest) { fill = nil }
             } else {
                 if cursorBefore == nil { cursorBefore = CGEvent(source: nil)?.location }
                 let t0 = Date()
@@ -472,7 +492,8 @@ final class VirtualStage {
                     let error = try size()
                     switch error {
                     case .success, .cannotComplete:
-                        result = await waitForPlacement(p, from: crossed, to: dest, refitting: refitting)
+                        // Asked for the filled size once more: an app still settling its last size gets the longer look too.
+                        result = await waitForPlacement(p, from: crossed, to: dest, refitting: refitting || fill?.ask == .retry)
                     case .attributeUnsupported, .notImplemented, .failure:
                         result = await waitForPlacement(p, from: crossed, to: dest, refitting: refitting)
                         if result.settled, let frame = result.frame, StagePlacementWait.sameSize(frame.size, crossed.size) {
@@ -501,28 +522,46 @@ final class VirtualStage {
                     guard result.frame != nil else { throw Failure.windowMissing }
                 }
                 live = try readPlacement()
+                // It kept its size at the first ask: at its smallest already, or slow to answer. A longer look, which a
+                // turned window has had, before it is asked for another (StageFill).
+                if let f = fill, !refitting, !p.positionOnly, f.looksAgain(had: crossed.size, took: live.size, probe: usable.size) {
+                    _ = await waitForPlacement(p, from: live, to: dest, refitting: true)
+                    live = try readPlacement()
+                }
+                sizeBefore = crossed.size
                 // "from" is where this move started: a re-place of the staged window starts on the
                 // virtual display, not at the home frame `placement` keeps for the way back.
                 print("Moved \(p.appName) — \(p.title) from \(Self.fmt(before)) to \(Self.fmt(live)) in \(Self.ms(since: t0)) ms (asked \(Self.fmt(dest)))"
                       + (result.settled ? "" : "; not settled by the deadline"))
             }
+            // Fill the Picture: an app that will not go as small as the picture is asked for a size of the picture's shape.
+            // Room for the largest is made once, with one new display, where one may be made now; a probe asks only for what
+            // fits the one there is.
+            if !p.positionOnly, let had = sizeBefore, var next = fill {
+                let mayGrow = !grew && (mayMakeDisplay?() ?? true) && !displays.guardHolds
+                let most = mayGrow ? CGSize(width: VirtualDisplaySize.maxSide, height: VirtualDisplaySize.maxSide - menuInset) : usable.size
+                if let size = next.next(had: had, took: live.size, most: most, probe: usable.size) {
+                    fill = next
+                    if next.ask == .filled {
+                        print(StageFill.line(app: p.appName, least: "\(ViewportBounds.whole(live.size))", filled: "\(ViewportBounds.whole(size))",
+                                             picture: "\(ViewportBounds.whole(pictureDest.size))"))
+                        Stats.shared.bump("vd.filled")
+                    }
+                    if size.width > usable.width + 2 || size.height > usable.height + 2 {
+                        grew = true
+                        try await growDisplay(to: size, for: p)
+                    }
+                    continue
+                }
+                fill = next
+            }
             let oversized = live.width > usable.width + 2 || live.height > usable.height + 2
-            if oversized, attempt == 0 {
+            if oversized, !grew {
                 // The app took a bigger size than asked (its minimum). Grow the display to it once;
                 // the window lands on a real display for a moment while the display is recreated.
                 print("\(p.appName) insists on \(ViewportBounds.whole(live.size)) pt (asked \(ViewportBounds.whole(wanted))); growing the virtual display.")
-                do {
-                    try await ensureDisplay(atLeast: live.size)
-                } catch {
-                    releaseWindow()      // the old display is already gone; the window server dumped the window
-                    throw error
-                }
-                // ensureDisplay sent the window home and forgot it while the display was replaced.
-                // Record it again before the second placement, or the next switch would leave it
-                // on the virtual display and a later select would take that spot for its home.
-                placement = p
-                EmergencySnapshot.set((p.element, p.originalFrame, p.restoresSize))
-                catalog.stagedWindowID = p.windowID
+                grew = true
+                try await growDisplay(to: live.size, for: p)
                 continue
             }
             let inside = Self.fraction(of: live, inside: displayBounds)
@@ -536,7 +575,9 @@ final class VirtualStage {
         // (7) Record the sizes and the rectangle asked, and hand over.
         placedSize = live.size
         askedSize = wanted
-        askedDest = dest
+        askedDest = pictureDest
+        askedFills = fills
+        fillHold.placed(p.windowID, picture: pictureDest.size, size: live.size, now: ProcessInfo.processInfo.systemUptime)
         var crop = live.intersection(displayBounds).offsetBy(dx: -displayBounds.minX, dy: -displayBounds.minY)
         // Trim to whole, even output pixels so ScreenCaptureKit never resamples a fractional crop.
         let outW = evenPixels(crop.width * captureScale), outH = evenPixels(crop.height * captureScale)
@@ -560,6 +601,22 @@ final class VirtualStage {
         let filter = fresh.owningApplication.map { SCContentFilter(display: scDisplay, including: [$0], exceptingWindows: []) }
             ?? SCContentFilter(display: scDisplay, including: [fresh])
         return Prepared(filter: filter, sourceRect: crop, describe: describe)
+    }
+
+    /// The display made again with room for `size`, in the middle of placing `p`; throws with the window sent home.
+    private func growDisplay(to size: CGSize, for p: WindowSizer.Placement) async throws {
+        do {
+            try await ensureDisplay(atLeast: size)
+        } catch {
+            releaseWindow()      // the old display is already gone; the window server dumped the window
+            throw error
+        }
+        // ensureDisplay sent the window home and forgot it while the display was replaced.
+        // Record it again before the next placement, or the next switch would leave it
+        // on the virtual display and a later select would take that spot for its home.
+        placement = p
+        EmergencySnapshot.set((p.element, p.originalFrame, p.restoresSize))
+        catalog.stagedWindowID = p.windowID
     }
 
     /// The refresh rate the next display is made at; see `prepare`.

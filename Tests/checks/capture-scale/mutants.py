@@ -145,6 +145,21 @@ MUTANTS = [
      "        return (max(height * side / longer & ~1, 2), max(width * side / longer & ~1, 2))\n"),
     ("E7 the side given ignored", "        guard longer > side else { return nil }\n", "        guard longer > EncoderLimit.side else { return nil }\n"),
 ]
+# The smallest size of the picture's shape that holds an app's least (aspectSize, #385).
+ASPECT = "        let scale = max(1, accepted.width / wanted.width, accepted.height / wanted.height)\n"
+CEIL = "        return CGSize(width: ceil(wanted.width * scale - 0.001), height: ceil(wanted.height * scale - 0.001))\n"
+MUTANTS += [
+    ("A1 smaller than the picture", ASPECT, "        let scale = max(accepted.width / wanted.width, accepted.height / wanted.height)\n"),
+    ("A2 the height never decides", ASPECT, "        let scale = max(1, accepted.width / wanted.width)\n"),
+    ("A3 the width never decides", ASPECT, "        let scale = max(1, accepted.height / wanted.height)\n"),
+    ("A4 the least of the two decides", ASPECT, "        let scale = max(1, min(accepted.width / wanted.width, accepted.height / wanted.height))\n"),
+    ("A5 rounded to the nearest point", CEIL, "        return CGSize(width: (wanted.width * scale).rounded(), height: (wanted.height * scale).rounded())\n"),
+    ("A6 rounded down", CEIL, "        return CGSize(width: (wanted.width * scale).rounded(.down), height: (wanted.height * scale).rounded(.down))\n"),
+    ("A7 not rounded", CEIL, "        return CGSize(width: wanted.width * scale, height: wanted.height * scale)\n"),
+    ("A8 a side of nothing", "              wanted.width > 0, wanted.height > 0,\n", ""),
+    ("A9 an app's size of nothing", ",\n              accepted.width > 0, accepted.height > 0 else { return nil }", " else { return nil }"),
+    ("A10 a side without end", "              accepted.width.isFinite, accepted.height.isFinite,\n", ""),
+]
 caught = 0
 for name, old, new in MUTANTS:
     if orig.count(old) != 1:

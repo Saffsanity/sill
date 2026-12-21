@@ -102,6 +102,10 @@ MUTANTS = [
     ("the screen's kind never kept", "Viewport.swift",
      "        self.pixelWidth = pixelWidth; self.pixelHeight = pixelHeight; self.scale = scale; self.phone = phone\n",
      "        self.pixelWidth = pixelWidth; self.pixelHeight = pixelHeight; self.scale = scale; self.phone = nil\n"),
+    # Fill the Picture (issue #518): the settings' and the change's `fillPicture`.
+    ("fillPicture left out of isEmpty", "HostSettings.swift", "            && fillPicture == nil\n", ""),
+    ("fillPicture left out of applied(to:)", "HostSettings.swift", "        if let v = fillPicture { r.fillPicture = v }\n", ""),
+    ("fillPicture laid over Virtual Display", "HostSettings.swift", "        if let v = fillPicture { r.fillPicture = v }\n", "        if let v = fillPicture { r.fillPicture = v; r.virtualDisplay = v }\n"),
     # Recording the stream (#284): ClientStats' `recording` and the window list's `recordings`.
     ("recording never kept", "Viewport.swift", "        self.recording = recording\n", "        self.recording = nil\n"),
     ("recording true by default", "Viewport.swift", "                recording: Bool? = nil) {", "                recording: Bool? = true) {"),

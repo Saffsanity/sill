@@ -248,6 +248,14 @@ MUTANTS = [
      "                              virtualDesktopApps: nil)"),
     ("AQ-VA12 the apps reported as the Virtual Desktop's switch", H + "DeviceSettings.swift",
      "                              virtualDesktopApps: virtualDesktopApps)", "                              virtualDesktopApps: virtualDesktop)"),
+    # Fill the Picture (issue #518; HostConfig.fillPicture): on by default, any device's to set.
+    ("AQ-F1 off by default", H + "HostConfig.swift", "package var fillPicture = true", "package var fillPicture = false"),
+    ("AQ-F2 its change unnamed", H + "HostConfig.swift", "        if fillPicture != new.fillPicture { parts.append(", "        if false { parts.append("),
+    ("AQ-F3 its change said backwards", H + "HostConfig.swift", 'fill the picture \\(onOff(fillPicture)) → \\(onOff(new.fillPicture))', 'fill the picture \\(onOff(new.fillPicture)) → \\(onOff(fillPicture))'),
+    ("AQ-F4 not reported to devices", H + "DeviceSettings.swift", "        settings.fillPicture = fillPicture\n", "        settings.fillPicture = nil\n"),
+    ("AQ-F5 a device's dropped", H + "DeviceSettings.swift", "        ok.fillPicture = c.fillPicture\n", ""),
+    ("AQ-F6 a device's laid over nothing", H + "DeviceSettings.swift", "        if let v = change.fillPicture { c.fillPicture = v }\n", ""),
+    ("AQ-F7 a device's laid over Virtual Display", H + "DeviceSettings.swift", "        if let v = change.fillPicture { c.fillPicture = v }\n", "        if let v = change.fillPicture { c.fillPicture = v; c.virtualDisplay = v }\n"),
     # The Virtual Desktop's wait (2026-11-29; HostConfig.virtualDesktopWait): 5 s by default, the Mac's alone.
     ("AQ-W1 standard keeps the Virtual Desktop 30 s", H + "HostConfig.swift", "                                             virtualDesktopWait: .short,\n",
      "                                             virtualDesktopWait: .long,\n"),
