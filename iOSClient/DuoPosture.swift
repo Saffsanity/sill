@@ -105,6 +105,17 @@ struct DuoPosture: Equatable {
     /// The hinge open: Sill is on the inner display (the book, laptop and open flat poses).
     var onInnerDisplay: Bool { hinge == .partiallyOpen || hinge == .fullyOpen }
 
+    /// The posture the stream screen's layouts take (Noah, 2026-12-21: "Laptop mode should only be used when it's not in
+    /// full screen; otherwise, the [state] of the hinge should not matter"): with the controls hidden (`controlsHidden`,
+    /// Full Screen) on the inner display, the book and laptop poses lay out as open flat, the fold not in the way, so the
+    /// picture, its room and the Virtual Desktop's size stay as open flat whatever the hinge reads (his Duo read 174.6°
+    /// held "flat"). With the controls showing, on the cover and off the Duo, the posture as read; the controls coming
+    /// back show as the pose then asks.
+    func forLayout(controlsHidden: Bool) -> DuoPosture {
+        guard controlsHidden, hinge == .partiallyOpen else { return self }
+        return DuoPosture(hinge: .fullyOpen, fold: fold)
+    }
+
     /// The hinge to go by: what `onHingeChange` reported, or, before its first call (a frame or two
     /// after launch on a device, longer in the simulator), what the display's fold says where it has
     /// one (only the inner display does): in the way, half-folded; not, open flat. Neither: unknown,
@@ -835,6 +846,14 @@ struct CoverSide: Equatable {
         guard let taken, taken.upperBound <= pictureTop else { return 0 }
         return width
     }
+
+    /// Whether the picture's panel under the controls goes edge to edge (Noah, 2026-12-21, of
+    /// duo/mock/cover-side-bar-full-width-mock.png: "It's good except you rounded the edges. I want them to be not rounded
+    /// in this view", then "Now, it looks correct"): where the area under the controls, its top on the controls' bottom
+    /// edge `barBottom`, reaches into the column, the panel is all of it, the full width and down to the screen's foot, no
+    /// margin and square corners, the whole picture shown in it (a 16:9 one is 678×381 in 678×388 on the device); else
+    /// the 8 pt margin all round and rounded corners, as before.
+    func edgeToEdge(barBottom: CGFloat) -> Bool { reach(pictureTop: barBottom) > 0 }
 
     /// What of the column the area under the controls, `areaTop` down and `areaWidth` wide with the column, leaves
     /// out while it reaches into it (nothing drawn, no touch): from its top down to what iOS keeps' bottom, in the area's

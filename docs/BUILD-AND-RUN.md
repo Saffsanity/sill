@@ -782,9 +782,11 @@ takes, the window's frame in its space, the occlusions read over the whole windo
 column's and the sideways column's readings, the bar's bottom, the picture's top, the reach, and where the style goes
 (its area, lens and pill, in the window's space); and `duo: cover: touch in the column at x, y` for a touch past the
 window's safe area at the side. Upright the style is a halo round the pill iOS draws, down the column to the picture's
-bottom edge (Full Screen: the room's foot; docs/steps/2026-12-20-duo-real.md, "Filled"), `-SillCameraCorner macBattery` puts the
+bottom edge (docs/steps/2026-12-20-duo-real.md, "Filled"; nothing in Full Screen, where `-SillFullScreen 1
+-SillVideoSize WxH` shows where a picture of that shape goes by the lens alone, "Full Screen by the lens"), `-SillCameraCorner macBattery` puts the
 percent in the room under the pill, and `-SillCornerName 1` (DEBUG) holds the style's name there (on its side in the
-area's corner) as a swipe shows it, for a photo.
+area's corner) as a swipe shows it, for a photo, and `-SillPictureFill 1` (DEBUG) draws the mock's picture, black otherwise, blue with
+a white rim where the video would show, so a photo shows where a picture of `-SillVideoSize`'s shape goes.
 `-SillAXDump <s>` lists the stream screen's accessibility elements in the
 tree's order (VoiceOver's), on a private simulator once `xcrun simctl spawn
 UDID defaults write com.apple.Accessibility ApplicationAccessibilityEnabled

@@ -742,6 +742,9 @@ struct PortraitStreamScreen: View {
         ZStack {
             // Scaled and moved by the picture's zoom, inside the clip below.
             ZoomedStreamView(client: client, zoom: zoom, videoSize: client.videoSize)
+            #if DEBUG
+            if HarnessPictureFill.on { HarnessPictureFill(videoSize: client.videoSize) }
+            #endif
             InputOverlay(videoSize: client.videoSize,
                          send: { client.sendInput($0) },
                          setOwnPointer: { client.setOwnPointer($0, from: $1) },
