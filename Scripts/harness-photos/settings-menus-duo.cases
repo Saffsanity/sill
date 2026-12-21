@@ -42,3 +42,8 @@ cover-connection     -SillLayout 466x678 -SillHinge closed -SillSettings 1 -Sill
 cover-look           -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsPage look --pose=closed-upright
 cover-about          -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsPage about --pose=closed-upright
 cover-first-ax3   -SillLayout 466x678 -SillHinge closed -SillSettings 1 -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL --pose=closed-upright
+# Stats for Nerds (the test build's switch), the last row of Picture and Display, under This iPhone: open flat, the
+# cover and the book pose, the page scrolled to it.
+flat-row-stats    -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsScroll stats
+cover-row-stats   -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsScroll stats --pose=closed-upright
+book-row-stats    -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsScroll stats --pose=book
