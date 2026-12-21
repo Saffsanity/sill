@@ -383,6 +383,10 @@ check(L.Sizes.at(0) == L.Sizes.least && L.Sizes.at(1) == L.Sizes.full, "the size
 check(2 * L.Sizes.least.face >= 42 && L.Sizes.least.spread * 2.0.squareRoot() >= max(52, 2 * L.Sizes.least.face + L.gap),
       "the least face buttons: 42 across, the gap apart, and a 52-point circle of each nearer it than any other")
 check(L.Sizes.least.tab.height >= 30 && L.Sizes.least.tabWidth >= 44 && 2 * L.Sizes.least.small >= 30 && 2 * L.Sizes.least.stick >= 68, "the least tabs, View and Menu, and sticks")
+// The D-pad and the face buttons go up to give the sticks two thumbs' room: at 592 by 377 at full size, at mid height the
+// sticks would sit 205 points in, more than a third of 560; raised under the tabs, 171.
+check(L.arrange(.full, rows: .init(stacked: false, viewBetween: false), margin: L.margin, gap: L.gap, size: CGSize(width: 592, height: 377),
+                insets: .init(), fold: nil, roomy: true) != nil, "the D-pad and the face buttons raised for the sticks' room")
 // The tabs stacked where the area is tall enough, side by side where it is short.
 do {
     let tall = L.controls(size: CGSize(width: 935, height: 545)), short = L.controls(size: CGSize(width: 641, height: 230))

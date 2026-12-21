@@ -124,6 +124,9 @@ MUTANTS = [(F, *m) for m in MUTANTS] + [(F, "the footnote says touches still rea
 # MUTANTS_ONLY=<text>: only the mutants of the file whose path holds it (a re-run after a change to that file alone).
 if os.environ.get("MUTANTS_ONLY"):
     MUTANTS = [m for m in MUTANTS if os.environ["MUTANTS_ONLY"] in m[0]]
+# MUTANTS_NAMED=<text>: only the mutants whose name holds it (a re-run for a case added to the check).
+if os.environ.get("MUTANTS_NAMED"):
+    MUTANTS = [m for m in MUTANTS if os.environ["MUTANTS_NAMED"] in m[1]]
 caught = 0
 for f, name, old, new in MUTANTS:
     src = open(os.path.join(WT, f)).read()
