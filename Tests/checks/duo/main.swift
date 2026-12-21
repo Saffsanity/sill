@@ -535,6 +535,25 @@ check(same(DuoPosture.keyboardReadDelays(after: .other), [0.05, 0.09, 0.13, 0.18
 check(same(DuoPosture.keyboardReadDelays(after: .fold), [0.15, 0.3, 0.45, 0.6, 0.8, 1, 1.5, 2]), "a fold: every 150–200 ms while the reports are stale")
 check(DuoPosture.keyboardSettle(after: .fold) == 1.2 && DuoPosture.keyboardSettle(after: .other) == 0.8 && DuoPosture.keyboardSettle(after: .animated) == 0.8,
       "settling: longer after a fold")
+// No reload inside the keyboard's own animation (keys-flash, 2026-12-21): it waits until 20 ms past its end.
+func near(_ a: Double, _ b: Double) -> Bool { abs(a - b) < 0.0001 }
+check(DuoPosture.keyboardReloadWait(now: 10, animationEnds: nil) == 0, "no animation reported: at once")
+check(near(DuoPosture.keyboardReloadWait(now: 10.05, animationEnds: 10.38), 0.35), "a show's 380 ms: a reload 50 ms in waits for its end and 20 ms")
+check(near(DuoPosture.keyboardReloadWait(now: 10.39, animationEnds: 10.38), 0.01), "10 ms past its end: 10 ms more")
+check(DuoPosture.keyboardReloadWait(now: 10.4, animationEnds: 10.38) == 0 && DuoPosture.keyboardReloadWait(now: 12, animationEnds: 10.38) == 0,
+      "20 ms past its end, or long after: at once")
+check(DuoPosture.keyboardReloadAfterAnimation == 0.02, "20 ms past the animation's end")
+for start in stride(from: 0.0, through: 3, by: 0.01) {
+    for duration in [0.25, 0.38, 0.5] {
+        for after in stride(from: -0.1, through: 1, by: 0.01) {
+            let now = start + after, ends = start + duration
+            let wait = DuoPosture.keyboardReloadWait(now: now, animationEnds: ends)
+            check(wait >= 0 && (wait == 0 || near(now + wait, ends + 0.02)) && (now + wait >= ends + 0.02 - 0.0001),
+                  "a reload at \(now) with the animation ending at \(ends): \(wait) s, never inside it")
+        }
+    }
+}
+
 let flatEnglish = rect(0, 640, 669, 311), flatEmoji = rect(0, 553, 669, 398)
 check(DuoPosture.keyboardReadingIsStale(flatEnglish, staleFrame: flatEnglish, at: 10.1, staleUntil: 12)
       && DuoPosture.keyboardReadingIsStale(rect(0, 553.3, 669, 397.7), staleFrame: flatEmoji, at: 11.9, staleUntil: 12),
