@@ -11,6 +11,7 @@ Sources/SillHost/LockPolicy.swift
 Sources/SillHost/RefusalSummary.swift
 Sources/SillHost/Stats.swift
 iOSClient/SessionLink.swift
+iOSClient/MacTrust.swift
 iOSClient/MessageReader.swift
 iOSClient/DeviceFiles.swift
 iOSClient/FilesCopy+Device.swift

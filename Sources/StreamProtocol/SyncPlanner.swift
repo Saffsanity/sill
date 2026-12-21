@@ -734,13 +734,15 @@ public enum SyncCopy {
         }
     }
 
-    /// The device's line in the order its state is read: older Mac, Mac's switch, its own, then the round.
-    public static func deviceState(on: Bool, hostSync: Int?, hostVersion: String?, syncs: Bool, running: Bool, lastRefusal: String?,
-                                   skipped: Int?, unreadable: Bool = false, unread: Int = 0) -> DeviceState? {
+    /// The device's line in the order its state is read: older Mac, Mac's switch, its own, a session that is not paired
+    /// (`paired` false: the Mac says so, or this device never paired with it), then the round.
+    public static func deviceState(on: Bool, hostSync: Int?, hostVersion: String?, paired: Bool = true, syncs: Bool, running: Bool,
+                                   lastRefusal: String?, skipped: Int?, unreadable: Bool = false, unread: Int = 0) -> DeviceState? {
         let folders = SyncPolicy.depth(peer: hostSync) > 1
         guard let hostSync else { return hostVersion == nil ? nil : .older }
         guard hostSync >= SyncPolicy.generation else { return .macOff }
         guard on else { return .off }
+        guard paired else { return .refused(FileReason.notPaired.rawValue) }
         guard syncs else { return .waiting }
         if unreadable { return .unreadable }
         if let lastRefusal { return .refused(lastRefusal) }

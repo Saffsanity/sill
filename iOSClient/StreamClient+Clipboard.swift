@@ -40,7 +40,9 @@ struct ClipboardReceipt: Equatable {
 //   its cursor is. iOS has no such way back: no app pastes into another, so the Mac's text waits on
 //   this device's clipboard for the person to paste.
 // - The subscription: an empty kind 32 once the Mac's list says it takes the clipboard and the switch
-//   is on, again on a move's new connection; `stop` when the switch goes off.
+//   is on, again on a move's new connection; `stop` when the switch goes off. Only to a Mac this device paired with
+//   (MacTrust, 2026-12-21): any other could put what it likes in the place of what the person copied here. Paste, the
+//   person's own tap, goes to any.
 // - Images (generation 2, docs/clipboard-plan.md "Generation 2"): with Include Images on (off unless
 //   turned on) the subscription says `{"accepts":2}`, and while the Mac's list says 2 the Paste control
 //   takes an image too (text wins), fitted off the main thread to 8 MB, 2 MB away from home
@@ -149,7 +151,7 @@ extension StreamClient {
     /// Subscribes or stops as ClipboardPolicy says for the Mac's word, the switch and this connection.
     func updateClipboardSubscription() {
         let images = Self.clipboardImagesOn
-        let step = ClipboardPolicy.deviceSubscription(hostClipboard: hostClipboard, switchOn: Self.clipboardOn,
+        let step = ClipboardPolicy.deviceSubscription(hostClipboard: hostClipboard, switchOn: Self.clipboardOn && !macUnproven,
                                                       subscribed: clipboardSubscribed, imagesOn: images,
                                                       subscribedImages: clipboardSubscribedImages)
         clipboardSubscribed = step.subscribed
