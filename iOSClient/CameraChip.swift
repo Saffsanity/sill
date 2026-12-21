@@ -3,13 +3,14 @@ import StreamProtocol
 
 /// Share Camera's indicator over the stream (docs/camera-plan.md §6.1 point 9, §11; App Review 2.5.14: a clear sign
 /// whenever the camera runs): "Camera" over "‹FaceTime› on ‹Mac›" with Stop while the camera runs for the Mac,
-/// "Camera Paused" while the Mac wants it and it pauses, nothing otherwise (CameraPolicy.chip). In Full Screen the
-/// camera symbol alone, read "Camera on". Placed by StreamScreen in the chip corner with the clipboard's chip, and
-/// shown whatever else is over the stream but Settings, whose rows say it, the pairing overlay and the tour. Takes no
-/// touch outside itself; Stop turns Share Camera off.
+/// "Camera Paused" while the Mac wants it and it pauses, nothing otherwise (CameraPolicy.chip). In Full Screen, and while
+/// the Apps list is open, the camera symbol alone, read "Camera on" (LiveSigns.compact). Placed by StreamScreen in the
+/// chips' corner with the microphone's sign, in one stack with the chips, so nothing there covers it (LiveSigns), and
+/// shown whatever else is over the stream but Settings, whose rows say it. Takes no touch outside itself; Stop turns Share
+/// Camera off.
 struct CameraChip: View {
     @ObservedObject var client: StreamClient
-    /// Full Screen: the symbol alone.
+    /// The symbol alone (LiveSigns.compact).
     var compact = false
 
     private var mac: String { client.macName.isEmpty ? "the Mac" : client.macName }
@@ -32,6 +33,7 @@ struct CameraChip: View {
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .statsKeepOff(chip != .none)     // Stats for Nerds never covers it, nor takes Stop's tap (StatsOverlay)
         .animation(.easeOut(duration: 0.2), value: chip)
     }
 
@@ -98,7 +100,7 @@ struct CameraChip: View {
         .accessibilityAddTraits(.isStaticText)
     }
 
-    /// Full Screen: the camera symbol alone, on a small dark disc.
+    /// The camera symbol alone, on a small dark disc.
     private func dot(on: Bool) -> some View {
         Image(systemName: on ? "video.fill" : "video.slash.fill")
             .font(.caption.weight(.semibold))

@@ -224,8 +224,8 @@ extension StreamClient {
         d.state = micState
         d.foreground = sceneInFront
         d.chosen = micChosen
-        d.interrupted = micInterrupted
-        d.inputAvailable = !micInputFailed && (MicrophoneCapture.source == .tone || AVAudioSession.sharedInstance().isInputAvailable)
+        d.interrupted = micHold.interrupted
+        d.inputAvailable = !micHold.failed && (MicrophoneCapture.source == .tone || AVAudioSession.sharedInstance().isInputAvailable)
         #if DEBUG
         if MicrophoneHub.debugNoInput { d.inputAvailable = false }
         if MicrophoneHub.debugOtherWindow { d.chosen = false }
@@ -258,10 +258,12 @@ extension StreamClient {
         microphoneUpdate()
     }
 
-    /// A new session connection (not a move): what the last one offered and said is over.
+    /// A new session connection (not a move): what the last one offered and said is over, and so is a call or a failure
+    /// it knew of: its microphone is tried afresh.
     func microphoneSessionStarted() {
         micDeviceLink = MicrophonePolicy.DeviceLink()
         micState = nil
+        if micHold.stands { _ = micHold.lookAgain() }
         microphoneUpdate()
     }
 
@@ -317,8 +319,12 @@ extension StreamClient {
         #endif
     }
 
-    private func startMicrophone() {
-        let capture = micCapture ?? MicrophoneCapture()
+    /// This window's capture, made at its first recording. Its way out is set here, once, before its queue first runs:
+    /// set again at each start, it was written on the main thread while a last buffer of the recording before could still
+    /// be going out through it on the capture's queue.
+    private func microphoneCapture() -> MicrophoneCapture {
+        if let made = micCapture { return made }
+        let capture = MicrophoneCapture()
         micCapture = capture
         let link = sessionLink
         capture.onMessage = { message, kind in
@@ -332,15 +338,27 @@ extension StreamClient {
                 _ = sent
             }
         }
+        return capture
+    }
+
+    private func startMicrophone() {
+        let capture = microphoneCapture()
         micRecording = true
+        DeviceIdleTimer.shared.used()        // the device stays awake while it records (DeviceMicrophone.lastUse)
         if MicrophoneCapture.source == .microphone {
             sound.setMicrophone(capture.tap)
         }
         capture.start()
     }
 
+    /// When the microphone last counted as the person's use (DeviceIdlePolicy.Uses.microphone). Main thread.
+    func microphoneHoldsAwake(now: Double) -> Double? {
+        DeviceMicrophone.lastUse(recording: micRecording, stoppedAt: micStoppedAt, now: now)
+    }
+
     private func stopMicrophone(why: String) {
         micRecording = false
+        micStoppedAt = ProcessInfo.processInfo.systemUptime
         if MicrophoneCapture.source == .microphone { sound.setMicrophone(nil) }
         micCapture?.stop()
         #if DEBUG
@@ -348,60 +366,90 @@ extension StreamClient {
         #endif
     }
 
-    /// The session's audio interruptions, for the microphone's pause, and the voice engine's failure to start. From
-    /// init.
+    /// The session's audio interruptions, for the microphone's pause, the voice engine's failure to start, and what has
+    /// it tried again (DeviceMicrophone.Hold). From init.
     func observeMicrophoneInterruptions() {
         sound.onMicrophoneFailed = { [weak self] reason in
             guard let self else { return }
+            self.micHold.startFailed()
             #if DEBUG
-            print("mic: no microphone to record from (\(reason))")
+            print("mic: " + (self.micHold.interrupted ? "still held by a call" : "no microphone to record from") + " (\(reason))")
             #endif
-            self.micInputFailed = true
             self.microphoneUpdate()
         }
-        // The failure is tried again when the switch is turned on again, when Sill comes back to the front, or after an
-        // interruption ends.
-        NotificationCenter.default.addObserver(forName: MicrophoneSwitch.changed, object: nil, queue: .main) { [weak self] _ in
-            guard let self, self.micInputFailed, MicrophoneSwitch.shared.on else { return }
-            self.micInputFailed = false
-            self.microphoneUpdate()
+        sound.onMicrophoneStarted = { [weak self] in
+            guard let self, self.micHold.retrying else { return }
+            self.micHold.started()
         }
-        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            guard let self, self.micInputFailed else { return }
-            self.micInputFailed = false
-            self.microphoneUpdate()
+        // iOS may never say that an interruption ended (a call, Siri), so the microphone is tried again whenever it may
+        // be free: the switch turned on, Sill back in front, a headset come or gone; a new session does it itself
+        // (`microphoneSessionStarted`).
+        let center = NotificationCenter.default
+        center.addObserver(forName: MicrophoneSwitch.changed, object: nil, queue: .main) { [weak self] _ in
+            if MicrophoneSwitch.shared.on { self?.microphoneLookAgain(why: "the switch turned on") }
         }
-        NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
+        center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.microphoneLookAgain(why: "Sill is in front")
+        }
+        center.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] note in
+            // A device come or gone only: Sill's own change of category changes the route too.
+            guard let raw = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
+                  let reason = AVAudioSession.RouteChangeReason(rawValue: raw),
+                  reason == .newDeviceAvailable || reason == .oldDeviceUnavailable else { return }
+            self?.microphoneLookAgain(why: "the sound's route changed")
+        }
+        center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
             guard let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
                   let type = AVAudioSession.InterruptionType(rawValue: raw) else { return }
             self?.microphoneInterrupted(type == .began)
         }
     }
 
-    /// An audio interruption (a call, another app's recording) pauses the microphone until it ends. Main thread.
+    /// An audio interruption (a call, another app's recording) pauses the microphone until it ends, or until it is tried
+    /// again (`microphoneLookAgain`). Main thread.
     func microphoneInterrupted(_ began: Bool) {
-        guard micInterrupted != began else { return }
-        micInterrupted = began
-        if !began { micInputFailed = false }
+        guard began ? !micHold.interrupted : micHold.stands || micHold.retrying else { return }
+        if began { micHold.began() } else { micHold.ended() }
         #if DEBUG
         print(began ? "mic: paused (interruption)" : "mic: interruption over")
         #endif
         microphoneUpdate()
     }
 
-    /// The row as the rule words it, for the Settings panel. Main thread.
+    /// The microphone tried again after a call whose end iOS never said, or an engine that would not start
+    /// (DeviceMicrophone.Hold.lookAgain). Main thread.
+    private func microphoneLookAgain(why: String) {
+        #if DEBUG
+        if mockDiscovery { return }        // the harness's case stays
+        #endif
+        guard micHold.stands else { return }
+        _ = micHold.lookAgain()
+        #if DEBUG
+        print("mic: tried again (\(why))")
+        #endif
+        microphoneUpdate()
+    }
+
+    /// The row as the rules word it, for the Settings panel: MicrophonePolicy's, and that this device stays awake while
+    /// the Mac hears it (DeviceMicrophone.footnote). Main thread.
     var microphoneRow: MicrophonePolicy.Row {
-        MicrophonePolicy.row(microphoneInputs, hostVersion: hostVersion, mac: macName.isEmpty ? "the Mac" : macName,
-                             device: StreamClient.deviceWord, otherWindow: micOtherWindow)
+        let row = MicrophonePolicy.row(microphoneInputs, hostVersion: hostVersion, mac: macName.isEmpty ? "the Mac" : macName,
+                                       device: StreamClient.deviceWord, otherWindow: micOtherWindow)
+        guard case .shown(let enabled, let words) = row else { return row }
+        return .shown(enabled: enabled, footnote: DeviceMicrophone.footnote(words, heard: MicrophoneLight.shows(self),
+                                                                            device: StreamClient.deviceWord))
     }
 }
 
 /// The sign over the stream while the Mac hears this device's microphone (docs/microphone-plan.md §8): while this
-/// window records and the Mac says `inUse`, a small capsule with the microphone and its word in the corner across
-/// from the recording light, over both stream screens and Full Screen. Never hidden by a setting: it is how the
-/// person sees, in Sill itself, that their microphone is live on the Mac (iOS's own dot is gone in Full Screen).
+/// window records and the Mac says `inUse`, a small capsule with the microphone and its word, over both stream screens
+/// and Full Screen. Placed by StreamScreen with Share Camera's in the chips' corner (LiveSigns): in one stack with the
+/// chips, so none of them can cover it. Never hidden by a setting: it is how the person sees, in Sill itself, that their
+/// microphone is live on the Mac (iOS's own dot is gone in Full Screen).
 struct MicrophoneLight: View {
     @ObservedObject var client: StreamClient
+    /// The symbol alone (the Apps list open: LiveSigns.compact).
+    var compact = false
 
     /// The harness's photos (`-SillMicCase inuse`): the mock records nothing, so the sign is shown as if it did.
     #if DEBUG
@@ -410,23 +458,30 @@ struct MicrophoneLight: View {
     static let debugShown = false
     #endif
 
+    /// Whether the Mac hears this window's microphone now: it records, and the Mac says an app uses it.
+    static func shows(_ client: StreamClient) -> Bool {
+        (client.micRecording || debugShown) && client.micState?.state == MicrophoneState.inUse
+    }
+
     var body: some View {
-        if client.micRecording || Self.debugShown, client.micState?.state == MicrophoneState.inUse {
+        if Self.shows(client) {
             HStack(spacing: 5) {
                 Image(systemName: "mic.fill")
                     .font(.system(size: 11, weight: .semibold))
-                Text(MicrophonePolicy.Copy.light)
-                    .font(.system(size: 13, weight: .semibold))
-                    .lineLimit(1)
+                    .frame(minHeight: 16)
+                if !compact {
+                    Text(MicrophonePolicy.Copy.light)
+                        .font(.system(size: 13, weight: .semibold))
+                        .lineLimit(1)
+                }
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
             .background(.black.opacity(0.55), in: Capsule())
+            .statsKeepOff()     // Stats for Nerds never covers it (StatsOverlay)
             .foregroundStyle(Color.orange)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(MicrophonePolicy.Copy.lightSpoken(mac: client.macName.isEmpty ? "Your Mac" : client.macName))
-            .padding(10)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
             .allowsHitTesting(false)
         }
     }

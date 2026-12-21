@@ -301,6 +301,26 @@ struct EdgeDwell: Equatable {
     }
 }
 
+// MARK: - A session's start
+
+/// When the session's connection became ready (`connectedAt`), and when the session did (`beganAt`): a move to another
+/// connection (the cable, Wi-Fi, from Direct to the network, home from away) is the same session. What a session does
+/// once goes by `beganAt` (Start in Full Screen, the tour's delayed work); what a connection starts afresh by
+/// `connectedAt` (Settings' two seconds for the Mac's first settings).
+struct SessionClock: Equatable {
+    private(set) var connectedAt: Date?
+    private(set) var beganAt: Date?
+
+    init() {}
+
+    /// A session began, its first connection ready.
+    mutating func began(at now: Date) { connectedAt = now; beganAt = now }
+    /// Another connection carries it.
+    mutating func moved(at now: Date) { connectedAt = now }
+    /// It ended.
+    mutating func ended() { self = SessionClock() }
+}
+
 // MARK: - When, where, and the words
 
 enum FullScreenPolicy {
@@ -392,13 +412,44 @@ enum FullScreenPolicy {
     /// Start in Full Screen (#416; Settings, under Full Screen), a Bool on this device, off unless turned on.
     static let startKey = "Sill.startInFullScreen"
 
-    /// Whether the controls hide by themselves now, as Start in Full Screen does: with the switch on, once per
-    /// connection (`connectedAt`, the one this screen last hid for being `startedFor`), as soon as a hide may start
-    /// (`hideAllowed`: the picture streams, nothing open or bringing the controls back). Once per connection, so
-    /// controls the person brought back stay until the next connection, a reconnect included.
-    static func startHides(switchOn: Bool, connectedAt: Date?, startedFor: Date?, _ s: Situation) -> Bool {
-        guard switchOn, let connectedAt, startedFor != connectedAt else { return false }
-        return hideAllowed(s)
+    /// Start in Full Screen as one stream screen keeps it: with the switch on, the controls hide by themselves once, at a
+    /// session's start, and never again in it, so controls the person brought back stay until the next session (the
+    /// automatic reconnect's is one: its screen starts with everything shown).
+    ///
+    /// - A session, not its connection (`SessionClock`): a move to another (the cable plugged in or pulled, Wi-Fi, home)
+    ///   goes on with the same one. Until 2026-12-21 every move hid the controls again, with the keyboard, mid-sentence.
+    /// - Once the picture is there and the tour has decided (`tourDecided`), so a tour or a What's New this session owes
+    ///   comes first: the tour points at the controls, and never came by itself with them hidden at every start. Then as
+    ///   soon as a hide may start (`hideAllowed`: nothing open, nothing that would bring the controls straight back).
+    /// - Turned on during a session, it is for the next: the row says "each time you connect".
+    /// - A start held up by what is no part of one, the link's line or a window that does not fill the screen, lasts only
+    ///   until the person uses the session (`used`): the controls never go from under a hand because a line cleared.
+    struct Start: Equatable {
+        /// The session (`SessionClock.beganAt`) whose start is over.
+        private(set) var overFor: Date?
+
+        enum Step: Equatable {
+            /// Not now, or nothing to do.
+            case wait
+            /// The controls hide, and the start is over.
+            case hide
+            /// The start is over without it: the controls stay for this session.
+            case over
+        }
+
+        init() {}
+
+        func step(switchOn: Bool, session: Date?, tourDecided: Bool, used: Bool, _ s: Situation) -> Step {
+            guard switchOn, let session, overFor != session, tourDecided else { return .wait }
+            if FullScreenPolicy.hideAllowed(s) { return .hide }
+            switch FullScreenPolicy.mustShow(s) {
+            case .linkLine?, .window?: return used ? .over : .wait
+            default: return .wait
+            }
+        }
+
+        /// `session`'s start is over: the controls hid, the switch was turned on during it, or `step` says so.
+        mutating func over(_ session: Date?) { overFor = session }
     }
 
     // MARK: The Settings rows
