@@ -29,6 +29,57 @@ package enum CameraSinkPolicy {
     package static let answerWait: Double = 5
     package static let deviceWait: Double = 10
 
+    // MARK: The first look (2026-12-21)
+
+    /// A program's CoreMediaIO lists the camera extensions that were registered when it first read the list, and never
+    /// one that registers later (seen on macOS 27.3: a program that read the list before Sill Camera was replaced lost
+    /// it for good, while every program started afterwards listed it). macOS replaces Sill Camera at Sill's start
+    /// after every update, so Sill reads the list for the first time only once macOS has said Sill Camera is active
+    /// and a program started just now lists it (`listed`); and where Sill's own list still lacks it later, Sill says
+    /// that it must be opened again (`CameraExtensionPolicy.Sink.stale`), which is what cures it.
+    ///
+    /// While no fresh program lists Sill Camera, Sill does not read the list at all (it would never see Sill Camera
+    /// come), says "hasn't shown up" after `deviceWait` as before, and goes on asking: every `listPoll` for the first
+    /// `listWait` seconds, then every `listSlowPoll`, then every `listRarePoll` (each ask makes macOS try to start
+    /// Sill Camera). Where it cannot ask at all it reads the list `listFallback` after macOS's word. One ask may take
+    /// `listAnswerWait`.
+    package static let listWait: Double = 15
+    package static let listPoll: Double = 1
+    package static let listSlowWait: Double = 120
+    package static let listSlowPoll: Double = 10
+    package static let listRarePoll: Double = 60
+    package static let listFallback: Double = 3
+    package static let listAnswerWait: Double = 5
+
+    package enum FirstLook: Equatable {
+        /// Read CoreMediaIO's list now.
+        case look
+        /// Ask a fresh program again after this many seconds.
+        case wait(Double)
+    }
+
+    /// What to do `elapsed` seconds after macOS said Sill Camera is active, when a fresh program says it is listed
+    /// (true), is not (false), or could not be asked (nil).
+    package static func firstLook(listed: Bool?, elapsed: Double) -> FirstLook {
+        switch listed {
+        case true?: return .look
+        case false?: return .wait(elapsed < listWait ? listPoll : elapsed < listSlowWait ? listSlowPoll : listRarePoll)
+        case nil: return elapsed >= listFallback ? .look : .wait(min(listPoll, max(0.1, listFallback - elapsed)))
+        }
+    }
+
+    /// Whether Sill, whose own list lacks Sill Camera after `looks` looks since it was last found missing, asks a fresh
+    /// program again whether it is listed (which would mean Sill's list is stale): at the 1st, 2nd, 4th, 8th… look.
+    package static func asksWhetherStale(looks: Int) -> Bool { looks > 0 && looks & (looks - 1) == 0 }
+
+    /// Whether `system_profiler SPCameraDataType -json`'s output lists the camera whose unique ID is `uid`; nil when
+    /// it is not that output.
+    package static func listed(profile: Data, uid: String) -> Bool? {
+        guard let top = try? JSONSerialization.jsonObject(with: profile) as? [String: Any],
+              let cameras = top["SPCameraDataType"] as? [[String: Any]] else { return nil }
+        return cameras.contains { ($0["spcamera_unique-id"] as? String) == uid }
+    }
+
     /// What Sill Camera's demand says of the feed of the Sill whose pid is `me`.
     package enum Answer: Equatable {
         /// A Sill Camera from before 2026-11-29 (its demand has no `v`): it refuses every Sill.

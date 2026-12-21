@@ -241,6 +241,9 @@ enum CameraExtensionPolicy {
         case looking
         /// Still not there CameraSinkPolicy.deviceWait after looking began (or after macOS activated it).
         case notFound
+        /// Not in this Sill's list of cameras, though a program started now lists it: Sill read the list before Sill
+        /// Camera registered (CameraSinkPolicy, "The first look"), and only opening Sill again reads it anew.
+        case stale
         /// The device there is an older Sill Camera's (its demand has no `v`), which refuses every Sill: not fed.
         case oldExtension
         /// Sill asked Sill Camera's sink to start and waits for Sill Camera to name it as its feeder.
@@ -274,6 +277,8 @@ enum CameraExtensionPolicy {
         case notFound
         /// An older Sill Camera is still the one running.
         case old
+        /// Sill Camera started after this Sill read the Mac's cameras: Sill must be opened again to see it.
+        case stale
     }
 
     /// A refusal's reason as Sill Camera says it (CameraFeedPolicy.Refusal's raw values), read as the section's.
@@ -294,6 +299,7 @@ enum CameraExtensionPolicy {
         case .refused(let reason): return why(reason)
         case .noAnswer: return .noAnswer
         case .notFound: return activated ? .notFound : nil
+        case .stale: return .stale
         case .oldExtension: return activated ? .old : nil
         case .stopped, .looking, .connecting, .feeding, .cameraDenied: return nil
         }
@@ -421,6 +427,7 @@ enum CameraExtensionPolicy {
             case .noAnswer: line = "Sill Camera isn’t answering. Quit Sill and open it again; if it still doesn’t answer, restart this Mac."
             case .notFound: line = "Sill Camera is installed but hasn’t shown up as a camera. Restart this Mac to start it."
             case .old: line = "An older Sill Camera is still running. Restart this Mac to finish updating it."
+            case .stale: line = "Sill Camera started after Sill did, so Sill can’t see it yet. Quit Sill and open it again."
             }
             return Words(line: line, attention: true, button: nil, remove: true)
         case .ready:

@@ -1017,6 +1017,7 @@ enum DebugHooks {
         list.append(on("not-fed-no-answer", .notFed(.noAnswer)))
         list.append(on("not-fed-not-found", .notFed(.notFound)))
         list.append(on("not-fed-old", .notFed(.old)))
+        list.append(on("not-fed-stale", .notFed(.stale)))
         list.append(on("ready", .ready))
         list.append(on("in-use", .inUse(app: "FaceTime", device: "iPad")))
         list.append(on("in-use-unnamed", .inUse(app: nil, device: "iPhone")))
