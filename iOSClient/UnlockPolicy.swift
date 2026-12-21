@@ -253,7 +253,6 @@ enum UnlockPolicy {
         static let stillLockedNote = "The password may be wrong."
         static let enterAgain = "Enter Password"
         static let tryAgain = "Try Again"
-        static let dismiss = "Dismiss"
         static func lockedOut(mac: String, method: Method) -> String {
             "\(method.name) is locked. Type the password on \(macs(mac)) screen."
         }

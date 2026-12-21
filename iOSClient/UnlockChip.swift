@@ -181,14 +181,14 @@ enum UnlockPasswordStore {
 }
 
 /// What the unlock button remembers across the stream screen's life: whether a password is kept for the Mac in
-/// front, whether this device can read it, what was typed when, a note, and a dismissal. One per stream screen.
+/// front, whether this device can read it, what was typed when and a note. One per stream screen. No way to put the
+/// button away (Noah, 2026-12-20: its X removed): it shows for as long as the Mac is locked and it has something to offer.
 @MainActor
 final class UnlockModel: ObservableObject {
     @Published private(set) var saved = false
     @Published private(set) var availability: UnlockPolicy.Availability = .none
     @Published private(set) var phase: UnlockPolicy.Phase = .idle
     @Published private(set) var note: String?
-    @Published private(set) var dismissed = false
     /// The dialog that asks for the password again (Enter Password, after a typing left the Mac locked).
     @Published var askingAgain = false
     /// Bumped when the retry wait ends, so the button looks again.
@@ -203,10 +203,8 @@ final class UnlockModel: ObservableObject {
     /// The Mac's screen reads unlocked (or off console): the next lock starts afresh.
     func screenChanged(locked: Bool) {
         phase = UnlockPolicy.phaseAfterUnlock(phase, screenLocked: locked)
-        if !locked { dismissed = false; note = nil; askingAgain = false }
+        if !locked { note = nil; askingAgain = false }
     }
-
-    func dismiss() { dismissed = true }
 
     /// A new password was kept from the button's own dialog: the next tap types it.
     func savedAgain(macID: String) {
@@ -222,11 +220,10 @@ final class UnlockModel: ObservableObject {
         return UnlockPolicy.verified(plain: plain, macInfoSaved: client.macInfoSaved, sameMac: sameMac)
     }
 
-    /// What the button offers now, if anything: UnlockPolicy.offer, unless the person dismissed it. StreamScreen asks
+    /// What the button offers now, if anything: UnlockPolicy.offer. StreamScreen asks
     /// too, since the button takes the chips' place while it offers.
     func offer(client: StreamClient) -> UnlockPolicy.Offer? {
         _ = tick
-        guard !dismissed else { return nil }
         return UnlockPolicy.offer(screenLocked: client.lockWhy == .screenLocked,
                                   sessionPaired: client.settings.host?.sessionPaired,
                                   verified: Self.verified(client),
@@ -395,21 +392,6 @@ struct UnlockButton: View {
         .padding(.vertical, offer == .unlock && model.note == nil ? 6 : 12)
         .background(RoundedRectangle(cornerRadius: 30, style: .continuous).fill(Palette.bar))
         .overlay(RoundedRectangle(cornerRadius: 30, style: .continuous).strokeBorder(Color.white.opacity(0.10), lineWidth: 1))
-        .overlay(alignment: .topTrailing) {
-            Button(action: { model.dismiss() }) {
-                Image(systemName: "xmark")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(Palette.muted)
-                    .frame(width: 26, height: 26)
-                    .background(Circle().fill(Palette.bar))
-                    .overlay(Circle().strokeBorder(Color.white.opacity(0.10), lineWidth: 1))
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .offset(x: 16, y: -16)
-            .accessibilityLabel(UnlockPolicy.Copy.dismiss)
-        }
         .shadow(color: .black.opacity(0.45), radius: 16, x: 0, y: 8)
         .accessibilityElement(children: .contain)
     }
