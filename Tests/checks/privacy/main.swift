@@ -136,7 +136,7 @@ do {
             asked = 0
             let got = P.typesAt(roles, back: read(back(missing: bits)))
             let first = needs.indices.first { bits & (1 << $0) != 0 }.map { needs[$0] }
-            let want: P.Display = set & 1 != 0 ? .screen : first.map { .nowhere($0) } ?? (set & 2 != 0 ? .sills : .nowhere(.notThere))
+            let want: P.Display = set & 1 != 0 ? .screen : first.map { P.Display.nowhere($0) } ?? (set & 2 != 0 ? .sills : .nowhere(.notThere))
             if got != want { bad.append("\(roles) missing \(bits): \(got), want \(want)") }
             if asked != (set & 1 != 0 ? 0 : 1) { bad.append("\(roles): the way back asked \(asked) times") }
         }

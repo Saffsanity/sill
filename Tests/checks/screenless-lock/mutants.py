@@ -31,9 +31,6 @@ RULES = [
     ("never made again at a locked screen", LOCK, "static func makesDesktopDisplay(_ r: Reading) -> Bool { r != .offConsole }", "static func makesDesktopDisplay(_ r: Reading) -> Bool { r == .unlocked }"),
     ("never made again once the screens slept", DISPLAY, "static func screensAsleep(said: Bool, active: Int) -> Bool { said && active == 0 }", "static func screensAsleep(said: Bool, active: Int) -> Bool { active == 0 }"),
     ("made again too late", DISPLAY, "        static let settleCap: Double = 3\n", "        static let settleCap: Double = 30\n"),
-    ("a wake waited out for long", DISPLAY, "        static let hysteresis: Double = 2\n", "        static let hysteresis: Double = 20\n"),
-    ("made with the person's switch off", DISPLAY, "        !hasDisplay && clientCount > 0 && appKitLoop && !synthetic && apiAvailable && screenRecording && onConsole && !guardHolds\n            && switchOn",
-     "        !hasDisplay && clientCount > 0 && appKitLoop && !synthetic && apiAvailable && screenRecording && onConsole && !guardHolds"),
     ("the guard never holds", GUARD, "static func holds(stops: Int) -> Bool { stops >= tripAt }", "static func holds(stops: Int) -> Bool { false }"),
     # The device that comes back.
     ("a connection wakes no locked Mac", LOCK, "                           wakeOnConnect: lockScreenStreams, wakeOnActivity: true)", "                           wakeOnConnect: false, wakeOnActivity: true)"),

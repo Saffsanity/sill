@@ -146,9 +146,17 @@ glue.
 9. **A switch changed.** `darken` off: `lift` at once, its grace cancelled (`lockAfterSession`'s own timer goes on).
    Turned on with a counting session connected: `raise` at once. Any change clears `takenBack`, so the owner who took
    the Mac back darkens it again by turning the switch off and on.
-10. **No display to type at (#298).** No lock under rule 6 while the Mac has no physical screen and no display of
-    Sill's that would show the lock screen at the next connect (#200's headless display, once merged): the password
-    could not be typed back from a device. The line says so, and Settings shows it.
+10. **No display to type at (#298), and a Mac with no screen.** No lock under rule 6 where a device that comes back could
+    not type the password. A Mac with a screen locks as ever. On a Mac with no screen (a Mac mini or Studio with no
+    monitor) nobody can type at the Mac itself, so a device is the only way in (Noah, 2026-12-08: a Mac whose only
+    display is Sill's is to lock; built 2026-12-21): Sill locks it only while its own Desktop display (#200's) is there at
+    the wait's end and nothing a returning device needs is missing (`WayBack`): its switch on (Make a display when this
+    Mac has no screen), the guard for #380 clear, Screen Recording, Accessibility, and a paired device in the visit, with
+    one still paired (LockPolicy posts only a paired session's keys at a lock screen). Sill's stage display never counts,
+    nor macOS's own stand-in, whose login window refuses the right password typed from a device. Otherwise the Mac stays
+    unlocked, the line says which is missing, and Settings shows what a person can set right; what the next device's
+    session may bring by itself (the display, a paired device) it says only once a wait ended without it. Why a device
+    always gets in again: "A Mac with no screen", below.
 11. **Quitting.** `lift` at once; nothing locked (a quit is the Mac's own user, a logout or an update's restart; an
     automatic update waits for 5 minutes with no device anyway).
 12. **A hung Sill (`hangLimit` 10 s, `relaunchSpacing` 600 s).** While dark the main actor beats once a second; a
@@ -193,6 +201,27 @@ screens never a Sill display or zero size; the watchdog only while dark, only pa
   display keeps compositing meanwhile (risk 2).
 - **The waking click** (PR #228) reads `CGDisplayIsAsleep`, which the windows do not change.
 - **The off-console view** (#316) is about another user on the console; nothing here touches it.
+
+## A Mac with no screen: why a device always gets in again (rule 10; 2026-12-21)
+
+Read from the code, and held by `Tests/checks/screenless-lock` (the real rules in a modelled Mac, three ways back in for
+every lock) and `Scripts/privacy-check/live.py`'s `screenless` and `screenlessrestart` on loopback:
+
+1. **Sill's display stays.** With no working screen it goes only once a real one has worked 2 s
+   (`HeadlessDesktopPolicy.Watch.release`, all that is asked as the last device leaves), when this session leaves the
+   console, when its switch is turned off (at the Mac alone, which is locked), and as Sill quits. The lock and the
+   displays' sleep take nothing away.
+2. **It is made again at a locked screen.** Taken by macOS (a sleep, display arbitration) or gone with a restart of Sill
+   (an update), it is made for the next device within 3 s of its Desktop: `LockPolicy.makesDesktopDisplay` takes a locked
+   screen, and a device asks for the Desktop by itself on a connection's first list (`DiscoveryPolicy.autoDesktop`).
+3. **The connection wakes it.** At a locked screen a connect declares user activity (`LockPolicy.allowed`'s
+   `wakeOnConnect`, `DisplayWake`), which wakes every display, as each tap and key does.
+4. **Its keys arrive** from a paired session alone, and only with Accessibility: so both are conditions of the lock.
+
+What this cannot promise: a Mac where Sill itself isn't running (it stopped, or the Mac restarted to its login window),
+where no device gets in, locked or not, until someone logs in another way (Screen Sharing, a monitor and a keyboard); that
+macOS makes the display when asked; and that its lock screen takes the right password on Sill's display (it did on a
+MacBook with its lid closed; a Mac with no monitor at all is Noah's to try, docs/steps/2026-12-21-lock-screenless.md).
 
 ## Beside the related work
 
@@ -320,7 +349,14 @@ Settings › Devices, section header **While a Device Uses This Mac**:
 - Warning, no Accessibility: "Sill needs Accessibility to notice a key pressed on this Mac. Allow it in Settings ›
   Permissions."
 - Warning, no display to type at (rule 10): "This Mac has no display to show its lock screen on, so Sill won’t lock it:
-  you couldn’t type its password from a device."
+  you couldn’t type its password from a device." Since 2026-12-21 only where Sill can make none of its own; a Mac with no
+  screen says what is missing: "This Mac has no screen, and Make a display when this Mac has no screen is off, so Sill
+  won’t lock it: you couldn’t type its password from a device. Turn it on in Settings › Displays." / "…, and Sill stopped
+  twice while making its display, … Choose Try Again in Settings › Displays." / "…, and Sill needs Screen Recording to show
+  its lock screen on a device, so Sill won’t lock it. Allow it in Settings › Permissions." / "…, and Sill needs
+  Accessibility to type its password from a device, …". After a wait that ended without them: "Sill couldn’t lock this Mac
+  the last time: it has no screen, and no paired device used it, so none could type its password again." / "…, and Sill’s
+  display for it wasn’t there, so no device could type its password."
 - Warning, the last lock failed: "Sill couldn’t lock this Mac the last time: ‹why›."
 - Note, only if G0 shows covered apps stop drawing: "While the screen is dark, some apps stop drawing what it covers:
   the Desktop, and windows streamed with Virtual Display off, can stop updating on your device. Windows on Sill’s own
@@ -340,7 +376,10 @@ Sill.log ("Privacy:" lines, one per change):
 - At a session's end: "Privacy: couldn’t lock this Mac (macOS has no SACLockScreenImmediate); its display sleeps
   instead." / "… (it still read unlocked 3 s later) …". At a key or click on the Mac: "Privacy: couldn’t lock this Mac
   (‹why›); its screen now says to press Control-Command-Q." (no display sleep: a session still streams).
-- "Privacy: not locking this Mac: it has no display to type its password at (issue #298)."
+- "Privacy: not locking this Mac: it has no display to type its password at (issue #298)." Since 2026-12-21 a Mac with no
+  screen says "Privacy: not locking this Mac: it has no screen, and …" with what is missing (`Words.noDisplay`), and one
+  that is locked, after its line, "Privacy: this Mac has no screen; its lock screen shows on Sill’s display, which stays for
+  the device that comes back."
 - "Privacy: unlocked on this Mac itself; its screen stays lit until every device has left." (with no device connected:
   "Privacy: unlocked on this Mac itself with no device connected; its screen is lit again.") / "Privacy: unlocked from
   iPad (iPad14,1); this Mac’s screen stays dark."
@@ -552,7 +591,9 @@ it):**
    (Accessibility calls are bounded at 1 to 1.5 s), and it runs only while dark.
 7. **The observer of the Mac's own input** looks like a keylogger to a cautious reader: it reads no key, the privacy
    page and the code say so, and it exists only while dark.
-8. **#298 and headless Macs**: the lock is refused without a display to type at until #200 is in.
+8. **#298 and headless Macs**: the lock is refused without a display to type at. Since 2026-12-21 Sill's own display for a
+   Mac with no screen (#200) counts while a device can get in again (rule 10); the failure to watch for is the right
+   password refused at a lock screen on it.
 9. **Two people at once** (the owner at the Mac and a remote user both typing): the Mac locks at the first local key;
    whoever has the password wins. Documented, not prevented.
 10. **An active event tap** (open decision 3's alternative) has a known system-wide input hang when Accessibility is

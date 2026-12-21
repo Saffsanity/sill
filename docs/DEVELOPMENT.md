@@ -2124,9 +2124,13 @@ What counts: every registered session, of either door, paired or not, and one cu
 connection that only pairs, one the device gate refuses or one an update's hold sends away. A device's move to
 another route never reaches zero sessions, and a reconnect within the 30 s ends the wait ("Privacy: a device
 connected again within 30 s; this Mac won’t be locked."). At the wait's end nothing is locked when the Mac is locked
-already, another user (or the login window) is on its screen, or it has no display a lock screen could take a
-password at (#298: Sill's own displays and macOS's stand-in for a Mac with no screen don't count; the switch's
-warning says so). The lock is confirmed by SessionLock's reading (A locked Mac, above) within 3 seconds; when macOS
+already, another user (or the login window) is on its screen, or it has no display a device could type its
+password at (#298). A Mac with no screen (a Mac mini with no monitor) locks on Sill's own display (A Mac with no working
+screen, above; Noah, 2026-12-08), but only while a device that comes back can get in again: that display there, its switch
+on, no Try Again waiting, Screen Recording, Accessibility, and a paired device among the visit's, since only a paired one
+types at a lock screen; otherwise Sill.log says "Privacy: not locking this Mac: it has no screen, and …", and Settings ›
+Devices what to set right. macOS's own stand-in for a Mac with no screen never counts, nor does the display Sill makes for a
+picked window. The lock is confirmed by SessionLock's reading (A locked Mac, above) within 3 seconds; when macOS
 has no such call, or the Mac still reads unlocked, the log says so, Settings shows "Sill couldn’t lock this Mac the
 last time: …", and the display sleeps instead, whatever Turn off its display too says (which locks a Mac that asks for
 its password at once after display sleep). A quit, a logout or an update's restart never locks; a crash or a force
@@ -2147,9 +2151,12 @@ run (`away`: only after a device away from home; `nosleep`: its display left on)
 ignores the flag with one line. TEST ONLY: `SILL_TEST_PRIVACY_GRACE=<s>` (the wait, 0.5 to 600 s),
 `SILL_TEST_PRIVACY_DISPLAYS=<n>` (the displays a password could be typed at) and `SILL_TEST_PRIVACY_NO_SYMBOL=1` (the
 call answers as on a macOS without it); the lock's confirmation is `SILL_TEST_LOCKED_FILE`'s (`echo 1 > $F` once the
-host says it would lock). `Scripts/privacy-check/live.py OUT` runs every case (`all`, or `wait back move locked
-offconsole nodisplay nosymbol quit crash pairing gate off nosleep away`), each host under a minute; `away` pairs a test
-client at `--remote`'s door by its link, a session from this Mac there being a relay on it, away from home.
+host says it would lock). With `SILL_TEST_HEADLESS` the displays are that list's, and Sill's own as that host says it made
+it. `Scripts/privacy-check/live.py OUT` runs every case (`all`, or `wait back move locked offconsole nodisplay nosymbol
+quit crash pairing gate off nosleep away choice choicedrop choicedefault screenless screenlessrestart screenlessoff
+screenlessguard screenlessunpaired screenlesstaken`), each host under a minute; `away` pairs a test client at `--remote`'s
+door by its link, a session from this Mac there being a relay on it, away from home; the cases that pair need a python with
+TLS 1.3 (not macOS's own /usr/bin/python3).
 
 ## Direct Wireless Connection
 

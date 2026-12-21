@@ -2041,7 +2041,7 @@ package final class StreamCoordinator {
     private var testHeadlessRoles: [DesktopDisplays.Role]? {
         testHeadlessFile.map { path in
             HeadlessDesktopPolicy.testHeadlessList((try? String(contentsOfFile: path, encoding: .utf8)) ?? "").displays
-                .map { $0.kind == .standIn ? .standIn : .screen } + (testHeadlessMade ? [.sillDesktop] : [])
+                .map { $0.kind == .standIn ? DesktopDisplays.Role.standIn : .screen } + (testHeadlessMade ? [.sillDesktop] : [])
         }
     }
 

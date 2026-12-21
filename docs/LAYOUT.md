@@ -632,7 +632,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   (docs/privacy-mode-plan.md, part 1): `PrivacyPolicy` (which departures count, the
   wait, Wait before locking's 5 or 30 s (HostConfig.lockWait, 30 by default; 2026-12-08)
   and a dropped connection's 30 s whatever it says, its end, the lock's confirmation,
-  its two switches, rule 10's displays, the words; pure, `Tests/checks/privacy`; who
+  its two switches, rule 10's displays and, on a Mac with no screen, what a device needs
+  to get in again (`WayBack`, 2026-12-21), the words; pure, `Tests/checks/privacy`, and
+  `Tests/checks/screenless-lock`, which plays every such lock's way back in against the
+  real display, lock and wake rules; who
   acts: Sill.app itself alone), `PrivacyLock` (main actor: the rule's state and tick,
   each departure told before its count, the status) and `ScreenLocker`
   (SACLockScreenImmediate and `pmset displaysleepnow` on `sill.privacy.lock` in Sill.app
@@ -1332,7 +1335,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   a return, a move, locked already, another user, no display, no lock call, a quit,
   a crash, a pairing connection, a refused device, its display left on, only after a
   device away from home, and (2026-12-08) Wait before locking at 5 s with no wait hook:
-  a leave locked 5 s after, a drop's 30 s with a device back inside it, the default. `Scripts/recording-check/` (docs/recording-plan.md, gate G3): the recording rig,
+  a leave locked 5 s after, a drop's 30 s with a device back inside it, the default; and
+  (2026-12-21) a Mac with no screen (SILL_TEST_HEADLESS): locked on Sill's display and a
+  paired client back in, also after a restart of Sill, and each reason it stays unlocked. `Scripts/recording-check/` (docs/recording-plan.md, gate G3): the recording rig,
   the device's recorder without a device. `build.sh` makes `recordcheck` (recordcheck.swift with
   StreamProtocol, SillAudio's AudioDecoder, KeyframeRecovery, the three rules and StreamRecorder as one
   module; refused if it links a VTCompressionSession symbol) and `moviecheck` (AVFoundation reading

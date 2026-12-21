@@ -528,7 +528,7 @@ check(sillLocks > 800 && monitorLocks > 800 && futures > 2_400 && madeAgain > 50
       "the random lives reach what they test: \(sillLocks) locks on a Mac with no screen, \(futures) ways back in (\(madeAgain) with the display "
       + "made again; the slowest \(String(format: "%.1f", worst)) s), \(monitorLocks) locks with a monitor, waits that ended unlocked: "
       + P.NoDisplay.allCases.map { "\($0) \(unlocked[$0, default: 0])" }.joined(separator: ", "))
-check(worst <= 3.6, "a device that comes back types within \(String(format: "%.1f", worst)) s of its connection at worst")
+check(worst <= 3.2, "a device that comes back types within \(String(format: "%.1f", worst)) s of its connection at worst")
 
 // MARK: - The wiring, read as text
 
