@@ -150,6 +150,9 @@ struct ContentView: View {
 ///   windows' layers drawn in the top 40% of the screen (keys-flash, 2026-12-21: the Duo's letters over the picture):
 ///   `keyboard ghost: …` on the console and each show's summary in a label on the stream's window. In the normal app
 ///   too. Without it a Debug build still says `keyboard: show N (path), X s after the last hide` at each show.
+/// * `-SillKeyboardTraits system` — the stream's input view asks for the keyboard a plain text field gets (corrections,
+///   predictions, capitals) instead of Sill's bare one, for one run (keys-flash: whether the bare keyboard is what brings
+///   the Duo's letters over the picture). What it corrects goes to the Mac. In the normal app too.
 /// * `-SillHardwareKeyboard 1|0` — a hardware keyboard is attached, or not, for this run, whatever
 ///   GameController says (HardwareKeyboardMonitor; docs/hardware-keyboard-plan.md). A simulator's
 ///   GameController always counts the simulator's own keyboard, so without it the stream's input view

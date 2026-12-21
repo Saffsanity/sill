@@ -286,6 +286,20 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         // the Pencil's strokes over the picture, which are the Mac's clicks and drags, could become
         // handwriting typed on the Mac. It never starts here (`scribbleInteraction(_:shouldBeginAt:)`).
         addInteraction(UIScribbleInteraction(delegate: self))
+        #if DEBUG
+        // `-SillKeyboardTraits system` (ContentView's contract; keys-flash, 2026-12-21): the keyboard a plain text field
+        // gets (corrections, predictions, capitals), to tell on a device whether Sill's keyboard without them is what
+        // brings the letters over the picture. A test of one run: what it corrects goes to the Mac.
+        if UserDefaults.standard.string(forKey: "SillKeyboardTraits") == "system" {
+            autocorrectionType = .default
+            autocapitalizationType = .sentences
+            spellCheckingType = .default
+            inlinePredictionType = .default
+            smartQuotesType = .default
+            smartDashesType = .default
+            print("keyboard: -SillKeyboardTraits system: a text field's keyboard (corrections, predictions, capitals)")
+        }
+        #endif
     }
 
     required init?(coder: NSCoder) { fatalError() }

@@ -670,7 +670,10 @@ the normal app too, so on a device) watches every frame for 0.6 s from each show
 keyboard's windows' layers drawn in the top 40% of the screen (the Duo's letters over the
 picture): `keyboard ghost: show 2 frame 1: …` on the console and each show's summary
 (`show 2: frames 1,2,3 of 36: …`, or `nothing above the keyboard in 36 frames`) in a
-yellow label on the stream's window. `-Sill.hideThumbnailsWhileTyping 1` turns Hide
+yellow label on the stream's window; `-SillKeyboardTraits system` asks for the keyboard a
+plain text field gets (corrections, predictions, capitals) for one run, to tell whether
+Sill's bare keyboard is what brings them (what it corrects goes to the Mac).
+`-Sill.hideThumbnailsWhileTyping 1` turns Hide
 Thumbnails While Typing on for one run (the normal app too), `-SillSettingsScroll
 typing` scrolls the Settings panel to it (`camera`: to Around the Camera, on the Duo).
 The style around the Duo's cover camera (CameraCorner, 2026-12-20): on the cover in either closed pose
