@@ -1342,6 +1342,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         let automatic = askedAutomatic ?? (keyboardProxy?.unpromptedKindIsAutomatic(for: self) ?? false)
         let before = holdsForHardwareKeyboard
         applyInputViews(automatic: automatic)
+        if !automatic { KeyboardShowPath.asked() }
         let became = super.becomeFirstResponder()
         if became {
             #if DEBUG
@@ -2050,8 +2051,30 @@ final class InputOverlayProxy {
         }
         if policy.isOwn != reportedOwn {
             reportedOwn = policy.isOwn
-            onOwnChange?(reportedOwn)
+            if reportedOwn, KeyboardShowPath.quiet {
+                // The person's keyboard was asked for: the stream screen hears of it only once iOS has placed the
+                // keyboard (KeyboardShowPath), so nothing of Sill's is laid out between the ask and that.
+                let item = DispatchWorkItem { [weak self] in self?.deliverOwn() }
+                ownPending?.cancel()
+                ownPending = item
+                KeyboardFrameMonitor.shared.afterPlacement(item)
+                DispatchQueue.main.asyncAfter(deadline: .now() + KeyboardShowPath.longestWait, execute: item)
+            } else {
+                deliverOwn()
+            }
         }
+    }
+
+    /// What `onOwnChange` was last told, and a "shown" on its way (KeyboardShowPath).
+    private var deliveredOwn = false
+    private var ownPending: DispatchWorkItem?
+
+    private func deliverOwn() {
+        ownPending?.cancel()
+        ownPending = nil
+        guard deliveredOwn != reportedOwn else { return }
+        deliveredOwn = reportedOwn
+        onOwnChange?(deliveredOwn)
     }
 }
 
@@ -2563,12 +2586,33 @@ final class KeyboardFrameMonitor: ObservableObject {
         if now != frame { print("keyboard frame: " + (now.map { "top \(Self.points($0.minY)), \(Self.points($0.height)) pt tall" } ?? "none")) }
         #endif
         // Inside the keyboard's own animation: its frame, and a look made with it (the row comes with the keyboard).
-        if duration > 0 {
-            withAnimation(.easeOut(duration: duration)) { update() }
+        let publish = {
+            if duration > 0 {
+                withAnimation(.easeOut(duration: duration)) { update() }
+            } else {
+                update()
+            }
+        }
+        if hiding || !KeyboardShowPath.quiet {
+            if !hiding { KeyboardShowPath.reported(); DispatchQueue.main.async { KeyboardShowPath.placed() } }
+            publish()
         } else {
-            update()
+            // A keyboard coming or changing: a run-loop turn after this report, so the turn in which iOS places the
+            // keyboard ends with nothing of Sill's laid out in it (KeyboardShowPath). Then whoever waits for the placement.
+            KeyboardShowPath.reported()
+            let waiting = placementWaiters
+            placementWaiters = []
+            DispatchQueue.main.async {
+                KeyboardShowPath.placed()
+                publish()
+                waiting.forEach { $0.perform() }
+            }
         }
     }
+
+    /// Run once iOS has next placed a keyboard (the turn after its report); the caller keeps its own time limit.
+    private var placementWaiters: [DispatchWorkItem] = []
+    func afterPlacement(_ item: DispatchWorkItem) { placementWaiters.append(item) }
 
     #if DEBUG
     private static func points(_ value: CGFloat) -> String {
@@ -2580,6 +2624,60 @@ final class KeyboardFrameMonitor: ObservableObject {
         return "\(points(rect.minX)),\(points(rect.minY)) \(points(rect.width))×\(points(rect.height))"
     }
     #endif
+}
+
+/// How Sill behaves around the moment it asks iOS for the person's keyboard (keys-flash, 2026-12-21). After a keyboard
+/// has gone, the next show's report begins at 0,0 0×0: until Sill's process has placed the keyboard and committed,
+/// the keyboard's own process can already be drawing, at the screen's top (its letters over the picture for a few
+/// frames, on Noah's iPhone Duo, never on the first show and never in Notes). So Sill does nothing of its own between
+/// the ask and that placement: the stream screen hears "the keyboard is shown" (which lays the whole screen out
+/// again) only a turn after iOS's report, or after `longestWait` where no report comes (a hardware keyboard), and
+/// KeyboardFrameMonitor publishes a coming keyboard's frame a turn after the report instead of inside it. A theory
+/// until his Duo confirms it: DEBUG `-SillKeyboardShowPath old` is the way before, `-SillKeyboardStall <ms>` holds
+/// the main thread after the ask, and each show prints its timings.
+enum KeyboardShowPath {
+    /// Nothing of Sill's between the ask and the placement. False only with DEBUG `-SillKeyboardShowPath old`.
+    static let quiet: Bool = {
+        #if DEBUG
+        if UserDefaults.standard.string(forKey: "SillKeyboardShowPath") == "old" { return false }
+        #endif
+        return true
+    }()
+    /// How long the stream screen waits to hear the keyboard is shown when iOS reports no keyboard.
+    static let longestWait: Double = 0.25
+
+    #if DEBUG
+    private static var askedAt: Double?
+    private static var reportedAt: Double?
+    private static var shows = 0
+    #endif
+    /// The person's keyboard is being asked for, now.
+    static func asked() {
+        #if DEBUG
+        shows += 1
+        let n = shows
+        let at = CACurrentMediaTime()
+        askedAt = at
+        reportedAt = nil
+        DispatchQueue.main.async { print(String(format: "keyboard timing: show %d (%@): the ask's turn ended %.1f ms after the ask", n, quiet ? "quiet" : "old", (CACurrentMediaTime() - at) * 1000)) }
+        #endif
+    }
+    /// iOS reported a keyboard coming (the first report after an ask).
+    static func reported() {
+        #if DEBUG
+        guard let askedAt, reportedAt == nil else { return }
+        reportedAt = CACurrentMediaTime()
+        print(String(format: "keyboard timing: show %d: iOS's report came %.1f ms after the ask", shows, (CACurrentMediaTime() - askedAt) * 1000))
+        #endif
+    }
+    /// The turn of that report has ended (its transaction is committed).
+    static func placed() {
+        #if DEBUG
+        guard let at = reportedAt, askedAt != nil else { return }
+        print(String(format: "keyboard timing: show %d: the report's turn ended %.1f ms after the report", shows, (CACurrentMediaTime() - at) * 1000))
+        askedAt = nil
+        #endif
+    }
 }
 
 #if DEBUG
