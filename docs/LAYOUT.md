@@ -1838,7 +1838,14 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `-SillSettingsScrollArea 1` outlines them; their edges the pane's own
   12 pt fade (`ScrollEdgeFade`), iOS 26's scroll edge effect kept off them
   (`SystemEdgeEffect`; DEBUG `-SillSettingsSystemEdge 1` leaves it on); a feature's group
-  goes into the part whose it is), `SettingsPane` (where the pane's two parts
+  goes into the part whose it is; since 2026-12-21 the first screen holds Quality, Resolution, Frame Rate and Full
+  Screen, then More Settings, a card of eleven menus, each opening its page in the pane with "‹ Settings" back,
+  the version and Disconnect: what each screen holds is `SettingsMenus`', each group of rows its own getter behind
+  its own `AnyView` (`rowView`), `SettingsBackSwipe` the swipe in from the leading edge back to the first screen,
+  `MenuRow` a menu's row), `SettingsMenus` (Settings' first screen and its menus: every group of rows, `Row`, on
+  exactly one page or the first screen, each page's order, which menus show here, `Here`, their summaries, the two
+  parts of a screen and how they go around the fold, where each `-SillSettingsScroll` key and `-SillSettingsPage`
+  open; pure, `Tests/checks/settings-menus`; pbxproj A5ED/F5ED), `SettingsPane` (where the pane's two parts
   go: one column on every screen without a fold to keep to, an iPad's and an
   iPhone's either way round (Noah, 2026-11-23), a column on each page of the
   book pose, the laptop pose's two pages, each part's scroll view across its

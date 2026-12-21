@@ -1,0 +1,413 @@
+import Foundation
+
+/// Settings' first screen and its menus (Noah, 2026-12-21: "there are way too many settings in the app. Is there anyway
+/// we could add a menu inside of settings except for the key settings that need to be toggled constantly like frame
+/// rate, link speed, resolution, and full screen mode?"; of the second mockup, "settings looks good go for it";
+/// docs/settings-pane-plan.md, "Menus"). The first screen keeps the four rows changed most, Quality, Resolution and
+/// Frame Rate in one card and the Full Screen button, then "More Settings", a card of menus, each opening a page of
+/// its own inside the pane with today's rows on it, unchanged, then the version and Disconnect.
+///
+/// This is where every group of rows goes (`Row`, each on exactly one page or the first screen), in which order,
+/// which menus show on this device and Mac (`Here`), what each menu's summary says, and where each harness argument
+/// `-SillSettingsScroll` lands. HostSettingsPanel draws what it says: a row's view behind its own `AnyView`, so no
+/// view's type grows with the rows (the iOS 27.3 crash, docs/steps/2026-12-20-build-b.md).
+///
+/// Pure (Foundation), so Tests/checks/settings-menus compiles it alone.
+enum SettingsMenus {
+    // MARK: - The menus
+
+    /// The eleven menus, in their order on the first screen.
+    enum Page: String, CaseIterable, Equatable, Hashable {
+        case picture, sound, touch, keyboard, controllers, pencil, files, recording, connection, look, about
+
+        /// The menu's name, and its page's title.
+        var title: String {
+            switch self {
+            case .picture: return "Picture and Display"
+            case .sound: return "Sound and Microphone"
+            case .touch: return "Touch and Trackpad"
+            case .keyboard: return "Keyboard and Dictation"
+            case .controllers: return "Game Controllers"
+            case .pencil: return "Apple Pencil"
+            case .files: return "Files, Photos and Camera"
+            case .recording: return "Recording"
+            case .connection: return "Connection and Security"
+            case .look: return "Look"
+            case .about: return "About and Help"
+            }
+        }
+    }
+
+    /// The first screen's heading over the menus.
+    static let moreSettings = "More Settings"
+    /// A page's way back, at its top: the first screen's name.
+    static let back = "Settings"
+    /// VoiceOver's hint on a menu: where it goes.
+    static let menuHint = "Opens its settings."
+    /// VoiceOver's hint on the way back.
+    static let backHint = "Goes back to the first page of Settings."
+
+    // MARK: - The rows
+
+    /// Every group of Settings' rows: a row (or a few that hang together, a switch and those under it) with its
+    /// footnotes, as HostSettingsPanel draws it. A `setting` is on exactly one page or on the first screen; a `notice`
+    /// or a heading goes where `content` puts it.
+    enum Row: String, CaseIterable, Equatable, Hashable {
+        // The first screen.
+        /// The encoder's, a refused change's and the link's callouts, over Quality (the Mac's).
+        case notices
+        /// Quality, Resolution and Frame Rate in one card, their footnotes under it (the Mac's).
+        case stream
+        /// The Full Screen button and its footnote.
+        case fullScreen
+        /// "More Settings" and the card of menus.
+        case menus
+        /// "Sill 0.7.1 (4)".
+        case version
+        // Where the Mac's rows go while they cannot show, and over them while they do.
+        /// "Loading settings…", or "Update Sill on ‹Mac› to change these from here.".
+        case macStatus
+        /// A refused change's callout, over the Mac's rows wherever they show.
+        case problem
+        /// "This iPad" ("This iPhone") over this device's rows on a page that has the Mac's first.
+        case deviceHeading
+        // Picture and Display.
+        case virtualDisplay, virtualDesktop, prioritizeSpeed
+        /// "Applies to every device streaming from ‹Mac›. The stream restarts for a moment.": after the Mac's rows.
+        case appliesNote
+        case bringWindows, smoothing, largerPicture, startInFullScreen, shake, pictureInPicture
+        // Sound and Microphone.
+        /// Send Audio, with Mute under it.
+        case sendAudio, microphone
+        // Touch and Trackpad.
+        case touchMode, trackpadSpeed, holdThenDrag, reverseScrolling, followPointer, thumbnailHold, gestures, pinch
+        // Keyboard and Dictation.
+        /// The Keys group: Arrow Keys, Hold to Lock Modifiers, Dictated Line Breaks and its record, Send ⌘ Shortcuts.
+        case hideThumbnails, clipboard, keys
+        // Game Controllers: Game Controller, then Touch Controller.
+        case gameController
+        // Apple Pencil: Pencil Pressure and Tilt and the three under it.
+        case pencil
+        // Files, Photos and Camera.
+        case sendFiles, getFiles, syncFolder, camera
+        // Recording: Start Recording and Record Sound.
+        case recording
+        // Connection and Security.
+        case directWireless
+        /// "SillHost keeps these until it quits.": after Direct Wireless.
+        case sillHostNote
+        /// Away from home: Paired, or Pair This iPad….
+        case awayFromHome
+        /// This device's name.
+        case name, keepInBackground, unlock
+        // Look.
+        case appIcon, cameraCorner
+        // About and Help: Take the Tour and What's New, then Sponsors and Contributors.
+        case tour, thanks
+
+        enum Kind: Equatable { case setting, notice, structure }
+
+        var kind: Kind {
+            switch self {
+            case .notices, .problem, .appliesNote, .sillHostNote, .macStatus: return .notice
+            case .menus, .version, .deviceHeading: return .structure
+            default: return .setting
+            }
+        }
+
+        /// The Mac's (set for every device that streams from it, or about the Mac itself), shown only while the Mac's
+        /// settings do; the rest are this device's own.
+        var macs: Bool {
+            switch self {
+            case .notices, .stream, .problem, .virtualDisplay, .virtualDesktop, .prioritizeSpeed, .appliesNote,
+                 .bringWindows, .sendAudio, .directWireless, .sillHostNote, .awayFromHome:
+                return true
+            default:
+                return false
+            }
+        }
+    }
+
+    /// The first screen's rows: the Mac's four (Quality, Resolution and Frame Rate, then Full Screen), then the menus
+    /// and the version. Full Screen is this device's, but goes with the Mac's card (Noah, 2026-11-12: after Frame Rate).
+    static let firstScreenRows: [Row] = [.notices, .stream, .fullScreen, .menus, .version]
+
+    /// Each page's rows in order (Noah, 2026-12-21, as told him): the page's main switch or mode first; a row that
+    /// depends on another directly under it, as today; otherwise today's order; the Mac's rows (for every device)
+    /// before this device's.
+    static func rows(_ page: Page) -> [Row] {
+        switch page {
+        case .picture:
+            // Stats for Nerds goes last when its branch lands (after Picture in Picture).
+            return [.virtualDisplay, .virtualDesktop, .prioritizeSpeed, .appliesNote, .bringWindows,
+                    .smoothing, .largerPicture, .startInFullScreen, .shake, .pictureInPicture]
+        case .sound: return [.sendAudio, .microphone]
+        case .touch: return [.touchMode, .trackpadSpeed, .holdThenDrag, .reverseScrolling, .followPointer, .thumbnailHold, .gestures, .pinch]
+        case .keyboard: return [.hideThumbnails, .clipboard, .keys]
+        case .controllers: return [.gameController]
+        case .pencil: return [.pencil]
+        case .files: return [.sendFiles, .getFiles, .syncFolder, .camera]
+        case .recording: return [.recording]
+        case .connection: return [.directWireless, .sillHostNote, .awayFromHome, .name, .keepInBackground, .unlock]
+        case .look: return [.appIcon, .cameraCorner]
+        case .about: return [.tour, .thanks]
+        }
+    }
+
+    /// A row that hangs under another and follows it on its page (Bring Windows to the Desktop under the Virtual
+    /// Desktop, after the note that closes the Mac's rows, whose "every device" is not true of it).
+    static let hangsUnder: [Row: Row] = [.bringWindows: .virtualDesktop]
+
+    /// The page a row is on; nil for the first screen's and for what `content` places.
+    static func page(of row: Row) -> Page? {
+        Page.allCases.first { rows($0).contains(row) }
+    }
+
+    // MARK: - What shows here
+
+    /// What this device and this Mac have now, which decides which rows show, so which menus and what their summaries
+    /// say. The panel fills it from the same tests its rows make.
+    struct Here: Equatable {
+        /// The Mac's settings have come (an older Mac's never do: "Update Sill").
+        var macSettings = true
+        /// The Mac has the Virtual Desktop's setting.
+        var virtualDesktop = false
+        /// The Mac has Direct Wireless Connection's.
+        var directWireless = false
+        /// The Mac said whether this device is paired (Away from home).
+        var awayFromHome = false
+        /// The Mac has sound (Mute's row, Record Sound's).
+        var macHasSound = false
+        var microphone = false
+        var iPad = false
+        /// The three switches under Pencil Pressure and Tilt.
+        var pencilRowsUnder = false
+        var pictureInPicture = false
+        var largerPicture = false
+        /// Hide Thumbnails While Typing (an iPhone's).
+        var hideThumbnails = false
+        /// Arrow Keys (an iPhone's).
+        var arrowKeys = false
+        /// Send ⌘ Shortcuts to ‹Mac› (the iPad app on a Mac).
+        var macKeyCommands = false
+        /// Touch Mode (not on a Mac).
+        var touchMode = true
+        var clipboard = false
+        var sendFiles = false
+        var getFiles = false
+        var syncFolder = false
+        var camera = false
+        var unlock = false
+        /// Full Screen's rows (the stream screen gives them).
+        var fullScreen = true
+        var appIcon = false
+        /// An iPhone Duo (Around the Camera).
+        var duo = false
+
+        init() {}
+    }
+
+    /// Whether `row` shows anything here.
+    static func shows(_ row: Row, _ h: Here) -> Bool {
+        switch row {
+        case .notices, .problem, .appliesNote, .sillHostNote: return h.macSettings
+        case .macStatus: return !h.macSettings
+        case .stream, .virtualDisplay, .prioritizeSpeed, .bringWindows, .sendAudio: return h.macSettings
+        case .virtualDesktop: return h.macSettings && h.virtualDesktop
+        case .directWireless: return h.macSettings && h.directWireless
+        case .awayFromHome: return h.macSettings && h.awayFromHome
+        case .fullScreen, .startInFullScreen, .shake: return h.fullScreen
+        case .menus, .version, .deviceHeading: return true
+        case .smoothing, .trackpadSpeed, .holdThenDrag, .reverseScrolling, .followPointer, .thumbnailHold, .gestures,
+             .pinch, .keys, .gameController, .recording, .name, .keepInBackground, .tour, .thanks:
+            return true
+        case .largerPicture: return h.largerPicture
+        case .pictureInPicture: return h.pictureInPicture
+        case .microphone: return h.microphone
+        case .touchMode: return h.touchMode
+        case .hideThumbnails: return h.hideThumbnails
+        case .clipboard: return h.clipboard
+        case .pencil: return h.iPad
+        case .sendFiles: return h.sendFiles
+        case .getFiles: return h.getFiles
+        case .syncFolder: return h.syncFolder
+        case .camera: return h.camera
+        case .unlock: return h.unlock
+        case .appIcon: return h.appIcon
+        case .cameraCorner: return h.duo
+        }
+    }
+
+    /// The menus that show here, in order: a page with no row here does not (Apple Pencil on an iPhone; Look where iOS
+    /// cannot change the icon, off the Duo). A page with the Mac's rows shows while they load, or for a Mac that
+    /// cannot send them, where its first line says so.
+    static func menus(_ h: Here) -> [Page] {
+        Page.allCases.filter { page in
+            rows(page).contains { $0.kind == .setting && (shows($0, h) || ($0.macs && !h.macSettings)) }
+        }
+    }
+
+    /// What a screen shows, in two parts for SettingsPane.Layout: the Mac's (`mac`, under the header) and this
+    /// device's (`device`). One column runs them together; around the Duo's fold each has its page.
+    struct Content: Equatable {
+        var mac: [Row]
+        var device: [Row]
+        /// The two parts around a fold: the Mac's on the leading page (or the upper one), this device's on the other,
+        /// and a page with no Mac's rows all on the leading one, so its trailing page is not the only one used.
+        var aroundFold: (leading: [Row], trailing: [Row]) { mac.isEmpty ? (device, []) : (mac, device) }
+
+        static func == (a: Content, b: Content) -> Bool { a.mac == b.mac && a.device == b.device }
+    }
+
+    /// The first screen here: the callouts (a refused change's among them) and the card, or, while the Mac's settings
+    /// do not show, the line that says why; Full Screen; then the menus and the version.
+    static func firstScreen(_ h: Here) -> Content {
+        let mac: [Row] = (h.macSettings ? [.notices, .stream] : [.macStatus]) + (h.fullScreen ? [.fullScreen] : [])
+        return Content(mac: mac, device: [.menus, .version])
+    }
+
+    /// `page` here: the Mac's rows that show (after a refused change's callout; or the line that says why they do not),
+    /// then, where there are both, "This iPad" over this device's.
+    static func content(_ page: Page, _ h: Here) -> Content {
+        let all = rows(page)
+        var mac = all.filter { $0.macs && shows($0, h) }
+        let hasMacs = all.contains { $0.macs && $0.kind == .setting }
+        if hasMacs { mac = h.macSettings ? [.problem] + mac : [.macStatus] }
+        let device = all.filter { !$0.macs && shows($0, h) }
+        return Content(mac: mac, device: mac.isEmpty || device.isEmpty ? device : [.deviceHeading] + device)
+    }
+
+    // MARK: - The summaries
+
+    /// The line under a menu's name: what its page holds here, in its order, the first word a capital. New words for
+    /// people (Noah reads them in the pull request).
+    static func summary(_ page: Page, _ h: Here, device: String) -> String {
+        var items: [String] = []
+        func add(_ item: String, _ when: Bool = true) { if when { items.append(item) } }
+        switch page {
+        case .picture:
+            add("Virtual Display", h.macSettings)
+            add("Virtual Desktop", h.macSettings && h.virtualDesktop)
+            add("encoding speed", h.macSettings)
+            add("smoothing")
+            add("Larger Picture", h.largerPicture)
+            add("full screen", h.fullScreen)
+            add("Picture in Picture", h.pictureInPicture)
+        case .sound:
+            add("Send Audio", h.macSettings)
+            add("Mute", h.macSettings && h.macHasSound)
+            add("the microphone to your Mac", h.microphone)
+        case .touch:
+            add("Touch Mode", h.touchMode)
+            add("Trackpad Speed")
+            add("Hold, Then Drag")
+            add("scrolling")
+            add("gestures")
+            add("pinch")
+        case .keyboard:
+            add("the clipboard", h.clipboard)
+            add("arrow keys", h.arrowKeys)
+            add("modifier keys")
+            add("dictated line breaks")
+            add("⌘ shortcuts", h.macKeyCommands)
+        case .controllers:
+            add("a connected controller")
+            add("the touch controller")
+        case .pencil:
+            add("pressure and tilt", h.iPad)
+            add("Ignore Fingers", h.iPad && h.pencilRowsUnder)
+            add("smoothing", h.iPad && h.pencilRowsUnder)
+        case .files:
+            switch (h.sendFiles, h.getFiles) {
+            case (true, true): add("send and get files and photos")
+            case (true, false): add("send files and photos")
+            case (false, true): add("get files and photos")
+            case (false, false): break
+            }
+            add("the Sill Folder", h.syncFolder)
+            add("Share Camera", h.camera)
+        case .recording:
+            add("Start Recording")
+            add("its sound", h.macHasSound)
+        case .connection:
+            add("direct wireless", h.macSettings && h.directWireless)
+            add("away from home", h.macSettings && h.awayFromHome)
+            add("this \(device)’s name")
+            add("the background")
+            add("Unlock", h.unlock)
+        case .look:
+            add("App Icon", h.appIcon)
+            add("Around the Camera", h.duo)
+        case .about:
+            add("the tour")
+            add("What’s New")
+            add("Sponsors and Contributors")
+        }
+        return capitalized(items.joined(separator: ", "))
+    }
+
+    /// The first letter a capital: "the tour, …" starts "The tour, …"; "⌘ shortcuts" and a name stay as they are.
+    static func capitalized(_ line: String) -> String {
+        guard let first = line.first else { return line }
+        return first.uppercased() + line.dropFirst()
+    }
+
+    // MARK: - Opening at a row
+
+    /// DEBUG `-SillSettingsScroll <key>`: the row it opens Settings at (its page, scrolled to it), for a harness photo.
+    /// Every key that went to a row before the menus goes to the row's group now.
+    static func anchor(_ key: String) -> Row? {
+        switch key {
+        case "gestures": return .gestures
+        case "sound": return .sendAudio
+        case "mute": return .sendAudio
+        case "reverse": return .reverseScrolling
+        case "follow": return .followPointer
+        case "touch": return .touchMode
+        case "speed": return .trackpadSpeed
+        case "commands": return .keys
+        case "hold": return .thumbnailHold
+        case "typing": return .hideThumbnails
+        case "clipboard", "clipboardgroup": return .clipboard
+        case "pinch": return .pinch
+        case "pip": return .pictureInPicture
+        case "holddrag": return .holdThenDrag
+        case "fullscreen": return .fullScreen
+        case "vdesk": return .virtualDesktop
+        case "bring": return .bringWindows
+        case "keys": return .keys
+        case "camera": return .camera
+        case "cameracorner": return .cameraCorner
+        case "appicon": return .appIcon
+        case "recording": return .recording
+        case "pencil": return .pencil
+        case "files": return .sendFiles
+        case "getfiles": return .getFiles
+        case "sync": return .syncFolder
+        case "thanks": return .thanks
+        case "name": return .name
+        case "gamepad": return .gameController
+        case "mic": return .microphone
+        case "unlock": return .unlock
+        case "background": return .keepInBackground
+        case "direct": return .directWireless
+        case "away": return .awayFromHome
+        case "smoothing": return .smoothing
+        case "tour": return .tour
+        default: return nil
+        }
+    }
+
+    /// Every key `anchor` takes, for the check and docs/BUILD-AND-RUN.md.
+    static let anchorKeys = ["gestures", "sound", "mute", "reverse", "follow", "touch", "speed", "commands", "hold", "typing",
+                             "clipboard", "clipboardgroup", "pinch", "pip", "holddrag", "fullscreen", "vdesk", "bring", "keys",
+                             "camera", "cameracorner", "appicon", "recording", "pencil", "files", "getfiles", "sync", "thanks",
+                             "name", "gamepad", "mic", "unlock", "background", "direct", "away", "smoothing", "tour"]
+
+    /// DEBUG `-SillSettingsPage <page>` (a Page's raw value): Settings opens on that page, for a harness photo; else the
+    /// page of `-SillSettingsScroll`'s row; else the first screen, as Settings always opens.
+    static func startPage(page: String?, scroll: String?) -> Page? {
+        if let page, let p = Page(rawValue: page) { return p }
+        return scroll.flatMap(anchor).flatMap { self.page(of: $0) }
+    }
+}

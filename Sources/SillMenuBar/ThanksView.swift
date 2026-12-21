@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// Settings › General's Sponsors and Contributors… (issue #154): the sponsors by the name they show on GitHub and how
-/// many more sponsor privately, then the contributors with what each brought, every name a link to the person's
-/// GitHub page in the browser. The list is `Thanks` (Thanks.swift), built in and the same as the site's contribute
+/// many more sponsor privately, then Sill's maker and the contributors with what each brought, every name a link to
+/// the person's GitHub page in the browser. The list is `Thanks` (Thanks.swift), built in and the same as the site's contribute
 /// page (Tests/checks/thanks): nothing is fetched. A sheet over the Settings window, closed by Done (Return).
 struct ThanksView: View {
     /// Closes the sheet (nil in a preview, which shows no Done).
@@ -34,6 +34,14 @@ struct ThanksView: View {
                     Footnote(Thanks.Copy.sponsorsFootnote(asOf: Thanks.asOf))
                 }
                 Section {
+                    // Sill's maker first, with his one line (Noah, 2026-12-21).
+                    VStack(alignment: .leading, spacing: 2) {
+                        name(Thanks.maker)
+                        Text(Thanks.Copy.makerLine)
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     ForEach(Thanks.contributors, id: \.person.login) { contributor in
                         VStack(alignment: .leading, spacing: 2) {
                             name(contributor.person)

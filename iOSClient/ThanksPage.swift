@@ -1,9 +1,10 @@
 import SwiftUI
 
 /// The thank-you page (issue #154), from Settings' Sponsors and Contributors row: the sponsors by the name they show on
-/// GitHub and how many more sponsor privately, then the contributors with what each brought, every name opening the
-/// person's GitHub page in the browser. The list is `Thanks` (Sources/SillMenuBar/Thanks.swift), built in, the same
-/// as the site's contribute page (Tests/checks/thanks): nothing is fetched. No tip link (docs/LAYOUT.md: tip links
+/// GitHub and how many more sponsor privately, then Sill's maker (`Thanks.maker`) and the contributors with what each
+/// brought, every name opening the person's GitHub page in the browser. The list is `Thanks`
+/// (Sources/SillMenuBar/Thanks.swift), built in, the same as the site's contribute page (Tests/checks/thanks), the maker
+/// apart: nothing is fetched. No tip link (docs/LAYOUT.md: tip links
 /// never in the iOS app). A sheet of its own over the Settings pane, dark as the app, closed by Done or a swipe down.
 struct ThanksPage: View {
     @Environment(\.dismiss) private var dismiss
@@ -28,6 +29,8 @@ struct ThanksPage: View {
                     Text(Thanks.Copy.sponsorsFootnote(asOf: Thanks.asOf))
                 }
                 Section {
+                    // Sill's maker first, with his one line (Noah, 2026-12-21).
+                    name(Thanks.maker, under: Thanks.Copy.makerLine)
                     ForEach(Thanks.contributors, id: \.person.login) { contributor in
                         name(contributor.person, under: Thanks.workLine(contributor.work))
                     }

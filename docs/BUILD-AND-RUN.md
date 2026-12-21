@@ -506,7 +506,11 @@ reason the device does not know; the mock never browses) and remote access's `re
 pairing|remotedial|remotefail|camera|externalpair` (`-SillRemoteFailure
 vpnoff|timeout|timeoutip|refused|dns|wrongmac|revoked|notsill|gaveup|quit|removed|
 remoteoff` picks remotefail's words), the settings cases `remote|remoteinternet|
-remoteslow|remotepair|remoteoff|noremote`, `-SillSettingsEnd 1` (Settings'
+remoteslow|remotepair|remoteoff|noremote`, `-SillSettingsPage picture|sound|touch|keyboard|controllers|pencil|files|recording|connection|look|about`
+(Settings opens on that menu's page instead of its first screen; since 2026-12-21 every `-SillSettingsScroll <key>`
+opens the page of its row and scrolls it there, the keys in SettingsMenus.anchor, `cameracorner`, `getfiles`, `sync`,
+`unlock`, `background`, `direct`, `away`, `smoothing` and `tour` new with the menus; `fullscreen` stays on the first
+screen; Settings itself always opens on its first screen), `-SillSettingsEnd 1` (Settings'
 parts scrolled to their ends), `-SillSettingsScrollArea 1` (each of Settings' scroll
 views outlined in orange: where a drag scrolls the rows, the whole screen in one column out
 to its edges, each page around the fold; none where the rows fit), `-SillSettingsSystemEdge 1`

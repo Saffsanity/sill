@@ -1,0 +1,105 @@
+"""Mutants of iOSClient/SettingsMenus.swift, of the panel's text and of the project's stack size (docs/settings-pane-plan.md,
+"Menus"): each changes one of them in one place and must make the check (main.swift) fail. usage: mutants.py"""
+import os, subprocess, sys
+SP = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(SP, "..", "..", ".."))   # the repository
+OUT = os.path.join(ROOT, ".build", "checks", "settings-menus")
+os.makedirs(OUT, exist_ok=True)
+FILES = {"model": "iOSClient/SettingsMenus.swift", "panel": "iOSClient/HostSettingsPanel.swift",
+         "project": "iOSClient/Sill.xcodeproj/project.pbxproj"}
+M, P, X = "model", "panel", "project"
+MUTANTS = [
+    # Which page, and the first screen.
+    ("A1 a row on two pages", M, "case .sound: return [.sendAudio, .microphone]", "case .sound: return [.sendAudio, .microphone, .pinch]"),
+    ("A2 a row on none", M, "case .controllers: return [.gameController]", "case .controllers: return []"),
+    ("A3 a row on the first screen too", M, "static let firstScreenRows: [Row] = [.notices, .stream, .fullScreen, .menus, .version]",
+     "static let firstScreenRows: [Row] = [.notices, .stream, .fullScreen, .smoothing, .menus, .version]"),
+    ("A4 a row moved to another page", M, "case .look: return [.appIcon, .cameraCorner]", "case .look: return [.appIcon, .cameraCorner, .name]"),
+    ("A5 Full Screen off the first screen", M, "static let firstScreenRows: [Row] = [.notices, .stream, .fullScreen, .menus, .version]",
+     "static let firstScreenRows: [Row] = [.notices, .stream, .menus, .version]"),
+    # The menus.
+    ("B1 two menus the other way round", M, "case picture, sound, touch, keyboard,", "case sound, picture, touch, keyboard,"),
+    ("B2 a menu renamed", M, 'case .look: return "Look"', 'case .look: return "Appearance"'),
+    ("B3 the heading renamed", M, 'static let moreSettings = "More Settings"', 'static let moreSettings = "More"'),
+    # The order rules.
+    ("C1 this device's row before the Mac's", M, "case .connection: return [.directWireless, .sillHostNote, .awayFromHome, .name,",
+     "case .connection: return [.name, .directWireless, .sillHostNote, .awayFromHome,"),
+    ("C2 Picture in Picture not last", M, ".smoothing, .largerPicture, .startInFullScreen, .shake, .pictureInPicture]",
+     ".smoothing, .largerPicture, .pictureInPicture, .startInFullScreen, .shake]"),
+    ("C3 Touch Mode not first", M, "case .touch: return [.touchMode, .trackpadSpeed,", "case .touch: return [.trackpadSpeed, .touchMode,"),
+    ("C4 Bring Windows before what it hangs under", M,
+     "return [.virtualDisplay, .virtualDesktop, .prioritizeSpeed, .appliesNote, .bringWindows,",
+     "return [.virtualDisplay, .bringWindows, .virtualDesktop, .prioritizeSpeed, .appliesNote,"),
+    ("C5 Bring Windows counted this device's", M, "                 .bringWindows, .sendAudio, .directWireless, .sillHostNote, .awayFromHome:",
+     "                 .sendAudio, .directWireless, .sillHostNote, .awayFromHome:"),
+    # What shows.
+    ("D1 Apple Pencil on an iPhone", M, "case .pencil: return h.iPad", "case .pencil: return true"),
+    ("D2 Around the Camera off the Duo", M, "case .cameraCorner: return h.duo", "case .cameraCorner: return true"),
+    ("D3 Files' menu without its rows", M, "case .camera: return h.camera", "case .camera: return true"),
+    ("D4 the Mac's pages hidden for an older Mac", M, "rows(page).contains { $0.kind == .setting && (shows($0, h) || ($0.macs && !h.macSettings)) }",
+     "rows(page).contains { $0.kind == .setting && shows($0, h) }"),
+    ("D5 the Virtual Desktop whatever the Mac", M, "case .virtualDesktop: return h.macSettings && h.virtualDesktop",
+     "case .virtualDesktop: return h.macSettings"),
+    ("D6 This iPad over a page of its own rows", M, "device: mac.isEmpty || device.isEmpty ? device : [.deviceHeading] + device",
+     "device: device.isEmpty ? device : [.deviceHeading] + device"),
+    ("D7 no line while the Mac's rows load", M, "if hasMacs { mac = h.macSettings ? [.problem] + mac : [.macStatus] }",
+     "if hasMacs { mac = h.macSettings ? [.problem] + mac : mac }"),
+    ("D8 a device-only page split round the fold", M, "var aroundFold: (leading: [Row], trailing: [Row]) { mac.isEmpty ? (device, []) : (mac, device) }",
+     "var aroundFold: (leading: [Row], trailing: [Row]) { (mac, device) }"),
+    ("D9 Full Screen without the stream screen's", M,
+     "let mac: [Row] = (h.macSettings ? [.notices, .stream] : [.macStatus]) + (h.fullScreen ? [.fullScreen] : [])",
+     "let mac: [Row] = (h.macSettings ? [.notices, .stream] : [.macStatus]) + [.fullScreen]"),
+    # The summaries.
+    ("E1 Larger Picture named where it is not", M, 'add("Larger Picture", h.largerPicture)', 'add("Larger Picture")'),
+    ("E2 a summary's word changed", M, 'add("the microphone to your Mac", h.microphone)', 'add("the microphone", h.microphone)'),
+    ("E3 no capital", M, "return capitalized(items.joined(separator: \", \"))", "return items.joined(separator: \", \")"),
+    ("E4 joined with and", M, "return capitalized(items.joined(separator: \", \"))", "return capitalized(items.joined(separator: \" and \"))"),
+    ("E5 the Pencil's rows named while hidden", M, 'add("Ignore Fingers", h.iPad && h.pencilRowsUnder)', 'add("Ignore Fingers", h.iPad)'),
+    ("E6 files: get alone said as send", M, 'case (false, true): add("get files and photos")', 'case (false, true): add("send files and photos")'),
+    # Opening at a row.
+    ("F1 a key on the wrong row", M, 'case "mic": return .microphone', 'case "mic": return .sendAudio'),
+    ("F2 a key dropped", M, 'case "gamepad": return .gameController\n', ''),
+    ("F3 the page argument ignored", M, "if let page, let p = Page(rawValue: page) { return p }", ""),
+    ("F4 the scroll's page ignored", M, "return scroll.flatMap(anchor).flatMap { self.page(of: $0) }", "return nil"),
+    # The panel.
+    ("G1 a row drawn without its AnyView", P, "case .pinch: return AnyView(pinchRows)", "case .pinch: return AnyView(gesturesRows)"),
+    ("G2 Disconnect on every page", P, "let foot = page == nil", "let foot = true"),
+    ("G3 the first screen's rows by hand", P, "let content = page.map { SettingsMenus.content($0, here) } ?? SettingsMenus.firstScreen(here)",
+     "let content = SettingsMenus.firstScreen(here)"),
+    ("G4 the swipe in holding the scroll back", P, "pan.cancelsTouchesInView = false", "pan.cancelsTouchesInView = true"),
+    ("G5 VoiceOver's escape closing from a page", P, ".accessibilityAction(.escape) { if page != nil { goBack() } else { close() } }",
+     ".accessibilityAction(.escape, close)"),
+    ("G6 the summary left off", P, "MenuRow(title: p.title, summary: SettingsMenus.summary(p, h, device: device)) { open(p) }",
+     "MenuRow(title: p.title, summary: \"\") { open(p) }"),
+    ("G7 the swipe in by another rule", P, "return rule.moved(x: edge.x(now.x), y: Double(now.y), t: 0) == .swipe", "return true"),
+    # The stack.
+    ("H1 the 16 MB stack gone from one build", X, '"-Wl,-stack_size,0x1000000",', '"-Wl,-dead_strip",'),
+]
+originals = {k: open(os.path.join(ROOT, v), encoding="utf-8").read() for k, v in FILES.items()}
+exe = os.path.join(OUT, "mutant")
+caught = 0
+for name, which, old, new in MUTANTS:
+    text = originals[which]
+    n = text.count(old)
+    if n < 1 or (n != 1 and which != X):
+        print(f"{name}: NOT APPLIED (pattern found {n} times)"); continue
+    paths = {}
+    for k in FILES:
+        p = os.path.join(OUT, "mutant-" + os.path.basename(FILES[k]))
+        open(p, "w", encoding="utf-8").write(text.replace(old, new, 1) if k == which else originals[k])
+        paths[k] = p
+    model = os.path.join(OUT, "SettingsMenus.swift")
+    open(model, "w", encoding="utf-8").write(open(paths[M], encoding="utf-8").read())
+    if os.path.exists(exe): os.remove(exe)
+    c = subprocess.run(["swiftc", "-O", model, os.path.join(SP, "main.swift"), "-o", exe], capture_output=True, text=True)
+    if c.returncode != 0:
+        print(f"{name}: did not compile: {c.stderr.strip().splitlines()[0] if c.stderr.strip() else ''}"); continue
+    r = subprocess.run([exe, paths[P], paths[X]], capture_output=True, text=True, timeout=600)
+    failed = [l for l in r.stdout.splitlines() if l.startswith("FAIL")]
+    if r.returncode != 0:
+        caught += 1
+        print(f"{name}: caught ({len(failed)} FAIL lines; first: {failed[0][:150] if failed else 'exit ' + str(r.returncode)})")
+    else:
+        print(f"{name}: SURVIVED")
+print(f"{caught} of {len(MUTANTS)} mutants caught")
+sys.exit(0 if caught == len(MUTANTS) else 1)

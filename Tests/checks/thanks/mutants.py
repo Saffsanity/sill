@@ -46,6 +46,9 @@ MUTANTS = [
     ("R14 none who sponsor privately still said", S, "case ..<1: return nil", "case ..<0: return nil"),
     ("W1 the row's words", S, 'static let rowTitle = "Sponsors and Contributors"', 'static let rowTitle = "Supporters"'),
     ("W2 the sponsors' footnote without the month", S, '"As of \\(asOf). Sponsors who', '"Sponsors who'),
+    ("W3 the maker's line as a list of work", S, 'static let makerLine = "Creator and maintainer of Sill"', 'static let makerLine = "Settings menus and everything else"'),
+    ("W4 the maker's page another's", S, 'static let maker = Person(name: "Noah Saffer", login: "Saffsanity")', 'static let maker = Person(name: "Noah Saffer", login: "noahsaffer")'),
+    ("W5 the contributors' footnote without the maker", S, '"Sill’s maker first, then code that came from other people.', '"Code in Sill that came from other people.'),
 ]
 caught = 0
 originals = {S: open(SWIFT, encoding="utf-8").read(), P: open(PAGE, encoding="utf-8").read()}
