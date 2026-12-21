@@ -32,6 +32,7 @@ final class MicrophoneReceiver: @unchecked Sendable {
     private var reportedVoiceStatus: String?
     private var allowVoice = false
     private var voiceChanged = false
+    private var notifyMuteCheck = false
     private var ids: [ObjectIdentifier: Int] = [:]
     private var oids: [Int: ObjectIdentifier] = [:]
     private var names: [Int: String] = [:]
@@ -306,8 +307,12 @@ final class MicrophoneReceiver: @unchecked Sendable {
             // A departing turn keeps the virtual input selected until mute is confirmed.
             // Refuse overlapping claims instead of letting a new phone inherit a live turn.
             let draining = voice != nil && (request != owner || !allowed)
-            let selected = draining ? false : inputRoute.update(request?.token, at: now)
-            if draining || selected != true { voice?.stop() }
+            // A new explicit Talk tap can reveal a hidden launcher. Keep its token
+            // pending until the old worker finishes. Never acknowledge or play it early.
+            let retry = draining && allowed && request?.skydive == true ? request?.token : nil
+            let selected: Bool? = draining ? nil : inputRoute.update(request?.token, at: now)
+            if draining || selected != true { voice?.stop(retry: retry) }
+            if draining && request != lastRequest { voiceChanged = true }
             if voice == nil, request != owner {
                 if owner != nil { voiceChanged = true }
                 owner = nil
@@ -352,7 +357,8 @@ final class MicrophoneReceiver: @unchecked Sendable {
             for (oid, state) in states {
                 guard var state, state.takesOffers else { continue }
                 state.defaultInput = false
-                state.skydive = voiceStatus == "check" ? "check" : (allowVoice && voice == nil ? "ready" : nil)
+                let canStart = allowVoice && (voice == nil || lastRequest != owner)
+                state.skydive = notifyMuteCheck ? "check" : (canStart ? "ready" : nil)
                 if let request = lastRequest, let selected = lastSelection, ids[oid] == request.session {
                     state.inputRequest = request.token
                     state.defaultInput = selected
@@ -378,8 +384,14 @@ final class MicrophoneReceiver: @unchecked Sendable {
             } else if self.voiceStatus != "failed" || status == "check" {
                 self.voiceStatus = status
             }
+            // Send the warning once, then restore the Talk chooser for a fresh tap.
+            self.notifyMuteCheck = status == "check"
             self.voiceChanged = true
             self.apply([] as [MicrophonePolicy.Host.Effect])
+            if self.notifyMuteCheck {
+                self.notifyMuteCheck = false
+                self.voiceChanged = true
+            }
         }
     }
 

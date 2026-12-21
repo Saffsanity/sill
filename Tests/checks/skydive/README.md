@@ -6,3 +6,6 @@
 
 Also checks that a live launcher alone cannot indicate Listening and that the
 audio indication expires on a stall and returns when scheduling resumes.
+
+Checks hidden-launcher recovery after sustained input shutdown, interrupted
+readings, missing process evidence and a single summon per explicit retry.

@@ -1,4 +1,5 @@
 import AppKit
+import CoreAudio
 import ApplicationServices
 
 /// The launcher can be live while iOS has only sent its format. Publish Listening
@@ -23,8 +24,14 @@ struct SkydiveTurn {
     private(set) var engaged = false
     private var quietSince: Double?
     private var wasLive = false
+    private var sawInput = false
+    private var inactiveSince: Double?
+    private var reopenedFor: UUID?
 
-    mutating func step(_ control: Control, stopping: Bool, elapsed: Double) -> Action {
+    mutating func step(_ control: Control, stopping: Bool, elapsed: Double, inputActive: Bool? = nil,
+                       retry: UUID? = nil) -> Action {
+        if control == .live && inputActive == true { sawInput = true }
+        if control != .hidden || inputActive != false { inactiveSince = nil }
         if stopping {
             guard engaged else { return .finished }
             switch control {
@@ -34,7 +41,19 @@ struct SkydiveTurn {
             case .idle:
                 if quietSince == nil { quietSince = elapsed }
                 return elapsed - (quietSince ?? elapsed) >= 0.6 ? .finished : .wait
-            default:
+            case .hidden:
+                quietSince = nil
+                // Closing the composer removes the mute button. Require a real transition
+                // on this process, with consecutive successful reads after it stopped.
+                if sawInput && inputActive == false {
+                    if inactiveSince == nil { inactiveSince = elapsed }
+                    if elapsed - (inactiveSince ?? elapsed) >= 1.5 { return .finished }
+                } else if let retry, retry != reopenedFor {
+                    reopenedFor = retry
+                    return .summon
+                }
+                return .wait
+            case .unavailable:
                 quietSince = nil
                 return .wait
             }
@@ -64,6 +83,7 @@ final class SkydiveVoice: @unchecked Sendable {
     private let worker = DispatchQueue(label: "sill.skydive")
     private let lock = NSLock()
     private var cancelled = false
+    private var retry: UUID?
     private var turn = SkydiveTurn()
     private var previous = ""
     private var target: NSRunningApplication?
@@ -76,7 +96,12 @@ final class SkydiveVoice: @unchecked Sendable {
         worker.async { self.poll() }
     }
 
-    func stop() { lock.withLock { cancelled = true } }
+    func stop(retry: UUID? = nil) {
+        lock.withLock {
+            cancelled = true
+            self.retry = retry
+        }
+    }
 
     private func poll() {
         if target == nil {
@@ -86,11 +111,12 @@ final class SkydiveVoice: @unchecked Sendable {
         if target?.isTerminated == true { report("finished"); return }
         let (control, button) = Self.inspect(target, starting: !turn.engaged)
         let now = ProcessInfo.processInfo.systemUptime
-        let stopping = lock.withLock { cancelled }
+        let (stopping, retry) = lock.withLock { (cancelled, self.retry) }
+        let active = target.flatMap { Self.runningInput($0.processIdentifier) }
         if stopping && stoppingAt == nil { stoppingAt = now }
         let elapsed = now - (stoppingAt ?? began)
         if previous.isEmpty { print("Skydive: initial launcher control \(control).") }
-        let action = turn.step(control, stopping: stopping, elapsed: elapsed)
+        let action = turn.step(control, stopping: stopping, elapsed: elapsed, inputActive: active, retry: retry)
         var status = stopping ? (elapsed > 4 ? "check" : "stopping") : "starting"
         switch action {
         case .finished: report("finished"); return
@@ -99,7 +125,8 @@ final class SkydiveVoice: @unchecked Sendable {
             stop()
         case .listening: status = "listening"
         case .summon:
-            if !lock.withLock({ cancelled }), let down = CGEvent(keyboardEventSource: nil, virtualKey: 49, keyDown: true),
+            let permitted = lock.withLock { stopping ? retry != nil && retry == self.retry : !cancelled }
+            if permitted, let down = CGEvent(keyboardEventSource: nil, virtualKey: 49, keyDown: true),
                let up = CGEvent(keyboardEventSource: nil, virtualKey: 49, keyDown: false) {
                 for event in [down, up] {
                     event.flags = .maskControl
@@ -114,8 +141,24 @@ final class SkydiveVoice: @unchecked Sendable {
         case .wait: break
         }
         if previous != status { previous = status; report(status) }
-        let delay = status == "check" ? 2.0 : (status == "listening" ? 0.75 : 0.2)
+        let delay = status == "check" && retry == nil ? 2.0 : (status == "listening" ? 0.75 : 0.2)
         worker.asyncAfter(deadline: .now() + delay) { self.poll() }
+    }
+
+    private static func runningInput(_ pid: pid_t) -> Bool? {
+        guard #available(macOS 14.2, *) else { return nil }
+        var pid = pid
+        var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyTranslatePIDToProcessObject,
+                                                 mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+        var process: AudioObjectID = 0
+        var size = UInt32(MemoryLayout<AudioObjectID>.size)
+        guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address,
+                                         UInt32(MemoryLayout<pid_t>.size), &pid, &size, &process) == noErr,
+              process != kAudioObjectUnknown else { return nil }
+        address.mSelector = kAudioProcessPropertyIsRunningInput
+        var active: UInt32 = 0
+        guard AudioObjectGetPropertyData(process, &address, 0, nil, &size, &active) == noErr else { return nil }
+        return active != 0
     }
 
     private static func inspect(_ app: NSRunningApplication?, starting: Bool) -> (SkydiveTurn.Control, AXUIElement?) {
