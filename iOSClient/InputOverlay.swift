@@ -1478,6 +1478,19 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
 
     /// The proxy's `take`: first responder, for the hardware keyboard (`automatic`) or as the person's.
     func take(automatic: Bool) {
+        #if DEBUG
+        if !automatic, KeyboardShowPath.askDelay > 0 {
+            // An experiment: the ask itself later, nothing held (KeyboardShowPath).
+            print("keyboard: -SillKeyboardAskDelay: asking \(KeyboardShowPath.askDelay) ms later")
+            DispatchQueue.main.asyncAfter(deadline: .now() + Double(KeyboardShowPath.askDelay) / 1000) { [weak self] in
+                guard let self, self.window != nil, !self.isFirstResponder else { return }
+                self.askedAutomatic = false
+                _ = self.becomeFirstResponder()
+                self.askedAutomatic = nil
+            }
+            return
+        }
+        #endif
         askedAutomatic = automatic
         _ = becomeFirstResponder()
         askedAutomatic = nil
@@ -1500,6 +1513,12 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         let automatic = askedAutomatic ?? (keyboardProxy?.unpromptedKindIsAutomatic(for: self) ?? false)
         let before = holdsForHardwareKeyboard
         applyInputViews(automatic: automatic)
+        #if DEBUG
+        if !automatic, KeyboardShowPath.stallBefore > 0 {
+            print("keyboard: -SillKeyboardStallBefore: the main thread held \(KeyboardShowPath.stallBefore) ms before the ask")
+            Thread.sleep(forTimeInterval: Double(KeyboardShowPath.stallBefore) / 1000)
+        }
+        #endif
         if !automatic { KeyboardShowPath.asked() }
         let became = super.becomeFirstResponder()
         if became {
@@ -1525,7 +1544,19 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
             #endif
             keyboardProxy?.became(self, automatic: askedAutomatic)
             KeyboardFrameMonitor.shared.holds(self, true)
+            #if DEBUG
+            if KeyboardShowPath.lateModeRead, !automatic {
+                print("keyboard: -SillKeyboardModeRead late: the input mode read 0.6 s after the ask")
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
+                    guard let self, self.isFirstResponder else { return }
+                    KeyboardFrameMonitor.shared.modeChanged(to: self.textInputMode?.primaryLanguage)
+                }
+            } else {
+                KeyboardFrameMonitor.shared.modeChanged(to: textInputMode?.primaryLanguage)
+            }
+            #else
             KeyboardFrameMonitor.shared.modeChanged(to: textInputMode?.primaryLanguage)
+            #endif
             #if DEBUG
             if !holdsForHardwareKeyboard { KeyboardGhostProbe.shared.watch(window, why: "first responder") }
             #endif
@@ -2830,17 +2861,27 @@ final class KeyboardFrameMonitor: ObservableObject {
 /// frames, on Noah's iPhone Duo, never on the first show and never in Notes). So Sill does nothing of its own between
 /// the ask and that placement: the stream screen hears "the keyboard is shown" (which lays the whole screen out
 /// again) only a turn after iOS's report, or after `longestWait` where no report comes (a hardware keyboard), and
-/// KeyboardFrameMonitor publishes a coming keyboard's frame a turn after the report instead of inside it. A theory
-/// until his Duo confirms it: DEBUG `-SillKeyboardShowPath old` is the way before, `-SillKeyboardStall <ms>` holds
-/// the main thread after the ask, and each show prints its timings.
+/// KeyboardFrameMonitor publishes a coming keyboard's frame a turn after the report instead of inside it. HIS DUO SAID
+/// NO (2026-12-21: almost every show still flashed), so this is off: DEBUG `-SillKeyboardShowPath quiet` turns it on
+/// for a test, `-SillKeyboardStall <ms>` holds the main thread after the ask (300 ms: 0 of 34 flashed), and each show
+/// prints its timings.
 enum KeyboardShowPath {
     /// Nothing of Sill's between the ask and the placement. False only with DEBUG `-SillKeyboardShowPath old`.
     static let quiet: Bool = {
         #if DEBUG
-        if UserDefaults.standard.string(forKey: "SillKeyboardShowPath") == "old" { return false }
+        if UserDefaults.standard.string(forKey: "SillKeyboardShowPath") == "quiet" { return true }
         #endif
-        return true
+        return false
     }()
+    #if DEBUG
+    /// Experiments for his Duo (keys-flash; counted there on 2026-12-21: the way before 10 of 16 shows flashed, with
+    /// `-SillKeyboardStall 300` 0 of 34, with `quiet` almost every one): `-SillKeyboardModeRead late` reads the
+    /// keyboard's input mode 0.6 s after the ask instead of at once; `-SillKeyboardStallBefore <ms>` holds the main
+    /// thread BEFORE the ask; `-SillKeyboardAskDelay <ms>` asks that much later without holding anything.
+    static let lateModeRead = UserDefaults.standard.string(forKey: "SillKeyboardModeRead") == "late"
+    static let stallBefore = UserDefaults.standard.integer(forKey: "SillKeyboardStallBefore")
+    static let askDelay = UserDefaults.standard.integer(forKey: "SillKeyboardAskDelay")
+    #endif
     /// How long the stream screen waits to hear the keyboard is shown when iOS reports no keyboard.
     static let longestWait: Double = 0.25
 
