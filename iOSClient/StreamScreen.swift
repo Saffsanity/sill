@@ -465,7 +465,6 @@ struct StreamScreen: View {
                 // The hint, the first few times the interface hides: how to bring it back, by the left edge.
                 if hidden, hintShown {
                     FullScreenHint()
-                        .statsKeepOff()
                         .padding(.leading, room.minX + 18)
                         .padding(.trailing, 18)
                         .frame(width: geo.size.width, alignment: .leading)
@@ -479,7 +478,6 @@ struct StreamScreen: View {
                     let widest = corner == .bottomTrailing ? DuoPosture.clipboardChipMaxWidth(panel: panel, toggle: keyboardToggleFrame)
                                                            : max(0, panel.width - 16)
                     FileChip(client: client)
-                        .statsKeepOff()
                         .frame(maxWidth: widest, alignment: .trailing)
                         .padding(8)
                         .frame(width: panel.width, height: panel.height,
@@ -497,7 +495,6 @@ struct StreamScreen: View {
                     let widest = corner == .bottomTrailing ? DuoPosture.clipboardChipMaxWidth(panel: panel, toggle: keyboardToggleFrame)
                                                            : max(0, panel.width - 16)
                     RecordingNoteView(note: note)
-                        .statsKeepOff()
                         .frame(maxWidth: widest, alignment: .trailing)
                         .padding(8)
                         .frame(width: panel.width, height: panel.height,
@@ -510,7 +507,6 @@ struct StreamScreen: View {
                     let widest = corner == .bottomTrailing ? DuoPosture.clipboardChipMaxWidth(panel: panel, toggle: keyboardToggleFrame)
                                                            : max(0, panel.width - 16)
                     ClipboardChip(client: client)
-                        .statsKeepOff()
                         .frame(maxWidth: widest, alignment: .trailing)
                         .padding(8)
                         .frame(width: panel.width, height: panel.height,

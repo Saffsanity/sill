@@ -72,5 +72,6 @@ struct RecordingNoteView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(note.text)
         .accessibilityAddTraits(.isStaticText)
+        .statsKeepOff()     // Stats for Nerds never covers it (StatsOverlay)
     }
 }

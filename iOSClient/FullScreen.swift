@@ -250,6 +250,7 @@ struct FullScreenHint: View {
         .padding(.vertical, 10)
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Palette.bar.opacity(0.94)))
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.white.opacity(0.1), lineWidth: 1))
+        .statsKeepOff()     // Stats for Nerds never covers it (StatsOverlay)
         .frame(maxWidth: 340, alignment: .leading)
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .allowsHitTesting(false)
