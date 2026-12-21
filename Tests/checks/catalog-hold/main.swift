@@ -430,7 +430,7 @@ check("wiring: the list a device is sent orders its icons, in every way a list g
       && ordered(body("    func send(_ message: StreamMessage, to connection: NWConnection) {"), "if kind == .windowList { listed(message, to: [client]) }", "send(data, to: client)")
       && ordered(body("    func broadcastList(view: StreamMessage"), "listed(view, to: ready.filter { $0.viewsOffConsole", "listed(plain, to: ready.filter { !$0.viewsOffConsole", "send(")
       && body("    func broadcast(_ message: StreamMessage, picture:").contains("if message.kind == .windowList { listed(message, to:"))
-check("wiring: at home nothing is asked of a list", ordered(body("    private func listed(_ list: StreamMessage"), "some.filter { $0.route.isRemote }", "guard !away.isEmpty, let l = Wire.decode(WindowList.self"))
+check("wiring: at home nothing is asked of a list", ordered(body("    private func listed(_ list: StreamMessage"), "devices.filter { $0.route.isRemote }", "guard !away.isEmpty, let l = Wire.decode(WindowList.self"))
 
 print(failures == 0 ? "ALL PASS (\(passes))" : "\(failures) FAILED of \(passes + failures)")
 exit(failures == 0 ? 0 : 1)

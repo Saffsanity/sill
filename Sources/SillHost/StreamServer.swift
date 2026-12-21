@@ -1968,8 +1968,8 @@ final class StreamServer {
     }
 
     /// On `queue`: these devices were just sent this window list; away, its apps' icons go first.
-    private func listed(_ list: StreamMessage, to some: [Client]) {
-        let away = some.filter { $0.route.isRemote }
+    private func listed(_ list: StreamMessage, to devices: [Client]) {
+        let away = devices.filter { $0.route.isRemote }
         guard !away.isEmpty, let l = Wire.decode(WindowList.self, from: list.payload) else { return }
         let windows = l.windows.map { (id: $0.id, app: $0.bundleID) }
         for client in away { client.catalog.listed(windows) }
