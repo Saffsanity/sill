@@ -208,6 +208,29 @@ for scale in [1, 2] {
         }
     }
 }
+// Each drawing's own marks: points of the image, at 2x, inked through or clear.
+let marks: [(icon: MenuBarIcon, what: String, state: State, x: CGFloat, y: CGFloat, inked: Bool)] = [
+    (.original, "the iPad's screen, empty", .idle, 10.5, 7.8, false), (.original, "its window", .streaming, 10.5, 7.8, true),
+    (.community, "the phone in front of the Mac", .idle, 14.75, 15.9, true), (.community, "a gap round it", .idle, 8.3, 12.25, false),
+    (.community2, "the keyboard under the Mac", .idle, 10.5, 13.7, true), (.community2, "the phone round both", .idle, 2.75, 9, true),
+    (.windowsill, "the cat", .idle, 14.6, 12.5, true), (.windowsill, "its window lit", .streaming, 6, 9, true),
+    (.windowsill, "the cat dark in it", .streaming, 14.6, 12.5, false), (.windowsill, "the sill", .streaming, 10.5, 15.9, true),
+    (.ipadDesktop, "the Dock's first tile", .idle, 6.75, 12.75, true), (.ipadDesktop, "the menus", .idle, 6.5, 4.5, true),
+    (.laptopFold, "a key", .idle, 10.55, 12.35, true), (.laptopFold, "the trackpad", .idle, 10.5, 14.55, true),
+    (.glassPhone, "its island", .idle, 10.1, 3.8, true), (.glassPhone, "its window", .streaming, 10.5, 9, true),
+    (.retroBlue, "its foot", .idle, 8.5, 15.8, true), (.retroBlue, "the player", .idle, 14.5, 12, true), (.retroBlue, "the player's screen", .idle, 16.8, 10.5, false),
+    (.retroBlue, "no player under the badge", .attention, 14.5, 9, false),
+    (.retroSunshine, "its button", .idle, 4.75, 11.5, true), (.retroSunshine, "the player", .idle, 14.5, 12, true),
+    (.houseplant, "the pot", .idle, 16.1, 13, true), (.houseplant, "a leaf", .idle, 16.1, 4.4, true), (.houseplant, "its window lit", .streaming, 6, 9, true),
+    (.houseplant, "its window dark", .idle, 6, 11, false),
+    (.pointAndTouch, "the pointer", .idle, 12.3, 11.5, true), (.pointAndTouch, "a gap round it", .streaming, 10.7, 10, false),
+    (.pointAndTouch, "no pointer under the badge", .attention, 12.3, 11, false), (.pointAndTouch, "its window lit", .streaming, 6, 9, true),
+]
+for m in marks {
+    let a = ink(m.icon, m.state, scale: 2), at = a[Int(m.y * 2) * Int(g.width) * 2 + Int(m.x * 2)]
+    check("\(m.icon.rawValue) \(m.state): \(m.what) (\(String(format: "%.2f", at)))", m.inked ? at > 0.8 : at < 0.1)
+}
+check("a mark for every icon", Set(marks.map(\.icon)) == Set(MenuBarIcon.allCases))
 for icon in MenuBarIcon.allCases {
     let image = StatusGlyph.image(.idle, icon: icon)
     check("\(icon.rawValue): a template of 21 × 18 points, so the bar inks it", image.isTemplate && image.size == g && image.accessibilityDescription == "Sill")

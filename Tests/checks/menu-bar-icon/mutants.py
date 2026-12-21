@@ -60,7 +60,6 @@ M = [
     # The drawings.
     ("G1 no badge", G, "        if state == .attention {\n            let d", "        if state == .attention, icon == .original {\n            let d"),
     ("G2 the badge not cut out", G, "            ctx.setBlendMode(.clear)\n            ctx.fillEllipse(in: dot.insetBy(dx: -1.5, dy: -1.5))\n", ""),
-    ("G3 no layer: holes through what is behind", G, "            ctx.beginTransparencyLayer(auxiliaryInfo: nil)\n", "",),
     ("G4 two icons share a drawing", G, "case .retroSunshine: drawSunshine(state, pen)", "case .retroSunshine: drawSillBlue(state, pen)"),
     ("G5 the pointer missing", G, "        pen.cut(pointer, margin: 1.1)\n        pen.fill(pointer)\n", "        _ = pointer\n"),
     ("G6 a connected device shows nothing on ten of them", G, "case .connected: fill(disc(x, y, dot / 2))", "case .connected: break"),
@@ -73,8 +72,9 @@ M = [
      "        image.accessibilityDescription = \"Sill\"\n        return image\n    }\n\n    private static func draw("),
     ("G13 an iPad cut off at the edge", G, "pen.stroke(pen.box(1.25, 2.25, 18.5, 13.5, 2.3), 1.5)", "pen.stroke(pen.box(0.25, 2.25, 20.5, 13.5, 2.3), 1.5)"),
     ("G14 the phone's lines a trace", G, "pen.stroke(pen.box(-4.2, -7.2, 8.4, 14.4, 2.2), 1.6)", "pen.stroke(pen.box(-4.2, -7.2, 8.4, 14.4, 2.2), 0.4)"),
+    ("G16 no player beside the retro computers", G, "        pen.cut(body, margin: 1)\n        pen.fill(body)\n", "        _ = body\n"),
+    ("G17 the player stays under the badge", G, "        guard state != .attention else { return }\n        let x: CGFloat = 14", "        let x: CGFloat = 14"),
+    ("G18 no phone in front of the Mac", G, "        pen.cut(phone, margin: 1.6)\n        pen.stroke(phone, 1.2)\n", "        _ = phone\n"),
     ("G15 grey ink", G, "        ctx.setFillColor(NSColor.black.cgColor)\n", "        ctx.setFillColor(NSColor.darkGray.cgColor)\n"),
 ]
-# G3 takes the layer's two lines together.
-M = [m if not m[0].startswith("G3") else (m[0], G, ["            ctx.beginTransparencyLayer(auxiliaryInfo: nil)\n", "            ctx.endTransparencyLayer()\n"], ["", ""]) for m in M]
 sys.exit(0 if module.mutate("menu-bar-icon", M, sys.argv[1]) else 1)

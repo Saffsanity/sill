@@ -29,11 +29,7 @@ enum StatusGlyph {
     static func image(_ state: State, icon: MenuBarIcon = .standard) -> NSImage {
         let image = NSImage(size: size, flipped: true) { _ in
             guard let ctx = NSGraphicsContext.current?.cgContext else { return false }
-            // In a layer of its own: what is cut out of the drawing (a phone in front of a Mac, the badge) never cuts
-            // into what the image is drawn over.
-            ctx.beginTransparencyLayer(auxiliaryInfo: nil)
             draw(state, icon: icon, in: ctx)
-            ctx.endTransparencyLayer()
             return true
         }
         image.isTemplate = true
