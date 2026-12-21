@@ -266,11 +266,29 @@ final class CameraSink: CameraOutput, @unchecked Sendable {
                 q.async { self.startReturned(n, found, copied: copied, started: nil, queue: nil) }
                 return
             }
+            // Sill Camera checks Sill's program in the Applications folder before it takes the feed, and reads it only
+            // with a pass from Sill (CameraFeedPass): handed over first, a new one each time Sill asks.
+            let pass = Self.handPass(to: found.device)
+            if let pass { q.async { self.say(pass) } }
             let started = CMIODeviceStartStream(found.device, found.sink)
             if started != noErr { Self.unregister(found.sink) }
             q.async { self.startReturned(n, found, copied: copied, started: started, queue: started == noErr ? bufferQueue : nil) }
         }
         q.asyncAfter(deadline: .now() + CameraSinkPolicy.answerWait) { [weak self] in self?.watch(n) }
+    }
+
+    /// Makes the read pass for the Applications folder and writes it to Sill Camera; nil when it went, else the line
+    /// to log (Sill Camera then refuses Sill as "unchecked", and its own line says what it lacked). No pass is made for
+    /// a Sill outside the Applications folder: Sill Camera looks for Sill nowhere else. On `cmio`.
+    private static func handPass(to device: CMIOObjectID) -> String? {
+        guard Bundle.main.bundlePath.hasPrefix(CameraFeedPolicy.readableFolder) else { return nil }
+        let made = CameraFeedPass.make(folder: CameraFeedPolicy.readableFolder)
+        guard let pass = made.pass else {
+            return made.errno == 0 ? "Camera: this macOS makes no read pass for Sill Camera to check Sill with."
+                                   : "Camera: macOS made no read pass for Sill Camera to check Sill with (errno \(made.errno))."
+        }
+        let status = SinkCMIO.setString(pass, on: device, selector: SinkCMIO.passSelector)
+        return status == noErr ? nil : "Camera: Sill Camera did not take the read pass it checks Sill with (\(status))."
     }
 
     private func startReturned(_ n: Int, _ found: Found, copied: OSStatus, started: OSStatus?, queue: CMSimpleQueue?) {
@@ -524,9 +542,11 @@ final class CameraSink: CameraOutput, @unchecked Sendable {
 
 /// The few CoreMediaIO C calls the sink makes, by property address.
 private enum SinkCMIO {
-    /// Sill Camera's custom properties (SillCameraProvider: "4cc_SilS_glob_0000", "4cc_SilD_glob_0000").
+    /// Sill Camera's custom properties (SillCameraProvider: "4cc_SilS_glob_0000", "4cc_SilD_glob_0000", "4cc_SilP_glob_0000").
     static let stateSelector = fourCC("SilS")
     static let demandSelector = fourCC("SilD")
+    /// The read pass Sill hands over before it asks to feed ("4cc_SilP_glob_0000").
+    static let passSelector = fourCC("SilP")
 
     static func fourCC(_ s: String) -> CMIOObjectPropertySelector {
         s.utf8.reduce(0) { ($0 << 8) | CMIOObjectPropertySelector($1) }

@@ -15,7 +15,7 @@ import Foundation
 ///   and its frames count only while it feeds, and when it goes both go. Sill is known by its code alone (`look`): the
 ///   client's running code checked against Sill's requirement (identifier `me.saffer.sill.mac`, Apple's anchor, this
 ///   Sill Camera's own team), else, where the sandbox refuses that look (macOS 27 does), its program's file in the
-///   Applications folder checked against the same requirement. CoreMediaIO's signing identifier is never taken as proof:
+///   Applications folder checked against the same requirement, read with the pass Sill for Mac hands it (CameraFeedPass). CoreMediaIO's signing identifier is never taken as proof:
 ///   on macOS 27 it is the system's "preference domain" for the process, else the last part of its program's path, else
 ///   "unknown" (Sill's own, on 2026-11-29), so any program could be given Sill's. Whom it takes and whom it refused, by
 ///   pid, go into the demand Sill reads (`v` 2), so Sill for Mac never waits without a word (docs/camera-plan.md §17,
@@ -53,11 +53,19 @@ package struct CameraFeedPolicy {
     package static let nameCap = 40
     /// The one feeder Sill Camera takes: Sill for Mac's signing identifier, in the requirement its code must meet.
     package static let sillIdentifier = "me.saffer.sill.mac"
-    /// Where Sill Camera may read a client's program to check it (its entitlement
-    /// com.apple.security.temporary-exception.files.absolute-path.read-only says the same folder, and nothing else:
-    /// Scripts/camera-check/package.sh compares them). The camera extension's sandbox reads nothing of /Applications
-    /// without it.
+    /// Where Sill Camera may read a client's program to check it. The camera extension's sandbox reads nothing of
+    /// /Applications by itself: Sill for Mac hands it a read pass for this folder and nothing else (CameraFeedPass,
+    /// which says why it is no longer an entitlement), taken for the length of one check.
     package static let readableFolder = "/Applications/"
+    /// The pass's kind (the sandbox extension class every app sandbox honours for reading), and the longest pass Sill
+    /// Camera keeps (one for `readableFolder` is under 200 bytes).
+    package static let passClass = "com.apple.app-sandbox.read"
+    package static let passCap = 1024
+    /// Whether `text` may be a pass: something, no longer than the cap, with no control character in it. What it opens
+    /// is the system's to say when it is taken.
+    package static func passAcceptable(_ text: String) -> Bool {
+        !text.isEmpty && text.utf8.count <= passCap && !text.unicodeScalars.contains { $0.value < 0x20 || $0.value == 0x7F }
+    }
     /// The demand's version since Sill Camera says whom it takes and whom it refused (2026-11-29); an older Sill Camera's
     /// demand has no `v`, and refused every Sill (its CoreMediaIO identifier was "unknown").
     package static let demandVersion = 2
@@ -221,8 +229,31 @@ package struct CameraFeedPolicy {
         package var path: String?
         /// Its app, at `bundlePath(of: path)`, checked against Sill's requirement; nil when not tried.
         package var file: Int32?
-        package init(signingID: String?, pid: Int32, team: String?, process: Int32? = nil, path: String? = nil, file: Int32? = nil) {
+        /// The read pass the file's look ran with; nil when the file was not looked at. Logged, never proof.
+        package var pass: Pass?
+        package init(signingID: String?, pid: Int32, team: String?, process: Int32? = nil, path: String? = nil, file: Int32? = nil,
+                     pass: Pass? = nil) {
             self.signingID = signingID; self.pid = pid; self.team = team; self.process = process; self.path = path; self.file = file
+            self.pass = pass
+        }
+    }
+
+    /// The read pass a file's look ran with (CameraFeedPass).
+    package enum Pass: Equatable {
+        /// Sill for Mac's pass was taken for the look.
+        case taken
+        /// Nobody had handed Sill Camera a pass.
+        case none
+        /// The system refused the pass: its errno (0 when this macOS has no such call).
+        case refused(Int32)
+
+        /// For the log's line, after a look that could not tell.
+        var words: String {
+            switch self {
+            case .taken: return "read with Sill's pass"
+            case .none: return "no read pass had come from Sill"
+            case .refused(let e): return e == 0 ? "this macOS takes no read pass" : "macOS refused the read pass (errno \(e))"
+            }
         }
     }
 
@@ -352,7 +383,7 @@ package struct CameraFeedPolicy {
         case .unknown(.noTeam): what = "this Sill Camera is signed by no team, so it can't check who this is"
         case .unknown(.noPath): what = "it couldn't be told whether this is Sill: its program could not be named; its running code \(status(s.process))"
         case .unknown(.elsewhere): what = "its program, \(program), is outside \(readableFolder), where Sill Camera looks for Sill; its running code \(status(s.process))"
-        case .unknown(.status(let v)): what = "it couldn't be told whether this is Sill: its running code \(status(s.process)), its program \(program) status \(v)"
+        case .unknown(.status(let v)): what = "it couldn't be told whether this is Sill: its running code \(status(s.process)), its program \(program) status \(v)" + (s.pass.map { " (\($0.words))" } ?? "")
         }
         switch verdict {
         case .accept:

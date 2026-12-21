@@ -246,6 +246,33 @@ do {
     let outLine = P.line(outside, verdict: P.sinkVerdict(P.look(outside), feeder: nil, client: other))
     check(outLine.hasPrefix("Sill Camera: refused a feed from pid 5 (elsewhere): ") && !outLine.contains("ann") && outLine.contains("a program outside /Applications/")
           && outLine.hasSuffix("CoreMediaIO named it \"me.saffer.sill.mac\".") && !outLine.contains("\n"), "a program outside /Applications is not named; the identifier cleaned: \(outLine)")
+    // The read pass (2026-12-21): what may be one, that it is never proof, and what the line says of it after a look
+    // that could not tell.
+    check(P.readableFolder == "/Applications/" && P.passClass == "com.apple.app-sandbox.read", "the pass: a read pass for /Applications/")
+    check(P.passAcceptable("c2e1;00;00000000;0000;0000;000000000000001a;com.apple.app-sandbox.read;01;01000011;/applications"), "a token may be a pass")
+    check(!P.passAcceptable(""), "nothing is no pass")
+    check(P.passAcceptable(String(repeating: "a", count: P.passCap)) && !P.passAcceptable(String(repeating: "a", count: P.passCap + 1)), "a pass of at most \(P.passCap) bytes")
+    check(!P.passAcceptable(String(repeating: "é", count: P.passCap / 2 + 1)), "the cap counts bytes")
+    check(!P.passAcceptable("a\nb") && !P.passAcceptable("a\0b") && !P.passAcceptable("a\u{7F}b"), "no control character in a pass")
+    for pass in [P.Pass.taken, P.Pass.none, .refused(1), .refused(0)] {
+        var withPass = sillSeen(); withPass.pass = pass
+        check(P.look(withPass) == P.look(sillSeen()), "a pass changes no look (\(pass)): it is never proof")
+        var refused = sillSeen(); refused.file = 100001; refused.pass = pass
+        check(P.look(refused) == .unknown(.status(100001)) && P.sinkVerdict(P.look(refused), feeder: nil, client: other) == .refuse(.unchecked),
+              "a file that could not be read stays unchecked whatever the pass (\(pass))")
+    }
+    func unreadLine(_ pass: P.Pass?) -> String {
+        var s = sillSeen(); s.file = 100001; s.pass = pass
+        return P.line(s, verdict: P.sinkVerdict(P.look(s), feeder: nil, client: other))
+    }
+    let unread = "Sill Camera: refused a feed from pid 94956 (unchecked): it couldn't be told whether this is Sill: its running code status 100001, its program /Applications/Sill.app/Contents/MacOS/Sill status 100001"
+    check(unreadLine(nil) == unread + ". CoreMediaIO named it \"unknown\".", "the unread line with no word of a pass: \(unreadLine(nil))")
+    check(unreadLine(P.Pass.none) == unread + " (no read pass had come from Sill). CoreMediaIO named it \"unknown\".", "the line says no pass came: \(unreadLine(P.Pass.none))")
+    check(unreadLine(.taken) == unread + " (read with Sill's pass). CoreMediaIO named it \"unknown\".", "the line says the pass was taken")
+    check(unreadLine(.refused(1)) == unread + " (macOS refused the read pass (errno 1)). CoreMediaIO named it \"unknown\".", "the line says macOS refused the pass")
+    check(unreadLine(.refused(0)) == unread + " (this macOS takes no read pass). CoreMediaIO named it \"unknown\".", "the line says this macOS takes none")
+    var fedWithPass = sillSeen(); fedWithPass.pass = .taken
+    check(P.line(fedWithPass, verdict: .accept) == fedLine, "the fed line says nothing of the pass")
     let busyLine = P.line(sillSeen(95000), verdict: .refuse(.busy), feederPid: 94956)
     check(busyLine.contains("(busy)") && busyLine.contains("another Sill (pid 94956) feeds it"), "the busy line names the feeder's pid: \(busyLine)")
     check(P.line(P.Seen(signingID: nil, pid: 9, team: nil), verdict: .refuse(.unchecked)).contains("signed by no team") , "no team, said")

@@ -126,7 +126,8 @@ preference domain, returning "unknown"`, which is what Sill for Mac got. So any 
 (/System/Library/Sandbox/Profiles/cmioextension.sb, through appsandbox-common.sb's `appsandbox-process-common`) has
 `(deny process-info*)`, `(allow process-info-pidinfo)` for any process and `(allow process-codesigning-status*
 (target self))` only, and reads nothing of /Applications; it honours
-`com.apple.security.temporary-exception.files.absolute-path.read-only`.
+`com.apple.security.temporary-exception.files.absolute-path.read-only`. (Not on macOS 27.3, whose profile does not
+compile with it: §21. It honours read passes.)
 
 ## 5. The wire: kind 46, both ways
 
@@ -843,7 +844,8 @@ receiver shares, so nothing more was said.
 requirement (identifier `me.saffer.sill.mac`, anchor apple generic, Sill Camera's own team) proves the most; where the
 sandbox refuses it (macOS 27), its program's path (proc_pidpath, which the sandbox allows) must be an app's main
 executable in /Applications, and that app's file must meet the same requirement (SecStaticCodeCheckValidity, through
-the entitlement `com.apple.security.temporary-exception.files.absolute-path.read-only` = /Applications/). What that
+a read pass for /Applications/ from Sill for Mac since 2026-12-21, §21; until then the entitlement
+`com.apple.security.temporary-exception.files.absolute-path.read-only` = /Applications/). What that
 proves: the program the process was started from, still at that path, is Sill signed by Noah's team. What it cannot:
 a file swapped after launch (it needs write access to Sill in /Applications, which macOS's App Management protection
 gives only to apps the person allowed, or an administrator). A pid can be reused, but the feed is the client's own
@@ -863,6 +865,41 @@ macOS to put this build's in its place (an update asks to replace it at launch).
 and Remove: off only stops the feed (Q19); Remove Sill Camera… is the one way Sill removes it, one line in the log,
 and its words say when macOS finishes only at the next restart (Noah's second copy "[terminated waiting to uninstall
 on reboot]" was such a removal, from Remove Sill Camera…, followed by a fresh activation).
+
+## 21. macOS 27.3 starts no Sill Camera with the path entitlement: a read pass instead (2026-12-21)
+
+**Found** on Noah's Mac, macOS 27.3 (26C62), the first Mac to run a validly signed Sill Camera with §20's
+entitlement: Sill Camera died at every launch, in `_libsecinit_appsandbox` ("failed to compile sandbox profile"),
+before its first line; macOS started it again each time Sill looked for its device, 70 crash reports in four hours;
+Sill's log said only "Sill Camera's device hasn't shown up 10 s after Sill began looking for it". secinitd's line names
+the cause: `sandbox compile: at least one operation required`, at /System/Library/Sandbox/Profiles/cmioextension.sb
+266, where the profile answers `com.apple.security.temporary-exception.files.absolute-path.read-only` with
+`(allow filter)`, an allow with no operation (application.sb has `(allow process-exec filter)` in the same place). So
+on 27.3 no camera extension that carries that entitlement starts. Whether 27.2 had the same line is not known here
+(no Mac to ask).
+
+**Changed.** The entitlement is gone (Packaging/SillCameraExtension.entitlements: the App Sandbox and the app group,
+nothing else; Scripts/camera-check/package.sh judges that no temporary exception is there). The same profile honours
+read passes (`(appsandbox-extensions)`: a sandbox extension token of class `com.apple.app-sandbox.read`), so:
+- Sill for Mac, before each ask to feed (CameraSink.startFeeding), makes a pass for `CameraFeedPolicy.readableFolder`
+  (/Applications/, the folder the entitlement named) and writes it to Sill Camera's new device property
+  `4cc_SilP_glob_0000`, which reads back empty. No pass from a Sill outside the Applications folder.
+- Sill Camera keeps the newest acceptable pass (at most 1,024 bytes, no control character), takes it for the length of
+  the file's look (`seen`) and gives it back before answering: outside a check its sandbox reads nothing of
+  /Applications, which is less than the entitlement gave.
+- The pass proves nothing and decides nothing: `look` and `sinkVerdict` are as in §20.2 (`Seen.pass` is logged only,
+  after a look that could not tell: "no read pass had come from Sill", "macOS refused the read pass (errno n)", "this
+  macOS takes no read pass"). A stranger's pass opens to Sill Camera, for one check, a folder the stranger could read
+  already; Sill Camera reads only the app whose path the kernel gave it.
+- The three calls (`sandbox_extension_issue_file`, `_consume`, `_release`) are libsystem_sandbox's and not in the SDK:
+  looked up by name, never linked (CameraFeedPass), so a macOS without them refuses Sill as "unchecked" with a line
+  that says so, and nothing fails to start.
+
+**Tried before building** (a throwaway program under `sandbox-exec`, on macOS 27.3): with /Applications denied except
+through a pass, Sill.app's executable does not open and the signature look fails; with a pass for /Applications/ the
+look answers 0 for Sill.app against Sill's requirement; after the pass is given back it fails again; a made-up pass is
+refused (errno 22). A pass for Sill.app alone also answers 0 while the folder's own metadata may be read, and fails
+(-67011) where it may not; the real profile's answer is not known without running it, so the pass is for the folder.
 
 ## Progress
 
