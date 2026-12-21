@@ -59,10 +59,11 @@ func anyCornerFree(wanted: CGSize, minHeight: CGFloat, minWidth: CGFloat, area: 
     return false
 }
 
-/// The highest free band at its smallest (the leftmost of equals), in a column at the area's left edge, right edge or
-/// middle or just beside a rectangle, starting at the top or at a rectangle's bottom (widened by the gap); nil when none
-/// is free. (An oracle of its own: every column and start tried, nothing taken from `place`'s walk.)
-func highestBand(wanted: CGSize, minHeight: CGFloat, minWidth: CGFloat, area: CGRect, keepOff: [CGRect]) -> CGRect? {
+/// The best free band (the tallest, up to what is wanted; then the highest; then the leftmost), in a column at the
+/// area's edges or middle or just beside a rectangle (either side), starting at the top or at a rectangle's bottom
+/// (widened by the gap); nil when none is free. (An oracle of its own: more columns than `place` tries, every start,
+/// each height measured from the rectangles themselves.)
+func bestBand(wanted: CGSize, minHeight: CGFloat, minWidth: CGFloat, area: CGRect, keepOff: [CGRect]) -> CGRect? {
     let usable = area.insetBy(dx: inset, dy: inset)
     guard usable.width > 0, usable.height > 0 else { return nil }
     let w = min(wanted.width, usable.width)
@@ -76,7 +77,17 @@ func highestBand(wanted: CGSize, minHeight: CGFloat, minWidth: CGFloat, area: CG
             let r = CGRect(x: x, y: y, width: w, height: h)
             // A hair inside, so that a rectangle exactly the gap away (rounding either way) does not count as over.
             if real.contains(where: { r.insetBy(dx: 0.0001, dy: 0.0001).intersects($0.insetBy(dx: -gap, dy: -gap)) }) { continue }
-            if best == nil || y < best!.minY || (y == best!.minY && x < best!.minX) { best = r }
+            // As tall as it goes: down to the first rectangle across its column below it, or the area's foot.
+            var foot = usable.maxY
+            for k in real where k.minX - gap < x + w - 0.0001 && k.maxX + gap > x + 0.0001 && k.minY - gap >= y - 0.0001 { foot = min(foot, k.minY - gap) }
+            let got = CGRect(x: x, y: y, width: w, height: min(wanted.height, foot - y))
+            if let b = best {
+                let e: CGFloat = 0.0001
+                let taller = got.height > b.height + e, same = abs(got.height - b.height) <= e
+                let higher = got.minY < b.minY - e, level = abs(got.minY - b.minY) <= e
+                guard taller || (same && (higher || (level && got.minX < b.minX - e))) else { continue }
+            }
+            best = got
         }
     }
     return best
@@ -85,7 +96,7 @@ func highestBand(wanted: CGSize, minHeight: CGFloat, minWidth: CGFloat, area: CG
 /// A corner or, where none is, a band: is any free?
 func anyPlaceFree(wanted: CGSize, minHeight: CGFloat, minWidth: CGFloat, area: CGRect, keepOff: [CGRect]) -> Bool {
     anyCornerFree(wanted: wanted, minHeight: minHeight, minWidth: minWidth, area: area, keepOff: keepOff)
-        || highestBand(wanted: wanted, minHeight: minHeight, minWidth: minWidth, area: area, keepOff: keepOff) != nil
+        || bestBand(wanted: wanted, minHeight: minHeight, minWidth: minWidth, area: area, keepOff: keepOff) != nil
 }
 
 /// Is `r` at one of the four corners of `area`'s usable part?
@@ -217,9 +228,9 @@ for i in 0..<50_000 {
         }
         if !atCorner(got!, area: area) {
             banded += 1
-            let top = highestBand(wanted: wanted, minHeight: minH, minWidth: minW, area: area, keepOff: keep)
-            if let top, abs(top.minY - got!.minY) > 0.0001 || abs(top.minX - got!.minX) > 0.0001 {
-                check(false, "random \(i): not the highest band, leftmost: \(got!) for \(top) (area \(area), wanted \(wanted), keep \(keep))"); break
+            let top = bestBand(wanted: wanted, minHeight: minH, minWidth: minW, area: area, keepOff: keep)
+            if let top, abs(top.minY - got!.minY) > 0.0001 || abs(top.minX - got!.minX) > 0.0001 || abs(top.height - got!.height) > 0.0001 {
+                check(false, "random \(i): not the best band: \(got!) for \(top) (area \(area), wanted \(wanted), keep \(keep))"); break
             }
         }
     }
@@ -229,9 +240,9 @@ check(banded > 100, "the random cases reach the bands: \(banded)")
 
 // The touch controller (#548) as TouchPadLayout lays it out (arrangement A, each control's touch rectangle, taken from
 // TouchPadLayout.controls at these sizes on 2026-12-21: L, D-pad, R, A, B, X, Y, LT, LB, RT, RB, View, Menu): no corner is
-// free for the panel; the strip and the panel go to the highest free band, the leftmost of equals (beside the left
-// triggers, under View and Menu, beside the D-pad; on an iPad the strip's bottom left corner, beside the stick, is free),
-// the panel at 120 points or else 88.
+// free for the panel; the strip and the panel go to the best free band (the tallest, then the highest, then the leftmost:
+// beside the triggers, under View and Menu, beside the D-pad; on an iPad the strip's bottom left corner, beside the
+// stick, is free), the panel at 120 points or else 88.
 struct Controller { let name: String; let area: CGRect; let keepOff: [CGRect]; let strip: CGRect; let panel: CGRect }
 let controllers: [Controller] = [
     Controller(name: "iPhone sideways", area: CGRect(x: 59, y: 48, width: 734, height: 324), keepOff: [
@@ -255,14 +266,14 @@ let controllers: [Controller] = [
         CGRect(x: 810, y: 258, width: 67, height: 67), CGRect(x: 12, y: 67, width: 93, height: 53), CGRect(x: 12, y: 119, width: 93, height: 53),
         CGRect(x: 847, y: 67, width: 93, height: 53), CGRect(x: 847, y: 119, width: 93, height: 53), CGRect(x: 411, y: 68, width: 53, height: 53),
         CGRect(x: 488, y: 68, width: 53, height: 53), CGRect(x: 455, y: 0, width: 41, height: 669)],
-        strip: CGRect(x: 109, y: 64, width: 236, height: 22), panel: CGRect(x: 109, y: 125, width: 300, height: 165)),
+        strip: CGRect(x: 109, y: 64, width: 236, height: 22), panel: CGRect(x: 133, y: 125, width: 300, height: 392)),
     Controller(name: "iPad sideways", area: CGRect(x: 0, y: 74, width: 1366, height: 950), keepOff: [
         CGRect(x: 310, y: 876, width: 133, height: 133), CGRect(x: 16, y: 474, width: 113, height: 113), CGRect(x: 923, y: 876, width: 133, height: 133),
         CGRect(x: 1225, y: 556, width: 67, height: 67), CGRect(x: 1284, y: 497, width: 67, height: 67), CGRect(x: 1166, y: 497, width: 67, height: 67),
         CGRect(x: 1225, y: 438, width: 67, height: 67), CGRect(x: 12, y: 85, width: 93, height: 53), CGRect(x: 12, y: 137, width: 93, height: 53),
         CGRect(x: 1262, y: 85, width: 93, height: 53), CGRect(x: 1262, y: 137, width: 93, height: 53), CGRect(x: 615, y: 86, width: 53, height: 53),
         CGRect(x: 699, y: 86, width: 53, height: 53)],
-        strip: CGRect(x: 8, y: 994, width: 236, height: 22), panel: CGRect(x: 109, y: 82, width: 300, height: 388)),
+        strip: CGRect(x: 8, y: 994, width: 236, height: 22), panel: CGRect(x: 133, y: 82, width: 300, height: 420)),
 ]
 for c in controllers {
     let tall = CGSize(width: 300, height: 420)
@@ -284,6 +295,10 @@ check(S.placePanel(wanted: panel, minWidth: 220, area: phone, keepOff: [tooLow])
 check(S.placePanel(wanted: panel, minWidth: 220, area: CGRect(x: 0, y: 0, width: 393, height: 90), keepOff: []) == nil,
       "under 88 anywhere: none (the strip then)")
 check(S.panelLeast == 120 && S.panelTight == 88, "the panel's least heights: 120, else 88")
+// 120 before 88: a corner with 98 is passed over for one with 120 and more.
+let wide = CGRect(x: 0, y: 0, width: 800, height: 400)
+check(S.placePanel(wanted: panel, minWidth: 220, area: wide, keepOff: [CGRect(x: 0, y: 110, width: 100, height: 10)])
+      == CGRect(x: 492, y: 8, width: 300, height: 384), "a short top left: the top right's 384, not the top left's 98")
 
 // MARK: The words, the copy, an older Mac
 

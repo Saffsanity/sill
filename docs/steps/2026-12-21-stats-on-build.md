@@ -17,11 +17,12 @@ The wiring (docs/stats-plan.md, "Wiring for the drafts"):
   and the Duo's fold band in the book pose.
 - With the touch controller on, its triggers take both top corners and its sticks and D-pad both bottom ones, so the
   panel had nowhere to open (and on a phone held sideways the strip had nowhere either). `StatsForNerds.place` now
-  tries, after the four corners (unchanged wherever one is free), the highest free band, the leftmost of equals, in a
-  column at the area's edges, its middle or just beside a rectangle (`band`, `bandColumns`), and the panel takes 88
-  points where 120 are nowhere (`placePanel`). A first try with only three columns (the edges and the middle) still left
-  the panel no room in the photos (the real controls' touch rectangles are larger than the drawn ones): the columns
-  beside each control are what find it. On a phone held sideways (an iPhone, the Duo's cover) the controls leave under
+  tries, after the four corners (unchanged wherever one is free), the best free band: the tallest (up to what it wants),
+  then the highest, then the leftmost, in a column at the area's left edge or just right of a rectangle (`band`,
+  `better`, `bandColumns`; any other free place slides left to one of those, as tall), and the panel takes 88 points
+  where 120 are nowhere (`placePanel`). Two first tries are in the history: three columns only (the edges and the
+  middle) left the panel no room in the photos, the real controls' touch rectangles being larger than the drawn ones;
+  the highest band first put it in a 120-point slot beside the triggers while 300 points were free beside the D-pad. On a phone held sideways (an iPhone, the Duo's cover) the controls leave under
   88 points anywhere, so there the strip shows and a tap on it opens nothing (a question for Noah: let the panel cover
   the controls there while it is open?).
 

@@ -1807,8 +1807,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `DiagnosticsHUD` (client stats reporter),
   `StatsForNerds` (Stats for Nerds' rules and words, docs/stats-plan.md: the switch and the size kept, the ask for kind 58,
   the figures, the strip's and the panel's rows with VoiceOver's words, the Copy button's text without the Mac's name,
-  and `place`, the first free corner of the picture's area clear of every rectangle kept off, else the highest free band
-  (`band`, in the columns of `bandColumns`: the edges, the middle, beside each rectangle), and `placePanel`, the panel at 120 points or else 88; pure,
+  and `place`, the first free corner of the picture's area clear of every rectangle kept off, else the best free band
+  (`better`: the tallest, then the highest, then the leftmost; `band` in each column of `bandColumns`: the left edge and
+  just right of each rectangle), and `placePanel`, the panel at 120 points or else 88; pure,
   `Tests/checks/stats-for-nerds`; pbxproj A5D1/F5D1), `StatsOverlay` (the overlay on the stream screen, the strip or the
   panel with Copy and the minute's graph; `StatsSampler`, the figures once a second from `linkStats` only while the
   switch is on, the display layer's renderer's shown and dropped frames, battery monitoring while on; the client's ask,
