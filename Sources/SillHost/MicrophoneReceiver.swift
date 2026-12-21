@@ -28,6 +28,8 @@ final class MicrophoneReceiver: @unchecked Sendable {
     private var voice: SkydiveVoice?
     private var owner: MicrophonePolicy.Host.InputRequest?
     private var voiceStatus: String?
+    private var delivery = SkydiveDelivery()
+    private var reportedVoiceStatus: String?
     private var allowVoice = false
     private var voiceChanged = false
     private var ids: [ObjectIdentifier: Int] = [:]
@@ -236,7 +238,10 @@ final class MicrophoneReceiver: @unchecked Sendable {
         // During mute verification, never play a replacement device into a still-live launcher.
         if voice != nil {
             guard owner?.session == id, owner == policy.inputRequest, lastSelection == true,
-                  voiceStatus == "listening" else { return }
+                  voiceStatus == "listening" else {
+                Stats.shared.bump("mic.dropped.voiceGate")
+                return
+            }
         }
         guard MicrophonePolicy.Host.validCaptureTime(stamp, wallTime: Date().timeIntervalSince1970) else {
             Stats.shared.bump("mic.dropped.stamp")
@@ -306,6 +311,7 @@ final class MicrophoneReceiver: @unchecked Sendable {
             if voice == nil, request != owner {
                 if owner != nil { voiceChanged = true }
                 owner = nil
+                delivery = SkydiveDelivery()
                 voiceStatus = nil
                 if let request, request.skydive, selected == true {
                     voiceChanged = true
@@ -317,6 +323,12 @@ final class MicrophoneReceiver: @unchecked Sendable {
                         }
                     }
                 }
+            }
+            let status = delivery.status(voiceStatus, at: now)
+            if reportedVoiceStatus != status {
+                reportedVoiceStatus = status
+                voiceChanged = true
+                print("Skydive: device status \(status ?? "idle").")
             }
             if voiceChanged {
                 voiceChanged = false
@@ -344,7 +356,7 @@ final class MicrophoneReceiver: @unchecked Sendable {
                 if let request = lastRequest, let selected = lastSelection, ids[oid] == request.session {
                     state.inputRequest = request.token
                     state.defaultInput = selected
-                    if request == owner { state.skydive = voiceStatus }
+                    if request == owner { state.skydive = reportedVoiceStatus }
                 }
                 states[oid] = state
             }
@@ -359,6 +371,7 @@ final class MicrophoneReceiver: @unchecked Sendable {
     private func voiceReport(_ status: String) {
         queue.async { [weak self] in
             guard let self else { return }
+            print("Skydive: launcher \(status).")
             if status == "finished" {
                 self.voice = nil
                 self.voiceStatus = "failed"
@@ -430,6 +443,10 @@ final class MicrophoneReceiver: @unchecked Sendable {
         if s.fadeIn { AudioPlayout.fade(&mono, in: true) }
         if s.fadeOut { AudioPlayout.fade(&mono, in: false) }
         output.schedule(mono, at: s.at)
+        if voiceStatus == "listening", output.running, let owner, owner == policy.inputRequest,
+           owner.session == source?.session, lastSelection == true {
+            delivery.scheduled(at: now)
+        }
     }
 
     private func applyOutput(_ out: AudioPlayout.Output) {

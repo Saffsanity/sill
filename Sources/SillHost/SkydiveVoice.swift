@@ -1,6 +1,20 @@
 import AppKit
 import ApplicationServices
 
+/// The launcher can be live while iOS has only sent its format. Publish Listening
+/// only after decoded samples reach the virtual device, and expire on a stalled link.
+struct SkydiveDelivery {
+    private var scheduledAt: Double?
+
+    mutating func scheduled(at now: Double) { scheduledAt = now }
+
+    func status(_ launcher: String?, at now: Double) -> String? {
+        guard launcher == "listening" else { return launcher }
+        guard let scheduledAt, now - scheduledAt < 2 else { return "starting" }
+        return "listening"
+    }
+}
+
 /// Decisions are separate from Accessibility so the checks never send real keys or touch a mic.
 struct SkydiveTurn {
     enum Control { case unavailable, hidden, idle, connecting, live }
@@ -70,11 +84,12 @@ final class SkydiveVoice: @unchecked Sendable {
         }
         // Never operate on a later instance after a quit or relaunch.
         if target?.isTerminated == true { report("finished"); return }
-        let (control, button) = Self.inspect(target)
+        let (control, button) = Self.inspect(target, starting: !turn.engaged)
         let now = ProcessInfo.processInfo.systemUptime
         let stopping = lock.withLock { cancelled }
         if stopping && stoppingAt == nil { stoppingAt = now }
         let elapsed = now - (stoppingAt ?? began)
+        if previous.isEmpty { print("Skydive: initial launcher control \(control).") }
         let action = turn.step(control, stopping: stopping, elapsed: elapsed)
         var status = stopping ? (elapsed > 4 ? "check" : "stopping") : "starting"
         switch action {
@@ -103,7 +118,7 @@ final class SkydiveVoice: @unchecked Sendable {
         worker.asyncAfter(deadline: .now() + delay) { self.poll() }
     }
 
-    private static func inspect(_ app: NSRunningApplication?) -> (SkydiveTurn.Control, AXUIElement?) {
+    private static func inspect(_ app: NSRunningApplication?, starting: Bool) -> (SkydiveTurn.Control, AXUIElement?) {
         guard AXIsProcessTrusted(), let app else { return (.unavailable, nil) }
         let root = AXUIElementCreateApplication(app.processIdentifier)
         AXUIElementSetMessagingTimeout(root, 0.3)
@@ -113,6 +128,9 @@ final class SkydiveVoice: @unchecked Sendable {
             return result as? T
         }
         guard let windows: [AXUIElement] = read(root, kAXWindowsAttribute) else { return (.unavailable, nil) }
+        if starting, windows.contains(where: { read($0, kAXIdentifierAttribute) == "SkydiveOnboarding" }) {
+            return (.unavailable, nil)
+        }
         var stack = windows.filter { read($0, kAXTitleAttribute) == "Skydive Launcher" }
         guard !stack.isEmpty else { return (.hidden, nil) }
         var idle: AXUIElement?
