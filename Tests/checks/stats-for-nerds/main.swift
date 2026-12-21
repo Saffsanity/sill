@@ -59,24 +59,33 @@ func anyCornerFree(wanted: CGSize, minHeight: CGFloat, minWidth: CGFloat, area: 
     return false
 }
 
-/// A corner or, where none is, a band down the left edge, the right edge or the middle, each starting at the top or
-/// at a rectangle's bottom (widened by the gap), at its smallest: is any free? (An oracle of its own: every start
-/// tried, nothing taken from `place`'s walk.)
-func anyPlaceFree(wanted: CGSize, minHeight: CGFloat, minWidth: CGFloat, area: CGRect, keepOff: [CGRect]) -> Bool {
-    if anyCornerFree(wanted: wanted, minHeight: minHeight, minWidth: minWidth, area: area, keepOff: keepOff) { return true }
+/// The highest free band at its smallest (the leftmost of equals), in a column at the area's left edge, right edge or
+/// middle or just beside a rectangle, starting at the top or at a rectangle's bottom (widened by the gap); nil when none
+/// is free. (An oracle of its own: every column and start tried, nothing taken from `place`'s walk.)
+func highestBand(wanted: CGSize, minHeight: CGFloat, minWidth: CGFloat, area: CGRect, keepOff: [CGRect]) -> CGRect? {
     let usable = area.insetBy(dx: inset, dy: inset)
-    guard usable.width > 0, usable.height > 0 else { return false }
+    guard usable.width > 0, usable.height > 0 else { return nil }
     let w = min(wanted.width, usable.width)
-    guard w >= minWidth, w > 0, minHeight <= usable.height else { return false }
+    guard w >= minWidth, w > 0, minHeight <= usable.height else { return nil }
     let h = max(minHeight, 0.001)
     let real = keepOff.filter { !$0.isEmpty }
-    for x in [usable.minX, usable.maxX - w, usable.midX - w / 2] {
+    let xs = [usable.minX, usable.maxX - w, usable.midX - w / 2] + real.flatMap { [$0.maxX + gap, $0.minX - gap - w] }
+    var best: CGRect?
+    for x in xs where x >= usable.minX && x + w <= usable.maxX {
         for y in [usable.minY] + real.map({ $0.maxY + gap }) where y >= usable.minY && y + h <= usable.maxY + 0.0001 {
             let r = CGRect(x: x, y: y, width: w, height: h)
-            if !real.contains(where: { r.intersects($0.insetBy(dx: -gap, dy: -gap)) }) { return true }
+            // A hair inside, so that a rectangle exactly the gap away (rounding either way) does not count as over.
+            if real.contains(where: { r.insetBy(dx: 0.0001, dy: 0.0001).intersects($0.insetBy(dx: -gap, dy: -gap)) }) { continue }
+            if best == nil || y < best!.minY || (y == best!.minY && x < best!.minX) { best = r }
         }
     }
-    return false
+    return best
+}
+
+/// A corner or, where none is, a band: is any free?
+func anyPlaceFree(wanted: CGSize, minHeight: CGFloat, minWidth: CGFloat, area: CGRect, keepOff: [CGRect]) -> Bool {
+    anyCornerFree(wanted: wanted, minHeight: minHeight, minWidth: minWidth, area: area, keepOff: keepOff)
+        || highestBand(wanted: wanted, minHeight: minHeight, minWidth: minWidth, area: area, keepOff: keepOff) != nil
 }
 
 /// Is `r` at one of the four corners of `area`'s usable part?
@@ -206,7 +215,13 @@ for i in 0..<50_000 {
         if let got, anyCornerFree(wanted: wanted, minHeight: minH, minWidth: minW, area: area, keepOff: keep), !atCorner(got, area: area) {
             check(false, "random \(i): a band while a corner is free: \(got) (area \(area), wanted \(wanted), keep \(keep))"); break
         }
-        if !atCorner(got!, area: area) { banded += 1 }
+        if !atCorner(got!, area: area) {
+            banded += 1
+            let top = highestBand(wanted: wanted, minHeight: minH, minWidth: minW, area: area, keepOff: keep)
+            if let top, abs(top.minY - got!.minY) > 0.0001 || abs(top.minX - got!.minX) > 0.0001 {
+                check(false, "random \(i): not the highest band, leftmost: \(got!) for \(top) (area \(area), wanted \(wanted), keep \(keep))"); break
+            }
+        }
     }
 }
 check(placed > 10_000 && none > 1_000, "the random cases place some and refuse some: \(placed) placed, \(none) not")
@@ -214,8 +229,9 @@ check(banded > 100, "the random cases reach the bands: \(banded)")
 
 // The touch controller (#548) as TouchPadLayout lays it out (arrangement A, each control's touch rectangle, taken from
 // TouchPadLayout.controls at these sizes on 2026-12-21: L, D-pad, R, A, B, X, Y, LT, LB, RT, RB, View, Menu): no corner is
-// free for the panel; the strip goes under the left triggers (on an iPad its bottom left corner, beside the stick, is
-// free) and the panel where a band has room, at 120 points or else 88.
+// free for the panel; the strip and the panel go to the highest free band, the leftmost of equals (beside the left
+// triggers, under View and Menu, beside the D-pad; on an iPad the strip's bottom left corner, beside the stick, is free),
+// the panel at 120 points or else 88.
 struct Controller { let name: String; let area: CGRect; let keepOff: [CGRect]; let strip: CGRect; let panel: CGRect }
 let controllers: [Controller] = [
     Controller(name: "iPhone sideways", area: CGRect(x: 59, y: 48, width: 734, height: 324), keepOff: [
@@ -224,14 +240,14 @@ let controllers: [Controller] = [
         CGRect(x: 652, y: 112, width: 67, height: 67), CGRect(x: 71, y: 59, width: 93, height: 53), CGRect(x: 165, y: 59, width: 93, height: 53),
         CGRect(x: 689, y: 59, width: 93, height: 53), CGRect(x: 595, y: 59, width: 93, height: 53), CGRect(x: 358, y: 60, width: 53, height: 53),
         CGRect(x: 442, y: 60, width: 53, height: 53)],
-        strip: CGRect(x: 67, y: 116, width: 236, height: 22), panel: CGRect(x: 276, y: 117, width: 300, height: 103)),
+        strip: CGRect(x: 67, y: 116, width: 236, height: 22), panel: CGRect(x: 192, y: 117, width: 300, height: 103)),
     Controller(name: "Duo closed sideways", area: CGRect(x: 84, y: 44, width: 594, height: 422), keepOff: [
         CGRect(x: 216, y: 318, width: 133, height: 133), CGRect(x: 100, y: 196, width: 113, height: 113), CGRect(x: 413, y: 318, width: 133, height: 133),
         CGRect(x: 537, y: 278, width: 67, height: 67), CGRect(x: 596, y: 219, width: 67, height: 67), CGRect(x: 478, y: 219, width: 67, height: 67),
         CGRect(x: 537, y: 160, width: 67, height: 67), CGRect(x: 96, y: 55, width: 93, height: 53), CGRect(x: 96, y: 107, width: 93, height: 53),
         CGRect(x: 574, y: 55, width: 93, height: 53), CGRect(x: 574, y: 107, width: 93, height: 53), CGRect(x: 313, y: 56, width: 53, height: 53),
         CGRect(x: 397, y: 56, width: 53, height: 53)],
-        strip: CGRect(x: 92, y: 164, width: 236, height: 22), panel: CGRect(x: 231, y: 113, width: 300, height: 102)),
+        strip: CGRect(x: 193, y: 113, width: 236, height: 22), panel: CGRect(x: 217, y: 113, width: 300, height: 102)),
     // The book pose: the fold's band down the middle kept off too (StreamScreen adds it).
     Controller(name: "Duo book", area: CGRect(x: 0, y: 56, width: 951, height: 613), keepOff: [
         CGRect(x: 198, y: 521, width: 133, height: 133), CGRect(x: 16, y: 294, width: 113, height: 113), CGRect(x: 620, y: 521, width: 133, height: 133),
@@ -239,14 +255,14 @@ let controllers: [Controller] = [
         CGRect(x: 810, y: 258, width: 67, height: 67), CGRect(x: 12, y: 67, width: 93, height: 53), CGRect(x: 12, y: 119, width: 93, height: 53),
         CGRect(x: 847, y: 67, width: 93, height: 53), CGRect(x: 847, y: 119, width: 93, height: 53), CGRect(x: 411, y: 68, width: 53, height: 53),
         CGRect(x: 488, y: 68, width: 53, height: 53), CGRect(x: 455, y: 0, width: 41, height: 669)],
-        strip: CGRect(x: 8, y: 176, width: 236, height: 22), panel: CGRect(x: 8, y: 176, width: 300, height: 114)),
+        strip: CGRect(x: 109, y: 64, width: 236, height: 22), panel: CGRect(x: 109, y: 125, width: 300, height: 165)),
     Controller(name: "iPad sideways", area: CGRect(x: 0, y: 74, width: 1366, height: 950), keepOff: [
         CGRect(x: 310, y: 876, width: 133, height: 133), CGRect(x: 16, y: 474, width: 113, height: 113), CGRect(x: 923, y: 876, width: 133, height: 133),
         CGRect(x: 1225, y: 556, width: 67, height: 67), CGRect(x: 1284, y: 497, width: 67, height: 67), CGRect(x: 1166, y: 497, width: 67, height: 67),
         CGRect(x: 1225, y: 438, width: 67, height: 67), CGRect(x: 12, y: 85, width: 93, height: 53), CGRect(x: 12, y: 137, width: 93, height: 53),
         CGRect(x: 1262, y: 85, width: 93, height: 53), CGRect(x: 1262, y: 137, width: 93, height: 53), CGRect(x: 615, y: 86, width: 53, height: 53),
         CGRect(x: 699, y: 86, width: 53, height: 53)],
-        strip: CGRect(x: 8, y: 994, width: 236, height: 22), panel: CGRect(x: 8, y: 194, width: 300, height: 276)),
+        strip: CGRect(x: 8, y: 994, width: 236, height: 22), panel: CGRect(x: 109, y: 82, width: 300, height: 388)),
 ]
 for c in controllers {
     let tall = CGSize(width: 300, height: 420)

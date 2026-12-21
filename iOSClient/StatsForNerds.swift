@@ -404,8 +404,9 @@ enum StatsForNerds {
     /// `wanted.width`, or the area's less the insets when narrower; its height `wanted.height`, or as much as that corner
     /// has before a rectangle below (above) it, and never less than `minHeight`: the panel scrolls in what it is given.
     /// Where no corner has room (the touch controller's triggers in the top corners and its sticks in the bottom ones),
-    /// the first free band down the left edge, then the right edge, then the middle: the top-most place in that column
-    /// below a rectangle and clear of the next, with the same least height (`band`).
+    /// the highest free band, the leftmost of equals: in a column at the area's left edge, right edge or middle or just
+    /// beside a rectangle (`bandColumns`), the top-most place below a rectangle and clear of the next, with the same
+    /// least height (`band`).
     /// Nil when nothing has room: the overlay is not drawn there (the caller tries the strip, then nothing).
     static func place(wanted: CGSize, minHeight: CGFloat, minWidth: CGFloat, area: CGRect, keepOff: [CGRect]) -> CGRect? {
         guard wanted.width > 0, wanted.height > 0, area.width.isFinite, area.height.isFinite else { return nil }
@@ -434,16 +435,28 @@ enum StatsForNerds {
                 if height >= minHeight, height > 0 { return CGRect(x: x, y: usable.maxY - height, width: width, height: height) }
             }
         }
-        for x in [usable.minX, usable.maxX - width, usable.midX - width / 2] {
-            if let r = band(x: x, width: width, wanted: wanted.height, minHeight: minHeight, usable: usable, blocks: blocks) { return r }
+        var best: CGRect?
+        for x in bandColumns(width: width, usable: usable, blocks: blocks) {
+            guard let r = band(x: x, width: width, wanted: wanted.height, minHeight: minHeight, usable: usable, blocks: blocks) else { continue }
+            if let b = best, b.minY < r.minY || (b.minY == r.minY && b.minX <= r.minX) { continue }
+            best = r
         }
-        return nil
+        return best
+    }
+
+    /// The columns a band may stand in: the area's left edge, right edge and middle, and beside each rectangle (just
+    /// right of it, just left of it), within the area.
+    static func bandColumns(width: CGFloat, usable: CGRect, blocks: [CGRect]) -> [CGFloat] {
+        let edges = blocks.flatMap { [$0.maxX + gap, $0.minX - gap - width] }
+        return ([usable.minX, usable.maxX - width, usable.midX - width / 2] + edges)
+            .filter { $0 >= usable.minX && $0 + width <= usable.maxX }
     }
 
     /// The top-most free band of the column at `x`, `width` wide, in `usable`: it starts at the area's top or at the
     /// bottom of a rectangle (widened by the gap) and runs down to the next one, `wanted` at most and `minHeight` at least.
     static func band(x: CGFloat, width: CGFloat, wanted: CGFloat, minHeight: CGFloat, usable: CGRect, blocks: [CGRect]) -> CGRect? {
-        let column = blocks.map { $0.insetBy(dx: -gap, dy: -gap) }.filter { $0.minX < x + width && $0.maxX > x }
+        // A hair of slack, so that a rectangle exactly the gap beside the column (rounding either way) stays out of it.
+        let column = blocks.map { $0.insetBy(dx: -gap, dy: -gap) }.filter { $0.minX < x + width - 0.0001 && $0.maxX > x + 0.0001 }
         let starts = ([usable.minY] + column.map(\.maxY).filter { $0 > usable.minY && $0 < usable.maxY }).sorted()
         for y in starts where !column.contains(where: { $0.minY <= y && $0.maxY > y }) {
             var limit = usable.maxY

@@ -23,8 +23,8 @@ told, marked DEFAULT below. Branch `stats-nerds`; its notes are in docs/steps/20
   recording's light, a chip, the link's line, Full Screen's hint, the Keyboard toggle…) it moves to the next free corner:
   top right, bottom left, bottom right. The panel is at most 300 points wide and as tall as its corner allows (it
   scrolls in what it is given). Where no corner has room (the touch controller's triggers in the top corners and its
-  sticks in the bottom ones), the first free band down the left edge, then the right edge, then the middle, below a
-  control and clear of the next (branch stats-on-build). The panel wants 120 points, and where it has them nowhere, 88
+  sticks in the bottom ones), the highest free band, the leftmost of equals: a column at the area's edges, its middle
+  or just beside a control, below a control and clear of the next (branch stats-on-build). The panel wants 120 points, and where it has them nowhere, 88
   (its title and two rows, scrolling); where it has neither, the strip shows instead. Never across the Duo's fold. Only
   the overlay takes
   its taps: everything beside it goes to the picture as before. Upright, the panel stays on the picture rather than the
@@ -130,6 +130,7 @@ What stats-on-build built: the camera corner's whole area (CameraCornerLayer, wh
 with none) and the words under the pill; the Mac's battery from `client.macBattery`; each touch control's touch rectangle
 (TouchPadView hands them to TouchPadLayer after each layout, which says them as the preference); the Unlock button's card
 (UnlockButton); the Duo's fold band (StreamScreen). With the touch controller on, no corner is free for the panel in any
-pose; the bands find it room: on a phone held sideways between View and Menu and the sticks (103 points on an iPhone,
-102 on the Duo's cover, so at 88), as a book under the left triggers (114), on an iPad under the left triggers at 120. The
-strip goes under the left triggers (on an iPad, its bottom left corner beside the stick).
+pose; the bands find it room beside the left triggers or under View and Menu, beside the D-pad: as a book, open flat,
+in Full Screen and on an iPad. On a phone held sideways (an iPhone, the Duo's cover) the controls leave under 88 points
+anywhere (the harness's iPhone about 79 between View and Menu and the sticks), so the strip shows there and a tap on it
+opens nothing; the strip goes beside the left triggers or under them.
