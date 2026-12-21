@@ -687,7 +687,7 @@ check(Wire.decode(ChangeOfVD.self, from: Wire.encode(HostSettingsChange(token: 7
 var appsState = HostSettingsState(settings: withApps, persistent: true, virtualDisplayAvailable: true, softwareEncoder: false, sessionPaired: true)
 appsState.virtualDesktopState = VirtualDesktopState(available: true, shown: true)
 check(Wire.decode(HostSettingsState.self, from: Wire.encode(appsState)) == appsState, "kind 16 with it round-trips whole")
-// 2026-12-15, #489: 30 fps. Kind 16's `frameRates`, the Frame Rate limits a Mac takes from a device, from Sill for Mac 0.8.0
+// 2026-12-15, #489: 30 fps. Kind 16's `frameRates`, the Frame Rate limits a Mac takes from a device, from Sill for Mac 0.7.1
 // on; a device offers exactly those (`SettingsChoices.frameRates(offered:)`), and with none said, 60 and 120, so an older
 // Mac, which refuses 30, is never asked for it. An older device skips the key; a 30 the Mac holds shows it no segment.
 var ratesState = HostSettingsState(settings: withSound, persistent: true, virtualDisplayAvailable: true, softwareEncoder: false)
@@ -695,11 +695,11 @@ ratesState.frameRates = SettingsChoices.maxFPS
 check(json(ratesState).contains(#""frameRates":[30,60,120]"#), "kind 16 says the Mac takes 30, 60 and 120: \(json(ratesState))")
 check(Wire.decode(HostSettingsState.self, from: Wire.encode(ratesState)) == ratesState, "…and round-trips whole")
 check(!json(HostSettingsState(settings: withSound, persistent: true, virtualDisplayAvailable: true, softwareEncoder: false)).contains("frameRates"),
-      "a Mac that says nothing: no key (every Mac before 0.8.0)")
+      "a Mac that says nothing: no key (every Mac before 0.7.1)")
 check(Wire.decode(OldState.self, from: Wire.encode(ratesState)) != nil, "an older device reads kind 16 and skips frameRates")
 check(SettingsChoices.maxFPS == [30, 60, 120], "a device may pick 30, 60 and 120 of a Mac that takes them")
 check(SettingsChoices.frameRates(offered: nil) == [60, 120], "a Mac that says nothing is offered 60 and 120 alone, never 30")
-check(SettingsChoices.frameRates(offered: [30, 60, 120]) == [30, 60, 120], "a 0.8.0 Mac is offered 30 too")
+check(SettingsChoices.frameRates(offered: [30, 60, 120]) == [30, 60, 120], "a 0.7.1 Mac is offered 30 too")
 check(SettingsChoices.frameRates(offered: [120, 24, 60, 30, 240]) == [30, 60, 120],
       "a later Mac's own choices: only those this device knows, ascending")
 check(SettingsChoices.frameRates(offered: []) == [], "a Mac that takes none from a device is offered none")
@@ -781,14 +781,14 @@ check(Wire.decode(WindowList.self, from: Wire.encode(brings)).map { $0.desktopPi
       "desktopPick round-trips beside recordings and the Desktop's stops")
 check(Wire.decode(ReaderBefore.self, from: Wire.encode(brings)).map { $0.macName == "Mac mini" && $0.clipboard == 2 } == true,
       "a reader from before it skips desktopPick")
-var picksHello = Hello(appVersion: "0.8.0", files: 1)
+var picksHello = Hello(appVersion: "0.7.1", files: 1)
 picksHello.desktopPick = DesktopPick.generation
-check(json(picksHello).contains(#""desktopPick":1"#) && !json(Hello(appVersion: "0.8.0")).contains("desktopPick"), "the hello's desktopPick: additive")
+check(json(picksHello).contains(#""desktopPick":1"#) && !json(Hello(appVersion: "0.7.1")).contains("desktopPick"), "the hello's desktopPick: additive")
 struct HelloBefore: Decodable { var appVersion: String?; var files: Int? }
-check(Wire.decode(HelloBefore.self, from: Wire.encode(picksHello)).map { $0.appVersion == "0.8.0" && $0.files == 1 } == true,
+check(Wire.decode(HelloBefore.self, from: Wire.encode(picksHello)).map { $0.appVersion == "0.7.1" && $0.files == 1 } == true,
       "an older host reads the hello, desktopPick skipped")
-check(Wire.decode(Hello.self, from: Data(#"{"appVersion":"0.7.1","files":1}"#.utf8)).map { $0.desktopPick == nil } == true,
-      "a 0.7.x device's hello: desktopPick nil (the host keeps Open Apps on the Virtual Desktop for it)")
+check(Wire.decode(Hello.self, from: Data(#"{"appVersion":"0.7.0","files":1}"#.utf8)).map { $0.desktopPick == nil } == true,
+      "a 0.7.0 device's hello: desktopPick nil (the host keeps Open Apps on the Virtual Desktop for it)")
 let bringWindow = BringToDesktop(window: 812, fill: true), bringApp = BringToDesktop(app: "com.apple.Notes")
 check(json(bringWindow) == #"{"fill":true,"window":812}"# && json(bringApp) == #"{"app":"com.apple.Notes"}"#, "kind 54's JSON: \(json(bringWindow)) \(json(bringApp))")
 check(Wire.decode(BringToDesktop.self, from: Data(#"{"window":812,"fill":true,"later":2}"#.utf8))?.checked() == bringWindow,

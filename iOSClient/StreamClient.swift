@@ -48,8 +48,8 @@ struct FoundMac: Identifiable, Hashable {
     /// The row's word, and VoiceOver's label and hint for it (DiscoveryPolicy.rowWord): how the Mac is
     /// reachable, as before, or "Not paired", "Wired" for an unpaired Mac over the cable, "Update Sill".
     let homeWord: DiscoveryPolicy.RowWord
-    /// The Mac's version of Sill from its TXT record (`v`, #496), shown beside how it is reached: "Wi‑Fi · 0.8.0". Nil
-    /// for a Mac before 0.8.0, a Remote row (no Bonjour record) and a value not in VersionTXT's form.
+    /// The Mac's version of Sill from its TXT record (`v`, #496), shown beside how it is reached: "Wi‑Fi · 0.7.1". Nil
+    /// for a Mac before 0.7.1, a Remote row (no Bonjour record) and a value not in VersionTXT's form.
     let version: String?
 
     init(name: String, endpoint: NWEndpoint?, route: Route, macID: String? = nil, savedByName: String? = nil,
@@ -71,7 +71,7 @@ struct FoundMac: Identifiable, Hashable {
     var id: String { route == .remote ? "remote:\(macID ?? name)" : "\(route.rawValue):\(name)" }
     /// The word at the end of its row: "Remote" for a saved Mac dialed away from home, else its home
     /// word (`homeWord`): how its Mac is reachable (`method`), "Not paired" or "Update Sill", or nil.
-    /// With the Mac's version beside a word that says how it is reached (#496): "Wi‑Fi · 0.8.0".
+    /// With the Mac's version beside a word that says how it is reached (#496): "Wi‑Fi · 0.7.1".
     var word: String? {
         route == .remote ? "Remote" : homeWord.word.map { VersionTXT.beside($0, version: version, saysRoute: homeWord.saysRoute) }
     }

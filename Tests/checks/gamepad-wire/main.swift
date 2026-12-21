@@ -133,11 +133,11 @@ check(Gamepad.name("Pad\nINJECTED") != "Pad\nINJECTED" && !Gamepad.name("Pad\nIN
 check(Gamepad.name(String(repeating: "y", count: 90)).count <= 40, "a name is cut to 40 characters")
 
 // MARK: The flags, additive
-var hello = Hello(appVersion: "0.8.0")
+var hello = Hello(appVersion: "0.7.1")
 check(!json(hello).contains("gamepads"), "a hello without gamepads leaves it out")
 hello.gamepads = Gamepad.generation
 check(json(hello).contains(#""gamepads":1"#), "a hello that says gamepads 1: \(json(hello))")
-check(Wire.decode(Hello.self, from: Data(#"{"appVersion":"0.7.1"}"#.utf8))?.gamepads == nil, "an older hello reads without it")
+check(Wire.decode(Hello.self, from: Data(#"{"appVersion":"0.7.0"}"#.utf8))?.gamepads == nil, "an older hello reads without it")
 check(Wire.decode(Hello.self, from: Data(#"{"gamepads":1,"future":true}"#.utf8))?.gamepads == 1, "a newer hello's unknown field is skipped")
 var wl = WindowList(macName: "Mac", windows: [], active: .desktop)
 check(!json(wl).contains("gamepads"), "a list without gamepads leaves it out")

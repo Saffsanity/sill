@@ -326,7 +326,7 @@ public struct HostSettingsState: Codable, Hashable, Sendable {
     /// 2026-11-18, clash 7). The connection's own, like `sessionPaired`. Set after the initializer, as the window list's
     /// `keyRepeat`.
     public var virtualDesktopState: VirtualDesktopState?
-    /// The Frame Rate limits this Mac takes from a device (`SettingsChoices.maxFPS`): from Sill for Mac 0.8.0 on, 30, 60
+    /// The Frame Rate limits this Mac takes from a device (`SettingsChoices.maxFPS`): from Sill for Mac 0.7.1 on, 30, 60
     /// and 120 (#489); nil from Macs before, which take 60 and 120 alone and refuse 30. A device offers exactly these
     /// (`SettingsChoices.frameRates(offered:)`), so it never asks an older Mac for 30; an older device shows a 30 this Mac
     /// holds as it shows any other value it does not offer: no segment selected. Set after the initializer, as
@@ -464,7 +464,7 @@ public struct HostSettingsChange: Codable, Hashable, Sendable {
 /// these. The Mac itself can hold other values (a `defaults write`, a launch argument); a device
 /// shows those read-only and can replace them with one of these, never set one itself.
 public enum SettingsChoices {
-    /// Ascending, as the Mac's menu and Settings and a device's Frame Rate row list them. 30 is new in 0.8.0 (#489): a
+    /// Ascending, as the Mac's menu and Settings and a device's Frame Rate row list them. 30 is new in 0.7.1 (#489): a
     /// host says it takes it in `HostSettingsState.frameRates`.
     public static let maxFPS = [30, 60, 120]
     /// What a Mac took before it said (`HostSettingsState.frameRates` nil): 60 and 120.

@@ -61,12 +61,12 @@ struct OlderFile: Decodable { var id: UInt32; var name: String; var size: UInt64
 check(Wire.decode(OlderOffer.self, from: so.payload ?? Data())?.files.first?.name == "a", "an older reader of an offer skips the new fields")
 let laterStep = Wire.decode(SyncStep.self, from: Data(#"{"op":"copy","name":"a","sha256":"S"}"#.utf8))
 check(laterStep != nil && laterStep?.knownOp == nil, "a step from a later build decodes and is not known (skipped)")
-var hello = Hello(appVersion: "0.8.0", files: 1)
+var hello = Hello(appVersion: "0.7.1", files: 1)
 check(!json(hello).contains("sync"), "a hello without it leaves the key out")
 hello.sync = SyncPolicy.generation
 check(json(hello).contains(#""sync":1"#) && Wire.decode(Hello.self, from: Wire.encode(hello))?.sync == 1, "the hello's sync: 1, read back")
 check(Wire.decode(Hello.self, from: Data(#"{"appVersion":"0.7.0","files":1}"#.utf8))?.sync == nil, "an older device's hello: sync nil")
-var list = WindowList(macName: "Mac", windows: [], active: .desktop, launchID: "L", hostVersion: "0.8.0", protocol: 1)
+var list = WindowList(macName: "Mac", windows: [], active: .desktop, launchID: "L", hostVersion: "0.7.1", protocol: 1)
 check(!json(list).contains("sync"), "a list without it leaves the key out")
 list.sync = 1
 check(json(list).contains(#""sync":1"#) && Wire.decode(WindowList.self, from: Wire.encode(list))?.sync == 1, "the list's sync: 1, read back")
@@ -398,7 +398,7 @@ eq(SyncPolicy.roundDepth(hello: 1, listed: D), 1, "a hello that said 1: the top 
 eq(SyncPolicy.roundDepth(hello: 2, listed: nil), 1, "a listing that says no depth: the top level")
 eq(SyncPolicy.roundDepth(hello: 2, listed: 3), 3, "a shallower listing: as deep as it went")
 eq(SyncPolicy.roundDepth(hello: 2, listed: 99), D, "never deeper than this build"); eq(SyncPolicy.roundDepth(hello: 2, listed: -4), 1, "nor shallower than the top")
-var hello2 = Hello(appVersion: "0.8.0", files: 1); hello2.sync = SyncPolicy.current
+var hello2 = Hello(appVersion: "0.7.1", files: 1); hello2.sync = SyncPolicy.current
 check(json(hello2).contains(#""sync":2"#) && SyncPolicy.macTakes(on: true, helloSync: 2, paired: true, locked: false, roundRunning: false) == nil,
       "this build's hello says sync 2, and a Mac takes its listing")
 check(SyncPolicy.deviceSyncs(on: true, connected: true, hostSync: 2, locked: false, sessionPaired: true), "a device lists to a Mac that says 2")
@@ -778,26 +778,26 @@ eq(SyncCopy.deviceLine(.inSync(skipped: 0, unread: 3), mac: "Mac mini"), "In syn
    "in sync, three unreadable")
 eq(SyncCopy.deviceLine(.refused("tooMany"), mac: "Mac mini"), "The Sill Folder here or on Mac mini holds more than 1,000 items or 250 folders, so nothing syncs.",
    "more than 1,000 items or 250 folders")
-eq(SyncCopy.deviceState(on: true, hostSync: 1, hostVersion: "0.8.0", syncs: true, running: false, lastRefusal: nil, skipped: 2, unread: 1),
+eq(SyncCopy.deviceState(on: true, hostSync: 1, hostVersion: "0.7.1", syncs: true, running: false, lastRefusal: nil, skipped: 2, unread: 1),
    .inSync(skipped: 2, unread: 1), "in sync with files unreadable: said in the line")
 eq(SyncCopy.deviceLine(.refused("locked"), mac: "Mac mini"), "Mac mini is locked. The folder syncs once it’s unlocked.", "the Mac locked")
 eq(SyncCopy.deviceLine(.refused("cantRead"), mac: "Mac mini"), "A file in the Sill Folder on Mac mini can’t be read now, so nothing syncs until it can.",
    "a file on the Mac that cannot be read")
 eq(SyncCopy.deviceLine(.unreadable, mac: "Mac mini"), "A file in the Sill Folder can’t be read now, so nothing syncs until it can.", "one on the device")
-eq(SyncCopy.deviceState(on: true, hostSync: 1, hostVersion: "0.8.0", syncs: true, running: false, lastRefusal: "locked", skipped: 0, unreadable: true),
+eq(SyncCopy.deviceState(on: true, hostSync: 1, hostVersion: "0.7.1", syncs: true, running: false, lastRefusal: "locked", skipped: 0, unreadable: true),
    .unreadable, "the device's own unreadable file before the Mac's refusal")
 eq(SyncCopy.deviceState(on: true, hostSync: nil, hostVersion: nil, syncs: false, running: false, lastRefusal: nil, skipped: nil), nil, "the CLI: no line")
-eq(SyncCopy.deviceState(on: true, hostSync: nil, hostVersion: "0.7.1", syncs: false, running: false, lastRefusal: nil, skipped: nil), .older, "older first")
-eq(SyncCopy.deviceState(on: true, hostSync: 0, hostVersion: "0.8.0", syncs: false, running: false, lastRefusal: nil, skipped: nil), .macOff, "then the Mac's switch")
-eq(SyncCopy.deviceState(on: false, hostSync: 1, hostVersion: "0.8.0", syncs: false, running: false, lastRefusal: nil, skipped: nil), .off, "then its own")
-eq(SyncCopy.deviceState(on: true, hostSync: 1, hostVersion: "0.8.0", syncs: true, running: false, lastRefusal: nil, skipped: 0), .inSync(skipped: 0), "in sync")
-eq(SyncCopy.deviceState(on: true, hostSync: 1, hostVersion: "0.8.0", syncs: true, running: true, lastRefusal: nil, skipped: 0), .syncing, "a round running")
+eq(SyncCopy.deviceState(on: true, hostSync: nil, hostVersion: "0.7.0", syncs: false, running: false, lastRefusal: nil, skipped: nil), .older, "older first")
+eq(SyncCopy.deviceState(on: true, hostSync: 0, hostVersion: "0.7.1", syncs: false, running: false, lastRefusal: nil, skipped: nil), .macOff, "then the Mac's switch")
+eq(SyncCopy.deviceState(on: false, hostSync: 1, hostVersion: "0.7.1", syncs: false, running: false, lastRefusal: nil, skipped: nil), .off, "then its own")
+eq(SyncCopy.deviceState(on: true, hostSync: 1, hostVersion: "0.7.1", syncs: true, running: false, lastRefusal: nil, skipped: 0), .inSync(skipped: 0), "in sync")
+eq(SyncCopy.deviceState(on: true, hostSync: 1, hostVersion: "0.7.1", syncs: true, running: true, lastRefusal: nil, skipped: 0), .syncing, "a round running")
 for s in [SyncCopy.macSwitch, SyncCopy.macFootnote, SyncCopy.deviceSwitch] { check(!s.lowercased().contains("movie"), "recordings are videos") }
 eq(SyncCopy.roundLine(device: "iPhone", plan: dplan(tree, macTree, [])), "Sync: iPhone: 1 folder to the Trash.", "a folder to the Trash, counted")
 eq(SyncCopy.roundLine(device: "iPhone", plan: dplan(tree, [], macTree)), "Sync: iPhone: 1 folder removed on the device.", "a folder removed on the device")
 eq(SyncCopy.roundLine(device: "iPhone", plan: dplan([:], [f("a"), f("b")], [f("c")])), "Sync: iPhone: 1 folder made on this Mac, 2 folders made on the device.",
    "folders made on each side")
-eq(SyncCopy.deviceState(on: true, hostSync: 2, hostVersion: "0.8.0", syncs: true, running: false, lastRefusal: nil, skipped: 1),
+eq(SyncCopy.deviceState(on: true, hostSync: 2, hostVersion: "0.7.1", syncs: true, running: false, lastRefusal: nil, skipped: 1),
    .inSync(skipped: 1, unread: 0, folders: true), "a Mac that takes folders: the line says so")
 eq(SyncCopy.deviceLine(.inSync(skipped: 1, folders: true), mac: "Mac mini"),
    "In sync with Mac mini. 1 item is left out: links, aliases, packages, hidden files, files over 2 GB and folders more than 8 deep aren’t synced.",

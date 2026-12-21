@@ -105,8 +105,8 @@ device keeps working with Macs from the first public build on, or each says why
   2026-12-20; once a public build carries it): `percent` 0 to 100 and `charging` true or left out, `{}` for a Mac
   without a battery, the field left out by a host that says nothing, in every list (a locked Mac's too) and the list
   sent again to every device when it changes, which a device from before it takes as the same list.
-- The Bonjour TXT key `v` (VersionTXT, #496, Sill for Mac 0.8.0): the Mac's version of Sill, "0.8.0", or
-  with a nightly's build "0.8.0 (1712)"; a device before 0.8.0 reads only `r` and `p` and skips it, a
+- The Bonjour TXT key `v` (VersionTXT, #496, Sill for Mac 0.7.1): the Mac's version of Sill, "0.7.1", or
+  with a nightly's build "0.7.1 (1712)"; a device before 0.7.1 reads only `r` and `p` and skips it, a
   Mac before says none and its rows show nothing extra. A device shows only a value in that form and
   acts on none: the record is anyone's to forge.
 - Unlock with Face ID or Touch ID (kind 51 `unlockTyping`, UnlockTyping.swift, docs/unlock-biometric-plan.md; #506
@@ -193,10 +193,10 @@ device keeps working with Macs from the first public build on, or each says why
   before 2026-09-25). A later device facing an older Mac tells what it lacks from these and from
   which kinds and fields arrive, and says "Update Sill on ‹Mac›", as the Settings panel already
   does for a Mac without kind 16.
-- Frame Rate's 30 fps (#489, Sill for Mac 0.8.0): `SettingsChoices.maxFPS` is 30, 60 and 120, and a
+- Frame Rate's 30 fps (#489, Sill for Mac 0.7.1): `SettingsChoices.maxFPS` is 30, 60 and 120, and a
   host says so in kind 16's optional `frameRates`. A device offers 30 only to a Mac whose kind 16
   lists it (`SettingsChoices.frameRates(offered:)`; none said: 60 and 120), because a Mac before
-  0.8.0 refuses it ("frame rate limit 30") and answers with its old value. An older device skips
+  0.7.1 refuses it ("frame rate limit 30") and answers with its old value. An older device skips
   the key and shows a 30 the Mac holds with no segment selected, as any value it does not offer.
 - Names (docs/names-plan.md), once a public build carries them: the hello's and the stats' `name` are
   optional strings, a device's own name, sent only on a session pinned to a saved Mac's key ("" there

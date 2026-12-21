@@ -40,14 +40,14 @@ check("own: a name of its own, cleaned", N.own(" Kitchen\niPad ") == "Kitchen iP
 
 // MARK: The wire
 
-check("Hello: no name, no key (an older host's JSON unchanged)", !json(Hello(appVersion: "0.8.0")).contains("name"))
+check("Hello: no name, no key (an older host's JSON unchanged)", !json(Hello(appVersion: "0.7.1")).contains("name"))
 check("Hello: the name rides beside `device`", json(Hello(device: "iPad (iPad15,7)", name: "Kitchen iPad"))
       == #"{"device":"iPad (iPad15,7)","name":"Kitchen iPad"}"#)
 check("Hello: {} still decodes, name nil", (try? JSONDecoder().decode(Hello.self, from: Data("{}".utf8)))?.name == nil)
 struct OldHello: Codable, Equatable { var appVersion: String?; var device: String? }
 check("Hello: an older host reads a hello with a name",
-      (try? JSONDecoder().decode(OldHello.self, from: Data(json(Hello(appVersion: "0.8.0", device: "iPad", name: "K")).utf8)))
-      == OldHello(appVersion: "0.8.0", device: "iPad"))
+      (try? JSONDecoder().decode(OldHello.self, from: Data(json(Hello(appVersion: "0.7.1", device: "iPad", name: "K")).utf8)))
+      == OldHello(appVersion: "0.7.1", device: "iPad"))
 check("ClientStats: no name, no key", !json(ClientStats(fps: 1, frameAgeMs: 1, rttMs: 1, device: "iPad")).contains("name"))
 check("ClientStats: the name rides beside `device`",
       json(ClientStats(fps: 1, frameAgeMs: 1, rttMs: 1, device: "iPad (iPad15,7)", name: "Kitchen iPad")).contains(#""name":"Kitchen iPad""#))
