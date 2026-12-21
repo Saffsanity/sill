@@ -166,7 +166,9 @@ check(coordinator.contains("await stage.leaveFullScreenIfNeeded(); await stage.r
 check(coordinator.contains("if virtualDisplay { await stage.releaseHome() }   // nothing streams"), "a stream that did not start waits too")
 // The teardowns cannot wait: Quit and the signals keep the synchronous way out.
 if let quit = coordinator.range(of: "package func shutdownForExit() {") {
-    let body = coordinator[quit.upperBound...].prefix(600)
+    // The whole function, to its closing brace: a fixed length cut it short as other work added lines (2026-12-15).
+    let rest = coordinator[quit.upperBound...]
+    let body = rest[..<(rest.range(of: "\n    }\n")?.lowerBound ?? rest.endIndex)]
     check(body.contains("stage.release()") && !body.contains("releaseHome"), "Quit keeps the synchronous way out")
 } else { check(false, "shutdownForExit not found") }
 check(coordinator.contains("guard !shuttingDown else { stage.release(); active = .none; broadcastList(); return }"),
@@ -174,6 +176,24 @@ check(coordinator.contains("guard !shuttingDown else { stage.release(); active =
 // A pick of another window keeps the display: the old window home, nothing removed.
 check(coordinator.contains("if let staged = stage.placement, staged.windowID != id {\n                    await stage.leaveFullScreenIfNeeded()\n                    stage.releaseWindow()\n                }"),
       "a pick of another window keeps the display (releaseWindow alone)")
+
+// #426: where a window sent off the stage goes. On a Mac with no monitor Sill's display is the only one (macOS's stand-in
+// goes as it comes), so a window "moved off" it was centred on it again and moved again at each tap: nowhere, nothing moved.
+check(StageRelease.homeDisplay(stage: 9, main: 1, online: [1, 9]) == 1, "a monitor beside the stage: the main display")
+check(StageRelease.homeDisplay(stage: 9, main: 9, online: [9]) == nil, "#426: Sill's display the Mac's only one: nowhere, nothing moved")
+check(StageRelease.homeDisplay(stage: 9, main: 9, online: [9, 4]) == 4, "the stage the main display, another there (Sill's Desktop display): that one")
+check(StageRelease.homeDisplay(stage: 9, main: 5, online: [9, 4, 5]) == 5, "two others: the main one")
+check(StageRelease.nowhereToEvictLine == "Sill's display is this Mac's only display, so the windows on it stay where they are; the picked one is raised over them.",
+      "the line once a display: \(StageRelease.nowhereToEvictLine)")
+check(stageSource.contains("guard let target = StageRelease.homeDisplay(stage: d.displayID, main: CGMainDisplayID(),"),
+      "the eviction asks StageRelease.homeDisplay first")
+check(stageSource.contains("if saidNowhereToEvict != d.displayID { print(StageRelease.nowhereToEvictLine); saidNowhereToEvict = d.displayID }\n            return\n        }"),
+      "with nowhere to go it moves nothing and says so once a display")
+check(stageSource.contains("WindowSizer.homeFrame(size: (known?.frame ?? rect).size, on: target)"), "a stranger goes to that display")
+check(stageSource.contains("let target = StageRelease.homeDisplay(stage: d.displayID, main: CGMainDisplayID(), online: WindowCatalog.onlineDisplayIDs()) {\n            let home = WindowSizer.homeFrame(size: p.originalFrame.size, on: target)"),
+      "a picked window's home on the stage moves only when there is somewhere to go (else its frame stays, for the stand-in)")
+check(coordinator.contains("                if covered, WindowSizer.raise(element) { Stats.shared.bump(\"win.raised\") }\n            } else if"),
+      "a cover on the stage is lifted over, as on a real screen")
 
 print(failed == 0 ? "stage-release: \(passed) checks passed (the model: \(cases) commit times each way; the old order lost \(oldOrderLost))"
                   : "stage-release: \(failed) of \(passed + failed) checks FAILED")

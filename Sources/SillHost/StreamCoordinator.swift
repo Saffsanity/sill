@@ -234,6 +234,27 @@ package final class StreamCoordinator {
     private var displayWatch = HeadlessDesktopPolicy.Watch()
     /// The look `Watch.release` asked for, at the end of a real screen's two seconds (`scheduleReleaseCheck`).
     private var releaseCheck: Task<Void, Never>?
+    /// The closed lid (LidLock, Noah's decision of 2026-12-15): its closings and the lock once a closing
+    /// (`lookAtLid`), the person's Lock Screen setting as last read (`refreshLidPassword`), the look a wait asked for,
+    /// the lid's own notification (LidWatcher), and the arrangement Sill changed to make its display the main one
+    /// (`arrangeMain`: the origins to put back, and the display it last tried).
+    private var lidLock = LidLock.Watch()
+    private var lidPassword: LidLock.Password = .unknown
+    private var lidCheck: Task<Void, Never>?
+    private var lidWatcher: LidWatcher?
+    private var mainOrigins: [UInt32: CGPoint]?
+    private var mainTried: UInt32?
+    /// A closing with no real screen left (LidLock.Closing, fed by every look): Sill's display is made at once, at the
+    /// closing and at any wake after it (`keepPictureThroughLid`), while `lidMaking`; this Mac held awake for it
+    /// meanwhile (`lidAwake`, at most LidLock.awakeCap); the lid as the log last said it (one line a change, not one a
+    /// notification: macOS also sends the lid's notification at a wake).
+    private var lidClosing = LidLock.Closing()
+    private var lidMaking = false
+    private var lidAwake: LidAwake?
+    private var lidAwakeEnd: Task<Void, Never>?
+    private var lidSaid: Bool?
+    /// What the last list said of `lockOnSills` (LidLock.typesBlind), so a change of it sends the list again.
+    private var lockOnSillsSent = false
     /// What macOS last said of the screens: asleep (NSWorkspace's screensDidSleep; a test host's `screens asleep` line
     /// coming) until it says they woke (screensDidWake; the line going), a person at a device has activity declared
     /// (it wakes them: `personDeclared`), a look finds a real display working, or this session is unlocked or back on
@@ -1187,6 +1208,7 @@ package final class StreamCoordinator {
         if let line = displayGuard?.launchLine { print(line) }
         checkFirewall()                                         // at launch, beside the listener's own check
         watchDisplayChanges()                                   // the fallback display goes when a real one is back
+        watchLid()                                              // the lid: its lock, Sill's display as main, the release
         watchWakes()                                            // a wake: the displays may still be changing
         watchTestHeadless()                                     // TEST ONLY: SILL_TEST_HEADLESS's changes, as macOS's
         lookAtDisplays()                                        // what the displays are now, before any change
@@ -1555,7 +1577,11 @@ package final class StreamCoordinator {
             status.update { $0.sillDisplay = nil }
         }
         if !hasHeadlessDisplay {
-            guard await headlessDisplaySettled() else { return }
+            // A closing with no real screen left: at once, before macOS's Clamshell Sleep (LidLock.Closing); else once the
+            // displays have settled and the screens are awake.
+            if !lidClosing.atOnce(realScreens: displayWatch.real) {
+                guard await headlessDisplaySettled() else { return }
+            }
             // The device's size and refresh rate (Noah, 2026-11-18): the device that asked for the Desktop, else the one
             // whose viewport came last, else #200's 1920×1080 at 60 (VirtualDesktopSize). Decided here, once: never
             // resized while it is the Mac's only display (phase 2b follows a device's turn, in place and unlocked).
@@ -1718,10 +1744,13 @@ package final class StreamCoordinator {
         if changed { displayWatch.changed(at: now) }
         let seen = displaysNow()
         lastDisplaysSeen = (seen.active, seen.online, seen.lidClosed)
+        var newClosing = false
+        if lidLooks { newClosing = lidClosing.saw(lidClosed: seen.lidClosed, realScreens: seen.real) }
         if seen.active > 0 { screensSaidAsleep = false; saidAsleepNotGone = false }   // a real display works: awake
         let wasAsleep = displayWatch.asleep
         displayWatch.saw(real: seen.real, list: seen.list, asleep: seen.asleep, at: now)
         if wasAsleep, !displayWatch.asleep { screensWoke() }
+        if newClosing { keepPictureThroughLid(.closing) }       // whichever look saw it first (LidLock.Closing)
     }
 
     /// The real screens as `HeadlessDesktopPolicy.realDisplays` counts them (macOS's stand-in and Sill's own are
@@ -1732,22 +1761,34 @@ package final class StreamCoordinator {
         if let path = testHeadlessFile {
             let scripted = HeadlessDesktopPolicy.testHeadlessList((try? String(contentsOfFile: path, encoding: .utf8)) ?? "")
             let displays = scripted.displays + (testHeadlessMade ? [HeadlessDesktopPolicy.TestDisplay(kind: .sills, active: true)] : [])
-            let real = displays.filter { $0.kind == .real }
+            let real = displays.filter {
+                $0.kind == .real && HeadlessDesktopPolicy.countsAsScreen(builtIn: $0.builtIn, lidClosed: scripted.lidClosed,
+                                                                         sleepDisabled: scripted.sleepDisabled)
+            }
             let active = real.filter(\.active).count
             let working = scripted.displays.filter { $0.active && $0.kind != .sills }.count
             let count = HeadlessDesktopPolicy.realDisplays(active: active, online: real.count, lidClosed: scripted.lidClosed)
-            return (count, displays.enumerated().map { "\($0.offset):\($0.element.kind):\($0.element.active ? "active" : "asleep")" },
+            return (count, displays.enumerated().map {
+                        "\($0.offset):\($0.element.kind)\($0.element.builtIn ? "-builtin" : ""):\($0.element.active ? "active" : "asleep")"
+                    },
                     HeadlessDesktopPolicy.screensAsleep(said: screensSaidAsleep, active: working), active, real.count,
                     scripted.lidClosed)
         }
         let online = WindowCatalog.onlineDisplayIDs()
         let active = WindowCatalog.activeDisplayIDs()
         // By role (WindowCatalog.headlessKind): the stage's display and Sill's own are no screen, and an ID listed
-        // online is there now.
+        // online is there now. The Mac's own screen with its lid closed is none either, unless macOS may not sleep
+        // (HeadlessDesktopPolicy.countsAsScreen, #517).
         let kind = { (id: UInt32) in HeadlessDesktopPolicy.kind(self.catalog.role(of: id), online: true) }
-        let real = { (ids: [UInt32]) in ids.filter { kind($0) == .real }.count }
-        let working = active.filter { [.real, .standIn].contains(kind($0)) }.count     // the real ones and macOS's stand-in
         let lidClosed = WindowCatalog.lidClosed()
+        let sleepDisabled = lidClosed && WindowCatalog.sleepDisabled()
+        let real = { (ids: [UInt32]) in
+            ids.filter {
+                kind($0) == .real && HeadlessDesktopPolicy.countsAsScreen(builtIn: CGDisplayIsBuiltin($0) != 0, lidClosed: lidClosed,
+                                                                          sleepDisabled: sleepDisabled)
+            }.count
+        }
+        let working = active.filter { [.real, .standIn].contains(kind($0)) }.count     // the real ones and macOS's stand-in
         let count = HeadlessDesktopPolicy.realDisplays(active: real(active), online: real(online), lidClosed: lidClosed)
         let list = online.map { id in
             "\(id):\(kind(id)):\(active.contains(id) ? "active" : CGDisplayIsAsleep(id) != 0 ? "asleep" : "online")"
@@ -1761,6 +1802,7 @@ package final class StreamCoordinator {
     /// and a look finds it (`screensWoke`), so Sill's display, which waited for it, is made then if no real screen came
     /// back. Nothing when macOS said nothing: an awake Mac's timings are as before.
     private func personDeclared() {
+        keepPictureThroughLid(.tap)          // a tap's wake with the lid closed (LidLock.Closing)
         guard screensSaidAsleep else { return }
         screensSaidAsleep = false
         displayWatch.cameBack(at: CFAbsoluteTimeGetCurrent())
@@ -2287,6 +2329,16 @@ package final class StreamCoordinator {
         if !now.locked { saidVirtualDesktopKept = false }
         refreshVirtualDesktop()
         lookAtVirtualDesktop()
+        // The closed lid's lock: a lock by anyone spends the closing, so the unlock that follows stands (LidLock).
+        lookAtLid()
+        // Unlocked: a lid opened to type the password changed no display (its screen stayed online), so Sill's display
+        // for a Mac with no screen is looked at again here, not only at the next display change (Noah's try of
+        // 2026-12-15: unlocked 21:49:55, released only at a window's pick 21:50:14).
+        if !now.locked {
+            lookAtDisplays()
+            arrangeMain()
+            releaseHeadlessDisplayIfDone()
+        }
         menuTargetChanged()                  // no app's menus while locked, the source's again after
         audioFollow()                        // and no sound
         broadcastList()                      // the windows go now; they come back once looked at
@@ -3516,6 +3568,8 @@ package final class StreamCoordinator {
         if answered {
             if staged, let element = stage.placement?.element {
                 if needsFocus { WindowSizer.makeKey(element) }
+                // A cover the stage could not send anywhere (Sill's display the Mac's only one, #426): lift over it.
+                if covered, WindowSizer.raise(element) { Stats.shared.bump("win.raised") }
             } else if let w = catalog.window(id: id), let element = sizer.element(for: w) {
                 if needsFocus { WindowSizer.makeKey(element) }
                 if covered, WindowSizer.raise(element) { Stats.shared.bump("win.raised") }
@@ -3677,8 +3731,15 @@ package final class StreamCoordinator {
     /// The rule's clock.
     private var restartClock: TimeInterval { ProcessInfo.processInfo.systemUptime }
 
-    private var captureContext: CaptureRestart.Context {
-        CaptureRestart.Context(devices: catalog.clientCount, locked: lockReading.locked, quitting: shuttingDown)
+    private var captureContext: CaptureRestart.Context { captureContext(for: captureRestart.wanted) }
+
+    /// The rule's context for `wanted`: the lock stops it only for what the lock withholds (CaptureRestart.lockStops: a
+    /// Desktop while this session's lock screen streams is started again).
+    private func captureContext(for wanted: CaptureRestart.Wanted?) -> CaptureRestart.Context {
+        CaptureRestart.Context(devices: catalog.clientCount,
+                               locked: CaptureRestart.lockStops(wanted, locked: lockReading.locked,
+                                                                lockScreenStreams: lockReading == .screenLocked && lockAllowed.display),
+                               quitting: shuttingDown)
     }
 
     private static func restartWanted(_ source: StreamSource) -> CaptureRestart.Wanted? {
@@ -3702,7 +3763,7 @@ package final class StreamCoordinator {
         let wanted = placeholderStreams ? nil : Self.restartWanted(active)
         await applyCaptureDecision(captureRestart.stopped(CaptureRestart.cause(domain: e.domain, code: e.code),
                                                           code: CaptureRestart.codeWords(domain: e.domain, code: e.code),
-                                                          wanted: wanted, what: captureWords(active), context: captureContext,
+                                                          wanted: wanted, what: captureWords(active), context: captureContext(for: wanted),
                                                           at: restartClock))
     }
 
@@ -3774,7 +3835,8 @@ package final class StreamCoordinator {
             if catalog.window(id: id) == nil, await catalog.resolveWindow(id: id) == nil { await outcome(.gone); return }
             source = .window(id)
         case .desktop:
-            if !synthetic, catalog.display == nil {
+            // A closing with no real screen: the select makes Sill's display at once (LidLock.Closing), so it is tried.
+            if !synthetic, catalog.display == nil, !lidClosing.atOnce(realScreens: displayWatch.real) {
                 wakeDisplayForCapture(wanted, noDisplay: true)
                 await outcome(.noDisplay)
                 return
@@ -3938,6 +4000,8 @@ package final class StreamCoordinator {
     /// before a fit landed can still give at its old value; a resize is `windowsChanged`'s.
     private func catalogPolled() {
         menusPolled()
+        // The lid, in case its notification never comes (LidWatcher): a change the last look did not see.
+        if lidLooks, testHeadlessFile == nil, let seen = lastDisplaysSeen, WindowCatalog.lidClosed() != seen.lidClosed { lidChanged() }
         // Open Apps on the Virtual Desktop: a waited app listed already but whose window Accessibility did not know yet (or
         // whose first was a splash) is looked at again at each poll, not only when the list changes.
         if !desktopLaunches.isEmpty, !switching, !shuttingDown {
@@ -4069,10 +4133,213 @@ package final class StreamCoordinator {
             guard let self else { return }
             self.darken.displaysReconfigured()
             self.lookAtDisplays(changed: true)
+            self.arrangeMain()                      // put back before the never-main rule reads the main display
             self.lookAtVirtualDesktop()             // its role, the never-main rule (VirtualDesktopLife)
             self.releaseHeadlessDisplayIfDone()
+            self.lookAtLid()
             await self.followDesktopDisplay(look: true)
         }
+    }
+
+    // MARK: The closed lid (LidLock; Noah, 2026-12-15)
+
+    /// Whether this host follows the lid: a Mac's own, or a test host's scripted one (SILL_TEST_HEADLESS's `lid closed`);
+    /// never a synthetic host without that file, which would read this Mac's own lid.
+    private var lidLooks: Bool { !synthetic || testHeadlessFile != nil }
+
+    /// The lid's notification (LidWatcher) and the Lock Screen setting's first reading. Never removed, as
+    /// `watchDisplayChanges`.
+    private func watchLid() {
+        guard lidLooks else { return }
+        if testHeadlessFile == nil {
+            lidWatcher = LidWatcher { [weak self] in Task { @MainActor in self?.lidChanged() } }
+            if lidWatcher == nil { print("Lid: macOS's lid notification is not available; the lid is read every 2 s while a device is connected.") }
+        }
+        refreshLidPassword()
+        lookAtDisplays()
+        lookAtLid()                  // the lid at launch: closed already is no closing (LidLock.Watch)
+    }
+
+    /// The lid opened or closed. Opening it may change no display (a closed lid's screen can stay online, so macOS's
+    /// reconfiguration callback never fires): everything a display change looks at is looked at here, Sill's display
+    /// for a Mac with no screen first (Noah's try of 2026-12-15: it stayed after the lid opened until a window was
+    /// picked, and the device's Desktop button kept one stop).
+    private func lidChanged() {
+        guard lidLooks, !shuttingDown else { return }
+        lookAtDisplays(changed: true)
+        // One line a change: macOS sends the lid's notification at a wake too (22:58:52 and 22:58:59, one closing).
+        let closed = lastDisplaysSeen?.lidClosed == true
+        if closed != lidSaid { print("Lid: \(closed ? "closed" : "opened").") }
+        lidSaid = closed
+        if closed { refreshLidPassword() }     // a setting changed since is the next closing's
+        if closed { keepPictureThroughLid(.closing) } else { endLidAwake() }
+        arrangeMain()
+        lookAtVirtualDesktop()
+        releaseHeadlessDisplayIfDone()
+        lookAtLid()
+        Task { @MainActor in await self.followDesktopDisplay(look: true) }
+    }
+
+    /// LidLock.Watch's look: the lid as the last look read it, the real screens as #533 counts them, the console and
+    /// the Lock Screen setting; a lock goes through the privacy lock's locker (only Sill.app itself locks), a wait
+    /// looks again at its end. Also sends the devices' list again when its `lockOnSills` would change.
+    private func lookAtLid() {
+        guard lidLooks, !shuttingDown, let seen = lastDisplaysSeen else { return }
+        let mac: LidLock.Mac
+        if !lockGate.established {
+            mac = .unknown
+        } else {
+            switch lockReading {
+            case .unlocked: mac = .unlocked
+            case .screenLocked: mac = .locked
+            case .offConsole: mac = .offConsole
+            }
+        }
+        switch lidLock.look(lidClosed: seen.lidClosed, realScreens: displayWatch.real, mac: mac, password: lidPassword,
+                            at: CFAbsoluteTimeGetCurrent()) {
+        case .none:
+            lidCheck?.cancel(); lidCheck = nil
+        case .wait(let until):
+            lidCheck?.cancel()
+            lidCheck = Task { @MainActor in
+                try? await Task.sleep(for: .seconds(max(0, until - CFAbsoluteTimeGetCurrent()) + 0.01))
+                guard !Task.isCancelled else { return }
+                self.lidCheck = nil
+                self.lookAtDisplays()
+                self.lookAtLid()
+            }
+        case .lock(let line):
+            lidCheck?.cancel(); lidCheck = nil
+            privacy.lockForLid(line)
+        }
+        if lockOnSillsNow != lockOnSillsSent, catalog.clientCount > 0 { broadcastList() }
+    }
+
+    /// `WindowList.lockOnSills` now (LidLock.typesBlind).
+    private var lockOnSillsNow: Bool {
+        LidLock.typesBlind(screenLocked: lockReading == .screenLocked, desktopOnSills: desktopOnSills(catalog.display?.displayID),
+                           realScreens: displayWatch.real)
+    }
+
+    /// The person's Lock Screen setting (`sysadminctl -screenLock status`, no privilege), read off the main actor at
+    /// launch and at each closing, at most 3 s; a test host's is not known (it locks at once, in its dry run).
+    private func refreshLidPassword() {
+        guard !synthetic else { return }
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: "/usr/sbin/sysadminctl")
+            p.arguments = ["-screenLock", "status"]
+            let pipe = Pipe()
+            p.standardOutput = pipe
+            p.standardError = pipe
+            guard (try? p.run()) != nil else { return }
+            let deadline = Date().addingTimeInterval(3)
+            while p.isRunning, Date() < deadline { usleep(20_000) }
+            if p.isRunning { p.terminate(); return }
+            let text = String(data: pipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+            let read = LidLock.password(sysadminctl: text)
+            Task { @MainActor in
+                guard let self else { return }
+                if read != self.lidPassword { print(LidLock.passwordLine(read)) }
+                self.lidPassword = read
+                self.lookAtLid()
+            }
+        }
+    }
+
+    /// LidLock.arrangement: while no real screen works, Sill's Desktop display is made the main display (where the lock
+    /// screen's password field goes), for this app only, every display shifted alike; the origins go back as soon as a
+    /// real screen works or Sill's display goes. Never on a test host (it has no display of its own to move), never
+    /// while Sill's display is being released (its end is a display change, which looks again).
+    private func arrangeMain() {
+        guard !synthetic, appKitLoop, !shuttingDown else { return }
+        let sills = headlessDisplay.flatMap { $0.displayID != 0 && CGDisplayIsOnline($0.displayID) != 0 ? $0.displayID : nil }
+        let main = CGMainDisplayID()
+        switch LidLock.arrangement(sills: sills, main: main, realScreens: displayWatch.real, madeMain: mainOrigins != nil,
+                                   tried: mainTried) {
+        case .leave:
+            return
+        case .restore:
+            restoreMain()
+        case .makeMain(let id, let was):
+            guard !releasingHeadless else { return }
+            mainTried = id
+            let online = WindowCatalog.onlineDisplayIDs()
+            let origins = Dictionary(online.map { ($0, CGDisplayBounds($0).origin) }, uniquingKeysWith: { a, _ in a })
+            guard let shifted = LidLock.shifted(origins, to: id) else { return }
+            let code = Self.configureOrigins(shifted)
+            if code == 0 { mainOrigins = origins }
+            print(LidLock.madeMainLine(sills: id, was: was, ok: code == 0, code: code))
+        }
+    }
+
+    /// The closing's picture (LidLock.keepsPicture): with the lid just closed and no real screen left, or at any wake
+    /// after, while a device is shown this Mac, Sill's display is made at once (no settle: `ensureHeadlessDisplayIfNeeded`
+    /// reads `lidClosing`) and this Mac held awake for it (`LidAwake`, at most LidLock.awakeCap, ended two seconds after
+    /// the display is up, when the lid opens, or at Quit). The Desktop then moves onto it (`followDesktopDisplay`, from
+    /// the display change), or its capture's restart selects it (CaptureRestart.lockStops); a window gives way to the
+    /// lock screen there as at any lock. A test host with SILL_TEST_HEADLESS says the display, and holds nothing.
+    private func keepPictureThroughLid(_ moment: LidLock.Moment) {
+        guard lidLooks, !shuttingDown, !lidMaking, !hasHeadlessDisplay,
+              lidClosing.atOnce(realScreens: displayWatch.real), catalog.clientCount > 0 else { return }
+        let showing = active != .none || placeholderStreams || captureRestart.wanted != nil
+        guard LidLock.keepsPicture(atOnce: true, devices: catalog.clientCount, showing: showing, sills: false,
+                                   gate: headlessGateAllows(screens: false)) else { return }
+        lidMaking = true
+        print(LidLock.keepsPictureLine(moment))
+        if !synthetic, lidAwake == nil { lidAwake = LidAwake(reason: "Sill: a device's picture moves to Sill's display (the lid closed)") }
+        lidAwakeEnd?.cancel()
+        lidAwakeEnd = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(LidLock.awakeCap))
+            guard !Task.isCancelled else { return }
+            self.lidAwake = nil
+        }
+        Task { @MainActor in
+            await self.ensureHeadlessDisplayIfNeeded()
+            self.lidMaking = false
+            if self.lidAwake != nil {
+                self.lidAwakeEnd?.cancel()
+                self.lidAwakeEnd = Task { @MainActor in
+                    try? await Task.sleep(for: .seconds(2))      // the display's own presence holds it from here
+                    guard !Task.isCancelled else { return }
+                    self.lidAwake = nil
+                }
+            }
+            // The Desktop on its old screen still (its capture not yet stopped, or stopped with no try due): onto Sill's.
+            guard self.active == .desktop, !self.switching, !self.placeholderStreams,
+                  let made = self.headlessDisplay?.displayID, made != 0, self.desktopStreamDisplay != made else { return }
+            await self.select(.desktop)
+        }
+    }
+
+    /// The hold ends (the lid opened, Quit).
+    private func endLidAwake() {
+        lidAwakeEnd?.cancel()
+        lidAwakeEnd = nil
+        lidAwake = nil
+    }
+
+    /// The origins from before Sill made its display main, for the displays still online (also at Quit).
+    private func restoreMain() {
+        guard let recorded = mainOrigins else { return }
+        mainOrigins = nil
+        mainTried = nil
+        let back = LidLock.restored(recorded, online: WindowCatalog.onlineDisplayIDs())
+        let code = back.isEmpty ? 0 : Self.configureOrigins(back)
+        print(LidLock.restoredLine(main: CGMainDisplayID(), ok: code == 0, code: code))
+    }
+
+    /// Each display at its origin, in one configuration for this app only (macOS undoes it when Sill exits, a crash
+    /// too). CoreGraphics' code, 0 on success.
+    private static func configureOrigins(_ origins: [UInt32: CGPoint]) -> Int32 {
+        var config: CGDisplayConfigRef?
+        let begun = CGBeginDisplayConfiguration(&config)
+        guard begun == .success else { return begun.rawValue }
+        for (id, o) in origins {
+            let set = CGConfigureDisplayOrigin(config, id, Int32(o.x.rounded()), Int32(o.y.rounded()))
+            guard set == .success else { CGCancelDisplayConfiguration(config); return set.rawValue }
+        }
+        return CGCompleteDisplayConfiguration(config, .forAppOnly).rawValue
     }
 
     /// A wake (the Mac, or its displays): what this session sees may still be changing, so Sill's display waits
@@ -4089,6 +4356,8 @@ package final class StreamCoordinator {
                 Task { @MainActor in
                     guard let self, self.testHeadlessFile == nil else { return }
                     if !sleep { self.displayWatch.cameBack(at: CFAbsoluteTimeGetCurrent()) }
+                    // Any wake with the lid closed after a closing: Sill's display at once (LidLock.Closing).
+                    if !sleep { self.lookAtDisplays(); self.keepPictureThroughLid(.wake) }
                     guard screens else { return }
                     self.screensSaidAsleep = sleep
                     self.lookAtDisplays()
@@ -4133,6 +4402,7 @@ package final class StreamCoordinator {
                     self.lookAtDisplays(changed: true)
                     self.lookAtVirtualDesktop()
                     self.releaseHeadlessDisplayIfDone()
+                    self.lookAtLid()
                 }
                 last = text
                 try? await Task.sleep(for: .milliseconds(100))
@@ -4412,6 +4682,8 @@ package final class StreamCoordinator {
         shuttingDown = true
         audio.shutdown()   // "Audio stopped: Sill is quitting."
         restoreFits(keeping: nil)
+        restoreMain()        // the arrangement as it was (macOS also puts back an app-only change when Sill exits)
+        endLidAwake()
         stage.release()
         releaseCheck?.cancel()
         virtualDesktopCheck?.cancel()
@@ -6090,8 +6362,13 @@ package final class StreamCoordinator {
         // (LockPolicy); unlocked, as it is, byte for byte. Which went last, for `lockChanged`.
         let reading = lockReading
         lockedListSent = reading.locked
+        var shown = LockPolicy.list(list, reading: reading, offConsoleView: offConsoleView)
+        // The lock screen on Sill's own display with no real screen working: a paired device says the password can be
+        // typed though its field may not show there (LidLock.typesBlind, LockedMac.blindLine).
+        lockOnSillsSent = lockOnSillsNow
+        if lockOnSillsSent { shown.lockOnSills = true }
         return StreamMessage(kind: .windowList, timestamp: Date().timeIntervalSince1970, isKeyframe: false,
-                             payload: Wire.encode(LockPolicy.list(list, reading: reading, offConsoleView: offConsoleView)))
+                             payload: Wire.encode(shown))
     }
 
     private func broadcastList() {

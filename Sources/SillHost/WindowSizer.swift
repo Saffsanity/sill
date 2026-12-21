@@ -161,10 +161,10 @@ final class WindowSizer {
     /// Moves a window's top-left corner (CG global points).
     static func setPosition(_ element: AXUIElement, _ origin: CGPoint) -> AXError { set(element, position: origin) }
 
-    /// A frame of `size` centred below the main display's menu bar: home for a window whose real
-    /// home is unknown or was itself on a virtual display.
-    static func homeFrame(size: CGSize) -> CGRect {
-        let main = CGDisplayBounds(CGMainDisplayID())
+    /// A frame of `size` centred below the menu bar of `display` (the main one unless said): home for a window
+    /// whose real home is unknown or was itself on a virtual display.
+    static func homeFrame(size: CGSize, on display: CGDirectDisplayID = CGMainDisplayID()) -> CGRect {
+        let main = CGDisplayBounds(display)
         let menuBar: CGFloat = 33
         let w = min(size.width, main.width), h = min(size.height, main.height - menuBar)
         return CGRect(x: (main.midX - w / 2).rounded(), y: (main.minY + menuBar + (main.height - menuBar - h) / 2).rounded(), width: w, height: h)

@@ -92,6 +92,9 @@ MUTANTS = [
     (WAIT, "A8 another domain", "        static let domain = \"Sill.NoAnswer\"\n", "        static let domain = \"Sill.Timeout\"\n"),
     (WAIT, "A9 words to the tenth", "        return \"\\((s * 100).rounded() / 100) s\"\n", "        return \"\\((s * 10).rounded() / 10) s\"\n"),
     (WAIT, "A10 words below 0", "        let s = max(0, seconds)\n", "        let s = seconds\n"),
+    # The lock (lockStops)
+    (RULE, "K1 a lock screen's Desktop stopped by the lock", "        locked && !(wanted == .desktop && lockScreenStreams)\n", "        locked\n"),
+    (RULE, "K2 a window started again under the lock", "        locked && !(wanted == .desktop && lockScreenStreams)\n", "        locked && !lockScreenStreams\n"),
 ]
 orig = {RULE: open(os.path.join(ROOT, RULE)).read(), WAIT: open(os.path.join(ROOT, WAIT)).read()}
 caught = 0

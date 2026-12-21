@@ -66,7 +66,11 @@ device keeps working with Macs from the first public build on, or each says why
   replaces the last picture of a device from before them, but off console with its user's switch on (Show this
   account while another user is on the screen, docs/off-console-plan.md), when it streams this session's own desktop
   and windows to every device and sends a device whose hello says `offConsoleView` 1 the list with its windows and
-  `offConsoleView` true (every other device the locked list: a later host keeps both keys' meanings); the
+  `offConsoleView` true (every other device the locked list: a later host keeps both keys' meanings); with
+  `locked` and not `offConsole`, `lockOnSills` true while the lock screen streams from Sill's own display with no
+  real screen working (LidLock.typesBlind, 2026-12-15), left out otherwise and by every host before: a device
+  that knows it says the password can be typed though its field may not show (LockedMac.blindLine), one from
+  before skips it and shows the lock screen as it did; the
   Desktop's stops (DesktopDisplays.swift, issue #91; public since both apps' 0.6.2): the window list's
   `desktopDisplays` (how many stops the Desktop has, 2 or more), `desktopDisplay` (the one it shows, or
   comes back to while a window streams, counting from 1 in the order a step goes through them) and
