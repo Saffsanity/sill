@@ -11,9 +11,10 @@
 #
 # Cost: GitHub-hosted runners are free for a public repository. For a private one, macOS minutes
 # count against the account's included minutes and are then billed per minute ($0.062 on
-# 2026-09-25). The build job takes about 10 to 15 minutes; the mutants, many hours of macOS time in
-# all (a job per check with mutants, each allowed 120 minutes; remote-rules' alone takes about an
-# hour). docs/release-checklist.md, "Releasing from GitHub Actions", has the details.
+# 2026-09-25). The build job takes about an hour since 0.7.1 (50 minutes of it the pure checks);
+# the mutants, many hours of macOS time in all (a job per check with mutants, each allowed 120
+# minutes; remote-rules' alone takes about an hour). docs/release-checklist.md, "Releasing from
+# GitHub Actions", has the details.
 name: CI
 
 # A change that touches only documents, the website or the README's screenshots starts no run.
@@ -56,8 +57,9 @@ jobs:
     # October 2026. macos-latest (macOS 26) has Xcode 26.6 at most. See docs/release-checklist.md.
     runs-on: xcode-27
     # 60 since set B (2026-12-08): the pure checks alone took 21 minutes on main and over 26 with set B's,
-    # so the 30 this had cancelled the job before the iOS build.
-    timeout-minutes: 60
+    # so the 30 this had cancelled the job before the iOS build. 90 since 0.7.1's tested build (2026-12-21): the
+    # checks took 50 minutes with its 136, the whole job 57, before the iOS app's Release build came on top.
+    timeout-minutes: 90
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

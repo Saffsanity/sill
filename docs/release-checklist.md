@@ -1567,7 +1567,8 @@ GitHub's prices on 2026-09-25 ([runner pricing](https://docs.github.com/en/billi
   "Included usage alerts" mail you at 90% and 100% of them.
 - The TestFlight workflow (by hand only) takes about 5 minutes a run, under 10: some 50 included
   minutes, or about $0.30 once they are gone.
-- One CI run takes about 10 minutes (under 15): about $0.60 once the included minutes are gone,
+- One CI run takes about 10 minutes (under 15; about an hour since 0.7.1, whose pure checks are
+  136): about $0.60 once the included minutes are gone,
   and about 100 included minutes before that, so the month's included minutes cover some 15 to 20
   runs on Free. Each push to a pull request (drafts too) is a run, so a busy day of pushes can
   use a week's share; making the repository public ends the question. A verify-only release
