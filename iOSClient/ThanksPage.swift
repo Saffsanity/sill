@@ -11,40 +11,47 @@ struct ThanksPage: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                Section {
-                    Text(Thanks.Copy.intro)
-                        .foregroundStyle(Palette.text)
-                }
-                Section {
-                    ForEach(Thanks.sponsors, id: \.login) { person in
-                        name(person)
+            ScrollViewReader { reader in
+                List {
+                    Section {
+                        Text(Thanks.Copy.intro)
+                            .foregroundStyle(Palette.text)
                     }
-                    if let line = Thanks.Copy.privateLine(Thanks.privateSponsors) {
-                        Text(line).foregroundStyle(Palette.muted)
+                    Section {
+                        ForEach(Thanks.sponsors, id: \.login) { person in
+                            name(person)
+                        }
+                        if let line = Thanks.Copy.privateLine(Thanks.privateSponsors) {
+                            Text(line).foregroundStyle(Palette.muted)
+                        }
+                    } header: {
+                        Text(Thanks.Copy.sponsorsHeader)
+                    } footer: {
+                        Text(Thanks.Copy.sponsorsFootnote(asOf: Thanks.asOf))
                     }
-                } header: {
-                    Text(Thanks.Copy.sponsorsHeader)
-                } footer: {
-                    Text(Thanks.Copy.sponsorsFootnote(asOf: Thanks.asOf))
-                }
-                Section {
-                    // Sill's maker first, with his one line (Noah, 2026-12-21).
-                    name(Thanks.maker, under: Thanks.Copy.makerLine)
-                    ForEach(Thanks.contributors, id: \.person.login) { contributor in
-                        name(contributor.person, under: Thanks.workLine(contributor.work))
+                    Section {
+                        // Sill's maker first, with his one line (Noah, 2026-12-21).
+                        name(Thanks.maker, under: Thanks.Copy.makerLine)
+                            .id(Self.makerRowID)
+                        ForEach(Thanks.contributors, id: \.person.login) { contributor in
+                            name(contributor.person, under: Thanks.workLine(contributor.work))
+                        }
+                    } header: {
+                        Text(Thanks.Copy.contributorsHeader)
+                    } footer: {
+                        Text(Thanks.Copy.contributorsFootnote)
                     }
-                } header: {
-                    Text(Thanks.Copy.contributorsHeader)
-                } footer: {
-                    Text(Thanks.Copy.contributorsFootnote)
                 }
+                .listStyle(.insetGrouped)
+                .scrollContentBackground(.hidden)
+                .background(Palette.bar)
+                .navigationTitle(Thanks.Copy.pageTitle)
+                .navigationBarTitleDisplayMode(.inline)
+                #if DEBUG
+                // DEBUG `-SillThanks 2`: the page opens at the Contributors, Sill's maker first, for a harness photo.
+                .onAppear { if UserDefaults.standard.integer(forKey: "SillThanks") == 2 { reader.scrollTo(Self.makerRowID, anchor: .top) } }
+                #endif
             }
-            .listStyle(.insetGrouped)
-            .scrollContentBackground(.hidden)
-            .background(Palette.bar)
-            .navigationTitle(Thanks.Copy.pageTitle)
-            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
@@ -57,6 +64,9 @@ struct ThanksPage: View {
 
     /// A name that opens the person's GitHub page (the browser, through the environment's openURL), with what they
     /// brought under it for a contributor. As plain text if the account could not make a page (`Thanks.profile`).
+    /// The maker's row, where `-SillThanks 2` scrolls.
+    private static let makerRowID = "maker"
+
     @ViewBuilder private func name(_ person: Thanks.Person, under: String? = nil) -> some View {
         let label = VStack(alignment: .leading, spacing: 2) {
             Text(person.name)

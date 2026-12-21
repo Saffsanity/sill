@@ -45,3 +45,8 @@ this branch): not this branch's.
 Verified: the iOS sources typecheck for the simulator with and without DEBUG (swiftc -typecheck, no DerivedData);
 settings-menus, thanks, settings-pane, tour, dictation-record, thumbnail-hold, duo, repo-rules and full-screen pass;
 settings-menus' 40 mutants and thanks' 34 caught. Not verified here, and why: see the pull request.
+
+Resumed 2026-12-21 04:00, after Noah's pause: the photos (Scripts/harness-photos/settings-menus-duo.cases) showed a page
+of this device's rows alone in the book pose all on one page with the other empty; such a page is now split in two
+around the fold, its first half leading (SettingsMenus.Content.aroundFold, the check and mutants D8, D8b, D8c). The
+thank-you page takes `-SillThanks 2` (DEBUG): opened at the Contributors, Noah first, for a photo.

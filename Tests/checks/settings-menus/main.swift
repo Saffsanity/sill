@@ -150,8 +150,15 @@ var noVD = all; noVD.virtualDesktop = false
 check("a row that does not show is left out", !M.content(.picture, noVD).mac.contains(.virtualDesktop))
 check("around a fold: the Mac's leading, this device's trailing", picture.aroundFold.leading == picture.mac
       && picture.aroundFold.trailing == picture.device)
-check("around a fold, a page of this device's alone: all on the leading page", M.content(.touch, all).aroundFold.leading == M.rows(.touch)
-      && M.content(.touch, all).aroundFold.trailing.isEmpty)
+for p in Page.allCases where M.content(p, all).mac.isEmpty {
+    let c = M.content(p, all), sides = c.aroundFold
+    check("around a fold, a page of this device's alone (\(p)): its first half leading, the rest trailing, in order",
+          sides.leading + sides.trailing == c.device && sides.leading.count == (c.device.count + 1) / 2)
+}
+check("around a fold, Touch and Trackpad's eight: four and four", M.content(.touch, all).aroundFold.leading == Array(M.rows(.touch).prefix(4))
+      && M.content(.touch, all).aroundFold.trailing == Array(M.rows(.touch).suffix(4)))
+check("around a fold, one row alone: on the leading page", M.content(.recording, all).aroundFold.leading == [.recording]
+      && M.content(.recording, all).aroundFold.trailing.isEmpty)
 for p in Page.allCases {
     let c = M.content(p, all)
     check("\(p.rawValue): every row shown once, on its page", (c.mac + c.device).filter { $0.kind == .setting }

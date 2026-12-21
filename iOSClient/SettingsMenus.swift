@@ -252,9 +252,14 @@ enum SettingsMenus {
     struct Content: Equatable {
         var mac: [Row]
         var device: [Row]
-        /// The two parts around a fold: the Mac's on the leading page (or the upper one), this device's on the other,
-        /// and a page with no Mac's rows all on the leading one, so its trailing page is not the only one used.
-        var aroundFold: (leading: [Row], trailing: [Row]) { mac.isEmpty ? (device, []) : (mac, device) }
+        /// The two parts around a fold: the Mac's on the leading page (or the upper one), this device's on the other;
+        /// a page with no Mac's rows is read as a book is, its first half (the odd one more) on the leading page and
+        /// the rest on the other, so neither page stands empty.
+        var aroundFold: (leading: [Row], trailing: [Row]) {
+            guard mac.isEmpty else { return (mac, device) }
+            let half = (device.count + 1) / 2
+            return (Array(device.prefix(half)), Array(device.dropFirst(half)))
+        }
 
         static func == (a: Content, b: Content) -> Bool { a.mac == b.mac && a.device == b.device }
     }

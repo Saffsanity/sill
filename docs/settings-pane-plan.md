@@ -234,7 +234,9 @@ app's own, then "settings looks good go for it".
 - **Around the fold**: the first screen's two parts are the Mac's (the card and Full Screen) and the menus with the
   version, so in the book pose the card is on the leading page and the menus on the trailing one, and in the laptop
   pose the card above the fold with Disconnect and the menus below. A page's parts are its Mac rows and its device
-  rows; a page with only one kind has them all on the leading (upper) page.
+  rows; a page of this device's rows alone is read as a book is, its first half (the odd one more) on the leading
+  (upper) page and the rest on the other, so neither page stands empty (photographed 2026-12-21: with all on the
+  leading page, the trailing one stood empty beside a long Touch and Trackpad).
 - **The crash fix kept**: each group of rows is its own getter, drawn behind its own `AnyView` by `rowView`, so the
   type of no view grows with the rows (iOS 27.3 overflowed the main thread's stack in the type decoder under the old
   one-builder `thisDevice`); the 16 MB main-thread stack stays (the check reads the project).
@@ -243,4 +245,4 @@ app's own, then "settings looks good go for it".
 
 Defaults taken for Noah: the first screen each time Settings opens; Disconnect on the first screen alone; the card's
 footnotes both today's and the mockup's line; VoiceOver's escape on a page goes back (Done, Esc and ⌘. still close);
-the page header's back button and ⌘[; a device-only page on the leading page around the fold; the summaries' words.
+the page header's back button and ⌘[; a device-only page split in two around the fold (its first half leading); the summaries' words.
