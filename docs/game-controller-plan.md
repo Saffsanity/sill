@@ -96,23 +96,39 @@ long its events take. Its hidden mode would only add a trip through GameControll
 Sill's own link. So Sill draws its own (`TouchPadLayout`, pure and checked; `TouchPadView`, UIKit) and hands each change
 straight to `GamepadLink`, as a controller's report is: one slot of the four, named "Touch Controller" (kind `touch`).
 
-- **Switch:** Settings › This iPhone (This iPad) › **Touch Controller**, under Game Controller, **off**; with it on, a
-  **Layout** row: Standard or Compact. Its states go to the Mac by the same rule as a controller's (either switch on).
-- **Where:** sideways, over the picture's pane (open flat, the cover, the book pose: View and Menu either side of the
-  fold); upright, over the trackpad, under the window bar and the key row (below the fold in the laptop pose; full
-  screen, below the fold, or over the picture's lower half without one); an iPhone upright, its lower half.
+- **Switch:** Settings › This iPhone (This iPad) › **Touch Controller**, under Game Controller, **off**. Its states go
+  to the Mac by the same rule as a controller's (either switch on). No Layout row: one arrangement (below).
+- **It replaces touch (Noah, 2026-12-20:** "I don't want the trackpad to be underneath, this should completely replace
+  it", the typical touch controls off "until they went to settings and toggled the regular touchscreen back"). While it
+  shows (its switch, a session, Sill in front, nothing over the stream) the picture takes **no** touch, upright or
+  sideways: no tap, drag, pinch, scroll, long press, Pencil or the Touch Mode's own gestures (`PictureTouchSink` over
+  the picture's input view and its Trackpad mode's view; `TouchPadLayout.Placement.pictureTakesTouches`). Only the
+  controller's controls answer. The bar and its buttons keep working (Settings is where it is turned off), and in Full
+  Screen so do the ways back to the bar (the swipe in from the left edge, on the window, and the shake); the controls
+  keep clear of the swipe in's band. A hardware keyboard still types (the input view keeps first responder). Off gives
+  every touch back at once, no reconnect.
+- **Where:** sideways, over the picture's pane (open flat, the cover, the book pose: everything off the fold, View and
+  Menu either side of it). Upright, **in the trackpad's place**: no trackpad drawn or reachable (`Placement.trackpadShown`).
+  The halves (an iPad, the Duo open flat or in the laptop pose, below the fold) keep their key row, which holds their
+  Keyboard key; a phone (an iPhone, the Duo's cover) gives the controller the key row's place too while the keyboard is
+  down (`Placement.phoneArea`): row 1 keeps the Keyboard button, and with the keyboard up the rows lift above it as
+  ever (the controller then lies under the keyboard). Full screen upright: below the fold in the laptop pose, else the
+  lower half. Never over the picture upright, never under the camera's pill or column on the cover: the controls keep
+  clear of the window's safe area wherever it reaches into their area.
 - **Touch:** UIKit, every finger on its own, no recognizer, no animation: `touchesMoved` hands the new state to the link
-  at once. A touch that lands between the controls goes on to the picture (`point(inside:)`). A finger may slide
-  between the face buttons; a quick tap on a stick clicks it (L3, R3); a light tap of the system's haptics on each
-  press. Shown only while a session runs, Sill is in front and nothing covers the stream; it shows whatever the Mac
-  says, so it can be tried with any Mac.
-- **Standard:** a controller's arrangement: the left stick in the lower left with the D-pad above it, the face buttons
-  in the lower right with the right stick inward of them, the triggers and shoulders in the top corners, View and Menu
-  at the top (side by side where the area is short). **Compact:** smaller and fainter; the left stick wherever the
-  thumb lands in the lower left. An area too narrow for both sticks and the face buttons side by side (an iPhone
-  upright) stacks each side in a column.
-- **Not final:** Noah picks from the harness photos (Scripts/harness-photos/touch-controller-duo.cases); until then
-  both are in the build.
+  at once. A finger may slide between the face buttons; a quick tap on a stick clicks it (L3, R3); a light tap of the
+  system's haptics on each press.
+- **Arrangement A (Noah, 2026-12-20: "arrangement A"; B, everything on one low row, not built):** the D-pad at the outer
+  left edge and the face buttons at the outer right edge at mid height; the two sticks below them and **inset** (nearer
+  the middle, left and right mirrored, about a quarter of the area in where there is room); the triggers and shoulders
+  in the top corners (the trigger above the shoulder, or at the edge beside it where the area is short); View and Menu
+  at the top either side of the middle or the fold. `TouchPadLayout.controls` takes the largest scale at which nothing
+  overlaps, from full size (sticks of 62 points, a sideways phone's pane and larger) down to the least that keeps every
+  control 44 points to the touch (sticks of 34, face buttons 42 across with a 52-point circle each), the margin 16 then
+  8 points. In the narrowest areas (an iPhone upright, the Duo's cover upright) View and Menu move from the top to
+  between the D-pad and the face buttons, level with them. Checked over every real area (the Duo's poses, iPhones from
+  the SE to the Pro Max, iPads) and every size from 350 by 220 points (290 by 280) up: inside the area and its safe
+  area, nothing within 8 points of anything else, every point of a control taking it.
 
 ## 11. Latency (2026-12-20, Noah: "Lowest latency highest performance possible!")
 
@@ -146,19 +162,31 @@ Read from the macOS 27 SDK and Apple's documentation; nothing tried on this Mac.
   an app to make one, and `GCVirtualController` is iOS's alone.
 - The phone as a Bluetooth controller to the Mac directly: iOS gives apps no way to be a HID device over Bluetooth.
 - So **no sound way** exists without the entitlement. The one thing a Developer ID app may do today is post keys and
-  pointer moves (CGEvent, under the Accessibility grant Sill already has): see the fallback below, Noah's to decide.
+  pointer moves (CGEvent, under the Accessibility grant Sill already has): the fallback below, which Noah declined.
 
-**The fallback, described, not built:** "Controller as Keys and Mouse": Sill for Mac's Settings › Streaming, under Use
-iPhone and iPad controllers, off by default, and only while this build can't make a controller. The left stick as
-W A S D (or the arrow keys), the right stick as the pointer's movement, the face buttons as Space, E, Q and R, the
-triggers as the mouse's two buttons, Menu as Escape. Costs: a mapping games each expect differently (a list to keep,
-or a per-game editor, which is a feature of its own); keys are on or off, so a stick loses its analog range; the
-pointer's movement fights the Mac's own pointer while the device also moves it; a game reading controllers sees none;
-and the input goes through the Accessibility grant as typed keys would, so a locked or other user's screen must still
-stop it (the rules exist). About two days with its checks.
+**No fallback (Noah, 2026-12-20: "No fallback").** A keys-and-mouse stand-in until Apple grants the entitlement was
+described to him and declined; nothing of it is built or offered.
 
-**Noah's to decide, Game Mode on the device:** Info.plist's `LSSupportsGameMode` (iOS 18.6; it replaced
-`GCSupportsGameMode`) makes iOS's Game Mode available while Sill runs: fewer background tasks, and for wireless
-controllers and AirPods a shorter Bluetooth interval (Apple's words for iOS 18). It is the one latency cut left on the
-device that Sill cannot make by itself, but it is the whole app's, for every session, and cannot be a switch in Sill
-(iOS reads it from the bundle). Not added.
+**Game Mode on the device (Noah, 2026-12-20: "Turn on game mode for the app when the virtual controller is active or
+a Bluetooth controller is connected. Otherwise, keep it off").** What exists, read 2026-12-20 from the iOS 27.1 SDK on
+this Mac and Apple's pages:
+- **No run-time control.** No public symbol in the iOS 27.1 SDK's headers or Swift interfaces turns Game Mode on or off,
+  asks for it, or reports it (searched every framework for "game mode"; GameController, UIKit, SwiftUI, GameKit,
+  ActivityKit, BackgroundTasks have none). The only symbols are private (CoreFoundation's
+  `__kCFURLApplicationPrefersGameModeDisabledKey`, CoreSpotlight's internal `registerForGameModeChange`): never used.
+- **Only the bundle:** `LSSupportsGameMode` (iOS 26 and later) or the older `GCSupportsGameMode` (iOS 18) in Info.plist
+  makes an app eligible; "the OS decides if it is ok to enable Game Mode at runtime" (Apple's answer, developer forums
+  thread 782343); an Apple engineer: "OS decides w.r.t. LSApplicationCategoryType", and the key set to false keeps it
+  off (thread 764575). Apple's support page: "When your game enters full screen, Game Mode automatically turns on",
+  and the person turns it off per app in Control Center (Game Overlay › Controls › Game Mode), where it "remains off for
+  that game until you turn it on again". It "doubles the Bluetooth sampling rate" for wireless controllers.
+- **What starts it:** Apple's pages name a game entering full screen and nothing else; a controller connecting is not
+  named as a trigger, and no page says a controller can keep it on or off.
+- **So his words cannot be built as said.** Eligibility is all or nothing, for the app's every session, and iOS, not
+  Sill, turns it on, and only for an app it takes for a game (a developer reports Game Mode came on for a development
+  build and not for the same app installed from the App Store, thread 808612). Two choices for Noah: (a) `LSSupportsGameMode` true (and
+  `GCSupportsGameMode` true for iOS 18 to 25): eligible always, whatever controller is connected, with the person's own
+  Control Center switch; it may not come on at all from the App Store while Sill's category is not Games, and whether
+  App Review accepts the key in an app that is not a game is not known; (b) leave it out, as now: Game Mode stays off. Not added until he picks.
+
+

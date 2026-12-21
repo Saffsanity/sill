@@ -217,16 +217,14 @@ enum GamepadPolicy {
 
     /// Touch Controller, this device's switch: off unless turned on.
     static let touchSwitchKey = "Sill.touchController"
-    /// Its layout (TouchPadLayout.Style's raw value): Standard unless changed.
-    static let touchLayoutKey = "Sill.touchControllerLayout"
     static let touchTitle = "Touch Controller"
-    static let touchLayoutTitle = "Layout"
     /// The touch controller's name for the Mac and in Settings' lines.
     static let touchName = "Touch Controller"
 
-    /// The footnote under the touch controller's switch.
+    /// The footnote under the touch controller's switch: it replaces touch until it is turned off here (Noah,
+    /// 2026-12-20: the regular touch back only "until they went to settings and toggled the regular touchscreen back").
     static func touchFootnote(mac: String) -> String {
-        "Sticks and buttons over the picture, to play games on \(mac) without a controller. Touches between them still reach \(mac)."
+        "Sticks and buttons in place of the trackpad (over the picture held sideways), to play games on \(mac) without a controller. While it’s on, the picture and the trackpad take no touches; turn it off here to use them again."
     }
 
     /// One line per controller: "Xbox Wireless Controller · Player 1".

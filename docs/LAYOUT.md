@@ -1556,10 +1556,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `StreamClient+Gamepad` (`GamepadLink`: every controller, Bluetooth or wired, read report by report from
   GameController's buffered input on `sill.pad`, and the touch controller's states, sent through
   `SessionLink.sendPad`, never kept behind a fence; `PadReadings`, the live lines for Settings; the switch
-  `Sill.gameController`, off), `TouchPadLayout` (pure: the touch controller's two layouts, which control a touch
-  takes, the sticks, the D-pad and the fingers' tracker; `Tests/checks/gamepad`) and `TouchPadView`
-  (`TouchPadLayer` where the stream screens put it, `TouchPadView` its UIKit view; the switch
-  `Sill.touchController`, off, and `Sill.touchControllerLayout`, Standard; docs/game-controller-plan.md §10). The Apple Pencil as a pen
+  `Sill.gameController`, off), `TouchPadLayout` (pure: the touch controller's arrangement A at the largest scale that
+  fits an area, `Placement` (where it goes upright and that the picture and the trackpad take no touches while it is
+  on), which control a touch takes, the sticks, the D-pad and the fingers' tracker; `Tests/checks/gamepad`) and
+  `TouchPadView` (`TouchPadLayer` where the stream screens put it, `PictureTouchSink` over the picture while it is on,
+  `TouchPadView` its UIKit view; the switch `Sill.touchController`, off; docs/game-controller-plan.md §10). The Apple Pencil as a pen
   (docs/pencil-pressure-plan.md §5): `PenStrokes` (whether a stroke goes to the
   Mac as a pen's, kind 45, or the mouse's, kind 8, fixed as the tip lands: this
   device's switch `Sill.pencilPressure` and the Mac's `pencil`; a touch's force

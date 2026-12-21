@@ -362,7 +362,7 @@ closed|half|flat` (the hinge and a 40 pt fold across the middle of the longer
 side; without it the harness knows no hinge, even on the Duo's simulator),
 `-SillLive 1` (real client inside the frame), `-SillDrawer 1`,
 `-SillActive none|desktop|<windowID>` (mock), `-SillHUD 1` (diagnostics overlay),
-`-SillTouchPad standard|compact` (the touch controller in that layout, whatever its switch; `-SillTouchPadDemo 1` a
+`-SillTouchPad 1` (the touch controller, whatever its switch; `-SillTouchPadDemo 1` a
 stick pushed and A and RT held; `-SillSettingsScroll gamepad` the panel at Game Controller's rows),
 `-SillSettings 1` (Settings open: the whole-screen pane), `-SillMacMenu
 code|blender|long|stale|noaccess|none|slow|timeout|refuse` (the mock Mac's

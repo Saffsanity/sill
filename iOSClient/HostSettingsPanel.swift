@@ -137,10 +137,9 @@ struct HostSettingsPanel: View {
     /// Game Controller (docs/game-controller-plan.md, GamepadPolicy): off unless turned on; read by StreamClient at
     /// each change (`gamepadsChanged`), never sent.
     @AppStorage(GamepadPolicy.switchKey) private var gameControllerOn = false
-    /// Touch Controller (TouchPadLayout, GamepadPolicy): off unless turned on, and its layout, Standard unless changed;
-    /// read by StreamClient (`gamepadsChanged`) and the stream screens (TouchPadLayer), never sent.
+    /// Touch Controller (TouchPadLayout, GamepadPolicy): off unless turned on; read by StreamClient (`gamepadsChanged`)
+    /// and the stream screens (TouchPadLayer), never sent.
     @AppStorage(GamepadPolicy.touchSwitchKey) private var touchControllerOn = false
-    @AppStorage(GamepadPolicy.touchLayoutKey) private var touchLayoutRaw = TouchPadLayout.Style.standard.rawValue
     /// This device's hold before a thumbnail's lights (issue #113, ThumbnailHold): 0.5 s unless changed,
     /// read by every bar's thumbnails at once, never sent. Read for its changes; the length through
     /// `ThumbnailHold.seconds(stored:)`, which takes `-Sill.thumbnailHold 0.3`'s string too.
@@ -217,7 +216,7 @@ struct HostSettingsPanel: View {
     /// footnote and the version under it (docs/app-icons-plan.md).
     /// `pencil`, to the iPad's Pencil Pressure and Tilt row and the rows under it.
     /// `files`, to the Files rows (Send Files, Send Photos; docs/files-plan.md §9) and their footnote.
-    /// `gamepad`, to Game Controller's switch, Touch Controller's and its Layout (docs/game-controller-plan.md §10).
+    /// `gamepad`, to Game Controller's switch and Touch Controller's (docs/game-controller-plan.md §10).
     private static var startsAt: String? {
         #if DEBUG
         switch UserDefaults.standard.string(forKey: "SillSettingsScroll") {
@@ -1389,26 +1388,13 @@ struct HostSettingsPanel: View {
         .onChange(of: gameControllerOn) { _, _ in client.gamepadsChanged() }
         GameControllerNote(client: client, readings: client.padReadings, on: gameControllerOn || touchControllerOn,
                            device: device, mac: mac)
-        // Touch Controller: sticks and buttons over the picture, its own switch, and while on its layout (two while
-        // Noah picks one).
+        // Touch Controller: sticks and buttons in place of the picture's and the trackpad's touches, its own switch (one
+        // arrangement since Noah picked A, so no Layout row). Off gives the touches back at once.
         Rows {
             Toggle(isOn: $touchControllerOn) {
                 Text(GamepadPolicy.touchTitle).foregroundStyle(Palette.text)
             }
             .rowFrame()
-            if touchControllerOn {
-                RowDivider()
-                AdaptiveRow(title: GamepadPolicy.touchLayoutTitle, since: nil) {
-                    Picker(GamepadPolicy.touchLayoutTitle, selection: Binding(get: { TouchPadLayout.Style.stored(touchLayoutRaw) },
-                                                                             set: { touchLayoutRaw = $0.rawValue })) {
-                        ForEach(TouchPadLayout.Style.allCases, id: \.self) { style in
-                            Text(style.title).tag(style)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .fixedSize()
-                }
-            }
         }
         .onChange(of: touchControllerOn) { _, _ in client.gamepadsChanged() }
         Footnote(text: GamepadPolicy.touchFootnote(mac: mac))
