@@ -1,0 +1,92 @@
+import Foundation
+
+/// Stats for Nerds (docs/stats-plan.md): kind 58, the Mac's own figures for a device that shows them.
+///
+/// Both ways, as the clipboard's kind 32 is: a device's kind 58 (`StatsAsk`) subscribes its connection, `{}` while its
+/// Stats for Nerds switch is on and `{"stop":true}` when it goes off; the host's kind 58 (`MacStats`) is one small JSON
+/// object a second, sent only to a connection whose hello said `stats` 1 or more (`Hello.stats`) and that subscribed
+/// since without a stop. A device sends its ask only to a host whose window list says `stats` 1 or more
+/// (`WindowList.stats`). An older host never says it, so a device asks nothing of it and shows what it knows itself; an
+/// older device never says it in its hello, so a host never sends it the kind (and an older host maps 58 to `.unknown`
+/// and skips it, should anything send it one).
+///
+/// Additive (docs/COMPATIBILITY.md): every field optional, none renamed or retyped, strings where a later value may
+/// come (`encoder`), so an older reader never fails on a newer word. A field the Mac does not know is left out, never
+/// sent as 0: a device leaves its row out.
+///
+/// Pure: Foundation only, so it is checked on its own with swiftc (Tests/checks/compatibility, Tests/checks/protocol).
+public enum StatsWire {
+    /// What a hello and a window list say: 1, this generation of kind 58.
+    public static let generation = 1
+    /// The most a host's kind 58 or a device's ask may weigh: a reader drops one larger whole.
+    public static let maxPayload = 4096
+    /// The most often a host sends one connection its figures.
+    public static let interval: Double = 1
+
+    /// A device whose hello said `stats` (nil from every device before it) takes kind 58.
+    public static func deviceTakes(_ helloStats: Int?) -> Bool { (helloStats ?? 0) >= generation }
+    /// A host whose window list said `stats` (nil from every host before it) answers a device's kind 58.
+    public static func hostSends(_ listStats: Int?) -> Bool { (listStats ?? 0) >= generation }
+
+    /// A device's ask, decoded: true to subscribe, false to stop; nil for a payload that is not one (too large, not
+    /// JSON), which a host ignores.
+    public static func subscribes(_ payload: Data) -> Bool? {
+        guard payload.count <= maxPayload, let ask = Wire.decode(StatsAsk.self, from: payload) else { return nil }
+        return ask.stop != true
+    }
+
+    /// The device's two asks, byte for byte.
+    public static let subscription = Wire.encode(StatsAsk())
+    public static let stopping = Wire.encode(StatsAsk(stop: true))
+
+    /// The host's figures, decoded; nil for one past the cap or not JSON (a device drops it whole).
+    public static func figures(_ payload: Data) -> MacStats? {
+        guard payload.count <= maxPayload else { return nil }
+        return Wire.decode(MacStats.self, from: payload)
+    }
+}
+
+/// Kind 58 from a device: subscribe (`{}`), or stop (`{"stop":true}`).
+public struct StatsAsk: Codable, Equatable, Sendable {
+    public var stop: Bool?
+    public init(stop: Bool? = nil) { self.stop = stop == true ? true : nil }
+}
+
+/// Kind 58 from a host: the last second of the Mac's side of the stream, about once a second.
+public struct MacStats: Codable, Equatable, Sendable {
+    /// macOS's version: "27.2.1".
+    public var macOS: String?
+    /// The Mac's model identifier ("Mac15,3"): no name, no owner.
+    public var model: String?
+    /// The encoder the stream runs on: "hardware" or "software" (`StatsWire`'s words; a later word is shown as it is).
+    public var encoder: String?
+    /// Frames the capture handed over in the last second (a still window sends none: 0 is true).
+    public var captured: Int?
+    /// Frames the encoder put out in the last second.
+    public var encoded: Int?
+    /// Frames the capture gave that the encoder had no room for in the last second (a newer one took their place).
+    public var skipped: Int?
+    /// The time a frame spent in the encoder over the last second: the average and the longest, in milliseconds to a
+    /// tenth; both left out for a second without a frame.
+    public var encodeMs: Double?
+    public var encodeMaxMs: Double?
+
+    public init(macOS: String? = nil, model: String? = nil, encoder: String? = nil, captured: Int? = nil, encoded: Int? = nil,
+                skipped: Int? = nil, encodeMs: Double? = nil, encodeMaxMs: Double? = nil) {
+        self.macOS = macOS; self.model = model; self.encoder = encoder
+        self.captured = captured.map { max(0, $0) }
+        self.encoded = encoded.map { max(0, $0) }
+        self.skipped = skipped.map { max(0, $0) }
+        self.encodeMs = encodeMs.flatMap(Self.tenth)
+        self.encodeMaxMs = encodeMaxMs.flatMap(Self.tenth)
+    }
+
+    public static let hardware = "hardware"
+    public static let software = "software"
+
+    /// To a tenth of a millisecond, never negative; nil for a value that is not a number.
+    static func tenth(_ ms: Double) -> Double? {
+        guard ms.isFinite else { return nil }
+        return (max(0, ms) * 10).rounded() / 10
+    }
+}

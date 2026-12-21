@@ -73,6 +73,7 @@ MUTANTS = [
     ("kind 43: the epoch clamped, not wrapped", "Audio.swift", "d.appendBigEndian(UInt16(truncatingIfNeeded: epoch))", "d.appendBigEndian(UInt16(clamping: epoch))"),
     ("kind 43: an unknown type read as packets", "Audio.swift", "        case typePackets:\n            guard payload.count", "        case typePackets, 3:\n            guard payload.count"),
     ("kind 43: only the first packet read", "Audio.swift", "            for _ in 0..<count {", "            for _ in 0..<1 {"),
+    ("kind 58 as 57 (Stats for Nerds)", "StreamMessage.swift", "    case macStats = 58 ", "    case macStats = 57 "),
 ]
 results = []
 for name, file, old, new in MUTANTS:

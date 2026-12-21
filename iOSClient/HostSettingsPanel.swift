@@ -140,6 +140,9 @@ struct HostSettingsPanel: View {
     /// This device's Touch Mode on the picture (`TouchMode`, issue #178): Direct Touch unless Trackpad is chosen,
     /// read by the stream screens at once, never sent.
     @AppStorage(TouchMode.defaultsKey) private var touchModeRaw = TouchMode.direct.rawValue
+    /// This device's Stats for Nerds (docs/stats-plan.md): off unless turned on, never sent; the stream screen starts or
+    /// stops the overlay and the Mac's figures with it.
+    @AppStorage(StatsForNerds.key) private var statsForNerds = StatsForNerds.defaultOn
     /// Hold, Then Drag and Follow the Pointer act in Direct Touch alone: dimmed in Trackpad mode (TouchMode).
     private var directTouchRowsAct: Bool { TouchMode.directTouchRowsAct(TouchMode.stored(touchModeRaw)) }
     /// This device's switches for the Apple Pencil (docs/pencil-pressure-plan.md §5.4, PencilSettings):
@@ -273,6 +276,7 @@ struct HostSettingsPanel: View {
         #if DEBUG
         switch UserDefaults.standard.string(forKey: "SillSettingsScroll") {
         case "gestures"?: return gesturesGroupID
+        case "stats"?: return statsRowID
         case "sound"?: return sendAudioID
         case "mute"?: return muteID
         case "reverse"?: return reverseScrollRowID
@@ -323,6 +327,8 @@ struct HostSettingsPanel: View {
     private static let reverseScrollRowID = "reverseScroll"
     private static let followPointerRowID = "followPointer"
     private static let thumbnailHoldRowID = "thumbnailHold"
+    /// DEBUG `-SillSettingsScroll stats`: Stats for Nerds' switch and its footnote (docs/stats-plan.md).
+    private static let statsRowID = "statsForNerds"
     private static let clipboardRowsID = "clipboardPaste"
     private static let pinchRowID = "pinch"
     private static let clipboardGroupID = "clipboardGroup"
@@ -1725,6 +1731,17 @@ struct HostSettingsPanel: View {
         pencil
         // A controller connected to this device, as a game controller on the Mac: after the Pencil, before the keys.
         gameController
+        // Stats for Nerds (docs/stats-plan.md; Noah, 2026-12-20): the last of this device's own rows, before Keys: the
+        // overlay over the picture shows or goes as it moves, no reconnect.
+        Rows {
+            Toggle(isOn: $statsForNerds) {
+                Text(StatsForNerds.Copy.title).foregroundStyle(Palette.text)
+            }
+            .rowFrame()
+            .onChange(of: statsForNerds) { _, _ in client.noteAction() }
+        }
+        .id(Self.statsRowID)
+        Footnote(text: StatsForNerds.Copy.footnote(device: device))
         keys
     }
 

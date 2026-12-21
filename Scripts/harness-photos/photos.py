@@ -28,7 +28,9 @@ them; `--wait=S` among them sets that photo's wait, `--pose=NAME` the Duo's pose
 flat-portrait by default, so the inner display shows the app at 669x951 points; closed-upright and
 closed-side photograph the cover) and `--appearance=light|dark` the simulator's appearance for that
 photo and the ones after it (`simctl ui appearance`; the one it had is put back at the end), none passed
-on; `#` starts a comment.
+on; `--cpu=S`, after the photo, the app's CPU time over the next S seconds as a share of one core (`ps`'s
+cumulative time of the app's process, read twice: Stats for Nerds' overlay against the switch off, docs/stats-plan.md),
+a line "NAME: CPU P% of a core over S s" in the output; `#` starts a comment.
 Scripts/harness-photos/example.cases has some.
 
     duo-landscape-drawer  -SillLayout 951x669 -SillHinge flat -SillDrawer 1
@@ -293,10 +295,14 @@ def read_cases(path, default_wait, device):
         words = shlex.split(line, comments=True)
         if not words:
             continue
-        name, args, wait, pose, look = words[0], [], default_wait, None, None
+        name, args, wait, pose, look, cpu = words[0], [], default_wait, None, None, None
         for w in words[1:]:
             if w.startswith("--wait="):
                 wait = float(w.split("=", 1)[1])
+            elif w.startswith("--cpu="):
+                cpu = float(w.split("=", 1)[1])
+                if not 1 <= cpu <= 120:
+                    die(f"{path}:{n}: {name}: --cpu is 1 to 120 seconds")
             elif w.startswith("--appearance="):
                 look = w.split("=", 1)[1]
                 if look not in ("light", "dark"):
@@ -322,7 +328,7 @@ def read_cases(path, default_wait, device):
         if device != "duo" and (layout in DUO_SIZES or "-SillHinge" in args):
             die(f"{path}:{n}: {name}: refused on the iPad (iOS 27.0): a Duo size or -SillHinge is photographed "
                 "on the Duo, iOS 27.1, only (Noah, 2026-10-27): --device duo")
-        cases.append((name, args, wait, pose or (DUO_DEFAULT_POSE if device == "duo" else None), look))
+        cases.append((name, args, wait, pose or (DUO_DEFAULT_POSE if device == "duo" else None), look, cpu))
     if not cases:
         die(f"{path}: no cases")
     names = [c[0] for c in cases]
@@ -347,11 +353,11 @@ def photograph(udid, app, cases, folder, blank):
     run(["xcrun", "simctl", "install", udid, app])
     exe = pixeldiff()
     current = None
-    for name, args, wait, pose, look in cases:
+    for name, args, wait, pose, look, cpu in cases:
         # The appearance before the launch, so the app starts in it (it stays for the cases after this one).
         if look and look != appearance(udid):
             run(["xcrun", "simctl", "ui", udid, "appearance", look])
-        run(["xcrun", "simctl", "launch", "--terminate-running-process", udid, BUNDLE, *args])
+        launched = run(["xcrun", "simctl", "launch", "--terminate-running-process", udid, BUNDLE, *args])
         # The app is in front before the Duo folds: closing over the Home Screen puts it to sleep.
         if pose and pose != current:
             set_pose(udid, pose)
@@ -365,7 +371,37 @@ def photograph(udid, app, cases, folder, blank):
             say(f"  {name}: {path}: BLANK (one colour: the app was not on that display, or not drawn yet)")
         else:
             say(f"  {name}: {path}" + (f" ({pose})" if pose else "") + (f" ({look})" if look else ""))
+        if cpu:
+            say(f"  {name}: CPU {cpu_share(launched.stdout, cpu)}")
     run(["xcrun", "simctl", "terminate", udid, BUNDLE], check=False)
+
+
+def cpu_seconds(pid):
+    """The process's cumulative CPU time in seconds (`ps -o time=`, [[dd-]hh:]mm:ss.cc), or None."""
+    r = subprocess.run(["ps", "-o", "time=", "-p", str(pid)], capture_output=True, text=True)
+    text = r.stdout.strip()
+    if r.returncode != 0 or not text:
+        return None
+    days, _, rest = text.rpartition("-")
+    seconds = 0.0
+    for part in rest.split(":"):
+        seconds = seconds * 60 + float(part)
+    return seconds + (int(days) * 86400 if days else 0)
+
+
+def cpu_share(launch_output, seconds):
+    """The app's CPU over the next `seconds`, from `simctl launch`'s "BUNDLE: PID"."""
+    try:
+        pid = int(launch_output.strip().rsplit(":", 1)[1])
+    except (IndexError, ValueError):
+        return "not measured (no pid in simctl's answer)"
+    before, t0 = cpu_seconds(pid), time.time()
+    time.sleep(seconds)
+    after, t1 = cpu_seconds(pid), time.time()
+    if before is None or after is None:
+        return "not measured (the process went)"
+    return f"{100 * (after - before) / (t1 - t0):.2f}% of a core over {t1 - t0:.0f} s"
+
 
 
 def appearance(udid):
@@ -390,7 +426,7 @@ def pixeldiff():
 def compare(cases, base_dir, new_dir, out, tolerance):
     exe = pixeldiff()
     lines, same = [], 0
-    for name, _, _, _, _ in cases:
+    for name, _, _, _, _, _ in cases:
         a, b = os.path.join(base_dir, f"{name}.png"), os.path.join(new_dir, f"{name}.png")
         diff = os.path.join(out, "differences", f"{name}.png")
         os.makedirs(os.path.dirname(diff), exist_ok=True)

@@ -95,6 +95,14 @@ public enum StreamMessageKind: UInt8 {
                              // From the device once per interruption while its keyframe is due, again when it
                              // has not come in 4 s (or four round trips), 2 s apart at least (KeyframeRecovery);
                              // at most one a second per connection on the host
+    // Stats for Nerds (MacStats.swift, docs/stats-plan.md), 58 as claimed in the list below, written here out of order
+    // (beside the picture's recovery it reports on, away from where the other claims add theirs). Older readers map it
+    // to `.unknown` and skip it.
+    case macStats = 58       // both ways, as the clipboard's 32: device → host a JSON StatsAsk (`{}` subscribes the
+                             // connection while the device's Stats for Nerds switch is on, `{"stop":true}` ends it),
+                             // only to a host whose window list says `stats` 1 or more; host → device a JSON MacStats
+                             // (the Mac's last second: encoder, capture, encode time), at most once a second, only to a
+                             // connection whose hello said `stats` 1 or more and that subscribed with no stop since
     // Apple Pencil pressure and tilt (Pen.swift; issue #81), after the sound's 43 and the picture's recovery's 44.
     // Older hosts map it to `.unknown` and skip it.
     case pen = 45            // device → host: JSON PenInput — an Apple Pencil on the stream as a pen: one phase of a
@@ -136,7 +144,9 @@ public enum StreamMessageKind: UInt8 {
     //   29–31, 33, 35–42  pull request #66 (Sill Viewer, with #72 and #73). #158 writes 33 too
     //                     (`editableFocus`): for #158 and #66 to settle
     //   52, 53    pull request #486 (the Mac's menu bar items)
-    //   57–59     free (51: unlockTyping, above; 54: bringToDesktop, 55: gamepad and 56: dictatedBreak, below)
+    //   57        free (51: unlockTyping, above; 54: bringToDesktop, 55: gamepad and 56: dictatedBreak, below)
+    //   58        Stats for Nerds (`macStats`, a case above since branch stats-nerds)
+    //   59        free
     //   60, 61    pull request #195's relay (`relayInvite`, `relayJoin`)
     //   62–249    free
     //   250–254   never a kind: kept for the checks' mutants to renumber kinds onto (docs/audio-plan.md §3.1)
