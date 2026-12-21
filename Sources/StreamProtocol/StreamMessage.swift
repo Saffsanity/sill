@@ -95,6 +95,14 @@ public enum StreamMessageKind: UInt8 {
                              // From the device once per interruption while its keyframe is due, again when it
                              // has not come in 4 s (or four round trips), 2 s apart at least (KeyframeRecovery);
                              // at most one a second per connection on the host
+    // Stats for Nerds (MacStats.swift, docs/stats-plan.md), 58 as claimed in the list below, written here out of order
+    // (beside the picture's recovery it reports on, away from where the other claims add theirs). Older readers map it
+    // to `.unknown` and skip it.
+    case macStats = 58       // both ways, as the clipboard's 32: device → host a JSON StatsAsk (`{}` subscribes the
+                             // connection while the device's Stats for Nerds switch is on, `{"stop":true}` ends it),
+                             // only to a host whose window list says `stats` 1 or more; host → device a JSON MacStats
+                             // (the Mac's last second: encoder, capture, encode time), at most once a second, only to a
+                             // connection whose hello said `stats` 1 or more and that subscribed with no stop since
     // Apple Pencil pressure and tilt (Pen.swift; issue #81), after the sound's 43 and the picture's recovery's 44.
     // Older hosts map it to `.unknown` and skip it.
     case pen = 45            // device → host: JSON PenInput — an Apple Pencil on the stream as a pen: one phase of a
@@ -137,13 +145,6 @@ public enum StreamMessageKind: UInt8 {
     case fileTransfer = 49   // both ways: JSON FileTransfer — a transfer's offer, answer, acknowledgements, each
                              // file's SHA-256, its result, a cancel, and a device's pick of the Mac's files; only
                              // where kind 34 may go (FilePolicy)
-    // Stats for Nerds (MacStats.swift, docs/stats-plan.md), the number claimed for it in the list above. Older readers
-    // map it to `.unknown` and skip it.
-    case macStats = 58       // both ways, as the clipboard's 32: device → host a JSON StatsAsk (`{}` subscribes the
-                             // connection while the device's Stats for Nerds switch is on, `{"stop":true}` ends it),
-                             // only to a host whose window list says `stats` 1 or more; host → device a JSON MacStats
-                             // (the Mac's last second: encoder, capture, encode time), at most once a second, only to a
-                             // connection whose hello said `stats` 1 or more and that subscribed with no stop since
     case unknown = 255       // never sent: what parseHeader yields for a kind this build does not know
 }
 

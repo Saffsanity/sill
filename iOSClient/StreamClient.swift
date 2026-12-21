@@ -3023,15 +3023,15 @@ final class StreamClient: ObservableObject {
         // restarts); through `sendViewport` it becomes `lastViewport`, and the Mac finds it unchanged.
         if let v = kind == .fromRemote ? (homeMoveViewport ?? lastViewport) : lastViewport { sendViewport(v) }
         if kind == .fromRemote { homeMoveViewport = nil }
+        // Stats for Nerds: the Mac keeps an ask per connection, so the new one asks again.
+        statsAsked = false
+        updateStatsAsk()
         // The Mac sends its menus only to a connection that asked, and answers a request on the
         // connection it came on, which the session no longer reads: the menus waiting settle, and
         // the new connection asks for the top level (the same Mac: its menus stay meanwhile).
         menusMoved()
         // The Mac keeps the clipboard's subscription per connection: the new one subscribes too.
         clipboardMoved()
-        // Stats for Nerds: the Mac keeps an ask per connection, so the new one asks again.
-        statsAsked = false
-        updateStatsAsk()
         if fenced {
             DispatchQueue.main.asyncAfter(deadline: .now() + Self.fenceTimeout) { [weak self] in
                 guard let self, let released = self.link.release(old) else { return }
@@ -3947,14 +3947,14 @@ final class StreamClient: ObservableObject {
         hostVersion = nil
         hostProtocol = nil
         hostGestures = nil
-        hostPinch = nil
-        hostPencil = nil
-        hostKeyRepeat = nil
-        hostRecordings = nil
         hostStats = nil
         statsAsked = false
         macStats = nil
         keyframeAsks = 0
+        hostPinch = nil
+        hostPencil = nil
+        hostKeyRepeat = nil
+        hostRecordings = nil
         hostDesktopDisplays = nil
         hostDesktopDisplay = nil
         hostDesktopDisplayNames = nil
@@ -4776,13 +4776,13 @@ final class StreamClient: ObservableObject {
                 // (`moveProbed`); its first list is what lets a move start.
                 self.sessionHost = list.launchID
                 if self.hostVersion != list.hostVersion { self.hostVersion = list.hostVersion }
+                self.hostStats = list.stats
+                self.updateStatsAsk()
                 if self.hostProtocol != list.protocol { self.hostProtocol = list.protocol }
                 if self.hostGestures != list.gestures { self.hostGestures = list.gestures }
                 if self.hostPinch != list.pinch { self.hostPinch = list.pinch }
                 self.hostKeyRepeat = list.keyRepeat
                 if self.hostRecordings != list.recordings { self.hostRecordings = list.recordings }
-                self.hostStats = list.stats
-                self.updateStatsAsk()
                 self.desktopStopsChanged(list)
                 // A locked Mac's list has no windows: the drawer and the panel say why, the cover over the
                 // stream too (LockedMac).

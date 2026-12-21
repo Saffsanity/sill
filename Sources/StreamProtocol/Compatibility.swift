@@ -111,6 +111,10 @@ public struct Hello: Codable, Sendable, Equatable {
     public var `protocol`: Int?
     /// "iPad (iPad14,1)", as ClientStats.device. The host cleans it (SafeText.label).
     public var device: String?
+    /// 1 from a device that shows a Mac's figures in its Stats for Nerds (kind 58, MacStats.swift; docs/stats-plan.md):
+    /// a host whose list says `stats` sends it kind 58 while it subscribes. Nil from every device before: a host sends
+    /// it none. Set after the initializer, as the window list's `keyRepeat`.
+    public var stats: Int?
     /// The codecs of the Mac's sound this device plays, best first (`AudioCodec.devicePlays`:
     /// ["aac-eld"]). Nil from a device that plays none, every device before 2026-09-27: a host sends
     /// it no kind 43 (Audio.swift).
@@ -123,10 +127,6 @@ public struct Hello: Codable, Sendable, Equatable {
     /// host offers it the files its person sends and answers its pick. Nil from every device before: a host
     /// sends it neither kind.
     public var files: Int?
-    /// 1 from a device that shows a Mac's figures in its Stats for Nerds (kind 58, MacStats.swift; docs/stats-plan.md):
-    /// a host whose list says `stats` sends it kind 58 while it subscribes. Nil from every device before: a host sends
-    /// it none. Set after the initializer, as the window list's `keyRepeat`.
-    public var stats: Int?
 
     public init(appVersion: String? = nil, build: String? = nil, protocol: Int? = nil, device: String? = nil,
                 audio: [String]? = nil, offConsoleView: Int? = nil, files: Int? = nil) {
