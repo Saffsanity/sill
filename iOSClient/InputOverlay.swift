@@ -1345,6 +1345,15 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         let became = super.becomeFirstResponder()
         if became {
             #if DEBUG
+            // `-SillKeyboardStall <ms>` (keys-flash, an experiment): the main thread held this long right after the
+            // person's keyboard is asked for, to see whether a busy main thread at that moment is what lets the
+            // keyboard's letters show at the top of the screen.
+            if !automatic {
+                let stall = UserDefaults.standard.integer(forKey: "SillKeyboardStall")
+                if stall > 0 { print("keyboard: -SillKeyboardStall: the main thread held \(stall) ms after the ask"); Thread.sleep(forTimeInterval: Double(stall) / 1000) }
+            }
+            #endif
+            #if DEBUG
             // A second later, when the keyboard is up: the Debug build asks iOS for its keyboards (its input modes) nowhere
             // near the moment it asks for the keyboard, as the Release build never does (keys-flash, 2026-12-21).
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
