@@ -549,6 +549,26 @@ for _ in 0..<20_000 {
     if max(w, h) <= 4096 || longer > 4096 || longer < 4094 || !even || shorter < 2 || !shapeKept { heldWrong += 1 }
 }
 check(heldWrong == 0, "20,000 sizes: held only past 4096, then 4094…4096 on the longer side, even, at least 2, the shorter within 2 pixels of its shape's (\(heldWrong) not)")
+check(VirtualDisplaySize.aspectSize(wanted: CGSize(width: 404, height: 252), accepted: CGSize(width: 480, height: 600)) == CGSize(width: 962, height: 600), "ChatGPT minimum height expands width to preserve phone aspect")
+check(VirtualDisplaySize.aspectSize(wanted: CGSize(width: 404, height: 700), accepted: CGSize(width: 480, height: 700)) == CGSize(width: 480, height: 832), "minimum width expands height for tall phone pane")
+check(VirtualDisplaySize.aspectSize(wanted: CGSize(width: 404, height: 252), accepted: CGSize(width: 404, height: 252)) == CGSize(width: 404, height: 252), "unconstrained windows stay unchanged")
+check(VirtualDisplaySize.aspectSize(wanted: CGSize(width: 0, height: 252), accepted: CGSize(width: 480, height: 600)) == nil, "invalid viewport is refused")
+check(VirtualDisplaySize.aspectSize(wanted: CGSize(width: 400, height: 100), accepted: CGSize(width: 480, height: 2000)) == nil, "unrepresentable aspect fit falls back without cropping")
+
+var settling = WindowFrameSettling()
+let oldFrame = CGRect(x: 0, y: 30, width: 482, height: 600)
+let intermediate = CGRect(x: 0, y: 30, width: 480, height: 600)
+let fitted = CGRect(x: 0, y: 30, width: 962, height: 600)
+check(!settling.observe(oldFrame, elapsed: 0), "old frame cannot complete a resize")
+check(!settling.observe(intermediate, elapsed: 0.11), "ChatGPT intermediate frame is not accepted immediately")
+check(!settling.observe(fitted, elapsed: 0.22), "new target must also settle")
+check(!settling.observe(fitted, elapsed: 0.30), "short target observation is insufficient")
+check(settling.observe(fitted, elapsed: 0.40), "stable corrected frame is accepted")
+check(!settling.observe(nil, elapsed: 0.41), "missing window resets settling")
+check(!settling.observe(fitted, elapsed: 0.42), "reappearing window needs a new quiet interval")
+var fixedWindow = WindowFrameSettling()
+check(!fixedWindow.observe(intermediate, elapsed: 0), "fixed window initially waits")
+check(fixedWindow.observe(intermediate, elapsed: 0.21), "fixed-size window settles without waiting to timeout")
 
 print("\(checks) checks, \(failures) failed")
 exit(failures == 0 ? 0 : 1)
