@@ -1089,6 +1089,12 @@ final class StreamClient: ObservableObject {
     /// then says ("Display 2 of 3, DELL U2723QE"): the stop shown when the tap went out, and when. Another
     /// device's step moves this button unannounced.
     private var desktopStepSentFrom: (stop: Int?, at: Date)?
+    /// This device's own step kept on the Desktop button (DesktopDisplays.StepHold) until the Mac's list shows the
+    /// stop asked for or `stepHoldSeconds` pass: the button never says another stop in between (a Virtual Desktop
+    /// being made). Published, so the button redraws when it is kept and when it is let go.
+    @Published private var desktopStepHold: DesktopDisplays.StepHold?
+    private var desktopStepHoldAt = Date.distantPast
+    private var desktopStepHoldEnd: DispatchWorkItem?
     /// The clipboard (kind 32, StreamClient+Clipboard, docs/clipboard-plan.md): what this session's
     /// Mac takes and sends (`WindowList.clipboard`, 1 for text), nil from a Mac before it or with Share
     /// clipboard with devices off. Cleared with the session.
@@ -4320,6 +4326,7 @@ final class StreamClient: ObservableObject {
         hostDesktopDisplayNames = nil
         hostDesktopVirtual = nil
         desktopStepSentFrom = nil
+        keepDesktopStep(nil)
         remoteRoute = nil
         macInfo = nil
         macInfoSaved = false
@@ -4443,22 +4450,48 @@ final class StreamClient: ObservableObject {
     /// Only the button: this device's own Desktop requests and a gesture's go through `select`, so nothing
     /// steps by itself. VoiceOver says where a step lands once the Mac's list shows it.
     func tapDesktop() {
-        guard DesktopDisplays.tapSendsNext(desktopStreams: active == .desktop, displays: hostDesktopDisplays,
-                                           current: hostDesktopDisplay) else {
+        // From what the button shows, a step still kept included: a second tap goes on from the first.
+        let shown = desktopStops
+        guard let hold = DesktopDisplays.stepHold(desktopStreams: active == .desktop, displays: shown.displays, current: shown.current,
+                                                  names: shown.names, virtual: shown.virtual) else {
             select(.desktop)
             return
         }
         noteAction()
         choicesSent += 1
         desktopStepSentFrom = (hostDesktopDisplay, Date())
+        keepDesktopStep(hold)
         sendAfterInput(.nextDisplay, Data())
+    }
+
+    /// The stops the Desktop button goes by: this device's own step while it is kept (DesktopDisplays.holds), else the
+    /// Mac's list.
+    private var desktopStops: (displays: Int?, current: Int?, names: [String]?, virtual: Int?) {
+        if let hold = desktopStepHold,
+           DesktopDisplays.holds(hold, current: hostDesktopDisplay, elapsed: Date().timeIntervalSince(desktopStepHoldAt)) {
+            return (hold.displays, hold.expected, hold.names, hold.virtual)
+        }
+        return (hostDesktopDisplays, hostDesktopDisplay, hostDesktopDisplayNames, hostDesktopVirtual)
+    }
+
+    /// Keeps a step on the button, and lets it go by itself when the time is up (a step the Mac refused); nil lets go now.
+    private func keepDesktopStep(_ hold: DesktopDisplays.StepHold?) {
+        desktopStepHoldEnd?.cancel()
+        desktopStepHoldEnd = nil
+        if desktopStepHold != hold { desktopStepHold = hold }
+        guard hold != nil else { return }
+        desktopStepHoldAt = Date()
+        let end = DispatchWorkItem { [weak self] in self?.keepDesktopStep(nil) }
+        desktopStepHoldEnd = end
+        DispatchQueue.main.asyncAfter(deadline: .now() + DesktopDisplays.stepHoldSeconds + 0.05, execute: end)
     }
 
     /// The Desktop button as the Mac's stops have it now (DesktopDisplays.button): its label, its dots while
     /// the Desktop streams, VoiceOver's words and what a tap does.
     var desktopButton: DesktopDisplays.Button {
-        DesktopDisplays.button(displays: hostDesktopDisplays, current: hostDesktopDisplay, names: hostDesktopDisplayNames,
-                               desktopStreams: active == .desktop, virtual: hostDesktopVirtual)
+        let shown = desktopStops
+        return DesktopDisplays.button(displays: shown.displays, current: shown.current, names: shown.names,
+                                      desktopStreams: active == .desktop, virtual: shown.virtual)
     }
 
     /// A window list's stops: the button follows them; after this device's own step, the first list that
@@ -4468,6 +4501,12 @@ final class StreamClient: ObservableObject {
         if hostDesktopDisplay != list.desktopDisplay { hostDesktopDisplay = list.desktopDisplay }
         if hostDesktopDisplayNames != list.desktopDisplayNames { hostDesktopDisplayNames = list.desktopDisplayNames }
         if hostDesktopVirtual != list.desktopVirtual { hostDesktopVirtual = list.desktopVirtual }
+        // This device's own step, kept on the button: let go once the Mac shows it; until then nothing is said either
+        // (a list from while the Virtual Desktop is made names another stop).
+        if let hold = desktopStepHold {
+            if DesktopDisplays.holds(hold, current: list.desktopDisplay, elapsed: Date().timeIntervalSince(desktopStepHoldAt)) { return }
+            keepDesktopStep(nil)
+        }
         guard let sent = desktopStepSentFrom else { return }
         guard Date().timeIntervalSince(sent.at) < 5 else { desktopStepSentFrom = nil; return }
         guard let count = list.desktopDisplays, let shown = list.desktopDisplay, shown != sent.stop else { return }

@@ -293,6 +293,36 @@ public enum DesktopDisplays {
         button(displays: displays, current: current, names: nil, desktopStreams: desktopStreams).steps
     }
 
+    /// A device's own step, kept on its button until the Mac's list shows where it landed: the stops as the button
+    /// had them when the tap went out, and the stop the tap asked for. Stepping to a Virtual Desktop not yet made,
+    /// the Mac's lists name another stop (or none) for the second macOS takes to make the display, and the button
+    /// said "Desktop 1" before "Virtual" (Noah's iPhone Duo, 2026-12-21). Only the button's face: the picture and
+    /// what the Mac streams are as before.
+    public struct StepHold: Equatable {
+        public var displays: Int
+        public var expected: Int
+        public var names: [String]?
+        public var virtual: Int?
+    }
+
+    /// How long a button keeps a step the Mac has not shown: making the Virtual Desktop takes about a second; after
+    /// this the button goes by the Mac's list again (a step the Mac refused).
+    public static let stepHoldSeconds: Double = 3
+
+    /// What the button keeps from a tap that steps: the stop after `current`, the first after the last. Nil when the
+    /// tap does not step (`tapSendsNext`). `current` is what the button shows, a step still kept included, so a
+    /// second tap goes on from the first.
+    public static func stepHold(desktopStreams: Bool, displays: Int?, current: Int?, names: [String]?, virtual: Int?) -> StepHold? {
+        guard tapSendsNext(desktopStreams: desktopStreams, displays: displays, current: current), let displays, let current else { return nil }
+        return StepHold(displays: displays, expected: current % displays + 1, names: names, virtual: virtual)
+    }
+
+    /// Whether the button still shows the kept step: until the Mac's list shows that stop, or the time is up.
+    public static func holds(_ hold: StepHold, current: Int?, elapsed: Double) -> Bool {
+        if elapsed >= stepHoldSeconds || elapsed < 0 { return false }
+        return current != hold.expected
+    }
+
     /// VoiceOver's value: "Display 2 of 3, DELL U2723QE", with the stop's name only when the Mac named
     /// every stop; also what a device says after its own step lands.
     public static func value(_ n: Int, of count: Int, names: [String]?) -> String {

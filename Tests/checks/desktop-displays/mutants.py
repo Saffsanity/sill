@@ -36,6 +36,10 @@ VD_LAST = "        return virtualDesktop ? screens + [virtualStop(displays)] : s
 VD_MADE = "        var stop = displays.first { $0.role == .sillDesktop && $0.online }\n"
 VD_SYMBOL = "        return Button(symbol: onVirtual ? virtualSymbol : desktopSymbol,\n"
 VD_VALUE = "                      accessibilityValue: onVirtual ? \"\\(virtualDesktopName), \\(n) of \\(count)\" : value(n, of: count, names: names),\n"
+HOLD_GUARD = "        guard tapSendsNext(desktopStreams: desktopStreams, displays: displays, current: current), let displays, let current else { return nil }\n"
+HOLD_NEXT = "        return StepHold(displays: displays, expected: current % displays + 1, names: names, virtual: virtual)\n"
+HOLD_TIME = "        if elapsed >= stepHoldSeconds || elapsed < 0 { return false }\n"
+HOLD_SHOWN = "        return current != hold.expected\n"
 MUTANTS = [
     # The stops
     ("D1 the stage's display a stop", SHOWN_FILTER, "        let shown = displays.filter { ($0.role == .screen || $0.role == .stage) && $0.online }\n"),
@@ -148,6 +152,17 @@ MUTANTS = [
     ("V19 meanwhile the first stop, display or not", "        return d.id != 0 ? d : candidates.first { $0.id != 0 }\n", "        return d.id != 0 ? d : candidates.first\n"),
     ("V20 streamed ignores the lock", "        guard let d = resolve(chosen: chosen, among: candidates, mainOnly: mainOnly) else { return nil }\n",
      "        guard let d = resolve(chosen: chosen, among: candidates) else { return nil }\n"),
+    # A device's own step kept on its button
+    ("the kept step: a tap that does not step keeps one", HOLD_GUARD, "        guard let displays, let current else { return nil }\n"),
+    ("the kept step: the stop itself, not the next", HOLD_NEXT, HOLD_NEXT.replace("current % displays + 1", "current")),
+    ("the kept step: past the last, not around to the first", HOLD_NEXT, HOLD_NEXT.replace("current % displays + 1", "current + 1")),
+    ("the kept step: its names dropped", HOLD_NEXT, HOLD_NEXT.replace("names: names", "names: nil")),
+    ("the kept step: the Virtual Desktop's stop dropped", HOLD_NEXT, HOLD_NEXT.replace("virtual: virtual", "virtual: nil")),
+    ("the kept step: never let go by time", HOLD_TIME, "        if elapsed < 0 { return false }\n"),
+    ("the kept step: kept at the very second the time is up", HOLD_TIME, HOLD_TIME.replace(">=", ">")),
+    ("the kept step: a clock set back keeps it", HOLD_TIME, "        if elapsed >= stepHoldSeconds { return false }\n"),
+    ("the kept step: kept though the Mac shows it", HOLD_SHOWN, "        return true\n"),
+    ("the kept step: let go at any list", HOLD_SHOWN, "        return false\n"),
 ]
 caught = 0
 for name, old, new in MUTANTS:

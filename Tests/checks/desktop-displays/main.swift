@@ -549,5 +549,32 @@ for i in 0..<2_000 {
 }
 check(failures == vdBefore, "2,000 random arrangements: the Virtual Desktop the last stop, after the same screens, its number the count")
 
+// A device's own step kept on its button (StepHold): the stop the tap asked for, until the Mac's list shows it.
+do {
+    let names = ["LEN", "DELL", "Virtual Desktop"]
+    let h = D.stepHold(desktopStreams: true, displays: 3, current: 2, names: names, virtual: 3)
+    check(h == D.StepHold(displays: 3, expected: 3, names: names, virtual: 3), "a tap on 2 of 3 keeps 3, with the stops as they were")
+    if let h {
+        let face = D.button(displays: h.displays, current: h.expected, names: h.names, desktopStreams: true, virtual: h.virtual)
+        check(face.label == D.virtualLabel && face.symbol == D.virtualSymbol && face.lit == 3 && face.dots == 3, "the kept step's button: Virtual, its dot lit")
+        check(D.holds(h, current: 1, elapsed: 0.4), "kept while the Mac's list says Desktop 1 (the Virtual Desktop is being made)")
+        check(D.holds(h, current: 2, elapsed: 0.4), "kept while the Mac's list still says the stop left")
+        check(D.holds(h, current: nil, elapsed: 0.4), "kept while the Mac's list names no stop")
+        check(!D.holds(h, current: 3, elapsed: 0.4), "let go once the Mac's list shows the stop asked for")
+        check(D.holds(h, current: 1, elapsed: D.stepHoldSeconds - 0.01), "kept to just short of the time")
+        check(!D.holds(h, current: 1, elapsed: D.stepHoldSeconds), "let go when the time is up: the Mac's list again")
+        check(!D.holds(h, current: 1, elapsed: -1), "a clock set back lets go")
+        let again = D.stepHold(desktopStreams: true, displays: h.displays, current: h.expected, names: h.names, virtual: h.virtual)
+        check(again?.expected == 1, "a second tap goes on from the kept stop: the first after the last")
+    }
+    check(D.stepHold(desktopStreams: true, displays: 2, current: 1, names: nil, virtual: nil)?.expected == 2, "1 of 2 keeps 2")
+    check(D.stepHold(desktopStreams: true, displays: 2, current: 2, names: nil, virtual: nil)?.expected == 1, "2 of 2 keeps 1")
+    check(D.stepHold(desktopStreams: false, displays: 3, current: 1, names: nil, virtual: 3) == nil, "a window streaming: the tap picks the Desktop, nothing kept")
+    check(D.stepHold(desktopStreams: true, displays: 1, current: 1, names: nil, virtual: nil) == nil, "one stop: nothing kept")
+    check(D.stepHold(desktopStreams: true, displays: nil, current: nil, names: nil, virtual: nil) == nil, "a Mac before the stops: nothing kept")
+    check(D.stepHold(desktopStreams: true, displays: 3, current: nil, names: nil, virtual: 3) == nil, "no stop known: nothing kept")
+    check(D.stepHoldSeconds >= 2 && D.stepHoldSeconds <= 5, "the time covers making a display (about a second) and stays short")
+}
+
 print("\(passes) passed, \(failures) failed")
 exit(failures == 0 ? 0 : 1)
