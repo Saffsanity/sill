@@ -24,6 +24,8 @@ struct CameraCornerLayer: View {
     /// halo's own area.
     var bottom: CGFloat? = nil
     var freeTo: CGFloat? = nil
+    /// Full Screen: nothing is drawn round the camera and a swipe there changes nothing (CameraCorner.placement).
+    var fullScreen = false
 
     @Environment(\.duoEnvironment) private var duoEnvironment
     @Environment(\.scenePhase) private var scenePhase
@@ -40,7 +42,19 @@ struct CameraCornerLayer: View {
             let top = DuoPosture.screen(geo, duoEnvironment).minY
             if let place = CameraCorner.placement(closed: posture.hinge == .closed,
                                                   occlusions: DuoPosture.occlusions(geo, duoEnvironment), screen: geo.size,
-                                                  bottom: bottom.map { $0 + top }, freeTo: freeTo.map { $0 + top }) {
+                                                  bottom: bottom.map { $0 + top }, freeTo: freeTo.map { $0 + top },
+                                                  fullScreen: fullScreen) {
+                // Stats for Nerds keeps off the camera itself, its lens and the pill iOS draws over it upright, whatever
+                // style shows (docs/stats-plan.md, "Wiring for the drafts"); not the style's whole area, which on its
+                // side reaches into the picture's top and pushed the overlay off its corner (photo cover-side-battery).
+                ForEach(Array([place.lens, place.pill].compactMap { $0 }.enumerated()), id: \.offset) { _, kept in
+                    Color.clear
+                        .frame(width: kept.width, height: kept.height)
+                        .statsKeepOff()
+                        .position(x: kept.midX, y: kept.midY)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
                 let style = CameraCorner.shown(CameraCorner.stored(storedRaw), battery: battery)
                 if style != .none {
                     corner(style, place)
@@ -65,10 +79,23 @@ struct CameraCornerLayer: View {
                     if let words = place.words {
                         wordsUnder(style)
                             .frame(width: words.width, height: words.height)
+                            .statsKeepOff()
                             .position(x: words.midX, y: words.midY)
                             .allowsHitTesting(false)
                     }
                 }
+            } else if fullScreen, posture.hinge == .closed,
+                      let camera = CameraCorner.camera(DuoPosture.occlusions(geo, duoEnvironment),
+                                                       screen: CGRect(origin: .zero, size: geo.size)) {
+                // Full Screen on the cover draws nothing round the camera, but Stats for Nerds still keeps off the lens
+                // itself (iOS shows no pill there): the cover's Full Screen work and the stats merge met here
+                // (2026-12-21; the orchestrator's join).
+                Color.clear
+                    .frame(width: camera.lens.width + 2 * CameraCorner.lensMargin, height: camera.lens.height + 2 * CameraCorner.lensMargin)
+                    .statsKeepOff()
+                    .position(x: camera.lens.midX, y: camera.lens.midY)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
             }
         }
         .ignoresSafeArea()

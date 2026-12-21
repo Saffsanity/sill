@@ -1,0 +1,416 @@
+import Foundation
+import CoreGraphics
+
+// Stats for Nerds (iOSClient/StatsForNerds.swift, docs/stats-plan.md) on its own: where the overlay sits in every pose
+// and size and never over what it keeps off nor off its area; what the Copy button puts on the pasteboard and what it
+// provably leaves out; what an older Mac shows; the ask's table; the words' numbers.
+
+var checks = 0, failures = 0
+func check(_ ok: Bool, _ what: @autoclosure () -> String) {
+    checks += 1
+    if !ok { failures += 1; print("FAIL \(what())") }
+}
+
+typealias S = StatsForNerds
+let inset = S.inset, gap = S.gap
+
+// MARK: The ask
+
+check(S.ask(hostSends: true, switchOn: true, asked: false) == (true, .subscribe), "on with a Mac that sends: subscribe")
+check(S.ask(hostSends: true, switchOn: true, asked: true) == (true, .none), "asked already: nothing again")
+check(S.ask(hostSends: true, switchOn: false, asked: true) == (false, .stop), "off after an ask: stop")
+check(S.ask(hostSends: true, switchOn: false, asked: false) == (false, .none), "off, never asked: nothing")
+check(S.ask(hostSends: false, switchOn: true, asked: false) == (false, .none), "an older Mac: never asked")
+check(S.ask(hostSends: false, switchOn: true, asked: true) == (false, .none), "a Mac that stopped saying it: forgotten, no stop it would not read")
+check(S.ask(hostSends: false, switchOn: false, asked: true) == (false, .none), "neither: forgotten")
+check(S.size(nil) == .compact && S.size("full") == .full && S.size("compact") == .compact && S.size("FULL") == .compact
+      && S.size("") == .compact, "the size: the strip unless \"full\"")
+check(S.defaultOn == false, "off unless turned on")
+
+// MARK: Placement
+
+/// Every way a result can be wrong, or nil when it is right.
+func wrong(_ r: CGRect?, wanted: CGSize, minHeight: CGFloat, minWidth: CGFloat, area: CGRect, keepOff: [CGRect]) -> String? {
+    guard let r else { return nil }
+    let usable = area.insetBy(dx: inset, dy: inset)
+    let e: CGFloat = 0.0001
+    if r.minX < usable.minX - e || r.minY < usable.minY - e || r.maxX > usable.maxX + e || r.maxY > usable.maxY + e {
+        return "off its area: \(r) in \(usable)"
+    }
+    if r.width > wanted.width + e || r.height > wanted.height + e { return "larger than wanted: \(r) for \(wanted)" }
+    if r.height < minHeight - e || r.width < minWidth - e { return "smaller than allowed: \(r)" }
+    for k in keepOff where !k.isEmpty {
+        if r.intersects(k.insetBy(dx: -gap + e, dy: -gap + e)) { return "over (or within the gap of) \(k): \(r)" }
+    }
+    return nil
+}
+
+/// The four corners at their smallest: is any free? (An oracle independent of `place`'s column walk.)
+func anyCornerFree(wanted: CGSize, minHeight: CGFloat, minWidth: CGFloat, area: CGRect, keepOff: [CGRect]) -> Bool {
+    let usable = area.insetBy(dx: inset, dy: inset)
+    guard usable.width > 0, usable.height > 0 else { return false }
+    let w = min(wanted.width, usable.width)
+    guard w >= minWidth, w > 0, minHeight <= usable.height else { return false }
+    let h = max(minHeight, 0.001)
+    for (x, y) in [(usable.minX, usable.minY), (usable.maxX - w, usable.minY), (usable.minX, usable.maxY - h), (usable.maxX - w, usable.maxY - h)] {
+        let r = CGRect(x: x, y: y, width: w, height: h)
+        if !keepOff.contains(where: { !$0.isEmpty && r.intersects($0.insetBy(dx: -gap, dy: -gap)) }) { return true }
+    }
+    return false
+}
+
+/// The best free band (the tallest, up to what is wanted; then the highest; then the leftmost), in a column at the
+/// area's edges or middle or just beside a rectangle (either side), starting at the top or at a rectangle's bottom
+/// (widened by the gap); nil when none is free. (An oracle of its own: more columns than `place` tries, every start,
+/// each height measured from the rectangles themselves.)
+func bestBand(wanted: CGSize, minHeight: CGFloat, minWidth: CGFloat, area: CGRect, keepOff: [CGRect]) -> CGRect? {
+    let usable = area.insetBy(dx: inset, dy: inset)
+    guard usable.width > 0, usable.height > 0 else { return nil }
+    let w = min(wanted.width, usable.width)
+    guard w >= minWidth, w > 0, minHeight <= usable.height else { return nil }
+    let h = max(minHeight, 0.001)
+    let real = keepOff.filter { !$0.isEmpty }
+    let xs = [usable.minX, usable.maxX - w, usable.midX - w / 2] + real.flatMap { [$0.maxX + gap, $0.minX - gap - w] }
+    var best: CGRect?
+    for x in xs where x >= usable.minX && x + w <= usable.maxX {
+        for y in [usable.minY] + real.map({ $0.maxY + gap }) where y >= usable.minY && y + h <= usable.maxY + 0.0001 {
+            let r = CGRect(x: x, y: y, width: w, height: h)
+            // A hair inside, so that a rectangle exactly the gap away (rounding either way) does not count as over.
+            if real.contains(where: { r.insetBy(dx: 0.0001, dy: 0.0001).intersects($0.insetBy(dx: -gap, dy: -gap)) }) { continue }
+            // As tall as it goes: down to the first rectangle across its column below it, or the area's foot.
+            var foot = usable.maxY
+            for k in real where k.minX - gap < x + w - 0.0001 && k.maxX + gap > x + 0.0001 && k.minY - gap >= y - 0.0001 { foot = min(foot, k.minY - gap) }
+            let got = CGRect(x: x, y: y, width: w, height: min(wanted.height, foot - y))
+            if let b = best {
+                let e: CGFloat = 0.0001
+                let taller = got.height > b.height + e, same = abs(got.height - b.height) <= e
+                let higher = got.minY < b.minY - e, level = abs(got.minY - b.minY) <= e
+                guard taller || (same && (higher || (level && got.minX < b.minX - e))) else { continue }
+            }
+            best = got
+        }
+    }
+    return best
+}
+
+/// A corner or, where none is, a band: is any free?
+func anyPlaceFree(wanted: CGSize, minHeight: CGFloat, minWidth: CGFloat, area: CGRect, keepOff: [CGRect]) -> Bool {
+    anyCornerFree(wanted: wanted, minHeight: minHeight, minWidth: minWidth, area: area, keepOff: keepOff)
+        || bestBand(wanted: wanted, minHeight: minHeight, minWidth: minWidth, area: area, keepOff: keepOff) != nil
+}
+
+/// Is `r` at one of the four corners of `area`'s usable part?
+func atCorner(_ r: CGRect, area: CGRect) -> Bool {
+    let usable = area.insetBy(dx: inset, dy: inset), e: CGFloat = 0.0001
+    let side = abs(r.minX - usable.minX) < e || abs(r.maxX - usable.maxX) < e
+    return side && (abs(r.minY - usable.minY) < e || abs(r.maxY - usable.maxY) < e)
+}
+
+// The poses, each with the picture's area as the stream screen measures it (points, inside the safe area) and what
+// main keeps off there; the drafts' rectangles (the Duo cover's camera pill, a touch controller's controls, the Unlock
+// button) as they would add them.
+struct Pose { let name: String; let area: CGRect; let keepOff: [CGRect] }
+let strip = CGSize(width: 236, height: 22)
+let panel = CGSize(width: 300, height: 420)
+let poses: [Pose] = [
+    Pose(name: "iPhone upright", area: CGRect(x: 0, y: 59, width: 393, height: 246), keepOff: []),
+    Pose(name: "iPhone upright, recording light", area: CGRect(x: 0, y: 59, width: 393, height: 246),
+         keepOff: [CGRect(x: 10, y: 69, width: 120, height: 24)]),
+    Pose(name: "iPhone upright, link line", area: CGRect(x: 0, y: 59, width: 393, height: 246),
+         keepOff: [CGRect(x: 16, y: 67, width: 361, height: 34)]),
+    Pose(name: "iPhone sideways", area: CGRect(x: 59, y: 48, width: 734, height: 324), keepOff: []),
+    Pose(name: "iPhone sideways, chip top right", area: CGRect(x: 59, y: 48, width: 734, height: 324),
+         keepOff: [CGRect(x: 500, y: 56, width: 285, height: 40)]),
+    Pose(name: "Duo closed upright", area: CGRect(x: 0, y: 96, width: 466, height: 291), keepOff: []),
+    Pose(name: "Duo closed upright, the camera's pill (#566)", area: CGRect(x: 0, y: 96, width: 466, height: 291),
+         keepOff: [CGRect(x: 168, y: 96, width: 130, height: 34)]),
+    Pose(name: "Duo closed sideways", area: CGRect(x: 84, y: 44, width: 594, height: 422), keepOff: []),
+    Pose(name: "Duo closed sideways, the camera's column (#566)", area: CGRect(x: 84, y: 44, width: 594, height: 422),
+         keepOff: [CGRect(x: 84, y: 44, width: 40, height: 422)]),
+    Pose(name: "Duo book", area: CGRect(x: 0, y: 56, width: 951, height: 613), keepOff: []),
+    Pose(name: "Duo laptop", area: CGRect(x: 0, y: 24, width: 669, height: 418), keepOff: [CGRect(x: 560, y: 400, width: 100, height: 36)]),
+    Pose(name: "Duo open flat upright", area: CGRect(x: 0, y: 24, width: 669, height: 418), keepOff: []),
+    Pose(name: "iPad", area: CGRect(x: 0, y: 74, width: 1032, height: 1258), keepOff: []),
+    Pose(name: "iPad, the touch controller (#548)", area: CGRect(x: 0, y: 74, width: 1032, height: 1258),
+         keepOff: [CGRect(x: 20, y: 90, width: 160, height: 60), CGRect(x: 852, y: 90, width: 160, height: 60),
+                   CGRect(x: 40, y: 1000, width: 260, height: 260), CGRect(x: 732, y: 1000, width: 260, height: 260)]),
+    Pose(name: "Full Screen, iPhone sideways", area: CGRect(x: 59, y: 0, width: 734, height: 372), keepOff: [CGRect(x: 77, y: 160, width: 300, height: 52)]),
+    Pose(name: "Full Screen, Unlock button (#553)", area: CGRect(x: 0, y: 0, width: 951, height: 669),
+         keepOff: [CGRect(x: 395, y: 310, width: 160, height: 50)]),
+]
+for pose in poses {
+    for (size, minH, minW, label) in [(strip, strip.height, CGFloat(140), "strip"), (panel, CGFloat(120), CGFloat(220), "panel")] {
+        let r = S.place(wanted: size, minHeight: minH, minWidth: min(minW, size.width), area: pose.area, keepOff: pose.keepOff)
+        if let why = wrong(r, wanted: size, minHeight: minH, minWidth: min(minW, size.width), area: pose.area, keepOff: pose.keepOff) {
+            check(false, "\(pose.name), the \(label): \(why)")
+        } else if label == "strip" {
+            check(r != nil, "\(pose.name): the strip has a place")
+        } else {
+            // The panel where a corner, or else a band, has 120 points for it; elsewhere none.
+            check((r != nil) == anyPlaceFree(wanted: size, minHeight: minH, minWidth: min(minW, size.width), area: pose.area, keepOff: pose.keepOff),
+                  "\(pose.name): the panel has a place exactly when a corner or a band is free")
+            check(r != nil, "\(pose.name): the panel has a place")
+        }
+        if let r, anyCornerFree(wanted: size, minHeight: minH, minWidth: min(minW, size.width), area: pose.area, keepOff: pose.keepOff) {
+            check(atCorner(r, area: pose.area), "\(pose.name), the \(label): a corner while one is free: \(r)")
+        }
+    }
+}
+// By hand: the first corner free, top left when nothing is there.
+let phone = CGRect(x: 0, y: 59, width: 393, height: 246)
+check(S.place(wanted: strip, minHeight: 22, minWidth: 140, area: phone, keepOff: []) == CGRect(x: 8, y: 67, width: 236, height: 22),
+      "top left, inside by 8: \(String(describing: S.place(wanted: strip, minHeight: 22, minWidth: 140, area: phone, keepOff: [])))")
+let light = CGRect(x: 10, y: 69, width: 120, height: 24)
+check(S.place(wanted: strip, minHeight: 22, minWidth: 140, area: phone, keepOff: [light]) == CGRect(x: 149, y: 67, width: 236, height: 22),
+      "the recording light at the top left: top right")
+let wholeTop = CGRect(x: 0, y: 59, width: 393, height: 40)
+check(S.place(wanted: strip, minHeight: 22, minWidth: 140, area: phone, keepOff: [wholeTop]) == CGRect(x: 8, y: 275, width: 236, height: 22),
+      "the top taken across: bottom left")
+let panelPhone = S.place(wanted: panel, minHeight: 120, minWidth: 220, area: phone, keepOff: [])
+check(panelPhone == CGRect(x: 8, y: 67, width: 300, height: 230), "the panel upright on an iPhone: the picture's height less the insets, scrolling: \(String(describing: panelPhone))")
+let below = CGRect(x: 0, y: 200, width: 393, height: 10)
+let cut = S.place(wanted: panel, minHeight: 120, minWidth: 220, area: phone, keepOff: [below])
+check(cut == CGRect(x: 8, y: 67, width: 300, height: 129), "a rectangle below: the panel stops the gap above it: \(String(describing: cut))")
+let tooLow = CGRect(x: 0, y: 170, width: 393, height: 10)
+check(S.place(wanted: panel, minHeight: 120, minWidth: 220, area: phone, keepOff: [tooLow]) == nil,
+      "no corner with 120 points: none (the strip then)")
+check(S.place(wanted: strip, minHeight: 22, minWidth: 140, area: phone, keepOff: [phone]) == nil, "everything kept off: none")
+check(S.place(wanted: strip, minHeight: 22, minWidth: 140, area: CGRect(x: 0, y: 0, width: 100, height: 300), keepOff: []) == nil,
+      "an area narrower than the least width: none")
+let narrow = S.place(wanted: strip, minHeight: 22, minWidth: 140, area: CGRect(x: 0, y: 0, width: 200, height: 300), keepOff: [])
+check(narrow == CGRect(x: 8, y: 8, width: 184, height: 22), "narrower than wanted: the area's width less the insets")
+check(S.place(wanted: strip, minHeight: 22, minWidth: 140, area: CGRect(x: 0, y: 0, width: 400, height: 30), keepOff: []) == nil,
+      "an area too short: none")
+check(S.place(wanted: strip, minHeight: 22, minWidth: 140, area: .null, keepOff: []) == nil, "no area: none")
+check(S.place(wanted: .zero, minHeight: 0, minWidth: 0, area: phone, keepOff: []) == nil, "nothing wanted: none")
+// A keep-off outside the area, or empty, changes nothing.
+check(S.place(wanted: strip, minHeight: 22, minWidth: 140, area: phone, keepOff: [CGRect(x: 0, y: 0, width: 393, height: 59), .zero, .null])
+      == CGRect(x: 8, y: 67, width: 236, height: 22), "the bar above the area and empty rectangles: top left still")
+// A view of no size (one that reports its frame while it draws nothing) keeps nothing off.
+check(S.place(wanted: strip, minHeight: 22, minWidth: 140, area: phone, keepOff: [CGRect(x: 20, y: 70, width: 0, height: 30), CGRect(x: 30, y: 72, width: 40, height: 0)])
+      == CGRect(x: 8, y: 67, width: 236, height: 22), "an empty rectangle in the corner: top left still")
+// A rectangle reaching above the area into its top corner blocks it; one reaching below the bottom, the bottom corner.
+check(S.place(wanted: strip, minHeight: 22, minWidth: 140, area: phone, keepOff: [CGRect(x: 0, y: 0, width: 60, height: 70)])?.minX == 149,
+      "a rectangle from above over the top left: top right")
+let bothTop = [CGRect(x: 0, y: 0, width: 393, height: 70)]
+check(S.place(wanted: strip, minHeight: 22, minWidth: 140, area: phone, keepOff: bothTop + [CGRect(x: 0, y: 290, width: 60, height: 100)])
+      == CGRect(x: 149, y: 275, width: 236, height: 22), "the top taken and a rectangle from below over the bottom left: bottom right")
+// Exactly at the gap: allowed; a hair inside: not.
+let edge = CGRect(x: 8 + 236 + gap, y: 67, width: 20, height: 20)
+check(S.place(wanted: strip, minHeight: 22, minWidth: 140, area: phone, keepOff: [edge])?.origin == CGPoint(x: 8, y: 67), "a rectangle the gap away: top left")
+let hair = CGRect(x: 8 + 236 + gap - 0.5, y: 67, width: 20, height: 20)
+check(S.place(wanted: strip, minHeight: 22, minWidth: 140, area: phone, keepOff: [hair])?.origin != CGPoint(x: 8, y: 67), "half a point inside the gap: elsewhere")
+
+// 50,000 random areas, sizes and rectangles: never wrong, and nil only when no corner is free.
+var rng = SystemRandomNumberGenerator()
+func r(_ a: CGFloat, _ b: CGFloat) -> CGFloat { CGFloat.random(in: a...b, using: &rng) }
+var placed = 0, none = 0, banded = 0
+for i in 0..<50_000 {
+    let area = CGRect(x: r(0, 200), y: r(0, 200), width: r(0, 1400), height: r(0, 1400))
+    let wanted = Bool.random(using: &rng) ? CGSize(width: r(1, 400), height: r(10, 40)) : CGSize(width: r(150, 400), height: r(50, 900))
+    let minH = min(wanted.height, r(1, 200)), minW = min(wanted.width, r(0, 300))
+    let keep = (0..<Int.random(in: 0...6, using: &rng)).map { _ in
+        CGRect(x: area.minX + r(-50, area.width + 50), y: area.minY + r(-50, area.height + 50), width: r(0, 300), height: r(0, 300))
+    }
+    let got = S.place(wanted: wanted, minHeight: minH, minWidth: minW, area: area, keepOff: keep)
+    if let why = wrong(got, wanted: wanted, minHeight: minH, minWidth: minW, area: area, keepOff: keep) {
+        check(false, "random \(i): \(why) (area \(area), wanted \(wanted), keep \(keep))"); break
+    }
+    if got == nil {
+        none += 1
+        if anyPlaceFree(wanted: wanted, minHeight: minH, minWidth: minW, area: area, keepOff: keep) {
+            check(false, "random \(i): none, but a corner or a band is free (area \(area), wanted \(wanted), min \(minH)×\(minW), keep \(keep))"); break
+        }
+    } else {
+        placed += 1
+        if let got, anyCornerFree(wanted: wanted, minHeight: minH, minWidth: minW, area: area, keepOff: keep), !atCorner(got, area: area) {
+            check(false, "random \(i): a band while a corner is free: \(got) (area \(area), wanted \(wanted), keep \(keep))"); break
+        }
+        if !atCorner(got!, area: area) {
+            banded += 1
+            let top = bestBand(wanted: wanted, minHeight: minH, minWidth: minW, area: area, keepOff: keep)
+            if let top, abs(top.minY - got!.minY) > 0.0001 || abs(top.minX - got!.minX) > 0.0001 || abs(top.height - got!.height) > 0.0001 {
+                check(false, "random \(i): not the best band: \(got!) for \(top) (area \(area), wanted \(wanted), keep \(keep))"); break
+            }
+        }
+    }
+}
+check(placed > 10_000 && none > 1_000, "the random cases place some and refuse some: \(placed) placed, \(none) not")
+check(banded > 100, "the random cases reach the bands: \(banded)")
+
+// The touch controller (#548) as TouchPadLayout lays it out (arrangement A, each control's touch rectangle, taken from
+// TouchPadLayout.controls at these sizes on 2026-12-21: L, D-pad, R, A, B, X, Y, LT, LB, RT, RB, View, Menu): no corner is
+// free for the panel; the strip and the panel go to the best free band (the tallest, then the highest, then the leftmost:
+// beside the triggers, under View and Menu, beside the D-pad; on an iPad the strip's bottom left corner, beside the
+// stick, is free), the panel at 120 points or else 88.
+struct Controller { let name: String; let area: CGRect; let keepOff: [CGRect]; let strip: CGRect; let panel: CGRect }
+let controllers: [Controller] = [
+    Controller(name: "iPhone sideways", area: CGRect(x: 59, y: 48, width: 734, height: 324), keepOff: [
+        CGRect(x: 236, y: 224, width: 133, height: 133), CGRect(x: 75, y: 148, width: 113, height: 113), CGRect(x: 483, y: 224, width: 133, height: 133),
+        CGRect(x: 652, y: 230, width: 67, height: 67), CGRect(x: 711, y: 171, width: 67, height: 67), CGRect(x: 593, y: 171, width: 67, height: 67),
+        CGRect(x: 652, y: 112, width: 67, height: 67), CGRect(x: 71, y: 59, width: 93, height: 53), CGRect(x: 165, y: 59, width: 93, height: 53),
+        CGRect(x: 689, y: 59, width: 93, height: 53), CGRect(x: 595, y: 59, width: 93, height: 53), CGRect(x: 358, y: 60, width: 53, height: 53),
+        CGRect(x: 442, y: 60, width: 53, height: 53)],
+        strip: CGRect(x: 67, y: 116, width: 236, height: 22), panel: CGRect(x: 192, y: 117, width: 300, height: 103)),
+    Controller(name: "Duo closed sideways", area: CGRect(x: 84, y: 44, width: 594, height: 422), keepOff: [
+        CGRect(x: 216, y: 318, width: 133, height: 133), CGRect(x: 100, y: 196, width: 113, height: 113), CGRect(x: 413, y: 318, width: 133, height: 133),
+        CGRect(x: 537, y: 278, width: 67, height: 67), CGRect(x: 596, y: 219, width: 67, height: 67), CGRect(x: 478, y: 219, width: 67, height: 67),
+        CGRect(x: 537, y: 160, width: 67, height: 67), CGRect(x: 96, y: 55, width: 93, height: 53), CGRect(x: 96, y: 107, width: 93, height: 53),
+        CGRect(x: 574, y: 55, width: 93, height: 53), CGRect(x: 574, y: 107, width: 93, height: 53), CGRect(x: 313, y: 56, width: 53, height: 53),
+        CGRect(x: 397, y: 56, width: 53, height: 53)],
+        strip: CGRect(x: 193, y: 113, width: 236, height: 22), panel: CGRect(x: 217, y: 113, width: 300, height: 102)),
+    // The book pose: the fold's band down the middle kept off too (StreamScreen adds it).
+    Controller(name: "Duo book", area: CGRect(x: 0, y: 56, width: 951, height: 613), keepOff: [
+        CGRect(x: 198, y: 521, width: 133, height: 133), CGRect(x: 16, y: 294, width: 113, height: 113), CGRect(x: 620, y: 521, width: 133, height: 133),
+        CGRect(x: 810, y: 376, width: 67, height: 67), CGRect(x: 869, y: 317, width: 67, height: 67), CGRect(x: 751, y: 317, width: 67, height: 67),
+        CGRect(x: 810, y: 258, width: 67, height: 67), CGRect(x: 12, y: 67, width: 93, height: 53), CGRect(x: 12, y: 119, width: 93, height: 53),
+        CGRect(x: 847, y: 67, width: 93, height: 53), CGRect(x: 847, y: 119, width: 93, height: 53), CGRect(x: 411, y: 68, width: 53, height: 53),
+        CGRect(x: 488, y: 68, width: 53, height: 53), CGRect(x: 455, y: 0, width: 41, height: 669)],
+        strip: CGRect(x: 109, y: 64, width: 236, height: 22), panel: CGRect(x: 133, y: 125, width: 300, height: 392)),
+    Controller(name: "iPad sideways", area: CGRect(x: 0, y: 74, width: 1366, height: 950), keepOff: [
+        CGRect(x: 310, y: 876, width: 133, height: 133), CGRect(x: 16, y: 474, width: 113, height: 113), CGRect(x: 923, y: 876, width: 133, height: 133),
+        CGRect(x: 1225, y: 556, width: 67, height: 67), CGRect(x: 1284, y: 497, width: 67, height: 67), CGRect(x: 1166, y: 497, width: 67, height: 67),
+        CGRect(x: 1225, y: 438, width: 67, height: 67), CGRect(x: 12, y: 85, width: 93, height: 53), CGRect(x: 12, y: 137, width: 93, height: 53),
+        CGRect(x: 1262, y: 85, width: 93, height: 53), CGRect(x: 1262, y: 137, width: 93, height: 53), CGRect(x: 615, y: 86, width: 53, height: 53),
+        CGRect(x: 699, y: 86, width: 53, height: 53)],
+        strip: CGRect(x: 8, y: 994, width: 236, height: 22), panel: CGRect(x: 133, y: 82, width: 300, height: 420)),
+]
+for c in controllers {
+    let tall = CGSize(width: 300, height: 420)
+    check(!anyCornerFree(wanted: tall, minHeight: S.panelTight, minWidth: 220, area: c.area, keepOff: c.keepOff),
+          "\(c.name), the touch controller: no corner for the panel")
+    let st = S.place(wanted: strip, minHeight: strip.height, minWidth: 140, area: c.area, keepOff: c.keepOff)
+    check(st == c.strip, "\(c.name), the touch controller: the strip: \(String(describing: st))")
+    let p = S.placePanel(wanted: tall, minWidth: 220, area: c.area, keepOff: c.keepOff)
+    check(p == c.panel, "\(c.name), the touch controller: the panel: \(String(describing: p))")
+    for r in [st, p].compactMap({ $0 }) {
+        if let why = wrong(r, wanted: tall, minHeight: strip.height, minWidth: 140, area: c.area, keepOff: c.keepOff) { check(false, "\(c.name): \(why)") }
+    }
+}
+// The panel at 88 only where 120 is nowhere.
+check(S.placePanel(wanted: panel, minWidth: 220, area: phone, keepOff: []) == CGRect(x: 8, y: 67, width: 300, height: 230),
+      "the panel with room: as place gives it")
+check(S.placePanel(wanted: panel, minWidth: 220, area: phone, keepOff: [tooLow]) == CGRect(x: 8, y: 67, width: 300, height: 99),
+      "no 120 anywhere: the first corner with 88, the top left's 99")
+check(S.placePanel(wanted: panel, minWidth: 220, area: CGRect(x: 0, y: 0, width: 393, height: 90), keepOff: []) == nil,
+      "under 88 anywhere: none (the strip then)")
+check(S.panelLeast == 120 && S.panelTight == 88, "the panel's least heights: 120, else 88")
+// 120 before 88: a corner with 98 is passed over for one with 120 and more.
+let wide = CGRect(x: 0, y: 0, width: 800, height: 400)
+check(S.placePanel(wanted: panel, minWidth: 220, area: wide, keepOff: [CGRect(x: 0, y: 110, width: 100, height: 10)])
+      == CGRect(x: 492, y: 8, width: 300, height: 384), "a short top left: the top right's 384, not the top left's 98")
+
+// MARK: The words, the copy, an older Mac
+
+var f = S.Figures()
+f.arriving = 116; f.shown = 115; f.pixelWidth = 1958; f.pixelHeight = 1188; f.codec = "HEVC"; f.scale = 1
+f.macRate = 120; f.targetMbps = 30; f.mbps = 18.44; f.frameAge = .init(typical: 4, worst: 11)
+f.droppedMinute = 1; f.waitedMinute = 2; f.keyframesMinute = 3; f.keyframeAsks = 1
+f.history = [110, 116, 120]
+f.route = "Wi\u{2011}Fi"; f.roundTrip = .init(typical: 7, worst: 31); f.jitter = 2; f.received = 412_345_678
+f.macName = "Noah’s MacBook Pro"
+f.macModel = "Mac16,10"; f.macOS = "27.2.1"; f.macSill = "0.7.1"
+f.streaming = .virtualDesktop(width: 979, height: 594, scale: 2, hz: 120)
+f.encoder = "hardware"; f.encodeMs = 4.1; f.encodeMaxMs = 9.3; f.captured = 118; f.encoded = 117; f.skipped = 1
+f.deviceKind = "iPhone"; f.deviceModel = "iPhone (iPhone18,9)"; f.system = "27.3"; f.appVersion = "0.7.1"; f.appBuild = "4"
+f.thermal = .nominal; f.lowPower = false; f.battery = 64
+f.soundCodec = "aac-eld"; f.soundRate = 48_000; f.soundChannels = 2; f.soundBehind = 86; f.soundLate = 0
+
+check(S.compact(f) == "116 fps · 7 ms · 18.4 Mbps · Wi\u{2011}Fi", "the strip: \(S.compact(f))")
+var bare = S.Figures()
+check(S.compact(bare) == "0 fps · – ms · 0 Mbps", "the strip before a second: \(S.compact(bare))")
+check(S.compactSpoken(f).contains("116 frames a second") && S.compactSpoken(f).hasSuffix("Wi-Fi"), "the strip spoken: \(S.compactSpoken(f))")
+
+let sections = S.sections(f)
+check(sections.map(\.title) == ["Picture", "Network", "Mac", "This iPhone", "Sound"], "the sections: \(sections.map(\.title))")
+func rows(_ title: String, _ s: [S.Section] = sections) -> [String] { s.first { $0.title == title }?.rows.map(\.text) ?? [] }
+check(rows("Picture") == ["1958×1188 · HEVC · scale 1×", "116 fps arriving · 115 shown · Mac at 120",
+                          "18.4 Mbps · target 30 · age 4 ms, worst 11", "Last minute: 1 dropped · 2 waited for a keyframe · 3 keyframes",
+                          "Keyframes asked for: 1"], "Picture: \(rows("Picture"))")
+check(sections[0].graphAfter == 2, "the graph after the second row")
+check(rows("Network") == ["Wi\u{2011}Fi", "Round trip 7 ms, worst 31 · jitter 2 ms", "Received 412.3 MB"], "Network: \(rows("Network"))")
+check(rows("Mac") == ["Noah’s MacBook Pro", "Mac16,10 · macOS 27.2.1 · Sill 0.7.1", "Virtual Desktop 979×594 @2× · 120 Hz",
+                      "Encoder hardware · 4.1 ms a frame, worst 9.3", "Frames a second: captured 118 · encoded 117 · skipped 1"], "Mac: \(rows("Mac"))")
+check(rows("This iPhone") == ["iPhone (iPhone18,9) · iOS 27.3 · Sill 0.7.1 (4)", "Thermal nominal · Low Power Mode off · battery 64%"],
+      "This iPhone: \(rows("This iPhone"))")
+check(rows("Sound") == ["AAC-ELD · 48 kHz · stereo", "86 ms behind the picture · 0 late"], "Sound: \(rows("Sound"))")
+check(sections.allSatisfy { $0.rows.allSatisfy { !$0.spoken.isEmpty } }, "every row has words for VoiceOver")
+
+// The Mac's battery only from a Mac that has one.
+check(!rows("Mac").contains { $0.hasPrefix("Battery") }, "no battery row without one")
+var battery = f; battery.macBattery = 82; battery.macCharging = true
+check(rows("Mac", S.sections(battery)).last == "Battery 82%, on power", "a Mac with one: its row")
+
+// Remote, the route's how; nothing streaming; a window; a Desktop stop.
+var remote = f; remote.route = "Remote"; remote.remoteHow = "through Tailscale"
+check(rows("Network", S.sections(remote)).first == "Remote, through Tailscale", "a remote route with its how")
+check(S.compact(remote).hasSuffix(" · Remote"), "the strip says Remote alone")
+check(S.streamingText(.window(app: "Xcode")) == "A window of Xcode" && S.streamingText(.desktop(stop: 2)) == "Desktop 2"
+      && S.streamingText(.desktop(stop: nil)) == "The Desktop" && S.streamingText(.nothing) == "Streaming nothing"
+      && S.streamingText(.virtualDesktop(width: nil, height: nil, scale: nil, hz: 60)) == "Virtual Desktop · 60 Hz", "what streams")
+
+// Sound only while it plays; nothing of it otherwise.
+var quiet = f; quiet.soundCodec = nil; quiet.soundBehind = nil; quiet.soundRate = nil; quiet.soundChannels = nil; quiet.soundLate = nil
+check(!S.sections(quiet).contains { $0.title == "Sound" }, "no Sound section while none plays")
+var behindOnly = quiet; behindOnly.soundBehind = 86; behindOnly.soundLate = 2
+check(!S.sections(behindOnly).contains { $0.title == "Sound" }, "no Sound section without its format, whatever else is known")
+
+// An older Mac: the device's own rows, one line saying a newer Sill for Mac shows more, never "unknown" or zeros.
+var older = S.Figures()
+older.arriving = 60; older.route = "Wired"; older.macName = "Studio"; older.macSill = "0.7.0"; older.olderMac = true
+older.streaming = .desktop(stop: nil); older.deviceKind = "iPad"; older.deviceModel = "iPad (iPad16,6)"; older.system = "27.1"
+let olderSections = S.sections(older)
+let olderMac = rows("Mac", olderSections)
+check(olderMac == ["Studio", "Sill 0.7.0", "The Desktop", S.Copy.olderMac], "an older Mac's rows: \(olderMac)")
+let olderText = olderSections.flatMap { $0.rows.map(\.text) }.joined(separator: "\n")
+check(!olderText.lowercased().contains("unknown") && !olderText.contains("Encoder") && !olderText.contains("captured"),
+      "an older Mac: no row it cannot fill")
+check(olderSections.map(\.title) == ["Picture", "Network", "Mac", "This iPad"], "an older Mac on an iPad: \(olderSections.map(\.title))")
+check(!rows("Picture", olderSections).contains { $0.contains("shown") || $0.contains("dropped") || $0.contains("target") || $0.contains("age") },
+      "what is not known is left out of a row, never 0: \(rows("Picture", olderSections))")
+check(S.copied(older, at: Date(timeIntervalSince1970: 0), timeZone: TimeZone(identifier: "UTC")!).contains(S.Copy.olderMac), "the copy says it too")
+
+// The copy: what it is, when, both versions, then every row in the panel's words but the named ones.
+let date = Date(timeIntervalSince1970: 1_800_000_000)
+let copied = S.copied(f, at: date, timeZone: TimeZone(identifier: "America/New_York")!)
+let lines = copied.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+check(lines[0] == "Sill Stats for Nerds" && lines[1] == "2027-01-15 03:00:00 -0500" && lines[2] == "Sill for iPhone 0.7.1 (4) · Sill for Mac 0.7.1",
+      "the copy's head: \(lines.prefix(3))")
+check(copied.hasSuffix("\n"), "ends with a line break")
+for section in sections {
+    for row in section.rows where !row.named {
+        check(lines.contains(row.text), "the copy has the row \(row.text)")
+    }
+    if section.rows.contains(where: { !$0.named }) { check(lines.contains(section.title), "the copy has the title \(section.title)") }
+}
+check(lines.contains("Frames a second, last minute: low 110, high 120"), "the graph's line")
+// Provably out: the Mac's name, in any case, and no address or identity of any kind can be in it.
+check(!copied.contains("Noah") && !copied.lowercased().contains("macbook pro"), "the Mac's name is left out")
+let named = sections.flatMap(\.rows).filter(\.named)
+check(named.map(\.text) == ["Noah’s MacBook Pro"], "the Mac's name is the one named row")
+for name in ["Alice’s iPhone", "192.168.1.20", "fe80::1%en0", "home.example.net", "Living Room"] {
+    var g = f; g.macName = name
+    let text = S.copied(g, at: date)
+    check(!text.contains(name), "a Mac named \(name) is left out of the copy")
+}
+let ipv4 = try! NSRegularExpression(pattern: #"\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b"#)
+check(ipv4.firstMatch(in: copied, range: NSRange(copied.startIndex..., in: copied)) == nil, "no IPv4 address")
+check(!copied.contains("::") && !copied.contains("%en"), "no IPv6 address")
+// The Figures carry no device name, address or pairing identity at all: their fields, by name.
+let fields = Mirror(reflecting: S.Figures()).children.compactMap(\.label)
+check(!fields.contains { ["deviceName", "address", "host", "macID", "pairing", "identity", "endpoint", "ip"].contains($0) },
+      "nothing in the figures could name a device or a place: \(fields)")
+check(fields.filter { $0.lowercased().contains("name") } == ["macName"], "the only name is the Mac's: \(fields)")
+
+// The numbers.
+check(S.mbps(18.44) == "18.4" && S.mbps(0) == "0" && S.mbps(-3) == "0" && S.mbps(.nan) == "0" && S.mbps(123.6) == "124" && S.mbps(99.94) == "99.9",
+      "megabits")
+check(S.megabytes(412_345_678) == "412.3" && S.megabytes(-5) == "0.0", "megabytes")
+check(S.number(1) == "1" && S.number(0.75) == "0.75" && S.number(4.1) == "4.1" && S.number(2.006) == "2.01" && S.number(.infinity) == "0", "numbers")
+check(S.history(Array(repeating: 1, count: 60), adding: 9).count == 60 && S.history(Array(repeating: 1, count: 60), adding: 9).last == 9
+      && S.history([], adding: -4) == [0], "the minute's history: 60 at most, newest last, never below 0")
+check(S.jitter([]) == nil && S.jitter([5]) == nil && S.jitter([5, 9, 7]) == 3 && S.jitter([10, 10, 10]) == 0, "jitter: the average change")
+check(S.timestamp(Date(timeIntervalSince1970: 0), timeZone: TimeZone(identifier: "UTC")!) == "1970-01-01 00:00:00 +0000", "the time")
+
+print("\(checks) checks, \(failures) failed")
+exit(failures == 0 ? 0 : 1)

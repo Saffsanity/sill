@@ -311,6 +311,10 @@ Each one a default the approval left open, reversible in a line or two (where is
    it (0–455), the window bar, keys and trackpad from 496; the drawer and the Settings panel hang
    from the bar, below the fold. With the software keyboard up (#215, 2026-10-27, below), the key row
    alone between the fold and the keyboard's glass, the window bar hidden until the keyboard goes.
+   With the controls hidden (Full Screen) the hinge does not count (Noah, 2026-12-21: "Laptop mode should only be
+   used when it's not in full screen; otherwise, the [state] of the hinge should not matter"): the book and laptop
+   poses lay out as open flat, the picture, its room and the Virtual Desktop's size alike (`DuoPosture.forLayout`);
+   the controls coming back show as the pose then asks.
 5. **(b2) Open flat upright**, the pane takes the picture's own shape across the width (the video's
    pixels: the synthetic Desktop's 1512×948 gives a 653×409 picture, a 16:10 one 653×408) and the
    trackpad the rest; never under 160 pt, always leaving the trackpad 200. While the Mac fits a
@@ -346,7 +350,14 @@ Each one a default the approval left open, reversible in a line or two (where is
    margin; the box's last 4 pt under the bar are left out). Full screen there takes the room under the box to
    the edge (678×384 instead of 594×466). In the other turn the camera and its box are at the bottom trailing
    corner, beside the picture, so that turn stays as before, as does every turn where nothing can be read
-   (`CoverSide`, DuoPosture.swift).
+   (`CoverSide`, DuoPosture.swift). Revised 2026-12-21 (Noah, his Duo in hand; docs/steps/2026-12-20-duo-real.md,
+   "Full Screen by the lens"): with the controls, where the picture reaches into the column its panel is edge to
+   edge under the bar (678×388, no margin, square corners, black letterbox; `CoverSide.edgeToEdge`); in Full Screen
+   on the cover, either way up, only the lens and 8 pt round it keep the picture out (never the box, the column or
+   iOS's pill, which iOS hides in Full Screen) and nothing is drawn round the camera: the picture is the largest of
+   its shape under the hole or beside it, at the screen's middle when that clears the hole
+   (`CameraCorner.fullScreenPicture`), and the Mac is told 466×603.7 upright, 678×391.7 on its side
+   (`CameraCorner.fullScreenSpace`).
 8. **The harness**: `-SillLayout 951x669`, `669x951`, `466x678`, `678x466` with the safe areas the
    probe measured, the status bar's strip as this build shows it on that screen (revised at the
    finish: hidden only on the stream screen upright with `-SillHinge half` or `flat`), and

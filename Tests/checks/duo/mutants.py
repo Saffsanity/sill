@@ -54,6 +54,12 @@ MUTANTS = {
     "CC9 no whole column upright": ('if word == "column" { return [lens, CGRect(x: 382, y: 0, width: 84, height: 678)] }', ''),
     "CC10 no whole column on its side": ('word == "column" ? CGRect(x: 0, y: 0, width: 84, height: 466) :', 'false ? CGRect(x: 0, y: 0, width: 84, height: 466) :'),
     "CC11 N ignored": ("if let bottom = word.flatMap({ Double($0) }) { return [lens, CGRect(x: 382, y: 0, width: 84, height: CGFloat(bottom))] }", ""),
+    # Full Screen on the inner display ignores the hinge (2026-12-21).
+    "FS1 the hinge counts in Full Screen": ("guard controlsHidden, hinge == .partiallyOpen else { return self }", "guard false else { return self }"),
+    "FS2 the hinge ignored with the controls too": ("guard controlsHidden, hinge == .partiallyOpen else { return self }", "guard hinge == .partiallyOpen else { return self }"),
+    "FS3 every hinge open flat in Full Screen": ("guard controlsHidden, hinge == .partiallyOpen else { return self }", "guard controlsHidden else { return self }"),
+    "FS4 the fold dropped": ("return DuoPosture(hinge: .fullyOpen, fold: fold)", "return DuoPosture(hinge: .fullyOpen, fold: nil)"),
+    "FS5 the cover in Full Screen": ("return DuoPosture(hinge: .fullyOpen, fold: fold)", "return DuoPosture(hinge: .closed, fold: fold)"),
     # The posture.
     "M1 the fold in the way open flat too": ("var foldActive: Bool { hinge == .partiallyOpen && fold != nil }",
                                              "var foldActive: Bool { hinge != .closed && fold != nil }"),
@@ -314,6 +320,10 @@ MUTANTS = {
     "CS9 reaches with nothing read": ("guard let taken, taken.upperBound <= pictureTop else { return 0 }",
                                       "guard taken.map({ $0.upperBound <= pictureTop }) ?? true else { return 0 }"),
     "CS10 the box to the picture's top excluded": ("guard let taken, taken.upperBound <= pictureTop else { return 0 }", "guard let taken, taken.upperBound < pictureTop else { return 0 }"),
+    "CS20 never edge to edge": ("func edgeToEdge(barBottom: CGFloat) -> Bool { reach(pictureTop: barBottom) > 0 }",
+                                "func edgeToEdge(barBottom: CGFloat) -> Bool { false }"),
+    "CS21 always edge to edge": ("func edgeToEdge(barBottom: CGFloat) -> Bool { reach(pictureTop: barBottom) > 0 }",
+                                 "func edgeToEdge(barBottom: CGFloat) -> Bool { true }"),
     "CS11 no hole": ("guard reach(pictureTop: pictureTop) > 0, let taken, taken.upperBound > areaTop else { return nil }",
                      "guard reach(pictureTop: pictureTop) > 1000, let taken, taken.upperBound > areaTop else { return nil }"),
     "CS12 the hole on the leading side always": ("CGRect(x: edge == .leading ? 0 : areaWidth - width, y: 0,", "CGRect(x: 0, y: 0,"),

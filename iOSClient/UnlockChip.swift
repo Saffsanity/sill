@@ -393,6 +393,8 @@ struct UnlockButton: View {
         .background(RoundedRectangle(cornerRadius: 30, style: .continuous).fill(Palette.bar))
         .overlay(RoundedRectangle(cornerRadius: 30, style: .continuous).strokeBorder(Color.white.opacity(0.10), lineWidth: 1))
         .shadow(color: .black.opacity(0.45), radius: 16, x: 0, y: 8)
+        // Stats for Nerds keeps off the button (docs/stats-plan.md, "Wiring for the drafts").
+        .statsKeepOff()
         .accessibilityElement(children: .contain)
     }
 

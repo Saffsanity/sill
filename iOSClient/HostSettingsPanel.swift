@@ -149,6 +149,9 @@ struct HostSettingsPanel: View {
     /// This device's Touch Mode on the picture (`TouchMode`, issue #178): Direct Touch unless Trackpad is chosen,
     /// read by the stream screens at once, never sent.
     @AppStorage(TouchMode.defaultsKey) private var touchModeRaw = TouchMode.direct.rawValue
+    /// This device's Stats for Nerds (docs/stats-plan.md): off unless turned on, never sent; the stream screen starts or
+    /// stops the overlay and the Mac's figures with it.
+    @AppStorage(StatsForNerds.key) private var statsForNerds = StatsForNerds.defaultOn
     /// Hold, Then Drag and Follow the Pointer act in Direct Touch alone: dimmed in Trackpad mode (TouchMode).
     private var directTouchRowsAct: Bool { TouchMode.directTouchRowsAct(TouchMode.stored(touchModeRaw)) }
     /// This device's switches for the Apple Pencil (docs/pencil-pressure-plan.md §5.4, PencilSettings):
@@ -247,8 +250,8 @@ struct HostSettingsPanel: View {
     /// a short screen shows it (SettingsMenus.anchor: `gestures`, `sound`, `mute`, `reverse`, `follow`, `touch`,
     /// `speed`, `commands`, `hold`, `typing`, `clipboard`, `clipboardgroup`, `pinch`, `pip`, `holddrag`, `fullscreen`,
     /// `vdesk`, `bring`, `keys`, `camera`, `cameracorner`, `appicon`, `recording`, `pencil`, `files`, `getfiles`, `sync`,
-    /// `thanks`, `name`, `gamepad`, `mic`, `unlock`, `background`, `direct`, `away`, `smoothing`, `tour`; `-SillMicCase`
-    /// sets the microphone's state). DEBUG `-SillSettingsPage <page>` (`picture`, `sound`, `touch`, `keyboard`,
+    /// `thanks`, `name`, `gamepad`, `mic`, `unlock`, `background`, `direct`, `away`, `smoothing`, `tour`, `stats`;
+    /// `-SillMicCase` sets the microphone's state). DEBUG `-SillSettingsPage <page>` (`picture`, `sound`, `touch`, `keyboard`,
     /// `controllers`, `pencil`, `files`, `recording`, `connection`, `look`, `about`): Settings opens on that page.
     /// DEBUG `-SillThanks 1`: the thank-you page open as the pane appears (a harness photo of it); never in Release.
     /// `-SillThanks 2` the same, the page at the Contributors (ThanksPage).
@@ -1061,6 +1064,7 @@ struct HostSettingsPanel: View {
         case .startInFullScreen: return AnyView(startInFullScreenRow)
         case .shake: return AnyView(shakeRow)
         case .pictureInPicture: return AnyView(pictureInPictureRow)
+        case .statsForNerds: return AnyView(statsForNerdsRow)
         case .sendAudio: return AnyView(sendAudio)
         case .microphone: return AnyView(microphoneRows)
         case .touchMode: return AnyView(touchModeRow)
@@ -1643,6 +1647,19 @@ struct HostSettingsPanel: View {
             }
             Footnote(text: PictureInPicturePolicy.Copy.footnote(mac: mac))
         }
+    }
+
+    /// Stats for Nerds (docs/stats-plan.md; Noah, 2026-12-20): this device's switch, last on Picture and Display; the
+    /// overlay over the picture shows or goes as it moves, no reconnect.
+    @ViewBuilder private var statsForNerdsRow: some View {
+        Rows {
+            Toggle(isOn: $statsForNerds) {
+                Text(StatsForNerds.Copy.title).foregroundStyle(Palette.text)
+            }
+            .rowFrame()
+            .onChange(of: statsForNerds) { _, _ in client.noteAction() }
+        }
+        Footnote(text: StatsForNerds.Copy.footnote(device: device))
     }
 
     /// Stay Connected in the Background: about leaving Sill with a session. Off unless turned on, on every iPhone and

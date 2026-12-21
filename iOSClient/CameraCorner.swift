@@ -216,9 +216,10 @@ enum CameraCorner {
     /// `wordsHeight` of room there. On its side the whole box when it is about square, else its end nearest the lens, its
     /// bottom at `bottom` (the bar's bottom edge, or the picture's top in Full Screen) when that is below the lens. Nil when
     /// nothing like it is reported: nothing is drawn.
+    /// `fullScreen`: Full Screen, where nothing is drawn round the camera (Noah, 2026-12-21: "the gifs should go away").
     static func placement(closed: Bool, occlusions: [CGRect]?, screen size: CGSize, bottom: CGFloat? = nil,
-                          freeTo: CGFloat? = nil) -> Placement? {
-        guard closed, size.width > 0, size.height > 0 else { return nil }
+                          freeTo: CGFloat? = nil, fullScreen: Bool = false) -> Placement? {
+        guard closed, !fullScreen, size.width > 0, size.height > 0 else { return nil }
         let screen = CGRect(origin: .zero, size: size)
         guard let camera = camera(occlusions, screen: screen) else { return nil }
         let lens = camera.lens, box = camera.box
@@ -252,6 +253,79 @@ enum CameraCorner {
         area = area.intersection(screen)
         guard !area.isNull, area.contains(lens) else { return nil }
         return Placement(area: area, lens: lens, corner: corner(area, lens: lens, screen: screen))
+    }
+
+    // MARK: Full Screen on the cover
+
+    /// Full Screen on the closed cover (Noah, 2026-12-21: "you should use all available area as long as you're not cutting
+    /// it away with the camera hole"; "whenever the picture clears the camera cutout, not the pill. When you're in full
+    /// screen mode, the pill goes away"): only the lens counts, and `lensMargin` kept round it (`hole`); never the pill
+    /// iOS draws (it hides it with the status bar), the box or the column. Two rooms clear of it, in the space the
+    /// occlusions were read in: `under`, the screen's full width on the far side of the hole from the edge it is at (under
+    /// it with the camera at the top, above it with the camera at the bottom), and `beside`, the screen's full height on
+    /// the far side of it across. On the device upright (466×678) the hole is (391.7, 21.3, 53×53): under 466×603.7,
+    /// beside 391.7×678; on its side (678×466) the hole (21.3, 21.3, 53×53): under 678×391.7, beside 603.7×466.
+    struct FullScreenRooms: Equatable {
+        var screen: CGRect
+        var hole: CGRect
+        var under: CGRect
+        var beside: CGRect
+        var upright: Bool
+    }
+
+    /// The rooms on a screen `screen` from what iOS reports as occluded there (`camera`); nil where no camera is read,
+    /// so Full Screen keeps the room it had.
+    static func fullScreenRooms(_ occlusions: [CGRect]?, screen: CGRect) -> FullScreenRooms? {
+        guard let camera = camera(occlusions, screen: screen) else { return nil }
+        let hole = camera.lens.insetBy(dx: -lensMargin, dy: -lensMargin).intersection(screen)
+        guard !hole.isNull, !hole.isEmpty else { return nil }
+        let under = hole.midY <= screen.midY
+            ? CGRect(x: screen.minX, y: hole.maxY, width: screen.width, height: screen.maxY - hole.maxY)
+            : CGRect(x: screen.minX, y: screen.minY, width: screen.width, height: hole.minY - screen.minY)
+        let beside = hole.midX >= screen.midX
+            ? CGRect(x: screen.minX, y: screen.minY, width: hole.minX - screen.minX, height: screen.height)
+            : CGRect(x: hole.maxX, y: screen.minY, width: screen.maxX - hole.maxX, height: screen.height)
+        return FullScreenRooms(screen: screen, hole: hole, under: under, beside: beside, upright: camera.upright)
+    }
+
+    /// The largest size of `shape`'s shape inside `room` (zero without a shape or a room).
+    static func fit(_ shape: CGSize, in room: CGRect) -> CGSize {
+        guard shape.width > 0, shape.height > 0, room.width > 0, room.height > 0 else { return .zero }
+        let s = min(room.width / shape.width, room.height / shape.height)
+        return CGSize(width: shape.width * s, height: shape.height * s)
+    }
+
+    /// Where the picture goes in Full Screen on the cover, a picture of `video`'s shape: the largest of its shape that
+    /// fits either room, whichever is the larger (under on a tie); at the screen's middle when that clears the hole, else
+    /// moved just far enough into its room to clear it. Square corners (the stream screen's Full Screen). Without a
+    /// picture yet, the space the Mac is told (`fullScreenSpace`). On the device upright: 16:9 466×262, 21:9 466×200 and
+    /// 4:3 466×350 at the middle, 3:4 453×604 under the hole; on its side: 16:9 678×381 under the hole (y 74.3), 21:9
+    /// 678×291 at the middle, 4:3 604×453 beside the hole, 3:4 350×466 at the middle.
+    static func fullScreenPicture(_ rooms: FullScreenRooms, video: CGSize) -> CGRect {
+        let u = fit(video, in: rooms.under), b = fit(video, in: rooms.beside)
+        guard u.width * u.height > 0 || b.width * b.height > 0 else { return fullScreenSpace(rooms) }
+        let (size, room) = b.width * b.height > u.width * u.height ? (b, rooms.beside) : (u, rooms.under)
+        let middle = CGRect(x: rooms.screen.midX - size.width / 2, y: rooms.screen.midY - size.height / 2,
+                            width: size.width, height: size.height)
+        guard overlaps(middle, rooms.hole) else { return middle }
+        return CGRect(x: min(max(middle.minX, room.minX), room.maxX - size.width),
+                      y: min(max(middle.minY, room.minY), room.maxY - size.height),
+                      width: size.width, height: size.height)
+    }
+
+    /// The picture's space in Full Screen on the cover, as the Mac is told it (the viewport's panel and room, which a
+    /// Virtual Desktop is sized to): upright the larger room (under on a tie; on the device under, 466×603.7), on its side
+    /// always the room under the hole, the full width (Noah, 2026-12-21, of the mockup with a Virtual Desktop: "closer to
+    /// the 16 by 9 image"; 678×391.7), never beside it.
+    static func fullScreenSpace(_ rooms: FullScreenRooms) -> CGRect {
+        guard rooms.upright else { return rooms.under }
+        return rooms.beside.width * rooms.beside.height > rooms.under.width * rooms.under.height ? rooms.beside : rooms.under
+    }
+
+    /// Two rectangles share some area (more than a hair: touching edges do not).
+    static func overlaps(_ a: CGRect, _ b: CGRect) -> Bool {
+        let i = a.intersection(b)
+        return !i.isNull && i.width > 0.001 && i.height > 0.001
     }
 
     /// Upright, the least room for words under what is kept (a swipe's name, the Mac Battery's percent), and the most

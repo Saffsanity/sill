@@ -34,6 +34,8 @@ python3 Scripts/sillclient.py PORT 8 desktop --set=bitrate=25000000@3 --expect=b
 SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 SILL_TEST_STILL_AFTER=3 .build/release/SillHost --synthetic   # the Desktop still from 3 s on: a device's picture comes back only through its keyframe request
 python3 Scripts/sillclient.py PORT 8 desktop --keyframe@3   # kind 44: "Keyframe for …" on the host, and the summary's "keyframes at" shows the one it brought
 python3 Scripts/sillclient.py PORT 20 desktop --recording@2 --recording-off@13 --expect=recordings=1   # a device recording the stream (#284): the host's "Recording: sillclient started recording the stream." at 2 s and "… stopped …" at 13 s (at most a line every 10 s per connection, the changes between counted, one as it closes), recordings=1 in each list
+python3 Scripts/sillclient.py PORT 10 desktop --nerd-stats --nerd-stats-off@6   # Stats for Nerds (kind 58): the hello says stats 1, the ask at once, the stop at 6 s; the window list's stats=1, the first figures printed, and the summary's MACSTATS line (how many, when, the last). --nerd-stats-ask asks without the hello's stats (none come), --nerd-stats-on@T asks again
+Scripts/stats-check/run.sh              # Stats for Nerds' loopback gate (docs/stats-plan.md): one synthetic host, four devices at once, under a minute, inside the heavy lock, after swift build -c release
 Scripts/recording-check/run.sh [case …]   # the recording rig (#284): StreamRecorder records a loopback test host's stream on this Mac (ten cases, about 6 minutes, inside the heavy lock; after swift build -c release); moviecheck reads every movie
 SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 SILL_TEST_STILL_AFTER=3 SILL_TEST_KEYFRAME_IGNORE=1 .build/release/SillHost --synthetic   # the first keyframe request ignored, as a Mac from before kind 44 ignores every one: the device asks again 4 s later
 SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 SILL_TEST_NO_SCREEN=1 SILL_TEST_DESKTOP_FAIL=2 .build/release/SillHost --synthetic   # the first 2 Desktop starts fail, as ScreenCaptureKit's did on 2026-10-28 (1: the host's one more try streams; 2: a device asks again 10 s later)
@@ -99,6 +101,7 @@ Scripts/steps.sh new | list | find 349  # the step files (docs/steps): this bran
 python3 Scripts/migrate-notes.py        # once, in a branch opened before 2026-11-12, right after `git merge origin/main` stops
 Scripts/agent-simulators.sh create      # once: the agents' simulators "Sill agents Duo" (iOS 27.1) and "Sill agents iPad" (iOS 27.0), shut down
 Scripts/harness-photos.sh Scripts/harness-photos/example.cases --baseline origin/main   # harness photos of HEAD (committed) on the agents' Duo, pixel for pixel against main's, in the heavy lock
+Scripts/harness-photos.sh Scripts/harness-photos/stats-duo.cases --baseline origin/main   # Stats for Nerds in every pose, both sizes, and the overlay's CPU against the switch off (a case's --cpu=S: the app's CPU over S s after its photo, a share of one core)
 SILL_DISK_FLOOR_GB=15 Scripts/harness-photos.sh Scripts/harness-photos/set-070-a-duo.cases --baseline origin/main   # the same with the day's disk floor (DISK-FLOOR.txt's first field, in GB) for the tool's own 25
 Scripts/pacing/run.sh                   # remote pacing and the link's judge, this tree against origin/main, no encoder, all on loopback (~25 min; --full ~45; --list)
 Scripts/pacing/run.sh                   # pacing away and at home and the link's judge, this tree against origin/main, no encoder, all on loopback (~30 min; --full ~100; --list)
@@ -478,6 +481,11 @@ plays through the Mac's speakers, never in a gate) with `-SillSoundVolume 0`,
 console's "audio: …" lines say what happened (the format, the engine and its
 latencies, a line a second, each jump with its size and cause, and in manual
 rendering where each click of a synthetic host's test tone was heard),
+`-SillStats compact|full|off` (Stats for Nerds, docs/stats-plan.md: the overlay on for the run at that size, made-up
+figures in the mock, still; `off` hides it whatever the switch says), `-SillStatsMac old|battery` (the mock's Mac: an
+older Sill for Mac, whose rows say a newer one shows more; one with a battery), `-SillStatsTick 1` (the mock's figures
+change once a second, as a session's do: the CPU cases), `-SillSettingsScroll stats` (the panel at the switch: Picture and Display's page, its last row),
+`-statsForNerds 1` (the switch itself, stored on for the run),
 `-SillRecording count|starting|on|low` (the mock's recording of the stream, #284: the count, "Starting…",
 the light, the light low on space, over the picture and as the row pinned at the top of Settings; no
 recorder runs), `-SillRecordingNote saved|parts|left|ended|space|failed|gaveup|nospace` (the note after
@@ -787,9 +795,11 @@ takes, the window's frame in its space, the occlusions read over the whole windo
 column's and the sideways column's readings, the bar's bottom, the picture's top, the reach, and where the style goes
 (its area, lens and pill, in the window's space); and `duo: cover: touch in the column at x, y` for a touch past the
 window's safe area at the side. Upright the style is a halo round the pill iOS draws, down the column to the picture's
-bottom edge (Full Screen: the room's foot; docs/steps/2026-12-20-duo-real.md, "Filled"), `-SillCameraCorner macBattery` puts the
+bottom edge (docs/steps/2026-12-20-duo-real.md, "Filled"; nothing in Full Screen, where `-SillFullScreen 1
+-SillVideoSize WxH` shows where a picture of that shape goes by the lens alone, "Full Screen by the lens"), `-SillCameraCorner macBattery` puts the
 percent in the room under the pill, and `-SillCornerName 1` (DEBUG) holds the style's name there (on its side in the
-area's corner) as a swipe shows it, for a photo.
+area's corner) as a swipe shows it, for a photo, and `-SillPictureFill 1` (DEBUG) draws the mock's picture, black otherwise, blue with
+a white rim where the video would show, so a photo shows where a picture of `-SillVideoSize`'s shape goes.
 `-SillAXDump <s>` lists the stream screen's accessibility elements in the
 tree's order (VoiceOver's), on a private simulator once `xcrun simctl spawn
 UDID defaults write com.apple.Accessibility ApplicationAccessibilityEnabled

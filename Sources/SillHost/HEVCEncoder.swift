@@ -94,6 +94,10 @@ final class HEVCEncoder {
     private var lastFrameAt: CFTimeInterval = 0
     /// The watchdog gave up on this session (not `abandon`): its deinit says whether the frame came back.
     private var hungReported = false
+    /// Stats for Nerds (docs/stats-plan.md): the time each frame that came back encoded spent inside VideoToolbox since
+    /// the last `takeEncodeTimes`, as a count, a sum and the longest: the turnaround `frameReturned` measures already
+    /// for the slow state, added up, nothing more per frame.
+    private var encodeTimes = (count: 0, sum: 0.0, longest: 0.0)
     /// Watches the stream's session for the slow state; nil when it is never replaced (a quiet probe,
     /// the software encoder, or `replacesSlowSessions` off). The launch probe has one, and its one
     /// frame never meets the rule.
@@ -436,7 +440,11 @@ final class HEVCEncoder {
         // The slow state is judged on frames that came back encoded, timed from their hand-over.
         var event: EncoderSlowState.Event?
         if let bytes, !mailbox.dead, let inside = mailbox.inside, inside.id == id, inside.handed {
-            event = slowState?.returned(turnaround: now - inside.since, bytes: bytes, at: now)
+            let turnaround = now - inside.since
+            event = slowState?.returned(turnaround: turnaround, bytes: bytes, at: now)
+            encodeTimes.count += 1
+            encodeTimes.sum += turnaround
+            encodeTimes.longest = max(encodeTimes.longest, turnaround)
         }
         let outcome = mailbox.returned(id, now: now)
         // Queued before the lock is released, like every frame let in (`admitLocked`).
@@ -447,6 +455,17 @@ final class HEVCEncoder {
         case .late: return false
         case .duplicate, .freed, .next: return true
         }
+    }
+
+    /// Stats for Nerds: the average and the longest time a frame spent inside VideoToolbox since the last call, in
+    /// milliseconds, and starts counting again; nil when no frame came back encoded since. Any thread.
+    func takeEncodeTimes() -> (averageMs: Double, longestMs: Double)? {
+        lock.lock()
+        let t = encodeTimes
+        encodeTimes = (0, 0, 0)
+        lock.unlock()
+        guard t.count > 0 else { return nil }
+        return (t.sum / Double(t.count) * 1000, t.longest * 1000)
     }
 
     /// watchdogQueue, every 0.5 s. `encodeQueue` may be blocked inside VideoToolbox for good at this

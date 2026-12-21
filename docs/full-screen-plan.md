@@ -214,7 +214,9 @@ swipe in's preview shows the button as it will be ("Desktop 2", its dots).
 The room: the screen less the safe area's top, left and right (the Dynamic Island or the notch upright, the
 sensor housing's side sideways, the iPhone Duo cover's camera strip), down to the bottom edge under the home
 indicator, which fades. On an iPad with the status bar hidden that is the whole screen. On the Duo's inner
-display upright in the laptop pose, the part above the fold. The picture keeps its shape in it (letterboxed
+display upright in the laptop pose, the part above the fold, until 2026-12-21; since then (Noah: "Laptop mode
+should only be used when it's not in full screen") the hinge does not count there: the whole screen as open flat, in
+the laptop and book poses too (`DuoPosture.forLayout`). The picture keeps its shape in it (letterboxed
 in black); a window the Mac fits to the viewport fills it. The other two choices, photographed for Noah:
 the whole screen (under the island and the rounded corners) and the whole safe area (clear of the home
 indicator too); DEBUG `-SillFullScreenRoom screen|housing|safe`.

@@ -24,8 +24,12 @@ MUTANTS = [
     # The order rules.
     ("C1 this device's row before the Mac's", M, "case .connection: return [.directWireless, .sillHostNote, .awayFromHome, .name,",
      "case .connection: return [.name, .directWireless, .sillHostNote, .awayFromHome,"),
-    ("C2 Picture in Picture not last", M, ".smoothing, .largerPicture, .startInFullScreen, .shake, .pictureInPicture]",
-     ".smoothing, .largerPicture, .pictureInPicture, .startInFullScreen, .shake]"),
+    ("C2 Picture in Picture not next to last", M, ".smoothing, .largerPicture, .startInFullScreen, .shake, .pictureInPicture, .statsForNerds]",
+     ".smoothing, .largerPicture, .pictureInPicture, .startInFullScreen, .shake, .statsForNerds]"),
+    ("C6 Stats for Nerds before Picture in Picture", M, ".shake, .pictureInPicture, .statsForNerds]", ".shake, .statsForNerds, .pictureInPicture]"),
+    ("C7 Stats for Nerds counted the Mac's", M, "                 .bringWindows, .sendAudio, .directWireless, .sillHostNote, .awayFromHome:",
+     "                 .bringWindows, .sendAudio, .directWireless, .sillHostNote, .awayFromHome, .statsForNerds:"),
+    ("C8 Stats for Nerds on another page", M, ".shake, .pictureInPicture, .statsForNerds]", ".shake, .pictureInPicture]"),
     ("C3 Touch Mode not first", M, "case .touch: return [.touchMode, .trackpadSpeed,", "case .touch: return [.trackpadSpeed, .touchMode,"),
     ("C4 Bring Windows before what it hangs under", M,
      "return [.virtualDisplay, .virtualDesktop, .prioritizeSpeed, .appliesNote, .bringWindows,",
@@ -49,6 +53,8 @@ MUTANTS = [
     ("D8b a device-only page's odd row on the trailing page", M, "let half = (device.count + 1) / 2", "let half = device.count / 2"),
     ("D8c a device-only page all on the leading page", M, "return (Array(device.prefix(half)), Array(device.dropFirst(half)))",
      "return (device, [])"),
+    ("D10 Stats for Nerds on an iPad alone", M, ".name, .keepInBackground, .tour, .thanks, .statsForNerds:\n            return true",
+     ".name, .keepInBackground, .tour, .thanks:\n            return true\n        case .statsForNerds: return h.iPad"),
     ("D9 Full Screen without the stream screen's", M,
      "let mac: [Row] = (h.macSettings ? [.notices, .stream] : [.macStatus]) + (h.fullScreen ? [.fullScreen] : [])",
      "let mac: [Row] = (h.macSettings ? [.notices, .stream] : [.macStatus]) + [.fullScreen]"),
@@ -59,9 +65,11 @@ MUTANTS = [
     ("E4 joined with and", M, "return capitalized(items.joined(separator: \", \"))", "return capitalized(items.joined(separator: \" and \"))"),
     ("E5 the Pencil's rows named while hidden", M, 'add("Ignore Fingers", h.iPad && h.pencilRowsUnder)', 'add("Ignore Fingers", h.iPad)'),
     ("E6 files: get alone said as send", M, 'case (false, true): add("get files and photos")', 'case (false, true): add("send files and photos")'),
+    ("E7 Stats for Nerds left out of the summary", M, '            add("Stats for Nerds")\n', ''),
     # Opening at a row.
     ("F1 a key on the wrong row", M, 'case "mic": return .microphone', 'case "mic": return .sendAudio'),
     ("F2 a key dropped", M, 'case "gamepad": return .gameController\n', ''),
+    ("F5 the stats key dropped", M, 'case "stats": return .statsForNerds\n', ''),
     ("F3 the page argument ignored", M, "if let page, let p = Page(rawValue: page) { return p }", ""),
     ("F4 the scroll's page ignored", M, "return scroll.flatMap(anchor).flatMap { self.page(of: $0) }", "return nil"),
     # The panel.
@@ -75,6 +83,8 @@ MUTANTS = [
     ("G6 the summary left off", P, "MenuRow(title: p.title, summary: SettingsMenus.summary(p, h, device: device)) { open(p) }",
      "MenuRow(title: p.title, summary: \"\") { open(p) }"),
     ("G7 the swipe in by another rule", P, "return rule.moved(x: edge.x(now.x), y: Double(now.y), t: 0) == .swipe", "return true"),
+    ("G8 Stats for Nerds' switch tells the client nothing", P, ".onChange(of: statsForNerds) { _, _ in client.noteAction() }", ""),
+    ("G9 Stats for Nerds' footnote dropped", P, "        Footnote(text: StatsForNerds.Copy.footnote(device: device))\n", ""),
     # The stack.
     ("H1 the 16 MB stack gone from one build", X, '"-Wl,-stack_size,0x1000000",', '"-Wl,-dead_strip",'),
 ]

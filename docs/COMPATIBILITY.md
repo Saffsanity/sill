@@ -131,6 +131,13 @@ device keeps working with Macs from the first public build on, or each says why
   `f` has the keyboard and still takes ⇧Return as a new line (at most 4,000 of each), else
   `{"dropped":f}`, after which the device forgets what it typed. Nothing of the field's text, app or kind
   goes to the device. Every field optional; a later generation says 2 and goes only to a host that says so.
+- Stats for Nerds (kind 58, MacStats.swift, docs/stats-plan.md; branch stats-nerds), once a public build carries it: the
+  hello's `stats` and the window list's `stats` (1: the device shows the Mac's figures; the host sends them); a device's
+  kind 58 goes only to a host whose list says `stats` 1 or more, `{}` to subscribe its connection and `{"stop":true}` to
+  end it (any other payload, or one past 4 KB, changes nothing; a later field in an ask still reads as one); the host's
+  kind 58 is a JSON `MacStats` (`macOS`, `model`, `encoder` a string, `captured`, `encoded`, `skipped`, `encodeMs`,
+  `encodeMaxMs`, each optional, a field not known left out), at most once a second and 4 KB, only to a connection whose
+  hello said `stats` 1 or more and that subscribed with no stop since. A later generation says 2 in both places.
 - Pairing as 1.0 does it (docs/home-pairing-plan.md §3): the Bonjour TXT keys `r` (the recognition
   tag) and `p` ("1" pairing required, "0" open, no `p` a plain door, any other value read as "1");
   a `sill-pair/1` connection is exactly one kind 19, with no hello (the device gate judges sessions

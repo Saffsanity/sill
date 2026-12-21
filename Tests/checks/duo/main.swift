@@ -79,6 +79,34 @@ for pose in [DuoPosture.Pose.unknown, .book, .laptop, .flatLandscape, .flatPortr
 }
 check(DuoPosture.coverColumn(.closedUpright, trailingInset: 84) == 84 && DuoPosture.coverColumn(.closedUpright, trailingInset: 0) == 0
       && DuoPosture.coverColumn(.closedUpright, trailingInset: -3) == 0, "the cover upright: its trailing inset, never less than none")
+// Full Screen on the inner display ignores the hinge (Noah, 2026-12-21: "Laptop mode should only be used when it's not in
+// full screen"): with the controls hidden the book and laptop poses lay out as open flat (the fold kept, not in the way);
+// with them showing, on the cover and off the Duo, the posture as read. Every hinge, both ways up, either way.
+for hinge in [DuoPosture.Hinge.unknown, .closed, .partiallyOpen, .fullyOpen] {
+    for (s, fold) in [(upright, laptopFold), (book, bookFold), (size(466, 678), nil as CGRect?), (size(678, 466), nil as CGRect?)] {
+        let p = DuoPosture(hinge: hinge, fold: fold)
+        check(p.forLayout(controlsHidden: false) == p, "\(hinge) \(s), the controls showing: as read")
+        let hidden = p.forLayout(controlsHidden: true)
+        if hinge == .partiallyOpen {
+            let flat = DuoPosture(hinge: .fullyOpen, fold: fold)
+            check(hidden == flat, "\(s) half-folded in Full Screen: open flat, the fold kept (\(hidden))")
+            check(hidden.info(in: s) == flat.info(in: s) && hidden.info(in: s) == .known(nil), "\(s) in Full Screen: no fold in the way")
+            check(hidden.pose(s) == (s.width > s.height ? .flatLandscape : .flatPortrait), "\(s) in Full Screen: the flat pose")
+            check(hidden.onInnerDisplay && DuoPosture.hidesStatusBar(hidden.pose(s)) == DuoPosture.hidesStatusBar(p.pose(s)),
+                  "\(s) in Full Screen: still the inner display, the status bar as before")
+            check(DuoPosture.portraitSplit(s, hidden.info(in: s), aspect: 16.0 / 9.0, controls: 300)
+                  == DuoPosture.portraitSplit(s, flat.info(in: s), aspect: 16.0 / 9.0, controls: 300), "\(s) in Full Screen: open flat's split")
+            check(p.forLayout(controlsHidden: true).forLayout(controlsHidden: false) == hidden, "\(s): the layout's posture is its own")
+        } else {
+            check(hidden == p, "\(hinge) \(s) in Full Screen: as read")
+        }
+    }
+}
+// His Duo held "flat" at 174.6° reads half-folded: in Full Screen the same as open flat to the point, both ways up.
+check(DuoPosture(hinge: .partiallyOpen, fold: laptopFold).forLayout(controlsHidden: true).info(in: upright)
+      == DuoPosture(hinge: .fullyOpen, fold: laptopFold).info(in: upright)
+      && DuoPosture(hinge: .partiallyOpen, fold: laptopFold).forLayout(controlsHidden: false).info(in: upright) == .known(laptopFold),
+      "the laptop pose: flat in Full Screen, its fold with the controls")
 check(DuoPosture(hinge: .closed).pose(size(382, 678)) == .closedUpright && DuoPosture(hinge: .closed).pose(size(466, 678)) == .closedUpright,
       "the cover upright whether the screen keeps to the safe area or covers the display (full screen)")
 // The harness's stand-in for what iOS reports in the column: the real iPhone Duo's reading on iOS 27.3 (2026-12-20).
@@ -884,6 +912,23 @@ check(CoverSide(edge: .leading, width: 84, taken: 0...70).hole(areaTop: 78, area
       "a box within the bar: nothing left out")
 check(otherTurn.hole(areaTop: 78, areaWidth: 678, pictureTop: 86) == nil && CoverSide(edge: .leading, width: 84, taken: nil)
       .hole(areaTop: 78, areaWidth: 678, pictureTop: 86) == nil, "not reaching: no hole")
+// Sideways with the bar, edge to edge (Noah, 2026-12-21, duo/mock/cover-side-bar-full-width-mock.png): the panel the
+// whole area under the bar's bottom (78) where it reaches, no margin, square; else as before. What the cover's rules take
+// on its side is the lens and 8 round it (to 74.3, CameraCorner.kept), whatever the box.
+let keptSide = CoverSide(edge: .leading, width: 84, taken: 21.3...74.3)
+check(keptSide.edgeToEdge(barBottom: 78) && CoverSide(edge: .trailing, width: 84, taken: 21.3...74.3).edgeToEdge(barBottom: 78)
+      && CoverSide(edge: .leading, width: 84, taken: 0...78).edgeToEdge(barBottom: 78),
+      "the lens kept above the bar's bottom: edge to edge")
+check(!otherTurn.edgeToEdge(barBottom: 78) && !CoverSide(edge: .leading, width: 84, taken: nil).edgeToEdge(barBottom: 78)
+      && !CoverSide(edge: .leading, width: 84, taken: 0...82).edgeToEdge(barBottom: 78)
+      && !CoverSide(edge: .leading, width: 84, taken: 0...170).edgeToEdge(barBottom: 78),
+      "the camera beside the picture, nothing read, or kept past the bar: the margin and corners as before")
+check(keptSide.hole(areaTop: 78, areaWidth: 678, pictureTop: 78) == nil, "edge to edge: nothing of the column left out under the bar")
+// The area edge to edge on the device: 678×388 from 78; a 16:9 picture whole in it, 678×381.4, 3.3 pt above and below.
+let edgeArea = rect(0, 78, 678, 466 - 78)
+let k169 = min(edgeArea.width / 16, edgeArea.height / 9)
+check(edgeArea.size == size(678, 388) && abs(16 * k169 - 678) < 0.001 && 9 * k169 <= 388 && 388 - 9 * k169 < 7,
+      "the area edge to edge: 678×388, a 16:9 picture the full width in it, whole")
 // Full screen: the room under the box, on to its edge; else as it was.
 let fullRoom = rect(84, 0, 594, 466)
 check(hiddenSide.room(fullRoom, size: size(678, 466), pictureTop: 86) == rect(0, 82, 678, 384),

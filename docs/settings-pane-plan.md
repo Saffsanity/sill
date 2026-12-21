@@ -205,7 +205,7 @@ app's own, then "settings looks good go for it".
 
   | Menu | Its rows, in order |
   |---|---|
-  | Picture and Display | Virtual Display; the Virtual Desktop and Open Apps on it; Prioritize Encoding Speed; "Applies to every device…"; Bring Windows to the Desktop and Fill the Desktop; This iPad: Picture Smoothing, Larger Picture, Start in Full Screen, Shake to Show Controls, Picture in Picture (Stats for Nerds after it when its branch lands) |
+  | Picture and Display | Virtual Display; the Virtual Desktop and Open Apps on it; Prioritize Encoding Speed; "Applies to every device…"; Bring Windows to the Desktop and Fill the Desktop; This iPad: Picture Smoothing, Larger Picture, Start in Full Screen, Shake to Show Controls, Picture in Picture, Stats for Nerds |
   | Sound and Microphone | Send Audio with Mute; This iPad: Share Microphone |
   | Touch and Trackpad | Touch Mode, Trackpad Speed, Hold, Then Drag, Reverse Scrolling, Follow the Pointer, Hold to Show Window Controls, Three-Finger Gestures and its rows, Pinch and Rotate on ‹Mac› |
   | Keyboard and Dictation | Hide Thumbnails While Typing, the clipboard's rows, Keys (Arrow Keys, Hold to Lock Modifiers, Dictated Line Breaks and its record, Send ⌘ Shortcuts to ‹Mac›) |
@@ -219,8 +219,8 @@ app's own, then "settings looks good go for it".
 
 - **Order on a page** (as told to Noah): the page's main switch or mode first; a row that depends on another right under
   it, as today; otherwise today's order; where a page has the Mac's rows (they apply to every device) and this
-  device's, the Mac's first, "This iPad" ("This iPhone") over this device's. Picture in Picture is last on Picture and
-  Display, where Stats for Nerds follows it.
+  device's, the Mac's first, "This iPad" ("This iPhone") over this device's. Stats for Nerds is last on Picture and
+  Display, right after Picture in Picture (placed when the test build brought it in, 2026-12-21).
 - **Which menus show**: a menu with no row here does not (Apple Pencil off an iPad; Look where iOS cannot change the
   icon, off the Duo; Files, Photos and Camera with none of its rows); a menu with the Mac's rows shows while they load,
   its page saying why. A summary names only what its page holds here (`SettingsMenus.summary`).

@@ -159,6 +159,18 @@ extension DuoPosture.Hinge {
     }
 }
 
+extension DuoEnvironment {
+    /// The environment under the stream screen, for what reads the hinge itself (the link's line, the window lights):
+    /// the hinge its layouts take (`laidOut`, DuoPosture.forLayout: open flat in Full Screen on the inner display) where
+    /// it is not the one read (`read`); else unchanged.
+    func laidOut(_ laidOut: DuoPosture, read: DuoPosture) -> DuoEnvironment {
+        guard laidOut.hinge != read.hinge else { return self }
+        var now = self
+        now.hinge = laidOut.hinge
+        return now
+    }
+}
+
 extension DuoPosture {
     /// The posture as the view `geo` measures sees it: the hinge from the environment (before its
     /// first report, from the fold: `hinge(reported:regionActive:)`), the fold in that view's own

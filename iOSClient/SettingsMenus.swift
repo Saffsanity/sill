@@ -76,6 +76,8 @@ enum SettingsMenus {
         /// "Applies to every device streaming from ‹Mac›. The stream restarts for a moment.": after the Mac's rows.
         case appliesNote
         case bringWindows, smoothing, largerPicture, startInFullScreen, shake, pictureInPicture
+        /// Stats for Nerds (docs/stats-plan.md): this device's switch, last on the page.
+        case statsForNerds
         // Sound and Microphone.
         /// Send Audio, with Mute under it.
         case sendAudio, microphone
@@ -138,9 +140,9 @@ enum SettingsMenus {
     static func rows(_ page: Page) -> [Row] {
         switch page {
         case .picture:
-            // Stats for Nerds goes last when its branch lands (after Picture in Picture).
+            // Stats for Nerds last, after Picture in Picture (the brief of 2026-12-21).
             return [.virtualDisplay, .virtualDesktop, .prioritizeSpeed, .appliesNote, .bringWindows,
-                    .smoothing, .largerPicture, .startInFullScreen, .shake, .pictureInPicture]
+                    .smoothing, .largerPicture, .startInFullScreen, .shake, .pictureInPicture, .statsForNerds]
         case .sound: return [.sendAudio, .microphone]
         case .touch: return [.touchMode, .trackpadSpeed, .holdThenDrag, .reverseScrolling, .followPointer, .thumbnailHold, .gestures, .pinch]
         case .keyboard: return [.hideThumbnails, .clipboard, .keys]
@@ -219,7 +221,7 @@ enum SettingsMenus {
         case .fullScreen, .startInFullScreen, .shake: return h.fullScreen
         case .menus, .version, .deviceHeading: return true
         case .smoothing, .trackpadSpeed, .holdThenDrag, .reverseScrolling, .followPointer, .thumbnailHold, .gestures,
-             .pinch, .keys, .gameController, .recording, .name, .keepInBackground, .tour, .thanks:
+             .pinch, .keys, .gameController, .recording, .name, .keepInBackground, .tour, .thanks, .statsForNerds:
             return true
         case .largerPicture: return h.largerPicture
         case .pictureInPicture: return h.pictureInPicture
@@ -298,6 +300,7 @@ enum SettingsMenus {
             add("Larger Picture", h.largerPicture)
             add("full screen", h.fullScreen)
             add("Picture in Picture", h.pictureInPicture)
+            add("Stats for Nerds")
         case .sound:
             add("Send Audio", h.macSettings)
             add("Mute", h.macSettings && h.macHasSound)
@@ -399,6 +402,7 @@ enum SettingsMenus {
         case "away": return .awayFromHome
         case "smoothing": return .smoothing
         case "tour": return .tour
+        case "stats": return .statsForNerds
         default: return nil
         }
     }
@@ -407,7 +411,8 @@ enum SettingsMenus {
     static let anchorKeys = ["gestures", "sound", "mute", "reverse", "follow", "touch", "speed", "commands", "hold", "typing",
                              "clipboard", "clipboardgroup", "pinch", "pip", "holddrag", "fullscreen", "vdesk", "bring", "keys",
                              "camera", "cameracorner", "appicon", "recording", "pencil", "files", "getfiles", "sync", "thanks",
-                             "name", "gamepad", "mic", "unlock", "background", "direct", "away", "smoothing", "tour"]
+                             "name", "gamepad", "mic", "unlock", "background", "direct", "away", "smoothing", "tour",
+                             "stats"]
 
     /// DEBUG `-SillSettingsPage <page>` (a Page's raw value): Settings opens on that page, for a harness photo; else the
     /// page of `-SillSettingsScroll`'s row; else the first screen, as Settings always opens.
