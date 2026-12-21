@@ -1635,7 +1635,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// A hardware key as the Mac is to have it (HardwareKeyMap), sending first what goes before it: the Mac's input
     /// source switched, the Hyper key's four. Nil when nothing more comes of it: Caps Lock where it is one of those,
     /// which iPadOS's text system is not given either, so it switches no keyboard of the iPad's.
-    private func mapped(_ usage: UInt16, modifiers: UInt64, down: Bool, at time: Double, via channel: String, typing: KeyTyping,
+    private func macKey(for usage: UInt16, modifiers: UInt64, down: Bool, at time: Double, via channel: String, typing: KeyTyping,
                         cancelled: Bool) -> HardwareKeyMap.Change.Key? {
         let change = down ? keyMap.pressed(usage, modifiers: modifiers, at: time, option: Self.optionAsCommand, role: { capsLockRole(typing) })
                           : keyMap.released(usage, at: time, cancelled: cancelled)
@@ -1666,7 +1666,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
             guard let key = press.key else { unhandled.insert(press); continue }
             // ⌥ as ⌘, and Caps Lock where it is the Mac's or Hyper (HardwareKeyMap): what follows goes by the key the
             // Mac is to have.
-            guard let mapped = mapped(UInt16(key.keyCode.rawValue), modifiers: UInt64(key.modifierFlags.rawValue), down: down,
+            guard let mapped = macKey(for: UInt16(key.keyCode.rawValue), modifiers: UInt64(key.modifierFlags.rawValue), down: down,
                                       at: press.timestamp, via: channel, typing: typing, cancelled: cancelled) else { continue }
             let usage = mapped.usage
             let modifiers = mapped.modifiers

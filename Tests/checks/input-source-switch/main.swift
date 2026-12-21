@@ -4,7 +4,7 @@ import Foundation
 // keyboard switch chooses, and how; the shortcut's events; the log line; the TEST ONLY table; and random Macs and iPads,
 // whose keyboards are in step after every switch wherever each began. The sources are macOS's own, by the ids, languages
 // and ASCII-capable flags Text Input Sources gives for them (read on macOS 27.3, none of them turned on for it).
-// Compiled by ../module.py with KeyStrokes, GestureChords and StreamProtocol, -package-name sill.
+// Compiled by ../module.py with KeyStrokes, GestureChords and StreamProtocol's Input, -package-name sill.
 
 var failures = 0, checks = 0
 func check(_ ok: Bool, _ what: @autoclosure () -> String, line: Int = #line) {

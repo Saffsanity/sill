@@ -5,7 +5,7 @@ import Foundation
 // put back on a device's keys. The two tables against the events CoreGraphics itself makes (made here, never posted); the
 // Mac's own shortcuts, which look for fn (⌃← switched no desktop: mails of 2026-12-16 and 12-18); the flags left after
 // every key's up, which the next click starts from (KeyStrokes); and random sessions of two devices.
-// Compiled by ../module.py with KeyStrokes, GestureChords and StreamProtocol, -package-name sill.
+// Compiled by ../module.py with KeyStrokes, GestureChords and StreamProtocol's Input, -package-name sill.
 
 var failures = 0, checks = 0
 func check(_ ok: Bool, _ what: @autoclosure () -> String, line: Int = #line) {
