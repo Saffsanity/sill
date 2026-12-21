@@ -70,6 +70,9 @@ check(MicrophoneCodec.choose(taken: ["aac-eld", "opus"], makes: ["opus", "aac-el
 let requestJSON = #"{"claim":true,"inputRequest":"DEADBEEF-0000-4000-8000-123456789123"}"#
 let tapped = try! JSONDecoder().decode(F.self, from: Data(requestJSON.utf8))
 check(json(tapped) == requestJSON, "retain the explicit default input request across the wire")
+var voiceTap = tapped
+voiceTap.skydive = true
+check(roundTrips(.format(voiceTap)) && tapped.skydive == nil, "Skydive is an optional explicit request")
 let offer = F(claim: true)
 check(json(offer) == #"{"claim":true}"#, "an offer with its claim: \(json(offer))")
 check(roundTrips(.format(offer)) && !offer.isEpoch && offer.isValid, "an offer round-trips, no epoch")
@@ -833,7 +836,17 @@ do {
     _ = host.handle(.joined(1, key: "a", paired: true, name: "A"), at: 1)
     _ = host.handle(.format(1, offer), at: 2)
     check(host.inputRequest == nil, "manual share leaves the default alone")
+    var untrusted = host
+    _ = untrusted.handle(.joined(2, key: "b", paired: false, name: "B"), at: 2)
+    _ = untrusted.handle(.format(2, voiceTap), at: 3)
+    check(untrusted.inputRequest == nil, "unpaired Skydive claim ignored")
+    var voice = host
+    _ = voice.handle(.format(1, voiceTap), at: 3)
+    check(voice.inputRequest?.skydive == true, "explicit paired voice request")
+    _ = voice.handle(.unlockedChanged(false), at: 4)
+    check(voice.inputRequest == nil, "lock releases Skydive")
     _ = host.handle(.format(1, tapped), at: 3)
+    check(host.inputRequest?.skydive == false, "standard tap leaves Skydive alone")
     check(host.inputRequest?.token == token && host.inputRequest?.session == 1 && !host.wanted(1, at: 3), "select before demand")
     _ = host.handle(.appChanged(true), at: 4)
     _ = host.handle(.format(1, epoch()), at: 5)

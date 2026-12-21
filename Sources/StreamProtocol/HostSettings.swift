@@ -230,6 +230,8 @@ public struct MicrophoneState: Codable, Hashable, Sendable {
     /// Nil on older hosts. True once the Mac has read back Sill as its default input for this tap.
     public var defaultInput: Bool?
     public var inputRequest: UUID?
+    /// Absent on older Macs. Only the requesting session gets the progress of its turn.
+    public var skydive: String?
 
     public init(state: String, codecs: [String]? = nil, device: String? = nil) {
         self.state = state; self.codecs = codecs; self.device = device

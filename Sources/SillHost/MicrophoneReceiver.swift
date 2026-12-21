@@ -25,6 +25,11 @@ final class MicrophoneReceiver: @unchecked Sendable {
     private var inputRoute: MicrophoneSetup.InputRoute?
     private var lastRequest: MicrophonePolicy.Host.InputRequest?
     private var lastSelection: Bool?
+    private var voice: SkydiveVoice?
+    private var owner: MicrophonePolicy.Host.InputRequest?
+    private var voiceStatus: String?
+    private var allowVoice = false
+    private var voiceChanged = false
     private var ids: [ObjectIdentifier: Int] = [:]
     private var oids: [Int: ObjectIdentifier] = [:]
     private var names: [Int: String] = [:]
@@ -103,7 +108,9 @@ final class MicrophoneReceiver: @unchecked Sendable {
     /// Stop accepting taps before shutdown and give back the input even on a signal.
     func releaseInput() {
         queue.sync {
-            inputRoute?.finish(at: now) { Thread.sleep(forTimeInterval: 0.01) }
+            // Never expose the desk mic to a launcher whose mute we could not verify.
+            if let voice { voice.stop() }
+            else { inputRoute?.finish(at: now) { Thread.sleep(forTimeInterval: 0.01) } }
             inputRoute = nil
         }
     }
@@ -226,6 +233,11 @@ final class MicrophoneReceiver: @unchecked Sendable {
     }
 
     private func packets(_ p: AudioPackets, from id: Int, stamp: Double) {
+        // During mute verification, never play a replacement device into a still-live launcher.
+        if voice != nil {
+            guard owner?.session == id, owner == policy.inputRequest, lastSelection == true,
+                  voiceStatus == "listening" else { return }
+        }
         guard MicrophonePolicy.Host.validCaptureTime(stamp, wallTime: Date().timeIntervalSince1970) else {
             Stats.shared.bump("mic.dropped.stamp")
             return
@@ -284,7 +296,34 @@ final class MicrophoneReceiver: @unchecked Sendable {
         // Never query Core Audio on the packet path. The policy's tick also sees manual overrides.
         if let inputRoute, refreshInput {
             let request = gate.reading == .unlocked ? policy.inputRequest : nil
-            let selected = inputRoute.update(request?.token, at: now)
+            let allowed = UserDefaults.standard.bool(forKey: "allowSkydiveVoice")
+            if allowVoice != allowed { allowVoice = allowed; voiceChanged = true }
+            // A departing turn keeps the virtual input selected until mute is confirmed.
+            // Refuse overlapping claims instead of letting a new phone inherit a live turn.
+            let draining = voice != nil && (request != owner || !allowed)
+            let selected = draining ? false : inputRoute.update(request?.token, at: now)
+            if draining || selected != true { voice?.stop() }
+            if voice == nil, request != owner {
+                if owner != nil { voiceChanged = true }
+                owner = nil
+                voiceStatus = nil
+                if let request, request.skydive, selected == true {
+                    voiceChanged = true
+                    owner = request
+                    voiceStatus = allowed ? "starting" : "failed"
+                    if allowed {
+                        voice = SkydiveVoice { [weak self] status in
+                            self?.voiceReport(status)
+                        }
+                    }
+                }
+            }
+            if voiceChanged {
+                voiceChanged = false
+                for (oid, id) in ids {
+                    states[oid] = .some(policy.state(of: id, at: now))
+                }
+            }
             if request != lastRequest || selected != lastSelection {
                 for owner in [lastRequest, request].compactMap({ $0 }) {
                     if let oid = oids[owner.session] {
@@ -301,9 +340,11 @@ final class MicrophoneReceiver: @unchecked Sendable {
             for (oid, state) in states {
                 guard var state, state.takesOffers else { continue }
                 state.defaultInput = false
+                state.skydive = voiceStatus == "check" ? "check" : (allowVoice && voice == nil ? "ready" : nil)
                 if let request = lastRequest, let selected = lastSelection, ids[oid] == request.session {
                     state.inputRequest = request.token
                     state.defaultInput = selected
+                    if request == owner { state.skydive = voiceStatus }
                 }
                 states[oid] = state
             }
@@ -313,6 +354,20 @@ final class MicrophoneReceiver: @unchecked Sendable {
         if a != advertised { advertised = a; onAdvertised?(a) }
         let user = policy.inUseSession(at: now).flatMap { oids[$0] }
         if inUse == nil || inUse! != user { inUse = .some(user); onInUse?(user) }
+    }
+
+    private func voiceReport(_ status: String) {
+        queue.async { [weak self] in
+            guard let self else { return }
+            if status == "finished" {
+                self.voice = nil
+                self.voiceStatus = "failed"
+            } else if self.voiceStatus != "failed" || status == "check" {
+                self.voiceStatus = status
+            }
+            self.voiceChanged = true
+            self.apply([] as [MicrophonePolicy.Host.Effect])
+        }
     }
 
     /// The holder's session records, and this is its epoch's format: the decoder and the playout follow it. A

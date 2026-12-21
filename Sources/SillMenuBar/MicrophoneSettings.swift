@@ -102,6 +102,7 @@ final class MicrophoneInstaller {
 /// (HostConfig.deviceMicrophone), its footnote, and while it is on, what Sill Microphone needs with the button that
 /// does it; Remove whenever it is installed. Plain values in, so the previews draw every state.
 struct MicrophoneSection: View {
+    @AppStorage("allowSkydiveVoice") private var allowSkydive = false
     @Binding var on: Bool
     let state: MicrophoneSetup.State
     var busy: MicrophoneSetup.Action?
@@ -111,6 +112,11 @@ struct MicrophoneSection: View {
     var body: some View {
         Section {
             Toggle(MicrophoneSetup.Copy.switchTitle, isOn: $on)
+            if on {
+                Toggle("Let paired devices talk to Skydive", isOn: $allowSkydive)
+                Text("Uses Control-Space and Accessibility to control Skydive. Other apps using the default input may hear the phone too.")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
             // While the switch is on: what Sill Microphone needs and the button that does it. Remove whenever it is
             // installed, the switch on or off, so turning the feature off never strands it in /Library.
             let main = on ? MicrophoneSetup.Copy.button(state) : nil

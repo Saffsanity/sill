@@ -238,20 +238,32 @@ extension StreamClient {
         micTap != nil || (active == .desktop && !macLocked && micState?.defaultInput != nil)
     }
     var micButtonLabel: String {
+        if skydiveTap, let micTap {
+            return micTap.selected && micState?.skydive == "listening" && micRecording ? "Listening" : "Wait…"
+        }
         if let micTap { return micTap.selected ? "Mic on" : "Wait…" }
         return micRecording ? "Shared" : "Mic"
     }
     var micButtonSymbol: String { micTap != nil || micRecording ? "mic.fill" : "mic" }
     var micButtonSpoken: String {
-        micTap == nil ? "Use this microphone as the Mac’s default input" : "Stop sharing and restore the Mac’s microphone"
+        if skydiveTap, micTap != nil { return "Stop talking to Skydive" }
+        return micTap == nil ? "Use this microphone as the Mac’s default input" : "Stop sharing and restore the Mac’s microphone"
     }
 
     func toggleMicInput() {
         noteAction()
         if micTap != nil || micButton.permissionID != nil { endMicTap(); return }
+        if micState?.skydive == "ready" { chooseMicAction = true }
+        else { beginMicAction(skydive: false) }
+    }
+
+    func beginMicAction(skydive: Bool) {
+        guard showsMicButton, micTap == nil, micButton.permissionID == nil,
+              !skydive || micState?.skydive == "ready" else { return }
         let sw = MicrophoneSwitch.shared
         sw.reread()
         guard !sw.asking else { return }
+        skydiveTap = skydive
         if sw.permission == .undetermined {
             let mark = micButton.ask()
             AVAudioApplication.requestRecordPermission { [weak self] _ in
@@ -275,6 +287,11 @@ extension StreamClient {
             micTapError = "Allow Sill to use the microphone in Settings."
             return
         }
+        guard !skydiveTap || micState?.skydive == "ready" else {
+            skydiveTap = false
+            micTapError = "Skydive is no longer available on the Mac."
+            return
+        }
         micInputFailed = false
         var d = microphoneInputs
         d.switchOn = true
@@ -286,6 +303,14 @@ extension StreamClient {
         micButton.begin(tap)
         // Only this user action claims the default. Even an existing manual offer needs a new claim.
         microphoneUpdate(tapped: true)
+        if skydiveTap {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 14) { [weak self, token = tap.token] in
+                guard let self, self.micTap?.token == token,
+                      self.micState?.skydive != "listening" || !self.micRecording else { return }
+                self.endMicTap()
+                self.micTapError = "Skydive didn’t start listening. Check its microphone and the Mac’s Sound settings."
+            }
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self, token = tap.token] in
             guard let self, self.micTap?.token == token, self.micTap?.selected == false else { return }
             self.endMicTap()
@@ -296,6 +321,8 @@ extension StreamClient {
     /// A lock or loss of microphone support can stop a tap without an end message.
     /// Cancel before clearing the button so resuming the same link cannot send it.
     private func clearMicTap() {
+        chooseMicAction = false
+        skydiveTap = false
         if micTap != nil { sessionLink.cancelWaitingMicTap() }
         micButton.stop(manual: MicrophoneSwitch.shared.on)
     }
@@ -331,7 +358,16 @@ extension StreamClient {
         #if DEBUG
         if micState != state { print("mic: the Mac says \(state.map { $0.state + ($0.device.map { " (\($0))" } ?? "") } ?? "nothing")") }
         #endif
+        let micStateBeforeUpdate = micState?.skydive
         if micState != state { micState = state }
+        if skydiveTap, let tap = micTap, state?.inputRequest == tap.token, state?.skydive == "failed" {
+            endMicTap()
+            micTapError = "Check Skydive on the Mac. Open it in ChatGPT, check the microphone and verify the Control-Space shortcut."
+            return
+        }
+        if state?.skydive == "check", micStateBeforeUpdate != "check" {
+            micTapError = "Check Skydive’s microphone on the Mac. Sill couldn’t confirm mute and has paused input restoration."
+        }
         microphoneUpdate()
     }
 
@@ -402,6 +438,11 @@ extension StreamClient {
         if case .format(let f) = m, micRecording, let current = micCapture?.format {
             var offer = f
             offer.format = current.format
+            message = .format(offer)
+        }
+        if skydiveTap, case .format(var offer) = message, offer.inputRequest != nil,
+           micState?.skydive == "ready" {
+            offer.skydive = true
             message = .format(offer)
         }
         guard let payload = message.serialized() else { return }

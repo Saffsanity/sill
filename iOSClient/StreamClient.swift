@@ -989,6 +989,8 @@ final class StreamClient: ObservableObject {
     @Published var micButton = MicrophonePolicy.InputButton()
     var micTap: MicrophonePolicy.InputTap? { micButton.tap }
     @Published var micTapError: String?
+    @Published var chooseMicAction = false
+    @Published var skydiveTap = false
     /// The offers and ends this connection has sent (MicrophonePolicy.DeviceLink).
     var micDeviceLink = MicrophonePolicy.DeviceLink()
     /// MicrophoneHub's word: this window is the one, or another of Sill's windows sends the microphone.

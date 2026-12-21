@@ -694,6 +694,13 @@ struct StreamScreen: View {
         // The bar's own controls used, by a tap or by VoiceOver, Switch Control, Voice Control or
         // Full Keyboard Access (none of which makes a touch): something happening, for its rule.
         .onChange(of: drawerOpen) { _, _ in client.noteAction() }
+        .confirmationDialog("Use this microphone on the Mac?", isPresented: $client.chooseMicAction, titleVisibility: .visible) {
+            Button("Talk to Skydive") { client.beginMicAction(skydive: true) }
+            Button("Use as Mac Microphone") { client.beginMicAction(skydive: false) }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Other apps using the Mac’s default input may hear you too. Tap the mic again to stop.")
+        }
         .alert("Microphone", isPresented: Binding(get: { client.micTapError != nil },
                                                      set: { if !$0 { client.micTapError = nil } })) {
             Button("OK") { client.micTapError = nil }

@@ -458,6 +458,7 @@ public enum MicrophonePolicy {
         public struct InputRequest: Equatable, Sendable {
             public let session: Int
             public let token: UUID
+            public let skydive: Bool
         }
         public private(set) var inputRequest: InputRequest?
         /// What the playout plays: the holder's offering session and the epoch it records.
@@ -661,7 +662,7 @@ public enum MicrophonePolicy {
             o.pause = f.knownPause
             if f.claim == true {
                 o.since = now
-                inputRequest = f.inputRequest.map { InputRequest(session: id, token: $0) }
+                inputRequest = f.inputRequest.map { InputRequest(session: id, token: $0, skydive: f.skydive == true) }
             }
             offers[key] = o
             if holder == nil || (f.claim == true && holder != key) {

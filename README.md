@@ -143,6 +143,18 @@ Sill has layouts of its own.
     again after reconnecting. If you choose another input yourself,
     Sill leaves it alone. **Mute your call separately.** An open call may
     pick up the original microphone again.
+  - **Talk to Skydive (experimental).** On the Mac, open Skydive in
+    ChatGPT once and allow its microphone. Use the English interface and
+    the default Control-Space shortcut. In Sill’s Streaming settings,
+    turn on **Let paired devices talk to Skydive**. Sill needs
+    Accessibility permission. Leave the Mac awake and unlocked.
+    In Desktop on your phone, tap **Mic › Talk to Skydive**, allow the
+    microphone and wait for **Listening**. Tap the mic again to stop.
+    The Mac uses the launcher’s Accessibility buttons. Changing the
+    shortcut or the button labels can break this. If Sill can’t verify
+    mute, it leaves the virtual input selected. Check Skydive on the Mac,
+    mute it and check Sound › Input before using the desk mic again.
+    Stopping audio doesn’t cancel a task already in progress.
   - **Choose a microphone in one app.** An app set to a specific device
     keeps using that device. To use Sill there, turn on Share Microphone in
     Sill’s settings on your device and select Sill Microphone in that app.
