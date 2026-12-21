@@ -77,6 +77,12 @@ enum Thanks {
         Person(name: "わおん", login: "waonme"),
     ]
 
+    /// Sill's maker, first among the contributors in both apps (Noah, 2026-12-21: "please add me to the top of the list
+    /// of contributors", then "instead of writing all of that stuff, can you just write 'creator and maintainer of
+    /// Sill'"): his name, his GitHub page (the repository's owner), and that line under it, no list of work. Not one of
+    /// `contributors`, which the site's page lists and the check compares (the site has no line for him yet).
+    static let maker = Person(name: "Noah Saffer", login: "Saffsanity")
+
     /// The contributors, each with what they brought, as the site orders them.
     static let contributors: [Contributor] = [
         Contributor(Person(name: "Aditya Dhumal", login: "addhumal"), [
@@ -233,7 +239,9 @@ enum Thanks {
         static func sponsorsFootnote(asOf: String) -> String {
             "As of \(asOf). Sponsors who make their sponsorship public on GitHub are listed by the name they show there."
         }
-        /// Under the contributors.
-        static let contributorsFootnote = "Code in Sill that came from other people. Each name opens the person’s GitHub page."
+        /// Under the maker's name, first among the contributors (`Thanks.maker`).
+        static let makerLine = "Creator and maintainer of Sill"
+        /// Under the contributors: the maker first, then the others.
+        static let contributorsFootnote = "Sill’s maker first, then code that came from other people. Each name opens the person’s GitHub page."
     }
 }

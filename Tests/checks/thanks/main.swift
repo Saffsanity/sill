@@ -138,10 +138,17 @@ check("the private line: none, one, sixteen, 120", Thanks.Copy.privateLine(0) ==
 check("the private line says the page's count", Thanks.Copy.privateLine(Thanks.privateSponsors).map { $0.contains(" " + privateOnPage + " more") } ?? false)
 check("the sponsors' footnote", Thanks.Copy.sponsorsFootnote(asOf: Thanks.asOf)
       == "As of December 2026. Sponsors who make their sponsorship public on GitHub are listed by the name they show there.")
-check("the contributors' footnote", Thanks.Copy.contributorsFootnote == "Code in Sill that came from other people. Each name opens the person’s GitHub page.")
+check("the contributors' footnote", Thanks.Copy.contributorsFootnote == "Sill’s maker first, then code that came from other people. Each name opens the person’s GitHub page.")
+// Sill's maker first among the contributors in both apps (Noah, 2026-12-21: "please add me to the top of the list of
+// contributors", then "can you just write 'creator and maintainer of Sill'"): his name, his GitHub page (the
+// repository's owner), that line and no list of work; not one of `contributors`, which the site's page lists.
+check("the maker: Noah Saffer, Saffsanity's page", Thanks.maker == Thanks.Person(name: "Noah Saffer", login: "Saffsanity")
+      && Thanks.profile(Thanks.maker.login)?.absoluteString == "https://github.com/Saffsanity")
+check("the maker's line: \"Creator and maintainer of Sill\"", Thanks.Copy.makerLine == "Creator and maintainer of Sill")
+check("the maker not among the contributors the site lists", !Thanks.contributors.contains { $0.person.login.lowercased() == Thanks.maker.login.lowercased() })
 // The apps link to no tip page (docs/LAYOUT.md: tip links never in the iOS app): no sponsor page among the words.
 check("no tip page named in the words", ![Thanks.Copy.rowFootnote, Thanks.Copy.intro, Thanks.Copy.sponsorsFootnote(asOf: Thanks.asOf),
-      Thanks.Copy.contributorsFootnote].contains { $0.contains("github.com/sponsors") || $0.contains("ko-fi") || $0.contains("buymeacoffee") })
+      Thanks.Copy.contributorsFootnote, Thanks.Copy.makerLine].contains { $0.contains("github.com/sponsors") || $0.contains("ko-fi") || $0.contains("buymeacoffee") })
 
 print("\(passes) passed, \(fails) failed")
 exit(fails == 0 ? 0 : 1)

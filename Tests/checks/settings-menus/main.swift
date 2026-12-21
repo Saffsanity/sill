@@ -1,0 +1,283 @@
+// iOSClient/SettingsMenus.swift on its own (docs/settings-pane-plan.md, "Menus"; Noah, 2026-12-21): Settings' first
+// screen and its eleven menus. Every group of rows on exactly one page or the first screen, and the first screen's only
+// settings Quality, Resolution and Frame Rate (one card) and Full Screen; the menus' order and names; each page's order
+// (its main row first, the Mac's rows before this device's, a row that hangs under another after it, Picture in Picture
+// then Stats for Nerds last on Picture and Display); which menus show on an iPhone, an iPad, the Duo, a Mac running the iPad app, an older
+// Mac; the summaries' words, naming only what shows; each harness key's page. Then HostSettingsPanel.swift (its path the
+// first argument) as text: every row drawn behind its own AnyView by one getter each, the one-builder parts gone, the
+// screen's rows from SettingsMenus, Disconnect on the first screen alone, the harness keys through SettingsMenus; and the
+// Xcode project (the second argument) keeping the 16 MB main-thread stack in Debug and Release (the iOS 27.3 crash).
+//   swiftc -O iOSClient/SettingsMenus.swift Tests/checks/settings-menus/main.swift -o .build/checks/settings-menus/check
+import Foundation
+
+typealias M = SettingsMenus
+typealias Row = SettingsMenus.Row
+typealias Page = SettingsMenus.Page
+var fails = 0, passes = 0
+func check(_ name: String, _ ok: Bool) { if !ok { fails += 1; print("FAIL", name) } else { passes += 1; print("ok  ", name) } }
+
+// MARK: - The menus, their order and names
+
+check("eleven menus, in Noah's order", Page.allCases == [.picture, .sound, .touch, .keyboard, .controllers, .pencil, .files,
+                                                          .recording, .connection, .look, .about])
+check("their names", Page.allCases.map(\.title) == ["Picture and Display", "Sound and Microphone", "Touch and Trackpad",
+      "Keyboard and Dictation", "Game Controllers", "Apple Pencil", "Files, Photos and Camera", "Recording",
+      "Connection and Security", "Look", "About and Help"])
+check("the heading and the way back", M.moreSettings == "More Settings" && M.back == "Settings")
+check("the hints", M.menuHint == "Opens its settings." && M.backHint == "Goes back to the first page of Settings.")
+
+// MARK: - Every row on exactly one page
+
+let settings = Row.allCases.filter { $0.kind == .setting }
+for row in settings {
+    let pages = Page.allCases.filter { M.rows($0).contains(row) }
+    let first = M.firstScreenRows.contains(row)
+    check("\(row.rawValue): on exactly one page or the first screen (pages \(pages.map(\.rawValue)), first screen \(first))",
+          pages.count + (first ? 1 : 0) == 1)
+    check("\(row.rawValue): once where it is", Page.allCases.allSatisfy { p in M.rows(p).filter { $0 == row }.count <= 1 })
+}
+check("the first screen's settings: Quality, Resolution and Frame Rate (one card) and Full Screen, nothing else",
+      M.firstScreenRows.filter { $0.kind == .setting } == [.stream, .fullScreen])
+check("the first screen: the callouts, the card, Full Screen, the menus, the version", M.firstScreenRows == [.notices, .stream, .fullScreen, .menus, .version])
+check("forty-one settings in all", settings.count == 41)
+check("no page lists what the screens place themselves (the menus, the version, This iPad, the problem, the line while loading)",
+      Page.allCases.allSatisfy { p in !M.rows(p).contains { [.menus, .version, .deviceHeading, .problem, .macStatus, .notices].contains($0) } })
+check("page(of:) agrees", settings.allSatisfy { r in M.page(of: r).map { M.rows($0).contains(r) } ?? M.firstScreenRows.contains(r) })
+
+// Which page each is on, as the brief groups them (a row it did not name: where its subject is).
+let expected: [Page: [Row]] = [
+    .picture: [.virtualDisplay, .virtualDesktop, .prioritizeSpeed, .appliesNote, .bringWindows, .smoothing, .largerPicture,
+               .startInFullScreen, .shake, .pictureInPicture, .statsForNerds],
+    .sound: [.sendAudio, .microphone],
+    .touch: [.touchMode, .trackpadSpeed, .holdThenDrag, .reverseScrolling, .followPointer, .thumbnailHold, .gestures, .pinch],
+    .keyboard: [.hideThumbnails, .clipboard, .keys],
+    .controllers: [.gameController],
+    .pencil: [.pencil],
+    .files: [.sendFiles, .getFiles, .syncFolder, .camera],
+    .recording: [.recording],
+    .connection: [.directWireless, .sillHostNote, .awayFromHome, .name, .keepInBackground, .unlock],
+    .look: [.appIcon, .cameraCorner],
+    .about: [.tour, .thanks],
+]
+for p in Page.allCases { check("\(p.rawValue): its rows in order", M.rows(p) == expected[p]) }
+
+// MARK: - The order rules
+
+for p in Page.allCases {
+    let rows = M.rows(p)
+    // The Mac's (every device's) first.
+    if let lastMac = rows.lastIndex(where: { $0.macs }), let firstDevice = rows.firstIndex(where: { !$0.macs }) {
+        check("\(p.rawValue): the Mac's rows before this device's", lastMac < firstDevice)
+    }
+    for (child, parent) in M.hangsUnder where rows.contains(child) {
+        check("\(p.rawValue): \(child.rawValue) after \(parent.rawValue)", (rows.firstIndex(of: parent) ?? .max) < (rows.firstIndex(of: child) ?? -1))
+    }
+}
+let mains: [Page: Row] = [.picture: .virtualDisplay, .sound: .sendAudio, .touch: .touchMode, .controllers: .gameController,
+                          .pencil: .pencil, .files: .sendFiles, .recording: .recording, .connection: .directWireless,
+                          .look: .appIcon, .about: .tour]
+for (p, r) in mains { check("\(p.rawValue): \(r.rawValue), its main row, first", M.rows(p).first == r) }
+check("Stats for Nerds last on Picture and Display, Picture in Picture just before it",
+      M.rows(.picture).suffix(2) == [.pictureInPicture, .statsForNerds])
+check("Stats for Nerds always shows, whatever the device or the Mac", M.shows(.statsForNerds, M.Here())
+      && M.shows(.statsForNerds, { var h = M.Here(); h.macSettings = false; h.fullScreen = false; return h }()))
+check("the note that says every device after the Mac's shared rows, Bring Windows (this device's) after it",
+      M.rows(.picture).firstIndex(of: .appliesNote)! > M.rows(.picture).firstIndex(of: .prioritizeSpeed)!
+      && M.rows(.picture).firstIndex(of: .appliesNote)! < M.rows(.picture).firstIndex(of: .bringWindows)!)
+check("the Mac's rows", Row.allCases.filter(\.macs) == [.notices, .stream, .problem, .virtualDisplay, .virtualDesktop,
+      .prioritizeSpeed, .appliesNote, .bringWindows, .sendAudio, .directWireless, .sillHostNote, .awayFromHome])
+check("Bring Windows hangs under the Virtual Desktop, nothing else hangs", M.hangsUnder == [.bringWindows: .virtualDesktop])
+
+// MARK: - What shows here
+
+var all = M.Here()
+all.macSettings = true; all.virtualDesktop = true; all.directWireless = true; all.awayFromHome = true; all.macHasSound = true
+all.microphone = true; all.iPad = true; all.pencilRowsUnder = true; all.pictureInPicture = true; all.largerPicture = true
+all.hideThumbnails = true; all.arrowKeys = true; all.macKeyCommands = true; all.touchMode = true; all.clipboard = true
+all.sendFiles = true; all.getFiles = true; all.syncFolder = true; all.camera = true; all.unlock = true; all.fullScreen = true
+all.appIcon = true; all.duo = true
+check("everything: every row shows but the line while loading", Row.allCases.allSatisfy { M.shows($0, all) == ($0 != .macStatus) })
+
+// An iPhone on a new Mac: no Pencil, no Look but the icon, no Mac key commands.
+var phone = M.Here()
+phone.virtualDesktop = true; phone.directWireless = true; phone.awayFromHome = true; phone.macHasSound = true
+phone.microphone = true; phone.pictureInPicture = true; phone.largerPicture = true; phone.hideThumbnails = true
+phone.arrowKeys = true; phone.clipboard = true; phone.sendFiles = true; phone.getFiles = true; phone.camera = true
+phone.unlock = true; phone.appIcon = true
+check("an iPhone: every menu but Apple Pencil", M.menus(phone) == Page.allCases.filter { $0 != .pencil })
+var pad = phone; pad.iPad = true; pad.largerPicture = false; pad.hideThumbnails = false; pad.arrowKeys = false
+check("an iPad: all eleven", M.menus(pad) == Page.allCases)
+var duo = phone; duo.duo = true; duo.appIcon = false
+check("a Duo where iOS cannot change the icon: Look for Around the Camera", M.menus(duo).contains(.look))
+var bare = phone; bare.appIcon = false; bare.duo = false
+check("neither the icon nor the Duo: no Look", !M.menus(bare).contains(.look))
+var noFiles = phone; noFiles.sendFiles = false; noFiles.getFiles = false; noFiles.syncFolder = false; noFiles.camera = false
+check("nothing of files, photos or the camera here: no such menu", !M.menus(noFiles).contains(.files))
+for only in ["send", "get", "sync", "camera"] {
+    var h = noFiles
+    switch only { case "send": h.sendFiles = true; case "get": h.getFiles = true; case "sync": h.syncFolder = true; default: h.camera = true }
+    check("files' menu for \(only) alone", M.menus(h).contains(.files))
+}
+var older = phone; older.macSettings = false
+check("an older Mac (no settings): the menus with the Mac's rows still show, their line saying why",
+      M.menus(older).contains(.picture) && M.menus(older).contains(.sound) && M.menus(older).contains(.connection))
+var olderNoMic = older; olderNoMic.microphone = false
+check("an older Mac and no microphone: Sound and Microphone still shows, only its line saying why",
+      M.menus(olderNoMic).contains(.sound) && M.content(.sound, olderNoMic) == M.Content(mac: [.macStatus], device: []))
+check("menus keep their order", M.menus(phone) == Page.allCases.filter { M.menus(phone).contains($0) })
+
+// MARK: - A screen's two parts
+
+let firstAll = M.firstScreen(all)
+check("the first screen: the callouts, the card and Full Screen in the Mac's part, the menus and the version in this device's",
+      firstAll.mac == [.notices, .stream, .fullScreen] && firstAll.device == [.menus, .version])
+var noFull = all; noFull.fullScreen = false
+check("no Full Screen where the stream screen gives none", M.firstScreen(noFull).mac == [.notices, .stream])
+check("loading, or an older Mac, with no Full Screen: the line that says why alone", M.firstScreen({ var h = older; h.fullScreen = false; return h }()).mac == [.macStatus])
+var olderFull = older; olderFull.fullScreen = true
+check("and with Full Screen", M.firstScreen(olderFull).mac == [.macStatus, .fullScreen])
+let picture = M.content(.picture, all)
+check("Picture and Display: a refused change's callout over the Mac's rows, then This iPad over this device's",
+      picture.mac == [.problem, .virtualDisplay, .virtualDesktop, .prioritizeSpeed, .appliesNote, .bringWindows]
+      && picture.device == [.deviceHeading, .smoothing, .largerPicture, .startInFullScreen, .shake, .pictureInPicture, .statsForNerds])
+check("Stats for Nerds this device's, under This iPad on its page", !Row.statsForNerds.macs
+      && M.content(.picture, all).device.last == .statsForNerds && M.content(.picture, all).device.first == .deviceHeading)
+check("Picture and Display loading: the line, then This iPad's rows", M.content(.picture, older).mac == [.macStatus]
+      && M.content(.picture, older).device.first == .deviceHeading)
+check("Touch and Trackpad: this device's alone, no heading", M.content(.touch, all).mac.isEmpty
+      && M.content(.touch, all).device == M.rows(.touch))
+var noMic = all; noMic.microphone = false
+check("Sound with no microphone row: no heading over nothing", M.content(.sound, noMic).device.isEmpty
+      && M.content(.sound, noMic).mac == [.problem, .sendAudio])
+check("Connection: the Mac's, This iPad, the name, the background, Unlock", M.content(.connection, all).mac
+      == [.problem, .directWireless, .sillHostNote, .awayFromHome] && M.content(.connection, all).device == [.deviceHeading, .name, .keepInBackground, .unlock])
+var noVD = all; noVD.virtualDesktop = false
+check("a row that does not show is left out", !M.content(.picture, noVD).mac.contains(.virtualDesktop))
+check("around a fold: the Mac's leading, this device's trailing", picture.aroundFold.leading == picture.mac
+      && picture.aroundFold.trailing == picture.device)
+for p in Page.allCases where M.content(p, all).mac.isEmpty {
+    let c = M.content(p, all), sides = c.aroundFold
+    check("around a fold, a page of this device's alone (\(p)): its first half leading, the rest trailing, in order",
+          sides.leading + sides.trailing == c.device && sides.leading.count == (c.device.count + 1) / 2)
+}
+check("around a fold, Touch and Trackpad's eight: four and four", M.content(.touch, all).aroundFold.leading == Array(M.rows(.touch).prefix(4))
+      && M.content(.touch, all).aroundFold.trailing == Array(M.rows(.touch).suffix(4)))
+check("around a fold, one row alone: on the leading page", M.content(.recording, all).aroundFold.leading == [.recording]
+      && M.content(.recording, all).aroundFold.trailing.isEmpty)
+for p in Page.allCases {
+    let c = M.content(p, all)
+    check("\(p.rawValue): every row shown once, on its page", (c.mac + c.device).filter { $0.kind == .setting }
+          == M.rows(p).filter { $0.kind == .setting && M.shows($0, all) })
+}
+
+// MARK: - The summaries
+
+check("Picture and Display, everything", M.summary(.picture, all, device: "iPad")
+      == "Virtual Display, Virtual Desktop, encoding speed, smoothing, Larger Picture, full screen, Picture in Picture, Stats for Nerds")
+check("Picture and Display on an iPad with an older Mac", M.summary(.picture, { var h = older; h.largerPicture = false; h.pictureInPicture = false; return h }(), device: "iPad")
+      == "Smoothing, full screen, Stats for Nerds")
+check("Sound and Microphone", M.summary(.sound, all, device: "iPad") == "Send Audio, Mute, the microphone to your Mac")
+check("Sound without the Mac's sound or a microphone", M.summary(.sound, { var h = all; h.macHasSound = false; h.microphone = false; return h }(), device: "iPad")
+      == "Send Audio")
+check("Touch and Trackpad", M.summary(.touch, all, device: "iPad") == "Touch Mode, Trackpad Speed, Hold, Then Drag, scrolling, gestures, pinch")
+check("Touch and Trackpad on a Mac (no Touch Mode)", M.summary(.touch, { var h = all; h.touchMode = false; return h }(), device: "iPad")
+      == "Trackpad Speed, Hold, Then Drag, scrolling, gestures, pinch")
+check("Keyboard and Dictation", M.summary(.keyboard, all, device: "iPad") == "The clipboard, arrow keys, modifier keys, dictated line breaks, ⌘ shortcuts")
+check("Keyboard and Dictation on an iPad without the clipboard", M.summary(.keyboard, pad, device: "iPad").hasPrefix("The clipboard")
+      && M.summary(.keyboard, { var h = pad; h.clipboard = false; return h }(), device: "iPad") == "Modifier keys, dictated line breaks")
+check("Game Controllers", M.summary(.controllers, all, device: "iPad") == "A connected controller, the touch controller")
+check("Apple Pencil", M.summary(.pencil, all, device: "iPad") == "Pressure and tilt, Ignore Fingers, smoothing")
+check("Apple Pencil, the rows under it hidden", M.summary(.pencil, pad, device: "iPad") == "Pressure and tilt")
+check("Files, Photos and Camera", M.summary(.files, all, device: "iPad") == "Send and get files and photos, the Sill Folder, Share Camera")
+check("Files: sending alone, getting alone", M.summary(.files, { var h = noFiles; h.sendFiles = true; return h }(), device: "iPad") == "Send files and photos"
+      && M.summary(.files, { var h = noFiles; h.getFiles = true; return h }(), device: "iPad") == "Get files and photos")
+check("Recording", M.summary(.recording, all, device: "iPad") == "Start Recording, its sound"
+      && M.summary(.recording, { var h = all; h.macHasSound = false; return h }(), device: "iPad") == "Start Recording")
+check("Connection and Security", M.summary(.connection, all, device: "iPhone")
+      == "Direct wireless, away from home, this iPhone’s name, the background, Unlock")
+check("Connection and Security, an older Mac and no Unlock", M.summary(.connection, { var h = older; h.unlock = false; return h }(), device: "iPad")
+      == "This iPad’s name, the background")
+check("Look", M.summary(.look, all, device: "iPhone") == "App Icon, Around the Camera" && M.summary(.look, phone, device: "iPhone") == "App Icon"
+      && M.summary(.look, duo, device: "iPhone") == "Around the Camera")
+check("About and Help", M.summary(.about, all, device: "iPad") == "The tour, What’s New, Sponsors and Contributors")
+check("a capital first, the rest as it is", M.capitalized("the tour, What’s New") == "The tour, What’s New" && M.capitalized("") == ""
+      && M.capitalized("⌘ shortcuts") == "⌘ shortcuts")
+for h in [all, phone, pad, duo, older] {
+    for p in M.menus(h) where !(p == .sound && !h.macSettings && !h.microphone) {
+        check("\(p.rawValue): a summary wherever its menu shows", !M.summary(p, h, device: "iPad").isEmpty)
+    }
+}
+
+// MARK: - Opening at a row
+
+// Every key the panel took before the menus still lands, on its row's page.
+let oldKeys = ["gestures", "sound", "mute", "reverse", "follow", "touch", "speed", "commands", "hold", "typing", "camera",
+               "clipboard", "pinch", "clipboardgroup", "pip", "holddrag", "fullscreen", "vdesk", "bring", "keys", "appicon",
+               "recording", "pencil", "files", "thanks", "name", "gamepad", "mic", "stats"]
+check("every key from before the menus still taken", oldKeys.allSatisfy { M.anchorKeys.contains($0) && M.anchor($0) != nil })
+check("every key listed is taken, and once", M.anchorKeys.allSatisfy { M.anchor($0) != nil } && Set(M.anchorKeys).count == M.anchorKeys.count)
+check("an unknown key: nothing", M.anchor("nothing") == nil && M.anchor("") == nil)
+for key in M.anchorKeys {
+    guard let row = M.anchor(key) else { continue }
+    let page = M.startPage(page: nil, scroll: key)
+    check("\(key): opens on \(row.rawValue)'s page", page == M.page(of: row) && (page.map { M.rows($0).contains(row) } ?? M.firstScreenRows.contains(row)))
+}
+let landings: [String: Row] = ["touch": .touchMode, "thanks": .thanks, "mic": .microphone, "gamepad": .gameController,
+                               "mute": .sendAudio, "pip": .pictureInPicture, "vdesk": .virtualDesktop, "commands": .keys,
+                               "fullscreen": .fullScreen, "name": .name, "files": .sendFiles, "typing": .hideThumbnails,
+                               "stats": .statsForNerds]
+for (key, row) in landings { check("\(key) lands on \(row.rawValue)", M.anchor(key) == row) }
+check("Full Screen's key: the first screen", M.startPage(page: nil, scroll: "fullscreen") == nil)
+check("-SillSettingsPage names a page, and wins", M.startPage(page: "look", scroll: "touch") == .look
+      && Page.allCases.allSatisfy { M.startPage(page: $0.rawValue, scroll: nil) == $0 })
+check("nothing named: the first screen", M.startPage(page: nil, scroll: nil) == nil && M.startPage(page: "nope", scroll: nil) == nil)
+
+// MARK: - HostSettingsPanel draws what SettingsMenus says
+
+let args = CommandLine.arguments
+let panel = (try? String(contentsOfFile: args.count > 1 ? args[1] : "iOSClient/HostSettingsPanel.swift", encoding: .utf8)) ?? ""
+let project = (try? String(contentsOfFile: args.count > 2 ? args[2] : "iOSClient/Sill.xcodeproj/project.pbxproj", encoding: .utf8)) ?? ""
+check("the panel's source read", panel.count > 10_000)
+// rowView: one case per row, each its own getter behind its own AnyView.
+var getters: [String: String] = [:]
+let pattern = try! NSRegularExpression(pattern: #"case \.([A-Za-z]+): return AnyView\(([A-Za-z]+)\)"#)
+for m in pattern.matches(in: panel, range: NSRange(panel.startIndex..., in: panel)) {
+    let r = Range(m.range(at: 1), in: panel)!, g = Range(m.range(at: 2), in: panel)!
+    getters[String(panel[r])] = String(panel[g])
+}
+check("rowView: a case for every row (\(getters.count) of \(Row.allCases.count))", Set(getters.keys) == Set(Row.allCases.map(\.rawValue)))
+check("rowView: a getter of its own for each", Set(getters.values).count == getters.count)
+for (row, getter) in getters {
+    check("\(row)'s getter \(getter) is there", panel.contains("var \(getter): some View"))
+}
+check("the parts of one builder are gone (thisDevice1…8, macPart, devicePart)",
+      !panel.contains("thisDevice1") && !panel.contains("var macPart") && !panel.contains("var devicePart") && !panel.contains("var thisDevice:"))
+check("the screen's rows come from SettingsMenus", panel.contains("let content = page.map { SettingsMenus.content($0, here) } ?? SettingsMenus.firstScreen(here)"))
+check("Disconnect on the first screen alone", panel.contains("let foot = page == nil") && panel.contains("if foot {\n            withDisconnect("))
+check("around a fold, the two parts as SettingsMenus splits them", panel.components(separatedBy: "let sides = content.aroundFold").count == 3)
+check("the harness's keys through SettingsMenus", panel.contains("UserDefaults.standard.string(forKey: \"SillSettingsScroll\").flatMap(SettingsMenus.anchor)")
+      && panel.contains("SettingsMenus.startPage(page: UserDefaults.standard.string(forKey: \"SillSettingsPage\")"))
+check("the menus card from SettingsMenus, with each summary", panel.contains("let shown = SettingsMenus.menus(h)")
+      && panel.contains("MenuRow(title: p.title, summary: SettingsMenus.summary(p, h, device: device)) { open(p) }"))
+check("each row known by its Row, for the harness's scroll", panel.contains("rowView(row).id(row)"))
+check("a page's way back: the button, ⌘[, the swipe in, VoiceOver's escape",
+      panel.contains("Button(action: goBack)") && panel.contains(".keyboardShortcut(\"[\", modifiers: .command)")
+      && panel.contains(".background(SettingsBackSwipe(active: page != nil, back: goBack))")
+      && panel.contains(".accessibilityAction(.escape) { if page != nil { goBack() } else { close() } }"))
+check("the swipe in judged by full screen's rule, finished by its reveal's", panel.contains("var rule = EdgeSwipe()")
+      && panel.contains("return rule.moved(x: edge.x(now.x), y: Double(now.y), t: 0) == .swipe")
+      && panel.contains("if EdgeReveal.finishes("))
+check("the swipe in holds nothing back", panel.contains("pan.cancelsTouchesInView = false")
+      && panel.contains("shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {\n            true"))
+check("Settings opens on its first screen (no page stored anywhere)", panel.contains("@State private var page: SettingsMenus.Page? = HostSettingsPanel.pageAtStart")
+      && panel.contains("#else\n        return nil\n        #endif\n    }\n\n") && !panel.contains("@AppStorage(\"Sill.settingsPage"))
+check("Stats for Nerds' switch, its .onChange and its footnote as the test build has them",
+      panel.contains("Toggle(isOn: $statsForNerds) {\n                Text(StatsForNerds.Copy.title).foregroundStyle(Palette.text)")
+      && panel.contains(".onChange(of: statsForNerds) { _, _ in client.noteAction() }")
+      && panel.contains("Footnote(text: StatsForNerds.Copy.footnote(device: device))"))
+// The iOS 27.3 crash: the 16 MB main-thread stack in both configurations.
+check("the app's main thread keeps its 16 MB stack in Debug and Release",
+      project.components(separatedBy: "\"-Wl,-stack_size,0x1000000\",").count == 3)
+
+print("\(passes) passed, \(fails) failed")
+exit(fails == 0 ? 0 : 1)

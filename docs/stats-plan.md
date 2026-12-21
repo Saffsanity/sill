@@ -7,7 +7,8 @@ told, marked DEFAULT below. Branch `stats-nerds`; its notes are in docs/steps/20
 
 ## What a person sees
 
-- **The switch.** Settings › This iPhone (This iPad), the last of the device's own rows before Keys: **Stats for Nerds**,
+- **The switch.** Settings › This iPhone (This iPad), the last of the device's own rows before Keys (with Settings' menus,
+  #575: the last row of Settings › Picture and Display, under This iPhone): **Stats for Nerds**,
   off (DEFAULT), kept per device, never sent. Its footnote: "Shows the stream's figures over the picture: frames a
   second, round trip, megabits a second and the route. Tap them for everything this iPhone and the Mac know; Copy puts
   them on the clipboard, without names or addresses." Turning it on shows the overlay at once, no reconnect; off, it

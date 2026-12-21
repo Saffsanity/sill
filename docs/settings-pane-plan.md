@@ -182,3 +182,67 @@ and their behaviour are untouched.
    a 15 Pro and a Pro Max (440 pt; with a footnote more). Two ways out, on a short screen only: the header
    scrolls away with the rows (Done with it), about a row and a half more; or Disconnect ends the list instead
    of being pinned under it, as much again.
+
+## Menus (2026-12-21, branch `settings-menus`)
+
+Noah, 2026-12-21: "there are way too many settings in the app. Is there anyway we could add a menu inside of settings
+except for the key settings that need to be toggled constantly like frame rate, link speed, resolution, and full screen
+mode?" Of a first sketch: "Your rendition of settings totally loses the way the current settings looks… I also feel
+like the detail is being lost in what it does that our current version has." Of the second
+(handoff duo/mock/settings-menus-mock-v2.png): "full screen should not be a drop-down box but a button", the controls the
+app's own, then "settings looks good go for it".
+
+- **The first screen**, in the pane's look: the header (the Mac's name, the readout and its lines, Done); the callouts;
+  one card with Quality (the "link speed"), Resolution and Frame Rate, their footnotes under it (what Quality counts,
+  the away note, and "Applies to every device streaming from ‹Mac›. The stream restarts for a moment.", which the
+  mockup shows there and which stays at the end of Picture and Display's Mac rows too); the Full Screen button and its
+  footnote; "More Settings" and one card of menus, each its name, a one-line summary in the footnotes' colour and a
+  chevron; the version; Disconnect. While the Mac's settings load, or for a Mac that sends none, its line in the card's
+  place.
+- **The eleven menus**, in order, each a page with today's rows unchanged (their cards, controls, footnotes, dimming and
+  conditions): which row is on which page is `SettingsMenus.rows`, and `Tests/checks/settings-menus` holds every group of
+  rows to exactly one page.
+
+  | Menu | Its rows, in order |
+  |---|---|
+  | Picture and Display | Virtual Display; the Virtual Desktop and Open Apps on it; Prioritize Encoding Speed; "Applies to every device…"; Bring Windows to the Desktop and Fill the Desktop; This iPad: Picture Smoothing, Larger Picture, Start in Full Screen, Shake to Show Controls, Picture in Picture, Stats for Nerds |
+  | Sound and Microphone | Send Audio with Mute; This iPad: Share Microphone |
+  | Touch and Trackpad | Touch Mode, Trackpad Speed, Hold, Then Drag, Reverse Scrolling, Follow the Pointer, Hold to Show Window Controls, Three-Finger Gestures and its rows, Pinch and Rotate on ‹Mac› |
+  | Keyboard and Dictation | Hide Thumbnails While Typing, the clipboard's rows, Keys (Arrow Keys, Hold to Lock Modifiers, Dictated Line Breaks and its record, Send ⌘ Shortcuts to ‹Mac›) |
+  | Game Controllers | Game Controller, Touch Controller |
+  | Apple Pencil | Pencil Pressure and Tilt and the three under it (an iPad's) |
+  | Files, Photos and Camera | Send Files and Send Photos, Get Files with Ask Before Receiving and saving photos, the Sill Folder, Share Camera and its camera |
+  | Recording | Start Recording and Record Sound |
+  | Connection and Security | Direct Wireless Connection, "SillHost keeps these until it quits.", Away from home and pairing; This iPad: Name, Stay Connected in the Background, Unlock |
+  | Look | App Icon, Around the Camera (the Duo's) |
+  | About and Help | Take the Tour and What's New, Sponsors and Contributors |
+
+- **Order on a page** (as told to Noah): the page's main switch or mode first; a row that depends on another right under
+  it, as today; otherwise today's order; where a page has the Mac's rows (they apply to every device) and this
+  device's, the Mac's first, "This iPad" ("This iPhone") over this device's. Stats for Nerds is last on Picture and
+  Display, right after Picture in Picture (placed when the test build brought it in, 2026-12-21).
+- **Which menus show**: a menu with no row here does not (Apple Pencil off an iPad; Look where iOS cannot change the
+  icon, off the Duo; Files, Photos and Camera with none of its rows); a menu with the Mac's rows shows while they load,
+  its page saying why. A summary names only what its page holds here (`SettingsMenus.summary`).
+- **Moving about**: a page opens inside the pane (no sheet, no presentation), sliding in from the trailing edge (a fade
+  under Reduce Motion), with "‹ Settings" back to the first screen over the page's name as its title and Done beside
+  it, which closes Settings from anywhere, as Esc and ⌘. do. Back also by ⌘[, VoiceOver's escape gesture on a page,
+  and a swipe in from the leading edge (`SettingsBackSwipe`: full screen's `EdgeSwipe` decides the start, `EdgeReveal`
+  the finish; a pan beside every other recognizer that holds nothing back). Settings opens on its first screen each
+  time. VoiceOver goes to the new page's title. Disconnect ends the first screen alone; a page ends with its rows.
+  `-SillSettingsScroll <key>` opens its row's page and scrolls there; `-SillSettingsPage <page>` opens a page.
+- **Around the fold**: the first screen's two parts are the Mac's (the card and Full Screen) and the menus with the
+  version, so in the book pose the card is on the leading page and the menus on the trailing one, and in the laptop
+  pose the card above the fold with Disconnect and the menus below. A page's parts are its Mac rows and its device
+  rows; a page of this device's rows alone is read as a book is, its first half (the odd one more) on the leading
+  (upper) page and the rest on the other, so neither page stands empty (photographed 2026-12-21: with all on the
+  leading page, the trailing one stood empty beside a long Touch and Trackpad).
+- **The crash fix kept**: each group of rows is its own getter, drawn behind its own `AnyView` by `rowView`, so the
+  type of no view grows with the rows (iOS 27.3 overflowed the main thread's stack in the type decoder under the old
+  one-builder `thisDevice`); the 16 MB main-thread stack stays (the check reads the project).
+- **Sill for Mac's Settings window** is not touched; its Sponsors and Contributors sheet shows Noah first, as the
+  device's page does ("Creator and maintainer of Sill").
+
+Defaults taken for Noah: the first screen each time Settings opens; Disconnect on the first screen alone; the card's
+footnotes both today's and the mockup's line; VoiceOver's escape on a page goes back (Done, Esc and ⌘. still close);
+the page header's back button and ⌘[; a device-only page split in two around the fold (its first half leading); the summaries' words.
