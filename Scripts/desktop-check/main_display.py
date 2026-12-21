@@ -3,7 +3,7 @@
 MacBook with its lid closed and one monitor; until 0.7.0 Sill removed it for that and the device had it made again, every
 3 s). Loopback test hosts (the software encoder, no router, no screen) with one stop, the monitor, and the Virtual Desktop
 only said (SILL_TEST_VIRTUAL_DESKTOP, its grace SILL_TEST_VD_GRACE=3 s); macOS's side of the main place is said too
-(SILL_TEST_VD_STEPS=main or main-kept, MainDisplay.TestMac): no display is made, moved or arranged.
+(SILL_TEST_VD_STEPS=main, main-kept or main-follow, MainDisplay.TestMac): no display is made, moved or arranged.
 
 - #576's Mac, an LG at 1920×1080, and an iPhone 11 (`main`): one step onto the Virtual Desktop says it once, at 867×540,
   as the main display, and gives the main place back to the LG once; it stays for the 12 s the iPhone shows it, the
@@ -14,6 +14,8 @@ only said (SILL_TEST_VIRTUAL_DESKTOP, its grace SILL_TEST_VD_GRACE=3 s); macOS's
 - The LG goes and comes back while the iPhone shows the Virtual Desktop (SILL_TEST_HEADLESS's file with `main`): the same
   display all along, a Mac's only one meanwhile; 2 s after the LG is back the main place is given back to it, in place of
   a removal and a new make under the iPhone.
+- It comes up beside the LG, and is the main display only once the iPhone's Full Screen has it follow in place to the
+  size macOS had saved (`main-follow`): the main place given back 2 s later, the display and the picture staying.
 
     Scripts/desktop-check/main_display.py OUT
 
@@ -111,6 +113,22 @@ def main(out):
     whole = vd_lines(h3, 2, 20.5)
     verdict(len(only(whole, "made")) == 1 and not only(whole, "removed")
             and not h3.all(r"^Headless display: .*removed", 2, 20.5), f"the same display all along: {whole or said(h3, 2, 20.5)}")
+
+    # Full Screen on at 8, the iPhone on the Virtual Desktop from 3 to 16.
+    h4 = Host(out, "mainfollow", {**ENV, "SILL_TEST_DISPLAYS": LG, "SILL_TEST_VD_STEPS": "main-follow"}, args=["--virtual-desktop"])
+    try:
+        d, _ = client(h4, out, "mainfollow-d", 15, IPHONE + ["--room=414x808", "--next-display@2", "--view-after=414x808,414x808@7"], 1)
+        d.join()
+    finally:
+        h4.stop()
+    followed = h4.all(r"^Virtual Desktop: iPhone hid its controls; followed in place in \d+ ms: 540×1054 pt @2×", 8, 10)
+    verdict(len(only(vd_lines(h4, 2, 7.9), "made")) == 1 and not h4.all(MADE_MAIN, 0, 8) and len(followed) == 1,
+            f"a follow in place to the saved size: made beside the LG, then followed: {said(h4, 2, 10)}")
+    late = h4.all(MADE_MAIN, 8, 15.5)
+    verdict(len(late) == 1 and "LG FULL HD is the main display again, where it was." in late[0][1] and bool(followed)
+            and 1.9 <= late[0][0] - followed[0][0] <= 3.2, f"…the main display then, for 2 s, and the LG again, once: {late or said(h4, 8, 15.5)}")
+    verdict(not only(vd_lines(h4, 2, 15.5), "removed") and len(only(vd_lines(h4, 2, 15.5), "made")) == 1,
+            f"…the same display all along: {vd_lines(h4, 2, 15.5)}")
     failed = [w for ok, w in live.verdicts if not ok]
     print(f"{len(live.verdicts) - len(failed)} of {len(live.verdicts)} verdicts held")
     return 0 if not failed else 1

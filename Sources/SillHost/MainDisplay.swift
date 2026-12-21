@@ -118,19 +118,24 @@ enum MainDisplay {
 
     // MARK: TEST ONLY: macOS's side on a test host, whose displays are only said
 
-    /// TEST ONLY: macOS's side of the main place for a test host's said Virtual Desktop (SILL_TEST_VD_STEPS' `main` and
-    /// `main-kept`): this set of displays saved with Sill's display as the main one, as #576's Mac had it. Each make comes
-    /// up so, until a hand-back macOS may remember (`Plan.remember`) replaces what it saved; `kept`: macOS takes none.
-    /// With no real screen Sill's display is the main one, and stays it as a screen comes back beside it.
+    /// TEST ONLY: macOS's side of the main place for a test host's said Virtual Desktop (SILL_TEST_VD_STEPS' `main`,
+    /// `main-kept`, `main-follow`): this set of displays saved with Sill's display as the main one, as #576's Mac had it.
+    /// Each make comes up so, until a hand-back macOS may remember (`Plan.remember`) replaces what it saved; `kept`: macOS
+    /// takes none; `atFollow` (`main-follow`): saved at another size than the make's, the one its next follow in place
+    /// gives it. With no real screen Sill's display is the main one, and stays it as a screen comes back beside it.
     struct TestMac: Equatable {
         let kept: Bool
+        let atFollow: Bool
         private(set) var saved = true
         private(set) var isMain = false
 
-        init(kept: Bool) { self.kept = kept }
+        init(kept: Bool = false, atFollow: Bool = false) { self.kept = kept; self.atFollow = atFollow }
 
         /// Sill's display was said to be made, with `screens` real ones working.
-        mutating func made(screens: Int) { isMain = saved || screens == 0 }
+        mutating func made(screens: Int) { isMain = saved && !atFollow || screens == 0 }
+
+        /// Its size was changed in place.
+        mutating func followed() { if atFollow, saved { isMain = true } }
 
         /// Sill's display exists or not, with `screens` real ones working: whether it is the main one now.
         mutating func look(exists: Bool, screens: Int) -> Bool {

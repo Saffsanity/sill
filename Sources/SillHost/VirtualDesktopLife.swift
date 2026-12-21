@@ -238,22 +238,15 @@ struct VirtualDesktopLife: Equatable {
     mutating func made(_ role: Role, at now: Double) {
         self.role = role
         madeAt = now
-        newLife()
+        handBacks = 0               // another display: what was counted of the last one's main place is over
+        handBackRefused = false
         record(now)
     }
 
     /// The Desktop's display went at `now`: removed by Sill (any reason, either role, Quit) or by macOS.
     mutating func removed(at now: Double) {
         role = nil
-        newLife()
         record(now)
-    }
-
-    /// Another display, or none: what was counted of the last one's main place is over.
-    private mutating func newLife() {
-        mainSince = nil
-        handBacks = 0
-        handBackRefused = false
     }
 
     /// The earliest time the next make or removal may be: `spacing` after the last change, and a minute after the

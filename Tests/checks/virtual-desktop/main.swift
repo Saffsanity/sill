@@ -884,7 +884,7 @@ check(VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "switch-refused, Stuck,l
 check(VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "switch-refused"], on: true).line
       == "Test Virtual Desktop: its said display's steps: switch-refused (SILL_TEST_VD_STEPS), not as the probes measured them.", "its line")
 check(VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "switch-refused,sideways"], on: true).knobs == VDS.TestKnobs()
-      && VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "sideways"], on: true).line?.contains("ignored: it takes switch-refused, stuck, late, short-1x, rate-refused, main and main-kept, separated") == true,
+      && VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "sideways"], on: true).line?.contains("ignored: it takes switch-refused, stuck, late, short-1x, rate-refused, main, main-kept and main-follow, separated") == true,
       "an unknown word: ignored whole, said")
 check(VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "late"], on: false).knobs == VDS.TestKnobs()
       && VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "late"], on: false).line?.contains("ignored: it needs a test host's Virtual Desktop") == true,
@@ -1040,8 +1040,9 @@ check(VDS.rateLine(RIP(size: mini, from: 120, to: 30, at: 0), outcome: .remake(.
 check(VDS.rateLine(RIP(size: mini, from: 30, to: 60, at: 0), outcome: .wait) == nil, "no line on the way")
 check(VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "rate-refused"], on: true).knobs == VDS.TestKnobs(rateRefused: true), "rate-refused read")
 check(VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "main"], on: true).knobs == VDS.TestKnobs(main: true)
-      && VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "main-kept"], on: true).knobs == VDS.TestKnobs(main: true, mainKept: true),
-      "main and main-kept read (macOS makes it the main display; the second takes no hand-back)")
+      && VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "main-kept"], on: true).knobs == VDS.TestKnobs(main: true, mainKept: true)
+      && VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "main-follow"], on: true).knobs == VDS.TestKnobs(main: true, mainFollow: true),
+      "main, main-kept and main-follow read (macOS makes it the main display; it takes no hand-back; only at a follow in place)")
 
 // 2,000 random lives of a Virtual Desktop whose rate changes (the limit from the Mac or a device, a chosen rate, its device
 // coming and going, the Mac locked and unlocked, a change under way), each change in place against the said display, some
@@ -1783,7 +1784,7 @@ do {
         case .make: l.made(.virtualDesktop, at: t); s.exists = true; changes.append(t)
         case .remove: l.removed(at: t); s.exists = false; changes.append(t)
         case .spaced: spacedLooks += 1
-        case .keep, .idle, .headless: break
+        case .keep, .idle, .headless, .handBack: break
         }
         if let last = changes.last, changes.count > 1, last - changes[changes.count - 2] < 3 - 1e-9, bad.isEmpty { bad = "two changes \(last - changes[changes.count - 2]) s apart at \(t)" }
         if changes.count > 10, changes[changes.count - 1] - changes[changes.count - 11] < 60 - 1e-9, bad.isEmpty { bad = "eleven changes in a minute at \(t)" }
@@ -2073,6 +2074,9 @@ for session in 0..<5_000 {
 for (what, least) in [("made", 2_000), ("removed grace", 80), ("removed switchedOff", 1_200), ("removed offConsole", 200), ("removed main", 250),
                       ("spaced", 7_000), ("spaced by the minute", 800), ("kept locked", 30_000), ("headless made", 800),
                       ("headless released", 700), ("taken over", 90),
+                      // The main place (2026-12-21, three runs: 2,100–2,200 given back at the make, 140–150 later, 110–150
+                      // kept in place of a release, 750–860 removed as the main display shown by none).
+                      ("given back at the make", 700), ("given back later", 45), ("stayed instead", 35),
                       // Both of Settings' waits, and the wait changed while sessions ran (2026-11-29).
                       ("removed grace at 5 s", 60), ("removed grace at 30 s", 30), ("grace changed", 100)] {
     check((tally[what] ?? 0) >= least, "the random sessions did \(what) \(tally[what] ?? 0) times, under \(least)")
@@ -2118,7 +2122,9 @@ let came4 = [sillsNow, screenAt(2, 867, 0, 2560, 1440), screenAt(6, 3427, 100, 1
 check(MD.plan(now: came4, sills: 99, before: [screenAt(2, 0, 0, 2560, 1440)])
       == MD.Plan(origins: [2: .zero, 99: at(-867, 0), 6: at(2560, 100), 98: at(-2324, 0)], main: 2, remember: false),
       "a monitor that came since: the screen that was the main one is, everything moved alike, the stage's display too")
-check(MD.plan(now: savedMain, sills: 99, before: [screenAt(9, 0, 0, 3440, 1440)])?.main == 1, "the main one gone since: the Mac's own screen")
+check(MD.plan(now: savedMain, sills: 99, before: [screenAt(9, 0, 0, 3440, 1440)])?.main == 1
+      && MD.plan(now: [sillsNow, screenAt(2, -2560, 0, 2560, 1440), screenAt(1, 867, 0, 1512, 982, builtIn: true)], sills: 99, before: [])?.main == 1,
+      "the main one gone since, or nothing known: the Mac's own screen, the leftmost or not")
 check(MD.plan(now: [sillsNow, screenAt(6, 867, 0, 1920, 1080), screenAt(5, -1920, 0, 1920, 1080)], sills: 99, before: [])
       == MD.Plan(origins: [5: .zero, 99: at(1920, 0), 6: at(2787, 0)], main: 5, remember: false), "nothing known, no screen of its own: the leftmost")
 check(MD.plan(now: [sillsNow, screenAt(6, 867, 0, 1920, 1080), screenAt(5, 867, -1080, 1920, 1080)], sills: 99, before: [])?.main == 5, "…the uppermost of two")
@@ -2135,7 +2141,7 @@ check(twinsBack == MD.Plan(origins: [15: .zero, 99: at(-867, 0), 14: at(1920, 0)
 // A mirror stays in its set; a closed lid's own screen and macOS's stand-in are no screens to go back to.
 check(MD.plan(now: [sillsNow, screenAt(1, 867, 0, 1920, 1080), screenAt(6, 867, 0, 1920, 1080, mirrors: true)], sills: 99, before: lgAlone)
       == MD.Plan(origins: [1: .zero, 99: at(1920, 0)], main: 1, remember: true), "a display that mirrors the monitor is given no origin")
-check(MD.plan(now: came4 + [screenAt(6, 3427, 100, 1920, 1080, mirrors: true)], sills: 99, before: [])?.origins.count == 4, "…nor in a move alike")
+check(MD.plan(now: came4 + [screenAt(7, 3427, 100, 1920, 1080, mirrors: true)], sills: 99, before: [])?.origins.keys.sorted() == [2, 6, 98, 99], "…nor in a move alike")
 check(MD.plan(now: [sillsNow, screenAt(1, 867, 0, 1920, 1080), screenAt(10, -1512, 0, 1512, 982, screen: false, builtIn: true)], sills: 99, before: lgAlone)
       == MD.Plan(origins: [1: .zero, 99: at(1920, 0)], main: 1, remember: true), "a closed lid's own screen, still online: not the main one")
 check(MD.plan(now: [sillsNow, screenAt(10, -1512, 0, 1512, 982, screen: false, builtIn: true)], sills: 99, before: []) == nil, "no screen that works: nothing to do")
@@ -2225,6 +2231,18 @@ _ = tm.look(exists: false, screens: 1)
 tm.made(screens: 1)
 check(!tm.look(exists: true, screens: 1), "…the next make beside the screen")
 check(tm.look(exists: true, screens: 0) && tm.look(exists: true, screens: 1), "no screen: the main one, and still as one comes back beside it")
+var tn = MD.TestMac()
+tn.made(screens: 1)
+_ = tn.handBack(remember: false)
+tn.followed()
+check(!tn.look(exists: true, screens: 1), "a follow in place makes it the main one for main-follow alone")
+var tf = MD.TestMac(atFollow: true)
+tf.made(screens: 1)
+check(!tf.look(exists: true, screens: 1), "main-follow: made beside the screen")
+tf.followed()
+check(tf.look(exists: true, screens: 1) && tf.handBack(remember: true) && !tf.look(exists: true, screens: 1), "…the main display at its follow in place, and given back")
+tf.followed()
+check(!tf.look(exists: true, screens: 1), "…the next follow beside it: macOS kept that")
 var tk = MD.TestMac(kept: true)
 tk.made(screens: 1)
 check(tk.look(exists: true, screens: 1) && !tk.handBack(remember: true) && tk.look(exists: true, screens: 1), "main-kept: macOS takes none")

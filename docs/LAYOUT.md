@@ -400,7 +400,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   back, else removed and made again at it; `rateLine`) and, TEST ONLY, `TestDisplay`
   (the display as the probes P2b, P2c, P3 and P4 measured one: kept at 2x from 540 by 800 points, `keeps`, `madeAt`,
   `oneXFirst`; its rate, `applyRate`, `readHz`) and SILL_TEST_VD_STEPS' knobs (`short-1x`: the line at 744 points, a
-  Mac where macOS draws it elsewhere; `rate-refused`: a rate's change answered NO); `DisplayMakeGuard`, #380's
+  Mac where macOS draws it elsewhere; `rate-refused`: a rate's change answered NO; `main`, `main-kept`,
+  `main-follow`: it is the main display, MainDisplay); `DisplayMakeGuard`, #380's
   guard, TEST ONLY SILL_TEST_MAKE_GUARD;
   `Tests/checks/virtual-display-api` and `virtual-desktop`; `Scripts/headless-check/live.py`),
   `VirtualDesktopBudget` (part B, 2026-11-25: a size the person types, up to a device's budget, twice its screen each
@@ -410,9 +411,14 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   carries, `encoderNote`; TEST ONLY SILL_TEST_ENCODER; pure,
   `Tests/checks/virtual-desktop`),
   `VirtualDesktopLife` (phase 2b: when the Virtual Desktop exists, made, kept, spaced and removed,
-  the roles changing hands with the headless display, never the main display beside a real screen;
+  the roles changing hands with the headless display; a real screen the main display beside it: while a device shows it
+  it is never removed for that, the main place is given back, `handBack`, `handsBackAtMake`, `staysInstead`, #576, #535;
   its grace Settings' wait, HostConfig.virtualDesktopWait (5 or 30 s, 2026-11-29), set again when it changes;
-  pure; its make's line, a test host's grace and the TEST ONLY hook SILL_TEST_VIRTUAL_DESKTOP) and
+  pure; its make's line, a test host's grace and the TEST ONLY hook SILL_TEST_VIRTUAL_DESKTOP),
+  `MainDisplay` (#576, #535, 2026-12-21: why macOS makes Sill's display the main one, from WindowServer's log; `plan`,
+  the Mac's screens back where they were before the make and Sill's display beside them, kept by macOS only when that is
+  what the person had; the lines; TEST ONLY `TestMac`, macOS's side for SILL_TEST_VD_STEPS' `main`, `main-kept`, `main-follow`; the
+  coordinator asks macOS, `giveMainBack`; pure, `Tests/checks/virtual-desktop`) and
   `DesktopWindowLedger` (phase 2b: the windows on it moved to the main display as it goes
   and back as it returns, over WindowRestore's `Access`; on the Mac `WindowSizer.DesktopWindows`; pure; both
   `Tests/checks/virtual-desktop`), `VirtualDesktopApps` (Open Apps on the Virtual Desktop, 2026-11-29: where a launch
@@ -1031,6 +1037,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   on two test hosts (under a minute each): a device's own rate and its Frame Rate limit, up and down, while it shows
   and while no device shows it, each in place with the Desktop restarted only when its rate changes, and a said
   display that refuses a rate (`rate-refused`) removed and made again at it; it imports live.py's host and client.
+  `Scripts/desktop-check/main_display.py OUT` (TEST ONLY; #576 and #535, 2026-12-21) runs it on four test hosts with one
+  monitor each (under a minute each) and macOS's side of the main display said (`main`, `main-kept`, `main-follow`): made
+  once and kept while a device shows it, the main place given back once or refused, gone as it steps away, the monitor
+  going and coming back under it (SILL_TEST_HEADLESS), the main display at a follow in place; it imports live.py's host
+  and client.
   `Scripts/privacy-check/live.py OUT [case…|all]` (TEST ONLY;
   docs/privacy-mode-plan.md, part 1) runs Lock this Mac when the last device leaves on
   synthetic test hosts on loopback (each under 60 s, the lock a dry run): the wait,

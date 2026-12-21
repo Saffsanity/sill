@@ -350,7 +350,7 @@ package final class StreamCoordinator {
     private let testVirtualDesktopKnobs: VirtualDesktopSize.TestKnobs
     /// The Mac's screens as they were before Sill last made the Virtual Desktop (MainDisplay.before): where they go back to
     /// when macOS makes it the main display (`giveMainBack`). TEST ONLY beside it: macOS's side of that on a test host
-    /// (SILL_TEST_VD_STEPS' `main` and `main-kept`); nil otherwise.
+    /// (SILL_TEST_VD_STEPS' `main`, `main-kept` and `main-follow`); nil otherwise.
     private var screensBefore: [MainDisplay.Place] = []
     private var testMainDisplay: MainDisplay.TestMac?
     /// The one look scheduled (the grace's end, the spacing's, a real screen's 2 s, a follow's settle), replaced by each look.
@@ -644,7 +644,7 @@ package final class StreamCoordinator {
         desktopLife = VirtualDesktopLife(grace: vdHook.grace ?? config.virtualDesktopWait.seconds)
         let vdSteps = VirtualDesktopSize.testSteps(environment: env, on: vdHook.on)
         testVirtualDesktopKnobs = vdSteps.knobs
-        testMainDisplay = vdSteps.knobs.main ? MainDisplay.TestMac(kept: vdSteps.knobs.mainKept) : nil
+        testMainDisplay = vdSteps.knobs.main ? MainDisplay.TestMac(kept: vdSteps.knobs.mainKept, atFollow: vdSteps.knobs.mainFollow) : nil
         let appsHook = VirtualDesktopApps.TestApps.read(environment: env, testHost: DoorPolicy.isTestHost(advertises: !synthetic, bundled: !testHooks),
                                                         on: vdHook.on)
         testApps = appsHook.apps
@@ -5782,7 +5782,7 @@ package final class StreamCoordinator {
                 $0.sillDisplay?.hz = cameHz
                 $0.sillDisplay?.device = name
             }
-            if testVirtualDesktop { addTestVirtualStop(size, hz: cameHz) }
+            if testVirtualDesktop { addTestVirtualStop(size, hz: cameHz); testMainDisplay?.followed() }
             if let line = VirtualDesktopSize.followLine(device: name, why: why, from: from, to: size, step: .inPlace, outcome: outcome,
                                                         hz: cameHz, backing: backing, pixelForPixel: pixelForPixel(size)) { print(line) }
             desktopFollow?.took(size, at: now)
