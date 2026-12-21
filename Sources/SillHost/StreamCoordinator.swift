@@ -2709,7 +2709,6 @@ package final class StreamCoordinator {
     /// await that could let a lock in: before a window is staged and before any capture starts. Unlocked,
     /// a pick forgets the window that would have come back.
     func select(_ source: StreamSource, bringForward: Bool = false) async {
-        MainWork.began("a switch of what streams")
         guard !switching, !shuttingDown else { return }
         var source = source
         switch restore.select(source, active: active, pick: bringForward, reading: lockReading, offConsoleView: lockGate.offConsoleView) {
@@ -2717,6 +2716,7 @@ package final class StreamCoordinator {
         case .desktop: source = .desktop
         case .stay: return
         }
+        MainWork.began("a switch of what streams")
         switching = true
         if source != active { missingPolls = 0 }    // a window's looks off the list are its own
         restartOf = (source == active && source != .none) ? source : nil
@@ -4135,10 +4135,10 @@ package final class StreamCoordinator {
         let center = NSWorkspace.shared.notificationCenter
         for name in [NSWorkspace.didWakeNotification, NSWorkspace.screensDidWakeNotification, NSWorkspace.screensDidSleepNotification] {
             _ = center.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
+                MainWork.began("a wake, or the screens' sleep")
                 let sleep = note.name == NSWorkspace.screensDidSleepNotification
                 let screens = sleep || note.name == NSWorkspace.screensDidWakeNotification
                 Task { @MainActor in
-                    MainWork.began("a wake, or the screens' sleep")
                     guard let self, self.testHeadlessFile == nil else { return }
                     if !sleep { self.displayWatch.cameBack(at: CFAbsoluteTimeGetCurrent()) }
                     guard screens else { return }

@@ -435,13 +435,15 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `releaseForQuit` for the app's Quit; `installKeyRelease` for the CLI's
   default path: a device's keys let go and a sized window goes back, then the
   signal's own end),
+  `MainWatch` (the watch on Sill's main queue, since 2026-12-21: a queue of its
+  own asks it to answer every 20 s, and when its last answer is 60 s old the log
+  says so once, with what Sill noted it was doing there, `MainWork`, and in
+  Sill.app the main thread's calls, read by `MainStack` from this process's own
+  thread, no debugger; and again when it answers; it ends nothing. The rules, the
+  walk up the frames and the lines are `MainWatchPolicy`'s; pure,
+  `Tests/checks/main-watch`, which also runs both for real),
   `VirtualDisplaySelfTest`
-  (`--virtual-display-selftest`), `MainWatch` (the watch on Sill's main queue, since 2026-12-21: a queue of its
-  own asks it to answer every 20 s, and when its last answer is 60 s old the log says so once, with what
-  Sill noted it was doing there, `MainWork`, and in Sill.app the main thread's calls, read by `MainStack`
-  from this process's own thread, no debugger; and again when it answers; it ends nothing. The rules, the
-  walk up the frames and the lines are `MainWatchPolicy`'s; pure, `Tests/checks/main-watch`, which also
-  runs both for real), `Stats` (1 s lines while active, 30 s
+  (`--virtual-display-selftest`), `Stats` (1 s lines while active, 30 s
   heartbeat when idle). Remote access: `OriginPolicy` + `InterfaceSnapshot`
   (who may use which door; pure), `RefusalSummary` (one refusal line a minute),
   `HostIdentity` (the `IdentityStore` protocol, `MemoryIdentityStore`, the TEST

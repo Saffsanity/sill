@@ -310,8 +310,9 @@ do {
           "the watch starts with the host")
     for (what, place) in [("a change of this Mac's lock", "private func lockChanged() async {"), ("a change of this Mac's displays", "displays.watchReconfiguration {"),
                           ("a device's arrival", "server.onClientConnected = {"), ("a device's message", "private func handle(_ message: StreamMessage"),
-                          ("a switch of what streams", "    func select(_ source: StreamSource")] {
-        let at = coordinator.range(of: place).map { String(coordinator[$0.lowerBound...].prefix(330)) } ?? ""
+                          ("a switch of what streams", "    func select(_ source: StreamSource"),
+                          ("a wake, or the screens' sleep", "        for name in [NSWorkspace.didWakeNotification, NSWorkspace.screensDidWakeNotification")] {
+        let at = coordinator.range(of: place).map { String(coordinator[$0.lowerBound...].prefix(900)) } ?? ""
         check(at.contains("MainWork.began(\"\(what)\")"), "noted as it begins: \(what)")
     }
     let hooks = source("Sources/SillHost/TestHooks.swift")

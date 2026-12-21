@@ -75,6 +75,8 @@ M = [
     ("W12 the watch never started", COORD, "        MainWatch.shared.start(appKitLoop: appKitLoop, testHost: server.isTestHost)\n", ""),
     ("W13 a lock's change not noted", COORD, "        MainWork.began(\"a change of this Mac's lock\")\n", ""),
     ("W14 the displays' change not noted", COORD, "            MainWork.began(\"a change of this Mac's displays\")\n", ""),
+    ("W14b a wake not noted", COORD, "                MainWork.began(\"a wake, or the screens' sleep\")\n", ""),
+    ("W14c a switch of what streams not noted", COORD, "        MainWork.began(\"a switch of what streams\")\n", ""),
     ("W15 the variables not said ignored", HOOKS, "        \"SILL_TEST_MAIN_WATCH\", \"SILL_TEST_MAIN_STALL\",\n", ""),
     ("W16 the calls read before the end is bounded", DOG, "        MainWatch.printCalls()          // what it hangs in, for the log (MainWatch)\n        HostLog.shared.flush()\n", "        HostLog.shared.flush()\n        MainWatch.printCalls()\n"),
 ]

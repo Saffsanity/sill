@@ -23,6 +23,8 @@ enum TestHooks {
         "SILL_TEST_REQUIRE_PAIRING",
         // The device gate's (DeviceGate): a floor above "0" refuses devices.
         "SILL_TEST_MIN_DEVICE_VERSION", "SILL_TEST_GOODBYE",
+        // The main queue's watch (MainWatchPolicy): its times, and the main queue held once.
+        "SILL_TEST_MAIN_WATCH", "SILL_TEST_MAIN_STALL",
         // Lock this Mac when the last device leaves (PrivacyPolicy.testHooks): the wait, the displays a password could
         // be typed at, and a lock call that answers as on a macOS without it. A test host locks nothing anyway.
         "SILL_TEST_PRIVACY_GRACE", "SILL_TEST_PRIVACY_DISPLAYS", "SILL_TEST_PRIVACY_NO_SYMBOL",
@@ -34,8 +36,6 @@ enum TestHooks {
         "SILL_TEST_FILES_DIR", "SILL_TEST_FILES_LOG", "SILL_TEST_FILES_FREE",
         // And the Mac's files to a device: a pick answered with these files (no Open panel), files offered on cue.
         "SILL_TEST_FILES_PICK", "SILL_TEST_FILES_OFFER",
-        // The main queue's watch (MainWatchPolicy): its times, and the main queue held once.
-        "SILL_TEST_MAIN_WATCH", "SILL_TEST_MAIN_STALL",
     ]
 
     /// One line for each such variable set on a host that does not honour them; nothing on a test
