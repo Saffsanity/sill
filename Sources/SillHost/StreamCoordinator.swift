@@ -1112,14 +1112,16 @@ package final class StreamCoordinator {
     }
 
     /// The listener is up, waiting or failed. Up means registering until Bonjour confirms a name,
-    /// or not advertised at all in synthetic mode; a late "ready" never undoes a registered name.
+    /// or not advertised at all in synthetic mode; a "ready" while a registration lasts shows its name
+    /// (ServiceRefresh.nameAtReady): a late one at launch, and one back from waiting, after which no new
+    /// `.add` comes, so "Registering on the local network…" stayed while devices saw the Mac.
     private func listenerChanged(_ network: HostStatusSnapshot.Network) {
         status.update {
             guard network == .registering else { $0.network = network; return }
             if synthetic {
                 $0.network = .notAdvertised(port: Int(server.port ?? 0))
-            } else if case .advertising = $0.network {
-                return
+            } else if let name = ServiceRefresh.nameAtReady(registered: server.registeredServiceName) {
+                $0.network = .advertising(name)
             } else {
                 $0.network = .registering
             }
@@ -4075,7 +4077,8 @@ package final class StreamCoordinator {
         }
     }
 
-    /// A wake (the Mac, or its displays): what this session sees may still be changing, so Sill's display waits
+    /// A wake (the Mac, or its displays): a failed home listener is tried at once (ListenerRetry); what this session
+    /// sees may still be changing, so Sill's display waits
     /// (`Watch.cameBack`). The screens' sleep and wake (macOS's display sleep, NSWorkspace's screensDidSleep and
     /// screensDidWake): Sill's display is never made while they sleep, and the wake asks again (`Watch.make`'s
     /// `.asleep`, `screensWoke`). A test host with SILL_TEST_HEADLESS takes its screens from its file alone, never
@@ -4086,7 +4089,12 @@ package final class StreamCoordinator {
             _ = center.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
                 let sleep = note.name == NSWorkspace.screensDidSleepNotification
                 let screens = sleep || note.name == NSWorkspace.screensDidWakeNotification
+                let woke = note.name == NSWorkspace.didWakeNotification
                 Task { @MainActor in
+                    // A home listener that failed around the sleep is tried now (ListenerRetry, issue #318).
+                    if woke { self?.server.retryFailedListenerNow() }
+                    // Its Bonjour registration is set again shortly (ServiceRefresh: a Mac shown as Remote at home).
+                    if woke { self?.server.refreshRegistration(.woke) }
                     guard let self, self.testHeadlessFile == nil else { return }
                     if !sleep { self.displayWatch.cameBack(at: CFAbsoluteTimeGetCurrent()) }
                     guard screens else { return }

@@ -12,6 +12,9 @@ import StreamProtocol
 /// browse `_sill._tcp` only) ever finds it. `SILL_TEST_SWAP_FAIL=port` makes a Direct Wireless
 /// replacement's same-port bind fail as EADDRINUSE without binding, and `=all` its any-port bind
 /// too, so the fallback and the listener-failure rule can be exercised without a real conflict.
+/// `SILL_TEST_REGISTRATION=drop@3,wake@30,network@45`, with SILL_TEST_SERVICE_TYPE, makes the test
+/// registration's refresh run (ServiceRefresh): at each second after its first registration the host
+/// acts as though Bonjour removed it, the Mac woke or its network changed, and says what it does.
 /// `SILL_TEST_PEER_TO_PEER_INTERFACE=en0` counts a client whose address is scoped to that interface
 /// as one on peer-to-peer Wi-Fi, so turning Direct Wireless off disconnects it: a link-local test
 /// client on en0 stands in for a device on awdl0, which no test can reach.
@@ -494,6 +497,23 @@ final class StreamServer {
     private var swap = Swap.idle
     private var swapCount = 0
     private var replacementPort: NWEndpoint.Port?    // the port the current replacement tried; nil = any port
+    /// The replacement under way tries a failed listener again (ListenerRetry, issue #318), rather
+    /// than following Direct Wireless: its own line once listening, and no peer-to-peer disconnects.
+    private var swapIsRetry = false
+    /// Failures in a row of the listener (ListenerRetry); 0 once one registers or, unadvertised, is ready.
+    private var listenerFailures = 0
+    /// The next try of a failed listener, while one waits.
+    private var retryItem: DispatchWorkItem?
+    /// The name Bonjour registered while that registration lasts (ServiceRefresh): set by `.add`, cleared by
+    /// `.remove` and by a failed listener, kept through a replacement (whose own `.add` follows). Behind `portLock`.
+    private var registeredName: String?
+    /// The registration's refresh (ServiceRefresh): what started the series under way, its next try, and the
+    /// last network seen. Sill.app's, and a test host's under SILL_TEST_REGISTRATION; the CLI's never.
+    private var refreshCause: ServiceRefresh.Cause?
+    private var refreshItem: DispatchWorkItem?
+    private var lastNetwork: ServiceRefresh.Network?
+    private var pathMonitor: NWPathMonitor?
+    private var testEventsScheduled = false
     private var started = false
     private let portLock = NSLock()                  // `port` is read on the main actor
     private var readyPort: UInt16?
@@ -584,6 +604,13 @@ final class StreamServer {
 
     /// TEST ONLY: SILL_TEST_SWAP_FAIL (see the type's doc comment). Read once; "port" or "all".
     private static let testSwapFail: String? = ProcessInfo.processInfo.environment["SILL_TEST_SWAP_FAIL"]
+    /// TEST ONLY: SILL_TEST_REGISTRATION (see the type's doc comment). Read once.
+    private static let testRegistration = ProcessInfo.processInfo.environment["SILL_TEST_REGISTRATION"].flatMap(ServiceRefresh.testEvents)
+    /// The registration's refresh runs: in Sill.app (which keeps running when its listener fails), and on a
+    /// test host with a test registration that asks for it. Never in the CLI, whose stdout stays as it was.
+    private var refreshes: Bool {
+        serviceNameAndType != nil && (onListenerFailed != nil || (testHost && serviceIsTest && Self.testRegistration != nil))
+    }
 
     /// TEST ONLY: SILL_TEST_PEER_TO_PEER_INTERFACE (see the type's doc comment). Read once, and only
     /// by a host that does not advertise; an interface name (a letter, then letters or digits),
@@ -745,6 +772,7 @@ final class StreamServer {
             switch state {
             case .ready:
                 portLock.lock(); readyPort = l.port?.rawValue; portLock.unlock()
+                if ListenerRetry.recovered(ready: true, registered: false, advertises: serviceNameAndType != nil) { listenerFailures = 0 }
             case .failed(let e):
                 if case .settling(let n) = swap {
                     // A replacement failed after binding: its own fallback (another port, else the
@@ -753,9 +781,11 @@ final class StreamServer {
                     replacementFailed(e, swap: n)
                     return
                 }
+                registrationGone()   // a failed listener's registration went with it: ListenerRetry's now
                 print("Listener failed: \(e)")
                 guard let handler = onListenerFailed else { exit(1) }   // the CLI, as always
                 handler(e)
+                scheduleRetry()
             default:
                 break
             }
@@ -763,19 +793,20 @@ final class StreamServer {
         }
         l.serviceRegistrationUpdateHandler = { [weak self, weak l] change in
             guard let self, let l, l === self.listener else { return }
-            if serviceIsTest {
+            if serviceIsTest, case .add(let endpoint) = change, case .service(let name, _, _, _) = endpoint {
                 // TEST ONLY: one line a test can read, from the listener's own parameters. Never
                 // forwarded, so the app keeps its "Test Pattern Mode … port N" status.
-                if case .add(let endpoint) = change, case .service(let name, _, _, _) = endpoint {
-                    let p2p = l.parameters.includePeerToPeer ? "on" : "off"
-                    print("Test service registered as \"\(name)\" (\(serviceNameAndType?.type ?? "?"), peer-to-peer \(p2p)); no device browses this type.")
-                }
-                return
+                let p2p = l.parameters.includePeerToPeer ? "on" : "off"
+                print("Test service registered as \"\(name)\" (\(serviceNameAndType?.type ?? "?"), peer-to-peer \(p2p)); no device browses this type.")
+                if !testEventsScheduled { testEventsScheduled = true; scheduleTestRegistrationEvents() }
             }
             if case .add(let endpoint) = change, case .service(let name, _, _, _) = endpoint {
-                onServiceRegistered?(name)
+                if ListenerRetry.recovered(ready: false, registered: true, advertises: true) { listenerFailures = 0 }
+                registered(name)
+                if !serviceIsTest { onServiceRegistered?(name) }
             } else if case .remove = change {
-                onServiceRegistered?(nil)
+                registrationRemoved()
+                if !serviceIsTest { onServiceRegistered?(nil) }
             }
         }
         // A connection no longer depends on the listener that accepted it, so it is served
@@ -796,8 +827,10 @@ final class StreamServer {
 
     /// On `queue`. Starts replacing the listener when the wanted flag differs from the one it was
     /// built with, unless a replacement is under way: that one looks again when it settles.
-    private func beginSwap() {
-        guard started, swap == .idle, wantedPeerToPeer != peerToPeer else { return }
+    private func beginSwap(retry: Bool = false) {
+        guard started, swap == .idle, retry || wantedPeerToPeer != peerToPeer else { return }
+        retryItem?.cancel(); retryItem = nil      // this replacement is the try (a toggle is a retry too)
+        swapIsRetry = retry
         swapCount += 1
         let n = swapCount
         swap = .cancelling(n)
@@ -855,6 +888,10 @@ final class StreamServer {
         swap = .idle
         if wantedPeerToPeer != peerToPeer { beginSwap(); return }
         l.service = makeService()
+        if swapIsRetry {
+            print(ListenerRetry.backLine(port: l.port?.rawValue, advertised: serviceNameAndType != nil))
+            return
+        }
         let at = l.port.map { " on port \($0.rawValue)" } ?? ""
         print("Direct wireless \(peerToPeer ? "on" : "off"): listening\(at) again" + (serviceNameAndType == nil ? "." : ", advertised again."))
         if !peerToPeer { disconnectPeerToPeerClients() }
@@ -954,17 +991,167 @@ final class StreamServer {
     private func replacementFailed(_ e: NWError, swap n: Int) {
         guard swap == .settling(n) else { return }
         if let port = replacementPort {
-            print("Direct wireless \(wantedPeerToPeer ? "on" : "off"): port \(port.rawValue) unavailable (\(e)); trying another port.")
+            let who = swapIsRetry ? "Listener" : "Direct wireless \(wantedPeerToPeer ? "on" : "off")"
+            print("\(who): port \(port.rawValue) unavailable (\(e)); trying another port.")
             bindReplacement(on: nil, swap: n)
             return
         }
         swap = .idle
         peerToPeer = wantedPeerToPeer
+        registrationGone()   // the listener it replaced, and its registration, are gone
         print("Listener failed: \(e)")
         guard let handler = onListenerFailed else { exit(1) }   // the CLI, as always
         handler(e)
         onListenerState?(.failed(e))
-        if !peerToPeer { disconnectPeerToPeerClients() }
+        if !peerToPeer, !swapIsRetry { disconnectPeerToPeerClients() }
+        scheduleRetry()
+    }
+
+    /// On `queue`, after the listener failed (Sill.app only: the CLI has exited): its next try,
+    /// ListenerRetry's wait later, as a replacement on its port (another one if that is taken). A
+    /// replacement started meanwhile (Direct Wireless) is the try.
+    private func scheduleRetry() {
+        listenerFailures += 1
+        print(ListenerRetry.waitLine(failures: listenerFailures))
+        retryItem?.cancel()
+        let item = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            retryItem = nil
+            beginSwap(retry: true)
+        }
+        retryItem = item
+        queue.asyncAfter(deadline: .now() + ListenerRetry.delay(afterFailures: listenerFailures), execute: item)
+    }
+
+    /// The Mac woke: a failed listener waiting for its next try is tried now (mDNSResponder restarts
+    /// around a sleep). Nothing otherwise. Thread-safe.
+    func retryFailedListenerNow() {
+        queue.async { [self] in
+            guard let item = retryItem else { return }
+            item.cancel(); retryItem = nil
+            beginSwap(retry: true)
+        }
+    }
+
+    // MARK: The registration's refresh (ServiceRefresh)
+
+    /// The name Bonjour registered while that registration lasts; nil before the first, after a `.remove` and
+    /// after the listener failed. Thread-safe: the status reads it when the listener says it is ready.
+    var registeredServiceName: String? {
+        portLock.lock(); defer { portLock.unlock() }
+        return registeredName
+    }
+
+    /// On `queue`: Bonjour registered `name`. A series of tries under way ends.
+    private func registered(_ name: String) {
+        portLock.lock(); registeredName = name; portLock.unlock()
+        guard refreshCause != nil else { return }
+        refreshItem?.cancel(); refreshItem = nil
+        refreshCause = nil
+        print(ServiceRefresh.registeredLine(name: name))
+    }
+
+    /// On `queue`: Bonjour removed the registration (or, TEST ONLY, SILL_TEST_REGISTRATION's `drop` says it
+    /// did). In Sill.app a series of tries starts, which sets it again if no new one comes.
+    private func registrationRemoved() {
+        portLock.lock(); let name = registeredName; registeredName = nil; portLock.unlock()
+        guard refreshes else { return }
+        print(ServiceRefresh.removedLine(name: name))
+        startRefresh(.removed)
+    }
+
+    /// On `queue`: the listener failed, and its registration with it. ListenerRetry tries it again; a
+    /// series of tries under way stops.
+    private func registrationGone() {
+        portLock.lock(); registeredName = nil; portLock.unlock()
+        refreshItem?.cancel(); refreshItem = nil
+        refreshCause = nil
+    }
+
+    /// The Mac woke, or its network changed: the service is set again after ServiceRefresh's short wait,
+    /// and more tries follow while nothing is registered. Thread-safe; nothing in the CLI.
+    func refreshRegistration(_ cause: ServiceRefresh.Cause) {
+        queue.async { [self] in startRefresh(cause) }
+    }
+
+    /// On `queue`: starts a series of tries when ServiceRefresh says so.
+    private func startRefresh(_ cause: ServiceRefresh.Cause) {
+        guard refreshes, started,
+              ServiceRefresh.starts(cause, running: refreshCause != nil, listenerFailing: listenerFailures > 0,
+                                    registered: registeredName != nil) else { return }
+        refreshCause = cause
+        scheduleRefresh(try: 1)
+    }
+
+    /// On `queue`: try `n` of the series, ServiceRefresh's wait from now; past the last, the series stops.
+    private func scheduleRefresh(try n: Int) {
+        guard let cause = refreshCause else { return }
+        guard let wait = ServiceRefresh.delay(beforeTry: n) else {
+            print(ServiceRefresh.stopLine(cause))
+            refreshCause = nil
+            return
+        }
+        print(ServiceRefresh.waitLine(cause, try: n))
+        refreshItem?.cancel()
+        let item = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            refreshItem = nil
+            refreshDue(try: n)
+        }
+        refreshItem = item
+        queue.asyncAfter(deadline: .now() + wait, execute: item)
+    }
+
+    /// On `queue`: try `n` is due. Made when ServiceRefresh says it is still needed: the service set on the
+    /// running listener again, or the listener replaced (no replacement while one is under way: it registers
+    /// anyway); then the next try waits. Otherwise the series ends.
+    private func refreshDue(try n: Int) {
+        guard let cause = refreshCause else { return }
+        guard ServiceRefresh.tryNeeded(cause, try: n, registered: registeredName != nil, listenerFailing: listenerFailures > 0) else {
+            refreshCause = nil
+            return
+        }
+        let step = ServiceRefresh.step(try: n)
+        print(ServiceRefresh.stepLine(step, try: n))
+        switch step {
+        case .setService:
+            if swap == .idle { listener.service = makeService() }
+        case .replaceListener:
+            beginSwap(retry: true)
+        }
+        scheduleRefresh(try: n + 1)
+    }
+
+    /// On `queue`, from `start()` where the refresh runs: the Mac's network watched, and a usable network that
+    /// differs from the last one seen starts a series (ServiceRefresh.networkChanged). Only its Wi-Fi and wired
+    /// interfaces count, never peer-to-peer Wi-Fi.
+    private func watchNetwork() {
+        let monitor = NWPathMonitor()
+        monitor.pathUpdateHandler = { [weak self] path in
+            guard let self else { return }
+            let interfaces = path.availableInterfaces.filter {
+                ServiceRefresh.homeInterface(name: $0.name, wifiOrWired: $0.type == .wifi || $0.type == .wiredEthernet)
+            }
+            let network = ServiceRefresh.Network(satisfied: path.status == .satisfied, interfaces: interfaces.map(\.name),
+                                                 gateways: path.gateways.map { "\($0)" })
+            let changed = ServiceRefresh.networkChanged(from: lastNetwork, to: network)
+            lastNetwork = network
+            if changed { startRefresh(.network) }
+        }
+        pathMonitor = monitor
+        monitor.start(queue: queue)
+    }
+
+    /// TEST ONLY (SILL_TEST_REGISTRATION), on `queue` at the first registration: each event at its second.
+    private func scheduleTestRegistrationEvents() {
+        guard testHost, serviceIsTest, let events = Self.testRegistration else { return }
+        for event in events {
+            queue.asyncAfter(deadline: .now() + event.at) { [weak self] in
+                guard let self else { return }
+                print("Test registration: \(event.cause.words) (SILL_TEST_REGISTRATION).")
+                if event.cause == .removed { registrationRemoved() } else { startRefresh(event.cause) }
+            }
+        }
     }
 
     /// Starts listening and advertising. Thread-safe: from here on the listener lives on `queue`.
@@ -993,6 +1180,7 @@ final class StreamServer {
             // The TXT record is set by now (the coordinator sets it before start): a fresh tag.
             if txtRecord != nil { listener.service = makeService() }
             listener.start(queue: queue)
+            if refreshes { watchNetwork() }   // the registration's refresh at a network change (ServiceRefresh)
         }
     }
 
