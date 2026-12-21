@@ -3,7 +3,7 @@ import Foundation
 /// The Mac's battery as a host tells its devices (`WindowList.macBattery`; the iPhone Duo's Mac Battery style around its
 /// cover's camera, iOSClient/CameraCorner.swift; docs/steps/2026-12-20-duo-corner.md). Read on the Mac without any
 /// permission (IOKit's power sources, SillHost's MacBatteryWatch) and put in every window list, so a host sends it at the
-/// start and again, in a list, only when it changes (a whole percent, or charging starting or stopping).
+/// start and again, in a list, only when it changes (a whole percent, or the Mac going on power or off it).
 ///
 /// Additive (docs/COMPATIBILITY.md): an optional field an older device skips, and a list sent again only for a change
 /// of it (every device before it takes the same list again unharmed: each of its fields is what it was). `{}` says this
@@ -12,7 +12,7 @@ import Foundation
 public struct MacBattery: Codable, Equatable, Sendable {
     /// The charge, 0 to 100; nil: this Mac has no battery.
     public var percent: Int?
-    /// It is on power (filling, or held full on its charger: the bolt shows for both); nil or false: on battery.
+    /// It is on power: charging, or held full on its charger (the bolt shows for both); nil or false: on its battery.
     public var charging: Bool?
 
     public init(percent: Int?, charging: Bool? = nil) {

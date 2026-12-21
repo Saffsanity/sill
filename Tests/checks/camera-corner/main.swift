@@ -1,5 +1,6 @@
 import Foundation
 import CoreGraphics
+import IOKit.ps
 
 // Tests/checks/camera-corner: see run.sh.
 var failures = 0, checks = 0
@@ -95,10 +96,31 @@ let up = C.placement(closed: true, occlusions: [lensUp, r(384, 0, 82, 84)], scre
 check(near(up?.area, r(384, 0, 82, 170.425)) && up?.lens == lensUp && near(up?.pill, devicePill) && up?.words == nil,
       "upright: the halo round the pill, words only with room \(String(describing: up))")
 check(near(up?.pillInArea, devicePill.offsetBy(dx: -384, dy: 0)), "the pill in the area's own space")
-check(near(C.placement(closed: true, occlusions: [lensUp, r(384, 0, 82, 84)], screen: upright, freeTo: 260)?.words, r(384, 170.425, 82, 22)),
-      "upright: the words under the halo, where the rows leave room")
-check(C.placement(closed: true, occlusions: [lensUp, r(384, 0, 82, 84)], screen: upright, freeTo: 190)?.words == nil,
-      "upright: no words without 22 pt of room")
+check(near(C.placement(closed: true, occlusions: [lensUp, r(384, 0, 82, 84)], screen: upright, freeTo: 260)?.words, r(384, 170.425, 82, 56)),
+      "upright: the words under the pill inside the area, 56 deep at most")
+check(C.placement(closed: true, occlusions: [lensUp, r(384, 0, 82, 84)], screen: upright, freeTo: 190)?.words == nil
+      && near(C.placement(closed: true, occlusions: [lensUp, r(384, 0, 82, 84)], screen: upright, freeTo: 192.5)?.words, r(384, 170.425, 82, 22.075)),
+      "upright: no words without 22 pt of room, all of it when less than 56")
+// Filled to the bottom of what is beside the column (Noah, 2026-12-20: "there's still some empty space below the
+// animation. Can you also make sure to fill that?"): the picture's bottom edge, Full Screen's room's.
+let filled = C.placement(closed: true, occlusions: [lensUp, r(384, 0, 82, 84)], screen: upright, freeTo: 236)
+check(near(filled?.area, r(384, 0, 82, 236)) && filled?.lens == lensUp && near(filled?.pill, devicePill) && filled?.corner == .bottomLeading,
+      "upright: the area down to the picture's bottom, the pill as before \(String(describing: filled))")
+check(near(filled?.words, r(384, 170.425, 82, 56)) && filled!.words!.maxY <= filled!.area.maxY && filled!.words!.minY >= deviceCam!.kept.maxY,
+      "upright: the words inside the area, under all that is kept")
+check(near(C.placement(closed: true, occlusions: [lensUp, r(384, 0, 82, 84)], screen: upright, freeTo: 664)?.area, r(384, 0, 82, 664))
+      && near(C.placement(closed: true, occlusions: [lensUp, r(384, 0, 82, 84)], screen: upright, freeTo: 664)?.words, r(384, 170.425, 82, 56)),
+      "Full Screen: the whole column to the room's foot, the words still just under the pill")
+check(near(C.placement(closed: true, occlusions: [lensUp, r(384, 0, 82, 84)], screen: upright, freeTo: 900)?.area, r(384, 0, 82, 678)),
+      "never past the screen's foot")
+check(near(C.placement(closed: true, occlusions: [lensUp, r(384, 0, 82, 84)], screen: upright, freeTo: 120)?.area, r(384, 0, 82, 170.425)),
+      "never shorter than the halo")
+check(near(C.placement(closed: true, occlusions: [r(382, 0, 84, 170), lensUp], screen: upright, freeTo: 236)?.area, r(382, 0, 84, 236))
+      && near(C.placement(closed: true, occlusions: [r(382, 0, 84, 170), lensUp], screen: upright, freeTo: 236)?.words, r(382, 170, 84, 56)),
+      "the simulator's reading filled too, the words under its box")
+check(near(C.placement(closed: true, occlusions: [lensUp, r(382, 0, 84, 678)], screen: upright, freeTo: 236)?.area, r(382, 0, 84, 236))
+      && C.placement(closed: true, occlusions: [lensUp, r(382, 0, 84, 678)], screen: upright, freeTo: 236)?.words == nil,
+      "the whole column kept: the style beside the picture, no words")
 check(near(C.placement(closed: true, occlusions: [lensUp, r(384, 0, 82, 84)], screen: upright, bottom: 78)?.area, r(384, 0, 82, 170.425)),
       "upright: the bar's bottom is not its end")
 // The simulator's box upright (iOS 27.1): it runs on under the lens for the clock; the pill to 7 above its bottom.
@@ -177,12 +199,44 @@ check(halo.allSatisfy { $0.centre.x > 0 && $0.centre.y > 0 && $0.centre.x < halo
 check(halo.contains { $0.band == 0 } && Set(halo.map(\.band)).count <= 20, "bands from the outline, 20 at most")
 let hn = halo.min { $0.band < $1.band }!, hf = halo.max { $0.band < $1.band }!
 check(hn.radius > hf.radius && C.dotAlpha(hn.band) > C.dotAlpha(hf.band), "strongest at the outline, fading outward")
-check(C.haloRipple(0).out == C.clearance && C.haloRipple(0).alpha == C.rippleAlpha, "ripples start just outside the pill")
-for i in 1..<C.rippleCount {
-    check(C.haloRipple(i).out > C.haloRipple(i - 1).out && C.haloRipple(i).alpha < C.haloRipple(i - 1).alpha && C.haloRipple(i).alpha > 0,
-          "each pill-shaped ring farther out and fainter")
+// Ripples: with no room below (the halo alone) exactly as before the room was filled: 6 rings, 24 pt in 24/7 s, steady.
+let bare = C.haloRipples(below: haloSize.height - pill.maxY)
+check(bare.travel == 24 && bare.count == 6 && abs(bare.period - 24.0 / 7) < 1e-9 && abs(bare.start - 1) < 1e-9,
+      "no room below: the rings as before \(bare)")
+for i in 0..<6 {
+    check(abs(C.haloRipple(i, bare).out - (C.clearance + 4 * CGFloat(i))) < 0.0001
+          && abs(C.haloRipple(i, bare).alpha - C.rippleAlpha * (1 - CGFloat(i) / 6)) < 0.0001, "no room below: ring \(i) as before")
 }
-check(abs(C.haloRipplePeriod - Double(C.haloRippleTravel) / 7) < 0.0001, "as fast as round the lens")
+// Filled: the rings run on down to the area's foot, steady near the pill, spreading apart on the way.
+let fill = filled!, fillPill = fill.pillInArea!, below = fill.area.height - fillPill.maxY
+for (room, rings) in [(below, 8), (CGFloat(7), 6), (CGFloat(120), 10), (CGFloat(500), 10)] {
+    let plan = C.haloRipples(below: room)
+    check(plan.count == rings, "\(room) below: \(rings) rings (\(plan.count))")
+    check(room < 25.5 || abs(C.clearance + plan.travel - room) < 0.0001, "\(room) below: the rings reach the foot")
+    check(C.haloRipple(0, plan).out == C.clearance && C.haloRipple(0, plan).alpha == C.rippleAlpha, "\(room) below: from just outside the pill")
+    var gaps: [CGFloat] = []
+    for i in 1..<plan.count {
+        let a = C.haloRipple(i - 1, plan), b = C.haloRipple(i, plan)
+        check(b.out > a.out && b.alpha < a.alpha && b.alpha > 0, "\(room) below: each pill-shaped ring farther out and fainter")
+        gaps.append(b.out - a.out)
+    }
+    check(zip(gaps, gaps.dropFirst()).allSatisfy { $1 >= $0 - 0.0001 }, "\(room) below: spreading apart on the way \(gaps)")
+    let first = plan.start * plan.travel / CGFloat(plan.period), last = (2 - plan.start) * plan.travel / CGFloat(plan.period)
+    check(first <= C.haloRippleSpeed + 0.0001 && last <= C.haloRippleFastest + 0.0001 && plan.start > 0 && plan.start <= 1,
+          "\(room) below: as fast as round the lens at the pill, 28 pt a second at most at the foot (\(first), \(last))")
+    check(room > 150 || abs(first - C.haloRippleSpeed) < 0.0001, "\(room) below: as fast as round the lens near the pill")
+    check(room > 150 || gaps[0] <= 6, "\(room) below: about as close as before near the pill (\(gaps[0]))")
+    check(abs(C.haloRippleAlong(1, plan) - plan.travel) < 0.0001 && C.haloRippleAlong(0, plan) == 0, "\(room) below: the whole way in a period")
+    // The timing handed to Core Animation is the same curve: a Bézier whose x is the time itself.
+    let t = C.haloRippleTiming(plan)
+    check(t.0 == 1 / 3 && t.2 == 2 / 3, "\(room) below: the timing's time steady")
+    for k in 0...10 {
+        let u = CGFloat(k) / 10, v = 1 - u
+        let y = 3 * v * v * u * CGFloat(t.1) + 3 * v * u * u * CGFloat(t.3) + u * u * u
+        check(abs(y * plan.travel - C.haloRippleAlong(u, plan)) < 0.01, "\(room) below: the timing at \(u)")
+    }
+}
+check(below > 70 && below < 75, "the device's room under the pill (\(below))")
 check(C.grown(pill, by: 3) == pill.insetBy(dx: -3, dy: -3), "a ring: the pill grown")
 for (t, x, y, a) in [(0.0, pill.midX, pill.minY, -CGFloat.pi / 2), (0.25, pill.maxX, pill.midY, 0), (0.5, pill.midX, pill.maxY, CGFloat.pi / 2),
                      (0.75, pill.minX, pill.midY, CGFloat.pi), (1.0, pill.midX, pill.minY, -CGFloat.pi / 2)] {
@@ -206,6 +260,49 @@ for i in 0..<C.haloRayCount {
     let l = C.haloRayLengths(i)
     check(l.allSatisfy { $0 > 0 && $0 <= 1.0001 } && abs((l.max() ?? 0) - 1) < 0.001 && abs(l.first! - l.last!) < 0.0001, "halo ray \(i)'s swing")
 }
+// Sun Rays: under the pill the rays pointing down run on into the room, never past its foot; the rest as before.
+for i in 0..<C.haloRayCount {
+    let at = C.around(C.grown(fillPill, by: C.rayGap), CGFloat(i) / CGFloat(C.haloRayCount))
+    let reach = C.haloRayReach(i, angle: at.angle, below: below)
+    check(reach >= C.haloRayMaximum(i) - 0.0001, "halo ray \(i): never shorter than before")
+    check(sin(at.angle) > 0.01 || abs(reach - C.haloRayMaximum(i)) < 0.0001, "halo ray \(i): only those pointing down run on")
+    check(at.point.y + reach * sin(at.angle) <= fill.area.height - C.haloRayFoot + 0.01, "halo ray \(i): its tip above the foot")
+    check(abs(C.haloRayReach(i, angle: at.angle, below: haloSize.height - pill.maxY) - C.haloRayMaximum(i)) < 0.0001,
+          "halo ray \(i): as before where nothing is below")
+    let fade = C.haloRayFade(i, reach: reach)
+    check(fade > 0 && fade <= 1 && abs(fade - min(1, C.haloRayMaximum(i) / reach)) < 0.0001, "halo ray \(i): solid for a short ray's length")
+}
+check(abs(C.haloRayReach(0, angle: .pi / 2, below: below) - (below - C.rayGap - C.haloRayFoot)) < 0.0001,
+      "the ray straight down: to the foot less 2")
+check(abs(C.haloRayReach(1, angle: .pi / 4, below: below) - (C.haloRayMaximum(1) + (below - C.rayGap - C.haloRayFoot - C.haloRayMaximum(1)) / 2)) < 0.0001,
+      "a ray at 45°: half the run")
+check(C.haloRayReach(0, angle: -.pi / 2, below: below) == C.haloRayMaximum(0) && C.haloRayReach(0, angle: 0, below: below) == C.haloRayMaximum(0)
+      && C.haloRayReach(0, angle: .pi, below: below) == C.haloRayMaximum(0), "up, sideways: short")
+check(C.haloRayReach(0, angle: .pi / 2, below: 3) == C.haloRayMaximum(0), "no room: short")
+// Dots: the grid through all of it, fading from the pill; in layers a band each near it, the rest still in one.
+let fillDots = C.haloDots(size: fill.area.size, pill: fillPill)
+check(fillDots.allSatisfy { C.outside($0.centre, pill: fillPill) - $0.radius >= C.clearance }, "filled: no dot on or under the pill")
+check(fillDots.contains { $0.centre.y > fill.area.height - C.dotSpacing } && fillDots.allSatisfy { $0.centre.y < fill.area.height },
+      "filled: dots down to the foot")
+for (size, dots) in [(haloSize, halo), (fill.area.size, fillDots),
+                     (CGSize(width: 82, height: 664), C.haloDots(size: CGSize(width: 82, height: 664), pill: fillPill))] {
+    let layers = C.dotLayers(dots)
+    check(layers.reduce(0) { $0 + $1.dots.count } == dots.count && Set(layers.flatMap { $0.dots.map { "\($0.centre)" } }).count == dots.count,
+          "\(size): every dot in one layer")
+    check(layers.allSatisfy { l in l.dots.allSatisfy { l.frame.contains(CGRect(x: $0.centre.x - $0.radius, y: $0.centre.y - $0.radius, width: 2 * $0.radius, height: 2 * $0.radius)) } },
+          "\(size): each dot inside its layer")
+    check(layers.allSatisfy { $0.frame == $0.frame.integral && $0.frame.width <= size.width + 2 && $0.frame.height <= size.height + 2 },
+          "\(size): whole points, no larger than the area")
+    check(layers.allSatisfy { l in l.moves ? l.dots.allSatisfy { $0.band == l.band } && C.dotNearness(l.band) > 0
+                                           : l.dots.allSatisfy { C.dotNearness($0.band) == 0 } && l.band == l.dots.map(\.band).min() },
+          "\(size): a moving layer a band near the pill, the far ones still")
+    check(layers.filter { !$0.moves }.count <= 1 && layers.count <= 18, "\(size): one still layer at most, 18 in all (\(layers.count))")
+    check(Set(layers.filter(\.moves).map(\.band)).count == layers.filter(\.moves).count, "\(size): a band once")
+}
+check(C.dotLayers(fillDots).first { !$0.moves }.map { $0.frame.minY > fillPill.maxY + 40 && $0.frame.maxY <= fill.area.height + 1 } == true,
+      "filled: the far dots, at the foot, one still layer \(C.dotLayers(fillDots).filter { !$0.moves }.map { ($0.band, $0.frame) })")
+check(C.dotLayers(fillDots).filter(\.moves).allSatisfy { $0.frame.height < fill.area.height || $0.band > 8 },
+      "filled: the bands near the pill only as large as they are")
 check(C.batteryOut - C.ringWidth / 2 >= C.clearance, "the battery's outline clear of the pill")
 check(pill.minX - C.batteryOut - C.ringWidth / 2 >= 0, "the battery's outline inside the area beside the pill")
 
@@ -295,6 +392,15 @@ check(MacBattery.test("57") == .some(MacBattery(percent: 57)) && MacBattery.test
 check(MacBattery.test("none") == .some(MacBattery.noBattery) && MacBattery.test("unknown") == .some(nil), "none and unknown")
 check(MacBattery.test("101") == nil && MacBattery.test("-1") == nil && MacBattery.test("57,full") == nil && MacBattery.test("") == nil
       && MacBattery.test("57,charging,x") == nil && MacBattery.test("x") == nil, "anything else does not parse")
+
+// The bolt whenever the Mac is on power (Noah, 2026-12-20: "Mac is at 100 and charging but no charging icon shown").
+check(MacBatteryWatch.onPower([kIOPSIsChargingKey: true, kIOPSPowerSourceStateKey: kIOPSACPowerValue]), "charging on power: the bolt")
+check(MacBatteryWatch.onPower([kIOPSIsChargingKey: false, kIOPSPowerSourceStateKey: kIOPSACPowerValue])
+      && MacBatteryWatch.onPower([kIOPSPowerSourceStateKey: kIOPSACPowerValue]), "full on its charger: the bolt")
+check(!MacBatteryWatch.onPower([kIOPSIsChargingKey: false, kIOPSPowerSourceStateKey: kIOPSBatteryPowerValue])
+      && !MacBatteryWatch.onPower([kIOPSPowerSourceStateKey: kIOPSBatteryPowerValue]) && !MacBatteryWatch.onPower([:]),
+      "on its battery: none")
+check(MacBatteryWatch.onPower([kIOPSIsChargingKey: true]), "charging, the source unsaid: the bolt")
 
 // MARK: The host's watch: a test host's steps, only a change sent
 check(MacBatteryWatch.testSteps("57;none;unknown")?.count == 3 && MacBatteryWatch.testSteps("57;x") == nil && MacBatteryWatch.testSteps("") == nil,

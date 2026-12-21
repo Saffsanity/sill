@@ -102,7 +102,8 @@ struct ContentView: View {
 ///   rows reach past; `-SillCoverBox N` makes the box N pt tall, `-SillCoverBox none` reads nothing.
 ///   At 678x466 it stands in for the camera and its box on the cover's side too (CameraCorner's style around it).
 ///   `-SillCameraCorner none|ripples|dots|sunRays|macBattery` chooses that style for the run, `-SillMockBattery
-///   57,charging|none|unknown` the mock Mac's battery (64% without it).
+///   57,charging|none|unknown` the mock Mac's battery (64% without it), `-SillCornerName 1` holds the style's name as a
+///   swipe shows it.
 /// * `-SillDrawer 1` — start with the app drawer open. This, `-SillScaleOpen 1` and `-SillSettings 1`
 ///   also work in a live session (the normal app with `-SillConnect`, and `-SillLive 1`), where each
 ///   opens 1.5 s after the stream screen shows, once the Desktop has started (StreamScreen); the Aa

@@ -99,12 +99,15 @@ final class MacBatteryWatch {
             return MacBattery.reading(present: d[kIOPSIsPresentKey] as? Bool ?? false,
                                       current: d[kIOPSCurrentCapacityKey] as? Int,
                                       maximum: d[kIOPSMaxCapacityKey] as? Int,
-                                      // On power counts as charging, filling or held full: a full battery on its
-                                      // charger says "charged", not charging, and the bolt was missing at 100%
-                                      // (Noah's MacBook, 2026-12-20).
-                                      charging: (d[kIOPSIsChargingKey] as? Bool == true)
-                                          || (d[kIOPSPowerSourceStateKey] as? String == kIOPSACPowerValue))
+                                      charging: onPower(d))
         }
         return .noBattery
+    }
+
+    /// Whether the bolt shows, from a power source's description: the battery charging, or the Mac on power at all (a
+    /// full battery held on its charger says charged, not charging; Noah, 2026-12-20: "Mac is at 100 and charging but no
+    /// charging icon shown").
+    static func onPower(_ description: [String: Any]) -> Bool {
+        description[kIOPSIsChargingKey] as? Bool == true || description[kIOPSPowerSourceStateKey] as? String == kIOPSACPowerValue
     }
 }
