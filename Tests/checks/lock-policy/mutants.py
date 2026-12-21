@@ -157,6 +157,8 @@ M = [
     # The list.
     ("list: unlocked lists change too", F, "        guard r.locked else { return list }\n        var l = list", "        var l = list"),
     ("list: windows kept while locked", F, "        l.windows = []\n", ""),
+    ("list: a locked list keeps the input source", F, "        l.inputSource = nil\n", ""),
+    ("list: a locked list keeps Caps Lock's switch", F, "        l.capsLockSwitches = nil\n", ""),
     ("list: clipboard kept while locked", F, "        l.clipboard = nil\n", ""),
     ("list: no `locked` while locked", F, "        l.locked = true\n", ""),
     ("list: no `offConsole` off console", F, "        l.offConsole = r == .offConsole ? true : nil\n", ""),
@@ -323,8 +325,6 @@ M = [
     ("list: a locked list keeps the Virtual Desktop's stop", F, "        l.desktopVirtual = nil\n", ""),
     ("list: a locked list drops `recordings`", F, "        l.locked = true\n", "        l.recordings = nil\n        l.locked = true\n"),
     ("list: a locked list keeps files", F, "        l.files = nil\n", ""),
-    ("list: a locked list keeps the input source", F, "        l.inputSource = nil\n", ""),
-    ("list: a locked list keeps Caps Lock's switch", F, "        l.capsLockSwitches = nil\n", ""),
     ("gate: a locked Mac's file parts go", F, "case .thumbnail, .appIcon, .appList, .audio, .clipboard, .cursorShape, .cursorKind, .macPointer, .fileChunk, .fileTransfer:",
      "case .thumbnail, .appIcon, .appList, .audio, .clipboard, .cursorShape, .cursorKind, .macPointer, .fileTransfer:"),
     ("gate: the view's files go", F, "case .audio, .clipboard, .cursorShape, .cursorKind, .macPointer, .fileChunk, .fileTransfer: return true",

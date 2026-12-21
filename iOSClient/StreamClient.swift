@@ -948,12 +948,6 @@ final class StreamClient: ObservableObject {
     /// (`WindowList.pinch`: `InputEvent.magnify` and `.rotate`, PinchRouting); nil from a Mac before it,
     /// which is sent neither. Cleared with the session.
     @Published var hostPinch: Int?
-    /// Whether this session's Mac repeats a key held down (`WindowList.keyRepeat`, KeyRepeat on the host):
-    /// 1 from a Mac with key repeat, 2 from one that also has the ISO keyboards' two extra keys (ISOKeys),
-    /// nil from one before key repeat. The stream's input view sends a hardware keyboard's characters as
-    /// keys only to a Mac that says 1 or more (KeyTyping), and ⌥ with one of those two keys only to one
-    /// that says 2 or more; to one before they go through iPadOS's text system. Cleared with the session.
-    var hostKeyRepeat: Int?
     /// Whether this session's Mac takes a switch of its input source (`WindowList.inputSource`: 1, InputSource), and
     /// whether its own Caps Lock switches it (`capsLockSwitches`), which Settings' Caps Lock row says (issue #482). Nil
     /// and false from a Mac before them and while it is locked. Cleared with the session.
@@ -963,6 +957,12 @@ final class StreamClient: ObservableObject {
     var macSwitching: HardwareKeyMap.Mac {
         HardwareKeyMap.Mac(takesInputSource: InputSource.macTakes(hostInputSource), capsLockSwitches: hostCapsLockSwitches)
     }
+    /// Whether this session's Mac repeats a key held down (`WindowList.keyRepeat`, KeyRepeat on the host):
+    /// 1 from a Mac with key repeat, 2 from one that also has the ISO keyboards' two extra keys (ISOKeys),
+    /// nil from one before key repeat. The stream's input view sends a hardware keyboard's characters as
+    /// keys only to a Mac that says 1 or more (KeyTyping), and ⌥ with one of those two keys only to one
+    /// that says 2 or more; to one before they go through iPadOS's text system. Cleared with the session.
+    var hostKeyRepeat: Int?
     /// Whether this session's Mac shows that a device records the stream (`WindowList.recordings`, #284): 1 from a
     /// Mac whose menu and log say it, nil from one before it. Settings' recording footnote says which. Cleared
     /// with the session.
@@ -3925,10 +3925,10 @@ final class StreamClient: ObservableObject {
         hostProtocol = nil
         hostGestures = nil
         hostPinch = nil
-        hostPencil = nil
-        hostKeyRepeat = nil
         hostInputSource = nil
         hostCapsLockSwitches = false
+        hostPencil = nil
+        hostKeyRepeat = nil
         hostRecordings = nil
         hostDesktopDisplays = nil
         hostDesktopDisplay = nil
@@ -4754,9 +4754,9 @@ final class StreamClient: ObservableObject {
                 if self.hostProtocol != list.protocol { self.hostProtocol = list.protocol }
                 if self.hostGestures != list.gestures { self.hostGestures = list.gestures }
                 if self.hostPinch != list.pinch { self.hostPinch = list.pinch }
-                self.hostKeyRepeat = list.keyRepeat
                 self.hostInputSource = list.inputSource
                 if self.hostCapsLockSwitches != (list.capsLockSwitches == true) { self.hostCapsLockSwitches = list.capsLockSwitches == true }
+                self.hostKeyRepeat = list.keyRepeat
                 if self.hostRecordings != list.recordings { self.hostRecordings = list.recordings }
                 self.desktopStopsChanged(list)
                 // A locked Mac's list has no windows: the drawer and the panel say why, the cover over the

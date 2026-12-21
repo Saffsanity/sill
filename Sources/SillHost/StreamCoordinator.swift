@@ -6069,13 +6069,13 @@ package final class StreamCoordinator {
         // This host takes a two-finger pinch and turn as the Mac's own trackpad gestures (PinchGestures), so a
         // device whose Pinch is Zoom on ‹Mac› sends them.
         list.pinch = Pinch.generation
-        // This host repeats a device's held key (KeyRepeat), so a device sends it a hardware keyboard's
-        // characters as keys.
-        list.keyRepeat = KeyRepeat.generation
         // This host's input source follows a device's keyboard (InputSourceSwitch, issue #482), and whether its own
         // Caps Lock switches it, so that a device's does too.
         list.inputSource = InputSource.generation
         list.capsLockSwitches = injector.inputSources.capsLockSwitches ? true : nil
+        // This host repeats a device's held key (KeyRepeat), so a device sends it a hardware keyboard's
+        // characters as keys.
+        list.keyRepeat = KeyRepeat.generation
         // This host shows a device's recording of the stream (#284) in its menu and its log, in every
         // list (a locked Mac's too: LockPolicy.list keeps it), so the device's Settings can say so.
         list.recordings = RecordingNotice.generation

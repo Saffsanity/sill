@@ -171,10 +171,10 @@ final class InputInjector {
         let what: String
         switch event.type {
         case .keyDown, .keyUp, .flagsChanged:
-            let key = event.getIntegerValueField(.keyboardEventKeycode)
-            let repeated = event.type == .keyDown && event.getIntegerValueField(.keyboardEventAutorepeat) != 0
             // What it carries beside the modifiers, as a keyboard's event does (KeyEventFlags), on a line of its own.
             if let own = KeyEventFlags.described(event.flags.rawValue) { print("Test input: the next key as a keyboard's: \(own)") }
+            let key = event.getIntegerValueField(.keyboardEventKeycode)
+            let repeated = event.type == .keyDown && event.getIntegerValueField(.keyboardEventAutorepeat) != 0
             what = "key \(key) " + (repeated ? "repeat" : event.type == .keyDown ? "down" : event.type == .keyUp ? "up" : "flags changed")
             print("Test input: \(what) (\(KeyStrokes.names(lastKeyFlags)))")
             return

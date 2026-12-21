@@ -67,16 +67,6 @@ public struct WindowList: Codable {
     /// pull request #66's `Bool` (never released) does not decode here and becomes an Int as it
     /// rebases.
     public var clipboard: Int?
-    /// Whether this host repeats a device's key held down (KeyRepeat, #162): 1 is a key repeated between
-    /// its down and its up, after the Mac's own Delay Until Repeat and at its Key Repeat Rate, each repeat
-    /// the key's down again with the autorepeat flag. Nil from every host before 2026-10-29: a device then
-    /// types a hardware keyboard's characters through iPadOS's text system, as it always did (iPadOS
-    /// repeats Delete and Space itself; sent as keys, a Mac that repeats none would type each once), and
-    /// sends them as keys only to a host that says so (the device's KeyTyping). 2 (from 2026-11-29): as 1,
-    /// and the ISO keyboards' two extra keys are keys this host has (ISOKeys), so a device sends ⌥ with one
-    /// of them as a key only to a host that says 2 or more; an older device reads 2 as 1. Set after the
-    /// initializer, whose parameters stay as they were: `list.keyRepeat = KeyRepeat.generation`.
-    public var keyRepeat: Int?
     /// Whether this host's input source follows a device's hardware keyboard (`InputEvent.inputSource`, issue #482): 1
     /// (`InputSource.generation`) takes the case. Nil from every host before it, which could not decode it, so a device
     /// sends it none. Left out while the Mac is locked or another user is on its screen (LockPolicy.list): the login
@@ -87,6 +77,16 @@ public struct WindowList: Codable {
     /// and types no capitals with it, as at the Mac. Left out otherwise, by every host before, and while locked, where
     /// Caps Lock types a password's capitals. Set after the initializer, as `keyRepeat`.
     public var capsLockSwitches: Bool?
+    /// Whether this host repeats a device's key held down (KeyRepeat, #162): 1 is a key repeated between
+    /// its down and its up, after the Mac's own Delay Until Repeat and at its Key Repeat Rate, each repeat
+    /// the key's down again with the autorepeat flag. Nil from every host before 2026-10-29: a device then
+    /// types a hardware keyboard's characters through iPadOS's text system, as it always did (iPadOS
+    /// repeats Delete and Space itself; sent as keys, a Mac that repeats none would type each once), and
+    /// sends them as keys only to a host that says so (the device's KeyTyping). 2 (from 2026-11-29): as 1,
+    /// and the ISO keyboards' two extra keys are keys this host has (ISOKeys), so a device sends ⌥ with one
+    /// of them as a key only to a host that says 2 or more; an older device reads 2 as 1. Set after the
+    /// initializer, whose parameters stay as they were: `list.keyRepeat = KeyRepeat.generation`.
+    public var keyRepeat: Int?
     /// What this host does when a device records the stream (#284, docs/recording-plan.md): 1 is its menu
     /// and its log saying that the device is recording, from the device's `ClientStats.recording`
     /// (`RecordingNotice.generation`). In every list, a locked Mac's too. Nil from every host before it,

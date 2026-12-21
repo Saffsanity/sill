@@ -461,15 +461,15 @@ trackpad's surface laid over it, which hands the Pencil and iPadOS's pointer on 
 the picture; this device's own arrow shows; the tour's picture card is "The Picture
 Is a Trackpad"; Settings dims Hold, Then Drag and Follow the Pointer, Direct Touch's
 rows; anything else is Direct Touch; `-SillSettingsScroll touch` the pane at its row, #178),
+`-Sill.optionAsCommand off|left|right|both` and `-Sill.capsLock
+switchBoth|switchMac|hyper|capitals` (its Use Option as ⌘ and Caps Lock for one run, in the
+normal app too, #549 and #482: HardwareKeyMap; the console's `hwkey:` lines say what each
+key became; the rows end the Keys group while a hardware keyboard is attached, which
+`-SillHardwareKeyboard 1` says one is),
 `-Sill.holdToLockModifiers 1` (its Hold to Lock
 Modifiers on for one run, in the normal app too: a finger held a second on ctrl,
 opt, cmd or shift locks it, #268; `-SillSettingsScroll keys` the pane at its
-Keys group, on every device), `-Sill.optionAsCommand off|left|right|both` and
-`-Sill.capsLock switchBoth|switchMac|hyper|capitals` (its Use Option as ⌘ and Caps
-Lock for one run, in the normal app too, #549 and #482: HardwareKeyMap; the console's
-`hwkey:` lines say what each key became), whose rows show while a hardware keyboard is
-attached (`-SillHardwareKeyboard 1` says one is; `-SillSettingsScroll hardwarekeys`
-the pane at them), `-Sill.macKeyCommands 0` (its Send ⌘ Shortcuts off for one
+Keys group, on every device), `-Sill.macKeyCommands 0` (its Send ⌘ Shortcuts off for one
 run, in the normal app too: on a Mac running the iPad app the input view claims no ⌘
 shortcut with a key command, #129; `-SillSettingsMac 1` shows the pane as on a Mac on a
 simulator, the row in Keys and no Touch Mode, nothing else acting as on one; `-SillSettingsScroll commands`

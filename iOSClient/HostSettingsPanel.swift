@@ -195,8 +195,6 @@ struct HostSettingsPanel: View {
     /// `follow`, to Follow the Pointer's switch and its footnote (PR #327).
     /// `touch`, to Touch Mode's row and its footnote (#178).
     /// `commands`, to Send ⌘ Shortcuts to ‹Mac› and its footnote (#129; on a Mac running the iPad app alone).
-    /// `hardwarekeys`, to Use Option as ⌘, Caps Lock and their footnotes (#549, #482; with a hardware keyboard, which
-    /// `-SillHardwareKeyboard 1` says there is).
     /// `clipboard`, to the clipboard's Paste row, so that photo shows it and the group's footnote under
     /// it (the review of #242: `gestures` shows only the two switches above them there).
     /// `pinch`, to Pinch's row, Rotate on ‹Mac› under it, and their footnote (PR #261); `clipboardgroup`,
@@ -222,7 +220,6 @@ struct HostSettingsPanel: View {
         case "follow"?: return followPointerRowID
         case "touch"?: return touchModeRowID
         case "commands"?: return macKeyCommandsRowID
-        case "hardwarekeys"?: return hardwareKeysID
         case "hold"?: return thumbnailHoldRowID
         case "typing"?: return hideThumbnailsRowID
         case "clipboard"?: return clipboardRowsID
@@ -252,7 +249,6 @@ struct HostSettingsPanel: View {
     private static let muteID = "mute"
     private static let touchModeRowID = "touchMode"
     private static let macKeyCommandsRowID = "macKeyCommands"
-    private static let hardwareKeysID = "hardwareKeys"
     private static let reverseScrollRowID = "reverseScroll"
     private static let followPointerRowID = "followPointer"
     private static let thumbnailHoldRowID = "thumbnailHold"
@@ -1416,7 +1412,6 @@ struct HostSettingsPanel: View {
         }
         // Use Option as ⌘ and Caps Lock (HardwareKeyMap, issues #549 and #482): while a hardware keyboard is attached.
         HardwareKeyRows(mac: mac, device: device, onAMac: Self.onAMac, macSwitches: client.hostCapsLockSwitches)
-            .id(Self.hardwareKeysID)
     }
 
     /// The Mac's window list said it takes a two-finger pinch and turn (`WindowList.pinch`).
