@@ -279,7 +279,7 @@ final class GamepadLink {
     }
 
     fileprivate func afterReads() {
-        if sends, now - lastUse >= 1 { lastUse = now; onUse?() }
+        if sends, coalescer.inUse, now - lastUse >= 1 { lastUse = now; onUse?() }
         updateHeartbeat()
         pump()
     }

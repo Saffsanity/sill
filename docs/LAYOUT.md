@@ -221,7 +221,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   (TLS to the saved Mac itself), `mayType`, the answer's phases, `biometryChanged`, the Keychain's service and the
   old one's, and every word; pure, `Tests/checks/unlock-policy`. `iOSClient/UnlockChip.swift`: the Keychain item
   (`UnlockPasswordStore`: `.biometryCurrentSet`, `WhenPasscodeSetThisDeviceOnly`, not synchronizable, the biometry's
-  state beside it), `UnlockModel`, the Unlock button over the stream, the one-time dialog and the switch in
+  state beside it; whether Face ID is there asked of the system once and kept, `UnlockPolicy.Kept`), `UnlockModel`, the Unlock button over the stream, the one-time dialog and the switch in
   Settings › This iPhone.
 - `Sources/SillHost/` — the `SillHostCore` library. `StreamCoordinator` (main
   actor; owns the pipeline, switches sources on client request, raises the
@@ -1659,7 +1659,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `Tests/checks/hardware-keyboard`; pbxproj AC01/FC01), `DeviceIdlePolicy` (when Sill
   holds the device's own auto-lock off: while a window the person can see streams,
   until 10 minutes after the person last used it, and what counts as the person's
-  use, a transfer of files' progress among it; pure, `Tests/checks/device-idle`; pbxproj AE30/FE30; StreamScreen's
+  use, a transfer of files' progress, the camera and the microphone used by the Mac among it; pure,
+  `Tests/checks/device-idle`; pbxproj AE30/FE30; StreamScreen's
   `DeviceIdleTimer` carries it out, PR #230), `PictureInPicturePolicy` (Picture in Picture,
   #291: when a window's picture is offered and which window, what counts as watched, heard and
   running while it shows, the pause, what ends it, the session's end when it ends with Sill in the
@@ -1698,7 +1699,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   delay; `DeviceCamera`, the stream on `sill.camera.media` from the source through CameraStream and the
   encoder to SessionLink; ClientStats' camera fields and DeviceIdlePolicy's camera; A466/F466) and
   `CameraChip` (the indicator in the chip corner: "Camera" over "‹app› on ‹Mac›" with Stop, "Camera Paused",
-  the symbol alone in Full Screen; A467/F467); StreamScreen places the chip, the Settings panel's This iPad
+  the symbol alone in Full Screen and over the open Apps list; A467/F467) and `LiveSigns` (where that sign and the
+  microphone's stand among the chips: one column in the chips' corner, the signs nearest it, so nothing there covers them,
+  whatever is open but Settings; the symbol alone; past the recording's light where the two do not fit side by side; pure,
+  `Tests/checks/live-signs`; pbxproj A911/F911); StreamScreen places the column, the Settings panel's This iPad
   group has Share Camera (a beta) and Camera: Front | Back,
   `FullScreenPolicy` (full screen, docs/full-screen-plan.md: Sill's controls hidden from Settings › Full
   Screen, the picture in the screen's room; the swipe in from the left edge, `EdgeSwipe` (a finger landing
@@ -1707,7 +1711,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   after 12, back at 200), the preview's cut, `RevealCut` (each layout's picture's place, from its own
   geometry with DuoPosture's split and PhonePortraitLayout), the pointer's dwell at the edge, when it is
   offered, when the controls come back by themselves, the shake (`Sill.shakeToShowControls`), the Settings
-  rows' place, the hint, the room (and `hiddenRoom`, the same room measured while the controls show: the
+  rows' place, the hint, Start in Full Screen (`Start`: once, at a session's start, after the tour; `SessionClock`, when a
+  session and its connection began, a move keeping the first), the room (and `hiddenRoom`, the same room measured while the controls show: the
   viewport's `room`, by which the Mac's Virtual Desktop tells a turn from a tap, phase 2b), the words; pure,
   `Tests/checks/full-screen`;
   pbxproj A279/F279),
@@ -1793,7 +1798,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `Tests/checks/picture-fit`; pbxproj A7F1/F7F1),
   `PictureSmoothing` (Picture Smoothing, issue #106 on addhumal's #107: This iPad's five levels, Automatic the
   system's layer and the default; which layer is fed the frames, `route`, with Picture in Picture; where the renderer
-  draws, `plan`, with pinch zoom; the filters' kernels and the reference resampler; pure, `Tests/checks/picture-smoothing`;
+  draws, `plan`, with pinch zoom; what becomes of a frame once iOS took the renderer's decoder, `feed`, a new one starting
+  at a keyframe alone; the filters' kernels and the reference resampler; pure, `Tests/checks/picture-smoothing`;
   pbxproj AB21/FB21), `StreamShader` (the renderer's two-pass Metal shader as text, held to the reference on the GPU by
   the same check; AB22/FB22) and `MetalStreamRenderer` (every level but Automatic: VideoToolbox's decode off the network
   queue, the newest frame drawn on its own queue, two drawables, a `CAMetalLayer` over the system's; AB23/FB23),
@@ -1815,10 +1821,12 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   the figures, the strip's and the panel's rows with VoiceOver's words, the Copy button's text without the Mac's name,
   and `place`, the first free corner of the picture's area clear of every rectangle kept off, else the best free band
   (`better`: the tallest, then the highest, then the leftmost; `band` in each column of `bandColumns`: the left edge and
-  just right of each rectangle), and `placePanel`, the panel at 120 points or else 88; pure,
+  just right of each rectangle), and `placePanel`, the panel at 120 points or else 88; `draws`, never over the open Apps
+  list; `Holders`, one battery watch for every window's overlay; pure,
   `Tests/checks/stats-for-nerds`; pbxproj A5D1/F5D1), `StatsOverlay` (the overlay on the stream screen, the strip or the
   panel with Copy and the minute's graph; `StatsSampler`, the figures once a second from `linkStats` only while the
-  switch is on, the display layer's renderer's shown and dropped frames, battery monitoring while on; the client's ask,
+  switch is on, the display layer's renderer's shown and dropped frames while its picture is the one on screen, battery
+  monitoring while on (`BatteryWatch`); the client's ask,
   `updateStatsAsk`; `.statsKeepOff()`, what the overlay keeps off; pbxproj A5D2/F5D2),
   `StreamClient+Viewport`, `ContentView` (connect screen with rows ending in
   Wired, Wi-Fi, Direct or Remote, the hint and Search Nearby, Add a Mac…, and
@@ -1993,11 +2001,13 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Photos; both Info.plists declare one document type (`public.item`,
   Alternate), open documents in place, share Documents in the Files app
   (UIFileSharingEnabled) and ask for add-only Photos access. Game controllers (docs/game-controller-plan.md §6):
-  `GamepadPolicy` (pure: when states go, the coalescer with its taps, 1 ms spacing and 250 ms heartbeat, the
+  `GamepadPolicy` (pure: when states go, the coalescer with its taps, 1 ms spacing and 250 ms heartbeat, nothing pressed
+  while nothing went, a refused message owed again; the list the Mac is owed, `ListLedger`; the
   paddles from a grip's extra buttons, the live readout, the rows' words; `Tests/checks/gamepad`),
-  `StreamClient+Gamepad` (`GamepadLink`: every controller, Bluetooth or wired, read report by report from
-  GameController's buffered input on `sill.pad`, and the touch controller's states, sent through
-  `SessionLink.sendPad`, never kept behind a fence; `PadReadings`, the live lines for Settings; the switch
+  `StreamClient+Gamepad` (`PadReader`: every controller, Bluetooth or wired, read once for every window, report by report
+  from GameController's buffered input on `sill.pad`; `GamepadLink`, a window's: those reports
+  and the touch controller's states, sent through
+  `SessionLink.sendPad`, never kept behind a fence, and the list, tried again until a move's fence is down; `PadReadings`, the live lines for Settings; the switch
   `Sill.gameController`, off), `TouchPadLayout` (pure: the touch controller's arrangement A at the largest scale that
   fits an area, `Placement` (where it goes upright and that the picture and the trackpad take no touches while it is
   on), which control a touch takes, the sticks, the D-pad and the fingers' tracker; `Tests/checks/gamepad`) and
@@ -2096,7 +2106,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Microphone, the app's one switch, off at every launch, and the permission, asked only as it is turned
   on; `MicrophoneHub`, the window the microphone goes from; the glue that steps MicrophonePolicy's
   DeviceLink on every change and starts or stops the recording; an interruption's pause; and `MicrophoneLight`,
-  the sign over both stream screens while the Mac hears this window's microphone). AudioOutput's
+  the sign while the Mac hears this window's microphone, placed by `LiveSigns`) and `DeviceMicrophone` (the device's own
+  rules beside MicrophonePolicy's: `Hold`, a call or an engine that would not start, and when it is tried again, since iOS
+  need not say a call's end; `Restarts`, the voice engine made again at most five times in ten seconds; the auto-lock
+  while it records and the row's sentence about it; pure, `Tests/checks/mic-device`; A912/F912). AudioOutput's
   engine runs in its voice mode while the window's microphone records (`setMicrophone`: voice
   processing, the tap on its input, other audio ducked as little as iOS allows), and `SharedSession`
   holds two needs, playing (`.playback`, mixing) and recording (`.playAndRecord`, `.voiceChat`, mixing,

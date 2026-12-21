@@ -111,10 +111,23 @@ MUTANTS = {
     "R5 the hidden room the safe area": ("        return room(size: whole, insets: insets, choice: choice, topIsStatusBar: topIsStatusBar,\n",
                                          "        return room(size: whole, insets: insets, choice: .safeArea, topIsStatusBar: topIsStatusBar,\n"),
     # Start in Full Screen (#416).
-    "T1 the switch ignored": ("guard switchOn, let connectedAt, startedFor != connectedAt else { return false }", "guard let connectedAt, startedFor != connectedAt else { return false }"),
-    "T2 every look hides again": ("guard switchOn, let connectedAt, startedFor != connectedAt else { return false }", "guard switchOn, let connectedAt else { return false }"),
-    "T3 whatever brings them back": ("        return hideAllowed(s)\n    }\n\n    // MARK: The Settings rows", "        return true\n    }\n\n    // MARK: The Settings rows"),
+    "T1 the switch ignored": ("guard l.session != nil, l.switchOn else { over = true; return false }", "guard l.session != nil else { over = true; return false }"),
+    "T2 every look hides again": ("            over = true\n            return true\n", "            return true\n"),
+    "T3 whatever brings them back": ("            guard FullScreenPolicy.hideAllowed(l.situation) else { return false }\n            over = true\n", "            over = true\n"),
     "T4 another key": ('static let startKey = "Sill.startInFullScreen"', 'static let startKey = "Sill.fullScreen"'),
+    "T5 before the tour has decided": ("guard !over, l.tourDecided else { return false }", "guard !over else { return false }"),
+    "T6 a line that clears an hour later hides them": ("            if heldUp, l.used { over = true; return false }\n", ""),
+    "T7 a touch in the first second ends the start": ("            if heldUp, l.used { over = true; return false }\n", "            if l.used { over = true; return false }\n"),
+    "T8 the Mac's cover holds a start up": ("            case .linkLine?, .window?: heldUp = true\n", "            case .linkLine?, .window?, .locked?: heldUp = true\n"),
+    "T9 the window's size no hold-up": ("            case .linkLine?, .window?: heldUp = true\n", "            case .linkLine?: heldUp = true\n"),
+    "T14 the line forgotten once it clears": ("            if heldUp, l.used { over = true; return false }\n", "            if heldUp, l.used, FullScreenPolicy.mustShow(l.situation) != nil { over = true; return false }\n"),
+    "T15 turned on mid-session hides them": ("guard l.session != nil, l.switchOn else { over = true; return false }", "guard l.session != nil, l.switchOn else { return false }"),
+    "T16 a new session's start over already": ("session = l.session; over = false; heldUp = false }", "session = l.session; heldUp = false }"),
+    "T17 a hold-up outlives its session": ("session = l.session; over = false; heldUp = false }", "session = l.session; over = false }"),
+    "T10 a move begins a session": ("    mutating func moved(at now: Date) { connectedAt = now }", "    mutating func moved(at now: Date) { connectedAt = now; beganAt = now }"),
+    "T11 a move leaves the connection's time": ("    mutating func moved(at now: Date) { connectedAt = now }", "    mutating func moved(at now: Date) {}"),
+    "T12 a new session keeps the last one's start": ("    mutating func began(at now: Date) { connectedAt = now; beganAt = now }", "    mutating func began(at now: Date) { connectedAt = now; beganAt = beganAt ?? now }"),
+    "T13 a session's end forgotten": ("    mutating func ended() { self = SessionClock() }", "    mutating func ended() { connectedAt = nil }"),
 }
 caught = 0
 for name, (old, new) in MUTANTS.items():

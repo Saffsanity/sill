@@ -64,6 +64,12 @@ M = [
     ("down to the reading at once", F, "            followed = lower\n", "            followed = reading\n"),
     ("the next step from the fall's start", F, "            underSince = reading < followed ? now : nil", "            underSince = reading < followed ? underSince : nil"),
     ("steps under the reading", F, "            underSince = reading < followed ? now : nil", "            underSince = now"),
+    # iOS's word on the capture session.
+    ("a camera taken back stays busy", F, "            case .running, .interruptionEnded: busy = false; multitasking = false", "            case .running: break\n            case .interruptionEnded: busy = false; multitasking = false"),
+    ("a start leaves the shared screen", F, "            case .running, .interruptionEnded: busy = false; multitasking = false", "            case .running, .interruptionEnded: busy = false"),
+    ("every word decides again", F, "            return self != was", "            return true"),
+    ("no word decides again", F, "            return self != was", "            return false"),
+    ("a camera that would not open asked for at once", F, "    static let retryAfter: Double = 1", "    static let retryAfter: Double = 0"),
     # Keyframes, the chip.
     ("a demand's keyframe every time", F, "        return now - (lastDemandedAt ?? -.infinity) >= 1", "        return true"),
     ("a periodic keyframe", F, "        guard demanded else { return false }", "        guard demanded else { return true }"),

@@ -1137,9 +1137,12 @@ final class StreamClient: ObservableObject {
     /// What keeps the microphone from recording though the Mac wants it: a call, or a voice engine that would not start
     /// (DeviceMicrophone.Hold), and when it is tried again.
     @Published var micHold = DeviceMicrophone.Hold()
-    /// The microphone records and sends now, and when it last stopped (systemUptime): the device's auto-lock counts from
-    /// it (DeviceMicrophone.lastUse).
+    /// The next look at a call whose end iOS may never say (DeviceMicrophone.Hold.lookEvery).
+    var micLookWork: DispatchWorkItem?
+    /// The microphone is to record and send now (`startMicrophone`), and its engine runs, so it does.
     @Published var micRecording = false
+    @Published var micRuns = false
+    /// When it last stopped after it ran (systemUptime): the device's auto-lock counts from it (DeviceMicrophone.lastUse).
     var micStoppedAt: Double?
     var micCapture: MicrophoneCapture?
     /// Share Camera (kind 46, StreamClient+Camera, docs/camera-plan.md): what this session's Mac takes of the

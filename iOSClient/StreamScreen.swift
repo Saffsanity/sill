@@ -158,7 +158,7 @@ final class DeviceIdleTimer {
         for i in entries.indices {
             guard let client = entries[i].client, let window = entries[i].window else { continue }
             let streaming = DeviceIdlePolicy.inUse(connected: client.connected, streams: client.active != .none,
-                                                   camera: client.cameraLook.capturing, microphone: client.micRecording)
+                                                   camera: client.cameraLook.capturing, microphone: client.micRuns)
             let front = window.windowScene?.activationState == .foregroundActive
             if !front { entries[i].frontSince = nil } else if entries[i].frontSince == nil { entries[i].frontSince = now }
             let used = DeviceIdlePolicy.lastUse(.init(input: client.lastPersonInputAt, control: client.lastActionAt,
@@ -355,7 +355,7 @@ struct StreamScreen: View {
     @AppStorage(StreamScreen.fullScreenHintsKey) private var hintsShown = 0
     /// Shake to Show Controls (Settings › This iPad): on unless turned off (FullScreenPolicy.shakeShows).
     @AppStorage(FullScreenPolicy.shakeKey) private var shakeShowsControls = true
-    /// Start in Full Screen (#416): its switch, and whether this session's start is over (FullScreenPolicy.Start).
+    /// Start in Full Screen (#416): its switch, and this session's start (FullScreenPolicy.Start).
     @AppStorage(FullScreenPolicy.startKey) private var startInFullScreen = false
     @State private var start = FullScreenPolicy.Start()
     /// Pinch (Settings › This iPad, PinchRouting, PR #261): Zoom Picture unless Zoom on ‹Mac› is chosen. Watched to
@@ -772,12 +772,9 @@ struct StreamScreen: View {
         }
         // Start in Full Screen (#416): once, at the session's start, after what the tour owes; turned on during a
         // session, from the next one (FullScreenPolicy.Start).
-        .onChange(of: startStep, initial: true) { _, step in
-            guard step != .wait else { return }
-            start.over(client.sessionBeganAt)
-            if step == .hide { hideChrome(by: "Start in Full Screen") }
+        .onChange(of: startLook, initial: true) { _, look in
+            if start.look(look) { hideChrome(by: "Start in Full Screen") }
         }
-        .onChange(of: startInFullScreen) { _, on in if on { start.over(client.sessionBeganAt) } }
         // The stream rate follows the panel (`StreamClient.wantedFPS`): re-send when Low Power Mode
         // toggles or the screen's mode changes. Both notifications can arrive off the main thread.
         .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange).receive(on: RunLoop.main)) { _ in
@@ -1509,13 +1506,13 @@ struct StreamScreen: View {
                                    offConsoleView: client.lockView)
     }
 
-    /// Start in Full Screen now (FullScreenPolicy.Start.step). The tour has decided once `considerTour` said so for this
-    /// session, or where it never runs by itself (a Debug build without `-SillTourState`).
-    private var startStep: FullScreenPolicy.Start.Step {
+    /// What Start in Full Screen goes by now (FullScreenPolicy.Start). The tour has decided once `considerTour` said so for
+    /// this session, or where it never runs by itself (a Debug build without `-SillTourState`).
+    private var startLook: FullScreenPolicy.Start.Look {
         let used = [client.lastInputAt, client.lastActionAt].compactMap { $0 }.max()
-        return start.step(switchOn: startInFullScreen, session: client.sessionBeganAt,
-                          tourDecided: client.tourSession.decided || !tourStore.automatic,
-                          used: used.flatMap { u in pictureAt.map { u > $0 } } ?? false, fullScreenSituation)
+        return .init(switchOn: startInFullScreen, session: client.sessionBeganAt,
+                     tourDecided: client.tourSession.decided || !tourStore.automatic,
+                     used: used.flatMap { u in pictureAt.map { u > $0 } } ?? false, situation: fullScreenSituation)
     }
 
     /// Settings › Full Screen's row: dimmed while a hide could not start (nothing streams, the window does

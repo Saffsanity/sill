@@ -1,0 +1,31 @@
+# The faults the two reviews of the 0.7.1 test build found in what is drawn (docs/steps/2026-12-21-fixes-071-ios.md), on
+# the agents' Duo (iOS 27.1): the camera's and the microphone's signs with every chip, the link's line, Stats for Nerds,
+# the recording's light, the Apps list, Full Screen and the tour; Stats for Nerds away from the Apps list; Start in Full
+# Screen after What's New; the words that changed.
+#   Scripts/harness-photos.sh Scripts/harness-photos/fixes-071-duo.cases --baseline origin/test-build-071
+signs-side          -SillLayout 852x393 -SillSafeArea 0,59,21,59 --pose=flat-landscape -SillCameraChip on -SillMicCase inuse
+signs-side-mic      -SillLayout 852x393 -SillSafeArea 0,59,21,59 --pose=flat-landscape -SillMicCase inuse
+signs-side-file     -SillLayout 852x393 -SillSafeArea 0,59,21,59 --pose=flat-landscape -SillCameraChip on -SillMicCase inuse -SillFiles sending
+signs-side-clip     -SillLayout 852x393 -SillSafeArea 0,59,21,59 --pose=flat-landscape -SillMicCase inuse -SillClipboardChip 1
+signs-side-line     -SillLayout 852x393 -SillSafeArea 0,59,21,59 --pose=flat-landscape -SillCameraChip on -SillMicCase inuse -SillSettingsCase linkbehind
+signs-side-stats    -SillLayout 852x393 -SillSafeArea 0,59,21,59 --pose=flat-landscape -SillCameraChip on -SillMicCase inuse -SillStats full
+signs-side-list     -SillLayout 852x393 -SillSafeArea 0,59,21,59 --pose=flat-landscape -SillCameraChip on -SillMicCase inuse -SillStats full -SillDrawer 1
+signs-side-full     -SillLayout 852x393 -SillSafeArea 0,59,21,59 --pose=flat-landscape -SillCameraChip on -SillMicCase inuse -SillFullScreen 1
+signs-up            -SillLayout 393x852 -SillSafeArea 59,0,34,0 -SillCameraChip on -SillMicCase inuse
+signs-up-line       -SillLayout 393x852 -SillSafeArea 59,0,34,0 -SillCameraChip on -SillMicCase inuse -SillSettingsCase linkbehind
+signs-up-line-rec   -SillLayout 393x852 -SillSafeArea 59,0,34,0 -SillCameraChip on -SillMicCase inuse -SillSettingsCase linkbehind -SillRecording on
+signs-up-file       -SillLayout 393x852 -SillSafeArea 59,0,34,0 -SillCameraChip on -SillMicCase inuse -SillFiles incoming
+signs-up-stats      -SillLayout 393x852 -SillSafeArea 59,0,34,0 -SillCameraChip on -SillMicCase inuse -SillStats full
+signs-cover-side    -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillCameraChip on -SillMicCase inuse -SillRecording on
+signs-cover-list    -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillCameraChip on -SillMicCase inuse -SillDrawer 1
+signs-cover-up      -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillCameraChip on -SillMicCase inuse
+signs-flat-side     -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillCameraChip on -SillMicCase inuse -SillStats compact
+signs-tour          -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillCameraChip on -SillMicCase inuse -SillTourState fresh --wait=6
+stats-list          -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillStats full -SillDrawer 1
+stats-no-list       -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillStats full
+start-whatsnew      -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -Sill.startInFullScreen 1 -SillTourState upgrade --wait=6
+start-after-tour    -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -Sill.startInFullScreen 1 -SillTourState upgrade -SillTourPress next@1 --wait=9
+start-full          -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -Sill.startInFullScreen 1
+words-mic           -SillLayout 393x852 -SillSafeArea 59,0,34,0 -SillSettings 1 -SillSettingsScroll mic -SillMicCase inuse --wait=5
+words-recording     -SillLayout 393x852 -SillSafeArea 59,0,34,0 -SillSettings 1 -SillSettingsScroll recording -SillSettingsCase soundoff --wait=5
+words-address       -SillLayout 393x852 -SillSafeArea 59,0,34,0 -SillConnectCase addaddress -Sill.macNicknames '{"A3C5HR4RBV67YR21":"Studio"}'

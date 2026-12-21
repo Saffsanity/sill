@@ -84,6 +84,10 @@ enum GamepadPolicy {
         /// Buttons pressed since the last send, per slot (to tell a tap from a release of something already sent).
         private var pressedSinceSend: [UInt8: PadButtons] = [:]
 
+        /// Something is pressed or moved now (PadState.holdsAnything), or was tapped since the last send: the person's use.
+        /// A controller at rest is none, however often it reports, nor is the touch controller coming on screen.
+        var inUse: Bool { !tapped.isEmpty || newest.values.contains(where: \.holdsAnything) }
+
         /// Sending starts (Settings closed, Sill back in front, the session connected): what was pressed and let go while
         /// nothing went is not for the game. What is held now goes, as it is held now.
         mutating func begin() { tapped = [:]; pressedSinceSend = [:] }

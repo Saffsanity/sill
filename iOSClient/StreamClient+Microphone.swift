@@ -263,7 +263,7 @@ extension StreamClient {
     func microphoneSessionStarted() {
         micDeviceLink = MicrophonePolicy.DeviceLink()
         micState = nil
-        if micHold.stands { _ = micHold.lookAgain() }
+        _ = micHold.lookAgain()
         microphoneUpdate()
     }
 
@@ -286,13 +286,25 @@ extension StreamClient {
         hostMicrophone = nil
     }
 
+    /// The device rule's inputs as the offer and the row say them (DeviceMicrophone.Hold.told): `microphoneInputs`, with
+    /// a call that is only being tried again still said while its engine starts.
+    private func microphoneTold(starting: Bool) -> MicrophonePolicy.Device {
+        var d = microphoneInputs
+        switch micHold.told(starting: starting) {
+        case .call?: d.interrupted = true
+        case .noMicrophone?: d.inputAvailable = false
+        case nil: break
+        }
+        return d
+    }
+
     /// The rule, stepped: this connection's offers and ends go out, and the recording starts or stops. Main thread.
     func microphoneUpdate() {
         let d = microphoneInputs
-        let step = micDeviceLink.step(d, claimOwed: MicrophoneSwitch.shared.claimOwed)
+        let records = MicrophonePolicy.records(d)
+        let step = micDeviceLink.step(microphoneTold(starting: records && !micRuns), claimOwed: MicrophoneSwitch.shared.claimOwed)
         if step.claimed { MicrophoneSwitch.shared.claimSpent() }
         for m in step.send { sendMicrophone(m) }
-        let records = MicrophonePolicy.records(d)
         if records, !micRecording {
             startMicrophone()
         } else if !records, micRecording {
@@ -341,24 +353,39 @@ extension StreamClient {
         return capture
     }
 
+    /// Asks for the voice engine; the recording begins once it runs (`microphoneRunning`), so a start that fails (a call
+    /// still on) sends the Mac nothing and shows no sign.
     private func startMicrophone() {
         let capture = microphoneCapture()
         micRecording = true
-        DeviceIdleTimer.shared.used()        // the device stays awake while it records (DeviceMicrophone.lastUse)
-        if MicrophoneCapture.source == .microphone {
-            sound.setMicrophone(capture.tap)
+        if MicrophoneCapture.source == .microphone { sound.setMicrophone(capture.tap) } else { microphoneRunning() }
+    }
+
+    /// The voice engine runs (the test tone needs none), or runs again in a new configuration: the capture begins its epoch,
+    /// whose format goes first, and the device stays awake from here on (DeviceMicrophone.lastUse). Whatever call held the
+    /// microphone is over, and the Mac hears so before the epoch. Main thread.
+    private func microphoneRunning() {
+        guard micRecording else { return }
+        micLookWork?.cancel(); micLookWork = nil
+        guard !micRuns else { return }
+        micRuns = true
+        if micHold.why != nil {
+            micHold.started()
+            microphoneUpdate()
+            guard micRecording else { return }
         }
-        capture.start()
+        DeviceIdleTimer.shared.used()
+        micCapture?.start()
     }
 
     /// When the microphone last counted as the person's use (DeviceIdlePolicy.Uses.microphone). Main thread.
     func microphoneHoldsAwake(now: Double) -> Double? {
-        DeviceMicrophone.lastUse(recording: micRecording, stoppedAt: micStoppedAt, now: now)
+        DeviceMicrophone.lastUse(recording: micRuns, stoppedAt: micStoppedAt, now: now)
     }
 
     private func stopMicrophone(why: String) {
         micRecording = false
-        micStoppedAt = ProcessInfo.processInfo.systemUptime
+        if micRuns { micRuns = false; micStoppedAt = ProcessInfo.processInfo.systemUptime }
         if MicrophoneCapture.source == .microphone { sound.setMicrophone(nil) }
         micCapture?.stop()
         #if DEBUG
@@ -376,14 +403,12 @@ extension StreamClient {
             print("mic: " + (self.micHold.interrupted ? "still held by a call" : "no microphone to record from") + " (\(reason))")
             #endif
             self.microphoneUpdate()
+            self.microphoneLooksLater()
         }
-        sound.onMicrophoneStarted = { [weak self] in
-            guard let self, self.micHold.retrying else { return }
-            self.micHold.started()
-        }
+        sound.onMicrophoneStarted = { [weak self] in self?.microphoneRunning() }
         // iOS may never say that an interruption ended (a call, Siri), so the microphone is tried again whenever it may
         // be free: the switch turned on, Sill back in front, a headset come or gone; a new session does it itself
-        // (`microphoneSessionStarted`).
+        // (`microphoneSessionStarted`); and every now and then while Sill stays in front (`microphoneLooksLater`).
         let center = NotificationCenter.default
         center.addObserver(forName: MicrophoneSwitch.changed, object: nil, queue: .main) { [weak self] _ in
             if MicrophoneSwitch.shared.on { self?.microphoneLookAgain(why: "the switch turned on") }
@@ -408,12 +433,31 @@ extension StreamClient {
     /// An audio interruption (a call, another app's recording) pauses the microphone until it ends, or until it is tried
     /// again (`microphoneLookAgain`). Main thread.
     func microphoneInterrupted(_ began: Bool) {
-        guard began ? !micHold.interrupted : micHold.stands || micHold.retrying else { return }
+        guard began ? !micHold.interrupted : micHold.why != nil else { return }
         if began { micHold.began() } else { micHold.ended() }
         #if DEBUG
         print(began ? "mic: paused (interruption)" : "mic: interruption over")
         #endif
         microphoneUpdate()
+        microphoneLooksLater()
+    }
+
+    /// While a call holds the microphone, the next look, `Hold.lookEvery` seconds on: a try only where the recording would
+    /// follow (Sill in front, the switch on, the Mac's app using it); none once nothing holds it. Main thread.
+    private func microphoneLooksLater() {
+        micLookWork?.cancel()
+        micLookWork = nil
+        guard micHold.interrupted else { return }
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.micHold.interrupted else { return }
+            var free = self.microphoneInputs
+            free.interrupted = false
+            if MicrophonePolicy.records(free) { self.microphoneLookAgain(why: "\(Int(DeviceMicrophone.Hold.lookEvery)) s on") }
+            // Not wanted now: again later. A try that is under way says itself how it went.
+            if self.micHold.interrupted { self.microphoneLooksLater() }
+        }
+        micLookWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + DeviceMicrophone.Hold.lookEvery, execute: work)
     }
 
     /// The microphone tried again after a call whose end iOS never said, or an engine that would not start
@@ -422,18 +466,19 @@ extension StreamClient {
         #if DEBUG
         if mockDiscovery { return }        // the harness's case stays
         #endif
-        guard micHold.stands else { return }
-        _ = micHold.lookAgain()
+        guard micHold.lookAgain() else { return }
         #if DEBUG
         print("mic: tried again (\(why))")
         #endif
         microphoneUpdate()
     }
 
-    /// The row as the rules word it, for the Settings panel: MicrophonePolicy's, and that this device stays awake while
-    /// the Mac hears it (DeviceMicrophone.footnote). Main thread.
+    /// The row as the rules word it, for the Settings panel: MicrophonePolicy's, a call it is being tried again after
+    /// still said until the engine runs, and that this device stays awake while the Mac hears it
+    /// (DeviceMicrophone.footnote). Main thread.
     var microphoneRow: MicrophonePolicy.Row {
-        let row = MicrophonePolicy.row(microphoneInputs, hostVersion: hostVersion, mac: macName.isEmpty ? "the Mac" : macName,
+        let row = MicrophonePolicy.row(microphoneTold(starting: micRecording && !micRuns), hostVersion: hostVersion,
+                                       mac: macName.isEmpty ? "the Mac" : macName,
                                        device: StreamClient.deviceWord, otherWindow: micOtherWindow)
         guard case .shown(let enabled, let words) = row else { return row }
         return .shown(enabled: enabled, footnote: DeviceMicrophone.footnote(words, heard: MicrophoneLight.shows(self),
@@ -458,9 +503,9 @@ struct MicrophoneLight: View {
     static let debugShown = false
     #endif
 
-    /// Whether the Mac hears this window's microphone now: it records, and the Mac says an app uses it.
+    /// Whether the Mac hears this window's microphone now: it runs, and the Mac says an app uses it.
     static func shows(_ client: StreamClient) -> Bool {
-        (client.micRecording || debugShown) && client.micState?.state == MicrophoneState.inUse
+        (client.micRuns || debugShown) && client.micState?.state == MicrophoneState.inUse
     }
 
     var body: some View {

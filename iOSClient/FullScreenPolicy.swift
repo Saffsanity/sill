@@ -421,35 +421,42 @@ enum FullScreenPolicy {
     /// - Once the picture is there and the tour has decided (`tourDecided`), so a tour or a What's New this session owes
     ///   comes first: the tour points at the controls, and never came by itself with them hidden at every start. Then as
     ///   soon as a hide may start (`hideAllowed`: nothing open, nothing that would bring the controls straight back).
-    /// - Turned on during a session, it is for the next: the row says "each time you connect".
+    /// - Turned on during a session, it is for the next: the row says "each time you connect". Another of Sill's windows
+    ///   hears of the switch in the middle of its own session too.
     /// - A start held up by what is no part of one, the link's line or a window that does not fill the screen, lasts only
     ///   until the person uses the session (`used`): the controls never go from under a hand because a line cleared.
     struct Start: Equatable {
-        /// The session (`SessionClock.beganAt`) whose start is over.
-        private(set) var overFor: Date?
-
-        enum Step: Equatable {
-            /// Not now, or nothing to do.
-            case wait
-            /// The controls hide, and the start is over.
-            case hide
-            /// The start is over without it: the controls stay for this session.
-            case over
+        /// What one look goes by.
+        struct Look: Equatable {
+            var switchOn: Bool
+            /// The session on screen (`SessionClock.beganAt`), nil between sessions.
+            var session: Date?
+            var tourDecided: Bool
+            /// The person has typed, clicked or picked something since the picture came.
+            var used: Bool
+            var situation: Situation
         }
+        /// The session looked at last, whether its start is over, and whether something no start waits for held it up.
+        private(set) var session: Date?
+        private(set) var over = true
+        private(set) var heldUp = false
 
         init() {}
 
-        func step(switchOn: Bool, session: Date?, tourDecided: Bool, used: Bool, _ s: Situation) -> Step {
-            guard switchOn, let session, overFor != session, tourDecided else { return .wait }
-            if FullScreenPolicy.hideAllowed(s) { return .hide }
-            switch FullScreenPolicy.mustShow(s) {
-            case .linkLine?, .window?: return used ? .over : .wait
-            default: return .wait
+        /// One look, at every change of what it goes by: true when the controls hide now, which ends the start.
+        mutating func look(_ l: Look) -> Bool {
+            if l.session != session { session = l.session; over = false; heldUp = false }
+            guard l.session != nil, l.switchOn else { over = true; return false }
+            guard !over, l.tourDecided else { return false }
+            switch FullScreenPolicy.mustShow(l.situation) {
+            case .linkLine?, .window?: heldUp = true
+            default: break
             }
+            if heldUp, l.used { over = true; return false }
+            guard FullScreenPolicy.hideAllowed(l.situation) else { return false }
+            over = true
+            return true
         }
-
-        /// `session`'s start is over: the controls hid, the switch was turned on during it, or `step` says so.
-        mutating func over(_ session: Date?) { overFor = session }
     }
 
     // MARK: The Settings rows

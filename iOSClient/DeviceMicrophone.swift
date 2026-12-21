@@ -8,29 +8,35 @@ import Foundation
 enum DeviceMicrophone {
     // MARK: A call, and trying again
 
-    /// What keeps this device's microphone from recording although the Mac wants it: an audio interruption (a call, Siri,
-    /// another app's recording), or a voice engine that would not start.
+    /// What keeps this device's microphone from recording although the Mac wants it.
     ///
     /// iOS does not promise an interruption's end, so nothing waits for it: whatever says the microphone may be free
     /// again (Sill back in front, the switch turned on, a new session, a headset come or gone) has it tried again
-    /// (`lookAgain`). Should the call still be on, the engine does not start, and the row reads "Paused during the call"
-    /// as before, until the next look.
+    /// (`lookAgain`), and while Sill stays in front and the Mac wants it, so does every `lookEvery` seconds of a call.
+    /// Should the call still be on, the engine does not start, nothing goes to the Mac, and the row reads "Paused during the
+    /// call" all the while.
     struct Hold: Equatable {
-        /// An interruption holds the audio, as far as iOS has said.
-        private(set) var interrupted = false
-        /// The voice engine would not start, or its route never settled (`Restarts`).
-        private(set) var failed = false
-        /// Being tried again after an interruption whose end never came: an engine that does not start now means the
-        /// call is still on, not that there is no microphone.
-        private(set) var retrying = false
+        static let lookEvery: Double = 15
+
+        enum Why: Equatable {
+            /// An audio interruption (a call, Siri, another app's recording), as far as iOS has said.
+            case call
+            /// The voice engine would not start, or its route never settled (`Restarts`).
+            case noMicrophone
+        }
+        private(set) var why: Why?
+        /// The microphone is being tried again: nothing is taken to hold it, though nothing shows yet that it is free.
+        private(set) var trying = false
 
         init() {}
 
-        /// Nothing records while either stands.
-        var stands: Bool { interrupted || failed }
+        /// Nothing records while it stands.
+        var stands: Bool { why != nil && !trying }
+        var interrupted: Bool { stands && why == .call }
+        var failed: Bool { stands && why == .noMicrophone }
 
         /// iOS: an interruption began.
-        mutating func began() { interrupted = true; retrying = false }
+        mutating func began() { why = .call; trying = false }
 
         /// iOS: it ended.
         mutating func ended() { self = Hold() }
@@ -38,20 +44,23 @@ enum DeviceMicrophone {
         /// Something says the microphone may be free again. True when there was something to try again.
         mutating func lookAgain() -> Bool {
             guard stands else { return false }
-            let call = interrupted
-            self = Hold()
-            retrying = call
+            trying = true
             return true
         }
 
-        /// The voice engine started.
-        mutating func started() { retrying = false }
+        /// The voice engine started: nothing holds it, whatever iOS said last.
+        mutating func started() { self = Hold() }
 
-        /// The voice engine did not start.
+        /// The voice engine did not start: the call is still on, if one was the last thing known; else no microphone.
         mutating func startFailed() {
-            if retrying { interrupted = true } else { failed = true }
-            retrying = false
+            if why != .call { why = .noMicrophone }
+            trying = false
         }
+
+        /// What the row and the Mac's offer say holds it. While the engine is being started (`starting`) that is what held
+        /// it last, until the engine runs: neither hears of a pause gone and back at every try of a call that is still on.
+        /// Free as far as anyone knows, and nothing starting (the Mac's app stopped using it meanwhile): nothing.
+        func told(starting: Bool) -> Why? { stands || starting ? why : nil }
     }
 
     // MARK: A route that won't settle
