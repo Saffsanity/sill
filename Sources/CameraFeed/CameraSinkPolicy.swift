@@ -21,6 +21,10 @@ import Foundation
 ///   refused, with the reason; a Sill Camera from before then (no `v`) refused every Sill, so Sill does not feed it at
 ///   all (its start could hang) and waits for macOS to put this Sill's in its place. No answer within `answerWait`, or no
 ///   Sill Camera within `deviceWait` of its activation, is said too.
+/// - This account's place on the Mac's screen, and the bound on every call (2026-12-21, docs/camera-plan.md §22): Sill
+///   feeds Sill Camera only while its account is on the screen (`Screen`), because a user switch with the feed running
+///   can hang CoreMediaIO inside Sill, and Sill's main thread with it; and each call of CoreMediaIO's has a name and a
+///   bound (`Call`, `Calls`), past which Sill says so and asks it nothing more until it comes back.
 package enum CameraSinkPolicy {
     // MARK: The answer
 
@@ -78,6 +82,128 @@ package enum CameraSinkPolicy {
         guard let top = try? JSONSerialization.jsonObject(with: profile) as? [String: Any],
               let cameras = top["SPCameraDataType"] as? [[String: Any]] else { return nil }
         return cameras.contains { ($0["spcamera_unique-id"] as? String) == uid }
+    }
+
+    // MARK: This account off the Mac's screen (2026-12-21, docs/camera-plan.md §22)
+
+    /// How long this account is back on the Mac's screen before Sill feeds Sill Camera again (macOS brings the cameras
+    /// back, and may lock the screen, in the first two seconds), and how soon Sill asks again while CoreMediaIO still
+    /// counts this account as switched away.
+    package static let backSettle: Double = 3
+    package static let suspendedPoll: Double = 2
+    /// How long after this account left the screen Sill asks CoreMediaIO one harmless question: it suspends the cameras
+    /// about a second after the leaving, and a hang there shows itself only at the return otherwise.
+    package static let leftCheck: Double = 4
+
+    /// Whether Sill may ask Sill Camera to take its feed now.
+    package enum Ask: Equatable {
+        case now
+        /// Not yet: look again after this many seconds.
+        case wait(Double)
+        /// Not while this account is off the screen: its return asks again.
+        case whenBack
+    }
+
+    /// This account's place on the Mac's screen, as the console's own witness says it (SessionLock.onScreen). On the
+    /// screen until told otherwise.
+    package struct Screen: Equatable, Sendable {
+        package private(set) var here = true
+        /// When it came back; nil when it never left, or is away.
+        package private(set) var backAt: Double?
+
+        package init() {}
+
+        /// The witness's word at `now`: whether it changed anything.
+        package mutating func saw(here isHere: Bool, at now: Double) -> Bool {
+            guard isHere != here else { return false }
+            here = isHere
+            backAt = isHere ? now : nil
+            return true
+        }
+
+        package func ask(at now: Double) -> Ask {
+            guard here else { return .whenBack }
+            guard let backAt, now - backAt < CameraSinkPolicy.backSettle else { return .now }
+            return .wait(CameraSinkPolicy.backSettle - (now - backAt))
+        }
+    }
+
+    // MARK: The bound on every call (2026-12-21, docs/camera-plan.md §22)
+
+    /// What Sill has CoreMediaIO do, in the log's words. CoreMediaIO's calls have no time limit of their own and some never
+    /// return, so each runs on `sill.camera.cmio`, one at a time, and is watched from `sill.camera`.
+    package enum Call: String, CaseIterable, Sendable {
+        case look = "looking for Sill Camera"
+        case start = "starting Sill's feed"
+        case stop = "stopping Sill's feed"
+        case devices = "listing the Mac's cameras"
+        case write = "telling Sill Camera what to show"
+        case read = "reading what Sill Camera asks for"
+        case check = "a check that it still answers"
+
+        /// Queued even while an earlier call is stuck: what Sill started must be stopped once CoreMediaIO comes back.
+        /// Anything else is asked afresh then.
+        var waitsItsTurn: Bool { self == .stop }
+    }
+
+    /// How long a call may run before it counts as stuck.
+    package static let callWait: Double = answerWait
+
+    /// The calls on `sill.camera.cmio`: the one that runs, and whether it is stuck.
+    package struct Calls: Equatable, Sendable {
+        package private(set) var running: Call?
+        package private(set) var since: Double = 0
+        /// The running call passed `callWait` and was said: nothing more is asked until it returns.
+        package private(set) var stuck = false
+
+        package init() {}
+
+        /// Whether `call` may be queued now.
+        package func takes(_ call: Call) -> Bool { !stuck || call.waitsItsTurn }
+
+        package mutating func began(_ call: Call, at now: Double) {
+            running = call
+            since = now
+        }
+
+        /// The running call returned: the call and how long it took when it had been said stuck, else nil.
+        package mutating func ended(at now: Double) -> (call: Call, seconds: Double)? {
+            defer { running = nil; stuck = false }
+            guard stuck, let running else { return nil }
+            return (running, now - since)
+        }
+
+        /// The running call once it has passed `callWait`, once: stuck from here on.
+        package mutating func late(at now: Double) -> (call: Call, seconds: Double)? {
+            guard !stuck, let running, now - since >= CameraSinkPolicy.callWait else { return nil }
+            stuck = true
+            return (running, now - since)
+        }
+
+        /// How long until the running call would be late: a look that found it still in time looks again then. Nil when none
+        /// runs, or the one that does is stuck already.
+        package func dueIn(at now: Double) -> Double? {
+            guard !stuck, running != nil else { return nil }
+            return max(0, CameraSinkPolicy.callWait - (now - since))
+        }
+    }
+
+    // MARK: The lines of both
+
+    package static let leftLine = "Camera: this account is no longer on the Mac's screen; Sill stops feeding Sill Camera until it is back."
+    package static let backLine = "Camera: this account is back on the Mac's screen; Sill feeds Sill Camera again in \(Int(backSettle)) s."
+    package static let suspendedLine = "Camera: macOS still counts this account as switched away; Sill feeds Sill Camera once it does not."
+
+    /// A call that has not come back: what, for how long, and what it means. Off the screen (or in the check that follows a
+    /// leaving) it is the hang of 2026-12-21, which stops Sill's main thread at the return: said before it does.
+    package static func lateLine(_ call: Call, seconds: Double, onScreen: Bool) -> String {
+        let what = "Camera: CoreMediaIO has not come back from \(call.rawValue) in \(Int(seconds.rounded(.down))) s; Sill asks it nothing more until it does."
+        return onScreen ? what + " If Sill Camera stays silent, quit Sill and open it again."
+            : what + " Sill may stop answering devices once this account is back on the Mac's screen: quit Sill and open it again."
+    }
+
+    package static func cameBackLine(_ call: Call, seconds: Double) -> String {
+        "Camera: CoreMediaIO came back from \(call.rawValue) after \(Int(seconds.rounded(.down))) s."
     }
 
     /// What Sill Camera's demand says of the feed of the Sill whose pid is `me`.

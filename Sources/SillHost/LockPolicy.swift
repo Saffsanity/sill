@@ -77,9 +77,19 @@ enum LockPolicy {
     }
 
     /// The screen's lock state (notify(3)): loginwindow sets `screenStateName`'s state to 1 at a lock and
-    /// to 0 at the unlock and when this session moves off the console (seen 2026-10-31).
+    /// to 0 at the unlock and when this session moves off the console (seen 2026-10-31). It posts that name only at a
+    /// lock; an unlock it posts as `screenUnlockedName`, the state just set back (its own log, 2026-12-21). A host that
+    /// heard the first name alone learned of an unlock through Sill.app's main thread or the once-a-second poll only: on
+    /// 2026-12-21 the main thread hung, and Sill never said the Mac was unlocked.
     enum Screen: Equatable, Sendable { case notRead, locked, unlocked, unreadable }
     static let screenStateName = "com.apple.sessionagent.screenIsLocked"
+    static let screenUnlockedName = "com.apple.sessionagent.screenIsUnlocked"
+
+    /// The names SessionLock registers for the screen's state read under `state` (a test's own name has a second one of
+    /// its own): each only makes it look; what it finds is the state's.
+    static func screenNames(state: String) -> [String] {
+        [state, state == screenStateName ? screenUnlockedName : state + ".unlocked"]
+    }
 
     /// notify_register_dispatch's and notify_get_state's answers (0 is NOTIFY_STATUS_OK) and the state.
     static func screen(registered: UInt32, got: UInt32, state: UInt64) -> Screen {
@@ -800,6 +810,8 @@ final class LockGate: @unchecked Sendable {
     }
 
     var reading: LockPolicy.Reading { state.withLock { $0.reading } }
+    /// The console's own witness, as SessionLock last read it (`setConsoleTaken`): another session holds it.
+    var consoleTaken: Bool { state.withLock { $0.consoleTaken } }
     var established: Bool { state.withLock { $0.established } }
     var locked: Bool { reading.locked }
     /// The off-console view applies now (LockPolicy.offConsoleView).

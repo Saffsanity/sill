@@ -540,6 +540,129 @@ do {
     check(fresh.arrive(count: 0, capacity: 0, at: 0) == .enqueue, "a queue that says no capacity yet: one goes in")
 }
 
+// MARK: - The sink: this account off the Mac's screen (2026-12-21, docs/camera-plan.md §22)
+
+do {
+    check(S.backSettle == 3 && S.suspendedPoll == 2 && S.leftCheck == 4, "3 s after a return, every 2 s while suspended, a check 4 s after a leaving")
+    var screen = S.Screen()
+    check(screen.here && screen.backAt == nil && screen.ask(at: 0) == .now, "on the screen until told otherwise: Sill asks at once")
+    check(!screen.saw(here: true, at: 5) && screen.ask(at: 5) == .now, "told it is where it was: nothing changed, nothing to wait for")
+    check(screen.saw(here: false, at: 10), "it left")
+    check(!screen.here && screen.ask(at: 10) == .whenBack && screen.ask(at: 100_000) == .whenBack, "away: nothing is asked, however long")
+    check(!screen.saw(here: false, at: 20), "told again: no change")
+    check(screen.saw(here: true, at: 30) && screen.backAt == 30, "it is back")
+    check(screen.ask(at: 30) == .wait(3) && screen.ask(at: 32) == .wait(1), "Sill waits out the return's three seconds: \(screen.ask(at: 30)), \(screen.ask(at: 32))")
+    check(screen.ask(at: 33) == .now && screen.ask(at: 5_000) == .now, "then asks")
+    check(!screen.saw(here: true, at: 31) && screen.backAt == 30, "the return's time is its first word")
+    // Away again within the settle: no feed starts, and the next return counts afresh.
+    check(screen.saw(here: false, at: 31) && screen.ask(at: 33) == .whenBack && screen.backAt == nil, "away again inside the settle")
+    check(screen.saw(here: true, at: 40) && screen.ask(at: 41) == .wait(2), "the next return's own three seconds")
+}
+
+// MARK: - The sink: the bound on every call
+
+do {
+    typealias C = S.Call
+    check(S.callWait == 5 && S.callWait == S.answerWait, "a call has five seconds")
+    check(C.allCases.count == 7 && Set(C.allCases.map(\.rawValue)).count == 7, "each call has its own words")
+    check(C.allCases.filter(\.waitsItsTurn) == [.stop], "only a stop waits behind a stuck call")
+    var c = S.Calls()
+    check(C.allCases.allSatisfy { c.takes($0) } && c.late(at: 100) == nil && c.dueIn(at: 100) == nil && c.ended(at: 100) == nil, "none runs: all taken, none late")
+    // In time.
+    c.began(.read, at: 10)
+    check(c.running == .read && c.dueIn(at: 12) == 3 && c.late(at: 14.9) == nil && !c.stuck, "runs, not late yet: due in 3 s")
+    check(c.ended(at: 14.95) == nil && c.running == nil, "came back in time: nothing to say")
+    // The stop of 2026-12-21, as a call of Sill's own would have shown it.
+    c.began(.stop, at: 20)
+    let late = c.late(at: 25)
+    check(late?.call == .stop && late?.seconds == 5, "five seconds: late, which and how long: \(String(describing: late))")
+    check(c.stuck && c.late(at: 30) == nil && c.dueIn(at: 30) == nil, "said once")
+    check(C.allCases.filter { c.takes($0) } == [.stop], "stuck: nothing is queued behind it but a stop")
+    let back = c.ended(at: 47.5)
+    check(back?.call == .stop && back?.seconds == 27.5, "it came back: which, after how long: \(String(describing: back))")
+    check(!c.stuck && c.running == nil && C.allCases.allSatisfy { c.takes($0) }, "everything is taken again")
+    // A call that waited behind another is timed from when it began.
+    c.began(.look, at: 50)
+    _ = c.ended(at: 54)
+    c.began(.write, at: 54)
+    check(c.late(at: 58.9) == nil && c.dueIn(at: 58) == 1 && c.late(at: 59)?.call == .write, "timed from its own beginning")
+    // Overdue and not looked at yet: due now, never below zero.
+    c = S.Calls()
+    c.began(.check, at: 0)
+    check(c.dueIn(at: 9) == 0, "overdue: due now")
+}
+
+// MARK: - The sink: the lines of both
+
+do {
+    check(S.leftLine == "Camera: this account is no longer on the Mac's screen; Sill stops feeding Sill Camera until it is back.", S.leftLine)
+    check(S.backLine == "Camera: this account is back on the Mac's screen; Sill feeds Sill Camera again in 3 s.", S.backLine)
+    check(S.suspendedLine == "Camera: macOS still counts this account as switched away; Sill feeds Sill Camera once it does not.", S.suspendedLine)
+    check(S.lateLine(.read, seconds: 5.6, onScreen: true) == "Camera: CoreMediaIO has not come back from reading what Sill Camera asks for in 5 s; Sill asks it nothing more until it does. If Sill Camera stays silent, quit Sill and open it again.",
+          S.lateLine(.read, seconds: 5.6, onScreen: true))
+    check(S.lateLine(.check, seconds: 5, onScreen: false) == "Camera: CoreMediaIO has not come back from a check that it still answers in 5 s; Sill asks it nothing more until it does. Sill may stop answering devices once this account is back on the Mac's screen: quit Sill and open it again.",
+          S.lateLine(.check, seconds: 5, onScreen: false))
+    check(S.cameBackLine(.stop, seconds: 27.9) == "Camera: CoreMediaIO came back from stopping Sill's feed after 27 s.", S.cameBackLine(.stop, seconds: 27.9))
+    for l in [S.leftLine, S.backLine, S.suspendedLine] + S.Call.allCases.flatMap({ [S.lateLine($0, seconds: 5, onScreen: true), S.lateLine($0, seconds: 5, onScreen: false), S.cameBackLine($0, seconds: 9)] }) {
+        check(l.hasPrefix("Camera: ") && l.hasSuffix(".") && !l.contains("\n") && !l.contains("’"), "a log line like the others: \(l)")
+    }
+}
+
+// MARK: - Random lives: the sink through user switches and stuck calls
+
+do {
+    // A model of CameraSink's rule: a feed may start only when `ask` says now, so none starts or runs while the account is
+    // away; a call goes in only when `takes` says so, one runs at a time, and each stuck one is said once and ends once.
+    var rng = Rand(state: 0x5C_4EE2)
+    var lives = 0, switches = 0, starts = 0, stuckOnes = 0, refusedCalls = 0
+    outer: for life in 0..<20_000 {
+        var screen = S.Screen(), calls = S.Calls(), now = 0.0, here = true, back = -100.0, feeding = false
+        var running: (call: S.Call, since: Double)?, said = false, stops = 0
+        for _ in 0..<rng.int(5...60) {
+            now += Double(rng.int(1...40)) / 10
+            switch rng.int(0...5) {
+            case 0:
+                let to = rng.chance(0.5)
+                if screen.saw(here: to, at: now) != (to != here) { check(false, "life \(life): a change of the screen misread"); break outer }
+                if to != here { switches += 1; if to { back = now } else { feeding = false } }
+                here = to
+            case 1:
+                switch screen.ask(at: now) {
+                case .now:
+                    if !here || now - back < S.backSettle { check(false, "life \(life): asked \(here ? "inside the settle" : "while away")"); break outer }
+                    feeding = true; starts += 1
+                case .wait(let s):
+                    if !here || s <= 0 || abs(now + s - (back + S.backSettle)) > 0.0001 { check(false, "life \(life): waits \(s) at \(now), back at \(back)"); break outer }
+                case .whenBack:
+                    if here { check(false, "life \(life): waits for a return while here"); break outer }
+                }
+            case 2:
+                let call = S.Call.allCases[rng.int(0...S.Call.allCases.count - 1)]
+                let takes = calls.takes(call)
+                if takes != (!said || call == .stop) { check(false, "life \(life): \(call) \(takes ? "taken" : "refused") with \(said ? "a" : "no") stuck call"); break outer }
+                if !takes { refusedCalls += 1 } else if running != nil { stops += call == .stop ? 1 : 0 } else { calls.began(call, at: now); running = (call, now) }
+            case 3:
+                let r = calls.ended(at: now)
+                if (r != nil) != said || r.map({ $0.call != running!.call || abs($0.seconds - (now - running!.since)) > 0.0001 }) == true {
+                    check(false, "life \(life): an end misread: \(String(describing: r))"); break outer
+                }
+                running = nil; said = false
+            default:
+                let l = calls.late(at: now)
+                let due = running.map { !said && now - $0.since >= S.callWait } ?? false
+                if (l != nil) != due { check(false, "life \(life): \(String(describing: l)) at \(now) for \(String(describing: running))"); break outer }
+                if l != nil { said = true; stuckOnes += 1 }
+            }
+            if feeding, !here { check(false, "life \(life): fed while away"); break outer }
+            if calls.stuck != said || calls.running != running?.call { check(false, "life \(life): the calls' state"); break outer }
+        }
+        lives += 1
+    }
+    check(lives == 20_000 && switches > 50_000 && starts > 20_000 && stuckOnes > 5_000 && refusedCalls > 5_000,
+          "every life ran (\(lives)), reaching every part: \(switches) switches, \(starts) starts, \(stuckOnes) stuck, \(refusedCalls) refused")
+    print("screen and call lives: \(switches) switches of the screen, \(starts) starts, \(stuckOnes) stuck calls, \(refusedCalls) refused behind one")
+}
+
 // MARK: - Random lives: the request
 
 do {

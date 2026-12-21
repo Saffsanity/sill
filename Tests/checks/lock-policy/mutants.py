@@ -338,5 +338,10 @@ M = [
     ("gate: a cancel withheld", F, "case .cancel?: return true\n        case .answer?", "case .cancel?: return false\n        case .answer?"),
     ("a locked Mac takes a device's files", F, "case .files(let cancels): return cancels ? .take : .refuse(.files)", "case .files: return .take"),
     ("a locked Mac refuses a transfer's cancel", F, "case .files(let cancels): return cancels ? .take : .refuse(.files)", "case .files: return .refuse(.files)"),
+    # The unlock's own notice, and the gate's witness (2026-12-21).
+    ("screenNames: the state's name alone", F, "        [state, state == screenStateName ? screenUnlockedName : state + \".unlocked\"]", "        [state, state]"),
+    ("screenNames: a test hears macOS's unlock", F, "        [state, state == screenStateName ? screenUnlockedName : state + \".unlocked\"]", "        [state, screenUnlockedName]"),
+    ("screenNames: the unlock's name misspelt", F, 'static let screenUnlockedName = "com.apple.sessionagent.screenIsUnlocked"', 'static let screenUnlockedName = "com.apple.sessionagent.screenUnlocked"'),
+    ("LockGate: the witness read as the view", F, "    var consoleTaken: Bool { state.withLock { $0.consoleTaken } }", "    var consoleTaken: Bool { state.withLock { $0.view } }"),
 ]
 sys.exit(0 if module.mutate("lock-policy", M, sys.argv[1]) else 1)

@@ -4,6 +4,7 @@ import CameraFeed
 import CoreMedia
 import CoreMediaIO
 import CoreVideo
+import os
 import SillHostCore
 import VideoToolbox
 
@@ -22,6 +23,13 @@ import VideoToolbox
 /// refused every Sill, and its start could hang, so it is not fed at all: Sill waits for macOS to put this Sill's in its
 /// place.
 ///
+/// It feeds only while this account is on the Mac's screen (`accountOnScreen`, SessionLock's console witness; 2026-12-21,
+/// docs/camera-plan.md §22). When macOS switches users, CoreMediaIO suspends every camera of this process: with the feed's
+/// stream running it stops that stream holding the device's lock and waits, with no limit, for an answer that arrives on a
+/// queue where Sill Camera's own notice may already wait for that lock. At the return CoreMediaIO takes the same lock on
+/// Sill's main thread, and Sill answers no device again until it is reopened. So the stream is stopped at the first sign of
+/// the switch, about 0.9 s before CoreMediaIO suspends, and none runs until the account is back.
+///
 /// Off while Use iPhone and iPad cameras is off: nothing of CoreMediaIO is touched then (no device lookup, no stream),
 /// so Sill Camera, if installed, shows its own words for no feeder. A dry run in the bare SillMenuBar binary (previews,
 /// gates): it says once what it would look for and never touches CoreMediaIO, so it is never ready.
@@ -29,9 +37,13 @@ import VideoToolbox
 /// Threading: the state, the frames and the receiver's calls run on `queue`, `sill.camera`, which the receiver adopts as
 /// its own (CameraOutput.queue); every CoreMediaIO call runs, in order, on `cmio`, `sill.camera.cmio`, and brings its
 /// answer back to `queue`, because CMIODeviceStartStream did not return when Sill Camera refused Sill, and nothing on
-/// `queue` may wait on CoreMediaIO: so the receiver goes on, and the watchdogs (asyncAfter on `queue`) can speak. The
+/// `queue` may wait on CoreMediaIO: so the receiver goes on, and the watchdogs (asyncAfter on `queue`) can speak. Each goes
+/// through `call`, which names it and bounds it (CameraSinkPolicy.Calls): one that has not returned within `callWait` is
+/// said, Settings says Sill Camera isn't answering, and nothing but a stop is queued behind it until it does. The
 /// listeners' blocks and the queue-altered callback are delivered on `queue`. `setEnabled` and `activated` come from the
-/// main actor and hop onto `queue`; `onStatus` is called on it.
+/// main actor, `accountOnScreen` from SessionLock's queue, and hop onto `queue`; `onStatus` is called on it. CoreMediaIO
+/// also does work of its own on the main thread (its lists of cameras, a camera's resuming), which nothing here can bound:
+/// hence the rule above, and MainWatch in case it ever hangs again.
 final class CameraSink: CameraOutput, @unchecked Sendable {
     let queue: DispatchQueue? = DispatchQueue(label: "sill.camera", qos: .userInitiated)
     private var q: DispatchQueue { queue! }
@@ -71,6 +83,18 @@ final class CameraSink: CameraOutput, @unchecked Sendable {
     private var missingLooks = 0
     /// The devices changed while a look or a start was on its way: look again once it has answered.
     private var devicesDirty = false
+    /// This account's place on the Mac's screen, and a look it put off until the account is back (or has settled).
+    private var screen = CameraSinkPolicy.Screen()
+    private var lookWhenBack = false
+    private var saidSuspended = false
+    /// The calls on `cmio` (CameraSinkPolicy.Calls): written there as each begins and ends, read on `queue` for the bound.
+    private let calls = OSAllocatedUnfairLock(initialState: CameraSinkPolicy.Calls())
+    /// A read of the demand is on its way: one at a time, so none pile up behind a call that hangs; a notice that came
+    /// meanwhile reads once more after it.
+    private var readingDemand = false
+    private var readDemandAgain = false
+    /// Sill Camera's device as last found, for the check after a leaving.
+    private var lastDevice: CMIOObjectID?
     private var demandTimer: DispatchSourceTimer?
     private var lastDemand: String?
     private var use: CameraSinkPolicy.Use?
@@ -107,12 +131,102 @@ final class CameraSink: CameraOutput, @unchecked Sendable {
                 if dryRun || listRead { look() } else { setStatus(.looking) }
             } else {
                 awaitingList = false
+                lookWhenBack = false
                 stopFeeding()
                 stopLooking()
                 lookingSince = nil
                 setStatus(.stopped)
             }
         }
+    }
+
+    /// This account came onto the Mac's screen, or left it (SessionLock.onScreen, at once from its queue): the feed stops
+    /// before CoreMediaIO suspends the cameras, and runs again once the account is back (the type's note).
+    func accountOnScreen(_ here: Bool) {
+        q.async { [self] in
+            guard screen.saw(here: here, at: Self.now), enabled else { return }
+            saidSuspended = false
+            print(here ? CameraSinkPolicy.backLine : CameraSinkPolicy.leftLine)
+            if here {
+                lookingSince = Self.now
+                // Refused before (another account's Sill fed Sill Camera, say): a return is a fair time to ask again.
+                if case .refused = status { lookWhenBack = true; setStatus(.looking) }
+                if lookWhenBack { look() }
+                return
+            }
+            // Feeding, or a look or a start on its way: again at the return. What is on its way is set aside: its answer is
+            // for an older round, and a stream it started is stopped as it returns.
+            if connection != nil || asking != nil {
+                lookWhenBack = true
+                setStatus(.looking)
+            }
+            round += 1
+            asking = nil
+            stopFeeding()
+            guard let device = lastDevice, !dryRun else { return }
+            q.asyncAfter(deadline: .now() + CameraSinkPolicy.leftCheck) { [weak self] in
+                guard let self, !self.screen.here, self.enabled else { return }
+                self.call(.check) { _ = SinkCMIO.string(device, selector: CMIOObjectPropertySelector(kCMIODevicePropertyDeviceUID)) }
+            }
+        }
+    }
+
+    // MARK: The calls, each with its bound
+
+    /// Queues one CoreMediaIO call (or a few that belong together) on `cmio`, and looks `callWait` later whether the call
+    /// that runs there has come back. False, with nothing queued, while an earlier one is stuck. On `queue`.
+    @discardableResult
+    private func call(_ what: CameraSinkPolicy.Call, _ body: @escaping () -> Void) -> Bool {
+        guard calls.withLock({ $0.takes(what) }) else { return false }
+        cmio.async { [self] in
+            calls.withLock { $0.began(what, at: Self.now) }
+            body()
+            if let was = calls.withLock({ $0.ended(at: Self.now) }) {
+                q.async { self.cameBack(was.call, seconds: was.seconds) }
+            }
+        }
+        // The demand's reads come once a second for as long as Sill feeds: their timer looks instead (`readDemand`).
+        if what != .read { q.asyncAfter(deadline: .now() + CameraSinkPolicy.callWait + 0.05) { [weak self] in self?.lookAtCalls() } }
+        return true
+    }
+
+    /// Says a call that has not come back within its bound, once; one still in time (it waited behind another) is looked at
+    /// again when it is due.
+    private func lookAtCalls() {
+        let now = Self.now
+        guard let late = calls.withLock({ $0.late(at: now) }) else {
+            guard let wait = calls.withLock({ $0.dueIn(at: now) }) else { return }
+            q.asyncAfter(deadline: .now() + wait + 0.05) { [weak self] in self?.lookAtCalls() }
+            return
+        }
+        // On the screen, a look's and a start's own watch says theirs, with what Sill Camera says of it (`watch`).
+        let watched = enabled && screen.here && (late.call == .look || late.call == .start)
+        if !watched { print(CameraSinkPolicy.lateLine(late.call, seconds: late.seconds, onScreen: screen.here)) }
+        guard enabled else { return }
+        if ready { ready = false; onReady?(false) }
+        setStatus(.noAnswer)
+    }
+
+    /// A stuck call returned: Sill goes on from where it is.
+    private func cameBack(_ what: CameraSinkPolicy.Call, seconds: Double) {
+        print(CameraSinkPolicy.cameBackLine(what, seconds: seconds))
+        readingDemand = false
+        guard enabled else { return }
+        guard connection != nil else {
+            // Not where Sill Camera refused the feed meanwhile, or a look or a start has gone on by itself.
+            if asking == nil, status == .noAnswer || status == .looking {
+                lookingSince = Self.now
+                setStatus(.looking)
+                look()
+            }
+            return
+        }
+        lastDemand = nil            // what it says now counts afresh: the feed is taken again, or refused, or said silent
+        setStatus(.connecting)
+        writeState()
+        readDemand()
+        let n = round
+        q.asyncAfter(deadline: .now() + CameraSinkPolicy.answerWait) { [weak self] in self?.watch(n) }
     }
 
     /// macOS says Sill Camera is active: the wait for its device counts from now (an approval may have taken minutes).
@@ -173,11 +287,14 @@ final class CameraSink: CameraOutput, @unchecked Sendable {
         p.standardOutput = out
         p.standardError = FileHandle.nullDevice
         do { try p.run() } catch { return nil }
+        // Stopped at its time, and killed two seconds later if it ignores that: neither the read nor the wait outlasts it.
         let stop = DispatchWorkItem { if p.isRunning { p.terminate() } }
+        let end = DispatchWorkItem { if p.isRunning { kill(p.processIdentifier, SIGKILL) } }
         DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + CameraSinkPolicy.listAnswerWait, execute: stop)
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + CameraSinkPolicy.listAnswerWait + 2, execute: end)
         let data = out.fileHandleForReading.readDataToEndOfFile()
         p.waitUntilExit()
-        stop.cancel()
+        stop.cancel(); end.cancel()
         guard p.terminationStatus == 0 else { return nil }
         return CameraSinkPolicy.listed(profile: data, uid: deviceUID)
     }
@@ -214,6 +331,21 @@ final class CameraSink: CameraOutput, @unchecked Sendable {
     /// is not fed); the answer comes back to `looked`.
     private func look() {
         guard enabled, connection == nil, asking == nil else { return }
+        lookWhenBack = false
+        switch screen.ask(at: Self.now) {
+        case .now:
+            break
+        case .whenBack:
+            lookWhenBack = true
+            return
+        case .wait(let seconds):
+            lookWhenBack = true
+            q.asyncAfter(deadline: .now() + seconds + 0.01) { [weak self] in
+                guard let self, self.lookWhenBack else { return }
+                self.look()
+            }
+            return
+        }
         if dryRun {
             if !saidDryRun {
                 saidDryRun = true
@@ -226,8 +358,15 @@ final class CameraSink: CameraOutput, @unchecked Sendable {
         round += 1
         let n = round
         asking = (.look, Self.now)
-        cmio.async { [self] in
+        let asked = call(.look) { [self] in
+            if SinkCMIO.uint32(CMIOObjectID(kCMIOObjectSystemObject), CMIOObjectPropertySelector(kCMIOHardwarePropertySuspendedBySystem)) == 1 {
+                q.async { self.suspended(n) }
+                return
+            }
             if devicesListener == nil {
+                // The feed's stream runs for as long as the switch is on, and CoreMediaIO refuses the Mac's idle sleep
+                // while any stream of a process runs unless the process allows it: Sill does, always.
+                SinkCMIO.setUInt32(1, on: CMIOObjectID(kCMIOObjectSystemObject), CMIOObjectPropertySelector(kCMIOHardwarePropertySleepingIsAllowed))
                 var address = SinkCMIO.address(CMIOObjectPropertySelector(kCMIOHardwarePropertyDevices))
                 let listener: CMIOObjectPropertyListenerBlock = { [weak self] _, _ in self?.devicesChanged() }
                 if CMIOObjectAddPropertyListenerBlock(CMIOObjectID(kCMIOObjectSystemObject), &address, q, listener) == noErr {
@@ -238,13 +377,27 @@ final class CameraSink: CameraOutput, @unchecked Sendable {
             let answer = found.map { CameraSinkPolicy.answer(SinkCMIO.string($0.device, selector: SinkCMIO.demandSelector), me: Self.me) }
             q.async { self.looked(n, found, answer) }
         }
+        // An earlier call is stuck: its return looks again (`cameBack`).
+        guard asked else { asking = nil; return }
         q.asyncAfter(deadline: .now() + CameraSinkPolicy.answerWait) { [weak self] in self?.watch(n) }
+    }
+
+    /// CoreMediaIO still counts this account as switched away: nothing starts now, so Sill looks again shortly.
+    private func suspended(_ n: Int) {
+        guard n == round, enabled, connection == nil else { return }
+        asking = nil
+        if !saidSuspended {
+            saidSuspended = true
+            print(CameraSinkPolicy.suspendedLine)
+        }
+        scheduleRelook(after: CameraSinkPolicy.suspendedPoll)
     }
 
     private func looked(_ n: Int, _ found: Found?, _ answer: CameraSinkPolicy.Answer?) {
         guard n == round, enabled, connection == nil else { return }
         asking = nil
         devicesDirty = false
+        lastDevice = found?.device ?? lastDevice
         guard let found else {
             if status != .notFound, status != .stale { setStatus(.looking) }
             scheduleRelook(after: CameraSinkPolicy.deviceWait)
@@ -268,6 +421,7 @@ final class CameraSink: CameraOutput, @unchecked Sendable {
             guard let self else { return }
             self.relookScheduled = false
             guard self.enabled, self.connection == nil, self.asking == nil else { return }
+            guard self.screen.here else { self.lookWhenBack = true; return }
             if self.status == .looking, let since = self.lookingSince, Self.now - since >= CameraSinkPolicy.deviceWait - 0.05 {
                 self.say("Camera: Sill Camera's device hasn't shown up \(Int(CameraSinkPolicy.deviceWait)) s after Sill began looking for it.")
                 self.setStatus(.notFound)
@@ -296,7 +450,7 @@ final class CameraSink: CameraOutput, @unchecked Sendable {
     }
 
     private func stopLooking() {
-        cmio.async { [self] in
+        call(.stop) { [self] in
             guard let listener = devicesListener else { return }
             var address = SinkCMIO.address(CMIOObjectPropertySelector(kCMIOHardwarePropertyDevices))
             CMIOObjectRemovePropertyListenerBlock(CMIOObjectID(kCMIOObjectSystemObject), &address, q, listener)
@@ -311,7 +465,7 @@ final class CameraSink: CameraOutput, @unchecked Sendable {
             if asking == nil { look() } else { devicesDirty = true }
             return
         }
-        cmio.async { [self] in
+        call(.devices) { [self] in
             let there = SinkCMIO.devices().contains(c.device)
             q.async {
                 guard self.connection === c, !there else { return }
@@ -344,7 +498,7 @@ final class CameraSink: CameraOutput, @unchecked Sendable {
         setStatus(.connecting)
         print("Camera: Sill Camera found; Sill asks it to take its feed.")
         let refcon = Unmanaged.passUnretained(self).toOpaque()
-        cmio.async { [self] in
+        let asked = call(.start) { [self] in
             var made: Unmanaged<CMSimpleQueue>?
             let copied = CMIOStreamCopyBufferQueue(found.sink, { _, _, refcon in
                 guard let refcon else { return }
@@ -363,6 +517,7 @@ final class CameraSink: CameraOutput, @unchecked Sendable {
             if started != noErr { Self.unregister(found.sink) }
             q.async { self.startReturned(n, found, copied: copied, started: started, queue: started == noErr ? bufferQueue : nil) }
         }
+        guard asked else { asking = nil; setStatus(.noAnswer); return }      // a stuck call's return looks again (`cameBack`)
         q.asyncAfter(deadline: .now() + CameraSinkPolicy.answerWait) { [weak self] in self?.watch(n) }
     }
 
@@ -385,7 +540,7 @@ final class CameraSink: CameraOutput, @unchecked Sendable {
             // Set aside: the switch went off or another round began. What it started is stopped again, unless the feed
             // runs on that very stream now.
             if queue != nil, connection?.stream != found.sink {
-                cmio.async { CMIODeviceStopStream(found.device, found.sink); Self.unregister(found.sink) }
+                call(.stop) { CMIODeviceStopStream(found.device, found.sink); Self.unregister(found.sink) }
             }
             return
         }
@@ -403,7 +558,7 @@ final class CameraSink: CameraOutput, @unchecked Sendable {
             }
             // Said at once; then why, as Sill Camera's demand says it, read on `cmio`.
             refused(nil, line: "Camera: Sill Camera's feed did not start (\(started)).")
-            cmio.async { [self] in
+            call(.read) { [self] in
                 let answer = CameraSinkPolicy.answer(SinkCMIO.string(found.device, selector: SinkCMIO.demandSelector), me: Self.me)
                 q.async {
                     guard n == self.round, self.enabled, self.connection == nil, self.status == .refused(nil),
@@ -478,7 +633,8 @@ final class CameraSink: CameraOutput, @unchecked Sendable {
         guard let c = connection else { return }
         connection = nil
         demandTimer?.cancel(); demandTimer = nil
-        cmio.async {
+        readingDemand = false
+        call(.stop) {
             if let l = c.demandListener {
                 var address = SinkCMIO.address(SinkCMIO.demandSelector)
                 CMIOObjectRemovePropertyListenerBlock(c.device, &address, self.q, l)
@@ -506,7 +662,7 @@ final class CameraSink: CameraOutput, @unchecked Sendable {
     private func writeState() {
         guard let c = connection else { return }
         let text = CameraSinkPolicy.state(show)
-        cmio.async { [self] in
+        call(.write) { [self] in         // while a call is stuck: written once it comes back (`cameBack`)
             let status = SinkCMIO.setString(text, on: c.device, selector: SinkCMIO.stateSelector)
             if status != noErr { q.async { self.say("Camera: Sill Camera did not take what to show (\(status)).") } }
         }
@@ -515,7 +671,7 @@ final class CameraSink: CameraOutput, @unchecked Sendable {
     /// The demand: on every change Sill Camera announces, and read once a second besides (a change notice is
     /// CoreMediaIO's to deliver; a missed one costs a second at most). Each read on `cmio`, its text back here.
     private func watchDemand(_ c: Connection) {
-        cmio.async { [self] in
+        call(.read) { [self] in
             var address = SinkCMIO.address(SinkCMIO.demandSelector)
             let listener: CMIOObjectPropertyListenerBlock = { [weak self] _, _ in self?.readDemand() }
             if CMIOObjectAddPropertyListenerBlock(c.device, &address, q, listener) == noErr { c.demandListener = listener }
@@ -530,14 +686,23 @@ final class CameraSink: CameraOutput, @unchecked Sendable {
 
     private func readDemand() {
         guard let c = connection else { return }
-        cmio.async { [self] in
+        guard !readingDemand else {
+            readDemandAgain = true
+            if calls.withLock({ $0.dueIn(at: Self.now) }) == 0 { lookAtCalls() }     // the read before it is late
+            return
+        }
+        readDemandAgain = false
+        readingDemand = call(.read) { [self] in
             let text = SinkCMIO.string(c.device, selector: SinkCMIO.demandSelector)
             q.async { self.demandRead(text, for: c) }
         }
     }
 
     private func demandRead(_ text: String?, for c: Connection) {
-        guard connection === c, text != lastDemand else { return }
+        guard connection === c else { return }
+        readingDemand = false
+        defer { if readDemandAgain, connection === c { readDemand() } }
+        guard text != lastDemand else { return }
         lastDemand = text
         if status != .feeding {
             switch CameraSinkPolicy.answer(text, me: Self.me) {
@@ -678,6 +843,13 @@ private enum SinkCMIO {
         return withUnsafePointer(to: &value) { p in
             CMIOObjectSetPropertyData(object, &a, 0, nil, UInt32(MemoryLayout<CFString>.size), p)
         }
+    }
+
+    @discardableResult
+    static func setUInt32(_ value: UInt32, on object: CMIOObjectID, _ selector: CMIOObjectPropertySelector) -> OSStatus {
+        var a = address(selector)
+        var value = value
+        return CMIOObjectSetPropertyData(object, &a, 0, nil, UInt32(MemoryLayout<UInt32>.size), &value)
     }
 
     static func uint32(_ object: CMIOObjectID, _ selector: CMIOObjectPropertySelector) -> UInt32? {

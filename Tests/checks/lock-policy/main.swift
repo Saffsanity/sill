@@ -59,6 +59,11 @@ check(P.screen(registered: 0, got: 0, state: 1) == .locked && P.screen(registere
 check(P.screen(registered: 1, got: 0, state: 0) == .unreadable && P.screen(registered: 0, got: 2, state: 0) == .unreadable,
       "a registration or a read that failed: unreadable")
 check(P.screenStateName == "com.apple.sessionagent.screenIsLocked", "the screen's notify name")
+// loginwindow posts a lock under the state's own name and an unlock under another (its log, 2026-12-21): both are heard.
+check(P.screenUnlockedName == "com.apple.sessionagent.screenIsUnlocked" && P.screenNames(state: P.screenStateName) == [P.screenStateName, P.screenUnlockedName],
+      "the state's name, then the unlock's: \(P.screenNames(state: P.screenStateName))")
+check(P.screenNames(state: "me.saffer.sill.test.x") == ["me.saffer.sill.test.x", "me.saffer.sill.test.x.unlocked"],
+      "a test's own name has its own unlock's, never macOS's: \(P.screenNames(state: "me.saffer.sill.test.x"))")
 
 check(P.session(nil) == .noDictionary, "no session dictionary (no GUI session): none")
 check(P.session([:]) == .offConsole, "a dictionary without kCGSSessionOnConsoleKey: off console")
@@ -905,6 +910,19 @@ check(LockedMac.viewGeneration == 1 && LockedMac.viewLine.contains("not this Mac
 let hv = Hello(appVersion: "0.6.1", device: "iPad", offConsoleView: LockedMac.viewGeneration)
 check(Wire.decode(Hello.self, from: Wire.encode(hv))?.offConsoleView == 1 && Wire.decode(Hello.self, from: Data(#"{"appVersion":"0.6.0"}"#.utf8))?.offConsoleView == nil
       && !json(Hello(appVersion: "0.6.0")).contains("offConsoleView"), "the hello's `offConsoleView`: 1 from this device, nil (and left out) before")
+
+// The gate keeps the console's own witness as SessionLock last read it: Sill.app's camera feed goes by its changes
+// (SessionLock.onScreen), whatever the off-console view's switch says.
+do {
+    let g = LockGate(.unlocked)
+    check(!g.consoleTaken, "not taken until read so")
+    g.setConsoleTaken(true)
+    check(g.consoleTaken, "taken: another session holds the console")
+    g.setOffConsoleView(true); g.set(.offConsole); g.setUnlocking(true)
+    check(g.consoleTaken, "nothing else of the gate changes it")
+    g.setConsoleTaken(false)
+    check(!g.consoleTaken, "back")
+}
 
 // MARK: - The coordinator's glue
 
