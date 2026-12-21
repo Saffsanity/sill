@@ -126,7 +126,7 @@ enum StatusText {
         let stalls = !homeDoorClosed && firewallBlocks == nil && s.remote?.connectionsStall == true
         if stalls {
             attention.append(.init(title: StallRun.title, subtitle: StallRun.subtitle(firewallOff: s.firewall == .off),
-                                   action: URL(string: StallRun.settings).map { .openSystemSettings($0) } ?? .none))
+                                   action: URL(string: StallRun.settings).map { .openSystemSettings($0) } ?? StatusPresentation.Attention.Action.none))
         }
 
         // The attention glyph means "Sill needs you". The test pattern needs no permission. A device
