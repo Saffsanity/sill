@@ -42,11 +42,25 @@ and Help.", since they left the first screen (TourPolicy, the tour check and its
 plan's table). The tour's mutant "darkening's room given to set B" finds no pattern on test-build-071 already (before
 this branch): not this branch's.
 
-Verified: the iOS sources typecheck for the simulator with and without DEBUG (swiftc -typecheck, no DerivedData);
-settings-menus, thanks, settings-pane, tour, dictation-record, thumbnail-hold, duo, repo-rules and full-screen pass;
-settings-menus' 40 mutants and thanks' 34 caught. Not verified here, and why: see the pull request.
+
 
 Resumed 2026-12-21 04:00, after Noah's pause: the photos (Scripts/harness-photos/settings-menus-duo.cases) showed a page
 of this device's rows alone in the book pose all on one page with the other empty; such a page is now split in two
 around the fold, its first half leading (SettingsMenus.Content.aroundFold, the check and mutants D8, D8b, D8c). The
 thank-you page takes `-SillThanks 2` (DEBUG): opened at the Contributors, Noah first, for a photo.
+
+Verified (2026-12-21, this Mac, Xcode 27.1): settings-menus (352 checks), thanks (48), settings-pane (431), tour
+(1,097,640), dictation-record, thumbnail-hold, duo (465,883), repo-rules (13 of 13) and full-screen pass;
+settings-menus' 42 mutants and thanks' 34 caught, and the tour's two changed mutants (its other 171 patterns still found
+but "darkening's room given to set B", missing on test-build-071 already); `swift build -c release`; xcodebuild of the
+iOS app for the simulator, Debug and Release, both BUILD SUCCEEDED with LC_MAIN stacksize 16777216; the iOS sources
+typecheck with and without DEBUG after the last model change. Harness photos on the agents' Duo (iOS 27.1), 36 cases of
+`settings-menus-duo.cases` (handoff next/settings-menus/photos/run/525f789614e6) and a probe against test-build-071
+(photos/probe): the first screen and every page open flat, on the cover, in the book and laptop poses, large type, right
+to left, the thank-you page at Noah's row. Sill for Mac's sheet from the bare SillMenuBar's `-SillRenderPreviews`
+(thanks-dark.png, thanks-light.png): Noah first, "Creator and maintainer of Sill".
+
+Known, not this branch's: on the cover upright, the Touch and Trackpad rows' column sits about 13 pt left of the rest
+(test-build-071 shows the whole cover column so whenever those rows are in it: photos/probe/3f355135de10/cover-end.png);
+with the menus it is confined to that page.
+
