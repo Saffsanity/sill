@@ -15,6 +15,8 @@ import StreamProtocol
 /// `SILL_TEST_REGISTRATION=drop@3,wake@30,network@45`, with SILL_TEST_SERVICE_TYPE, makes the test
 /// registration's refresh run (ServiceRefresh): at each second after its first registration the host
 /// acts as though Bonjour removed it, the Mac woke or its network changed, and says what it does.
+/// `SILL_TEST_STALLS=1` counts connections from this Mac that never finish their TLS handshake as a device's, and
+/// replaces the listener for a run of them as Sill.app does (StallRun, issue #314), so a gate on loopback can watch one.
 /// `SILL_TEST_PEER_TO_PEER_INTERFACE=en0` counts a client whose address is scoped to that interface
 /// as one on peer-to-peer Wi-Fi, so turning Direct Wireless off disconnects it: a link-local test
 /// client on en0 stands in for a device on awdl0, which no test can reach.
@@ -1041,6 +1043,22 @@ final class StreamServer {
             item.cancel(); retryItem = nil
             beginSwap(retry: true)
         }
+    }
+
+    /// On `queue`, from the home door (StallRun, issue #314): devices' connections stall one after another before Sill sees
+    /// a byte of them, so the listener is replaced once, on its own port, as a Direct Wireless change replaces it: whatever
+    /// holds them meets a new listener. The connections it accepted stay. Sill.app's alone, since a replacement that
+    /// failed would end the CLI, and a test host's under SILL_TEST_STALLS. False when it is not replaced: a replacement or
+    /// a failed listener's next try is under way.
+    func replaceStalledListener() -> Bool {
+        guard onListenerFailed != nil || (testHost && Door.testStalls), started, swap == .idle, retryItem == nil else { return false }
+        beginSwap(retry: true)
+        return swap != .idle
+    }
+
+    /// On `queue`: whether a device, not a client on this Mac, is connected through that door.
+    func servesDevice(remote: Bool) -> Bool {
+        clients.values.contains { $0.route.isRemote == remote && $0.route.origin != .loopback && $0.route.origin != .relay }
     }
 
     // MARK: The registration's refresh (ServiceRefresh)

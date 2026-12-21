@@ -20,7 +20,7 @@ out="$root/.build/audio"
 cd "$root"
 host_files=(StreamServer Backlog CableLink CatalogHold ClientLink DarkenPolicy DeviceGate Door DoorPolicy HomePacing HostConfig HostIdentity
             HostLog InterfaceSnapshot KeyStrokes LinkJudge ListenerRetry LockPolicy OriginPolicy PairingWindow PenTablet PointerControl
-            PointerWatch PrivacyPolicy RefusalSummary ServiceRefresh Stats TestHooks VirtualDesktopSize
+            PointerWatch PrivacyPolicy RefusalSummary ServiceRefresh StallRun Stats TestHooks VirtualDesktopSize
             AudioPipeline AudioSourceRule SyntheticAudio TestTone)
 
 put() {   # put DEST: stdin to DEST, only if it differs

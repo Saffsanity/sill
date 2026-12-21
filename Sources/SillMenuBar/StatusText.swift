@@ -20,6 +20,8 @@ struct StatusPresentation: Equatable {
             case allowScreenRecording, allowAccessibility, showRemoteAccess, showDevices
             /// Settings › General, where the macOS firewall's line has the command that unblocks Sill.
             case showGeneral
+            /// System Settings on this page: something of macOS's or another app's is in the way (StallRun).
+            case openSystemSettings(URL)
             /// "‹device› Wants to Pair": its window forward while it shows the code (`showing`), else
             /// a window opened on the Mac, asked by that device (its paired-style name).
             case pairingRequest(name: String, showing: Bool)
@@ -119,13 +121,20 @@ enum StatusText {
         if let firewallBlocks {
             attention.append(.init(title: "Devices Can’t Connect", subtitle: firewallBlocks, action: .showGeneral))
         }
+        // Devices reach this Mac, and something holds their connections before Sill sees a byte (StallRun, issue #314).
+        // Not beside either line above: with one of those nobody gets this far, and it says why.
+        let stalls = !homeDoorClosed && firewallBlocks == nil && s.remote?.connectionsStall == true
+        if stalls {
+            attention.append(.init(title: StallRun.title, subtitle: StallRun.subtitle(firewallOff: s.firewall == .off),
+                                   action: URL(string: StallRun.settings).map { .openSystemSettings($0) } ?? .none))
+        }
 
         // The attention glyph means "Sill needs you". The test pattern needs no permission. A device
-        // waiting to pair, a closed home door and a firewall that blocks Sill need the user too; an
-        // older device is only news.
+        // waiting to pair, a closed home door, a firewall that blocks Sill and something that holds every
+        // connection need the user too; an older device is only news.
         let glyph: StatusGlyph.State
         if startupError != nil || isFailed(s.network) || remotePortTaken != nil || request != nil || homeDoorClosed
-            || firewallBlocks != nil
+            || firewallBlocks != nil || stalls
             || (!s.synthetic && !(permissions.screenRecording && permissions.accessibility)) {
             glyph = .attention
         } else if s.stream != nil {

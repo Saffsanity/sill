@@ -30,7 +30,7 @@ git rev-parse --verify --quiet "$base^{commit}" > /dev/null || { echo "build.sh:
 # ServiceRefresh's; and since fix-door the icons and thumbnails of a device away wait in CatalogHold.
 host_files=(StreamServer Backlog CableLink CatalogHold ClientLink DarkenPolicy DeviceGate Door DoorPolicy HomePacing HostConfig HostIdentity
             HostLog InterfaceSnapshot KeyStrokes LinkJudge ListenerRetry LockPolicy OriginPolicy PairingWindow PenTablet PointerControl
-            PointerWatch PrivacyPolicy RefusalSummary ServiceRefresh Stats TestHooks VirtualDesktopSize)
+            PointerWatch PrivacyPolicy RefusalSummary ServiceRefresh StallRun Stats TestHooks VirtualDesktopSize)
 # The Mac's sound (docs/audio-plan.md H6): where a side has these, they are compiled in with SILL_AUDIO
 # defined, and main.swift's --audio runs the test tone through the real pipeline and send path. A side
 # with Sources/SillAudio (the sound's code both apps share: the encoder and the packetizer among it) has

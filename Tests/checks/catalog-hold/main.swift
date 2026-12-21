@@ -426,7 +426,10 @@ check("wiring: what TCP has not had acknowledged, and what the connection has no
 let handed = server.components(separatedBy: "client.handed += Self.wireBytes(data.count)").count - 1
 check("wiring: every message a connection is handed is counted: the tick, the pointer, a file's part, an image, the sound, the rest (\(handed) of 6)", handed == 6)
 check("wiring: the list a device is sent orders its icons, in every way a list goes",
-      server.components(separatedBy: "listed(").count - 1 == 6 && ordered(body("    func sendList(view: StreamMessage"), "listed(client.viewsOffConsole ? view : plain, to: [client])", "send("))
+      ordered(body("    func sendList(view: StreamMessage"), "listed(client.viewsOffConsole ? view : plain, to: [client])", "send(")
+      && ordered(body("    func send(_ message: StreamMessage, to connection: NWConnection) {"), "if kind == .windowList { listed(message, to: [client]) }", "send(data, to: client)")
+      && ordered(body("    func broadcastList(view: StreamMessage"), "listed(view, to: ready.filter { $0.viewsOffConsole", "listed(plain, to: ready.filter { !$0.viewsOffConsole", "send(")
+      && body("    func broadcast(_ message: StreamMessage, picture:").contains("if message.kind == .windowList { listed(message, to:"))
 check("wiring: at home nothing is asked of a list", ordered(body("    private func listed(_ list: StreamMessage"), "some.filter { $0.route.isRemote }", "guard !away.isEmpty, let l = Wire.decode(WindowList.self"))
 
 print(failures == 0 ? "ALL PASS (\(passes))" : "\(failures) FAILED of \(passes + failures)")

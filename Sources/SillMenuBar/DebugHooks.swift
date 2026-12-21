@@ -810,6 +810,14 @@ enum DebugHooks {
         var blocksAll = blocked
         blocksAll.firewall = firewallSamples.first { $0.name == "all" }?.verdict
         list.append(Sample(name: "firewall-blocks-all", snapshot: blocksAll))
+        // Devices reach this Mac and something holds their connections before Sill sees a byte (StallRun, issue #314):
+        // "Devices Can’t Finish Connecting", with the macOS firewall on, and with it off.
+        var stall = blocked
+        stall.firewall = .allows
+        stall.remote?.connectionsStall = true
+        list.append(Sample(name: "connections-stall", snapshot: stall))
+        stall.firewall = .off
+        list.append(Sample(name: "connections-stall-no-firewall", snapshot: stall))
         return list
     }
 

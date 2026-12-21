@@ -121,6 +121,8 @@ package final class RemoteAccess {
     private var requestKey: Data?
     private var requestExpiry: Task<Void, Never>?
     private var olderDeviceAt: Date?
+    /// The doors at which devices' connections stall one after another now (StallRun).
+    private var stalling: Set<DoorPolicy.Door> = []
 
     /// The app shows its pairing window; the CLI prints the link and the code.
     package var onPairingOffer: ((PairingOffer) -> Void)?
@@ -208,10 +210,12 @@ package final class RemoteAccess {
             }
         }
         door.onPairAttempt = judgeHere
+        door.onStalls = { [weak self] on in Task { @MainActor in self?.stallsChanged(.remote, on) } }
         self.door = door
         if let home = server.homeDoor {
             home.onPairAttempt = judgeHere
             home.onOlderSill = { [weak self] in Task { @MainActor in self?.olderDeviceSeen() } }
+            home.onStalls = { [weak self] on in Task { @MainActor in self?.stallsChanged(.home, on) } }
         }
         publishTrust()
         publish()
@@ -544,6 +548,13 @@ package final class RemoteAccess {
     /// DoorPolicy.olderSillTry): the menu's item, for 10 minutes.
     private func olderDeviceSeen() {
         olderDeviceAt = Date()
+        publish()
+    }
+
+    /// Devices' connections stall one after another at `door` before Sill sees a byte of them (StallRun), or no longer
+    /// do: the menu's item.
+    private func stallsChanged(_ door: DoorPolicy.Door, _ on: Bool) {
+        if on { stalling.insert(door) } else { stalling.remove(door) }
         publish()
     }
 
@@ -980,13 +991,14 @@ package final class RemoteAccess {
         let input = reach.map(Reachability.input)
         let homeDoor: RemoteStatus.HomeDoor
         if let why = homeUnavailable { homeDoor = .unavailable(why) } else if homeTLS { homeDoor = requirePairing ? .pairingRequired : .open } else { homeDoor = .plain }
-        let remote = RemoteStatus(remoteAccess: remoteAccess, internetAccess: internetAccess, listener: listenerState,
+        var remote = RemoteStatus(remoteAccess: remoteAccess, internetAccess: internetAccess, listener: listenerState,
                                   addresses: addresses(),
                                   vpnDown: reach.map { AddressList.vpnDown(setupVPNs: $0.setupVPNs, services: $0.services) } ?? [],
                                   lanAddress: input.flatMap(AddressList.lanAddress), router: routerState,
                                   addressName: addressNameText, pairing: pairingState, paired: summaries,
                                   identityProblem: identityProblem, homeDoor: homeDoor, pairingRequest: pairingRequest,
                                   olderDeviceAt: olderDeviceAt)
+        remote.connectionsStall = !stalling.isEmpty
         status.update { $0.remote = remote }
     }
 
