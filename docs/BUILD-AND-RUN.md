@@ -752,7 +752,20 @@ input view's input accessory view, labelled a stand-in), so UIKit's keyboard is 
 taller and says so, as a third-party keyboard's would be (a simulator installs none);
 with `-SillKeyboardToggle 1 -SillHardwareKeyboard 0` on the iPhone Duo's cover
 (`-SillLayout 466x678 -SillHinge closed`, `--pose=closed-upright` in a cases file) the
-harness photographs the rows over it. `-Sill.hideThumbnailsWhileTyping 1` turns Hide
+harness photographs the rows over it. Each time the person's keyboard is asked for, a
+Debug build's console says `keyboard: show 3 (first responder), 0.78 s after the last
+hide` (or `(the input views swapped to the system keyboard)`, the path with a hardware
+keyboard counted), and in the laptop pose `keyboard: a reload waits 330 ms for the
+keyboard's animation to end (…)` when a reading would land inside its motion
+(DuoPosture.keyboardReloadWait). `-SillKeyboardGhostProbe 1` (keys-flash, 2026-12-21;
+the normal app too, so on a device) watches every frame for 0.6 s from each show for the
+keyboard's windows' layers drawn in the top 40% of the screen (the Duo's letters over the
+picture): `keyboard ghost: show 2 frame 1: …` on the console and each show's summary
+(`show 2: frames 1,2,3 of 36: …`, or `nothing above the keyboard in 36 frames`) in a
+yellow label on the stream's window; `-SillKeyboardTraits system` asks for the keyboard a
+plain text field gets (corrections, predictions, capitals) for one run, to tell whether
+Sill's bare keyboard is what brings them (what it corrects goes to the Mac).
+`-Sill.hideThumbnailsWhileTyping 1` turns Hide
 Thumbnails While Typing on for one run (the normal app too), `-SillSettingsScroll
 typing` scrolls the Settings panel to it (`camera`: to Around the Camera, on the Duo).
 The style around the Duo's cover camera (CameraCorner, 2026-12-20): on the cover in either closed pose

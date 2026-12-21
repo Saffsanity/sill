@@ -36,6 +36,12 @@ MUTANTS = {
     "KF8 the band's foot rounded down": ("return max(controlsTop, band.maxY.rounded(.up))", "return max(controlsTop, band.maxY.rounded(.down))"),
     "KF9 the fold band on the cover": ("        guard onInnerDisplay, let fold else { return nil }", "        guard let fold else { return nil }"),
     "KF10 the fold band unclipped": ("        return onScreen.isNull || onScreen.isEmpty ? nil : onScreen", "        return fold"),
+    # No reload inside the keyboard's animation (keys-flash, 2026-12-21).
+    "RW1 a reload at once whatever runs": ("        guard let animationEnds else { return 0 }\n        let free", "        guard let animationEnds, false else { return 0 }\n        let free"),
+    "RW2 no margin past the end": ("        let free = animationEnds + keyboardReloadAfterAnimation\n", "        let free = animationEnds\n"),
+    "RW3 the wait from the animation's start": ("return now < free ? free - now : 0", "return now < free ? free : 0"),
+    "RW4 a wait after the end too": ("return now < free ? free - now : 0", "return free - now"),
+    "RW5 a 50 ms margin": ("static let keyboardReloadAfterAnimation: Double = 0.02", "static let keyboardReloadAfterAnimation: Double = 0.05"),
     # The cover's camera column (2026-12-20).
     "CC1 the column on the sideways cover too": ("pose == .closedUpright ? max(0, trailingInset) : 0", "pose == .closedUpright || pose == .closedSide ? max(0, trailingInset) : 0"),
     "CC2 the column in every pose": ("pose == .closedUpright ? max(0, trailingInset) : 0", "max(0, trailingInset)"),

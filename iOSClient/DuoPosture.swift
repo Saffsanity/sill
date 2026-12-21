@@ -415,6 +415,20 @@ extension DuoPosture {
     /// most: then the toggle, if there is still no reading.
     static let keyboardSettle: Double = 0.8
 
+    /// How long a reload of the input views (KeyboardFrameMonitor's reading) waits at `now`, in seconds: never inside the
+    /// keyboard's own animation (`animationEnds`, when the last animated report UIKit sent, a show's, a hide's or a
+    /// switch's, ends: its time plus its duration; nil, none), and `keyboardReloadAfterAnimation` past its end; 0 when
+    /// none runs. A reload made while the keyboard animates is never answered (the iOS 27.1 simulator) and re-lays the
+    /// keyboard out mid-motion (keys-flash, 2026-12-21: the keyboard's letters drawn over the picture for a few frames
+    /// as it came up, on the Duo; this keeps Sill's reloads out of that moment, whatever caused it), so it waits.
+    static func keyboardReloadWait(now: Double, animationEnds: Double?) -> Double {
+        guard let animationEnds else { return 0 }
+        let free = animationEnds + keyboardReloadAfterAnimation
+        return now < free ? free - now : 0
+    }
+    /// How long after the keyboard's animation ends a reload may come (`keyboardReloadWait`).
+    static let keyboardReloadAfterAnimation: Double = 0.02
+
     /// Whether a keyboard report at `at` is the reading of the reload Sill made at `reloadedAt` (nil: none
     /// since the last change, UITextInputMode's notification among the changes): within
     /// `keyboardReadWindow`, with a begin frame (`begin`) of some height, not animated (a reload's report has

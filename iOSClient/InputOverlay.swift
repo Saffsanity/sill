@@ -312,6 +312,20 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         // the Pencil's strokes over the picture, which are the Mac's clicks and drags, could become
         // handwriting typed on the Mac. It never starts here (`scribbleInteraction(_:shouldBeginAt:)`).
         addInteraction(UIScribbleInteraction(delegate: self))
+        #if DEBUG
+        // `-SillKeyboardTraits system` (ContentView's contract; keys-flash, 2026-12-21): the keyboard a plain text field
+        // gets (corrections, predictions, capitals), to tell on a device whether Sill's keyboard without them is what
+        // brings the letters over the picture. A test of one run: what it corrects goes to the Mac.
+        if UserDefaults.standard.string(forKey: "SillKeyboardTraits") == "system" {
+            autocorrectionType = .default
+            autocapitalizationType = .sentences
+            spellCheckingType = .default
+            inlinePredictionType = .default
+            smartQuotesType = .default
+            smartDashesType = .default
+            print("keyboard: -SillKeyboardTraits system: a text field's keyboard (corrections, predictions, capitals)")
+        }
+        #endif
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -1476,6 +1490,9 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         guard automatic != holdsForHardwareKeyboard else { return }
         applyInputViews(automatic: automatic)
         if isFirstResponder { reloadInputViews() }
+        #if DEBUG
+        if isFirstResponder, !automatic { KeyboardGhostProbe.shared.watch(window, why: "the input views swapped to the system keyboard") }
+        #endif
     }
 
     override func becomeFirstResponder() -> Bool {
@@ -1486,14 +1503,22 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         let became = super.becomeFirstResponder()
         if became {
             #if DEBUG
-            Self.textinput("first responder; the keyboards set up: "
-                           + UITextInputMode.activeInputModes.compactMap(\.primaryLanguage).joined(separator: ", ")
-                           + "; this one " + (textInputMode?.primaryLanguage ?? "unknown")
-                           + "; a hardware keyboard's characters: " + typingNote(keyTyping))
+            // A second later, when the keyboard is up: the Debug build asks iOS for its keyboards (its input modes) nowhere
+            // near the moment it asks for the keyboard, as the Release build never does (keys-flash, 2026-12-21).
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+                guard let self, self.isFirstResponder else { return }
+                Self.textinput("first responder; the keyboards set up: "
+                               + UITextInputMode.activeInputModes.compactMap(\.primaryLanguage).joined(separator: ", ")
+                               + "; this one " + (self.textInputMode?.primaryLanguage ?? "unknown")
+                               + "; a hardware keyboard's characters: " + self.typingNote(self.keyTyping))
+            }
             #endif
             keyboardProxy?.became(self, automatic: askedAutomatic)
             KeyboardFrameMonitor.shared.holds(self, true)
             KeyboardFrameMonitor.shared.modeChanged(to: textInputMode?.primaryLanguage)
+            #if DEBUG
+            if !holdsForHardwareKeyboard { KeyboardGhostProbe.shared.watch(window, why: "first responder") }
+            #endif
         } else {
             applyInputViews(automatic: before)
         }
@@ -2340,6 +2365,9 @@ final class KeyboardFrameMonitor: ObservableObject {
     private var before: CGRect? = nil
     private var reloadedAt: Double? = nil
     private var reloadAnswered = false
+    /// When the keyboard's last animation UIKit reported (a show, a hide, a switch) ends: no reload before it
+    /// (DuoPosture.keyboardReloadWait).
+    private var animationEnds: Double? = nil
     private var settleEnd: DispatchWorkItem? = nil
     /// The last look that told where the keyboard is, and whether looks are off this time the keyboard is up.
     private var lastLook: CGRect? = nil
@@ -2386,6 +2414,12 @@ final class KeyboardFrameMonitor: ObservableObject {
     }
 
     private static func now() -> Double { CACurrentMediaTime() }
+
+    private static func log(_ line: @autoclosure () -> String) {
+        #if DEBUG
+        print(line())
+        #endif
+    }
 
     /// The stream's input view took the keyboard (first responder) or let it go.
     func holds(_ view: InputOverlayView, _ holding: Bool) {
@@ -2603,6 +2637,15 @@ final class KeyboardFrameMonitor: ObservableObject {
     private func reload(late: Bool) {
         guard wantsReadings, frame != nil, let holder, holder.isFirstResponder else { return }
         guard late || DuoPosture.keyboardReadsAgain(readings, before: before) else { return }
+        // Never inside the keyboard's own animation: after it (DuoPosture.keyboardReloadWait). A change cancels it.
+        let wait = DuoPosture.keyboardReloadWait(now: Self.now(), animationEnds: animationEnds)
+        if wait > 0 {
+            let item = DispatchWorkItem { [weak self] in self?.reload(late: late) }
+            scheduled.append(item)
+            DispatchQueue.main.asyncAfter(deadline: .now() + wait, execute: item)
+            Self.log(String(format: "keyboard: a reload waits %.0f ms for the keyboard's animation to end (%@)", wait * 1000, changeWhy))
+            return
+        }
         if holder.isComposingText {
             #if DEBUG
             print("keyboard: not reading while an input method composes")
@@ -2646,6 +2689,10 @@ final class KeyboardFrameMonitor: ObservableObject {
         let now: CGRect? = hiding ? nil : end.flatMap { $0.height > 0 && !$0.isNull ? $0 : nil }
         let at = Self.now()
         let duration = (info[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double) ?? 0
+        if duration > 0, note.name == UIResponder.keyboardWillShowNotification || note.name == UIResponder.keyboardWillHideNotification
+            || note.name == UIResponder.keyboardWillChangeFrameNotification {
+            animationEnds = max(animationEnds ?? 0, at + duration)
+        }
         let reading = DuoPosture.keyboardReportIsReading(at: at, reloadedAt: reloadedAt, hiding: hiding, animated: duration > 0,
                                                          begin: begin)
         #if DEBUG
@@ -2723,6 +2770,138 @@ final class KeyboardFrameMonitor: ObservableObject {
     }
     #endif
 }
+
+#if DEBUG
+/// Each time the person's keyboard is asked for (keys-flash, 2026-12-21: on the Duo its letters were drawn over the
+/// picture for 2 to 4 frames as it came up, on every show soon after a hide and not on the first): the console's
+/// `keyboard: show 3 (first responder), 0.78 s after the last hide`, which path asked for it and when. With
+/// `-SillKeyboardGhostProbe 1` (ContentView's contract) also, every frame for 0.6 s from each show, the layers of the
+/// scene's other windows (the keyboard's) that draw something in the top 40% of the screen, where no keyboard ever is:
+/// `keyboard ghost: show 2 frame 1: …`, and each show's summary in a label on the stream's window (for the harness's
+/// photo, and on a device). Public properties only; changes nothing it looks at. DEBUG only.
+final class KeyboardGhostProbe: NSObject {
+    static let shared = KeyboardGhostProbe()
+    static let on = UserDefaults.standard.bool(forKey: "SillKeyboardGhostProbe")
+    private weak var window: UIWindow?
+    private var link: CADisplayLink?
+    private var started: Double = 0
+    private var shows = 0
+    private var frame = 0
+    private var ghostFrames: [Int] = []
+    private var ghostWhat = ""
+    private var lastHide: Double? = nil
+    private var lines: [String] = []
+    private var label: UILabel?
+
+    override private init() {
+        super.init()
+        let center = NotificationCenter.default
+        center.addObserver(forName: UIResponder.keyboardWillHideNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.lastHide = CACurrentMediaTime()
+        }
+        for name in [UIResponder.keyboardWillShowNotification, UIResponder.keyboardWillChangeFrameNotification] where Self.on {
+            center.addObserver(forName: name, object: nil, queue: .main) { note in
+                let info = note.userInfo ?? [:]
+                let begin = info[UIResponder.keyboardFrameBeginUserInfoKey] as? CGRect
+                let end = info[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect
+                print(String(format: "keyboard ghost: %.3f %@: begin %@, end %@", CACurrentMediaTime(), note.name.rawValue,
+                             KeyboardFrameMonitor.describe(begin), KeyboardFrameMonitor.describe(end)))
+            }
+        }
+    }
+
+    /// The input view took the keyboard (`becomeFirstResponder`, or the reload that swaps its input view).
+    func watch(_ window: UIWindow?, why: String) {
+        guard let window else { return }
+        finish()
+        shows += 1
+        started = CACurrentMediaTime()
+        let since = lastHide.map { String(format: "%.2f s after the last hide", started - $0) } ?? "the first since Sill opened"
+        print("keyboard: show \(shows) (\(why)), \(since)")
+        guard Self.on else { return }
+        self.window = window
+        frame = 0
+        ghostFrames = []
+        ghostWhat = ""
+        print("keyboard ghost: show \(shows): windows " + Self.windowsLine(window))
+        let link = CADisplayLink(target: self, selector: #selector(tick))
+        link.add(to: .main, forMode: .common)
+        self.link = link
+        tick()
+    }
+
+    @objc private func tick() {
+        guard let window, let scene = window.windowScene else { finish(); return }
+        frame += 1
+        let screen = window.screen.bounds
+        var found: [String] = []
+        for other in scene.windows where other !== window && !other.isHidden {
+            guard let root = other.layer.presentation() ?? Optional(other.layer) else { continue }
+            Self.walk(other.layer, depth: 0) { layer in
+                let shown = layer.presentation() ?? layer
+                guard !shown.isHidden, shown.opacity > 0.01 else { return false }
+                let inWindow = shown.convert(shown.bounds, to: root)
+                let rect = other.convert(inWindow, to: nil as UIWindow?)
+                let draws = layer.contents != nil || layer is CATextLayer || layer is CAShapeLayer
+                    || String(describing: type(of: layer)).contains("Portal") || String(describing: type(of: layer)).contains("Host")
+                if draws, rect.width > 2, rect.height > 2, rect.minY < screen.height * 0.4, rect.maxY > 0,
+                   rect.intersects(screen) {
+                    found.append("\(type(of: layer)) \(KeyboardFrameMonitor.describe(rect)) in \(type(of: other))")
+                }
+                return true
+            }
+        }
+        if !found.isEmpty {
+            ghostFrames.append(frame)
+            if ghostWhat.isEmpty { ghostWhat = "\(found.count) layer(s), first " + found[0] }
+            if ghostFrames.count <= 3 {
+                print("keyboard ghost: show \(shows) frame \(frame): " + found.prefix(6).joined(separator: "; "))
+            }
+        }
+        if CACurrentMediaTime() - started > 0.6 * SlowMotion.factor { finish() }
+    }
+
+    /// Each layer under `layer` (6 deep at most below its window... deeper for the keyboard's keys), `visit`
+    /// saying whether to go under it.
+    private static func walk(_ layer: CALayer, depth: Int, _ visit: (CALayer) -> Bool) {
+        guard depth < 24, visit(layer) else { return }
+        for sub in layer.sublayers ?? [] { walk(sub, depth: depth + 1, visit) }
+    }
+
+    private static func windowsLine(_ window: UIWindow) -> String {
+        guard let scene = window.windowScene else { return "none" }
+        return scene.windows.map { w in
+            "\(type(of: w)) \(KeyboardFrameMonitor.describe(w.frame)) level \(Int(w.windowLevel.rawValue))"
+                + (w.isHidden ? " hidden" : "") + (w === window ? " (Sill's)" : "")
+        }.joined(separator: "; ")
+    }
+
+    private func finish() {
+        guard let link else { return }
+        link.invalidate()
+        self.link = nil
+        let line = "show \(shows): " + (ghostFrames.isEmpty ? "nothing above the keyboard in \(frame) frames"
+            : "frames \(ghostFrames.map(String.init).joined(separator: ",")) of \(frame): \(ghostWhat)")
+        print("keyboard ghost: " + line)
+        lines.append(line)
+        guard let window else { return }
+        let label = self.label ?? UILabel()
+        if self.label == nil {
+            label.numberOfLines = 0
+            label.font = .monospacedSystemFont(ofSize: 9, weight: .regular)
+            label.textColor = .yellow
+            label.backgroundColor = UIColor.black.withAlphaComponent(0.8)
+            window.addSubview(label)
+            self.label = label
+        }
+        label.text = lines.suffix(8).joined(separator: "\n")
+        let width = window.bounds.width - 16
+        let size = label.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
+        label.frame = CGRect(x: 8, y: window.bounds.height * 0.42, width: width, height: size.height)
+        window.bringSubviewToFront(label)
+    }
+}
+#endif
 
 struct InputOverlay: UIViewRepresentable {
     let videoSize: CGSize

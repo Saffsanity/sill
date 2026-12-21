@@ -1554,7 +1554,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   full screen's room under the box); the landscape bar's room (`barHolds`, MacMenuButton.fits) and Spotlight on its side
   (`spotlightPlace`, issue #549: a bar button after Keyboard, else the Menus pull-down's first item, while the Desktop
   streams); the keyboard's fold (`keyboardFold`, `keyboardControlsTop`, `foldBand`: the key row under the fold as soon
-  as UIKit reports its laptop page, docs/steps/2026-12-20-duo-small.md); the harness's stand-ins (the fold, the cover's occlusions)
+  as UIKit reports its laptop page, docs/steps/2026-12-20-duo-small.md); no reload of the input views inside the
+  keyboard's own animation (`keyboardReloadWait`, keys-flash in the same step file); the harness's stand-ins (the fold, the cover's occlusions)
   and the displays' safe areas; pure, `Tests/checks/duo`;
   pbxproj AB01/FB01), `DuoPostureReader` (iOS 27.1: `onHingeChange` at the
   app's root into `\.duoEnvironment`, `DuoPosture.read`, the `.division`
@@ -1599,7 +1600,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   the Pencil's touches and a connected trackpad's clicks the pad over the picture
   hands on, taken where they point as its own (`takePointerTouch`);
   `InputOverlayProxy`, who holds
-  the keyboard, carrying out `HardwareKeyboardPolicy`; `HardwareKeyboardMonitor`,
+  the keyboard, carrying out `HardwareKeyboardPolicy`; DEBUG `KeyboardGhostProbe` (each show's path and time since
+  the last hide; with `-SillKeyboardGhostProbe 1` the keyboard's layers over the picture, keys-flash); `HardwareKeyboardMonitor`,
   GameController's keyboard), `TextComposition` (what the input view holds for
   iPadOS's text system: the composition, what was typed since the Mac's caret
   last moved, corrections as backspaces and text, none from a range taken before
