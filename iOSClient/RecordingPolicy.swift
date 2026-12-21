@@ -486,7 +486,7 @@ enum RecordingPolicy {
         /// Settings' footnote under the rows: what is recorded, where it goes and for how long, what the Mac
         /// says (`recordings` from its window list), and what turns the sound on.
         static func footnote(mac: String?, device: String, macShowsIt: Bool, soundRow: SoundRow) -> String {
-            var s = "Saves what \(Copy.mac(mac)) shows as a movie in Files › On My \(device) › Sill › Sill Recordings, "
+            var s = "Saves what \(Copy.mac(mac)) shows as a video in Files › On My \(device) › Sill › Sill Recordings, "
                 + "without Sill’s controls or \(macs(mac)) pointer, until you delete it or Sill. Everything on the screen is "
                 + "recorded, its lock screen and what you type included."
             s += macShowsIt ? " While it records, Sill’s menu on \(Copy.mac(mac)) says so."
@@ -563,7 +563,7 @@ enum RecordingPolicy {
             }
             var s = description.trimmingCharacters(in: .whitespacesAndNewlines)
             while s.hasSuffix(".") { s.removeLast() }
-            if s.isEmpty { return "the movie couldn’t be written" }
+            if s.isEmpty { return "the video couldn’t be written" }
             return s.prefix(1).lowercased() + s.dropFirst()
         }
 
@@ -598,7 +598,7 @@ enum RecordingPolicy {
                 return "Your recording was saved when the session ended. It’s in \(folder)."
             default:
                 return movies == 1 ? "Saved to \(folder)."
-                                   : "Saved \(movies) movies to \(folder), one for each picture size."
+                                   : "Saved \(movies) videos to \(folder), one for each picture size."
             }
         }
     }

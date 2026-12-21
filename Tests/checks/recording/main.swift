@@ -239,11 +239,11 @@ for (v, want) in versions { check(P.macTakesKeyframeAsks(hostVersion: v) == want
 check(C.macShowsIt(recordings: 1) && C.macShowsIt(recordings: 2) && !C.macShowsIt(recordings: nil) && !C.macShowsIt(recordings: 0),
       "the Mac shows it from generation 1")
 check(C.footnote(mac: "Studio", device: "iPad", macShowsIt: true, soundRow: .shown)
-      == "Saves what Studio shows as a movie in Files › On My iPad › Sill › Sill Recordings, without Sill’s controls or Studio’s pointer, "
+      == "Saves what Studio shows as a video in Files › On My iPad › Sill › Sill Recordings, without Sill’s controls or Studio’s pointer, "
       + "until you delete it or Sill. Everything on the screen is recorded, its lock screen and what you type included. While it records, "
       + "Sill’s menu on Studio says so.", "the footnote: \(C.footnote(mac: "Studio", device: "iPad", macShowsIt: true, soundRow: .shown))")
 check(C.footnote(mac: nil, device: "iPhone", macShowsIt: false, soundRow: .dimmed)
-      == "Saves what the Mac shows as a movie in Files › On My iPhone › Sill › Sill Recordings, without Sill’s controls or the Mac’s "
+      == "Saves what the Mac shows as a video in Files › On My iPhone › Sill › Sill Recordings, without Sill’s controls or the Mac’s "
       + "pointer, until you delete it or Sill. Everything on the screen is recorded, its lock screen and what you type included. The Mac "
       + "runs an older Sill, so its menu won’t say that this iPhone is recording. Turn on Send Audio above to record the Mac’s sound.",
       "an older Mac, Send Audio off")
@@ -254,12 +254,12 @@ check(C.writerReason(domain: "AVFoundationErrorDomain", code: -11807, descriptio
       "out of space")
 check(C.writerReason(domain: "X", code: 1, description: "The operation could not be completed.", device: "iPad")
       == "the operation could not be completed", "the writer's own words, lower case, no period")
-check(C.writerReason(domain: "X", code: 1, description: " ", device: "iPad") == "the movie couldn’t be written", "no words")
+check(C.writerReason(domain: "X", code: 1, description: " ", device: "iPad") == "the video couldn’t be written", "no words")
 func note(_ e: P.Ending, _ movies: Int = 1, failure: String? = nil, asks: Bool = true) -> String? {
     C.note(e, movies: movies, failure: failure, device: "iPad", mac: "Studio", macTakesAsks: asks)
 }
 check(note(.stop) == "Saved to Files › Sill Recordings.", "saved")
-check(note(.stop, 3) == "Saved 3 movies to Files › Sill Recordings, one for each picture size.", "saved, three parts")
+check(note(.stop, 3) == "Saved 3 videos to Files › Sill Recordings, one for each picture size.", "saved, three parts")
 check(note(.stop, 0) == "Nothing was recorded.", "stopped while Starting…")
 check(note(.cancel, 0) == nil, "cancelled: nothing to say")
 check(note(.leftScreen) == "Your recording was saved when Sill left the screen. It’s in Files › Sill Recordings."
