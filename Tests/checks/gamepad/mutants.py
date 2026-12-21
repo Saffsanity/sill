@@ -58,16 +58,16 @@ MUTANTS = [
     ("a controller line without its player", 'player.map { "\\(name) · Player \\($0)" } ?? name', "name"),
 ]
 T = "iOSClient/TouchPadLayout.swift"
-MUTANTS = [(F, *m) for m in MUTANTS] + [(T, *m) for m in [
+MUTANTS = [(F, *m) for m in MUTANTS] + [(F, "the footnote says touches still reach the Mac",
+    "the picture and the trackpad take no touches; turn it off here to use them again.", "touches between them still reach the Mac.")] + [(T, *m) for m in [
     ("no stick dead zone", "guard len > stickDead else { return (0, 0) }", "guard len > 0 else { return (0, 0) }"),
     ("a stick's y down", "PadState.axis(Double(-offset.dy / radius * scale))", "PadState.axis(Double(offset.dy / radius * scale))"),
     ("a stick never full", "let scale = min(1, (len - stickDead) / (1 - stickDead)) / len", "let scale = min(0.9, (len - stickDead) / (1 - stickDead)) / len"),
     ("the D-pad four ways", "let ways: [PadButtons] = [.right, [.right, .up], .up, [.up, .left], .left, [.left, .down], .down, [.down, .right]]",
      "let ways: [PadButtons] = [.right, .right, .up, .up, .left, .left, .down, .down]"),
     ("no D-pad dead zone", "hypot(offset.dx, offset.dy) > radius * dpadDead", "hypot(offset.dx, offset.dy) >= 0"),
-    ("the far control wins", "fixed.min(by: { distance(controls[$0].center, p) < distance(controls[$1].center, p) })", "fixed.max(by: { distance(controls[$0].center, p) < distance(controls[$1].center, p) })"),
-    ("floating before fixed", "        let fixed = controls.indices.filter { !controls[$0].floating && controls[$0].hit.contains(p) }",
-     "        if let f = controls.indices.first(where: { controls[$0].floating && controls[$0].hit.contains(p) }) { return f }\n        let fixed = controls.indices.filter { !controls[$0].floating && controls[$0].hit.contains(p) }"),
+    ("the far control wins", "return under.min(by: { distance(controls[$0].center, p) < distance(controls[$1].center, p) })",
+     "return under.max(by: { distance(controls[$0].center, p) < distance(controls[$1].center, p) })"),
     ("hits under 44 points", "return Control(kind: kind, frame: frame, hit: grown(frame, to: minHit, by: 4), label: label)", "return Control(kind: kind, frame: frame, hit: frame, label: label)"),
     ("no slide between face buttons", "            case .button(let b) where PadButtons.face.contains(b):", "            case .button(let b) where PadButtons.face.contains(b) && false:"),
     ("a trigger never lets go", "return c.hit.insetBy(dx: -24, dy: -24).contains(t.point) ? t.control : nil", "return t.control"),
@@ -76,17 +76,57 @@ MUTANTS = [(F, *m) for m in MUTANTS] + [(T, *m) for m in [
     ("a long hold clicks", "time - t.began <= TouchPadLayout.clickTime,", "time - t.began <= 10,"),
     ("triggers half", "if right { s.rt = UInt16.max } else { s.lt = UInt16.max }", "if right { s.rt = UInt16.max / 2 } else { s.lt = UInt16.max / 2 }"),
     ("sticks swapped", "if right { s.rx = v.x; s.ry = v.y } else { s.lx = v.x; s.ly = v.y }", "if !right { s.rx = v.x; s.ry = v.y } else { s.lx = v.x; s.ly = v.y }"),
-    ("the floating stick does not float", "            leftStickControl.floating = true\n", ""),
-    ("View and Menu on the fold", "let viewX = fold.map { $0.minX - small - 8 } ?? mid - small - 24", "let viewX = fold.map { $0.minX - small - 8 } ?? mid - small + 4"),
-    ("narrow never stacks", "let narrow = w < (2 * stick + 6) + 40 + (2 * stick + 22) + 2 * (spread + face) + 4", "let narrow = false"),
-    ("always narrow", "let narrow = w < (2 * stick + 6) + 40 + (2 * stick + 22) + 2 * (spread + face) + 4", "let narrow = true"),
-    ("tabs always stacked", "let stacked = h >= 2 * tab.height + 10 + 12 + 2 * pad + 18 + 2 * stick + 6", "let stacked = true"),
-    ("tabs never stacked", "let stacked = h >= 2 * tab.height + 10 + 12 + 2 * pad + 18 + 2 * stick + 6", "let stacked = false"),
-    ("the margin ignored", "let left = insets.left + margin, right = size.width - insets.right - margin", "let left = insets.left, right = size.width - insets.right"),
-    ("Compact stored reads as Standard", 'static func stored(_ raw: String?) -> Style { Style(rawValue: raw ?? "") ?? .standard }', "static func stored(_ raw: String?) -> Style { .standard }"),
-    ("the floating stick off centre", "origin = CGPoint(x: min(max(p.x, c.hit.minX + r), c.hit.maxX - r), y: min(max(p.y, c.hit.minY + r), c.hit.maxY - r))", "origin = c.center"),
     ("cancel keeps touches", "    mutating func cancelAll() { touches = [:] }", "    mutating func cancelAll() {}"),
+    # Arrangement A
+    ("the margin ignored", "let left = insets.left + m, right = size.width - insets.right - m", "let left = insets.left, right = size.width - insets.right"),
+    ("the safe area ignored", "let left = insets.left + m, right = size.width - insets.right - m", "let left = m, right = size.width - m"),
+    ("View and Menu close to the middle", "let apartFromMiddle = rows.viewBetween ? z.small + g / 2 : z.small + 24", "let apartFromMiddle = rows.viewBetween ? z.small + g / 2 : z.small - 4"),
+    ("View and Menu on the fold", "let viewX = fold.map { $0.minX - z.small - g } ?? mid - apartFromMiddle", "let viewX = fold.map { $0.minX + z.small } ?? mid - apartFromMiddle"),
+    ("View and Menu low", "let smallY = rows.viewBetween ? outerY : top + z.small + 4", "let smallY = rows.viewBetween ? outerY : top + z.small + 40"),
+    ("View and Menu between everywhere", "let smallY = rows.viewBetween ? outerY : top + z.small + 4", "let smallY = outerY"),
+    ("the sticks not inset", "let inset = max(0, min(max(least(outerY), (right - left) * 0.27), most))", "let inset = dpadX - left"),
+    ("View and Menu leave the top for the sticks' room", "        if roomy && rows.viewBetween { return nil }\n", ""),
+    ("the sticks crowded first", "let limit = roomy ? min(most, (right - left) / 3) : most", "let limit = most"),
+    ("the D-pad never raised", "while least(outerY) > limit && outerY - 4 >= highest { outerY -= 4 }", "while false && outerY - 4 >= highest { outerY -= 4 }"),
+    ("the sticks not mirrored", 'out.append(circle(.stick(right: true), CGPoint(x: right - inset, y: stickY), z.stick, "R"))',
+     'out.append(circle(.stick(right: true), CGPoint(x: right - inset * 0.8, y: stickY), z.stick, "R"))'),
+    ("the sticks high", "let stickY = bottom - z.stick - 4", "let stickY = top + z.stick + 4"),
+    ("the D-pad off the edge", "let dpadX = left + z.pad + 4", "let dpadX = left + z.pad + 40"),
+    ("the face buttons off the edge", "let faceX = right - z.faceReach - 4", "let faceX = right - z.faceReach - 40"),
+    ("the D-pad not level", 'out.append(circle(.dpad, CGPoint(x: dpadX, y: outerY), z.pad, "D-pad"))', 'out.append(circle(.dpad, CGPoint(x: dpadX, y: outerY - 6), z.pad, "D-pad"))'),
+    ("overlaps allowed", "            if apart(cs[i], cs[j]) < gap - 0.5 { return false }\n", ""),
+    ("sticks across the fold", "let clearLeft = fold?.minX ?? mid, clearRight = fold?.maxX ?? mid", "let clearLeft = mid, clearRight = mid"),
+    ("outside the area allowed", "            guard area.insetBy(dx: -0.5, dy: -0.5).contains(c.frame) else { return false }\n", ""),
+    ("the tabs never side by side", "static let tried = [Rows(stacked: true, viewBetween: false), Rows(stacked: false, viewBetween: false),",
+     "static let tried = [Rows(stacked: true, viewBetween: false), Rows(stacked: true, viewBetween: false),"),
+    ("View and Menu never between", "                            Rows(stacked: true, viewBetween: true), Rows(stacked: false, viewBetween: true)]",
+     "                            Rows(stacked: true, viewBetween: false), Rows(stacked: false, viewBetween: false)]"),
+    ("View and Menu between before the top", "static let tried = [Rows(stacked: true, viewBetween: false), Rows(stacked: false, viewBetween: false),\n                            Rows(stacked: true, viewBetween: true),",
+     "static let tried = [Rows(stacked: true, viewBetween: true), Rows(stacked: false, viewBetween: false),\n                            Rows(stacked: true, viewBetween: false),"),
+    ("the tabs side by side first", "static let tried = [Rows(stacked: true, viewBetween: false), Rows(stacked: false, viewBetween: false),",
+     "static let tried = [Rows(stacked: false, viewBetween: false), Rows(stacked: true, viewBetween: false),"),
+    ("no tight margin", "for (m, g) in [(margin, gap), (tightMargin, tightGap)] {", "for (m, g) in [(margin, gap)] {"),
+    ("the smallest first", "let sizes = Sizes.at(1 - CGFloat(step) * 0.025)", "let sizes = Sizes.at(0.5 + CGFloat(step) * 0.025)"),
+    ("the least face buttons crowded", "static let least = Sizes(stick: 34, pad: 32, face: 21, spread: 37,", "static let least = Sizes(stick: 34, pad: 32, face: 21, spread: 33,"),
+    ("the least sizes never reached", "func f(_ a: CGFloat, _ b: CGFloat) -> CGFloat { max(b, (a * k).rounded()) }", "func f(_ a: CGFloat, _ b: CGFloat) -> CGFloat { max(b, a * max(k, 0.8)) }"),
+    # Placement
+    ("the picture takes touches with the controller on", "static func pictureTakesTouches(controllerOn: Bool) -> Bool { !controllerOn }",
+     "static func pictureTakesTouches(controllerOn: Bool) -> Bool { true }"),
+    ("the trackpad under the controller", "static func trackpadShown(controllerOn: Bool) -> Bool { !controllerOn }",
+     "static func trackpadShown(controllerOn: Bool) -> Bool { true }"),
+    ("a phone's key row never back with the keyboard", "static func phoneKeyRowShown(controllerOn: Bool, keyboardUp: Bool) -> Bool { !controllerOn || keyboardUp }",
+     "static func phoneKeyRowShown(controllerOn: Bool, keyboardUp: Bool) -> Bool { !controllerOn }"),
+    ("a phone's key row kept under the controller", "static func phoneKeyRowShown(controllerOn: Bool, keyboardUp: Bool) -> Bool { !controllerOn || keyboardUp }",
+     "static func phoneKeyRowShown(controllerOn: Bool, keyboardUp: Bool) -> Bool { true }"),
+    ("the phone's area the trackpad alone", "keyRowShown ? trackpad : CGRect(x: trackpad.minX, y: keys.minY,", "true ? trackpad : CGRect(x: trackpad.minX, y: keys.minY,"),
+    ("full screen on the fold", "let top = foldBand?.maxY ?? screen.height / 2", "let top = foldBand?.minY ?? screen.height / 2"),
 ]]
+# MUTANTS_ONLY=<text>: only the mutants of the file whose path holds it (a re-run after a change to that file alone).
+if os.environ.get("MUTANTS_ONLY"):
+    MUTANTS = [m for m in MUTANTS if os.environ["MUTANTS_ONLY"] in m[0]]
+# MUTANTS_NAMED=<text>: only the mutants whose name holds it (a re-run for a case added to the check).
+if os.environ.get("MUTANTS_NAMED"):
+    MUTANTS = [m for m in MUTANTS if os.environ["MUTANTS_NAMED"] in m[1]]
 caught = 0
 for f, name, old, new in MUTANTS:
     src = open(os.path.join(WT, f)).read()

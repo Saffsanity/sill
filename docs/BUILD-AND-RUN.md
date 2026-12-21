@@ -427,7 +427,7 @@ after Keyboard or as the Menus pull-down's first item whatever the room, while t
 Desktop streams; DuoPosture.spotlightPlace without it), `-SillWindowMenu N`
 (the Nth thumbnail's lights open; 1 the first),
 `-SillActive none|desktop|<windowID>` (mock), `-SillHUD 1` (diagnostics overlay),
-`-SillTouchPad standard|compact` (the touch controller in that layout, whatever its switch; `-SillTouchPadDemo 1` a
+`-SillTouchPad 1` (the touch controller, whatever its switch; `-SillTouchPadDemo 1` a
 stick pushed and A and RT held; `-SillSettingsScroll gamepad` the panel at Game Controller's rows),
 `-SillSettings 1` (Settings open: the whole-screen pane), `-SillMacMenu
 code|blender|long|stale|noaccess|none|slow|timeout|refuse` (the mock Mac's

@@ -2,34 +2,68 @@ import SwiftUI
 import UIKit
 import StreamProtocol
 
-/// The touch controller over the picture (TouchPadLayout's rules; docs/game-controller-plan.md §10), where the stream
-/// screens put it: over the picture's pane held sideways, under the window bar held upright (below the fold in the Duo's
-/// laptop pose). Shown while `shown` (StreamClient.touchPadShown: its switch, a session, Sill in front, nothing over the
-/// stream), or in the DEBUG harness with `-SillTouchPad standard|compact` (`-SillTouchPadDemo 1`: a stick pushed and
-/// two buttons held, for photos).
+/// The touch controller (TouchPadLayout's rules; docs/game-controller-plan.md §10), where the stream screens put it: in
+/// the trackpad's place held upright (on a phone the key row's too while the keyboard is down), over the picture's pane
+/// held sideways and in full screen. Shown while `shown` (StreamClient.touchPadShown: its switch, a session, Sill in
+/// front, nothing over the stream), or in the DEBUG harness with `-SillTouchPad 1` (`-SillTouchPadDemo 1`: a stick
+/// pushed and two buttons held, for photos). The Duo's fold, read from the stream screen's space (TourSpace), keeps
+/// View and Menu either side of it and everything else off it.
 struct TouchPadLayer: View {
     let shown: Bool
     /// Each change of the controller's state, nil once it is gone (GamepadLink.touch). Main thread.
     let onState: (PadState?) -> Void
-    @AppStorage(GamepadPolicy.touchLayoutKey) private var layoutRaw = TouchPadLayout.Style.standard.rawValue
+    @Environment(\.duoFold) private var duoFold
 
     var body: some View {
-        if let style = TouchPadDebug.forced ?? (shown ? TouchPadLayout.Style.stored(layoutRaw) : nil) {
-            TouchPadOverlay(style: style, demo: TouchPadDebug.demo, onState: onState)
-                .accessibilityLabel(GamepadPolicy.touchName)
+        if TouchPadDebug.shows(shown) {
+            GeometryReader { geo in
+                let frame = geo.frame(in: .named(TourSpace.name))
+                TouchPadOverlay(fold: duoFold.verticalBand.map { $0.offsetBy(dx: -frame.minX, dy: -frame.minY) },
+                                demo: TouchPadDebug.demo, onState: onState)
+            }
+            .accessibilityLabel(GamepadPolicy.touchName)
         }
     }
 }
 
-/// DEBUG harness arguments (ContentView's contract): `-SillTouchPad standard|compact`, `-SillTouchPadDemo 1`.
+/// While the touch controller is on, the picture takes no touch (TouchPadLayout.Placement.pictureTakesTouches): this
+/// lies over the picture's input view and its Trackpad mode's view and keeps every touch, pointer, Pencil, hover and
+/// scroll that lands on the picture from them. The window's own recognizers (full screen's swipe in) and the keyboard
+/// (the input view keeps first responder) are not touched; nor is anything over the picture (the bar, a locked Mac's
+/// cover, the link's line).
+struct PictureTouchSink: UIViewRepresentable {
+    func makeUIView(context: Context) -> Sink { Sink() }
+    func updateUIView(_ view: Sink, context: Context) {}
+
+    final class Sink: UIView {
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            backgroundColor = .clear
+            isMultipleTouchEnabled = true
+            isAccessibilityElement = false
+        }
+        required init?(coder: NSCoder) { fatalError("not used") }
+        // Taken and kept: never passed on to the next responder.
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {}
+        override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {}
+        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {}
+        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {}
+    }
+}
+
+/// DEBUG harness arguments (ContentView's contract): `-SillTouchPad 1`, `-SillTouchPadDemo 1`.
 enum TouchPadDebug {
-    static var forced: TouchPadLayout.Style? {
+    /// The harness's touch controller, whatever its switch (any value but 0).
+    static var forced: Bool {
         #if DEBUG
-        UserDefaults.standard.string(forKey: "SillTouchPad").flatMap(TouchPadLayout.Style.init(rawValue:))
+        guard let v = UserDefaults.standard.string(forKey: "SillTouchPad") else { return false }
+        return v != "0" && !v.isEmpty
         #else
-        nil
+        false
         #endif
     }
+    /// Whether the touch controller shows: as StreamClient.touchPadShown says, or forced by the harness.
+    static func shows(_ shown: Bool) -> Bool { shown || forced }
     static var demo: Bool {
         #if DEBUG
         UserDefaults.standard.bool(forKey: "SillTouchPadDemo")
@@ -40,7 +74,7 @@ enum TouchPadDebug {
 }
 
 struct TouchPadOverlay: UIViewRepresentable {
-    var style: TouchPadLayout.Style
+    var fold: CGRect?
     var demo = false
     var onState: (PadState?) -> Void
 
@@ -49,7 +83,7 @@ struct TouchPadOverlay: UIViewRepresentable {
     func updateUIView(_ view: TouchPadView, context: Context) {
         view.onState = onState
         view.demo = demo
-        if view.style != style { view.style = style }
+        if view.fold != fold { view.fold = fold }
     }
 
     static func dismantleUIView(_ view: TouchPadView, coordinator: ()) { view.gone() }
@@ -57,9 +91,11 @@ struct TouchPadOverlay: UIViewRepresentable {
 
 /// The touch controller's UIKit view: every finger tracked on its own (multi-touch), each change of the state handed on
 /// at once from `touchesMoved` (no recognizer, no animation, nothing between the touch and GamepadLink). It takes only
-/// the touches that land on a control (`point(inside:)`); every other touch goes on to the picture under it.
+/// the touches that land on a control (`point(inside:)`); under it the picture takes none (PictureTouchSink) and upright
+/// it stands in the trackpad's place.
 final class TouchPadView: UIView {
-    var style = TouchPadLayout.Style.standard { didSet { controls = []; setNeedsLayout() } }
+    /// The Duo's fold down the middle (the book pose), in this view's space.
+    var fold: CGRect? { didSet { setNeedsLayout() } }
     var demo = false
     var onState: (PadState?) -> Void = { _ in }
     private var controls: [TouchPadLayout.Control] = []
@@ -90,15 +126,42 @@ final class TouchPadView: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        let safe = safeAreaInsets
-        let now = TouchPadLayout.controls(style, size: bounds.size,
-                                          insets: .init(top: safe.top, left: safe.left, bottom: safe.bottom, right: safe.right))
+        let now = TouchPadLayout.controls(size: bounds.size, insets: keptClear(), fold: fold)
         guard now != controls else { return }
         controls = now
         tracker.cancelAll()
         rebuild()
         if demo { pose() }
         emit()
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        setNeedsLayout()
+    }
+
+    override func safeAreaInsetsDidChange() {
+        super.safeAreaInsetsDidChange()
+        setNeedsLayout()
+    }
+
+    /// What the controls keep clear of, in this view's space: the window's safe area where it reaches into this view
+    /// (the camera's pill and its column on the Duo's cover, the Dynamic Island, the home indicator), whichever is more,
+    /// it or this view's own; and the band at the window's left edge where full screen's swipe in begins
+    /// (EdgeSwipe.reach), so a press on the D-pad never brings the controls back.
+    private func keptClear() -> TouchPadLayout.Insets {
+        var kept = TouchPadLayout.Insets(top: safeAreaInsets.top, left: safeAreaInsets.left,
+                                         bottom: safeAreaInsets.bottom, right: safeAreaInsets.right)
+        guard let window else { return kept }
+        let mine = convert(bounds, to: window)
+        let safe = window.bounds.inset(by: window.safeAreaInsets)
+        kept.top = max(kept.top, safe.minY - mine.minY)
+        kept.left = max(kept.left, safe.minX - mine.minX)
+        kept.bottom = max(kept.bottom, mine.maxY - safe.maxY)
+        kept.right = max(kept.right, mine.maxX - safe.maxX)
+        let band = CGFloat(EdgeSwipe.reach(leftInset: Double(window.safeAreaInsets.left)))
+        kept.left = max(kept.left, band - mine.minX - TouchPadLayout.tightMargin)
+        return TouchPadLayout.Insets(top: max(0, kept.top), left: max(0, kept.left), bottom: max(0, kept.bottom), right: max(0, kept.right))
     }
 
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
@@ -174,14 +237,14 @@ final class TouchPadView: UIView {
             switch c.kind {
             case .stick:
                 let knob = CAShapeLayer()
-                knob.fillColor = UIColor.white.withAlphaComponent(style == .compact ? 0.28 : 0.36).cgColor
+                knob.fillColor = UIColor.white.withAlphaComponent(0.36).cgColor
                 knob.strokeColor = UIColor.white.withAlphaComponent(0.5).cgColor
                 knob.lineWidth = 1
                 layer.addSublayer(knob)
                 knobs[i] = knob
             case .dpad:
                 let cross = CAShapeLayer()
-                cross.fillColor = UIColor.white.withAlphaComponent(style == .compact ? 0.3 : 0.4).cgColor
+                cross.fillColor = UIColor.white.withAlphaComponent(0.4).cgColor
                 cross.path = Self.cross(in: c.frame).cgPath
                 layer.addSublayer(cross)
                 marks.append(cross)
@@ -219,21 +282,16 @@ final class TouchPadView: UIView {
     private func redraw(_ held: Set<Int>) {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        let faint = style == .compact
         let at = tracker.knobs(controls)
-        // A floating stick is drawn where its thumb landed while held.
-        var origins: [Int: CGPoint] = [:]
-        for t in tracker.touches.values where controls.indices.contains(t.control) && controls[t.control].floating { origins[t.control] = t.origin }
         for (i, c) in controls.enumerated() {
             let base = bases[i]
             let on = held.contains(i)
-            var frame = c.frame
-            if let o = origins[i] { frame = CGRect(x: o.x - c.radius, y: o.y - c.radius, width: c.frame.width, height: c.frame.height) }
+            let frame = c.frame
             base.path = c.round ? UIBezierPath(ovalIn: frame).cgPath
                 : UIBezierPath(roundedRect: frame, cornerRadius: frame.height / 2).cgPath
-            let fill: CGFloat = on ? 0.42 : (faint ? 0.2 : 0.3)
+            let fill: CGFloat = on ? 0.42 : 0.3
             base.fillColor = (on ? UIColor.white.withAlphaComponent(fill) : UIColor.black.withAlphaComponent(fill + 0.08)).cgColor
-            base.strokeColor = UIColor.white.withAlphaComponent(faint ? 0.3 : 0.45).cgColor
+            base.strokeColor = UIColor.white.withAlphaComponent(0.45).cgColor
             if let knob = knobs[i] {
                 let r = c.radius * 0.45
                 let p = at[i] ?? CGPoint(x: frame.midX, y: frame.midY)
