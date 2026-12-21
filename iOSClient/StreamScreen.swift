@@ -1491,6 +1491,11 @@ struct StreamScreen: View {
     /// Noah, 2026-12-21). What iOS keeps of the column must end above it.
     static let sidePictureTop: CGFloat = BarMetrics.compact.height
 
+    #if DEBUG
+    /// The harness's `-SillPictureFill 1` (liveContentArea).
+    private static let harnessPictureFill = UserDefaults.standard.bool(forKey: "SillPictureFill")
+    #endif
+
     /// The safe area as FullScreenPolicy takes it.
     private static func insets(_ e: EdgeInsets) -> FullScreenPolicy.Insets {
         FullScreenPolicy.Insets(top: e.top, left: e.leading, bottom: e.bottom, right: e.trailing)
@@ -2188,6 +2193,16 @@ struct StreamScreen: View {
             ZStack {
                 // Scaled and moved by the picture's zoom, inside the clip below.
                 ZoomedStreamView(client: client, zoom: zoom, videoSize: client.videoSize)
+                #if DEBUG
+                // The harness's `-SillPictureFill 1`: the mock's picture, black otherwise, drawn blue with a white rim
+                // where the video's layer would show it (fitted to its shape, as `.resizeAspect`), so a photo shows its place.
+                if Self.harnessPictureFill {
+                    Rectangle().fill(Color(red: 0.22, green: 0.42, blue: 0.72))
+                        .overlay(Rectangle().strokeBorder(Color.white, lineWidth: 2))
+                        .aspectRatio(client.videoSize, contentMode: .fit)
+                        .allowsHitTesting(false)
+                }
+                #endif
                 // Same frame as the video, so a touch maps straight onto the streamed frame (through the
                 // zoom, StreamZoom.unzoomedPoint).
                 InputOverlay(videoSize: client.videoSize,
