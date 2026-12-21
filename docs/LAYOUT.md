@@ -1035,6 +1035,13 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   before, on it already, a window that never comes; nothing picked; another stop picks as before; back where they were
   as it goes, back on it as it returns; the CLI's `--no-virtual-desktop-apps`; the switch from a paired device and an
   unpaired one; it imports live.py's host and client.
+  `Scripts/privacy-check/live.py OUT [case…|all]` (TEST ONLY;
+  docs/privacy-mode-plan.md, part 1) runs Lock this Mac when the last device leaves on
+  synthetic test hosts on loopback (each under 60 s, the lock a dry run): the wait,
+  a return, a move, locked already, another user, no display, no lock call, a quit,
+  a crash, a pairing connection, a refused device, its display left on, only after a
+  device away from home, and (2026-12-08) Wait before locking at 5 s with no wait hook:
+  a leave locked 5 s after, a drop's 30 s with a device back inside it, the default.
   `Scripts/keyboard-check/live.py OUT` (TEST ONLY;
   docs/steps/2026-12-21-fix-071-keys-2.md) runs four synthetic test hosts on loopback
   (about 40 s) with the dry run's input log: a hover and a drag with their travel (#481),
@@ -1042,13 +1049,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   switched to Chinese and back with the first letter behind each switch (#482), by the
   shortcut and by selection, on input sources of the host's own
   (`SILL_TEST_INPUT_SOURCES`).
-  `Scripts/privacy-check/live.py OUT [case…|all]` (TEST ONLY;
-  docs/privacy-mode-plan.md, part 1) runs Lock this Mac when the last device leaves on
-  synthetic test hosts on loopback (each under 60 s, the lock a dry run): the wait,
-  a return, a move, locked already, another user, no display, no lock call, a quit,
-  a crash, a pairing connection, a refused device, its display left on, only after a
-  device away from home, and (2026-12-08) Wait before locking at 5 s with no wait hook:
-  a leave locked 5 s after, a drop's 30 s with a device back inside it, the default. `Scripts/recording-check/` (docs/recording-plan.md, gate G3): the recording rig,
+  `Scripts/recording-check/` (docs/recording-plan.md, gate G3): the recording rig,
   the device's recorder without a device. `build.sh` makes `recordcheck` (recordcheck.swift with
   StreamProtocol, SillAudio's AudioDecoder, KeyframeRecovery, the three rules and StreamRecorder as one
   module; refused if it links a VTCompressionSession symbol) and `moviecheck` (AVFoundation reading
