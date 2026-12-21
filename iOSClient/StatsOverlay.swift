@@ -202,13 +202,14 @@ final class StatsSampler: ObservableObject {
         return f
     }
 
-    static func thermal(_ state: ProcessInfo.ThermalState) -> StatsForNerds.Thermal {
+    /// The thermal state in the panel's words; nil for one a later iOS adds (its part of the row left out).
+    static func thermal(_ state: ProcessInfo.ThermalState) -> StatsForNerds.Thermal? {
         switch state {
         case .nominal: return .nominal
         case .fair: return .fair
         case .serious: return .serious
         case .critical: return .critical
-        @unknown default: return .serious
+        @unknown default: return nil
         }
     }
 
@@ -315,7 +316,7 @@ struct StatsOverlay: View {
         let f = sampler.figures
         let size = Self.size(sizeRaw)
         let panelFrame = size == .full
-            ? StatsForNerds.place(wanted: CGSize(width: Self.panelWidth, height: panelContent > 0 ? panelContent + Self.headerHeight : 360),
+            ? StatsForNerds.place(wanted: CGSize(width: Self.panelWidth, height: panelContent > 0 ? panelContent + Self.headerHeight + Self.padding : 360),
                                   minHeight: Self.panelMinHeight, minWidth: Self.panelMinWidth, area: area, keepOff: keepOff)
             : nil
         let stripFrame = panelFrame == nil && stripSize.width > 0
