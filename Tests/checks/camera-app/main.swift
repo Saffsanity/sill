@@ -271,7 +271,7 @@ do {
 do {
     let requests: [X.Request] = [.none, .activating(.install), .activating(.start), .activating(.update), .needsApproval, .activated, .rebootNeeded,
                                  .failed(.systemExtension(8)), .failed(.systemExtension(3)), .removing, .removed, .removeFailed(.systemExtension(13))]
-    let sinks: [X.Sink] = [.stopped, .looking, .notFound, .oldExtension, .connecting, .feeding, .refused(nil), .refused("notSill"), .refused("busy"),
+    let sinks: [X.Sink] = [.stopped, .looking, .notFound, .stale, .oldExtension, .connecting, .feeding, .refused(nil), .refused("notSill"), .refused("busy"),
                            .noAnswer, .cameraDenied]
     for f in [facts(), facts(apps: false), facts(inside: false), facts(real: false)] {
         for r in requests { for sink in sinks { for disabled in [false, true] { for on in [false, true] {
@@ -295,7 +295,7 @@ do {
                     // Installed and asked to start: a feed that went wrong is said, never "Starting…" in silence.
                     let wrong: Bool
                     switch sink {
-                    case .refused, .noAnswer: wrong = true
+                    case .refused, .noAnswer, .stale: wrong = true
                     case .notFound, .oldExtension: wrong = r == .activated
                     default: wrong = false
                     }
@@ -310,8 +310,42 @@ do {
 
 // MARK: - The words
 
+// The first look (2026-12-21): Sill reads CoreMediaIO's list only once a fresh program lists Sill Camera, because a
+// program never lists a camera extension that registered after its first read; and a list that lacks it while a fresh
+// program has it is said as stale, at any request.
 do {
-    let whys: [X.Why] = [.notSill, .elsewhere, .unchecked, .busy, .unknown, .noAnswer, .notFound, .old]
+    check(S.firstLook(listed: true, elapsed: 0) == .look && S.firstLook(listed: true, elapsed: 500) == .look, "listed to a fresh program: look now")
+    for (elapsed, wait) in [(0.0, 1.0), (14.9, 1.0), (15.0, 10.0), (119.9, 10.0), (120.0, 60.0), (86_400.0, 60.0)] {
+        check(S.firstLook(listed: false, elapsed: elapsed) == .wait(wait), "not listed after \(elapsed) s: never look, ask again in \(wait) s (\(S.firstLook(listed: false, elapsed: elapsed)))")
+    }
+    check(S.firstLook(listed: nil, elapsed: 0) == .wait(1) && S.firstLook(listed: nil, elapsed: 2.5) == .wait(0.5), "cannot ask: wait out the fallback")
+    check(S.firstLook(listed: nil, elapsed: 2.95) == .wait(0.1), "the fallback's last wait is not zero")
+    check(S.firstLook(listed: nil, elapsed: 3) == .look && S.firstLook(listed: nil, elapsed: 60) == .look, "cannot ask: look after the fallback")
+    check(S.listWait > S.deviceWait && S.listFallback < S.deviceWait, "the quick asks outlast the wait that says \"hasn't shown up\"")
+    let uid = "E839B629-E61D-49BE-A432-1A5D122456D0"
+    func profile(_ ids: [String]) -> Data {
+        let cameras = ids.map { "{\"_name\":\"x\",\"spcamera_model-id\":\"m\",\"spcamera_unique-id\":\"\($0)\"}" }.joined(separator: ",")
+        return Data("{\"SPCameraDataType\":[\(cameras)]}".utf8)
+    }
+    check(S.listed(profile: profile(["0x2111000046d082d", uid]), uid: uid) == true, "listed among the Mac's cameras")
+    check(S.listed(profile: profile(["0x2111000046d082d"]), uid: uid) == false && S.listed(profile: profile([]), uid: uid) == false, "other cameras, or none: not listed")
+    check(S.listed(profile: profile([uid.lowercased()]), uid: uid) == false, "the unique ID exactly")
+    check(S.listed(profile: Data("{\"SPCameraDataType\":[{\"_name\":\"\(uid)\"}]}".utf8), uid: uid) == false, "by its unique ID, not its name")
+    check(S.listed(profile: Data(), uid: uid) == nil && S.listed(profile: Data("{}".utf8), uid: uid) == nil
+          && S.listed(profile: Data("{\"SPCameraDataType\":3}".utf8), uid: uid) == nil && S.listed(profile: Data("[]".utf8), uid: uid) == nil,
+          "anything else is no answer")
+    check((0...17).filter { S.asksWhetherStale(looks: $0) } == [1, 2, 4, 8, 16], "a missing Sill Camera: a fresh program asked at the 1st, 2nd, 4th, 8th, 16th look")
+    for activated in [false, true] { check(X.failure(.stale, activated: activated) == .stale, "a stale list is said, activated or not") }
+    var m = X.Model(facts: facts())
+    m.switchOn = true
+    for r in [X.Request.none, .activating(.start), .activated] {
+        m.request = r
+        check(X.shown(m, sink: .stale, use: nil) == .notFed(.stale), "a stale list shows its own words (\(r))")
+    }
+}
+
+do {
+    let whys: [X.Why] = [.notSill, .elsewhere, .unchecked, .busy, .unknown, .noAnswer, .notFound, .old, .stale]
     let all: [CameraExtensionState] = [.off(installed: false), .off(installed: true), .installing, .starting, .updating, .awaitingApproval,
                                        .needsApplications, .disabledInSettings, .forbidden, .unsupportedBuild, .needsRestart, .cameraDenied]
         + whys.map { CameraExtensionState.notFed($0) }
@@ -344,6 +378,7 @@ do {
         (.notFed(.noAnswer), "Sill Camera isn’t answering. Quit Sill and open it again; if it still doesn’t answer, restart this Mac."),
         (.notFed(.notFound), "Sill Camera is installed but hasn’t shown up as a camera. Restart this Mac to start it."),
         (.notFed(.old), "An older Sill Camera is still running. Restart this Mac to finish updating it."),
+        (.notFed(.stale), "Sill Camera started after Sill did, so Sill can’t see it yet. Quit Sill and open it again."),
         (.removed(afterRestart: false), "Sill Camera was removed."), (.removed(afterRestart: true), "Sill Camera will be removed when this Mac restarts."),
     ]
     let notFedLines = whys.compactMap { X.words(.notFed($0), macOS: 27).line }
@@ -364,10 +399,10 @@ do {
     let allStates: [CameraExtensionState] = [.off(installed: false), .off(installed: true), .installing, .starting, .updating,
         .awaitingApproval, .needsApplications, .disabledInSettings, .forbidden, .unsupportedBuild, .needsRestart, .cameraDenied,
         .notFed(.notSill), .notFed(.elsewhere), .notFed(.unchecked), .notFed(.busy), .notFed(.unknown), .notFed(.noAnswer),
-        .notFed(.notFound), .notFed(.old), .ready, .inUse(app: "FaceTime", device: "iPad"), .inUse(app: nil, device: "iPad"),
+        .notFed(.notFound), .notFed(.old), .notFed(.stale), .ready, .inUse(app: "FaceTime", device: "iPad"), .inUse(app: nil, device: "iPad"),
         .failed("x"), .removing, .removed(afterRestart: false), .removed(afterRestart: true), .removeFailed("x")]
     for s in [CameraExtensionState.ready, .inUse(app: "FaceTime", device: "iPad"), .inUse(app: nil, device: "iPad"), .cameraDenied]
-        + [X.Why.notSill, .elsewhere, .unchecked, .busy, .unknown, .noAnswer, .notFound, .old].map({ CameraExtensionState.notFed($0) }) {
+        + [X.Why.notSill, .elsewhere, .unchecked, .busy, .unknown, .noAnswer, .notFound, .old, .stale].map({ CameraExtensionState.notFed($0) }) {
         check(X.extensionRow(s, macOS: 27) == .allowed && X.extensionRow(s, macOS: 14) == .allowed,
               "\(s): Sill Camera runs, so the row says Allowed (whether it takes Sill's pictures is Streaming's line)")
     }

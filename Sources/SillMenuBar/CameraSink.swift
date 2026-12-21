@@ -60,6 +60,15 @@ final class CameraSink: CameraOutput, @unchecked Sendable {
     private var asking: (what: Asking, since: Double)?
     private var lookingSince: Double?
     private var relookScheduled = false
+    /// Whether this process has read CoreMediaIO's list of cameras yet: the first read fixes which camera extensions it
+    /// will ever list (CameraSinkPolicy, "The first look"), so it waits for macOS's word that Sill Camera is active
+    /// and for a fresh program to list it.
+    private var listRead = false
+    /// The wait for a fresh program to list Sill Camera is on, and since when (macOS's newest word).
+    private var awaitingList = false
+    private var listSince: Double = 0
+    /// Looks that did not find Sill Camera since it was last said missing (CameraSinkPolicy.asksWhetherStale).
+    private var missingLooks = 0
     /// The devices changed while a look or a start was on its way: look again once it has answered.
     private var devicesDirty = false
     private var demandTimer: DispatchSourceTimer?
@@ -93,8 +102,11 @@ final class CameraSink: CameraOutput, @unchecked Sendable {
             asking = nil
             if on {
                 lookingSince = Self.now
-                look()
+                // The first read of the cameras waits for `activated`: macOS replaces Sill Camera at Sill's start after
+                // an update, and a list read before that never shows the new one.
+                if dryRun || listRead { look() } else { setStatus(.looking) }
             } else {
+                awaitingList = false
                 stopFeeding()
                 stopLooking()
                 lookingSince = nil
@@ -109,8 +121,65 @@ final class CameraSink: CameraOutput, @unchecked Sendable {
             guard enabled, connection == nil else { return }
             lookingSince = Self.now
             if status == .notFound || status == .oldExtension { setStatus(.looking) }
+            if !listRead, !dryRun {
+                listSince = Self.now
+                if !awaitingList { awaitingList = true; askListed() }
+                return
+            }
             if asking == nil { look() }
         }
+    }
+
+    /// Asks a fresh program whether it lists Sill Camera, off this queue, until it does or CameraSinkPolicy.firstLook
+    /// says to look anyway; then Sill reads CoreMediaIO's list for the first time.
+    private func askListed() {
+        Self.fresh.async { [self] in
+            let listed = Self.listedToFreshProgram()
+            q.async { [self] in
+                guard awaitingList, enabled, !listRead else { awaitingList = false; return }
+                let elapsed = Self.now - listSince
+                switch CameraSinkPolicy.firstLook(listed: listed, elapsed: elapsed) {
+                case .wait(let seconds):
+                    if listed == false, status == .looking, elapsed >= CameraSinkPolicy.deviceWait - 0.05 {
+                        say("Camera: no program lists Sill Camera \(Int(CameraSinkPolicy.deviceWait)) s after macOS activated it; Sill goes on asking.")
+                        setStatus(.notFound)
+                    }
+                    q.asyncAfter(deadline: .now() + seconds) { [weak self] in
+                        guard let self, self.awaitingList, self.enabled else { return }
+                        self.askListed()
+                    }
+                case .look:
+                    awaitingList = false
+                    if listed == nil {
+                        print("Camera: Sill could not ask whether Sill Camera is listed yet (system_profiler); it looks now.")
+                    }
+                    if status == .notFound { setStatus(.looking) }
+                    lookingSince = Self.now
+                    if asking == nil { look() }
+                }
+            }
+        }
+    }
+
+    private static let fresh = DispatchQueue(label: "sill.camera.listed", qos: .utility)
+
+    /// Whether a program started now lists Sill Camera among the Mac's cameras (`system_profiler SPCameraDataType
+    /// -json`, which opens no camera); nil when it could not be asked. Blocks for up to listAnswerWait: on `fresh`.
+    private static func listedToFreshProgram() -> Bool? {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/sbin/system_profiler")
+        p.arguments = ["SPCameraDataType", "-json"]
+        let out = Pipe()
+        p.standardOutput = out
+        p.standardError = FileHandle.nullDevice
+        do { try p.run() } catch { return nil }
+        let stop = DispatchWorkItem { if p.isRunning { p.terminate() } }
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + CameraSinkPolicy.listAnswerWait, execute: stop)
+        let data = out.fileHandleForReading.readDataToEndOfFile()
+        p.waitUntilExit()
+        stop.cancel()
+        guard p.terminationStatus == 0 else { return nil }
+        return CameraSinkPolicy.listed(profile: data, uid: deviceUID)
     }
 
     // MARK: CameraOutput
@@ -153,6 +222,7 @@ final class CameraSink: CameraOutput, @unchecked Sendable {
             setStatus(.looking)
             return
         }
+        listRead = true
         round += 1
         let n = round
         asking = (.look, Self.now)
@@ -176,7 +246,7 @@ final class CameraSink: CameraOutput, @unchecked Sendable {
         asking = nil
         devicesDirty = false
         guard let found else {
-            if status != .notFound { setStatus(.looking) }
+            if status != .notFound, status != .stale { setStatus(.looking) }
             scheduleRelook(after: CameraSinkPolicy.deviceWait)
             return
         }
@@ -201,8 +271,27 @@ final class CameraSink: CameraOutput, @unchecked Sendable {
             if self.status == .looking, let since = self.lookingSince, Self.now - since >= CameraSinkPolicy.deviceWait - 0.05 {
                 self.say("Camera: Sill Camera's device hasn't shown up \(Int(CameraSinkPolicy.deviceWait)) s after Sill began looking for it.")
                 self.setStatus(.notFound)
+                self.missingLooks = 0
+            }
+            if self.status == .notFound {
+                self.missingLooks += 1
+                if CameraSinkPolicy.asksWhetherStale(looks: self.missingLooks) { self.tellIfStale() }
             }
             self.look()
+        }
+    }
+
+    /// Sill Camera is not in this Sill's list: whether a program started now lists it, which means Sill read the list
+    /// too early (the switch turned on again after Sill Camera was removed, or Sill Camera switched off and on in
+    /// System Settings while Sill ran) and must be opened again.
+    private func tellIfStale() {
+        Self.fresh.async { [self] in
+            guard Self.listedToFreshProgram() == true else { return }
+            q.async { [self] in
+                guard enabled, connection == nil, status == .notFound else { return }
+                say("Camera: a program started now lists Sill Camera, but this Sill read the Mac's cameras before Sill Camera started, and macOS shows it no camera that came later. Quit Sill and open it again.")
+                setStatus(.stale)
+            }
         }
     }
 
