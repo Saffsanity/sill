@@ -29,6 +29,8 @@
 #                                          docs/audio-plan.md H6), so the gates judge the run with sound
 #   Scripts/pacing/run.sh --home           every case at home (the four gates below and the rest of
 #                                          docs/steps/2026-11-29-home-pacing.md's, about 30 minutes)
+#   Scripts/pacing/run.sh --icons          the picture before the icons (issue #427, CatalogHold): the
+#                                          icons… cases below, about 16 minutes
 #   Scripts/pacing/run.sh --list           the cases and their arguments
 #   Scripts/pacing/run.sh --max-seconds 53 every case at most 53 s, so no host runs a minute (run.py gives
 #                                          it 6 s more); gates that count a minute count what ran
@@ -113,16 +115,28 @@
 #            sound skipped (aud.drop) stays near none
 #   still6     the window still for 8 s twice right after losses on 6 Mbit/s: the last frame shown
 #   restart6   the stream restarting three times on 6 Mbit/s with a backlog queued
+#   The picture before the icons (issues #427 and #484, CatalogHold; with --icons or --full), away through
+#   sillrelay.py, which hides 64 KB from the host's TCP, and 380 ms of round trip: 119 icons and 11
+#   thumbnails every 6 s, as the issue measured them:
+#   icons03, icons1, icons4  Low's sizes (150 KB keyframes, 8 KB deltas at 60 fps) and the sound on 0.3,
+#            1 and 4 Mbit/s: the first picture's time (27, 9 and 3 s in the issue)
+#   iconsfit03, iconsfit1  a stream that just fits: 0.25 Mbit/s at 15 fps on 0.3 Mbit/s, and 0.5 Mbit/s at
+#            30 fps with the sound on 1: how far the picture trails while the icons come
+#   iconspick1  icons1 with nothing streaming until 1.5 s after the device connected (--pick-after): the
+#            device asks for the Desktop on its first window list
+#   iconsstill1  icons1's link with nothing streaming at all: the icons of a device that only lists windows
+#   iconsgood  Balanced's sizes on a good link away (40 Mbit/s, 40 ms, bottleneck.py, which hides 256 KB):
+#            the icons come as fast as the link takes them once the picture is there
 #   --full adds ext60 (Extreme at 60 fps, 400 Mbit/s), fastbig (150 KB deltas on 100 Mbit/s),
 #   low, switch (Pro-sized to Low-sized at 30 s), over8 (a stream bigger than the link), slowkf
 #   (the old device's liveness: whole messages), home (a home client, plain TCP: unchanged),
-#   homeext (Extreme at 120 fps at home, 2 MB keyframes and 312.5 KB deltas, on 600 Mbit/s) and the
-#   home cases above.
+#   homeext (Extreme at 120 fps at home, 2 MB keyframes and 312.5 KB deltas, on 600 Mbit/s), the
+#   home cases and the icons… cases above.
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/../.." && pwd)"
 out="$root/.build/pacing"
-base=origin/main full=0 repeat=1 only="" list=0 sound=0 cap=0 homeonly=0
+base=origin/main full=0 repeat=1 only="" list=0 sound=0 cap=0 homeonly=0 iconsonly=0
 while [ $# -gt 0 ]; do
     case "$1" in
         --base) base="$2"; shift 2 ;;
@@ -132,9 +146,10 @@ while [ $# -gt 0 ]; do
         --list) list=1; shift ;;
         --sound) sound=1; shift ;;
         --home) homeonly=1; shift ;;
+        --icons) iconsonly=1; shift ;;
         --max-seconds) cap="$2"; shift 2 ;;
-        -h|--help) sed -n '2,120p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
-        *) echo "usage: Scripts/pacing/run.sh [--full | --home] [--cases a,b] [--repeat N] [--base REF] [--sound] [--max-seconds S] [--list]" >&2; exit 2 ;;
+        -h|--help) awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; exit 0 ;;
+        *) echo "usage: Scripts/pacing/run.sh [--full | --home | --icons] [--cases a,b] [--repeat N] [--base REF] [--sound] [--max-seconds S] [--list]" >&2; exit 2 ;;
     esac
 done
 
@@ -201,9 +216,20 @@ full_cases=(
   "home|30|1|Home|bottleneck|--kf 150000 --delta 8000 --home -- --rate-mbps 20 --delay-ms 10 --queue-bytes 262144 -- --plain"
   "homeext|25|1|Home|bottleneck|--kf 2000000 --delta 312500 --fps 120 --home -- --rate-mbps 600 --delay-ms 2 --queue-bytes 262144 -- --plain"
 )
+# The picture before the icons (issues #427 and #484), with --icons or --full.
+icons_cases=(
+  "icons03|53|1|Remote|sillrelay|--audio --kf 150000 --delta 8000 -- --rate-mbps 0.3 --delay-ms 380 -- --reconnect --liveness-bytes --audio"
+  "icons1|45|1|Remote|sillrelay|--audio --kf 150000 --delta 8000 -- --rate-mbps 1 --delay-ms 380 -- --reconnect --liveness-bytes --audio"
+  "icons4|45|1|Remote|sillrelay|--audio --kf 150000 --delta 8000 -- --rate-mbps 4 --delay-ms 380 -- --reconnect --liveness-bytes --audio"
+  "iconsfit03|53|1|Remote|sillrelay|--kf 30000 --delta 1500 --fps 15 -- --rate-mbps 0.3 --delay-ms 380 -- --reconnect --liveness-bytes"
+  "iconsfit1|45|1|Remote|sillrelay|--audio --kf 40000 --delta 2000 --fps 30 -- --rate-mbps 1 --delay-ms 380 -- --reconnect --liveness-bytes --audio"
+  "iconspick1|45|1|Remote|sillrelay|--audio --kf 150000 --delta 8000 --pick-after 1.5 -- --rate-mbps 1 --delay-ms 380 -- --reconnect --liveness-bytes --audio"
+  "iconsstill1|45|1|Remote|sillrelay|--pick-after 600 -- --rate-mbps 1 --delay-ms 380 -- --reconnect --liveness-bytes"
+  "iconsgood|30|1|Remote|bottleneck|--kf 500000 --delta 30000 -- --rate-mbps 40 --delay-ms 40 --queue-bytes 262144 -- --reconnect --liveness-bytes"
+)
 # How many devices a case runs at once behind its one relay (run.py's DEVICES); one unless named here.
 devices_for() { case "$1" in homefive|r359five6) echo 5 ;; *) echo 1 ;; esac; }
-all=("${cases[@]}" "${home_cases[@]}" "${full_cases[@]}")
+all=("${cases[@]}" "${home_cases[@]}" "${icons_cases[@]}" "${full_cases[@]}")
 if [ "$list" = 1 ]; then
     for c in "${all[@]}"; do IFS='|' read -r name secs reps door relay rest <<< "$c"; printf '%-9s %3s s  %-6s %-10s %s\n' "$name" "$secs" "$door" "$relay" "$rest"; done
     exit 0
@@ -219,6 +245,8 @@ if [ -n "$only" ]; then
     done
 elif [ "$full" = 1 ]; then
     selected=("${all[@]}")
+elif [ "$iconsonly" = 1 ]; then
+    selected=("${icons_cases[@]}")
 elif [ "$homeonly" = 1 ]; then
     for c in "${all[@]}"; do IFS='|' read -r _ _ _ door _ <<< "$c"; [ "$door" = Home ] && selected+=("$c"); done
 else

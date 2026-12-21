@@ -22,7 +22,7 @@ import StreamProtocol
 // usage: Harness [--port P] [--kf BYTES] [--delta BYTES] [--fps N] [--gop S] [--icons N]
 //                [--icon-bytes B] [--thumbs N] [--thumb-bytes B] [--seconds S] [--log PATH]
 //                [--plain | --home] [--sizes-at T:KF:DELTA,…] [--still-at T:D,…]
-//                [--restart-at T:D,…] [--bitrate B] [--audio]
+//                [--restart-at T:D,…] [--bitrate B] [--audio] [--pick-after S]
 // --plain: the remote door without TLS; --home: plain TCP served as a home client (run.py's
 // DOOR=Home).
 // --bitrate: the running quality the link's reports speak of (default Pro, 40000000): each change of
@@ -41,6 +41,9 @@ import StreamProtocol
 //   the same sizes (a window picked, a rotation: the quality kept, so the links keep their
 //   judgement), so its first keyframe goes out while that keyframe may still be crossing the link.
 //   It prints "Restart: …".
+// --pick-after: nothing streams until S seconds after the first device connected, as on a Mac that streams
+//   nothing when a device comes and asks for the Desktop on its first window list: no frame, and the server
+//   told so (setStreaming); then the stream starts (resetForNewStream, a keyframe). It prints "Pick: …".
 // --log: the host's lines with Sill.log's timestamps (HostLog), which summarize.py reads.
 // --audio: Send Audio on (docs/audio-plan.md H6): while a device plays the sound (device.py --audio), the
 //   test tone goes through the real AudioPipeline and StreamServer's send path, as SillHost --synthetic
@@ -85,6 +88,7 @@ func pairs(_ name: String) -> [(t: Double, d: Double)] {
 let stills = pairs("--still-at")
 let restarts = pairs("--restart-at")
 let linkBitrate = Int(value("--bitrate", "40000000"))!
+let pickAfter = Double(value("--pick-after", "0"))!
 let withAudio = args.contains("--audio")
 
 if !logPath.isEmpty { HostLog.shared.configure(keepLines: 0, fileURL: URL(fileURLWithPath: logPath)) }
@@ -116,6 +120,13 @@ final class FakeEncoder {
 }
 
 let encoder = FakeEncoder(kf: keyBytes, delta: deltaBytes)
+/// The windows the catalog lists, one a thumbnail, each of an app of its own.
+let windowList = WindowList(macName: "Harness", windows: (0..<thumbs).map { i in
+    WindowInfo(id: UInt32(i + 1), title: "A window of the harness, number \(i + 1), with a title of its own", appName: "Harness App \(i)",
+               bundleID: "harness.app\(i)", width: 1200, height: 800)
+}, active: .desktop)
+/// When the first device was served its catalog (main), for --pick-after.
+var firstConnected: Date?
 let server = try StreamServer(advertise: false)
 let psPayload = ParameterSets(nalUnitHeaderLength: 4, sets: [Data(count: 24), Data(count: 40), Data(count: 8)]).encoded()
 
@@ -150,12 +161,16 @@ server.onClientConnected = { connection, route, _ in
     // The coordinator hops to the main actor first; so does this.
     DispatchQueue.main.async {
         let now = Date().timeIntervalSince1970
-        print("Catalog → \(connection.endpoint): 11 windows, \(icons) icons, 119 apps")
-        server.send(StreamMessage(kind: .windowList, timestamp: now, isKeyframe: false, payload: Data(count: 3000)), to: connection)
+        if firstConnected == nil { firstConnected = Date() }
+        print("Catalog → \(connection.endpoint): \(thumbs) windows, \(icons) icons, 119 apps")
+        // Real lists, icons and thumbnails, by their windows and apps: the server reads them (CatalogHold), and
+        // the device says when it had each. The windows' apps come last, as they may in the host's own order.
+        server.send(StreamMessage(kind: .windowList, timestamp: now, isKeyframe: false, payload: Wire.encode(windowList)), to: connection)
         server.send(StreamMessage(kind: .hostSettings, timestamp: now, isKeyframe: false, payload: Data(count: 400)), to: connection)
         server.send(StreamMessage(kind: .macInfo, timestamp: now, isKeyframe: false, payload: Data(count: 900)), to: connection)
-        for _ in 0..<icons {
-            server.send(StreamMessage(kind: .appIcon, timestamp: now, isKeyframe: false, payload: Data(count: iconBytes)), to: connection)
+        for i in (0..<icons).reversed() {
+            server.send(StreamMessage(kind: .appIcon, timestamp: now, isKeyframe: false,
+                                      payload: ImageBlob.encodeIcon(bundleID: "harness.app\(i)", png: Data(count: iconBytes))), to: connection)
         }
         server.send(StreamMessage(kind: .appList, timestamp: now, isKeyframe: false, payload: Data(count: 20000)), to: connection)
         server.send(StreamMessage(kind: .cursorShape, timestamp: now, isKeyframe: false, payload: Data(count: 2000)), to: connection)
@@ -166,8 +181,9 @@ server.onClientConnected = { connection, route, _ in
 
 func sendThumbnails() {
     let now = Date().timeIntervalSince1970
-    for _ in 0..<thumbs {
-        server.broadcast(StreamMessage(kind: .thumbnail, timestamp: now, isKeyframe: false, payload: Data(count: thumbBytes)))
+    for i in 0..<thumbs {
+        server.broadcast(StreamMessage(kind: .thumbnail, timestamp: now, isKeyframe: false,
+                                       payload: ImageBlob.encodeThumbnail(windowID: UInt32(i + 1), jpeg: Data(count: thumbBytes))))
     }
 }
 
@@ -229,7 +245,7 @@ door.newConnectionHandler = { c in
     c.start(queue: server.queue)
 }
 door.start(queue: server.queue)
-server.setStreaming(true)
+server.setStreaming(pickAfter == 0)
 
 // The fake encoder's output, one frame per 1/fps on its own queue (the VT callback thread's role).
 let captureQueue = DispatchQueue(label: "harness.capture", qos: .userInteractive)
@@ -239,10 +255,19 @@ var nextRestarts = restarts
 var restartDue: Double?            // when the pending --restart-at restart happens
 var stillSince: Double?            // when the current still spell began
 var lastFrameStamp = 0.0           // the last frame's timestamp (the header's)
+var picked = pickAfter == 0        // whether anything streams yet (--pick-after)
 let frameTimer = DispatchSource.makeTimerSource(queue: captureQueue)
 frameTimer.schedule(deadline: .now() + 0.5, repeating: 1.0 / Double(fps), leeway: .milliseconds(1))
 frameTimer.setEventHandler {
     let t = Date().timeIntervalSince(started)
+    if !picked {
+        guard let at = DispatchQueue.main.sync(execute: { firstConnected }), Date().timeIntervalSince(at) >= pickAfter else { return }
+        picked = true
+        print("Pick: the stream starts")
+        server.setStreaming(true)
+        encoder.requestKeyframe()
+        server.resetForNewStream()
+    }
     if let s = nextSizes.first, t >= s.t {
         nextSizes.removeFirst()
         encoder.kf = s.kf; encoder.delta = s.delta

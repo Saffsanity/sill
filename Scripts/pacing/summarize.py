@@ -16,8 +16,10 @@ first eviction), rec (seconds from the relay's last rate increase until the fram
 is back at 45 ms or less) and still (the host's still spells, --still-at: how many ended with the
 device showing the last frame before the spell or a later one, and the longest it took). Then the
 new build's Link lines (LinkJudge, docs/remote-bundle-plan.md §6, H11): each run's link changes,
-seconds from the device's first connection, and each case's link gate."""
-import os, re, statistics, sys
+seconds from the device's first connection, and each case's link gate. Before it, for the runs of the
+icons… cases (the picture before the icons, issue #427), when the device had each part of the Mac's
+catalog and the first picture (its "catalog" line), and how far the picture trailed."""
+import json, os, re, statistics, sys
 from collections import Counter, defaultdict
 
 args = sys.argv[1:]
@@ -130,6 +132,13 @@ def one(name):
                                                for k in range(2, 33) if os.path.exists(os.path.join(RUNS, f"{name}.device-{k}.txt"))]
     dropping = Counter(l.split("dropping: ", 1)[1].strip() for l in host if "dropping: " in l)
     stalled = [m.group(1) for m in (re.search(r"Link: stalled .*?([\d.]+ [kM]B) waiting", l) for l in host) if m]
+    # The catalog (device.py's line, the first session's), and how far the picture trailed: the median frame age of
+    # the run's last 30 s (issue #427's own measure), and from the first picture to the last icon.
+    catalog = next((json.loads(l.split(": catalog ", 1)[1]) for l in dev if ": catalog {" in l), None)
+    ages = [(t - t0, int(a.split("/")[0]), int(a.split("/")[1])) for t, _, a, _, _ in seconds if a != "–"]
+    behind = statistics.median(a for u, a, _ in ages if u >= ages[-1][0] - 30) if ages else None
+    meanwhile = [a for u, a, _ in ages if catalog and catalog.get("frame") is not None and catalog.get("icons") is not None
+                 and catalog["frame"] + 1 < u <= catalog["icons"] + 1]
     return {"links": links, "firstKey": None if first_key is None else first_key - t0, "dropAt": drop_at, "riseAt": rise_at, "darkAt": dark_at,
             "withheldAt": withheld_at,
             "fps": statistics.mean(fps) if fps else 0.0, "p10": pct(fps, 10), "fpsK": statistics.mean(after_key) if after_key else 0.0,
@@ -141,6 +150,8 @@ def one(name):
             "freshMax": max((x for x in fresh if x is not None), default=None),
             "statKeys": stat_keys, "end": end, "rss10": rss10, "rssEnd": rss_end, "rssMax": max((mb for _, mb in rss), default=None),
             "rssStopped": rss_stopped, "devices": devices, "dropping": dropping, "stalled": stalled,
+            "catalog": catalog, "behind": behind, "behindIcons": statistics.median(meanwhile) if meanwhile else None,
+            "behindIconsMax": max(meanwhile, default=None),
             "home": home, "queuePeak": queue_peak, "asks": asks / mins, "made": keys_made / mins, "audDrop": aud_drop,
             "audSent": aud_sent}
 
@@ -241,6 +252,13 @@ def calm_beside(r, keys=20):   # two devices: the second keeps up (≥ 59 fps), 
     calm = r["devices"][1] if len(r["devices"]) > 1 else None
     return calm is not None and calm["fps"] >= 59 and calm["keys"] <= keys
 
+def had(r, what, within):          # the device had it (device.py's catalog line) within so many seconds of its connection
+    return r["catalog"] is not None and r["catalog"].get(what) is not None and r["catalog"][what] <= within
+def whole(r, icons=119):           # it had every icon
+    return r["catalog"] is not None and r["catalog"]["iconCount"] >= icons
+def trails(r, ms):                 # how far the picture trailed while the icons came
+    return r["behindIcons"] is not None and r["behindIcons"] <= ms
+
 GATES = {
     "real24": ("≥ 55 fps, 0 dropped", lambda r, b: r["fps"] >= 55 and r["drops"] == 0),
     "kf25m32": ("≥ 55 fps", lambda r, b: r["fps"] >= 55),
@@ -303,6 +321,19 @@ GATES = {
                   lambda r, b: r["stills"] > 0 and r["stale"] == 0 and r["freshMax"] <= 5 and r["audDrop"] <= 10),
     "still6": ("every still spell ends with the last frame shown, within 5 s", lambda r, b: r["stills"] > 0 and r["stale"] == 0 and r["freshMax"] <= 5),
     "restart6": ("settles through three restarts", lambda r, b: settles(r, 10)),
+    # The picture before the icons (issues #427 and #484; docs/steps/2026-12-21-fix-door.md has the numbers before and after).
+    # The times are the first picture's: a keyframe of the case's size through the case's link, its round trip and a second.
+    "icons03": ("the first picture within 7 s", lambda r, b: had(r, "frame", 7)),
+    "icons1": ("the first picture within 3 s", lambda r, b: had(r, "frame", 3)),
+    "icons4": ("the first picture within 2 s", lambda r, b: had(r, "frame", 2)),
+    "iconsfit03": ("the first picture within 3 s, then at most 0.6 s behind (the median) while the icons come",
+                   lambda r, b: had(r, "frame", 3) and trails(r, 600)),
+    "iconsfit1": ("the first picture within 2 s, at most 0.6 s behind while the icons come, every icon within the run",
+                  lambda r, b: had(r, "frame", 2) and trails(r, 600) and whole(r)),
+    "iconspick1": ("the first picture within 3 s of the pick (1.5 s)", lambda r, b: had(r, "frame", 4.5)),
+    "iconsstill1": ("every icon within the run, with nothing streaming", lambda r, b: whole(r)),
+    "iconsgood": ("the first picture within 1.5 s, every icon within 3 s, no worse than its base run",
+                  lambda r, b: had(r, "frame", 1.5) and had(r, "icons", 3) and whole(r) and (b is None or no_worse(r, b))),
 }
 print(f"\n{'case':10} {'runs':>4}  {'base fps':>9} {'new fps':>9}  {'base drop/m':>11} {'new drop/m':>10}  {'base rec':>8} {'new rec':>8}  gate (new)")
 failed = []
@@ -352,6 +383,21 @@ if homes:
           "\n  (ms); age95: the 95th percentile of each second's worst frame age (ms); 1st, 2nd: the median of each half of the"
           "\n  window; gaps: the sound's gaps the device heard; drops: the host's lines that dropped a device (silent, not"
           "\n  draining, too far behind), and the most for one endpoint.")
+
+# The picture before the icons (issue #427): when the device had each part of the catalog, and the picture.
+icons = [(n, r) for n, r in runs.items() if n.startswith("icons")]
+if icons:
+    print("\nThe catalog and the first picture (seconds from the device's connection), and how far the picture trailed (ms):")
+    print(f"{'run':24} {'list':>5} {'apps':>5} {'picture':>7} {'win.icons':>9} {'icons':>6} {'n':>4} {'win.thumbs':>10} {'n':>4}  {'fps':>5} {'behind':>7} {'w.icons':>7} {'most':>6}")
+    for name, r in icons:
+        c = r["catalog"] or {}
+        t = lambda k: f(c.get(k), ".1f")
+        print(f"{name:24} {t('list'):>5} {t('apps'):>5} {t('frame'):>7} {t('winIcons'):>9} {t('icons'):>6} {c.get('iconCount', 0):4d} {t('winThumbs'):>10} "
+              f"{c.get('thumbCount', 0):4d}  {r['fps']:5.1f} {f(r['behind'], '.0f'):>7} {f(r['behindIcons'], '.0f'):>7} {f(r['behindIconsMax'], '.0f'):>6}")
+    print("  list, apps: the window list and the installed apps; picture: the first keyframe, whole; win.icons: every listed"
+          "\n  window's app has its icon; icons: the last icon that came, of n; win.thumbs: every listed window has had a thumbnail,"
+          "\n  of n thumbnails in all; behind: the median frame age over the run's last 30 s; w.icons, most: the median and the"
+          "\n  largest second's median frame age from the first picture to the last icon.")
 
 # The link (docs/remote-bundle-plan.md §6, H11): the new build's Link lines, and each case's gate.
 def after(r, t):
