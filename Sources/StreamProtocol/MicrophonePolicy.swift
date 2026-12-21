@@ -92,6 +92,68 @@ public enum MicrophonePolicy {
         offers(d) && pause(d) == nil && d.state?.wanted == true && codec(d) != nil
     }
 
+    /// A button belongs to one stream. Manual sharing is app-wide. A stop on the
+    /// button silences this stream even if another window has enabled manual sharing.
+    public struct InputButton: Equatable, Sendable {
+        public private(set) var tap: InputTap?
+        public private(set) var manualPaused = false
+        public private(set) var permissionID: UUID?
+        private var answered = false
+
+        public init() {}
+
+        public func sharing(manual: Bool) -> Bool { tap != nil || (manual && !manualPaused) }
+
+        public mutating func ask() -> UUID {
+            let mark = UUID()
+            permissionID = mark
+            answered = false
+            return mark
+        }
+
+        public mutating func answer(_ mark: UUID) {
+            if permissionID == mark { answered = true }
+        }
+
+        /// The system prompt can finish before or after the scene becomes active.
+        public mutating func takeAnswer(foreground: Bool) -> Bool {
+            guard answered, foreground else { return false }
+            permissionID = nil
+            answered = false
+            return true
+        }
+
+        public mutating func begin(_ input: InputTap) { tap = input }
+
+        public mutating func stop(manual: Bool) {
+            permissionID = nil
+            answered = false
+            if tap != nil { manualPaused = manual }
+            tap = nil
+        }
+
+        public mutating func resumeManual() { manualPaused = false }
+    }
+
+    /// A tap belongs to just this foreground stream. Selection and recording are different:
+    /// the Mac can confirm the input before any app has opened it.
+    public struct InputTap: Equatable, Sendable {
+        public let token = UUID()
+        public private(set) var selected = false
+        public init() {}
+
+        public enum Outcome { case keep, stop, failed }
+        public mutating func update(_ d: Device, streaming: Bool) -> Outcome {
+            guard streaming, offers(d), pause(d) == nil, codec(d) != nil,
+                  let state = d.state, let active = state.defaultInput else { return .stop }
+            if state.inputRequest == token {
+                guard active else { return selected ? .stop : .failed }
+                selected = true
+            } else if selected { return .stop }
+            return .keep
+        }
+    }
+
     /// What one connection has sent of the microphone, and what it owes: the messages each step sends. One per
     /// connection: a move's new connection starts afresh (its offer and, while recording, the epoch's format
     /// again, the capture's).
@@ -102,37 +164,41 @@ public enum MicrophonePolicy {
         public private(set) var pauseSent: String?
         /// An end already answers the Mac's `inUse` for a connection that does not offer.
         public private(set) var endedInUse = false
+        private var endedRequest: UUID?
 
         public init() {}
 
         /// The kind 48 messages to send now for `d` (type 1 offers and type 3 ends; the capture sends the
         /// epoch's format and its packets), and whether a claim went: `claimOwed`, the person just turned the
         /// switch on, is spent by the first offer that goes.
-        public mutating func step(_ d: Device, claimOwed: Bool) -> (send: [MicrophoneMessage], claimed: Bool) {
+        public mutating func step(_ d: Device, claimOwed: Bool, inputRequest: UUID? = nil) -> (send: [MicrophoneMessage], claimed: Bool) {
             guard MicrophonePolicy.macTakes(d) else {
                 // Nothing goes to a Mac that does not take it now; what was offered is offered again after.
-                offered = false; pauseSent = nil; endedInUse = false
+                offered = false; pauseSent = nil; endedInUse = false; endedRequest = nil
                 return ([], false)
             }
             if MicrophonePolicy.offers(d) {
-                endedInUse = false
+                endedInUse = false; endedRequest = nil
                 let pause = MicrophonePolicy.pause(d)
                 guard !offered || pause != pauseSent || claimOwed else { return ([], false) }
                 offered = true
                 pauseSent = pause
-                return ([.format(MicrophoneFormat(claim: claimOwed ? true : nil, pause: pause))], claimOwed)
+                var f = MicrophoneFormat(claim: claimOwed ? true : nil, pause: pause)
+                if claimOwed, pause == nil, d.state?.defaultInput != nil { f.inputRequest = inputRequest }
+                return ([.format(f)], claimOwed)
             }
             var send: [MicrophoneMessage] = []
+            // A late reply can arrive after a move or a stop, even while no app
+            // listens. Release that input once per request, independent of demand.
+            let request = d.state?.inputRequest
+            let needsEnd = d.state?.wanted == true || d.state?.defaultInput == true || request != nil
             if offered, !d.switchOn || d.permission == .denied {
-                // The switch went off: this connection's offer ends.
                 send.append(.end)
-                endedInUse = d.state?.wanted == true
-            } else if d.state?.wanted == true, !endedInUse {
-                // The Mac wants sound this connection will not record: say so once.
+            } else if needsEnd, !endedInUse || request != endedRequest {
                 send.append(.end)
-                endedInUse = true
             }
-            if d.state?.wanted != true { endedInUse = false }
+            endedInUse = needsEnd
+            endedRequest = request
             offered = false
             pauseSent = nil
             return (send, false)
@@ -304,6 +370,43 @@ public enum MicrophonePolicy {
             public var frames: Int
         }
 
+        /// Allow different clocks, but never let a bogus stamp set the delay baseline.
+        public static func validCaptureTime(_ stamp: Double, wallTime: Double) -> Bool {
+            stamp.isFinite && abs(stamp - wallTime) < 86_400
+        }
+
+        /// A full queue may run at normal speed for seconds before it drains.
+        /// Keep its estimated depth separate from the evidence that it is draining.
+        struct CatchUp: Equatable, Sendable {
+            private var received: Double?
+            private var capturedEnd = 0.0
+            private var queued = 0.0
+            private var gained = 0.0
+
+            mutating func skip(capturedAt stamp: Double?, duration: Double, now: Double) -> Bool {
+                guard let stamp, stamp.isFinite, duration > 0 else { self = CatchUp(); return false }
+                let end = stamp + duration
+                defer { received = now; capturedEnd = end }
+                guard let previous = received else { return false }
+                let gap = max(0, now - previous)
+                // Only a local wait can increase the estimate. A pause at the
+                // source or omitted buffers consume time without adding a backlog.
+                // 32 seconds is the receiver's 256 KiB limit at 64 kbps.
+                let produced = max(duration, end - capturedEnd)
+                let available = min(32, max(0, queued + gap - (produced - duration)))
+                queued = max(0, available - duration)
+
+                // Track excess audio above 1.2x delivery. Normal pacing drains
+                // the evidence by 20 ms per 100 ms buffer, so a spike cannot
+                // latch the gate. A normal interval between two packet pairs
+                // does not erase the whole burst. Require more than the 120 ms
+                // swing of ±60 ms jitter and never drop a normally paced buffer.
+                let excess = duration - 1.2 * gap
+                gained = queued == 0 ? 0 : min(0.2, max(0, gained + excess))
+                return excess > 0 && gained >= 0.150 && available > MicrophonePolicy.maxUnsentSeconds
+            }
+        }
+
         public struct Session: Equatable, Sendable {
             public var key: String?
             public var paired: Bool
@@ -317,6 +420,7 @@ public enum MicrophonePolicy {
             public var offersThisSecond = 0
             public var epochTimes: [Double] = []
             public var sound: [Sound] = []
+            var catchUp = CatchUp()
             public var lastPacketAt: Double?
             public var silenceSaid = false
             public var refusalLineAt: [Refusal: Double] = [:]
@@ -350,6 +454,13 @@ public enum MicrophonePolicy {
         public private(set) var sessions: [Int: Session] = [:]
         public private(set) var offers: [String: Offer] = [:]
         public private(set) var holder: String?
+        /// Independent of appUses. The default has to change before a client of the system input will listen.
+        public struct InputRequest: Equatable, Sendable {
+            public let session: Int
+            public let token: UUID
+            public let skydive: Bool
+        }
+        public private(set) var inputRequest: InputRequest?
         /// What the playout plays: the holder's offering session and the epoch it records.
         public private(set) var playing: Source?
         /// The device and epoch whose "is Sill Microphone's input now" was said: a move's new session of the
@@ -361,6 +472,7 @@ public enum MicrophonePolicy {
         public static func == (a: Host, b: Host) -> Bool {
             a.switchOn == b.switchOn && a.ready == b.ready && a.unlocked == b.unlocked && a.appUses == b.appUses
                 && a.sessions == b.sessions && a.offers == b.offers && a.holder == b.holder && a.playing == b.playing
+                && a.inputRequest == b.inputRequest
         }
 
         // MARK: Readings
@@ -469,13 +581,17 @@ public enum MicrophonePolicy {
 
         /// One type 2 of `packets` packets of `framesPerPacket` frames, of epoch `epoch`, from session `id` at
         /// `now`: whether the playout takes it, and what follows (a refusal, its line, counts).
-        public mutating func takesPackets(_ id: Int, epoch: Int, packets: Int, framesPerPacket: Int, at now: Double) -> (take: Bool, effects: [Effect]) {
+        public mutating func takesPackets(_ id: Int, epoch: Int, packets: Int, framesPerPacket: Int, capturedAt: Double? = nil, at now: Double) -> (take: Bool, effects: [Effect]) {
             if let r = refusal(id, at: now) {
                 return (false, [.count("mic.refused.\(r.rawValue)")])
             }
             guard wanted(id, at: now) else { return (false, [.count("mic.dropped.notWanted")]) }
             guard let s = sessions[id], s.epoch?.format.epoch == epoch else { return (false, [.count("mic.dropped.epoch")]) }
             let frames = min(max(0, packets), AudioPackets.maxCount) * min(max(0, framesPerPacket), 8192)
+            let duration = Double(frames) / Double(MicrophoneCodec.sampleRate)
+            if sessions[id]?.catchUp.skip(capturedAt: capturedAt, duration: duration, now: now) == true {
+                return (false, [.count("mic.dropped.stale")])
+            }
             var sound = s.sound.filter { now - $0.at < Self.soundWindow }
             sound.append(Sound(at: now, frames: frames))
             let total = sound.reduce(0) { $0 + $1.frames }
@@ -522,9 +638,10 @@ public enum MicrophonePolicy {
             // The limits: type 1 a second, epochs a minute.
             if now - s.secondStart >= 1 { s.secondStart = now; s.offersThisSecond = 0 }
             s.offersThisSecond += 1
-            if f.isEpoch {
-                s.epochTimes = s.epochTimes.filter { now - $0 < 60 } + [now]
-            }
+            // The first retry after a refusal is a plain offer. Expire old starts
+            // before checking it too, or it renews the same refusal indefinitely.
+            s.epochTimes.removeAll { $0 + 60 <= now }
+            if f.isEpoch { s.epochTimes.append(now) }
             sessions[id] = s
             if s.offersThisSecond > Self.maxOffersPerSecond {
                 return refuse(id, line: Copy.tooManyOffers(name: s.name), at: now) + [.count("mic.refused.refused")]
@@ -534,13 +651,19 @@ public enum MicrophonePolicy {
             }
             guard let key = s.key else { return [] }
             var out: [Effect] = []
-            if f.isEpoch { sessions[id]?.epoch = f }
+            if f.isEpoch {
+                if s.epoch?.format.epoch != f.format.epoch { sessions[id]?.catchUp = CatchUp() }
+                sessions[id]?.epoch = f
+            }
             var o = offers[key] ?? Offer(session: id, name: s.name, since: now, leftAt: nil, pause: nil)
             o.session = id
             o.name = s.name
             o.leftAt = nil
             o.pause = f.knownPause
-            if f.claim == true { o.since = now }
+            if f.claim == true {
+                o.since = now
+                inputRequest = f.inputRequest.map { InputRequest(session: id, token: $0, skydive: f.skydive == true) }
+            }
             offers[key] = o
             if holder == nil || (f.claim == true && holder != key) {
                 if let previous = holder, previous != key, let p = offers[previous] {
@@ -626,6 +749,14 @@ public enum MicrophonePolicy {
         /// device's sound becomes Sill Microphone's.
         private mutating func settle(_ before: Snapshot, at now: Double) -> [Effect] {
             var out: [Effect] = []
+            // The microphone offer has a reconnect grace. A system input change does not.
+            if let request = inputRequest {
+                let offer = holder.flatMap { offers[$0] }
+                if !available || offer?.session != request.session || offer?.pause != nil
+                    || refusal(request.session, at: now) != nil {
+                    inputRequest = nil
+                }
+            }
             for id in sessions.keys.sorted() {
                 if !wanted(id, at: now) { sessions[id]?.epoch = nil }
                 let s = state(of: id, at: now)

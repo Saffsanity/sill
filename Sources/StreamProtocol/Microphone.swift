@@ -80,6 +80,10 @@ public struct MicrophoneFormat: Codable, Hashable, Sendable {
     /// True: the person just turned Share Microphone on, so this device becomes Sill Microphone's even if
     /// another device is. Never on a session's start, a reconnect or a move.
     public var claim: Bool?
+    /// Only a tap on Mic asks the Mac to change its default input. The ID ties the reply to this tap.
+    public var inputRequest: UUID?
+    /// Only with an explicit input claim and a Mac advertising Skydive.
+    public var skydive: Bool?
     /// The offer stands but no sound comes now, and why: one of `pauses`. Nil: not paused.
     public var pause: String?
 
@@ -129,13 +133,15 @@ public struct MicrophoneFormat: Codable, Hashable, Sendable {
             && f.primingFrames != nil && f.epoch != nil && f.cookie != nil
     }
 
-    private enum Keys: String, CodingKey { case claim, pause }
+    private enum Keys: String, CodingKey { case claim, pause, inputRequest, skydive }
 
     /// Kind 43's keys from the same JSON object, then the microphone's own.
     public init(from decoder: Decoder) throws {
         format = try AudioFormat(from: decoder)
         let c = try decoder.container(keyedBy: Keys.self)
+        skydive = try c.decodeIfPresent(Bool.self, forKey: .skydive)
         claim = try c.decodeIfPresent(Bool.self, forKey: .claim)
+        inputRequest = try c.decodeIfPresent(UUID.self, forKey: .inputRequest)
         pause = try c.decodeIfPresent(String.self, forKey: .pause)
     }
 
@@ -143,7 +149,9 @@ public struct MicrophoneFormat: Codable, Hashable, Sendable {
     public func encode(to encoder: Encoder) throws {
         try format.encode(to: encoder)
         var c = encoder.container(keyedBy: Keys.self)
+        try c.encodeIfPresent(skydive, forKey: .skydive)
         try c.encodeIfPresent(claim, forKey: .claim)
+        try c.encodeIfPresent(inputRequest, forKey: .inputRequest)
         try c.encodeIfPresent(pause, forKey: .pause)
     }
 }

@@ -1143,6 +1143,7 @@ package final class StreamCoordinator {
                 self?.recordingReported(connection, recording)
                 // How long this device waits for a menu (the second's worst round trip; the median
                 // from an older device): a request whose turn comes later is not read.
+                self?.microphone?.roundTrip(connection, milliseconds: stats.rttMs)
                 self?.menus.clientStats(connection, rttMs: stats.rttMaxMs ?? stats.rttMs)
             }
         }
@@ -4468,6 +4469,7 @@ package final class StreamCoordinator {
     /// window back and dies of the signal with no goodbye (`releaseKeysForExit`): its devices notice
     /// by liveness.
     package func shutdownForExit() {
+        microphone?.releaseInput()
         privacy.quit()       // nothing locks this Mac from here on (a wait under way says so)
         darken.quit()        // and its screen is lit at once
         files.quit()                 // every transfer stopped, its partial files deleted

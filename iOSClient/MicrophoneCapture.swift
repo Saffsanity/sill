@@ -1,10 +1,11 @@
-import AVFAudio
+import AVFoundation
 import Foundation
 import QuartzCore
 import StreamProtocol
 
 /// This window's microphone while it records (docs/microphone-plan.md §3.5, §5.6, §6): its buffers in, kind 48's
-/// messages out, on a queue of its own, `sill.mic`. The source is the microphone, through a tap on the window's
+/// messages out, on a queue of its own, `sill.mic`. Skydive uses a dedicated audio capture session.
+/// Other microphone sharing uses a tap on the window's
 /// sound engine in its voice mode (AudioOutput.setMicrophone: iOS's voice processing takes what this device plays,
 /// the Mac's sound included, out of what it hears), or the test tone: always in the simulator, whose microphone is
 /// the Mac's and is never opened, and in a DEBUG build asked with `-SillMicSource tone`. Each tap buffer is copied
@@ -14,7 +15,7 @@ import StreamProtocol
 ///
 /// Threads: `tap` on AVFAudio's tap thread (a copy and a hop, nothing else); everything else on `queue`; `format`
 /// under its lock from any thread.
-final class MicrophoneCapture {
+final class MicrophoneCapture: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
     enum Source: Equatable { case microphone, tone }
     /// What the capture sends: a type 1 (the epoch's format) or a type 2.
     enum Kind { case format, packets }
@@ -38,6 +39,11 @@ final class MicrophoneCapture {
     var onMessage: ((StreamMessage, Kind) -> Void)?
     private let formatLock = NSLock()
     private var currentFormat: MicrophoneFormat?
+    // Report only which step succeeded, never samples or speech.
+    private var progress = "Waiting for the iPhone microphone."
+    var diagnostic: String { formatLock.withLock { progress } }
+    private func note(_ line: String) { formatLock.withLock { progress = line } }
+
     // On `queue`.
     private var recording = false
     private var converter: AVAudioConverter?
@@ -57,24 +63,100 @@ final class MicrophoneCapture {
     /// first channel and its time, handed to `queue`.
     var tap: (AVAudioPCMBuffer, AVAudioTime) -> Void {
         { [weak self] buffer, when in
-            guard let self, let ch = buffer.floatChannelData, buffer.frameLength > 0 else { return }
-            let n = Int(buffer.frameLength)
-            let samples = Array(UnsafeBufferPointer(start: ch[0], count: n))
-            let rate = buffer.format.sampleRate
-            let host = when.isHostTimeValid ? AVAudioTime.seconds(forHostTime: when.hostTime) : CACurrentMediaTime() - Double(n) / max(rate, 1)
-            self.queue.async { self.take(samples, rate: rate, hostTime: host) }
+            guard let self, buffer.frameLength > 0 else { return }
+            let host = when.isHostTimeValid ? AVAudioTime.seconds(forHostTime: when.hostTime)
+                : CACurrentMediaTime() - Double(buffer.frameLength) / max(buffer.format.sampleRate, 1)
+            self.consume(buffer, host: host, onQueue: false)
         }
     }
 
+    private func consume(_ buffer: AVAudioPCMBuffer, host: Double, onQueue: Bool = true) {
+        let n = Int(buffer.frameLength)
+        let stride = buffer.stride
+        let samples: [Float]
+        if let ch = buffer.floatChannelData {
+            samples = (0..<n).map { ch[0][$0 * stride] }
+        } else if let ch = buffer.int16ChannelData {
+            samples = (0..<n).map { Float(ch[0][$0 * stride]) / 32768 }
+        } else if let ch = buffer.int32ChannelData {
+            samples = (0..<n).map { Float(ch[0][$0 * stride]) / 2147483648 }
+        } else {
+            self.note("The iPhone microphone format is unsupported.")
+            return
+        }
+        let rate = buffer.format.sampleRate
+        if onQueue { take(samples, rate: rate, hostTime: host) }
+        else { queue.async { self.take(samples, rate: rate, hostTime: host) } }
+    }
+
+    // Independent microphone input for Skydive. Keep the session and its delegate on
+    // the capture queue, and reject callbacks from a session that already stopped.
+    private var session: AVCaptureSession?
+    private var audioOutput: AVCaptureAudioDataOutput?
+
+    #if os(iOS)
+    private func startInput() {
+        let session = AVCaptureSession()
+        session.automaticallyConfiguresApplicationAudioSession = false
+        let output = AVCaptureAudioDataOutput()
+        do {
+            guard let device = AVCaptureDevice.default(for: .audio) else {
+                note("No iPhone microphone is available.")
+                return
+            }
+            let input = try AVCaptureDeviceInput(device: device)
+            guard session.canAddInput(input) else { note("Cannot open microphone input."); return }
+            session.addInput(input)
+            guard session.canAddOutput(output) else { note("Cannot open microphone output."); return }
+            session.addOutput(output)
+            try SharedSession.take(recording: true, independent: true)
+        } catch {
+            note("Microphone: " + error.localizedDescription)
+            return
+        }
+        self.session = session
+        audioOutput = output
+        output.setSampleBufferDelegate(self, queue: queue)
+        session.startRunning()
+        if !session.isRunning { note("iOS could not start the microphone. Check for another active call.") }
+    }
+
+    #endif
+
+    func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer,
+                       from connection: AVCaptureConnection) {
+        guard recording, output === audioOutput else { return }
+        let frames = CMSampleBufferGetNumSamples(sampleBuffer)
+        guard frames > 0, let desc = CMSampleBufferGetFormatDescription(sampleBuffer) else { return }
+        let format = AVAudioFormat(cmAudioFormatDescription: desc)
+        guard format.sampleRate > 0, format.channelCount > 0,
+              let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(frames)) else {
+            note("The microphone sample format is unavailable.")
+            return
+        }
+        buffer.frameLength = AVAudioFrameCount(frames)
+        guard CMSampleBufferCopyPCMDataIntoAudioBufferList(sampleBuffer, at: 0, frameCount: Int32(frames),
+                                                         into: buffer.mutableAudioBufferList) == noErr else {
+            note("Could not copy the iPhone microphone samples.")
+            return
+        }
+        let stamp = CMSampleBufferGetPresentationTimeStamp(sampleBuffer).seconds
+        let now = CACurrentMediaTime()
+        let host = abs(stamp - now) < 2 ? stamp : now - Double(frames) / format.sampleRate
+        consume(buffer, host: host)
+    }
+
     /// A recording starts: a new epoch, whose format goes at once, then its packets as the buffers come.
-    func start() { queue.async { [self] in begin() } }
+    func start(independent: Bool = false) { queue.async { [self] in begin(independent: independent) } }
 
     /// It stops: nothing more is sent, the encoder's state goes.
     func stop() { queue.async { [self] in end() } }
 
-    private func begin() {
+    private func begin(independent: Bool) {
         guard !recording else { return }
+        note("The iPhone audio engine did not deliver microphone samples.")
         guard let f = sender.start() else {
+            note("The microphone encoder could not start.")
             print("mic: no encoder: \(sender.failure ?? "?")")
             return
         }
@@ -86,11 +168,23 @@ final class MicrophoneCapture {
         bufferSaid = nil
         #endif
         if Self.source == .tone { startTone() }
+        #if os(iOS)
+        if independent && Self.source == .microphone { startInput() }
+        #endif
     }
 
     private func end() {
         guard recording else { return }
         recording = false
+        if let session {
+            audioOutput?.setSampleBufferDelegate(nil, queue: nil)
+            audioOutput = nil
+            session.stopRunning()
+            self.session = nil
+            #if os(iOS)
+            SharedSession.give(recording: true)
+            #endif
+        }
         toneTimer?.cancel()
         toneTimer = nil
         sender.stop()
@@ -110,11 +204,20 @@ final class MicrophoneCapture {
         #endif
         var mono = samples
         if rate != Double(MicrophoneCodec.sampleRate) {
-            guard let converted = convert(samples, rate: rate) else { return }
+            guard let converted = convert(samples, rate: rate) else {
+                note("The microphone sample rate could not be converted.")
+                return
+            }
             mono = converted
         }
         let wallOffset = Date().timeIntervalSince1970 - CACurrentMediaTime()
-        for m in sender.push(mono, hostTime: hostTime, wallOffset: wallOffset) { onMessage?(m, .packets) }
+        let messages = sender.push(mono, hostTime: hostTime, wallOffset: wallOffset)
+        if !messages.isEmpty {
+            note("The phone encoded audio. Check the connection and Mac input.")
+            for m in messages { onMessage?(m, .packets) }
+        } else if mono.count >= MicrophoneCodec.framesPerPacket {
+            note("The phone received microphone samples but could not encode them.")
+        }
     }
 
     private func convert(_ samples: [Float], rate: Double) -> [Float]? {

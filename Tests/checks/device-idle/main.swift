@@ -118,6 +118,37 @@ eq(P.holdEnds([recorded], now: 1_800 + P.idleLimit), nil, "and its usual 10 minu
 eq(P.lastUse(Uses(input: nil, control: nil, session: nil, front: nil, transfer: 4)), 4, "a transfer's progress alone (files)")
 eq(P.lastUse(Uses(input: 1, control: 5, session: 3, front: 2, transfer: 9)), 9, "the latest of the five: a transfer's progress")
 eq(P.lastUse(Uses(input: 9, control: 5, session: 3, front: 2, transfer: 4)), 9, "a transfer's older progress leaves the latest")
+// Share Microphone (#415). A call can outlast the last touch by an hour. The switch alone
+// supplies no time, and once packets stop the last one ages out like any other use.
+var call = Uses(input: 0, control: nil, session: 0, front: 0)
+func callEnd(_ now: Double, front: Bool = true, streaming: Bool = true) -> Double? {
+    P.holdEnds([win(front, streaming, used: P.lastUse(call))], now: now)
+}
+eq(callEnd(3600), nil, "sharing enabled without a listener: no extension")
+let activity = MicrophoneActivity()
+eq(activity.recentSend(now: 3500, limit: 5), nil, "before any packets: no microphone use")
+check("first packets ask the timer to look", activity.sent(at: 3599))
+check("continuous packets leave the timer running", !activity.sent(at: 3600))
+call.microphone = activity.recentSend(now: 3600, limit: 5)
+eq(callEnd(3600), 4200, "an hour talking without a touch: held")
+eq(callEnd(3600, front: false), nil, "a background call cannot hold")
+eq(callEnd(3600, streaming: false), nil, "no picture streaming: no hold")
+eq(callEnd(4199), 4200, "the last packets get the usual ten minutes")
+eq(callEnd(4200), nil, "stopped or stalled: back to Auto-Lock at the limit")
+call.control = 3800
+eq(callEnd(4200), 4400, "a later control outlasts the microphone")
+eq(activity.recentSend(now: 3605, limit: 5), nil, "at the debug limit the last send expires")
+check("at the debug limit the timer must look again", activity.sent(at: 3605))
+eq(activity.recentSend(now: 4500, limit: P.idleLimit), nil, "a long gap releases the hold")
+check("after a long gap the timer must look again", activity.sent(at: 4500))
+call.microphone = activity.recentSend(now: 4500, limit: P.idleLimit)
+eq(callEnd(4500), 5100, "packets resume after the hold expired")
+// The timer can read the old stamp after the capture queue sampled the next packet's time
+// but before it stored it. The packet must re-arm the timer even if the gap looks short.
+let stalled = MicrophoneActivity()
+_ = stalled.sent(at: 100)
+eq(P.holdEnds([win(used: stalled.recentSend(now: 700, limit: 600))], now: 700), nil, "the timer lets go during a stall")
+check("a packet sampled before that look but stored after it wakes the timer", stalled.sent(at: 699.99))
 eq(P.sessionStart(previous: nil, reconnected: false, now: 50), 50,
    "a session the person started (a tap, Connect Remotely, a pairing): its start counts")
 eq(P.sessionStart(previous: 10, reconnected: false, now: 50), 50, "a new one the person started counts from its own start")

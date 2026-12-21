@@ -1186,6 +1186,29 @@ do {
     check(dr.duplicatesSent > 100 && dr.dupChangedWindows == 0, "\(d.label): \(dr.duplicatesSent) duplicates, none counted")
 }
 
+// A delayed group arrives in order. Expiring it ten seconds later must not
+// remove the beginning of another phrase to shorten the delay.
+for remote in [false, true] {
+    for stall in [0.0, 0.2, 0.5] {
+        var w = World()
+        w.seconds = 25
+        w.mode = .microphone
+        w.videoFPS = 0
+        w.away = remote
+        w.rtt = nil
+        w.transit = { t in
+            let slot = (t * 10).rounded(.up)
+            return slot / 10 - t + 0.075 + (slot == 40 ? stall : 0)
+        }
+        let r = simulate(w)
+        noViolations(r, "microphone recovery")
+        check(r.seconds.allSatisfy { $0.s.jumpDrops == 0 }, "no speech cut on startup or after a stall of \(stall) s, away \(remote)")
+        let end = r.packets.last!.decision
+        check(end.ear - end.due <= 0.1, "less than one capture buffer behind after the peak expires")
+        check(r.packets.contains { $0.seq == 2400 }, "still playing after the delay leaves the window")
+    }
+}
+
 // MARK: - 5,000 random runs
 
 let failuresBeforeRandom = failures

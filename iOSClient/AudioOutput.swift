@@ -894,16 +894,23 @@ private final class SoundEngine {
 /// mixing with other audio (Sill never stops the person's music), to the speaker rather than the receiver, and
 /// a Bluetooth headset's microphone in call quality. Back to `.playback` once the last recorder goes while others
 /// play. Nothing else in the app sets the category.
-private enum SharedSession {
+enum SharedSession {
     private static let lock = NSLock()
     private static var engines = 0
     /// Engines in their voice mode; read alone (`prepareCategory`) under its own lock, never behind an activation.
     private static let recordersLock = NSLock()
     private static var recorders = 0
+    // Protected by lock. Skydive captures on AVCaptureSession independent of playback.
+    private static var standalone = false
 
     private static func category(recording: Bool) throws {
         let session = AVAudioSession.sharedInstance()
-        if recording {
+        if recording && standalone {
+            try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetoothHFP])
+            if #available(iOS 18.2, *), session.isEchoCancelledInputAvailable {
+                try? session.setPrefersEchoCancelledInput(true)
+            }
+        } else if recording {
             try session.setCategory(.playAndRecord, mode: .voiceChat, options: [.mixWithOthers, .defaultToSpeaker, .allowBluetoothHFP])
         } else {
             try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
@@ -911,14 +918,18 @@ private enum SharedSession {
     }
 
     /// Activated for one more engine (recording, for one in its voice mode), or Picture in Picture's hold.
-    static func take(recording: Bool = false) throws {
+    static func take(recording: Bool = false, independent: Bool = false) throws {
         try lock.withLock {
+            if independent { standalone = true }
+            var activated = false
+            defer { if independent && !activated { standalone = false } }
             let session = AVAudioSession.sharedInstance()
             let records = recording || recordersLock.withLock { recorders > 0 }
             try category(recording: records)
             try? session.setPreferredSampleRate(AudioPlayout.rate)
             try? session.setPreferredIOBufferDuration(0.005)
             try session.setActive(true)
+            activated = true
             engines += 1
             if recording { recordersLock.withLock { recorders += 1 } }
         }
@@ -947,6 +958,7 @@ private enum SharedSession {
                 if recording { recorders = max(0, recorders - 1) }
                 return recorders
             }
+            if left == 0 { standalone = false }
             guard engines == 0 else {
                 if recording, left == 0 { try? category(recording: false) }
                 return

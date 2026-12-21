@@ -163,7 +163,8 @@ final class DeviceIdleTimer {
             let used = DeviceIdlePolicy.lastUse(.init(input: client.lastPersonInputAt, control: client.lastActionAt,
                                                       session: client.personSessionAt, front: entries[i].frontSince,
                                                       recording: client.recordingHoldsAwake(now: now),
-                                                      transfer: client.lastFileProgressAt))
+                                                      transfer: client.lastFileProgressAt,
+                                                      microphone: client.microphoneActivity.recentSend(now: now, limit: Self.limit)))
             windows.append(DeviceIdlePolicy.Window(foregroundActive: front, streaming: streaming, lastUsedAt: used))
         }
         let ends = DeviceIdlePolicy.holdEnds(windows, now: now, limit: Self.limit)
@@ -603,6 +604,7 @@ struct StreamScreen: View {
         .onChange(of: scenePhase) { _, phase in
             // A gesture cut short by a scene change never ends: put the transient UI away.
             if phase != .active { scaleOpen = false; windowMenu = nil }
+            if phase == .background { client.endMicTap() }
         }
         // One thing open at a time: the Aa ruler and a thumbnail's traffic lights put Settings away (both are
         // under the pane while it shows). (Opening Settings closes them, the drawer and the keyboard.)
@@ -692,6 +694,17 @@ struct StreamScreen: View {
         // The bar's own controls used, by a tap or by VoiceOver, Switch Control, Voice Control or
         // Full Keyboard Access (none of which makes a touch): something happening, for its rule.
         .onChange(of: drawerOpen) { _, _ in client.noteAction() }
+        .confirmationDialog("Use this microphone on the Mac?", isPresented: $client.chooseMicAction, titleVisibility: .visible) {
+            Button("Talk to Skydive") { client.beginMicAction(skydive: true) }
+            Button("Use as Mac Microphone") { client.beginMicAction(skydive: false) }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Other apps using the Mac’s default input may hear you too. Tap the mic again to stop.")
+        }
+        .alert("Microphone", isPresented: Binding(get: { client.micTapError != nil },
+                                                     set: { if !$0 { client.micTapError = nil } })) {
+            Button("OK") { client.micTapError = nil }
+        } message: { Text(client.micTapError ?? "") }
         .onChange(of: settingsOpen) { _, _ in client.noteAction() }
         .onChange(of: keyboardShown) { _, _ in client.noteAction() }
         .onChange(of: scaleOpen) { _, _ in client.noteAction() }
@@ -701,6 +714,7 @@ struct StreamScreen: View {
         // The session is over: a decision still waiting out its beat must not land in the next
         // session's `client.tourSession`.
         .onDisappear {
+            client.endMicTap()
             tourWait?.cancel()
             tourWait = nil
             // Shake to Undo back for the rest of the app, should this screen go while hidden.
@@ -2280,11 +2294,17 @@ private struct TopBar: View {
             // Text size: the host sizes the Mac window to the panel divided by this scale, so a
             // bigger number means a smaller Mac window and bigger text here. The slider unfolds to
             // the right, over the two buttons after it, which fade while it is open.
-            TextScaleControl(scale: $textScale, open: $scaleOpen,
-                             width: metrics.buttonWidth, height: metrics.buttonHeight,
-                             pointsPerStep: metrics.buttonHeight >= 60 ? 44 : 40,
-                             offered: client.textScaleOffersOff, available: client.textScaleSelectable,
-                             unavailableHint: client.textScaleUnavailableHint)
+            if client.showsMicButton && !scaleOpen {
+                button(open: client.micTap?.selected == true, symbol: client.micButtonSymbol, label: client.micButtonLabel,
+                       accessibilityLabel: client.micButtonSpoken, action: client.toggleMicInput)
+                    .accessibilityHint("Apps using the Mac’s default input will hear the selected microphone.")
+            } else {
+                TextScaleControl(scale: $textScale, open: $scaleOpen,
+                                 width: metrics.buttonWidth, height: metrics.buttonHeight,
+                                 pointsPerStep: metrics.buttonHeight >= 60 ? 44 : 40,
+                                 offered: client.textScaleOffersOff, available: client.textScaleSelectable,
+                                 unavailableHint: client.textScaleUnavailableHint)
+            }
 
             button(open: keyboardShown, symbol: "keyboard", label: "Keyboard",
                    accessibilityLabel: keyboardShown ? "Hide the keyboard" : "Show the keyboard",

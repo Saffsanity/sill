@@ -15,6 +15,10 @@ protocol MicrophoneOutput: AnyObject {
     var appUses: Bool { get }
     var onReady: ((Bool) -> Void)? { get set }
     var onApp: ((Bool) -> Void)? { get set }
+    /// The output resumed on the same device with a new sample clock.
+    var onTimelineReset: (() -> Void)? { get set }
+    /// The output clock continues, but its IO buffer or presentation latency changed.
+    var onLatencyChanged: (() -> Void)? { get set }
     /// Starts watching Sill Microphone (its setup, the apps that read it).
     func watch()
     /// Starts the player's timeline; false when it cannot (no feed). Then `reading` gives its place.
@@ -57,6 +61,8 @@ final class MicrophoneTestOutput: MicrophoneOutput {
     private(set) var appUses = true
     var onReady: ((Bool) -> Void)?
     var onApp: ((Bool) -> Void)?
+    var onTimelineReset: (() -> Void)?
+    var onLatencyChanged: (() -> Void)?
     private(set) var running = false
     let ioBuffer = 0.010
     let outputLatency = 0.0

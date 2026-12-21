@@ -4,6 +4,18 @@ import os, subprocess, sys, tempfile
 ROOT = sys.argv[1]; HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(ROOT, "Sources/SillHost/MicrophoneSetup.swift")
 MUTANTS = [
+    ("reclaim manual override", "if !fresh {", "if false {"),
+    ("override user on restart", "if current != sill { remember(nil) }", "if false { remember(nil) }"),
+    ("lose original on takeover", "if current == sill { return true }", "if current == sill { remember(nil); return true }"),
+    ("forget pending selection", "guard fresh, request != nil else { return nil }", "guard fresh, request != nil else { return false }"),
+    ("confirm a pending restore", "return nil\n                }\n                fresh = request", "return true\n                }\n                fresh = request"),
+    ("skip quit retry", "retryAt = 0\n            _ = update(nil", "_ = update(nil"),
+    ("unlimited periodic resumes", "resumes.count < 6, ", ""),
+    ("no backoff", "let delays = [1.0, 4, 15, 60]", "let delays = [1.0]"),
+    ("selecting the feed always tears down", "return running ? .keep : .resume", "return .reset"),
+    ("a stopped engine stays stopped", "return running ? .keep : .resume", "return .keep"),
+    ("another output can play", "guard let feed, output == feed", "guard let feed"),
+    ("two missing devices match", "guard let feed, output == feed", "guard output == feed"),
     ("not loaded read as set up", "        guard feedFound else { return .notLoaded }\n", ""),
     ("old never said", "        if let bundled, installed < bundled { return .old }\n", ""),
     ("old for the same version", "if let bundled, installed < bundled { return .old }", "if let bundled, installed <= bundled { return .old }"),

@@ -264,6 +264,7 @@ final class StreamClient: ObservableObject {
         didSet {
             // The pointer sprite shows nothing while nothing streams.
             let streaming = active != .none
+            if !streaming { endMicTap() }
             if presence.streaming != streaming {
                 presence.streaming = streaming
                 renderPointer()
@@ -985,6 +986,11 @@ final class StreamClient: ObservableObject {
     @Published var hostMicrophone: Int?
     /// This connection's kind 16 `microphone`, kept across a move's hand-over until the new connection says.
     @Published var micState: MicrophoneState?
+    @Published var micButton = MicrophonePolicy.InputButton()
+    var micTap: MicrophonePolicy.InputTap? { micButton.tap }
+    @Published var micTapError: String?
+    @Published var chooseMicAction = false
+    @Published var skydiveTap = false
     /// The offers and ends this connection has sent (MicrophonePolicy.DeviceLink).
     var micDeviceLink = MicrophonePolicy.DeviceLink()
     /// MicrophoneHub's word: this window is the one, or another of Sill's windows sends the microphone.
@@ -998,6 +1004,7 @@ final class StreamClient: ObservableObject {
     /// front or an interruption ends.
     @Published var micInputFailed = false
     var micCapture: MicrophoneCapture?
+    var microphoneActivity = MicrophoneActivity()
     /// Files and photos (StreamClient+Files, docs/files-plan.md): what this session's Mac does with files
     /// (`WindowList.files`: 0 its switch off, 1 it takes them from a paired device, 2 it also gives them),
     /// nil from a Mac before it, from the CLI's plain door and while the Mac is locked. Cleared with the
@@ -2932,6 +2939,9 @@ final class StreamClient: ObservableObject {
         // their next turn, since each checks that it is still `connection`, and its read loop goes on
         // only until the fence's pong (`deliver`), or stops at once without a fence.
         let reconnected = sessionDead
+        // End the old input before adopting or fencing the link. A queued tap is
+        // scoped to the old connection by SessionLink itself.
+        endMicTap()
         let fenced = kind != .toWifi && !reconnected
         if fenced {
             let nonce = withUnsafeBytes(of: UInt64.random(in: .min ... .max)) { Data($0) }

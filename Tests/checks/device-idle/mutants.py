@@ -22,16 +22,20 @@ MUTANTS = [
     ("M10 the automatic reconnect's start counts as use", "reconnected ? previous : now", "now"),
     ("M11 the automatic reconnect forgets the person's session start", "reconnected ? previous : now", "reconnected ? nil : now"),
     ("M12 a session the person started keeps the last one's start", "reconnected ? previous : now", "reconnected ? previous : (previous ?? now)"),
-    ("M13 input the person sent never counts", "[uses.input, uses.control, uses.session, uses.front, uses.recording, uses.transfer]", "[uses.control, uses.session, uses.front, uses.recording, uses.transfer]"),
-    ("M14 a stream screen's control never counts", "[uses.input, uses.control, uses.session, uses.front, uses.recording, uses.transfer]", "[uses.input, uses.session, uses.front, uses.recording, uses.transfer]"),
-    ("M15 a session's start never counts", "[uses.input, uses.control, uses.session, uses.front, uses.recording, uses.transfer]", "[uses.input, uses.control, uses.front, uses.recording, uses.transfer]"),
-    ("M16 coming to the front never counts", "[uses.input, uses.control, uses.session, uses.front, uses.recording, uses.transfer]", "[uses.input, uses.control, uses.session, uses.recording, uses.transfer]"),
-    ("M17 the earliest use, not the latest", "[uses.input, uses.control, uses.session, uses.front, uses.recording, uses.transfer].compactMap { $0 }.max()",
-        "[uses.input, uses.control, uses.session, uses.front, uses.recording, uses.transfer].compactMap { $0 }.min()"),
+    ("M13 input the person sent never counts", "[uses.input, uses.control, uses.session, uses.front, uses.recording, uses.transfer, uses.microphone]", "[uses.control, uses.session, uses.front, uses.recording, uses.transfer, uses.microphone]"),
+    ("M14 a stream screen's control never counts", "[uses.input, uses.control, uses.session, uses.front, uses.recording, uses.transfer, uses.microphone]", "[uses.input, uses.session, uses.front, uses.recording, uses.transfer, uses.microphone]"),
+    ("M15 a session's start never counts", "[uses.input, uses.control, uses.session, uses.front, uses.recording, uses.transfer, uses.microphone]", "[uses.input, uses.control, uses.front, uses.recording, uses.transfer, uses.microphone]"),
+    ("M16 coming to the front never counts", "[uses.input, uses.control, uses.session, uses.front, uses.recording, uses.transfer, uses.microphone]", "[uses.input, uses.control, uses.session, uses.recording, uses.transfer, uses.microphone]"),
+    ("M17 the earliest use, not the latest", "[uses.input, uses.control, uses.session, uses.front, uses.recording, uses.transfer, uses.microphone].compactMap { $0 }.max()",
+        "[uses.input, uses.control, uses.session, uses.front, uses.recording, uses.transfer, uses.microphone].compactMap { $0 }.min()"),
     # The recording (#284, decision 9).
-    ("M18 a recording never counts", "[uses.input, uses.control, uses.session, uses.front, uses.recording, uses.transfer]", "[uses.input, uses.control, uses.session, uses.front, uses.transfer]"),
+    ("M18 a recording never counts", "[uses.input, uses.control, uses.session, uses.front, uses.recording, uses.transfer, uses.microphone]", "[uses.input, uses.control, uses.session, uses.front, uses.transfer, uses.microphone]"),
     # Files and photos (docs/files-plan.md §8.5): a transfer's progress keeps the device awake.
-    ("M19 a transfer's progress never counts", "[uses.input, uses.control, uses.session, uses.front, uses.recording, uses.transfer]", "[uses.input, uses.control, uses.session, uses.front, uses.recording]"),
+    ("M19 a transfer's progress never counts", "[uses.input, uses.control, uses.session, uses.front, uses.recording, uses.transfer, uses.microphone]", "[uses.input, uses.control, uses.session, uses.front, uses.recording, uses.microphone]"),
+    ("M20 microphone packets never count", ", uses.microphone]", "]"),
+    ("M21 packet time never advances", "last = now", "if last == nil { last = now }"),
+    ("M22 the timer misses a restart at the limit", "now >= time + limit", "now > time + limit"),
+    ("M23 the first packet never wakes the timer", "needsLook = last == nil", "needsLook = false"),
 ]
 caught = 0
 for name, old, new in MUTANTS:

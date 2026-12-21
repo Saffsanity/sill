@@ -66,6 +66,13 @@ check(MicrophoneCodec.choose(taken: ["aac-eld", "opus"], makes: ["opus", "aac-el
 
 // MARK: - Type 1: offers, claims, pauses and epochs
 
+// The Mic button sends a per-tap ID. A plain Share Microphone claim has no such authority.
+let requestJSON = #"{"claim":true,"inputRequest":"DEADBEEF-0000-4000-8000-123456789123"}"#
+let tapped = try! JSONDecoder().decode(F.self, from: Data(requestJSON.utf8))
+check(json(tapped) == requestJSON, "retain the explicit default input request across the wire")
+var voiceTap = tapped
+voiceTap.skydive = true
+check(roundTrips(.format(voiceTap)) && tapped.skydive == nil, "Skydive is an optional explicit request")
 let offer = F(claim: true)
 check(json(offer) == #"{"claim":true}"#, "an offer with its claim: \(json(offer))")
 check(roundTrips(.format(offer)) && !offer.isEpoch && offer.isValid, "an offer round-trips, no epoch")
@@ -577,6 +584,11 @@ for i in 0..<6 { _ = ep.handle(.format(1, epoch(i)), at: Double(i) * 5) }
 check(ep.refusal(1, at: 30) == nil, "six epochs a minute: taken")
 fx = ep.handle(.format(1, epoch(6)), at: 30)
 check(ep.refusal(1, at: 30) == .refused && lines(fx) == ["Microphone: iPad started more than 6 recordings in a minute: refused for a minute."], "the seventh: refused")
+_ = ep.handle(.tick, at: 90)
+_ = ep.handle(.format(1, F()), at: 90)
+check(ep.refusal(1, at: 90) == nil && ep.wanted(1, at: 90), "a plain offer after the minute must recover")
+_ = ep.handle(.format(1, epoch(8)), at: 90.1)
+check(ep.takesPackets(1, epoch: 8, packets: 10, framesPerPacket: 480, at: 90.2).take, "same connection sends after cooldown")
 var ep2 = H(); ready(&ep2); _ = ep2.handle(.appChanged(true), at: 0)
 _ = ep2.handle(.joined(1, key: "k", paired: true, name: "iPad"), at: 0)
 _ = ep2.handle(.format(1, F(claim: true)), at: 0)
@@ -599,6 +611,125 @@ _ = steady.handle(.format(1, F(claim: true)), at: 0); _ = steady.handle(.format(
 var all = true
 for i in 0..<3600 { all = all && steady.takesPackets(1, epoch: 1, packets: 10, framesPerPacket: 480, at: Double(i) * 0.1).take }
 check(all, "an hour of one second a second: every message taken")
+// A stalled ordered connection delivers a burst of old audio. Wall clocks can differ.
+// A genuine fast sender with no receive gap still faces the same limit.
+for offset in [-3600.0, 3600.0] {
+    var stalled = steady
+    var skipped = 0
+    for i in 0..<100 {
+        let sent = 400 + Double(i) / 10
+        let arrival = (30..<45).contains(i) ? 404.5 : sent
+        let result = stalled.takesPackets(1, epoch: 1, packets: 10, framesPerPacket: 480, capturedAt: sent + offset, at: arrival)
+        if result.effects.contains(.count("mic.dropped.stale")) { skipped += 1 }
+        if i >= 45 { check(result.take, "live packets after a stall keep flowing") }
+    }
+    check((12...14).contains(skipped) && stalled.refusal(1, at: 410) == nil, "skip stale audio without a minute of silence")
+    var flood = steady
+    for i in 0..<31 {
+        _ = flood.takesPackets(1, epoch: 1, packets: 10, framesPerPacket: 480, capturedAt: offset - Double(i), at: 400 + Double(i) * 0.04)
+    }
+    check(flood.refusal(1, at: 402) == .refused, "old timestamps cannot excuse a sustained flood")
+}
+check(H.validCaptureTime(3600, wallTime: 0) && !H.validCaptureTime(100_000, wallTime: 0)
+      && !H.validCaptureTime(.nan, wallTime: 0), "validate stamps before tracking transit time")
+// A permanent path or clock step is not a backlog. The first packet after
+// a gap and all packets arriving at the recording rate must still play.
+for pause in [0.0, 3.0, 10.0] {
+    var path = steady
+    var lost = 0
+    for i in 0..<160 {
+        let capture = 500 + Double(i) / 10 + (i >= 40 ? pause : 0)
+        let arrival = capture + (i >= 40 ? 0.25 : 0)
+        if !path.takesPackets(1, epoch: 1, packets: 10, framesPerPacket: 480, capturedAt: capture, at: arrival).take { lost += 1 }
+    }
+    check(lost == 0, "steady arrivals after a path step and \(pause) s pause: \(lost) lost")
+}
+for gradual in [true, false] {
+    var path = steady
+    var skipped = 0
+    for i in 0..<240 {
+        let t = 600 + Double(i) / 10
+        let arrival = gradual ? (i < 40 ? t : max(t, min(604 + Double(i - 40) * 0.25, 608))) :
+            (i < 40 ? t : max(t, 617.5))
+        let r = path.takesPackets(1, epoch: 1, packets: 10, framesPerPacket: 480, capturedAt: t, at: arrival)
+        if r.effects.contains(.count("mic.dropped.stale")) { skipped += 1 }
+    }
+    check(skipped >= (gradual ? 19 : 130) && path.refusal(1, at: 624) == nil,
+          "recover from \(gradual ? "gradual buildup" : "13.5 second stall") without refusal")
+}
+// A small deficit every buffer adds up. Let four seconds accumulate, then
+// drain the ordered backlog at 5 ms per 100 ms message before resuming live.
+for spacing in [0.101, 0.105, 0.110, 0.115, 0.120, 0.124, 0.130, 0.250] {
+    var path = steady
+    let count = Int((4 / (spacing - 0.1)).rounded(.up))
+    var arrival = 500.0
+    var skipped = 0
+    for i in 1...(count + 120) {
+        let stamp = 500 + Double(i) / 10
+        arrival = i <= count ? 500 + Double(i) * spacing : max(stamp, arrival + 0.005)
+        let result = path.takesPackets(1, epoch: 1, packets: 10, framesPerPacket: 480, capturedAt: stamp, at: arrival)
+        if result.effects.contains(.count("mic.dropped.stale")) { skipped += 1 }
+    }
+    check(skipped >= 36 && path.refusal(1, at: arrival) == nil, "drain after spacing \(spacing) s: \(skipped) stale")
+}
+// A single fast arrival after a path change is not evidence of a drain.
+var jitter = steady
+for i in 0..<80 {
+    let t = 500 + Double(i) / 10
+    let latency = i < 20 ? 0.0 : 0.30 + 0.05 * sin(Double(i))
+    let result = jitter.takesPackets(1, epoch: 1, packets: 10, framesPerPacket: 480, capturedAt: t, at: t + latency)
+    check(result.take, "jitter on a new path still delivers fresh speech")
+}
+// A full queue can stay full at normal pacing before it drains.
+for plateau in [0, 10, 20, 30, 50, 100] {
+    var path = steady
+    var arrival = 500.0
+    var skipped = 0
+    for i in 1...(380 + plateau) {
+        let stamp = 500 + Double(i) / 10
+        if i <= 267 { arrival += 0.115 }
+        else if i <= 267 + plateau { arrival += 0.100 }
+        else { arrival = max(stamp, arrival + 0.005) }
+        let r = path.takesPackets(1, epoch: 1, packets: 10, framesPerPacket: 480, capturedAt: stamp, at: arrival)
+        if r.effects.contains(.count("mic.dropped.stale")) { skipped += 1 }
+    }
+    check(skipped >= 36 && path.refusal(1, at: arrival) == nil, "drain after \(plateau) buffers at capacity")
+}
+// TCP can also drain in pairs, with a full buffer interval between pairs.
+var pairs = steady
+var atPair = 500.0
+for i in 1...220 {
+    let t = 500 + Double(i) / 10
+    if i < 30 { atPair = t }
+    else if i == 30 { atPair = t + 4 }
+    else { atPair = max(t, atPair + (i.isMultiple(of: 2) ? 0.101 : 0.005)) }
+    _ = pairs.takesPackets(1, epoch: 1, packets: 10, framesPerPacket: 480, capturedAt: t, at: atPair)
+}
+check(pairs.refusal(1, at: atPair) == nil, "paired delivery during a drain is not a flood")
+// A spike must not keep classifying later, normally jittery speech as stale.
+for seed in 1...20 {
+    for ms in [15, 25, 55, 60] {
+        var noise = Rand(state: UInt64(seed))
+        var path = steady
+        var arrival = 500.0
+        var lost = 0
+        for i in 0..<600 {
+            let stamp = 500 + Double(i) / 10
+            let extra = i == 30 ? 0.1 : i > 35 ? Double(noise.int(-ms...ms)) / 1000 : 0
+            arrival = max(arrival, stamp + (i >= 20 ? 0.3 : 0) + extra)
+            if !path.takesPackets(1, epoch: 1, packets: 10, framesPerPacket: 480, capturedAt: stamp, at: arrival).take { lost += 1 }
+        }
+        check(lost == 0, "seed \(seed), jitter ±\(ms) ms after a spike lost \(lost) live messages")
+    }
+}
+var exact = H()
+ready(&exact)
+_ = exact.handle(.appChanged(true), at: 0)
+_ = exact.handle(.joined(1, key: "k", paired: true, name: "phone"), at: 0)
+let lastStart = 65535.9
+for i in 0...6 { _ = exact.handle(.format(1, epoch(i)), at: lastStart - Double(6-i)) }
+_ = exact.handle(.format(1, F()), at: lastStart + 60)
+check(exact.wanted(1, at: lastStart + 60), "plain offer at the exact end of the cooldown")
 // Silence.
 fx = steady.handle(.tick, at: 360.5)
 check(lines(fx).isEmpty, "1.6 s without a packet: nothing")
@@ -619,6 +750,122 @@ _ = empty.handle(.joined(2, key: "k2", paired: true, name: "Other"), at: 0)
 _ = empty.handle(.format(1, F(claim: true)), at: 0)
 check(empty.state(of: 2, at: 0)?.device == "A device", "an empty name: A device")
 check(P.Copy.switchChange(from: false, to: true) == "Settings: device microphones off → on", "the settings line")
+
+// The permission alert may dismiss before the scene becomes active. A stale answer cannot start a new tap.
+do {
+    var button = P.InputButton()
+    let first = button.ask()
+    button.answer(first)
+    check(!button.takeAnswer(foreground: false), "permission waits for activation")
+    check(button.takeAnswer(foreground: true) && !button.takeAnswer(foreground: true), "activate exactly once")
+    let second = button.ask()
+    check(!button.takeAnswer(foreground: true), "wait for the answer after activation")
+    button.answer(second)
+    check(button.takeAnswer(foreground: true), "already active when answer arrives")
+    let stale = button.ask()
+    button.stop(manual: false)
+    button.answer(stale)
+    check(!button.takeAnswer(foreground: true), "no permission callback after disconnect")
+    let tap = P.InputTap()
+    var other = P.InputButton()
+    button.begin(tap)
+    var d = P.Device()
+    d.connected = true; d.list = 1; d.permission = .granted
+    d.switchOn = button.sharing(manual: false)
+    d.state = S(state: S.inUse, codecs: MicrophoneCodec.hostTakes)
+    d.state?.defaultInput = false
+    var link = P.DeviceLink()
+    _ = link.step(d, claimOwed: true, inputRequest: tap.token)
+    button.stop(manual: true)
+    d.switchOn = button.sharing(manual: true)
+    check(!P.records(d) && link.step(d, claimOwed: false).send == [.end], "tap off ends even with another manual window")
+    check(other.sharing(manual: true), "other window keeps its setting")
+    button.resumeManual()
+    check(button.sharing(manual: true), "explicit re-enable works")
+    button.begin(tap)
+    button.stop(manual: true)
+    var moved = P.DeviceLink()
+    d.switchOn = button.sharing(manual: true)
+    d.state?.state = S.idle
+    check(button.tap == nil && moved.step(d, claimOwed: false).send.isEmpty, "a move never renews a tap")
+    other.stop(manual: true)
+    d.switchOn = other.sharing(manual: true)
+    check(moved.step(d, claimOwed: false).send == [.format(F())], "manual share survives a move without claiming")
+}
+
+// A normal offer, including a manual claim, never changes the system input.
+do {
+    let token = tapped.inputRequest!
+    var d = P.Device()
+    d.switchOn = true; d.connected = true; d.permission = .granted; d.list = 1
+    d.state = S(state: S.idle, codecs: MicrophoneCodec.hostTakes)
+    var link = P.DeviceLink()
+    check(link.step(d, claimOwed: true, inputRequest: token).send == [.format(offer)], "old host: no input request")
+    d.state?.defaultInput = false
+    check(link.step(d, claimOwed: true, inputRequest: token).send == [.format(tapped)], "tap while idle requests the default")
+    check(!P.records(d), "selecting the default does not start capture")
+    var abandoned = P.DeviceLink()
+    var off = d
+    off.switchOn = false
+    off.state?.defaultInput = true
+    off.state?.inputRequest = token
+    check(abandoned.step(off, claimOwed: false).send == [.end], "release an orphaned idle input")
+    check(abandoned.step(off, claimOwed: false).send.isEmpty, "release an orphan only once")
+    off.state?.inputRequest = UUID()
+    check(abandoned.step(off, claimOwed: false).send == [.end], "a different orphan needs its own end")
+    check(link.step(d, claimOwed: false, inputRequest: token).send.isEmpty, "no repeated input change")
+    var tap = P.InputTap()
+    d.state?.inputRequest = token
+    check(tap.update(d, streaming: true) == .keep && !tap.selected, "late reply to another tap ignored")
+    d.state?.inputRequest = tap.token
+    check(tap.update(d, streaming: true) == .failed, "selection refused")
+    d.state?.defaultInput = true
+    check(tap.update(d, streaming: true) == .keep && tap.selected, "selection confirmed without a listener")
+    check(tap.update(d, streaming: false) == .stop, "no stream")
+    for change: (inout P.Device) -> Void in [{ $0.chosen = false }, { $0.locked = true }, { $0.interrupted = true },
+            { $0.permission = .denied }, { $0.foreground = false }, { $0.state?.defaultInput = false },
+            { $0.state?.inputRequest = nil }, { $0.inputAvailable = false }, { $0.connected = false }] {
+        var other = d
+        change(&other)
+        check(tap.update(other, streaming: true) == .stop, "inactive or superseded tap releases")
+    }
+    d.foreground = false
+    check(link.step(d, claimOwed: true, inputRequest: token).send == [.format(F(claim: true, pause: F.background))], "no request while paused")
+    var host = H()
+    ready(&host)
+    _ = host.handle(.joined(1, key: "a", paired: true, name: "A"), at: 1)
+    _ = host.handle(.format(1, offer), at: 2)
+    check(host.inputRequest == nil, "manual share leaves the default alone")
+    var untrusted = host
+    _ = untrusted.handle(.joined(2, key: "b", paired: false, name: "B"), at: 2)
+    _ = untrusted.handle(.format(2, voiceTap), at: 3)
+    check(untrusted.inputRequest == nil, "unpaired Skydive claim ignored")
+    var voice = host
+    _ = voice.handle(.format(1, voiceTap), at: 3)
+    check(voice.inputRequest?.skydive == true, "explicit paired voice request")
+    _ = voice.handle(.unlockedChanged(false), at: 4)
+    check(voice.inputRequest == nil, "lock releases Skydive")
+    _ = host.handle(.format(1, tapped), at: 3)
+    check(host.inputRequest?.skydive == false, "standard tap leaves Skydive alone")
+    check(host.inputRequest?.token == token && host.inputRequest?.session == 1 && !host.wanted(1, at: 3), "select before demand")
+    _ = host.handle(.appChanged(true), at: 4)
+    _ = host.handle(.format(1, epoch()), at: 5)
+    _ = host.handle(.appChanged(false), at: 6)
+    check(host.inputRequest?.token == token, "recording starts and stops do not undo the tap")
+    _ = host.handle(.joined(2, key: "b", paired: false, name: "B"), at: 7)
+    _ = host.handle(.format(2, tapped), at: 8)
+    check(host.inputRequest?.session == 1, "unpaired request ignored")
+    _ = host.handle(.paired(2, true), at: 9)
+    for event: H.Event in [.left(1), .end(1), .paired(1, false), .removed(key: "a"), .unlockedChanged(false),
+                           .switchChanged(false), .readyChanged(false), .format(2, offer), .format(1, F(pause: F.background))] {
+        var x = host
+        _ = x.handle(event, at: 10)
+        check(x.inputRequest == nil, "release on \(event)")
+        _ = x.handle(.unlockedChanged(true), at: 11)
+        _ = x.handle(.format(1, F()), at: 12)
+        check(x.inputRequest == nil, "no automatic reclaim")
+    }
+}
 
 // MARK: - Random sessions of devices and a Mac
 

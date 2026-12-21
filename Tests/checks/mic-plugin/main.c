@@ -226,6 +226,28 @@ int main(void) {
     check(micRead(1000, r, 480) == 0, "the microphone reads at 1,000");
     bool same = true; for (int i = 0; i < 480; ++i) same = same && r[i] == tone(1000 + i);
     check(same, "and hears exactly what was written for those sample times");
+    // A meeting and a dictation app can read the same interval independently.
+    // Neither app needs an identity known to Sill, and neither may write the feed.
+    AudioServerPlugInClientInfo dictation = client(10, "com.example.dictation");
+    check((*D)->AddDeviceClient(D, kObjectMicrophone, &dictation) == 0 &&
+          (*D)->StartIO(D, kObjectMicrophone, 10) == 0, "a second app can start input during a call");
+    check((*D)->StartIO(D, kObjectFeed, 10) == kAudioHardwareIllegalOperationError,
+          "reading the microphone does not give an app write access");
+    AudioServerPlugInIOCycleInfo shared = cycle(1000, 0);
+    for (UInt32 id = 9; id <= 10; ++id) {
+        for (int i = 0; i < 480; ++i) r[i] = -7;
+        check((*D)->DoIOOperation(D, kObjectMicrophone, kObjectMicrophoneStream, id,
+              kAudioServerPlugInIOOperationReadInput, 480, &shared, r, NULL) == 0,
+              "the app reads its input buffer");
+        same = true;
+        for (int i = 0; i < 480; ++i) same = same && r[i] == tone(1000 + i);
+        check(same, "each app receives all the same samples");
+    }
+    check((*D)->StopIO(D, kObjectMicrophone, 10) == 0 &&
+          (*D)->RemoveDeviceClient(D, kObjectMicrophone, &dictation) == 0, "the dictation app leaves");
+    CFRelease(dictation.mBundleID);
+    check(get32(kObjectMicrophone, kAudioDevicePropertyDeviceIsRunning) == 1, "the meeting still has input");
+
     micRead(1240, r, 480);
     same = true; for (int i = 0; i < 240; ++i) same = same && r[i] == tone(1240 + i);
     bool silent = true; for (int i = 240; i < 480; ++i) silent = silent && r[i] == 0;

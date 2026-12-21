@@ -130,6 +130,43 @@ Sill has layouts of its own.
   plays it a moment behind the picture, never ahead of it. Your Mac keeps
   playing it too, and Mute in a device's Settings silences it on that
   device alone.
+- **Share Microphone (beta)** lets you use your iPhone or iPad as a microphone
+  for calls, recordings and dictation on your Mac. In Sill for Mac, go to
+  Settings › Streaming, turn on Use iPhone and iPad microphones and install
+  Sill Microphone.
+  - **Use the Mac’s default input.** While viewing Desktop, tap **Mic** in
+    place of the dimmed text size control. Wait for **Mic on**, then start
+    voice in your Mac app. All apps listening to the system input can hear
+    the phone. The orange Microphone sign shows when Sill is sending sound.
+    Tap again to stop and restore the previous input. Leaving the stream,
+    changing connections or locking the Mac also ends the switch. Tap Mic
+    again after reconnecting. If you choose another input yourself,
+    Sill leaves it alone. **Mute your call separately.** An open call may
+    pick up the original microphone again.
+  - **Talk to Skydive (experimental).** On the Mac, open Skydive in
+    ChatGPT once and allow its microphone. Use the English interface and
+    the default Control-Space shortcut. In Sill’s Streaming settings,
+    turn on **Let paired devices talk to Skydive**. Sill needs
+    Accessibility permission. Leave the Mac awake and unlocked.
+    In Desktop on your phone, tap **Mic › Talk to Skydive**, allow the
+    microphone and wait for **Listening**. Tap the mic again to stop.
+    The Mac uses the launcher’s Accessibility buttons. Changing the
+    shortcut or the button labels can break this. If Sill can’t verify
+    mute, it leaves the virtual input selected. Check Skydive on the Mac,
+    mute it and check Sound › Input before using the desk mic again.
+    Stopping audio doesn’t cancel a task already in progress.
+  - **Choose a microphone in one app.** An app set to a specific device
+    keeps using that device. To use Sill there, turn on Share Microphone in
+    Sill’s settings on your device and select Sill Microphone in that app.
+    This also works with an older companion that has no Mic button.
+
+  While Sill streams in front and sends sound, your device stays awake.
+  A listening app can keep it awake even in silence. Turn off
+  Share Microphone in Sill's Settings to stop sending sound. Sill counts its
+  usual ten minutes from the last sound sent or the last time you used
+  the stream, whichever came later. Leaving Sill lets your device lock as usual.
+  If the connection stalls, you may hear a gap while Sill skips old sound
+  and resumes with your current speech.
 - **On iPhone Duo**, Sill follows the hinge: open it flat and your Mac fills
   the inner display; half open, the picture is above the fold with a trackpad
   and keys below; closed, Sill runs on the cover display. Nothing you touch
