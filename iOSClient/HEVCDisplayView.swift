@@ -371,12 +371,31 @@ final class HEVCDisplayView: UIView {
         }
     }
 
+    /// Frames thrown away while the picture waited for a keyframe, since the last `takeWaited` (Stats for Nerds). On
+    /// `renderQueue`, a counter and nothing more.
+    private var waitedCount = 0
+
+    /// Stats for Nerds: the frames thrown away waiting for a keyframe since the last call. On `renderQueue`.
+    func takeWaited() -> Int {
+        defer { waitedCount = 0 }
+        return waitedCount
+    }
+
+    /// Stats for Nerds: what the display layer's renderer says of the frames it showed and dropped (iOS 17.4 on), since
+    /// it was made: (frames, dropped); nil where iOS does not say. Main thread; the answer on any thread.
+    func loadShownFrames(_ done: @escaping ((frames: Int, dropped: Int)?) -> Void) {
+        guard #available(iOS 17.4, *) else { done(nil); return }
+        displayLayer.sampleBufferRenderer.loadVideoPerformanceMetrics { metrics in
+            done(metrics.map { ($0.totalNumberOfFrames, $0.numberOfDroppedFrames) })
+        }
+    }
+
     func enqueue(_ data: Data, isKeyframe: Bool) {
         // Picture in Picture paused: nothing decoded, the last picture kept (`setFrozen`).
         guard let desc = formatDescription, !frozen else { return }
         let resuming = waitingForKeyframe
         if waitingForKeyframe {
-            guard isKeyframe else { return }
+            guard isKeyframe else { waitedCount += 1; return }
             waitingForKeyframe = false
         }
 

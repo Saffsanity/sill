@@ -191,6 +191,10 @@ final class StreamServer {
         /// One part of a file of the Mac's on its way to it (kind 34, from FileHub): it waits here, never more
         /// than one, until the connection holds little and the picture needs nothing (`pumpFileSlot`).
         var fileSlot: Data?
+        /// Stats for Nerds (kind 58, MacStats.swift; docs/stats-plan.md): its hello said it takes the Mac's figures
+        /// (`Hello.stats`), and it subscribed with a kind 58 and has not stopped since. Only both send it any.
+        var takesStats = false
+        var statsOn = false
         init(_ c: NWConnection) { connection = c }
     }
 
@@ -1370,6 +1374,7 @@ final class StreamServer {
         client.audioCodec = AudioCodec.choose(offered: hello.audio)
         client.viewsOffConsole = (hello.offConsoleView ?? 0) >= LockedMac.viewGeneration
         client.takesFiles = (hello.files ?? 0) >= FilePolicy.deviceTakes
+        client.takesStats = StatsWire.deviceTakes(hello.stats)
         updateAudioListeners()
         onClientHello?(c, hello)
     }
@@ -1558,6 +1563,7 @@ final class StreamServer {
         updateTicking()
         updateSweep()
         if client.audioCodec != nil { updateAudioListeners() }
+        if client.statsOn { statsSubscribersChanged() }
     }
 
     /// The source is changing: forget the old parameter sets and make every client wait for
@@ -1597,6 +1603,34 @@ final class StreamServer {
             for (id, kind, data) in items {
                 guard let client = clients[id], client.connection.state == .ready else { continue }
                 if lockGate.withholds(kind) { withheld(kind, for: id); continue }   // a locked Mac (LockPolicy)
+                send(data, to: client)
+            }
+        }
+    }
+
+    // MARK: Stats for Nerds (kind 58, MacStats.swift; docs/stats-plan.md)
+
+    /// Some connection subscribed to the Mac's figures: the coordinator builds them at its next second only then.
+    /// Thread-safe.
+    var statsWanted: Bool { statsWantedLock.withLock { statsWantedNow } }
+    private let statsWantedLock = NSLock()
+    /// Guarded by `statsWantedLock`; written on `queue` alone.
+    private var statsWantedNow = false
+
+    /// On `queue`: whether any connection subscribes, after one subscribed, stopped or left.
+    private func statsSubscribersChanged() {
+        let any = clients.values.contains { $0.takesStats && $0.statsOn }
+        statsWantedLock.withLock { statsWantedNow = any }
+    }
+
+    /// The Mac's last second to every connection that subscribed (and whose hello said it takes it), one small message
+    /// each; nothing for any other. A locked Mac's too: the figures show nothing of the Mac's contents. Thread-safe.
+    func sendMacStats(_ stats: MacStats) {
+        let payload = Wire.encode(stats)
+        guard payload.count <= StatsWire.maxPayload else { return }
+        let data = StreamMessage(kind: .macStats, timestamp: Date().timeIntervalSince1970, isKeyframe: false, payload: payload).serialized()
+        queue.async { [self] in
+            for client in clients.values where client.takesStats && client.statsOn && client.connection.state == .ready {
                 send(data, to: client)
             }
         }
@@ -1825,6 +1859,13 @@ final class StreamServer {
                     if !client.helloSeen {
                         client.helloSeen = true
                         if let hello = Wire.decode(Hello.self, from: payload) { self.took(hello, from: client) }
+                    }
+                } else if header.kind == .macStats {
+                    // Stats for Nerds: a device's ask, from one whose hello said it takes the figures; any other's,
+                    // and one that is not an ask, changes nothing. Read here, never by the coordinator.
+                    if client.takesStats, let on = StatsWire.subscribes(payload), on != client.statsOn {
+                        client.statsOn = on
+                        self.statsSubscribersChanged()
                     }
                 } else if header.kind == .pairingWanted && client.route.isRemote {
                     // "Show your pairing code" comes only from a device near the Mac: ignored here.

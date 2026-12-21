@@ -137,6 +137,11 @@ public struct WindowList: Codable {
     /// 2 and goes only to a host that says so.
     public var pencil: Int?
 
+    /// 1 from a host that sends a device its own figures for Stats for Nerds (kind 58, MacStats.swift;
+    /// docs/stats-plan.md): a device whose switch is on subscribes with a kind 58, and only to such a host. Left out by
+    /// every host before, and an older device skips it. Set after the initializer, as `keyRepeat`.
+    public var stats: Int?
+
     public init(macName: String, windows: [WindowInfo], active: StreamSource, launchID: String? = nil,
                 hostVersion: String? = nil, protocol: Int? = nil, gestures: Int? = nil, clipboard: Int? = nil,
                 pencil: Int? = nil) {

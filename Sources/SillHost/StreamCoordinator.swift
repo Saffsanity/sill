@@ -1090,13 +1090,47 @@ package final class StreamCoordinator {
         }
         Stats.shared.onTick = { [weak self] counts in
             let encoded = counts["enc.out"] ?? 0
-            Task { @MainActor in self?.status.update { $0.encodedFPS = encoded } }
+            Task { @MainActor in
+                self?.status.update { $0.encodedFPS = encoded }
+                self?.sendMacStats(counts)
+            }
         }
         // A check's frame came back late (on a utility queue): the encoder may not be stuck after all.
         EncoderProbe.onStalledProbeBack = { [weak self] seconds in
             Task { @MainActor in self?.stalledProbeCameBack(after: seconds) }
         }
     }
+
+    /// Stats for Nerds (kind 58, MacStats.swift; docs/stats-plan.md): the second the stats line just closed, to every
+    /// device that subscribed, built only while one does. The counters are the line's own (`cap.complete`, `enc.out`,
+    /// `enc.mailboxDrop`) and the encode times the encoder adds up anyway; taken every second, so a subscription that
+    /// starts never sees a longer stretch than its first second.
+    private func sendMacStats(_ counts: [String: Int]) {
+        let times = encoder?.takeEncodeTimes()
+        guard server.statsWanted else { return }
+        let stats = MacStats(macOS: Self.macOSVersion, model: Self.macModel,
+                             encoder: encoder.map { $0.software ? MacStats.software : MacStats.hardware },
+                             captured: synthetic ? nil : counts["cap.complete"] ?? 0,
+                             encoded: counts["enc.out"] ?? 0, skipped: counts["enc.mailboxDrop"] ?? 0,
+                             encodeMs: times?.averageMs, encodeMaxMs: times?.longestMs)
+        server.sendMacStats(stats)
+    }
+
+    /// "27.2.1": macOS's version as Stats for Nerds shows it (no patch when it is 0).
+    static let macOSVersion: String = {
+        let v = ProcessInfo.processInfo.operatingSystemVersion
+        return "\(v.majorVersion).\(v.minorVersion)" + (v.patchVersion > 0 ? ".\(v.patchVersion)" : "")
+    }()
+
+    /// "Mac15,3": the model identifier (sysctl hw.model), nil when it cannot be read.
+    static let macModel: String? = {
+        var size = 0
+        guard sysctlbyname("hw.model", nil, &size, nil, 0) == 0, size > 1 else { return nil }
+        var bytes = [CChar](repeating: 0, count: size)
+        guard sysctlbyname("hw.model", &bytes, &size, nil, 0) == 0 else { return nil }
+        let model = String(cString: bytes)
+        return model.isEmpty ? nil : String(model.prefix(32))
+    }()
 
     /// How the Devices pane says a paired device last connected at home: "over the USB cable",
     /// "on this Mac", "directly" (peer-to-peer Wi-Fi), "over Wi‑Fi", "over Ethernet", else "at home".
@@ -6070,6 +6104,8 @@ package final class StreamCoordinator {
         // This host shows a device's recording of the stream (#284) in its menu and its log, in every
         // list (a locked Mac's too: LockPolicy.list keeps it), so the device's Settings can say so.
         list.recordings = RecordingNotice.generation
+        // This host sends a device that subscribes its own figures for Stats for Nerds (kind 58, docs/stats-plan.md).
+        list.stats = StatsWire.generation
         // The Desktop's stops (DesktopDisplays), with two or more: a device's button reads "Desktop 2" and
         // steps with kind 47, and VoiceOver names the stop. None from a synthetic host, whose Desktop is the
         // test pattern, but under SILL_TEST_DISPLAYS; none while locked or off console (LockPolicy.list).

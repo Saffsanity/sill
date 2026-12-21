@@ -123,6 +123,10 @@ public struct Hello: Codable, Sendable, Equatable {
     /// host offers it the files its person sends and answers its pick. Nil from every device before: a host
     /// sends it neither kind.
     public var files: Int?
+    /// 1 from a device that shows a Mac's figures in its Stats for Nerds (kind 58, MacStats.swift; docs/stats-plan.md):
+    /// a host whose list says `stats` sends it kind 58 while it subscribes. Nil from every device before: a host sends
+    /// it none. Set after the initializer, as the window list's `keyRepeat`.
+    public var stats: Int?
 
     public init(appVersion: String? = nil, build: String? = nil, protocol: Int? = nil, device: String? = nil,
                 audio: [String]? = nil, offConsoleView: Int? = nil, files: Int? = nil) {

@@ -154,6 +154,9 @@ struct HostSettingsPanel: View {
     /// Include Images (the clipboard's generation 2, StreamClient.clipboardImagesOn): off unless turned on,
     /// shown under Paste on ‹Mac› Right Away while the Mac says it takes images; a change subscribes again.
     @AppStorage(StreamClient.clipboardImagesKey) private var clipboardImages = false
+    /// This device's Stats for Nerds (docs/stats-plan.md): off unless turned on, never sent; the stream screen starts or
+    /// stops the overlay and the Mac's figures with it.
+    @AppStorage(StatsForNerds.key) private var statsForNerds = StatsForNerds.defaultOn
     /// VoiceOver is on: it keeps three-finger swipes and taps for itself, so the This iPad group says
     /// its rows do the gestures instead.
     @State private var voiceOver = HostSettingsPanel.voiceOverRunning
@@ -234,6 +237,7 @@ struct HostSettingsPanel: View {
         case "recording"?: return recordingRowsID
         case "pencil"?: return pencilRowID
         case "files"?: return filesRowsID
+        case "stats"?: return statsRowID
         default: return nil
         }
         #else
@@ -260,6 +264,8 @@ struct HostSettingsPanel: View {
     private static let recordingRowsID = "recording"
     private static let hideThumbnailsRowID = "hideThumbnails"
     private static let appIconID = "appIcon"
+    /// DEBUG `-SillSettingsScroll stats`: Stats for Nerds' switch and its footnote (docs/stats-plan.md).
+    private static let statsRowID = "statsForNerds"
     private static let filesRowsID = "files"
     /// `UIAccessibility.isVoiceOverRunning`; DEBUG `-SillVoiceOver 1` says it is, for the harness's
     /// photos of the group's VoiceOver footnote.
@@ -1362,6 +1368,17 @@ struct HostSettingsPanel: View {
         // The Apple Pencil's switches (an iPad's, #175): after the touch rows, before the Keys group, so they read as
         // the picture's touch and not as keys.
         pencil
+        // Stats for Nerds (docs/stats-plan.md; Noah, 2026-12-20): the last of this device's own rows, before Keys: the
+        // overlay over the picture shows or goes as it moves, no reconnect.
+        Rows {
+            Toggle(isOn: $statsForNerds) {
+                Text(StatsForNerds.Copy.title).foregroundStyle(Palette.text)
+            }
+            .rowFrame()
+            .onChange(of: statsForNerds) { _, _ in client.noteAction() }
+        }
+        .id(Self.statsRowID)
+        Footnote(text: StatsForNerds.Copy.footnote(device: device))
         keys
     }
 

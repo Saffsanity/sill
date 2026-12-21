@@ -500,6 +500,14 @@ final class StreamClient: ObservableObject {
         /// nil before any sound played this session (ClientStats' `audioBehindMs`, `audioLate`).
         var soundBehindMs: Int? = nil
         var soundLate: Int? = nil
+        /// Stats for Nerds (StatsOverlay), counted on the network queue as each message comes, nothing more: how much the
+        /// round trip varied (StatsForNerds.jitter), the picture's bytes and keyframes that came, the frames thrown away
+        /// waiting for a keyframe in the second, and all the session's bytes so far.
+        var jitterMs: Int? = nil
+        var videoBytes = 0
+        var keyframes = 0
+        var waited = 0
+        var received: Int64 = 0
     }
 
     /// The typical and the worst of one second's samples, in whole milliseconds.
@@ -560,11 +568,15 @@ final class StreamClient: ObservableObject {
         onParameterSets = { ps in view.apply(ps) }
         onFrame = { data, isKey in view.enqueue(data, isKeyframe: isKey) }
         onBlank = { view.blank() }
+        takeWaited = { view.takeWaited() }
         return view
     }()
     /// On `queue`: the picture removed until the next keyframe (a locked Mac, docs/locked-mac-plan.md).
     /// Nil until the display view exists: then there is no picture to remove.
     var onBlank: (() -> Void)?
+    /// On `queue`: the frames the display view threw away waiting for a keyframe since the last call (Stats for Nerds);
+    /// nil until the display view exists.
+    private var takeWaited: (() -> Int)?
 
     var onParameterSets: ((ParameterSets) -> Void)? {
         didSet {
@@ -939,6 +951,14 @@ final class StreamClient: ObservableObject {
     /// later device can tell a Mac from the first public build from what it needs (§14). Cleared
     /// with the session.
     @Published var hostVersion: String?
+    /// Stats for Nerds (docs/stats-plan.md), none of it published, so a second's figures never redraw the stream screen:
+    /// the Mac's window list's `stats` (it sends its figures to a device that asks; nil from a Mac before it), whether
+    /// this connection asked (StatsForNerds.ask), the Mac's last figures (kind 58) with when they came, and the keyframes
+    /// this session asked for. Main thread; cleared with the session.
+    var hostStats: Int?
+    var statsAsked = false
+    var macStats: (figures: MacStats, at: TimeInterval)?
+    var keyframeAsks = 0
     @Published var hostProtocol: Int?
     /// Which trackpad gestures this session's Mac takes (`WindowList.gestures`): 1 for kind 28's
     /// six, nil from a Mac before 2026-09-27, which is sent none (`sendGesture`). Cleared with the
@@ -1155,6 +1175,10 @@ final class StreamClient: ObservableObject {
     // timers, which stop while a scroll is tracked: the numbers froze, and the next tick then
     // counted several seconds of frames as one ("222 fps").
     private var frameCounter = 0
+    /// Stats for Nerds: the second's picture bytes and keyframes, and every byte of the session (counters only).
+    private var videoBytesCounter = 0
+    private var keyframeCounter = 0
+    private var receivedBytes: Int64 = 0
     private var frameAgeSamples: [Double] = []   // ms, one per frame
     private var rttSamples: [Double] = []        // ms, one per pong
     private var windowOpenedAt = 0.0             // CACurrentMediaTime
@@ -1446,6 +1470,7 @@ final class StreamClient: ObservableObject {
     /// takes one a second and drops the rest. Main thread.
     func sendKeyframeRequest() {
         send(.keyframeRequest, payload: Data())
+        keyframeAsks += 1
         lastKeyframeAskAt = ProcessInfo.processInfo.systemUptime
     }
 
@@ -2360,8 +2385,12 @@ final class StreamClient: ObservableObject {
         // The codecs of the Mac's sound it plays: a Mac sends kind 43 only to a device that lists one.
         // `files`: it takes files from the Mac (docs/files-plan.md §5.1): a Mac offers it the files its person sends
         // (asked about here first, unless Ask Before Receiving Files is off) and answers its Get Files.
-        return Wire.encode(Hello(appVersion: version, build: build, protocol: SillProtocol.current, device: ClientStatsReporter.deviceName,
-                                 audio: AudioCodec.devicePlays, offConsoleView: LockedMac.viewGeneration, files: FilePolicy.deviceTakes))
+        // `stats`: it shows a Mac's own figures in its Stats for Nerds (kind 58, docs/stats-plan.md), asked for only while
+        // its switch is on.
+        var hello = Hello(appVersion: version, build: build, protocol: SillProtocol.current, device: ClientStatsReporter.deviceName,
+                          audio: AudioCodec.devicePlays, offConsoleView: LockedMac.viewGeneration, files: FilePolicy.deviceTakes)
+        hello.stats = StatsWire.generation
+        return Wire.encode(hello)
     }()
 
     /// The hello, the first thing on every session connection, written straight to `c` before
@@ -3000,6 +3029,9 @@ final class StreamClient: ObservableObject {
         menusMoved()
         // The Mac keeps the clipboard's subscription per connection: the new one subscribes too.
         clipboardMoved()
+        // Stats for Nerds: the Mac keeps an ask per connection, so the new one asks again.
+        statsAsked = false
+        updateStatsAsk()
         if fenced {
             DispatchQueue.main.asyncAfter(deadline: .now() + Self.fenceTimeout) { [weak self] in
                 guard let self, let released = self.link.release(old) else { return }
@@ -3919,6 +3951,10 @@ final class StreamClient: ObservableObject {
         hostPencil = nil
         hostKeyRepeat = nil
         hostRecordings = nil
+        hostStats = nil
+        statsAsked = false
+        macStats = nil
+        keyframeAsks = 0
         hostDesktopDisplays = nil
         hostDesktopDisplay = nil
         hostDesktopDisplayNames = nil
@@ -4664,6 +4700,7 @@ final class StreamClient: ObservableObject {
 
     /// On the network queue.
     private func handle(_ header: StreamHeader, _ data: Data) {
+        receivedBytes += Int64(StreamMessage.headerLength + data.count)
         switch header.kind {
         case .parameterSets:
             if let ps = ParameterSets(encoded: data) {
@@ -4681,6 +4718,8 @@ final class StreamClient: ObservableObject {
             let age = (Date().timeIntervalSince1970 - header.timestamp) * 1000
             if age.isFinite { frameAgeSamples.append(min(max(age, 0), Self.sampleCeilingMs)) }
             frameCounter += 1
+            videoBytesCounter += data.count
+            if header.isKeyframe { keyframeCounter += 1 }
             let arrival = CACurrentMediaTime()
             framesSinceKeyframe = header.isKeyframe ? 0 : framesSinceKeyframe + 1
             if header.isKeyframe, let ps = lastParameterSets {
@@ -4742,6 +4781,8 @@ final class StreamClient: ObservableObject {
                 if self.hostPinch != list.pinch { self.hostPinch = list.pinch }
                 self.hostKeyRepeat = list.keyRepeat
                 if self.hostRecordings != list.recordings { self.hostRecordings = list.recordings }
+                self.hostStats = list.stats
+                self.updateStatsAsk()
                 self.desktopStopsChanged(list)
                 // A locked Mac's list has no windows: the drawer and the panel say why, the cover over the
                 // stream too (LockedMac).
@@ -4871,6 +4912,15 @@ final class StreamClient: ObservableObject {
         case .audio:
             // The Mac's sound: a format, or packets (StreamClient+Audio, AudioOutput).
             receiveAudio(header, data)
+        case .macStats:
+            // Stats for Nerds: the Mac's last second, kept for the overlay's next tick; never published (the overlay
+            // reads it once a second), and dropped whole past its cap or from a replaced connection.
+            guard let figures = StatsWire.figures(data) else { return }
+            let from = connection
+            DispatchQueue.main.async {
+                guard self.connection === from, self.statsAsked else { return }
+                self.macStats = (figures, ProcessInfo.processInfo.systemUptime)
+            }
         case .hostSettings:
             guard let state = Wire.decode(HostSettingsState.self, from: data) else { return }
             let from = connection
@@ -4988,6 +5038,9 @@ final class StreamClient: ObservableObject {
         pingTimer?.cancel()
         pingTimer = nil
         frameCounter = 0
+        videoBytesCounter = 0
+        keyframeCounter = 0
+        receivedBytes = 0
         frameAgeSamples.removeAll()
         rttSamples.removeAll()
     }
@@ -5001,9 +5054,15 @@ final class StreamClient: ObservableObject {
         // Per second of the window's real length, which is a second unless the app was suspended.
         let fps = elapsed > 0 ? Int((Double(frameCounter) / elapsed).rounded()) : frameCounter
         let audio = sound.takeSecond()
+        let bytesPerSecond = elapsed > 0 ? Double(videoBytesCounter) / elapsed : Double(videoBytesCounter)
         let stats = LinkStats(fps: fps, frameAge: MedianMax(frameAgeSamples), rtt: MedianMax(rttSamples),
-                              soundBehindMs: audio.map { $0.behindMs ?? -1 }, soundLate: audio?.late)
+                              soundBehindMs: audio.map { $0.behindMs ?? -1 }, soundLate: audio?.late,
+                              jitterMs: StatsForNerds.jitter(rttSamples),
+                              videoBytes: Int(bytesPerSecond.rounded()),
+                              keyframes: keyframeCounter, waited: takeWaited?() ?? 0, received: receivedBytes)
         frameCounter = 0
+        videoBytesCounter = 0
+        keyframeCounter = 0
         frameAgeSamples.removeAll(keepingCapacity: true)
         rttSamples.removeAll(keepingCapacity: true)
         if let rtt = stats.rtt { worstRecentRttMs = Double(rtt.max) }

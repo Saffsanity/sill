@@ -617,6 +617,55 @@ check(Wire.decode(ReaderBefore.self, from: Wire.encode(records)).map { $0.macNam
 check(Wire.decode(ReaderOf173.self, from: Wire.encode(records)).map { $0.desktopDisplays == 2 && $0.desktopDisplay == 1 } == true,
       "a reader of 0.6.2's list skips recordings")
 
+// Stats for Nerds (kind 58, MacStats.swift, docs/stats-plan.md): the hello's and the window list's `stats`, the
+// device's ask, the Mac's figures; each additive, left out when nil, skipped by the readers before it.
+var statsHello = Hello(appVersion: "0.7.1", build: "4", protocol: 1, device: "iPhone (iPhone18,9)")
+check(!json(statsHello).contains("stats") && statsHello.stats == nil, "a hello without it leaves the key out")
+statsHello.stats = StatsWire.generation
+check(json(statsHello).contains(#""stats":1"#), "a hello that takes the Mac's figures says stats 1: \(json(statsHello))")
+check(Wire.decode(Hello.self, from: Wire.encode(statsHello))?.stats == 1, "the hello's stats round-trips")
+check(Wire.decode(OldHello.self, from: Wire.encode(statsHello)) == OldHello(appVersion: "0.7.1", build: "4", protocol: 1, device: "iPhone (iPhone18,9)"),
+      "a host before it reads the hello as before")
+check(Wire.decode(Hello.self, from: Data(#"{"appVersion":"0.7.0"}"#.utf8)).map { $0.stats == nil } == true, "an older device's hello: stats nil")
+check(StatsWire.deviceTakes(1) && StatsWire.deviceTakes(2) && !StatsWire.deviceTakes(nil) && !StatsWire.deviceTakes(0) && !StatsWire.deviceTakes(-1),
+      "a host sends kind 58 only to a device whose hello says stats 1 or more")
+var statsList = WindowList(macName: "Mac mini", windows: [], active: .desktop, launchID: "L", hostVersion: "0.7.1", protocol: 1)
+check(!json(statsList).contains("stats") && statsList.stats == nil, "a list without it leaves the key out")
+statsList.stats = StatsWire.generation
+check(json(statsList).contains(#""stats":1"#), "a list from a host that sends its figures says stats 1")
+check(Wire.decode(WindowList.self, from: Wire.encode(statsList))?.stats == 1, "the list's stats round-trips")
+check(Wire.decode(ReaderBefore.self, from: Wire.encode(statsList)).map { $0.macName == "Mac mini" } == true, "a reader from before it skips stats")
+check(Wire.decode(ListOf062.self, from: Wire.encode(statsList)).map { $0.macName == "Mac mini" } == true, "0.6.2's reader skips stats")
+check(decodedOld?.stats == nil, "an older host's list: stats nil")
+check(StatsWire.hostSends(1) && !StatsWire.hostSends(nil) && !StatsWire.hostSends(0), "a device asks only a host whose list says stats 1 or more")
+// The ask, byte for byte, and what a host makes of any payload.
+check(String(decoding: StatsWire.subscription, as: UTF8.self) == "{}", "the subscription is {}")
+check(String(decoding: StatsWire.stopping, as: UTF8.self) == #"{"stop":true}"#, "the stop is {\"stop\":true}")
+check(StatsWire.subscribes(Data("{}".utf8)) == true && StatsWire.subscribes(Data(#"{"stop":true}"#.utf8)) == false
+      && StatsWire.subscribes(Data(#"{"stop":false}"#.utf8)) == true && StatsWire.subscribes(Data(#"{"later":3}"#.utf8)) == true,
+      "a host reads {} as on, a stop as off, a later field as on")
+check(StatsWire.subscribes(Data("not json".utf8)) == nil && StatsWire.subscribes(Data()) == nil
+      && StatsWire.subscribes(Data(("{\"x\":\"" + String(repeating: "a", count: 5000) + "\"}").utf8)) == nil,
+      "anything else, or past the cap, changes nothing")
+check(StatsAsk(stop: false) == StatsAsk() && StatsAsk(stop: false).stop == nil, "a stop of false is no stop: the key left out")
+// The figures: every field optional, a later field and a later encoder word read, past the cap dropped.
+let figures = MacStats(macOS: "27.2.1", model: "Mac16,10", encoder: MacStats.hardware, captured: 118, encoded: 117, skipped: 1,
+                       encodeMs: 4.14, encodeMaxMs: 9.26)
+check(json(figures) == #"{"captured":118,"encodeMaxMs":9.3,"encodeMs":4.1,"encoded":117,"encoder":"hardware","macOS":"27.2.1","model":"Mac16,10","skipped":1}"#,
+      "the figures' JSON: \(json(figures))")
+check(Wire.decode(MacStats.self, from: Wire.encode(figures)) == figures, "the figures round-trip")
+check(json(MacStats()) == "{}", "nothing known: {}, no zeros")
+check(StatsWire.figures(Data("{}".utf8)) == MacStats(), "an empty figures message decodes")
+check(StatsWire.figures(Data(#"{"encoder":"neural","later":[1,2],"encodeMs":2}"#.utf8)).map { $0.encoder == "neural" && $0.encodeMs == 2 } == true,
+      "a later encoder word and a later field are read, not refused")
+check(StatsWire.figures(Data(#"{"encodeMs":"fast"}"#.utf8)) == nil, "a retyped field is refused whole")
+check(StatsWire.figures(Data(("{\"model\":\"" + String(repeating: "M", count: 5000) + "\"}").utf8)) == nil, "past 4 KB: dropped whole")
+check(MacStats(captured: -3, encoded: -1, skipped: -2, encodeMs: -1, encodeMaxMs: .nan) == MacStats(captured: 0, encoded: 0, skipped: 0, encodeMs: 0),
+      "never negative, never not a number")
+check(MacStats.hardware == "hardware" && MacStats.software == "software", "the encoder's two words")
+check(Wire.encode(figures).count < 400, "one small message")
+check(StreamMessageKind(rawValue: 58) == .macStats && StreamMessageKind.macStats.rawValue == 58, "kind 58 is Stats for Nerds'")
+
 // For H4: what cb0ec55's StreamProtocol must read.
 let out = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : nil
 if let out {
@@ -636,6 +685,8 @@ if let out {
         "nextDisplayMessage": nextMessage.base64EncodedString(),
         "windowListRecordings": String(decoding: Wire.encode(records), as: UTF8.self),
         "clientStatsRecording": String(decoding: Wire.encode(recordingStats), as: UTF8.self),
+        "windowListStats": String(decoding: Wire.encode(statsList), as: UTF8.self),
+        "macStats": String(decoding: Wire.encode(figures), as: UTF8.self),
     ]
     try! JSONSerialization.data(withJSONObject: payloads, options: [.sortedKeys, .prettyPrinted]).write(to: URL(fileURLWithPath: out))
 }

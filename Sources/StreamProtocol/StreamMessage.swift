@@ -125,7 +125,9 @@ public enum StreamMessageKind: UInt8 {
     //             host → device (`CameraDemand`)
     //   48        the microphone (#191, redone): device → host, type 1 its format and type 2 its packets (kind
     //             43's `AudioFormat` and `AudioPackets`), type 3 its end
-    //   51–59     free
+    //   51–57     free
+    //   58        Stats for Nerds (`macStats`, a case above since branch stats-nerds)
+    //   59        free
     //   60, 61    pull request #195's relay (`relayInvite`, `relayJoin`)
     //   62–249    free
     //   250–254   never a kind: kept for the checks' mutants to renumber kinds onto (docs/audio-plan.md §3.1)
@@ -135,6 +137,13 @@ public enum StreamMessageKind: UInt8 {
     case fileTransfer = 49   // both ways: JSON FileTransfer — a transfer's offer, answer, acknowledgements, each
                              // file's SHA-256, its result, a cancel, and a device's pick of the Mac's files; only
                              // where kind 34 may go (FilePolicy)
+    // Stats for Nerds (MacStats.swift, docs/stats-plan.md), the number claimed for it in the list above. Older readers
+    // map it to `.unknown` and skip it.
+    case macStats = 58       // both ways, as the clipboard's 32: device → host a JSON StatsAsk (`{}` subscribes the
+                             // connection while the device's Stats for Nerds switch is on, `{"stop":true}` ends it),
+                             // only to a host whose window list says `stats` 1 or more; host → device a JSON MacStats
+                             // (the Mac's last second: encoder, capture, encode time), at most once a second, only to a
+                             // connection whose hello said `stats` 1 or more and that subscribed with no stop since
     case unknown = 255       // never sent: what parseHeader yields for a kind this build does not know
 }
 

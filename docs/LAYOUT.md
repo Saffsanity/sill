@@ -83,7 +83,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   "Virtual"); pure, `Tests/checks/desktop-displays`. `VirtualDesktopWords.swift` — every sentence that names the
   Virtual Desktop to a person, for both apps (phase 2b; a rename is one edit there; Open Apps on the Virtual Desktop's
   since 2026-11-29), and `note`, why a Mac cannot make it now (kind 16's `virtualDesktopState.note`, Sill for Mac's
-  Settings); pure, `Tests/checks/virtual-desktop` (Open Apps on it, `vd-apps`). `Clipboard.swift` — `Clipboard` (kind 32, both ways: `text`,
+  Settings); pure, `Tests/checks/virtual-desktop` (Open Apps on it, `vd-apps`). `MacStats.swift` — Stats for Nerds' kind 58
+  (docs/stats-plan.md): `StatsWire` (the hello's and the window list's `stats` generation, the 4 KB cap, the device's
+  ask `{}` and `{"stop":true}` and how a host reads one), `StatsAsk` and `MacStats` (the Mac's last second: macOS, model,
+  encoder, frames captured, encoded and skipped, encode time and its longest); `Tests/checks/compatibility` and
+  `protocol`. `Clipboard.swift` — `Clipboard` (kind 32, both ways: `text`,
   `image` (generation 2: PNG or JPEG, 8 MiB), a device's `stop` and `accepts`) and its caps;
   `ClipboardPolicy.swift` — the clipboard's rules for both ends (what a
   device's message asks of the host and the rate, which a stop never meets;
@@ -1025,7 +1029,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   only: the tracks, the edits, every picture's time and sync mark, the sound decoded to find the test
   tone's clicks) into `.build/recording-check`; `run.sh [case …]` runs `run.py`'s ten cases on
   synthetic test hosts on loopback (each under a minute: plain, still, still-sound, parts, oldmac-still,
-  oldmac-gaveup, oldmac-moving, kill, full, lock) and checks their gates. `Scripts/iso-keys-check/live.py OUT` (TEST ONLY;
+  oldmac-gaveup, oldmac-moving, kill, full, lock) and checks their gates. `Scripts/stats-check/` (docs/stats-plan.md):
+  `run.sh` runs `gate.py`, one synthetic test host on loopback (under a minute) and four sillclient.py devices at once:
+  one that says `stats` and asks gets kind 58 about once a second (software encoder, macOS, model, no capture counted,
+  only MacStats' fields), one that stops gets none a second after, one that asks without saying it and one with no hello
+  get none. `Scripts/iso-keys-check/live.py OUT` (TEST ONLY;
   docs/steps/2026-11-29-iso-keys.md) runs one synthetic test host on loopback
   (about 10 s) with the dry run's input log: ⌥ with the ISO keyboards' Non-US \
   as a device of 0.6.2 sends it, ⌘ with it, ⌥ with Non-US #, and a backslash
@@ -1382,6 +1390,13 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   again after a trip away; pure, `Tests/checks/keyframe-recovery`; pbxproj
   AC11/FC11),
   `DiagnosticsHUD` (client stats reporter),
+  `StatsForNerds` (Stats for Nerds' rules and words, docs/stats-plan.md: the switch and the size kept, the ask for kind 58,
+  the figures, the strip's and the panel's rows with VoiceOver's words, the Copy button's text without the Mac's name,
+  and `place`, the first free corner of the picture's area clear of every rectangle kept off; pure,
+  `Tests/checks/stats-for-nerds`; pbxproj A5D1/F5D1), `StatsOverlay` (the overlay on the stream screen, the strip or the
+  panel with Copy and the minute's graph; `StatsSampler`, the figures once a second from `linkStats` only while the
+  switch is on, the display layer's renderer's shown and dropped frames, battery monitoring while on; the client's ask,
+  `updateStatsAsk`; `.statsKeepOff()`, what the overlay keeps off; pbxproj A5D2/F5D2),
   `StreamClient+Viewport`, `ContentView` (connect screen with rows ending in
   Wired, Wi-Fi, Direct or Remote, the hint and Search Nearby, Add a Mac…, and
   a footer along the bottom, "Needs the free Sill app on your Mac." with links
