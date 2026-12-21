@@ -307,8 +307,9 @@ extension StreamClient {
             DispatchQueue.main.asyncAfter(deadline: .now() + 14) { [weak self, token = tap.token] in
                 guard let self, self.micTap?.token == token,
                       self.micState?.skydive != "listening" || !self.micRecording else { return }
+                let detail = self.micRecording ? self.micCapture?.diagnostic : nil
                 self.endMicTap()
-                self.micTapError = "Skydive didn’t start listening. Check its microphone and the Mac’s Sound settings."
+                self.micTapError = detail ?? "Skydive didn’t start listening. Check its microphone and the Mac’s Sound settings."
             }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self, token = tap.token] in
@@ -482,10 +483,10 @@ extension StreamClient {
             }
         }
         micRecording = true
-        if MicrophoneCapture.source == .microphone {
+        if MicrophoneCapture.source == .microphone && !skydiveTap {
             sound.setMicrophone(capture.tap)
         }
-        capture.start()
+        capture.start(independent: skydiveTap)
     }
 
     private func stopMicrophone(why: String) {

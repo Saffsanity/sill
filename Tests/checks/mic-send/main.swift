@@ -216,6 +216,27 @@ for inRate in [48_000.0, 24_000.0, 16_000.0] {
     check(got.lock.withLock { got.items.count } == before, "\(Int(inRate)) Hz: a buffer after the stop sends nothing")
 }
 
+// Signed, interleaved PCM from a capture output. No real microphone is opened.
+for kind: AVAudioCommonFormat in [.pcmFormatInt16, .pcmFormatInt32] {
+    let capture = MicrophoneCapture()
+    let got = Collected()
+    capture.onMessage = { m, k in got.add(m, k) }
+    capture.start()
+    let fmt = AVAudioFormat(commonFormat: kind, sampleRate: 48_000, channels: 2, interleaved: true)!
+    let b = AVAudioPCMBuffer(pcmFormat: fmt, frameCapacity: 4800)!
+    b.frameLength = 4800
+    for i in 0..<9600 {
+        b.int16ChannelData?[0][i] = Int16(i % 8000)
+        b.int32ChannelData?[0][i] = Int32(i * 10000)
+    }
+    capture.tap(b, AVAudioTime(hostTime: mach_absolute_time()))
+    capture.queue.sync {}
+    let items = got.lock.withLock { got.items }
+    check(items.count == 2 && items.last?.1 == .packets, "interleaved integer microphone buffer delivers audio")
+    capture.stop()
+    capture.queue.sync {}
+}
+
 // MARK: - The test tone
 
 let tone = MicrophoneCapture.tone(frames: 48_000, wallStart: 1_800_000_000.5)
