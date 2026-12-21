@@ -740,7 +740,7 @@ enum TourPolicy {
                 let turn = keysOnItsSide ? "Turn your \(device) on its side" : "Hold your \(device) upright"
                 rows.append(row(iPad ? "ipad" : "iphone", [strong(turn), plain(" for a trackpad and keys.")]))
             }
-            return TourCopy(title: "Settings", subtitle: "What you change most first, the rest in menus.", rows: rows, hint: settingsHint)
+            return TourCopy(title: "Settings", subtitle: "Everyday settings, then menus.", rows: rows, hint: settingsHint)
         case .laptop:
             var rows: [TourRow]
             if voiceOver {

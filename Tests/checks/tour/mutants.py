@@ -150,7 +150,7 @@ MUTANTS = [
     ("Full Screen not by its row's name", "strong(FullScreenPolicy.Copy.rowTitle)", 'strong("Full screen")'),
     ("the tour's rows not named", 'rows.append(row("questionmark.circle", [strong(takeTourTitle), plain(" and "), strong(whatsNewTitle), plain(" are in About and Help.")]))',
      'rows.append(row("questionmark.circle", [strong(takeTourTitle), plain(" is there too, to see this again.")]))'),
-    ("Settings without its first screen and menus", 'subtitle: "What you change most first, the rest in menus."', "subtitle: nil"),
+    ("Settings without its first screen and menus", 'subtitle: "Everyday settings, then menus."', "subtitle: nil"),
     ("Arrow Keys' row in the halves", "if layout == .phone, let on = features.arrowKeys {", "if let on = features.arrowKeys {"),
     ("Arrow Keys' row never on the laptop card", "if layout == .phone, let on = features.arrowKeys {", "if false, let on = features.arrowKeys {"),
     ("Arrow Keys read with its arrows", 'spoken: "\\(name), in Settings, adds the arrow keys to \\(place).")', "spoken: nil)"),

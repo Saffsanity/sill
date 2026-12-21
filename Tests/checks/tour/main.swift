@@ -1227,7 +1227,7 @@ for f in everyFeatures {
 
 // Settings: Full Screen while it can hide the controls here, Disconnect, the tour's two rows; sideways, the upright row.
 let settingsL = words(.settings, L)
-check(settingsL.title == "Settings" && settingsL.subtitle == "What you change most first, the rest in menus." && settingsL.hint == "The last button in the bar.",
+check(settingsL.title == "Settings" && settingsL.subtitle == "Everyday settings, then menus." && settingsL.hint == "The last button in the bar.",
       "settings: title, subtitle (the first screen, then the menus), hint")
 check(texts(settingsL) == [G1, G2, G3, G4], "settings sideways on iPad: \(texts(settingsL))")
 check(settingsL.rows.map(\.symbol) == ["arrow.up.left.and.arrow.down.right", "xmark.circle", "questionmark.circle", "ipad"], "settings' symbols on iPad")
@@ -1237,7 +1237,7 @@ check(texts(words(.settings, L, features: with { $0.fullScreen = false })) == [G
 check(texts(words(.settings, L, voiceOver: true)) == [G1VO, G2, G3, G4], "under VoiceOver: VoiceOver's way back")
 check(texts(words(.settings, L, device: "iPhone")).last == "Hold your iPhone upright for a trackpad and keys."
       && words(.settings, L, device: "iPhone").rows.last?.symbol == "iphone", "the upright row on iPhone")
-check(words(.settings, F, device: "iPhone").hint == "The last button in the row under the picture." && words(.settings, F, device: "iPhone").subtitle == "What you change most first, the rest in menus.",
+check(words(.settings, F, device: "iPhone").hint == "The last button in the row under the picture." && words(.settings, F, device: "iPhone").subtitle == "Everyday settings, then menus.",
       "a phone's settings card")
 for f in everyFeatures {
     check(texts(words(.settings, L, features: f)) == (f.fullScreen ? [G1] : []) + [G2, G3, G4], "the Settings card follows Full Screen alone: \(f)")

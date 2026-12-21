@@ -37,7 +37,7 @@ Left as it was: `FullScreenPolicy.rowsPlace` is no longer read (Full Screen is a
 still holds it.
 
 The tour's Settings card followed (2026-12-21, on resuming): its subtitle "‹Mac›’s settings, then this ‹device›’s." became
-"What you change most first, the rest in menus.", and "Take the Tour and What’s New are there too." became "… are in About
+"Everyday settings, then menus.", and "Take the Tour and What’s New are there too." became "… are in About
 and Help.", since they left the first screen (TourPolicy, the tour check and its two mutants of those lines, the walkthrough
 plan's table). The tour's mutant "darkening's room given to set B" finds no pattern on test-build-071 already (before
 this branch): not this branch's.
