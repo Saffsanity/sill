@@ -28,4 +28,20 @@ Decisions taken here (Noah's to confirm, in the pull request):
   wire): none on main; the wiring is one line in StatsSampler.figures when the two meet.
 - The debug `-SillHUD 1` readout is kept as it was.
 
-Results: see the pull request's description and PROGRESS.md in the handoff folder (filled in as each hold ends).
+Results (2026-12-21, draft #574):
+- Built: `swift build -c release`; the iOS app for the simulator, Debug and Release, no errors.
+- `Tests/checks/stats-for-nerds` (new) 136 checks, 37 of 37 mutants (the first run's four survivors: two were the same
+  rule written twice, now once; two untested, now tested). `compatibility` 320 checks with kind 58's, its 14 new mutants
+  caught; `protocol` passes, its kind 58 mutant caught. `display-wake` and `pointer-control` count every kind there is:
+  58 decided in both (not a person at the device; known).
+- `Scripts/stats-check/run.sh`, the loopback gate: 16 of 16. The device that asked got 9 figures in 9 s, a second apart
+  (about 150 bytes: software encoder, macOS 27.2.1, the model, encode 14.5 ms, worst 42.1, 58 encoded, 3 skipped, no
+  capture counted on a synthetic host); one that stopped at 4 s none after; one that never said it and one with no hello
+  none, and both still streamed.
+- Merges (git merge-tree, nothing touched): onto duo-c, duo-real and gamepad, each only lines both sides added at the
+  same place (sillclient.py's lists, the kinds' held list, the hello's line, the Settings row beside the game controller's,
+  the docs); every insertion that could move was moved off the others' lines first.
+- Not done: harness photos and the overlay's CPU on the simulator. harness-photos refused: the agents' Duo needs 3 GB for
+  its first boot over the 10 GB floor, and about 11 GB were free. The cases are in
+  `Scripts/harness-photos/stats-duo.cases` (with `--cpu=S`, new in photos.py, for the CPU against the switch off).
+- Not measurable, left out: the time to decode a frame; loss and resends.
