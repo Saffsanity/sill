@@ -102,6 +102,9 @@ final class AudioOutput {
     // The last closed second, for the client's stats (its network queue) and the HUD.
     private let statsLock = NSLock()
     private var lastSecond: AudioPlayout.Second?
+    /// Stats for Nerds (StatsOverlay): the format playing, as its message said it (codec, rate, channels); nil while
+    /// none plays. Under `statsLock`.
+    private var shownFormat: (codec: String, rate: Int?, channels: Int?)?
     private var lateSinceTaken = 0
     private var anyPlayed = false
 
@@ -169,7 +172,7 @@ final class AudioOutput {
             sessionLive = true
             self.away = away
             model.away(away)
-            statsLock.withLock { lastSecond = nil; lateSinceTaken = 0; anyPlayed = false }
+            statsLock.withLock { lastSecond = nil; lateSinceTaken = 0; anyPlayed = false; shownFormat = nil }
             #if DEBUG
             clicks = ClickFinder()
             #endif
@@ -189,7 +192,7 @@ final class AudioOutput {
             lastPacketAt = nil
             secondTimer?.cancel()
             secondTimer = nil
-            statsLock.withLock { lastSecond = nil; lateSinceTaken = 0 }
+            statsLock.withLock { lastSecond = nil; lateSinceTaken = 0; shownFormat = nil }
         }
     }
 
@@ -332,6 +335,9 @@ final class AudioOutput {
     /// The last second's numbers, for the HUD. Any thread.
     var latestSecond: AudioPlayout.Second? { statsLock.withLock { lastSecond } }
 
+    /// The format playing, for Stats for Nerds: its codec ("aac-eld"), rate and channels; nil while none plays. Any thread.
+    var playingFormat: (codec: String, rate: Int?, channels: Int?)? { statsLock.withLock { shownFormat } }
+
     // MARK: - Formats and packets
 
     private func receive(_ f: AudioFormat) {
@@ -342,6 +348,7 @@ final class AudioOutput {
         let playable = AudioDecoder.codecs.contains(codec) && (f.sampleRate ?? 48_000) == 48_000 && (f.channels ?? 2) == 2
         decoder = playable ? try? AudioDecoder(framesPerPacket: frames, cookie: cookie) : nil
         playing = (epoch, frames, codec, playable && decoder != nil)
+        statsLock.withLock { shownFormat = playing?.playable == true ? (codec, f.sampleRate, f.channels) : nil }
         #if DEBUG
         if playable, decoder != nil {
             let what = f.app ?? (f.source == AudioFormat.sourceDesktop ? "the whole Mac" : f.source == AudioFormat.sourceTest ? "a test tone" : "?")

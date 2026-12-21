@@ -27,6 +27,7 @@ struct ClipboardChip: View {
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .statsKeepOff()     // Stats for Nerds never covers it (StatsOverlay)
         .animation(.easeOut(duration: 0.2), value: client.clipboardChip)
         .animation(.easeOut(duration: 0.2), value: client.clipboardNote)
     }

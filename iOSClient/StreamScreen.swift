@@ -288,6 +288,11 @@ struct StreamScreen: View {
     @State private var coverNow: PhonePortraitLayout.Column? = nil
     /// The Keyboard toggle on the Duo's inner display (#215), while it shows: the clipboard's chip keeps clear.
     @State private var keyboardToggleFrame: CGRect? = nil
+    /// Stats for Nerds (docs/stats-plan.md): this device's switch, the overlay's figures (made once; they run only while
+    /// the switch is on) and what the overlay keeps off (`statsKeepOff()`: the notices, chips and lights on the picture).
+    @AppStorage(StatsForNerds.key) private var statsSwitch = StatsForNerds.defaultOn
+    @StateObject private var statsSampler = StatsSampler()
+    @State private var statsKeepOff: [CGRect] = []
     /// This session's first picture (the Mac's name, a frame size, a source), systemUptime.
     @State private var pictureAt: Double? = nil
     /// The layout on screen (nil until the screen has a size), and when it began.
@@ -576,6 +581,16 @@ struct StreamScreen: View {
                         .position(x: panel.midX, y: panel.midY)
                         .transition(.opacity)
                 }
+                // Stats for Nerds (docs/stats-plan.md): a sibling after the layouts and the chips, so its own taps reach it over
+                // the stream's UIKit input view and nothing beside it is taken; under Settings, the tour and the pairing
+                // overlay. In the picture's area inside the safe area, at the first corner clear of what it keeps off,
+                // never across the Duo's fold (the book pose's band down the middle).
+                if Self.statsShown(statsSwitch), let panel = tourTargets[.stream] {
+                    StatsOverlay(sampler: statsSampler,
+                                 area: panel.intersection(Self.safeRect(size: geo.size, insets: insets, hidden: hidden)),
+                                 keepOff: statsKeepOff + [keyboardToggleFrame, posture.info(in: geo.size).band].compactMap { $0 })
+                        .transition(.opacity)
+                }
                 // Settings (docs/settings-pane-plan.md): a whole-screen pane over everything above, a sibling after
                 // the layouts so it takes every touch over the stream's UIKit input view, as the pairing overlay
                 // does. The layouts stay as they are under it (no viewport changes, the picture keeps decoding).
@@ -621,6 +636,19 @@ struct StreamScreen: View {
             .coordinateSpace(.named(TourSpace.name))
             .onPreferenceChange(TourTargetsKey.self) { tourTargets = $0 }
             .onPreferenceChange(KeyboardToggleFrameKey.self) { keyboardToggleFrame = $0 }
+            .onPreferenceChange(StatsKeepOffKey.self) { statsKeepOff = $0 }
+            // Stats for Nerds' switch: the figures start or stop with it, and the Mac is asked or told to stop.
+            .onChange(of: Self.statsShown(statsSwitch), initial: true) { _, on in
+                let kind = DuoLayout.phoneArrangement ? "iPhone" : "iPad"
+                #if DEBUG
+                if on, UserDefaults.standard.string(forKey: "SillLayout") != nil {
+                    statsSampler.mock(deviceKind: kind, mac: UserDefaults.standard.string(forKey: "SillStatsMac"))
+                    return
+                }
+                #endif
+                statsSampler.run(on, client: client, deviceKind: kind)
+                client.updateStatsAsk()
+            }
             .onChange(of: layout, initial: true) { _, now in layoutChanged(to: now) }
             .onChange(of: hiddenRoom.size, initial: true) { _, size in hiddenRoomSize = size }
             // Full Screen on the Duo's cover: the space the Mac is told in place of the picture's own frame.
@@ -1583,6 +1611,21 @@ struct StreamScreen: View {
     static let sidePictureTop: CGFloat = BarMetrics.compact.height
 
     /// The safe area as FullScreenPolicy takes it.
+    /// Stats for Nerds shows: its switch, or DEBUG `-SillStats compact|full|off` for one run.
+    static func statsShown(_ switchOn: Bool) -> Bool {
+        #if DEBUG
+        if let raw = UserDefaults.standard.string(forKey: "SillStats"), !raw.isEmpty { return raw != "off" }
+        #endif
+        return switchOn
+    }
+
+    /// The safe area in this reader's space, for Stats for Nerds: while the controls show the reader keeps every edge
+    /// but the bottom, which it ignores (the home indicator's inset is taken off here); hidden, it ignores them all.
+    static func safeRect(size: CGSize, insets: FullScreenPolicy.Insets, hidden: Bool) -> CGRect {
+        let top = hidden ? insets.top : 0, left = hidden ? insets.left : 0, right = hidden ? insets.right : 0
+        return CGRect(x: left, y: top, width: max(0, size.width - left - right), height: max(0, size.height - top - insets.bottom))
+    }
+
     private static func insets(_ e: EdgeInsets) -> FullScreenPolicy.Insets {
         FullScreenPolicy.Insets(top: e.top, left: e.leading, bottom: e.bottom, right: e.trailing)
     }
@@ -2460,6 +2503,7 @@ struct LinkLineView: View {
                     .padding(.vertical, 7)
                     .background(Capsule(style: .continuous).fill(Palette.bar.opacity(0.92)))
                     .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                    .statsKeepOff()
                     .transition(.opacity)
                     .accessibilityAddTraits(.isStaticText)
             }
@@ -2528,6 +2572,7 @@ struct LockedMacShade: View {
                 }
                 .padding(24)
                 .frame(maxWidth: 440)
+                .statsKeepOff()
                 .accessibilityElement(children: .combine)
                 .transition(.opacity)
             }

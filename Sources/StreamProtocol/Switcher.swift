@@ -77,6 +77,11 @@ public struct WindowList: Codable {
     /// of them as a key only to a host that says 2 or more; an older device reads 2 as 1. Set after the
     /// initializer, whose parameters stay as they were: `list.keyRepeat = KeyRepeat.generation`.
     public var keyRepeat: Int?
+
+    /// 1 from a host that sends a device its own figures for Stats for Nerds (kind 58, MacStats.swift;
+    /// docs/stats-plan.md): a device whose switch is on subscribes with a kind 58, and only to such a host. Left out by
+    /// every host before, and an older device skips it. Set after the initializer, as `keyRepeat`.
+    public var stats: Int?
     /// What this host does when a device records the stream (#284, docs/recording-plan.md): 1 is its menu
     /// and its log saying that the device is recording, from the device's `ClientStats.recording`
     /// (`RecordingNotice.generation`). In every list, a locked Mac's too. Nil from every host before it,

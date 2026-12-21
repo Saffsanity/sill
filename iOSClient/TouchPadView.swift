@@ -13,13 +13,18 @@ struct TouchPadLayer: View {
     /// Each change of the controller's state, nil once it is gone (GamepadLink.touch). Main thread.
     let onState: (PadState?) -> Void
     @Environment(\.duoFold) private var duoFold
+    /// Where the controls take touches, in the controller's own space (TouchPadView.onControls).
+    @State private var controlRects: [CGRect] = []
 
     var body: some View {
         if TouchPadDebug.shows(shown) {
             GeometryReader { geo in
                 let frame = geo.frame(in: .named(TourSpace.name))
                 TouchPadOverlay(fold: duoFold.verticalBand.map { $0.offsetBy(dx: -frame.minX, dy: -frame.minY) },
-                                demo: TouchPadDebug.demo, onState: onState)
+                                demo: TouchPadDebug.demo, onState: onState,
+                                onControls: { rects in if rects != controlRects { controlRects = rects } })
+                    // Stats for Nerds keeps off every control's touch (docs/stats-plan.md, "Wiring for the drafts").
+                    .preference(key: StatsKeepOffKey.self, value: controlRects.map { $0.offsetBy(dx: frame.minX, dy: frame.minY) })
             }
             .accessibilityLabel(GamepadPolicy.touchName)
         }
@@ -77,11 +82,15 @@ struct TouchPadOverlay: UIViewRepresentable {
     var fold: CGRect?
     var demo = false
     var onState: (PadState?) -> Void
+    /// The controls' touch rectangles in the view's space, each time the arrangement changes (Stats for Nerds keeps off
+    /// them). Main thread, after the layout pass.
+    var onControls: ([CGRect]) -> Void = { _ in }
 
     func makeUIView(context: Context) -> TouchPadView { TouchPadView() }
 
     func updateUIView(_ view: TouchPadView, context: Context) {
         view.onState = onState
+        view.onControls = onControls
         view.demo = demo
         if view.fold != fold { view.fold = fold }
     }
@@ -98,6 +107,8 @@ final class TouchPadView: UIView {
     var fold: CGRect? { didSet { setNeedsLayout() } }
     var demo = false
     var onState: (PadState?) -> Void = { _ in }
+    /// TouchPadOverlay.onControls.
+    var onControls: ([CGRect]) -> Void = { _ in }
     private var controls: [TouchPadLayout.Control] = []
     private var tracker = TouchPadLayout.Tracker()
     private var last: PadState?
@@ -133,6 +144,9 @@ final class TouchPadView: UIView {
         rebuild()
         if demo { pose() }
         emit()
+        // Told after this layout pass, never inside SwiftUI's update.
+        let rects = now.map(\.hit)
+        DispatchQueue.main.async { [weak self] in self?.onControls(rects) }
     }
 
     override func didMoveToWindow() {

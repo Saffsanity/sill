@@ -1,0 +1,109 @@
+"""Mutants of StatsForNerds.swift (iOSClient): each changes it in one place and must make the check (main.swift) fail.
+A mutant that does not compile counts as not caught. usage: mutants.py"""
+import os, subprocess, sys
+SP = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(SP, "..", "..", ".."))   # the repository
+OUT = os.path.join(ROOT, ".build", "checks", "stats-for-nerds")
+os.makedirs(OUT, exist_ok=True)
+SRC = os.path.join(ROOT, "iOSClient/StatsForNerds.swift")
+orig = open(SRC).read()
+MUTANTS = [
+    # The ask
+    ("A1 asked again every list", "        guard wanted != asked else { return (asked, .none) }\n", ""),
+    ("A2 a stop to a Mac that does not read it", "        return (false, hostSends ? .stop : .none)\n", "        return (false, .stop)\n"),
+    ("A3 asks an older Mac", "        let wanted = hostSends && switchOn\n", "        let wanted = switchOn\n"),
+    ("A4 on by default", "    static let defaultOn = false\n", "    static let defaultOn = true\n"),
+    ("A5 the panel by default", "    static func size(_ raw: String?) -> Size { raw == Size.full.rawValue ? .full : .compact }\n",
+     "    static func size(_ raw: String?) -> Size { raw == Size.compact.rawValue ? .compact : .full }\n"),
+    # Placement
+    ("P1 no inset", "    static let inset: CGFloat = 8\n", "    static let inset: CGFloat = 0\n"),
+    ("P2 no gap", "    static let gap: CGFloat = 4\n", "    static let gap: CGFloat = 0\n"),
+    ("P3 top right first", "    enum Corner: CaseIterable, Equatable { case topLeading, topTrailing, bottomLeading, bottomTrailing }\n",
+     "    enum Corner: CaseIterable, Equatable { case topTrailing, topLeading, bottomLeading, bottomTrailing }\n"),
+    ("P4 never narrower than wanted", "        let width = min(wanted.width, usable.width)\n", "        let width = wanted.width\n"),
+    ("P5 a block reaching over the top ignored", "                for b in column where b.maxY > usable.minY { limit = min(limit, b.minY) }\n",
+     "                for b in column where b.minY > usable.minY { limit = min(limit, b.minY) }\n"),
+    ("P6 a block reaching under the bottom ignored", "                for b in column where b.minY < usable.maxY { limit = max(limit, b.maxY) }\n",
+     "                for b in column where b.maxY < usable.maxY { limit = max(limit, b.maxY) }\n"),
+    ("P7 the height never cut by a block below", "                for b in column where b.maxY > usable.minY { limit = min(limit, b.minY) }\n", ""),
+    ("P8 the height never cut by a block above", "                for b in column where b.minY < usable.maxY { limit = max(limit, b.maxY) }\n", ""),
+    ("P9 the column by the left edge only", "            let column = blocks.map { $0.insetBy(dx: -gap, dy: -gap) }.filter { $0.maxX > x && $0.minX < x + width }\n",
+     "            let column = blocks.map { $0.insetBy(dx: -gap, dy: -gap) }.filter { $0.maxX > x }\n"),
+    ("P10 the least height not kept", "                if height >= minHeight, height > 0 { return CGRect(x: x, y: usable.minY, width: width, height: height) }\n",
+     "                if height > 0 { return CGRect(x: x, y: usable.minY, width: width, height: height) }\n"),
+    ("P11 the bottom corner from the top", "                if height >= minHeight, height > 0 { return CGRect(x: x, y: usable.maxY - height, width: width, height: height) }\n",
+     "                if height >= minHeight, height > 0 { return CGRect(x: x, y: usable.minY, width: width, height: height) }\n"),
+    ("P12 the least width not kept", "        guard width >= minWidth, width > 0 else { return nil }\n", "        guard width > 0 else { return nil }\n"),
+    ("P13 empty rectangles kept off", "        let blocks = keepOff.filter { !$0.isNull && !$0.isEmpty && $0.width.isFinite && $0.height.isFinite }\n",
+     "        let blocks = keepOff.filter { !$0.isNull }\n"),
+    ("P14 the area's own size, no inset, for the height", "                let height = min(wanted.height, limit - usable.minY)\n",
+     "                let height = min(wanted.height, limit - area.minY)\n"),
+    ("P15 trailing corners at the leading edge", "            let x = leading ? usable.minX : usable.maxX - width\n", "            let x = usable.minX\n"),
+    # Where no corner has room: the bands (the touch controller, #548) and the panel's tighter least height
+    ("B1 no bands", "        for x in bandColumns(width: width, usable: usable, blocks: blocks) {\n", "        for x in [CGFloat]() {\n"),
+    ("B2 no column at the left edge", "        ([usable.minX] + blocks.map { $0.maxX + gap })", "        (blocks.map { $0.maxX + gap })"),
+    ("B3 the first column's band, not the best", "else { continue }\n            if let b = best, !better(r, than: b) { continue }\n", "else { continue }\n            if best != nil { continue }\n"),
+    ("B4 a band starting inside a rectangle", "        for y in starts where !column.contains(where: { $0.minY <= y && $0.maxY > y }) {\n", "        for y in starts {\n"),
+    ("B5 a band never cut below", "            for b in column where b.minY > y { limit = min(limit, b.minY) }\n", ""),
+    ("B6 a band's least height not kept", "            guard height >= minHeight, height > 0 else { continue }\n", "            guard height > 0 else { continue }\n"),
+    ("B7 a band's column without the gap", "        let column = blocks.map { $0.insetBy(dx: -gap, dy: -gap) }.filter { $0.minX < x + width - 0.0001 && $0.maxX > x + 0.0001 }\n",
+     "        let column = blocks.filter { $0.minX < x + width - 0.0001 && $0.maxX > x + 0.0001 }\n"),
+    ("B8 bands only from the top", "        let starts = ([usable.minY] + column.map(\\.maxY).filter { $0 > usable.minY && $0 < usable.maxY }).sorted()\n",
+     "        let starts = [usable.minY]\n"),
+    ("B9 the bands before the corners", "        for corner in Corner.allCases {\n", "        if let r = bandColumns(width: width, usable: usable, blocks: blocks).lazy.compactMap({ band(x: $0, width: width, wanted: wanted.height, minHeight: minHeight, usable: usable, blocks: blocks) }).first { return r }\n        for corner in Corner.allCases {\n"),
+    ("B10 no columns beside the rectangles", "        ([usable.minX] + blocks.map { $0.maxX + gap })", "        ([usable.minX])"),
+    ("B11 the rightmost of equals", "        return a.minX < b.minX - e\n", "        return a.minX > b.minX + e\n"),
+    ("B12 a column past the area's right edge", "{ $0 >= usable.minX && $0 + width <= usable.maxX }", "{ $0 >= usable.minX }"),
+    ("B13 a column's first band, not its best", "height: height)\n            if let b = best, !better(r, than: b) { continue }\n", "height: height)\n            if best != nil { continue }\n"),
+    ("B14 the shorter first", "        if abs(a.height - b.height) > e { return a.height > b.height }\n", "        if abs(a.height - b.height) > e { return a.height < b.height }\n"),
+    ("B15 the lower first", "        if abs(a.minY - b.minY) > e { return a.minY < b.minY }\n", "        if abs(a.minY - b.minY) > e { return a.minY > b.minY }\n"),
+    ("B16 the height not weighed", "        if abs(a.height - b.height) > e { return a.height > b.height }\n", ""),
+    ("T1 no tighter panel", "            ?? place(wanted: wanted, minHeight: panelTight, minWidth: minWidth, area: area, keepOff: keepOff)\n", "\n"),
+    ("T2 the tighter panel first", "        place(wanted: wanted, minHeight: panelLeast, minWidth: minWidth, area: area, keepOff: keepOff)\n            ?? place(wanted: wanted, minHeight: panelTight, minWidth: minWidth, area: area, keepOff: keepOff)\n",
+     "        place(wanted: wanted, minHeight: panelTight, minWidth: minWidth, area: area, keepOff: keepOff)\n            ?? place(wanted: wanted, minHeight: panelLeast, minWidth: minWidth, area: area, keepOff: keepOff)\n"),
+    ("T3 a tighter panel of 60", "    static let panelTight: CGFloat = 88\n", "    static let panelTight: CGFloat = 60\n"),
+    # The words and the copy
+    ("W1 the Mac's name copied", "            let rows = section.rows.filter { !$0.named }\n", "            let rows = section.rows\n"),
+    ("W2 the Mac's name not marked", "        if let name = f.macName, !name.isEmpty { mac.append(Row(text: name, spoken: name, named: true)) }\n",
+     "        if let name = f.macName, !name.isEmpty { mac.append(Row(text: name, spoken: name)) }\n"),
+    ("W3 no time in the copy", "        var lines = [\"Sill Stats for Nerds\", timestamp(date, timeZone: timeZone)]\n", "        var lines = [\"Sill Stats for Nerds\"]\n"),
+    ("W4 the Mac's version not copied", "        if let m = f.macSill { versions.append(\"Sill for Mac \\(m)\") }\n", ""),
+    ("W5 an older Mac says nothing", "            mac.append(Row(text: Copy.olderMac, spoken: Copy.olderMac))\n", ""),
+    ("W6 an older Mac shows the encoder rows", "        if f.olderMac {\n", "        if false {\n"),
+    ("W7 a battery row without a battery", "        if let b = f.macBattery {\n", "        if let b = Optional(f.macBattery ?? 0) {\n"),
+    ("W8 Sound without sound", "        if f.soundCodec != nil {\n", "        if f.soundCodec != nil || f.soundBehind != nil {\n"),
+    ("W9 the strip's round trip the worst", "        var parts = [\"\\(f.arriving) fps\", f.roundTrip.map { \"\\($0.typical) ms\" } ?? \"– ms\", \"\\(mbps(f.mbps)) Mbps\"]\n",
+     "        var parts = [\"\\(f.arriving) fps\", f.roundTrip.map { \"\\($0.worst) ms\" } ?? \"– ms\", \"\\(mbps(f.mbps)) Mbps\"]\n"),
+    ("W10 no route in the strip", "        if let route = f.route { parts.append(route) }\n        return parts.joined(separator: \" · \")\n",
+     "        return parts.joined(separator: \" · \")\n"),
+    ("W11 the shown frames as 0 when unknown", "        if let shown = f.shown { rate += \" · \\(shown) shown\"; rateSpoken += \", \\(shown) shown\" }\n",
+     "        rate += \" · \\(f.shown ?? 0) shown\"; rateSpoken += \", \\(f.shown ?? 0) shown\"\n"),
+    ("W12 the graph nowhere", "        out.append(Section(title: \"Picture\", rows: picture, graphAfter: f.history.count >= 2 ? 2 : nil))\n",
+     "        out.append(Section(title: \"Picture\", rows: picture, graphAfter: nil))\n"),
+    ("W13 megabits to two decimals", "        return v < 100 ? String(format: \"%.1f\", v) : String(Int(v.rounded()))\n",
+     "        return v < 100 ? String(format: \"%.2f\", v) : String(Int(v.rounded()))\n"),
+    ("W14 the minute's history unbounded", "        Array((old + [max(0, fps)]).suffix(60))\n", "        old + [max(0, fps)]\n"),
+    ("W15 jitter over the samples, not the changes", "        let j = sum / Double(samples.count - 1)\n", "        let j = sum / Double(samples.count)\n"),
+    ("W16 the time zone ignored", "        f.timeZone = timeZone\n", "        f.timeZone = TimeZone(identifier: \"UTC\")\n"),
+    ("W17 a remote route without its how", "            let text = f.remoteHow.map { \"\\(route), \\($0)\" } ?? route\n", "            let text = route\n"),
+]
+caught = 0
+for name, old, new in MUTANTS:
+    if orig.count(old) != 1:
+        print(f"{name}: NOT APPLIED (pattern found {orig.count(old)} times)"); continue
+    src = os.path.join(OUT, "StatsForNerds.swift")
+    open(src, "w").write(orig.replace(old, new, 1))
+    exe = os.path.join(OUT, "mutant")
+    if os.path.exists(exe): os.remove(exe)
+    c = subprocess.run(["swiftc", "-O", src, os.path.join(SP, "main.swift"), "-o", exe], capture_output=True, text=True)
+    if c.returncode != 0:
+        print(f"{name}: did not compile: {c.stderr.strip().splitlines()[0] if c.stderr.strip() else ''}"); continue
+    r = subprocess.run([exe], capture_output=True, text=True, timeout=600)
+    failed = [l for l in r.stdout.splitlines() if l.startswith("FAIL")]
+    if r.returncode != 0:
+        caught += 1
+        print(f"{name}: caught ({len(failed)} FAIL lines; first: {failed[0][:150] if failed else 'exit ' + str(r.returncode)})")
+    else:
+        print(f"{name}: SURVIVED")
+print(f"{caught} of {len(MUTANTS)} mutants caught")
+sys.exit(0 if caught == len(MUTANTS) else 1)

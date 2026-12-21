@@ -44,6 +44,7 @@ struct FileChip: View {
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .statsKeepOff()     // Stats for Nerds never covers it (StatsOverlay)
         .animation(.easeOut(duration: 0.2), value: client.fileOut?.serial)
         .animation(.easeOut(duration: 0.2), value: client.fileOut?.isOver)
         .animation(.easeOut(duration: 0.2), value: client.fileIn?.serial)

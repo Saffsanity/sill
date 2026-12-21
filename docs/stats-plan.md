@@ -1,0 +1,137 @@
+# Stats for Nerds
+
+Noah, 2026-12-20: "Also let's add a stats for nerds toggle that adds everything you'd expect, run it by me before
+starting the implementation, with mockups". He was shown a mockup (a one-line strip and a full panel, its numbers made
+up) and answered on 2026-12-21: "Both sizes, add the copy button." What he did not answer stays at the defaults he was
+told, marked DEFAULT below. Branch `stats-nerds`; its notes are in docs/steps/2026-12-21-stats-nerds.md.
+
+## What a person sees
+
+- **The switch.** Settings › This iPhone (This iPad), the last of the device's own rows before Keys: **Stats for Nerds**,
+  off (DEFAULT), kept per device, never sent. Its footnote: "Shows the stream's figures over the picture: frames a
+  second, round trip, megabits a second and the route. Tap them for everything this iPhone and the Mac know; Copy puts
+  them on the clipboard, without names or addresses." Turning it on shows the overlay at once, no reconnect; off, it
+  goes, and nothing of the feature runs.
+- **The strip** (the first size): `116 fps · 7 ms · 18.4 Mbps · Wi‑Fi` — frames a second arriving, the round trip,
+  megabits a second of picture, and the route in the app's words (Wi‑Fi, Wired, Direct, Remote). A tap opens the panel.
+- **The panel** (the second size): a title with a Copy button, then Picture (with the last minute's frames a second as
+  a line), Network, Mac, This iPhone and, while the Mac's sound plays, Sound. A tap on the title folds it back to the
+  strip. The size last used is kept (DEFAULT: the strip the first time).
+- **Copy** puts every figure on the clipboard as plain text for a bug report and says "Copied" for two seconds
+  (VoiceOver announces it).
+- **Where.** DEFAULT: the top left of the picture's area, inside the safe area, 8 points in; if something is there (the
+  recording's light, a chip, the link's line, Full Screen's hint, the Keyboard toggle…) it moves to the next free corner:
+  top right, bottom left, bottom right. The panel is at most 300 points wide and as tall as its corner allows (it
+  scrolls in what it is given). Where no corner has room (the touch controller's triggers in the top corners and its
+  sticks in the bottom ones), the best free band, below a control and clear of the next: the tallest (up to what it
+  wants), then the highest, then the leftmost (branch stats-on-build). The panel wants 120 points, and where it has them nowhere, 88
+  (its title and two rows, scrolling); where it has neither, the strip shows instead. Never across the Duo's fold. Only
+  the overlay takes
+  its taps: everything beside it goes to the picture as before. Upright, the panel stays on the picture rather than the
+  room below it (the trackpad and keys are there, and covering them would take input away).
+- **Look.** The bar's colour, a little translucent, no blur (a blur is drawn again at every frame of the picture under
+  it, which a game at 120 fps would pay for); monospaced digits, so nothing jitters as numbers change; the caption text
+  style up to xxLarge; each row one element for VoiceOver with its own spoken words; the same in light and dark, as the
+  rest of the stream screen.
+- **Not in a video.** Start Recording saves the stream as the Mac sends it, never the screen, so the overlay is never
+  in a video.
+
+## Each figure and where it comes from
+
+Every figure is measured; one that is not known is left out of its row, never shown as 0 or "unknown".
+
+| Row | Figure | From |
+|---|---|---|
+| Picture | size in pixels, codec | the display view's format (HEVC, the only codec it decodes) |
+| | scale | kind 16's settings, `captureScale` (the Mac's Resolution) |
+| | fps arriving | `StreamClient.linkStats.fps` (as before) |
+| | fps shown | the display layer's renderer (`AVSampleBufferVideoRenderer.loadVideoPerformanceMetrics`, iOS 17.4 on): frames less those dropped, over the second; left out where iOS does not say |
+| | Mac at N | kind 16's running stream, `fps` |
+| | Mbps, target | the picture's bytes in the second (a counter on the network queue); kind 16's running stream `mbps` |
+| | frame age, worst | `linkStats.frameAge` (as before) |
+| | last minute: dropped, waited for a keyframe, keyframes | the renderer's dropped count; frames the display view threw away waiting for a keyframe (a counter); keyframes that came (a counter); summed over the last 60 seconds |
+| | keyframes asked for | kind 44s this device sent this session (a counter) |
+| | the graph | the last 60 seconds' fps arriving |
+| Network | the route | `StreamClient.route`'s word, or "Remote" with `RemoteRoute.phrase` |
+| | round trip, worst, jitter | the pings (as before); jitter is the average change between one round trip and the next in the second |
+| | received | every byte of the session (a counter) |
+| | loss, resends | left out: nothing public on iOS tells them for this connection |
+| Mac | its name | the name the app shows (in the panel; never copied) |
+| | model, macOS | kind 58 (`hw.model`, the OS version) |
+| | Sill | the window list's `hostVersion` |
+| | what streams | the window list (a window of an app, the Desktop's stop) and kind 16's `virtualDesktopState` (its size and rate) |
+| | encoder, time a frame, worst | kind 58: hardware or software; the time each frame spent inside VideoToolbox (the encoder measured it already for its slow state), averaged and the longest |
+| | frames a second captured, encoded, skipped | kind 58: the stats line's own counters (`cap.complete`, `enc.out`, `enc.mailboxDrop`); a synthetic host counts no capture, so leaves it out |
+| | battery | only from a Mac that has one: the window list's `macBattery` where the build has it (branch duo-real); none on main |
+| | older Mac | a Mac whose list does not say `stats`: one line, "A newer Sill for Mac shows more here." |
+| This iPhone | model | `UIDevice.model` and the hardware identifier ("iPhone (iPhone18,3)") |
+| | iOS, Sill and build | `UIDevice.systemVersion`, the bundle's version and build |
+| | thermal, Low Power Mode, battery | `ProcessInfo.thermalState`, `isLowPowerModeEnabled`, `UIDevice.batteryLevel` (battery monitoring on only while the switch is, put back after) |
+| | time to decode a frame | left out: the display layer decodes inside itself and says nothing of the time |
+| Sound | codec, rate, channels | the format playing (`AudioOutput.playingFormat`) |
+| | behind the picture, late | `linkStats.soundBehindMs`, `soundLate` (as before) |
+
+## The copy
+
+```
+Sill Stats for Nerds
+2026-12-21 14:03:22 -0500
+Sill for iPhone 0.7.1 (4) · Sill for Mac 0.7.1
+
+Picture
+1958×1188 · HEVC · scale 1×
+…
+```
+
+One line per row in the panel's words, under each section's title, and the graph as its low and high. Left out (DEFAULT,
+told to Noah): anything that names a person or a place on a network. The Mac's name is the one such row in the panel and
+is never copied; the figures carry no device name, address or pairing identity at all (models, OS and Sill versions
+stay). Tests/checks/stats-for-nerds proves it.
+
+## The wire: kind 58
+
+Kind 58 (`macStats`, Sources/StreamProtocol/MacStats.swift), both ways as the clipboard's kind 32:
+
+- A device's hello says `stats` 1 (it shows the Mac's figures); a host's window list says `stats` 1 (it sends them).
+- A device whose switch is on sends `{}` to a host whose list says `stats` 1; `{"stop":true}` when the switch goes off.
+  A move to a new connection asks again (the Mac keeps an ask per connection).
+- The host sends `MacStats` (`macOS`, `model`, `encoder`, `captured`, `encoded`, `skipped`, `encodeMs`, `encodeMaxMs`,
+  each optional) once a second, at the stats line's own tick (no timer of its own), only to a connection whose hello
+  said `stats` and that asked with no stop since, and builds it only while one has. At most 4 KB; about 150 bytes.
+- An older Mac never says `stats`, so it is never asked and the Mac rows show what the device knows and the line about
+  a newer Sill for Mac; an older device never says it, so it never gets the kind (and 58 is `.unknown` to it anyway).
+
+## Efficiency
+
+- Off: no subscription, no timer, no view, no ask; the Mac builds nothing.
+- On: the figures follow the client's own once-a-second `linkStats`, no timer of their own; the new per-message work is
+  counters (bytes, keyframes, waited frames) and nothing else; the renderer's counts are read once a second; the graph
+  is one path drawn once a second. The figures live in their own object that only the overlay watches, so a second's
+  numbers never lay the stream screen out again.
+- The Mac: the encode time adds a sum and a maximum under the lock that already timed each frame; the message is built
+  only while a device asks.
+
+## Wiring for the drafts
+
+The overlay keeps off any view marked `.statsKeepOff()` (StatsOverlay.swift: a preference of the view's frame in the
+stream screen's space), and the placement (`StatsForNerds.place`) moves it to the next free corner. When each draft is
+merged with this branch (done in branch stats-on-build, the test build with this merged, 2026-12-21: the list below as
+it was planned; what was built is after it):
+
+- **#566 (the Duo cover's camera column and pill, branch duo-real / duo-c):** add `.statsKeepOff()` to the camera
+  corner's view (CameraCornerView) where it draws over the stream screen, and in `StatsSampler.figures` (StatsOverlay.swift,
+  the comment "The Mac's battery, only from a Mac that has one") set
+  `f.macBattery = client.macBattery?.percent; f.macCharging = client.macBattery?.charging == true`.
+- **#548 (the touch controller):** add `.statsKeepOff(controllerShown)` to each control's view (the sticks, the buttons,
+  View and Menu). Where all four corners are taken the panel cannot open and the strip shows.
+- **#553 (the Unlock button):** add `.statsKeepOff()` to the button.
+
+What stats-on-build built: the cover's camera itself, its lens and the pill iOS draws over it upright (CameraCornerLayer,
+whatever style it shows; not the style's whole area, which on its side reaches into the picture's top and pushed the
+overlay off its corner), and the words under the pill; the Mac's battery from `client.macBattery`; each touch control's touch rectangle
+(TouchPadView hands them to TouchPadLayer after each layout, which says them as the preference); the Unlock button's card
+(UnlockButton); the Duo's fold band (StreamScreen). With the touch controller on, no corner is free for the panel in any
+pose; the bands find it room between the controls, under View and Menu and beside the D-pad down to the sticks: as a
+book, open flat, in Full Screen and on an iPad. On a phone held sideways (an iPhone, the Duo's cover) the controls leave under 88 points
+anywhere (the harness's iPhone about 79 between View and Menu and the sticks), so the strip shows there and a tap on it
+opens nothing; the strip goes beside the left triggers or under them.
