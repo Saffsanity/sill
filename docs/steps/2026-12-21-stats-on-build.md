@@ -12,7 +12,8 @@ the hello (the build's desktopPick, sync, gamepads, camera, then stats).
 The wiring (docs/stats-plan.md, "Wiring for the drafts"):
 - The Mac's battery row in the panel and the copy, from the window list's `macBattery` (duo-real): "Battery 57%" and
   ", on power" while it charges; none from a Mac without a battery or one before it.
-- Kept off: the cover's camera corner (its whole area, whatever style it shows, and the words under the pill), each
+- Kept off: the cover's camera (its lens and the pill upright, whatever style it shows, and the words under the pill;
+  first the style's whole area, which on its side pushed the panel off the top left corner in the photos), each
   touch control's touch rectangle (TouchPadView hands them to TouchPadLayer after each layout), the Unlock button's card,
   and the Duo's fold band in the book pose.
 - With the touch controller on, its triggers take both top corners and its sticks and D-pad both bottom ones, so the

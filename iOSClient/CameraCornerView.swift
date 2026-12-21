@@ -41,16 +41,17 @@ struct CameraCornerLayer: View {
             if let place = CameraCorner.placement(closed: posture.hinge == .closed,
                                                   occlusions: DuoPosture.occlusions(geo, duoEnvironment), screen: geo.size,
                                                   bottom: bottom.map { $0 + top }, freeTo: freeTo.map { $0 + top }) {
-                // Stats for Nerds keeps off the camera's corner, whatever style it shows (the camera is there with
-                // none): docs/stats-plan.md, "Wiring for the drafts". Less its gap all round: the area ends at the bar's
-                // bottom or the picture's top, and the overlay may sit right under it, as it did before.
-                let kept = place.area.insetBy(dx: StatsForNerds.gap, dy: StatsForNerds.gap)
-                Color.clear
-                    .frame(width: max(0, kept.width), height: max(0, kept.height))
-                    .statsKeepOff()
-                    .position(x: kept.midX, y: kept.midY)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
+                // Stats for Nerds keeps off the camera itself, its lens and the pill iOS draws over it upright, whatever
+                // style shows (docs/stats-plan.md, "Wiring for the drafts"); not the style's whole area, which on its
+                // side reaches into the picture's top and pushed the overlay off its corner (photo cover-side-battery).
+                ForEach(Array([place.lens, place.pill].compactMap { $0 }.enumerated()), id: \.offset) { _, kept in
+                    Color.clear
+                        .frame(width: kept.width, height: kept.height)
+                        .statsKeepOff()
+                        .position(x: kept.midX, y: kept.midY)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
                 let style = CameraCorner.shown(CameraCorner.stored(storedRaw), battery: battery)
                 if style != .none {
                     corner(style, place)

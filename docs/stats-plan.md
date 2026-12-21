@@ -126,8 +126,9 @@ it was planned; what was built is after it):
   View and Menu). Where all four corners are taken the panel cannot open and the strip shows.
 - **#553 (the Unlock button):** add `.statsKeepOff()` to the button.
 
-What stats-on-build built: the camera corner's whole area (CameraCornerLayer, whatever style it shows: the camera is there
-with none) and the words under the pill; the Mac's battery from `client.macBattery`; each touch control's touch rectangle
+What stats-on-build built: the cover's camera itself, its lens and the pill iOS draws over it upright (CameraCornerLayer,
+whatever style it shows; not the style's whole area, which on its side reaches into the picture's top and pushed the
+overlay off its corner), and the words under the pill; the Mac's battery from `client.macBattery`; each touch control's touch rectangle
 (TouchPadView hands them to TouchPadLayer after each layout, which says them as the preference); the Unlock button's card
 (UnlockButton); the Duo's fold band (StreamScreen). With the touch controller on, no corner is free for the panel in any
 pose; the bands find it room between the controls, under View and Menu and beside the D-pad down to the sticks: as a
