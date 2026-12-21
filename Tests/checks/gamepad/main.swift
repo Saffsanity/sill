@@ -303,9 +303,16 @@ func checkA(_ cs: [L.Control], size: CGSize, insets: L.Insets = L.Insets(), fold
     check(lb.frame.maxX <= mid && rb.frame.minX >= mid, "\(what): each shoulder on its side")
     let view = at(.button(.view)), menu = at(.button(.menu))
     check(view.frame.maxX <= (fold?.minX ?? mid) && menu.frame.minX >= (fold?.maxX ?? mid), "\(what): View and Menu either side of the middle")
-    check(view.frame.minY - insets.top <= L.margin + 4.5 && abs(menu.center.y - view.center.y) < 0.5 && dpad.frame.minY > view.frame.maxY,
-          "\(what): View and Menu at the top")
-    check(view.frame.maxX >= lb.frame.maxX && menu.frame.minX <= rb.frame.minX, "\(what): View and Menu between the shoulders")
+    if abs(view.center.y - dpad.center.y) < 0.5 {
+        // Too narrow for them beside the tabs: level with the D-pad, between it and the face buttons.
+        check(view.frame.minX > dpad.frame.maxX && menu.frame.maxX < faces[2].frame.minX && abs(menu.center.y - view.center.y) < 0.5,
+              "\(what): View and Menu between the D-pad and the face buttons")
+        check(size.width - insets.left - insets.right < 420, "\(what): View and Menu leave the top only where it is narrow")
+    } else {
+        check(view.frame.minY - insets.top <= L.margin + 4.5 && abs(menu.center.y - view.center.y) < 0.5 && dpad.frame.minY > view.frame.maxY,
+              "\(what): View and Menu at the top")
+        check(view.frame.maxX >= lb.frame.maxX && menu.frame.minX <= rb.frame.minX, "\(what): View and Menu between the shoulders")
+    }
 }
 // The areas, from the real panes and the phone's own layout: sideways the picture's pane, upright the trackpad's place (the
 // halves) or the trackpad's and the key row's (a phone), full screen the lower half or below the fold.

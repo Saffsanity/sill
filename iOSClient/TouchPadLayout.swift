@@ -14,7 +14,9 @@ import StreamProtocol
 /// buttons, left and right mirrored), the triggers and shoulders in the top corners, View and Menu at the top either
 /// side of the middle (or of the Duo's fold). The controls are as large as the area lets them be: the largest scale at
 /// which nothing overlaps (`fits`), from the sizes a sideways phone's pane gives down to the least that keeps every
-/// control 44 points to the touch; the shoulders and triggers side by side where the area is too short to stack them.
+/// control 44 points to the touch; the shoulders and triggers side by side where the area is too short to stack them,
+/// and where it is too narrow for View and Menu beside them at the top, View and Menu between the D-pad and the face
+/// buttons (an iPhone upright, the Duo's cover upright).
 enum TouchPadLayout {
     enum Kind: Equatable {
         case stick(right: Bool)
@@ -74,29 +76,40 @@ enum TouchPadLayout {
         }
     }
 
+    /// How the top row goes: the trigger above the shoulder in each top corner (`stacked`) or beside it (the trigger at
+    /// the edge); View and Menu at the top either side of the middle, or (`viewBetween`, an area too narrow for them
+    /// beside the tabs) level with the D-pad between it and the face buttons.
+    struct Rows: Equatable {
+        var stacked: Bool
+        var viewBetween: Bool
+        /// In the order tried at each scale: the arrangement as drawn first.
+        static let tried = [Rows(stacked: true, viewBetween: false), Rows(stacked: false, viewBetween: false),
+                            Rows(stacked: true, viewBetween: true), Rows(stacked: false, viewBetween: true)]
+    }
+
     /// Every control in an area of `size`, clear of `insets` and of `fold` (the Duo's fold down the middle in the book
     /// pose, in the area's space): the largest arrangement that fits (`arrange`): the largest scale first, at each the
-    /// tabs stacked before side by side, `margin` and `gap` before `tightMargin` and `tightGap`. Everything fits from 350 by 220 points
+    /// rows as `Rows.tried`, `margin` and `gap` before `tightMargin` and `tightGap`. Everything fits from 350 by 220 points
     /// (and 290 by 280): every real area is larger (the smallest, the Duo's cover upright, is 434 by 182, wide enough to
     /// fit short); in a smaller one, the least, tight, as it falls.
     static func controls(size: CGSize, insets: Insets = Insets(), fold: CGRect? = nil) -> [Control] {
         for (m, g) in [(margin, gap), (tightMargin, tightGap)] {
             for step in 0...25 {
                 let sizes = Sizes.at(1 - CGFloat(step) * 0.025)
-                for stacked in [true, false] {
-                    if let cs = arrange(sizes, stacked: stacked, margin: m, gap: g, size: size, insets: insets, fold: fold) { return cs }
+                for rows in Rows.tried {
+                    if let cs = arrange(sizes, rows: rows, margin: m, gap: g, size: size, insets: insets, fold: fold) { return cs }
                 }
                 if sizes == .least { break }
             }
         }
-        return arrange(.least, stacked: false, margin: tightMargin, gap: tightGap, size: size, insets: insets, fold: fold,
-                       force: true) ?? []
+        return arrange(.least, rows: Rows(stacked: false, viewBetween: false), margin: tightMargin, gap: tightGap, size: size,
+                       insets: insets, fold: fold, force: true) ?? []
     }
 
-    /// Arrangement A at `z`, the tabs `stacked` or side by side (see the type's comment), or nil where it does not fit:
-    /// any two controls closer than `g`, a control outside the area, a stick not inward of the D-pad and the face buttons
-    /// or past the middle or onto the fold.
-    static func arrange(_ z: Sizes, stacked: Bool, margin m: CGFloat, gap g: CGFloat, size: CGSize, insets: Insets, fold: CGRect?,
+    /// Arrangement A at `z` and `rows` (see the type's comment), or nil where it does not fit: any two controls closer
+    /// than `g`, a control outside the area, a stick not inward of the D-pad and the face buttons or past the middle or
+    /// onto the fold.
+    static func arrange(_ z: Sizes, rows: Rows, margin m: CGFloat, gap g: CGFloat, size: CGSize, insets: Insets, fold: CGRect?,
                         force: Bool = false) -> [Control]? {
         let left = insets.left + m, right = size.width - insets.right - m
         let top = insets.top + m, bottom = size.height - insets.bottom - m
@@ -112,7 +125,7 @@ enum TouchPadLayout {
         }
         // Shoulders and triggers: the top corners, the trigger above the shoulder or at the edge beside it.
         let tab = z.tab
-        let tabsBottom = top + (stacked ? 2 * tab.height + g : tab.height)
+        let tabsBottom = top + (rows.stacked ? 2 * tab.height + g : tab.height)
         // The D-pad and the face buttons: the outer edges, at mid height or below the tabs; the sticks at the bottom.
         let outerY = max(tabsBottom + g + z.faceReach, top + h * 0.48)
         let stickY = bottom - z.stick - 4
@@ -141,19 +154,21 @@ enum TouchPadLayout {
         }
         for rightSide in [false, true] {
             for (i, kind) in [Kind.trigger(right: rightSide), .button(rightSide ? .rightShoulder : .leftShoulder)].enumerated() {
-                let along = stacked ? 0 : CGFloat(i) * (tab.width + g)
+                let along = rows.stacked ? 0 : CGFloat(i) * (tab.width + g)
                 let x = rightSide ? right - tab.width - along : left + along
-                let y = top + (stacked ? CGFloat(i) * (tab.height + g) : 0)
+                let y = top + (rows.stacked ? CGFloat(i) * (tab.height + g) : 0)
                 let frame = CGRect(x: x, y: y, width: tab.width, height: tab.height)
                 let label = i == 0 ? (rightSide ? "RT" : "LT") : (rightSide ? "RB" : "LB")
                 out.append(Control(kind: kind, frame: frame, hit: grown(frame, to: minHit, by: 4), label: label, round: false))
             }
         }
-        // View and Menu: small, at the top either side of the middle or of the fold.
-        let viewX = fold.map { $0.minX - z.small - g } ?? mid - z.small - 24
-        let menuX = fold.map { $0.maxX + z.small + g } ?? mid + z.small + 24
-        out.append(circle(.button(.view), CGPoint(x: viewX, y: top + z.small + 4), z.small, "View"))
-        out.append(circle(.button(.menu), CGPoint(x: menuX, y: top + z.small + 4), z.small, "Menu"))
+        // View and Menu: small, either side of the middle or of the fold; at the top, or level with the D-pad.
+        let apartFromMiddle = rows.viewBetween ? z.small + g / 2 : z.small + 24
+        let viewX = fold.map { $0.minX - z.small - g } ?? mid - apartFromMiddle
+        let menuX = fold.map { $0.maxX + z.small + g } ?? mid + apartFromMiddle
+        let smallY = rows.viewBetween ? outerY : top + z.small + 4
+        out.append(circle(.button(.view), CGPoint(x: viewX, y: smallY), z.small, "View"))
+        out.append(circle(.button(.menu), CGPoint(x: menuX, y: smallY), z.small, "Menu"))
         if force { return out }
         return fits(out, area: CGRect(x: left, y: top, width: right - left, height: h), gap: g) ? out : nil
     }
