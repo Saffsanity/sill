@@ -34,8 +34,13 @@ after Direct Wireless; the encoder's, a refused change's and the link's callouts
 change's also over each page's Mac rows).
 
 Left as it was: `FullScreenPolicy.rowsPlace` is no longer read (Full Screen is always on the first screen); its check
-still holds it. The tour's Settings card still says "‹Mac›'s settings, then this ‹device›'s" and "Take the Tour and What's
-New are there too", true of the pane as a whole (the tour is not this branch's to change).
+still holds it.
+
+The tour's Settings card followed (2026-12-21, on resuming): its subtitle "‹Mac›’s settings, then this ‹device›’s." became
+"What you change most first, the rest in menus.", and "Take the Tour and What’s New are there too." became "… are in About
+and Help.", since they left the first screen (TourPolicy, the tour check and its two mutants of those lines, the walkthrough
+plan's table). The tour's mutant "darkening's room given to set B" finds no pattern on test-build-071 already (before
+this branch): not this branch's.
 
 Verified: the iOS sources typecheck for the simulator with and without DEBUG (swiftc -typecheck, no DerivedData);
 settings-menus, thanks, settings-pane, tour, dictation-record, thumbnail-hold, duo, repo-rules and full-screen pass;

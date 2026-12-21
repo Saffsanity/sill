@@ -726,8 +726,8 @@ enum TourPolicy {
             }
             return TourCopy(title: "Windows and Desktop", subtitle: nil, rows: rows, hint: hint)
         case .settings:
-            // Settings is a whole-screen pane (#393): the Mac's part, then this device's. Full Screen (#360) and its
-            // way back, while it can hide the controls here; where Disconnect is; the tour's own rows.
+            // Settings is a whole-screen pane (#393): what is changed most, then its menus (2026-12-21). Full Screen
+            // (#360) and its way back, while it can hide the controls here; where Disconnect is; the tour's own rows.
             var rows: [TourRow] = []
             // Its row's and its hint's own words (FullScreenPolicy.Copy), VoiceOver's way back for VoiceOver.
             if features.fullScreen {
@@ -735,12 +735,12 @@ enum TourPolicy {
                 rows.append(row("arrow.up.left.and.arrow.down.right", [strong(FullScreenPolicy.Copy.rowTitle), plain(" hides Sill’s controls. " + back)]))
             }
             rows.append(row("xmark.circle", [strong("Disconnect"), plain(" is at the bottom of Settings.")]))
-            rows.append(row("questionmark.circle", [strong(takeTourTitle), plain(" and "), strong(whatsNewTitle), plain(" are there too.")]))
+            rows.append(row("questionmark.circle", [strong(takeTourTitle), plain(" and "), strong(whatsNewTitle), plain(" are in About and Help.")]))
             if layout == .landscape {
                 let turn = keysOnItsSide ? "Turn your \(device) on its side" : "Hold your \(device) upright"
                 rows.append(row(iPad ? "ipad" : "iphone", [strong(turn), plain(" for a trackpad and keys.")]))
             }
-            return TourCopy(title: "Settings", subtitle: "\(mac)’s settings, then this \(device)’s.", rows: rows, hint: settingsHint)
+            return TourCopy(title: "Settings", subtitle: "What you change most first, the rest in menus.", rows: rows, hint: settingsHint)
         case .laptop:
             var rows: [TourRow]
             if voiceOver {

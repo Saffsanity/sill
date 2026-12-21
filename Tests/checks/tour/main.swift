@@ -1072,7 +1072,7 @@ let B3stepsVO = "Desktop shows Mac mini’s screens: choose it again for the nex
 let B3virtualVO = "Desktop shows Mac mini’s screens, the Virtual Desktop last: choose it again for the next."
 let G1 = "Full Screen hides Sill’s controls. Swipe in from the left edge to bring them back."
 let G1VO = "Full Screen hides Sill’s controls. The Show Controls action, or the escape gesture, brings them back."
-let G2 = "Disconnect is at the bottom of Settings.", G3 = "Take the Tour and What’s New are there too."
+let G2 = "Disconnect is at the bottom of Settings.", G3 = "Take the Tour and What’s New are in About and Help."
 let G4 = "Hold your iPad upright for a trackpad and keys."
 let K1 = "cmd, opt, ctrl and shift stay on for the next key or click: tap cmd, then C, to copy."
 let K1VO = "cmd, opt, ctrl and shift stay on for the next key: cmd, then C, copies."
@@ -1227,8 +1227,8 @@ for f in everyFeatures {
 
 // Settings: Full Screen while it can hide the controls here, Disconnect, the tour's two rows; sideways, the upright row.
 let settingsL = words(.settings, L)
-check(settingsL.title == "Settings" && settingsL.subtitle == "Mac mini’s settings, then this iPad’s." && settingsL.hint == "The last button in the bar.",
-      "settings: title, subtitle (the pane's two parts), hint")
+check(settingsL.title == "Settings" && settingsL.subtitle == "What you change most first, the rest in menus." && settingsL.hint == "The last button in the bar.",
+      "settings: title, subtitle (the first screen, then the menus), hint")
 check(texts(settingsL) == [G1, G2, G3, G4], "settings sideways on iPad: \(texts(settingsL))")
 check(settingsL.rows.map(\.symbol) == ["arrow.up.left.and.arrow.down.right", "xmark.circle", "questionmark.circle", "ipad"], "settings' symbols on iPad")
 check(settingsL.rows[2].spans.filter(\.strong).map(\.text) == [TourPolicy.takeTourTitle, TourPolicy.whatsNewTitle], "the tour's rows by their names")
@@ -1237,7 +1237,7 @@ check(texts(words(.settings, L, features: with { $0.fullScreen = false })) == [G
 check(texts(words(.settings, L, voiceOver: true)) == [G1VO, G2, G3, G4], "under VoiceOver: VoiceOver's way back")
 check(texts(words(.settings, L, device: "iPhone")).last == "Hold your iPhone upright for a trackpad and keys."
       && words(.settings, L, device: "iPhone").rows.last?.symbol == "iphone", "the upright row on iPhone")
-check(words(.settings, F, device: "iPhone").hint == "The last button in the row under the picture." && words(.settings, F, device: "iPhone").subtitle == "Mac mini’s settings, then this iPhone’s.",
+check(words(.settings, F, device: "iPhone").hint == "The last button in the row under the picture." && words(.settings, F, device: "iPhone").subtitle == "What you change most first, the rest in menus.",
       "a phone's settings card")
 for f in everyFeatures {
     check(texts(words(.settings, L, features: f)) == (f.fullScreen ? [G1] : []) + [G2, G3, G4], "the Settings card follows Full Screen alone: \(f)")

@@ -118,6 +118,9 @@ for only in ["send", "get", "sync", "camera"] {
 var older = phone; older.macSettings = false
 check("an older Mac (no settings): the menus with the Mac's rows still show, their line saying why",
       M.menus(older).contains(.picture) && M.menus(older).contains(.sound) && M.menus(older).contains(.connection))
+var olderNoMic = older; olderNoMic.microphone = false
+check("an older Mac and no microphone: Sound and Microphone still shows, only its line saying why",
+      M.menus(olderNoMic).contains(.sound) && M.content(.sound, olderNoMic) == M.Content(mac: [.macStatus], device: []))
 check("menus keep their order", M.menus(phone) == Page.allCases.filter { M.menus(phone).contains($0) })
 
 // MARK: - A screen's two parts
