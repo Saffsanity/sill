@@ -115,7 +115,7 @@ enum CameraCorner {
     /// of the column around the lens; `lens`, the camera's cut-out; `corner`, the area's corner for words (the Mac
     /// Battery's percent, a swipe's name) on its side; `pill`, upright, the pill iOS draws over the column (the style is
     /// a halo outside it, never under it), nil on its side (a circle round the lens); `words`, upright, where words go
-    /// under the area (nil: no room, VoiceOver says them).
+    /// inside the area under all that is kept, over the style (nil: no room, VoiceOver says them).
     struct Placement: Equatable {
         var area: CGRect
         var lens: CGRect
@@ -154,8 +154,9 @@ enum CameraCorner {
         /// round it, whatever the box (the box's last points beside the bar hold nothing; a box a few points taller must
         /// not keep the picture out).
         var kept: CGRect
-        /// Upright, the halo's area: the column from the box's top to `pillGap` under the pill (all of what is kept but a
-        /// box that runs on further, which stays black). Nil on its side.
+        /// Upright, the halo's own area: the column from the box's top to `pillGap` under the pill (all of what is kept
+        /// but a box that runs on further). The style's area runs on below it to the bottom of what is beside the column
+        /// (`placement`'s `freeTo`). Nil on its side.
         var halo: CGRect?
     }
 
@@ -207,24 +208,29 @@ enum CameraCorner {
 
     /// Where to draw on a screen of `size`, from what iOS reports as occluded there (the reserved regions of kind
     /// occlusion, DuoPosture.occlusions; nil: nothing could be read). Only `closed` (the cover, in either closed
-    /// pose). Upright the area is the halo's (`Camera.halo`: the column down to just under the pill iOS draws, a halo
-    /// round the pill's outline), and the words go under it down to `freeTo` when there is `wordsHeight` of room. On its side the whole
-    /// box when it is about square, else its end nearest the lens, its bottom at `bottom` (the bar's bottom edge, or the
-    /// picture's top in Full Screen) when that is below the lens. Nil when nothing like it is reported: nothing is drawn.
+    /// pose). Upright the area is the column from its top down to `freeTo`, the bottom of what is beside it (the
+    /// picture's bottom edge while the controls show, Full Screen's room's where the picture keeps out of the column;
+    /// Noah, 2026-12-20: "there's still some empty space below the animation. Can you also make sure to fill that?"),
+    /// never shorter than the halo's (`Camera.halo`: to just under the pill iOS draws); the style a halo round the pill's
+    /// outline through all of it. The words go inside it under all that is kept, at most `wordsRoom` deep, when there is
+    /// `wordsHeight` of room there. On its side the whole box when it is about square, else its end nearest the lens, its
+    /// bottom at `bottom` (the bar's bottom edge, or the picture's top in Full Screen) when that is below the lens. Nil when
+    /// nothing like it is reported: nothing is drawn.
     static func placement(closed: Bool, occlusions: [CGRect]?, screen size: CGSize, bottom: CGFloat? = nil,
                           freeTo: CGFloat? = nil) -> Placement? {
         guard closed, size.width > 0, size.height > 0 else { return nil }
         let screen = CGRect(origin: .zero, size: size)
         guard let camera = camera(occlusions, screen: screen) else { return nil }
         let lens = camera.lens, box = camera.box
-        if camera.upright, let area = camera.halo {
-            guard !area.isNull, area.contains(lens) else { return nil }
-            var words: CGRect? = nil
-            // Under all that is kept (a box that runs on further keeps the words below it too).
-            let under = max(area.maxY, camera.kept.maxY)
-            if let freeTo, freeTo - under >= wordsHeight {
-                words = CGRect(x: area.minX, y: under, width: area.width, height: wordsHeight)
-            }
+        if camera.upright, let halo = camera.halo {
+            guard !halo.isNull, halo.contains(lens) else { return nil }
+            // On down beside the column to the bottom of what is beside it, never past the screen.
+            var area = halo
+            if let freeTo, freeTo > area.maxY { area.size.height = min(freeTo, screen.maxY) - area.minY }
+            // The words under all that is kept (a box that runs on further keeps them below it too), inside the area.
+            let under = max(halo.maxY, camera.kept.maxY)
+            let room = min(area.maxY - under, wordsRoom)
+            let words = room >= wordsHeight ? CGRect(x: area.minX, y: under, width: area.width, height: room) : nil
             return Placement(area: area, lens: lens, corner: .bottomLeading, pill: camera.pill, words: words)
         }
         let side = min(box.width, box.height)
@@ -248,8 +254,10 @@ enum CameraCorner {
         return Placement(area: area, lens: lens, corner: corner(area, lens: lens, screen: screen))
     }
 
-    /// The words' height under the area upright (the percent, a swipe's name).
+    /// Upright, the least room for words under what is kept (a swipe's name, the Mac Battery's percent), and the most
+    /// they take (the rest of the area under them is the style's alone).
     static let wordsHeight: CGFloat = 22
+    static let wordsRoom: CGFloat = 56
 
     private static func atEdge(_ r: CGRect, _ screen: CGRect) -> Bool {
         r.minX <= screen.minX + 1 || r.minY <= screen.minY + 1 || r.maxX >= screen.maxX - 1 || r.maxY >= screen.maxY - 1
@@ -408,14 +416,70 @@ enum CameraCorner {
         return dots
     }
 
-    /// Ripples round the pill: rings in its shape, each growing from `clearance` outside the outline by
-    /// `haloRippleTravel` in `haloRipplePeriod` (as fast as round the lens) as it fades; ring `i` still: how far out, how
-    /// bright.
+    /// The halo's dots as layers: one per band near enough the pill for the wave to move it (`dotNearness` above 0),
+    /// framed by its own dots (whole points, so a band draws no larger than it is), and all the farther ones, whose
+    /// brightness never changes, in one still layer. Every dot in exactly one.
+    struct DotLayer: Equatable {
+        var band: Int
+        var moves: Bool
+        var frame: CGRect
+        var dots: [Dot]
+    }
+    static func dotLayers(_ dots: [Dot]) -> [DotLayer] {
+        var layers: [DotLayer] = []
+        for (band, inBand) in Dictionary(grouping: dots, by: { dotNearness($0.band) > 0 ? $0.band : -1 }).sorted(by: { $0.key < $1.key }) {
+            let frame = inBand.reduce(CGRect.null) {
+                $0.union(CGRect(x: $1.centre.x - $1.radius, y: $1.centre.y - $1.radius, width: 2 * $1.radius, height: 2 * $1.radius))
+            }
+            let whole = CGRect(x: frame.minX.rounded(.down), y: frame.minY.rounded(.down),
+                               width: frame.maxX.rounded(.up) - frame.minX.rounded(.down),
+                               height: frame.maxY.rounded(.up) - frame.minY.rounded(.down))
+            layers.append(DotLayer(band: band < 0 ? inBand.map(\.band).min() ?? 0 : band, moves: band >= 0, frame: whole, dots: inBand))
+        }
+        return layers
+    }
+
+    /// Ripples round the pill: rings in its shape, each growing from `clearance` outside the outline down to the area's
+    /// foot (`below`, the room under the pill; `haloRippleTravel` at the least) as it fades, so they spread through all of
+    /// the room. Near the pill they move at `haloRippleSpeed` (as fast as round the lens) and lie `haloRippleNear` apart
+    /// (as before the room below was filled), then speed up, at most `haloRippleFastest` at the foot, so they spread
+    /// apart; one ring every `haloRippleSpacing` of the way, `rippleCount` to `haloRippleMost`.
+    struct HaloRipples: Equatable {
+        /// How far out the rings go, from `clearance`.
+        var travel: CGFloat
+        var count: Int
+        var period: Double
+        /// The speed at the start as a part of the average (1: steady; less than 1, the speed grows on the way).
+        var start: CGFloat
+    }
     static let haloRippleTravel: CGFloat = 24
-    static let haloRipplePeriod: Double = 24.0 / 7
-    static func haloRipple(_ i: Int) -> (out: CGFloat, alpha: CGFloat) {
-        let along = haloRippleTravel * CGFloat(i) / CGFloat(rippleCount)
-        return (clearance + along, rippleAlpha * (1 - along / haloRippleTravel))
+    static let haloRippleSpeed: CGFloat = 7
+    static let haloRippleNear: CGFloat = 4
+    static let haloRippleFastest: CGFloat = 28
+    static let haloRippleSpacing: CGFloat = 10
+    static let haloRippleMost = 10
+    static func haloRipples(below: CGFloat) -> HaloRipples {
+        let travel = max(haloRippleTravel, below - clearance)
+        let count = min(haloRippleMost, max(rippleCount, Int((travel / haloRippleSpacing).rounded(.up))))
+        // Rings `haloRippleNear` apart at `haloRippleSpeed` near the pill, unless the foot would come faster than
+        // `haloRippleFastest`: then a longer period.
+        let period = max(Double(haloRippleNear) * Double(count) / Double(haloRippleSpeed),
+                         2 * Double(travel) / Double(haloRippleSpeed + haloRippleFastest))
+        return HaloRipples(travel: travel, count: count, period: period,
+                           start: min(1, haloRippleSpeed * CGFloat(period) / travel))
+    }
+    /// How far a ring has gone, `u` of the way through its period (0 to 1): the speed growing steadily from `start`.
+    static func haloRippleAlong(_ u: CGFloat, _ plan: HaloRipples) -> CGFloat {
+        plan.travel * (plan.start * u + (1 - plan.start) * u * u)
+    }
+    /// Ring `i` still: how far out, how bright (fading with the distance gone).
+    static func haloRipple(_ i: Int, _ plan: HaloRipples) -> (out: CGFloat, alpha: CGFloat) {
+        let along = haloRippleAlong(CGFloat(i) / CGFloat(plan.count), plan)
+        return (clearance + along, rippleAlpha * (1 - along / plan.travel))
+    }
+    /// The rings' timing (a cubic Bézier through 0 and 1, the time on its x steady): `haloRippleAlong` exactly.
+    static func haloRippleTiming(_ plan: HaloRipples) -> (Float, Float, Float, Float) {
+        (1 / 3, Float(plan.start / 3), 2 / 3, Float((1 + plan.start) / 3))
     }
 
     /// The pill grown by `by` on every side, its ends still half circles.
@@ -462,6 +526,17 @@ enum CameraCorner {
     static let haloRaySwing: CGFloat = 5
     static let haloRayLonger: CGFloat = 4
     static func haloRayMaximum(_ i: Int) -> CGFloat { haloRayShortest + haloRaySwing + (rayLong(i) ? haloRayLonger : 0) }
+    /// Under the pill the rays pointing down run on into the room below (`below`), the straight-down ones to
+    /// `haloRayFoot` short of the area's foot, the others the less the more they lean (by the square of the sine of their
+    /// direction), fading to their tips; the rest as they were. Ray `i`'s longest, at `angle` (0 to the right, a quarter
+    /// turn down), from `rayGap` outside the outline. Each swings by the same part of its length as before.
+    static let haloRayFoot: CGFloat = 2
+    static func haloRayReach(_ i: Int, angle: CGFloat, below: CGFloat) -> CGFloat {
+        let base = haloRayMaximum(i), down = max(0, sin(angle))
+        return base + max(0, below - rayGap - haloRayFoot - base) * down * down
+    }
+    /// Where a ray's tip begins to fade, as a part of its length: its own short length solid, the rest fading.
+    static func haloRayFade(_ i: Int, reach: CGFloat) -> CGFloat { min(1, haloRayMaximum(i) / max(reach, 1)) }
     static func haloRayLengths(_ i: Int, samples: Int = 12) -> [CGFloat] {
         (0...samples).map { s in
             let w = 0.5 + 0.5 * sin(2 * Double.pi * Double(s) / Double(samples))

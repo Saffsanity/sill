@@ -19,8 +19,9 @@ struct CameraCornerLayer: View {
     /// The stream screen is in front: no Settings, tour or pairing overlay over it.
     let front: Bool
     /// Measured down from the screen's top (StreamScreen's `cornerEnds`): on its side where the area ends (the bar's
-    /// bottom edge; in Full Screen the picture's top beside the camera), upright how far down the column words may go
-    /// under the halo. Nil: the box iOS reports; no words under it.
+    /// bottom edge; in Full Screen the picture's top beside the camera), upright the bottom of what is beside the column
+    /// (the picture's bottom edge; Full Screen's room's), where the style ends. Nil: the box iOS reports; upright the
+    /// halo's own area.
     var bottom: CGFloat? = nil
     var freeTo: CGFloat? = nil
 
@@ -60,7 +61,7 @@ struct CameraCornerLayer: View {
                             }
                         }
                         .position(x: place.area.midX, y: place.area.midY)
-                    // Upright, the words under the halo (the percent, a swipe's name), where there is room.
+                    // Upright, the words under the pill, over the style (the percent, a swipe's name), where there is room.
                     if let words = place.words {
                         wordsUnder(style)
                             .frame(width: words.width, height: words.height)
@@ -71,6 +72,14 @@ struct CameraCornerLayer: View {
             }
         }
         .ignoresSafeArea()
+        #if DEBUG
+        // The harness's `-SillCornerName 1`: the shown style's name as a swipe shows it, held for the photo.
+        .onAppear {
+            if UserDefaults.standard.bool(forKey: "SillCornerName") {
+                flashed = CameraCorner.shown(CameraCorner.stored(storedRaw), battery: battery).name
+            }
+        }
+        #endif
         .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in
             let now = ProcessInfo.processInfo.isLowPowerModeEnabled
             Task { @MainActor in lowPower = now }
@@ -82,56 +91,50 @@ struct CameraCornerLayer: View {
                                              lowPower: lowPower)
         ZStack(alignment: .topLeading) {
             Color.black
-            Group {
-                if style == .macBattery, let percent = battery?.percent {
-                    if let pill = place.pillInArea {
-                        BatteryOutline(percent: percent, pill: pill)
-                    } else {
-                        BatteryRing(percent: percent, place: place)
-                    }
-                } else if style.moves {
-                    CornerAnimation(config: .init(style: style, size: place.area.size, centre: place.centre,
-                                                  lensRadius: place.lensRadius, pill: place.pillInArea, animates: animates))
-                }
-            }
-            // Upright nothing under iOS's pill: the style outside its outline alone.
-            .mask {
+            // Upright nothing under iOS's pill: every shape lies outside its outline (CameraCorner's halo rules, checked),
+            // so no mask is needed (a mask costs a pass of its own every frame).
+            if style == .macBattery, let percent = battery?.percent {
                 if let pill = place.pillInArea {
-                    Path { path in
-                        path.addRect(CGRect(origin: .zero, size: place.area.size))
-                        path.addPath(Path(CameraCorner.outline(pill)))
-                    }
-                    .fill(style: FillStyle(eoFill: true))
+                    BatteryOutline(percent: percent, pill: pill)
                 } else {
-                    Color.black
+                    BatteryRing(percent: percent, place: place)
                 }
+            } else if style.moves {
+                CornerAnimation(config: .init(style: style, size: place.area.size, centre: place.centre,
+                                              lensRadius: place.lensRadius, pill: place.pillInArea, animates: animates))
             }
             if place.pill == nil { words(style, place) }
         }
     }
 
-    /// Upright, under the halo: a swipe's name for a moment, else the Mac Battery's percent (and its bolt while charging),
-    /// centred in the column.
+    /// Upright, under the pill in the room below it: a swipe's name for a moment, over the style on a backing of its own,
+    /// else the Mac Battery's percent (and its bolt while charging), large, centred in the column.
     @ViewBuilder private func wordsUnder(_ style: CameraCorner.Style) -> some View {
         Group {
             if let flashed {
                 Text(flashed)
                     .font(.system(size: 11, weight: .semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 3)
+                    .background(Capsule().fill(Color.black.opacity(0.78)))
                     .transition(.opacity)
             } else if style == .macBattery, let percent = battery?.percent {
                 HStack(spacing: 2) {
                     if battery?.charging == true {
-                        Image(systemName: "bolt.fill").font(.system(size: 10, weight: .bold))
+                        Image(systemName: "bolt.fill").font(.system(size: 14, weight: .bold))
                     }
                     Text(CameraCorner.Copy.percent(percent))
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.system(size: 20, weight: .semibold))
                         .monospacedDigit()
                 }
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .padding(.horizontal, 3)
             }
         }
         .foregroundStyle(.white)
-        .lineLimit(1)
-        .minimumScaleFactor(0.7)
         .accessibilityHidden(true)
     }
 
@@ -427,56 +430,76 @@ private final class CornerLayersView: UIView {
 
     // MARK: Halos round the pill, upright
 
+    /// A ray's picture: `colour` along its length, solid to `from` (a part of it), then fading to nothing at its tip.
+    private static func fading(_ colour: UIColor, from: CGFloat) -> CGImage? {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = false
+        return UIGraphicsImageRenderer(size: CGSize(width: 64, height: 1), format: format).image { context in
+            let colours = [colour.cgColor, colour.cgColor, colour.withAlphaComponent(0).cgColor] as CFArray
+            let locations: [CGFloat] = [0, from, 1]
+            if let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colours, locations: locations) {
+                context.cgContext.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: 64, y: 0), options: [])
+            }
+        }.cgImage
+    }
+
     /// The pill grown by `by`, as a path whose ends stay half circles.
     private static func capsule(_ pill: CGRect, _ by: CGFloat) -> CGPath {
         let r = CameraCorner.grown(pill, by: by)
         return CGPath(roundedRect: r, cornerWidth: r.width / 2, cornerHeight: r.width / 2, transform: nil)
     }
 
-    /// Ripples: rings in the pill's shape, growing outward from just outside it as they fade.
+    /// Ripples: rings in the pill's shape, growing outward from just outside it down through the room below as they fade,
+    /// spreading apart on the way (CameraCorner.haloRipples).
     private func haloRipples(_ c: CornerAnimation.Config, _ pill: CGRect) {
-        let n = CameraCorner.rippleCount, period = CameraCorner.haloRipplePeriod
+        let plan = CameraCorner.haloRipples(below: c.size.height - pill.maxY)
+        let n = plan.count, period = plan.period
+        let t = CameraCorner.haloRippleTiming(plan)
         for i in 0..<n {
             let ring = CAShapeLayer()
             ring.frame = root.bounds
             ring.fillColor = nil
             ring.strokeColor = Self.blue.cgColor
             ring.lineWidth = 1.2
-            let still = CameraCorner.haloRipple(i)
+            let still = CameraCorner.haloRipple(i, plan)
             ring.path = Self.capsule(pill, still.out)
             ring.opacity = Float(still.alpha)
             if c.animates {
                 let grow = CABasicAnimation(keyPath: "path")
                 grow.fromValue = Self.capsule(pill, CameraCorner.clearance)
-                grow.toValue = Self.capsule(pill, CameraCorner.clearance + CameraCorner.haloRippleTravel)
+                grow.toValue = Self.capsule(pill, CameraCorner.clearance + plan.travel)
                 let fade = CABasicAnimation(keyPath: "opacity")
                 fade.fromValue = CameraCorner.rippleAlpha
                 fade.toValue = 0
                 let group = CAAnimationGroup()
                 group.animations = [grow, fade]
-                group.timingFunction = CAMediaTimingFunction(name: .linear)
+                // The distance (and with it the fade) as haloRippleAlong: steady near the pill, faster on the way down.
+                group.timingFunction = CAMediaTimingFunction(controlPoints: t.0, t.1, t.2, t.3)
                 ring.add(Self.repeating(group, duration: period, offset: period * Double(i) / Double(n)), forKey: "ripple")
             }
             root.addSublayer(ring)
         }
     }
 
-    /// Dots: the grid round the pill, a layer a band counted from its outline, the wave running outward from it.
+    /// Dots: the grid round the pill through the whole area, a layer a band counted from its outline (each only as large
+    /// as its dots), the wave running outward from it; the bands too far out for the wave to change in one still layer
+    /// (CameraCorner.dotLayers).
     private func haloDots(_ c: CornerAnimation.Config, _ pill: CGRect) {
-        let all = CameraCorner.haloDots(size: c.size, pill: pill)
-        let bands = Dictionary(grouping: all, by: \.band)
         let format = UIGraphicsImageRendererFormat()
         format.scale = root.contentsScale
         format.opaque = false
-        let renderer = UIGraphicsImageRenderer(size: c.size, format: format)
-        for (band, dots) in bands.sorted(by: { $0.key < $1.key }) {
+        for part in CameraCorner.dotLayers(CameraCorner.haloDots(size: c.size, pill: pill)) {
+            let band = part.band
+            let renderer = UIGraphicsImageRenderer(size: part.frame.size, format: format)
             let layer = CALayer()
-            layer.frame = root.bounds
+            layer.frame = part.frame
             layer.contentsScale = root.contentsScale
             layer.contents = renderer.image { context in
                 Self.blue.withAlphaComponent(CameraCorner.dotAlpha(band)).setFill()
-                for dot in dots {
-                    context.cgContext.fillEllipse(in: CGRect(x: dot.centre.x - dot.radius, y: dot.centre.y - dot.radius,
+                for dot in part.dots {
+                    context.cgContext.fillEllipse(in: CGRect(x: dot.centre.x - dot.radius - part.frame.minX,
+                                                             y: dot.centre.y - dot.radius - part.frame.minY,
                                                              width: 2 * dot.radius, height: 2 * dot.radius))
                 }
             }.cgImage
@@ -485,7 +508,7 @@ private final class CornerLayersView: UIView {
             let period = CameraCorner.dotPeriod
             let at = Int((phase / period * Double(opacities.count - 1)).rounded()) % (opacities.count - 1)
             layer.opacity = Float(opacities[at])
-            if c.animates {
+            if c.animates && part.moves {
                 let wave = CAKeyframeAnimation(keyPath: "opacity")
                 wave.values = opacities.map { Float($0) }
                 wave.calculationMode = .cubic
@@ -495,10 +518,12 @@ private final class CornerLayersView: UIView {
         }
     }
 
-    /// Sun Rays: short rays along the outline, pointing outward, each swinging in length; they do not turn.
+    /// Sun Rays: short rays along the outline, pointing outward, each swinging in length; they do not turn. Those under
+    /// the pill run on down into the room below, fading to their tips (CameraCorner.haloRayReach).
     private func haloRays(_ c: CornerAnimation.Config, _ pill: CGRect) {
         let n = CameraCorner.haloRayCount
         let start = CameraCorner.grown(pill, by: CameraCorner.rayGap)
+        let below = c.size.height - pill.maxY
         let width: CGFloat = 1.6
         for i in 0..<n {
             let at = CameraCorner.around(start, CGFloat(i) / CGFloat(n))
@@ -507,11 +532,20 @@ private final class CornerLayersView: UIView {
             holder.position = at.point
             holder.setAffineTransform(CGAffineTransform(rotationAngle: at.angle))
             let ray = CALayer()
+            let reach = CameraCorner.haloRayReach(i, angle: at.angle, below: below)
             ray.anchorPoint = CGPoint(x: 0, y: 0.5)
-            ray.bounds = CGRect(x: 0, y: 0, width: CameraCorner.haloRayMaximum(i), height: width)
+            ray.bounds = CGRect(x: 0, y: 0, width: reach, height: width)
             ray.position = CGPoint(x: 0.5, y: 0.5)
-            ray.cornerRadius = width / 2
-            ray.backgroundColor = Self.amber.withAlphaComponent(CameraCorner.rayAlpha(i)).cgColor
+            let colour = Self.amber.withAlphaComponent(CameraCorner.rayAlpha(i))
+            let fade = CameraCorner.haloRayFade(i, reach: reach)
+            if fade < 1 {
+                // A long ray: solid for a short ray's length, then fading to its tip (a still picture, stretched).
+                ray.contents = Self.fading(colour, from: fade)
+                ray.contentsGravity = .resize
+            } else {
+                ray.cornerRadius = width / 2
+                ray.backgroundColor = colour.cgColor
+            }
             let lengths = CameraCorner.haloRayLengths(i)
             let phase = CameraCorner.rayPhase(i)
             let still = Int((phase / CameraCorner.rayPeriod * Double(lengths.count - 1)).rounded()) % (lengths.count - 1)

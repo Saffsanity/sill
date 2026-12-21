@@ -1383,9 +1383,10 @@ struct StreamScreen: View {
 
     /// Where the camera's style ends, for CameraCornerLayer, measured down from the screen's top: `bottom`, on its side,
     /// the bar's bottom edge while the controls show, and in Full Screen the top of the picture's room beside the camera
-    /// where the picture reaches into the column (else nil: the box iOS reports); `freeTo`, upright, how far down the
-    /// column is free for words under the style (the first row's top while the controls show, the screen's foot less the
-    /// home indicator's inset in Full Screen where the picture keeps out of the column; else nil).
+    /// where the picture reaches into the column (else nil: the box iOS reports); `freeTo`, upright, the bottom of what is
+    /// beside the column, where the style ends (the picture's pane's bottom edge while the controls show, Larger Picture's
+    /// room included, the rows starting under it; the screen's foot less the home indicator's inset in Full Screen where
+    /// the picture's room keeps out of the column; else nil: the halo's own area).
     private func cornerEnds(_ geo: GeometryProxy, layout: TourLayout, hidden: Bool, insets: FullScreenPolicy.Insets, room: CGRect,
                             cover: PhonePortraitLayout.Column?, side: CoverSide?,
                             largerKeyboard: CGFloat?) -> (bottom: CGFloat?, freeTo: CGFloat?) {
@@ -1399,16 +1400,13 @@ struct StreamScreen: View {
             if !hidden {
                 let rows = PhonePortraitLayout(size: CGSize(width: geo.size.width + cover.width, height: geo.size.height),
                                                keyboard: largerKeyboard, column: cover)
-                return (nil, top + rows.row1.minY - Self.cornerWordsGap)
+                return (nil, top + rows.picture.maxY)
             }
             return (nil, room.maxX <= geo.size.width - cover.width ? top + geo.size.height - insets.bottom : nil)
         default:
             return (nil, nil)
         }
     }
-
-    /// The gap kept between the words under the camera's style and the first row upright.
-    private static let cornerWordsGap: CGFloat = 6
 
     /// The posture this screen's reader reads (DuoPosture.read).
     private func posture(_ geo: GeometryProxy) -> DuoPosture { DuoPosture.read(geo, duoEnvironment) }
