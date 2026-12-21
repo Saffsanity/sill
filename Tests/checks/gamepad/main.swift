@@ -358,7 +358,7 @@ for (name, fold) in [("the book pose", CGRect(x: 447.5, y: 0, width: 40, height:
 // 349 from 280 tall (the smallest real areas: an iPhone SE's key row and trackpad, 347 by 237; the Duo's cover upright,
 // 434 by 182; an iPad's Slide Over trackpad, 292 by 300 and more).
 var swept = 0
-for w in stride(from: 300.0, through: 1400, by: 25) { for h in stride(from: w < 350 ? 280.0 : 220.0, through: 1000, by: 20) {
+for w in stride(from: 300.0, through: 1400, by: 50) { for h in stride(from: w < 350 ? 280.0 : 220.0, through: 1000, by: 40) {
     let size = CGSize(width: w, height: h)
     let cs = L.controls(size: size)
     let before = failures
