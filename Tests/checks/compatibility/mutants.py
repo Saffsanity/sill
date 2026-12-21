@@ -5,6 +5,25 @@ import os, shutil, subprocess, sys, tempfile
 WT = sys.argv[1]
 HERE = os.path.dirname(os.path.abspath(__file__))
 MUTANTS = [
+    # Stats for Nerds (kind 58, MacStats.swift).
+    ("the hello's stats not on the wire", "Compatibility.swift", "    public var stats: Int?\n", "    public var stats: Int? { get { nil } set {} }\n"),
+    ("the list's stats not on the wire", "Switcher.swift", "    public var stats: Int?\n", "    public var stats: Int? { get { nil } set {} }\n"),
+    ("a device that never said it takes it", "MacStats.swift", "    public static func deviceTakes(_ helloStats: Int?) -> Bool { (helloStats ?? 0) >= generation }",
+     "    public static func deviceTakes(_ helloStats: Int?) -> Bool { true }"),
+    ("an older host asked", "MacStats.swift", "    public static func hostSends(_ listStats: Int?) -> Bool { (listStats ?? 0) >= generation }",
+     "    public static func hostSends(_ listStats: Int?) -> Bool { (listStats ?? 1) >= generation }"),
+    ("generation 2", "MacStats.swift", "    public static let generation = 1\n", "    public static let generation = 2\n"),
+    ("a stop read as on", "MacStats.swift", "        return ask.stop != true\n", "        return true\n"),
+    ("the ask's cap ignored", "MacStats.swift", "        guard payload.count <= maxPayload, let ask = Wire.decode(StatsAsk.self, from: payload) else { return nil }",
+     "        guard let ask = Wire.decode(StatsAsk.self, from: payload) else { return nil }"),
+    ("the figures' cap ignored", "MacStats.swift", "        guard payload.count <= maxPayload else { return nil }\n        return Wire.decode(MacStats.self, from: payload)",
+     "        return Wire.decode(MacStats.self, from: payload)"),
+    ("a stop of false sent", "MacStats.swift", "    public init(stop: Bool? = nil) { self.stop = stop == true ? true : nil }", "    public init(stop: Bool? = nil) { self.stop = stop }"),
+    ("negative counts kept", "MacStats.swift", "        self.captured = captured.map { max(0, $0) }", "        self.captured = captured"),
+    ("encode time not to a tenth", "MacStats.swift", "        return (max(0, ms) * 10).rounded() / 10", "        return max(0, ms)"),
+    ("a non-number kept", "MacStats.swift", "        guard ms.isFinite else { return nil }\n", ""),
+    ("the model under another name", "MacStats.swift", "    public var model: String?\n", "    public var modelID: String?\n    public var model: String? { get { modelID } set { modelID = newValue } }\n"),
+    ("kind 58 as 59", "StreamMessage.swift", "    case macStats = 58 ", "    case macStats = 59 "),
     ("no leading v dropped", "Compatibility.swift", "if let first = scalars.first, first == \"v\" || first == \"V\" { scalars.removeFirst() }", ""),
     ("only a lowercase v dropped", "Compatibility.swift", "first == \"v\" || first == \"V\"", "first == \"v\""),
     ("trailing dots kept", "Compatibility.swift", "while prefix.last == \".\" { prefix.removeLast() }", ""),
@@ -111,25 +130,6 @@ MUTANTS = [
     ("kind 34 as 36", "StreamMessage.swift", "case fileChunk = 34", "case fileChunk = 36"),
     ("FileChunk offset read at wrong byte", "Files.swift", "let offset = d.readBigEndian(UInt64.self, at: 14 + n)", "let offset = d.readBigEndian(UInt64.self, at: 6 + n)"),
     ("kind 49 as 48", "StreamMessage.swift", "case fileTransfer = 49", "case fileTransfer = 48"),
-    # Stats for Nerds (kind 58, MacStats.swift).
-    ("the hello's stats not on the wire", "Compatibility.swift", "    public var stats: Int?\n", "    public var stats: Int? { get { nil } set {} }\n"),
-    ("the list's stats not on the wire", "Switcher.swift", "    public var stats: Int?\n", "    public var stats: Int? { get { nil } set {} }\n"),
-    ("a device that never said it takes it", "MacStats.swift", "    public static func deviceTakes(_ helloStats: Int?) -> Bool { (helloStats ?? 0) >= generation }",
-     "    public static func deviceTakes(_ helloStats: Int?) -> Bool { true }"),
-    ("an older host asked", "MacStats.swift", "    public static func hostSends(_ listStats: Int?) -> Bool { (listStats ?? 0) >= generation }",
-     "    public static func hostSends(_ listStats: Int?) -> Bool { (listStats ?? 1) >= generation }"),
-    ("generation 2", "MacStats.swift", "    public static let generation = 1\n", "    public static let generation = 2\n"),
-    ("a stop read as on", "MacStats.swift", "        return ask.stop != true\n", "        return true\n"),
-    ("the ask's cap ignored", "MacStats.swift", "        guard payload.count <= maxPayload, let ask = Wire.decode(StatsAsk.self, from: payload) else { return nil }",
-     "        guard let ask = Wire.decode(StatsAsk.self, from: payload) else { return nil }"),
-    ("the figures' cap ignored", "MacStats.swift", "        guard payload.count <= maxPayload else { return nil }\n        return Wire.decode(MacStats.self, from: payload)",
-     "        return Wire.decode(MacStats.self, from: payload)"),
-    ("a stop of false sent", "MacStats.swift", "    public init(stop: Bool? = nil) { self.stop = stop == true ? true : nil }", "    public init(stop: Bool? = nil) { self.stop = stop }"),
-    ("negative counts kept", "MacStats.swift", "        self.captured = captured.map { max(0, $0) }", "        self.captured = captured"),
-    ("encode time not to a tenth", "MacStats.swift", "        return (max(0, ms) * 10).rounded() / 10", "        return max(0, ms)"),
-    ("a non-number kept", "MacStats.swift", "        guard ms.isFinite else { return nil }\n", ""),
-    ("the model under another name", "MacStats.swift", "    public var model: String?\n", "    public var modelID: String?\n    public var model: String? { get { modelID } set { modelID = newValue } }\n"),
-    ("kind 58 as 59", "StreamMessage.swift", "    case macStats = 58 ", "    case macStats = 59 "),
 ]
 caught = 0
 for name, file, old, new in MUTANTS:
