@@ -1035,6 +1035,13 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   before, on it already, a window that never comes; nothing picked; another stop picks as before; back where they were
   as it goes, back on it as it returns; the CLI's `--no-virtual-desktop-apps`; the switch from a paired device and an
   unpaired one; it imports live.py's host and client.
+  `Scripts/keyboard-check/live.py OUT` (TEST ONLY;
+  docs/steps/2026-12-21-fix-071-keys-2.md) runs four synthetic test hosts on loopback
+  (about 40 s) with the dry run's input log: a hover and a drag with their travel (#481),
+  ⌃←, right ⌥ as ⌘ and Hyper K as a keyboard's events (#549), and the iPad's keyboard
+  switched to Chinese and back with the first letter behind each switch (#482), by the
+  shortcut and by selection, on input sources of the host's own
+  (`SILL_TEST_INPUT_SOURCES`).
   `Scripts/privacy-check/live.py OUT [case…|all]` (TEST ONLY;
   docs/privacy-mode-plan.md, part 1) runs Lock this Mac when the last device leaves on
   synthetic test hosts on loopback (each under 60 s, the lock a dry run): the wait,
@@ -1048,13 +1055,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   only: the tracks, the edits, every picture's time and sync mark, the sound decoded to find the test
   tone's clicks) into `.build/recording-check`; `run.sh [case …]` runs `run.py`'s ten cases on
   synthetic test hosts on loopback (each under a minute: plain, still, still-sound, parts, oldmac-still,
-  oldmac-gaveup, oldmac-moving, kill, full, lock) and checks their gates. `Scripts/keyboard-check/live.py OUT` (TEST ONLY;
-  docs/steps/2026-12-21-fix-071-keys-2.md) runs four synthetic test hosts on loopback
-  (about 40 s) with the dry run's input log: a hover and a drag with their travel (#481),
-  ⌃←, right ⌥ as ⌘ and Hyper K as a keyboard's events (#549), and the iPad's keyboard
-  switched to Chinese and back with the first letter behind each switch (#482), by the
-  shortcut and by selection, on input sources of the host's own
-  (`SILL_TEST_INPUT_SOURCES`). `Scripts/iso-keys-check/live.py OUT` (TEST ONLY;
+  oldmac-gaveup, oldmac-moving, kill, full, lock) and checks their gates. `Scripts/iso-keys-check/live.py OUT` (TEST ONLY;
   docs/steps/2026-11-29-iso-keys.md) runs one synthetic test host on loopback
   (about 10 s) with the dry run's input log: ⌥ with the ISO keyboards' Non-US \
   as a device of 0.6.2 sends it, ⌘ with it, ⌥ with Non-US #, and a backslash

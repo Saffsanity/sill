@@ -461,11 +461,6 @@ trackpad's surface laid over it, which hands the Pencil and iPadOS's pointer on 
 the picture; this device's own arrow shows; the tour's picture card is "The Picture
 Is a Trackpad"; Settings dims Hold, Then Drag and Follow the Pointer, Direct Touch's
 rows; anything else is Direct Touch; `-SillSettingsScroll touch` the pane at its row, #178),
-`-Sill.optionAsCommand off|left|right|both` and `-Sill.capsLock
-switchBoth|switchMac|hyper|capitals` (its Use Option as ⌘ and Caps Lock for one run, in the
-normal app too, #549 and #482: HardwareKeyMap; the console's `hwkey:` lines say what each
-key became; the rows end the Keys group while a hardware keyboard is attached, which
-`-SillHardwareKeyboard 1` says one is),
 `-Sill.holdToLockModifiers 1` (its Hold to Lock
 Modifiers on for one run, in the normal app too: a finger held a second on ctrl,
 opt, cmd or shift locks it, #268; `-SillSettingsScroll keys` the pane at its
@@ -672,7 +667,11 @@ view sees; `-SillKeyProbe 1` adds GameController's own view of each key,
 over Send ⌘ Shortcuts and on an iPad too (on by default only on a Mac running the iPad
 app with that switch on, #129; `keyboard: the ⌘ shortcuts' key commands …` says which
 at the first ask and at each change), and `-SillTurnAt <s>[,<s>…]` turns an iPhone's scene
-mid-session (iPadOS's windowing refuses). `Tests/keyrig` presses real keys (and holds them, `wait:S`) and turns a
+mid-session (iPadOS's windowing refuses). `-Sill.optionAsCommand off|left|right|both` and
+`-Sill.capsLock switchBoth|switchMac|hyper|capitals` set its Use Option as ⌘ and Caps Lock for
+a run, in the normal app too (#549 and #482, HardwareKeyMap): the `hwkey:` lines say what each
+key became, `textinput: the Mac's input source follows: zh-Hans` when the Mac is told of a
+switch, and the two rows end Settings' Keys group while a hardware keyboard is attached. `Tests/keyrig` presses real keys (and holds them, `wait:S`) and turns a
 wheel inside the simulator; after its keys UIKit there counts a hardware keyboard,
 so a fresh simulator is the one that shows the software keyboard. Each hardware
 key's down line ends in who types its characters (`; the Mac types: en-US`, `;

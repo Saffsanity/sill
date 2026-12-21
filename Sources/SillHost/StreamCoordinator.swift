@@ -6066,13 +6066,13 @@ package final class StreamCoordinator {
                               hostVersion: hostVersion, protocol: SillProtocol.current,
                               gestures: TrackpadGesture.generation, clipboard: clipboard.advertised,
                               pencil: PenInput.generation)
-        // This host takes a two-finger pinch and turn as the Mac's own trackpad gestures (PinchGestures), so a
-        // device whose Pinch is Zoom on ‹Mac› sends them.
-        list.pinch = Pinch.generation
         // This host's input source follows a device's keyboard (InputSourceSwitch, issue #482), and whether its own
         // Caps Lock switches it, so that a device's does too.
         list.inputSource = InputSource.generation
         list.capsLockSwitches = injector.inputSources.capsLockSwitches ? true : nil
+        // This host takes a two-finger pinch and turn as the Mac's own trackpad gestures (PinchGestures), so a
+        // device whose Pinch is Zoom on ‹Mac› sends them.
+        list.pinch = Pinch.generation
         // This host repeats a device's held key (KeyRepeat), so a device sends it a hardware keyboard's
         // characters as keys.
         list.keyRepeat = KeyRepeat.generation
