@@ -42,11 +42,13 @@ struct CameraCornerLayer: View {
                                                   occlusions: DuoPosture.occlusions(geo, duoEnvironment), screen: geo.size,
                                                   bottom: bottom.map { $0 + top }, freeTo: freeTo.map { $0 + top }) {
                 // Stats for Nerds keeps off the camera's corner, whatever style it shows (the camera is there with
-                // none): docs/stats-plan.md, "Wiring for the drafts".
+                // none): docs/stats-plan.md, "Wiring for the drafts". Less its gap all round: the area ends at the bar's
+                // bottom or the picture's top, and the overlay may sit right under it, as it did before.
+                let kept = place.area.insetBy(dx: StatsForNerds.gap, dy: StatsForNerds.gap)
                 Color.clear
-                    .frame(width: place.area.width, height: place.area.height)
+                    .frame(width: max(0, kept.width), height: max(0, kept.height))
                     .statsKeepOff()
-                    .position(x: place.area.midX, y: place.area.midY)
+                    .position(x: kept.midX, y: kept.midY)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
                 let style = CameraCorner.shown(CameraCorner.stored(storedRaw), battery: battery)
