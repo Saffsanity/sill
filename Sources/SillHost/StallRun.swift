@@ -11,10 +11,12 @@ import Foundation
 /// listener); the log then says whether a device got in after that. A device that gets in ends the run, and so do ten
 /// minutes without another.
 ///
-/// What counts (`counts`): a connection from another device on this Mac's networks, peer-to-peer Wi-Fi or a VPN, while no
-/// device is connected through that door. Not one from this Mac itself (its own connections pass where a device's are
-/// held), and not one from the internet (a scanner opens the port and says nothing, all day). Pure (Foundation alone),
-/// `now` passed in as seconds on one monotonic clock; checked by Tests/checks/stall-run.
+/// What counts (`counts`): a connection from another device on this Mac's own networks (its cable among them) or
+/// peer-to-peer Wi-Fi, while no device is connected through that door. Not one from this Mac itself (its own connections
+/// pass where a device's are held), not one through a VPN (a phone's path that died under its dial looks the same, and
+/// nobody is at the Mac to read the menu), and not one from the internet (a scanner opens the port and says nothing, all
+/// day): those are the minute's line's alone. Pure (Foundation alone), `now` passed in as seconds on one monotonic clock;
+/// checked by Tests/checks/stall-run.
 package struct StallRun: Equatable, Sendable {
     /// So many in a row say that something holds them: a tap on the device and its own retries make three within a minute.
     static let says = 3
@@ -86,10 +88,10 @@ package struct StallRun: Equatable, Sendable {
     /// The run is over; when the listener was last replaced is remembered.
     mutating func forget() { count = 0; from = []; since = 0; replacedNow = false; lastAt = -.infinity }
 
-    /// Whether a connection says anything about what holds a device's: one from another device on this Mac's networks,
-    /// peer-to-peer Wi-Fi or a VPN. `origin`: OriginPolicy's word for it.
+    /// Whether a connection says anything about what holds a device's: one from another device on this Mac's own networks or
+    /// peer-to-peer Wi-Fi. `origin`: OriginPolicy's word for it.
     static func counts(origin: String, fromThisMac: Bool) -> Bool {
-        !fromThisMac && ["lan", "direct", "vpn"].contains(origin)
+        !fromThisMac && ["lan", "direct"].contains(origin)
     }
 
     // MARK: The log's lines (the CLI's too, only where connections stall)

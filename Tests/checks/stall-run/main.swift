@@ -9,8 +9,9 @@ typealias R = StallRun
 
 // MARK: What counts
 
-check(["lan", "direct", "vpn"].allSatisfy { R.counts(origin: $0, fromThisMac: false) }, "another device's on this Mac's networks, peer-to-peer Wi-Fi or a VPN counts")
-check(["loopback", "relay", "internet", ""].allSatisfy { !R.counts(origin: $0, fromThisMac: false) }, "loopback, a relay on this Mac and the internet (a scanner's open port) never do")
+check(["lan", "direct"].allSatisfy { R.counts(origin: $0, fromThisMac: false) }, "another device's on this Mac's networks or peer-to-peer Wi-Fi counts")
+check(["vpn", "internet", "loopback", "relay", ""].allSatisfy { !R.counts(origin: $0, fromThisMac: false) },
+      "a VPN's (a path that died under the dial), the internet's (a scanner's open port), loopback's and a relay's on this Mac never do")
 check(["lan", "direct", "vpn", "loopback", "internet"].allSatisfy { !R.counts(origin: $0, fromThisMac: true) }, "nor one from this Mac itself, by whichever address")
 
 // MARK: The run
@@ -139,7 +140,8 @@ check(ordered(body(door, "    private func isADevices("), "if testHost, Self.tes
 let replace = body(server, "    func replaceStalledListener() -> Bool {")
 check(ordered(replace, "guard onListenerFailed != nil || (testHost && Door.testStalls), started, swap == .idle, retryItem == nil else { return false }", "beginSwap(retry: true)"),
       "server: the replacement is the listener's own, never the CLI's, and never beside another")
-check(ordered(body(server, "    func servesDevice(remote: Bool) -> Bool {"), "$0.route.isRemote == remote", "!= .loopback", "!= .relay"), "server: a client on this Mac is no device")
+check(ordered(body(server, "    func servesDevice(remote: Bool) -> Bool {"), "$0.route.isRemote == remote", "StallRun.counts(origin: $0.route.origin.rawValue, fromThisMac: false)"),
+      "server: a client on this Mac, or one through a VPN, says nothing of the others")
 check(ordered(access, "door.onStalls = {", "self?.stallsChanged(.remote, on)", "home.onStalls = {", "self?.stallsChanged(.home, on)"), "both doors tell the menu")
 check(ordered(access, "stalling.insert(door)", "stalling.remove(door)", "publish()") && access.contains("remote.connectionsStall = !stalling.isEmpty"), "the menu's line lasts while either door has a run")
 check(hooks.contains("\"SILL_TEST_STALLS\""), "SILL_TEST_STALLS is among the hooks a real host says it ignores")

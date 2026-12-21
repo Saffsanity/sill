@@ -1056,9 +1056,9 @@ final class StreamServer {
         return swap != .idle
     }
 
-    /// On `queue`: whether a device, not a client on this Mac, is connected through that door.
+    /// On `queue`: whether a device whose connections would count (StallRun.counts) is connected through that door.
     func servesDevice(remote: Bool) -> Bool {
-        clients.values.contains { $0.route.isRemote == remote && $0.route.origin != .loopback && $0.route.origin != .relay }
+        clients.values.contains { $0.route.isRemote == remote && StallRun.counts(origin: $0.route.origin.rawValue, fromThisMac: false) }
     }
 
     // MARK: The registration's refresh (ServiceRefresh)
