@@ -901,6 +901,31 @@ look answers 0 for Sill.app against Sill's requirement; after the pass is given 
 refused (errno 22). A pass for Sill.app alone also answers 0 while the folder's own metadata may be read, and fails
 (-67011) where it may not; the real profile's answer is not known without running it, so the pass is for the folder.
 
+**21.1 A program never lists a camera extension that registers after its first read (found the same morning).** With
+Sill Camera starting again, Sill still said "hasn't shown up": Sill read CoreMediaIO's list at its start, 50 ms before
+macOS replaced Sill Camera (it does at Sill's start after every update), and its list never gained the new one, while
+`system_profiler` (a program started afterwards) listed it. Watched with a small lister started before an install:
+"Sill Camera LISTED" at 08:19:14, "absent" at 08:19:48 when macOS replaced it, and absent for the rest of its 200 s,
+though programs started then listed it; Sill itself: "Sill Camera went away; Sill feeds it again when it comes back",
+then "hasn't shown up". Sill's own CoreMediaIO log shows why: its providers are set up once, at the first read, and
+nothing follows. So until now every update of Sill would have left Sill Camera unfed until Sill was opened again.
+
+Changed (CameraSinkPolicy "The first look", CameraSink): Sill reads CoreMediaIO's list for the first time only after
+macOS's word that Sill Camera is active (`activated`) and once a fresh program lists it (`system_profiler
+SPCameraDataType -json`, by Sill Camera's unique ID; it opens no camera), asked every second for 15 s, then every 10 s
+to two minutes, then every minute; "no program lists Sill Camera 10 s after macOS activated it" and Settings' "hasn’t
+shown up as a camera" come as before, and Sill's list stays unread, so it still finds a Sill Camera that comes late.
+Where it cannot ask at all, it reads the list 3 s after macOS's word. A list already read that lacks a Sill Camera
+which a fresh program lists (Sill Camera removed and installed again while Sill ran, or switched off and on in System
+Settings) is a new state, `.stale`: "Sill Camera started after Sill did, so Sill can’t see it yet. Quit Sill and open
+it again." (asked at the 1st, 2nd, 4th, 8th… look that misses it). Sill does not restart itself: a decision for Noah.
+Other apps that were open during an update of Sill have the same stale list until they are opened again; that is
+macOS's and nothing Sill can change.
+
+Live (Sill 0.7.1 (2721) replacing 2719, 08:26): "replacing build 2719 with 2721", "activated (build 2721)" at 26.661,
+Sill Camera 2721 started at 26.871, Sill's first CoreMediaIO read at 28.840, "Sill Camera found" at 28.878, "took
+Sill's feed" at 28.901, and Sill Camera's "fed by Sill … its program … is Sill's, signed by team 9B2KKVM937".
+
 ## Progress
 
 **2026-11-18, the first building run** (branch `camera`, pull request #401; notes in
