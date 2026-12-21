@@ -64,3 +64,14 @@ Known, not this branch's: on the cover upright, the Touch and Trackpad rows' col
 (test-build-071 shows the whole cover column so whenever those rows are in it: photos/probe/3f355135de10/cover-end.png);
 with the menus it is confined to that page.
 
+
+## Stats for Nerds placed (2026-12-21, after test-build-071 moved to b179a9f9)
+
+test-build-071 merged in (b2b6ddf9). HostSettingsPanel.swift conflicted in three places, each settled the menus' way:
+the `-SillSettingsScroll` switch (SettingsMenus.anchor kept, `stats` added there), the row IDs (gone; `statsRowID` is
+`SettingsMenus.Row.statsForNerds`), and the device's rows (on pages; Stats for Nerds' switch, `.onChange` and footnote
+word for word in its own getter `statsForNerdsRow`). It is the last row of Picture and Display, this device's (under
+This iPhone / This iPad), always shown, named last in the page's summary. Verified at 908ff32a: settings-menus 360
+checks and 50 of 50 mutants, the touched checks and run-all in full passing, swift build -c release, iOS Debug and
+Release for the simulator (16 MB stack in both); harness photos (39 cases against d64d3936: 25 identical, the rest only
+where the row and the summary changed, the glass Done button's shading and a 1-count difference on one page).
