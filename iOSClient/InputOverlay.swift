@@ -2598,7 +2598,7 @@ final class KeyboardGhostProbe: NSObject {
                 let shown = layer.presentation() ?? layer
                 guard !shown.isHidden, shown.opacity > 0.01 else { return false }
                 let inWindow = shown.convert(shown.bounds, to: root)
-                let rect = other.convert(inWindow, to: nil)
+                let rect = other.convert(inWindow, to: nil as UIWindow?)
                 let draws = layer.contents != nil || layer is CATextLayer || layer is CAShapeLayer
                     || String(describing: type(of: layer)).contains("Portal") || String(describing: type(of: layer)).contains("Host")
                 if draws, rect.width > 2, rect.height > 2, rect.minY < screen.height * 0.4, rect.maxY > 0,
@@ -2615,7 +2615,7 @@ final class KeyboardGhostProbe: NSObject {
                 print("keyboard ghost: show \(shows) frame \(frame): " + found.prefix(6).joined(separator: "; "))
             }
         }
-        if CACurrentMediaTime() - started > 0.6 { finish() }
+        if CACurrentMediaTime() - started > 0.6 * SlowMotion.factor { finish() }
     }
 
     /// Each layer under `layer` (6 deep at most below its window... deeper for the keyboard's keys), `visit`
