@@ -75,6 +75,9 @@ final class HostSettings {
         static let shareFiles = "shareFiles"
         static let filesFolder = "filesFolder"
         static let showPairingWindowToScreenSharing = "showPairingWindowToScreenSharing"
+        /// The menu bar icon (issue #495): whether it matches the last device's app icon, the one chosen here, and what
+        /// each paired device said.
+        static let menuBarIconFollows = "menuBarIconFollows", menuBarIcon = "menuBarIcon", deviceIcons = "deviceIcons"
     }
 
     var config: HostConfig {
@@ -157,6 +160,52 @@ final class HostSettings {
         }
     }
     @ObservationIgnored var onPairingWindowSharingChange: (@MainActor () -> Void)?
+
+    /// "Match the menu bar icon to your iPhone or iPad" (Settings › General; issue #495): the menu bar shows the drawing of
+    /// the app icon the paired device that connected last has on its Home Screen (MenuBarIcon.shown). On by default; a Mac
+    /// no device has told its icon shows the original, as ever. Turned off with nothing chosen here yet, the drawing on
+    /// show stays: it changes only when the person picks one.
+    var menuBarIconFollows: Bool {
+        didSet {
+            guard menuBarIconFollows != oldValue else { return }
+            defaults.set(menuBarIconFollows, forKey: Key.menuBarIconFollows)
+            if !menuBarIconFollows, menuBarIconChosen == nil {
+                menuBarIconChosen = MenuBarIcon.shown(follows: true, chosen: nil, devices: deviceIcons)   // tells the menu bar
+            } else {
+                onMenuBarIconChange?()
+            }
+        }
+    }
+    /// The icon chosen here, shown while it does not follow; nil until one is.
+    var menuBarIconChosen: MenuBarIcon? {
+        didSet {
+            guard menuBarIconChosen != oldValue else { return }
+            defaults.set(menuBarIconChosen?.rawValue, forKey: Key.menuBarIcon)
+            onMenuBarIconChange?()
+        }
+    }
+    /// What each paired device last said of its app icon, the last one at the end. For the drawing alone, never trust.
+    private(set) var deviceIcons: DeviceIcons {
+        didSet {
+            guard deviceIcons != oldValue else { return }
+            defaults.set(deviceIcons.saved, forKey: Key.deviceIcons)
+            onMenuBarIconChange?()
+        }
+    }
+    /// The drawing the menu bar shows now.
+    var menuBarIcon: MenuBarIcon { MenuBarIcon.shown(follows: menuBarIconFollows, chosen: menuBarIconChosen, devices: deviceIcons) }
+    /// The menu bar's drawing may have changed (StatusItemController, which draws it only when it has).
+    @ObservationIgnored var onMenuBarIconChange: (@MainActor () -> Void)?
+
+    /// A paired device said its app icon, at connect or as it changed (StreamCoordinator.onDeviceIcon).
+    func deviceIconHeard(_ icon: String, from keyPrefix: String, paired: Set<String>) {
+        deviceIcons.heard(icon, from: keyPrefix, paired: paired)
+    }
+
+    /// Drops the icon of a device that was removed.
+    func forgetDeviceIcon(_ keyPrefix: String) {
+        deviceIcons.forget(keyPrefix)
+    }
 
     /// Under Darken this Mac's screen (Settings › Devices; docs/privacy-mode-plan.md, part 2): only while a device is
     /// away from home (on by default) or whenever one is connected. Kept while darkening is off, so turning it on again
@@ -265,6 +314,8 @@ final class HostSettings {
             Key.darkenSilencesSpeakers: base.darkenSilencesSpeakers,
             // Off: whoever can see this Mac's screen remotely could read a code (PairingWindowSharing).
             Key.showPairingWindowToScreenSharing: false,
+            // On (issue #495): nothing changes in the menu bar until a paired device with another icon connects.
+            Key.menuBarIconFollows: true,
         ])
         config = HostConfig(maxFPS: defaults.integer(forKey: Key.maxFPS),
                             captureScale: CGFloat(defaults.double(forKey: Key.captureScale)),
@@ -311,6 +362,10 @@ final class HostSettings {
         remoteAddressName = defaults.string(forKey: Key.remoteAddressName) ?? ""
         updateCheck = defaults.bool(forKey: Key.updateCheck)
         showPairingWindowToScreenSharing = defaults.bool(forKey: Key.showPairingWindowToScreenSharing)
+        menuBarIconFollows = defaults.bool(forKey: Key.menuBarIconFollows)
+        // A name saved by a later Sill for Mac that this one has no drawing of: nothing chosen.
+        menuBarIconChosen = defaults.string(forKey: Key.menuBarIcon).flatMap(MenuBarIcon.init(rawValue:))
+        deviceIcons = DeviceIcons(saved: defaults.stringArray(forKey: Key.deviceIcons) ?? [])
         settingsTab = defaults.string(forKey: Key.settingsTab).flatMap(SettingsTab.init(rawValue:)) ?? .general
         permissionsOnboardingDismissed = defaults.bool(forKey: Key.permissionsOnboardingDismissed)
         askedScreenRecording = defaults.bool(forKey: Key.askedScreenRecording)

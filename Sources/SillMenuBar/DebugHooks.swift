@@ -676,11 +676,12 @@ enum DebugHooks {
         }
         try? menuText.write(to: out.appendingPathComponent("menu.txt"), atomically: true, encoding: .utf8)
         renderGlyphSheet(to: out.appendingPathComponent("glyphs.png"))
+        renderMenuBarIcons(to: out)
         print("Previews written to \(out.path)")
         exit(0)
     }
 
-    private static func render<V: View>(_ view: V, appearance: NSAppearance.Name, to url: URL) {
+    static func render<V: View>(_ view: V, appearance: NSAppearance.Name, to url: URL) {
         let host = NSHostingView(rootView: view)
         host.appearance = NSAppearance(named: appearance)
         host.frame = NSRect(origin: .zero, size: host.fittingSize)

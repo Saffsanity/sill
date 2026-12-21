@@ -123,6 +123,13 @@ public struct Hello: Codable, Sendable, Equatable {
     /// host offers it the files its person sends and answers its pick. Nil from every device before: a host
     /// sends it neither kind.
     public var files: Int?
+    /// The app icon this device shows on its Home Screen, by its name in Sill's Settings there ("original",
+    /// "retroSunshine": AppIconChoice's raw value; issue #495): Sill for Mac's menu bar icon can match it. Display only,
+    /// and only from a paired key. A string, never an enum: a Mac reads a name it does not know as the original's
+    /// (`AppIconName.clean`, MenuBarIcon). `ClientStats.appIcon` says it again each second, so a change during a session,
+    /// the only time Settings offers one, reaches the Mac too. Nil from every device before it, which changes nothing on
+    /// the Mac, and a host before it skips the key. Set after the initializer.
+    public var appIcon: String?
 
     public init(appVersion: String? = nil, build: String? = nil, protocol: Int? = nil, device: String? = nil,
                 audio: [String]? = nil, offConsoleView: Int? = nil, files: Int? = nil) {
@@ -130,5 +137,20 @@ public struct Hello: Codable, Sendable, Equatable {
         self.audio = audio
         self.offConsoleView = offConsoleView
         self.files = files
+    }
+}
+
+/// The name of a device's app icon as it travels (`Hello.appIcon`, `ClientStats.appIcon`). A device sends one of its own
+/// choices' raw values; a host takes any name of that form, for an icon a later device may add, and nothing else.
+public enum AppIconName {
+    /// The longest name a host takes; the longest today is 13 letters.
+    public static let limit = 40
+
+    /// A device's name for its icon when it is one: 1 to `limit` ASCII letters and digits. Nil for anything else (none
+    /// sent, a space, a slash, a newline that would forge a line of the log), which a host takes as nothing said.
+    public static func clean(_ said: String?) -> String? {
+        guard let said, (1...limit).contains(said.utf8.count),
+              said.utf8.allSatisfy({ (0x30...0x39).contains($0) || (0x41...0x5A).contains($0) || (0x61...0x7A).contains($0) }) else { return nil }
+        return said
     }
 }

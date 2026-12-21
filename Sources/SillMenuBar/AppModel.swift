@@ -168,6 +168,10 @@ final class AppModel {
                     settings.config = away ? settings.config.applyingAway(change) : settings.config.applying(change)
                     return settings.config
                 }
+                // The app icon a paired device shows, for the menu bar's (issue #495).
+                c.onDeviceIcon = { [settings, weak remote] key, icon in
+                    settings.deviceIconHeard(icon, from: key, paired: Set(remote?.pairedPrefixes ?? []))
+                }
                 // Not in HostConfig (it moves no listener): handed over on its own.
                 remote.setAddressName(settings.remoteAddressName)
                 settings.onAddressNameChange = { [settings, weak remote] in remote?.setAddressName(settings.remoteAddressName) }
@@ -345,8 +349,18 @@ final class AppModel {
     func removeDevice(_ id: String) -> String? {
         let prefix = coordinator?.status.snapshot.remote?.paired.first { $0.id == id }?.keyPrefix
         if let problem = remote?.remove(fingerprint: id) { return problem }
-        if let prefix { settings.forgetRemoteDevice(prefix) }
+        if let prefix {
+            settings.forgetRemoteDevice(prefix)
+            settings.forgetDeviceIcon(prefix)
+        }
         return nil
+    }
+
+    /// The device the menu bar icon follows now, by the name this Mac shows it with ("iPhone"); nil while it follows none
+    /// (the switch off, nothing said yet), or before the paired devices are read.
+    var menuBarIconDevice: String? {
+        guard settings.menuBarIconFollows, let key = settings.deviceIcons.latest?.key else { return nil }
+        return coordinator?.status.snapshot.remote?.paired.first { $0.keyPrefix == key }.map { StatusText.shortName($0.name) }
     }
 
     func renameDevice(_ id: String, to name: String) {

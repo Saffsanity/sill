@@ -198,6 +198,10 @@ public struct ClientStats: Codable, Hashable {
     public var audioBehindMs: Int?
     /// The sound's packets of that second that came too late to play. Nil as `audioBehindMs`.
     public var audioLate: Int?
+    /// This device's app icon, as `Hello.appIcon`, in every report: its Settings change it only during a session, and the
+    /// change reaches the Mac within a second (issue #495). Display only, and only from a paired key. Nil from every
+    /// device before it. Set after the initializer.
+    public var appIcon: String?
 
     public init(fps: Int, frameAgeMs: Int, rttMs: Int, device: String,
                 frameAgeMaxMs: Int? = nil, rttMaxMs: Int? = nil, audioBehindMs: Int? = nil, audioLate: Int? = nil,

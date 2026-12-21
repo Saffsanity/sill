@@ -107,6 +107,10 @@ MUTANTS = [
     ("recording true by default", "Viewport.swift", "                recording: Bool? = nil) {", "                recording: Bool? = true) {"),
     ("recording false by default (a device not recording sends no key)", "Viewport.swift", "                recording: Bool? = nil) {",
      "                recording: Bool? = false) {"),
+    # The app icon a device shows (issue #495): the hello's and the stats' `appIcon`.
+    ("appIcon not in the hello", "Compatibility.swift", "    public var appIcon: String?\n", "    public var appIcon: String? { get { nil } set {} }\n"),
+    ("appIcon not in the stats", "Viewport.swift", "    public var appIcon: String?\n", "    public var appIcon: String? { get { nil } set {} }\n"),
+    ("a hello always says an icon", "Compatibility.swift", "    public var appIcon: String?\n", "    public var appIcon: String? = \"original\"\n"),
     ("recordings not on the wire", "Switcher.swift", "    public var recordings: Int?\n", "    public var recordings: Int? { get { nil } set {} }\n"),
     ("kind 34 as 36", "StreamMessage.swift", "case fileChunk = 34", "case fileChunk = 36"),
     ("FileChunk offset read at wrong byte", "Files.swift", "let offset = d.readBigEndian(UInt64.self, at: 14 + n)", "let offset = d.readBigEndian(UInt64.self, at: 6 + n)"),

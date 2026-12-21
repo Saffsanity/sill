@@ -91,6 +91,10 @@ usage: sillclient.py PORT [seconds] [desktop|none|window:ID] [flags...]
                      for while the Mac changes something (its gate gives up after 2 s)
   --off-console-view the hello (sent even without --hello) says offConsoleView 1: this client shows a Mac's
                      off-console view (docs/off-console-plan.md); lists print offConsoleView=1 when they say it.
+  --app-icon=NAME[,NAME@T ...] the app icon this client shows on its Home Screen (issue #495): the hello (sent even
+                     without --hello) says appIcon NAME, and so does each second's stats (implies --stats); a
+                     later NAME@T from T seconds in, as an icon picked during the session. The host's log says
+                     "Menu bar icon: …" for a paired client (Sill for Mac alone)
   --audio            the hello (sent even without --hello) lists "aac-eld": this client plays the Mac's
                      sound, so a host with Send Audio on sends it kind 43. Each format (type 1) is printed
                      on one line; the packets (type 2) are counted each second (aud=) with their seq
@@ -263,7 +267,7 @@ INPUT = ("move", "tap", "key", "input")
 GESTURES = ("swipeUp", "swipeDown", "swipeLeft", "swipeRight", "pinch", "spread")
 VALUED = ("host", "device", "big-payload", "flood", "identity", "pair-url", "pair-code", "pin", "hello", "hello-delay", "then-code",
           "pair-hold", "expect-pair", "pair-v", "expect-menus", "ping", "dump", "room", "panel", "screen", "files-window", "expect-files", "files-pace",
-          "accept-files", "expect-received", "receive-pace")
+          "accept-files", "expect-received", "receive-pace", "app-icon")
 PAIR_RESULTS = ("ok", "cable", "shown", "openOnMac", "locked", "closed", "code", "busy", "expired", "stopped")
 # Sends that read or press the host's menus: only against a host started with the fixture's pid.
 MENU_SENDS = ("fetch", "press", "raw25", "raw27")
@@ -786,6 +790,16 @@ takes_files = valued("accept-files") is not None or "--decline-files" in flags o
     a.startswith("--pick-files@") for a in flags)
 if takes_files:
     hello = dict(hello if hello is not None else {"device": device}, files=1)
+# --app-icon: the app icon this client shows (issue #495): (from this many seconds in, its name), the first at 0.
+app_icons = []
+for part in (valued("app-icon") or "").split(","):
+    if part:
+        name, _, at = part.partition("@")
+        app_icons.append((float(at) if at else 0.0, name))
+app_icons.sort(key=lambda i: i[0])
+if app_icons:
+    stats = True
+    hello = dict(hello if hello is not None else {"device": device}, appIcon=app_icons[0][1])
 
 if flood:
     # Connections that are reset before a byte is sent: the door must not keep them (no descriptor
@@ -1029,6 +1043,8 @@ def bump(k, n=1):
 def stats_message():
     """Kind 12 as a device sends it once a second; with "recording": true while --recording is in force."""
     body = {"fps": 0, "frameAgeMs": 0, "rttMs": 0, "device": device, **({"recording": True} if recording_now else {})}
+    if app_icons:
+        body["appIcon"] = [name for at, name in app_icons if at <= time.time() - t0][-1]
     return msg(12, json.dumps(body).encode())
 
 def fire(e, now):

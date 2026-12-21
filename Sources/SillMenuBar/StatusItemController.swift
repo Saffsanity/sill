@@ -236,7 +236,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private let menu = NSMenu()
     private let model: AppModel
     private let card: NSHostingView<LiveStatusCard>
-    private var glyph: StatusGlyph.State?
+    private var glyph: (state: StatusGlyph.State, icon: MenuBarIcon)?
     private var menuOpen = false
 
     private static let attentionImage: NSImage? = {
@@ -256,15 +256,23 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         menu.delegate = self
         menu.autoenablesItems = false
         item.menu = menu
+        // Another drawing (issue #495): a device's app icon, the switch, a choice in Settings.
+        model.settings.onMenuBarIconChange = { [weak self] in self?.show(model.presentation) }
         show(model.presentation)
     }
 
     /// The glyph, tooltip and accessibility label for a new presentation.
     func show(_ p: StatusPresentation) {
         guard let button = item.button else { return }
-        if glyph != p.glyph {
-            glyph = p.glyph
-            button.image = StatusGlyph.image(p.glyph)
+        let icon = model.settings.menuBarIcon
+        if glyph?.state != p.glyph || glyph?.icon != icon {
+            // One line per change of drawing, and none for the original a launch starts with.
+            if glyph?.icon != icon, glyph != nil || icon != .standard {
+                print(MenuBarIcon.Copy.line(icon, follows: model.settings.menuBarIconFollows,
+                                            said: model.settings.deviceIcons.latest?.icon, from: model.menuBarIconDevice))
+            }
+            glyph = (p.glyph, icon)
+            button.image = StatusGlyph.image(p.glyph, icon: icon)
         }
         button.toolTip = p.tooltip
         button.setAccessibilityLabel(p.accessibilityLabel)
