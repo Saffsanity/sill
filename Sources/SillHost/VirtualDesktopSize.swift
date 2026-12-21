@@ -959,24 +959,30 @@ package enum VirtualDesktopSize {
     /// keeping no size at 2x whose shorter side is under `TestDisplay.shortOneXLeast` (744) points, in place of P4's 540:
     /// a Mac where the line runs elsewhere, which the fall back is for (every iPhone's size is under it; a size not kept
     /// then does what P3 and P4 saw one do, made or followed in place); `rateRefused`, `applySettings:` with the size it
-    /// has at another rate answers NO (a Mac that will not change a live display's rate: it is made again at the rate).
+    /// has at another rate answers NO (a Mac that will not change a live display's rate: it is made again at the rate);
+    /// `main`, macOS brings it up as the main display, as it had saved these screens (#576, #535), and takes the main place
+    /// back when Sill gives it (MainDisplay.TestMac); `mainKept`, the same but macOS takes none back.
     struct TestKnobs: Equatable {
         var switchRefused = false
         var stuck = false
         var late = false
         var shortOneX = false
         var rateRefused = false
-        init(switchRefused: Bool = false, stuck: Bool = false, late: Bool = false, shortOneX: Bool = false, rateRefused: Bool = false) {
+        var main = false
+        var mainKept = false
+        init(switchRefused: Bool = false, stuck: Bool = false, late: Bool = false, shortOneX: Bool = false, rateRefused: Bool = false,
+             main: Bool = false, mainKept: Bool = false) {
             self.switchRefused = switchRefused; self.stuck = stuck; self.late = late; self.shortOneX = shortOneX
-            self.rateRefused = rateRefused
+            self.rateRefused = rateRefused; self.main = main; self.mainKept = mainKept
         }
     }
 
     static let testStepsVariable = "SILL_TEST_VD_STEPS"
 
-    /// TEST ONLY: SILL_TEST_VD_STEPS (`switch-refused`, `stuck`, `late`, `short-1x`, `rate-refused`, separated by commas) on a test host whose
-    /// Virtual Desktop is only said (`on`: SILL_TEST_VIRTUAL_DESKTOP took): its knobs and the line it prints at start; a
-    /// word it does not know, or the variable without the hook, is a line and no knob.
+    /// TEST ONLY: SILL_TEST_VD_STEPS (`switch-refused`, `stuck`, `late`, `short-1x`, `rate-refused`, `main`, `main-kept`,
+    /// separated by commas) on a test host whose Virtual Desktop is only said (`on`: SILL_TEST_VIRTUAL_DESKTOP took): its
+    /// knobs and the line it prints at start; a word it does not know, or the variable without the hook, is a line and no
+    /// knob.
     static func testSteps(environment: [String: String], on: Bool) -> (knobs: TestKnobs, line: String?) {
         guard let raw = environment[testStepsVariable], !raw.isEmpty else { return (TestKnobs(), nil) }
         // The hook's variable written out: this file compiles without VirtualDesktopLife.swift too (Tests/checks/away-quality).
@@ -990,11 +996,13 @@ package enum VirtualDesktopSize {
             case "late": k.late = true
             case "short-1x": k.shortOneX = true
             case "rate-refused": k.rateRefused = true
+            case "main": k.main = true
+            case "main-kept": k.main = true; k.mainKept = true
             default: unknown.append(word)
             }
         }
         guard unknown.isEmpty else {
-            return (TestKnobs(), "\(testStepsVariable)=\(raw) ignored: it takes switch-refused, stuck, late, short-1x and rate-refused, separated by commas.")
+            return (TestKnobs(), "\(testStepsVariable)=\(raw) ignored: it takes switch-refused, stuck, late, short-1x, rate-refused, main and main-kept, separated by commas.")
         }
         return (k, "Test Virtual Desktop: its said display's steps: \(raw) (\(testStepsVariable)), not as the probes measured them.")
     }

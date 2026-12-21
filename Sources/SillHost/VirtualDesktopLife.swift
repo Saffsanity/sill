@@ -23,13 +23,19 @@ import Foundation
 /// - **Removed** its grace after; when switched off (the Desktop first to the main display, the coordinator's); at once off
 ///   console (it would join the other user's displays); at Quit and when macOS removes it (the coordinator's, not
 ///   asked here). Its windows move first (DesktopWindowLedger).
-/// - **Never the main display beside a real screen** (open decision 7 (a); the 2026-11-12 build 1411 night's shape,
-///   #357's suspect): once a real screen has worked `mainAfter` (2 s, as Watch's hysteresis), Sill's display in this role
-///   that is still the main display (CGMainDisplayID) goes, locked or not, as the headless release does. One that macOS
-///   left as an extra display stays while it is the Virtual Desktop and a device shows it.
+/// - **A real screen is the main display beside it** (open decision 7 (a), "never main beside a real screen"; the
+///   2026-11-12 build 1411 night's shape, #357's suspect). macOS decides which display is the main one, and brings Sill's
+///   up as it at times (MainDisplay says when and why). While a device shows it, it is never removed for that: Sill gives
+///   the main place back to the Mac's own screen (`handBack`), at once at its make (`handsBackAtMake`), else once it has
+///   been the main one `mainAfter` (2 s, as Watch's hysteresis); at most `handBacksMax` (3) times in one display's life,
+///   and never again after a time macOS did not take, so nothing is fought over; then it stays as it is while it is
+///   shown. Until 0.7.0 it was removed, shown or not, and the device that showed it had it made again: #576 and #535, a
+///   make and a removal every 3 s for as long as the device stayed. No device showing it, it goes once a real screen has
+///   worked `mainAfter`, locked or not, as the headless release does.
 /// - **The roles change hands without a second display**: the last real screen goes while it exists, and it is the
-///   headless one (macOS makes it main); a real screen comes back while a device shows it with the switch on and it is
-///   not the main display, and it is the Virtual Desktop again; otherwise the headless release (Watch's).
+///   headless one (macOS makes it main); a real screen comes back while a device shows it with the switch on, and it is
+///   the Virtual Desktop again, at once when macOS made that screen the main display, else once Sill gave the main place
+///   back, or could not (`staysInstead`: the headless release, due by then, asks); otherwise the headless release (Watch's).
 /// - **Spacing** (a device must not churn the Mac's displays; #333's monitors switch off at a display change): at most
 ///   one make or removal every `spacing` (3 s) and `perMinute` (10) in a minute, counting every change of the Desktop's
 ///   display, the headless role's too. A make or removal due sooner waits (`spaced`), and the newest request wins: the
@@ -44,9 +50,14 @@ struct VirtualDesktopLife: Equatable {
     static let spacing: Double = 3
     static let perMinute = 10
     static let minute: Double = 60
-    /// How long a real screen has worked before Sill's display, still the main display, goes: the headless role's
-    /// hysteresis (HeadlessDesktopPolicy.Watch.hysteresis), so both roles leave a real screen's return alike.
+    /// How long a real screen has worked before Sill's display, still the main display, goes (or, shown, gives the main
+    /// place back): the headless role's hysteresis (HeadlessDesktopPolicy.Watch.hysteresis), so both roles leave a real
+    /// screen's return alike.
     static let mainAfter: Double = 2
+    /// How many times Sill gives the main place back in one display's life: the make, a follow in place and a monitor that
+    /// comes can each have macOS arrange the displays anew; more, and something else wants it the main one (the person in
+    /// System Settings, another app), which Sill does not fight.
+    static let handBacksMax = 3
 
     /// What the coordinator sees at a look.
     struct Seen: Equatable {
@@ -84,7 +95,7 @@ struct VirtualDesktopLife: Equatable {
         case switchedOff
         /// This session is off the console.
         case offConsole
-        /// It was the main display, and a real screen has worked `mainAfter`.
+        /// It was the main display, a real screen has worked `mainAfter`, and no device shows it.
         case main
     }
 
@@ -104,6 +115,9 @@ struct VirtualDesktopLife: Equatable {
         case keep(until: Double?)
         /// Make it now (SillDisplays' `.desktop`, at VirtualDesktopSize's size), then `made(.virtualDesktop, at:)`.
         case make
+        /// A device shows it, and it is the main display beside a real screen: give the main place back to the Mac's own
+        /// screen now (MainDisplay.plan), then `handedBack(took:)`, and look again. It stays.
+        case handBack
         /// Remove it now, its windows first (DesktopWindowLedger), then `removed(at:)`.
         case remove(Why)
         /// A make or a removal is due, but waits for the spacing until then; look again then.
@@ -124,6 +138,11 @@ struct VirtualDesktopLife: Equatable {
     /// When real screens last went from none to some (the first look with some counts as their start); nil while none.
     private(set) var realSince: Double?
     private var lastReal: Int?
+    /// When it was found the main display beside a real screen (the first such look); nil while it is not.
+    private(set) var mainSince: Double?
+    /// How many times Sill gave the main place back in this display's life, and whether macOS did not take one.
+    private(set) var handBacks = 0
+    private(set) var handBackRefused = false
     /// The times of the last changes of the Desktop's display, the newest last, at most `perMinute`.
     private(set) var changes: [Double] = []
     /// How long it stays once no device shows it: Settings' choice (HostConfig.virtualDesktopWait, 5 or 30 s), which the
@@ -146,6 +165,11 @@ struct VirtualDesktopLife: Equatable {
             realSince = nil
         }
         lastReal = s.realScreens
+        if s.exists, s.isMain, s.realScreens > 0 {
+            if mainSince == nil { mainSince = now }
+        } else {
+            mainSince = nil
+        }
 
         if !s.exists {
             role = nil
@@ -153,9 +177,10 @@ struct VirtualDesktopLife: Equatable {
             // No real screen: the headless display, whatever it was made as. One Sill was not told it made: Watch's too,
             // never removed here.
             role = .headless
-        } else if role == .headless, s.switchOn, s.shown, !s.isMain, !s.locked, !s.offConsole {
-            // A real screen back while a device shows it with the switch on, and macOS left it an extra display: it stays
-            // as the Virtual Desktop (plan §1); otherwise the headless release, Watch's.
+        } else if role == .headless, shownBesideAScreen(s), !s.isMain || !mayHandBack {
+            // A real screen back while a device shows it with the switch on, and macOS left it an extra display (or Sill
+            // could not make it one: `staysInstead`): it stays as the Virtual Desktop (plan §1); otherwise the headless
+            // release, Watch's.
             role = .virtualDesktop
         }
 
@@ -165,9 +190,13 @@ struct VirtualDesktopLife: Equatable {
         }
         guard role == .virtualDesktop else { return .headless }
         if s.offConsole { return .remove(.offConsole) }
-        if s.isMain {
+        if s.isMain, !s.shown {
             let due = (realSince ?? now) + Self.mainAfter
             return now >= due ? spaced(.remove(.main), now: now) : .keep(until: due)
+        }
+        if s.isMain, s.switchOn, mayHandBack {
+            let due = max(realSince ?? now, mainSince ?? now) + Self.mainAfter
+            return now >= due ? .handBack : .keep(until: due)
         }
         if s.locked { return .keep(until: nil) }
         if !s.switchOn { return spaced(.remove(.switchedOff), now: now) }
@@ -176,18 +205,55 @@ struct VirtualDesktopLife: Equatable {
         return now >= end ? spaced(.remove(.grace), now: now) : .keep(until: end)
     }
 
+    // MARK: The main place (MainDisplay)
+
+    /// Whether Sill gives the main place back once more in this display's life.
+    private var mayHandBack: Bool { !handBackRefused && handBacks < Self.handBacksMax }
+
+    /// A device shows Sill's display as the Virtual Desktop beside a real screen: the switch on, unlocked, on the console.
+    private func shownBesideAScreen(_ s: Seen) -> Bool {
+        s.exists && s.realScreens > 0 && s.switchOn && s.shown && !s.locked && !s.offConsole
+    }
+
+    /// Right after its make: whether macOS brought it up as the main display beside a real screen, so the main place goes
+    /// back at once, before the Desktop's capture is built on it and the windows come back to it. macOS arranges a new
+    /// display in the step that brings it online, so there is nothing to wait for.
+    func handsBackAtMake(_ s: Seen) -> Bool { s.isMain && s.realScreens > 0 && mayHandBack }
+
+    /// The headless release is due (Watch's: a real screen has worked 2 s), but a device shows this display as its Virtual
+    /// Desktop, and only the main place is in the way: Sill gives that back (`handedBack`) and it stays, whether macOS
+    /// took it or not (`look`'s role), in place of a removal and a make for the device that shows it.
+    func staysInstead(_ s: Seen) -> Bool { role == .headless && shownBesideAScreen(s) && s.isMain && mayHandBack }
+
+    /// The coordinator gave the main place back; `took`: a real screen is the main display now. One that macOS did not take
+    /// is the last in this display's life.
+    mutating func handedBack(took: Bool) {
+        handBacks += 1
+        if !took { handBackRefused = true }
+        mainSince = nil
+    }
+
     /// The coordinator made the Desktop's display in `role` at `now` (the Virtual Desktop on a `.make`, or the headless
     /// one by Watch).
     mutating func made(_ role: Role, at now: Double) {
         self.role = role
         madeAt = now
+        newLife()
         record(now)
     }
 
     /// The Desktop's display went at `now`: removed by Sill (any reason, either role, Quit) or by macOS.
     mutating func removed(at now: Double) {
         role = nil
+        newLife()
         record(now)
+    }
+
+    /// Another display, or none: what was counted of the last one's main place is over.
+    private mutating func newLife() {
+        mainSince = nil
+        handBacks = 0
+        handBackRefused = false
     }
 
     /// The earliest time the next make or removal may be: `spacing` after the last change, and a minute after the
@@ -221,7 +287,7 @@ struct VirtualDesktopLife: Equatable {
         case .grace: return "no device has shown it for \(Int(grace)) s"
         case .switchedOff: return "turned off"
         case .offConsole: return "this session is off the console"
-        case .main: return "it was the main display and a real screen works again"
+        case .main: return "no device shows it, and it was the main display beside a real screen"
         }
     }
 
