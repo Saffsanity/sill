@@ -111,7 +111,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   keyboard's Hangul and Hanja): their usages, the window list's `keyRepeat` from which a
   Mac has them (`generation` 3, `macHasThem`), and why they are the Mac's keys 104 and
   102 (kVK_JIS_Kana and kVK_JIS_Eisu, as macOS makes them); pure, checked by
-  `Tests/checks/key-strokes` and `key-repeat`. `Audio.swift` — the Mac's sound
+  `Tests/checks/key-strokes` and `key-repeat`. `InputSource.swift` — the Mac's input source
+  following a device's keyboard (#482, `InputEvent.inputSource`): the window list's
+  `inputSource` from which a Mac takes it (`generation` 1, `macTakes`) and what a language
+  tag may be on the wire (`tag`); pure, checked by `Tests/checks/protocol`. `Audio.swift` — the Mac's sound
   (kind 43, host → device; 29 to 31 and 33 to 42 are PR #66's):
   `AudioMessage`, type 1 a JSON `AudioFormat` (codec, rate, channels, packet
   size, priming, bitrate, epoch, cookie, what it is of), type 2 binary
@@ -357,6 +360,21 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   one that left while its input was held: the up of what it holds down, and
   the buttons a cut-off device holds as it leaves (`buttonsLetGo`); pure,
   `Tests/checks/key-strokes`),
+  `KeyEventFlags` (what a keyboard's own key event carries beside its modifiers, which
+  InputInjector puts on a device's: fn on the function and navigation keys, fn and the
+  numeric pad on the arrows, which the Mac's own ⌃← and F11 look for, on a key's down and
+  repeats and never its up, and which key of a pair is down; pure, `Tests/checks/key-flags`,
+  against the events CoreGraphics makes),
+  `PointerDelta` (the travel a pointer move and a drag carry, as a mouse's do, #481;
+  `PointerTravel`, where it is counted from: the last event while a device drives, else the
+  Mac's pointer; pure, `Tests/checks/pointer-delta`),
+  `InputSourceSwitch` (which of the Mac's input sources a device's keyboard switch chooses,
+  #482, by its language or as the Mac's own Caps Lock, and how: the Mac's shortcut Select the
+  previous input source where it goes there, pressed as a keyboard presses it, else a
+  selection; its log line and the TEST ONLY `SILL_TEST_INPUT_SOURCES`; pure,
+  `Tests/checks/input-source-switch`) and `MacInputSources` (Text Input Sources read at each
+  switch, on the main actor, and what was selected before; whether the Mac's own Caps Lock
+  switches, by HIToolbox's two private getters; a selection; a test host's own table),
   `WindowSizer` (Accessibility resize for the Aa scale, returning what it did,
   `Fit`; `placement/move/restore` for the virtual display; `AXWindows`,
   WindowRestore's reads and writes through Accessibility; `perform`, a window's
@@ -1035,7 +1053,13 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   (about 10 s) with the dry run's input log: ⌥ with the ISO keyboards' Non-US \
   as a device of 0.6.2 sends it, ⌘ with it, ⌥ with Non-US #, and a backslash
   typed as text with ⌥ held, a verdict for each as it would be posted, and the
-  window lists' `keyRepeat` 2. `Scripts/sillrelay.py` is a
+  window lists' `keyRepeat` 2. `Scripts/keyboard-check/live.py OUT` (TEST ONLY;
+  docs/steps/2026-12-21-fix-071-keys-2.md) runs four synthetic test hosts on loopback
+  (about 40 s) with the dry run's input log: a hover and a drag with their travel (#481),
+  ⌃←, right ⌥ as ⌘ and Hyper K as a keyboard's events (#549), and the iPad's keyboard
+  switched to Chinese and back with the first letter behind each switch (#482), by the
+  shortcut and by selection, on input sources of the host's own
+  (`SILL_TEST_INPUT_SOURCES`). `Scripts/sillrelay.py` is a
   shaping passthrough relay (`--listen 0 --to HOST:PORT [--delay-ms N]
   [--rate-mbps R] [--blackhole-after S] [--record PREFIX]`; TLS passes
   through). `Scripts/pacing/` is the pacing harness, away and at home
@@ -1269,7 +1293,14 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   This iPad › Keys, a Mac running the iPad app alone, on unless turned off,
   `Sill.macKeyCommands`, never sent; `claims`, the input view's key commands on a
   Mac with it on, DEBUG `-SillMacKeyCommands` over both; its words); pure,
-  `Tests/checks/hardware-keyboard`; pbxproj AC01/FC01), `DeviceIdlePolicy` (when Sill
+  `Tests/checks/hardware-keyboard`; pbxproj AC01/FC01), `HardwareKeyMap` (what the hardware
+  keyboard means to the Mac where iPadOS keeps a key for itself, #549 and #482: `OptionAsCommand`,
+  Settings › This iPad › Keys, Use Option as ⌘ (`Sill.optionAsCommand`, off), and `CapsLockUse`,
+  its Caps Lock (`Sill.capsLock`: Switch Both Keyboards unless chosen otherwise, the Mac's only,
+  the Hyper key, stay on this device), neither ever sent; `HardwareKeyMap`, each press and release
+  made the key the Mac is to have before ForwardedKeys sends it; `InputSourceFollow`, which changes
+  of the iPad's keyboard the Mac's input source follows; the words; pure, `Tests/checks/hardware-keys`;
+  pbxproj A549/F549), `DeviceIdlePolicy` (when Sill
   holds the device's own auto-lock off: while a window the person can see streams,
   until 10 minutes after the person last used it, and what counts as the person's
   use, a transfer of files' progress among it; pure, `Tests/checks/device-idle`; pbxproj AE30/FE30; StreamScreen's

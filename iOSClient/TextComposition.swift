@@ -334,13 +334,13 @@ enum TextInputRules {
     /// view forgets it (`TextComposition.forget`, what is composed going first), and a correction
     /// dictation makes later never backspaces where the caret is now. Typing leaves it: text, a backspace
     /// among it, and a Return or a Tab typed as text, which keeps what was typed and makes what came
-    /// before it final instead (`endOfReturnOrTab`, `TextComposition.fence`). Moves, scrolls and every up
-    /// leave it too.
+    /// before it final instead (`endOfReturnOrTab`, `TextComposition.fence`). Moves, scrolls, every up and
+    /// a switch of the input source leave it too.
     static func movesCaret(_ event: InputEvent) -> Bool {
         switch event {
         case .pointer(let action, _, _): return action == .leftDown || action == .rightDown
         case .key(_, let down, _): return down
-        case .text, .scroll, .scrollGesture, .magnify, .rotate: return false
+        case .text, .scroll, .scrollGesture, .magnify, .rotate, .inputSource: return false
         }
     }
 

@@ -226,7 +226,8 @@ let pointerEvents: [InputEvent] = [.pointer(.move, x: 0.25, y: 0.5), .pointer(.l
 for e in pointerEvents {
     check(C.movesPointer(e) && C.movesPointer(payload: Wire.encode(e)), "\(e) moves the pointer")
 }
-for e in [InputEvent.text("a"), .text("\n"), .key(hidUsage: 4, down: true, modifiers: 0), .key(hidUsage: 44, down: false, modifiers: 1 << 20)] {
+for e in [InputEvent.text("a"), .text("\n"), .key(hidUsage: 4, down: true, modifiers: 0), .key(hidUsage: 44, down: false, modifiers: 1 << 20),
+          .inputSource(language: "zh-Hans"), .inputSource(language: nil)] {
     check(!C.movesPointer(e) && !C.movesPointer(payload: Wire.encode(e)), "\(e) does not")
 }
 check(!C.movesPointer(payload: Data()) && !C.movesPointer(payload: Data("{}".utf8)) && !C.movesPointer(payload: Data("{\"pointer\":{}}".utf8)),

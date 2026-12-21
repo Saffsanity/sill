@@ -35,6 +35,7 @@ func describe(_ e: InputEvent) -> String {
     case .rotate(let p, _, _, let d): return "rotate.\(p.rawValue)(\(f(d)))"
     case .key(let u, let d, let m): return "key(0x\(String(u, radix: 16)) \(d ? "down" : "up") mods=0x\(String(m, radix: 16)))"
     case .text(let s): return "text(\(s.debugDescription))"
+    case .inputSource(let l): return "inputSource(\(l ?? "caps lock"))"
     }
 }
 

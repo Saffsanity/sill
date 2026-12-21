@@ -323,6 +323,8 @@ M = [
     ("list: a locked list keeps the Virtual Desktop's stop", F, "        l.desktopVirtual = nil\n", ""),
     ("list: a locked list drops `recordings`", F, "        l.locked = true\n", "        l.recordings = nil\n        l.locked = true\n"),
     ("list: a locked list keeps files", F, "        l.files = nil\n", ""),
+    ("list: a locked list keeps the input source", F, "        l.inputSource = nil\n", ""),
+    ("list: a locked list keeps Caps Lock's switch", F, "        l.capsLockSwitches = nil\n", ""),
     ("gate: a locked Mac's file parts go", F, "case .thumbnail, .appIcon, .appList, .audio, .clipboard, .cursorShape, .cursorKind, .macPointer, .fileChunk, .fileTransfer:",
      "case .thumbnail, .appIcon, .appList, .audio, .clipboard, .cursorShape, .cursorKind, .macPointer, .fileTransfer:"),
     ("gate: the view's files go", F, "case .audio, .clipboard, .cursorShape, .cursorKind, .macPointer, .fileChunk, .fileTransfer: return true",

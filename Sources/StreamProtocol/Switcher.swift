@@ -77,6 +77,16 @@ public struct WindowList: Codable {
     /// of them as a key only to a host that says 2 or more; an older device reads 2 as 1. Set after the
     /// initializer, whose parameters stay as they were: `list.keyRepeat = KeyRepeat.generation`.
     public var keyRepeat: Int?
+    /// Whether this host's input source follows a device's hardware keyboard (`InputEvent.inputSource`, issue #482): 1
+    /// (`InputSource.generation`) takes the case. Nil from every host before it, which could not decode it, so a device
+    /// sends it none. Left out while the Mac is locked or another user is on its screen (LockPolicy.list): the login
+    /// window has input sources of its own. Set after the initializer, as `keyRepeat`.
+    public var inputSource: Int?
+    /// True while this Mac's own Caps Lock switches its input source ("Use the Caps Lock key to switch to and from
+    /// ABC"), so a device with one keyboard sends its Caps Lock as that (`InputEvent.inputSource` with no language)
+    /// and types no capitals with it, as at the Mac. Left out otherwise, by every host before, and while locked, where
+    /// Caps Lock types a password's capitals. Set after the initializer, as `keyRepeat`.
+    public var capsLockSwitches: Bool?
     /// What this host does when a device records the stream (#284, docs/recording-plan.md): 1 is its menu
     /// and its log saying that the device is recording, from the device's `ClientStats.recording`
     /// (`RecordingNotice.generation`). In every list, a locked Mac's too. Nil from every host before it,

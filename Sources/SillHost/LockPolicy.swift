@@ -549,6 +549,8 @@ enum LockPolicy {
         l.desktopDisplayNames = nil
         l.desktopVirtual = nil
         l.files = nil
+        l.inputSource = nil
+        l.capsLockSwitches = nil
         l.locked = true
         l.offConsole = r == .offConsole ? true : nil
         if view, r == .offConsole { l.windows = list.windows; l.offConsoleView = true }
