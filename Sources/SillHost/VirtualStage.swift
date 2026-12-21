@@ -411,7 +411,7 @@ final class VirtualStage {
         var displayBounds = CGRect.zero
         var pictureDest = CGRect.zero
         var fill: StageFill?                                  // from the first try's rectangle, once the display is known
-        var grew = false
+        var askedAll = false, grew = false
         if explicitPick { fillHold = StageFill.Hold() }
         for attempt in 0..<8 {
             guard let d = display else { releaseWindow(); throw Failure.neverOnline }
@@ -420,13 +420,28 @@ final class VirtualStage {
             pictureDest = CGRect(origin: usable.origin,
                                  size: CGSize(width: min(wanted.width, usable.width), height: min(wanted.height, usable.height)))
             let before = WindowSizer.liveBounds(of: p.windowID, owner: p.pid)
+            // The most there may be room for: the largest display once, where one may be made now; else the one there is.
+            let mayGrow = !grew && (mayMakeDisplay?() ?? true) && !displays.guardHolds
+            let most = mayGrow ? CGSize(width: VirtualDisplaySize.maxSide, height: VirtualDisplaySize.maxSide - menuInset) : usable.size
             if attempt == 0, fills, let before {
-                let may = fillHold.fills(p.windowID, picture: pictureDest.size, size: before.size, now: ProcessInfo.processInfo.systemUptime)
-                if may { fill = StageFill(picture: pictureDest.size) }
+                fill = fillHold.begin(p.windowID, picture: pictureDest.size, found: before.size, room: most,
+                                      now: ProcessInfo.processInfo.systemUptime)
                 if fillHold.gaveUp { print(StageFill.lostLine(app: p.appName)) }
+                // Its answer to the picture's size came after the last placement: the filled size round it, at once.
+                if let f = fill, f.ask == .filled, !StageFill.same(f.asked, before.size) {
+                    print(StageFill.line(app: p.appName, least: "\(ViewportBounds.whole(before.size))", filled: "\(ViewportBounds.whole(f.asked))",
+                                         picture: "\(ViewportBounds.whole(pictureDest.size))"))
+                }
             }
             var sizeBefore = before?.size                     // what it had when it was asked, for StageFill
             let asked = fill?.asked ?? pictureDest.size
+            if mayGrow, fill != nil, asked.width > usable.width + 2 || asked.height > usable.height + 2 {
+                // Room for the filled size: one new display, for the app's minimum and it together.
+                grew = true
+                try await growDisplay(to: asked, for: p)
+                continue
+            }
+            let lastWord = fill?.ask == .last                 // written even where the window is: earlier sizes may be on their way
             let dest = CGRect(origin: usable.origin, size: CGSize(width: min(asked.width, usable.width), height: min(asked.height, usable.height)))
             // Where the last placement left the window, if it asked for this same rectangle. An app
             // that clamps (System Settings' fixed width, a minimum) never reaches `dest`, so a restart
@@ -441,11 +456,11 @@ final class VirtualStage {
                StagePlacementWait.close(askedDest, dest) {
                 leftAt = CGRect(origin: dest.origin, size: placedSize)
             }
-            if let before, StagePlacementWait.close(before, dest) || leftAt.map({ StagePlacementWait.close(before, $0) }) == true,
+            if let before, !lastWord, StagePlacementWait.close(before, dest) || leftAt.map({ StagePlacementWait.close(before, $0) }) == true,
                Self.fraction(of: before, inside: displayBounds) >= 0.9 {
                 live = before                                 // already there (encoder hang, keyframe restart, a clamped size): no flicker
                 // Where the last placement left it, filled or at the size its app takes: nothing more to ask.
-                if !StagePlacementWait.close(before, dest) { fill = nil }
+                if !StagePlacementWait.close(before, dest) { askedAll = true }
             } else {
                 if cursorBefore == nil { cursorBefore = CGEvent(source: nil)?.location }
                 let t0 = Date()
@@ -487,13 +502,15 @@ final class VirtualStage {
                 let refitting = attempt == 0 && !wasFullScreen
                     && askedDest.map { !StagePlacementWait.sameSize($0.size, dest.size) } == true
                 var result: (frame: CGRect?, settled: Bool) = (crossed, true)
-                if !p.positionOnly, !StagePlacementWait.sameSize(crossed.size, dest.size) {
+                if !p.positionOnly, lastWord || !StagePlacementWait.sameSize(crossed.size, dest.size) {
                     let owedSize = p.restoresSize
                     let error = try size()
                     switch error {
                     case .success, .cannotComplete:
-                        // Asked for the filled size once more: an app still settling its last size gets the longer look too.
-                        result = await waitForPlacement(p, from: crossed, to: dest, refitting: refitting || fill?.ask == .retry)
+                        // An app that kept its size once may be slow to answer: a probe and what follows it, and the
+                        // filled size once more, get the longer look too.
+                        result = await waitForPlacement(p, from: crossed, to: dest, refitting: refitting
+                                                        || [.probe, .again, .retry].contains(fill?.ask))
                     case .attributeUnsupported, .notImplemented, .failure:
                         result = await waitForPlacement(p, from: crossed, to: dest, refitting: refitting)
                         if result.settled, let frame = result.frame, StagePlacementWait.sameSize(frame.size, crossed.size) {
@@ -534,26 +551,19 @@ final class VirtualStage {
                 print("Moved \(p.appName) — \(p.title) from \(Self.fmt(before)) to \(Self.fmt(live)) in \(Self.ms(since: t0)) ms (asked \(Self.fmt(dest)))"
                       + (result.settled ? "" : "; not settled by the deadline"))
             }
-            // Fill the Picture: an app that will not go as small as the picture is asked for a size of the picture's shape.
-            // Room for the largest is made once, with one new display, where one may be made now; a probe asks only for what
-            // fits the one there is.
-            if !p.positionOnly, let had = sizeBefore, var next = fill {
-                let mayGrow = !grew && (mayMakeDisplay?() ?? true) && !displays.guardHolds
-                let most = mayGrow ? CGSize(width: VirtualDisplaySize.maxSide, height: VirtualDisplaySize.maxSide - menuInset) : usable.size
-                if let size = next.next(had: had, took: live.size, most: most, probe: usable.size) {
-                    fill = next
+            // Fill the Picture: an app that will not go as small as the picture is asked for a size of the picture's shape
+            // (StageFill), with one new display at most and never for a probe, which asks only for what fits this one.
+            if !askedAll, !p.positionOnly, let had = sizeBefore, var next = fill {
+                let size = next.next(had: had, took: live.size, most: most, probe: usable.size)
+                fill = next
+                if let size {
                     if next.ask == .filled {
                         print(StageFill.line(app: p.appName, least: "\(ViewportBounds.whole(live.size))", filled: "\(ViewportBounds.whole(size))",
                                              picture: "\(ViewportBounds.whole(pictureDest.size))"))
                         Stats.shared.bump("vd.filled")
                     }
-                    if size.width > usable.width + 2 || size.height > usable.height + 2 {
-                        grew = true
-                        try await growDisplay(to: size, for: p)
-                    }
                     continue
                 }
-                fill = next
             }
             let oversized = live.width > usable.width + 2 || live.height > usable.height + 2
             if oversized, !grew {
@@ -577,7 +587,10 @@ final class VirtualStage {
         askedSize = wanted
         askedDest = pictureDest
         askedFills = fills
-        fillHold.placed(p.windowID, picture: pictureDest.size, size: live.size, now: ProcessInfo.processInfo.systemUptime)
+        // Found where it was left: what it was asked last stands.
+        if !askedAll {
+            fillHold.placed(p.windowID, picture: pictureDest.size, size: live.size, ask: fill?.ask, now: ProcessInfo.processInfo.systemUptime)
+        }
         var crop = live.intersection(displayBounds).offsetBy(dx: -displayBounds.minX, dy: -displayBounds.minY)
         // Trim to whole, even output pixels so ScreenCaptureKit never resamples a fractional crop.
         let outW = evenPixels(crop.width * captureScale), outH = evenPixels(crop.height * captureScale)

@@ -2670,10 +2670,8 @@ package final class StreamCoordinator {
         // envelope to it would recreate the display under the full-screen Space.
         if !(stage.isStaged && stage.windowStillFullScreen) {
             env = CGSize(width: max(env.width, own.width), height: max(env.height, own.height))
-            // And room to fill the picture, for an app that won't go as small as it (StageFill.room).
-            if config.fillPicture, let room = StageFill.room(picture: size, window: own) {
-                env = CGSize(width: max(env.width, room.width), height: max(env.height, room.height))
-            }
+            // And room to fill the picture, for an app that won't go as small as it.
+            if config.fillPicture { env = StageFill.roomier(env, picture: size, window: own) }
         }
         return (size, env)
     }

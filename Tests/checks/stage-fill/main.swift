@@ -27,6 +27,8 @@ check("a size that is none: nothing to ask", filled(s(0, 340), s(709, 340)) == "
       && filled(phone, s(.infinity, 340)) == "none")
 check("what fills: larger, in the picture's shape", StageFill.fills(s(709, 640), picture: phone) && !StageFill.fills(s(709, 340), picture: phone)
       && !StageFill.fills(phone, picture: phone) && !StageFill.fills(s(200, 180), picture: phone))
+check("a filled size of a flat picture, rounded up a point: it fills, and nothing more is asked", filled(s(743, 207), s(948, 253)) == "948×265"
+      && StageFill.fills(s(948, 265), picture: s(743, 207)) && filled(s(743, 207), s(948, 265)) == "none")
 
 // MARK: - Apps, and the stage as VirtualStage.prepare plays it
 
@@ -68,7 +70,13 @@ struct App {
     var placed: (picture: CGSize, size: CGSize)?
     private let start = ContinuousClock.now
 
-    init(_ app: App, display: CGSize) { self.app = app; self.display = display }
+    /// `display` nil: made as StreamCoordinator.wantedStage has it made, for an iPhone's or an iPad's picture at 1x.
+    init(_ app: App, for picture: CGSize, display: CGSize? = nil, fills: Bool = true) {
+        self.app = app
+        let env = VirtualDisplaySize.envelope(panel: picture, windowSize: picture)
+        let made = s(max(env.width, app.home.width), max(env.height, app.home.height))
+        self.display = display ?? (fills ? StageFill.roomier(made, picture: picture, window: app.home) : made)
+    }
     var listed: CGSize { app.size(at: t, after: app.lag) }
 
     private func wait(from: CGSize, to: CGSize, patient: Bool) async {
@@ -82,39 +90,42 @@ struct App {
     func prepare(_ picture: CGSize, fills: Bool = true, pick: Bool = false) async -> CGSize {
         let began = t
         asks = []
-        var fill: StageFill?, grew = false, live = listed
+        var fill: StageFill?, grew = false, askedAll = false, live = listed
         if pick { hold = StageFill.Hold() }
         for attempt in 0..<8 {
             let before = listed
-            if attempt == 0, fills, hold.fills(7, picture: picture, size: before, now: t) { fill = StageFill(picture: picture) }
-            let dest = fill?.asked ?? picture
-            var had = before
-            let left = attempt == 0 && placed.map { same($0.picture, picture) && same($0.size, before) } == true
-            if same(before, dest) || left {
+            let mayGrow = !grew
+            if attempt == 0, fills { fill = hold.begin(7, picture: picture, found: before, room: roomy, now: t) }
+            let dest = fill?.asked ?? picture, lastWord = fill?.ask == .last
+            if mayGrow, fill != nil, dest.width > display.width + 2 || dest.height > display.height + 2 {
+                grew = true; remakes += 1
+                display = s(max(display.width, dest.width), max(display.height, dest.height))
+                t += 0.5                                // a new display; the window went home and comes back
+                continue
+            }
+            let left = attempt == 0 && same(dest, picture) && placed.map { same($0.picture, picture) && same($0.size, before) } == true
+            if (same(before, dest) && !lastWord) || left {
                 live = before
-                if !same(before, dest) { fill = nil }
+                if !same(before, dest) { askedAll = true }
             } else {
+                let refitting = attempt == 0 && placed.map { !same($0.picture, dest) } == true
                 asks.append(dest)
                 app.write(dest, at: t)
-                await wait(from: before, to: dest, patient: fill?.ask == .retry)
+                await wait(from: before, to: dest, patient: refitting || [.probe, .again, .retry].contains(fill?.ask))
+                if refitting, !same(listed, dest) {
+                    app.write(dest, at: t)
+                    await wait(from: listed, to: dest, patient: true)
+                }
                 live = listed
-                if let f = fill, f.looksAgain(had: before, took: live, probe: display) {
+                if let f = fill, !refitting, f.looksAgain(had: before, took: live, probe: display) {
                     await wait(from: live, to: dest, patient: true)
                     live = listed
                 }
-                had = before
             }
-            if var next = fill {
-                if let size = next.next(had: had, took: live, most: grew ? display : roomy, probe: display) {
-                    fill = next
-                    if size.width > display.width + 2 || size.height > display.height + 2 {
-                        grew = true; remakes += 1
-                        display = s(max(display.width, size.width), max(display.height, size.height))
-                        t += 0.5                        // a new display; the window went home and comes back
-                    }
-                    continue
-                }
+            if !askedAll, var next = fill {
+                let size = next.next(had: before, took: live, most: mayGrow ? roomy : display, probe: display)
                 fill = next
+                if size != nil { continue }
             }
             if (live.width > display.width + 2 || live.height > display.height + 2) && !grew {
                 grew = true; remakes += 1
@@ -124,7 +135,7 @@ struct App {
             break
         }
         placed = (picture, live)
-        hold.placed(7, picture: picture, size: live, now: t)
+        if !askedAll { hold.placed(7, picture: picture, size: live, ask: fill?.ask, now: t) }
         took = t - began
         return live
     }
@@ -149,8 +160,8 @@ func covers(_ picture: CGSize, _ size: CGSize) -> CGFloat {
     let k = scale(picture, size)
     return size.width * k * size.height * k / (picture.width * picture.height)
 }
-@MainActor func run(_ app: App, _ picture: CGSize, display: CGSize = s(1440, 1440), fills: Bool = true) async -> (Stage, CGSize) {
-    let stage = Stage(app, display: display)
+@MainActor func run(_ app: App, _ picture: CGSize, display: CGSize? = nil, fills: Bool = true) async -> (Stage, CGSize) {
+    let stage = Stage(app, for: picture, display: display, fills: fills)
     let size = await stage.prepare(picture, fills: fills)
     return (stage, size)
 }
@@ -212,11 +223,14 @@ for (list, ax) in [(0.3, 0.0), (0.45, 0.0), (0.12, 0.12), (0.2, 0.2), (0.3, 0.3)
     for least in [s(100, 80), s(709, 200)] {
         for start in [s(1200, 800), s(1728, 1079), s(709, 340), s(500, 900)] {
             let app = App(home: s(max(start.width, least.width), max(start.height, least.height)), least: least, lag: list, axLag: ax)
-            let wants = least.width > 300 ? s(709, 640) : phone
-            let m = Stage(app, display: s(1440, 1440))
+            // One at its least already, whose answers come later than the longer look: nothing tells it from a window that
+            // answers nothing, so its bars stay, as before this.
+            let unknown = same(app.home, s(709, 340)) && ax >= 0.2
+            let wants = least.width > 300 ? (unknown ? s(709, 340) : s(709, 640)) : phone
+            let m = Stage(app, for: phone)
             _ = await m.prepare(phone)
             let late = await m.watch(phone, seconds: 40)
-            check("answers \(list) s late (Accessibility \(ax)), least \(w(least)), from \(w(start)): ends at \(w(wants)) (\(w(m.listed)), \(late.restarts) restarts, the last after \(Int(late.last)) s)",
+            check("answers \(list) s late (Accessibility \(ax)\(unknown ? ", at its least already" : "")), least \(w(least)), from \(w(start)): ends at \(w(wants)) (\(w(m.listed)), \(late.restarts) restarts, the last after \(Int(late.last)) s)",
                   same(m.listed, wants) && same(m.placed!.size, wants) && late.restarts <= 4 && late.last <= 12)
             check("…with no new display", m.remakes == 0)
         }
@@ -227,7 +241,7 @@ do {
     let (m, z) = await run(App(lag: 0.45), phone)
     check("the list 0.45 s late, Accessibility at once: one ask, waited for", same(z, phone) && m.asks.count == 1)
     // Busy for a second (a browser, 2026-11-20): what was asked meanwhile lands in order, the picture's last.
-    let busy = Stage(App(busyUntil: 1.07), display: s(1440, 1440))
+    let busy = Stage(App(busyUntil: 1.07), for: phone)
     await busy.prepare(phone)
     check("busy for a second: the last it was asked is the picture's size", same(busy.asks.last!, phone))
     let after = await busy.watch(phone, seconds: 30)
@@ -236,7 +250,7 @@ do {
 
 // An app that sizes itself again.
 do {
-    let m = Stage(App(least: s(709, 200), keeps: false, own: s(900, 340)), display: s(1440, 1440))
+    let m = Stage(App(least: s(709, 200), keeps: false, own: s(900, 340)), for: phone)
     let first = await m.prepare(phone)
     let lost = await m.watch(phone, seconds: 120)
     check("an app that does not keep the size: filled at first (\(w(first))), left alone after two losses (\(lost.restarts) restarts in two minutes)",
@@ -245,7 +259,7 @@ do {
     await m.prepare(phone, pick: true)
     check("picked again: filled again", m.asks.count >= 2)
     // The person drags a corner ten seconds later, twice: filled again each time.
-    let d = Stage(App(least: s(709, 200)), display: s(1440, 1440))
+    let d = Stage(App(least: s(709, 200)), for: phone)
     await d.prepare(phone)
     for _ in 0..<4 {
         d.t += 10
@@ -255,27 +269,82 @@ do {
     }
 }
 do {
+    // The hold by itself: what a restart starts with. `z`: the filled size it was given and took.
+    let z = s(709, 640), own = s(900, 340), room = s(1440, 1440)
     var h = StageFill.Hold()
-    check("a new window may be filled", h.fills(1, picture: phone, size: s(1200, 800), now: 0) && !h.gaveUp)
-    h.placed(1, picture: phone, size: s(709, 640), now: 0)
-    check("lost once, soon: again", h.fills(1, picture: phone, size: s(900, 340), now: 2) && !h.gaveUp)
-    h.placed(1, picture: phone, size: s(709, 640), now: 2)
-    check("lost twice, soon: no more, and the log says so once", !h.fills(1, picture: phone, size: s(900, 340), now: 4) && h.gaveUp)
-    h.placed(1, picture: phone, size: s(709, 340), now: 4)
-    check("nor at the next restart, with no second line", !h.fills(1, picture: phone, size: s(900, 340), now: 6) && !h.gaveUp)
-    check("another picture (a turn): yes", h.fills(1, picture: wide, size: s(900, 340), now: 8))
-    check("another window: yes", h.fills(2, picture: phone, size: s(900, 340), now: 8))
-    h.placed(2, picture: phone, size: s(709, 640), now: 10)
-    _ = h.fills(2, picture: phone, size: s(900, 340), now: 12); h.placed(2, picture: phone, size: s(709, 640), now: 12)
-    check("a loss after five seconds counts for nothing, and clears the one before", h.fills(2, picture: phone, size: s(900, 340), now: 17.5))
-    h.placed(2, picture: phone, size: s(709, 640), now: 17.5)
-    check("so the next soon is the first again", h.fills(2, picture: phone, size: s(900, 340), now: 19))
+    check("a new window may be filled, from the picture's size", h.begin(1, picture: phone, found: s(1200, 800), room: room, now: 0) == StageFill(picture: phone) && !h.gaveUp)
+    h.placed(1, picture: phone, size: z, ask: .filled, now: 0)
+    check("lost once, soon: again", h.begin(1, picture: phone, found: own, room: room, now: 2) == StageFill(picture: phone) && !h.gaveUp)
+    h.placed(1, picture: phone, size: z, ask: .filled, now: 2)
+    check("lost twice, soon: no more, and the log says so once", h.begin(1, picture: phone, found: own, room: room, now: 4) == nil && h.gaveUp)
+    h.placed(1, picture: phone, size: s(709, 340), ask: nil, now: 4)
+    check("nor at the next restart, with no second line", h.begin(1, picture: phone, found: own, room: room, now: 6) == nil && !h.gaveUp)
+    check("another picture (a turn): yes", h.begin(1, picture: wide, found: own, room: room, now: 8) != nil)
+    check("another window: yes", h.begin(2, picture: phone, found: own, room: room, now: 8) != nil)
+    h.placed(2, picture: phone, size: z, ask: .filled, now: 10)
+    _ = h.begin(2, picture: phone, found: own, room: room, now: 12); h.placed(2, picture: phone, size: z, ask: .filled, now: 12)
+    check("a loss after five seconds counts for nothing, and clears the one before", h.begin(2, picture: phone, found: own, room: room, now: 17.5) != nil)
+    h.placed(2, picture: phone, size: z, ask: .filled, now: 17.5)
+    check("so the next soon is the first again", h.begin(2, picture: phone, found: own, room: room, now: 19) != nil)
     // Restarts that find it where it was do not start its time again.
     var r = StageFill.Hold()
-    r.placed(3, picture: phone, size: s(709, 640), now: 0)
-    for t in [2.0, 4, 6] { _ = r.fills(3, picture: phone, size: s(709, 640), now: t); r.placed(3, picture: phone, size: s(709, 640), now: t) }
-    _ = r.fills(3, picture: phone, size: s(900, 340), now: 7); r.placed(3, picture: phone, size: s(709, 640), now: 7)
-    check("held for seven seconds through restarts: no loss counted", r.fills(3, picture: phone, size: s(900, 340), now: 8))
+    r.placed(3, picture: phone, size: z, ask: .filled, now: 0)
+    for t in [2.0, 4, 6] { _ = r.begin(3, picture: phone, found: z, room: room, now: t); r.placed(3, picture: phone, size: z, ask: .filled, now: t) }
+    _ = r.begin(3, picture: phone, found: own, room: room, now: 7); r.placed(3, picture: phone, size: z, ask: .filled, now: 7)
+    check("held for seven seconds through restarts: no loss counted", r.begin(3, picture: phone, found: own, room: room, now: 8) != nil)
+    // One found at another size soon after each placement, four times running, whatever the reason.
+    var m = StageFill.Hold()
+    m.placed(4, picture: phone, size: s(1200, 800), ask: .last, now: 0)
+    var given = 0
+    for i in 1...6 {
+        if m.begin(4, picture: phone, found: s(1200 - CGFloat(i) * 20, 800), room: room, now: Double(i) * 2) != nil { given += 1 }
+        m.placed(4, picture: phone, size: s(1200, 800), ask: .last, now: Double(i) * 2)
+    }
+    check("never at rest: left alone after the fourth time (\(given))", given == 3)
+    // A late answer: a window that answered nothing, and has since.
+    var l = StageFill.Hold()
+    l.placed(5, picture: phone, size: s(1200, 800), ask: .last, now: 0)
+    let late = l.begin(5, picture: phone, found: s(709, 340), room: room, now: 2)
+    check("the picture's size answered late, with its least: the filled size at once", late?.ask == .filled && late.map { same($0.asked, z) } == true)
+    let fresh = StageFill(picture: phone), kept = s(1200, 800)
+    func after(_ ask: StageFill.Ask?, _ at: CGSize, _ found: CGSize, _ room: CGSize = s(1440, 1440)) -> StageFill {
+        StageFill(picture: phone, after: ask, at: at, found: found, room: room)
+    }
+    check("the same after the picture's size asked again", after(.again, s(709, 700), s(709, 340)).ask == .filled)
+    check("…where there is no room for it: from the picture's size", after(.last, kept, s(709, 340), s(709, 600)) == fresh)
+    check("the picture's size itself come late: nothing more to ask", after(.last, kept, phone) == fresh)
+    check("larger than it was: the probe answered late, no least", after(.last, kept, s(1284, 1158)) == fresh && after(.last, kept, s(1240, 800)) == fresh)
+    check("changed after it had answered with the picture's size: a person's", after(.last, phone, s(709, 340)) == fresh && after(.again, phone, s(800, 600)) == fresh)
+    let came = after(.retry, s(709, 340), z)
+    check("the filled size come late: it is where it should be", came.ask == .filled && same(came.asked, z) && after(.filled, s(709, 340), z).ask == .filled)
+    check("a size of its own after it: from the picture's size", after(.retry, z, own) == fresh && after(.filled, z, own) == fresh)
+    for ask in [StageFill.Ask.picture, .probe] {
+        check("changed by the person or its app after the \(ask) ask: from the picture's size", after(ask, kept, s(709, 340)) == fresh)
+    }
+    check("nothing asked before: from the picture's size", after(nil, kept, s(709, 340)) == fresh)
+}
+do {
+    // What counts as an answer to the picture's size.
+    let had = s(1200, 800)
+    check("smaller: an answer", StageFill.answered(picture: phone, had: had, took: s(709, 340)) && StageFill.answered(picture: phone, had: s(500, 900), took: s(709, 340)) == false)
+    check("larger on a side than it was and than the picture: another ask's", !StageFill.answered(picture: phone, had: had, took: s(1200, 1083)))
+    check("grown to the picture on a side it was smaller on: an answer", StageFill.answered(picture: phone, had: s(300, 900), took: s(377, 500)))
+    check("the size it had: none", !StageFill.answered(picture: phone, had: had, took: s(1201, 799)))
+    // A probe answered by the picture's size, late: another ask is the last word, since the probe is on its way.
+    var f = StageFill(picture: phone)
+    check("kept at the first ask: a probe", f.next(had: had, took: had, most: roomy, probe: s(1240, 840)) == s(1200, 840) && f.ask == .probe)
+    var g = f
+    check("the probe answered with the least: the filled size round it", g.next(had: had, took: s(709, 340), most: roomy, probe: s(1240, 840)).map { same($0, s(709, 640)) } == true && g.ask == .filled)
+    g = f
+    check("the probe answered with the picture's size: that size once more, the last word", g.next(had: had, took: phone, most: roomy, probe: s(1240, 840)) == phone && g.ask == .last)
+    g = f
+    check("the probe taken: the picture's size again", g.next(had: had, took: s(1200, 840), most: roomy, probe: s(1240, 840)) == phone && g.ask == .again)
+    g = f
+    check("the probe kept too: the picture's size, the last word", g.next(had: had, took: had, most: roomy, probe: s(1240, 840)) == phone && g.ask == .last)
+    var h = g
+    check("the last word answered with the least: the filled size", h.next(had: had, took: s(709, 340), most: roomy, probe: s(1240, 840)).map { same($0, s(709, 640)) } == true)
+    h = g
+    check("the last word not answered: nothing more", h.next(had: had, took: had, most: roomy, probe: s(1240, 840)) == nil)
 }
 
 // The display: one new one at most, and none for a probe.
@@ -286,8 +355,11 @@ do {
     check("the switch off: one, for the least size, as before", same(y, s(900, 600)) && n.remakes == 1)
     // A window that keeps the size of the Mac's own screen, whatever it is asked (#477's 1708×1087).
     let (o, x) = await run(App(home: s(1708, 1087), least: s(1708, 1087), most: s(1708, 1087)), s(786, 1586), display: s(3172, 3172))
-    check("a window that keeps its size, whose filled size has no room: asked once, never a new display for a probe",
-          same(x, s(1708, 1087)) && o.asks.count == 1 && o.remakes == 0)
+    check("a window that keeps its size whatever it is asked: three asks, the probe what the display holds, never a new one for it (\(o.asks.map(w)))",
+          same(x, s(1708, 1087)) && o.asks.count == 3 && same(o.asks[1], s(1708, 3172)) && o.remakes == 0)
+    let (q, y2) = await run(App(home: s(1032, 797), least: s(1032, 797)), s(485, 269))
+    check("at a large least size already, its filled size past the display: found out by a little, then one new display (\(q.asks.map(w)))",
+          same(y2, s(1437, 797)) && q.asks.count == 4 && q.remakes == 1)
     let (_, huge) = await run(App(home: s(5000, 4000), least: s(5000, 4000)), phone, display: s(6000, 6000))
     check("a filled size past the largest display: bars as before", same(huge, s(5000, 4000)))
 }
@@ -302,7 +374,7 @@ do {
         let least = s(pick(80, 1100), pick(60, 900))
         let app = App(home: s(max(least.width, pick(200, 1800)), max(least.height, pick(200, 1200))), least: least,
                       lag: Double.random(in: 0...0.4, using: &r))
-        let m = Stage(app, display: s(max(800, 2 * max(picture.width, picture.height)), max(800, 2 * max(picture.width, picture.height))))
+        let m = Stage(app, for: picture)
         let z = await m.prepare(picture)
         let bars = app.answer(picture), what = "\(w(picture)), least \(w(least)), home \(w(app.home)): \(w(z)) by \(m.asks.map(w))"
         most = max(most, m.asks.count); longest = max(longest, m.took)
@@ -322,19 +394,19 @@ do {
 
 // MARK: - Room for it when the display is made
 
-func room(_ p: CGSize, _ own: CGSize) -> String { StageFill.room(picture: p, window: own).map(w) ?? "none" }
-check("an iPhone upright and a large window: the filled size round 800×600 (\(room(phone, s(1200, 800))))", room(phone, s(1200, 800)) == "800×722")
-check("a small window: round its own size, its least is no more (\(room(phone, s(500, 375))))", room(phone, s(500, 375)) == "500×451")
-check("a picture larger than that: no more than it", room(pad, s(1728, 1079)) == "none")
-check("a flat picture (\(room(s(404, 252), s(1200, 800))))", room(s(404, 252), s(1200, 800)) == "962×600")
+func room(_ p: CGSize, _ own: CGSize, _ base: CGSize = s(800, 800)) -> String { w(StageFill.roomier(base, picture: p, window: own)) }
+check("an iPhone upright and a large window: the window and a little (\(room(phone, s(1200, 800))))", room(phone, s(1200, 800)) == "1240×840")
+check("a flat picture and a small window: the filled size round its own (\(room(s(404, 252), s(480, 600))))", room(s(404, 252), s(480, 600)) == "962×800")
+check("a flat picture and a tall window: the filled size round 800×600 (\(room(s(404, 252), s(820, 900))))", room(s(404, 252), s(820, 900)) == "962×940")
+check("a window no larger than the picture: the room as it is", room(pad, s(740, 400)) == "800×800" && room(phone, phone) == "800×800")
+check("never less than the room", room(phone, s(500, 375), s(2234, 2234)) == "2234×2234")
 do {
     // With that room, no least size up to 800×600 needs the display made again.
     var r = Random(x: 385), again = 0
     for _ in 0..<2_000 {
         let picture = s(CGFloat(Int.random(in: 300...460, using: &r)), CGFloat(Int.random(in: 200...900, using: &r)))
         let least = s(CGFloat(Int.random(in: 100...800, using: &r)), CGFloat(Int.random(in: 100...600, using: &r)))
-        let env = VirtualDisplaySize.envelope(panel: picture, windowSize: picture), extra = StageFill.room(picture: picture, window: s(1200, 800)) ?? .zero
-        let (m, _) = await run(App(least: least), picture, display: s(max(env.width, extra.width), max(env.height, extra.height)))
+        let (m, _) = await run(App(least: least), picture)
         again += m.remakes
     }
     check("2,000 phones and least sizes up to 800×600: no display made again (\(again))", again == 0)
@@ -359,14 +431,15 @@ check("the log's lines", StageFill.line(app: "Notes", least: "709×340", filled:
 let root = FileManager.default.currentDirectoryPath
 func text(_ p: String) -> String { (try? String(contentsOfFile: root + "/" + p, encoding: .utf8)) ?? "" }
 let stage = text("Sources/SillHost/VirtualStage.swift"), host = text("Sources/SillHost/StreamCoordinator.swift")
-check("the stage: the rule's next size, a probe held to the display there is, one new display at most",
+check("the stage: the rule's next size, a probe held to the display there is, one new display at most, the last word written wherever the window is",
       stage.contains("next.next(had: had, took: live.size, most: most, probe: usable.size)") && stage.contains("let mayGrow = !grew &&")
+      && stage.contains("if let before, !lastWord,") && stage.contains("if !p.positionOnly, lastWord ||") && stage.contains("[.probe, .again, .retry].contains(fill?.ask)")
       && stage.contains("f.looksAgain(had: crossed.size, took: live.size, probe: usable.size)"))
-check("the stage: the hold asked before, told after", stage.contains("fillHold.fills(p.windowID, picture: pictureDest.size, size: before.size")
-      && stage.contains("fillHold.placed(p.windowID, picture: pictureDest.size, size: live.size"))
+check("the stage: the hold asked before, told after", stage.contains("fill = fillHold.begin(p.windowID, picture: pictureDest.size, found: before.size, room: most")
+      && stage.contains("fillHold.placed(p.windowID, picture: pictureDest.size, size: live.size, ask: fill?.ask"))
 check("the stage is told the switch, and a change of it sizes the window again", host.contains("fills: config.fillPicture)")
       && host.contains("if new.fillPicture != config.fillPicture, case .window = active { return true }") && stage.contains("askedFills == fills"))
-check("the display is made with room for it", host.contains("if config.fillPicture, let room = StageFill.room(picture: size, window: own)"))
+check("the display is made with room for it", host.contains("if config.fillPicture { env = StageFill.roomier(env, picture: size, window: own) }"))
 check("a window on the Mac's own screen: the same rule, within that screen", host.contains("fill.next(had: had, took: fit.after.size, most: room, probe: room)"))
 
 print("\(passes) passed, \(fails) failed")
