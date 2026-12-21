@@ -66,6 +66,14 @@ class Host:
         with open(os.path.join(self.out, self.label + ".host.log"), "w") as f:
             for t, l in self.lines: f.write(f"{t:8.3f} {l}\n")
 
+    def held(self):
+        """When the main queue's hold begins: its line says how long after it."""
+        for _ in range(100):
+            found = self.all(r"^Test watch: the main queue is held for \d+ s in \d+ s ")
+            if found: return found[0][0] + int(re.search(r" in (\d+) s ", found[0][1]).group(1))
+            time.sleep(0.1)
+        self.stop(); raise SystemExit(f"{self.label}: no hold")
+
     def all(self, pattern): return [(t, l) for t, l in self.lines if re.search(pattern, l)]
     def times(self, pattern): return [t for t, _ in self.all(pattern)]
 
@@ -91,8 +99,8 @@ def lists(h, label):
     return at
 
 
-def held(h, out, label):
-    """The verdicts the two binaries share: the main queue held from about 5 s on for 8 s, asked every second, said at 4 s."""
+def held(h, begin, label):
+    """The verdicts the two binaries share: the main queue held from `begin` on for 8 s, asked every second, said at 4 s."""
     said = h.all(r"^Watch: Sill's main thread has not answered for \d+ s")
     verdict(len(said) == 1, f"the hang said once: {[(round(t, 1), l[:70]) for t, l in said]}")
     if not said: return
@@ -106,9 +114,9 @@ def held(h, out, label):
     hello = h.times(r"^Client hello: ")
     got = lists(h, label)
     end = back[0][0] if back else 0
-    verdict(bool(hello) and t - 4 < hello[0] < end, f"a device's hello during the hang is logged ({hello[:1]}), as on 2026-12-21")
-    verdict(bool(got) and got[0] >= end - 0.5, f"its first window list only once the main queue runs: {got[0] if got else None:.1f} s, back at {end:.1f} s" if got else "no window list at all")
-    status = [a for a in h.times(r"^\[(1|30)s\] ") if t - 3 < a < end - 0.3]
+    verdict(bool(hello) and begin < hello[0] < end, f"a device's hello during the hang is logged ({hello[:1]}, held from {begin:.1f} s), as on 2026-12-21")
+    verdict(bool(got) and got[0] >= end - 0.5, f"its first window list only once the main queue runs: {got[0]:.1f} s, back at {end:.1f} s" if got else "no window list at all")
+    status = [a for a in h.times(r"^\[(1|30)s\] ") if begin + 0.3 < a < end - 0.3]
     verdict(not status, f"no status line meanwhile: {status}")
 
 
@@ -116,10 +124,11 @@ def case_cli(out):
     print("== cli: the main queue held, the CLI", flush=True)
     h = Host(out, "cli", {"SILL_TEST_MAIN_WATCH": "1 4", "SILL_TEST_MAIN_STALL": "5 8"})
     try:
-        c = client(h, "cli-device", 7.0, 9, "none"); c.join()
-        h.at(17)
+        begin = h.held()
+        c = client(h, "cli-device", begin + 1.5, 9, "none"); c.join()
+        h.at(begin + 11)
     finally: h.stop()
-    held(h, out, "cli-device")
+    held(h, begin, "cli-device")
     verdict(not h.all(r"^Watch: the main thread's calls|^Watch:   \d"), "no calls: the CLI's main queue is no one thread's")
 
 
@@ -128,10 +137,11 @@ def case_app(out):
     h = Host(out, "app", {"SILL_TEST_MAIN_WATCH": "1 4", "SILL_TEST_MAIN_STALL": "5 8"}, binary=APP,
              args=("-SillLogFile", os.path.join(out, "app.app.log"), "-requirePairing", "NO", "-SillQuitAfter", "25"))
     try:
-        c = client(h, "app-device", 7.0, 9, "none"); c.join()
-        h.at(17)
+        begin = h.held()
+        c = client(h, "app-device", begin + 1.5, 9, "none"); c.join()
+        h.at(begin + 11)
     finally: h.stop()
-    held(h, out, "app-device")
+    held(h, begin, "app-device")
     calls = [l for _, l in h.all(r"^Watch:   \d+ ")]
     verdict(5 <= len(calls) <= 24 and bool(h.all(r"^Watch: the main thread's calls, the innermost first:$")), f"the main thread's calls, one a line: {len(calls)}")
     verdict(bool(calls) and " libsystem_kernel.dylib " in calls[0], f"the innermost is the kernel's wait: {calls[0] if calls else None}")
@@ -142,17 +152,22 @@ def case_app(out):
 
 def case_camera(out):
     print("== camera: Sill Camera's feed through a user switch (dry run), the second one with the main thread held", flush=True)
-    flag = os.path.join(out, "camera.lock"); open(flag, "w").write("0")
+    flag = os.path.join(out, "camera.lock")
+    with open(flag, "w") as f: f.write("0")
     h = Host(out, "camera", {"SILL_TEST_LOCKED_FILE": flag, "SILL_TEST_MAIN_WATCH": "1 4", "SILL_TEST_MAIN_STALL": "17 7"}, binary=APP,
              args=("-SillLogFile", os.path.join(out, "camera.app.log"), "-requirePairing", "NO", "-deviceCamera", "1", "-SillQuitAfter", "40"))
     left, back = r"^Camera: this account is no longer on the Mac's screen; Sill stops feeding Sill Camera until it is back\.$", r"^Camera: this account is back on the Mac's screen; Sill feeds Sill Camera again in 3 s\.$"
     try:
         # A device keeps the lock's once-a-second look going, which reads the test's file.
-        c = client(h, "camera-device", 2.0, 30, "none")
-        h.at(6); open(flag, "w").write("2"); a = time.time() - h.start
-        h.at(12); open(flag, "w").write("0"); b = time.time() - h.start
-        h.at(19); open(flag, "w").write("2"); d = time.time() - h.start          # the main thread is held from about 17 to 24 s
-        h.at(27); open(flag, "w").write("0")
+        begin = h.held()                                                          # about 18 s, for 7
+        c = client(h, "camera-device", 2.5, 30, "none")
+        def put(at, word):
+            h.at(at)
+            with open(flag, "w") as f: f.write(word)
+            return time.time() - h.start
+        a = put(6, "2"); b = put(12, "0")
+        d = put(begin + 2, "2")
+        put(begin + 9.5, "0")
         c.join()
     finally: h.stop()
     off, on = h.times(left), h.times(back)
@@ -175,10 +190,11 @@ def case_unlock(out):
     lib.notify_set_state(token, ctypes.c_uint64(0))
     h = Host(out, "unlock", {"SILL_TEST_LOCK_NOTIFY": name.decode(), "SILL_TEST_MAIN_WATCH": "1 4", "SILL_TEST_MAIN_STALL": "4 10"})
     try:
-        h.at(6); lib.notify_set_state(token, ctypes.c_uint64(1)); lib.notify_post(name); a = time.time() - h.start
+        begin = h.held()
+        h.at(begin + 1.5); lib.notify_set_state(token, ctypes.c_uint64(1)); lib.notify_post(name); a = time.time() - h.start
         # As loginwindow unlocks: the state set back, posted under the other name alone.
-        h.at(9); lib.notify_set_state(token, ctypes.c_uint64(0)); lib.notify_post(name + b".unlocked"); b = time.time() - h.start
-        h.at(17)
+        h.at(begin + 4.5); lib.notify_set_state(token, ctypes.c_uint64(0)); lib.notify_post(name + b".unlocked"); b = time.time() - h.start
+        h.at(begin + 12)
     finally:
         h.stop(); lib.notify_cancel(token)
     locked, unlocked = h.times(r"^Locked: this Mac's screen is locked"), h.times(r"^Unlocked: ")
