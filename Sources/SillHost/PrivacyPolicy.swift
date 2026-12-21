@@ -32,9 +32,11 @@ import StreamProtocol
 ///   (none of the glue's) is taken as a drop: the Mac locks sooner than 30 s only when it knows the device left. The
 ///   wait under way keeps the length it started with; a new choice is the next departure's.
 /// - **At its end** (`tick`): this Mac locked already, another user (or the login window) on its console, or a reading
-///   not established (`mac`): nothing is locked, a line says why. No display a lock screen could take a password at
-///   (issue #298: a Mac with no working screen rejects the password typed from a device; `typesAt`): nothing is
-///   locked, the line and Settings say so. Otherwise `lock`, then the confirmation: SessionLock's reading says locked
+///   not established (`mac`): nothing is locked, a line says why. No display a returning device could type the password
+///   at (rule 10, `typesAt`, issue #298: a Mac with no working screen rejects the password typed from a device; since
+///   2026-12-21 Sill's own Desktop display counts on a Mac with no screen, while everything a device needs to come back
+///   in is there: `WayBack`): nothing is locked, the line says which is missing, and Settings what a person can set
+///   right. Otherwise `lock`, then the confirmation: SessionLock's reading says locked
 ///   within `lockConfirm` (`look` asks it to read again meanwhile), and with Turn off its display too the displays
 ///   sleep (#275) unless a session came back meanwhile; the call unavailable (no `SACLockScreenImmediate`) or the
 ///   reading still unlocked: the failure's line, and the displays sleep instead (whatever that switch says), which
@@ -102,13 +104,81 @@ package enum PrivacyPolicy {
         case unavailable(String)
     }
 
-    /// Rule 10 (issue #298): whether a lock screen on these displays could take a password typed from a device. A
-    /// screen (DesktopDisplays.role: the Mac's own, a monitor, Sidecar, AirPlay, another app's virtual display), never
-    /// Sill's stage display or Desktop display, nor macOS's stand-in for a Mac with no screen, whose login window
-    /// rejects the right password typed from a device (#298). #200's display for a Mac with no screen (PR #395, a
-    /// `.sillDesktop`) does not count here as merged: whether a Mac whose only display is Sill's should lock is a
-    /// question for Noah in PR #395 (docs/privacy-mode-plan.md's rule 10 foresaw that it would).
-    static func typesAt(_ roles: [DesktopDisplays.Role]) -> Bool { roles.contains(.screen) }
+    // MARK: Rule 10: a display to type the password at again (issue #298)
+
+    /// What a device needs to get in again once Sill locks a Mac with no screen (a Mac mini or Studio with no monitor),
+    /// where nobody can type the password at the Mac itself: Sill's Desktop display, which shows the device the lock
+    /// screen, and which Sill can make again (at a locked screen too, for the next device: `LockPolicy.makesDesktopDisplay`)
+    /// if macOS or a restart of Sill takes it meanwhile; and keys that land. The coordinator reads it as its own gate for
+    /// that display does (`HeadlessDesktopPolicy.needsVirtualDesktop`), at a wait's end and as Settings › Devices opens.
+    struct WayBack: Equatable, Sendable {
+        /// Sill can make a display here at all: macOS's private CGVirtualDisplay, and the AppKit loop it needs.
+        var canMake = true
+        /// Make a display when this Mac has no screen (HostConfig.headlessDisplay).
+        var switchOn = true
+        /// The guard for #380 holds (DisplayMakeGuard): Sill makes no display by itself until Try Again.
+        var held = false
+        /// Without it no display is made, and no device sees the lock screen.
+        var screenRecording = true
+        /// Without it macOS drops every key a device types.
+        var accessibility = true
+        /// A device is paired with this Mac: only a paired one's keys reach a lock screen (LockPolicy.takesInput).
+        var paired = true
+
+        /// The first that is missing, in the order a person sets them right; nil: a device gets in again.
+        var missing: NoDisplay? {
+            if !canMake { return .cannotMake }
+            if !switchOn { return .switchedOff }
+            if held { return .held }
+            if !screenRecording { return .noScreenRecording }
+            if !accessibility { return .noAccessibility }
+            return paired ? nil : .unpaired
+        }
+    }
+
+    /// Why rule 10 leaves this Mac unlocked: it has no screen, and a device that came back could not type the password.
+    package enum NoDisplay: Equatable, Sendable, CaseIterable {
+        /// Sill can make no display here (`WayBack.canMake`).
+        case cannotMake
+        /// Make a display when this Mac has no screen is off.
+        case switchedOff
+        /// The guard for #380 holds.
+        case held
+        case noScreenRecording
+        case noAccessibility
+        /// No paired device used this Mac in this visit, or none is paired with it any more.
+        case unpaired
+        /// Sill's Desktop display isn't there now (no device has shown the Desktop yet, the last one left before it came up,
+        /// macOS took it). The next device's session makes it, but until one did nothing shows that it can.
+        case notThere
+    }
+
+    /// This Mac's displays as rule 10 reads them.
+    enum Display: Equatable, Sendable {
+        /// A screen (DesktopDisplays.role: the Mac's own, a monitor, Sidecar, AirPlay, another app's virtual display).
+        case screen
+        /// No screen, but Sill's Desktop display (`.sillDesktop`: the display it makes for a Mac with no screen, PR #200),
+        /// with the whole way back in (`WayBack`).
+        case sills
+        /// Neither: a lock screen would show nowhere a device could type, and why.
+        case nowhere(NoDisplay)
+
+        var why: NoDisplay? {
+            guard case .nowhere(let why) = self else { return nil }
+            return why
+        }
+    }
+
+    /// Rule 10: where a lock screen on these displays could take a password typed from a device. A screen always. With
+    /// none, Sill's Desktop display while a device can get in again (Noah, 2026-12-08: a Mac whose only display is Sill's
+    /// is to lock); never Sill's stage display, which holds a picked window alone and goes with the last device, nor macOS's
+    /// stand-in for a Mac with no screen, whose login window rejects the right password typed from a device (#298).
+    /// `back` is asked only with no screen, so nothing more than its displays is read on any other Mac.
+    static func typesAt(_ roles: [DesktopDisplays.Role], back: @autoclosure () -> WayBack) -> Display {
+        if roles.contains(.screen) { return .screen }
+        if let missing = back().missing { return .nowhere(missing) }
+        return roles.contains(.sillDesktop) ? .sills : .nowhere(.notThere)
+    }
 
     // MARK: Outputs
 
@@ -131,18 +201,17 @@ package enum PrivacyPolicy {
         case alreadyLocked
         case offConsole
         case unknown
-        /// Rule 10: no display to type the password at.
-        case noDisplay
+        /// Rule 10: no display to type the password at, and why.
+        case noDisplay(NoDisplay)
         /// The lock was asked and did not happen: why, in Settings' words.
         case failed(String)
     }
 
-    /// Settings › Devices' warning under the switch, while it is on: no display to type the password at (rule 10),
-    /// else the last lock Sill asked for that did not happen; nil for neither.
-    package static func warning(on: Bool, noDisplay: Bool, failure: String?) -> String? {
+    /// Settings › Devices' warning under the switch, while it is on: what keeps Sill from locking this Mac until a person
+    /// sets it right (rule 10, `Words.noDisplayWarning`), else the last lock that did not happen; nil for neither.
+    package static func warning(on: Bool, noDisplay: NoDisplay?, failure: String?) -> String? {
         guard on else { return nil }
-        if noDisplay { return Words.noDisplayWarning }
-        return failure.map(Words.failedWarning)
+        return noDisplay.flatMap(Words.noDisplayWarning) ?? failure.map(Words.failedWarning)
     }
 
     // MARK: The state
@@ -170,6 +239,9 @@ package enum PrivacyPolicy {
         /// with no wait under way. Kept whatever the switches say; cleared when a visit ends (a departure that starts
         /// no wait, a wait that ends but by a session's return).
         private(set) var awaySeen = false
+        /// A session of this visit was paired as it left (`departed`): that device can type the password at this Mac's lock
+        /// screen when it comes back, the only way in on a Mac with no screen (rule 10). Cleared as a visit starts.
+        private(set) var pairedSeen = false
         /// When the last session left, while its wait runs.
         private(set) var waitingSince: Double?
         /// When the lock was asked, while its confirmation runs.
@@ -178,7 +250,8 @@ package enum PrivacyPolicy {
         private(set) var quitting = false
         /// What the last wait ended in; nil before the first.
         private(set) var last: Outcome?
-        /// Why the last lock Sill asked for did not happen, in Settings' words; nil once one did, and before any.
+        /// Why the last lock did not happen, in Settings' words: one Sill asked for, or one rule 10 left out for a reason of
+        /// that visit's alone (`Words.missed`). Nil once one did, and before any.
         private(set) var failure: String?
         /// Not if you unlocked it here meanwhile (HostConfig.lockNotAfterUnlockHere, while darkening is on): read at the
         /// last departure and at an unlock during the wait (run 9).
@@ -212,8 +285,9 @@ package enum PrivacyPolicy {
             let dropped = nextDropped ?? true
             nextDropped = nil
             guard !quitting else { return [] }
-            // A visit starts (no session before, no wait under way): an unlock here before it does not count (run 9).
-            if was == 0, sessions > 0, waitingSince == nil { unlockedHere = false }
+            // A visit starts (no session before, no wait under way): an unlock here before it does not count (run 9), nor
+            // does a paired device of the visit before.
+            if was == 0, sessions > 0, waitingSince == nil { unlockedHere = false; pairedSeen = false }
             if sessions > 0 {
                 guard waitingSince != nil else { return [] }
                 waitingSince = nil
@@ -237,9 +311,11 @@ package enum PrivacyPolicy {
         }
 
         /// A registered session ended (StreamServer's `unregister`, the glue's `onClientDisconnected`, just before the
-        /// count it changes): whether it was a dropped connection (DarkenPolicy.dropped). The next count reads it.
-        mutating func departed(dropped: Bool) {
+        /// count it changes): whether it was a dropped connection (DarkenPolicy.dropped), which the next count reads, and
+        /// whether its device was paired with this Mac as it left (one removed in Settings is not), for rule 10.
+        mutating func departed(dropped: Bool, paired: Bool = false) {
             nextDropped = dropped
+            if paired { pairedSeen = true }
         }
 
         /// Wait before locking changed (Settings › Devices): the next departure's wait. A wait under way keeps its own, so
@@ -306,8 +382,8 @@ package enum PrivacyPolicy {
         }
 
         /// The glue's tick, and a change of the reading: a confirmation decided (the reading says locked, or its time
-        /// is up), then a wait ended. `display` is asked only at a wait's end, with the Mac reading unlocked.
-        mutating func tick(at now: Double, mac: Mac, display: @autoclosure () -> Bool) -> [Action] {
+        /// is up), then a wait ended. `display` (`typesAt`) is asked only at a wait's end, with the Mac reading unlocked.
+        mutating func tick(at now: Double, mac: Mac, display: @autoclosure () -> Display) -> [Action] {
             guard !quitting else { return [] }
             var out: [Action] = []
             if let since = confirmingSince {
@@ -345,9 +421,12 @@ package enum PrivacyPolicy {
                 last = .unknown
                 out.append(.line(Words.unknownReading))
             case .unlocked:
-                guard display() else {
-                    last = .noDisplay
-                    out.append(.line(Words.noDisplay))
+                let shows = display()
+                // On Sill's display only a paired device gets in again: one of this visit's, which may come back.
+                if let why = shows == .sills && !pairedSeen ? NoDisplay.unpaired : shows.why {
+                    last = .noDisplay(why)
+                    if let missed = Words.missed(why) { failure = missed }
+                    out.append(.line(Words.noDisplay(why)))
                     break
                 }
                 // One lock at a time: a confirmation still under way (asked at an earlier wait's end, a device that
@@ -357,7 +436,9 @@ package enum PrivacyPolicy {
                     break
                 }
                 confirmingSince = now
-                out += [.line(Words.locking(waitingFor)), .lock]
+                out.append(.line(Words.locking(waitingFor)))
+                if shows == .sills { out.append(.line(Words.onSills)) }
+                out.append(.lock)
             }
             return out
         }
@@ -449,7 +530,29 @@ package enum PrivacyPolicy {
                 + (unlockHere ? " Not when you unlocked it here at the Mac while one was connected: you’re at it." : "")
                 + " A paired device can unlock it again with your password."
         }
-        package static let noDisplayWarning = "This Mac has no display to show its lock screen on, so Sill won’t lock it: you couldn’t type its password from a device."
+        /// Rule 10 before any wait ends: what is missing, and where a person sets it right. Nil for what the next device's
+        /// session may bring by itself (Sill's display, a paired device), which is said only once a wait ended without it
+        /// (`missed`): said before, it would be untrue on every Mac with no screen that no device has used yet.
+        package static func noDisplayWarning(_ why: NoDisplay) -> String? {
+            let cannot = "so Sill won’t lock it: you couldn’t type its password from a device."
+            switch why {
+            case .cannotMake: return "This Mac has no display to show its lock screen on, \(cannot)"
+            case .switchedOff: return "This Mac has no screen, and Make a display when this Mac has no screen is off, \(cannot) Turn it on in Settings › Displays."
+            case .held: return "This Mac has no screen, and Sill stopped twice while making its display, \(cannot) Choose Try Again in Settings › Displays."
+            case .noScreenRecording: return "This Mac has no screen, and Sill needs Screen Recording to show its lock screen on a device, so Sill won’t lock it. Allow it in Settings › Permissions."
+            case .noAccessibility: return "This Mac has no screen, and Sill needs Accessibility to type its password from a device, so Sill won’t lock it. Allow it in Settings › Permissions."
+            case .unpaired, .notThere: return nil
+            }
+        }
+        /// Rule 10 once a wait ended without what its devices should have brought, for `failedWarning`; nil for what
+        /// `noDisplayWarning` says.
+        package static func missed(_ why: NoDisplay) -> String? {
+            switch why {
+            case .unpaired: return "it has no screen, and no paired device used it, so none could type its password again"
+            case .notThere: return "it has no screen, and Sill’s display for it wasn’t there, so no device could type its password"
+            case .cannotMake, .switchedOff, .held, .noScreenRecording, .noAccessibility: return nil
+            }
+        }
         package static func failedWarning(_ why: String) -> String { "Sill couldn’t lock this Mac the last time: \(why)." }
         package static let unavailableReason = "this version of macOS doesn’t let Sill lock it"
         package static let stillUnlockedReason = "it was still unlocked \(seconds(PrivacyPolicy.lockConfirm)) after Sill asked"
@@ -492,7 +595,21 @@ package enum PrivacyPolicy {
         package static let alreadyLocked = "Privacy: not locking this Mac: it is locked already."
         package static let notOnConsole = "Privacy: not locking this Mac: another user, or the login window, is on its screen."
         package static let unknownReading = "Privacy: not locking this Mac: Sill can’t tell yet whether it is locked."
-        package static let noDisplay = "Privacy: not locking this Mac: it has no display to type its password at (issue #298)."
+        /// Rule 10: not locked, and which of a returning device's needs is missing.
+        package static func noDisplay(_ why: NoDisplay) -> String {
+            let screenless = "Privacy: not locking this Mac: it has no screen, and "
+            switch why {
+            case .cannotMake: return "Privacy: not locking this Mac: it has no display to type its password at (issue #298)."
+            case .switchedOff: return screenless + "Sill’s display for it is turned off (Settings › Displays), so no device could type its password."
+            case .held: return screenless + "Sill makes no display until you choose Try Again (Settings › Displays), so no device could type its password."
+            case .noScreenRecording: return screenless + "Sill has no Screen Recording (Settings › Permissions), so no device could see its lock screen."
+            case .noAccessibility: return screenless + "Sill has no Accessibility (Settings › Permissions), so no device could type its password."
+            case .unpaired: return screenless + "no paired device used it; only a paired device can type its password."
+            case .notThere: return screenless + "Sill’s display for it isn’t there now, so no device could type its password."
+            }
+        }
+        /// After `locking`, on a Mac with no screen: where its lock screen shows (rule 10).
+        package static let onSills = "Privacy: this Mac has no screen; its lock screen shows on Sill’s display, which stays for the device that comes back."
         package static func couldNotLock(_ why: String, sleeps: Bool) -> String {
             "Privacy: couldn’t lock this Mac (\(why))" + (sleeps ? "; its display sleeps instead." : ".")
         }
