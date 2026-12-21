@@ -63,6 +63,8 @@ enum Log {
 extension CMIOExtensionProperty {
     static let sillState = CMIOExtensionProperty(rawValue: "4cc_SilS_glob_0000")
     static let sillDemand = CMIOExtensionProperty(rawValue: "4cc_SilD_glob_0000")
+    /// The read pass Sill for Mac hands over before it asks to feed (CameraFeedPass): written, never read back.
+    static let sillPass = CMIOExtensionProperty(rawValue: "4cc_SilP_glob_0000")
 }
 
 final class SillCameraDevice: NSObject, CMIOExtensionDeviceSource {
@@ -85,6 +87,8 @@ final class SillCameraDevice: NSObject, CMIOExtensionDeviceSource {
     private var feederClient: CMIOExtensionClient?
     private var consuming = false
     private var lastDemand = ""
+    /// The newest read pass written to Sill Camera (CameraFeedPass); on the provider's queue like the rest.
+    private var pass: String?
     private var appsCheckedAt: Double = 0
     /// This Sill Camera's own team, read once: Sill must be signed by it.
     private let team = SillCameraDevice.ownTeam()
@@ -113,7 +117,7 @@ final class SillCameraDevice: NSObject, CMIOExtensionDeviceSource {
 
     // MARK: The device's properties
 
-    var availableProperties: Set<CMIOExtensionProperty> { [.deviceTransportType, .deviceModel, .sillState, .sillDemand] }
+    var availableProperties: Set<CMIOExtensionProperty> { [.deviceTransportType, .deviceModel, .sillState, .sillDemand, .sillPass] }
 
     func deviceProperties(forProperties properties: Set<CMIOExtensionProperty>) throws -> CMIOExtensionDeviceProperties {
         let p = CMIOExtensionDeviceProperties(dictionary: [:])
@@ -122,6 +126,11 @@ final class SillCameraDevice: NSObject, CMIOExtensionDeviceSource {
         if properties.contains(.sillState) {
             let writable = CMIOExtensionPropertyAttributes<AnyObject>(minValue: nil, maxValue: nil, validValues: nil, readOnly: false)
             p.setPropertyState(CMIOExtensionPropertyState(value: "" as NSString, attributes: writable), forProperty: .sillState)
+        }
+        if properties.contains(.sillPass) {
+            // Always empty to a reader: a pass is for Sill Camera alone.
+            let writable = CMIOExtensionPropertyAttributes<AnyObject>(minValue: nil, maxValue: nil, validValues: nil, readOnly: false)
+            p.setPropertyState(CMIOExtensionPropertyState(value: "" as NSString, attributes: writable), forProperty: .sillPass)
         }
         if properties.contains(.sillDemand) {
             p.setPropertyState(CMIOExtensionPropertyState(value: CameraFeedPolicy.encode(policy.demand) as NSString,
@@ -132,6 +141,11 @@ final class SillCameraDevice: NSObject, CMIOExtensionDeviceSource {
     }
 
     func setDeviceProperties(_ deviceProperties: CMIOExtensionDeviceProperties) throws {
+        // The read pass: kept from whoever wrote it, the newest only, until a check takes it (`seen`). It proves
+        // nothing and opens nothing by lying here (CameraFeedPass).
+        if let written = deviceProperties.propertiesDictionary[.sillPass]?.value as? String {
+            pass = CameraFeedPolicy.passAcceptable(written) ? written : nil
+        }
         guard let state = deviceProperties.propertiesDictionary[.sillState]?.value as? String else { return }
         if !policy.stateWritten(state) {
             Log.feed.info("Sill Camera: a state was refused (nothing feeds it, or it does not read)")
@@ -165,7 +179,7 @@ final class SillCameraDevice: NSObject, CMIOExtensionDeviceSource {
     /// was seen, and goes into the demand, which Sill for Mac reads to say why its feed was not taken.
     func authorized(_ client: CMIOExtensionClient, for stream: SillCameraStream) -> Bool {
         guard stream === sink else { return true }
-        let seen = Self.seen(client, team: team)
+        let seen = Self.seen(client, team: team, pass: pass)
         let before = policy.feederPid
         let verdict = policy.sinkStart(client: client.clientID, seen: seen)
         // The line names no program outside /Applications (CameraFeedPolicy.line), so it is public: it is what tells why.
@@ -338,12 +352,16 @@ final class SillCameraDevice: NSObject, CMIOExtensionDeviceSource {
     /// What each look proves (docs/camera-plan.md §17, V6, as found on 2026-11-29): the running code's is the
     /// kernel's own view of the process, but macOS 27's camera-extension sandbox (cmioextension.sb) allows the
     /// code-signing calls only on Sill Camera itself, so it is refused here, and its status is logged. The file's
-    /// proves that the program the process was started from, still at that path, is Sill signed by this team (the
-    /// entitlement lets Sill Camera read the Applications folder, nothing else); it cannot tell a file swapped after
+    /// proves that the program the process was started from, still at that path, is Sill signed by this team (Sill's
+    /// read pass lets Sill Camera read the Applications folder, nothing else); it cannot tell a file swapped after
     /// launch, which needs write access to Sill in /Applications (macOS's App Management protection). A pid can be reused,
     /// but the feed is the CoreMediaIO client's own connection: a client that quits takes it with it, and one that
     /// execs Sill keeps it only inside a process that now runs Sill's own code (hardened runtime, library validation).
-    static func seen(_ client: CMIOExtensionClient, team: String?) -> CameraFeedPolicy.Seen {
+    ///
+    /// The file is read with `pass`, the read pass Sill for Mac wrote (CameraFeedPass: since 2026-12-21 in place of the
+    /// entitlement, which macOS 27.3's camera-extension sandbox cannot compile): taken here, given back before this
+    /// returns, so Sill Camera reads the Applications folder only while it checks.
+    static func seen(_ client: CMIOExtensionClient, team: String?, pass: String?) -> CameraFeedPolicy.Seen {
         var s = CameraFeedPolicy.Seen(signingID: client.signingID, pid: client.pid, team: team)
         s.path = executablePath(pid: client.pid)
         guard let team, let text = CameraFeedPolicy.requirement(team: team) else { return s }
@@ -359,6 +377,15 @@ final class SillCameraDevice: NSObject, CMIOExtensionDeviceSource {
         }
         if s.process == errSecSuccess || CameraFeedPolicy.notSillStatuses.contains(s.process ?? 0) { return s }
         guard let path = s.path, CameraFeedPolicy.fileLookable(path), let bundle = CameraFeedPolicy.bundlePath(of: path) else { return s }
+        var taken: Int64?
+        if let pass {
+            let answer = CameraFeedPass.take(pass)
+            taken = answer.handle
+            s.pass = answer.handle == nil ? .refused(answer.errno) : .taken
+        } else {
+            s.pass = CameraFeedPolicy.Pass.none
+        }
+        defer { if let taken { CameraFeedPass.giveBack(taken) } }
         var file: SecStaticCode?
         let made = SecStaticCodeCreateWithPath(URL(fileURLWithPath: bundle) as CFURL, [], &file)
         if made == errSecSuccess, let file {

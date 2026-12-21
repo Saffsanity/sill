@@ -98,5 +98,14 @@ M = [
      "            case .unavailable: line = Copy.unavailable\n            case .off: line = Copy.off\n            case .none, .waiting: line = Copy.waiting"),
     ("paused and starting swapped", F, "line = paused ? Copy.paused(name) : Copy.starting(name)", "line = paused ? Copy.starting(name) : Copy.paused(name)"),
     ("off read as unavailable", F, "            case .off: line = Copy.off\n", "            case .off: line = Copy.unavailable\n"),
+    ("an empty pass", F, "        !text.isEmpty && text.utf8.count <= passCap", "        text.utf8.count <= passCap"),
+    ("a pass of any length", F, "        !text.isEmpty && text.utf8.count <= passCap && ", "        !text.isEmpty && "),
+    ("the pass's cap in characters", F, "        !text.isEmpty && text.utf8.count <= passCap", "        !text.isEmpty && text.count <= passCap"),
+    ("control characters in a pass", F, " && !text.unicodeScalars.contains { $0.value < 0x20 || $0.value == 0x7F }", ""),
+    ("a delete character in a pass", F, "{ $0.value < 0x20 || $0.value == 0x7F }", "{ $0.value < 0x20 }"),
+    ("a write pass", F, '    package static let passClass = "com.apple.app-sandbox.read"', '    package static let passClass = "com.apple.app-sandbox.read-write"'),
+    ("no word of the pass in the line", F, ' + (s.pass.map { " (\\($0.words))" } ?? "")', ""),
+    ("no pass worded as taken", F, '            case .none: return "no read pass had come from Sill"', '            case .none: return "read with Sill\'s pass"'),
+    ("errno 0 worded as a refusal", F, 'return e == 0 ? "this macOS takes no read pass" : ', "return "),
 ]
 sys.exit(0 if module.mutate("camera-feed", M, sys.argv[1]) else 1)
