@@ -139,7 +139,7 @@ enum StatsForNerds {
     enum Copy {
         static let title = "Stats for Nerds"
         static func footnote(device: String) -> String {
-            "Shows the stream's figures over the picture: frames a second, round trip, megabits a second and the route. Tap them for everything this \(device) and the Mac know; Copy puts them on the clipboard, without names or addresses."
+            "Shows the stream’s figures over the picture: frames a second, round trip, megabits a second and the route. Tap them for everything this \(device) and the Mac know; Copy puts them on the clipboard, without names or addresses."
         }
         static let copy = "Copy"
         static let copied = "Copied"
