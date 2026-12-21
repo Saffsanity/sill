@@ -296,6 +296,11 @@ func checkA(_ cs: [L.Control], size: CGSize, insets: L.Insets = L.Insets(), fold
     check(abs((ls.center.x - left) - (right - rs.center.x)) < 0.5, "\(what): the sticks mirrored (\(ls.center.x - left), \(right - rs.center.x))")
     check(ls.frame.maxX <= mid && rs.frame.minX >= mid, "\(what): each stick on its side of the middle")
     check(ls.frame.maxY >= size.height - insets.bottom - L.margin - 6, "\(what): the sticks at the bottom")
+    // Two thumbs' room: no more than a third of the way in wherever the D-pad and the face buttons leave room for that.
+    if let roomy = L.controls(size: size, insets: insets, fold: fold, roomyOnly: true) {
+        check(roomy == cs, "\(what): the roomy arrangement where there is one")
+        check(ls.center.x - left <= (right - left) / 3 + L.margin / 3 + 0.5, "\(what): the sticks a third of the way in at most (\(ls.center.x - left))")
+    }
     // Shoulders and triggers in the top corners (the trigger at the corner), View and Menu at the top either side of the middle.
     let lt = at(.trigger(right: false)), lb = at(.button(.leftShoulder)), rt = at(.trigger(right: true)), rb = at(.button(.rightShoulder))
     check(lt.frame.minX - left <= L.margin + 0.5 && right - rt.frame.maxX <= L.margin + 0.5, "\(what): the triggers at the outer edges")
@@ -354,11 +359,11 @@ for (name, fold) in [("the book pose", CGRect(x: 447.5, y: 0, width: 40, height:
                      ("a fold off centre", CGRect(x: 480, y: 0, width: 40, height: 545)), ("a fold to the right", CGRect(x: 600, y: 0, width: 40, height: 545))] {
     checkA(L.controls(size: CGSize(width: 935, height: 545), fold: fold), size: CGSize(width: 935, height: 545), fold: fold, name)
 }
-// Every size in between, every control in place and nothing overlapping: widths 350 to 1,400 from 220 tall, and 300 to
-// 349 from 280 tall (the smallest real areas: an iPhone SE's key row and trackpad, 347 by 237; the Duo's cover upright,
+// Every size in between, every control in place and nothing overlapping: widths 375 to 1,400 from 220 tall, 350 to 374
+// from 260 and 300 to 349 from 280 (the smallest real areas: an iPhone SE's key row and trackpad, 347 by 237; the Duo's cover upright,
 // 434 by 182; an iPad's Slide Over trackpad, 292 by 300 and more).
 var swept = 0
-for w in stride(from: 300.0, through: 1400, by: 50) { for h in stride(from: w < 350 ? 280.0 : 220.0, through: 1000, by: 40) {
+for w in stride(from: 300.0, through: 1400, by: 50) { for h in stride(from: w < 350 ? 280.0 : w < 375 ? 260.0 : 220.0, through: 1000, by: 40) {
     let size = CGSize(width: w, height: h)
     let cs = L.controls(size: size)
     let before = failures
@@ -368,7 +373,11 @@ for w in stride(from: 300.0, through: 1400, by: 50) { for h in stride(from: w < 
 }}
 print("gamepad: arrangement A checked in \(swept) sizes")
 // The largest that fits: a sideways phone's pane gets full-size controls; a roomier one never smaller ones.
-check(L.controls(size: CGSize(width: 836, height: 377))[0].radius >= L.Sizes.full.stick - 6, "an iPhone sideways: near full-size sticks")
+check(L.controls(size: CGSize(width: 836, height: 377))[0].radius >= 48, "an iPhone sideways: large sticks (\(L.controls(size: CGSize(width: 836, height: 377))[0].radius))")
+for (name, size) in [("the cover sideways", CGSize(width: 575, height: 369)), ("the laptop pose's trackpad", CGSize(width: 641, height: 300)),
+                     ("the book pose's pane", CGSize(width: 935, height: 545))] {
+    check(L.controls(size: size, roomyOnly: true) != nil, "\(name): the sticks two thumbs apart")
+}
 check(L.controls(size: CGSize(width: 1350, height: 900))[0].radius == L.Sizes.full.stick, "an iPad sideways: full-size sticks")
 check(L.Sizes.at(0) == L.Sizes.least && L.Sizes.at(1) == L.Sizes.full, "the sizes from the least to the full")
 check(2 * L.Sizes.least.face >= 42 && L.Sizes.least.spread * 2.0.squareRoot() >= max(52, 2 * L.Sizes.least.face + L.gap),

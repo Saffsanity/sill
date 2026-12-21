@@ -127,7 +127,7 @@ straight to `GamepadLink`, as a controller's report is: one slot of the four, na
   control 44 points to the touch (sticks of 34, face buttons 42 across with a 52-point circle each), the margin 16 then
   8 points. In the narrowest areas (an iPhone upright's key row and trackpad, under about 420 points across) View
   and Menu move from the top to between the D-pad and the face buttons, level with them. Checked over every real area (the Duo's poses, iPhones from
-  the SE to the Pro Max, iPads) and every size from 350 by 220 points (290 by 280) up: inside the area and its safe
+  the SE to the Pro Max, iPads) and every size from 375 by 220 points (350 by 260, 290 by 280) up: inside the area and its safe
   area, nothing within 8 points of anything else, every point of a control taking it.
 
 ## 11. Latency (2026-12-20, Noah: "Lowest latency highest performance possible!")

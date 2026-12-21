@@ -89,28 +89,41 @@ enum TouchPadLayout {
 
     /// Every control in an area of `size`, clear of `insets` and of `fold` (the Duo's fold down the middle in the book
     /// pose, in the area's space): the largest arrangement that fits (`arrange`): the largest scale first, at each the
-    /// rows as `Rows.tried`, `margin` and `gap` before `tightMargin` and `tightGap`. Everything fits from 350 by 220 points
-    /// (and 290 by 280): every real area is larger (the smallest, the Duo's cover upright, is 434 by 182, wide enough to
+    /// rows as `Rows.tried`, `margin` and `gap` before `tightMargin` and `tightGap`. Everything fits from 375 by 220 points
+    /// (350 by 260, 290 by 280): every real area is larger (the smallest, the Duo's cover upright, is 434 by 182, wide enough to
     /// fit short); in a smaller one, the least, tight, as it falls.
     static func controls(size: CGSize, insets: Insets = Insets(), fold: CGRect? = nil) -> [Control] {
+        // First with the sticks no more than a third of the way in (two thumbs' room between them, as the sketch's), then
+        // wherever they fit.
+        controls(size: size, insets: insets, fold: fold, roomyOnly: true)
+            ?? controls(size: size, insets: insets, fold: fold, roomyOnly: false)
+            ?? arrange(.least, rows: Rows(stacked: false, viewBetween: false), margin: tightMargin, gap: tightGap, size: size,
+                       insets: insets, fold: fold, force: true) ?? []
+    }
+
+    /// The largest arrangement that fits with the sticks no more than a third of the way in (`roomyOnly`), or anywhere they
+    /// fit; nil where none does.
+    static func controls(size: CGSize, insets: Insets = Insets(), fold: CGRect? = nil, roomyOnly: Bool) -> [Control]? {
         for (m, g) in [(margin, gap), (tightMargin, tightGap)] {
             for step in 0...25 {
                 let sizes = Sizes.at(1 - CGFloat(step) * 0.025)
                 for rows in Rows.tried {
-                    if let cs = arrange(sizes, rows: rows, margin: m, gap: g, size: size, insets: insets, fold: fold) { return cs }
+                    if let cs = arrange(sizes, rows: rows, margin: m, gap: g, size: size, insets: insets, fold: fold,
+                                        roomy: roomyOnly) { return cs }
                 }
                 if sizes == .least { break }
             }
         }
-        return arrange(.least, rows: Rows(stacked: false, viewBetween: false), margin: tightMargin, gap: tightGap, size: size,
-                       insets: insets, fold: fold, force: true) ?? []
+        return nil
     }
 
     /// Arrangement A at `z` and `rows` (see the type's comment), or nil where it does not fit: any two controls closer
     /// than `g`, a control outside the area, a stick not inward of the D-pad and the face buttons or past the middle or
     /// onto the fold.
     static func arrange(_ z: Sizes, rows: Rows, margin m: CGFloat, gap g: CGFloat, size: CGSize, insets: Insets, fold: CGRect?,
-                        force: Bool = false) -> [Control]? {
+                        roomy: Bool = false, force: Bool = false) -> [Control]? {
+        // View and Menu leave the top only where nothing else fits, never for the sticks' room.
+        if roomy && rows.viewBetween { return nil }
         let left = insets.left + m, right = size.width - insets.right - m
         let top = insets.top + m, bottom = size.height - insets.bottom - m
         guard right - left > 0, bottom - top > 0 else { return force ? [] : nil }
@@ -127,24 +140,28 @@ enum TouchPadLayout {
         let tab = z.tab
         let tabsBottom = top + (rows.stacked ? 2 * tab.height + g : tab.height)
         // The D-pad and the face buttons: the outer edges, at mid height or below the tabs; the sticks at the bottom.
-        let outerY = max(tabsBottom + g + z.faceReach, top + h * 0.48)
         let stickY = bottom - z.stick - 4
-        guard force || stickY >= outerY else { return nil }
         let dpadX = left + z.pad + 4
         let faceX = right - z.faceReach - 4
+        let highest = tabsBottom + g + z.faceReach
         // The sticks inward of them, mirrored: far enough in to keep `g` from the D-pad and the face buttons (the face
-        // buttons taken as one circle), past their centres by more than half a stick, and about a quarter of the area in
-        // where there is room, as a controller's are.
-        let dy = stickY - outerY
-        func across(_ reach: CGFloat) -> CGFloat { (max(0, reach * reach - dy * dy)).squareRoot() }
-        let fromDpad = (dpadX - left) + across(z.stick + z.pad + g)
-        let fromFace = (right - faceX) + across(z.stick + z.faceReach + g)
-        let pastOuter = max(dpadX - left, right - faceX) + z.stick * 0.6
-        let least = max(fromDpad, fromFace, pastOuter)
-        // Never past the middle (or onto the fold): the most room in from the edge a stick may sit at.
+        // buttons taken as one circle) and past their centres by more than half a stick.
+        func least(_ outerY: CGFloat) -> CGFloat {
+            let dy = stickY - outerY
+            func across(_ reach: CGFloat) -> CGFloat { (max(0, reach * reach - dy * dy)).squareRoot() }
+            return max((dpadX - left) + across(z.stick + z.pad + g), (right - faceX) + across(z.stick + z.faceReach + g),
+                       max(dpadX - left, right - faceX) + z.stick * 0.6)
+        }
+        // Never past the middle (or onto the fold): the most room in from the edge a stick may sit at; `roomy`, no more
+        // than a third of the way in.
         let most = min(clearLeft - g / 2 - z.stick - left, right - (clearRight + g / 2 + z.stick))
-        guard force || most >= least else { return nil }
-        let inset = max(0, min(max(least, (right - left) * 0.27), most))
+        let limit = roomy ? min(most, (right - left) / 3) : most
+        // At mid height where the sticks fit under it, else as high as it takes (never above the tabs).
+        var outerY = max(highest, top + h * 0.48)
+        while least(outerY) > limit && outerY - 4 >= highest { outerY -= 4 }
+        guard force || (stickY >= outerY && least(outerY) <= limit) else { return nil }
+        // About a quarter of the area in where there is room, as a controller's are.
+        let inset = max(0, min(max(least(outerY), (right - left) * 0.27), most))
         out.append(circle(.stick(right: false), CGPoint(x: left + inset, y: stickY), z.stick, "L"))
         out.append(circle(.dpad, CGPoint(x: dpadX, y: outerY), z.pad, "D-pad"))
         out.append(circle(.stick(right: true), CGPoint(x: right - inset, y: stickY), z.stick, "R"))
