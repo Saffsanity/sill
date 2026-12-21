@@ -268,8 +268,9 @@ keys, 1,228 of them in Japanese. The other 36 are names and units left as they a
 - 5 keys carry a count as text ("%@ seconds", "%@ menus"): harmless in Japanese, wrong in Polish and Russian.
 - Some log lines come out half Japanese, as its author says (section 3).
 - 4 keys still say "movie", where Noah's word is "video" (#557).
-- It changes 34 mutant scripts, and its mutants have never been run. **No CI has run on it**: GitHub holds it for
-  Noah's approval, and the same for #317.
+- It changes 34 mutant scripts, and its mutants have never been run. **No CI has run on it**: GitHub has held the run
+  for Noah's approval since 2026-12-09. #317's was held on 2026-11-06 and lapsed after 30 days with no job run, so it
+  needs a new push (its check, or main merged in) before CI can run at all.
 
 **What taking it first means.** Every other language becomes a column in its files. #308's Simplified Chinese already
 covers 670 of the test tree's 1,757 texts and #238's Traditional Chinese 439, by key, with no new work. #308 no longer
