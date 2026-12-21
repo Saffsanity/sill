@@ -22,7 +22,11 @@ told, marked DEFAULT below. Branch `stats-nerds`; its notes are in docs/steps/20
 - **Where.** DEFAULT: the top left of the picture's area, inside the safe area, 8 points in; if something is there (the
   recording's light, a chip, the link's line, Full Screen's hint, the Keyboard toggle…) it moves to the next free corner:
   top right, bottom left, bottom right. The panel is at most 300 points wide and as tall as its corner allows (it
-  scrolls in what it is given); where no corner has 120 points for it, the strip shows instead. Only the overlay takes
+  scrolls in what it is given). Where no corner has room (the touch controller's triggers in the top corners and its
+  sticks in the bottom ones), the first free band down the left edge, then the right edge, then the middle, below a
+  control and clear of the next (branch stats-on-build). The panel wants 120 points, and where it has them nowhere, 88
+  (its title and two rows, scrolling); where it has neither, the strip shows instead. Never across the Duo's fold. Only
+  the overlay takes
   its taps: everything beside it goes to the picture as before. Upright, the panel stays on the picture rather than the
   room below it (the trackpad and keys are there, and covering them would take input away).
 - **Look.** The bar's colour, a little translucent, no blur (a blur is drawn again at every frame of the picture under
@@ -111,7 +115,8 @@ Kind 58 (`macStats`, Sources/StreamProtocol/MacStats.swift), both ways as the cl
 
 The overlay keeps off any view marked `.statsKeepOff()` (StatsOverlay.swift: a preference of the view's frame in the
 stream screen's space), and the placement (`StatsForNerds.place`) moves it to the next free corner. When each draft is
-merged with this branch:
+merged with this branch (done in branch stats-on-build, the test build with this merged, 2026-12-21: the list below as
+it was planned; what was built is after it):
 
 - **#566 (the Duo cover's camera column and pill, branch duo-real / duo-c):** add `.statsKeepOff()` to the camera
   corner's view (CameraCornerView) where it draws over the stream screen, and in `StatsSampler.figures` (StatsOverlay.swift,
@@ -120,3 +125,11 @@ merged with this branch:
 - **#548 (the touch controller):** add `.statsKeepOff(controllerShown)` to each control's view (the sticks, the buttons,
   View and Menu). Where all four corners are taken the panel cannot open and the strip shows.
 - **#553 (the Unlock button):** add `.statsKeepOff()` to the button.
+
+What stats-on-build built: the camera corner's whole area (CameraCornerLayer, whatever style it shows: the camera is there
+with none) and the words under the pill; the Mac's battery from `client.macBattery`; each touch control's touch rectangle
+(TouchPadView hands them to TouchPadLayer after each layout, which says them as the preference); the Unlock button's card
+(UnlockButton); the Duo's fold band (StreamScreen). With the touch controller on, no corner is free for the panel in any
+pose; the bands find it room: on a phone held sideways between View and Menu and the sticks (103 points on an iPhone,
+102 on the Duo's cover, so at 88), as a book under the left triggers (114), on an iPad under the left triggers at 120. The
+strip goes under the left triggers (on an iPad, its bottom left corner beside the stick).

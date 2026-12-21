@@ -385,12 +385,28 @@ enum StatsForNerds {
     static let inset: CGFloat = 8
     static let gap: CGFloat = 4
 
+    /// The panel's least height: `panelLeast` where any corner or band has it, else `panelTight` (its title and two rows,
+    /// scrolling). With the touch controller on, its triggers, D-pad, face buttons and sticks leave no 120 points free
+    /// anywhere on a phone held sideways (the Duo's cover on its side has 102 between View and Menu and the sticks).
+    static let panelLeast: CGFloat = 120
+    static let panelTight: CGFloat = 88
+
+    /// Where the panel goes: as `place` with `panelLeast`, else with `panelTight`; nil when neither has room (the strip
+    /// shows then).
+    static func placePanel(wanted: CGSize, minWidth: CGFloat, area: CGRect, keepOff: [CGRect]) -> CGRect? {
+        place(wanted: wanted, minHeight: panelLeast, minWidth: minWidth, area: area, keepOff: keepOff)
+            ?? place(wanted: wanted, minHeight: panelTight, minWidth: minWidth, area: area, keepOff: keepOff)
+    }
+
     /// Where the overlay goes in `area` (the picture's, inside the safe area): the first corner of top left, top right,
     /// bottom left, bottom right where it stays `inset` inside the area and clear of every rectangle in `keepOff` (the
     /// bar's buttons, a chip, a notice, the Duo cover's camera, a touch controller's controls, …) by `gap`. Its width is
     /// `wanted.width`, or the area's less the insets when narrower; its height `wanted.height`, or as much as that corner
     /// has before a rectangle below (above) it, and never less than `minHeight`: the panel scrolls in what it is given.
-    /// Nil when no corner has room: the overlay is not drawn there (the caller tries the strip, then nothing).
+    /// Where no corner has room (the touch controller's triggers in the top corners and its sticks in the bottom ones),
+    /// the first free band down the left edge, then the right edge, then the middle: the top-most place in that column
+    /// below a rectangle and clear of the next, with the same least height (`band`).
+    /// Nil when nothing has room: the overlay is not drawn there (the caller tries the strip, then nothing).
     static func place(wanted: CGSize, minHeight: CGFloat, minWidth: CGFloat, area: CGRect, keepOff: [CGRect]) -> CGRect? {
         guard wanted.width > 0, wanted.height > 0, area.width.isFinite, area.height.isFinite else { return nil }
         let usable = area.insetBy(dx: inset, dy: inset)
@@ -417,6 +433,23 @@ enum StatsForNerds {
                 let height = min(wanted.height, usable.maxY - limit)
                 if height >= minHeight, height > 0 { return CGRect(x: x, y: usable.maxY - height, width: width, height: height) }
             }
+        }
+        for x in [usable.minX, usable.maxX - width, usable.midX - width / 2] {
+            if let r = band(x: x, width: width, wanted: wanted.height, minHeight: minHeight, usable: usable, blocks: blocks) { return r }
+        }
+        return nil
+    }
+
+    /// The top-most free band of the column at `x`, `width` wide, in `usable`: it starts at the area's top or at the
+    /// bottom of a rectangle (widened by the gap) and runs down to the next one, `wanted` at most and `minHeight` at least.
+    static func band(x: CGFloat, width: CGFloat, wanted: CGFloat, minHeight: CGFloat, usable: CGRect, blocks: [CGRect]) -> CGRect? {
+        let column = blocks.map { $0.insetBy(dx: -gap, dy: -gap) }.filter { $0.minX < x + width && $0.maxX > x }
+        let starts = ([usable.minY] + column.map(\.maxY).filter { $0 > usable.minY && $0 < usable.maxY }).sorted()
+        for y in starts where !column.contains(where: { $0.minY <= y && $0.maxY > y }) {
+            var limit = usable.maxY
+            for b in column where b.minY > y { limit = min(limit, b.minY) }
+            let height = min(wanted, limit - y)
+            if height >= minHeight, height > 0 { return CGRect(x: x, y: y, width: width, height: height) }
         }
         return nil
     }

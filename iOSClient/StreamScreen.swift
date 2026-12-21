@@ -565,11 +565,12 @@ struct StreamScreen: View {
                 }
                 // Stats for Nerds (docs/stats-plan.md): a sibling after the layouts and the chips, so its own taps reach it over
                 // the stream's UIKit input view and nothing beside it is taken; under Settings, the tour and the pairing
-                // overlay. In the picture's area inside the safe area, at the first corner clear of what it keeps off.
+                // overlay. In the picture's area inside the safe area, at the first corner clear of what it keeps off,
+                // never across the Duo's fold (the book pose's band down the middle).
                 if Self.statsShown(statsSwitch), let panel = tourTargets[.stream] {
                     StatsOverlay(sampler: statsSampler,
                                  area: panel.intersection(Self.safeRect(size: geo.size, insets: insets, hidden: hidden)),
-                                 keepOff: statsKeepOff + [keyboardToggleFrame].compactMap { $0 })
+                                 keepOff: statsKeepOff + [keyboardToggleFrame, posture.info(in: geo.size).band].compactMap { $0 })
                         .transition(.opacity)
                 }
                 // Settings (docs/settings-pane-plan.md): a whole-screen pane over everything above, a sibling after

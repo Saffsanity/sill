@@ -179,8 +179,10 @@ final class StatsSampler: ObservableObject {
             }
         }
         f.streaming = streaming(client)
-        // The Mac's battery, only from a Mac that has one: the window list's `macBattery` where this build has it
-        // (docs/stats-plan.md, "Wiring for the drafts"). None on main.
+        // The Mac's battery, only from a Mac that has one: the window list's `macBattery` (MacBattery; `{}` from a Mac
+        // without one, nothing from a Mac before it: no row either way).
+        f.macBattery = client.macBattery?.percent
+        f.macCharging = client.macBattery?.charging == true
         // This device
         f.deviceKind = deviceKind
         f.deviceModel = "\(UIDevice.current.model) (\(ClientStatsReporter.hardwareIdentifier))"
@@ -310,14 +312,13 @@ struct StatsOverlay: View {
 
     static let panelWidth: CGFloat = 300
     static let panelMinWidth: CGFloat = 220
-    static let panelMinHeight: CGFloat = 120
 
     var body: some View {
         let f = sampler.figures
         let size = Self.size(sizeRaw)
         let panelFrame = size == .full
-            ? StatsForNerds.place(wanted: CGSize(width: Self.panelWidth, height: panelContent > 0 ? panelContent + Self.headerHeight + Self.padding : 360),
-                                  minHeight: Self.panelMinHeight, minWidth: Self.panelMinWidth, area: area, keepOff: keepOff)
+            ? StatsForNerds.placePanel(wanted: CGSize(width: Self.panelWidth, height: panelContent > 0 ? panelContent + Self.headerHeight + Self.padding : 360),
+                                       minWidth: Self.panelMinWidth, area: area, keepOff: keepOff)
             : nil
         let stripFrame = panelFrame == nil && stripSize.width > 0
             ? StatsForNerds.place(wanted: stripSize, minHeight: stripSize.height, minWidth: min(stripSize.width, 140), area: area, keepOff: keepOff)

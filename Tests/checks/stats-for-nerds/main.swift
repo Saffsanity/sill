@@ -59,6 +59,33 @@ func anyCornerFree(wanted: CGSize, minHeight: CGFloat, minWidth: CGFloat, area: 
     return false
 }
 
+/// A corner or, where none is, a band down the left edge, the right edge or the middle, each starting at the top or
+/// at a rectangle's bottom (widened by the gap), at its smallest: is any free? (An oracle of its own: every start
+/// tried, nothing taken from `place`'s walk.)
+func anyPlaceFree(wanted: CGSize, minHeight: CGFloat, minWidth: CGFloat, area: CGRect, keepOff: [CGRect]) -> Bool {
+    if anyCornerFree(wanted: wanted, minHeight: minHeight, minWidth: minWidth, area: area, keepOff: keepOff) { return true }
+    let usable = area.insetBy(dx: inset, dy: inset)
+    guard usable.width > 0, usable.height > 0 else { return false }
+    let w = min(wanted.width, usable.width)
+    guard w >= minWidth, w > 0, minHeight <= usable.height else { return false }
+    let h = max(minHeight, 0.001)
+    let real = keepOff.filter { !$0.isEmpty }
+    for x in [usable.minX, usable.maxX - w, usable.midX - w / 2] {
+        for y in [usable.minY] + real.map({ $0.maxY + gap }) where y >= usable.minY && y + h <= usable.maxY + 0.0001 {
+            let r = CGRect(x: x, y: y, width: w, height: h)
+            if !real.contains(where: { r.intersects($0.insetBy(dx: -gap, dy: -gap)) }) { return true }
+        }
+    }
+    return false
+}
+
+/// Is `r` at one of the four corners of `area`'s usable part?
+func atCorner(_ r: CGRect, area: CGRect) -> Bool {
+    let usable = area.insetBy(dx: inset, dy: inset), e: CGFloat = 0.0001
+    let side = abs(r.minX - usable.minX) < e || abs(r.maxX - usable.maxX) < e
+    return side && (abs(r.minY - usable.minY) < e || abs(r.maxY - usable.maxY) < e)
+}
+
 // The poses, each with the picture's area as the stream screen measures it (points, inside the safe area) and what
 // main keeps off there; the drafts' rectangles (the Duo cover's camera pill, a touch controller's controls, the Unlock
 // button) as they would add them.
@@ -99,10 +126,13 @@ for pose in poses {
         } else if label == "strip" {
             check(r != nil, "\(pose.name): the strip has a place")
         } else {
-            // The panel where a corner has 120 points for it; elsewhere none, and the strip shows instead.
-            check((r != nil) == anyCornerFree(wanted: size, minHeight: minH, minWidth: min(minW, size.width), area: pose.area, keepOff: pose.keepOff),
-                  "\(pose.name): the panel has a place exactly when a corner is free")
-            check(r != nil || pose.name.contains("#548"), "\(pose.name): the panel has a place")
+            // The panel where a corner, or else a band, has 120 points for it; elsewhere none.
+            check((r != nil) == anyPlaceFree(wanted: size, minHeight: minH, minWidth: min(minW, size.width), area: pose.area, keepOff: pose.keepOff),
+                  "\(pose.name): the panel has a place exactly when a corner or a band is free")
+            check(r != nil, "\(pose.name): the panel has a place")
+        }
+        if let r, anyCornerFree(wanted: size, minHeight: minH, minWidth: min(minW, size.width), area: pose.area, keepOff: pose.keepOff) {
+            check(atCorner(r, area: pose.area), "\(pose.name), the \(label): a corner while one is free: \(r)")
         }
     }
 }
@@ -154,7 +184,7 @@ check(S.place(wanted: strip, minHeight: 22, minWidth: 140, area: phone, keepOff:
 // 50,000 random areas, sizes and rectangles: never wrong, and nil only when no corner is free.
 var rng = SystemRandomNumberGenerator()
 func r(_ a: CGFloat, _ b: CGFloat) -> CGFloat { CGFloat.random(in: a...b, using: &rng) }
-var placed = 0, none = 0
+var placed = 0, none = 0, banded = 0
 for i in 0..<50_000 {
     let area = CGRect(x: r(0, 200), y: r(0, 200), width: r(0, 1400), height: r(0, 1400))
     let wanted = Bool.random(using: &rng) ? CGSize(width: r(1, 400), height: r(10, 40)) : CGSize(width: r(150, 400), height: r(50, 900))
@@ -168,12 +198,76 @@ for i in 0..<50_000 {
     }
     if got == nil {
         none += 1
-        if anyCornerFree(wanted: wanted, minHeight: minH, minWidth: minW, area: area, keepOff: keep) {
-            check(false, "random \(i): none, but a corner is free (area \(area), wanted \(wanted), min \(minH)×\(minW), keep \(keep))"); break
+        if anyPlaceFree(wanted: wanted, minHeight: minH, minWidth: minW, area: area, keepOff: keep) {
+            check(false, "random \(i): none, but a corner or a band is free (area \(area), wanted \(wanted), min \(minH)×\(minW), keep \(keep))"); break
         }
-    } else { placed += 1 }
+    } else {
+        placed += 1
+        if let got, anyCornerFree(wanted: wanted, minHeight: minH, minWidth: minW, area: area, keepOff: keep), !atCorner(got, area: area) {
+            check(false, "random \(i): a band while a corner is free: \(got) (area \(area), wanted \(wanted), keep \(keep))"); break
+        }
+        if !atCorner(got!, area: area) { banded += 1 }
+    }
 }
 check(placed > 10_000 && none > 1_000, "the random cases place some and refuse some: \(placed) placed, \(none) not")
+check(banded > 100, "the random cases reach the bands: \(banded)")
+
+// The touch controller (#548) as TouchPadLayout lays it out (arrangement A, each control's touch rectangle, taken from
+// TouchPadLayout.controls at these sizes on 2026-12-21: L, D-pad, R, A, B, X, Y, LT, LB, RT, RB, View, Menu): no corner is
+// free for the panel; the strip goes under the left triggers (on an iPad its bottom left corner, beside the stick, is
+// free) and the panel where a band has room, at 120 points or else 88.
+struct Controller { let name: String; let area: CGRect; let keepOff: [CGRect]; let strip: CGRect; let panel: CGRect }
+let controllers: [Controller] = [
+    Controller(name: "iPhone sideways", area: CGRect(x: 59, y: 48, width: 734, height: 324), keepOff: [
+        CGRect(x: 236, y: 224, width: 133, height: 133), CGRect(x: 75, y: 148, width: 113, height: 113), CGRect(x: 483, y: 224, width: 133, height: 133),
+        CGRect(x: 652, y: 230, width: 67, height: 67), CGRect(x: 711, y: 171, width: 67, height: 67), CGRect(x: 593, y: 171, width: 67, height: 67),
+        CGRect(x: 652, y: 112, width: 67, height: 67), CGRect(x: 71, y: 59, width: 93, height: 53), CGRect(x: 165, y: 59, width: 93, height: 53),
+        CGRect(x: 689, y: 59, width: 93, height: 53), CGRect(x: 595, y: 59, width: 93, height: 53), CGRect(x: 358, y: 60, width: 53, height: 53),
+        CGRect(x: 442, y: 60, width: 53, height: 53)],
+        strip: CGRect(x: 67, y: 116, width: 236, height: 22), panel: CGRect(x: 276, y: 117, width: 300, height: 103)),
+    Controller(name: "Duo closed sideways", area: CGRect(x: 84, y: 44, width: 594, height: 422), keepOff: [
+        CGRect(x: 216, y: 318, width: 133, height: 133), CGRect(x: 100, y: 196, width: 113, height: 113), CGRect(x: 413, y: 318, width: 133, height: 133),
+        CGRect(x: 537, y: 278, width: 67, height: 67), CGRect(x: 596, y: 219, width: 67, height: 67), CGRect(x: 478, y: 219, width: 67, height: 67),
+        CGRect(x: 537, y: 160, width: 67, height: 67), CGRect(x: 96, y: 55, width: 93, height: 53), CGRect(x: 96, y: 107, width: 93, height: 53),
+        CGRect(x: 574, y: 55, width: 93, height: 53), CGRect(x: 574, y: 107, width: 93, height: 53), CGRect(x: 313, y: 56, width: 53, height: 53),
+        CGRect(x: 397, y: 56, width: 53, height: 53)],
+        strip: CGRect(x: 92, y: 164, width: 236, height: 22), panel: CGRect(x: 231, y: 113, width: 300, height: 102)),
+    // The book pose: the fold's band down the middle kept off too (StreamScreen adds it).
+    Controller(name: "Duo book", area: CGRect(x: 0, y: 56, width: 951, height: 613), keepOff: [
+        CGRect(x: 198, y: 521, width: 133, height: 133), CGRect(x: 16, y: 294, width: 113, height: 113), CGRect(x: 620, y: 521, width: 133, height: 133),
+        CGRect(x: 810, y: 376, width: 67, height: 67), CGRect(x: 869, y: 317, width: 67, height: 67), CGRect(x: 751, y: 317, width: 67, height: 67),
+        CGRect(x: 810, y: 258, width: 67, height: 67), CGRect(x: 12, y: 67, width: 93, height: 53), CGRect(x: 12, y: 119, width: 93, height: 53),
+        CGRect(x: 847, y: 67, width: 93, height: 53), CGRect(x: 847, y: 119, width: 93, height: 53), CGRect(x: 411, y: 68, width: 53, height: 53),
+        CGRect(x: 488, y: 68, width: 53, height: 53), CGRect(x: 455, y: 0, width: 41, height: 669)],
+        strip: CGRect(x: 8, y: 176, width: 236, height: 22), panel: CGRect(x: 8, y: 176, width: 300, height: 114)),
+    Controller(name: "iPad sideways", area: CGRect(x: 0, y: 74, width: 1366, height: 950), keepOff: [
+        CGRect(x: 310, y: 876, width: 133, height: 133), CGRect(x: 16, y: 474, width: 113, height: 113), CGRect(x: 923, y: 876, width: 133, height: 133),
+        CGRect(x: 1225, y: 556, width: 67, height: 67), CGRect(x: 1284, y: 497, width: 67, height: 67), CGRect(x: 1166, y: 497, width: 67, height: 67),
+        CGRect(x: 1225, y: 438, width: 67, height: 67), CGRect(x: 12, y: 85, width: 93, height: 53), CGRect(x: 12, y: 137, width: 93, height: 53),
+        CGRect(x: 1262, y: 85, width: 93, height: 53), CGRect(x: 1262, y: 137, width: 93, height: 53), CGRect(x: 615, y: 86, width: 53, height: 53),
+        CGRect(x: 699, y: 86, width: 53, height: 53)],
+        strip: CGRect(x: 8, y: 994, width: 236, height: 22), panel: CGRect(x: 8, y: 194, width: 300, height: 276)),
+]
+for c in controllers {
+    let tall = CGSize(width: 300, height: 420)
+    check(!anyCornerFree(wanted: tall, minHeight: S.panelTight, minWidth: 220, area: c.area, keepOff: c.keepOff),
+          "\(c.name), the touch controller: no corner for the panel")
+    let st = S.place(wanted: strip, minHeight: strip.height, minWidth: 140, area: c.area, keepOff: c.keepOff)
+    check(st == c.strip, "\(c.name), the touch controller: the strip: \(String(describing: st))")
+    let p = S.placePanel(wanted: tall, minWidth: 220, area: c.area, keepOff: c.keepOff)
+    check(p == c.panel, "\(c.name), the touch controller: the panel: \(String(describing: p))")
+    for r in [st, p].compactMap({ $0 }) {
+        if let why = wrong(r, wanted: tall, minHeight: strip.height, minWidth: 140, area: c.area, keepOff: c.keepOff) { check(false, "\(c.name): \(why)") }
+    }
+}
+// The panel at 88 only where 120 is nowhere.
+check(S.placePanel(wanted: panel, minWidth: 220, area: phone, keepOff: []) == CGRect(x: 8, y: 67, width: 300, height: 230),
+      "the panel with room: as place gives it")
+check(S.placePanel(wanted: panel, minWidth: 220, area: phone, keepOff: [tooLow]) == CGRect(x: 8, y: 67, width: 300, height: 99),
+      "no 120 anywhere: the first corner with 88, the top left's 99")
+check(S.placePanel(wanted: panel, minWidth: 220, area: CGRect(x: 0, y: 0, width: 393, height: 90), keepOff: []) == nil,
+      "under 88 anywhere: none (the strip then)")
+check(S.panelLeast == 120 && S.panelTight == 88, "the panel's least heights: 120, else 88")
 
 // MARK: The words, the copy, an older Mac
 

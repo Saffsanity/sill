@@ -41,6 +41,14 @@ struct CameraCornerLayer: View {
             if let place = CameraCorner.placement(closed: posture.hinge == .closed,
                                                   occlusions: DuoPosture.occlusions(geo, duoEnvironment), screen: geo.size,
                                                   bottom: bottom.map { $0 + top }, freeTo: freeTo.map { $0 + top }) {
+                // Stats for Nerds keeps off the camera's corner, whatever style it shows (the camera is there with
+                // none): docs/stats-plan.md, "Wiring for the drafts".
+                Color.clear
+                    .frame(width: place.area.width, height: place.area.height)
+                    .statsKeepOff()
+                    .position(x: place.area.midX, y: place.area.midY)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
                 let style = CameraCorner.shown(CameraCorner.stored(storedRaw), battery: battery)
                 if style != .none {
                     corner(style, place)
@@ -65,6 +73,7 @@ struct CameraCornerLayer: View {
                     if let words = place.words {
                         wordsUnder(style)
                             .frame(width: words.width, height: words.height)
+                            .statsKeepOff()
                             .position(x: words.midX, y: words.midY)
                             .allowsHitTesting(false)
                     }
