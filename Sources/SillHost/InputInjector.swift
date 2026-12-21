@@ -729,9 +729,9 @@ final class InputInjector {
     /// and which key of a pair is down (KeyEventFlags).
     private var keyFlags = KeyEventFlags()
 
-    /// Posts KeyStrokes' events in order, each made from `source` with its flags and what a keyboard's has
-    /// beside them (`keyFlags`; a modifier's
-    /// own keycode makes a flags-changed event), and has each up checked a quarter of a second later
+    /// Posts KeyStrokes' events in order, each made from `source` with exactly its flags and what a
+    /// keyboard's event has beside them (`keyFlags`; a modifier's own keycode makes a flags-changed
+    /// event), and has each up checked a quarter of a second later
     /// (KeyUpCheck: the table read just before each down, a read that needs no permission). Each is
     /// told to the repeat (KeyRepeat.posted), `device`'s key down with the Mac's settings now: the
     /// held key repeats, and stops at its up.
@@ -988,7 +988,11 @@ final class InputInjector {
     /// together.
     private func switchInputSource(_ said: String?) {
         if lockReading?().locked == true { Stats.shared.bump("in.locked"); return }
-        guard let language = said.map(InputSource.tag) ?? .some(nil) else { return }     // no tag: nothing a device says
+        var language: String?
+        if let said {
+            guard let tag = InputSource.tag(said) else { return }       // no language: never taken for its Caps Lock
+            language = tag
+        }
         let now = Self.clock()
         switchedAt = switchedAt.filter { now - $0 < 1 && $0 <= now }
         guard switchedAt.count < InputSourceSwitch.perSecond else { Stats.shared.bump("in.inputSourceTooMany"); return }

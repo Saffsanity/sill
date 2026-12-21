@@ -1951,7 +1951,7 @@ private struct ClipboardPasteRow: View {
 }
 
 /// A hardware keyboard's own rows, the last of the Keys group (issues #549 and #482; HardwareKeyMap): Use Option as ⌘,
-/// off unless chosen, and Caps Lock, Switch Both Keyboards unless chosen otherwise, each with what the choice does under
+/// off unless chosen, and Caps Lock, Language on Both unless chosen otherwise, each with what the choice does under
 /// it. This device's own, never sent; read by the stream's input view as each key goes down. Shown while a hardware
 /// keyboard is attached, or where one of the two was changed, so it can always be changed back. On a Mac running the
 /// iPad app Caps Lock is that Mac's (CapsLockUse.acting), so its row is not there.
@@ -1985,7 +1985,7 @@ private struct HardwareKeyRows: View {
                     Rows {
                         AdaptiveRow(title: CapsLockUse.Copy.title, since: nil) {
                             Picker(CapsLockUse.Copy.title, selection: Binding(get: { capsLock }, set: { storedCapsLock = $0.rawValue })) {
-                                ForEach(CapsLockUse.allCases, id: \.self) { Text(CapsLockUse.Copy.choice($0, mac: mac, device: device)).tag($0) }
+                                ForEach(CapsLockUse.allCases, id: \.self) { Text(CapsLockUse.Copy.choice($0, device: device)).tag($0) }
                             }
                             .pickerStyle(.menu)
                             .fixedSize()

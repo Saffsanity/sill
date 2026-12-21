@@ -312,7 +312,7 @@ let capsWords = CapsLockUse.allCases.flatMap { use in [true, false].map { CapsLo
 check(capsWords.allSatisfy { $0.contains("Studio") } && capsWords[0] != capsWords[1] && capsWords[2] != capsWords[3] && capsWords[4] == capsWords[5] && capsWords[6] == capsWords[7],
       "Caps Lock's footnotes say what the Mac's own does only where it matters")
 check(capsWords[3].contains("“Use the Caps Lock key to switch to and from ABC”"), "and name the Mac's setting where it is off")
-check(CapsLockUse.allCases.map { CapsLockUse.Copy.choice($0, mac: "Studio", device: "iPhone") } == ["Switch Both Keyboards", "Switch Studio Only", "Hyper Key", "Stay on This iPhone"], "the four choices")
+check(CapsLockUse.allCases.map { CapsLockUse.Copy.choice($0, device: "iPhone") } == ["Language on Both", "Language on the Mac", "Hyper Key", "This iPhone Only"], "the four choices")
 check(OptionAsCommand.allCases.map(OptionAsCommand.Copy.choice) == ["Off", "Left Option", "Right Option", "Both"], "and the other four")
 
 // MARK: Random sessions

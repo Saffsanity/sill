@@ -97,12 +97,12 @@ enum CapsLockUse: String, CaseIterable, Equatable {
     /// The words, in Settings.
     enum Copy {
         static let title = "Caps Lock"
-        static func choice(_ choice: CapsLockUse, mac: String, device: String) -> String {
+        static func choice(_ choice: CapsLockUse, device: String) -> String {
             switch choice {
-            case .switchBoth: return "Switch Both Keyboards"
-            case .switchMac: return "Switch \(mac) Only"
+            case .switchBoth: return "Language on Both"
+            case .switchMac: return "Language on the Mac"
             case .hyper: return "Hyper Key"
-            case .capitals: return "Stay on This \(device)"
+            case .capitals: return "This \(device) Only"
             }
         }
         /// Under the row, what the choice does. `macSwitches`: the Mac's own Caps Lock switches its input source.
@@ -119,7 +119,7 @@ enum CapsLockUse: String, CaseIterable, Equatable {
             case .hyper:
                 return "Hold Caps Lock with another key to press it with ⌃⌥⇧⌘ on \(mac), for shortcuts made with a Hyper key. It types no capitals then."
             case .capitals:
-                return "Caps Lock does what it does on this \(device), and \(mac) hears only the capitals."
+                return "Caps Lock works on this \(device) alone. \(mac) gets only the capitals you type."
             }
         }
     }

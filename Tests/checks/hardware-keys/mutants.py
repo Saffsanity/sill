@@ -73,6 +73,6 @@ M = [
     ("anything goes out as a language", F, "return InputSource.tag(selected)", "return selected"),
     # The words
     ("which ⌥ is which swapped", F, "case .left: return kept + \" The left Option key is ⌘ on \\(mac): ⌥Space is ⌘Space, ⌥Tab is ⌘Tab. The right one is still Option.\"", "case .left: return kept + \" The right Option key is ⌘ on \\(mac): ⌥Space is ⌘Space, ⌥Tab is ⌘Tab. The left one is still Option.\""),
-    ("the choices not named after the Mac", F, "case .switchMac: return \"Switch \\(mac) Only\"", "case .switchMac: return \"Switch the Mac Only\""),
+    ("both and the Mac's named the wrong way round", F, ["case .switchBoth: return \"Language on Both\"", "case .switchMac: return \"Language on the Mac\""], ["case .switchBoth: return \"Language on the Mac\"", "case .switchMac: return \"Language on Both\""]),
 ]
 sys.exit(0 if module.mutate("hardware-keys", M, sys.argv[1]) else 1)

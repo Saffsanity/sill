@@ -1296,8 +1296,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `Tests/checks/hardware-keyboard`; pbxproj AC01/FC01), `HardwareKeyMap` (what the hardware
   keyboard means to the Mac where iPadOS keeps a key for itself, #549 and #482: `OptionAsCommand`,
   Settings › This iPad › Keys, Use Option as ⌘ (`Sill.optionAsCommand`, off), and `CapsLockUse`,
-  its Caps Lock (`Sill.capsLock`: Switch Both Keyboards unless chosen otherwise, the Mac's only,
-  the Hyper key, stay on this device), neither ever sent; `HardwareKeyMap`, each press and release
+  its Caps Lock (`Sill.capsLock`: Language on Both unless chosen otherwise, Language on the Mac,
+  Hyper Key, This iPad Only), neither ever sent; `HardwareKeyMap`, each press and release
   made the key the Mac is to have before ForwardedKeys sends it; `InputSourceFollow`, which changes
   of the iPad's keyboard the Mac's input source follows; the words; pure, `Tests/checks/hardware-keys`;
   pbxproj A549/F549), `DeviceIdlePolicy` (when Sill
