@@ -44,7 +44,7 @@ next/unlock-080/AUDIT.md in the handoff folder (twelve findings, all fixed here)
   whose session the Mac says is paired (`sessionPaired`) shows the row.
 - While the Mac says its own screen is locked (`lockWhy == .screenLocked`), a password is kept and the Mac types it
   itself (`WindowList.unlockTyping` 1), a chip in the corner where the clipboard's goes: "Unlock with Face ID — Types
-  ‹Mac›’s password." with Unlock and Dismiss. Unlock asks the system for the check, then (asking again that the Mac
+  ‹Mac›’s password." with Unlock (no way to put it away: Noah, 2026-12-20, had its X removed). Unlock asks the system for the check, then (asking again that the Mac
   is still locked and the session paired) **sends the password to the Mac as kind 51** (`UnlockRequest`), never as
   typing. The Mac types it (⌘A, Delete, the password, Return) only if at that very moment its own witnesses read
   fresh say this session's screen is locked, its settled reading says so and nothing is unlocking
@@ -63,7 +63,7 @@ next/unlock-080/AUDIT.md in the handoff folder (twelve findings, all fixed here)
 - Never off console (another user): nothing typed reaches the Mac there.
 - The chip takes the corner the files' chip, a recording's note and the clipboard's chip share, while it offers:
   they wait, as they wait for each other (`StreamScreen.unlockOffered`). Its state (a password kept, the typing,
-  a dismissal) follows the Mac's lock, the session's Mac and the Settings panel closing whether or not it shows.
+  nothing else) follows the Mac's lock, the session's Mac and the Settings panel closing whether or not it shows.
 - A password goes when its Mac stops being saved: Forget removes it, and every store of the saved Macs removes
   the password of any Mac no longer among them (`UnlockPasswordStore.keepOnly`, `UnlockPolicy.orphans`: a record
   a re-pairing or a newer key retired, the launch's clearing), as the groups and preview pictures are pruned.
