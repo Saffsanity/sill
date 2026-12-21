@@ -411,8 +411,12 @@ struct StreamScreen: View {
             let duo = DuoLayout.of(geo.size)
             let layout: TourLayout = duo == .innerLandscape || duo == .outerLandscape ? .landscape
                 : (DuoLayout.drawsPhone(geo.size) ? .phone : .portrait)
-            // The fold across this screen, in its own space (iOS 27.1 on the Duo; else as before).
-            let posture = DuoPosture.read(geo, duoEnvironment)
+            // The fold across this screen, in its own space (iOS 27.1 on the Duo; else as before), as read (`read`) and as
+            // the layouts take it (`posture`): in Full Screen on the inner display the hinge does not count, open flat
+            // whatever it reads (DuoPosture.forLayout; Noah, 2026-12-21).
+            let hidden = chromeHidden
+            let read = DuoPosture.read(geo, duoEnvironment)
+            let posture = read.forLayout(controlsHidden: hidden)
             // Larger Picture on a phone held upright: the software keyboard its rows are kept above;
             // none with the switch off, while the Desktop or nothing streams (`largerPictureNow`),
             // sideways, on an iPad, on the iPhone Duo (a hinge), and where the picture would be no
@@ -428,8 +432,7 @@ struct StreamScreen: View {
                 && PhonePortraitLayout.offersLargerPicture(screen: geo.size)
             // Full screen (docs/full-screen-plan.md): while hidden this reader takes the whole screen (the
             // safe area ignored), and the picture goes in the room FullScreenPolicy gives (clear of the
-            // sensor housing, down to the bottom edge; above the fold in the Duo's laptop pose).
-            let hidden = chromeHidden
+            // sensor housing, down to the bottom edge; on the Duo's inner display as open flat, whatever the hinge).
             let insets = deviceInsets(geo)
             // The Duo's cover upright: the camera's column, which the phone's rows reach into below what iOS keeps
             // of it (Noah, 2026-12-20); nil everywhere else.
@@ -455,9 +458,11 @@ struct StreamScreen: View {
                 ?? side?.room(shownRoom, size: geo.size, pictureTop: sideTop) ?? shownRoom : shownRoom
             // The same room measured whether the controls show or not, for the Mac's Virtual Desktop (`Viewport.room`).
             let readerTop = geo.safeAreaInsets.top
+            // With the controls hidden the hinge does not count (`forLayout`), so neither does it here, shown or not: on the
+            // inner display a fold while the controls show changes the panel alone, and hiding them leaves the room as it was.
             let hiddenRoomPlain = FullScreenPolicy.hiddenRoom(reader: geo.size, readerInsets: Self.insets(geo.safeAreaInsets), insets: insets,
                                                               choice: Self.roomChoice, topIsStatusBar: !DuoLayout.phoneArrangement,
-                                                              foldTop: posture.info(in: geo.size).horizontalBand?.minY)
+                                                              foldTop: read.forLayout(controlsHidden: true).info(in: geo.size).horizontalBand?.minY)
             let coverRoom = coverRooms.map { CGRect(origin: .zero, size: CameraCorner.fullScreenSpace($0).size) }
             let hiddenRoom = coverRoom ?? side.map {
                 $0.movedDown(readerTop).room(hiddenRoomPlain,
@@ -498,7 +503,7 @@ struct StreamScreen: View {
                 // The swipe in from the left bezel, while it drags: the interface as it will be, coming in
                 // with the finger over the hidden picture, which shows through its picture's pane.
                 if hidden, let progress = reveal {
-                    revealPreview(progress, size: geo.size, posture: posture, insets: insets, cover: cover)
+                    revealPreview(progress, size: geo.size, posture: read, insets: insets, cover: cover)
                 }
                 // The hint, the first few times the interface hides: how to bring it back, by the left edge.
                 if hidden, hintShown {
@@ -620,6 +625,7 @@ struct StreamScreen: View {
             // The layouts and the overlays share this screen's space, and so its fold; the inner
             // display gives the picture the status bar's strip in every pose.
             .duoFold(posture, size: geo.size, screen: "stream screen")
+            .environment(\.duoEnvironment, duoEnvironment.laidOut(posture, read: read))
             // DEBUG: what the cover's rules read on the device and decide from it ("duo: cover: stream screen: …").
             .duoCoverLog(DuoPosture.coverReport(geo, posture) + coverDecisions(geo, posture: posture, insets: insets,
                                                                                hidden: hidden, sideTop: sideTop),
@@ -1729,6 +1735,10 @@ struct StreamScreen: View {
             .transformPreference(KeyboardToggleFrameKey.self) { $0 = nil }
             .offset(x: shown.minX - (1 - progress) * size.width, y: shown.minY)
             .frame(width: size.width, height: size.height, alignment: .topLeading)
+            // The controls as they will land, so in the pose as read: on the inner display the laptop pose's halves even
+            // while the picture behind them is Full Screen's, open flat (DuoPosture.forLayout).
+            .environment(\.duoFold, posture.info(in: size))
+            .environment(\.duoEnvironment, duoEnvironment)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
             .transition(.identity)

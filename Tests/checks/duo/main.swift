@@ -79,6 +79,34 @@ for pose in [DuoPosture.Pose.unknown, .book, .laptop, .flatLandscape, .flatPortr
 }
 check(DuoPosture.coverColumn(.closedUpright, trailingInset: 84) == 84 && DuoPosture.coverColumn(.closedUpright, trailingInset: 0) == 0
       && DuoPosture.coverColumn(.closedUpright, trailingInset: -3) == 0, "the cover upright: its trailing inset, never less than none")
+// Full Screen on the inner display ignores the hinge (Noah, 2026-12-21: "Laptop mode should only be used when it's not in
+// full screen"): with the controls hidden the book and laptop poses lay out as open flat (the fold kept, not in the way);
+// with them showing, on the cover and off the Duo, the posture as read. Every hinge, both ways up, either way.
+for hinge in [DuoPosture.Hinge.unknown, .closed, .partiallyOpen, .fullyOpen] {
+    for (s, fold) in [(upright, laptopFold), (book, bookFold), (size(466, 678), nil as CGRect?), (size(678, 466), nil as CGRect?)] {
+        let p = DuoPosture(hinge: hinge, fold: fold)
+        check(p.forLayout(controlsHidden: false) == p, "\(hinge) \(s), the controls showing: as read")
+        let hidden = p.forLayout(controlsHidden: true)
+        if hinge == .partiallyOpen {
+            let flat = DuoPosture(hinge: .fullyOpen, fold: fold)
+            check(hidden == flat, "\(s) half-folded in Full Screen: open flat, the fold kept (\(hidden))")
+            check(hidden.info(in: s) == flat.info(in: s) && hidden.info(in: s) == .known(nil), "\(s) in Full Screen: no fold in the way")
+            check(hidden.pose(s) == (s.width > s.height ? .flatLandscape : .flatPortrait), "\(s) in Full Screen: the flat pose")
+            check(hidden.onInnerDisplay && DuoPosture.hidesStatusBar(hidden.pose(s)) == DuoPosture.hidesStatusBar(p.pose(s)),
+                  "\(s) in Full Screen: still the inner display, the status bar as before")
+            check(DuoPosture.portraitSplit(s, hidden.info(in: s), aspect: 16.0 / 9.0, controls: 300)
+                  == DuoPosture.portraitSplit(s, flat.info(in: s), aspect: 16.0 / 9.0, controls: 300), "\(s) in Full Screen: open flat's split")
+            check(p.forLayout(controlsHidden: true).forLayout(controlsHidden: false) == hidden, "\(s): the layout's posture is its own")
+        } else {
+            check(hidden == p, "\(hinge) \(s) in Full Screen: as read")
+        }
+    }
+}
+// His Duo held "flat" at 174.6° reads half-folded: in Full Screen the same as open flat to the point, both ways up.
+check(DuoPosture(hinge: .partiallyOpen, fold: laptopFold).forLayout(controlsHidden: true).info(in: upright)
+      == DuoPosture(hinge: .fullyOpen, fold: laptopFold).info(in: upright)
+      && DuoPosture(hinge: .partiallyOpen, fold: laptopFold).forLayout(controlsHidden: false).info(in: upright) == .known(laptopFold),
+      "the laptop pose: flat in Full Screen, its fold with the controls")
 check(DuoPosture(hinge: .closed).pose(size(382, 678)) == .closedUpright && DuoPosture(hinge: .closed).pose(size(466, 678)) == .closedUpright,
       "the cover upright whether the screen keeps to the safe area or covers the display (full screen)")
 // The harness's stand-in for what iOS reports in the column: the real iPhone Duo's reading on iOS 27.3 (2026-12-20).

@@ -1234,7 +1234,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   edge the safe area keeps, what iOS keeps of it read from the occlusions, how
   far the area under the bar reaches into it, what it leaves out under the bar,
   full screen's room under the box); the harness's stand-ins (the fold, the cover's occlusions)
-  and the displays' safe areas; pure, `Tests/checks/duo`;
+  and the displays' safe areas; the posture the stream screen's layouts take (`forLayout`: in Full Screen on the
+  inner display open flat, whatever the hinge); pure, `Tests/checks/duo`;
   pbxproj AB01/FB01), `DuoPostureReader` (iOS 27.1: `onHingeChange` at the
   app's root into `\.duoEnvironment`, `DuoPosture.read`, the `.division`
   region as a screen's own GeometryReader sees it, and the `.occlusion` regions
@@ -1243,7 +1244,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   each screen's space (`DuoPosture.occlusions`, `DuoPosture.screen`: the cover's
   camera, for the rows and the picture past its column; DEBUG's `duo: cover:` line,
   `coverReport`, `duoCoverLog`); StreamScreen hands it to
-  its layouts as `\.duoFold` and hides the status bar with `duoStatusBar`;
+  its layouts as `\.duoFold` (and `DuoEnvironment.laidOut` under it) and hides the status bar with `duoStatusBar`;
   AB02/FB02), `CameraCorner` (2026-12-20, docs/steps/2026-12-20-duo-corner.md: the style
   around the Duo's cover camera, closed: None, Ripples, Dots, Sun Rays, Mac Battery, Dots the default, kept under
   `SillCameraCorner`; which are offered (the Mac Battery while the Mac says a battery), what shows, a swipe's step,

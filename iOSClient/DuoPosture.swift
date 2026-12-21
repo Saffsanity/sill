@@ -96,6 +96,17 @@ struct DuoPosture: Equatable {
     /// The hinge open: Sill is on the inner display (the book, laptop and open flat poses).
     var onInnerDisplay: Bool { hinge == .partiallyOpen || hinge == .fullyOpen }
 
+    /// The posture the stream screen's layouts take (Noah, 2026-12-21: "Laptop mode should only be used when it's not in
+    /// full screen; otherwise, the [state] of the hinge should not matter"): with the controls hidden (`controlsHidden`,
+    /// Full Screen) on the inner display, the book and laptop poses lay out as open flat, the fold not in the way, so the
+    /// picture, its room and the Virtual Desktop's size stay as open flat whatever the hinge reads (his Duo read 174.6°
+    /// held "flat"). With the controls showing, on the cover and off the Duo, the posture as read; the controls coming
+    /// back show as the pose then asks.
+    func forLayout(controlsHidden: Bool) -> DuoPosture {
+        guard controlsHidden, hinge == .partiallyOpen else { return self }
+        return DuoPosture(hinge: .fullyOpen, fold: fold)
+    }
+
     /// The hinge to go by: what `onHingeChange` reported, or, before its first call (a frame or two
     /// after launch on a device, longer in the simulator), what the display's fold says where it has
     /// one (only the inner display does): in the way, half-folded; not, open flat. Neither: unknown,
