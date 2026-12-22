@@ -2379,11 +2379,17 @@ home one; Sill.app saves both (`awayBitrate` and `awayCaptureScale` beside
 `bitrate` and `captureScale`), Settings › Streaming shows both, and the menu's
 Quality says "Away from home now: …" while the away pair runs. The device's
 Settings panel says which runs ("Away: Low · Standard"). Over a VPN or the
-internet, the device asks for up to 60 fps by default. On a ProMotion display,
-Settings › This iPhone (or This iPad) › High Frame Rate Away lets it ask for up
-to 120 fps. Low Power Mode still limits the request to 60 fps. At 120 fps the
-Mac doubles the selected bitrate, so a connection that just carries 60 fps
-may need a lower Quality setting.
+internet, the device asks for up to 60 fps even if its screen shows 120, which
+halves what the Mac sends. High Frame Rate Away (Settings › Connection and
+Security, only on a screen that shows more than 60, off by default, this
+device's own: `StreamFrameRate`) lets it ask for up to 120 there too. Low Power
+Mode still holds the request to 60 and the Mac's Frame Rate the stream
+(`StreamRate.stream`). The encoder's target is the quality's bits per 60 fps
+times the rate (`StreamRate.bitrate`), exactly twice at 120, and the warning
+under the switch counts from it: at Low, up to 3.6 GB an hour instead of 1.8.
+When the link cannot carry a stream the switch made fast, the callout and the
+stream's line offer 60 fps first (its button turns the switch off), before any
+quality is given up.
 
 When the link cannot carry the quality (the Mac held frames back in three
 seconds of five), the Mac says so in its log ("Link to iPad …: cannot carry Pro

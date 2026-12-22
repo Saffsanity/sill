@@ -544,10 +544,13 @@ enum MockCatalog {
         let controls = atHome ? home : awayPair
         state.settings.bitrate = controls.bitrate
         state.settings.captureScale = controls.scale
-        // What runs: the away pair while every device is away, else the home one.
+        // What runs: the away pair while every device is away, else the home one; at the rate this device then asks
+        // for away: 60, or 120 with `-SillScreenFPS 120 -Sill.highFrameRateAway 1` (High Frame Rate Away).
         let runs = running ? awayPair : home
-        state.stream = runs.scale >= 1.5 ? RunningStream(width: 2880, height: 1800, fps: 60, mbps: runs.bitrate / 1_000_000, onVirtualDisplay: false)
-                                         : RunningStream(width: 1440, height: 900, fps: 60, mbps: runs.bitrate / 1_000_000, onVirtualDisplay: false)
+        let fps = running ? StreamClient.wantedFPS(route: .vpn("Tailscale"), highFrameRateAway: StreamClient.highFrameRateAwayOn) : 60
+        let mbps = StreamRate.bitrate(per60: runs.bitrate, fps: fps) / 1_000_000
+        state.stream = runs.scale >= 1.5 ? RunningStream(width: 2880, height: 1800, fps: fps, mbps: mbps, onVirtualDisplay: false)
+                                         : RunningStream(width: 1440, height: 900, fps: fps, mbps: mbps, onVirtualDisplay: false)
         client.macInfo = macInfo()
         client.macInfoSaved = true
         // At home a saved Mac's session speaks TLS since pairing at home, as `paired`'s does.

@@ -11,24 +11,6 @@ func check(_ name: String, _ ok: Bool) { if ok { passes += 1; print("ok   \(name
 typealias P = DiscoveryPolicy
 typealias R = RemoteDialPolicy
 
-// MARK: Frame rate on each route
-for route: RemoteRoute in [.vpn("Tailscale"), .vpn(nil), .internet] {
-    check("\(route.phrase): defaults to 60 fps on a 120 Hz screen",
-          StreamFrameRate.wanted(screenMaximum: 120, lowPowerMode: false, route: route) == 60)
-    check("\(route.phrase): requests 120 fps with High Frame Rate Away",
-          StreamFrameRate.wanted(screenMaximum: 120, lowPowerMode: false, route: route, highFrameRateAway: true) == 120)
-    check("\(route.phrase): Low Power Mode limits the opt-in to 60 fps",
-          StreamFrameRate.wanted(screenMaximum: 120, lowPowerMode: true, route: route, highFrameRateAway: true) == 60)
-    check("\(route.phrase): the opt-in respects a 60 Hz screen",
-          StreamFrameRate.wanted(screenMaximum: 60, lowPowerMode: false, route: route, highFrameRateAway: true) == 60)
-}
-check("home: requests the full screen rate by default", StreamFrameRate.wanted(screenMaximum: 120, lowPowerMode: false) == 120)
-check("home: Low Power Mode limits the rate to 60 fps", StreamFrameRate.wanted(screenMaximum: 120, lowPowerMode: true) == 60)
-check("by address: requests the full screen rate by default",
-      StreamFrameRate.wanted(screenMaximum: 120, lowPowerMode: false, route: .address) == 120)
-check("High Frame Rate Away: never requests more than 120 fps",
-      StreamFrameRate.wanted(screenMaximum: 144, lowPowerMode: false, route: .internet, highFrameRateAway: true) == 120)
-
 // MARK: Remote rows
 let saved: [(macID: String, name: String)] = [("A", "Mac mini"), ("B", "Studio")]
 check("remote rows: none before the network's 3 s", P.remoteRows(saved: saved, listedIDs: [], now: 2.99, searchingSince: 0, localNetworkDenied: false).isEmpty)

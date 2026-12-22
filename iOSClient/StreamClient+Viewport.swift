@@ -95,6 +95,21 @@ extension StreamClient {
                                route: route, highFrameRateAway: highFrameRateAway)
     }
 
+    /// This device's High Frame Rate Away switch, for what reads it outside a view.
+    static var highFrameRateAwayOn: Bool {
+        let key = StreamFrameRate.highFrameRateAwayKey, stored = UserDefaults.standard
+        return stored.object(forKey: key) == nil ? StreamFrameRate.highFrameRateAwayDefault : stored.bool(forKey: key)
+    }
+
+    /// The rate the Mac's stream runs at because of this device's High Frame Rate Away, nil when it does not
+    /// (`StreamFrameRate.rateFromSwitch`): what the link's callout and line offer to lower first. Main thread.
+    var rateFromSwitch: Int? {
+        let on = Self.highFrameRateAwayOn
+        return StreamFrameRate.rateFromSwitch(route: remoteRoute, highFrameRateAway: on,
+                                              wanted: Self.wantedFPS(route: remoteRoute, highFrameRateAway: on),
+                                              running: settings.host?.stream?.fps)
+    }
+
     /// The screen this device's picture is on now, for every viewport (`Viewport.screen`): its own pixels held upright
     /// (`nativeBounds`: an iPhone 15 Pro's 1179 × 2556), the pixels a point Sill draws the picture at (`scale`: 3 there),
     /// and whether it is an iPhone's (the idiom; the iPhone Duo's both screens, whichever its window is on as it folds).

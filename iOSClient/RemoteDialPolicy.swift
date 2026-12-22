@@ -4,39 +4,6 @@ import Darwin
 #endif
 import StreamProtocol
 
-/// A remote session's way in, from the winning address and the path it took.
-enum RemoteRoute: Equatable {
-    /// The path went through a tunnel: the VPN's service name when the address carried one.
-    case vpn(String?)
-    /// An internet-kind address (a port forward).
-    case internet
-    /// Anything else: an address reached directly (the tests' 127.0.0.1, a LAN address).
-    case address
-
-    /// VPN and internet routes default to 60 fps. Direct addresses use the same rate as home.
-    var capsFrameRateByDefault: Bool { self != .address }
-
-    /// "through Tailscale", "through your VPN", "over the internet", "by address".
-    var phrase: String {
-        switch self {
-        case .vpn(let name?): return "through \(name)"
-        case .vpn(nil): return "through your VPN"
-        case .internet: return "over the internet"
-        case .address: return "by address"
-        }
-    }
-
-    /// What `SavedMac.lastRoute` keeps: "Tailscale", "your VPN", "the internet", "by address".
-    var saved: String {
-        switch self {
-        case .vpn(let name?): return name
-        case .vpn(nil): return "your VPN"
-        case .internet: return "the internet"
-        case .address: return "by address"
-        }
-    }
-}
-
 /// How the device dials a saved Mac from afar (docs/remote-access-plan.md §7.5): the order of its
 /// addresses, what ended each attempt, and which failure the status line words when every attempt
 /// failed. Pure logic, Foundation only: checked on its own with swiftc, and fed by RemoteConnector.

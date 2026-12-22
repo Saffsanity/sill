@@ -750,9 +750,12 @@ struct HostSettingsPanel: View {
             // The link cannot carry the quality (the Mac's own judgement, docs/remote-bundle-plan.md
             // §6.7): what it recommends, with a button that picks it. From an older Mac, which
             // judges nothing, the round-trip test away from home as before.
-            if let callout = AwayCopy.callout(link: state.link, away: state.away, mac: mac) {
+            // A stream made fast by High Frame Rate Away: 60 fps first, this device's own switch, before a lower quality.
+            if let callout = AwayCopy.callout(link: state.link, away: state.away, mac: mac, rateFromSwitch: client.rateFromSwitch) {
                 Callout(text: callout.text, button: callout.button.map { b in
-                    Callout.Action(title: b.title, spoken: b.spoken) { client.changeSettings(b.change) }
+                    Callout.Action(title: b.title, spoken: b.spoken) {
+                        if let change = b.change { client.changeSettings(change) } else { highFrameRateAway = false; client.noteAction() }
+                    }
                 })
             } else if AwayCopy.showsRttCallout(away: state.away, remote: remoteRoute != nil, slowLink: client.slowLink) {
                 Callout(text: "The picture is arriving slowly from \(mac). Choose Low quality or Standard resolution.")
@@ -1688,7 +1691,9 @@ struct HostSettingsPanel: View {
     }
 
     /// High Frame Rate Away (#561, by mrkinglollipop): on Connection and Security, under Away from home, where this
-    /// device's screen shows more than 60 fps. Off unless turned on; it changes what this device asks for alone.
+    /// device's screen shows more than 60 fps. Off unless turned on; it changes what this device asks for alone. Under
+    /// it what it asks for, then what it costs in data and steadiness (Noah, 2026-12-22), in the panel's warning footnote
+    /// from the moment it is on.
     @ViewBuilder private var highFrameRateAwayRow: some View {
         Rows {
             Toggle(isOn: $highFrameRateAway) {
@@ -1698,6 +1703,15 @@ struct HostSettingsPanel: View {
             .onChange(of: highFrameRateAway) { _, _ in client.noteAction() }
         }
         Footnote(text: StreamFrameRate.awayFootnote(device: device))
+        Footnote(text: StreamFrameRate.awayWarning(bitrate: bitrateAway), warning: highFrameRateAway, top: 0)
+    }
+
+    /// The quality High Frame Rate Away's warning counts with, per 60 fps: away, the one this connection sets; at home,
+    /// the Mac's quality away from home, else (a Mac with one quality for both) the one it runs; nil before the Mac says.
+    private var bitrateAway: Int? {
+        let shown = client.settings.displayed?.bitrate
+        guard client.remoteRoute?.capsFrameRateByDefault != true else { return shown }
+        return client.settings.host?.away?.awayBitrate ?? shown
     }
 
     @ViewBuilder private var smoothingRow: some View {
