@@ -154,13 +154,20 @@ package enum MicrophoneSetup {
                 "umask 022",
                 "tmp=$(/usr/bin/mktemp -d /private/tmp/sill-microphone.XXXXXX)",
                 "trap '/bin/rm -rf \"$tmp\"' EXIT",
-                // A copy only root can change, checked before it goes anywhere the audio server looks.
+                // A copy only root can change, checked before it goes anywhere the audio server looks. The signature covers
+                // neither who may write a file nor its access list, and Sill.app is the person's own, so another program
+                // of theirs could have opened both: from here on the copy is root's, for everyone to read and nobody else
+                // to write, and it leaves its quarantine behind. By commands of their own, not ditto's flags for it, which
+                // its copy on the same volume (a clone) does not heed (macOS 27.3).
                 "/usr/bin/ditto \(quote(source)) \"$tmp/\(driverName)\"",
+                "/usr/sbin/chown -R root:wheel \"$tmp/\(driverName)\"",
+                "/bin/chmod -R -N \"$tmp/\(driverName)\"",
+                "/bin/chmod -R u=rwX,go=rX \"$tmp/\(driverName)\"",
+                "/usr/bin/xattr -crs \"$tmp/\(driverName)\" || true",
                 "/usr/bin/codesign --verify --strict -R=\(quote(requirement(team: team))) \"$tmp/\(driverName)\"",
                 "/bin/mkdir -p \(quote(folder))",
                 "/bin/rm -rf \(quote(installedPath))",
                 "/bin/mv \"$tmp/\(driverName)\" \(quote(installedPath))",
-                "/usr/sbin/chown -R root:wheel \(quote(installedPath))",
                 "/usr/bin/killall coreaudiod || true",
             ].joined(separator: "; ")
         }

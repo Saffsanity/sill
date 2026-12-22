@@ -77,11 +77,14 @@ check(parts.contains("/usr/bin/ditto " + M.quote(app + "/Contents/Library/Audio/
 check(parts.contains("/usr/bin/codesign --verify --strict -R=" + M.quote(M.requirement(team: "9B2KKVM937")) + " \"$tmp/Sill Microphone.driver\""),
       "and checks the copy's signature against Sill's team")
 check(at("tmp=$(/usr/bin/mktemp -d /private/tmp/") >= 0 && at("trap ") > at("tmp="), "into a folder only root can change, removed at the end")
-check(at("/usr/bin/ditto") < at("/usr/bin/codesign") && at("/usr/bin/codesign") < at("/bin/rm -rf")
-      && at("/bin/rm -rf") < at("/bin/mv") && at("/bin/mv") < at("/usr/sbin/chown") && at("/usr/sbin/chown") < at("/usr/bin/killall")
-      && at("/usr/bin/ditto") > 0, "copy, check, replace, own, then restart the sound, in that order")
+check(at("/usr/bin/ditto") > at("tmp=") && at("/usr/sbin/chown") > at("/usr/bin/ditto") && at("/bin/chmod -R -N") > at("/usr/sbin/chown")
+      && at("/bin/chmod -R u=rwX,go=rX") > at("/bin/chmod -R -N") && at("/usr/bin/xattr -crs") > at("/usr/sbin/chown")
+      && at("/usr/bin/codesign") > at("/bin/chmod -R u=rwX,go=rX") && at("/usr/bin/codesign") > at("/usr/bin/xattr")
+      && at("/bin/rm -rf") > at("/usr/bin/codesign") && at("/bin/mv") > at("/bin/rm -rf") && at("/usr/bin/killall") > at("/bin/mv"),
+      "copy, make it root's and nobody else's to write, check, replace, then restart the sound, in that order")
 check(parts.contains("/bin/mv \"$tmp/Sill Microphone.driver\" '/Library/Audio/Plug-Ins/HAL/Sill Microphone.driver'"), "into the HAL folder")
-check(parts.contains("/usr/sbin/chown -R root:wheel '/Library/Audio/Plug-Ins/HAL/Sill Microphone.driver'"), "owned by root")
+check(parts.contains("/usr/sbin/chown -R root:wheel \"$tmp/Sill Microphone.driver\"") && parts.filter { $0.contains("chown") }.count == 1,
+      "the copy is root's before it is checked, not once it is in place")
 check(M.script(.install, app: app, team: nil)?.contains(M.quote(M.requirement(team: nil))) == true, "an ad hoc Sill checks the identifier")
 check(M.script(.install, app: "Sill.app", team: nil) == nil && M.script(.install, app: "/Applications/Sill", team: nil) == nil
       && M.script(.install, app: "/Applications/Si\nll.app", team: nil) == nil && M.script(.install, app: app, team: "bad team") == nil,
@@ -95,6 +98,48 @@ check(M.appleScript("echo hi", prompt: "Sill is …") == "do shell script \"echo
 // The install script parses as sh (sh -n reads it and runs nothing).
 let n = Process(); n.executableURL = URL(fileURLWithPath: "/bin/sh"); n.arguments = ["-n", "-c", install]; try! n.run(); n.waitUntilExit()
 check(n.terminationStatus == 0, "the install script parses")
+
+// The copy's steps as they are, on a plug-in of the check's own in a Sill.app that another program has opened up: every
+// file for anyone to write, an access list that says so too, a set-user-ID program, a quarantine and another attribute,
+// and a link to a file outside it, which none of the steps may touch.
+// Everything but the ownership (root's alone to give) is run for real; the signature is ad hoc.
+do {
+    let home = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent("sill-mic-setup-\(getpid())")
+    let driver = home.appendingPathComponent("Sill.app/" + "Contents/Library/Audio/Sill Microphone.driver").path
+    defer { try? FileManager.default.removeItem(at: home) }
+    let make = """
+    set -e; mkdir -p \(M.quote(driver))/Contents/MacOS \(M.quote(driver))/Contents/Resources; cd \(M.quote(driver))/Contents
+    cp /usr/bin/true "MacOS/Sill Microphone"; echo hello > Resources/note.txt
+    /usr/bin/plutil -create xml1 Info.plist; /usr/bin/plutil -insert CFBundleIdentifier -string me.saffer.sill.microphone Info.plist
+    /usr/bin/plutil -insert CFBundleExecutable -string "Sill Microphone" Info.plist
+    /usr/bin/codesign -f -s - \(M.quote(driver)) 2>/dev/null
+    chmod -R 0777 \(M.quote(driver)); chmod 4777 "MacOS/Sill Microphone"; chmod -R +a "everyone allow write,delete,append" \(M.quote(driver))
+    xattr -w com.apple.quarantine "0081;00000000;Check;" Resources/note.txt; xattr -w sill.check x Resources/note.txt
+    echo outside > \(M.quote(home.path))/outside; chmod 0600 \(M.quote(home.path))/outside; xattr -w sill.check x \(M.quote(home.path))/outside; echo made
+    """
+    check(sh(make).hasSuffix("made\n"), "a plug-in opened up to everyone")
+    let whole = M.script(.install, app: home.appendingPathComponent("Sill.app").path, team: nil) ?? ""
+    var steps = whole.components(separatedBy: "; ")
+    steps = Array(steps[..<(steps.firstIndex { $0.hasPrefix("/bin/mkdir") } ?? 0)]).filter { !$0.hasPrefix("trap ") && !$0.hasPrefix("/usr/sbin/chown") }
+    let copying = steps.joined(separator: "; ").replacingOccurrences(of: "/private/tmp/sill-microphone.", with: home.path + "/copy.")
+    check(copying.contains(home.path + "/copy.XXXXXX") && steps.count >= 7, "the copy's own steps (\(steps.count))")
+    let copy = sh(copying + "; printf %s \"$tmp\"")
+    check(copy.hasPrefix(home.path + "/copy."), "they run, and the copy meets the signature it is checked against (\(copy))")
+    let there = M.quote(copy + "/Sill Microphone.driver")
+    let modes = sh("/usr/bin/find \(there) -exec /usr/bin/stat -f '%Sp %N' {} \\;").split(separator: "\n").map { String($0.prefix(10)) }
+    check(modes.count >= 8 && Set(modes) == ["drwxr-xr-x", "-rwxr-xr-x", "-rw-r--r--"] || Set(modes) == ["drwxr-xr-x", "-rwxr-xr-x"],
+          "nothing in it is for anyone else to write, and no program runs as another (\(Set(modes)))")
+    check(!sh("/bin/ls -leR \(there)").contains("everyone"), "no access list came along")
+    // macOS itself marks what a program writes (com.apple.provenance), and lets nobody take that off.
+    let left = Set(sh("/usr/bin/xattr -r \(there)").split(separator: "\n").compactMap { $0.components(separatedBy: ": ").last }).subtracting(["com.apple.provenance"])
+    check(left.isEmpty, "no quarantine, nor any other attribute (\(left))")
+    check(sh("/usr/bin/codesign --verify --strict \(there) 2>&1; printf %s $?") == "0", "its signature still holds")
+    // The same steps over a copy that holds a link out of itself: the file it names stays as it was.
+    let after = steps.drop { !$0.hasPrefix("/bin/chmod") }.filter { !$0.hasPrefix("/usr/bin/codesign") }.joined(separator: "; ")
+    _ = sh("tmp=\(M.quote(copy)); /bin/ln -s \(M.quote(home.path))/outside \(there)/Contents/Resources/link; " + after)
+    check(sh("/usr/bin/stat -f %Sp \(M.quote(home.path))/outside") == "-rw-------\n" && sh("/usr/bin/xattr \(M.quote(home.path))/outside").contains("sill.check"),
+          "a link in it leads none of the steps to another file")
+}
 
 print("mic-setup: \(failures == 0 ? "all passed" : "\(failures) failed")")
 exit(failures == 0 ? 0 : 1)

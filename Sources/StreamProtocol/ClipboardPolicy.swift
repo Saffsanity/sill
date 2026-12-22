@@ -638,6 +638,10 @@ public enum ClipboardPolicy {
             on ? "Text you copy on \(mac) is ready to paste on this \(device). To paste on \(mac), copy text here, tap Paste, then press ⌘V there."
                : "Nothing you copy goes between this \(device) and \(mac) while this is off."
         }
+        /// While it is on, on a session with a Mac this device never paired with (MacTrust): that Mac's copies stay away.
+        public static func unpairedFootnote(mac: String, device: String) -> String {
+            "Pair this \(device) with \(mac) to get what you copy there. To paste on \(mac), copy text here and tap Paste."
+        }
         /// The group's footnote while Include Images shows (`images`: its value; nil while it does not, Share
         /// Clipboard off or a Mac that takes no images): the words above, then what Include Images does.
         public static func footnote(on: Bool, rightAway: Bool, images: Bool?, mac: String, device: String) -> String {

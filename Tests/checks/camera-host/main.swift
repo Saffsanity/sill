@@ -522,6 +522,33 @@ check(lives == 20_000, "every life ran to its end (\(lives))")
 check(wantedSeen > 20_000 && takenSeen > 20_000 && claimsSeen > 5_000 && holdersFreed > 500,
       "the lives reached every part: \(wantedSeen) steps with a session wanted, \(takenSeen) frames taken, \(claimsSeen) claims, \(holdersFreed) lives freed a holder")
 
+// MARK: - What waits for the camera's and the microphone's receivers (MediaBacklog)
+
+do {
+    typealias B = MediaBacklog
+    let camera = 2 << 20, small = CameraMessage.maxFormatPayload
+    check(small == 4096 && MicrophoneMessage.maxFormatPayload == 4096, "a small message is one the wire would read")
+    check(B.takes(size: camera, pending: 0, most: camera, sample: true, small: small) && !B.takes(size: 1, pending: camera, most: camera, sample: true, small: small),
+          "frames up to the bound, none past it")
+    check(B.takes(size: small, pending: camera, most: camera, sample: false, small: small), "a format while frames fill it: taken")
+    check(!B.takes(size: small + 1, pending: camera, most: camera, sample: false, small: small), "anything longer than a format may be: dropped")
+    check(B.takes(size: 1 << 20, pending: 0, most: camera, sample: false, small: small), "within the bound any message, for the wire to refuse")
+    // A device that floods either stream with messages of any type and size, while nothing is dealt with.
+    for (what, most) in [("the camera", camera), ("the microphone", 256 << 10)] {
+        for sizes in [[1 << 20], [4096], [1], [4097], [1 << 20, 4096, 12, 60_000]] {
+            for sample in [false, true] {
+                var pending = 0
+                for n in 0..<(sizes == [1] ? 400_000 : 20_000) {
+                    let size = sizes[n % sizes.count]
+                    if B.takes(size: size, pending: pending, most: most, sample: sample, small: small) { pending += size }
+                }
+                check(pending <= most + B.reserve, "a flood of \(sizes) for \(what): \(pending) bytes wait, \(most + B.reserve) at most")
+            }
+        }
+    }
+    check(B.reserve == 64 << 10, "sixteen formats beyond the frames")
+}
+
 print("lives: \(wantedSeen) steps with a session wanted, \(takenSeen) frames taken, \(claimsSeen) claims, \(holdersFreed) lives freed a holder")
 print("\(checks) checks, \(failures) failed")
 exit(failures == 0 ? 0 : 1)

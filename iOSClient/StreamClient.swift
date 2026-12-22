@@ -176,7 +176,9 @@ final class StreamClient: ObservableObject {
 
     // Remote access (StreamClient+Remote.swift). Published on main; the DEBUG harness seeds them.
     /// The Macs this device paired with (SavedMacs), persisted in `SavedMacs.defaultsKey`.
-    @Published var savedMacs: [SavedMac] = []
+    @Published var savedMacs: [SavedMac] = [] {
+        didSet { macTrustChanged() }      // paired with, or forgotten, while its session runs (StreamClient+Trust)
+    }
     /// Custom group names assigned to saved Macs (ConnectionList), persisted in `ConnectionList.groupsKey`.
     @Published var macGroups: [String: String] = [:]
     /// Last-stream preview pictures for saved Macs (ConnectionList), stored in Caches/SillPreviews: those
@@ -193,6 +195,13 @@ final class StreamClient: ObservableObject {
     /// This connection's latest kind 18 when its signature checked, with the key that signed it:
     /// what tells a pairing made over this session (the overlay) whether it paired this very Mac.
     var macInfoVerified: (info: MacInfo, fingerprint: Data)?
+    /// The key the session's connection showed in its handshake, and what follows from it (StreamClient+Trust, MacTrust):
+    /// nil before it is ready, on a plain connection and between sessions.
+    var sessionKey: Data?
+    /// The saved Mac last said to be this session's (`macTrustChanged`), and the Mac's last kind 16 as it came, read
+    /// through MacTrust.heard each time the first changes.
+    var macTrustSaid: String?
+    var settingsAsSent: HostSettingsState?
     /// When this connection's first kind 18 arrived (the panel hides Away from home without one).
     @Published var macInfoAt: Date?
     /// Pairing, as the Add a Mac card, the home card and the overlay show it.
@@ -2510,6 +2519,7 @@ final class StreamClient: ObservableObject {
         if case .service(let service, _, _, _) = endpoint { bonjourName = service }
         session = Session(route: peerToPeer ? .direct : .network, macID: macID, bonjourName: bonjourName, home: trust, row: row,
                           endpoint: endpoint)
+        sessionKeyForgotten() // …and which Mac this is, until its connection shows its key
         goodbye = nil
         status = peerToPeer ? "Connecting to \(name) directly…" : "Connecting to \(name)…"
         #if DEBUG
@@ -2535,7 +2545,7 @@ final class StreamClient: ObservableObject {
                 wasReady = true
                 let direct = peerToPeer && Self.runsPeerToPeer(c.currentPath)
                 let path = c.currentPath
-                let seen = trust.tls ? RemoteTLS.peerFingerprint(c) : nil
+                let seen = trust.tls ? Self.keyShown(on: c, trust: trust) : nil
                 DispatchQueue.main.async {
                     guard self.connection === c else { c.cancel(); return }   // replaced while connecting
                     self.connectedDirectly = direct
@@ -2543,6 +2553,7 @@ final class StreamClient: ObservableObject {
                     // An open door's session keeps the key its first connection saw: every later one pins it,
                     // and so does a reconnect after a tap under its name that sees none (`openKeys`).
                     if let t = self.session?.home { self.session?.home = DiscoveryPolicy.trust(t, readyWith: seen) }
+                    self.sessionKeyKnown(seen)      // before its first message is acted on: which Mac this is
                     if let name = self.session?.bonjourName, let key = DiscoveryPolicy.reconnectKey(lost: self.session?.home) {
                         self.openKeys[name] = key
                     }
@@ -2795,13 +2806,9 @@ final class StreamClient: ObservableObject {
         return false
     }
 
-    /// The saved Mac this session is pinned to (its key on a saved trust at home, or any remote session, which is
-    /// always pinned to a saved record), else nil: what the session's title and the own name sent go by.
-    var sessionPinnedMacID: String? {
-        guard let s = session, let id = s.macID, savedMac(id) != nil else { return nil }
-        if case .remote = s.route { return id }
-        return Self.pinsSavedKey(s.home) ? id : nil
-    }
+    /// The saved Mac this session is with, by the key its connection showed (StreamClient+Trust), else nil: what the
+    /// session's title and the own name sent go by.
+    var sessionPinnedMacID: String? { provenMacID }
 
     /// The session's title again (MacTitles.session): after its window list, and when a nickname changes.
     func retitleSession() {
@@ -3335,6 +3342,10 @@ final class StreamClient: ObservableObject {
         // only until the fence's pong (`deliver`), or stops at once without a fence.
         let reconnected = sessionDead
         let fenced = kind != .toWifi && !reconnected
+        // Which Mac this is, by the new connection's own key, before it takes the session over: what the person shares goes
+        // on without a gap, and nothing goes to another Mac.
+        sessionKey = Self.keyShown(on: c, trust: kind == .fromRemote ? homeMoveTrust : session?.home)
+        link.prove(c, provenMacID != nil)
         if fenced {
             let nonce = withUnsafeBytes(of: UInt64.random(in: .min ... .max)) { Data($0) }
             let fencePing = StreamMessage(kind: .ping, timestamp: Date().timeIntervalSince1970, isKeyframe: false, payload: nonce)
@@ -3437,6 +3448,9 @@ final class StreamClient: ObservableObject {
         // And this device's game controllers per connection: the list goes again on the new one, or a controller nobody
         // touches is unplugged from the game 10 s after the old one closes (StreamClient+Gamepad).
         gamepads.connectionChanged()
+        // Its settings come afresh on this connection too, read by which Mac it is (StreamClient+Trust).
+        settingsAsSent = nil
+        macTrustChanged(always: true)
         if fenced {
             DispatchQueue.main.asyncAfter(deadline: .now() + Self.fenceTimeout) { [weak self] in
                 guard let self, let released = self.link.release(old) else { return }
@@ -4063,7 +4077,7 @@ final class StreamClient: ObservableObject {
 
     /// A remote dial's winner, already `.ready` and pinned (StreamClient+Remote): the session
     /// connection from now on. `connected` waits for its first window list. Main thread.
-    func adopt(_ c: NWConnection, session s: Session) {
+    func adopt(_ c: NWConnection, session s: Session, key: Data) {
         if let old = connection {
             connection = nil
             old.cancel()
@@ -4105,7 +4119,9 @@ final class StreamClient: ObservableObject {
         // The winner is `.ready` already: its hello goes out before anything the session sends,
         // which only starts once it is `connection`.
         sendHello(on: c, pinned: true)   // a remote session is always pinned to a saved Mac's key
+        sessionKeyForgotten()
         connection = c
+        sessionKeyKnown(key)             // the winner's, checked against its pin as the handshake ran
         queue.async { [weak self] in
             self?.startMeasuring(c, remote: true)
             self?.startReading(c)
@@ -4349,6 +4365,7 @@ final class StreamClient: ObservableObject {
         firstListDeadline?.cancel()
         firstListDeadline = nil
         session = nil
+        sessionKeyForgotten()
         goodbye = nil
         notice = nil
         hostVersion = nil
@@ -5208,6 +5225,16 @@ final class StreamClient: ObservableObject {
     /// On the network queue.
     private func handle(_ header: StreamHeader, _ data: Data) {
         receivedBytes += Int64(StreamMessage.headerLength + data.count)
+        // What only a Mac this device paired with may say (its files, its copies, its wish for the camera…) is dropped
+        // here from any other, whatever it says of itself (MacTrust.into).
+        guard MacTrust.hears(header.kind, proven: link.proven) else {
+            #if DEBUG
+            if MacTrust.into(header.kind) == .proven {
+                print("trust: a message of kind \(header.kind.rawValue) not heard: this Mac is not one this device paired with")
+            }
+            #endif
+            return
+        }
         switch header.kind {
         case .parameterSets:
             if let ps = ParameterSets(encoded: data) {
@@ -5710,10 +5737,13 @@ extension StreamClient {
     }
 
     /// A state from the Mac: a broadcast, or the answer to one of this device's picks. Main thread.
-    private func receiveSettings(_ state: HostSettingsState) {
+    func receiveSettings(_ sent: HostSettingsState) {
         #if DEBUG
         let linkBefore = settings.host?.link
         #endif
+        // As it came, for when this device learns, or forgets, which Mac this is; then as this Mac may be believed.
+        settingsAsSent = sent
+        let state = MacTrust.heard(sent, proven: !macUnproven)
         let refused = settings.receive(state)
         if let fps = state.stream?.fps { sound.setStreamFPS(fps) }
         microphoneStateChanged(state.microphone)
@@ -5727,7 +5757,8 @@ extension StreamClient {
         // Bring Windows to the Desktop starts as the Mac's Open Apps on the Virtual Desktop was, the first time a Mac says it
         // (DesktopPick.seed): off where the person had turned that off.
         let d = UserDefaults.standard
-        if let first = DesktopPick.seed(seeded: d.bool(forKey: DesktopPick.seededKey), macApps: state.settings.virtualDesktopApps) {
+        if !macUnproven,      // kept for good, so only on the word of a Mac this device paired with
+           let first = DesktopPick.seed(seeded: d.bool(forKey: DesktopPick.seededKey), macApps: state.settings.virtualDesktopApps) {
             d.set(first, forKey: DesktopPick.switchKey)
             d.set(true, forKey: DesktopPick.seededKey)
         }

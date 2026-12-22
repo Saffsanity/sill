@@ -31,8 +31,8 @@ struct MenuEntry: Equatable {
         case showPairingRequest(name: String, showing: Bool)
         /// Sill 0.4 Is Available…: the release's page on GitHub, in the browser (UpdateChecker).
         case openUpdate(URL)
-        /// Send Files to ‹device›…: the Open panel, its files to that device (its connection, its short name).
-        case sendFiles(ObjectIdentifier, name: String)
+        /// Send Files to ‹device›…: the Open panel, its files to that device.
+        case sendFiles(HostStatusSnapshot.FileTarget)
         /// Stop Transfer: that device's transfer one way stops (the device told).
         case stopFiles(ObjectIdentifier, toDevice: Bool)
         /// Show in Finder: the files from devices the card says were received.
@@ -123,8 +123,7 @@ enum MenuBuilder {
             filesGroup.append(MenuEntry(kind: .item, title: FilesMenu.showInFinder, action: .revealFiles(p.fileReveal)))
         }
         let send = { (c: FilesMenu.Choice) -> MenuEntry in
-            let t = p.fileTargets[c.index]
-            return MenuEntry(kind: .item, title: c.title, action: .sendFiles(t.id, name: t.name))
+            MenuEntry(kind: .item, title: c.title, action: .sendFiles(p.fileTargets[c.index]))
         }
         switch FilesMenu.item(names: p.fileTargets.map(\.name)) {
         case .none: break
@@ -313,7 +312,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         case .refused: break
         case .send(let index):
             guard targets.indices.contains(index) else { return }
-            model.coordinator?.sendFiles(urls, toDevice: targets[index].id)
+            model.coordinator?.sendFiles(urls, to: targets[index])
         case .choose:
             dropped = urls
             // Never popUp from the drag's own callback: a Timer on the run loop opens it (the modal-loop rule).
@@ -334,7 +333,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         for c in FilesMenu.dropChoices(names: targets.map(\.name)) {
             let item = NSMenuItem(title: c.title, action: #selector(dropChosen(_:)), keyEquivalent: "")
             item.target = self
-            item.representedObject = DropChoice(device: targets[c.index].id, urls: dropped)
+            item.representedObject = DropChoice(device: targets[c.index], urls: dropped)
             choices.addItem(item)
         }
         dropped = []
@@ -342,14 +341,14 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     }
 
     private final class DropChoice {
-        let device: ObjectIdentifier
+        let device: HostStatusSnapshot.FileTarget
         let urls: [URL]
-        init(device: ObjectIdentifier, urls: [URL]) { self.device = device; self.urls = urls }
+        init(device: HostStatusSnapshot.FileTarget, urls: [URL]) { self.device = device; self.urls = urls }
     }
 
     @objc private func dropChosen(_ sender: NSMenuItem) {
         guard let choice = sender.representedObject as? DropChoice else { return }
-        model.coordinator?.sendFiles(choice.urls, toDevice: choice.device)
+        model.coordinator?.sendFiles(choice.urls, to: choice.device)
     }
 
     /// The glyph, tooltip and accessibility label for a new presentation.
@@ -438,7 +437,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         case .showPairing: model.pairDevice()
         case .showPairingRequest(let name, let showing): model.showPairingRequest(name: name, showing: showing)
         case .openUpdate(let url): NSWorkspace.shared.open(url)   // the browser; no modal loop
-        case .sendFiles(let id, let name): model.sendFiles(to: id, name: name)   // the Open panel's `begin`
+        case .sendFiles(let target): model.sendFiles(to: target)   // the Open panel's `begin`
         case .stopFiles(let id, let toDevice): model.coordinator?.stopFiles(device: id, toDevice: toDevice)
         case .revealFiles(let urls): NSWorkspace.shared.activateFileViewerSelecting(urls)
         case .quit: NSApp.terminate(nil)

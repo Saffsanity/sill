@@ -761,7 +761,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `.microphone` at its arrival and now, then StreamProtocol's `MicrophonePolicy.Host`; the holder's packets
   through SillAudio's decoder (mono) and `AudioPlayout` in its microphone mode to the output; kind 16's
   microphone per connection and the list's `microphone` to the coordinator only when they change; a 256 KiB
-  backlog past which packets are dropped; `mic.*` counts), `MicrophoneOutput` (the seam where Sill Microphone
+  backlog past which packets are dropped, and every other message bounded too (`MediaBacklog`, the camera's receiver's as well;
+  pure, `Tests/checks/camera-host`); `mic.*` counts), `MicrophoneOutput` (the seam where Sill Microphone
   takes the sound: its readiness, the apps that read it, a timeline, `schedule`; with `MicrophoneClock`, the
   host clock both read) and the TEST ONLY `MicrophoneTestOutput` (a test host's Sill Microphone: its setup and
   apps from the hook's files, a stand-in timeline counting `mic.dry` and, with `file:PATH`, a WAV of exactly
@@ -900,17 +901,20 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `--virtual-desktop-wait=5|30` (the Virtual Desktop's wait, any host).
 - `Sources/CameraFeed/` — `CameraFeedPolicy` (docs/camera-plan.md §6.4), Sill Camera's
   rules as one reducer: its formats (NV12 `420v`, 1280×720 then 1920×1080, 15 to 30 fps), the
-  state Sill for Mac writes (`off`, `unavailable`, `waiting`, a device's name and pause; JSON, a
-  name cleaned and at most 40 characters) and the demand it reads (running, size, rate, the apps
+  state Sill for Mac says (`off`, `unavailable`, `waiting`, a device's name and pause; JSON, a
+  name cleaned and at most 40 characters; since `v` 3 through its feed, in a small buffer of its own,
+  `wordsLuma`) and the demand it reads (running, size, rate, the apps
   by CoreMediaIO's identifier and pid; since `v` 2 the feeding Sill's pid and the last refusal, a
-  pid and its reason), who may feed Sill Camera (Sill for Mac alone, one at a time, known by its
-  code: `Seen`, `look`, `sinkVerdict`: its running code checked against Sill's requirement, else,
-  where macOS 27's sandbox refuses that, its program's app in /Applications checked against it;
-  CoreMediaIO's identifier never proof; `line`, the log's words), what goes out at each tick (a frame as it comes, again at the app's rate while under a
+  pid and its reason; `told`), who may feed Sill Camera (Sill for Mac alone, one at a time, known by the
+  code that runs: `Seen`, `look`, `sinkVerdict`; its program's file only tells the refusals apart, and
+  CoreMediaIO's identifier is never proof; `line`, the log's words), what goes out at each tick (a frame as it comes, again at the app's rate while under a
   second old, else the placeholder) and the placeholder's words (only a device state names a
   device). Its own library target, no product (the iOS project never sees it), because Sill.app's
-  sink shares its encodings; pure, `Tests/checks/camera-feed`. Beside it `CameraSinkPolicy`
-  (step 8): what Sill.app's CameraSink writes into Sill Camera's state for what the receiver says,
+  sink shares its encodings; pure, `Tests/checks/camera-feed`. Beside it `CameraFeedLook` (the look
+  itself, docs/camera-plan.md §23: the client's running code by its audit token, held to Sill's requirement with
+  Sill's read pass taken first; Security, no CoreMediaIO; `Tests/checks/camera-look`, on programs of its own),
+  `CameraFeedPass` (that pass) and `CameraSinkPolicy`
+  (step 8): what Sill.app's CameraSink says to Sill Camera for what the receiver says,
   the app Sill Camera's demand names (by pid, else its identifier's last part; one, two or "and N
   more", 40 characters at most), the sink's two frames, the newest winning, and the answer (`answer`:
   taken, refused with its reason, an older Sill Camera never fed, or nothing yet; `answerWait` and
@@ -921,10 +925,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   (docs/camera-plan.md §6.4, §7, §9): `main.swift` (`CMIOExtensionProvider.startService`, the run
   loop), `SillCameraProvider.swift` (the provider; the device "Sill Camera" with fixed IDs, its
   source stream for apps and its sink stream for Sill for Mac; the custom properties
-  `4cc_SilS_glob_0000`, the state Sill for Mac writes and never read back, and `4cc_SilD_glob_0000`,
-  the demand, read-only; `seen`, what it can see of a sink client: its running code checked by pid
-  (refused by macOS 27's camera-extension sandbox), its program's path (proc_pidpath) and that app's
-  file checked; every answer logged with what was seen; one serial queue, `sill.camera.feed`, the
+  `4cc_SilD_glob_0000`, the demand, read-only, and `4cc_SilP_glob_0000`, Sill's read pass, written; `seen`,
+  what it can see of a sink client (CameraFeedLook, by its connection's audit token); `said`, what to show, from the
+  feed's words buffer; every answer logged with what was seen; one serial queue, `sill.camera.feed`, the
   provider's client queue, the timer's and the sink's) and
   `Placeholder.swift` (the still, grey, drawn with CoreGraphics into the luma plane of an
   IOSurface-backed NV12 buffer, once per words and size). macOS only; CameraFeedPolicy decides.
@@ -1308,7 +1311,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `switch` Sill.app's own code for the
   switches and its Quit in the bare SillMenuBar binary as one (`-SillSetAfter`,
   `-SillQuitAfter`; the five keys it saves in the bare binary's defaults are
-  read and removed). `Scripts/lock-check/` (TEST ONLY;
+  read and removed). `Scripts/security-check/` (TEST ONLY; docs/steps/2026-12-21-security-fixes-071.md):
+  `live.py OUT [unlock|size|listings|names|all]`, a hostile device of its own over TLS against synthetic test
+  hosts on loopback: megabytes for a password, a camera format that lies, listings and names without end; its other
+  half, a hostile Mac, is `Tests/checks/mac-trust`. `Scripts/lock-check/` (TEST ONLY;
   docs/locked-mac-plan.md): `live.py OUT [poll|start|notify|paired|all]` runs
   synthetic test hosts on loopback (each under 60 s) through locks, a switch to
   another user, the unlock's settle, the flap and a start while locked, with the
@@ -1487,6 +1493,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   session's move home (`moveHomeIfListed`, `MoveKind.fromRemote`), ping,
   generic `send`, and the pointer: kind 26 judged on its queue, `renderPointer`,
   `setOwnPointer`, `sendFromKeyRow`, a hand-over's carry-over),
+  `MacTrust` (which Mac this device paired with, by the key its connection showed, and what each message kind may
+  do for any other, both ways: docs/COMPATIBILITY.md; `SharedWith`, the one Mac Share Camera and Share Microphone are on
+  for; pure, `Tests/checks/mac-trust`, with a Mac on loopback that lies; A7E1/F7E1), `StreamClient+Trust` (its wiring:
+  the session's key, `provenMacID`, `macTrustChanged`, the two switches; DEBUG `-SillTrustPlainDoor`; A7E2/F7E2),
   `SessionLink` (the session's connection and the one door out
   to the Mac; the moves' fenced hand-overs, which chain, and the hold of a move
   off a lost path: `handOver`, `hold`, `adopt`, `unhold`; the input messages

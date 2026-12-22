@@ -15,7 +15,8 @@ struct FilesShared: Equatable {
 }
 
 // Files and photos, this device's side of the session (docs/files-plan.md §8): the Mac's word (`files` in its
-// window list, `sessionPaired` in kind 16) decides what the Files rows offer (FilePolicy.deviceOffers); the rows'
+// window list, `sessionPaired` in kind 16, read through MacTrust.heard: never paired unless this device's own record
+// says it paired with this very Mac) decides what the Files rows offer (FilePolicy.deviceOffers); the rows'
 // pickers, a file shared into Sill and the share sheet's question hand sources to DeviceFiles, which sends them
 // on the session's connection; its snapshots come back here for the chip, the rows, VoiceOver, the background
 // task that lets a transfer outlast Sill leaving the screen for a while, the device's auto-lock and the moves a
@@ -78,7 +79,8 @@ extension StreamClient {
 
     /// The line under the switch, nil where the row is not shown (the CLI, nothing of the Mac's yet).
     var syncState: SyncCopy.DeviceState? {
-        SyncCopy.deviceState(on: Self.syncFolderOn, hostSync: hostSync, hostVersion: hostVersion, syncs: syncs, running: syncStatus.running,
+        SyncCopy.deviceState(on: Self.syncFolderOn, hostSync: hostSync, hostVersion: hostVersion,
+                             paired: settings.host?.sessionPaired != false, syncs: syncs, running: syncStatus.running,
                              lastRefusal: syncStatus.refusal, skipped: syncStatus.skipped, unreadable: syncStatus.unreadable,
                              unread: syncStatus.unread)
     }

@@ -50,10 +50,10 @@ MUTANTS = {
     "F1 the fence ping goes out on the new connection": ("        old.send(content: fencePing, completion: .contentProcessed { _ in })\n",
                                                          "        new.send(content: fencePing, completion: .contentProcessed { _ in })\n"),
     # pointer-visibility: the inputs counted for the session's connection (docs/pointer-visibility-plan.md §3.3)
-    "C1 the setter keeps counting across connections": ("set { lock.lock(); current = newValue; inputs = waitingInputs; lock.unlock() }",
-                                                        "set { lock.lock(); current = newValue; lock.unlock() }"),
-    "C2 the setter restarts at 0, dropping what waits for the new connection": ("set { lock.lock(); current = newValue; inputs = waitingInputs; lock.unlock() }",
-                                                                                "set { lock.lock(); current = newValue; inputs = 0; lock.unlock() }"),
+    "C1 the setter keeps counting across connections": ("            provenOn.removeAll { $0 !== newValue }\n            inputs = waitingInputs\n",
+                                                        "            provenOn.removeAll { $0 !== newValue }\n"),
+    "C2 the setter restarts at 0, dropping what waits for the new connection": ("            provenOn.removeAll { $0 !== newValue }\n            inputs = waitingInputs\n",
+                                                                                "            provenOn.removeAll { $0 !== newValue }\n            inputs = 0\n"),
     "C3 a hand-over restarts at 0, not at what waits": ("        current = new\n        inputs = waitingInputs\n        fences.append(",
                                                         "        current = new\n        inputs = 0\n        fences.append("),
     "C4 a hand-over keeps counting": ("        current = new\n        inputs = waitingInputs\n        fences.append(", "        current = new\n        fences.append("),
@@ -72,14 +72,14 @@ MUTANTS = {
     "MIC1 the microphone's packets queued behind a fence": ("        guard fences.isEmpty && holding == nil else { return .fenced }\n", ""),
     "MIC2 the microphone's packets uncapped": ("        guard micUnsent < unsentAtMost else { return .behind }\n", ""),
     # camera (2026-11-18, docs/camera-plan.md §6.2): the camera's frames never wait for a fence or a hold, and the uplink ledger
-    "K1 a camera frame goes through a fence": ("        guard fences.isEmpty, holding == nil, let c = current else { return false }\n        handLocked(data, .camera, to: c)",
+    "K1 a camera frame goes through a fence": ("        guard fences.isEmpty, holding == nil, let c = current, mayGoLocked(data) else { return false }\n        handLocked(data, .camera, to: c)",
                                                "        guard holding == nil, let c = current else { return false }\n        handLocked(data, .camera, to: c)"),
-    "K2 a camera frame goes through a hold": ("        guard fences.isEmpty, holding == nil, let c = current else { return false }\n        handLocked(data, .camera, to: c)",
+    "K2 a camera frame goes through a hold": ("        guard fences.isEmpty, holding == nil, let c = current, mayGoLocked(data) else { return false }\n        handLocked(data, .camera, to: c)",
                                               "        guard fences.isEmpty, let c = current else { return false }\n        handLocked(data, .camera, to: c)"),
     "K3 a camera frame waits for a fence or a hold (the hazard)": (
-        "        guard fences.isEmpty, holding == nil, let c = current else { return false }\n        handLocked(data, .camera, to: c)",
+        "        guard fences.isEmpty, holding == nil, let c = current, mayGoLocked(data) else { return false }\n        handLocked(data, .camera, to: c)",
         "        if !fences.isEmpty || holding != nil { waiting.append(data); return true }\n        guard let c = current else { return false }\n        handLocked(data, .camera, to: c)"),
-    "K4 a camera frame said sent with no connection": ("        guard fences.isEmpty, holding == nil, let c = current else { return false }\n        handLocked(data, .camera, to: c)",
+    "K4 a camera frame said sent with no connection": ("        guard fences.isEmpty, holding == nil, let c = current, mayGoLocked(data) else { return false }\n        handLocked(data, .camera, to: c)",
                                                         "        guard fences.isEmpty, holding == nil else { return false }\n        guard let c = current else { return true }\n        handLocked(data, .camera, to: c)"),
     "K5 the uplink never says a hold": ("Uplink(fenced: !fences.isEmpty || holding != nil,", "Uplink(fenced: !fences.isEmpty,"),
     "K6 a completion of an earlier connection counts": ("        guard epoch == self.epoch else { return false }\n        pending[lane.rawValue]", "        pending[lane.rawValue]"),
@@ -88,7 +88,7 @@ MUTANTS = {
                                                    "            pending = [Int](repeating: 0, count: Lane.allCases.count)\n"),
     "K9 the window never forgets": ("        recent.removeAll { now - $0.at >= Self.window }\n", ""),
     "K10 the last second counts everything kept": ("(now - $1.at < Self.window ? $1.bytes : 0)", "$1.bytes"),
-    "K11 what waited goes out uncounted": ("        if let c = current { for data in out { handLocked(data, .first, to: c) } }",
+    "K11 what waited goes out uncounted": ("        if let c = current { for data in out where mayGoLocked(data) { handLocked(data, .first, to: c) } }",
                                            "        for data in out { current?.send(content: data, completion: .contentProcessed { _ in }) }"),
     "K12 a message sent at once goes uncounted": ("        if let c = current { handLocked(data, .first, to: c) }\n        if current != nil, Self.isInput(data)",
                                                   "        current?.send(content: data, completion: .contentProcessed { _ in })\n        if current != nil, Self.isInput(data)"),
@@ -100,7 +100,7 @@ for name, (old, new) in MUTANTS.items():
     assert orig.count(old) == 1, f"{name}: pattern found {orig.count(old)} times"
     path = os.path.join(OUT, "SessionLink-mutant.swift")
     open(path, "w").write(orig.replace(old, new))
-    b = subprocess.run(["swiftc", "-O", path, *sorted(glob.glob(WT + "/Sources/StreamProtocol/*.swift")), os.path.join(SP, "main.swift"),
+    b = subprocess.run(["swiftc", "-O", path, WT + "/iOSClient/MacTrust.swift", *sorted(glob.glob(WT + "/Sources/StreamProtocol/*.swift")), os.path.join(SP, "main.swift"),
                         "-o", os.path.join(OUT, "mutant")], capture_output=True, text=True)
     if b.returncode != 0:
         print(f"{name}: DOES NOT COMPILE\n{b.stderr[:800]}"); continue

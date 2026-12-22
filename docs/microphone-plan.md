@@ -182,7 +182,8 @@ Both ends' rules and every word, as ClipboardPolicy holds the clipboard's; check
 2. **One window.** With several Sill windows (iPad), the one the person used last among those in front
    (`PictureInPicturePolicy.chosen`'s rule over DeviceIdlePolicy's last use), so two Macs never both get
    the microphone and one session never has two engines.
-3. **The switch** is off at every launch and kept through reconnects and moves while Sill runs (open
+3. **The switch** is off at every launch, on for the one Mac it was turned on with (since 2026-12-21, docs/COMPATIBILITY.md:
+   it goes off when a session starts with another), and kept through reconnects and moves while Sill runs (open
    question 5); never in UserDefaults. A goodbye, Disconnect or a Mac that says `off`, `setup` or `locked`
    leaves it on but sends nothing.
 4. **The permission** is asked only when the person turns the switch on while the Mac takes it; never at
@@ -456,7 +457,8 @@ No Swift on a real-time thread on either side. Never `MainActor.assumeIsolated` 
 - The row: **Microphone**; VoiceOver "Send this ‹device›’s microphone to ‹Mac›".
 - Footnotes:
   - off, the Mac ready: "Turn this on to use this ‹device›’s microphone on ‹Mac›: choose Sill Microphone
-    there, in a call, a recording or dictation. It turns off when Sill closes."
+    there, in a call, a recording or dictation. It turns off when Sill closes or connects to
+    another Mac."
   - on and in use: "‹Mac› hears this ‹device›’s microphone as Sill Microphone. While it’s on, sound from
     ‹Mac› plays as on a call."
   - another device's in use: "‹Mac› is using ‹Other›’s microphone. Turn this on to use this ‹device›’s

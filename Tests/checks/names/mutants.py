@@ -49,6 +49,8 @@ M = [
     ("distinct: no key for two of one model", H, "            if sameAfterModel { t += \" \\u{00B7} \\(item.key)\" }\n", ""),
     ("short: a chosen name cut too", H, "        guard name == model else { return name }\n", ""),
     ("symbol: from the name", H, "(model ?? name).localizedCaseInsensitiveContains", "name.localizedCaseInsensitiveContains"),
+    ("every change of a name counts", H, "        last.map { now < $0 || now - $0 >= hearEvery } ?? true", "        true"),
+    ("a first change waits", H, "        last.map { now < $0 || now - $0 >= hearEvery } ?? true", "        last.map { now < $0 || now - $0 >= hearEvery } ?? false"),
     ("writeDelay: never waits", H, "        return max(0, writeEvery - (now - lastWrite))", "        return 0"),
     ("clash: also when the names agree", H, "guard let registered, registered != wanted else { return nil }", "guard let registered else { return nil }"),
     # CustomDeviceName and MacTitles

@@ -133,7 +133,7 @@ do {
     check(X.shown(m, sink: .refused(nil), use: nil) == .notFed(.unknown), "activated but the feed refused, no reason: said")
     check(X.shown(m, sink: .cameraDenied, use: nil) == .cameraDenied, "camera access denied: said")
     // 2026-11-29: never "Starting…" in silence. Each reason Sill Camera gives, no answer, no device, an older Sill Camera.
-    for (reason, why) in [("notSill", X.Why.notSill), ("elsewhere", .elsewhere), ("unchecked", .unchecked), ("busy", .busy), ("later", .unknown)] {
+    for (reason, why) in [("notSill", X.Why.notSill), ("changed", .changed), ("elsewhere", .elsewhere), ("unchecked", .unchecked), ("busy", .busy), ("later", .unknown)] {
         check(X.shown(m, sink: .refused(reason), use: nil) == .notFed(why), "activated, refused (\(reason)): \(X.shown(m, sink: .refused(reason), use: nil))")
     }
     check(X.shown(m, sink: .noAnswer, use: nil) == .notFed(.noAnswer), "activated, no answer: said")
@@ -345,7 +345,7 @@ do {
 }
 
 do {
-    let whys: [X.Why] = [.notSill, .elsewhere, .unchecked, .busy, .unknown, .noAnswer, .notFound, .old, .stale]
+    let whys: [X.Why] = [.notSill, .changed, .elsewhere, .unchecked, .busy, .unknown, .noAnswer, .notFound, .old, .stale]
     let all: [CameraExtensionState] = [.off(installed: false), .off(installed: true), .installing, .starting, .updating, .awaitingApproval,
                                        .needsApplications, .disabledInSettings, .forbidden, .unsupportedBuild, .needsRestart, .cameraDenied]
         + whys.map { CameraExtensionState.notFed($0) }
@@ -371,6 +371,7 @@ do {
         (.inUse(app: nil, device: "iPhone"), "In use by an app, with iPhone’s camera."), (.inUse(app: "", device: "iPhone"), "In use by an app, with iPhone’s camera."),
         (.removing, "Removing Sill Camera…"),
         (.notFed(.notSill), "Sill Camera didn’t take Sill’s pictures: it doesn’t recognize this copy of Sill. Download Sill again from getsill.app."),
+        (.notFed(.changed), "Sill was replaced while it was open, so Sill Camera doesn’t recognize it. Quit Sill and open it again."),
         (.notFed(.elsewhere), "Sill Camera takes pictures only from Sill in the Applications folder. Move Sill there, open it from there, and turn this on again."),
         (.notFed(.unchecked), "Sill Camera couldn’t check that this is Sill, so it didn’t take its pictures. Turn this off and on to try again."),
         (.notFed(.busy), "Another Sill is feeding Sill Camera, perhaps another user’s on this Mac. Quit it, then turn this off and on."),
@@ -398,11 +399,11 @@ do {
 do {
     let allStates: [CameraExtensionState] = [.off(installed: false), .off(installed: true), .installing, .starting, .updating,
         .awaitingApproval, .needsApplications, .disabledInSettings, .forbidden, .unsupportedBuild, .needsRestart, .cameraDenied,
-        .notFed(.notSill), .notFed(.elsewhere), .notFed(.unchecked), .notFed(.busy), .notFed(.unknown), .notFed(.noAnswer),
+        .notFed(.notSill), .notFed(.changed), .notFed(.elsewhere), .notFed(.unchecked), .notFed(.busy), .notFed(.unknown), .notFed(.noAnswer),
         .notFed(.notFound), .notFed(.old), .notFed(.stale), .ready, .inUse(app: "FaceTime", device: "iPad"), .inUse(app: nil, device: "iPad"),
         .failed("x"), .removing, .removed(afterRestart: false), .removed(afterRestart: true), .removeFailed("x")]
     for s in [CameraExtensionState.ready, .inUse(app: "FaceTime", device: "iPad"), .inUse(app: nil, device: "iPad"), .cameraDenied]
-        + [X.Why.notSill, .elsewhere, .unchecked, .busy, .unknown, .noAnswer, .notFound, .old, .stale].map({ CameraExtensionState.notFed($0) }) {
+        + [X.Why.notSill, .changed, .elsewhere, .unchecked, .busy, .unknown, .noAnswer, .notFound, .old, .stale].map({ CameraExtensionState.notFed($0) }) {
         check(X.extensionRow(s, macOS: 27) == .allowed && X.extensionRow(s, macOS: 14) == .allowed,
               "\(s): Sill Camera runs, so the row says Allowed (whether it takes Sill's pictures is Streaming's line)")
     }
@@ -498,9 +499,9 @@ do {
           "nothing, not JSON, a size Sill Camera never offers: no use")
 
     // The answer (2026-11-29): taken only when Sill Camera names this Sill's pid; refused with its reason when it names
-    // this pid as refused; an older Sill Camera (no `v`) is never fed; anything else is no answer yet.
-    func v2(feeder: Int32? = nil, refused: CameraFeedPolicy.Refused? = nil, v: Int? = 2) -> String {
-        CameraFeedPolicy.encode(CameraFeedPolicy.Demand(running: false, width: 1280, height: 720, fps: 30, apps: [], feeder: feeder, refused: refused, v: v))
+    // this pid as refused; an older Sill Camera (`v` under 3, or none) is never fed; anything else is no answer yet.
+    func v2(feeder: Int32? = nil, refused: CameraFeedPolicy.Refused? = nil, v: Int? = 3, told: Bool? = nil) -> String {
+        CameraFeedPolicy.encode(CameraFeedPolicy.Demand(running: false, width: 1280, height: 720, fps: 30, apps: [], feeder: feeder, refused: refused, v: v, told: told))
     }
     check(S.answer(v2(feeder: 500), me: 500) == .taken, "it names this Sill as its feeder: taken")
     check(S.answer(v2(feeder: 501), me: 500) == .nothing, "another Sill feeds it: not this one's answer")
@@ -510,6 +511,15 @@ do {
     check(S.answer(v2(), me: 500) == .nothing && S.answer(nil, me: 500) == .nothing && S.answer("{", me: 500) == .nothing, "nothing yet, or no demand")
     check(S.answer(demand(false, 1280, 720, 30, []), me: 500) == .old && S.answer(v2(v: nil), me: 500) == .old,
           "a demand with no `v` (an older Sill Camera, 1799's): old, never fed")
+    check(S.answer(v2(feeder: 500, v: 2), me: 500) == .old && S.answer(v2(v: 2), me: 500) == .old && S.answer(v2(v: 0), me: 500) == .old,
+          "`v` 2 (its words from any program, none through the feed): old, even where it takes the feed")
+    check(S.answer(v2(feeder: 500, v: 4), me: 500) == .taken, "a later Sill Camera: read as this one")
+    // Fed for five seconds and none of Sill's words there: said, for this Sill's feed alone.
+    check(S.unheard(v2(feeder: 500), me: 500, since: 10, at: 15) && !S.unheard(v2(feeder: 500), me: 500, since: 10, at: 14.9),
+          "Sill's words have not come in the time an answer may take")
+    check(!S.unheard(v2(feeder: 500, told: true), me: 500, since: 10, at: 99) && !S.unheard(v2(feeder: 501), me: 500, since: 10, at: 99)
+          && !S.unheard(v2(), me: 500, since: 10, at: 99) && !S.unheard(nil, me: 500, since: 10, at: 99) && !S.unheard("{", me: 500, since: 10, at: 99),
+          "they have; another Sill feeds it; nobody does; nothing read")
     // The older Sill Camera's own demand, as it wrote it: no feeder, no refusal, no `v`.
     check(S.answer("{\"apps\":[],\"fps\":30,\"height\":720,\"running\":false,\"width\":1280}", me: 500) == .old, "1799's demand: old")
     // A later reason, unknown here, still reads (the reason is a string on the wire).
@@ -584,8 +594,8 @@ do {
     // A call that waited behind another is timed from when it began.
     c.began(.look, at: 50)
     _ = c.ended(at: 54)
-    c.began(.write, at: 54)
-    check(c.late(at: 58.9) == nil && c.dueIn(at: 58) == 1 && c.late(at: 59)?.call == .write, "timed from its own beginning")
+    c.began(.devices, at: 54)
+    check(c.late(at: 58.9) == nil && c.dueIn(at: 58) == 1 && c.late(at: 59)?.call == .devices, "timed from its own beginning")
     // Overdue and not looked at yet: due now, never below zero.
     c = S.Calls()
     c.began(.check, at: 0)

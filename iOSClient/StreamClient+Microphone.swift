@@ -190,7 +190,8 @@ final class MicrophoneHub {
             let used = DeviceIdlePolicy.lastUse(.init(input: client.lastPersonInputAt, control: client.lastActionAt,
                                                       session: client.personSessionAt, front: entries[i].frontSince))
             windows.append(MicrophonePolicy.Window(id: entries[i].id, foregroundActive: front,
-                                                   takes: MicrophonePolicy.macTakes(client.microphoneInputs), lastUsedAt: used))
+                                                   takes: MicrophonePolicy.macTakes(client.microphoneInputs)
+                                                       && (client.sharesMicrophone || !MicrophoneSwitch.shared.on), lastUsedAt: used))
         }
         #if DEBUG
         let was = chosen
@@ -216,7 +217,7 @@ extension StreamClient {
     var microphoneInputs: MicrophonePolicy.Device {
         var d = MicrophonePolicy.Device()
         let sw = MicrophoneSwitch.shared
-        d.switchOn = sw.on
+        d.switchOn = sharesMicrophone      // on, and on for this session's Mac (SharedWith)
         d.permission = sw.permission
         d.connected = connected
         d.list = hostMicrophone

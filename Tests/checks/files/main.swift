@@ -903,6 +903,15 @@ eq(FM.targets(shareFiles: true, locked: false, devices: [FM.Device(name: "iPad",
 eq(FM.targets(shareFiles: true, locked: false, devices: [ipadIn, FM.Device(name: "iPhone", helloFiles: 2, paired: false)]), [0],
    "an unpaired device left out")
 eq(FM.targets(shareFiles: true, locked: false, devices: []), [], "no device: none")
+// Whose the chosen files are: the paired key's connection, never a connection by itself (2026-12-21).
+let padKey = Data(repeating: 1, count: 32), phoneKey = Data(repeating: 2, count: 32)
+eq(FM.route(to: 7, key: padKey, connections: [(7, padKey), (8, phoneKey)]), 7, "the device the menu showed, still there")
+eq(FM.route(to: 7, key: padKey, connections: [(8, phoneKey), (9, padKey)]), 9, "it left and came back while the panel was open: its new connection")
+eq(FM.route(to: 7, key: padKey, connections: [(3, padKey), (8, phoneKey), (9, padKey)]), 9, "two connections of its own: the newest")
+eq(FM.route(to: 7, key: padKey, connections: [(3, padKey), (7, padKey), (9, padKey)]), 7, "…but the one the menu showed while it is there")
+eq(FM.route(to: 7, key: padKey, connections: [(7, phoneKey)]), nil, "another device's connection with the old one's identity: never that one")
+eq(FM.route(to: 7, key: padKey, connections: [(7, phoneKey), (5, padKey)]), 5, "…and the device's own wherever it is now")
+eq(FM.route(to: 7, key: padKey, connections: [(7, nil)]), nil, "a session with no key is nobody's"); eq(FM.route(to: 7, key: padKey, connections: []), nil, "it left: none")
 eq(FM.item(names: []), .none, "no target: no item")
 eq(FM.item(names: ["iPad"]), .one(FM.Choice(index: 0, title: "Send Files to iPad…")), "one target: one item")
 eq(FM.item(names: ["iPad", "iPhone"]), .several(title: "Send Files To", items: [FM.Choice(index: 0, title: "iPad…"),

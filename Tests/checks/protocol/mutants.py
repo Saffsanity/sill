@@ -4,6 +4,11 @@ import os, shutil, subprocess, sys, tempfile
 WT = sys.argv[1]
 HERE = os.path.dirname(os.path.abspath(__file__))
 MUTANTS = [
+    ("a header's time as it came", "StreamMessage.swift", "{ ts.isFinite && abs(ts) < 1e11 ? ts : 0 }", "{ ts }"),
+    ("a header's time thousands of years away", "StreamMessage.swift", "{ ts.isFinite && abs(ts) < 1e11 ? ts : 0 }", "{ ts.isFinite ? ts : 0 }"),
+    ("a cursor of no size", "Viewport.swift", "        guard f(2) > 0, f(3) > 0, f(2) <= maxPoints", "        guard f(2) <= maxPoints"),
+    ("a cursor of any size", "Viewport.swift", "f(2) > 0, f(3) > 0, f(2) <= maxPoints, f(3) <= maxPoints,", "f(2) > 0, f(3) > 0,"),
+    ("a cursor's hotspot anywhere", "Viewport.swift", ", abs(f(0)) <= maxPoints, abs(f(1)) <= maxPoints else { return nil }", " else { return nil }"),
     ("reverse scrolling never reverses", "ScrollDirection.swift", "reversed && reversible(source) ? -1 : 1", "false && reversible(source) ? -1 : 1"),
     ("reverse scrolling turns every source around", "ScrollDirection.swift", "reversed && reversible(source) ? -1 : 1", "reversed ? -1 : 1"),
     ("reverse scrolling on for fingers with the switch off", "ScrollDirection.swift", "reversed && reversible(source) ? -1 : 1", "reversible(source) ? -1 : 1"),

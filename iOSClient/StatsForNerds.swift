@@ -363,7 +363,7 @@ enum StatsForNerds {
 
     /// "18.4": megabits a second to a tenth under 100, whole above.
     static func mbps(_ v: Double) -> String {
-        guard v.isFinite, v > 0 else { return "0" }
+        guard v.isFinite, v > 0, v < most else { return "0" }
         return v < 100 ? String(format: "%.1f", v) : String(Int(v.rounded()))
     }
 
@@ -372,9 +372,13 @@ enum StatsForNerds {
         String(format: "%.1f", Double(max(0, bytes)) / 1_000_000)
     }
 
-    /// "2", "0.75", "4.1": at most two decimals, none when whole.
+    /// Past this a figure is no measurement, whoever sent it, and too large to count with as a whole number.
+    static let most = 1e12
+
+    /// "2", "0.75", "4.1": at most two decimals, none when whole; "–" for what is no measurement (a Mac's figures come as
+    /// it sends them, and one far too large would end the app here).
     static func number(_ v: Double) -> String {
-        guard v.isFinite else { return "0" }
+        guard v.isFinite, abs(v) < most else { return "–" }
         let r = (v * 100).rounded() / 100
         if r == r.rounded() { return String(Int(r)) }
         var s = String(format: "%.2f", r)
@@ -394,7 +398,7 @@ enum StatsForNerds {
         var sum = 0.0
         for i in 1..<samples.count { sum += abs(samples[i] - samples[i - 1]) }
         let j = sum / Double(samples.count - 1)
-        return j.isFinite ? Int(j.rounded()) : nil
+        return j.isFinite && j < most ? Int(j.rounded()) : nil
     }
 
     // MARK: Where it sits

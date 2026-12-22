@@ -184,11 +184,13 @@ final class CameraReceiver: @unchecked Sendable {
     // MARK: From the network queue: kind 46
 
     /// A kind 46 from `connection`, with the lock's reading as it arrived. Never waits: past `maxBacklog`
-    /// bytes not yet dealt with, a frame is dropped here and counted.
+    /// bytes not yet dealt with, a frame is dropped here and counted, as is anything else but a small message
+    /// (MediaBacklog).
     func received(_ message: StreamMessage, from connection: NWConnection, arrived: LockPolicy.Reading) {
         let size = message.payload.count
         let taken = backlog.withLock { pending -> Bool in
-            guard pending + size <= Self.maxBacklog || message.payload.first != CameraMessage.typeFrame else { return false }
+            guard MediaBacklog.takes(size: size, pending: pending, most: Self.maxBacklog, sample: message.payload.first == CameraMessage.typeFrame,
+                                     small: CameraMessage.maxFormatPayload) else { return false }
             pending += size
             return true
         }
@@ -349,6 +351,10 @@ final class CameraDecoder: @unchecked Sendable {
             parameterSetSizes: ps.sets.map(\.count), nalUnitHeaderLength: Int32(ps.nalUnitHeaderLength),
             extensions: nil, formatDescriptionOut: &desc)
         guard status == noErr, let desc else { return .failure(OSStatusError(status)) }
+        // The picture these make must be the size the format says, whose bounds were checked: the parameter sets could
+        // else have this Mac decode pictures of any size (the security review of 2026-12-21, finding 10).
+        let size = CMVideoFormatDescriptionGetDimensions(desc)
+        guard Int(size.width) == format.width, Int(size.height) == format.height else { return .failure(OSStatusError(kVTVideoDecoderBadDataErr)) }
         let attributes: [CFString: Any] = [kCVPixelBufferPixelFormatTypeKey: pixelFormat,
                                            kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary]
         var spec: [CFString: Any] = [:]
