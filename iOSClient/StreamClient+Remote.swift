@@ -951,7 +951,8 @@ extension StreamClient {
     /// otherwise (unsigned, signed by another key, or on a plain connection, which has none) it is
     /// shown in the panel's Away from home group and never saved: a Mac's kind 18 replayed on
     /// another Mac's connection names nothing, renames nothing, and makes nothing "Paired".
-    func receiveMacInfo(_ signed: SignedMacInfo, endpoint: NWEndpoint?, connectionKey: Data?) {
+    /// `bonjourName`: the name this connection was made to, nil for an address and through the remote door.
+    func receiveMacInfo(_ signed: SignedMacInfo, bonjourName: String?, connectionKey: Data?) {
         if macInfoAt == nil { macInfoAt = Date() }
         guard let (info, fingerprint) = signed.verified(),
               DiscoveryPolicy.macInfoNamesSession(signer: fingerprint, connectionKey: connectionKey) else {
@@ -981,7 +982,7 @@ extension StreamClient {
                                       now: Date().timeIntervalSince1970) ?? savedMacs[i]
         // The Bonjour name of a network or Direct connection to it: how a host without the tag is
         // still recognised.
-        if case .service(let name, _, _, _)? = endpoint { mac.bonjourName = name }
+        if let bonjourName { mac.bonjourName = bonjourName }
         #if DEBUG
         if mac.rememberedAddresses != savedMacs[i].rememberedAddresses {
             let now = Date().timeIntervalSince1970

@@ -1190,6 +1190,9 @@ enum DebugHooks {
         var stillIPhone = iphone
         stillIPhone.fps = 0
         stillIPhone.frameAgeMs = -1
+        // The iPad on the network's Wi-Fi, come in at this Mac's Ethernet (EthernetOffer).
+        var ethernet = streaming
+        ethernet.devices[0].route = .ethernet
         var still = idle
         still.devices = [stillIPhone]
         still.stream = window
@@ -1250,6 +1253,7 @@ enum DebugHooks {
             Sample(name: "registering", snapshot: registering),
             Sample(name: "connected", snapshot: connected),
             Sample(name: "streaming", snapshot: streaming),
+            Sample(name: "ethernet", snapshot: ethernet),
             Sample(name: "still-window", snapshot: still),
             Sample(name: "two-devices", snapshot: two),
             Sample(name: "sound", snapshot: sound),

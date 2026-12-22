@@ -1419,6 +1419,16 @@ package final class StreamCoordinator {
         return model.isEmpty ? nil : String(model.prefix(32))
     }()
 
+    /// A home device's link as kind 16 tells it to the device itself (`HostSettingsState.cameInOn`).
+    static func cameIn(_ link: ClientLink.Route) -> String {
+        switch link {
+        case .wired: return HostSettingsState.CameIn.cable
+        case .ethernet: return HostSettingsState.CameIn.ethernet
+        case .wifi: return HostSettingsState.CameIn.wifi
+        case .direct: return HostSettingsState.CameIn.direct
+        }
+    }
+
     /// How the Devices pane says a paired device last connected at home: "over the USB cable",
     /// "on this Mac", "directly" (peer-to-peer Wi-Fi), "over Wi‑Fi", "over Ethernet", else "at home".
     static func homeRouteWords(_ route: ClientRoute, link: ClientLink.Route?) -> String {
@@ -1427,7 +1437,8 @@ package final class StreamCoordinator {
         switch link {
         case .direct?: return "directly"
         case .wifi?: return "over Wi\u{2011}Fi"
-        case .wired?: return "over Ethernet"
+        case .ethernet?: return "over Ethernet"
+        case .wired?: return "over the USB cable"
         case nil: return route.origin == .direct ? "directly" : "at home"
         }
     }
@@ -7337,6 +7348,7 @@ package final class StreamCoordinator {
         state.frameRates = SettingsChoices.maxFPS     // 30 too (#489): a device offers it only to a Mac that says so
         // The microphone's word for this connection (MicrophoneReceiver), while the list says `microphone`.
         if micAdvertised != nil { state.microphone = micStates[id] }
+        state.cameInOn = s.devices.first { $0.id == id }?.route.map(Self.cameIn)
         return state
     }
 

@@ -92,6 +92,8 @@ package final class RemoteAccess {
     private var homeUnavailable: String?
     private var announcedHomeDoor = false
     private var reachability: Reachability?
+    /// This Mac's Ethernet beside its Wi-Fi, as the Bonjour record says it (EthernetOffer).
+    private var ethernet: EthernetWatch?
     private var reach: Reachability.Snapshot?
     private var router: RouterAddress?
     private var routerInterface: String?
@@ -200,8 +202,22 @@ package final class RemoteAccess {
         askLimits = AskLimits(seconds: AskLimits.testSeconds(testHost: testHost, environment: ProcessInfo.processInfo.environment))
         guard let identity else { publish(); return }
         let tls = homeTLS, box = trust, version = advertisedVersion
-        server.txtRecord = {
-            identity.txtRecord(homeDoor: tls ? HomeDoorTXT.value(requirePairing: box.snapshot.requirePairing) : nil, version: version)
+        // This Mac's Ethernet, while it has it beside its Wi-Fi (EthernetOffer): said to the paired devices in the record,
+        // with the port the listener has by then, and again at every change.
+        let ethernet = EthernetWatch(onChange: { [weak server] offer in server?.ethernetChanged(EthernetOffer.line(offer)) })
+        server.txtRecord = { [weak server] in
+            identity.txtRecord(homeDoor: tls ? HomeDoorTXT.value(requirePairing: box.snapshot.requirePairing) : nil, version: version,
+                               ethernet: ethernet.said.flatMap { said in server?.port.map { EthernetTXT.Place(address: said.address, port: $0, link: said.link) } })
+        }
+        server.recordNamesPort = { ethernet.said != nil }
+        self.ethernet = ethernet
+        if testHost {
+            if let script = ProcessInfo.processInfo.environment["SILL_TEST_ETHERNET"].flatMap(EthernetOffer.testScript) {
+                server.testEthernet = { ethernet.said?.address }
+                ethernet.start(script: script)
+            }
+        } else {
+            ethernet.start(script: nil)
         }
         let door = RemoteServer(server: server, identity: identity, trust: trust)
         door.onListener = { [weak self] state in Task { @MainActor in self?.listenerChanged(state) } }

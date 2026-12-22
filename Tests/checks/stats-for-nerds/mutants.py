@@ -85,7 +85,11 @@ MUTANTS = [
     ("W14 the minute's history unbounded", "        Array((old + [max(0, fps)]).suffix(60))\n", "        old + [max(0, fps)]\n"),
     ("W15 jitter over the samples, not the changes", "        let j = sum / Double(samples.count - 1)\n", "        let j = sum / Double(samples.count)\n"),
     ("W16 the time zone ignored", "        f.timeZone = timeZone\n", "        f.timeZone = TimeZone(identifier: \"UTC\")\n"),
-    ("W17 a remote route without its how", "            let text = f.remoteHow.map { \"\\(route), \\($0)\" } ?? route\n", "            let text = route\n"),
+    ("W17 a remote route without its how", "            let text = (f.remoteHow ?? f.macSide?.words).map { \"\\(route), \\($0)\" } ?? route\n", "            let text = f.macSide.map { \"\\(route), \\($0.words)\" } ?? route\n"),
+    ("W18 the Mac's end left out", "(f.remoteHow ?? f.macSide?.words).map", "f.remoteHow.map"),
+    ("W19 the Mac's end over how a remote one came", "(f.remoteHow ?? f.macSide?.words).map", "(f.macSide?.words ?? f.remoteHow).map"),
+    ("W20 the Mac's ends swapped", "self == .ethernet ? \"to the Mac’s Ethernet\"", "self == .wifi ? \"to the Mac’s Ethernet\""),
+    ("W21 a word not known read as Ethernet", "            default: return nil\n            }\n        }\n\n        var words", "            default: self = .ethernet\n            }\n        }\n\n        var words"),
 ]
 caught = 0
 for name, old, new in MUTANTS:

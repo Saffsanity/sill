@@ -477,6 +477,7 @@ enum StatusText {
     private static func word(_ route: ClientLink.Route) -> String {
         switch route {
         case .wired: return "Wired"
+        case .ethernet: return "Ethernet"
         case .wifi: return "Wi\u{2011}Fi"
         case .direct: return "Direct"
         }

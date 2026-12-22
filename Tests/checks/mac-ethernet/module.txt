@@ -1,0 +1,8 @@
+# Compiled as one module by ../module.py, each file's `import StreamProtocol` dropped, with main.swift. Not optimized: the
+# models below run in a second, and each mutant compiles in a third of the time.
+flags: -Onone
+Sources/StreamProtocol/*.swift
+Sources/SillHost/OriginPolicy.swift
+Sources/SillHost/EthernetOffer.swift
+iOSClient/DiscoveryPolicy.swift
+iOSClient/StatsForNerds.swift

@@ -501,6 +501,11 @@ final class StreamServer {
     /// time, RecognitionTag); nil registers none, as before. Set before `start()`; called on the
     /// network queue.
     var txtRecord: (() -> NWTXTRecord?)?
+    /// The record says this Mac's Ethernet too (EthernetTXT), with the port the listener has: set again once the listener is
+    /// ready and has one. Set before `start()`; called on the network queue.
+    var recordNamesPort: () -> Bool = { false }
+    /// TEST ONLY (SILL_TEST_ETHERNET, a test host): the address said to be this Mac's Ethernet's now.
+    var testEthernet: () -> [UInt8]? = { nil }
     /// The service to attach: built anew at init, in `start()` and after a Direct Wireless
     /// replacement, so every registration carries a fresh tag. On `queue` (or before `start()`).
     private func makeService() -> NWListener.Service? {
@@ -797,6 +802,8 @@ final class StreamServer {
             switch state {
             case .ready:
                 portLock.lock(); readyPort = l.port?.rawValue; portLock.unlock()
+                // The first registration went out before the listener had its port. A replacement's follows by itself (`settled`).
+                if started, swap == .idle, serviceNameAndType != nil, recordNamesPort() { l.service = makeService() }
                 if ListenerRetry.recovered(ready: true, registered: false, advertises: serviceNameAndType != nil) { listenerFailures = 0 }
             case .failed(let e):
                 if case .settling(let n) = swap {
@@ -975,16 +982,21 @@ final class StreamServer {
     }
 
     /// A home client's link (ClientLink.route) over `path`: the interface its address is scoped to,
-    /// as the address itself types it, then the path's interfaces. The same stand-in counts as
-    /// peer-to-peer, so a test client this host would disconnect is shown as Direct. On `queue`.
-    private func link(_ c: NWConnection, path: NWPath?) -> ClientLink.Route? {
+    /// as the address itself types it, then the path's interfaces, and the one that owns the address it
+    /// came in at. Wired for a session on the USB cable, whatever its interface is called (`onCable`). The
+    /// same stand-in counts as peer-to-peer, so a test client this host would disconnect is shown as
+    /// Direct; and under SILL_TEST_ETHERNET one that came in at the address said is on this Mac's
+    /// Ethernet. On `queue`.
+    private func link(_ c: NWConnection, path: NWPath?, onCable: Bool) -> ClientLink.Route? {
+        if testHost, let said = testEthernet(), let local = Self.pathLocal(c), IPBytes.parse(local) == said { return .ethernet }
         var interfaces: [NWInterface] = []
         if case .hostPort(let host, _) = c.endpoint, case .ipv6(let address) = host, let scoped = address.interface {
             interfaces.append(scoped)
         }
         interfaces += path?.availableInterfaces ?? []
-        return ClientLink.route(endpoint: "\(c.endpoint)", interfaces: interfaces.map(Self.linkInterface),
-                                peerToPeer: peerToPeerRule)
+        let route = ClientLink.route(endpoint: "\(c.endpoint)", interfaces: interfaces.map(Self.linkInterface),
+                                     arrival: arrival(of: c).interface, peerToPeer: peerToPeerRule)
+        return onCable && route == .ethernet ? .wired : route
     }
 
     /// ClientLink's peer-to-peer rule, with the TEST ONLY stand-in interface on a host that does not
@@ -1242,6 +1254,15 @@ final class StreamServer {
         }
     }
 
+    /// What this Mac says of its Ethernet changed (EthernetWatch): `line` in Sill.app's log (the CLI's stdout stays as it
+    /// was), and the record again, in place, as `updateService` sets it. Thread-safe.
+    func ethernetChanged(_ line: String) {
+        queue.async { [self] in
+            if onListenerFailed != nil || testHost { print(line) }
+        }
+        updateService()
+    }
+
     /// The port the listener got, once it is ready: how test clients reach the synthetic host.
     var port: UInt16? {
         portLock.lock(); defer { portLock.unlock() }
@@ -1273,7 +1294,7 @@ final class StreamServer {
                 }
                 client.route = .home(origin, peer: nil)
                 let admit = { (hello: Hello?) in
-                    client.link = self.link(connection, path: connection.currentPath)
+                    client.link = self.link(connection, path: connection.currentPath, onCable: client.onCable)
                     guard self.register(client) else { return }
                     print("Client connected: \(connection.endpoint)")
                     self.receiveLoop(client)
@@ -1301,7 +1322,7 @@ final class StreamServer {
         // client with its own link.
         connection.pathUpdateHandler = { [weak self] path in
             guard let self, self.clients[id] === client else { return }
-            let link = self.link(connection, path: path)
+            let link = self.link(connection, path: path, onCable: client.onCable)
             guard link != client.link else { return }
             client.link = link
             self.onClientRouteChanged?(connection, link)
@@ -1376,10 +1397,10 @@ final class StreamServer {
             }
         }
         if !route.isRemote {
-            client.link = link(connection, path: connection.currentPath)
+            client.link = link(connection, path: connection.currentPath, onCable: client.onCable)
             connection.pathUpdateHandler = { [weak self] path in
                 guard let self, self.clients[id] === client else { return }
-                let link = self.link(connection, path: path)
+                let link = self.link(connection, path: path, onCable: client.onCable)
                 guard link != client.link else { return }
                 client.link = link
                 self.onClientRouteChanged?(connection, link)

@@ -342,6 +342,17 @@ public struct HostSettingsState: Codable, Hashable, Sendable {
     /// other and while the list leaves `camera` out. The connection's own, like `sessionPaired`. Set after
     /// the initializer, whose parameters stay as they were.
     public var camera: CameraState?
+    /// Which of this Mac's own links this connection came in on, as only the Mac can tell (`CameIn`'s words, plain strings:
+    /// one a device does not know says nothing to it). From Sill for Mac 0.7.1 on, in every state while the Mac knows; nil
+    /// from Macs before, on loopback and away from home. The connection's own, like `sessionPaired`. A device's Stats for
+    /// Nerds says it, and one that is on this Mac's Ethernet already is not moved there (DiscoveryPolicy.pathPlan). Set
+    /// after the initializer, whose parameters stay as they were.
+    public var cameInOn: String?
+
+    /// `cameInOn`'s words.
+    public enum CameIn {
+        public static let cable = "cable", ethernet = "ethernet", wifi = "wifi", direct = "direct"
+    }
 
     public init(settings: StreamSettings, persistent: Bool, virtualDisplayAvailable: Bool,
                 virtualDisplayNote: String? = nil, softwareEncoder: Bool, stream: RunningStream? = nil,

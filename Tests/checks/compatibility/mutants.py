@@ -81,6 +81,8 @@ MUTANTS = [
     ("Send Audio left out of applied(to:)", "HostSettings.swift", "        if let v = sendAudio { r.sendAudio = v }\n", ""),
     ("a change's Send Audio never kept", "HostSettings.swift", "        self.directWireless = directWireless\n        self.sendAudio = sendAudio\n    }\n\n    /// All setting", "        self.directWireless = directWireless\n        self.sendAudio = nil\n    }\n\n    /// All setting"),
     ("the audio note never kept", "HostSettings.swift", "self.audioNote = audioNote", "self.audioNote = nil"),
+    # Kind 16's cameInOn (2026-12-22): a word renamed.
+    ("cameInOn's ethernet renamed", "HostSettings.swift", 'ethernet = "ethernet"', 'ethernet = "wired"'),
     # Kind 16's sessionPaired (2026-10-29, the security scan's finding 8).
     ("sessionPaired never kept", "HostSettings.swift", "        self.sessionPaired = sessionPaired\n", "        self.sessionPaired = nil\n"),
     ("sessionPaired false by default", "HostSettings.swift", "                sessionPaired: Bool? = nil) {", "                sessionPaired: Bool? = false) {"),

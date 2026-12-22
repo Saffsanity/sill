@@ -157,6 +157,7 @@ final class StatsSampler: ObservableObject {
             f.remoteHow = remote.phrase
         } else {
             f.route = client.route?.word
+            f.macSide = StatsForNerds.MacSide(cameInOn: client.settings.host?.cameInOn)
         }
         f.roundTrip = s?.rtt.map { StatsForNerds.Spread(typical: $0.median, worst: $0.max) }
         f.jitter = s?.jitterMs
