@@ -104,18 +104,13 @@ for width in [CGFloat(641), 420, 1000] {
     for _ in 0..<4_000 {
         let p = CGPoint(x: -30 + rng.unit() * (width + 60), y: -20 + rng.unit() * (K.height + 40))
         // The row whose caps are nearest, then its nearest cap.
-        let away = { (y: CGFloat, f: CGRect) in max(f.minY - y, y - f.maxY, 0) }
-        let row = (0..<K.rows).min { away(p.y, board.frames[K.keys.first { k in k.row == $0 }!.id]) < away(p.y, board.frames[K.keys.first { k in k.row == $1 }!.id]) }!
-        let want = K.keys.filter { $0.row == row }.min { a, b in
-            func off(_ f: CGRect) -> CGFloat { max(f.minX - p.x, p.x - f.maxX, 0) }
-            return off(board.frames[a.id]) < off(board.frames[b.id])
-        }!
+        func down(_ key: K.Key) -> CGFloat { let f = board.frames[key.id]; return max(f.minY - p.y, p.y - f.maxY, 0) }
+        func across(_ key: K.Key) -> CGFloat { let f = board.frames[key.id]; return max(f.minX - p.x, p.x - f.maxX, 0) }
+        let row = K.keys.min { a, b in down(a) < down(b) }!.row
+        let want = K.keys.filter { $0.row == row }.min { a, b in across(a) < across(b) }!
         let got = board.key(at: p)
-        if got != want {
-            let f = board.frames[got.id], g = board.frames[want.id]
-            // Half way between two, either.
-            check(abs(max(f.minX - p.x, p.x - f.maxX, 0) - max(g.minX - p.x, p.x - g.maxX, 0)) < 0.01 && abs(away(p.y, f) - away(p.y, g)) < 0.01, "at \(p): \(got), want \(want)")
-        } else { check(true, "") }
+        // Half way between two, either.
+        check(got == want || (abs(across(got) - across(want)) < 0.01 && abs(down(got) - down(want)) < 0.01), "at \(p): \(got), want \(want)")
     }
     let g = board.frames[key("g").id]
     check(board.holds(key("g"), at: CGPoint(x: g.maxX + 13, y: g.minY - 13)) && !board.holds(key("g"), at: CGPoint(x: g.maxX + 15, y: g.midY))
