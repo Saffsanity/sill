@@ -4626,7 +4626,8 @@ package final class StreamCoordinator {
         let asksForSills = catalog.virtualDesktopStop && catalog.desktopDisplayUUID == DesktopDisplays.virtualDesktopChoice
         return StageWait.waits(.init(desktop: desktop, devices: catalog.clientCount, allowed: lockAllowed.virtualDisplay,
                                      realScreens: displayWatch.real, sillsDesktop: hasHeadlessDisplay || asksForSills,
-                                     shares: displays.sharing(.stage) != nil))
+                                     shares: displays.sharing(.stage) != nil,
+                                     isMain: stage.display.map { $0.displayID != 0 && CGMainDisplayID() == $0.displayID } ?? false))
     }
 
     /// The stage's display, waiting empty for the next pick, goes at once when something speaks against it now.

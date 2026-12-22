@@ -1,0 +1,11 @@
+# Settings › Full Screen that hid nothing (issue #472, docs/steps/2026-12-21-bugs-guards.md): the card that says why, over the
+# shown controls, in every pose of the agents' Duo (iOS 27.1) and at an iPhone's size; then the hint of the hidden controls,
+# which is the same card with its arrow.
+#   Scripts/harness-photos.sh Scripts/harness-photos/full-screen-refused-duo.cases
+refused-cover-up     -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillFullScreenHint refused
+refused-cover-side   -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillFullScreenHint refused
+refused-flat-side    -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillFullScreenHint refused
+refused-flat-up      -SillLayout 669x951 -SillHinge flat -SillFullScreenHint refused
+refused-phone-up     -SillLayout 393x852 -SillSafeArea 59,0,34,0 -SillFullScreenHint refused
+refused-phone-side   -SillLayout 852x393 -SillSafeArea 0,59,21,59 --pose=flat-landscape -SillFullScreenHint refused
+hint-flat-side       -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillFullScreen 1 -SillFullScreenHint hold

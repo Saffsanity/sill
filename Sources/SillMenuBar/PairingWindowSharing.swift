@@ -47,7 +47,7 @@ enum PairingWindowSharing: Equatable {
     // MARK: The notice in the pairing window's place (#502, #515)
 
     /// A plain window of Sill's right behind the pairing window while screen sharing leaves that one out
-    /// (PairDeviceWindowController's `stand`): whoever is at the Mac sees the code over it, and whoever looks from afar sees
+    /// (PairDeviceWindowController's `notice`): whoever is at the Mac sees the code over it, and whoever looks from afar sees
     /// this where the code would be. It carries no code. Said so that it holds whatever the pairing window shows: a code, an
     /// outcome, a pairing that has run out.
     static let noticeTitle = "Sill’s pairing window is here"

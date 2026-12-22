@@ -169,7 +169,8 @@ check(occurrences("lookAtWaitingStage()", in: coordinator) == 4 && coordinator.c
       && coordinator.contains("            self.lookAtDisplays(changed: true)\n            self.lookAtWaitingStage() "),
       "…asked at each change of the lock, of the displays, and of their numbers")
 check(coordinator.contains("allowed: lockAllowed.virtualDisplay,\n                                     realScreens: displayWatch.real, sillsDesktop: hasHeadlessDisplay || asksForSills,\n"
-                           + "                                     shares: displays.sharing(.stage) != nil))")
+                           + "                                     shares: displays.sharing(.stage) != nil,\n"
+                           + "                                     isMain: stage.display.map { $0.displayID != 0 && CGMainDisplayID() == $0.displayID } ?? false))")
       && coordinator.contains("let asksForSills = catalog.virtualDesktopStop && catalog.desktopDisplayUUID == DesktopDisplays.virtualDesktopChoice"),
       "…by what the coordinator sees of each")
 check(stageSource.contains("try? await Task.sleep(for: .seconds(StageWait.seconds))\n            guard !Task.isCancelled, let self, self.waits else { return }\n            self.destroyDisplay("),
@@ -200,8 +201,9 @@ check(StageWait.seconds == 10, "ten seconds")
 check(StageWait.waits(.init()), "the Desktop streams to a device from the Mac's own screen, unlocked: the empty display waits")
 for (what, change) in [("nothing streams", { $0.desktop = false }), ("no device is there", { $0.devices = 0 }), ("locked, or off the console", { $0.allowed = false }),
                        ("no screen of the Mac's works", { $0.realScreens = 0 }), ("Sill's Desktop display is there, or asked for", { $0.sillsDesktop = true }),
-                       ("another display has its number", { $0.shares = true })] as [(String, (inout StageWait.Seen) -> Void)] {
-    var seen = StageWait.Seen(desktop: true, devices: 2, allowed: true, realScreens: 3, sillsDesktop: false, shares: false)
+                       ("another display has its number", { $0.shares = true }),
+                       ("macOS made it the main display", { $0.isMain = true })] as [(String, (inout StageWait.Seen) -> Void)] {
+    var seen = StageWait.Seen(desktop: true, devices: 2, allowed: true, realScreens: 3, sillsDesktop: false, shares: false, isMain: false)
     check(StageWait.waits(seen), "two devices, three screens: it waits")
     change(&seen)
     check(!StageWait.waits(seen), "\(what): it goes at once")

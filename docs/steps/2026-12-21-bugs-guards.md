@@ -37,7 +37,8 @@ patches it had never compiled. This branch judged each part against the code and
 - **`StageWait`** (#333): the stage's display waits, empty, for the next pick once the Desktop is picked. Ten seconds, not the patch's
   thirty: 14 of the 16 makes within thirty in Noah's log came within ten. Never with the Virtual Desktop there or asked for: made
   beside the waiting display it would have taken a number too high, and the next pick would have been #357 with no dock at all. Nor
-  on a locked Mac, with no screen, with nobody there, or with another display's number.
+  on a locked Mac, with no screen, with nobody there, with another display's number, or once macOS made it the main display, as in
+  #576: the menu bar would wait on it with it.
 - **`DisplayFacts`** (#333, #380): a line for each of the Mac's screens that a make or a removal changed, 1.5 s and 6 s after, none
   otherwise. **"Displays: making Sill's display for a window, …"** is in the file before the private calls.
 - **`MainWatch.closely`** (#380): for ten seconds after each make or removal of a display the main queue is asked every second, and a

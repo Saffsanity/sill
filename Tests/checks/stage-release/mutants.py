@@ -55,6 +55,7 @@ MUTANTS = [
     (WAIT, "P6 waits as the Mac's only display", " && s.realScreens > 0 && !s.sillsDesktop", " && !s.sillsDesktop"),
     (WAIT, "P7 waits beside the Virtual Desktop (#357)", " && !s.sillsDesktop && !s.shares", " && !s.shares"),
     (WAIT, "P8 waits with a monitor's number (#357)", " && !s.sillsDesktop && !s.shares", " && !s.sillsDesktop"),
+    (WAIT, "P8b waits as the main display (#576)", " && !s.shares && !s.isMain", " && !s.shares"),
     (WAIT, "P9 never waits", "        s.desktop && s.devices > 0", "        false && s.desktop && s.devices > 0"),
     # The wiring
     (COORD, "W1 select's Desktop back to removing at once", "                await stage.releaseHome(keepingDisplay: waits)\n                if waits { stage.waitForPick() }\n",

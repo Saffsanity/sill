@@ -15,7 +15,8 @@ import Foundation
 /// - a screen of the Mac's own works: with none, this display would be the Mac's only one, where the Desktop's own belongs;
 /// - Sill's Desktop display is neither there nor asked for: made beside this one, it would leave its number to the next
 ///   display Sill makes once this one has gone, and every window picked then would show it (DisplayNumbers);
-/// - no other display has its number: a stream of that one could show this empty one.
+/// - no other display has its number: a stream of that one could show this empty one;
+/// - macOS did not make it the main display, as it can (#576): the menu bar and the Dock would stay on it, off the Desktop.
 ///
 /// Pure; Tests/checks/stage-release.
 enum StageWait {
@@ -33,9 +34,10 @@ enum StageWait {
         var sillsDesktop = false
         /// Another display has its number (DisplayNumbers.sharing).
         var shares = false
+        var isMain = false
     }
 
     static func waits(_ s: Seen) -> Bool {
-        s.desktop && s.devices > 0 && s.allowed && s.realScreens > 0 && !s.sillsDesktop && !s.shares
+        s.desktop && s.devices > 0 && s.allowed && s.realScreens > 0 && !s.sillsDesktop && !s.shares && !s.isMain
     }
 }
