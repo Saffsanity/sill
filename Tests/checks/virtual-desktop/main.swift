@@ -1976,10 +1976,12 @@ check(Words.waitChoice(seconds: 5) == "5 seconds" && Words.waitChoice(seconds: 3
 // And #576 and #535's: nothing takes it from under a device that shows it with the switch on (neither role's removal);
 // macOS brings a third of the makes up as the main display, and the main place is given back at once there, else after 2
 // s, three times in one display's life at most and never after one macOS did not take (a fifth).
+// And #357's: in a third of them a dock's monitors come back with its number now and then; it goes at once then, shown or
+// not (the one thing that takes it from under a device), but not under a locked screen nor before the spacing.
 var tally: [String: Int] = [:]
 let invariants = ["never two", "made only when asked", "made when asked", "spacing", "headless is Watch's", "off console at once",
                   "never main", "none for nobody", "switched off goes", "locked keeps", "removal reasons", "answers",
-                  "never from under a device", "given back when due", "given back only when due", "given back at the make"]
+                  "never from under a device", "given back when due", "given back only when due", "given back at the make", "shared goes"]
 for session in 0..<5_000 {
     // Settings' two waits, half the sessions each (2026-11-29: 5 s by default), and in a seventh of them the person
     // changing it now and then while the session runs (the coordinator sets it at once).
@@ -1990,6 +1992,7 @@ for session in 0..<5_000 {
     s.realScreens = Int.random(in: 0...2, using: &rng)
     let churn = session % 5 == 0                    // a device flipping the switch and stepping as fast as it can
     let quiet = session % 5 == 1                    // the switch on, a device stepping on and off it now and then
+    let docked = session % 3 == 1                   // a dock's monitors coming back with its number
     s.switchOn = quiet || Bool.random(using: &rng)
     let showRate = churn ? 1.5 : quiet ? 0.03 : [0.05, 0.2, 0.5].randomElement(using: &rng)!
     let switchRate = churn ? 0.8 : quiet ? 0 : [0.0, 0.02, 0.1].randomElement(using: &rng)!
@@ -2032,6 +2035,7 @@ for session in 0..<5_000 {
             else if prevReal == 0 { s.isMain = Bool.random(using: &rng) }   // macOS may leave it the main display, or not
             else if happens(mainRate) { s.isMain.toggle() }                 // the person in System Settings › Displays
         } else { s.isMain = false }
+        if !exists || s.realScreens == 0 { s.shares = false } else if docked, happens(0.03) { s.shares = true }
         prevReal = s.realScreens
         // The check's own records, in the plan's words.
         if s.shown || wasShown { lastShown = t }
@@ -2063,6 +2067,12 @@ for session in 0..<5_000 {
         // The answer, against the records.
         if !exists, canMake, t >= free, d != .make { v("made when asked", "\(d) for \(s)") }
         if s.realScreens == 0, d != .idle, d != .headless { v("headless is Watch's", "\(d) with no real screen") }
+        if exists, role == .virtualDesktop, s.shares, s.switchOn, !s.locked, !s.offConsole, !s.isMain {
+            switch d {
+            case .remove(.shares), .spaced(.remove(.shares), _): break
+            default: v("shared goes", "\(d) for \(s)")
+            }
+        }
         switch d {
         case .make:
             tally["made", default: 0] += 1
@@ -2090,7 +2100,7 @@ for session in 0..<5_000 {
             if !exists || role != .virtualDesktop { v("answers", "a removal of \(String(describing: role))") }
             if why != .offConsole, t < free - 1e-9 { v("spacing", "a removal (\(why)) at \(t), the next allowed at \(free)") }
             if s.locked, why != .main { v("locked keeps", "removed (\(why)) while locked") }
-            if onIt { v("never from under a device", "removed (\(why)): \(s)") }
+            if onIt, why != .shares { v("never from under a device", "removed (\(why)): \(s)") }
             switch why {
             case .grace:
                 if s.shown || (lastShown.map { t - $0 < grace - 1e-9 } ?? false) || (lastUnlock.map { t - $0 < grace - 1e-9 } ?? false) || t - madeAt < grace - 1e-9 {
@@ -2098,6 +2108,7 @@ for session in 0..<5_000 {
                 }
             case .switchedOff: if s.switchOn { v("removal reasons", "removed as off while on") }
             case .offConsole: if !s.offConsole { v("removal reasons", "removed as off console while on it") }
+            case .shares: if !s.shares { v("removal reasons", "removed for its number, its own: \(s)") }
             case .main:
                 if !s.isMain || s.realScreens == 0 || (realSince.map { t - $0 < 2 - 1e-9 } ?? true) { v("removal reasons", "removed as main: \(s), real since \(String(describing: realSince))") }
             }
@@ -2170,7 +2181,9 @@ for (what, least) in [("made", 2_000), ("removed grace", 80), ("removed switched
                       // kept in place of a release, 750–860 removed as the main display shown by none).
                       ("given back at the make", 700), ("given back later", 45), ("stayed instead", 35),
                       // Both of Settings' waits, and the wait changed while sessions ran (2026-11-29).
-                      ("removed grace at 5 s", 60), ("removed grace at 30 s", 30), ("grace changed", 100)] {
+                      ("removed grace at 5 s", 60), ("removed grace at 30 s", 30), ("grace changed", 100),
+                      // Another display with its number (2026-12-21).
+                      ("removed shares", 300)] {
     check((tally[what] ?? 0) >= least, "the random sessions did \(what) \(tally[what] ?? 0) times, under \(least)")
 }
 

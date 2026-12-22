@@ -40,6 +40,9 @@ patches it had never compiled. This branch judged each part against the code and
   on a locked Mac, with no screen, with nobody there, or with another display's number.
 - **`DisplayFacts`** (#333, #380): a line for each of the Mac's screens that a make or a removal changed, 1.5 s and 6 s after, none
   otherwise. **"Displays: making Sill's display for a window, …"** is in the file before the private calls.
+- **`MainWatch.closely`** (#380): for ten seconds after each make or removal of a display the main queue is asked every second, and a
+  hang is said, with the main thread's calls, after five. The watch of #580 says one after 60 s; that person opened Sill again 20
+  to 31 s after four of the five picks, and a forced quit leaves no report.
 - **`LastRun`** (#380): a run that ended without quitting is said at the next launch: macOS's own crash report of that very process
   in one line (what, where, the fourteen innermost calls, what Swift said), or that there is none, and the log's last line before.
   The mark names the Mac's start by macOS's own name for it, not by a clock.
@@ -54,6 +57,5 @@ patches it had never compiled. This branch judged each part against the code and
 - **The support page** (#332): macOS hides protected video on every screen while any app captures one.
 
 **Left out:** the report's part H, how the iPhone app last closed by itself (#526): not in this branch's brief, and what a device tells
-a Mac of its crashes is Noah's to decide. `MainWork`'s shorter limit around a make: a main thread that hangs there is said after 60 s
-as it is, and the marker counts it as a stop whenever it is force-quit.
+a Mac of its crashes is Noah's to decide.
 

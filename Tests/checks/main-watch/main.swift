@@ -76,6 +76,45 @@ do {
     check(w.tick(at: 0.4, limit: 1) == .ask && w.tick(at: 0.8, limit: 1) == .wait && w.tick(at: 1.2, limit: 1) == .hung(1.2), "a test's limit")
 }
 
+// MARK: - Close, around a change of Sill's own displays (#380)
+
+do {
+    check(W.closeTick == 1 && W.closeLimit == 5 && W.closeFor == 10, "asked every second for ten, said at five")
+    /// The watch as MainWatch runs it, a tick at a time: the act, and whether it is close.
+    func tick(_ w: inout W.Watch, _ t: Double) -> W.Act { w.tick(at: t, limit: w.isClose(at: t) ? W.closeLimit : W.limit) }
+    // #380's fourth pick: the display is made at 100 s, the main thread never comes back, the person quits Sill 20 s later.
+    var w = W.Watch()
+    _ = w.tick(at: 85); _ = w.answered(at: 85)
+    check(!w.isClose(at: 99), "not close by itself")
+    check(w.closely(at: 100) == nil && w.isClose(at: 100) && w.last == 100, "a change is an answer too: its hang is counted from here, not from the last ask")
+    var said: [Double] = []
+    for s in 1...20 { if case .hung(let long) = tick(&w, 100 + Double(s)) { said.append(long) } }
+    check(said == [5], "said five seconds after, once: \(said)")
+    check(w.answered(at: 130) == 30, "and that it answers again")
+    // As the watch was before: nothing in the 20 to 31 s that person waited.
+    w = W.Watch()
+    _ = w.tick(at: 85); _ = w.answered(at: 85)
+    check([105.0, 125].allSatisfy { if case .hung = w.tick(at: $0) { return false }; return true }, "0.7.1 without it: 25 s in, not a word")
+    // A main queue that answers: close for ten seconds, then as ever.
+    w = W.Watch()
+    _ = w.closely(at: 0)
+    for s in 1...9 { check(tick(&w, Double(s)) == .ask && w.isClose(at: Double(s)) && w.answered(at: Double(s)) == nil, "\(s) s: asked, and it answers") }
+    check(!w.isClose(at: 10), "ten seconds later it is close no more")
+    check(w.closely(at: 60) == nil && w.isClose(at: 69.9) && w.closely(at: 65) == nil && w.isClose(at: 74.9) && !w.isClose(at: 75), "the next change counts from itself")
+    // A hang that begins at the end of it is still said at five seconds.
+    w = W.Watch()
+    _ = w.closely(at: 0)
+    for s in 1...8 { _ = tick(&w, Double(s)); _ = w.answered(at: Double(s)) }
+    check(tick(&w, 9) == .ask, "asked at nine, and no answer")
+    check(w.isClose(at: 12) && tick(&w, 10) == .wait && tick(&w, 11) == .wait && tick(&w, 12) == .wait, "past the ten seconds with an ask open: close still")
+    check(tick(&w, 13) == .hung(5) && !w.isClose(at: 14), "said, and then as ever")
+    // A change while a hang had been said: it is back.
+    w = W.Watch()
+    _ = w.closely(at: 0)
+    for s in 1...6 { _ = tick(&w, Double(s)) }
+    check(w.closely(at: 8) == 8, "the next change says the main thread is back")
+}
+
 // MARK: - Random lives
 
 do {
@@ -221,20 +260,49 @@ do {
     check(before == 0, "nothing read before the main thread was noted: \(before)")
 }
 
-// The whole watch over a main queue held for two seconds: what it prints, read back.
-do {
+/// What `body` prints.
+func printed(_ body: () -> Void) -> [String] {
     let file = FileManager.default.temporaryDirectory.appendingPathComponent("main-watch-\(getpid()).txt")
     FileManager.default.createFile(atPath: file.path, contents: nil)
     fflush(stdout)
     let saved = dup(1), to = open(file.path, O_WRONLY | O_TRUNC)
     dup2(to, 1); close(to)
-    MainWatch.shared.start(appKitLoop: true, testHost: true, environment: ["SILL_TEST_MAIN_WATCH": "0.2 1", "SILL_TEST_MAIN_STALL": "0.5 2.2"])
-    MainWatch.shared.start(appKitLoop: true, testHost: true, environment: ["SILL_TEST_MAIN_STALL": "0.1 9"])      // once only
-    RunLoop.main.run(until: Date().addingTimeInterval(3.6))
+    body()
     fflush(stdout)
     dup2(saved, 1); close(saved)
-    let lines = ((try? String(contentsOf: file, encoding: .utf8)) ?? "").split(separator: "\n").map(String.init)
-    try? FileManager.default.removeItem(at: file)
+    defer { try? FileManager.default.removeItem(at: file) }
+    return ((try? String(contentsOf: file, encoding: .utf8)) ?? "").split(separator: "\n").map(String.init)
+}
+
+// A close watch, its times a fifth: a main thread held with no change of Sill's displays before it, then right after one.
+do {
+    let w = MainWatch(times: W.Times(tick: 20, limit: 60, closeTick: 0.2, closeLimit: 1))
+    func held(after change: Bool) -> [String] {
+        printed {
+            if change { w.closely() }
+            Thread.sleep(forTimeInterval: 1.7)
+            RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+        }
+    }
+    w.start(appKitLoop: true, testHost: false, environment: [:])
+    RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+    let plain = held(after: false)
+    check(plain.isEmpty, "with no change the hold is nothing yet: \(plain)")
+    let lines = held(after: true)
+    let hung = lines.filter { $0.contains("has not answered for") }
+    check(hung.count == 1 && hung[0].hasPrefix("Watch: Sill's main thread has not answered for 1 s (it last did at "), "for real: said once, a second (a fifth of five) after the change: \(hung)")
+    check(lines.contains(W.callsLine) && lines.contains { $0.hasPrefix("Watch:   0 libsystem_kernel.dylib ") }, "with the main thread's calls: \(lines.dropFirst().first ?? "none")")
+    check(lines.filter { $0.hasPrefix("Watch: Sill's main thread answers again, after ") }.count == 1, "and that it answers again: \(lines.last ?? "none")")
+    withExtendedLifetime(w) {}           // its timer goes with it, before the next watch's lines are read
+}
+
+// The whole watch over a main queue held for two seconds: what it prints, read back.
+do {
+    let lines = printed {
+        MainWatch.shared.start(appKitLoop: true, testHost: true, environment: ["SILL_TEST_MAIN_WATCH": "0.2 1", "SILL_TEST_MAIN_STALL": "0.5 2.2"])
+        MainWatch.shared.start(appKitLoop: true, testHost: true, environment: ["SILL_TEST_MAIN_STALL": "0.1 9"])      // once only
+        RunLoop.main.run(until: Date().addingTimeInterval(3.6))
+    }
     check(lines.first == "Test watch: the main queue is held for 2 s in 0 s (SILL_TEST_MAIN_STALL).", "the test's own line: \(lines.first ?? "none")")
     let hung = lines.filter { $0.contains("has not answered for") }
     check(hung.count == 1 && hung[0].hasPrefix("Watch: Sill's main thread has not answered for 1 s (it last did at ") && hung[0].hasSuffix(" Sill is in the test's own hold there, for 0 s.")
@@ -327,6 +395,8 @@ do {
     }
     let hooks = source("Sources/SillHost/TestHooks.swift")
     check(hooks.contains("\"SILL_TEST_MAIN_WATCH\", \"SILL_TEST_MAIN_STALL\""), "the test's variables are said ignored elsewhere")
+    check(source("Sources/SillHost/MainWatch.swift").contains("        if close, !stillClose {\n            close = false\n            schedule()\n        }\n"),
+          "close no more, it asks every 20 s again: an idle Mac is not woken each second")
     let watchdog = source("Sources/SillHost/PrivacyWatchdog.swift")
     let end = part(watchdog, from: "    private func end(bundlePath: String) -> Never {", to: "\n    }\n")
     if let said = end.range(of: "MainWatch.printCalls()"), let flushed = end.range(of: "HostLog.shared.flush()"), let bound = end.range(of: "_exit(70) }") {

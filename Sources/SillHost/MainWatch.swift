@@ -4,7 +4,8 @@ import os
 
 /// The watch on Sill's main queue, carried out (MainWatchPolicy decides): a timer on a queue of its own, `sill.watch`,
 /// asks the main queue to answer, and says in the log when it has not. Started once, by the coordinator, for the process's
-/// life: every 20 s, at the lowest of priorities, with leeway, so an idle Mac wakes for it as little as for the status line.
+/// life: every 20 s, at the lowest of priorities, with leeway, so an idle Mac wakes for it as little as for the status line;
+/// every second for ten after a change of Sill's own displays (`closely`, SillDisplays').
 ///
 /// Threading: the timer and the lines on `queue`; the answer comes from the main queue; the state is under a lock.
 final class MainWatch: @unchecked Sendable {
@@ -19,8 +20,12 @@ final class MainWatch: @unchecked Sendable {
     private let queue = DispatchQueue(label: "sill.watch", qos: .utility)
     // On `queue`.
     private var timer: DispatchSourceTimer?
-    private var times = MainWatchPolicy.Times()
+    private var close = false
+    private var times: MainWatchPolicy.Times
     private var readsStack = false
+
+    /// `times`: the check's own.
+    init(times: MainWatchPolicy.Times = .init()) { self.times = times }
 
     /// Starts it, once. `appKitLoop`: the main queue is the main thread's (Sill.app), whose calls the log then shows; the
     /// CLI's is drained by whichever thread dispatchMain has. `testHost`: whether the TEST ONLY variables count.
@@ -40,18 +45,48 @@ final class MainWatch: @unchecked Sendable {
             }
             state.withLock { $0.answeredAt = Date() }
             let t = DispatchSource.makeTimerSource(queue: queue)
-            t.schedule(deadline: .now() + times.tick, repeating: times.tick, leeway: .milliseconds(Int(times.leeway * 1000)))
+            timer = t
+            schedule()
             t.setEventHandler { [weak self] in self?.look() }
             t.resume()
-            timer = t
         }
+    }
+
+    /// Sill makes or removes a display of its own: called on the main queue just before the private calls. Nothing before
+    /// `start` (the self test).
+    func closely() {
+        let now = MainWork.uptime()
+        let after = state.withLock { s -> Double? in
+            s.answeredAt = Date()
+            return s.watch.closely(at: now)
+        }
+        if let after { print(MainWatchPolicy.backLine(after)) }
+        queue.async { [self] in
+            guard timer != nil, !close else { return }
+            close = true
+            schedule()
+        }
+    }
+
+    /// The next asks, on `queue`: every `tick`, or closer.
+    private func schedule() {
+        let tick = close ? times.closeTick : times.tick, leeway = close ? 0 : times.leeway
+        timer?.schedule(deadline: .now() + tick, repeating: tick, leeway: .milliseconds(Int(leeway * 1000)))
     }
 
     /// On `queue`.
     private func look() {
-        let limit = times.limit
         let now = MainWork.uptime()
-        switch state.withLock({ $0.watch.tick(at: now, limit: limit) }) {
+        let (limit, closeLimit) = (times.limit, times.closeLimit)
+        let (act, stillClose) = state.withLock { s in
+            let isClose = s.watch.isClose(at: now)
+            return (s.watch.tick(at: now, limit: isClose ? closeLimit : limit), isClose)
+        }
+        if close, !stillClose {
+            close = false
+            schedule()
+        }
+        switch act {
         case .wait:
             return
         case .ask:

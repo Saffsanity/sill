@@ -89,8 +89,7 @@ check("no window up: none", PairingWindowSharing.noticeShows(windowUp: false, sh
 check("it carries no digit (never a code)", (PairingWindowSharing.noticeTitle + PairingWindowSharing.noticeLine).contains(where: \.isNumber), false)
 check("it names the switch and where it is", PairingWindowSharing.noticeLine.contains("“Show the pairing window to screen sharing” in Sill’s Settings › Devices"), true)
 // The switch's own words, read from the pane, so the notice never sends anyone after a switch by another name.
-let pane = (try? String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../Sources/SillMenuBar/DevicesPane.swift"),
-                        encoding: .utf8)) ?? ""
+let pane = (try? String(contentsOfFile: "Sources/SillMenuBar/DevicesPane.swift", encoding: .utf8)) ?? ""      // run.sh and mutants.py run it from the root
 check("the switch has that name", pane.contains("Toggle(\"Show the pairing window to screen sharing\""), true)
 // Behind the pairing window it never shows on the Mac: its square corners inside the other's round ones, for any radius up to
 // 48 points (macOS 27's largest windows have 26), at that window's sizes.

@@ -12,7 +12,8 @@ import StreamProtocol
 ///   online at its mode with a number of its own (DisplayNumbers, #357: else one more is made beside it) and until
 ///   ScreenCaptureKit lists it;
 /// - the guard for #380 (DisplayMakeGuard): its marker just before the private calls, taken back once Sill has lived with
-///   the display for a while, or it failed or went; whether the guard holds;
+///   the display for a while, or it failed or went; whether the guard holds; and the main thread's watch close from each
+///   change on (MainWatch.closely), so a hang in one is in the log before a person gives up on it;
 /// - what became of the Mac's own screens after each make and removal, for the log (DisplayFacts, #333);
 /// - its lost callback: macOS removed it on its own (a sleep, display arbitration), handed to the role's `onLost`;
 /// - removing it;
@@ -99,6 +100,7 @@ final class SillDisplays {
               otherModes: [VirtualDisplay.ModeSize] = [], backing: (wide: Int, high: Int)? = nil, beside: Int = 0) throws -> VirtualDisplay {
         let d: VirtualDisplay
         MainWork.began("making a display of Sill's")
+        MainWatch.shared.closely()
         // In the file before the private calls: the last line of a run that ends in them (#380).
         print("Displays: making Sill's display for \(role == .stage ? "a window" : "the Desktop"), \(widthPt)×\(heightPt) pt @\(scale)× at \(Int(refreshHz)) Hz.")
         HostLog.shared.flush()
@@ -198,6 +200,7 @@ final class SillDisplays {
     @discardableResult
     private func dropSharers(_ role: SillDisplayRole) -> [CGDirectDisplayID] {
         (sharers.removeValue(forKey: role) ?? []).map { d in
+            MainWatch.shared.closely()
             noteScreens()
             let id = d.displayID
             removed[id] = MainWork.uptime()
@@ -300,7 +303,10 @@ final class SillDisplays {
     /// windows Sill put there went home (VirtualStage.releaseWindow, StageRelease).
     @discardableResult
     func remove(_ role: SillDisplayRole) -> CGDirectDisplayID? {
-        if made[role] != nil { MainWork.began("removing a display of Sill's") }
+        if made[role] != nil {
+            MainWork.began("removing a display of Sill's")
+            MainWatch.shared.closely()
+        }
         said.remove(role)
         listedBy[role] = nil
         dropSharers(role)
@@ -334,6 +340,7 @@ final class SillDisplays {
     /// host's own, under SILL_TEST_MAKE_GUARD), which goes once the host has lived with it (`livesWith`). The rules around
     /// it run as on a Mac; nothing reaches the window server.
     func say(_ role: SillDisplayRole) {
+        MainWatch.shared.closely()
         said.insert(role)
         makes[role] = announced
         livesWith(role, make: announced)

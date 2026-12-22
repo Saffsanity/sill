@@ -581,7 +581,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   own asks it to answer every 20 s, and when its last answer is 60 s old the log
   says so once, with what Sill noted it was doing there, `MainWork`, and in
   Sill.app the main thread's calls, read by `MainStack` from this process's own
-  thread, no debugger; and again when it answers; it ends nothing. The rules, the
+  thread, no debugger; and again when it answers; it ends nothing; `closely`, every second and after 5 s around a
+  change of Sill's own displays, #380. The rules, the
   walk up the frames and the lines are `MainWatchPolicy`'s; pure,
   `Tests/checks/main-watch`, which also runs both for real),
   `LastRun` (#380, 2026-12-21: how the last run of Sill.app ended, said at the next launch when it did not quit: the mark

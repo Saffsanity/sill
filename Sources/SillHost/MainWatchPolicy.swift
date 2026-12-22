@@ -11,6 +11,8 @@ import Foundation
 ///   process that did not run for a while (App Nap, a stopped process) finds its last answer old at its first tick, so
 ///   `ticks` ticks must have passed over the ask too.
 /// - One line a hang, with its calls; the next hang is a new one.
+/// - Close around a change of Sill's own displays (`closeFor`): Sill has stopped in macOS's part of one (issue #380), and a
+///   person opens it again within half a minute, long before `limit`.
 /// Pure (Foundation only), checked with swiftc (Tests/checks/main-watch).
 enum MainWatchPolicy {
     /// How often the main queue is asked, how much later macOS may make it (it wakes with others then), how old its last
@@ -20,14 +22,24 @@ enum MainWatchPolicy {
     static let leeway: Double = 5
     static let limit: Double = 60
     static let ticks = 2
+    /// The same while the watch is close, and for how long it is after each make or removal of a display of Sill's: a hang is
+    /// said 5 to 6 s after it began. #380's runs were opened again 20 to 31 s after four of its five picks.
+    static let closeTick: Double = 1
+    static let closeLimit: Double = 5
+    static let closeFor: Double = 10
 
     /// The times of a watch: the ones above, or a test's (TEST ONLY, SILL_TEST_MAIN_WATCH).
     struct Times: Equatable, Sendable {
         var tick = MainWatchPolicy.tick
         var leeway = MainWatchPolicy.leeway
         var limit = MainWatchPolicy.limit
+        var closeTick = MainWatchPolicy.closeTick
+        var closeLimit = MainWatchPolicy.closeLimit
         init() {}
-        init(tick: Double, limit: Double) { self.tick = tick; self.leeway = 0; self.limit = limit }
+        init(tick: Double, limit: Double, closeTick: Double = MainWatchPolicy.closeTick, closeLimit: Double = MainWatchPolicy.closeLimit) {
+            (self.tick, self.leeway, self.limit) = (tick, 0, limit)
+            (self.closeTick, self.closeLimit) = (closeTick, closeLimit)
+        }
     }
 
     enum Act: Equatable, Sendable {
@@ -46,8 +58,22 @@ enum MainWatchPolicy {
         private(set) var last: Double?
         private(set) var passed = 0
         private(set) var said = false
+        /// Close until then.
+        private(set) var closeUntil: Double?
 
         init() {}
+
+        /// Sill changes its displays now, on the main queue: which is an answer too (`answered`'s), and the watch is close.
+        mutating func closely(at now: Double) -> Double? {
+            closeUntil = now + MainWatchPolicy.closeFor
+            return answered(at: now)
+        }
+
+        /// Whether it is close: for `closeFor`, and past that while an ask is open that has not been said.
+        func isClose(at now: Double) -> Bool {
+            guard let closeUntil else { return false }
+            return now < closeUntil || (asked && !said)
+        }
 
         mutating func tick(at now: Double, limit: Double = MainWatchPolicy.limit) -> Act {
             let last = self.last ?? now

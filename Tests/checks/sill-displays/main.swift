@@ -88,6 +88,9 @@ check(manager.contains("        if let make = makes.removeValue(forKey: role) { 
       "a display that went, removed by Sill or by macOS, is over too")
 check(manager.contains("        print(\"Displays: making Sill's display for ") && manager.contains("        HostLog.shared.flush()\n        noteScreens()\n        do {\n            d = try VirtualDisplay("),
       "each make says so, in the file, just before the private calls (#380)")
+check(occurrences("MainWatch.shared.closely()\n", manager) == 4 && manager.contains("        MainWork.began(\"making a display of Sill's\")\n        MainWatch.shared.closely()\n")
+      && manager.contains("            MainWork.began(\"removing a display of Sill's\")\n            MainWatch.shared.closely()\n"),
+      "the main thread's watch is close from each make and removal on (#380: a hang in one is said before a person gives up)")
 // A number of its own (DisplayNumbers, #357): every display is waited for by the one function that sees to it, the one that
 // shares kept until the next is up; and what another display's number asks for later.
 check(occurrences("await displays.waitUntilUp(", stageSource) == 1 && occurrences("await displays.waitUntilUp(", coordinator) == 2

@@ -1,7 +1,7 @@
 """Mutants of the watch on Sill's main queue (MainWatchPolicy.swift, and MainWatch.swift's reading of the main thread) and
 of the wiring this check reads as text (the 2026-12-21 fix). Each changes one file in one place and must make the check
-fail. The first two files' mutants are compiled from a copy; the wiring's are read from a copy of the files the check
-reads, so no source is ever changed. A mutant that does not compile is NOT counted.
+fail. The first two files' mutants are compiled from a copy; what the check reads as text is a copy of the files too, with
+the mutant in it, so no source is ever changed. A mutant that does not compile is NOT counted.
 usage: mutants.py ROOT"""
 import os, shutil, subprocess, sys, tempfile
 WT = sys.argv[1]; HERE = os.path.dirname(os.path.abspath(__file__))
@@ -29,6 +29,17 @@ M = [
     ("an answer not kept", P, "defer { asked = false; passed = 0; said = false; last = now }", "defer { asked = false; passed = 0; said = false }"),
     ("the ticks over an old ask counted for the next", P, "                asked = true\n                passed = 0\n                return .ask\n            }\n            passed += 1\n", "                asked = true\n                passed = 1\n                return .ask\n            }\n            passed += 1\n"),
     ("every answer says it is back", P, "            guard said, let last else { return nil }\n", "            guard let last else { return nil }\n"),
+    # Close, around a change of Sill's displays (#380).
+    ("close, and said at 30 s all the same", P, "    static let closeLimit: Double = 5\n", "    static let closeLimit: Double = 30\n"),
+    ("close, and asked every 5 s", P, "    static let closeTick: Double = 1\n", "    static let closeTick: Double = 5\n"),
+    ("close for a second", P, "    static let closeFor: Double = 10\n", "    static let closeFor: Double = 1\n"),
+    ("a change is no answer: the hang counted from the last ask", P, "            closeUntil = now + MainWatchPolicy.closeFor\n            return answered(at: now)\n",
+     "            closeUntil = now + MainWatchPolicy.closeFor\n            return nil\n"),
+    ("a hang that began at its end waits a minute", P, "            return now < closeUntil || (asked && !said)\n", "            return now < closeUntil\n"),
+    ("close for as long as a said hang lasts", P, "            return now < closeUntil || (asked && !said)\n", "            return now < closeUntil || asked\n"),
+    ("close, by the slow limit", R, "limit: isClose ? closeLimit : limit)", "limit: limit)"),
+    ("a change does not hurry the asks", R, "            close = true\n            schedule()\n", "            close = true\n"),
+    ("asked every second for good", R, "        if close, !stillClose {\n            close = false\n            schedule()\n        }\n", ""),
     # What Sill was doing.
     ("the outer call named", P, "if let c = inside.last {", "if let c = inside.first {"),
     ("a call left still named", P, "    mutating func leave() { if !inside.isEmpty { inside.removeLast() } }", "    mutating func leave() { }"),
@@ -80,7 +91,8 @@ M = [
     ("W14b a wake not noted", COORD, "                MainWork.began(\"a wake, or the screens' sleep\")\n", ""),
     ("W14c a switch of what streams not noted", COORD, "        MainWork.began(\"a switch of what streams\")\n", ""),
     ("W15 the variables not said ignored", HOOKS, "        \"SILL_TEST_MAIN_WATCH\", \"SILL_TEST_MAIN_STALL\",\n", ""),
-    ("W16 the calls read before the end is bounded", DOG, "        MainWatch.printCalls()          // what it hangs in, for the log (MainWatch)\n        HostLog.shared.flush()\n", "        HostLog.shared.flush()\n        MainWatch.printCalls()\n"),
+    ("W16 the calls read before the end is bounded", DOG, "        MainWatch.printCalls()          // what it hangs in, for the log (MainWatch)\n        LastRun.Store.quitting()        // Sill ends itself here, and has just said why\n        HostLog.shared.flush()\n",
+     "        LastRun.Store.quitting()\n        HostLog.shared.flush()\n        MainWatch.printCalls()\n"),
 ]
 caught = 0
 with tempfile.TemporaryDirectory() as t:
@@ -93,7 +105,11 @@ with tempfile.TemporaryDirectory() as t:
         if text.count(old) != 1:
             print(f"{name}: NOT APPLIED (pattern found {text.count(old)} times)", flush=True); continue
         changed = text.replace(old, new, 1)
-        exe, where = good, WT
+        exe = good
+        where = os.path.join(t, "root"); shutil.rmtree(where, ignore_errors=True)
+        for f in READ:
+            to = os.path.join(where, f); os.makedirs(os.path.dirname(to), exist_ok=True)
+            open(to, "w").write(changed if f == path else open(os.path.join(WT, f)).read())
         if path in (P, R):
             exe = os.path.join(t, "m")
             if os.path.exists(exe): os.remove(exe)
@@ -103,11 +119,6 @@ with tempfile.TemporaryDirectory() as t:
             r = subprocess.run([os.path.join(HERE, "build.sh"), WT, exe, files[P], files[R]], capture_output=True, text=True)
             if not os.path.exists(exe):
                 print(f"{name}: DOES NOT COMPILE {r.stdout[:300]}", flush=True); continue
-        else:
-            where = os.path.join(t, "root"); shutil.rmtree(where, ignore_errors=True)
-            for f in READ:
-                to = os.path.join(where, f); os.makedirs(os.path.dirname(to), exist_ok=True)
-                open(to, "w").write(changed if f == path else open(os.path.join(WT, f)).read())
         try:
             r = subprocess.run([exe, where], capture_output=True, text=True, timeout=60)
             code, out = r.returncode, r.stdout

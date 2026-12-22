@@ -1,3 +1,4 @@
 # LastRun, with the SafeText it cleans a reason with.
+flags: -package-name sill
 Sources/SillHost/LastRun.swift
 Sources/StreamProtocol/SafeText.swift

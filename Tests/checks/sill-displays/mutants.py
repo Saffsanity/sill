@@ -37,6 +37,8 @@ MUTANTS = [
     (MANAGER, "W3c the marker kept once the display went", "        if let make = makes.removeValue(forKey: role) { makeGuard?.over(make) }\n", ""),
     (MANAGER, "W3d the marker kept once macOS took the display", "        dropSharers(role)\n        goes(role)\n        handler()\n", "        dropSharers(role)\n        handler()\n"),
     (MANAGER, "W3e no line in the file before the private calls (#380)", "        HostLog.shared.flush()\n        noteScreens()\n", "        noteScreens()\n"),
+    (MANAGER, "W3f a make the watch does not look at closely", "        MainWork.began(\"making a display of Sill's\")\n        MainWatch.shared.closely()\n", "        MainWork.began(\"making a display of Sill's\")\n"),
+    (MANAGER, "W3g a removal it does not look at closely", "            MainWork.began(\"removing a display of Sill's\")\n            MainWatch.shared.closely()\n", "            MainWork.began(\"removing a display of Sill's\")\n"),
     # A number of its own (DisplayNumbers, #357)
     (MANAGER, "N1 the one that shares goes before the next is up", "            sharers[role, default: []].append(d)\n            (d, count) = (next, count + 1)\n",
      "            d.destroy()\n            (d, count) = (next, count + 1)\n"),
