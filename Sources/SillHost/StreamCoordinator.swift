@@ -517,8 +517,10 @@ package final class StreamCoordinator {
     private var deselectWhenSettled = false
     /// The Mac's cursor shape, streamed to the clients that draw the pointer themselves.
     let cursorShapes = CursorShapeWatcher()
-    /// Whether the cursor stands in a text field on the Mac (kind 64, TextFocusWatcher; #500).
+    /// Whether the cursor stands in a text field on the Mac, and whether a device's tap was in one (kind 64,
+    /// TextFocusWatcher; pull request #500), for the devices that want it (`textFocusWanted`).
     private let textFocus = TextFocusWatcher()
+    private var textFocusTakers: Set<ObjectIdentifier> = []
     /// The Mac's own name everywhere it goes (docs/names-plan.md): its name for Sill (Settings › General's Name,
     /// `setMacName`) else the computer name, cleaned and at most 63 bytes (NameRules.macName): the Bonjour name,
     /// kinds 2, 18 and 20, the pairing link and the goodbyes.
@@ -810,10 +812,11 @@ package final class StreamCoordinator {
         // Game controllers (PadHub): a synthetic host never makes a device (SILL_TEST_PADS=log prints each report);
         // any other makes one only with the entitlement in its own signature (VirtualPads).
         let padHook = PadHub.testHook(synthetic: synthetic, environment: env)
+        let focusHook = TextFocusTestApp.read(synthetic: synthetic, picture: Self.testPatternRect, environment: env)
         testHookLines = [path.line, software.line, inputLog.line, userActive.line, keyframeIgnore.line, desktopFail.line,
                          noScreen.line, firewallTest.line, displayAsleep.line, displaysHook.line, testHeadless.line,
                          guardHook.line, cameraHook.line, penClock.line, micHook.line].compactMap { $0 } + vdHook.lines + [vdSteps.line, encoderHook.line, appsHook.line].compactMap { $0 } + fileHooks.lines
-            + [padHook.line].compactMap { $0 }
+            + [padHook.line, focusHook.line].compactMap { $0 }
         status = HostStatus()
         privacy = PrivacyLock(on: config.lockAfterSession, sleeps: config.lockSleepsDisplay, onlyAway: config.lockOnlyAfterAway,
                               spares: Self.sparesUnlockHere(config), wait: config.lockWait.seconds,
@@ -1080,6 +1083,7 @@ package final class StreamCoordinator {
                 self.settingsIgnoredLineAt[ObjectIdentifier(connection)] = nil
                 let id = ObjectIdentifier(connection)
                 self.gestureArrivals[id] = nil
+                self.textFocusWanted(by: connection, false)
                 self.keyframeRequestAt[id] = nil
                 self.viewportRefusedLineAt[id] = nil
                 self.viewports[id] = nil
@@ -1173,12 +1177,20 @@ package final class StreamCoordinator {
                 if count == 0 { self.lookAtVirtualDesktopEncoder() }
             }
         }
+        textFocus.use(focusHook.app)
         textFocus.frontmostPID = { [weak self] in
             guard let self else { return nil }
             return Self.activePID(trustAppKit: self.appKitLoop)
         }
         textFocus.mayRead = { [weak self] in self?.lockAllowed.pointer == true }
-        textFocus.onChange = { [weak self] focus in self?.server.sendTextFocus(focus) }
+        textFocus.onSend = { [weak self] send in
+            switch send {
+            case .state(let focus): self?.server.sendTextFocus(focus)
+            case .tap(let focus, let device):
+                if let connection = self?.connections[device] { self?.server.sendTextFocus(focus.tapped, to: connection) }
+            }
+        }
+        server.onTextFocusWanted = { [weak self] connection, on in Task { @MainActor in self?.textFocusWanted(by: connection, on) } }
         cursorShapes.onChange = { [weak self] blob, standard in
             // Whether it is a standard cursor goes first (kind 50), so a device applies both together.
             let now = Date().timeIntervalSince1970
@@ -1319,11 +1331,6 @@ package final class StreamCoordinator {
         // they always did; a remote device keeps its paired name meanwhile.
         server.onClientHello = { [weak self] connection, hello in
             let id = ObjectIdentifier(connection)
-            // The plain door can read hello after the initial catalog. Deliver the current state
-            // here too; the server deduplicates the catalog path and enforces the first hello's opt-in.
-            if TextFocusPolicy.takesTextFocus(hello) {
-                Task { @MainActor in self?.sendTextFocus(to: connection) }
-            }
             // A device that shows the off-console view (docs/off-console-plan.md): its hello is read after its first
             // window list went out (the plain one: the server knew no better yet), so while the view applies it is
             // sent the view's list now (StreamServer picks it by the hello, as every list from here on).
@@ -2331,6 +2338,7 @@ package final class StreamCoordinator {
             // activates and raises nothing either.
             if !synthetic { raiseIfInteracting(event) }
             deliver(event, in: rect, from: device)
+            textFocusInput(event, in: rect, from: device)
             desktopInputMayActivate(event)
         case .pen:
             // An Apple Pencil as a pen (docs/pencil-pressure-plan.md §4.3): the mouse events of kind
@@ -2351,7 +2359,7 @@ package final class StreamCoordinator {
                 if !synthetic { raiseIfInteracting(event) }
             }
             deliver(pen: pen, in: rect, from: device)
-            if let event { desktopInputMayActivate(event) }
+            if let event { textFocusInput(event, in: rect, from: device); desktopInputMayActivate(event) }
         case .gesture:
             // A three- or four-finger gesture (docs/trackpad-gestures-plan.md §7.4), which the Mac
             // turns into its own shortcut. At most `gesturesPerSecond` a second per connection: a
@@ -4389,9 +4397,11 @@ package final class StreamCoordinator {
     // MARK: Text focus (kind 64)
 
     private func textFocusFollow() {
-        // Synthetic checks must never inspect the person's focused field, and the lock's placeholder
-        // stands for no app: whatever is frontmost behind it is not what the device sees.
-        let running = active != .none && !placeholderStreams && lockAllowed.pointer && !synthetic
+        // Synthetic checks must never inspect the person's focused field (a test host has its own made-up ones,
+        // TextFocusTestHook), and the lock's placeholder stands for no app: whatever is frontmost behind it is not
+        // what the device sees. Nothing is read while no device wants it.
+        let running = active != .none && !placeholderStreams && lockAllowed.pointer && !textFocusTakers.isEmpty
+            && (!synthetic || textFocus.isTest)
         if !running { textFocus.running = false }
         let pid: pid_t?
         if case .window(let id) = active {
@@ -4404,6 +4414,21 @@ package final class StreamCoordinator {
         } else { pid = nil }
         textFocus.setSource(active, pid: pid)
         textFocus.running = running
+    }
+
+    /// A device that takes kind 64 wants it from now on, or no longer (its switch off, or it left): the Mac's focus is
+    /// looked at only while one does, and a device that begins hears what is so now.
+    private func textFocusWanted(by connection: NWConnection, _ on: Bool) {
+        let id = ObjectIdentifier(connection)
+        if on { textFocusTakers.insert(id) } else { textFocusTakers.remove(id); textFocus.left(id) }
+        textFocusFollow()
+        if on { sendTextFocus(to: connection) }
+    }
+
+    /// A device's input on its way to the Mac: a click of one that wants the text focus is judged where it lands.
+    private func textFocusInput(_ event: InputEvent, in rect: CGRect, from device: ObjectIdentifier) {
+        guard textFocusTakers.contains(device), case .pointer(let action, let x, let y) = event, action != .move else { return }
+        textFocus.input(event, at: InputLanding.point(x: x, y: y, in: rect, displayScale: streamDisplayScale), by: device)
     }
 
     private func sendTextFocus(to connection: NWConnection) {
@@ -7224,6 +7249,9 @@ package final class StreamCoordinator {
         // This host answers kind 56 (DictatedBreaks.swift, LineBreakField), so a device's dictation may correct
         // words across a dictated line break in a chat box.
         list.dictatedBreaks = DictatedBreak.generation
+        // This host says where a device's taps land in text fields and reads its switch (kind 64, TextFocus.swift), in
+        // every list (a locked Mac's too: LockPolicy.list keeps it, and nothing of it is sent while locked).
+        list.textFocus = TextFocus.generation
         // The Desktop's stops (DesktopDisplays), with two or more: a device's button reads "Desktop 2" and
         // steps with kind 47, and VoiceOver names the stop. None from a synthetic host, whose Desktop is the
         // test pattern, but under SILL_TEST_DISPLAYS; none while locked or off console (LockPolicy.list).

@@ -835,6 +835,31 @@ check(try! JSONDecoder().decode(TextFocus.self, from: Data(#"{"editable":true}"#
       "missing secure defaults false")
 check(try! JSONDecoder().decode(TextFocus.self, from: Data(#"{"editable":false,"secure":true}"#.utf8)) == TextFocus(editable: false),
       "secure without editable normalizes false on read")
+// The device's own tap in a field (`tap`, 2026-12-21): additive on #500's two keys.
+let tapped = TextFocus(editable: true, secure: true, tap: true)
+check(json(tapped) == #"{"editable":true,"secure":true,"tap":true}"# && json(tapped.state) == #"{"editable":true,"secure":true}"#,
+      "a tap: its key beside the state's, left out of the state: \(json(tapped)) \(json(tapped.state))")
+check(TextFocus(editable: true).tapped == TextFocus(editable: true, tap: true) && tapped.state != tapped, "the tap of a state, and the state of a tap")
+check(TextFocus(editable: false, tap: true) == TextFocus(editable: false) && json(TextFocus(editable: false, tap: true)) == json(TextFocus(editable: false)),
+      "no tap without a field")
+check(Wire.decode(TextFocus.self, from: Wire.encode(tapped)) == tapped, "a tap round-trips")
+check(Wire.decode(TextFocus.self, from: Data(#"{"editable":true,"secure":false,"tap":false,"later":1}"#.utf8)) == TextFocus(editable: true),
+      "a tap said false is none, a later key skipped")
+struct FocusOf500: Codable, Equatable { let editable: Bool; let secure: Bool }
+check(Wire.decode(FocusOf500.self, from: Wire.encode(tapped)) == FocusOf500(editable: true, secure: true), "a device of pull request #500's own reads a tap as the state")
+// The device's switch (TextFocusAsk), as Stats for Nerds' ask: `{}` on, `{"stop":true}` off.
+check(json(TextFocusAsk()) == "{}" && json(TextFocusAsk(stop: true)) == #"{"stop":true}"# && json(TextFocusAsk(stop: false)) == "{}", "the ask's two forms")
+check(TextFocusAsk.wants(Data("{}".utf8)) == true && TextFocusAsk.wants(Wire.encode(TextFocusAsk(stop: true))) == false, "and what each says")
+check(TextFocusAsk.wants(Data(#"{"later":3}"#.utf8)) == true && TextFocusAsk.wants(Data("no".utf8)) == nil && TextFocusAsk.wants(Data()) == nil
+      && TextFocusAsk.wants(Data(repeating: 0x20, count: TextFocusAsk.maxPayload + 1)) == nil, "a later key reads as on; what is no ask changes nothing")
+// The window list's `textFocus`: a device sends kind 64, and offers its switch, only where a host says it.
+var says = WindowList(macName: "Mac mini", windows: [], active: .none)
+check(!json(says).contains("textFocus") && !TextFocus.hostSays(says.textFocus), "a list without it says nothing")
+says.textFocus = TextFocus.generation
+check(json(says).contains(#""textFocus":1"#) && Wire.decode(WindowList.self, from: Wire.encode(says))?.textFocus == 1 && TextFocus.hostSays(1) && TextFocus.hostSays(2)
+      && !TextFocus.hostSays(0) && !TextFocus.hostSays(nil), "the list's textFocus: 1, round-tripped, a later one too")
+check(decodedOld != nil && decodedOld?.textFocus == nil, "an older host's list has none")
+check(Wire.decode(ReaderBefore.self, from: Wire.encode(says))?.macName == "Mac mini", "an older reader skips it")
 
 // For H4: what cb0ec55's StreamProtocol must read.
 let out = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : nil

@@ -185,10 +185,13 @@ public enum StreamMessageKind: UInt8 {
                              // and a correction across such a break, typed only in that field. Only to a host
                              // whose window list says `dictatedBreaks` 1 or more; a host sends it only in answer
                              // to one
-    // Text focus (Compatibility.swift's TextFocus; issues #310 and #470), the number pull request #500 took on 2026-12-09.
-    // Older devices map it to `.unknown` and skip it.
-    case textFocus = 64      // host → device: JSON TextFocus, only when Hello.textFocus >= 1
-                             // says the device takes changes of editable focus and secure text entry
+    // Text focus (TextFocus.swift; issues #310 and #470), the number pull request #500 took on 2026-12-09. Older readers
+    // map it to `.unknown` and skip it.
+    case textFocus = 64      // both ways: host → device JSON TextFocus, whether the cursor on the Mac stands in a text
+                             // field (`editable`, `secure`) and, to the device whose own click was in one, `tap`; only to
+                             // a device whose hello says `textFocus` 1 or more. Device → host JSON TextFocusAsk, its
+                             // switch off (`{"stop":true}`) or on again (`{}`), only to a host whose window list says
+                             // `textFocus` 1 or more. Never a person (DisplayWake)
     case unknown = 255       // never sent: what parseHeader yields for a kind this build does not know
 }
 

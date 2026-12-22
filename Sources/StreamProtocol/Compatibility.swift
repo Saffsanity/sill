@@ -152,8 +152,8 @@ public struct Hello: Codable, Sendable, Equatable {
     /// no kind 55. Said whatever the device's own Game Controller switch says; set after the initializer.
     public var gamepads: Int?
 
-    /// 1 from a device that takes editable focus (kind 64, TextFocus). Nil from every older device:
-    /// a host sends it no kind 64.
+    /// 1 from a device that takes editable focus (kind 64, TextFocus.swift). Nil from every older device:
+    /// a host sends it no kind 64. Said whatever the device's own Keyboard for Text Fields says (TextFocusAsk).
     public var textFocus: Int?
 
     public init(appVersion: String? = nil, build: String? = nil, protocol: Int? = nil, device: String? = nil,
@@ -165,26 +165,5 @@ public struct Hello: Codable, Sendable, Equatable {
         self.files = files
         self.name = name
         self.textFocus = textFocus
-    }
-}
-
-/// Kind 64, host → device: whether the streamed app's focused element accepts text.
-/// Only to a device whose Hello.textFocus is at least 1. No text or element identity crosses the wire.
-public struct TextFocus: Codable, Sendable, Equatable {
-    public static let generation = 1
-    public let editable: Bool
-    public let secure: Bool
-
-    public init(editable: Bool, secure: Bool = false) {
-        self.editable = editable
-        self.secure = editable && secure
-    }
-
-    private enum CodingKeys: String, CodingKey { case editable, secure }
-
-    public init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        self.init(editable: try c.decode(Bool.self, forKey: .editable),
-                  secure: try c.decodeIfPresent(Bool.self, forKey: .secure) ?? false)
     }
 }

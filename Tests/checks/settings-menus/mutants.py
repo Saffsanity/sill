@@ -69,6 +69,12 @@ MUTANTS = [
     # Opening at a row.
     ("F1 a key on the wrong row", M, 'case "mic": return .microphone', 'case "mic": return .sendAudio'),
     ("F2 a key dropped", M, 'case "gamepad": return .gameController\n', ''),
+    ("C9 Keyboard for Text Fields not first on its page", M, "case .keyboard: return [.textFields, .appsKeyboard, .hideThumbnails,",
+     "case .keyboard: return [.appsKeyboard, .textFields, .hideThumbnails,"),
+    ("D11 Keyboard When Apps Opens counted the Mac's", M, "                 .bringWindows, .sendAudio, .directWireless, .sillHostNote, .awayFromHome:",
+     "                 .bringWindows, .sendAudio, .directWireless, .sillHostNote, .awayFromHome, .appsKeyboard:"),
+    ("E8 text fields left out of the summary", M, '            add("text fields")\n', ''),
+    ("F6 the text fields' key on another row", M, 'case "textfields": return .textFields', 'case "textfields": return .keys'),
     ("F5 the stats key dropped", M, 'case "stats": return .statsForNerds\n', ''),
     ("F3 the page argument ignored", M, "if let page, let p = Page(rawValue: page) { return p }", ""),
     ("F4 the scroll's page ignored", M, "return scroll.flatMap(anchor).flatMap { self.page(of: $0) }", "return nil"),

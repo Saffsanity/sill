@@ -1,21 +1,28 @@
 import AppKit
 import ApplicationServices
+import Carbon.HIToolbox
 import StreamProtocol
 
-/// Like CursorShapeWatcher, lifecycle and state belong to the main actor. AXObserver's source is
-/// on the main run loop (common modes); its C callback and workspace notifications hop with Task,
-/// never assumeIsolated, because the CLI can drain the main queue on a worker thread. Dispatch
-/// timers also work under the CLI's dispatchMain, where the AX run-loop source may not be serviced.
-/// AX reads are bounded to 0.25 s per call; only metadata is read, never the field's value.
+/// Whether the cursor on this Mac stands in a text field, for the devices that take it (kind 64), and whether a device's
+/// own click was in one: what `TextFocusTracker` makes of `TextFocusReader`'s looks.
+///
+/// Like CursorShapeWatcher, lifecycle and state belong to the main actor; the questions go to the app in front on the
+/// reader's queue, so one that hangs holds nothing of Sill's. A look is made when the app says its focus moved, when
+/// another app comes to the front, every half second (dispatch timers also work under the CLI's dispatchMain, where the AX
+/// run-loop source may not be serviced), and a few times after a click (TextFocusPolicy.looks). Callbacks hop with Task,
+/// never assumeIsolated, because the CLI can drain the main queue on a worker thread. Only metadata is read, never the
+/// field's value; the log says "editable", "none", "a tap" and at most a role, no app's name.
 @MainActor
 final class TextFocusWatcher {
-    var onChange: ((TextFocus) -> Void)?
+    typealias Tracker = TextFocusTracker<ObjectIdentifier>
+    /// The state for every device that takes it, or a tap for the one that made it.
+    var onSend: ((Tracker.Send) -> Void)?
     var frontmostPID: () -> pid_t? = { NSWorkspace.shared.frontmostApplication?.processIdentifier }
-    /// The coordinator's live lock gate, checked before every AX read, including delayed ones.
+    /// The coordinator's live lock gate, checked before every look and again when it comes back.
     var mayRead: () -> Bool = { false }
-    private(set) var current = TextFocus(editable: false)
-    private var source: StreamSource = .none
-    private var windowPID: pid_t?
+    /// What the devices were last told: a device that joins is told it too.
+    var current: TextFocus { tracker.current }
+
     var running = false {
         didSet {
             guard running != oldValue else { return }
@@ -23,153 +30,171 @@ final class TextFocusWatcher {
         }
     }
 
-    private var observer: AXObserver?
-    private var application: AXUIElement?
-    private var observedPID: pid_t?
+    private var source: StreamSource = .none
+    private var windowPID: pid_t?
+    private var tracker = Tracker()
+    private var clicks = TextFocusClicks<ObjectIdentifier>()
+    private let reader = TextFocusReader()
+    /// A look is out; another was asked for meanwhile. `epoch`: a look of another source's, or from before a stop, is not taken.
+    private var looking = false, again = false
+    private var epoch = 0
     private var activation: NSObjectProtocol?
     private var timer: DispatchSourceTimer?
     private var settle: DispatchSourceTimer?
-    private var debounce = TextFocusDebouncer()
+    private var terminal: (pid: pid_t, is: Bool)?
     private var loggedUntrusted = false
+    /// TEST ONLY: a synthetic host's made-up fields, in place of this Mac's (TextFocusTestHook), and since when.
+    private var test: TextFocusTestApp?
+    private var testBegan = 0.0
+
+    private static var now: Double { ProcessInfo.processInfo.systemUptime }
+
+    init() {
+        reader.onMoved = { [weak self] in Task { @MainActor in self?.look() } }
+    }
+
+    /// TEST ONLY.
+    func use(_ app: TextFocusTestApp?) {
+        test = app
+        testBegan = Self.now
+    }
+    var isTest: Bool { test != nil }
 
     deinit {
         timer?.cancel()
         settle?.cancel()
         if let activation { NSWorkspace.shared.notificationCenter.removeObserver(activation) }
-        if let observer {
-            CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .commonModes)
-        }
     }
 
     func setSource(_ source: StreamSource, pid: pid_t?) {
         guard self.source != source || windowPID != pid else { return }
         self.source = source
         windowPID = pid
-        disarm()
-        // Forget the previous source's candidate, and its state for a device that joins meanwhile
-        // (devices already told keep it until the new source's reading settles).
-        debounce = TextFocusDebouncer()
-        current = TextFocus(editable: false)
-        if running { poll() }
+        // Forget what was found in the previous source, for a device that joins meanwhile too (devices already told keep
+        // it until the new source's reading settles).
+        forget()
+        if running { look() }
+    }
+
+    /// A device's input as it goes to the Mac, `place` where it lands: a click is judged by the looks after it.
+    func input(_ event: InputEvent, at place: CGPoint, by device: ObjectIdentifier) {
+        guard running, let click = clicks.took(event, at: place, by: device) else { return }
+        test?.click(at: click, at: Self.now - testBegan)
+        tracker.clicked(at: click, by: device, at: Self.now)
+        schedule()
+    }
+
+    func left(_ device: ObjectIdentifier) {
+        clicks.left(device)
+        tracker.left(device)
     }
 
     private func start() {
         activation = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: nil
         ) { [weak self] _ in
-            Task { @MainActor in self?.poll() }
+            Task { @MainActor in self?.look() }
         }
         let t = DispatchSource.makeTimerSource(queue: .main)
         t.schedule(deadline: .now(), repeating: .milliseconds(500), leeway: .milliseconds(50))
-        t.setEventHandler { [weak self] in self?.poll() }
+        t.setEventHandler { [weak self] in self?.look() }
         timer = t
         t.resume()
     }
 
     private func stop() {
         timer?.cancel(); timer = nil
-        settle?.cancel(); settle = nil
         if let activation { NSWorkspace.shared.notificationCenter.removeObserver(activation) }
         activation = nil
-        disarm()
-        debounce = TextFocusDebouncer()
-        current = TextFocus(editable: false)
-        onChange?(current) // the network gate withholds this too while locked
+        reader.queue.async { [reader] in reader.observe(nil) }
+        clicks = TextFocusClicks()
+        forget()
+        onSend?(.state(TextFocus(editable: false))) // the network gate withholds this too while locked
     }
 
-    private func disarm() {
-        if let observer {
-            CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .commonModes)
-        }
-        observer = nil
-        application = nil
-        observedPID = nil
+    private func forget() {
+        settle?.cancel(); settle = nil
+        tracker.reset()
+        epoch += 1
+        looking = false
+        again = false
     }
 
-    private func arm(_ pid: pid_t?) {
-        guard pid != observedPID else { return }
-        disarm()
-        guard let pid else { return }
-        let app = AXUIElementCreateApplication(pid)
-        AXUIElementSetMessagingTimeout(app, 0.25)
-        application = app
-        observedPID = pid
-        var made: AXObserver?
-        let result = AXObserverCreate(pid, { _, _, _, context in
-            guard let context else { return }
-            let watcher = Unmanaged<TextFocusWatcher>.fromOpaque(context).takeUnretainedValue()
-            Task { @MainActor [weak watcher] in watcher?.poll() }
-        }, &made)
-        guard result == .success, let made else { return } // polling still works
-        observer = made
-        let context = Unmanaged.passUnretained(self).toOpaque()
-        AXObserverAddNotification(made, app, kAXFocusedUIElementChangedNotification as CFString, context)
-        AXObserverAddNotification(made, app, kAXFocusedWindowChangedNotification as CFString, context)
-        CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(made), .commonModes)
-    }
+    // MARK: A look
 
-    private func poll() {
+    private func look() {
         guard running else { return }
-        let next: TextFocus
-        if !mayRead() {
-            // A lock between the coordinator's calls: read nothing, and keep the timer, since an unlock
-            // that settles back before lockChanged runs may never call textFocusFollow again.
-            disarm()
-            next = TextFocus(editable: false)
-        } else if AXIsProcessTrusted() {
-            let front = frontmostPID()
-            let pid: pid_t?
-            switch source {
-            case .none: pid = nil
-            case .desktop: pid = front
-            case .window: pid = windowPID == front ? windowPID : nil
+        guard !looking else { again = true; return }
+        let now = Self.now, click = tracker.judging
+        if let test {
+            took(test.look(at: now - testBegan, click: click), app: 1, of: click, at: now)
+            return
+        }
+        // A lock between the coordinator's calls: read nothing, and keep the timer, since an unlock
+        // that settles back before lockChanged runs may never call textFocusFollow again.
+        guard mayRead(), let app = appToAsk() else { took(TextFocusLook(), app: nil, of: click, at: now); return }
+        let ask = TextFocusReader.Ask(app: app, anyApp: source == .desktop, terminal: isTerminal(app),
+                                      secureInput: IsSecureEventInputEnabled(),
+                                      textCursor: click != nil && CursorShapeWatcher.showsTextCursor(), click: click)
+        looking = true
+        let epoch = epoch
+        reader.queue.async { [reader] in
+            reader.observe(app)
+            let look = reader.look(ask)
+            Task { @MainActor [weak self] in
+                guard let self, self.epoch == epoch else { return }
+                self.looking = false
+                // The app may have lost the foreground, or the Mac been locked, while an answer was waited for.
+                if self.mayRead(), self.appToAsk() == app {
+                    self.took(look, app: app, of: click, at: now)
+                } else {
+                    self.again = true
+                }
+                if self.again { self.again = false; self.look() }
             }
-            arm(pid)
-            next = readFocus(pid: pid)
-        } else {
-            disarm()
+        }
+    }
+
+    private func took(_ look: TextFocusLook, app: pid_t?, of click: CGPoint?, at now: Double) {
+        for s in tracker.took(look, app: app, of: click, at: now) { onSend?(s) }
+        if let role = tracker.missed { HostLog.shared.append("Text focus: a tap on text that says it takes none (\(role))") }
+        schedule()
+    }
+
+    /// The next look a click or the settling needs, before the timer's.
+    private func schedule() {
+        settle?.cancel(); settle = nil
+        guard let next = tracker.next(at: Self.now) else { return }
+        let t = DispatchSource.makeTimerSource(queue: .main)
+        t.schedule(deadline: .now() + max(0.001, next))
+        t.setEventHandler { [weak self] in self?.look() }
+        settle = t
+        t.resume()
+    }
+
+    /// The app whose focus is the source's: the one in front for the Desktop, a window's owner while it is in front.
+    /// Nil for none, and without the Accessibility permission.
+    private func appToAsk() -> pid_t? {
+        guard AXIsProcessTrusted() else {
             if !loggedUntrusted {
                 HostLog.shared.append("Text focus: Accessibility is not allowed")
                 loggedUntrusted = true
             }
-            next = TextFocus(editable: false)
+            return nil
         }
-        let now = ProcessInfo.processInfo.systemUptime
-        if let value = debounce.sample(next, at: now) {
-            current = value
-            onChange?(value)
-        }
-        settle?.cancel(); settle = nil
-        if let remaining = debounce.remaining(at: now) {
-            let t = DispatchSource.makeTimerSource(queue: .main)
-            t.schedule(deadline: .now() + max(0.001, remaining))
-            t.setEventHandler { [weak self] in self?.poll() } // re-read before committing the candidate
-            settle = t
-            t.resume()
+        let front = frontmostPID()
+        switch source {
+        case .none: return nil
+        case .desktop: return front
+        case .window: return windowPID == front ? windowPID : nil
         }
     }
 
-    private func readFocus(pid: pid_t?) -> TextFocus {
-        guard let pid, let application,
-              let raw = attribute(application, kAXFocusedUIElementAttribute),
-              CFGetTypeID(raw) == AXUIElementGetTypeID() else { return TextFocus(editable: false) }
-        let element = unsafeBitCast(raw, to: AXUIElement.self)
-        AXUIElementSetMessagingTimeout(element, 0.25)
-        // No owner-pid check: the app's own focused element is the source's, and a web field's element
-        // can come from a WebKit helper process with another pid.
-        let role = attribute(element, kAXRoleAttribute) as? String
-        let subrole = attribute(element, kAXSubroleAttribute) as? String
-        var settable: DarwinBoolean = false
-        AXUIElementIsAttributeSettable(element, kAXValueAttribute as CFString, &settable)
-        let editable = attribute(element, "AXEditable") as? Bool
-        // The app may have lost the foreground while an AX call waited on it.
-        return TextFocusPolicy.focused(role: role, subrole: subrole, valueSettable: settable.boolValue,
-                                       axEditable: editable, belongsToSource: frontmostPID() == pid && mayRead())
-    }
-
-    private func attribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
-        var value: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success else { return nil }
-        return value
+    private func isTerminal(_ pid: pid_t) -> Bool {
+        if let terminal, terminal.pid == pid { return terminal.is }
+        let id = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier
+        let now = id.map(TextFocusPolicy.terminals.contains) ?? false
+        terminal = (pid, now)
+        return now
     }
 }

@@ -176,6 +176,11 @@ struct HostSettingsPanel: View {
         _ = storedThumbnailHold
         return ThumbnailHold.seconds(stored: UserDefaults.standard.object(forKey: ThumbnailHold.key))
     }
+    /// This device's Keyboard for Text Fields (TextFieldKeyboard): on unless turned off, read by the stream screen at each
+    /// tap; a change tells the Mac to stop looking or to go on. And Keyboard When Apps Opens (AppsKeyboard): on unless
+    /// turned off, read as the Apps list opens, never sent.
+    @AppStorage(TextFieldKeyboard.key) private var textFieldKeyboard = TextFieldKeyboard.defaultOn
+    @AppStorage(AppsKeyboard.key) private var appsKeyboard = AppsKeyboard.defaultOn
     /// This iPhone's Hide Thumbnails While Typing (PhoneKeyboardLift.switchKey): off unless turned on, read by
     /// the stream screen held upright while the keyboard is up, never sent; offered on an iPhone alone.
     @AppStorage(PhoneKeyboardLift.switchKey) private var hideThumbnailsWhileTyping = PhoneKeyboardLift.defaultOn
@@ -248,7 +253,7 @@ struct HostSettingsPanel: View {
     }
     /// DEBUG `-SillSettingsScroll <key>`: Settings opens on the page of the key's row and scrolls to it, so a photo of
     /// a short screen shows it (SettingsMenus.anchor: `gestures`, `sound`, `mute`, `reverse`, `follow`, `touch`,
-    /// `speed`, `commands`, `hold`, `typing`, `clipboard`, `clipboardgroup`, `pinch`, `pip`, `holddrag`, `fullscreen`,
+    /// `speed`, `commands`, `hold`, `textfields`, `appskeyboard`, `typing`, `clipboard`, `clipboardgroup`, `pinch`, `pip`, `holddrag`, `fullscreen`,
     /// `vdesk`, `bring`, `keys`, `camera`, `cameracorner`, `appicon`, `recording`, `pencil`, `files`, `getfiles`, `sync`,
     /// `thanks`, `name`, `gamepad`, `mic`, `unlock`, `background`, `direct`, `away`, `smoothing`, `tour`, `stats`;
     /// `-SillMicCase` sets the microphone's state). DEBUG `-SillSettingsPage <page>` (`picture`, `sound`, `touch`, `keyboard`,
@@ -1075,6 +1080,8 @@ struct HostSettingsPanel: View {
         case .thumbnailHold: return AnyView(thumbnailHoldRow)
         case .gestures: return AnyView(gesturesRows)
         case .pinch: return AnyView(pinchRows)
+        case .textFields: return AnyView(textFieldsRow)
+        case .appsKeyboard: return AnyView(appsKeyboardRow)
         case .hideThumbnails: return AnyView(hideThumbnailsRow)
         case .clipboard: return AnyView(clipboardRows)
         case .keys: return AnyView(keys)
@@ -1709,6 +1716,36 @@ struct HostSettingsPanel: View {
             }
             Footnote(text: Self.largerPictureFooter)
         }
+    }
+
+    /// Keyboard for Text Fields (issues #310 and #470, TextFieldKeyboard). Dimmed, with one line, for a Mac that does not
+    /// say where taps land (`hostTextFocus` nil).
+    @ViewBuilder private var textFieldsRow: some View {
+        let offered = TextFocus.hostSays(client.hostTextFocus)
+        Rows {
+            Toggle(isOn: $textFieldKeyboard) {
+                Text(TextFieldKeyboard.Copy.title).foregroundStyle(Palette.text)
+            }
+            .disabled(!offered)
+            .accessibilityHint(offered ? "" : TextFieldKeyboard.Copy.olderMac(mac: mac))
+            .padding(.vertical, 6)          // two lines on the Duo's cover and at larger text
+            .rowFrame()
+            .onChange(of: textFieldKeyboard) { _, _ in client.updateTextFocusAsk() }
+        }
+        if !offered { Footnote(text: TextFieldKeyboard.Copy.olderMac(mac: mac), warning: true) }
+        Footnote(text: TextFieldKeyboard.Copy.footnote(mac: mac), top: offered ? 6 : 0)
+    }
+
+    /// Keyboard When Apps Opens (Noah, 2026-12-21; AppsKeyboard): for every Mac.
+    @ViewBuilder private var appsKeyboardRow: some View {
+        Rows {
+            Toggle(isOn: $appsKeyboard) {
+                Text(AppsKeyboard.Copy.title).foregroundStyle(Palette.text)
+            }
+            .padding(.vertical, 6)          // as above
+            .rowFrame()
+        }
+        Footnote(text: AppsKeyboard.Copy.footnote)
     }
 
     /// Hide Thumbnails While Typing (PhoneKeyboardLift): the thumbnails' row of an iPhone held upright while the keyboard

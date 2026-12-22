@@ -79,6 +79,11 @@ usage: sillclient.py PORT [seconds] [desktop|none|window:ID] [flags...]
   --nerd-stats-ask   a kind 58 {} right after the select WITHOUT the hello's stats: a host must send this client none
   --nerd-stats-off@T a kind 58 {"stop":true} T seconds in (the switch turned off): no more after it
   --nerd-stats-on@T  a kind 58 {} T seconds in (the switch turned on again)
+  --text-focus       Keyboard for Text Fields (kind 64, docs/steps/2026-12-21-text-focus.md): the hello (sent even
+                     without --hello) says textFocus 1. Each kind 64 received prints its time and JSON; the summary's
+                     TEXTFOCUS line gives them all. Each window list prints textFocus= when it says it. Clicks: --tap=X,Y@T
+  --text-focus-off@T a kind 64 {"stop":true} T seconds in (the switch turned off): no more after it
+  --text-focus-on@T  a kind 64 {} T seconds in (the switch turned on again; without --text-focus a host sends none)
   --gesture=NAME[,FINGERS]@T  send a trackpad gesture (kind 28) T seconds in: swipeUp, swipeDown,
                      swipeLeft, swipeRight, pinch or spread, and 3 or 4 fingers (3 when left out)
   --raw28=JSON@T     send this literal kind 28 payload T seconds in (split on the last @)
@@ -323,7 +328,7 @@ with status 2 (--raw17, --raw9 and --input go out as written). Find PORT with: l
 The --synthetic hosts do not advertise over Bonjour, so this is the only way to reach them."""
 import json, re, socket, struct, sys, time
 
-KIND = {0:"ps",1:"frame",2:"list",3:"thumb",4:"icon",5:"apps",11:"pong",13:"tick",14:"cursor",16:"settings",18:"macinfo",20:"pairresult",22:"goodbye",24:"menu",26:"pointer",32:"clipboard",43:"audio",46:"camera",50:"cursorkind",58:"macstats"}
+KIND = {0:"ps",1:"frame",2:"list",3:"thumb",4:"icon",5:"apps",11:"pong",13:"tick",14:"cursor",16:"settings",18:"macinfo",20:"pairresult",22:"goodbye",24:"menu",26:"pointer",32:"clipboard",43:"audio",46:"camera",50:"cursorkind",58:"macstats",64:"textfocus"}
 BOOL = {"1": True, "0": False, "true": True, "false": False, "on": True, "off": False, "yes": True, "no": False}
 BOOL_KEYS = {"prioritizeSpeed", "virtualDisplay", "directWireless", "sendAudio", "persistent", "virtualDisplayAvailable",
              "thisConnectionAway", "awayRunning", "sessionPaired", "virtualDesktop", "virtualDesktopAvailable", "virtualDesktopShown",
@@ -349,7 +354,7 @@ TIMED = ("set", "raw17", "raw9", "pick", "fps-after", "room-after", "view-after"
          "send-file", "cancel-files", "raw49", "raw34", "pick-files", "cancel-receive", "unlock",
          "mic", "mic-claim", "mic-end", "mic-flood", "mic-formats", "raw48",
          "camera-claim", "camera-stop", "camera-pause", "raw46",
-         "nerd-stats-off", "nerd-stats-on")
+         "nerd-stats-off", "nerd-stats-on", "text-focus-off", "text-focus-on")
 # A device's microphone (kind 48): the flags that send it, only to a --synthetic host on this Mac.
 MIC_SENDS = ("mic", "mic-claim", "mic-end", "mic-flood", "mic-formats", "raw48")
 INPUT = ("move", "tap", "key", "input")
@@ -746,14 +751,14 @@ try:
     port = number(pos[0], "PORT"); dur = number(pos[1], "seconds", float) if len(pos) > 1 else 12
     sel = source(pos[2] if len(pos) > 2 else "desktop")
     for i, a in enumerate(flags):
-        bare = re.fullmatch(r"--(stop-ping|stop-read|pairing-wanted|keyframe|next-display|recording|recording-off|cancel-files|pick-files|cancel-receive|mic-claim|mic-end|mic-flood|camera-claim|camera-stop|nerd-stats-off|nerd-stats-on)@([^=]*)", a)     # timed flags without a value
+        bare = re.fullmatch(r"--(stop-ping|stop-read|pairing-wanted|keyframe|next-display|recording|recording-off|cancel-files|pick-files|cancel-receive|mic-claim|mic-end|mic-flood|camera-claim|camera-stop|nerd-stats-off|nerd-stats-on|text-focus-off|text-focus-on)@([^=]*)", a)     # timed flags without a value
         name, _, body = (bare.group(1), "", "@" + bare.group(2)) if bare else a[2:].partition("=")
         if name in TIMED:
             text, at, t = body.rpartition("@")
             if not at: raise ValueError(f"--{name}: no @T (seconds in) in {a!r}")
             if name in ("stop-ping", "stop-read", "pairing-wanted", "keyframe", "next-display", "recording", "recording-off", "cancel-files", "pick-files",
                         "cancel-receive", "mic-claim", "mic-end", "mic-flood", "camera-claim", "camera-stop",
-                        "nerd-stats-off", "nerd-stats-on") and text:
+                        "nerd-stats-off", "nerd-stats-on", "text-focus-off", "text-focus-on") and text:
                 raise ValueError(f"--{name}@T takes no value")
             if name == "camera-pause" and text not in CAMERA_PAUSES: raise ValueError(f"--camera-pause: one of {', '.join(CAMERA_PAUSES)}")
             if name == "raw46":
@@ -813,7 +818,7 @@ try:
             if name in ("big-payload", "flood") and number(body, f"--{name}") < 1: raise ValueError(f"--{name} must be at least 1")
         elif a not in ("--junk", "--stats", "--tls", "--pads", "--expect-tls-fail", "--menus", "--pointer", "--audio", "--no-select", "--pair-ask",
                        "--off-console-view", "--camera-pace", "--wall", "--decline-files", "--ignore-files", "--desktop-pick", "--sync-until-still", "--sync-flat",
-                       "--nerd-stats", "--nerd-stats-ask",
+                       "--nerd-stats", "--nerd-stats-ask", "--text-focus",
                        "--clipboard", "--clipboard-images", "--pair-ask=cable", "--pair-cancel") and not a.startswith(("--fps=", "--expect=")):
             raise ValueError(f"unknown flag {a!r}")
     # --pad-script: a type 1 per line.
@@ -1005,6 +1010,11 @@ nerd_stats = "--nerd-stats" in flags
 if nerd_stats:
     hello = dict(hello if hello is not None else {"device": device}, stats=1)
 macstats_at = []; macstats_last = None
+# --text-focus: this client takes the Mac's text focus (the hello says textFocus 1).
+takes_focus = "--text-focus" in flags
+if takes_focus:
+    hello = dict(hello if hello is not None else {"device": device}, textFocus=1)
+focus_heard = []
 
 if flood:
     # Connections that are reset before a byte is sent: the door must not keep them (no descriptor
@@ -1601,6 +1611,9 @@ def fire(e, now):
         print(f"  sent kind 51 (unlock, token {unlock_token}, {len(text)} characters) at {at}")
     elif name == "next-display":
         s.sendall(msg(47)); print(f"  sent kind 47 (next display) at {at}")
+    elif name in ("text-focus-off", "text-focus-on"):
+        s.sendall(msg(64, b'{"stop":true}' if name == "text-focus-off" else b"{}"))
+        print(f"  sent text focus {'stop' if name == 'text-focus-off' else 'on'} at {at}")
     elif name in ("nerd-stats-off", "nerd-stats-on"):
         s.sendall(msg(58, b'{"stop":true}' if name == "nerd-stats-off" else b"{}"))
         print(f"  sent stats {'stop' if name == 'nerd-stats-off' else 'ask'} at {at}")
@@ -1850,6 +1863,7 @@ while time.time() - t0 < dur:
                   + (f" microphone={d['microphone']}" if "microphone" in d else "")
                   + (f" camera={d['camera']}" if "camera" in d else "")
                   + (f" stats={d['stats']}" if "stats" in d else "")
+                  + (f" textFocus={d['textFocus']}" if "textFocus" in d else "")
                   + (f" battery={battery_word(d['macBattery'])} at {time.time()-t0:.1f}s" if "macBattery" in d else ""))
             if sync_dir is not None and "sync" in d: sync["host"] = d.get("sync")
             if sync_dir is not None and (d.get("sync") or 0) >= 1 and not sync["listed"]: sync_list()
@@ -1860,6 +1874,10 @@ while time.time() - t0 < dur:
                     camera_format({"position": "front"}); cam_offered = True; print(f"  sent camera offer at {time.time()-t0:.3f}s")
                 elif (d.get("camera") or 0) < 1:
                     cam_offered = False; cam_sending = False
+        elif kind == 64:
+            # Whether the cursor on the Mac stands in a text field, and whether this client's click was in it (TextFocus).
+            focus_heard.append([round(now - t0, 2), json.loads(payload)])
+            print(f"  textFocus at {now - t0:.2f}s: {payload.decode('utf-8', 'replace')}")
         elif kind == 58:
             # Stats for Nerds: the Mac's last second (MacStats).
             macstats_at.append(round(now - t0, 2)); macstats_last = payload.decode("utf-8", "replace")
@@ -2118,6 +2136,8 @@ def pct(v, q):
 windows = [window_frames.get(w, 0) for w in range(int(dur // 5))]
 print(f"LINK rtt p50 {pct(rtts, .5):.1f} p95 {pct(rtts, .95):.1f} max {max(rtts) if rtts else float('nan'):.1f} ms over {len(rtts)} pongs; "
       f"keyframes at {key_times}; frames per 5 s {windows}; frame age p50 {pct(ages, .5):.2f} p95 {pct(ages, .95):.2f} ms")
+if takes_focus or focus_heard:
+    print(f"TEXTFOCUS {json.dumps(focus_heard)}")
 if nerd_stats or "--nerd-stats-ask" in flags or macstats_at:
     print(f"MACSTATS {len(macstats_at)} received at {macstats_at}; last {macstats_last}")
 if plays_audio:

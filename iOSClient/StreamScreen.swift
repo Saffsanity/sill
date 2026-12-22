@@ -727,6 +727,9 @@ struct StreamScreen: View {
             // dictation and an input method may revise (#138).
             let proxy = overlay
             client.onCaretMayMove = { [weak proxy] in proxy?.caretMayHaveMoved() }
+            // Keyboard for Text Fields: the Mac's text fields and the person's clicks, for the keyboard.
+            client.onTextField = { [weak proxy] in proxy?.textFields.took($0) }
+            proxy.textFields.fullScreen = chromeHidden
             // A fresh connection starts on the Desktop (the client asks for it as soon as the host
             // reports nothing streaming), so the drawer stays closed until the user opens it.
             sendViewport()
@@ -814,7 +817,13 @@ struct StreamScreen: View {
         // Full Keyboard Access (none of which makes a touch): something happening, for its rule.
         .onChange(of: drawerOpen) { _, open in
             client.noteAction()
-            drawerSearchPending = open && AppDrawer.searchesOnOpen(personsKeyboardUp: keyboardShown, client: client)
+            // Keyboard When Apps Opens (AppsKeyboard): the list's search box takes the keyboard, or one that came up by
+            // itself for a text field goes.
+            switch open ? AppDrawer.keyboardOnOpen(up: keyboardShown, byItself: overlay.textFields.rule.ours, client: client) : .leave {
+            case .search: drawerSearchPending = true
+            case .putAway: drawerSearchPending = false; overlay.byItself(up: false)
+            case .leave: drawerSearchPending = false
+            }
         }
         .onChange(of: settingsOpen) { _, _ in client.noteAction() }
         .modifier(UnlockFollows(client: client, model: unlockModel, settingsOpen: settingsOpen))
@@ -1677,7 +1686,8 @@ struct StreamScreen: View {
             return
         }
         keyboardBeforeHide = keyboardWasUp ?? keyboardShown
-        if keyboardShown { overlay.toggleKeyboard() }
+        overlay.putKeyboardAside()
+        overlay.textFields.fullScreen = true
         chromeSlides = true
         reveal = nil
         withAnimation(chromeMotion) { chrome = chrome.afterHide }
@@ -1706,6 +1716,7 @@ struct StreamScreen: View {
             hintShown = false
         }
         applyShakeToUndo()
+        overlay.textFields.fullScreen = false
         if keyboardBeforeHide { overlay.setKeyboard(shown: true) }
         keyboardBeforeHide = false
         if person { client.noteAction() }
@@ -3476,7 +3487,7 @@ struct AppDrawer: View {
     @ObservedObject var client: StreamClient
     @Binding var drawerOpen: Bool
     /// The drawer just opened ready to type in (issue #447; StreamScreen sets it as `drawerOpen` turns true,
-    /// `searchesOnOpen`): the search field takes the keyboard once, a moment after it shows, and this is
+    /// `keyboardOnOpen`): the search field takes the keyboard once, a moment after it shows, and this is
     /// spent, so the drawer built again while it stays open (a turn, the Mac unlocking) raises no keyboard.
     @Binding var searchPending: Bool
     @State private var search = ""
@@ -3484,18 +3495,19 @@ struct AppDrawer: View {
     /// or DEBUG `-SillDrawerSearch` (ContentView's contract).
     @FocusState private var searchFocused: Bool
 
-    /// Whether a drawer opening now takes the keyboard for its search field. Not while the person's own
-    /// keyboard is up, which they raised to type to the Mac and the drawer leaves up (a tap on the box
-    /// still takes it); a hardware keyboard's hold is no one's, so its keys type to search and go back to the
-    /// Mac as the drawer closes (HardwareKeyboardPolicy's takers). Not for a locked Mac's drawer, which has
-    /// no search field (it would take the keyboard later, as the Mac unlocks). Never for the DEBUG harness's
+    /// What a drawer opening now does with the keyboard (AppsKeyboard.opening, by Keyboard When Apps Opens): its search
+    /// field takes it. Not while the person's own keyboard is up, which they raised to type to the Mac and the drawer
+    /// leaves up (a tap on the box still takes it); a hardware keyboard's hold is no one's, so its keys type to search
+    /// and go back to the Mac as the drawer closes (HardwareKeyboardPolicy's takers). Not for a locked Mac's drawer,
+    /// which has no search field (it would take the keyboard later, as the Mac unlocks). Never for the DEBUG harness's
     /// `-SillDrawer`, whose photos show the drawer as it was (`-SillDrawerSearch` shows it with a keyboard).
-    static func searchesOnOpen(personsKeyboardUp: Bool, client: StreamClient) -> Bool {
+    static func keyboardOnOpen(up: Bool, byItself: Bool, client: StreamClient) -> AppsKeyboard.Opening {
         #if DEBUG
-        if UserDefaults.standard.bool(forKey: "SillDrawer") { return false }
+        if UserDefaults.standard.bool(forKey: "SillDrawer") { return .leave }
         #endif
-        let locked = client.lockWhy != nil && !client.lockView
-        return !personsKeyboardUp && !locked
+        return AppsKeyboard.opening(switchOn: UserDefaults.standard.object(forKey: AppsKeyboard.key) == nil
+                                        ? AppsKeyboard.defaultOn : UserDefaults.standard.bool(forKey: AppsKeyboard.key),
+                                    up: up, byItself: byItself, searches: client.lockWhy == nil || client.lockView)
     }
 
     var body: some View {

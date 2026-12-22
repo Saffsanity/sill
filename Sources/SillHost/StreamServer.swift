@@ -194,8 +194,10 @@ final class StreamServer {
         /// Its hello said it takes files from the Mac (`Hello.files`; docs/files-plan.md §5.1): FileHub may offer
         /// it files and answer its pick. Read by the coordinator through the hello itself.
         var takesFiles = false
-        /// Only the first hello can opt this connection into kind 64. Network queue only.
+        /// Only the first hello can opt this connection into kind 64; `textFocusOn` until its own switch goes off
+        /// (TextFocusAsk), and again once it is on. Network queue only.
         var takesTextFocus = false
+        var textFocusOn = false
         var lastTextFocus: TextFocus?
         /// One part of a file of the Mac's on its way to it (kind 34, from FileHub): it waits here, never more
         /// than one, until the connection holds little and the picture needs nothing (`pumpFileSlot`).
@@ -1610,6 +1612,7 @@ final class StreamServer {
         client.takesFiles = (hello.files ?? 0) >= FilePolicy.deviceTakes
         client.takesStats = StatsWire.deviceTakes(hello.stats)
         client.takesTextFocus = TextFocusPolicy.takesTextFocus(hello)
+        if client.takesTextFocus { textFocusAsked(true, by: client) }
         updateAudioListeners()
         onClientHello?(c, hello)
     }
@@ -1838,7 +1841,7 @@ final class StreamServer {
             for (id, kind, data) in items {
                 guard let client = clients[id], client.connection.state == .ready else { continue }
                 if lockGate.withholds(kind) { withheld(kind, for: id); continue }   // a locked Mac (LockPolicy)
-                if kind == .textFocus && !client.takesTextFocus { continue }
+                if kind == .textFocus && !client.textFocusOn { continue }
                 send(data, to: client)
             }
         }
@@ -1882,12 +1885,25 @@ final class StreamServer {
                 return
             }
             if lockGate.withholds(kind) { withheld(kind, for: ObjectIdentifier(connection)); return }   // a locked Mac (LockPolicy)
-            if kind == .textFocus && !client.takesTextFocus { return }
+            if kind == .textFocus && !client.textFocusOn { return }
             send(data, to: client)
         }
     }
 
-    /// A stable focus change, or the current state for a newly opted-in connection. Thread-safe.
+    /// A device that takes kind 64 wants it from now on (its hello, or its own switch on again) or no longer (off): the
+    /// coordinator looks at the Mac's focus only while one does, and tells it what is so now. On the network queue.
+    var onTextFocusWanted: ((NWConnection, Bool) -> Void)?
+
+    /// On `queue`.
+    private func textFocusAsked(_ on: Bool, by client: Client) {
+        guard client.takesTextFocus, on != client.textFocusOn else { return }
+        client.textFocusOn = on
+        client.lastTextFocus = nil
+        onTextFocusWanted?(client.connection, on)
+    }
+
+    /// A stable focus change, the current state for a connection that wants it from now on, or a tap for the one that
+    /// made it (TextFocus.tapped: said however often). Thread-safe.
     /// Recheck the live lock gate here, after the main-actor hop; never send even a reset while withheld.
     func sendTextFocus(_ focus: TextFocus, to connection: NWConnection? = nil) {
         let target = connection.map(ObjectIdentifier.init)
@@ -1900,14 +1916,14 @@ final class StreamServer {
             }
             var sent = false
             for (id, client) in clients where target == nil || target == id {
-                guard client.takesTextFocus, !client.revoked, !client.evicted,
-                      client.connection.state == .ready, client.lastTextFocus != focus else { continue }
-                client.lastTextFocus = focus
+                guard client.textFocusOn, !client.revoked, !client.evicted, client.connection.state == .ready,
+                      focus.tap == true || client.lastTextFocus != focus else { continue }
+                client.lastTextFocus = focus.state
                 send(data, to: client)
                 sent = true
             }
             // Log only: adding keyboard hints must not add bytes to the CLI's stdout.
-            if sent { HostLog.shared.append(focus.editable ? "Text focus: editable" : "Text focus: none") }
+            if sent { HostLog.shared.append("Text focus: " + (focus.tap == true ? "a tap in a text field" : focus.editable ? "editable" : "none")) }
         }
     }
 
@@ -2163,6 +2179,10 @@ final class StreamServer {
                         client.statsOn = on
                         self.statsSubscribersChanged()
                     }
+                } else if header.kind == .textFocus {
+                    // Text focus: the device's own switch, from one whose hello said it takes the kind (`textFocusAsked`);
+                    // anything else changes nothing. Read here, never by the coordinator.
+                    if let on = TextFocusAsk.wants(payload) { self.textFocusAsked(on, by: client) }
                 } else if header.kind == .pairingWanted && client.route.isRemote {
                     // "Show your pairing code" comes only from a device near the Mac: ignored here.
                 } else if header.kind == .gamepad {
@@ -2296,7 +2316,7 @@ final class StreamServer {
                 if wantKeyframe { onKeyframeNeeded?() }
             }
             for client in clients.values where client.connection.state == .ready && !client.evicted {
-                if message.kind == .textFocus && !client.takesTextFocus { continue }
+                if message.kind == .textFocus && !client.textFocusOn { continue }
                 if message.kind == .parameterSets, !client.route.isRemote {
                     // Every admitted home keyframe sends `lastParameterSets` right ahead of itself,
                     // so parameter sets never raise `inflight` before `decide` or go out alone.

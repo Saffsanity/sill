@@ -374,6 +374,9 @@ final class StreamClient: ObservableObject {
     /// Where the sprite's tip goes, a fraction of the video frame, or nil to hide it: the display
     /// view's `setPointer`, set by `StreamView.wirePointer`. Up to 120 times a second. Main thread.
     var onPointerChange: ((CGPoint?) -> Void)?
+    /// Keyboard for Text Fields: what the session says of the Mac's text fields and of the person's clicks, for the stream
+    /// screen's keyboard (TextFieldKeyboardLink). Set by StreamScreen. Main thread.
+    var onTextField: ((TextFieldEvent) -> Void)?
     /// Something that may move the Mac's caret is about to go to the Mac: a click or a key going down
     /// (TextInputRules.movesCaret), whichever view sent it, a pick, a launch, a window's button, a menu
     /// item or a gesture. Called before it is queued, so what the stream screen's input view sends of a
@@ -1050,6 +1053,11 @@ final class StreamClient: ObservableObject {
     /// this session asked for. Main thread; cleared with the session.
     var hostStats: Int?
     var statsAsked = false
+    /// Whether this session's Mac says where taps land in text fields (`WindowList.textFocus`, kind 64): 1 from a Mac that
+    /// does, nil from one before it, whose Keyboard for Text Fields shows dimmed. Cleared with the session. And whether
+    /// this connection's Mac was told to stop looking (TextFieldKeyboard.ask); each connection starts on.
+    @Published var hostTextFocus: Int?
+    var textFocusStopped = false
     var macStats: (figures: MacStats, at: TimeInterval)?
     var keyframeAsks = 0
     @Published var hostProtocol: Int?
@@ -2748,6 +2756,8 @@ final class StreamClient: ObservableObject {
         // a Mac that takes cameras sends it kind 46's demands; whether the camera ever runs is the switch's.
         hello.camera = CameraCodec.generation
         hello.stats = StatsWire.generation
+        // Keyboard for Text Fields: this device takes kind 64, whatever its own switch says (TextFocusAsk).
+        hello.textFocus = TextFocus.generation
         return hello
     }()
 
@@ -3416,6 +3426,9 @@ final class StreamClient: ObservableObject {
         // Stats for Nerds: the Mac keeps an ask per connection, so the new one asks again.
         statsAsked = false
         updateStatsAsk()
+        // Keyboard for Text Fields: likewise, a connection starts on, so a switch that is off is said again.
+        textFocusStopped = false
+        updateTextFocusAsk()
         // The Mac sends its menus only to a connection that asked, and answers a request on the
         // connection it came on, which the session no longer reads: the menus waiting settle, and
         // the new connection asks for the top level (the same Mac: its menus stay meanwhile).
@@ -4343,6 +4356,8 @@ final class StreamClient: ObservableObject {
         hostGestures = nil
         hostStats = nil
         statsAsked = false
+        hostTextFocus = nil
+        textFocusStopped = false
         macStats = nil
         keyframeAsks = 0
         hostPinch = nil
@@ -4731,6 +4746,7 @@ final class StreamClient: ObservableObject {
         }
         // A click or a key from any view: what the input view remembers of what was typed goes (#138).
         if TextInputRules.movesCaret(event) { onCaretMayMove?() }
+        textFieldInput(event)       // Keyboard for Text Fields
         #if DEBUG
         // The tour takes every touch and the keyboard while it shows, and holds back the pointer's
         // move to a new frame's middle, so nothing should get here then; the one case expected is a
@@ -4871,6 +4887,7 @@ final class StreamClient: ObservableObject {
         #endif
         let payload = Wire.encode(input)
         let place = input.samples?.last.map { CGPoint(x: $0.x, y: $0.y) }
+        if input.phase == PenInput.up { onTextField?(.click) }       // Keyboard for Text Fields
         let latestOnly = input.phase == PenInput.hover
         queue.async { [weak self] in
             guard let self else { return }
@@ -5272,6 +5289,7 @@ final class StreamClient: ObservableObject {
                 if self.hostVersion != list.hostVersion { self.hostVersion = list.hostVersion }
                 self.hostStats = list.stats
                 self.updateStatsAsk()
+                self.hostTextFocusChanged(list.textFocus)
                 if self.hostProtocol != list.protocol { self.hostProtocol = list.protocol }
                 if self.hostGestures != list.gestures { self.hostGestures = list.gestures }
                 if self.hostPinch != list.pinch { self.hostPinch = list.pinch }
@@ -5426,6 +5444,9 @@ final class StreamClient: ObservableObject {
             }
         case .macPointer:
             receivePointer(data)
+        case .textFocus:
+            // Whether the cursor on the Mac stands in a text field, and whether this device's tap was in it.
+            receiveTextFocus(data)
         case .audio:
             // The Mac's sound: a format, or packets (StreamClient+Audio, AudioOutput).
             receiveAudio(header, data)
