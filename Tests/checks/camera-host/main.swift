@@ -649,6 +649,34 @@ do {
     }
     check(B.reserve == 64 << 10, "sixteen formats beyond the frames")
 }
+do {
+    // What a device says before the Mac has taken its session in: kept for it, in its order, for ten seconds.
+    typealias E = EarlyMessages<String>
+    final class Connection {}
+    let a = Connection(), b = Connection(), small = CameraMessage.maxFormatPayload
+    let ia = ObjectIdentifier(a), ib = ObjectIdentifier(b)
+    check(E.perConnection == 4 && E.connections == 16 && E.lifetime == 10, "its bounds")
+    var e = E()
+    check(e.isEmpty && e.take(ia, at: 0).isEmpty, "nothing said: nothing to read")
+    check(e.hold("offer", from: ia, sample: false, size: 60, small: small, at: 1), "the offer of 2026-12-22, before its session: it waits")
+    check(e.hold("pause", from: ia, sample: false, size: small, small: small, at: 1.1) && e.hold("b's", from: ib, sample: false, size: 60, small: small, at: 1.2), "a second, and another device's")
+    check(!e.hold("frame", from: ia, sample: true, size: 60, small: small, at: 1.3) && !e.hold("long", from: ia, sample: false, size: small + 1, small: small, at: 1.3), "no frame, and nothing longer than a format")
+    check(e.take(ia, at: 1.4) == ["offer", "pause"], "its session is there: both, oldest first")
+    check(e.take(ia, at: 1.5).isEmpty && !e.isEmpty, "read once; the other's still waits")
+    check(e.take(ib, at: 11.2).isEmpty && e.isEmpty, "ten seconds on: too old, and gone")
+    for n in 0..<9 { check(e.hold("\(n)", from: ia, sample: false, size: 1, small: small, at: 20 + Double(n)) == (n < 4), "four for a connection: \(n)") }
+    e.expire(at: 31.5)
+    check(e.take(ia, at: 31.5) == ["2", "3"], "each has its own ten seconds")
+    check(e.hold("x", from: ia, sample: false, size: 1, small: small, at: 40), "room again")
+    e.expire(at: 49.9)
+    check(!e.isEmpty, "not yet")
+    e.expire(at: 50)
+    check(e.isEmpty, "a connection that never became a session holds nothing")
+    let many = (0..<40).map { _ in Connection() }
+    let taken = many.filter { e.hold("y", from: ObjectIdentifier($0), sample: false, size: 1, small: small, at: 60) }.count
+    check(taken == 16, "sixteen connections at most: \(taken)")
+    check(e.hold("z", from: ObjectIdentifier(many[0]), sample: false, size: 1, small: small, at: 60), "one that waits may say more")
+}
 
 print("lives: \(wantedSeen) steps with a session wanted, \(takenSeen) frames taken, \(claimsSeen) claims, \(holdersFreed) lives freed a holder")
 print("\(checks) checks, \(failures) failed")

@@ -19,7 +19,9 @@ M = [
     # The fit.
     ("an upright picture whole, black at its sides", F, "value: wanted == .fill ? kVTScalingMode_Trim : kVTScalingMode_Letterbox)", "value: kVTScalingMode_Letterbox)"),
     ("every picture cropped", F, "value: wanted == .fill ? kVTScalingMode_Trim : kVTScalingMode_Letterbox)", "value: kVTScalingMode_Trim)"),
-    ("the first fit kept", F, "        if mode != wanted {", "        if mode == nil {"),
+    ("the first fit kept", F, "        if mode != wanted || transfer == nil {", "        if mode == nil {"),
+    ("the switch turned while an app watches changes nothing", F, "            transfer = nil\n            let created = VTPixelTransferSessionCreate(allocator: kCFAllocatorDefault, pixelTransferSessionOut: &transfer)",
+     "            let created = transfer != nil ? noErr : VTPixelTransferSessionCreate(allocator: kCFAllocatorDefault, pixelTransferSessionOut: &transfer)"),
     ("a picture stretched to the frame", F, "kVTScalingMode_Trim : kVTScalingMode_Letterbox", "kVTScalingMode_Normal : kVTScalingMode_Letterbox"),
     ("the first size kept", F, "        if pool.map({ $0.width != width || $0.height != height }) ?? true {", "        if pool == nil {"),
     ("memory only this process reads", F, "kCVPixelBufferHeightKey: height, kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary]", "kCVPixelBufferHeightKey: height]"),

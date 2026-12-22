@@ -766,7 +766,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `.microphone` at its arrival and now, then StreamProtocol's `MicrophonePolicy.Host`; the holder's packets
   through SillAudio's decoder (mono) and `AudioPlayout` in its microphone mode to the output; kind 16's
   microphone per connection and the list's `microphone` to the coordinator only when they change; a 256 KiB
-  backlog past which packets are dropped, and every other message bounded too (`MediaBacklog`, the camera's receiver's as well;
+  backlog past which packets are dropped, and every other message bounded too (`MediaBacklog`, the camera's receiver's as well,
+  beside `EarlyMessages`, what a device says before its session is there;
   pure, `Tests/checks/camera-host`); `mic.*` counts), `MicrophoneOutput` (the seam where Sill Microphone
   takes the sound: its readiness, the apps that read it, a timeline, `schedule`; with `MicrophoneClock`, the
   host clock both read) and the TEST ONLY `MicrophoneTestOutput` (a test host's Sill Microphone: its setup and

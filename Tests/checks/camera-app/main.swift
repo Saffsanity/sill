@@ -628,7 +628,7 @@ do {
 do {
     typealias C = S.Call
     check(S.callWait == 5 && S.callWait == S.answerWait, "a call has five seconds")
-    check(C.allCases.count == 6 && Set(C.allCases.map(\.rawValue)).count == 7, "each call has its own words")
+    check(C.allCases.count == 6 && Set(C.allCases.map(\.rawValue)).count == 6, "each call has its own words")
     check(C.allCases.filter(\.waitsItsTurn) == [.stop], "only a stop waits behind a stuck call")
     var c = S.Calls()
     check(C.allCases.allSatisfy { c.takes($0) } && c.late(at: 100) == nil && c.dueIn(at: 100) == nil && c.ended(at: 100) == nil, "none runs: all taken, none late")

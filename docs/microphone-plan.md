@@ -779,7 +779,10 @@ stands still; Sill starts it again.", which it does.
 **16.5 Checked.** `mic-feed`, new (the policy on three kinds of engine for a minute each beside the rule before, 20,000 random
 lives, the line), `microphone` (the offer after the refusal, the limit), `mic-device` (the iPhone's guard on that night's loop),
 `mic-host`, `mic-setup`. `SILL_TEST_MIC_ENGINE` and the gate `engine` (M11): a test host's stand-in engine that says after each start
-what the real one says, and the recordings a device starts. @@ENGINE@@
+what the real one says, and the recordings a device starts. On 2026-12-22, a tone from a paired
+stand-in device: as it was, 6 recordings and then the refusal, no click heard; as it is, 1 recording for the whole use and every
+click heard, whether the engine runs on, stops itself or stands still after its word; and with an engine that stops at every
+start, 3 recordings in 26 s, with rests of 5, 15 and 60 s that the log names.
 
 **Not tried here** (no audio device is opened, no driver loaded): AVAudioEngine itself started again in place on the feed. Noah's
 try, two minutes: QuickTime Player, New Audio Recording, Sill Microphone, Share Microphone on: the level moves as you speak, and

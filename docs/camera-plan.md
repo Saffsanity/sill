@@ -1099,6 +1099,13 @@ Settings, and in the picture itself. Beside it: Sill Camera asks for the next bu
 (it was 200 times a second all day, 3% of a processor), at once when an app starts; an ask CoreMediaIO has not answered in 2 s is
 made again.
 
+An offer that came too soon was a second way to words without end, found by the gate `removed` (H6) on the way. The Mac hands a
+new connection its last window list at once and takes the session in a moment later, on its main thread; a device answers the
+list with its offer, once. While Sill was busy (just opened, its app list being read) the offer came first and was thrown away
+(`cam.refused.unknown`), and Share Camera stood on with nothing behind it. Now what a device says before its session is there
+waits for it (`EarlyMessages`, small messages alone, ten seconds at most; `cam.early`), and is judged then as any other, by its
+pairing and the lock. The microphone's offers go the same way (`mic.early`).
+
 **24.3 An upright picture.** Apps take 16 to 9. A device held upright sends a tall picture, whichever camera is chosen and
 whether a Duo is open or closed (the picture stands as the world does). Three ways to put it into the frame: turned to lie
 on its side (people in a call would see the person lying down: never), whole with black at its sides (what Sill did; under a
@@ -1107,7 +1114,8 @@ now does the last, as Continuity Camera does: Apple says of an iPhone held uprig
 of view compared to landscape orientation" ([Bring Continuity Camera to your macOS app](https://developer.apple.com/videos/play/wwdc2022/10018/)).
 Crop an upright picture to fill the frame (Settings › Streaming, on by default) turns it off, for someone who wants the whole
 picture. Held sideways, nothing is cropped or barred either way. Pure: `CameraFitPolicy`; done by VideoToolbox's pixel transfer
-(`CameraFit`), never an encoder.
+(`CameraFit`), never an encoder. The switch counts from the next picture (the check found that a transfer session keeps its first
+way of fitting while the sizes stay, so each way has a session of its own).
 
 **24.4 Said where it can be read.** Whether the words should be drawn mirrored, so that they read right in a mirrored preview:
 no. The others in a call, a recording and a browser see the camera's picture as it is; only a person's own preview is turned
@@ -1130,7 +1138,10 @@ that cannot be shown; two sentences on two lines.
 **24.5 Checked.** `camera-picture`, new: the first real try step by step at both sizes, a device's recorded stream through
 VideoToolbox's software decoder, the fit, the samples, the stream and the words; the fault put back is one of its mutants.
 `SILL_TEST_CAMERA=app` and the gate `seen` (H13): a paired device's frames through Sill's code and Sill Camera's own to a
-stand-in app, counted once a second. @@SEEN@@
+stand-in app, counted once a second. On 2026-12-22, the same gate on the same build but for one line, `CameraSamples`' question whether the
+description still matches: without it Photo Booth's stand-in got 0 pictures and 178 of Sill Camera's words in six seconds; with
+it 351 pictures and 3 words, all three in the first second, and a call at 1280×720 298 pictures and 2 words, at least 60 a
+second from then on (the stand-in app takes the last picture again between two of the device's 30).
 
 **Not tried here** (an agent installs no extension and opens no camera): CoreMediaIO between the two processes with these
 samples. Its own code was read for a refusal by format on the way out, and has none. Noah's try, two minutes, on a Sill for Mac

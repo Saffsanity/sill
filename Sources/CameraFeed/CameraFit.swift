@@ -14,19 +14,21 @@ package final class CameraFit {
     package init() {}
 
     package func fit(_ image: CVPixelBuffer, width: Int, height: Int, fillsUpright: Bool) -> Result<CVPixelBuffer, CameraSampleError> {
-        if transfer == nil {
-            let status = VTPixelTransferSessionCreate(allocator: kCFAllocatorDefault, pixelTransferSessionOut: &transfer)
-            guard status == noErr else { return .failure(CameraSampleError(status: status)) }
-        }
-        guard let transfer else { return .failure(CameraSampleError(status: kVTAllocationFailedErr)) }
         let wanted = CameraFitPolicy.fit(width: CVPixelBufferGetWidth(image), height: CVPixelBufferGetHeight(image),
                                          into: (width, height), fillsUpright: fillsUpright)
-        if mode != wanted {
+        // A session of its own for each way of fitting: one that has moved a picture keeps to its first scaling mode for as long
+        // as the sizes stay, so the switch turned while an app watched would have changed nothing until the device turned.
+        if mode != wanted || transfer == nil {
+            mode = nil
+            transfer = nil
+            let created = VTPixelTransferSessionCreate(allocator: kCFAllocatorDefault, pixelTransferSessionOut: &transfer)
+            guard created == noErr, let transfer else { return .failure(CameraSampleError(status: created == noErr ? kVTAllocationFailedErr : created)) }
             let status = VTSessionSetProperty(transfer, key: kVTPixelTransferPropertyKey_ScalingMode,
                                               value: wanted == .fill ? kVTScalingMode_Trim : kVTScalingMode_Letterbox)
             guard status == noErr else { return .failure(CameraSampleError(status: status)) }
             mode = wanted
         }
+        guard let transfer else { return .failure(CameraSampleError(status: kVTAllocationFailedErr)) }
         if pool.map({ $0.width != width || $0.height != height }) ?? true {
             let attributes: [CFString: Any] = [kCVPixelBufferPixelFormatTypeKey: CameraFeedPolicy.pixelFormat, kCVPixelBufferWidthKey: width,
                                                kCVPixelBufferHeightKey: height, kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary]

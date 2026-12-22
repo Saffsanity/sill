@@ -4,4 +4,4 @@
 
 **Compiles:** `Sources/CameraFeed` (`module.txt`)
 
-**Mutants:** 29 in `mutants.py`, among them the fault that kept every device's picture from every app until 2026-12-22 (the first description of a size kept for all).
+**Mutants:** 30 in `mutants.py`, among them the fault that kept every device's picture from every app until 2026-12-22 (the first description of a size kept for all).

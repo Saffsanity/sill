@@ -656,6 +656,9 @@ outer: for life in 0..<20_000 {
         return true
     }
     let steady = rng.chance(0.3)
+    // One life in five: no picture ever comes from the feeder, and time goes by faster, so the words for a camera that sends
+    // nothing have their turn.
+    let mute = rng.chance(0.2)
     func isLive(_ s: P.Show?) -> Bool { if case .device(_, false, _)? = s { return true }; return false }
     for _ in 0..<rng.int(20...160) {
         seq += 1
@@ -711,6 +714,7 @@ outer: for life in 0..<20_000 {
                 said = n
             }
         case 24..<56:
+            if mute { continue }
             t += rng.chance(0.5) ? 0.0 : Double(rng.int(1...40)) / 1000
             let client = [sill, sill, sill2, other][rng.int(0...3)]
             let size = rng.chance(0.85) ? P.formats[fmt] : P.formats[1 - fmt]
@@ -743,7 +747,7 @@ outer: for life in 0..<20_000 {
         case 66..<68:
             _ = p.appsNow((0..<rng.int(0...3)).map { P.App(id: "app\($0)", pid: Int32($0 + 1)) })
         default:
-            t += steady ? P.tickInterval : [0.001, 0.01, P.tickInterval, 0.05, 0.3, 1.2][rng.int(0...5)]
+            t += steady ? P.tickInterval : mute ? Double(rng.int(1...4)) / 2 : [0.001, 0.01, P.tickInterval, 0.05, 0.3, 1.2][rng.int(0...5)]
             let out = p.tick(at: t)
             if !running, out != nil { check(false, "life \(life): something went out while no app runs the stream"); break outer }
             let fresh = lastFrame.map { $0.seq > retiredSeq && $0.format == fmt && t - $0.at < P.frameLifetime } ?? false

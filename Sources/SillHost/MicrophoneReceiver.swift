@@ -29,6 +29,8 @@ final class MicrophoneReceiver: @unchecked Sendable {
     private var paired: [Int: Bool] = [:]
     private var away: [Int: Bool] = [:]
     private var nextID = 1
+    /// What a device said before `joined` (EarlyMessages): read then.
+    private var early = EarlyMessages<(StreamMessage, NWConnection, LockPolicy.Reading)>()
     private var advertised: Int?
     private var inUse: ObjectIdentifier??
     private var timer: DispatchSourceTimer?
@@ -106,12 +108,14 @@ final class MicrophoneReceiver: @unchecked Sendable {
             paired[id] = isPaired
             away[id] = isAway
             handle(.joined(id, key: keys[id], paired: isPaired, name: name))
+            for (message, connection, arrived) in early.take(oid, at: now) { take(message, from: connection, arrived: arrived) }
         }
     }
 
     func left(_ connection: NWConnection) {
         let oid = ObjectIdentifier(connection)
         queue.async { [self] in
+            _ = early.take(oid, at: now)
             guard let id = ids.removeValue(forKey: oid) else { return }
             handle(.left(id))
             oids[id] = nil; names[id] = nil; keys[id] = nil; paired[id] = nil; away[id] = nil
@@ -160,10 +164,9 @@ final class MicrophoneReceiver: @unchecked Sendable {
             return true
         }
         guard taken else { Stats.shared.bump("mic.dropped.backlog"); return }
-        let oid = ObjectIdentifier(connection)
         queue.async { [self] in
             defer { backlog.withLock { $0 -= size } }
-            take(message, from: oid, arrived: arrived)
+            take(message, from: connection, arrived: arrived)
         }
     }
 
@@ -175,8 +178,14 @@ final class MicrophoneReceiver: @unchecked Sendable {
         apply(policy.handle(event, at: now))
     }
 
-    private func take(_ message: StreamMessage, from oid: ObjectIdentifier, arrived: LockPolicy.Reading) {
-        guard let id = ids[oid] else { Stats.shared.bump("mic.refused.unknown"); return }
+    private func take(_ message: StreamMessage, from connection: NWConnection, arrived: LockPolicy.Reading) {
+        guard let id = ids[ObjectIdentifier(connection)] else {
+            // Not a session yet (EarlyMessages): what it says of itself waits for `joined`.
+            let waits = early.hold((message, connection, arrived), from: ObjectIdentifier(connection), sample: message.payload.first == MicrophoneMessage.typePackets,
+                                   size: message.payload.count, small: MicrophoneMessage.maxFormatPayload, at: now)
+            Stats.shared.bump(waits ? "mic.early" : "mic.refused.unknown")
+            return
+        }
         // Judged at the more restrictive of the reading as it arrived and the reading now (LockPolicy): what a
         // device sent while this Mac was locked never acts after the unlock.
         let reading = LockPolicy.restrictive(arrived, gate.reading)
@@ -366,6 +375,7 @@ final class MicrophoneReceiver: @unchecked Sendable {
     private func second() {
         handle(.tick)
         let t = now
+        early.expire(at: t)
         let s = model.takeSecond(now: t)
         if testLog, source != nil || s.placed > 0 {
             print("Test microphone: delay \(Int((s.delay * 1000).rounded())) ms (cover \(Int((s.cover * 1000).rounded())) ms), placed \(s.placed), late \(s.late), "

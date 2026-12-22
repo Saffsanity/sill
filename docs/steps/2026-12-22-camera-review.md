@@ -16,6 +16,12 @@ The Mac's guard then refused it, and every minute anew, because the offer after 
 other apps reached six). #586's guard on the device's own engine neither cured nor hid this; `DeviceMicrophone.Starts` is the device's guard on the Mac's
 word, for every Mac without this.
 
+**An offer that came too soon**, found by the gate `removed`: a device answers the first window list with its offer, once, and the Mac threw it away
+while the session was not taken in yet (Sill just opened, its main thread busy). `EarlyMessages` keeps it for the session, for the camera and the
+microphone both.
+**The switch turned while an app watches** changed nothing until the device turned: a VTPixelTransferSession keeps its first scaling mode while the sizes
+stay (`camera-picture` found it); `CameraFit` makes one for each way of fitting.
+
 **The log says it next time**, one line for each use: `CameraWatch` and `MicrophoneWatch`, from the device to the app, naming the first step that gives
 nothing. Settings, the menu and the device's rows say what a person can do, and so do Sill Camera's words, on two lines.
 
@@ -28,7 +34,13 @@ Decided here, for Noah to confirm:
 Learned: a stand-in that ends where Sill hands something over proves nothing past it. Both faults sat in the last step before Apple's framework, in code
 that only a person's own try had ever run. `SILL_TEST_CAMERA=app` and `SILL_TEST_MIC_ENGINE` stand there now.
 
-@@VERIFIED@@
+Verified on 2026-12-22 (loopback, software decoder, synthetic hosts; no camera, microphone, extension or driver). At a6f169654: the release build; the gate
+`seen` 9 of 9, against 1 of 9 with the fault put back (0 pictures, 178 words; now 351 and 3); the gate `engine` 16 of 16, against 0 of 16 (6 recordings and
+the refusal; now 1); Scripts/mic-check/live.py all 52 of 52; Scripts/camera-check/live.py all 62 of 72, of which seven are answered in the commit
+after it (H3's names and H12's first list were the gate's own, H6 the offer that came too soon) and three are H11's, whose stand-in has
+never held (docs/steps/2026-11-18-camera.md): the relay's own socket holds two seconds of the uplink that the stand-in device cannot see. The checks
+camera-picture (750), camera-feed (378), camera-app (4,882), camera-host (205) after that commit; camera, mic-feed, mic-host, microphone,
+mic-device, mic-setup, away-quality and repo-rules before it. The previews and Sill Camera's words, looked at.
 
 Untested, for Noah: CoreMediaIO between the two processes and AVAudioEngine started again on the feed; two minutes in Photo Booth and QuickTime Player
 (docs/camera-plan.md §24.5, docs/microphone-plan.md §16.5).

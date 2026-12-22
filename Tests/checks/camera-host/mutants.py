@@ -15,6 +15,18 @@ M = [
     ("frames in the small messages' room", B, "        return !sample && size", "        return size"),
     ("a format dropped while frames fill it", B, "        return !sample && size <= small && pending + size <= most + reserve", "        return false"),
     ("a byte past the bound", B, "        if pending + size <= most { return true }", "        if pending <= most { return true }"),
+    # What a device says before its session is there.
+    ("an early offer thrown away", B, "        held[id] = mine + [(now, message)]\n        return true", "        return false"),
+    ("early frames kept", B, "        guard !sample, size <= small else { return false }", "        guard size <= small else { return false }"),
+    ("early messages of any length", B, "        guard !sample, size <= small else { return false }", "        guard !sample else { return false }"),
+    ("early messages without end", B, "guard mine.count < Self.perConnection, held", "guard held"),
+    ("any number of early connections", B, "mine.count < Self.perConnection, held[id] != nil || held.count < Self.connections else", "mine.count < Self.perConnection else"),
+    ("a full house lets none add", B, "held[id] != nil || held.count < Self.connections", "held.count < Self.connections"),
+    ("only the newest early message", B, "        held[id] = mine + [(now, message)]", "        held[id] = [(now, message)]"),
+    ("early messages newest first", B, "        held[id] = mine + [(now, message)]", "        held[id] = [(now, message)] + mine"),
+    ("early messages read however old", B, "        (held.removeValue(forKey: id) ?? []).filter { now - $0.at < Self.lifetime }.map(\\.message)", "        (held.removeValue(forKey: id) ?? []).map(\\.message)"),
+    ("early messages read twice", B, "        (held.removeValue(forKey: id) ?? [])", "        (held[id] ?? [])"),
+    ("early messages never let go", B, "            return left.isEmpty ? nil : left", "            return list"),
     # Who may.
     ("refusal: a locked Mac takes the camera", F, "        if !unlocked { return .locked }\n", ""),
     ("refusal: an unpaired key takes it", F, "        if !s.paired || s.key == nil { return .unpaired }", "        if s.key == nil { return .unpaired }"),

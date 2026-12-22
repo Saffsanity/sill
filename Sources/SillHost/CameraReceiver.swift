@@ -81,6 +81,8 @@ final class CameraReceiver: @unchecked Sendable {
     private var keys: [Int: String] = [:]
     private var paired: [Int: Bool] = [:]
     private var nextID = 1
+    /// What a device said before `joined` (EarlyMessages): read then.
+    private var early = EarlyMessages<(StreamMessage, NWConnection, LockPolicy.Reading)>()
     private var decoder: CameraDecoder?
     /// After a new decoder or a failed decode: frames wait for a keyframe (the header's flag).
     private var awaitingKeyframe = true
@@ -128,8 +130,10 @@ final class CameraReceiver: @unchecked Sendable {
             let t = DispatchSource.makeTimerSource(queue: queue)
             t.schedule(deadline: .now() + 1, repeating: 1, leeway: .milliseconds(200))
             t.setEventHandler { [weak self] in
-                self?.handle(.tick)
-                self?.closeSecond()
+                guard let self else { return }
+                handle(.tick)
+                early.expire(at: now)
+                closeSecond()
             }
             t.resume()
             timer = t
@@ -152,12 +156,14 @@ final class CameraReceiver: @unchecked Sendable {
             keys[id] = key.map { Base64URL.encode($0) }
             paired[id] = isPaired
             handle(.joined(id, key: keys[id], paired: isPaired, name: name, away: away, reads: true))
+            for (message, connection, arrived) in early.take(oid, at: now) { take(message, from: connection, arrived: arrived) }
         }
     }
 
     func left(_ connection: NWConnection) {
         let oid = ObjectIdentifier(connection)
         queue.async { [self] in
+            _ = early.take(oid, at: now)
             guard let id = ids.removeValue(forKey: oid) else { return }
             handle(.left(id))
             connections[id] = nil; names[id] = nil; keys[id] = nil; paired[id] = nil
@@ -205,10 +211,9 @@ final class CameraReceiver: @unchecked Sendable {
             return true
         }
         guard taken else { Stats.shared.bump("cam.dropped.backlog"); return }
-        let oid = ObjectIdentifier(connection)
         queue.async { [self] in
             defer { backlog.withLock { $0 -= size } }
-            take(message, from: oid, arrived: arrived)
+            take(message, from: connection, arrived: arrived)
         }
     }
 
@@ -231,8 +236,14 @@ final class CameraReceiver: @unchecked Sendable {
         if let line { print(line) }
     }
 
-    private func take(_ message: StreamMessage, from oid: ObjectIdentifier, arrived: LockPolicy.Reading) {
-        guard let id = ids[oid] else { Stats.shared.bump("cam.refused.unknown"); return }
+    private func take(_ message: StreamMessage, from connection: NWConnection, arrived: LockPolicy.Reading) {
+        guard let id = ids[ObjectIdentifier(connection)] else {
+            // Not a session yet (EarlyMessages): what it says of itself waits for `joined`.
+            let waits = early.hold((message, connection, arrived), from: ObjectIdentifier(connection), sample: message.payload.first == CameraMessage.typeFrame,
+                                   size: message.payload.count, small: CameraMessage.maxFormatPayload, at: now)
+            Stats.shared.bump(waits ? "cam.early" : "cam.refused.unknown")
+            return
+        }
         // Judged at the more restrictive of the reading as it arrived and the reading now (LockPolicy): what a
         // device sent while this Mac was locked never acts after the unlock.
         if case .refuse = LockPolicy.decide(.camera, arrived: arrived, now: gate.reading, paired: paired[id] ?? false) {

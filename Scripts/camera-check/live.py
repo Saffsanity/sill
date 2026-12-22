@@ -144,8 +144,9 @@ def paired(host, out, name):
 
 
 def named(device):
-    """A paired device as the host's lines name it: its name, then its model in parentheses ("ipadA (sillclient)")."""
-    return re.escape(device) + r" \(sillclient\)"
+    """A paired device as the host's lines name it (DeviceNames.shown): a name of its own bare ("ipadA"); one that only says
+    what it is with its model ("ipad (sillclient)")."""
+    return re.escape(device) + r"(?: \(sillclient\))?"
 
 
 def states(text):
@@ -470,6 +471,9 @@ def case_app(out):
     try:
         text, code = client(h, "session", 13, "--tls", "--stats", "--device=ipad", f"--camera={FIXTURE}", identity=ident)
         lists = re.findall(r"windowList: [^\n]*", text)
+        # A device that connects before Sill.app has its first catalog gets an empty list that says nothing yet, as from a Mac
+        # that takes no camera; from the first that says it, each does.
+        while lists and " camera=" not in lists[0]: lists.pop(0)
         cams = sorted({c for l in lists for c in re.findall(r" camera=(\d+)", l)})
         verdict(cams == ["0"] and all(" camera=" in l for l in lists if " locked=1" not in l),
                 f"every window list says camera=0 (Sill.app with a receiver, its Sill Camera never ready here): {cams}")
