@@ -1941,8 +1941,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   scrolls and a pinch the picture; offered on an iPhone and an iPad, never on a Mac,
   `offered`; Hold, Then Drag and Follow the Pointer Direct Touch's, dimmed in Trackpad
   mode, `directTouchRowsAct`; Settings' words); `TrackpadSpeed` (Trackpad Speed, #86:
-  how far the pointer moves for a stroke on the pad, `Sill.trackpadSpeed`, never sent, Normal
-  today's 1.25 frames a stroke; `step`, the pad's whole rule before Follow the Pointer's zoom); pure,
+  how far the pointer moves for a stroke on the pad, `Sill.trackpadSpeed`, never sent; since
+  2026-12-22 a slider from 0.5× to 1.8× in tenths, 1.0×, the default, in its middle and the pad's 1.25 frames a stroke,
+  the five steps' stored words at their places; `step`, the pad's whole rule before Follow the Pointer's zoom; its row in
+  Settings `TrackpadSpeedRow.swift`, pbxproj A942/F942); pure,
   `Tests/checks/pointer-presence`; pbxproj A301/F301),
   `TrackpadGestures` (which stroke on the glass goes silent and which arms,
   the gesture decided as one of its three fingers lifts, and whether it goes

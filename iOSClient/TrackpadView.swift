@@ -236,10 +236,10 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
     private var pinchedThisStroke = false
 
     /// How far the pointer travels for a full swipe across the pad: Trackpad Speed (`TrackpadSpeed`, issue #86; 1.25
-    /// frames per swipe on Normal, the default and the pad's constant before it). The client does not know the Mac's
-    /// size, so a real trackpad's pt-for-pt acceleration is not available to copy. Read as each stroke begins
-    /// (`adoptAnchor`), so the 120 Hz move path reads no defaults.
-    private var speed = TrackpadSpeed.standard
+    /// frames per swipe at 1.0×, the default and the pad's constant before it). The client does not know the Mac's
+    /// size, so a real trackpad's pt-for-pt acceleration is not available to copy. Read at each move, as Follow the
+    /// Pointer's switch is, so the slider in Settings is felt at once, by a stroke under way too.
+    private var speed: TrackpadSpeed { TrackpadSpeed.stored(UserDefaults.standard.string(forKey: TrackpadSpeed.defaultsKey)) }
 
     // One-finger pointer motion: the tracker, from touch-down.
 
@@ -399,7 +399,7 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
         // fingers put it. Only pointer motion: the pad's two-finger scroll is the same either way.
         let following = followsPointer
         let zoom = picture.zoom()
-        // Trackpad Speed (TrackpadSpeed, #86), this stroke's: the finger's travel as fractions of the frame.
+        // Trackpad Speed (TrackpadSpeed, #86), as it stands now: the finger's travel as fractions of the frame.
         let step = StreamZoom.FollowPointer.padStep(speed.step(dx: dx, dy: dy, width: bounds.width, ySpan: ySpan),
                                                     zoom: zoom, on: following)
         pad.move(dx: Double(step.x), dy: Double(step.y))
@@ -421,7 +421,6 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
     /// there keeps the next move from jumping back to the pad's stale idea of it, and makes a tap
     /// click where the pointer is seen. No anchor yet (nothing known this session): it stays.
     private func adoptAnchor() {
-        speed = TrackpadSpeed.stored(UserDefaults.standard.string(forKey: TrackpadSpeed.defaultsKey))
         let f = feed()
         pad.adopt(anchor: f.anchor, reseeds: f.reseeds)
     }

@@ -554,9 +554,11 @@ trackpad's surface laid over it, which hands the Pencil and iPadOS's pointer on 
 the picture; this device's own arrow shows; the tour's picture card is "The Picture
 Is a Trackpad"; Settings dims Hold, Then Drag and Follow the Pointer, Direct Touch's
 rows; anything else is Direct Touch; `-SillSettingsScroll touch` the pane at its row, #178),
-`-Sill.trackpadSpeed slowest|slow|normal|fast|fastest` (the device's Trackpad Speed for one run, in the normal
-app too: how far the pointer moves for a stroke on the trackpad and on the picture in Trackpad mode; anything else is
-Normal, the movement before the setting; `-SillSettingsScroll speed` the pane at its row, #86),
+`-Sill.trackpadSpeed 1.3` (the device's Trackpad Speed for one run, 0.5 to 1.8 in tenths, in the normal
+app too: how far the pointer moves for a stroke on the trackpad and on the picture in Trackpad mode; the five steps' words
+of before 2026-12-22 read as their places, anything else as 1.0, the movement before the setting; `-SillSettingsScroll
+speed` the pane at its row, #86; `-SillTrackpadSpeedLook title|thumb|ticks` its number beside its name, over the thumb,
+or beside its name with the ends and the middle marked, DEBUG),
 `-Sill.holdToLockModifiers 1` (its Hold to Lock
 Modifiers on for one run, in the normal app too: a finger held a second on ctrl,
 opt, cmd or shift locks it, #268; `-SillSettingsScroll keys` the pane at its

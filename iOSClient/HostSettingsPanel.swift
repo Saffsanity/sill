@@ -188,9 +188,6 @@ struct HostSettingsPanel: View {
     /// Include Images (the clipboard's generation 2, StreamClient.clipboardImagesOn): off unless turned on,
     /// shown under Paste on ‹Mac› Right Away while the Mac says it takes images; a change subscribes again.
     @AppStorage(StreamClient.clipboardImagesKey) private var clipboardImages = false
-    /// This device's Trackpad Speed (`TrackpadSpeed`, issue #86): Normal unless changed, read by the trackpad as
-    /// each stroke begins, never sent.
-    @AppStorage(TrackpadSpeed.defaultsKey) private var trackpadSpeedRaw = TrackpadSpeed.standard.rawValue
     /// Custom name for this device in Paired Devices and the Mac's menu bar (issue #118).
     /// This device's own name in Sill (issue #118, PR #199; CustomDeviceName): stored under `Sill.customDeviceName`
     /// only when the field is committed (Return, or leaving it), never each keystroke, so a Mac never hears "S",
@@ -1811,18 +1808,13 @@ struct HostSettingsPanel: View {
 
     @ViewBuilder private var trackpadSpeedRow: some View {
         // Trackpad Speed (issues #86 and #428, TrackpadSpeed; PR #172): how far the pointer moves for a stroke on the
-        // trackpad below the picture and on the picture in Trackpad mode, this device's own, never sent; Normal, the
-        // default, is the movement before it. On every device, since the trackpad below the picture shows wherever a
-        // portrait layout does; after Touch Mode, the row that makes the picture a trackpad.
+        // trackpad below the picture and on the picture in Trackpad mode, this device's own, never sent; a slider with its
+        // number (TrackpadSpeedRow), 1.0×, the default, the movement before the setting. On every device, since the
+        // trackpad below the picture shows wherever a portrait layout does; after Touch Mode, the row that makes the
+        // picture a trackpad.
         Rows {
-            AdaptiveRow(title: TrackpadSpeed.rowTitle, since: nil) {
-                Picker(TrackpadSpeed.rowTitle, selection: Binding(get: { TrackpadSpeed.stored(trackpadSpeedRaw) },
-                                                                  set: { trackpadSpeedRaw = $0.rawValue })) {
-                    ForEach(TrackpadSpeed.allCases, id: \.self) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.menu)
-                .fixedSize()
-            }
+            TrackpadSpeedRow { client.noteAction() }
+                .rowFrame()
         }
         Footnote(text: TrackpadSpeed.footnote(device: device, isiOSAppOnMac: Self.onAMac))
     }
