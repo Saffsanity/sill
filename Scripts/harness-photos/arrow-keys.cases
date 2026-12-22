@@ -4,7 +4,7 @@
 # The switch off, its default: main's six caps, pixel for pixel.
 keys-402-off          -SillLayout 402x874 -SillSafeArea 62,0,34,0
 keys-320-off          -SillLayout 320x568 -SillSafeArea 20,0,0,0
-# On: at rest (six whole and over half of the left arrow; at 320 pt five and over half of shift), and at the end.
+# On: at rest and at the end, whole caps alone since 2026-12-21 (it snaps: function-keys-duo.cases).
 keys-402-on           -SillLayout 402x874 -SillSafeArea 62,0,34,0 -Sill.arrowKeys 1
 keys-402-end          -SillLayout 402x874 -SillSafeArea 62,0,34,0 -Sill.arrowKeys 1 -SillKeyScroll end
 keys-320-on           -SillLayout 320x568 -SillSafeArea 20,0,0,0 -Sill.arrowKeys 1

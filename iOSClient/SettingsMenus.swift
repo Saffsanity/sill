@@ -84,7 +84,8 @@ enum SettingsMenus {
         // Touch and Trackpad.
         case touchMode, trackpadSpeed, holdThenDrag, reverseScrolling, followPointer, thumbnailHold, gestures, pinch
         // Keyboard and Dictation.
-        /// The Keys group: Arrow Keys, Hold to Lock Modifiers, Dictated Line Breaks and its record, Send ⌘ Shortcuts.
+        /// The Keys group: Arrow Keys, Function Keys, Hold to Lock Modifiers, Dictated Line Breaks and its record, Send ⌘
+        /// Shortcuts.
         case hideThumbnails, clipboard, keys
         // Game Controllers: Game Controller, then Touch Controller.
         case gameController
@@ -315,6 +316,7 @@ enum SettingsMenus {
         case .keyboard:
             add("the clipboard", h.clipboard)
             add("arrow keys", h.arrowKeys)
+            add("function keys")
             add("modifier keys")
             add("dictated line breaks")
             add("⌘ shortcuts", h.macKeyCommands)

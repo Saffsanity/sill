@@ -1,0 +1,45 @@
+"""FunctionKeys.swift's mutants: each must compile and make function-keys/main.swift fail. usage: mutants.py ROOT"""
+import os, sys
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import module
+F = "iOSClient/FunctionKeys.swift"
+M = [
+    ("each cap one F key off", F, "0x39 + UInt16(rawValue)", "0x3A + UInt16(rawValue)"),
+    ("F1's and F2's icons do the other's", F, ["case .f1: return .brightnessDown", "case .f2: return .brightnessUp"], ["case .f1: return .brightnessUp", "case .f2: return .brightnessDown"]),
+    ("F4 opens dictation", F, "case .f4: return .spotlight", "case .f4: return .dictation"),
+    ("F7 and F9 swapped", F, ["case .f7: return .rewind", "case .f9: return .fastForward"], ["case .f7: return .fastForward", "case .f9: return .rewind"]),
+    ("F11's icon as F12's", F, 'case .f11: return "speaker.wave.1"', 'case .f11: return "speaker.wave.3"'),
+    ("F6's words another's", F, 'case .f6: return "Do Not Disturb"', 'case .f6: return "Sleep"'),
+    ("Standard Function Keys on by default", F, "static let standardDefault = false", "static let standardDefault = true"),
+    ("a tap presses the F key", F, "return standard ? (.key, .icon) : (.icon, .key)", "return (.key, .icon)"),
+    ("Standard Function Keys changes nothing", F, "return standard ? (.key, .icon) : (.icon, .key)", "return (.icon, .key)"),
+    ("an older Mac sent the icons", F, "guard macTakes else { return (.key, nil) }", "guard macTakes else { return (.icon, nil) }"),
+    ("an older Mac's caps with a hold", F, "guard macTakes else { return (.key, nil) }", "guard macTakes else { return (.key, .key) }"),
+    ("a hold after a second", F, "static let holdSeconds = 0.5", "static let holdSeconds = 1.0"),
+    ("what is latched not with the icon", F, "return KeyChord.modifiersDown(latched) + [.specialKey(name: key.special.rawValue, modifiers: latched.rawValue)]", "return KeyChord.modifiersDown(latched) + [.specialKey(name: key.special.rawValue, modifiers: 0)]"),
+    ("the modifiers' own keys left down", F, "                + KeyChord.modifiersUp(latched)\n", "\n"),
+    ("a tap of the F key down alone", F, "case .key: return KeyChord.press(key.usage, with: latched)", "case .key: return KeyChord.down(key.usage, with: latched)"),
+    ("a timer holds whatever touch is there", F, "touch.id == id, touch.endedAt == nil, !touch.held", "touch.endedAt == nil, !touch.held"),
+    ("a hold after the finger left", F, "touch.id == id, touch.endedAt == nil, !touch.held", "touch.id == id, !touch.held"),
+    ("a hold again and again", F, "touch.id == id, touch.endedAt == nil, !touch.held", "touch.id == id, touch.endedAt == nil"),
+    ("a hold never noted: the lift is a tap too", F, "        touch.held = true\n", ""),
+    ("the F key a hold has down forgotten", F, "        down[key] = latched\n", ""),
+    ("a hold presses the F key and lets it go at once", F, "        return KeyChord.down(key.usage, with: latched)\n    }\n\n    /// The finger left", "        return KeyChord.press(key.usage, with: latched)\n    }\n\n    /// The finger left"),
+    ("the finger leaving lets nothing go", F, "        if touches[key]?.endedAt == nil { touches[key]?.endedAt = time }\n        return letGo(key)", "        if touches[key]?.endedAt == nil { touches[key]?.endedAt = time }\n        return []"),
+    ("the finger leaving not noted", F, "        if touches[key]?.endedAt == nil { touches[key]?.endedAt = time }\n", ""),
+    ("the lift after a hold is a tap", F, "touch.held, time - (touch.endedAt ?? time) <= HeldCap.actionWindow {\n            return letGo(key)", "touch.held, time - (touch.endedAt ?? time) <= HeldCap.actionWindow {\n            return Self.press(key, press, latched: latched)"),
+    ("an action long after a hold is its lift", F, "touch.held, time - (touch.endedAt ?? time) <= HeldCap.actionWindow", "touch.held"),
+    ("a tap is the lift of a hold", F, "if let touch = touches.removeValue(forKey: key), touch.held, time", "if let touch = touches.removeValue(forKey: key), time"),
+    ("a row that goes leaves the timers be", F, "        touches = [:]\n        return down.keys", "        return down.keys"),
+    ("a row that goes lets nothing go", F, "return down.keys.sorted { $0.rawValue < $1.rawValue }.flatMap { letGo($0) }", "return []"),
+    ("the key let go with no modifiers", F, "return KeyChord.up(key.usage, with: modifiers)", "return KeyChord.up(key.usage, with: [])"),
+    ("the key let go again and again", F, "guard let modifiers = down.removeValue(forKey: key) else { return [] }", "guard let modifiers = down[key] else { return [] }"),
+    ("an icon's press leaves the latch", F, "case .specialKey, .key(_, true, _): return true", "case .key(_, true, _): return true"),
+    ("a key's up spends the latch", F, "case .specialKey, .key(_, true, _): return true", "case .specialKey, .key: return true"),
+    ("VoiceOver hears the other one first", F, "tap == .icon ? \"\\(action), \\(name)\" : \"\\(name), \\(action)\"", "tap == .key ? \"\\(action), \\(name)\" : \"\\(name), \\(action)\""),
+    ("the action names what a tap does", F, "\"Press \" + (hold == .key ? name : action)", "\"Press \" + (hold == .icon ? name : action)"),
+    ("Settings says how with the switch off", F, "            guard on else { return adds }\n", ""),
+    ("Settings says nothing of an older Mac", F, "guard macTakes else { return adds + \" They press the plain F keys until you update Sill on \\(mac).\" }", "guard macTakes else { return adds }"),
+    ("Settings says it the wrong way round", F, "return adds + (standard ?", "return adds + (!standard ?"),
+]
+sys.exit(0 if module.mutate("function-keys", M, sys.argv[1]) else 1)
