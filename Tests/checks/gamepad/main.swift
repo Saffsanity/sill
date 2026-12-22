@@ -626,7 +626,7 @@ for place in [R.Place.trackpad, .pane, .fullScreen] {
         (CGRect(x: 0, y: 0, width: 951, height: 669), L.Insets(top: 0, left: 0, bottom: 34, right: 0), CGFloat(24), L.Insets(top: 0, left: 16, bottom: 34, right: 0)),
         (CGRect(x: -14, y: -500, width: 669, height: 951), L.Insets(top: 0, left: 0, bottom: 18, right: 0), 24, L.Insets(top: 0, left: 2, bottom: 18, right: 0)),
         (CGRect(x: 0, y: 0, width: 932, height: 430), L.Insets(top: 0, left: 59, bottom: 21, right: 59), 59, L.Insets(top: 0, left: 59, bottom: 21, right: 59)),
-        (CGRect(x: -100, y: 0, width: 932, height: 430), L.Insets(), 24, L.Insets())] {
+        (CGRect(x: -100, y: 0, width: 932, height: 430), L.Insets(), 24, L.Insets())] as [(CGRect, L.Insets, CGFloat, L.Insets)] {
         let room = R.room(area: CGSize(width: 600, height: 300), screen: screen, safe: safe, swipe: swipe, swipeOnCover: 24, place: place, camera: nil)
         check(room == R.Room(insets: want, margins: [.init(edge: 16, gap: 10), .init(edge: 8, gap: 8)], wide: false), "off the cover, \(place): as it was (\(room.insets))")
         // A camera read where no safe area is at a side (the cover's other ways): nothing to use.
