@@ -158,6 +158,42 @@ check(coordinator.contains("            displays.say(.desktop)\n            desk
       "a test host's is only said to be made")
 check(coordinator.contains("moveVirtualDesktopWindowsOut(waitsForFullScreen: true)\n        displays.remove(.desktop)\n"),
       "it is removed there, its windows moved off it first")
+// The Mac's own screen the main display beside it (MainDisplay; #576, #535): the screens read before the make, the main
+// place given back once it is up, before the Desktop's capture and its windows; later when its rule says so; and in place
+// of the headless release while a device shows it. One configuration, a mirror left in its set, kept by macOS only for
+// the plan that says so; the rule told of each. A test host moves nothing.
+if let make = coordinator.range(of: "    private func makeVirtualDesktop(at now: Double) async {") {
+    let body = String(coordinator[make.upperBound...].prefix(9_500))
+    let read = body.range(of: "screensBefore = MainDisplay.before(now: placesNow(), kept: screensBefore)")
+    let made = body.range(of: "newDisplay = try displays.make(.desktop,")
+    let gives = body.range(of: "        if desktopLife.handsBackAtMake(virtualDesktopSeen(shown: true)) {\n            if let line = await giveMainBack() { print(line) }\n"
+                                + "            guard headlessDisplay === newDisplay, !shuttingDown else { return }\n")
+    let back = body.range(of: "bringVirtualDesktopWindowsBack(to: newDisplay.bounds)")
+    check(read != nil && made != nil && read!.lowerBound < made!.lowerBound, "the Mac's screens read before the make")
+    check(made != nil && gives != nil && back != nil && made!.lowerBound < gives!.lowerBound && gives!.lowerBound < back!.lowerBound,
+          "the main place given back once it is made, before its windows come back, to where it is then")
+} else { check(false, "makeVirtualDesktop not found") }
+check(coordinator.contains("s.isMain = headlessDisplay.map { $0.displayID != 0 && CGMainDisplayID() == $0.displayID } ?? false"),
+      "the rule sees which display is the main one")
+check(coordinator.contains("        case .handBack:\n            virtualDesktopWaited = nil\n            Task { @MainActor in await self.handMainBack() }\n")
+      && coordinator.contains("guard desktopLife.look(virtualDesktopSeen(), at: CFAbsoluteTimeGetCurrent()) == .handBack else { return }\n        virtualDesktopChanging = true "),
+      "the main place given back later when the rule says so, and still does")
+check(occurrences("await giveMainBack()", coordinator) == 4 && occurrences("desktopLife.handedBack(took: ", coordinator) == 2,
+      "every time through one function, which tells the rule whether macOS took it")
+check(coordinator.contains("            if await self.headlessStaysAsVirtualDesktop() { return }\n")
+      && coordinator.contains("guard desktopLife.staysInstead(virtualDesktopSeen()) else { return false }")
+      && coordinator.range(of: "if await self.headlessStaysAsVirtualDesktop() { return }")!.lowerBound < coordinator.range(of: "guard self.releaseStillDue() else { return }")!.lowerBound,
+      "the headless release asks first whether a device shows it as its Virtual Desktop")
+check(occurrences("self.catalog.keepsSills = self.sillsFirst", coordinator) == 2 && !coordinator.contains("keepsSills = self.hasHeadlessDisplay")
+      && coordinator.contains("private var sillsFirst: Bool { hasHeadlessDisplay && desktopLife.role != .virtualDesktop }"),
+      "kept as the Virtual Desktop, it comes after the screens, never first among the Desktop's displays")
+check(coordinator.contains("code = Self.configureOrigins(plan.origins, remember: plan.remember)")
+      && coordinator.contains("for (id, o) in origins where CGDisplayMirrorsDisplay(id) == kCGNullDirectDisplay {")
+      && occurrences("CGCompleteDisplayConfiguration(", coordinator) == 1 && occurrences("remember: plan.remember)", coordinator) == 2,
+      "one configuration, a mirror left out, kept by macOS only where the plan says so")
+check(coordinator.contains("        if testVirtualDesktop {\n            took = testMainDisplay?.handBack(remember: plan.remember) ?? false\n        } else {\n            code = Self.configureOrigins("),
+      "a test host moves no display")
+check(coordinator.contains("        case .remove, .handBack: return true\n"), "the darkening waits for it, as for a removal")
 check(coordinator.contains("displays.onLost[.desktop] = { [weak self] in self?.desktopDisplayLost() }"),
       "the coordinator hears the Desktop's display lost (either role)")
 check(coordinator.contains("private var headlessDisplay: VirtualDisplay? { displays.display(.desktop) }")
