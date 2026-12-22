@@ -50,5 +50,21 @@ rule's situation is for #403's keyboard, and `fullScreen` for #528's swipe: each
 
 **Defaults taken, for Noah to confirm.** Keyboard for Text Fields on (his rule of 2026-11-18 is off for new behaviour; the
 census suggested on); Keyboard When Apps Opens on (as today); Spotlight's button brings the keyboard up; none in Full
-Screen; a button that opens a field (New Note) brings up none, only a tap in the field does; the picture moves up on its side.
+Screen; a button that opens a field (New Note) brings up none, only a tap in the field does; the picture moves up on its
+side; with a hardware keyboard the Apps list is ready to type in whatever its switch says, since no keyboard comes up for it.
 
+**Verified (2026-12-21).** The checks: text-focus 260 with 47 mutants, text-field-keyboard 131 with 53, compatibility with
+17 for kind 64, settings-menus 371 (36 of its mutants run again), lock-policy (22 run again). The loopback gate
+(`Scripts/focus-check/live.py`), 23 of 23: one made-up app, four clients; the tap reaches its client 0.06 to 0.3 s after the
+click, a tap in the field that has the cursor too; one that never said it takes the kind gets nothing; one whose switch is
+off gets nothing until it is on; nothing while the Mac is locked. `swift build -c release` and the iOS app for the
+simulator. 27 photos on the agents' Duo (`Scripts/harness-photos/text-fields-duo.cases`): both rows on the cover, open
+flat, on its side, in large type, off, and dimmed for an older Mac; the keyboard for a tap, for Spotlight and with Apps,
+and none for a field the app moves to, with the switch off, after the hand, in Full Screen and with a hardware keyboard.
+
+**Found on the way.** The agents' simulator had seen a hardware keyboard, so iOS there kept every software keyboard off the
+screen and photos showed the button lit over none: harness-photos.sh now tells it otherwise when a case has
+`-SillHardwareKeyboard 0`.
+
+**Untested, for Noah.** Everything on a real Mac's screen and a real device (the pull request's steps): real apps' fields,
+Spotlight's panel, a page in Chrome or in an app built on a browser waking its accessibility at the first tap.
