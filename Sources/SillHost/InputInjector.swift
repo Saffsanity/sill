@@ -997,7 +997,11 @@ final class InputInjector {
         switchedAt = switchedAt.filter { now - $0 < 1 && $0 <= now }
         guard switchedAt.count < InputSourceSwitch.perSecond else { Stats.shared.bump("in.inputSourceTooMany"); return }
         switchedAt.append(now)
-        guard let table = inputSources.table(for: language) else { return }
+        guard let table = inputSources.table(for: language) else {
+            // Only a test host that was given none (MacInputSources): it says what it was told all the same.
+            print(InputSourceSwitch.line(language, .nothing("this test host has no input sources")))
+            return
+        }
         let outcome = InputSourceSwitch.resolve(language, table)
         print(InputSourceSwitch.line(language, outcome))
         guard case .change(let source, let method) = outcome else { return }

@@ -127,7 +127,7 @@ package enum InputSourceSwitch {
         case nothing(String)
     }
 
-    /// What a device's switch does on this Mac: to `language`'s source, or with none as this Mac's Caps Lock.
+    /// What a device's switch does on this Mac: to the source `target` names, unless it is selected already.
     package static func resolve(_ language: String?, _ table: MacInputSourceTable) -> Outcome {
         switch target(language, table) {
         case .failure(let why): return .nothing(why.words)
@@ -139,6 +139,8 @@ package enum InputSourceSwitch {
 
     package struct Why: Error, Equatable { package var words: String }
 
+    /// The source for what the device sends next, its keyboard now `language`'s, or with none the one this Mac's own
+    /// Caps Lock goes to (the rule at the top).
     package static func target(_ language: String?, _ table: MacInputSourceTable) -> Result<MacInputSource, Why> {
         let current = table.source(table.current)
         let latin = table.source(table.lastLatin).flatMap { $0.plainLatin ? $0 : nil } ?? table.sources.first { $0.plainLatin }
@@ -173,7 +175,7 @@ package enum InputSourceSwitch {
     }
 
     /// Whether a device's keyboard for `language` types the Latin alphabet directly, as the device judges it
-    /// (KeyTyping.typesOnMac): Vietnamese and Hawaiian compose, so the Mac's own source for them is wanted.
+    /// (KeyTyping.typesOnMac), so that its keys are sent: Vietnamese and Hawaiian compose, so their text is.
     package static func typesLatin(_ language: String) -> Bool {
         Locale.Language(identifier: language).script?.identifier == "Latn" && !composesLatin(language)
     }
