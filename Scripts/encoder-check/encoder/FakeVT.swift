@@ -294,6 +294,7 @@ final class Stats {
     private let lock = UnfairLock()
     private var counts: [String: Int] = [:]
     func bump(_ key: String) { lock.run { counts[key, default: 0] += 1 } }
+    func time(_ key: String, _ seconds: Double) {}
     func take() -> [String: Int] { lock.run { defer { counts = [:] }; return counts } }
 }
 

@@ -23,6 +23,7 @@ package final class Stats {
     private let lock = NSLock()
     // Guarded by `lock`.
     private var counts: [String: Int] = [:]
+    private var times: [String: (count: Int, sum: Double, longest: Double)] = [:]
     private var clients = 0
     private var windows = 0
     /// Set by a quiet tick: the next bump (or client) must wake the 1 s timer. Keeps `bump` to one
@@ -54,6 +55,15 @@ package final class Stats {
         armed = false
         lock.unlock()
         if wake { DispatchQueue.main.async { self.goFast() } }
+    }
+
+    /// How long something took (a frame in the encoder), beside a counter bumped for it: the line says the second's
+    /// average and its longest in milliseconds, "enc.ms 8.3/11.0".
+    func time(_ key: String, _ seconds: Double) {
+        lock.lock()
+        let t = times[key] ?? (0, 0, 0)
+        times[key] = (t.count + 1, t.sum + seconds, max(t.longest, seconds))
+        lock.unlock()
     }
 
     /// Connected clients. With any, the line prints every second even when nothing is counted.
@@ -108,6 +118,8 @@ package final class Stats {
         lock.lock()
         let snapshot = counts
         counts = [:]
+        let took = times
+        times = [:]
         let clients = self.clients, windows = self.windows
         let quiet = snapshot.isEmpty && clients == 0
         if quiet { armed = true }
@@ -120,7 +132,9 @@ package final class Stats {
             return
         }
         if !fast { fast = true; schedule() }           // a heartbeat tick found work (normally bump wakes us first)
-        let line = snapshot.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: "  ")
+        let words = snapshot.mapValues { "\($0)" }
+            .merging(took.mapValues { String(format: "%.1f/%.1f", $0.sum / Double($0.count) * 1000, $0.longest * 1000) }) { count, _ in count }
+        let line = words.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: "  ")
         let who = clients == 1 ? "1 client" : "\(clients) clients"
         print("[1s] " + (line.isEmpty ? "nothing captured" : line) + " · " + who)
     }

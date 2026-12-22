@@ -336,6 +336,29 @@ check(rows("This iPhone") == ["iPhone (iPhone18,9) · iOS 27.3 · Sill 0.7.1 (4)
 check(rows("Sound") == ["AAC-ELD · 48 kHz · stereo", "86 ms behind the picture · 0 late"], "Sound: \(rows("Sound"))")
 check(sections.allSatisfy { $0.rows.allSatisfy { !$0.spoken.isEmpty } }, "every row has words for VoiceOver")
 
+// The Mac's part of a frame's way, and why it sent no more frames in its second.
+var aged = f; aged.macAgeMs = 9.34; aged.macAgeMaxMs = 14.1
+check(rows("Mac", S.sections(aged)).contains("Captured to encoded 9.34 ms, worst 14.1"), "the frame's age on the Mac: \(rows("Mac", S.sections(aged)))")
+aged.macAgeMaxMs = nil
+check(rows("Mac", S.sections(aged)).contains("Captured to encoded 9.34 ms") && !rows("Mac").contains { $0.hasPrefix("Captured to") },
+      "its worst left out when not known, and the row with it from a Mac that does not say")
+var short = f; short.captured = 92; short.encoded = 57; short.skipped = 35
+check(rows("Mac", S.sections(short)).last == "The encoder can’t keep up: 35 of 92 skipped",
+      "Noah's 01:37:03 on 2026-12-22, 92 captured and 57 encoded at 120: the encoder is the limit: \(rows("Mac", S.sections(short)))")
+var calm = f; calm.captured = 42; calm.encoded = 42; calm.skipped = 0
+check(rows("Mac", S.sections(calm)).last == "Only changes are sent: 42 in the last second", "42 changes at 120: said so")
+for (captured, skipped, rate, says) in [
+    (118, 1, 120, nil), (108, 0, 120, nil), (107, 0, 120, .picture(changes: 107)), (57, 0, 60, nil), (54, 0, 60, nil), (53, 0, 60, .picture(changes: 53)),
+    (100, 10, 120, .encoder(skipped: 10, captured: 100)), (100, 9, 120, .picture(changes: 100)), (20, 2, 120, .picture(changes: 20)),
+    (20, 3, 120, .encoder(skipped: 3, captured: 20)), (0, 0, 120, nil), (1, 0, 120, .picture(changes: 1)),
+] as [(Int?, Int?, Int?, S.MacLimit?)] {
+    check(S.macLimit(captured: captured, skipped: skipped, rate: rate) == says,
+          "\(captured ?? -1) captured, \(skipped ?? -1) skipped at \(rate ?? -1): \(String(describing: S.macLimit(captured: captured, skipped: skipped, rate: rate)))")
+}
+check(S.macLimit(captured: nil, skipped: 9, rate: 120) == nil && S.macLimit(captured: 40, skipped: nil, rate: nil) == nil
+      && S.macLimit(captured: 40, skipped: nil, rate: 120) == .picture(changes: 40) && S.macLimit(captured: 40, skipped: 20, rate: nil) == .encoder(skipped: 20, captured: 40),
+      "a figure the Mac does not say: nothing made of it")
+
 // The Mac's battery only from a Mac that has one.
 check(!rows("Mac").contains { $0.hasPrefix("Battery") }, "no battery row without one")
 var battery = f; battery.macBattery = 82; battery.macCharging = true

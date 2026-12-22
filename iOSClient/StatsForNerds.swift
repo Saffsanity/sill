@@ -96,6 +96,9 @@ enum StatsForNerds {
         var encoder: String?
         var encodeMs: Double?
         var encodeMaxMs: Double?
+        /// From a frame's capture until it left the encoder, the wait for the encoder included: the Mac's part of the way.
+        var macAgeMs: Double?
+        var macAgeMaxMs: Double?
         var captured: Int?
         var encoded: Int?
         var skipped: Int?
@@ -145,6 +148,13 @@ enum StatsForNerds {
         static let copied = "Copied"
         static let olderMac = "A newer Sill for Mac shows more here."
         static let graphLabel = "Frames a second, the last minute"
+        /// Under the Mac's frames a second: why they are no more.
+        static func limit(_ l: MacLimit) -> String {
+            switch l {
+            case .encoder(let skipped, let captured): return "The encoder can’t keep up: \(skipped) of \(captured) skipped"
+            case .picture(let changes): return "Only changes are sent: \(changes) in the last second"
+            }
+        }
     }
 
     /// A row: what it says, what VoiceOver says, and whether it names a person or a place (left out of the copy).
@@ -242,6 +252,10 @@ enum StatsForNerds {
                 encSpoken.append("\(number(ms)) milliseconds a frame" + (f.encodeMaxMs.map { ", worst \(number($0))" } ?? ""))
             }
             if !enc.isEmpty { mac.append(Row(text: enc.joined(separator: " · "), spoken: encSpoken.joined(separator: ", "))) }
+            if let ms = f.macAgeMs {
+                let worst = f.macAgeMaxMs.map { ", worst \(number($0))" } ?? ""
+                mac.append(Row(text: "Captured to encoded \(number(ms)) ms" + worst, spoken: "Captured to encoded, \(number(ms)) milliseconds" + worst))
+            }
             var frames: [String] = []
             if let c = f.captured { frames.append("captured \(c)") }
             if let e = f.encoded { frames.append("encoded \(e)") }
@@ -249,6 +263,9 @@ enum StatsForNerds {
             if !frames.isEmpty {
                 let text = "Frames a second: " + frames.joined(separator: " · ")
                 mac.append(Row(text: text, spoken: "Frames a second, " + frames.joined(separator: ", ")))
+            }
+            if let why = macLimit(captured: f.captured, skipped: f.skipped, rate: f.macRate) {
+                mac.append(Row(text: Copy.limit(why), spoken: Copy.limit(why)))
             }
         }
         if let b = f.macBattery {
@@ -289,6 +306,21 @@ enum StatsForNerds {
             if !sound.isEmpty { out.append(Section(title: "Sound", rows: sound, graphAfter: nil)) }
         }
         return out
+    }
+
+    /// Why the Mac sent no more frames in its last second, as its own counts tell it: its encoder had no room for a tenth or
+    /// more of what was captured, or what it shows changed fewer times than the stream's rate allows (`rate`, less a tenth:
+    /// the Mac sends a picture only when something changed). Nil when it kept to the rate, showed nothing new, or does not
+    /// say.
+    enum MacLimit: Equatable {
+        case encoder(skipped: Int, captured: Int)
+        case picture(changes: Int)
+    }
+    static func macLimit(captured: Int?, skipped: Int?, rate: Int?) -> MacLimit? {
+        guard let captured, captured > 0 else { return nil }
+        if let skipped, skipped >= 3, skipped * 10 >= captured { return .encoder(skipped: skipped, captured: captured) }
+        if let rate, captured * 10 < rate * 9 { return .picture(changes: captured) }
+        return nil
     }
 
     /// "Sill 0.7.1 (4)".

@@ -194,6 +194,9 @@ final class VirtualStage {
 
     var isStaged: Bool { display != nil && placement != nil }
 
+    /// The refresh rate of the stage's display as CoreGraphics reads it (it is made at the stream's: `prepare`); nil with none.
+    var displayHz: Double? { (display?.reading?.hz).map(Double.init) }
+
     /// Only a successful look begun after preparation can change the running filter: a second copy of the app
     /// started or quit (StageCaptureWindows' `.application` against `.display`). The copy's own windows coming and
     /// going change nothing: the display's capture shows them as they are drawn.

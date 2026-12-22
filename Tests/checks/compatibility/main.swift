@@ -245,6 +245,19 @@ check(StatsWire.figures(Data(("{\"model\":\"" + String(repeating: "M", count: 50
 check(MacStats(captured: -3, encoded: -1, skipped: -2, encodeMs: -1, encodeMaxMs: .nan) == MacStats(captured: 0, encoded: 0, skipped: 0, encodeMs: 0),
       "never negative, never not a number")
 check(MacStats.hardware == "hardware" && MacStats.software == "software", "the encoder's two words")
+// What holds the rate, and a frame's age on the Mac (branch perf-120): optional, so a Mac before them says neither.
+let heldFigures = MacStats(encoder: MacStats.hardware, captured: 57, encoded: 57, asked: 120, heldBy: MacStats.limit, displayHz: 60, ageMs: 9.34, ageMaxMs: 14.06)
+check(Wire.decode(MacStats.self, from: Wire.encode(heldFigures)) == heldFigures && heldFigures.ageMs == 9.3 && heldFigures.ageMaxMs == 14.1,
+      "the rate's hold and a frame's age round-trip, to a tenth")
+check(json(MacStats(asked: 120, heldBy: "limit", displayHz: 60)) == #"{"asked":120,"displayHz":60,"heldBy":"limit"}"#,
+      "their names on the wire: \(json(MacStats(asked: 120, heldBy: "limit", displayHz: 60)))")
+check(MacStats.limit == "limit" && MacStats.display == "display", "what holds a rate, in the wire's words")
+check(MacStats(asked: -1, displayHz: -60, ageMs: .infinity, ageMaxMs: -3) == MacStats(asked: 0, displayHz: 0, ageMaxMs: 0), "no nonsense in them either")
+do {
+    // An older device's reader of this second: the fields it does not know are skipped.
+    struct Before: Codable, Equatable { var encoder: String?; var captured: Int?; var encodeMs: Double? }
+    check(Wire.decode(Before.self, from: Wire.encode(heldFigures)) == Before(encoder: "hardware", captured: 57), "a device from before them reads the rest")
+}
 check(Wire.encode(figures).count < 400, "one small message")
 check(StreamMessageKind(rawValue: 58) == .macStats && StreamMessageKind.macStats.rawValue == 58, "kind 58 is Stats for Nerds'")
 

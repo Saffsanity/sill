@@ -1,0 +1,132 @@
+// StreamRate (Sources/SillHost/StreamRate.swift): the rate a stream runs at and what holds it under the rate its devices
+// ask (this Mac's Frame Rate, the display's refresh rate, the software encoder), and how often ScreenCaptureKit is asked
+// for a frame so that the stream gets that rate: Noah's Sill.log of a month shows it gave 107 frames of 120 asked for one
+// frame's time apart. Compiled with that file alone (run.sh):
+//   swiftc -O Sources/SillHost/StreamRate.swift Tests/checks/stream-rate/main.swift
+import Foundation
+
+var failures = 0, checks = 0
+func check(_ ok: Bool, _ what: @autoclosure () -> String) {
+    checks += 1
+    if ok { print("ok   \(what())") } else { failures += 1; print("FAIL \(what())") }
+}
+/// Many cases under one line.
+func all(_ what: String, _ cases: () -> String?) {
+    checks += 1
+    if let bad = cases() { failures += 1; print("FAIL \(what): \(bad)") } else { print("ok   \(what)") }
+}
+typealias R = StreamRate
+func rule(_ asked: Int?, _ limit: Int = 120, software: Bool = false, _ hz: Double? = nil) -> R.Ruling {
+    R.ruling(asked: asked, limit: limit, software: software, displayHz: hz)
+}
+func says(_ r: R.Ruling, _ rate: Int, _ heldBy: R.Hold?) -> Bool { r.rate == rate && r.heldBy == heldBy }
+
+// MARK: - The rate, and what holds it
+
+check(says(rule(120), 120, nil), "an iPhone Duo's 120 with nothing in the way: 120, held by nothing")
+check(says(rule(120, 120, 120), 120, nil), "on a 120 Hz display (the Virtual Desktop made at it, a ProMotion screen): 120, held by nothing")
+check(says(rule(120, 60, 60), 60, .limit), "Frame Rate at 60 (Noah's Mac from 01:38:21 to 01:59:08), the Virtual Desktop made at it: 60, held by the setting")
+check(says(rule(120, 60, 120), 60, .limit), "Frame Rate at 60 on a 120 Hz display: held by the setting")
+check(says(rule(120, 30), 30, .limit), "Frame Rate at 30: 30, held by the setting")
+check(says(rule(120, 120, 60), 60, .display), "a 60 Hz monitor: 60, held by the display")
+check(says(rule(120, 120, 59.94), 60, .display), "a 59.94 Hz one: 60, held by the display")
+check(says(rule(120, 120, 75), 75, .display), "a 75 Hz one: 75, held by the display")
+check(says(rule(120, 60, 30), 30, .display), "a 30 Hz display under a limit of 60: held by the display")
+check(says(rule(120, software: true), 60, .software), "the software encoder: 60, held by it")
+check(says(rule(120, 120, software: true, 30), 30, .display), "the software encoder on a 30 Hz display: held by the display")
+check(says(rule(120, 60, software: true, 60), 60, .limit), "all three at 60: the setting is named, which a person can change")
+check(says(rule(120, 120, software: true, 60), 60, .display), "the display and the software encoder at 60: the display")
+check(says(rule(60, 120, 120), 60, nil), "a 60 Hz device: 60, which is what it asks")
+check(says(rule(60, 60, software: true, 60), 60, nil), "a 60 Hz device with everything at 60: held by nothing")
+check(says(rule(nil), 60, nil), "no device has said: 60")
+check(says(rule(10), 24, nil) && says(rule(120, 10), 24, .limit) && says(rule(120, 120, 5), 24, .display), "never under 24, whoever asks")
+check(rule(144, 120).asked == 144 && rule(nil).asked == 60 && rule(10).asked == 24, "what the devices ask is said as it is, 60 before any has, 24 at least")
+for hz in [0, -60, Double.nan, .infinity, 100_000] {
+    check(says(rule(120, 120, hz), 120, nil), "a display that reads \(hz) Hz reports none: 120")
+}
+
+/// The rate as StreamCoordinator worked it out before this rule: the devices' highest held to 24 and to the limit, the
+/// software encoder's 60, then the display's (DesktopDisplays.rate).
+func before(_ asked: Int?, _ limit: Int, _ software: Bool, _ hz: Double?) -> Int {
+    let wanted = min(limit, max(24, asked ?? 60)), effective = software ? min(wanted, 60) : wanted
+    guard let hz, hz > 0, hz < 1000 else { return effective }
+    return min(effective, max(24, Int(hz.rounded())))
+}
+let askeds: [Int?] = [nil] + stride(from: 0, through: 240, by: 6).map { $0 }
+let hertz: [Double?] = [nil, 0, .nan, 23.98, 30, 48, 50, 59.94, 60, 75, 90, 100, 119.88, 120, 144, 165, 240, 999, 1000]
+all("the same rate as before in every case, and a hold named exactly when it is under what is asked, by one that is at it") {
+    for asked in askeds { for limit in 24...120 { for software in [false, true] { for hz in hertz {
+        let r = rule(asked, limit, software: software, hz)
+        let old = before(asked, limit, software, hz)
+        if r.rate != old { return "\(String(describing: asked)) asked, limit \(limit), software \(software), \(String(describing: hz)) Hz: \(r.rate), before \(old)" }
+        if (r.heldBy != nil) != (r.rate < r.asked) { return "\(r) for limit \(limit), software \(software), \(String(describing: hz)) Hz" }
+        switch r.heldBy {
+        case .limit?: if limit != r.rate { return "the limit named at \(limit): \(r)" }
+        case .display?: if max(24, Int((hz ?? 0).rounded())) != r.rate || limit == r.rate { return "the display named at \(String(describing: hz)): \(r)" }
+        case .software?: if !software || r.rate != 60 || limit == 60 || hz.map({ $0.rounded() == 60 }) == true { return "the software encoder named: \(r)" }
+        case nil: break
+        }
+    } } } }
+    return nil
+}
+
+// MARK: - How often the capture is asked
+
+func ms(_ rate: Int, _ hz: Double?) -> Double { R.captureInterval(rate: rate, displayHz: hz) * 1000 }
+func near(_ a: Double, _ b: Double) -> Bool { abs(a - b) < 0.001 }
+check(near(ms(120, 120), 4.1667), "120 on a 120 Hz display: half a refresh, 4.17 ms")
+check(near(ms(60, 60), 8.3333) && near(ms(60, 59.94), 8.3417), "60 on a 60 or 59.94 Hz display: half a refresh")
+check(near(ms(120, 60), 8.3333), "120 on a 60 Hz display (a window whose display is not known to hold it): half of its refresh")
+check(near(ms(60, 120), 15.6667), "60 on a 120 Hz display (Frame Rate at 60): a frame's time less what the capture adds")
+check(near(ms(30, 120), 32.3333) && near(ms(60, 75), 15.6667), "30 on a 120 Hz display, 60 on a 75 Hz one: the same rule")
+check(near(ms(120, nil), 7.3333) && near(ms(60, nil), 15.6667), "a display not known: a frame's time less what the capture adds")
+check(near(ms(120, 0), 7.3333) && near(ms(120, .nan), 7.3333), "one that reports none: the same")
+check(ms(1000, nil) > 0 && ms(0, nil) > 0 && ms(-5, nil) > 0, "always a time, whatever the rate")
+check(R.captureWords(rate: 120, displayHz: 120) == "asked every 4.2 ms of a 120 Hz display", "the capture line's words: \(R.captureWords(rate: 120, displayHz: 120))")
+check(R.captureWords(rate: 60, displayHz: 59.94) == "asked every 8.3 ms of a 60 Hz display", "a 59.94 Hz display's: \(R.captureWords(rate: 60, displayHz: 59.94))")
+check(R.captureWords(rate: 120, displayHz: nil) == "asked every 7.3 ms", "with none known: \(R.captureWords(rate: 120, displayHz: nil))")
+
+/// ScreenCaptureKit as Sill.log shows it, with one constant: a display that changes at every refresh; a change that comes
+/// at least `interval` after the last frame handed over goes out at once, an earlier one when the time is up and `late`
+/// more, the newest change at that moment. How many frames a second come out, over 20 s.
+func delivered(interval: Double, displayHz: Double, late: Double) -> Double {
+    var seed: UInt64 = 42
+    func jitter() -> Double { seed = seed &* 6364136223846793005 &+ 1442695040888963407; return (Double(seed >> 40) / Double(1 << 24) - 0.5) * 0.0004 }
+    let seconds = 20.0
+    var last = -1.0, due: Double?, frames = 0
+    for k in 0..<Int(displayHz * seconds) {
+        let t = Double(k) / displayHz + jitter()
+        if let d = due, d <= t { last = d; due = nil; frames += 1 }
+        if t - last >= interval { last = t; due = nil; frames += 1 } else if due == nil { due = last + interval + late }
+    }
+    return Double(frames) / seconds
+}
+// The old way, one frame's time: the log's medians in full motion, from the one constant (each within two frames).
+for (rate, hz, seen) in [(60, 60.0, 57.0), (75, 75.0, 70.0), (120, 120.0, 107.0), (30, 60.0, 29.0)] {
+    let model = delivered(interval: 1 / Double(rate), displayHz: hz, late: R.late)
+    check(abs(model - seen) <= 2, "asked one frame's time, the model gives \(String(format: "%.1f", model)) of \(rate): Sill.log's \(Int(seen))")
+}
+// The rule: the whole rate on a display at the stream's rate, about it on a faster one, never under what the old way gave.
+for (rate, hz) in [(120, 120.0), (60, 60.0), (75, 75.0), (60, 59.94), (90, 90.0), (30, 30.0)] {
+    let got = delivered(interval: R.captureInterval(rate: rate, displayHz: hz), displayHz: hz, late: R.late)
+    check(got > hz * 0.998 && got < hz * 1.002, "asked by the rule, \(rate) on a \(hz) Hz display: \(String(format: "%.1f", got))")
+}
+for (rate, hz) in [(60, 120.0), (30, 120.0), (30, 60.0), (60, 75.0), (90, 120.0), (24, 60.0)] {
+    let got = delivered(interval: R.captureInterval(rate: rate, displayHz: hz), displayHz: hz, late: R.late)
+    let old = delivered(interval: 1 / Double(rate), displayHz: hz, late: R.late)
+    check(got > Double(rate) * 0.985 && got < Double(rate) * 1.015 && got >= old,
+          "asked by the rule, \(rate) on a \(hz) Hz display: \(String(format: "%.1f", got)) (the old way \(String(format: "%.1f", old)))")
+}
+all("never over the rate asked by more than a twentieth or so (a rate just under the display's takes every refresh), nor over what the display shows, for any rate and display") {
+    for rate in stride(from: 24, through: 120, by: 6) { for hz in [30.0, 50, 59.94, 60, 75, 100, 120, 144] {
+        for known in [true, false] {
+            let got = delivered(interval: R.captureInterval(rate: rate, displayHz: known ? hz : nil), displayHz: hz, late: R.late)
+            if got > Double(rate) * 1.055 { return "\(rate) on \(hz) Hz (known \(known)): \(got)" }
+            if got > hz * 1.002 { return "\(rate) on \(hz) Hz (known \(known)): \(got), more than it shows" }
+        }
+    } }
+    return nil
+}
+
+print(failures == 0 ? "stream-rate: \(checks) checks passed" : "stream-rate: \(failures) of \(checks) checks FAILED")
+exit(failures == 0 ? 0 : 1)

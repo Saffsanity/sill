@@ -86,6 +86,16 @@ MUTANTS = [
     ("W15 jitter over the samples, not the changes", "        let j = sum / Double(samples.count - 1)\n", "        let j = sum / Double(samples.count)\n"),
     ("W16 the time zone ignored", "        f.timeZone = timeZone\n", "        f.timeZone = TimeZone(identifier: \"UTC\")\n"),
     ("W17 a remote route without its how", "            let text = f.remoteHow.map { \"\\(route), \\($0)\" } ?? route\n", "            let text = route\n"),
+    # Why the Mac sent no more frames, and a frame's age on it
+    ("L1 the encoder named for a frame or two", "skipped >= 3, skipped * 10 >= captured", "skipped * 10 >= captured"),
+    ("L2 the encoder named for any skipped frames", "skipped >= 3, skipped * 10 >= captured", "skipped >= 3"),
+    ("L3 the encoder never named", "        if let skipped, skipped >= 3, skipped * 10 >= captured { return .encoder(skipped: skipped, captured: captured) }\n", ""),
+    ("L4 changes counted against the whole rate", "captured * 10 < rate * 9", "captured < rate"),
+    ("L5 a still second explained", "        guard let captured, captured > 0 else { return nil }\n", "        guard let captured else { return nil }\n"),
+    ("L6 the encoder's words for the changes", "            case .picture(let changes): return \"Only changes are sent: \\(changes) in the last second\"\n",
+     "            case .picture(let changes): return \"The encoder can’t keep up: \\(changes)\"\n"),
+    ("L7 the age without its worst", "let worst = f.macAgeMaxMs.map { \", worst \\(number($0))\" } ?? \"\"", "let worst = \"\""),
+    ("L8 an age of 0 when the Mac says none", "            if let ms = f.macAgeMs {\n", "            if let ms = Optional(f.macAgeMs ?? 0) {\n"),
 ]
 caught = 0
 for name, old, new in MUTANTS:

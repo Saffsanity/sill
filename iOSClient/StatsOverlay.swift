@@ -173,6 +173,8 @@ final class StatsSampler: ObservableObject {
             if ProcessInfo.processInfo.systemUptime - mac.at < 3 {
                 f.encodeMs = mac.figures.encodeMs
                 f.encodeMaxMs = mac.figures.encodeMaxMs
+                f.macAgeMs = mac.figures.ageMs
+                f.macAgeMaxMs = mac.figures.ageMaxMs
                 f.captured = mac.figures.captured
                 f.encoded = mac.figures.encoded
                 f.skipped = mac.figures.skipped
@@ -244,10 +246,12 @@ final class StatsSampler: ObservableObject {
         f.macModel = "Mac16,10"; f.macOS = "27.2.1"; f.macSill = "0.7.1"
         f.streaming = .virtualDesktop(width: 979, height: 594, scale: 2, hz: 120)
         f.encoder = MacStats.hardware; f.encodeMs = 4.1; f.encodeMaxMs = 9.3; f.captured = 118; f.encoded = 117; f.skipped = 1
+        f.macAgeMs = 5.2; f.macAgeMaxMs = 11.4
         if mac == "battery" { f.macBattery = 82; f.macCharging = true }
         if mac == "old" {
             f.olderMac = true
             f.macModel = nil; f.macOS = nil; f.encoder = nil; f.encodeMs = nil; f.encodeMaxMs = nil
+            f.macAgeMs = nil; f.macAgeMaxMs = nil
             f.captured = nil; f.encoded = nil; f.skipped = nil
         }
         f.deviceKind = deviceKind; f.deviceModel = "\(UIDevice.current.model) (iPhone18,9)"; f.system = UIDevice.current.systemVersion
