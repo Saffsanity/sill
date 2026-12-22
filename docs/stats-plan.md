@@ -71,6 +71,24 @@ Every figure is measured; one that is not known is left out of its row, never sh
 | | time to decode a frame | left out: the display layer decodes inside itself and says nothing of the time |
 | Sound | codec, rate, channels | the format playing (`AudioOutput.playingFormat`) |
 | | behind the picture, late | `linkStats.soundBehindMs`, `soundLate` (as before) |
+| Microphone | its level | each capture buffer's five levels of 20 ms (`MicrophoneLevel`), measured on the capture's queue only while a meter is on screen |
+| | codec, rate, channels, bitrate | the recording's format as this device told the Mac (`MicrophoneCapture.format`; the Mac says only which codecs it takes) |
+| | packets a second, dropped | counted as the link takes or leaves each message (`MicrophoneMeter`); the rate over five seconds, the drops over a minute |
+
+## The microphone
+
+Noah, 2026-12-22, after trying it: "Looks really good, would love to add a microphone visualization as well if that
+feature is enabled." While Share Microphone is on, this device records and the Mac's word is that an app there uses it
+(`StatsForNerds.hears`), the strip ends with a microphone and a small level, and the panel has a Microphone section
+last: its format, the level, its packets. Otherwise nothing of it shows and nothing is measured.
+
+- `MicrophoneLevel` (pure): a buffer's five levels, 0 to 1 between 60 and 10 dB under full scale, even in decibels.
+- `MicrophoneMeter`, one a capture: fed on `sill.mic` where the samples already pass (`MicrophoneCapture.send`). With
+  no meter on screen a buffer costs one look at a lock. With one, five root mean squares (Accelerate) each 100 ms, handed to
+  the meter on the main thread past SwiftUI.
+- `MicrophoneMeterView`: Core Animation layers set ten times a second, carried between by the render server. No timer,
+  no display link, no view's body.
+- Nothing new on the wire, no sample kept; Copy has the two rows, never sound.
 
 ## The copy
 

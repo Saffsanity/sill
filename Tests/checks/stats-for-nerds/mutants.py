@@ -1,4 +1,4 @@
-"""Mutants of StatsForNerds.swift (iOSClient): each changes it in one place and must make the check (main.swift) fail.
+"""Mutants of StatsForNerds.swift, MicrophoneLevel.swift and MicrophoneMeter.swift (iOSClient): each changes one in one place and must make the check (main.swift) fail.
 A mutant that does not compile counts as not caught. usage: mutants.py"""
 import os, subprocess, sys
 SP = os.path.dirname(os.path.abspath(__file__))
@@ -6,7 +6,8 @@ ROOT = os.path.abspath(os.path.join(SP, "..", "..", ".."))   # the repository
 OUT = os.path.join(ROOT, ".build", "checks", "stats-for-nerds")
 os.makedirs(OUT, exist_ok=True)
 SRC = os.path.join(ROOT, "iOSClient/StatsForNerds.swift")
-orig = open(SRC).read()
+L, W = (os.path.join(ROOT, "iOSClient", n) for n in ("MicrophoneLevel.swift", "MicrophoneMeter.swift"))
+# A mutant is (name, old, new) of StatsForNerds.swift, or (name, old, new, file).
 MUTANTS = [
     # The ask
     ("A1 asked again every list", "        guard wanted != asked else { return (asked, .none) }\n", ""),
@@ -92,16 +93,41 @@ MUTANTS = [
     ("turned on by every window", "mutating func hold() -> Bool { count += 1; return count == 1 }", "mutating func hold() -> Bool { count += 1; return true }"),
     ("put back by the first to go", "            count -= 1\n            return count == 0\n", "            count -= 1\n            return true\n"),
     ("a release too many", "            guard count > 0 else { return false }\n", ""),
+    # The microphone (Noah, 2026-12-22)
+    ("M1 shown though the Mac does not hear it", "{ shared && recording && macUses }", "{ shared && recording }"),
+    ("M2 shown while nothing is shared", "{ shared && recording && macUses }", "{ recording && macUses }"),
+    ("M3 the bitrate in bits", 'format.append("\\(number(Double(b) / 1000)) kbps")', 'format.append("\\(b) kbps")'),
+    ("M4 no level in its section", "graphAfter: nil, levelAfter: 1))", "graphAfter: nil))"),
+    ("M5 the strip says nothing of it", '        if f.microphone != nil { parts.append("the Mac hears the microphone") }\n', ""),
+    ("M6 the drops left out", '            sent.append("\\(mic.dropped) dropped in the last minute")\n', '            if mic.dropped > 0 { sent.append("\\(mic.dropped) dropped in the last minute") }\n'),
+    ("L1 a level even in amplitude", "    let decibels = 20 * log10(rms)\n", "    let decibels = floor + rms * (ceiling - floor)\n", L),
+    ("L2 power's decibels", "20 * log10(rms)", "10 * log10(rms)", L),
+    ("L3 past the meter's end", "return min(1, max(0, (decibels - floor) / (ceiling - floor)))", "return max(0, (decibels - floor) / (ceiling - floor))", L),
+    ("L4 the leftover lost", "length = i == parts - 1 ? all.count - from : size", "length = min(size, 960)", L),
+    ("L5 every part the first", "let from = i * size", "let from = 0 * i", L),
+    ("L6 the oldest levels kept", "(old + new).suffix(count)", "(old + new).prefix(count)", L),
+    ("L7 the loudest falls at once", "static let hold = 1.0", "static let hold = 0.2", L),
+    ("L8 the loudest never falls", "static let fall: Float = 0.8", "static let fall: Float = 0", L),
+    ("L9 the loudest under the level now", "value = max(level, value - ", "value = max(0, value - ", L),
+    ("L10 the rate without its time", "Int((Double(seconds.reduce(0) { $0 + $1.packets }) / time).rounded())", "seconds.reduce(0) { $0 + $1.packets }", L),
+    ("W-a measured with no meter on screen", "    func heard(_ samples: [Float]) {\n        guard lock.withLock({ watched }) else { return }\n", "    func heard(_ samples: [Float]) {\n", W),
+    ("W-b a meter gone still fed", "views.remove(view)", "_ = view", W),
+    ("W-c the first to go stops the rest", "let any = !views.allObjects.isEmpty", "let any = on", W),
+    ("W-d the counts never start again", "            defer { packets = 0; dropped = 0 }\n", "", W),
+    ("W-e a dropped message counted as sent", "if taken { packets += carried } else { dropped += carried }", "packets += carried", W),
+    ("W-f the end not told", "        show(Array(repeating: 0, count: MicrophoneLevel.slices), after: 0.1)\n", "", W),
 ]
 caught = 0
-for name, old, new in MUTANTS:
+for name, old, new, *where in MUTANTS:
+    target = where[0] if where else SRC
+    orig = open(target).read()
     if orig.count(old) != 1:
         print(f"{name}: NOT APPLIED (pattern found {orig.count(old)} times)"); continue
-    src = os.path.join(OUT, "StatsForNerds.swift")
+    src = os.path.join(OUT, os.path.basename(target))
     open(src, "w").write(orig.replace(old, new, 1))
     exe = os.path.join(OUT, "mutant")
     if os.path.exists(exe): os.remove(exe)
-    c = subprocess.run(["swiftc", "-O", src, os.path.join(SP, "main.swift"), "-o", exe], capture_output=True, text=True)
+    c = subprocess.run(["swiftc", "-O", src, *(f for f in (SRC, L, W) if f != target), os.path.join(SP, "main.swift"), "-o", exe], capture_output=True, text=True)
     if c.returncode != 0:
         print(f"{name}: did not compile: {c.stderr.strip().splitlines()[0] if c.stderr.strip() else ''}"); continue
     r = subprocess.run([exe], capture_output=True, text=True, timeout=600)

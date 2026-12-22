@@ -143,7 +143,26 @@ enum StatsForNerds {
         var soundChannels: Int?
         var soundBehind: Int?
         var soundLate: Int?
+
+        /// This device's microphone, while it is shared and the Mac hears it (`hears`).
+        var microphone: Microphone?
     }
+
+    /// What this device's microphone sends: the recording's format as this device told the Mac, and its packets.
+    struct Microphone: Equatable {
+        var codec: String?
+        var rate: Int?
+        var channels: Int?
+        /// Bits a second.
+        var bitrate: Int?
+        /// Packets a second over the last few seconds (MicrophoneLevel.rate).
+        var packets: Int?
+        /// Packets left out over the last minute because the connection was behind or away.
+        var dropped = 0
+    }
+
+    /// Whether the microphone shows: shared with this Mac, recording, and the Mac says an app there uses it from this device.
+    static func hears(shared: Bool, recording: Bool, macUses: Bool) -> Bool { shared && recording && macUses }
 
     enum Streaming: Equatable {
         case nothing
@@ -179,6 +198,8 @@ enum StatsForNerds {
         var rows: [Row]
         /// The Picture section draws the frames-a-second graph after its second row.
         var graphAfter: Int?
+        /// The Microphone section draws its level after its first row.
+        var levelAfter: Int? = nil
     }
 
     /// "116 fps · 7 ms · 18.4 Mbps · Wi‑Fi": the strip.
@@ -192,10 +213,12 @@ enum StatsForNerds {
         var parts = ["\(f.arriving) frames a second", f.roundTrip.map { "\($0.typical) millisecond round trip" } ?? "no round trip yet",
                      "\(mbps(f.mbps)) megabits a second"]
         if let route = f.route { parts.append(route == "Wi\u{2011}Fi" ? "Wi-Fi" : route) }
+        if f.microphone != nil { parts.append("the Mac hears the microphone") }
         return parts.joined(separator: ", ")
     }
 
-    /// The panel's sections, in order: Picture, Network, Mac, This ‹device›, and Sound while it plays.
+    /// The panel's sections, in order: Picture, Network, Mac, This ‹device›, Sound while it plays, and Microphone while the
+    /// Mac hears it.
     static func sections(_ f: Figures) -> [Section] {
         var out: [Section] = []
 
@@ -307,6 +330,25 @@ enum StatsForNerds {
             if let l = f.soundLate { timing.append("\(l) late") }
             if !timing.isEmpty { sound.append(Row(text: timing.joined(separator: " · "), spoken: timing.joined(separator: ", ").replacingOccurrences(of: " ms ", with: " milliseconds "))) }
             if !sound.isEmpty { out.append(Section(title: "Sound", rows: sound, graphAfter: nil)) }
+        }
+
+        // Microphone, only while the Mac hears it
+        if let mic = f.microphone {
+            var format: [String] = []
+            if let c = mic.codec { format.append(c.uppercased()) }
+            if let r = mic.rate { format.append("\(number(Double(r) / 1000)) kHz") }
+            if let ch = mic.channels { format.append(ch == 1 ? "mono" : ch == 2 ? "stereo" : "\(ch) channels") }
+            if let b = mic.bitrate { format.append("\(number(Double(b) / 1000)) kbps") }
+            var rows: [Row] = []
+            if !format.isEmpty {
+                rows.append(Row(text: format.joined(separator: " · "), spoken: format.joined(separator: ", ")
+                    .replacingOccurrences(of: "kHz", with: "kilohertz").replacingOccurrences(of: "kbps", with: "kilobits a second")))
+            }
+            var sent: [String] = []
+            if let p = mic.packets { sent.append("\(p) packets a second") }
+            sent.append("\(mic.dropped) dropped in the last minute")
+            rows.append(Row(text: sent.joined(separator: " · "), spoken: sent.joined(separator: ", ")))
+            out.append(Section(title: "Microphone", rows: rows, graphAfter: nil, levelAfter: 1))
         }
         return out
     }

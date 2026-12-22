@@ -68,6 +68,8 @@ enum BatteryWatch {
 /// second's figures redraw the overlay alone, never the stream screen. Main thread.
 final class StatsSampler: ObservableObject {
     @Published private(set) var figures = StatsForNerds.Figures()
+    /// The microphone's level while `figures.microphone` shows it. Its meters are handed the levels past this object.
+    private(set) var meter: MicrophoneMeter?
 
     private weak var client: StreamClient?
     private var subscription: AnyCancellable?
@@ -76,6 +78,9 @@ final class StatsSampler: ObservableObject {
     /// away waiting for a keyframe, keyframes.
     private var minute: [(dropped: Int?, waited: Int, keyframes: Int)] = []
     private var history: [Int] = []
+    /// The microphone's packets, second by second, while the Mac hears it: the last minute's, and when it was last read.
+    private var micSeconds: [(packets: Int, dropped: Int, length: Double)] = []
+    private var micReadAt: TimeInterval?
     /// The display layer's renderer's counts at the last reading, and what the second since showed and dropped.
     private var lastRenderer: (frames: Int, dropped: Int, at: TimeInterval)?
     private var shown: Int?
@@ -104,6 +109,7 @@ final class StatsSampler: ObservableObject {
             lastRenderer = nil
             shown = nil
             dropped = nil
+            forgetMicrophone()
             if watchesBattery { watchesBattery = false; BatteryWatch.release() }
         }
     }
@@ -127,8 +133,35 @@ final class StatsSampler: ObservableObject {
             shown = nil
             dropped = nil
         }
-        figures = Self.figures(client: client, stats: stats, minute: minute, history: history, shown: shown,
+        var now = Self.figures(client: client, stats: stats, minute: minute, history: history, shown: shown,
                                deviceKind: deviceKind)
+        now.microphone = readMicrophone(client)
+        figures = now
+    }
+
+    /// The microphone's facts this second, and its meter: nothing at all unless it is shared, records, and the Mac's word is
+    /// that an app there uses it.
+    private func readMicrophone(_ client: StreamClient) -> StatsForNerds.Microphone? {
+        guard StatsForNerds.hears(shared: MicrophoneSwitch.shared.on, recording: client.micRuns, macUses: client.micState?.wanted == true),
+              let capture = client.micCapture, let format = capture.format?.format else { forgetMicrophone(); return nil }
+        let now = ProcessInfo.processInfo.systemUptime, read = capture.meter.taken()
+        if meter === capture.meter, let last = micReadAt {
+            micSeconds = Array((micSeconds + [(read.packets, read.dropped, now - last)]).suffix(60))
+        } else {
+            // What was counted before the first look has no length.
+            micSeconds = []
+        }
+        meter = capture.meter
+        micReadAt = now
+        return StatsForNerds.Microphone(codec: format.codec, rate: format.sampleRate, channels: format.channels, bitrate: format.bitrate,
+                                        packets: MicrophoneLevel.rate(micSeconds.suffix(5).map { ($0.packets, $0.length) }),
+                                        dropped: micSeconds.reduce(0) { $0 + $1.dropped })
+    }
+
+    private func forgetMicrophone() {
+        meter = nil
+        micSeconds = []
+        micReadAt = nil
     }
 
     /// The display layer's own count of the frames it showed and dropped, read for the next second (iOS 17.4 on); left
@@ -278,6 +311,10 @@ final class StatsSampler: ObservableObject {
         f.deviceKind = deviceKind; f.deviceModel = "\(UIDevice.current.model) (iPhone18,9)"; f.system = UIDevice.current.systemVersion
         f.appVersion = "0.7.1"; f.appBuild = "4"; f.thermal = .nominal; f.lowPower = false; f.battery = 64
         f.soundCodec = "aac-eld"; f.soundRate = 48_000; f.soundChannels = 2; f.soundBehind = 86; f.soundLate = 0
+        if UserDefaults.standard.bool(forKey: "SillStatsMic") {
+            f.microphone = .init(codec: "aac-eld", rate: 48_000, channels: 1, bitrate: 64_000, packets: 100, dropped: 0)
+            mockMicrophone()
+        }
         figures = f
         // `-SillStatsTick 1`: the figures change once a second as a live session's do (the harness's CPU cases measure
         // the overlay's own cost against the switch off); still otherwise, so the photos compare pixel for pixel.
@@ -295,6 +332,27 @@ final class StatsSampler: ObservableObject {
         }
     }
     private var mockTimer: Timer?
+
+    /// `-SillStatsMic 1`: a scripted voice, never a microphone: words of a few syllables with pauses between, as levels, a
+    /// buffer's five every tenth of a second under `-SillStatsTick 1`, else two seconds of them at once, still.
+    private func mockMicrophone() {
+        let made = MicrophoneMeter()
+        meter = made
+        func voice(_ i: Int) -> Float {
+            let t = Double(i) * 0.02, word = t.truncatingRemainder(dividingBy: 1.7)
+            guard word < 1.2 else { return 0.06 + 0.02 * Float(sin(t * 40)) }
+            return Float(0.12 + 0.62 * abs(sin(word * 7.5)) * (0.75 + 0.25 * sin(t * 23)))
+        }
+        var next = 0
+        func buffer() -> [Float] { defer { next += MicrophoneLevel.slices }; return (next..<next + MicrophoneLevel.slices).map(voice) }
+        if UserDefaults.standard.bool(forKey: "SillStatsTick") {
+            micTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { _ in made.show(buffer(), after: 0.1) }
+        } else {
+            // Once the meters are on screen.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { for _ in 0..<31 { made.show(buffer(), after: 0) } }
+        }
+    }
+    private var micTimer: Timer?
     #endif
 }
 
@@ -352,12 +410,12 @@ struct StatsOverlay: View {
             // The strip and the panel's rows measured, never drawn and never touched.
             Color.clear.frame(width: 0, height: 0)
                 .overlay(alignment: .topLeading) {
-                    strip(f).fixedSize().hidden()
+                    strip(f, live: false).fixedSize().hidden()
                         .background(GeometryReader { g in Color.clear.preference(key: StatsStripSizeKey.self, value: g.size) })
                 }
                 .overlay(alignment: .topLeading) {
                     if size == .full {
-                        rows(f).frame(width: Self.panelWidth - 2 * Self.padding).fixedSize(horizontal: false, vertical: true).hidden()
+                        rows(f, live: false).frame(width: Self.panelWidth - 2 * Self.padding).fixedSize(horizontal: false, vertical: true).hidden()
                             .background(GeometryReader { g in Color.clear.preference(key: StatsPanelHeightKey.self, value: g.size.height) })
                     }
                 }
@@ -368,7 +426,7 @@ struct StatsOverlay: View {
                     .frame(width: r.width, height: r.height, alignment: .topLeading)
                     .position(x: r.midX, y: r.midY)
             } else if let r = stripFrame {
-                strip(f)
+                strip(f, live: true)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                     .frame(width: r.width, height: r.height)
@@ -400,12 +458,24 @@ struct StatsOverlay: View {
     static let padding: CGFloat = 10
     static let headerHeight: CGFloat = 40
 
-    private func strip(_ f: StatsForNerds.Figures) -> some View {
-        Text(StatsForNerds.compact(f))
-            .font(.caption.monospacedDigit())
+    /// The strip's line, and the microphone's level at its end while the Mac hears it. `live`: the copy on screen, not the
+    /// one that is only measured, whose meter is a blank of the same size.
+    private func strip(_ f: StatsForNerds.Figures, live: Bool) -> some View {
+        HStack(spacing: 5) {
+            Text(StatsForNerds.compact(f))
+                .font(.caption.monospacedDigit())
+            if f.microphone != nil {
+                Image(systemName: "mic.fill").font(.system(size: 9)).foregroundStyle(Palette.accent)
+                level(live).frame(width: 26, height: 12)
+            }
+        }
             .foregroundStyle(Palette.text)
             .padding(.horizontal, 8)
             .padding(.vertical, 4)
+    }
+
+    @ViewBuilder private func level(_ live: Bool) -> some View {
+        if live { MicrophoneMeterView(meter: sampler.meter) } else { Color.clear }
     }
 
     private func panel(_ f: StatsForNerds.Figures, height: CGFloat) -> some View {
@@ -438,7 +508,7 @@ struct StatsOverlay: View {
             .frame(height: Self.headerHeight)
             .padding(.horizontal, Self.padding)
             ScrollView(.vertical) {
-                rows(f)
+                rows(f, live: true)
                     .padding(.horizontal, Self.padding)
                     .padding(.bottom, Self.padding)
             }
@@ -449,7 +519,7 @@ struct StatsOverlay: View {
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
-    private func rows(_ f: StatsForNerds.Figures) -> some View {
+    private func rows(_ f: StatsForNerds.Figures, live: Bool) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             ForEach(Array(StatsForNerds.sections(f).enumerated()), id: \.offset) { index, section in
                 Text(section.title)
@@ -466,6 +536,11 @@ struct StatsOverlay: View {
                     if section.graphAfter == i + 1 {
                         StatsGraph(history: f.history, ceiling: f.macRate)
                             .frame(height: 28)
+                            .padding(.vertical, 3)
+                    }
+                    if section.levelAfter == i + 1 {
+                        level(live)
+                            .frame(height: 22)
                             .padding(.vertical, 3)
                     }
                 }

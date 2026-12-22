@@ -426,5 +426,74 @@ do {
     check(h.hold(), "and on again with the next")
 }
 
+
+// MARK: The microphone (Noah, 2026-12-22: "a microphone visualization as well if that feature is enabled")
+
+for bits in 0..<8 {
+    check(S.hears(shared: bits & 1 != 0, recording: bits & 2 != 0, macUses: bits & 4 != 0) == (bits == 7),
+          "the microphone shows only shared, recording and heard by the Mac: \(bits)")
+}
+check(!S.sections(f).contains { $0.title == "Microphone" } && !S.compactSpoken(f).contains("microphone"), "no microphone, nothing said of it")
+var talking = f
+talking.microphone = S.Microphone(codec: "aac-eld", rate: 48_000, channels: 1, bitrate: 64_000, packets: 100, dropped: 3)
+let mic = S.sections(talking).last!
+check(mic.title == "Microphone" && mic.levelAfter == 1 && mic.graphAfter == nil, "the last section, its level after its first row")
+check(mic.rows.map(\.text) == ["AAC-ELD · 48 kHz · mono · 64 kbps", "100 packets a second · 3 dropped in the last minute"], "its rows: \(mic.rows.map(\.text))")
+check(mic.rows.map(\.spoken) == ["AAC-ELD, 48 kilohertz, mono, 64 kilobits a second", "100 packets a second, 3 dropped in the last minute"], "…as VoiceOver reads them")
+check(S.sections(talking).dropLast() == S.sections(f)[...] && S.sections(f).allSatisfy { $0.levelAfter == nil }, "the other sections as without it")
+check(S.compact(talking) == S.compact(f) && S.compactSpoken(talking) == S.compactSpoken(f) + ", the Mac hears the microphone", "the strip's words the same, and said")
+let copiedMic = S.copied(talking, at: Date(timeIntervalSince1970: 0))
+check(copiedMic.contains("\nMicrophone\nAAC-ELD · 48 kHz · mono · 64 kbps\n100 packets a second · 3 dropped in the last minute\n"), "the copy has its numbers")
+check(mic.rows.allSatisfy { !$0.named }, "and names nobody")
+var bare = f; bare.microphone = S.Microphone()
+check(S.sections(bare).last!.rows.map(\.text) == ["0 dropped in the last minute"], "nothing known yet: only what is")
+
+typealias L = MicrophoneLevel
+func tone(_ amplitude: Float, _ n: Int) -> [Float] { (0..<n).map { amplitude * Float(sin(2 * .pi * 440 * Double($0) / 48_000)) } }
+check(L.level(rms: 0) == 0 && L.level(rms: -1) == 0 && L.level(rms: .nan) == 0 && L.level(rms: .infinity) == 0, "silence, and no measurement: 0")
+check(L.level(rms: 1) == 1 && L.level(rms: 0.0005) == 0, "full scale and louder than speech: 1; under the floor: 0")
+check(abs(L.level(rms: pow(10, -35 / 20)) - 0.5) < 1e-4 && abs(L.level(rms: pow(10, -22.5 / 20)) - 0.75) < 1e-4, "even in decibels: -35 dB the middle, -22.5 dB three quarters")
+let even = L.levels(tone(0.1, 4_800))
+check(even.count == 5 && even.allSatisfy { abs($0 - L.level(rms: 0.1 / Float(2).squareRoot())) < 0.01 }, "a steady tone: five even levels")
+let rising = L.levels((0..<5).flatMap { tone(0.01 * pow(2, Float($0)), 960) })
+check(zip(rising, rising.dropFirst()).allSatisfy { $0 < $1 } && rising.count == 5, "a buffer's parts in the order they were heard")
+check(L.levels([]) == [] && L.levels([0.5, 0.5, 0.5]).count == 3 && L.levels(tone(0.1, 4_803)).count == 5, "none for no samples, a short buffer's few, a leftover with the last")
+check(L.levels(Array(repeating: 0, count: 960 * 4) + tone(0.5, 963)).last! > 0.9, "the last part takes what is left over")
+check(L.history([], adding: [1, 2], count: 4) == [0, 0, 1, 2] && L.history([1, 2, 3], adding: [4, 5], count: 4) == [2, 3, 4, 5]
+      && L.history([1, 2, 3], adding: [], count: 2) == [2, 3], "the last levels, nothing before them")
+var peak = L.Peak()
+peak.hear(0.8, after: 0.1)
+for _ in 0..<10 { peak.hear(0.2, after: 0.1) }
+check(peak.value == 0.8, "the loudest stands for a second")
+for _ in 0..<3 { peak.hear(0.2, after: 0.1) }
+check(peak.value < 0.8 && peak.value > 0.5, "then falls: \(peak.value)")
+for _ in 0..<40 { peak.hear(0.2, after: 0.1) }
+check(peak.value == 0.2, "never under the level now")
+peak.hear(0.9, after: 0.1)
+check(peak.value == 0.9, "a louder one at once")
+check(L.rate([]) == nil && L.rate([(10, 0)]) == nil, "no time, no rate")
+check(L.rate([(90, 1), (110, 1), (100, 1)]) == 100 && L.rate([(100, 0.5)]) == 200, "packets a second over the seconds counted")
+
+// The meter: nothing measured while none is on screen, five levels a buffer while one is, the packets counted either way.
+final class Sink: MicrophoneMeterSink {
+    var got: [[Float]] = []
+    func hear(_ levels: [Float], after seconds: Double) { got.append(levels) }
+}
+func settle() { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+let meter = MicrophoneMeter(), sink = Sink()
+meter.heard(tone(0.1, 4_800)); meter.ended(); settle()
+check(sink.got.isEmpty, "no meter on screen: nothing")
+meter.watch(sink, true); meter.heard(tone(0.1, 4_800)); settle()
+check(sink.got == [L.levels(tone(0.1, 4_800))], "on screen: a buffer's levels")
+meter.ended(); settle()
+check(sink.got.last == [0, 0, 0, 0, 0] && sink.got.count == 2, "the recording's end: silence")
+let other = Sink()
+meter.watch(other, true); meter.watch(sink, false); meter.heard(tone(0.2, 4_800)); settle()
+check(sink.got.count == 2 && other.got.count == 1, "one gone, the other still fed")
+meter.watch(other, false); meter.heard(tone(0.2, 4_800)); settle()
+check(other.got.count == 1, "the last gone: nothing again")
+meter.sending(10); meter.sent(true); meter.sending(10); meter.sent(true); meter.sending(4); meter.sent(false)
+check(meter.taken() == (20, 4) && meter.taken() == (0, 0), "packets sent and dropped, since the last look")
+
 print("\(checks) checks, \(failures) failed")
 exit(failures == 0 ? 0 : 1)

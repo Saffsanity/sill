@@ -484,7 +484,9 @@ rendering where each click of a synthetic host's test tone was heard),
 `-SillStats compact|full|off` (Stats for Nerds, docs/stats-plan.md: the overlay on for the run at that size, made-up
 figures in the mock, still; `off` hides it whatever the switch says), `-SillStatsMac old|battery` (the mock's Mac: an
 older Sill for Mac, whose rows say a newer one shows more; one with a battery), `-SillStatsTick 1` (the mock's figures
-change once a second, as a session's do: the CPU cases), `-SillSettingsScroll stats` (the panel at the switch: Picture and Display's page, its last row),
+change once a second, as a session's do: the CPU cases), `-SillStatsMic 1`
+(this device's microphone in them, its level a scripted voice, moving under `-SillStatsTick 1`, else still; never a
+microphone) with `-SillStatsMicLook bars|bar|wave` (the meter's three drawings, DEBUG), `-SillSettingsScroll stats` (the panel at the switch: Picture and Display's page, its last row),
 `-statsForNerds 1` (the switch itself, stored on for the run),
 `-SillRecording count|starting|on|low` (the mock's recording of the stream, #284: the count, "Starting…",
 the light, the light low on space, over the picture and as the row pinned at the top of Settings; no

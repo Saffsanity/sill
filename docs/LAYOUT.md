@@ -1830,6 +1830,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   switch is on, the display layer's renderer's shown and dropped frames while its picture is the one on screen, battery
   monitoring while on (`BatteryWatch`); the client's ask,
   `updateStatsAsk`; `.statsKeepOff()`, what the overlay keeps off; pbxproj A5D2/F5D2),
+  `MicrophoneLevel` (how loud a capture buffer is, for the overlay's microphone: five levels of 20 ms, the loudest held, the
+  packets' rate; pure; A943/F943), `MicrophoneMeter` (one capture's levels and packet counts for the overlay, measured
+  only while a meter is on screen; Foundation only; A944/F944; both `Tests/checks/stats-for-nerds`) and `MicrophoneMeterView`
+  (the meter's layers in the strip and the panel; A945/F945),
   `StreamClient+Viewport`, `ContentView` (connect screen with rows ending in
   Wired, Wi-Fi, Direct or Remote, the hint and Search Nearby, Add a Mac…, and
   a footer along the bottom, "Needs the free Sill app on your Mac." with links
