@@ -39,6 +39,8 @@ function makeFilm(facts, words, options) {
   const bigNames = (n => n.length < bigPeople.length && n.length ? n.concat([andMore(bigPeople.length - n.length)]) : n)(shown(bigPeople)), firstNamed = names && first && shown([first.login]).length > 0;
   // The day the most people's changes landed together, after the first one.
   const manyDay = days.filter(q => q.day > firstDay + 1 && q.day < (shipDay || 48)).reduce((b, q) => q.people.length > (b ? b.people.length : 2) ? q : b, null);
+  const manyLine = manyDay ? say(words.more, { day: manyDay.day, Count: inWords(manyDay.people.length) }) : '';
+  const manyNames = manyDay && names ? (n => n.length && n.length < manyDay.people.length ? n.concat([andMore(manyDay.people.length - n.length)]) : n)(shown(manyDay.people)) : [];
 
   // The names at the top: from the first one on, everybody whose change landed is named as the window lights. Days close
   // together (two apart, or before the row has been read) share a row, laid out whole before anybody is in it, so no name ever
@@ -58,7 +60,7 @@ function makeFilm(facts, words, options) {
   if (quiet) for (let d = quiet[0]; d <= quiet[1]; d++) pace(d, 23);
   if (videoDay && firstDay - videoDay === 6) pace(videoDay, 135, 39, 39, 39, 45, 51); else if (firstDay) pace(firstDay - 3, 24, 27, 32);
   if (firstDay) pace(firstDay, 180, 40, 30, 25);
-  if (manyDay) pace(manyDay.day, 153);
+  if (manyDay) pace(manyDay.day, Math.max(60, Math.ceil(60 * (0.80 + (manyLine + manyNames.join('')).length / 19)) - 6 * STEP));    // as long as its names take to read
   if (shipDay && bigDay) for (let d = shipDay; d < bigDay - 5; d++) pace(d, 19);
   days.forEach(q => { const n = arriving(q.day); if (n) pace(q.day, STEP + 7 * n); });
   if (shipDay) pace(shipDay, 39);
@@ -234,7 +236,7 @@ function makeFilm(facts, words, options) {
   sentence(T.title, at[publicDay || 5] - 0.33, words.title, words.legend);
   const quietAt = quiet ? Math.max(at[quiet[0] + 1] + 0.1, publicDay ? at[publicDay] + 3.15 : 0) : 0;
   if (publicDay) sentence(at[publicDay], quiet ? quietAt - 0.33 : at[publicDay] + 3.1, say(facts.publicRelease ? words.openSourceRelease : words.openSource));
-  if (quiet && facts.releases.some(r => r.day < quiet[0])) sentence(quietAt, (videoDay ? at[videoDay] : at[quiet[1] + 1] + 0.5) - 0.33, words.quiet, null, GREY);
+  if (quiet && facts.releases.some(r => r.day < quiet[0])) sentence(quietAt, (videoDay ? at[videoDay] : at[quiet[1] + 1] + 0.5) - 0.33, words.quiet);
   if (videoDay) sentence(at[videoDay], at[videoDay] + 3.85, say(words.video[0]), words.video[1]);
   if (first) {
     const a = at[firstDay], b = at[firstDay + 1] + 0.75;
@@ -250,8 +252,8 @@ function makeFilm(facts, words, options) {
     out.rows = row + 1; return out;
   }
   if (manyDay) {
-    const d = manyDay.day, a = at[d] + 0.35, b = at[d + 7] - 0.20, who = names ? shown(manyDay.people) : [];
-    line(say(words.more, { day: d, Count: inWords(manyDay.people.length) }), FONT.title, 960, who.length ? UPPER : ONE, a, b, mid);
+    const d = manyDay.day, a = at[d] + 0.35, b = at[d + 7] - 0.20, who = manyNames;
+    line(manyLine, FONT.title, 960, who.length ? UPPER : ONE, a, b, mid);
     if (who.length) rows(who, FONT.who, 44, 1640).forEach((q, i) => line(q.name, FONT.who, q.x, LOWER + 52 * q.row, a + 0.25 + 0.075 * i, b, { color: ACCENT, kind: 'name' }));
   }
   // The names, as their windows light. `lit`: every later moment one of theirs lands.
@@ -299,10 +301,10 @@ function makeFilm(facts, words, options) {
       // As large as the space takes, 1,700 points wide, in the middle of what is left over the sill.
       let size = 56, font, all, pitch; const everyone = more ? list.concat([more]) : list;
       do { size -= 2; font = { size, weight: 'medium', tracking: -size * 0.008 }; all = rows(everyone, font, size * 0.95, 1700, size * 0.86); pitch = Math.min(size * 2.0, 88); } while (all.rows * pitch > 520 && size > 22);
-      const top = (more || look === 'warm' ? 634 : 596) - (all.rows - 1) * pitch / 2 + size * 0.35, step = Math.min(0.055, 1.6 / all.length);
+      const top = (look === 'warm' ? 634 : 596) - (all.rows - 1) * pitch / 2 + size * 0.35, step = Math.min(0.055, 1.6 / all.length);
       all.forEach((q, i) => line(q.name, font, q.x, top + q.row * pitch, a + step * i, b, { on: 'thanks', color: q.name === more ? SOFT : WHITE, kind: 'credit', look: q.name === more ? null : look, in: 0.3, out: 0.3, rise: 5 }));
     };
-    if (listed[0]) card(credited, null, S.list, S.sponsors - 0.15, 'blue');
+    if (listed[0]) card(credited, facts.people.length > credited.length ? andMore(facts.people.length - credited.length) : null, S.list, S.sponsors - 0.15, 'blue');
     if (listed[1]) card(sponsors, supporters.total > sponsors.length ? say(words.andMore, { count: thousands(supporters.total - sponsors.length) }) : null, S.sponsors + 0.45, end, 'warm');
   }
   // The close, in the last film's places (its lockup's sill at y 666).
