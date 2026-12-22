@@ -74,7 +74,7 @@ function makeFilm(facts, words, options) {
 
   // MARK: The sections after day 100
   const S = { hundred: at[N] }, STAT = 2.0;
-  S.back = S.hundred + 2.2; S.landed = S.back + 3.0; S.free = S.back + 1.75;
+  S.back = S.hundred + 2.2; S.landed = S.back + 3.0; S.free = S.back + 2.2;     // the words wait for the sill to pass their place
   S.stats = S.free + (treatment === 'apps' || treatment === 'keys' ? 3.5 : 2.45); S.statsEnd = S.stats + stats.length * STAT;
   S.track = stats.length ? S.statsEnd + 0.6 : S.stats + 0.3; S.lock = S.track + 2.0;
   S.thanks = S.track + 1.35; S.close = S.thanks + 4.0; S.fade = S.close + 3.7; S.end = S.fade + 1.15;
@@ -204,7 +204,7 @@ function makeFilm(facts, words, options) {
   {
     const gap = 34, w = words.free.map(s => D ? options.measure(s, FONT.under) : 0), all = w.reduce((p, q) => p + q, 0) + gap * (w.length - 1);
     let x = 960 - all / 2; words.free.forEach((s, i) => { line(s, FONT.under, x, 948, S.free + 0.45 * i, S.free + 2.35, { in: 0.35, out: 0.25 }); x += w[i] + gap; });
-    line(words.whatItIs, FONT.note, 960, 1004, S.back + 1.35, S.free + 2.35, { align: 0, color: GREY, out: 0.25 });
+    line(words.whatItIs, FONT.note, 960, 1004, S.back + 1.85, S.free + 2.35, { align: 0, color: GREY, out: 0.25 });
   }
   stats.forEach((s, i) => {
     const a = tap(i) + 0.14, b = tap(i) + STAT - 0.12, quick = { in: 0.28, out: 0.20 };
@@ -253,7 +253,7 @@ function makeFilm(facts, words, options) {
   };
   const starDay = facts.starsByDay ? facts.starsByDay.findIndex(v => v > 0) + 1 : 0;
   function counter(g, t) {
-    const gone = 1 - ease(over(t, S.back - 0.25, S.back + 0.15));
+    const gone = 1 - ease(over(t, S.back - 0.50, S.back - 0.05));       // all gone before the camera leaves the wall
     const c = camera(t), a = clamp(1 - (c.k - 1.03) / 0.35) * ease(over(t, 6.6, 7.4)) * gone;
     if (a > 0) {
       const d = Math.max(1, playing(t));
@@ -371,7 +371,7 @@ function makeFilm(facts, words, options) {
       if (t < S.lock) {
         const v = stage(t), s = screen(t), z = v.z;
         const win = toFrame(v, onPad([DESK.x, DESK.y, DESK.w, DESK.h])), inner = toFrame(v, [CONTENT.x, CONTENT.y, CONTENT.w, CONTENT.h]);
-        const rim = 1 - ease(over(t, S.back, S.back + 0.05)) * 0;
+        const rim = ease(over(t, S.back, S.back + 0.8));                  // the window's corners round as its edges come into view
         if (s.show < 1) st.views.push(Object.assign({ rect: win, radius: 8 * z * rim, scale: inner[2] / 1920, at: [inner[0] + inner[2] / 2, inner[1] + inner[3] / 2], opacity: 1 - s.show }, wall));
         const p = D.IPAD.picture, BAR = 22;
         if (s.show > 0) { const r = toFrame(v, onPad(p)), aside = treatment === 'apps'; st.views.push({ rect: r, radius: D.IPAD.radius * z, scale: (aside ? 0.31 : 0.612) * z, at: aside ? [r[0] + 676 * z, r[1] + 236 * z] : [r[0] + r[2] / 2, r[1] + (r[3] + BAR * z) / 2 - 2 * z], opacity: s.show, x: 960, y: 512, k: 1, ambient: 1, spill: 1, plaster: 0.30, set: 1 }); }
