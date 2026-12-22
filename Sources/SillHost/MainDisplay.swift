@@ -10,8 +10,9 @@ import Foundation
 /// known by its identity alone, which is the same for Sill's at any size (SillDisplayRole), with the mode each had.
 /// WindowServer's own log on Noah's Mac (macOS 27.2.1 and 27.3, 2026-12-15 to 12-21, read only) shows what it does with it:
 /// - a set it never saw gets a default arrangement, which is then saved. That is how Sill's display is saved as the main
-///   one: it was a Mac's only display (its monitor off or asleep, a device connected), and then the monitor came back
-///   beside it. Two of the sets saved on that Mac have it so, from the night of 2026-11-12;
+///   one: it is a closed Mac's main display (its monitor away, off or asleep, a device connected) and then a monitor comes
+///   beside it. Two of the sets saved on that Mac have it so, both from 2026-12-16 04:45:04: its lid closed, Sill's
+///   display up for an iPhone (1920×1080 at 60 Hz, the size saved), and two monitors plugged in;
 /// - a set it has saved, with every saved mode on offer, is arranged as it was saved, the main display with it;
 /// - a set it has saved, with a mode that is not on offer ("validation failed"), gets the default: the new display goes
 ///   beside the others and their main one stays it. What was saved stays as it was.
