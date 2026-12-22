@@ -376,7 +376,7 @@ final class FileHub: @unchecked Sendable {
                 pick(t, from: c, arrived: arrived, now: now)
             case .syncList?:
                 takeListing(t, from: c, arrived: arrived, now: now)
-            case .syncPlan?, .syncAsk?:
+            case .syncPlan?, .syncAsk?, .picking?:
                 break   // the Mac's own words to a device
             case nil:
                 if testLog { print("Test files: an op this build does not know from \(name(id)) ignored") }

@@ -174,8 +174,8 @@ Device to Mac:
 
 Mac to device:
 1. The device's **Get Files from ‹Mac›…**: `pick` {transfer}. The Mac shows its Open panel to the device (§7.5);
-   chosen files come as `offer` {transfer, files, asked true}; Cancel in the panel, or 3 minutes, gives `cancel`
-   {nothingChosen}.
+   once it is up, `picking` {transfer, inPicture} says whether it is in the picture the device shows. The chosen files come
+   as `offer` {transfer, files, asked true}; Cancel in the panel gives `cancel` {nothingChosen}, 3 minutes {tookTooLong}.
 2. Or the Mac's person starts it (the menu, the icon): `offer` without `asked`.
 3. The device answers by its rules (§6.1): at once for `asked`, after its person's Accept with Ask Before
    Receiving Files on (60 s, else the Mac cancels `noAnswer`), at once with it off.
@@ -351,17 +351,24 @@ that owns the window under the point, or that it was not taken (the files stay i
 
 ### 7.5 Mac to device: the device's pick, the menu, the icon
 
-- **The device's pick.** The Mac shows an NSOpenPanel (files, several, no folders; title "Send Files to
-  ‹device›", prompt "Send") with `begin`, never `runModal` (the modal-loop rule), activating Sill so it is in front.
-  The device must see it, and Sill's own windows never reach a device today (the Desktop's filter leaves Sill out;
-  the catalog never lists it). So, while the panel is up: the catalog lists that one window (an exception in
-  `CatalogWindows`, which the check holds to the pick's window), the host picks it as the source (never staged on
-  Sill's display; captured as a desktop-independent window), so every device sees it and the device's taps land on
-  it, and when the panel closes the source goes back to what streamed. The panel closes, `cancel`
-  {nothingChosen}, when its 3 minutes run out, when the device leaves, when the Mac locks, or when any device picks
-  another source. **Spike S0 first** (the bare app, no Screen Recording asked): which process owns the panel's
-  window (`CGWindowListCopyWindowInfo`'s owner pid, which needs no grant); if it is not Sill's (an out-of-process
-  panel), the Desktop's filter already shows it and the pick streams the Desktop of the panel's display instead.
+- **The device's pick** (as built 2026-12-22, files-followups; `PickPanel`, pure). The Mac shows an NSOpenPanel (files,
+  several, no folders; title "Send Files to ‹device›", prompt "Send") with `begin`, never `runModal` (the modal-loop rule),
+  on the display the devices are shown and in their picture. S0's answer came from Noah's own Mac that day: the panel's
+  window is Sill's own, which the Desktop's capture leaves out and a window's never has.
+  - *Which display*: the one the Desktop streams (stepped to, or the Virtual Desktop); while one window streams, the
+    display it is on; for a window on Sill's own display (Virtual Display) and while nothing streams, the main display.
+  - *In the picture*: the Desktop's filter takes in that one window (`exceptingWindows`), by one restart of the capture.
+    With a window streaming, or nothing, the Desktop of the panel's display shows for the pick, and what streamed before,
+    and the Desktop's stop, come back after it.
+  - *In front*: in the middle of the display, above every app's windows, on every Space, Sill active so typing goes to it.
+    It goes along when a device steps the Desktop. Once it is gone the app that was in front is again, unless somebody at
+    the Mac went on to another.
+  - *The device* is told where to look (kind 49's op `picking`, `inPicture`): "Choose the files on ‹Mac›’s picture".
+    Settings closes as Get Files is tapped, so the picture is there to see.
+  - *No picture can show it* (Screen Recording not allowed, the Desktop did not start): it stays on the Mac's own screen
+    and the device says "Choose files on ‹Mac›"; on a dark screen it closes, reason `dark`.
+  - *Its end*: `cancel` {nothingChosen} on Cancel, and when a device picks a window; {tookTooLong} after its 3 minutes; it
+    closes too when the device leaves and when the Mac locks.
 - **The menu.** Sill's status menu: Send Files to ‹device›… for each connected device that takes files (a submenu
   with two or more); an Open panel at the Mac; the device then asks its person (Ask Before Receiving Files).
 - **The icon.** Files dragged onto Sill's menu bar icon go to the one device that takes files, or, with several,
@@ -379,7 +386,9 @@ that owns the window under the point, or that it was not taken (the files stay i
   would make). TEST ONLY, honoured only by a test host (`DoorPolicy.isTestHost`; anywhere else TestHooks prints one
   "ignored" line): `SILL_TEST_FILES_DIR=<dir>` (else `$TMPDIR/sill-test-files-<pid>`), `SILL_TEST_FILES_LOG=1` (each
   decision with sizes, never a name or a byte), `SILL_TEST_FILES_FREE=<bytes>` (the free space the rule reads),
-  `SILL_TEST_FILES_PICK=<path>[:<path>…]` (a pick answered with these, no panel), `SILL_TEST_FILES_OFFER='<s>
+  `SILL_TEST_FILES_PICK=<path>[:<path>…]` (a pick answered with these, no panel; one line says on which display it
+  would be), `SILL_TEST_FILES_PICK_WAIT=<s>|none` (answered after s seconds or never, the Desktop shown meanwhile),
+  `SILL_TEST_FILES_PICK_VIEW=window:<display id>|staged|nothing[,dark]` (what streams, as though), `SILL_TEST_FILES_OFFER='<s>
   <path>'` (at s seconds, the host offers that file to each device that takes files, as the menu would),
   `SILL_TEST_FILES_TOPMOST=<owner>:<layer>` (the window the dry drop finds on top).
 
@@ -497,6 +506,7 @@ while locked (the panel's header already says why).
 - "Saved in Downloads › Sill on ‹Mac›. It wasn’t dropped: ‹why›." (`dropRefused`: "the Dock was there", "another
   window covers that spot", "it landed outside the window", "‹Mac› can’t click for Sill yet")
 - "‹Mac› wants to send you ‹name› (‹size›)." with Accept and Decline · "‹n› files (‹size›)"
+- Get Files, waiting: "Choose files on ‹Mac›"; once the panel is in the picture, "Choose the files on ‹Mac›’s picture".
 - "Receiving ‹name› from ‹Mac›" with "42%" and Cancel
 - "‹name› from ‹Mac› is in Files › Sill." with Show, and Save to Photos for a photo or video · "Saved to Photos."
 - "Send ‹name› to ‹Mac›?" with Send and Cancel · "Connect to a Mac to send ‹name›."
@@ -518,6 +528,7 @@ while locked (the panel's header already says why).
 - `cantSave`: "‹Mac› couldn’t save ‹name›." · `cantRead`: "Sill couldn’t read ‹name› on this ‹iPad›."
 - `background`: "Sending stopped when Sill left the screen. Send it again."
 - The device full: "There isn’t enough room on this ‹iPad› for ‹name›."
+- `tookTooLong`: "Nobody chose files on ‹Mac› for 3 minutes, so it stopped asking."
 - Photos denied: "Sill can’t add to Photos. Allow it in Settings › Privacy & Security › Photos."
 - Unknown: the `message`, else "‹Mac› couldn’t take the files."
 
@@ -840,3 +851,6 @@ as a package sent as a .zip named as it (an app never: the panel dims it and say
 streams, the dark screen and whose window it is (read at run time and logged, which answers spike S0), and the new
 reason `dark` when nobody could see it. The step file's "Fourth run" says each. Not yet: the catalog's exception (§7.5),
 which S0's answer decides, and H8's `files-down`.
+
+2026-12-22 (files-followups, Noah: "Getting files did not show the dialog box on the active screen"): the panel in the
+devices' picture (§7.5 as it stands now); gate `live.py OUT pickplace`, check `pick-panel`.

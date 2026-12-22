@@ -152,7 +152,9 @@ device keeps working with Macs from the first public build on, or each says why
 - Files (kinds 34 and 49, docs/files-plan.md, 0.7.0): kind 49's `reason` is a String, and a reason a
   build does not know is shown by its `message` (FilesCopy.reasonLine's unknown case, on both ends), so
   a later reason always comes with its words in `message`: `dark` (0.8, a device's Get Files nobody
-  could see on a dark Mac) is the first.
+  could see on a dark Mac) is the first, `tookTooLong` (0.7.1, nobody used its panel for 3 minutes) the second. The op
+  `picking` (0.7.1) answers a device's own `pick`: its Open panel is up, `inPicture` or on the Mac's screen; a device before
+  it ignores the op and goes on saying to choose on the Mac.
 - The Sill Folder (docs/files-sync-plan.md, the files-sync draft): no new kind. Kind 49 gains the ops
   `syncList`, `syncPlan` and `syncAsk` (an op a build does not know is ignored, so an older peer skips
   them) and optional fields (`sync`, `folder`, `entries`, `steps`, `skipped`; a file's `sha256` and
@@ -162,7 +164,8 @@ device keeps working with Macs from the first public build on, or each says why
   refused listing is a `syncPlan` with `reason` alone, which passes a locked Mac's gate as a refusal does.
   `syncList`'s optional `held` names the device's files that are there but left out of the round (over 2 GB,
   unreadable now), which the Mac neither removes nor replaces; `syncPlan`'s optional `unreadable` counts the Mac's
-  own (polish-071). A Mac without `held` read a held file as gone: the field came before any public build.
+  own (polish-071), and its optional `did` lists the Mac's own steps for the device's notices (files-followups; left out
+  when the plan would not fit with it). A Mac without `held` read a held file as gone: the field came before any public build.
   Folders inside it (docs/files-sync-plan.md §11, the sync-folders draft): generation 2 of the same `sync` values, an
   Int that every reader compares with `>= 1`, so a peer of generation 1 reads 2 as "syncs". The window list says 2
   (`SyncPolicy.current`) where it said 1; the hello says 2. A device lists folders and paths (`SyncEntry.folder` and

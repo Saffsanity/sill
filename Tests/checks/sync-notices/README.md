@@ -1,0 +1,5 @@
+# `sync-notices`
+
+**Checks:** what an iPhone or iPad says over the picture when the Sill Folder syncs (docs/files-sync-plan.md §12, `SyncNotices`): a round's steps, files and faults as events (a conflict's two halves as one, a prune, a busy or a changed file as none, the Mac's own steps only on paths the folder takes); every sentence (one item, several, a folder with what is in it, where, a mixed burst in one line, both versions kept, each fault, this device's own changes); and the board: a burst gathered into one notice (400 files, four transfers), the files' line only for a transfer that takes a while and with one percentage, hidden for good when hidden, a notice's time counted only on the screen, one never seen said again with what came after, the place given up to another chip, nothing said twice of a document that saves itself, the two switches; and 3,000 random sessions that always come to rest with every fault and conflict seen
+
+**Compiles:** `Sources/StreamProtocol/*.swift` as one module with the check (`module.txt`)
