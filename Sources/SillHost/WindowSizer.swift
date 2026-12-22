@@ -164,10 +164,11 @@ final class WindowSizer {
         }
 
         /// The same window with `frame`, in the global points of now, as its way home: the virtual display staging
-        /// a window Sill had fitted, and a fitted window going back (WindowRestore).
-        func homed(at frame: CGRect) -> Placement {
+        /// a window Sill had fitted, and a fitted window going back (WindowRestore). `gone`: Sill's display, when the
+        /// window has just left it (StageRelease.others).
+        func homed(at frame: CGRect, off gone: CGDirectDisplayID? = nil) -> Placement {
             Placement(windowID: windowID, pid: pid, element: element, originalFrame: frame, appName: appName, title: title,
-                      displays: displays.isEmpty ? [] : WindowSizer.displaysNow())
+                      displays: displays.isEmpty ? [] : StageRelease.others(WindowSizer.displaysNow(), than: gone ?? kCGNullDirectDisplay))
         }
     }
 

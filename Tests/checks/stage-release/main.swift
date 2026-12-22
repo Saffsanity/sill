@@ -246,7 +246,7 @@ func pickAndBack(_ desk: Desk, stageSize: CGSize, asMain: Bool, displaysLate: In
         if t >= listLate { listed = truth }
         defer { last = now }
         if !bare, !StageRelease.atRest(last: last, now: now, gone: 99) { continue }
-        let expected = bare ? settled : home(settled, before, now)
+        let expected = bare ? settled : home(settled, StageRelease.others(before, than: 99), now)
         let a = StageRelease.afterRemoval(listed: listed, settled: expected, home: home(kept.read, kept.then, now))
         if a == .putBack { truth = home(kept.read, kept.then, now); puts += 1; break }
     }
@@ -288,6 +288,15 @@ let was576 = pickAndBack(desk576, stageSize: CGSize(width: 1100, height: 852), a
 check(was576.end.minX == 1510 && was576.puts == 1, "the reproduction, with bare points: \(was576)")
 let now576 = pickAndBack(desk576, stageSize: CGSize(width: 1100, height: 852), asMain: true, displaysLate: 0, listLate: 0, follows: true, bare: false)
 check(now576.end == safari && now576.puts == 0, "the reproduction now: \(now576)")
+
+// A window hanging past its monitor's edge, 420 of its 1100 points on it and the rest over Sill's display beside it: home,
+// and not touched again, however late the displays and the window list are read.
+check(StageRelease.others([lg, sillBeside], than: 9) == [lg], "the displays but Sill's")
+for late in stride(from: 0, through: 500, by: 100) {
+    let hung = pickAndBack(Desk(screens: [lg], window: hanging), stageSize: CGSize(width: 1100, height: 852), asMain: false, displaysLate: late, listLate: late,
+                           follows: true, bare: false)
+    check(hung.end == hanging && hung.puts == 0, "past its monitor's edge, Sill's display beside, read \(late) ms late: \(hung)")
+}
 
 // MARK: The wiring, read as text
 
@@ -341,8 +350,8 @@ check(sizer.contains("            switch home {\n            case .at(let frame)
       "a placement's original frame is where its home is now")
 check(sizer.contains("return StageRelease.home(readFrame, then: displays, now: WindowSizer.displaysNow(), main: CGMainDisplayID())"), "by StageRelease.home, from the displays now")
 check(sizer.contains("title: window.title ?? \"\",\n                         displays: Self.displaysNow())"), "the displays are read with the window's frame")
-check(sizer.contains("displays: displays.isEmpty ? [] : WindowSizer.displaysNow())"), "another home is noted with the displays it is read among")
-check(stageSource.contains("if off { settled = listed.map { w.placement.homed(at: $0) } }"), "where it came to rest follows its screen too")
+check(sizer.contains("displays: displays.isEmpty ? [] : StageRelease.others(WindowSizer.displaysNow(), than: gone ?? kCGNullDirectDisplay))"), "another home is noted with the displays it is read among")
+check(stageSource.contains("if off { settled = listed.map { w.placement.homed(at: $0, off: d.displayID) } }"), "where it came to rest follows its screen too, never Sill's display")
 check(stageSource.contains("guard StageRelease.atRest(last: last, now: now, gone: gone) else { continue }\n            let listed = WindowSizer.liveBounds(of: p.windowID"),
       "the look after the removal judges nothing while macOS moves the displays")
 if let read = stageSource.range(of: "        let displays = WindowSizer.displaysNow(), gone = d.displayID\n"), let going = stageSource.range(of: "destroyDisplay(note: left") {

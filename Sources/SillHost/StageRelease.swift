@@ -145,7 +145,12 @@ enum StageRelease {
     /// list do not change in the same instant: a window read against displays still shifted looks moved, and putting it
     /// "back" then is what moves it. When Sill's display was not the main one the others never moved: true at once.
     static func atRest(last: [Display], now: [Display], gone: UInt32) -> Bool {
-        let rest = now.filter { $0.id != gone }
-        return rest == last.filter { $0.id != gone } && rest.contains { $0.frame.origin == .zero }
+        let rest = others(now, than: gone)
+        return rest == others(last, than: gone) && rest.contains { $0.frame.origin == .zero }
     }
+
+    /// The displays a window that has left Sill's (`gone`) can be resting on. Its place is noted among these: one hanging
+    /// past its monitor's edge, where Sill's display stands beside it, can have most of its points on Sill's and is home all
+    /// the same (`leftStage`); noted with Sill's display it read as on that, and was put back though nothing had moved it.
+    static func others(_ displays: [Display], than gone: UInt32) -> [Display] { displays.filter { $0.id != gone } }
 }

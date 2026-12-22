@@ -770,7 +770,7 @@ final class VirtualStage {
                                                home: w.placement.originalFrame, stage: stageBounds)
             if case .remove(let off) = decision {
                 left = off
-                if off { settled = listed.map { w.placement.homed(at: $0) } }
+                if off { settled = listed.map { w.placement.homed(at: $0, off: d.displayID) } }
                 break
             }
             try? await Task.sleep(for: .milliseconds(Int(StageRelease.pollInterval * 1000)))
