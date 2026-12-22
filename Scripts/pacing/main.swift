@@ -229,7 +229,10 @@ door.newConnectionHandler = { c in
                 #endif
                 print("Home client connected: \(c.endpoint)")
             } else {
-                let route = ClientRoute.remote(origin: .vpn, label: "through Tailscale", fingerprint: Data([1, 2, 3]), name: "harness")
+                // From this Mac's loopback, as through a tunnel program here; with bottleneck.py --tell the path is one
+                // whose TCP ends at the device, as a VPN's does (CatalogHold tells the two apart).
+                let direct = ProcessInfo.processInfo.environment["PACING_HIDDEN"] != nil
+                let route = ClientRoute.remote(origin: direct ? .vpn : .relay, label: "through Tailscale", fingerprint: Data([1, 2, 3]), name: "harness")
                 #if PACING_SERVE_BEFORE_HOME_PAIRING
                 server.serve(c, route: route)
                 #else

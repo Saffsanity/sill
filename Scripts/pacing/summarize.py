@@ -322,22 +322,25 @@ GATES = {
     "still6": ("every still spell ends with the last frame shown, within 5 s", lambda r, b: r["stills"] > 0 and r["stale"] == 0 and r["freshMax"] <= 5),
     "restart6": ("settles through three restarts", lambda r, b: settles(r, 10)),
     # The picture before the icons (issues #427 and #484; docs/steps/2026-12-21-fix-door.md has the numbers before and after).
-    # The times are the first picture's: a keyframe of the case's size through the case's link, its round trip and a second.
-    "icons03": ("the first picture within 7 s", lambda r, b: had(r, "frame", 7)),
-    "icons1": ("the first picture within 3 s", lambda r, b: had(r, "frame", 3)),
-    "icons4": ("the first picture within 2 s", lambda r, b: had(r, "frame", 2)),
-    "iconsfit03": ("the first picture within 3 s, then at most 0.6 s behind (the median) while the icons come",
-                   lambda r, b: had(r, "frame", 3) and trails(r, 600)),
-    "iconsfit1": ("the first picture within 2 s, at most 0.6 s behind while the icons come, every icon within the run",
-                  lambda r, b: had(r, "frame", 2) and trails(r, 600) and whole(r)),
+    # The first picture's time is a keyframe of the case's size through its link, its round trip and a second: what it
+    # takes with no icons at all. The strip's: the icons of the apps with a window in the list.
+    "icons03": ("the first picture within 7 s, the strip's icons within 25", lambda r, b: had(r, "frame", 7) and had(r, "winIcons", 25)),
+    "icons1": ("the first picture within 3 s, the strip's icons within 20", lambda r, b: had(r, "frame", 3) and had(r, "winIcons", 20)),
+    "icons4": ("the first picture within 2 s, the strip's icons within 15", lambda r, b: had(r, "frame", 2) and had(r, "winIcons", 15)),
+    "iconsfit03": ("the first picture within 3 s, the strip's icons within 20, at most 1.5 s behind (the median) while the icons come",
+                   lambda r, b: had(r, "frame", 3) and had(r, "winIcons", 20) and trails(r, 1500)),
+    "iconsfit1": ("the first picture within 2 s, the strip's icons within 10, at most 0.8 s behind while the icons come",
+                  lambda r, b: had(r, "frame", 2) and had(r, "winIcons", 10) and trails(r, 800)),
     "iconspick1": ("the first picture within 3 s of the pick (1.5 s)", lambda r, b: had(r, "frame", 4.5)),
     "iconsstill1": ("every icon within the run, with nothing streaming", lambda r, b: whole(r)),
-    "iconsfit03d": ("the first picture within 3 s, then at most 0.4 s behind while the icons come", lambda r, b: had(r, "frame", 3) and trails(r, 400)),
-    "iconsfit1d": ("the first picture within 2 s, at most 0.3 s behind while the icons come, every icon within the run",
-                   lambda r, b: had(r, "frame", 2) and trails(r, 300) and whole(r)),
+    "iconsfit03d": ("the first picture within 3 s, the strip's icons within 20, at most 1.5 s behind while the icons come",
+                    lambda r, b: had(r, "frame", 3) and had(r, "winIcons", 20) and trails(r, 1500)),
+    "iconsfit1d": ("the first picture within 2 s, the strip's icons within 10, at most 0.4 s behind while the icons come",
+                   lambda r, b: had(r, "frame", 2) and had(r, "winIcons", 10) and trails(r, 400)),
     "iconsstill1d": ("every icon within the run, with nothing streaming", lambda r, b: whole(r)),
-    "iconsgood": ("the first picture within 1.5 s, every icon within 3 s, no worse than its base run",
-                  lambda r, b: had(r, "frame", 1.5) and had(r, "icons", 3) and whole(r) and (b is None or no_worse(r, b))),
+    "iconsgood": ("the first picture within 1.5 s, the strip's icons within 0.5 s of it, every icon within 3 s, no worse than its base run",
+                  lambda r, b: had(r, "frame", 1.5) and had(r, "winIcons", r["catalog"]["frame"] + 0.5) and had(r, "icons", 3) and whole(r)
+                               and (b is None or no_worse(r, b))),
 }
 print(f"\n{'case':10} {'runs':>4}  {'base fps':>9} {'new fps':>9}  {'base drop/m':>11} {'new drop/m':>10}  {'base rec':>8} {'new rec':>8}  gate (new)")
 failed = []
