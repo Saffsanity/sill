@@ -93,7 +93,8 @@ struct CatalogHold {
 
     var isEmpty: Bool { messages.isEmpty }
     var count: Int { messages.count }
-    /// How many went, for the log's line.
+    var iconsWait: Bool { !icons.isEmpty }
+    /// How many went, the icons for the log's line too.
     private(set) var iconsGone = 0
     private(set) var thumbnailsGone = 0
 
@@ -140,14 +141,12 @@ struct CatalogHold {
         return !icons.isEmpty
     }
 
-    /// The log's line once everything that waited has gone for the first time: "Catalog → 100.64.0.7:52114: the last of 93
-    /// icons and 11 thumbnails went 6.2 s after it connected." Beside "Catalog → …" at the connection, it says how long a
-    /// slow link took over them.
+    /// The log's line once no icon waits for the first time: "Catalog → 100.64.0.7:52114: the last of 93 icons went 6.2 s
+    /// after it connected." Beside "Catalog → …" at the connection, it says how long a slow link took over them. The
+    /// thumbnails are left out: on a slow link some always wait, a new pass coming before the last has gone.
     static func line(_ hold: CatalogHold, endpoint: String, after seconds: Double) -> String {
-        let icons = "\(hold.iconsGone) icon\(hold.iconsGone == 1 ? "" : "s")"
-        let thumbnails = hold.thumbnailsGone == 0 ? "" : " and \(hold.thumbnailsGone) thumbnail\(hold.thumbnailsGone == 1 ? "" : "s")"
         let tenths = Int((max(0, seconds) * 10).rounded())
-        return "Catalog → \(endpoint): the last of \(icons)\(thumbnails) went \(tenths / 10).\(tenths % 10) s after it connected."
+        return "Catalog → \(endpoint): the last of \(hold.iconsGone) icon\(hold.iconsGone == 1 ? "" : "s") went \(tenths / 10).\(tenths % 10) s after it connected."
     }
 
     // MARK: When the next may go

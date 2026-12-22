@@ -71,7 +71,8 @@ RULE = [
     ("…timed from the connection", F, "        if messages.isEmpty { waitingSince = now }\n", ""),
     ("…one at every look from then on", F, "        onTheWay.append((end, now))\n        waitingSince = now\n", "        onTheWay.append((end, now))\n"),
     # the line
-    ("the line without the thumbnails", F, "the last of \\(icons)\\(thumbnails) went", "the last of \\(icons) went"),
+    ("the line counts what waits", F, "the last of \\(hold.iconsGone) icon", "the last of \\(hold.count) icon"),
+    ("the line's seconds rounded", F, "went \\(tenths / 10).\\(tenths % 10) s after", "went \\(tenths / 10) s after"),
 ]
 WIRING = [
     ("at home they wait too", "        guard client.route.isRemote else { return false }\n        guard !client.evicted else { return true }\n", "        guard !client.evicted else { return true }\n"),
@@ -83,6 +84,7 @@ WIRING = [
     ("a keyframe on its way unsaid", "keyframeBusy: !client.keyframesInFlight.isEmpty || client.imageBusy", "keyframeBusy: client.imageBusy"),
     ("the picture taken for there", "awaitsPicture: client.awaitingFirstKeyframe,", "awaitsPicture: false,"),
     ("what goes is not noted", "                client.catalog.went(end: client.handed, now: now)\n", ""),
+    ("the line waits for the thumbnails too", "if !client.catalog.iconsWait, !client.catalogSaid,", "if client.catalog.isEmpty, !client.catalogSaid,"),
     ("the look goes on for good", "        if !waits { catalogTimer?.cancel(); catalogTimer = nil }\n", ""),
     ("a device admitted keeps the hold it was made with", "        client.catalog = CatalogHold(relayed: client.route.origin == .relay, now: ProcessInfo.processInfo.systemUptime)\n", ""),
     ("a relay on this Mac unknown", "CatalogHold(relayed: client.route.origin == .relay, now:", "CatalogHold(relayed: false, now:"),

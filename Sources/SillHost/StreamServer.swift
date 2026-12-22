@@ -2007,7 +2007,7 @@ final class StreamServer {
                 send(data, to: client)
                 client.catalog.went(end: client.handed, now: now)
             }
-            if client.catalog.isEmpty, !client.catalogSaid, client.catalog.iconsGone > 0 {
+            if !client.catalog.iconsWait, !client.catalogSaid, client.catalog.iconsGone > 0 {
                 client.catalogSaid = true
                 print(CatalogHold.line(client.catalog, endpoint: "\(client.connection.endpoint)",
                                        after: Date().timeIntervalSince1970 - client.connectedAt))

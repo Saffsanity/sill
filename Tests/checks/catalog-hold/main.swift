@@ -268,9 +268,10 @@ check("…and never before the stream's first picture", h.ready(link(picture: tr
 // MARK: The log's line
 
 h = filled(icons: 3, windows: 2)
-while h.next() != nil {}
+for _ in 0..<4 { _ = h.next() }
+check("the last icon has gone while a thumbnail waits: the line is due", !h.iconsWait && h.iconsGone == 3 && !h.isEmpty)
 check("the line: \(H.line(h, endpoint: "100.64.0.7:52114", after: 6.24))",
-      H.line(h, endpoint: "100.64.0.7:52114", after: 6.24) == "Catalog → 100.64.0.7:52114: the last of 3 icons and 2 thumbnails went 6.2 s after it connected.")
+      H.line(h, endpoint: "100.64.0.7:52114", after: 6.24) == "Catalog → 100.64.0.7:52114: the last of 3 icons went 6.2 s after it connected.")
 h = filled(icons: 1, windows: 0)
 _ = h.next()
 check("the line: one icon alone", H.line(h, endpoint: "x", after: 12) == "Catalog → x: the last of 1 icon went 12.0 s after it connected.")
@@ -454,6 +455,8 @@ check("wiring: the picture's keyframe, awaited and on its way", ordered(look, "a
               "(client.needsKeyframe && !client.awaitingFirstKeyframe && framesGo)", "waiting: client.pendingBytes, reached: reached(client)"))
 check("wiring: as many go as the hold says, sent as any message, each noted", ordered(look, "let n = client.catalog.ready(link, now: now)", "for _ in 0..<n {", "client.catalog.next()", "send(data, to: client)",
               "client.catalog.went(end: client.handed, now: now)"))
+check("wiring: the log's line comes once, with the last icon", ordered(look, "client.catalog.went(", "if !client.catalog.iconsWait, !client.catalogSaid, client.catalog.iconsGone > 0 {",
+              "client.catalogSaid = true", "CatalogHold.line("))
 check("wiring: the look stops with nothing left", ordered(look, "if !waits { catalogTimer?.cancel(); catalogTimer = nil }"))
 check("wiring: a device admitted begins its hold, a relay on this Mac known", ordered(body("    private func register(_ client: Client) -> Bool {"), "client.catalog = CatalogHold(relayed: client.route.origin == .relay, now: ProcessInfo.processInfo.systemUptime)", "clients[ObjectIdentifier(client.connection)] = client"))
 check("wiring: a new stream's picture comes first again", ordered(body("    func resetForNewStream() {"), "client.awaitingFirstKeyframe = true", "client.catalog.pictureDue(now:"))
