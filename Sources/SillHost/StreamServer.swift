@@ -74,6 +74,7 @@ final class StreamServer {
         var connectedAt = Date().timeIntervalSince1970
         var needsKeyframe = true
         var lastStatsPrint = 0.0  // CFAbsoluteTime of the last clientStats line, to rate-limit the log
+        var lastNotePrint = 0.0   // and of the last line of the device's own (ClientStats.note)
         /// The worst frame age and rtt reported since that line, -1 for none. The next line prints
         /// them, so a report the rate limit skips still shows its spike. Only newer clients send maxima.
         var worstFrameAgeSincePrint = -1
@@ -2101,6 +2102,12 @@ final class StreamServer {
                         // reports of Int.max within a line's 1.5 s trapped here and ended Sill.
                         client.audioLateSincePrint = ClientStats.lateSince(client.audioLateSincePrint, adding: stats.audioLate)
                         let now = CFAbsoluteTimeGetCurrent()
+                        // A device's own line for this log: a paired one's alone, and two a second at most (it reports once).
+                        if now - client.lastNotePrint >= 0.5,
+                           let line = DeviceNote.line(stats.note, device: client.device ?? "\(c.endpoint)", paired: client.route.pairedName != nil) {
+                            client.lastNotePrint = now
+                            print(line)
+                        }
                         if now - client.lastStatsPrint >= 1.5 {
                             client.lastStatsPrint = now
                             let age = Self.medianAndWorst(stats.frameAgeMs, worst: stats.frameAgeMaxMs.map { _ in client.worstFrameAgeSincePrint })

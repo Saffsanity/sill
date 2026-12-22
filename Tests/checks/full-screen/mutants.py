@@ -130,6 +130,18 @@ MUTANTS = {
     "T11 a move leaves the connection's time": ("    mutating func moved(at now: Date) { connectedAt = now }", "    mutating func moved(at now: Date) {}"),
     "T12 a new session keeps the last one's start": ("    mutating func began(at now: Date) { connectedAt = now; beganAt = now }", "    mutating func began(at now: Date) { connectedAt = now; beganAt = beganAt ?? now }"),
     "T13 a session's end forgotten": ("    mutating func ended() { self = SessionClock() }", "    mutating func ended() { connectedAt = nil }"),
+    # A window smaller for a moment, and a hide that did not start (#472).
+    "W1 a window smaller for a moment brings them back": ("        return hidden && smallerFor < windowBears\n", "        return false\n"),
+    "W2 a window smaller for good does not": ("        return hidden && smallerFor < windowBears\n", "        return hidden\n"),
+    "W3 a smaller window counts while they show": ("        return hidden && smallerFor < windowBears\n", "        return smallerFor < windowBears\n"),
+    "W4 ten seconds": ("    static let windowBears: Double = 2.5\n", "    static let windowBears: Double = 10\n"),
+    "W5 the moment's end left out": ("        return hidden && smallerFor < windowBears\n", "        return hidden && smallerFor <= windowBears\n"),
+    "W6 a window that covers does not": ("        guard let smallerFor else { return true }\n", "        guard let smallerFor else { return hidden }\n"),
+    "Y1 something open refused in silence": ("            case nil: return \"Close what’s open over the picture first.\"\n", "            case nil: return nil\n"),
+    "Y2 a line over the tour": ("            case .tour?, .pairing?: return nil\n", "            case .tour?, .pairing?: return notOffered\n"),
+    "Y3 the locked Mac not named": ("return \"Full Screen works once \\(mac) is unlocked.\"", "return \"Full Screen works once your Mac is unlocked.\""),
+    "Y4 the link's line taken for the window": ("            case .linkLine?: return \"Full Screen works again once the connection keeps up.\"\n", "            case .linkLine?: return notOffered\n"),
+    "Y5 the note without its reason": ("(\\(reason?.rawValue ?? \"something is open over the picture\"))", "(something is open over the picture)"),
 }
 caught = 0
 for name, (old, new) in MUTANTS.items():

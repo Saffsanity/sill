@@ -49,6 +49,8 @@ final class ClientStatsReporter: ObservableObject {
                                                             pinned: client.sessionPinnedMacID != nil))
         // Share Camera's second, once the camera has run this session (StreamClient+Camera).
         client.cameraStatsFields(&stats)
+        // A line for the Mac's log (StreamClient.noteForMac), to a paired Mac alone.
+        stats.note = client.takeNoteForMac()
         client.send(.clientStats, payload: Wire.encode(stats))
     }
 

@@ -335,8 +335,12 @@ struct StreamScreen: View {
     /// Whether the controls slide in and out with the left edge as they come and go; off for the moment an
     /// interactive swipe in lands, whose preview has brought them in already.
     @State private var chromeSlides = true
-    /// Sill's window covers the screen (FullScreenEdges; FullScreenPolicy.offered): full screen is offered.
+    /// Sill's window covers the screen (FullScreenEdges; FullScreenPolicy.offered): full screen is offered. While the
+    /// controls are hidden a window smaller for a moment still counts (`windowCovers`): since when it is smaller, and the
+    /// look at the end of that moment.
     @State private var coversScreen = true
+    @State private var windowSmallerSince: Double? = nil
+    @State private var coverageLook: Task<Void, Never>? = nil
     /// The window's safe area while the controls last showed (its status bar's room included): where the swipe
     /// in's preview lays them out, so they land where the shown layout puts them; nil before any was read.
     @State private var shownInsets: FullScreenPolicy.Insets? = nil
@@ -351,6 +355,8 @@ struct StreamScreen: View {
     /// The hint over the hidden picture (FullScreenHint), the first few times, and its fade.
     @State private var hintShown = false
     @State private var hintFade: Task<Void, Never>? = nil
+    /// Why Settings › Full Screen left the controls where they are, on the hint's card for as long (`refuseHide`).
+    @State private var refusedLine: String? = nil
     /// How many times the hint has shown on this device (FullScreenPolicy.showsHint).
     @AppStorage(StreamScreen.fullScreenHintsKey) private var hintsShown = 0
     /// Shake to Show Controls (Settings › This iPad): on unless turned off (FullScreenPolicy.shakeShows).
@@ -402,6 +408,7 @@ struct StreamScreen: View {
         _chrome = State(initialValue: debug.startHidden ? .hidden : .shown)
         _reveal = State(initialValue: debug.startHidden ? debug.reveal : nil)
         _hintShown = State(initialValue: debug.startHidden && debug.hint != .off)
+        _refusedLine = State(initialValue: debug.hint == .refused ? FullScreenPolicy.Copy.refusedLine(nil, mac: "") : nil)
         // `-SillLocked cmd` and `-SillLatched shift`: the key row's modifiers as a hold and a tap leave them,
         // so a photo shows a lock and a latch (the harness never touches a cap).
         let keys = Self.debugModifiers
@@ -522,6 +529,15 @@ struct StreamScreen: View {
                 // with the finger over the hidden picture, which shows through its picture's pane.
                 if hidden, let progress = reveal {
                     revealPreview(progress, size: geo.size, posture: read, insets: insets, cover: cover)
+                }
+                // Settings › Full Screen hid nothing: why, on the hint's card in the middle of the picture (`refuseHide`).
+                if !hidden, let refusedLine {
+                    let panel = tourTargets[.stream] ?? room
+                    FullScreenHint(refused: refusedLine)
+                        .padding(.horizontal, 18)
+                        .frame(width: panel.width)
+                        .position(x: panel.midX, y: panel.midY)
+                        .transition(.opacity)
                 }
                 // The hint, the first few times the interface hides: how to bring it back, by the left edge.
                 if hidden, hintShown {
@@ -1496,12 +1512,28 @@ struct StreamScreen: View {
                     #endif
                 }
             },
-            onCoverage: { coversScreen = $0 },
+            onCoverage: { windowCovers($0) },
             onInsets: { e in
                 let now = FullScreenPolicy.Insets(top: e.top, left: e.left, bottom: e.bottom, right: e.right)
                 windowInsets = now
                 if chrome == .shown { shownInsets = now }
             })
+    }
+
+    /// Whether the window covers the screen, as FullScreenEdges reads it at each layout. With the controls hidden a smaller
+    /// one brings them back only once it has been so for FullScreenPolicy.windowBears: looked at again then.
+    private func windowCovers(_ covers: Bool) {
+        coverageLook?.cancel()
+        coverageLook = nil
+        let now = ProcessInfo.processInfo.systemUptime
+        let since = covers ? nil : windowSmallerSince ?? now
+        windowSmallerSince = since
+        coversScreen = FullScreenPolicy.covers(smallerFor: since.map { now - $0 }, hidden: chrome != .shown)
+        guard !covers, coversScreen else { return }
+        coverageLook = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(FullScreenPolicy.windowBears))
+            if !Task.isCancelled { windowCovers(false) }
+        }
     }
 
     /// What FullScreenPolicy weighs: whether a hide may start, and the interface must come back by itself (the
@@ -1720,7 +1752,7 @@ struct StreamScreen: View {
         if keyboardShown { overlay.toggleKeyboard() }
         chromeSlides = true
         reveal = nil
-        withAnimation(chromeMotion) { chrome = chrome.afterHide }
+        withAnimation(chromeMotion) { chrome = chrome.afterHide; refusedLine = nil }
         applyShakeToUndo()
         client.noteAction()
         if FullScreenPolicy.showsHint(shownBefore: hintsShown, forced: hintForced) {
@@ -1746,6 +1778,9 @@ struct StreamScreen: View {
             reveal = nil
             hintShown = false
         }
+        // A window that was smaller for a moment counts at once now that the controls show.
+        if windowSmallerSince != nil { windowCovers(false) }
+        if !person { client.noteForMac(FullScreenPolicy.Copy.cameBackNote(why)) }
         applyShakeToUndo()
         if keyboardBeforeHide { overlay.setKeyboard(shown: true) }
         keyboardBeforeHide = false
@@ -1770,7 +1805,24 @@ struct StreamScreen: View {
     private func hideFromSettings() {
         let keyboard = keyboardBeforeSettings
         closeSettings(.fullScreen)
-        afterSettings(.fullScreen) { hideChrome(by: "Settings › Full Screen", keyboardWasUp: keyboard) }
+        afterSettings(.fullScreen) {
+            if !hideChrome(by: "Settings › Full Screen", keyboardWasUp: keyboard) { refuseHide() }
+        }
+    }
+
+    /// Settings › Full Screen closed the pane and hid nothing: why, on the hint's card for as long as the hint, to VoiceOver,
+    /// and in the Mac's log (issue #472: nothing said so).
+    private func refuseHide() {
+        let reason = FullScreenPolicy.mustShow(fullScreenSituation)
+        client.noteForMac(FullScreenPolicy.Copy.refusedNote(reason))
+        guard let line = FullScreenPolicy.Copy.refusedLine(reason, mac: client.macName.isEmpty ? "your Mac" : client.macName) else { return }
+        hintFade?.cancel()
+        withAnimation(.easeOut(duration: 0.2)) { refusedLine = line }
+        UIAccessibility.post(notification: .announcement, argument: "\(FullScreenPolicy.Copy.refusedTitle). \(line)")
+        hintFade = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(FullScreenPolicy.hintSeconds))
+            if !Task.isCancelled { withAnimation(.easeOut(duration: 0.35)) { refusedLine = nil } }
+        }
     }
 
     /// The hint: on, then faded after `hintSeconds` (DEBUG `-SillFullScreenHint hold` keeps it).

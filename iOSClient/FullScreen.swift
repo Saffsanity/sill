@@ -226,21 +226,26 @@ extension UIWindow {
 
 /// As the interface hides, the first few times (FullScreenPolicy.showsHint): how to bring it back, by the left
 /// edge where the swipe starts, for `hintSeconds`, then it fades. It takes no touch; VoiceOver hears it as an
-/// announcement every time instead (StreamScreen), so it is hidden from it here.
+/// announcement every time instead (StreamScreen), so it is hidden from it here. `refused`: the same card for as long,
+/// with why Settings › Full Screen left the controls where they are (FullScreenPolicy.Copy.refusedLine).
 struct FullScreenHint: View {
+    var refused: String? = nil
+
     var body: some View {
         HStack(spacing: 10) {
-            HStack(spacing: 2) {
-                Capsule().fill(Palette.accent).frame(width: 3, height: 22)
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(Palette.accent)
+            if refused == nil {
+                HStack(spacing: 2) {
+                    Capsule().fill(Palette.accent).frame(width: 3, height: 22)
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(Palette.accent)
+                }
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text(FullScreenPolicy.Copy.hintTitle)
+                Text(refused == nil ? FullScreenPolicy.Copy.hintTitle : FullScreenPolicy.Copy.refusedTitle)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Palette.text)
-                Text(FullScreenPolicy.Copy.hintLine)
+                Text(refused ?? FullScreenPolicy.Copy.hintLine)
                     .font(.footnote)
                     .foregroundStyle(Palette.muted)
                     .fixedSize(horizontal: false, vertical: true)
@@ -289,7 +294,8 @@ struct HiddenPictureElement: View {
 #if DEBUG
 /// The harness's full screen (ContentView's contract): `-SillFullScreen 1` hidden from the start (in the mock
 /// and live), `-SillFullScreenReveal P` with it, the swipe in caught at P of the way (0…1) for a photo,
-/// `-SillFullScreenHint 1` the hint every time it hides (`hold`: and kept up, for a photo),
+/// `-SillFullScreenHint 1` the hint every time it hides (`hold`: and kept up, for a photo; `refused`: the card of a
+/// Settings › Full Screen that hid nothing, kept up over the shown controls),
 /// `-SillFullScreenRoom screen|housing|safe` where the hidden picture goes (FullScreenPolicy.Room),
 /// `-SillFullScreenToggle <s>[,<s>…]` hidden or shown at those seconds after the stream screen shows (as
 /// Settings › Full Screen and the swipe in do), `-SillFullScreenSwipe <s>[,<s>…]` a swipe in from the left edge
@@ -298,7 +304,7 @@ struct HiddenPictureElement: View {
 /// animations F times slower (photos mid-way), and `-SillShakeAt <s>[,<s>…]` a shake (the
 /// window's notification) at those seconds.
 struct FullScreenDebug {
-    enum Hint { case off, every, hold }
+    enum Hint { case off, every, hold, refused }
     var startHidden = false
     var reveal: CGFloat? = nil
     var hint: Hint = .off
@@ -321,6 +327,7 @@ struct FullScreenDebug {
         if let raw = d.string(forKey: "SillFullScreenReveal"), let p = Double(raw) { debug.reveal = CGFloat(min(max(p, 0), 1)) }
         switch d.string(forKey: "SillFullScreenHint") {
         case "hold"?: debug.hint = .hold
+        case "refused"?: debug.hint = .refused
         case let v? where v != "0": debug.hint = .every
         default: break
         }

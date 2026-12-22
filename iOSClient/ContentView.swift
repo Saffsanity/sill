@@ -481,7 +481,8 @@ struct ContentView: View {
 ///   picture in the screen's room, in the mock and live, and in the normal app. With it,
 ///   `-SillFullScreenReveal P` catches the swipe in from the left edge P of the way (0…1), so the preview of the
 ///   controls coming in can be photographed. `-SillFullScreenHint 1` shows the hint every time the controls
-///   hide (`hold`: and keeps it up, for a photo; with `-SillFullScreen 1` from the start).
+///   hide (`hold`: and keeps it up, for a photo; with `-SillFullScreen 1` from the start; `refused`: the card of a
+///   Settings › Full Screen that hid nothing instead, kept up over the shown controls).
 ///   `-SillFullScreenRoom screen|housing|safe` sets where the hidden picture goes (FullScreenPolicy.Room;
 ///   `housing`, clear of the sensor housing and down under the home indicator, is the default).
 ///   `-SillFullScreenToggle <s>[,<s>…]` hides or shows the controls at those seconds after the stream screen
