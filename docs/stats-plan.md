@@ -63,6 +63,8 @@ Every figure is measured; one that is not known is left out of its row, never sh
 | | what streams | the window list (a window of an app, the Desktop's stop) and kind 16's `virtualDesktopState` (its size and rate) |
 | | encoder, time a frame, worst | kind 58: hardware or software; the time each frame spent inside VideoToolbox (the encoder measured it already for its slow state), averaged and the longest |
 | | frames a second captured, encoded, skipped | kind 58: the stats line's own counters (`cap.complete`, `enc.out`, `enc.mailboxDrop`); a synthetic host counts no capture, so leaves it out |
+| | captured to encoded, worst | kind 58's `ageMs`, `ageMaxMs` (2026-12-22): from the capture's stamp on a frame until it left the encoder, the wait for the encoder included; with the frame age and the device's own share it is the whole way |
+| | why no more frames | from the counts above (`StatsForNerds.macLimit`): "The encoder can’t keep up: 35 of 92 skipped" when a tenth or more of what was captured found no room, "Only changes are sent: 42 in the last second" when what the Mac shows changed fewer times than the rate allows, less a tenth; none when it kept to the rate |
 | | battery | only from a Mac that has one: the window list's `macBattery` where the build has it (branch duo-real); none on main |
 | | older Mac | a Mac whose list does not say `stats`: one line, "A newer Sill for Mac shows more here." |
 | This iPhone | model | `UIDevice.model` and the hardware identifier ("iPhone (iPhone18,3)") |
@@ -97,7 +99,7 @@ Kind 58 (`macStats`, Sources/StreamProtocol/MacStats.swift), both ways as the cl
 - A device whose switch is on sends `{}` to a host whose list says `stats` 1; `{"stop":true}` when the switch goes off.
   A move to a new connection asks again (the Mac keeps an ask per connection).
 - The host sends `MacStats` (`macOS`, `model`, `encoder`, `captured`, `encoded`, `skipped`, `encodeMs`, `encodeMaxMs`,
-  each optional) once a second, at the stats line's own tick (no timer of its own), only to a connection whose hello
+  and since 2026-12-22 `asked`, `heldBy`, `displayHz`, `ageMs`, `ageMaxMs`, each optional) once a second, at the stats line's own tick (no timer of its own), only to a connection whose hello
   said `stats` and that asked with no stop since, and builds it only while one has. At most 4 KB; about 150 bytes.
 - An older Mac never says `stats`, so it is never asked and the Mac rows show what the device knows and the line about
   a newer Sill for Mac; an older device never says it, so it never gets the kind (and 58 is `.unknown` to it anyway).

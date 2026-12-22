@@ -108,8 +108,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `MacStats.swift` — Stats for Nerds' kind 58
   (docs/stats-plan.md): `StatsWire` (the hello's and the window list's `stats` generation, the 4 KB cap, the device's
   ask `{}` and `{"stop":true}` and how a host reads one), `StatsAsk` and `MacStats` (the Mac's last second: macOS, model,
-  encoder, frames captured, encoded and skipped, encode time and its longest); `Tests/checks/compatibility` and
-  `protocol`. `Clipboard.swift` — `Clipboard` (kind 32, both ways: `text`,
+  encoder, frames captured, encoded and skipped, encode time and its longest, the rate the devices ask, what holds the
+  stream under it and the display's refresh rate, a frame's time from its capture until it left the encoder);
+  `Tests/checks/compatibility` and `protocol`. `Clipboard.swift` — `Clipboard` (kind 32, both ways: `text`,
   `image` (generation 2: PNG or JPEG, 8 MiB), a device's `stop` and `accepts`) and its caps;
   `ClipboardPolicy.swift` — the clipboard's rules for both ends (what a
   device's message asks of the host and the rate, which a stop never meets;
@@ -338,7 +339,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   launch, and only when they changed; pure, `Tests/checks/installed-apps`),
   `WindowCapture` (ScreenCaptureKit; its line names the scale it captures at;
   a start and a stop waited for at most 5 and 3 s, a stop during a start failing
-  that start, no frame of a stream given up on used), `CaptureRestart` (when
+  that start, no frame of a stream given up on used), `StreamRate` (the rate a stream runs at and what holds it under
+  the rate its devices ask: the Frame Rate setting, the refresh rate of the display it shows, a window's in regular
+  mode too, or the software encoder; and how often ScreenCaptureKit is asked for a frame so that the stream gets that
+  rate, 2026-12-22; pure, `Tests/checks/stream-rate`), `CaptureRestart` (when
   macOS stops the capture by itself, the host starts again what streamed: which
   stops, by ScreenCaptureKit's code, the tries 0.25, 1, 2, 4, 8 and 15 s apart,
   a new count after a stream that ran 10 s, giving up after six with words by
@@ -1326,6 +1330,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   on two test hosts (under a minute each): a device's own rate and its Frame Rate limit, up and down, while it shows
   and while no device shows it, each in place with the Desktop restarted only when its rate changes, and a said
   display that refuses a rate (`rate-refused`) removed and made again at it; it imports live.py's host and client.
+  `Scripts/desktop-check/full-rate.py OUT` (TEST ONLY; Noah, 2026-12-22) runs it on one test host whose software encoder
+  may run at 120: an iPhone Duo's 120 on a 120 Hz display (at least 110 frames a second encoded and sent), a 60 Hz
+  monitor, the Virtual Desktop, its picture at another size and the Frame Rate limit at 60 and back, each with what the
+  Mac says holds it (kind 58); it imports live.py's host and client.
   `Scripts/privacy-check/live.py OUT [case…|all]` (TEST ONLY;
   docs/privacy-mode-plan.md, part 1) runs Lock this Mac when the last device leaves on
   synthetic test hosts on loopback (each under 60 s, the lock a dry run): the wait,
