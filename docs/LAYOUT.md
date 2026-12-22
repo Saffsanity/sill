@@ -1825,7 +1825,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   switch is on, battery monitoring while on; the client's ask,
   `updateStatsAsk`; `.statsKeepOff()`, what the overlay keeps off; pbxproj A5D2/F5D2),
   `FramePace` (how the picture's frames meet the screen, docs/frame-pace-plan.md: what Sill asks the screen for and for how
-  long, `ask` and `moves`; the steps a flick coasts in; one second's count of what became of its frames, `Counts` and
+  long, `ask` and `moves`; the steps a flick coasts in; a pointer move's turn, `MovePace`; one second's count of what became of its frames, `Counts` and
   `Second`; why the Mac streams at fewer than the screen shows, `reason`; pure, `Tests/checks/frame-pace`; pbxproj
   A1000001000000120120A001/F001), `FrameClock` (the display link beside the picture on the main run loop: the ask for 120
   while frames or touches come, the ticks and the counts, one per `HEVCDisplayView`, found by window for a coast's steps;

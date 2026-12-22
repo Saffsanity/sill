@@ -346,8 +346,15 @@ final class MetalStreamRenderer {
         }
         pass(into: intermediate, pipeline: toIntermediate, from: source, across, axis: 0, last: false)
         pass(into: drawable.texture, pipeline: toDrawable, from: intermediate, down, axis: 1, last: true)
-        // When the screen showed it, by its own word: arriving to the screen, whole (0: it never did).
-        if let arrived, let clock { drawable.addPresentedHandler { [weak clock] d in clock?.presented(arrived: arrived, at: d.presentedTime) } }
+        // When the screen showed it, by its own word: arriving to the screen, whole (0: it never did). A simulator has no
+        // such word: there it is when the picture was drawn, without the wait for the screen.
+        if let arrived, let clock {
+            #if targetEnvironment(simulator)
+            buffer.addCompletedHandler { [weak clock] _ in clock?.presented(arrived: arrived, at: CACurrentMediaTime()) }
+            #else
+            drawable.addPresentedHandler { [weak clock] d in clock?.presented(arrived: arrived, at: d.presentedTime) }
+            #endif
+        }
         buffer.present(drawable)
         lock.lock(); let first = firstDrawOwed; firstDrawOwed = false; lock.unlock()
         buffer.addCompletedHandler { [weak self] _ in

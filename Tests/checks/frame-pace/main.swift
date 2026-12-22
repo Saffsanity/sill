@@ -62,6 +62,37 @@ check(Spread([9, 1, 2]) == Spread(typical: 2, worst: 9), "the middle one and the
 check(Spread([1, 2, 4, 9]) == Spread(typical: 3, worst: 9), "an even count: between the two in the middle")
 check(Spread([2.449, 2.449, 7.26]) == Spread(typical: 2.4, worst: 7.3), "to a tenth: \(String(describing: Spread([2.449, 2.449, 7.26])))")
 
+// MARK: The person's hand, on its way to the Mac
+
+/// Moves that come at `times`, sent as StreamClient.sendLatest sends them, its timer up to `timer` late: when each came
+/// that went, and when it went.
+func moved(_ times: [Double], timer: Double = 0.001, pace: FramePace.MovePace = .init()) -> [(came: Double, went: Double)] {
+    var p = pace, out: [(Double, Double)] = [], waiting: Double?, fires = 0.0
+    for t in times {
+        if let w = waiting, fires <= t { p.went(at: fires); out.append((w, fires)); waiting = nil }
+        let wait = p.wait(at: t)
+        if wait <= 0 { waiting = nil; p.went(at: t); out.append((t, t)) }
+        else { if waiting == nil { fires = t + wait + timer }; waiting = t }
+    }
+    if let w = waiting { out.append((w, fires)) }
+    return out
+}
+var dice = SystemRandomNumberGenerator()
+let hand = (0..<1200).map { Double($0) / 120 + Double.random(in: -0.0019...0.0019, using: &dice) }
+let handed = moved(hand)
+check(handed.count == 1200 && handed.allSatisfy { $0.went == $0.came }, "120 a second, each up to 2 ms early or late: every one goes the moment it comes (\(handed.count), \(handed.filter { $0.went > $0.came }.count) waited)")
+let mouse = moved((0..<10_000).map { Double($0) / 1000 }, timer: 0)
+check(mouse.count >= 1240 && mouse.count <= 1255, "a mouse of 1,000 a second: 125 a second, as ever (\(mouse.count) in 10 s)")
+check(zip(mouse, mouse.dropFirst()).allSatisfy { $1.went - $0.went > 0.0039 }, "and never two within 4 ms")
+check(mouse.last!.came == 9.999, "the last move always goes")
+var pace = FramePace.MovePace()
+check(pace.wait(at: 0) == 0 && pace.wait(at: 1000) == 0, "the first at once, whatever the clock")
+pace.went(at: 10)
+check(abs(pace.wait(at: 10) - 0.004) < 1e-9 && pace.wait(at: 10.0045) == 0, "one right behind it waits 4 ms: \(pace.wait(at: 10))")
+for _ in 0..<50 { pace.went(at: 10) }       // moves that went before buttons, not in their turn
+check(pace.wait(at: 10) <= 0.0081, "however many went out of turn, the next waits 8 ms at most: \(pace.wait(at: 10))")
+check(pace.wait(at: 60) == 0, "nothing owed after a rest")
+
 // MARK: Refreshes and the screen's rate
 
 let hz120 = 1.0 / 120
@@ -236,8 +267,8 @@ check(full1.line == "4 to Sill's renderer, 4 decoded in 2.0 ms (worst 5.0), 2 sh
 // MARK: Why the Mac streams at fewer frames than the screen shows
 
 typealias R = FramePace.Reason
-func why(_ stream: Int?, _ screen: Int = 120, limit: Int? = 120, low: Bool = false, away: Bool = false, soft: Bool = false) -> R? {
-    FramePace.reason(stream: stream, screen: screen, limit: limit, lowPower: low, away: away, softwareEncoder: soft)
+func why(_ stream: Int?, _ screen: Int = 120, limit: Int? = 120, low: Bool = false, away: Bool = false, soft: Bool = false, held: String? = nil) -> R? {
+    FramePace.reason(stream: stream, screen: screen, limit: limit, lowPower: low, away: away, softwareEncoder: soft, heldBy: held)
 }
 check(why(120) == nil && why(60, 60) == nil && why(nil) == nil && why(0) == nil, "nothing to explain")
 check(why(60, limit: 60) == .setting && why(30, limit: 30) == .setting, "the Mac's Frame Rate setting")
@@ -248,6 +279,12 @@ check(why(60, soft: true) == .softwareEncoder, "the Mac's software encoder")
 check(why(60) == .display && why(75) == .display && why(60, limit: nil) == .display, "else the display it streams")
 check(why(75, low: true, away: true, soft: true) == .display && why(50, low: true) == .display, "a cap of 60 never explains another rate")
 check(why(50, limit: 60) == .display, "nor a setting above the rate")
+
+// The Mac's own word, where it says one.
+check(why(60, limit: 60, held: "display") == .display && why(75, held: "limit") == .setting && why(60, low: true, held: "software") == .softwareEncoder,
+      "the Mac's word before the device's guess")
+check(why(60, low: true, held: "a later word") == .lowPower && why(60, away: true, held: nil) == .away, "a later word, or none: as without it")
+check(why(120, held: "limit") == nil, "nothing to explain, whatever it says")
 
 print("frame-pace: \(passed) checks passed, \(failed) failed")
 exit(failed == 0 ? 0 : 1)

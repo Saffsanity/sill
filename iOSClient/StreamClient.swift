@@ -1389,9 +1389,8 @@ final class StreamClient: ObservableObject {
     private static let sampleCeilingMs = 86_400_000.0
 
     // Pointer-move coalescing, all touched on `queue` only.
-    private static let moveInterval = 0.008   // 125 Hz ceiling; a Pencil can report at 120+ Hz
+    private var movePace = FramePace.MovePace()   // 125 Hz ceiling; a Pencil can report at 120+ Hz
     private var pendingMove: (kind: StreamMessageKind, payload: Data)?   // a pointer move, or a Pencil's hover
-    private var lastMoveAt = 0.0              // CACurrentMediaTime
     private var moveFlushScheduled = false
 
     /// DEBUG: saved Macs seeded for this run by `-Sill.savedMacs '<JSON>'`; nothing is written back.
@@ -4757,20 +4756,20 @@ final class StreamClient: ObservableObject {
         }
     }
 
-    /// On `queue`: a message of which only the newest matters (a pointer move, a Pencil's hover), at
-    /// most one per `moveInterval`; one that comes sooner waits, replacing any that waited.
+    /// On `queue`: a message of which only the newest matters (a pointer move, a Pencil's hover), as
+    /// often as `movePace` lets it; one that comes sooner waits, replacing any that waited.
     private func sendLatest(_ kind: StreamMessageKind, _ payload: Data) {
         let now = CACurrentMediaTime()
-        let due = lastMoveAt + Self.moveInterval
-        if now >= due {
+        let wait = movePace.wait(at: now)
+        if wait <= 0 {
             pendingMove = nil
-            lastMoveAt = now
+            movePace.went(at: now)
             send(kind, payload)
         } else {
             pendingMove = (kind, payload)   // replaces any older pending move
             if !moveFlushScheduled {
                 moveFlushScheduled = true
-                queue.asyncAfter(deadline: .now() + (due - now)) { [weak self] in
+                queue.asyncAfter(deadline: .now() + wait) { [weak self] in
                     guard let self else { return }
                     self.moveFlushScheduled = false
                     self.flushPendingMove()
@@ -4844,7 +4843,7 @@ final class StreamClient: ObservableObject {
     private func flushPendingMove() {
         guard let move = pendingMove else { return }
         pendingMove = nil
-        lastMoveAt = CACurrentMediaTime()
+        movePace.went(at: CACurrentMediaTime())
         send(move.kind, move.payload)
     }
 

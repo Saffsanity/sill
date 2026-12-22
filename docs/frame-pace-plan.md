@@ -53,12 +53,20 @@ decoded from shown, nor why one was lost.
   120 with 120 preferred (Apple's own for full-motion pictures), only while the Mac streams at more than 60, only on a screen
   that has more, and only while something moves: four frames within 0.15 s, or the person's touch, and half a second after.
   A caret that blinks or a page being read asks for nothing, and the screen rests. It follows the screen the window is on. No switch of its own: the Mac's Frame Rate at 60, and Low Power Mode, turn it off.
+- **A drag's moves go as they come** (`FramePace.MovePace`). Moves were held 8 ms apart by a timer; at 120 a second they come
+  8.3 ms apart, some a little sooner than the last, so a good part of them would have waited and some been replaced. In a model
+  (moves up to 2 ms early or late, the timer 1 ms late as iOS lets it be) 76% waited, 4.5 ms on average, and 7% were lost; now
+  none waits and none is lost. Still 125 a second at most in the long run. Scrolls were never held.
 - **A flick coasts at the screen's rate** on such a stream (`FramePace.steps`); as far and as long as before.
 - **What became of each second's frames** (`FramePace.Counts`): came, decoded, shown, dropped, overtaken (a newer one came before
   the screen's next refresh), the screen's own rate, and with Picture Smoothing the time from arriving to the screen, by the
   screen's own word (`MTLDrawable.presentedTime`). Stats for Nerds shows them, the Mac's log can (ClientStats' five fields), and
   a Debug build prints them (`-SillFrameLog 1`).
-- **Why the Mac streams slower than this screen shows** (`FramePace.reason`), after "Mac at 60".
+- **Why the Mac streams slower than this screen shows** (`FramePace.reason`), after "Mac at 60": the Mac's own word where it
+  says one (kind 58's `heldBy`), else what the device can tell.
+- **The link and the Mac's frames** in Stats for Nerds (Noah, 2026-12-22): "Wired, 480 Mb/s"; captured, encoded, sent, skipped
+  (encoder busy) and dropped (link busy) a second; a target held for the cable. From kind 58's optional fields, which #601 fills
+  in; from an older Mac each is left out.
 
 ## The frame test
 

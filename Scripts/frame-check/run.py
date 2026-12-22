@@ -12,7 +12,8 @@ the feed listens on 127.0.0.1 alone. Never the Mac's hardware encoder: feed and 
 a simulator. Everything goes to OUT: each case's console, the feed's, a still photo of the overlay, and summary.txt.
 
 A simulator's screen is a 60 Hz one and its decoder is this Mac's: it proves what is counted and what becomes of the
-frames, never how fast a device is."""
+frames, never how fast a device is. It cannot say when a drawable was on the screen: "shown" of Sill's renderer is there
+when the picture was drawn (MetalStreamRenderer)."""
 import os
 import queue
 import re

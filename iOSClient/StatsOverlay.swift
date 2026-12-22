@@ -114,9 +114,11 @@ final class StatsSampler: ObservableObject {
         f.screenRate = s?.pace?.screen
         f.toShown = s?.pace?.toShown
         f.decode = s?.pace?.decode
+        // The Mac's own word on what holds the rate, while it is this second's.
+        let heldBy = client.macStats.flatMap { ProcessInfo.processInfo.systemUptime - $0.at < 3 ? $0.figures.heldBy : nil }
         f.rateReason = FramePace.reason(stream: host?.stream?.fps, screen: StreamClient.screenMaximumFPS(client.displayView.window?.windowScene?.screen),
                                         limit: host?.settings.maxFPS, lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled,
-                                        away: client.awayCapsFrameRate, softwareEncoder: host?.softwareEncoder == true)
+                                        away: client.awayCapsFrameRate, softwareEncoder: host?.softwareEncoder == true, heldBy: heldBy)
         if client.videoSize.width > 0, client.videoSize.height > 0 {
             f.pixelWidth = Int(client.videoSize.width)
             f.pixelHeight = Int(client.videoSize.height)
@@ -158,6 +160,11 @@ final class StatsSampler: ObservableObject {
                 f.captured = mac.figures.captured
                 f.encoded = mac.figures.encoded
                 f.skipped = mac.figures.skipped
+                f.sent = mac.figures.sent
+                f.linkDropped = mac.figures.dropped
+                f.link = mac.figures.link
+                f.linkMbps = mac.figures.linkMbps
+                f.askedMbps = mac.figures.askedMbps
             }
         }
         f.streaming = streaming(client)
@@ -220,6 +227,7 @@ final class StatsSampler: ObservableObject {
         f.arriving = 116; f.shown = 115; f.pixelWidth = 1958; f.pixelHeight = 1188; f.codec = "HEVC"; f.scale = 1
         f.macRate = 120; f.targetMbps = 30; f.mbps = 18.4; f.frameAge = .init(typical: 4, worst: 11)
         f.screenRate = 120; f.overtakenMinute = 14
+        f.sent = 116; f.linkDropped = 1; f.link = MacStats.ethernet; f.linkMbps = 1000
         f.droppedMinute = 1; f.waitedMinute = 0; f.keyframesMinute = 3; f.keyframeAsks = 1
         f.history = (0..<60).map { 112 + ($0 * 7 % 9) - ($0 % 13 == 0 ? 30 : 0) }
         f.route = "Wi\u{2011}Fi"; f.roundTrip = .init(typical: 7, worst: 31); f.jitter = 2; f.received = 412_300_000
@@ -232,6 +240,7 @@ final class StatsSampler: ObservableObject {
             f.olderMac = true
             f.macModel = nil; f.macOS = nil; f.encoder = nil; f.encodeMs = nil; f.encodeMaxMs = nil
             f.captured = nil; f.encoded = nil; f.skipped = nil
+            f.sent = nil; f.linkDropped = nil; f.link = nil; f.linkMbps = nil
         }
         f.deviceKind = deviceKind; f.deviceModel = "\(UIDevice.current.model) (iPhone18,9)"; f.system = UIDevice.current.systemVersion
         f.appVersion = "0.7.1"; f.appBuild = "4"; f.thermal = .nominal; f.lowPower = false; f.battery = 64

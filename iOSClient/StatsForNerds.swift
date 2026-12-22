@@ -108,6 +108,15 @@ enum StatsForNerds {
         var captured: Int?
         var encoded: Int?
         var skipped: Int?
+        /// Of those encoded, the frames sent to this device, and those kept back while the link had not taken the ones
+        /// before them.
+        var sent: Int?
+        var linkDropped: Int?
+        /// The Mac's end of the link (MacStats.link's words) and its speed in Mb/s, where the Mac can read them; and what the
+        /// Quality asks in Mbps while a cable's speed holds the target under it.
+        var link: String?
+        var linkMbps: Int?
+        var askedMbps: Int?
         /// The Mac's battery, only from a Mac that has one (the window list's `macBattery`, where the build has it).
         var macBattery: Int?
         var macCharging = false
@@ -231,7 +240,7 @@ enum StatsForNerds {
         }
         var data = "\(mbps(f.mbps)) Mbps"
         var dataSpoken = "\(mbps(f.mbps)) megabits a second"
-        if let t = f.targetMbps { data += " · target \(t)"; dataSpoken += ", target \(t)" }
+        if let t = f.targetMbps { data += " · " + targetText(t, asked: f.askedMbps); dataSpoken += ", " + targetText(t, asked: f.askedMbps) }
         if let age = f.frameAge {
             data += " · age \(age.typical) ms, worst \(age.worst)"
             dataSpoken += ", frame age \(age.typical) milliseconds, worst \(age.worst)"
@@ -249,8 +258,9 @@ enum StatsForNerds {
         // Network
         var network: [Row] = []
         if let route = f.route {
-            let text = f.remoteHow.map { "\(route), \($0)" } ?? route
-            network.append(Row(text: text, spoken: text.replacingOccurrences(of: "\u{2011}", with: "-")))
+            let text = f.remoteHow.map { "\(route), \($0)" } ?? routeText(route, link: f.link, mbps: f.linkMbps)
+            let spoken = text.replacingOccurrences(of: "Mb/s", with: "megabits a second").replacingOccurrences(of: "Gb/s", with: "gigabits a second")
+            network.append(Row(text: text, spoken: spoken.replacingOccurrences(of: "\u{2011}", with: "-").replacingOccurrences(of: " · ", with: ", ")))
         }
         if let rtt = f.roundTrip {
             var text = "Round trip \(rtt.typical) ms, worst \(rtt.worst)"
@@ -284,7 +294,7 @@ enum StatsForNerds {
             var frames: [String] = []
             if let c = f.captured { frames.append("captured \(c)") }
             if let e = f.encoded { frames.append("encoded \(e)") }
-            if let s = f.skipped { frames.append("skipped \(s)") }
+            frames += framesAfter(skipped: f.skipped, sent: f.sent, dropped: f.linkDropped)
             if !frames.isEmpty {
                 let text = "Frames a second: " + frames.joined(separator: " · ")
                 mac.append(Row(text: text, spoken: "Frames a second, " + frames.joined(separator: ", ")))
@@ -414,6 +424,40 @@ enum StatsForNerds {
         for i in 1..<samples.count { sum += abs(samples[i] - samples[i - 1]) }
         let j = sum / Double(samples.count - 1)
         return j.isFinite ? Int(j.rounded()) : nil
+    }
+
+    // MARK: The link and the Mac's frames (Noah, 2026-12-22: "Can this be added to stats for nerds as well?")
+
+    /// The route with what the Mac can read of its link: "Wired, 480 Mb/s" over the USB cable (USB 2 at 480, a faster one
+    /// more), else how the Mac is on the network, "Wi‑Fi · Mac on Ethernet, 1 Gb/s". Only the route for a link that does
+    /// not fit it (a cable's, while the stream has moved to Wi‑Fi), a later Mac's word, or an older Mac.
+    static func routeText(_ route: String, link: String?, mbps: Int?) -> String {
+        let speed = mbps.flatMap { $0 > 0 ? ", " + speedText($0) : nil } ?? ""
+        switch link {
+        case "cable": return route == "Wired" ? route + speed : route
+        case "ethernet": return route + " · Mac on Ethernet" + speed
+        case "wifi": return route + " · Mac on Wi\u{2011}Fi" + speed
+        default: return route
+        }
+    }
+
+    /// "480 Mb/s", "1 Gb/s", "2.5 Gb/s": a link's speed, as cables and ports are sold.
+    static func speedText(_ mbps: Int) -> String { mbps < 1000 ? "\(mbps) Mb/s" : "\(number(Double(mbps) / 1000)) Gb/s" }
+
+    /// "target 30", and where a cable holds it under what the Quality asks: "target 160 (Quality asks 300, the cable carries less)".
+    static func targetText(_ target: Int, asked: Int?) -> String {
+        guard let asked, asked > target else { return "target \(target)" }
+        return "target \(target) (Quality asks \(asked), the cable carries less)"
+    }
+
+    /// After "captured 76 · encoded 31": what was sent to this device, what waited for the encoder until a newer frame took
+    /// its place, and what was kept back because the link was behind. Each only from a Mac that says it.
+    static func framesAfter(skipped: Int?, sent: Int?, dropped: Int?) -> [String] {
+        var out: [String] = []
+        if let sent { out.append("sent \(sent)") }
+        if let skipped { out.append("skipped \(skipped)" + (skipped > 0 ? " (encoder busy)" : "")) }
+        if let dropped { out.append("dropped \(dropped)" + (dropped > 0 ? " (link busy)" : "")) }
+        return out
     }
 
     // MARK: Where it sits

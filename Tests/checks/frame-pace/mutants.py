@@ -31,6 +31,13 @@ MUTANTS = [
     ("A19 three frames are enough", "    static let burst = 4\n", "    static let burst = 3\n"),
     ("A11 a coast always in 60 steps", "ask?.preferred ?? unasked }", "unasked }"),
     ("A12 a coast in 120 steps on a stream of 60", "ask?.preferred ?? unasked }", "ask?.preferred ?? 120 }"),
+    # The person's hand
+    ("M1 a move a little early waits", "        static let early = 0.004\n", "        static let early = 0.0\n"),
+    ("M2 twice as many a second", "        static let every = 0.008\n", "        static let every = 0.004\n"),
+    ("M3 no more than 100 a second", "        static let every = 0.008\n", "        static let every = 0.010\n"),
+    ("M4 a debt without end", "min(max(now, due), now + Self.early) + Self.every", "max(now, due) + Self.every"),
+    ("M5 the turn counted from when it went", "min(max(now, due), now + Self.early) + Self.every", "now + Self.every"),
+    ("M6 credit from a rest", "min(max(now, due), now + Self.early) + Self.every", "(due.isFinite ? due : now) + Self.every"),
     # Spread
     ("S1 no samples read as 0", "            guard !samples.isEmpty else { return nil }\n", "            guard !samples.isEmpty else { typical = 0; worst = 0; return }\n"),
     ("S2 the mean, not the middle", "typical = Self.tenth(sorted.count % 2 == 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2)",
@@ -88,6 +95,12 @@ MUTANTS = [
     ("R5 away before Low Power Mode", "        if lowPower { return .lowPower }\n        if away { return .away }\n", "        if away { return .away }\n        if lowPower { return .lowPower }\n"),
     ("R6 the software encoder never named", "        return softwareEncoder ? .softwareEncoder : .display\n", "        return .display\n"),
     ("R7 nothing streams explained", "guard let stream, stream > 0, stream < screen else { return nil }", "guard let stream, stream < screen else { return nil }"),
+]
+MUTANTS += [
+    ("R8 the Mac's word on its setting ignored", "        case \"limit\": return .setting\n", ""),
+    ("R9 the Mac's word on its display ignored", "        case \"display\": return .display\n", ""),
+    ("R10 the Mac's word on its encoder ignored", "        case \"software\": return .softwareEncoder\n", ""),
+    ("R11 a later word taken for the display's", "        default: break\n        }\n        if let limit", "        case nil: break\n        default: return .display\n        }\n        if let limit"),
 ]
 only = sys.argv[1:]
 caught = ran = 0

@@ -50,12 +50,13 @@ Every figure is measured; one that is not known is left out of its row, never sh
 | | Mac at N, and why | kind 16's running stream, `fps`; where it is less than this screen shows, the reason (`FramePace.reason`): the Mac's Frame Rate setting, this device's Low Power Mode, away from home, the Mac's software encoder, else its display |
 | | Screen N Hz | the screen's refreshes while the picture moved, as its clock ticked them (FrameClock, docs/frame-pace-plan.md); left out while the clock does not run (a stream of 60 or less on a faster screen) |
 | | arriving to shown, worst; decoding | with Picture Smoothing alone, whose renderer knows both: from the frame's last byte to the screen's own word that it shows it (`MTLDrawable.presentedTime`), and to its decoding |
-| | Mbps, target | the picture's bytes in the second (a counter on the network queue); kind 16's running stream `mbps` |
+| | Mbps, target | the picture's bytes in the second (a counter on the network queue); kind 16's running stream `mbps`; "(Quality asks 300, the cable carries less)" from kind 58's `askedMbps` |
 | | frame age, worst | `linkStats.frameAge` (as before) |
 | | last minute: dropped, overtaken, waited for a keyframe, keyframes | the renderer's dropped count; frames a newer one overtook before the screen's next refresh (FrameClock); frames the display view threw away waiting for a keyframe (a counter); keyframes that came (a counter); summed over the last 60 seconds |
 | | keyframes asked for | kind 44s this device sent this session (a counter) |
 | | the graph | the last 60 seconds' fps arriving |
 | Network | the route | `StreamClient.route`'s word, or "Remote" with `RemoteRoute.phrase` |
+| | the link ("Wired, 480 Mb/s"; "Wi‑Fi · Mac on Ethernet, 1 Gb/s") | kind 58's `link` and `linkMbps`, where the Mac can read them (Noah, 2026-12-22); never away from home |
 | | round trip, worst, jitter | the pings (as before); jitter is the average change between one round trip and the next in the second |
 | | received | every byte of the session (a counter) |
 | | loss, resends | left out: nothing public on iOS tells them for this connection |
@@ -64,7 +65,7 @@ Every figure is measured; one that is not known is left out of its row, never sh
 | | Sill | the window list's `hostVersion` |
 | | what streams | the window list (a window of an app, the Desktop's stop) and kind 16's `virtualDesktopState` (its size and rate) |
 | | encoder, time a frame, worst | kind 58: hardware or software; the time each frame spent inside VideoToolbox (the encoder measured it already for its slow state), averaged and the longest |
-| | frames a second captured, encoded, skipped | kind 58: the stats line's own counters (`cap.complete`, `enc.out`, `enc.mailboxDrop`); a synthetic host counts no capture, so leaves it out |
+| | frames a second captured, encoded, sent, skipped (encoder busy), dropped (link busy) | kind 58: the stats line's own counters (`cap.complete`, `enc.out`, `enc.mailboxDrop`) and, per device, `sent` and `dropped`; a synthetic host counts no capture, so leaves it out |
 | | battery | only from a Mac that has one: the window list's `macBattery` where the build has it (branch duo-real); none on main |
 | | older Mac | a Mac whose list does not say `stats`: one line, "A newer Sill for Mac shows more here." |
 | This iPhone | model | `UIDevice.model` and the hardware identifier ("iPhone (iPhone18,3)") |

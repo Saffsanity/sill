@@ -71,6 +71,25 @@ enum FramePace {
         }
     }
 
+    // MARK: The person's hand, on its way to the Mac
+
+    /// When a pointer move goes (StreamClient.sendLatest): at most 125 a second in the long run, as ever, but up to `early`
+    /// before its turn, so a finger's moves that come 120 a second, some a little sooner than the last, each go the moment
+    /// they come. Before 2026-12-22 one that came 7 ms after the last waited for a timer, and pushed the next one back too.
+    struct MovePace {
+        static let every = 0.008
+        static let early = 0.004
+        private var due = -Double.infinity
+
+        init() {}
+
+        /// How long a move that comes at `now` waits; 0: it goes at once.
+        func wait(at now: Double) -> Double { max(0, due - Self.early - now) }
+
+        /// A move went at `now` (its turn, or before a button that could not wait).
+        mutating func went(at now: Double) { due = min(max(now, due), now + Self.early) + Self.every }
+    }
+
     // MARK: One second's frames
 
     /// The typical (the median) and the worst of a second's samples, in milliseconds to a tenth.
@@ -268,9 +287,17 @@ enum FramePace {
     /// Why the running stream (`stream`, the rate the Mac says) is slower than this device's screen (`screen`), as far as
     /// the device can tell; nil when it is not, or nothing streams. Of several caps the one a person can lift from here
     /// comes first: the Mac's Frame Rate (`limit`), then this device's own ask, then the Mac's encoder. Those three hold
-    /// it to 60 exactly; any other rate is the display's.
-    static func reason(stream: Int?, screen: Int, limit: Int?, lowPower: Bool, away: Bool, softwareEncoder: Bool) -> Reason? {
+    /// it to 60 exactly; any other rate is the display's. `heldBy`: the Mac's own word (MacStats.heldBy, from a Mac that
+    /// says it), which knows better; none where it runs what its devices ask, or a later word: then as without it.
+    static func reason(stream: Int?, screen: Int, limit: Int?, lowPower: Bool, away: Bool, softwareEncoder: Bool,
+                       heldBy: String? = nil) -> Reason? {
         guard let stream, stream > 0, stream < screen else { return nil }
+        switch heldBy {
+        case "limit": return .setting
+        case "display": return .display
+        case "software": return .softwareEncoder
+        default: break
+        }
         if let limit, limit <= stream { return .setting }
         guard stream == unasked else { return .display }
         if lowPower { return .lowPower }
