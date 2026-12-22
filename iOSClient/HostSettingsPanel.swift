@@ -232,6 +232,10 @@ struct HostSettingsPanel: View {
     @State private var page: SettingsMenus.Page? = HostSettingsPanel.pageAtStart
     /// Reduce Motion: a page fades in and out instead of sliding.
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    #if DEBUG
+    /// `-SillSettingsGo`'s `scroll` (SettingsHarness): what the rows scroll to, a menu's row or a group's.
+    @State private var harnessScroll: AnyHashable?
+    #endif
 
     private var mac: String { client.macName.isEmpty ? "the Mac" : client.macName }
     /// DEBUG `-SillSettingsEnd 1`: the rows start scrolled to their end, so a photo of a short
@@ -363,6 +367,9 @@ struct HostSettingsPanel: View {
             .ignoresSafeArea()
         }
         .onAppear { headerFocused = true }
+        #if DEBUG
+        .task { await SettingsHarness.run(harnessStep) }
+        #endif
         // VoiceOver goes to the new page's title (the Mac's name on the first screen).
         .onChange(of: page) { _, _ in
             Task { @MainActor in
@@ -538,6 +545,9 @@ struct HostSettingsPanel: View {
             .ignoresSafeArea(edges: .horizontal)
             .dynamicTypeSize(...Self.largestRowType)
             .onAppear { if let id = Self.startsAt { reader.scrollTo(id, anchor: .top) } }
+            #if DEBUG
+            .onChange(of: harnessScroll) { _, id in if let id { reader.scrollTo(id, anchor: .center) } }
+            #endif
         }
     }
 
@@ -702,6 +712,18 @@ struct HostSettingsPanel: View {
         client.noteAction()
         withAnimation(pageMotion) { page = nil }
     }
+
+    #if DEBUG
+    /// One of `-SillSettingsGo`'s steps (SettingsHarness), by the path a finger's takes.
+    private func harnessStep(_ step: SettingsHarness.Step) {
+        switch step {
+        case .open(let p): open(p)
+        case .back: goBack()
+        case .scrollToMenu(let p): harnessScroll = AnyHashable(p)
+        case .scrollToRow(let r): harnessScroll = AnyHashable(r)
+        }
+    }
+    #endif
 
     /// A page's motion: a full page's push (0.35 s), or a fade under Reduce Motion.
     private var pageMotion: Animation {
@@ -1115,6 +1137,7 @@ struct HostSettingsPanel: View {
             ForEach(shown, id: \.self) { p in
                 if p != shown.first { RowDivider() }
                 MenuRow(title: p.title, summary: SettingsMenus.summary(p, h, device: device)) { open(p) }
+                    .id(p)
             }
         }
         // A group's gap before the version, which a footnote gives elsewhere.
