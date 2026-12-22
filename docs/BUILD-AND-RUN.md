@@ -108,7 +108,8 @@ Scripts/pacing/run.sh                   # pacing away and at home and the link's
 Scripts/pacing/run.sh --home --max-seconds 53   # every case at home (issues #359 and #442, good links, two devices, the sound), no host past a minute (~70 min)
 DEVICES=5 RSS_STOP_MB=400 DOOR=Home python3 Scripts/pacing/run.py NAME new 30 --home -- --rate-mbps 6 -- --plain   # one run by hand: five devices, the host's memory each second (NAME.rss.txt), stopped past 400 MB
 DOOR=Home python3 Scripts/pacing/run.py NAME new 45 --home -- --rate-mbps 6 -- --rate-mbps 300 -- --plain   # two devices, each behind its own relay (NAME.device.txt on 6 Mbit/s, NAME.device-2.txt on 300)
-Scripts/headless-check/live.py OUT all  # Sill's own display for a Mac with no screen (PR #200) on loopback test hosts, SILL_TEST_HEADLESS, nothing made (~8 min)
+Scripts/headless-check/live.py OUT all  # Sill's own display for a Mac with no screen (PR #200) on loopback test hosts, SILL_TEST_HEADLESS, nothing made (~9 min)
+Scripts/headless-check/live.py OUT guardkill   # #380's pattern: two hosts killed a second after a said display came up, the third makes none; HEADLESS_CHECK_HOST=<another build's SillHost> to see one fail it (~50 s)
 Scripts/desktop-check/live.py OUT       # the Desktop's stops and (phase 2b) the Virtual Desktop on loopback test hosts, SILL_TEST_DISPLAYS and SILL_TEST_VIRTUAL_DESKTOP (its wait without SILL_TEST_VD_GRACE: Settings' 5 s, a step back within it, the spacing after it, the dark held while it goes with --darken=any, --virtual-desktop-wait=30; its follow in place on the said display as the probes measured one; SILL_TEST_VD_STEPS for a refused switch and a way back that never lands; rule A: the space with the controls showing, Full Screen on and off, a turn, two changes close together, the iPhone upright after the iPad; an iPhone pixel for pixel with Full Screen and grown to P4's 1297×540 and 866×540 with its controls, the latter at 1x first and then the switch, and short-1x's fall back to the size that works), nothing made (~6 min)
 Scripts/desktop-check/bring.py OUT    # Bring Windows to the Desktop (kind 54) on one loopback test host with SILL_TEST_VD_APPS: a device whose hello says desktopPick brings said windows to the main display, a monitor's stop and the Virtual Desktop (filled, at its share, made to fit, by itself where refused or in full screen, a closed app's first window), its launch there a plain pick; a 0.7.x device's launch there Open Apps on the Virtual Desktop as before; nothing opened or moved (~40 s)
 Scripts/desktop-check/apps.py OUT     # Open Apps on the Virtual Desktop on three loopback test hosts with SILL_TEST_VD_APPS (launches on the Virtual Desktop opened there or moved over, picked as before where they cannot go, nothing picked, back where they were as it goes; the CLI word; the switch from a paired and an unpaired device), nothing opened or moved (~1.5 min)
@@ -395,7 +396,7 @@ real app's menus are read only with `--menu-selftest=TextEdit`, never a bare
 The bare app takes `-remoteAccess 1 -remotePort P`, `-SillSetAfter '3
 remotePort=P2'`, `-SillPairAfter <s>` and `-SillUnpairAfter <s>`; its
 `-SillRenderPreviews` adds the Remote Access pane's states and the pairing
-window's. A session through a shaped link: `python3 Scripts/sillrelay.py
+window's (and `pairing-sharingnotice-*`, what screen sharing shows in its place). A session through a shaped link: `python3 Scripts/sillrelay.py
 --listen 0 --to 127.0.0.1:P --delay-ms 150 --rate-mbps 2`, then
 `sillclient.py RELAYPORT 90 desktop --tls --identity=$T/a --stats` after
 `--pair-url=URL` once. Never let a test binary take a connection from another

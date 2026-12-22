@@ -38,6 +38,9 @@ Phase 2a (virtual-desktop-2a, 2026-11-18; Noah: "should default to resolution an
 - guard: the guard for #380 (SILL_TEST_MAKE_GUARD, a folder of the test's own): the last run left a marker with one
   stop kept: two in a row, it holds; the Desktop with no real screen makes nothing, one line; the marker taken.
 - guardok: one stop kept and no marker: made as before, the marker gone, the count back to 0.
+- guardkill: #380's own pattern: two runs killed a second after their display came up, each a stop; the third makes none. Then a
+  run that lives five seconds with its display before it is killed: no stop, and the count back to 0. (0.7.0 fails it: there the
+  marker and the count went as soon as a display was up, so the guard never held.)
 - offconsole: Sill's display made on a screenless Mac, then another user on the screen: removed at once (it would be
   their displays); back on the console with no screen: made again after the return's two seconds.
 - kept: Sill's display made, then the device leaves: kept with no device connected (Watch.release keeps it while no real
@@ -55,7 +58,7 @@ Phase 2a (virtual-desktop-2a, 2026-11-18; Noah: "should default to resolution an
 Each host lives under 40 s and is killed at the end.
 
     Scripts/headless-check/live.py OUT [switch|view|screenless|flicker|waiting|sleep|goneasleep|dropoff|after|nodevice|
-                                        lidclose|tapwake|ownlid|ownlidawake|size|nosize|guard|guardok|offconsole|kept|
+                                        lidclose|tapwake|ownlid|ownlidawake|size|nosize|guard|guardok|guardkill|offconsole|kept|
                                         switchoff|lidlock|lidmonitor|lidfreeze|lidalone|all]
 
 Needs .build/release/SillHost (swift build -c release), or another build's in HEADLESS_CHECK_HOST. Exits 1 when a verdict
@@ -529,6 +532,49 @@ def run_guardok(out):
     verdict(stops == "0", f"a display that came up resets the count: {stops}")
 
 
+def run_guardkill(out):
+    print("== guardkill: two runs killed a second after their display came up (#380); then one that lived with it", flush=True)
+    g = os.path.join(out, "guardkill.dir")
+    os.makedirs(g, exist_ok=True)
+    for f in ("making-display", "display-make-stops"):
+        try: os.remove(os.path.join(g, f))
+        except FileNotFoundError: pass
+
+    def stops():
+        try: return open(os.path.join(g, "display-make-stops")).read().strip()
+        except FileNotFoundError: return "0"
+
+    def life(n, lives):
+        """A run whose device asks for the Desktop on a screenless Mac, killed `lives` seconds after its display came up (or 6 s
+        after its start when none did): the host, and when that was."""
+        d, l = files(out, f"guardkill{n}", STANDIN, "0")
+        h = Host(out, f"guardkill{n}", {"SILL_TEST_HEADLESS": d, "SILL_TEST_LOCKED_FILE": l, "SILL_TEST_MAKE_GUARD": g})
+        c = client(h, out, f"guardkill{n}-c1", int(lives) + 8, ["desktop"], start=0.5)
+        made = h.wait_for(CREATED, 0.5, 6.0)
+        if made is not None: h.at(made + lives)
+        os.killpg(h.p.pid, signal.SIGKILL); h.p.wait()       # a crash, as far as the next run can tell
+        h.stop(); c.join()
+        return h, made
+
+    STOPPED = r"^Sill stopped while making a display last time"
+    first, made = life(1, 1.0)
+    verdict(made is not None and first.first(STOPPED)[0] is None, f"the first run makes its display: {made}")
+    verdict(os.path.exists(os.path.join(g, "making-display")), "killed a second after: its marker is there")
+    second, made = life(2, 1.0)
+    line = second.first(STOPPED)[1]
+    verdict(line is not None and "after 2 runs in a row it makes none by itself" in line and stops() == "1", f"the second counts one stop, and tries: {line!r}")
+    verdict(made is not None, f"it makes one: {made}")
+    third, made = life(3, 1.0)
+    verdict(stops() == "2" and "2 runs in a row" in (third.first(STOPPED)[1] or ""), f"the third counts two: {third.first(STOPPED)[1]!r}")
+    verdict(made is None and len(third.all(GUARD_HELD)) == 1, f"and makes none, saying so once: {third.all(CREATED)} {third.all(GUARD_HELD)}")
+    write(os.path.join(g, "display-make-stops"), "1\n")       # one stop kept, as the second run had
+    fourth, made = life(4, 6.0)
+    verdict(made is not None and not os.path.exists(os.path.join(g, "making-display")) and stops() == "0",
+            f"killed after six seconds with its display: no marker, the count {stops()}")
+    fifth, made = life(5, 0.2)
+    verdict(fifth.first(STOPPED)[0] is None and made is not None, f"no stop at the next launch, and a display: {made}")
+
+
 OFF_CONSOLE_REMOVED = r"^Headless display: this session is off the console; removed Sill's display"
 
 
@@ -591,6 +637,7 @@ def main():
                       ("after", run_after), ("nodevice", run_nodevice), ("lidclose", run_lidclose), ("tapwake", run_tapwake),
                       ("ownlid", run_ownlid), ("ownlidawake", run_ownlidawake),
                       ("size", run_size), ("nosize", run_nosize), ("guard", run_guard), ("guardok", run_guardok),
+                      ("guardkill", run_guardkill),
                       ("offconsole", run_offconsole), ("kept", run_kept), ("switchoff", run_switchoff),
                       ("lidlock", run_lidlock), ("lidmonitor", run_lidmonitor), ("lidfreeze", run_lidfreeze),
                       ("lidalone", run_lidalone)):
