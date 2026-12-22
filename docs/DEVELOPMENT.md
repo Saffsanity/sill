@@ -1495,9 +1495,16 @@ macOS's press and hold (TextEdit, Notes, and VS Code until it is turned off for
 it; `ApplePressAndHoldEnabled`, on by default) a held letter shows the Mac's
 accent menu or types once, and in one that repeats (Terminal, iTerm2, or any app
 with it off: `defaults write -g ApplePressAndHoldEnabled -bool false`) it
-repeats. Caps Lock stays the device's: its key is iPadOS's, and a letter typed
-while it is on reaches the Mac with Shift, so it is a capital whatever the Mac
-makes of a posted caps lock flag.
+repeats. Caps Lock's state is the device's, and a letter typed while it is on
+reaches the Mac with Shift, so it is a capital whatever the Mac makes of a posted
+caps lock flag; what else Caps Lock does is a choice ("Other languages", below).
+Every key goes out as a keyboard's own event would: with fn and the keypad's flag
+on the arrows and fn on the function keys, which the Mac's own shortcuts look for
+(Control-Left, F11), and with which key of a pair is down (`KeyEventFlags`).
+
+iPadOS and iOS keep Command-Space, Command-Tab and a few more for themselves and
+tell no app of them, so with a keyboard attached Settings › Keys has Use Option as
+⌘: an Option key that is ⌘ on the Mac (`HardwareKeyMap`; issue #549).
 
 A keyboard in another script (Russian, Greek, Hebrew, Arabic, Thai, the Indic
 scripts…) and an input method's keyboard (Chinese, Cantonese, Japanese, Korean,
@@ -1578,7 +1585,7 @@ field does (text typed over the selection, a backspace, or a composition that
 starts over it replaces it), so at each letter the Mac gets backspaces over the
 syllables being rebuilt and those syllables again, and 한글 arrives once.
 
-There is no setting for it in Sill: the input view follows the keyboards and
+The input view follows the keyboards and
 dictation languages set up in the device's Settings › General › Keyboard
 (Keyboards, and Dictation Languages under Dictation). With keyboards in two
 languages or more there, Control-Space switches between them on the device, as
@@ -1591,7 +1598,20 @@ Control-Space switches the device's keyboard comes up there at the Space
 (`ForwardedKeys.keyboardSwitch`): on a Mac another key's down stops the held one
 repeating, and this Space is one the Mac never hears, so a letter held across it
 went on repeating as Control-P. The Globe key switches the device's keyboard
-too. Whenever the keyboard switches while the input view holds it, with
+too.
+
+The Mac's input source follows a switch made on a hardware keyboard (issue #482):
+the device names the language of the keyboard now selected, and the Mac selects its
+own source for it, or stays as it is with none (`InputSourceFollow` on the device,
+`InputSourceSwitch` on the Mac, which presses its own Select the previous input
+source where that goes there). Settings › Keys › Caps Lock changes that while a
+keyboard is attached: Language on the Mac sends every key to the Mac, whichever
+keyboard is selected on the device, so the Mac composes; This iPad Only leaves the
+Mac out of it; Hyper Key makes Caps Lock ⌃⌥⇧⌘. A Mac's own Caps Lock switches its
+input source only with "Use the Caps Lock key to switch to and from ABC" on, and
+then a device with one language does the same.
+
+Whenever the keyboard switches while the input view holds it, with
 a hardware keyboard or the on-screen one, the new keyboard's name shows over the
 picture for a second (not Emoji's or dictation's, and not while something is
 being composed).
