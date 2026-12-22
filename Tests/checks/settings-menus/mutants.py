@@ -53,7 +53,7 @@ MUTANTS = [
     ("D8b a device-only page's odd row on the trailing page", M, "let half = (device.count + 1) / 2", "let half = device.count / 2"),
     ("D8c a device-only page all on the leading page", M, "return (Array(device.prefix(half)), Array(device.dropFirst(half)))",
      "return (device, [])"),
-    ("D11 High Frame Rate Away on a 60 Hz screen", M, "        case .highFrameRateAway: return h.fastScreen\n", "        case .highFrameRateAway: return true\n"),
+    ("D11 High Frame Rate Away on a 60 Hz screen", "model", "        case .highFrameRateAway: return h.fastScreen\n", "        case .highFrameRateAway: return true\n"),
     ("D10 Stats for Nerds on an iPad alone", M, ".name, .keepInBackground, .tour, .thanks, .statsForNerds:\n            return true",
      ".name, .keepInBackground, .tour, .thanks:\n            return true\n        case .statsForNerds: return h.iPad"),
     ("D9 Full Screen without the stream screen's", M,

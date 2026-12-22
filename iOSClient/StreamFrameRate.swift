@@ -1,11 +1,11 @@
 /// The device's frame rate request in its viewport. The Mac can run the stream at a lower rate.
 enum StreamFrameRate {
-    static let highFrameRateAwayKey = "SillHighFrameRateAway"
+    static let highFrameRateAwayKey = "Sill.highFrameRateAway"
     static let highFrameRateAwayDefault = false
 
     static let awayTitle = "High Frame Rate Away"
     static func awayFootnote(device: String) -> String {
-        "Ask for up to 120 fps over a VPN or the internet. At 120 fps the target bitrate doubles. Your Mac’s frame rate limit and Low Power Mode still apply."
+        "Through a VPN or over the internet, this \(device) asks for up to 120 fps instead of 60: smoother, at about twice the data. Your Mac’s Frame Rate and Low Power Mode still hold it."
     }
 
     static func wanted(screenMaximum: Int, lowPowerMode: Bool, route: RemoteRoute? = nil,
