@@ -30,7 +30,8 @@ landing (median / worst, ms):
 | +300 ms | 155 / 310 | 0.2 / 0.8 |
 | +100 to 500 ms | 180 / 485 | 0.2 / 1.8 |
 
-- The first row was measured while other builds ran on this Mac; the others were not.
+- Other builds ran on this Mac throughout, and slowed the first row's two runs most (their frames came at 50 and 32 a
+  second, the others' at 51 to 57).
 - Every move landed, in the order sent, in all ten runs. The round trip a device measures read 0.2 to 0.4 ms at the median
   in every one, so a device cannot see the fault in its own numbers. The frames were the same either way: 60.0 a second
   asked for 60, and 118 to 119 asked for 120 (a small test picture, the software encoder's 60 lifted in the scratch copy).
