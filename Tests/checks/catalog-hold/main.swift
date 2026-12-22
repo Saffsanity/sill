@@ -88,6 +88,8 @@ check("the picture's keyframe on its way: nothing either", h.ready(link(busy: tr
 check("the picture is there: the first one", h.ready(idle, now: 0.6) == 1)
 h = filled(icons: 10, windows: 2)
 check("no picture after \(Int(H.pictureWait)) s (nothing streams): they go meanwhile", h.ready(link(picture: true), now: H.pictureWait) == 1)
+_ = h.next(); h.went(end: 6000, now: H.pictureWait)
+check("…as quickly as behind one, not one every \(Int(H.mostWait)) s", h.ready(link(picture: true, reached: 6000), now: H.pictureWait + 0.05) > 0)
 h = filled(icons: 10, windows: 2)
 h.pictureDue(now: 100)
 check("the stream changed: the picture first again, for as long", h.ready(link(picture: true), now: 102.9) == 0 && h.ready(link(picture: true), now: 103) == 1)
@@ -125,7 +127,7 @@ var sizes = (0..<8).map { d.all(1 + Double($0) * 0.05) }
 check("each that comes back as quickly as the quickest makes room for one more, so twice as many with each round trip, up to \(H.mostAtOnce): \(sizes)", sizes == [1, 2, 4, 8, 16, 32, 32, 32])
 d = device()
 _ = d.all(1)
-check("nothing more while they are on their way", (1...13).allSatisfy { d.look(1 + Double($0), reached: 5999) == 0 } && d.look(14.9, reached: 5999) == 0)
+check("nothing more while they are on their way", (1..<30).allSatisfy { d.look(1 + Double($0) / 10, reached: 5999) == 0 })
 d = device()
 for k in 0..<4 { _ = d.all(1 + Double(k) * 0.05) }                 // eight on their way at 1.15
 check("those that arrived make room, the rest still count", { var c = d; let n = c.look(1.2, reached: 7 * 6000 + 3 * 6000); return n == 3 * 2 && c.h.window == 11 }())
@@ -181,10 +183,15 @@ d = Drive(h: filled(icons: 50, windows: 0))
 sizes = (0..<6).map { d.all(0.3 + Double($0) * 0.05) }
 check("before the device's first report only \(H.firstFew) go, whoever answers: \(sizes)", sizes.reduce(0, +) == H.firstFew)
 d.h.reported(rttMs: 45, now: 1)
-check("…and more once it has come", d.all(1.05) > 0)
+check("…and more once it has come, as many as those four made room for", d.all(1.05) == 5)
 d = Drive(h: filled(icons: 50, windows: 0))
 _ = (0..<6).map { d.all(0.3 + Double($0) * 0.05) }
-check("a device that never reports is waited for \(Int(H.reportsWithin)) s", d.all(H.reportsWithin - 0.1) == 0 && d.all(H.reportsWithin) > 0)
+d.h.reported(rttMs: 380, now: 1.2)
+check("a first report that shows those answers were a relay's: begun anew, with one", d.h.window == 1 && d.all(1.25) == 1 && d.all(1.3) == 0)
+d = Drive(h: filled(icons: 50, windows: 0))
+_ = (0..<6).map { d.all(0.3 + Double($0) * 0.05) }
+check("a device that never reports is waited for \(Int(H.reportsWithin)) s, with one after \(Int(H.mostWait)) s as on any link that gives no word",
+      d.all(3.5) == 1 && d.all(3.55) == 0 && d.all(H.reportsWithin - 0.1) == 0 && d.all(H.reportsWithin) > 1)
 
 // MARK: The reports
 
@@ -196,20 +203,20 @@ func relayed(at: Double = 1) -> Drive {
     return c
 }
 d = relayed()
-check("what a relay took waits for the device's report, however long", d.position == 6000 && (1...12).allSatisfy { d.all(1.05 + Double($0)) == 0 })
+check("what a relay took waits for the device's report", d.position == 6000 && (1..<29).allSatisfy { d.all(1.05 + Double($0) / 10) == 0 })
 d = relayed()
 d.h.reported(rttMs: 390, now: 1.5)
 check("a report that came too soon to speak of it judges nothing", d.h.window == 1 && d.all(1.6) == 0)
 d.h.reported(rttMs: 390, now: 2.5)
-check("the next one does: fine, and twice as many", d.h.window == 2 && d.all(2.6) == 1)
+check("the next one does: fine, and twice as many", d.h.window == 2 && d.all(2.6) == 1 && d.all(2.65) == 1 && d.all(2.7) == 0)
 d = relayed()
 d.h.reported(rttMs: 380 + Int(H.lateBy * 1000), now: 2.5)
 check("a round trip \(H.lateBy) s over the lowest is still fine", d.h.window == 2 && !d.h.late)
 d = relayed()
 d.h.reported(rttMs: 380 + Int(H.lateBy * 1000) + 1, now: 2.5)
-check("over that, something waits in front of the device: nothing goes", d.h.late && d.all(2.6) == 0 && d.all(9) == 0)
-d.h.reported(rttMs: 400, now: 9.5)
-check("…until it reports one that is not late: the next, no more than before", !d.h.late && d.h.window == 1 && d.all(9.6) == 1)
+check("over that, something waits in front of the device: nothing goes", d.h.late && d.all(2.6) == 0 && d.all(3.4) == 0)
+d.h.reported(rttMs: 400, now: 3.5)
+check("…until it reports one that is not late: the next, no more than before", !d.h.late && d.h.window == 1 && d.all(3.6) == 1)
 d = relayed()
 d.h.reported(rttMs: -1, now: 2.5)
 check("a second without an answer: every one waits behind something: nothing goes", d.h.late && d.all(2.6) == 0)
@@ -237,11 +244,11 @@ h = filled(icons: 50, windows: 0)
 check("a link that never rests: one goes after \(Int(H.mostWait)) s, whatever waits in front",
       h.ready(link(busy: true, waiting: 1 << 20), now: H.mostWait - 0.1) == 0 && h.ready(link(busy: true, waiting: 1 << 20), now: H.mostWait) == 1)
 _ = h.next(); h.went(end: 6000, now: H.mostWait)
-check("…then none for as long again", h.ready(link(busy: true, waiting: 1 << 20, reached: 6000), now: H.mostWait + 14.9) == 0
+check("…then none for as long again", h.ready(link(busy: true, waiting: 1 << 20, reached: 6000), now: H.mostWait * 2 - 0.1) == 0
       && h.ready(link(busy: true, waiting: 1 << 20, reached: 6000), now: H.mostWait * 2) == 1)
 h = H(now: 0)
 h.hold(.icon("a"), bytes("a"), now: 100)
-check("…counted from when something began to wait, not from the connection", h.ready(link(busy: true), now: 101) == 0 && h.ready(link(busy: true), now: 115) == 1)
+check("…counted from when something began to wait, not from the connection", h.ready(link(busy: true), now: 102.9) == 0 && h.ready(link(busy: true), now: 103) == 1)
 h = filled(icons: 50, windows: 0)
 h.pictureDue(now: 14)
 check("…and never before the stream's first picture", h.ready(link(picture: true), now: 15) == 0)

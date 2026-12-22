@@ -50,6 +50,8 @@ RULE = [
     ("all of them before the first report", F, "let few = trips.isEmpty && now - began < Self.reportsWithin ? Self.firstFew - iconsGone - thumbnailsGone : .max", "let few = Int.max"),
     ("a device that never reports gets four for good", F, "trips.isEmpty && now - began < Self.reportsWithin ?", "trips.isEmpty ?"),
     ("arrivals noted only when the next may go", F, "        note(link.reached, now: now)\n        guard !isEmpty else { return 0 }\n", "        guard !isEmpty, !link.keyframeBusy else { return 0 }\n        note(link.reached, now: now)\n"),
+    ("a relay's early answers stand", F, "            if trips.isEmpty, let soonest = times.min(), soonest < trip / 2 { times = []; window = 1 }\n", ""),
+    ("every first report begins anew", F, "let soonest = times.min(), soonest < trip / 2 { times = []; window = 1 }", "let soonest = times.min(), soonest < 1e9 { times = []; window = 1 }"),
     # the reports
     ("a late report changes nothing", F, "            late = true\n            return\n", "            return\n"),
     ("late four times as far off", F, "static let lateBy: Double = 0.25", "static let lateBy: Double = 1"),

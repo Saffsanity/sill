@@ -24,7 +24,7 @@ import StreamProtocol
 ///   one, which tells the two apart, only `firstFew` go.
 /// - A device that reports a round trip `lateBy` over its lowest, or none at all, has something queued in front of it:
 ///   nothing goes until it reports one that is not.
-/// - A link that never rests: after `mostWait` one goes anyway, so a device under a playing video still gets its icons.
+/// - A link that never rests: after `mostWait` one goes anyway, so the strip under a playing video still fills.
 ///
 /// Nothing here is sent, only decided. StreamServer keeps the hold on its queue, looks every `look` seconds while anything
 /// waits, and drops what waits when the Mac locks (the unlock sends all of it again). Pure (Foundation and
@@ -49,8 +49,9 @@ struct CatalogHold {
     /// How many of their times are remembered, and how many reports' round trips: a path that changed (a VPN that went
     /// from direct to relayed) is judged afresh within them.
     static let remembered = 8, reportsRemembered = 20
-    /// On a link that never rests, one goes after this long.
-    static let mostWait: Double = 15
+    /// On a link that never rests, one goes after this long: a twentieth of a 0.3 Mbit/s link, where the passes of
+    /// thumbnails alone used to take two fifths.
+    static let mostWait: Double = 3
     /// A report judges what a relay took only this long after the last of it, beside the round trip: it speaks of the second
     /// before.
     static let reportAfter: Double = 0.5
@@ -252,6 +253,8 @@ struct CatalogHold {
     mutating func reported(rttMs: Int, now: Double) {
         let trip = Double(rttMs) / 1000
         if rttMs >= 0 {
+            // Its first word of how far away it is: answers much sooner than that were a relay's, so it begins anew.
+            if trips.isEmpty, let soonest = times.min(), soonest < trip / 2 { times = []; window = 1 }
             trips.append(trip)
             if trips.count > Self.reportsRemembered { trips.removeFirst() }
         }
