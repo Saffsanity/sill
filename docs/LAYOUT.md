@@ -2328,7 +2328,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   sets the simulator's appearance for it and the cases after it, and the one it had is put back at the end;
   `--then=S:WHAT`, repeated, folds, bends or turns the Duo while that launch goes on (a pose, `hinge=DEG`), does what a
   finger would on the mock (`do=keyboard|fullscreen|swipe`) or takes a photo between, and `--log` keeps the app's console
-  beside the photo: `duo-layout-state.cases`;
+  beside the photo: `duo-layout-state.cases`; `duo-small-trackpad.cases` the mockups;
   `SILL_DISK_FLOOR_GB=N` gives the day's disk floor in place of 25 GB; `clipboard-images-duo.cases` and
   `clipboard-images-ipad.cases`, the Share Clipboard group with Include Images; `recording.cases` the recording's; `settings-menus-duo.cases` Settings' first screen and every menu's page), compares a baseline's
   pixel for pixel (`pixeldiff.swift`: how many pixels, by how much, where; a picture of the
