@@ -198,7 +198,7 @@ final class StreamServer {
         var fileSlot: Data?
         /// Remote clients: the app icons and thumbnails that wait for its picture (CatalogHold, `lookAtCatalogs`);
         /// always empty at home, where they go at once. Begun anew as it is registered.
-        var catalog = CatalogHold(relayed: false, now: 0)
+        var catalog = CatalogHold(now: 0)
         /// Its icons have all gone once: the log's line about them is printed.
         var catalogSaid = false
         /// Everything its connection was handed, in bytes as TLS puts them on the wire (`wireBytes`): how far into
@@ -1323,7 +1323,7 @@ final class StreamServer {
         }
         client.connectedAt = Date().timeIntervalSince1970
         client.lastHeardAt = client.connectedAt
-        client.catalog = CatalogHold(relayed: client.route.origin == .relay, now: ProcessInfo.processInfo.systemUptime)
+        client.catalog = CatalogHold(now: ProcessInfo.processInfo.systemUptime)
         heard(ObjectIdentifier(client.connection))
         clients[ObjectIdentifier(client.connection)] = client
         onClientCountChanged?(clients.count)
@@ -1944,7 +1944,7 @@ final class StreamServer {
     // MARK: The picture before the icons, away from home (CatalogHold; issues #427 and #484)
     //
     // An app's icon and a window's thumbnail for a device at the remote door never go straight to its connection:
-    // they wait in its hold (`holds`) for its first picture, and then go in rounds while its link is idle
+    // they wait in its hold (`holds`) for its first picture, and then go a few at a time while its link is idle
     // (`lookAtCatalogs`, every CatalogHold.look while any hold has something). Whatever kind of message brought them
     // (the catalog at connect, a pass of thumbnails, the unlock's) meets the same rule. The lock is asked again as each
     // goes, and drops what waits.
@@ -1975,7 +1975,7 @@ final class StreamServer {
         for client in away { client.catalog.listed(windows) }
     }
 
-    /// On `queue`, every CatalogHold.look while anything waits: each device's next round, when its hold says so.
+    /// On `queue`, every CatalogHold.look while anything waits: each device's next ones, as many as its hold says.
     private func lookAtCatalogs() {
         let now = ProcessInfo.processInfo.systemUptime
         var waits = false
@@ -1995,8 +1995,11 @@ final class StreamServer {
                                         waiting: client.pendingBytes, reached: reached(client))
             let n = client.catalog.ready(link, now: now)
             guard n > 0 else { continue }
-            for _ in 0..<n { if let data = client.catalog.next() { send(data, to: client) } }
-            client.catalog.went(end: client.handed, now: now)
+            for _ in 0..<n {
+                guard let data = client.catalog.next() else { break }
+                send(data, to: client)
+                client.catalog.went(end: client.handed, now: now)
+            }
             if client.catalog.isEmpty, !client.catalogSaid, client.catalog.iconsGone > 0 {
                 client.catalogSaid = true
                 print(CatalogHold.line(client.catalog, endpoint: "\(client.connection.endpoint)",

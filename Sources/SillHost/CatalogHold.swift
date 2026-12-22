@@ -14,13 +14,14 @@ import StreamProtocol
 /// - The picture first: nothing goes while the device waits for the running stream's first keyframe, or for one after a
 ///   loss, or while one is on its way to it. A device that has waited `pictureWait` for a picture (nothing streams: it
 ///   only lists windows) gets them meanwhile.
-/// - Then in rounds, so that a frame never waits behind more than one: a round is one message at first, and the next goes
-///   once the device has it. One that arrived as quickly as the quickest doubles the next round, up to `mostAtOnce`; a
-///   slower one, which waited behind something, halves it. So a good link takes them all within half a second, and a
-///   slow one a few at a time, in the gaps the picture leaves.
-/// - Whether the device has a round is TCP's word (`Link.reached`), but only when it took as long as the device's own round
-///   trip: an answer much sooner is some relay's on the way (a tunnel program on this Mac), which takes whatever it is given
-///   and queues it in front of the slow link. Then the device's next report (`reported`, once a second) judges the round.
+/// - Then a few at a time, so that a frame waits behind next to nothing: one on its way at first, and one more for each that
+///   came back as quickly as the quickest (so twice as many with each round trip), up to `mostAtOnce`. One that took longer
+///   waited behind something: half as many, and none at all for as long again as it waited. So a good link takes them all
+///   within half a second, and a slow one in the gaps the picture leaves.
+/// - What has arrived is TCP's word (`Link.reached`), but only when it took as long as the device's own round trip: an answer
+///   much sooner is some relay's on the way (a tunnel program on this Mac), which takes whatever it is given and queues it in
+///   front of the slow link. Then the device's next report (`reported`, once a second) judges what it took; before its first
+///   one, which tells the two apart, only `firstFew` go.
 /// - A device that reports a round trip `lateBy` over its lowest, or none at all, has something queued in front of it:
 ///   nothing goes until it reports one that is not.
 /// - A link that never rests: after `mostWait` one goes anyway, so a device under a playing video still gets its icons.
@@ -39,21 +40,23 @@ struct CatalogHold {
     /// The connection holds no more than this of what it was handed: control messages and the sound, no frame that waits
     /// (`StreamServer.remoteIdleBytes`).
     static let idleBytes = 16 * 1024
-    /// The most messages in one round (about 200 KB of icons).
+    /// The most on their way at once (about 200 KB of icons).
     static let mostAtOnce = 32
-    /// A round that arrived within this of the quickest of the last `remembered` met nothing in front of it, in seconds.
-    static let quickBy: Double = 0.1
-    /// The device's round trip is late when it is over its lowest by this much, in milliseconds.
-    static let lateBy = 250
-    /// How many rounds' times are remembered, and how many reports' round trips: a path that changed (a VPN that went
+    /// One that was there and back within this of the quickest met next to nothing in front of it.
+    static let slack: Double = 0.2
+    /// The device's round trip is late when it is over its lowest by this much.
+    static let lateBy: Double = 0.25
+    /// How many of their times are remembered, and how many reports' round trips: a path that changed (a VPN that went
     /// from direct to relayed) is judged afresh within them.
-    static let remembered = 8, reportsRemembered = 20
+    static let remembered = 16, reportsRemembered = 20
     /// On a link that never rests, one goes after this long.
     static let mostWait: Double = 15
-    /// A report judges a round only if it came this long after it, beside the round trip: it speaks of the second before.
+    /// A report judges what a relay took only this long after the last of it, beside the round trip: it speaks of the second
+    /// before.
     static let reportAfter: Double = 0.5
-    /// A device behind a relay on this Mac that has not reported a round trip this long after it connected never does (a
-    /// test client): TCP's word is taken for it.
+    /// How many go before the device's first report, which comes a second after it connected; and how long a device that
+    /// never reports (a test client) is waited for.
+    static let firstFew = 4
     static let reportsWithin: Double = 5
 
     // MARK: What waits, and in which order it goes
@@ -158,94 +161,110 @@ struct CatalogHold {
         var reached: Int?
     }
 
-    /// One round on its way: where it ends in everything the connection was handed, when it went, and how long TCP took to
-    /// have it acknowledged (nil: not yet).
-    private struct Round { var end: Int; var went: Double; var took: Double?; var unsaid = false }
-    private var round: Round?
-    /// How many messages the next round has.
-    private(set) var size = 1
+    /// How many of them may be on their way at once.
+    private(set) var window = 1.0
+    /// The window still doubles with each round trip: nothing has met a queue yet.
+    private var growing = true
+    /// Those on their way: where each ends in everything the connection was handed, and when it went.
+    private var onTheWay: [(end: Int, went: Double)] = []
+    /// How many more a relay on the way took, which the device's next report judges, and when the last of them went.
+    private var unjudged = 0
+    private var unjudgedSince = 0.0
+    /// The last ones' times to the device and back, and the device's last round trips (both in seconds).
     private var times: [Double] = []
-    private var trips: [Int] = []
+    private var trips: [Double] = []
     /// The device's last report said something waits in front of it.
     private(set) var late = false
-    /// It came through a relay on this Mac (`OriginPolicy.Origin.relay`).
-    private let relayed: Bool
+    /// Nothing goes before this: one met a queue, which gets as long again to empty.
+    private var restUntil = -Double.infinity
+    /// The window is halved once a round trip at most.
+    private var cutUntil = -Double.infinity
     private let began: Double
     /// Since when it has waited for its picture.
     private var pictureSince: Double
     /// Since when something has waited with nothing going.
     private var waitingSince: Double
 
-    /// A device admitted at `now`; `relayed`: through a relay on this Mac.
-    init(relayed: Bool, now: Double) { self.relayed = relayed; began = now; pictureSince = now; waitingSince = now }
+    /// A device admitted at `now`.
+    init(now: Double) { began = now; pictureSince = now; waitingSince = now }
 
     /// The stream changed: the device waits for a first picture again.
     mutating func pictureDue(now: Double) { pictureSince = now }
 
-    /// How many may go now, in one round: 0 while they wait. Asked every `look` while anything waits.
+    /// How many may go now: 0 while they wait. Asked every `look` while anything waits.
     mutating func ready(_ link: Link, now: Double) -> Int {
         note(link.reached, now: now)
         guard !isEmpty else { return 0 }
         if link.awaitsPicture, now - pictureSince < Self.pictureWait { return 0 }
         if now - waitingSince >= Self.mostWait { return 1 }
-        if link.keyframeBusy || late || link.waiting > Self.idleBytes || !settled(now: now) { return 0 }
-        return min(size, count)
+        if link.keyframeBusy || late || link.waiting > Self.idleBytes || now < restUntil { return 0 }
+        let room = Int(window) - onTheWay.count - unjudged
+        // A window's worth over the round trip rather than all of it at once, which would queue by itself.
+        let share = quickest.map { max(1, (window * Self.look / max($0, Self.look)).rounded(.up)) } ?? 1
+        let few = trips.isEmpty && now - began < Self.reportsWithin ? Self.firstFew - iconsGone - thumbnailsGone : .max
+        return max(0, min(room, Int(share), few, count))
     }
 
-    /// A round went: `end`, everything the connection was handed so far, this round with it.
+    /// One went: `end`, everything the connection was handed so far, this one with it.
     mutating func went(end: Int, now: Double) {
-        round = Round(end: end, went: now)
+        onTheWay.append((end, now))
         waitingSince = now
     }
 
-    /// When TCP first said the round was acknowledged, whatever else keeps the next one back at that moment.
+    /// The quickest way to the device and back known: its own reports' and its acknowledgements'.
+    private var quickest: Double? { (times + trips).min() }
+
+    /// What TCP says has arrived. One that came back within `slack` of the quickest met next to nothing: the window grows. A
+    /// slower one waited behind something: the window halves, and the rest wait as long again as it did, so that they
+    /// only ever fill the gaps the picture leaves.
     private mutating func note(_ reached: Int?, now: Double) {
-        guard var r = round, r.took == nil else { return }
-        r.unsaid = reached == nil
-        if let reached, reached >= r.end { r.took = now - r.went }
-        round = r
+        while let first = onTheWay.first, first.end <= reached ?? .max {
+            onTheWay.removeFirst()
+            let took = now - first.went
+            // The device's own, or a relay's nearer by: at least half of the device's lowest round trip, once it has told one.
+            guard reached != nil, took >= (trips.min() ?? 0) / 2 else {
+                unjudged += 1
+                unjudgedSince = max(unjudgedSince, first.went)
+                continue
+            }
+            times.append(took)
+            if times.count > Self.remembered { times.removeFirst() }
+            let over = took - (quickest ?? took)
+            if over <= Self.slack {
+                window = min(window + (growing ? 1 : 0.5), Double(Self.mostAtOnce))
+            } else {
+                cut(now: now)
+                restUntil = max(restUntil, now + over)
+            }
+        }
     }
 
-    /// Whether the round before is with the device, by TCP's word where that is the device's own; it sizes the next.
-    private mutating func settled(now: Double) -> Bool {
-        guard let r = round else { return true }
-        guard let took = r.took, isTheDevices(took, now: now) else { return false }
-        times.append(took)
-        if times.count > Self.remembered { times.removeFirst() }
-        judged(quick: took <= (times.min() ?? took) + Self.quickBy)
-        return true
-    }
-
-    /// An acknowledgement after `took` is the device's own, not a relay's nearer by: it took at least half of the device's
-    /// lowest round trip. Before its first report it is taken for the device's own, but behind a relay on this Mac.
-    private func isTheDevices(_ took: Double, now: Double) -> Bool {
-        guard let lowest = trips.min() else { return !relayed || now - began >= Self.reportsWithin }
-        return took * 1000 >= Double(lowest) / 2
-    }
-
-    private mutating func judged(quick: Bool) {
-        size = quick ? min(size * 2, Self.mostAtOnce) : max(size / 2, 1)
-        round = nil
+    /// Something met a queue: half the window, once a round trip.
+    private mutating func cut(now: Double) {
+        guard now >= cutUntil else { return }
+        window = max(window / 2, 1)
+        growing = false
+        cutUntil = now + (quickest ?? 0) + Self.look
     }
 
     /// The device's report of its last second: its median round trip in milliseconds, negative when no answer came back
     /// (every one waits behind something).
     mutating func reported(rttMs: Int, now: Double) {
+        let trip = Double(rttMs) / 1000
         if rttMs >= 0 {
-            trips.append(rttMs)
+            trips.append(trip)
             if trips.count > Self.reportsRemembered { trips.removeFirst() }
         }
         let lowest = trips.min() ?? 0
-        guard rttMs >= 0, rttMs <= lowest + Self.lateBy else {
-            if !late { judged(quick: false) }
+        guard rttMs >= 0, trip <= lowest + Self.lateBy else {
+            if !late { cut(now: now) }
             late = true
             return
         }
-        if late { late = false; round = nil; return }
-        // A round a relay on the way acknowledged, or one TCP says nothing of: this report judges it, once it speaks of a
-        // time after it.
-        guard let r = round, r.unsaid || r.took.map({ !isTheDevices($0, now: now) }) == true,
-              now - r.went >= Self.reportAfter + Double(lowest) / 1000 else { return }
-        judged(quick: true)
+        if late { late = false; unjudged = 0; return }
+        // Those a relay took: this report judges them, once it speaks of a time after the last of them.
+        guard unjudged > 0, now - unjudgedSince >= Self.reportAfter + lowest else { return }
+        unjudged = 0
+        window = min(window * 2, Double(Self.mostAtOnce))
     }
 }
