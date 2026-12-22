@@ -435,8 +435,8 @@ function run(argv) {
     }
     say('  compare: worst ' + worst.toFixed(1) + ' dB'); return;
   }
-  if (command === 'motion') {                       // motion <film.mp4> --facts f.json : a window's light followed through every move, against the camera's own path
-    const f = o._.shift(), film = makeFilm(o), v = asset(f), t = track(v, 'vide'), size = t.naturalSize, k = size.width / 1920;
+  if (command === 'motion') {                       // motion <film.mp4> --facts f.json [--start <a clip's first frame>] : a window's light followed through every move, against the camera's own path
+    const f = o._.shift(), film = makeFilm(o), v = asset(f), t = track(v, 'vide'), size = t.naturalSize, k = size.width / 1920, start = +(o.start || 0), long = Math.round(seconds(v.duration) * 60);
     const plain = $.CIContext.contextWithOptions($({ working_color_space: $.NSNull.null, output_color_space: $.NSNull.null })), none = $({ CIImageColorSpace: $.NSNull.null }); let bad = 0;
     const line = (image, box, name, n, flat) => {
       const q = $.CIFilter.filterWithName($(name)); q.setValueForKey(image, $('inputImage')); q.setValueForKey($.CIVector.vectorWithCGRect(box), $('inputExtent')); const out = q.valueForKey($('outputImage')), m = $.NSMutableData.dataWithLength(n * 16), e = out.extent;
@@ -446,8 +446,9 @@ function run(argv) {
     };
     const middle = r => { const low = Math.max(r[0], r[r.length - 1]); let s = 0, m = 0; r.forEach((x, i) => { const q = Math.max(0, x - low); s += q; m += q * (i + 0.5); }); return m / s; };
     for (const [what, a, b, d] of film.passages()) {
-      const i0 = Math.round(a * 60), i1 = Math.round(b * 60), r = AV('AVAssetReader').assetReaderWithAssetError(v, $()), out = AV('AVAssetReaderTrackOutput').assetReaderTrackOutputWithTrackOutputSettings(t, $({ PixelFormatType: BGRA }));
-      r.timeRange = $.CMTimeRangeMake($.CMTimeMake(i0, 60), $.CMTimeMake(i1 - i0, 60)); r.addOutput(out); if (!r.startReading) fail('cannot read', r);
+      const i0 = Math.round(a * 60), i1 = Math.round(b * 60); if (i0 < start || i1 > start + long) { if (!start && !o.start) throw new Error('the film ends before ' + what); continue; }
+      const r = AV('AVAssetReader').assetReaderWithAssetError(v, $()), out = AV('AVAssetReaderTrackOutput').assetReaderTrackOutputWithTrackOutputSettings(t, $({ PixelFormatType: BGRA }));
+      r.timeRange = $.CMTimeRangeMake($.CMTimeMake(i0 - start, 60), $.CMTimeMake(i1 - i0, 60)); r.addOutput(out); if (!r.startReading) fail('cannot read', r);
       const off = []; let fast = 0, before = null, kept = 0;
       for (let i = i0; i < i1; i++) {
         const buffer = out.copyNextSampleBuffer, p = film.whereIs(d, i / 60); if (before) fast = Math.max(fast, Math.hypot(p.x - before.x, p.y - before.y)); before = p;
@@ -463,7 +464,7 @@ function run(argv) {
     }
     if (bad) throw new Error('motion: ' + bad + ' uneven'); say('  motion: passed'); return;
   }
-  if (command === 'pops') {                         // pops <film.mp4> --facts f.json : anything that comes or goes in a single frame, and no note, tap or flying piece explains
+  if (command === 'pops') {                         // pops <film.mp4> --facts f.json [--start <a clip's first frame>] : anything that comes or goes in a single frame, and no note, tap or flying piece explains
     // Every frame shrunk to 48 x 27 cells; a cell that jumps far more than in the frames either side of it. Only where the
     // camera is nearly still (a moving edge crosses cells), and not under the counters, whose digits are meant to change.
     // Confetti is meant to burst: from the cork to the end, the film is asked where every flying piece is (party.flying), and
@@ -480,10 +481,11 @@ function run(argv) {
     }
     const S = film.S, P = film.party, meant = [film.T.first, ...film.at.slice(1), S.statsEnd, ...film.stats.map((_, i) => film.tap(i)), P.crack]; film.stats.forEach((s, i) => s.cells.forEach(c => meant.push(film.lit(i, c))));
     const spots = t => t < S.back ? (c => [[40, 260], [1880, 260], [960, 780]].map(p => [(p[0] - c.x) * c.k + 960, (p[1] - c.y) * c.k + 540]))(film.camera(t)) : (c => [[400, 100], [1500, 100], [960, 840]].map(p => [(p[0] - c.x) * c.z + 960, (p[1] - c.y) * c.z + 540]))(film.stage(t));
-    const flown = t => { const out = {}; if (t < S.pop - 0.05) return out; for (const s of [-2, -1, 0, 1]) P.flying(t + s / 60).forEach(([x, y, r]) => { for (let j = Math.floor((y - r) / 40); j <= (y + r) / 40; j++) for (let i = Math.floor((x - r) / 40); i <= (x + r) / 40; i++) out[j * W + i] = true; }); return out; };
-    const odd = []; let looked = 0, let_off = 0;
+    const flown = t => { const out = {}; if (t < S.pop - 0.05) return out; for (const s of [-2, -1, 0, 1]) P.flying(t + s / 60).forEach(([x, y, r]) => { r += 24;                              // the shrinking filter sees a little past a cell
+      for (let j = Math.floor((y - r) / 40); j <= (y + r) / 40; j++) for (let i = Math.floor((x - r) / 40); i <= (x + r) / 40; i++) out[j * W + i] = true; }); return out; };
+    const odd = [], start = +(o.start || 0); let looked = 0, let_off = 0;
     for (let i = 2; i < rows.length - 2; i++) {
-      const t = i / 60, wall = t < S.back; if (t > S.fade || meant.some(e => t - e > -0.03 && t - e < 0.09)) continue;
+      const t = (i + start) / 60, wall = t < S.back; if (t > S.fade || meant.some(e => t - e > -0.03 && t - e < 0.09)) continue;
       const A = spots(t - 1 / 60), B = spots(t); if (wall === (t - 1 / 60 < S.back) && Math.max(...A.map((p, j) => Math.hypot(p[0] - B[j][0], p[1] - B[j][1]))) > 1.2) continue;
       const off = flown(t); let worst = 0, at = 0;
       for (let c = 0; c < W * H; c++) { if (wall && Math.floor(c / W) * 40 + 20 > 930) { if (t < S.back - 0.02) continue; } if (off[c]) { let_off++; continue; } looked++; const d = Math.abs(rows[i][c] - rows[i - 1][c]) - 1.6 * Math.max(Math.abs(rows[i - 1][c] - rows[i - 2][c]), Math.abs(rows[i + 1][c] - rows[i][c])); if (d > worst) { worst = d; at = c; } }
