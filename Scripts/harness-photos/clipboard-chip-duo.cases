@@ -1,0 +1,10 @@
+# The clipboard's chip played over the mock (`-SillClipboardScript`, docs/BUILD-AND-RUN.md; a pasteboard of the app's own,
+# never the general one): each way it could show with nothing new copied on the device, on the agents' Duo. What each
+# step did is in NAME.log (`--log`); the photo shows the chip, or none, at the end.
+#   Scripts/harness-photos.sh Scripts/harness-photos/clipboard-chip-duo.cases --baseline REV
+clip-chip-ways -SillLayout 951x669 -SillHinge flat -SillClipboardScript '1.0 handled none; 1.2 copy an-old-copy; 1.4 return; 1.6 hide; 1.8 handled =; 2.0 copy new-on-this-device; 2.2 return; 2.4 hide; 2.6 handled =; 2.8 remote from-the-Mac; 3.0 return; 3.2 hide; 3.4 handled =; 3.6 secret a-password; 3.8 return; 4.0 hide; 4.2 handled =; 4.4 clear; 4.6 return; 4.8 hide; 5.0 handled =; 5.2 copylink; 5.4 return; 5.6 hide; 5.8 handled =; 6.0 copyfile; 6.2 return; 6.4 hide; 6.6 handled =; 6.8 copyimage; 7.0 return; 7.2 hide; 7.4 mac one; 7.6 mac two; 7.8 macimage; 8.0 return; 8.2 session; 8.4 hide; 8.6 copy old; 8.8 handled =3; 9.0 return; 9.2 copy new; 9.4 return; 9.6 toolong' --log --pose=flat-landscape --wait=11
+clip-chip-code-gone -SillLayout 951x669 -SillHinge flat -SillClipboardScript '1.0 handled =; 1.2 code 123456; 1.4 return; 1.6 leave; 3.4 wait; 3.6 return' --log --pose=flat-landscape --wait=5
+clip-chip-seen-already -SillLayout 951x669 -SillHinge flat -SillClipboardScript '1.0 handled =; 1.2 copy seen-already; 1.4 return; 7.6 leave; 7.8 session; 8.0 return' --log --pose=flat-landscape --wait=10
+clip-chip-barely-seen -SillLayout 951x669 -SillHinge flat -SillClipboardScript '1.0 handled =; 1.2 copy barely-seen; 1.4 return; 2.6 leave; 2.8 session; 3.0 return' --log --pose=flat-landscape --wait=5
+clip-chip-from-the-mac -SillLayout 951x669 -SillHinge flat -SillClipboardScript '1.0 handled =; 1.2 remote from-the-Mac; 1.4 return' --log --pose=flat-landscape --wait=3
+clip-chip-new-copy -SillLayout 951x669 -SillHinge flat -SillClipboardScript '1.0 handled =; 1.2 copy new-on-this-device; 1.4 return' --log --pose=flat-landscape --wait=3

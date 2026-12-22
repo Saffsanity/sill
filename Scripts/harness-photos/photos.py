@@ -30,7 +30,8 @@ closed-side photograph the cover) and `--appearance=light|dark` the simulator's 
 photo and the ones after it (`simctl ui appearance`; the one it had is put back at the end), none passed
 on; `--cpu=S`, after the photo, the app's CPU time over the next S seconds as a share of one core (`ps`'s
 cumulative time of the app's process, read twice: Stats for Nerds' overlay against the switch off, docs/stats-plan.md),
-a line "NAME: CPU P% of a core over S s" in the output; `#` starts a comment.
+a line "NAME: CPU P% of a core over S s" in the output; `--log`, what the app printed, kept beside its photo as
+NAME.log (`simctl launch --stdout`); `#` starts a comment.
 Scripts/harness-photos/example.cases has some.
 
     duo-landscape-drawer  -SillLayout 951x669 -SillHinge flat -SillDrawer 1
@@ -295,7 +296,7 @@ def read_cases(path, default_wait, device):
         words = shlex.split(line, comments=True)
         if not words:
             continue
-        name, args, wait, pose, look, cpu = words[0], [], default_wait, None, None, None
+        name, args, wait, pose, look, cpu, log = words[0], [], default_wait, None, None, None, False
         for w in words[1:]:
             if w.startswith("--wait="):
                 wait = float(w.split("=", 1)[1])
@@ -303,6 +304,8 @@ def read_cases(path, default_wait, device):
                 cpu = float(w.split("=", 1)[1])
                 if not 1 <= cpu <= 120:
                     die(f"{path}:{n}: {name}: --cpu is 1 to 120 seconds")
+            elif w == "--log":
+                log = True
             elif w.startswith("--appearance="):
                 look = w.split("=", 1)[1]
                 if look not in ("light", "dark"):
@@ -328,7 +331,7 @@ def read_cases(path, default_wait, device):
         if device != "duo" and (layout in DUO_SIZES or "-SillHinge" in args):
             die(f"{path}:{n}: {name}: refused on the iPad (iOS 27.0): a Duo size or -SillHinge is photographed "
                 "on the Duo, iOS 27.1, only (Noah, 2026-10-27): --device duo")
-        cases.append((name, args, wait, pose or (DUO_DEFAULT_POSE if device == "duo" else None), look, cpu))
+        cases.append((name, args, wait, pose or (DUO_DEFAULT_POSE if device == "duo" else None), look, cpu, log))
     if not cases:
         die(f"{path}: no cases")
     names = [c[0] for c in cases]
@@ -353,11 +356,12 @@ def photograph(udid, app, cases, folder, blank):
     run(["xcrun", "simctl", "install", udid, app])
     exe = pixeldiff()
     current = None
-    for name, args, wait, pose, look, cpu in cases:
+    for name, args, wait, pose, look, cpu, log in cases:
         # The appearance before the launch, so the app starts in it (it stays for the cases after this one).
         if look and look != appearance(udid):
             run(["xcrun", "simctl", "ui", udid, "appearance", look])
-        launched = run(["xcrun", "simctl", "launch", "--terminate-running-process", udid, BUNDLE, *args])
+        launched = run(["xcrun", "simctl", "launch", "--terminate-running-process",
+                        *(["--stdout=" + os.path.abspath(os.path.join(folder, f"{name}.log"))] if log else []), udid, BUNDLE, *args])
         # The app is in front before the Duo folds: closing over the Home Screen puts it to sleep.
         if pose and pose != current:
             set_pose(udid, pose)
@@ -426,7 +430,7 @@ def pixeldiff():
 def compare(cases, base_dir, new_dir, out, tolerance):
     exe = pixeldiff()
     lines, same = [], 0
-    for name, _, _, _, _, _ in cases:
+    for name, *_ in cases:
         a, b = os.path.join(base_dir, f"{name}.png"), os.path.join(new_dir, f"{name}.png")
         diff = os.path.join(out, "differences", f"{name}.png")
         os.makedirs(os.path.dirname(diff), exist_ok=True)
