@@ -79,7 +79,7 @@ M = [
      "            let after = gate.setConsoleTaken(taken).now\n            let screenNow = gate.consoleTaken == taken ? nil : !taken\n"),
     ("W10 the unlock's own name not heard", LOCK, "        _ = notify_register_dispatch(names[1], &unlockToken, queue) { [weak self] _ in self?.look(cause: \"the screen's unlock\") }\n", ""),
     ("W11 Sill.app's sink never told", MODEL, "        SessionLock.shared.onScreen = { [cameraSink] here in cameraSink.accountOnScreen(here) }\n", ""),
-    ("W12 the watch never started", COORD, "        MainWatch.shared.start(appKitLoop: appKitLoop, testHost: server.isTestHost,\n                               reopening: Reopener.start(real: PrivacyPolicy.locksForReal(synthetic: synthetic, bundled: !testHooks), testHost: server.isTestHost))\n", ""),
+    ("W12 the watch never started", COORD, "        MainWatch.shared.start(appKitLoop: appKitLoop, testHost: server.isTestHost,\n                               reopening: Reopener.start(real: isSillApp, testHost: server.isTestHost))\n", ""),
     ("W13 a lock's change not noted", COORD, "        MainWork.began(\"a change of this Mac's lock\")\n", ""),
     ("W14 the displays' change not noted", COORD, "            MainWork.began(\"a change of this Mac's displays\")\n", ""),
     ("W14b a wake not noted", COORD, "                MainWork.began(\"a wake, or the screens' sleep\")\n", ""),
@@ -127,7 +127,7 @@ M = [
     ("R34 the answer not told to the time", R, "                    s.seen.answered(at: now)\n", ""),
     ("R35 what macOS may ask lost", R, "$0.enter(what, at: now, mayAsk: mayAsk)", "$0.enter(what, at: now)"),
     # Its wiring.
-    ("R36 any host opened again", COORD, "Reopener.start(real: PrivacyPolicy.locksForReal(synthetic: synthetic, bundled: !testHooks), testHost", "Reopener.start(real: true, testHost"),
+    ("R36 any host opened again", COORD, "        isSillApp = PrivacyPolicy.locksForReal(synthetic: synthetic, bundled: !testHooks)\n", "        isSillApp = true\n"),
     ("R37 the lock owed never taken over", COORD, "        if let away = reopened.owed { privacy.takeOver(away: away) }\n", ""),
     ("R38 the sized windows not noted", COORD, "        didSet { LeftBehind.windows(fits.entries.values.map { ($0.handle.element, $0.record) }) }\n", ""),
     ("R39 the variable not said ignored", HOOKS, ", \"SILL_TEST_REOPEN\"", ""),

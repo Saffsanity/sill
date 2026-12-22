@@ -507,8 +507,9 @@ do {
     check(start.contains("SessionLock.shared.onScreen = { [cameraSink] here in cameraSink.accountOnScreen(here) }"), "Sill.app's sink hears it, set before the host starts")
 
     let coordinator = source("Sources/SillHost/StreamCoordinator.swift")
-    check(part(coordinator, from: "    package func start(preselect:", to: "for line in testHookLines").contains("MainWatch.shared.start(appKitLoop: appKitLoop, testHost: server.isTestHost,\n                               reopening: Reopener.start(real: PrivacyPolicy.locksForReal(synthetic: synthetic, bundled: !testHooks), testHost: server.isTestHost))"),
+    check(part(coordinator, from: "    package func start(preselect:", to: "for line in testHookLines").contains("MainWatch.shared.start(appKitLoop: appKitLoop, testHost: server.isTestHost,\n                               reopening: Reopener.start(real: isSillApp, testHost: server.isTestHost))"),
           "the watch starts with the host, and only Sill.app itself is opened again")
+    check(coordinator.contains("        isSillApp = PrivacyPolicy.locksForReal(synthetic: synthetic, bundled: !testHooks)\n"), "which is what may lock and darken")
     check(coordinator.contains("if let away = reopened.owed { privacy.takeOver(away: away) }") && coordinator.contains("if let line = reopened.line { print(line) }"),
           "a Sill that opened itself again says so, and takes the lock it owes over")
     check(coordinator.contains("didSet { LeftBehind.windows(fits.entries.values.map { ($0.handle.element, $0.record) }) }"), "the windows Sill sized noted for an end")

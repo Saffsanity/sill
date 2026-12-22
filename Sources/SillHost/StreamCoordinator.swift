@@ -375,6 +375,8 @@ package final class StreamCoordinator {
     /// The windows Sill sized for a device in regular mode, each with its way back (WindowRestore,
     /// issue #57): recorded at the first fit (`fitToViewport`), put back when the window stops
     /// streaming (`restoreFits`), handed to the virtual display's stage when it takes the window.
+    /// Sill.app itself, the one host that opens itself again when it is stuck (Reopener; the lock's and the darkening's rule).
+    private let isSillApp: Bool
     private var fits = WindowRestore.Ledger<WindowSizer.Placement>() {
         didSet { LeftBehind.windows(fits.entries.values.map { ($0.handle.element, $0.record) }) }
     }
@@ -655,6 +657,7 @@ package final class StreamCoordinator {
                          noScreen.line, firewallTest.line, displayAsleep.line, displaysHook.line, testHeadless.line,
                          guardHook.line, cameraHook.line, penClock.line].compactMap { $0 } + vdHook.lines + [vdSteps.line, encoderHook.line, appsHook.line].compactMap { $0 } + fileHooks.lines
         status = HostStatus()
+        isSillApp = PrivacyPolicy.locksForReal(synthetic: synthetic, bundled: !testHooks)
         privacy = PrivacyLock(on: config.lockAfterSession, sleeps: config.lockSleepsDisplay, onlyAway: config.lockOnlyAfterAway,
                               spares: Self.sparesUnlockHere(config), wait: config.lockWait.seconds,
                               real: PrivacyPolicy.locksForReal(synthetic: synthetic, bundled: !testHooks),
@@ -1217,7 +1220,7 @@ package final class StreamCoordinator {
         // The main queue's watch (MainWatch): a hang there is said in the log, with what it hangs in, and Sill opens itself
         // again (ReopenPolicy).
         MainWatch.shared.start(appKitLoop: appKitLoop, testHost: server.isTestHost,
-                               reopening: Reopener.start(real: PrivacyPolicy.locksForReal(synthetic: synthetic, bundled: !testHooks), testHost: server.isTestHost))
+                               reopening: Reopener.start(real: isSillApp, testHost: server.isTestHost))
         let reopened = Reopener.launched()
         if let line = reopened.line { print(line) }
         for line in testHookLines { print(line) }
