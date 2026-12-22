@@ -21,3 +21,22 @@ hops on one channel: device to router, router to Mac.
 - The Mac tells each device which of its links the connection came in on (kind 16's `cameInOn`), so a session that found the
   Ethernet by itself is not moved there, and Stats for Nerds says it: "Wi‑Fi, to the Mac's Ethernet". On the Mac's menu card such a
   device's row ends in "Ethernet" (it said "Wired", which now means the USB cable alone).
+
+**Edges.** What is said and dialled in each case, and why, is the table in pull request #600; the rules are `EthernetOffer`'s and
+`DiscoveryPolicy`'s, each with its cases in `Tests/checks/mac-ethernet`. No switch: no case was found where a person must choose. With
+an older Mac the plan is the old one, compared with it in 55,296 situations; an older device skips `e` and `cameInOn`.
+
+**Verified (2026-12-22, on this Mac and GitHub; no real network, no device).**
+- `swift build -c release`; CI on ac4e6e2b (the Mac, every pure check, both iOS builds).
+- mac-ethernet 189 checks and its 89 mutants; policy 504 and 187; clientlink 97 and 20; stats-for-nerds 198 and 60; compatibility
+  400 and 118: every mutant caught (mac-ethernet's O3 did not compile in the full run, was rewritten, and was run alone).
+- `Scripts/ethernet-check/live.py`, 19 of 19: loopback hosts whose Ethernet a script plays (the first run's 3 misses were the
+  gate's own timing, now read from the host's lines). `e` is in the record 2 ms after the Ethernet
+  comes and out of it 2 ms after it goes, under a fresh tag each time, the rest unchanged; only the paired device's key opens it; a
+  session is told `ethernet` while it is said and nothing while it is not; a refused port is known at once.
+- Read only, on this Mac in its dock: `EthernetOffer` picks the dock's en13 beside the Wi-Fi en0, and not the USB cable's
+  169.254 one nor the VPN's tunnels.
+- Eight harness photos on the agents' Duo (iOS 27.1), and the menu card's previews.
+
+**Not verified.** An iPhone or iPad really moving between the two: only its rules, and the dial from a small program on loopback.
+A VPN on the device at home, and a network with IPv6 alone.
