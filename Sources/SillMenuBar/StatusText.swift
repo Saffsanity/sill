@@ -167,7 +167,7 @@ enum StatusText {
                                   tooltip: "Sill — \(header)", accessibilityLabel: "Sill, \(header)",
                                   advertisedName: name, remoteAccessNote: remoteAccessNote(s.remote),
                                   canPair: s.remote.map { $0.identityProblem == nil } ?? false, away: s.away,
-                                  fileTargets: s.fileTargets.map { .init(id: $0.id, name: shortName($0.name)) },
+                                  fileTargets: s.fileTargets.map { .init(id: $0.id, key: $0.key, name: shortName($0.name)) },
                                   files: fileRows(s), fileStops: fileStops(s), fileReveal: fileReveal(s))
     }
 

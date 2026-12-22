@@ -106,6 +106,8 @@ final class Client {
     func next() -> String { String(decoding: output.fileHandleForReading.availableData, as: UTF8.self) }
     func end() { process.terminate(); process.waitUntilExit() }
 }
+/// What Sill Camera answers. These programs are not in the Applications folder, so one whose running code cannot be told is
+/// refused as `elsewhere` here, where a Sill that cannot be told is `unchecked`; either way nobody is taken.
 func verdict(_ s: P.Seen) -> P.SinkVerdict { P.sinkVerdict(P.look(s), feeder: nil, client: UUID()) }
 let folder = apps.path + "/"
 let want = L.requirement(wanted)!
@@ -142,10 +144,10 @@ do {
     let a = app("Genuine"), c = Client(a, says: "genuine")
     let s = seen(c.pid, version: c.version, pass: nil, folder: folder)
     check(s.process == 0 && s.file == nil && P.look(s) == .sill && verdict(s) == .accept && s.token == .connected && s.path == exe(a).path, "the genuine program running: taken, by its running code (\(s))")
-    check(verdict(seen(c.pid, version: c.version - 1, pass: nil, folder: folder)) == .refuse(.unchecked), "another life of its pid: not this process")
-    check(verdict(seen(c.pid, version: nil, pass: nil, folder: folder)) == .refuse(.unchecked), "no token: refused, though its file is genuine")
+    check(verdict(seen(c.pid, version: c.version - 1, pass: nil, folder: folder)) == .refuse(.elsewhere), "another life of its pid: not this process")
+    check(verdict(seen(c.pid, version: nil, pass: nil, folder: folder)) == .refuse(.elsewhere), "no token: refused, though its file is genuine")
     let other = L.seen(signingID: nil, pid: c.pid, team: team, token: (L.token(pid: getpid(), version: L.version(of: getpid())!), .connection), pass: nil, requirement: wanted, folder: folder)
-    check(other.process == nil && verdict(other) == .refuse(.unchecked), "another process's token: not looked by (\(other))")
+    check(other.process == nil && verdict(other) == .refuse(.elsewhere), "another process's token: not looked by (\(other))")
     let noTeam = L.seen(signingID: nil, pid: c.pid, team: nil, token: (L.token(pid: c.pid, version: c.version), .connection), pass: nil, folder: folder)
     check(noTeam.process == nil && verdict(noTeam) == .refuse(.unchecked), "a Sill Camera signed by no team looks at nobody")
     let sills = L.seen(signingID: nil, pid: c.pid, team: team, token: (L.token(pid: c.pid, version: c.version), .connection), pass: nil, folder: folder)
@@ -153,9 +155,9 @@ do {
     // In the sandbox: only with the pass, and only while it is held.
     let with = sandboxed(["look", "\(c.pid)", "\(c.version)", folder, pass]), without = sandboxed(["look", "\(c.pid)", "\(c.version)", folder])
     check(with.hasPrefix("accept process 0 file - pass taken after ") && !with.hasSuffix("after 0"), "in the sandbox, with the pass: taken, and the folder shut again after (\(with))")
-    check(without.hasPrefix("refuse(") && without.contains("unchecked") && without.contains("pass none") && !without.contains("process 0 "), "without it: unchecked, never taken (\(without))")
+    check(without.hasPrefix("refuse(") && without.contains("elsewhere") && without.contains("pass none") && !without.contains("process 0 "), "without it: it can't be told, so never taken (\(without))")
     let rubbish = sandboxed(["look", "\(c.pid)", "\(c.version)", folder, "rubbish"])
-    check(rubbish.contains("unchecked") && rubbish.contains("pass refused("), "with rubbish for a pass: the same (\(rubbish))")
+    check(rubbish.contains("elsewhere") && rubbish.contains("pass refused(") && !rubbish.contains("process 0 "), "with rubbish for a pass: the same (\(rubbish))")
     c.end()
     check(verdict(seen(c.pid, version: c.version, pass: nil, folder: folder)) == .refuse(.unchecked), "it quit: nobody")
 }
@@ -217,7 +219,7 @@ do {
     let now = L.version(of: c.pid) ?? -1
     check(now != c.version, "in another life of its pid (\(c.version), \(now))")
     let s = seen(c.pid, version: c.version, pass: nil, folder: folder)
-    check(s.process != 0 && verdict(s) == .refuse(.unchecked), "asked by the token it connected with: nobody (\(s))")
+    check(s.process != 0 && verdict(s) == .refuse(.elsewhere), "asked by the token it connected with: nobody (\(s))")
     check(verdict(seen(c.pid, version: now, pass: nil, folder: folder)) == .accept, "asked afresh it is the genuine program, as it is")
     c.end()
 }

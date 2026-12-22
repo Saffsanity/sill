@@ -351,7 +351,7 @@ func attack(_ mac: StandInMac) {
     mac.send(message(.fileChunk, FileChunk.pack(id: 1, name: "", total: UInt64(words.count), offset: 0, bytes: words)))
     mac.send(message(.fileTransfer, FileTransfer.end(transfer: 5, file: 1, sha256: sha(words)).payload!))
     mac.send(message(.clipboard, Wire.encode(Clipboard(text: "paste me"))))
-    mac.send(message(.camera, CameraMessage.demand(CameraDemand(width: 1280, height: 720, fps: 30, maxBitrate: 1_000_000, keyframe: true, token: 1)).serialized()!))
+    mac.send(message(.camera, CameraMessage.demand(CameraDemand(width: 1280, height: 720, fps: 30, keyframe: true, maxBitrate: 1_000_000, token: 1)).serialized()!))
     mac.send(message(.unlockTyping, Wire.encode(UnlockAnswer(token: 1, result: .typed))))
     mac.send(message(.goodbye, Wire.encode(Goodbye(reason: "done"))))          // the mark: heard from any Mac
 }
