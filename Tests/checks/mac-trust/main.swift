@@ -377,6 +377,7 @@ do {   // A look-alike: the paired Mac's name, its words, its signed kind 18, an
           "not a file's name, not the password")
     check(Set(d.hears).isDisjoint(with: [32, 34, 46, 49, 51]), "its files, its plan, its copy, its demand and its answer were not heard: \(Set(d.hears).sorted())")
     check(d.kept == before && d.transfers.isEmpty, "nothing here changed: \(d.kept.keys.sorted())")
+    d.context()                   // as the app has it: this Mac's word, read as an unpaired session's, and no folder that syncs
     // Paired with now, in this very session (Pair This iPad…): the same Mac, the same words, are served from here on.
     d.paired(own + [.init(macID: MacID.make(fingerprint: stranger.id.fingerprint), key: stranger.id.fingerprint, revoked: false)])
     check(d.link.proven && d.believed?.sessionPaired == true, "paired during the session: proven, and its words count")
