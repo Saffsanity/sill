@@ -430,7 +430,7 @@ check(unlock.contains("releaseHeadlessDisplayIfDone()") && unlock.contains("arra
 check(body(coord, "    private func lockChanged() async {", 6000).contains("        lookAtLid()\n"), "a lock or unlock is looked at by the lid's rule")
 let polled = body(coord, "    private func catalogPolled() {", 400)
 check(polled.contains("WindowCatalog.lidClosed() != seen.lidClosed { lidChanged() }"), "A: the 2 s poll catches a lid the notification missed")
-let reconfig = body(coord, "        displays.watchReconfiguration { [weak self] in", 600)
+let reconfig = body(coord, "        displays.watchReconfiguration { [weak self] in", 1000)
 if let a = reconfig.range(of: "self.arrangeMain()"), let v = reconfig.range(of: "self.lookAtVirtualDesktop()") {
     check(a.lowerBound < v.lowerBound, "the arrangement put back before the Virtual Desktop's never-main rule reads the main display")
 } else { check(false, "the reconfiguration callback arranges and looks at the Virtual Desktop") }

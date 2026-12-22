@@ -41,6 +41,8 @@ Phase 2a (virtual-desktop-2a, 2026-11-18; Noah: "should default to resolution an
 - guardkill: #380's own pattern: two runs killed a second after their display came up, each a stop; the third makes none. Then a
   run that lives five seconds with its display before it is killed: no stop, and the count back to 0. (0.7.0 fails it: there the
   marker and the count went as soon as a display was up, so the guard never held.)
+- hang: #380's other cause: the main queue held for seven seconds soon after the display came up. The log says so within six, not
+  after the watch's minute, and that it answers again.
 - offconsole: Sill's display made on a screenless Mac, then another user on the screen: removed at once (it would be
   their displays); back on the console with no screen: made again after the return's two seconds.
 - kept: Sill's display made, then the device leaves: kept with no device connected (Watch.release keeps it while no real
@@ -58,7 +60,7 @@ Phase 2a (virtual-desktop-2a, 2026-11-18; Noah: "should default to resolution an
 Each host lives under 40 s and is killed at the end.
 
     Scripts/headless-check/live.py OUT [switch|view|screenless|flicker|waiting|sleep|goneasleep|dropoff|after|nodevice|
-                                        lidclose|tapwake|ownlid|ownlidawake|size|nosize|guard|guardok|guardkill|offconsole|kept|
+                                        lidclose|tapwake|ownlid|ownlidawake|size|nosize|guard|guardok|guardkill|hang|offconsole|kept|
                                         switchoff|lidlock|lidmonitor|lidfreeze|lidalone|all]
 
 Needs .build/release/SillHost (swift build -c release), or another build's in HEADLESS_CHECK_HOST. Exits 1 when a verdict
@@ -575,6 +577,20 @@ def run_guardkill(out):
     verdict(fifth.first(STOPPED)[0] is None and made is not None, f"no stop at the next launch, and a display: {made}")
 
 
+def run_hang(out):
+    print("== hang: the main queue held for 7.5 s soon after the display came up (#380)", flush=True)
+    d, l = files(out, "hang", STANDIN, "0")
+    h = Host(out, "hang", {"SILL_TEST_HEADLESS": d, "SILL_TEST_LOCKED_FILE": l, "SILL_TEST_MAIN_STALL": "5 7.5"})
+    c = client(h, out, "hang-c1", 14, ["desktop"], start=0.5)
+    c.join(); h.at(17.0); h.stop()
+    made = h.first(CREATED)[0]
+    hung, line = h.first(r"^Watch: Sill's main thread has not answered for ")
+    back = h.all(r"^Watch: Sill's main thread answers again")
+    verdict(made is not None and made < 4.5, f"the display is there before the hold (at 5 s): {made}")
+    verdict(hung is not None and 9.5 <= hung <= 11.8 and " for 5 s " in line, f"said five to six seconds into it: {hung} {line!r}")
+    verdict(len(h.all(r"^Watch: Sill's main thread has not answered")) == 1 and len(back) == 1 and 12.3 <= back[0] <= 14.0, f"once, and that it answers again: {back}")
+
+
 OFF_CONSOLE_REMOVED = r"^Headless display: this session is off the console; removed Sill's display"
 
 
@@ -637,7 +653,7 @@ def main():
                       ("after", run_after), ("nodevice", run_nodevice), ("lidclose", run_lidclose), ("tapwake", run_tapwake),
                       ("ownlid", run_ownlid), ("ownlidawake", run_ownlidawake),
                       ("size", run_size), ("nosize", run_nosize), ("guard", run_guard), ("guardok", run_guardok),
-                      ("guardkill", run_guardkill),
+                      ("guardkill", run_guardkill), ("hang", run_hang),
                       ("offconsole", run_offconsole), ("kept", run_kept), ("switchoff", run_switchoff),
                       ("lidlock", run_lidlock), ("lidmonitor", run_lidmonitor), ("lidfreeze", run_lidfreeze),
                       ("lidalone", run_lidalone)):
