@@ -429,9 +429,9 @@ typealias F = FillPictureWords
 check("the switch: Fill the Picture on a device, Fill the picture on the Mac", F.row == "Fill the Picture" && F.macSwitch == "Fill the picture")
 check("under a device's switch, on: what happens, and that the text keeps its size",
       F.footnote(on: true) == "When an app can’t make its window as small as the picture, the window gets wider or taller to fill it. The text stays the same size.")
-check("off: what shows instead", F.footnote(on: false) == "An app that can’t make its window as small as the picture shows black bars beside it.")
+check("off: what shows instead", F.footnote(on: false) == "An app that can’t make its window as small as the picture shows black bars around it.")
 check("the Mac's: the same, of your device's picture",
-      F.macNote == "When an app can’t make its window as small as your device’s picture, Sill makes it wider or taller to fill the picture, instead of showing black bars beside it. The text stays the same size.")
+      F.macNote == "When an app can’t make its window as small as your device’s picture, Sill makes it wider or taller to fill the picture, instead of showing black bars around it. The text stays the same size.")
 check("curly apostrophes, no straight one", [F.row, F.macSwitch, F.footnote(on: true), F.footnote(on: false), F.macNote].allSatisfy { !$0.contains("'") })
 check("the log's lines", StageFill.line(app: "Notes", least: "709×340", filled: "709×640", picture: "377×340")
       == "Fill the Picture: Notes is at least 709×340 pt for a picture of 377×340; asking for 709×640."

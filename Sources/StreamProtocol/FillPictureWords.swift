@@ -12,9 +12,9 @@ public enum FillPictureWords {
     /// Under a device's switch.
     public static func footnote(on: Bool) -> String {
         on ? "When an app can’t make its window as small as the picture, the window gets wider or taller to fill it. The text stays the same size."
-           : "An app that can’t make its window as small as the picture shows black bars beside it."
+           : "An app that can’t make its window as small as the picture shows black bars around it."
     }
 
     /// Under the Mac's switch.
-    public static let macNote = "When an app can’t make its window as small as your device’s picture, Sill makes it wider or taller to fill the picture, instead of showing black bars beside it. The text stays the same size."
+    public static let macNote = "When an app can’t make its window as small as your device’s picture, Sill makes it wider or taller to fill the picture, instead of showing black bars around it. The text stays the same size."
 }
