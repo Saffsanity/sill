@@ -84,7 +84,7 @@ enum SettingsMenus {
         // Touch and Trackpad.
         case touchMode, trackpadSpeed, holdThenDrag, reverseScrolling, followPointer, thumbnailHold, gestures, pinch
         // Keyboard and Dictation.
-        /// The Keys group: Laptop Keyboard, Arrow Keys, Hold to Lock Modifiers, Dictated Line Breaks and its record, Send ⌘ Shortcuts.
+        /// The Keys group: Arrow Keys, Hold to Lock Modifiers, Dictated Line Breaks and its record, Send ⌘ Shortcuts.
         case hideThumbnails, clipboard, keys
         // Game Controllers: Game Controller, then Touch Controller.
         case gameController

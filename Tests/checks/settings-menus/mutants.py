@@ -38,6 +38,7 @@ MUTANTS = [
      "                 .sendAudio, .directWireless, .sillHostNote, .awayFromHome:"),
     # What shows.
     ("D1 Apple Pencil on an iPhone", M, "case .pencil: return h.iPad", "case .pencil: return true"),
+    ("D2 Laptop Keyboard named on every device", M, 'add("Laptop Keyboard", h.duo)', 'add("Laptop Keyboard")'),
     ("D2 Around the Camera off the Duo", M, "case .cameraCorner: return h.duo", "case .cameraCorner: return true"),
     ("D3 Files' menu without its rows", M, "case .camera: return h.camera", "case .camera: return true"),
     ("D4 the Mac's pages hidden for an older Mac", M, "rows(page).contains { $0.kind == .setting && (shows($0, h) || ($0.macs && !h.macSettings)) }",
@@ -70,7 +71,6 @@ MUTANTS = [
     ("F1 a key on the wrong row", M, 'case "mic": return .microphone', 'case "mic": return .sendAudio'),
     ("F2 a key dropped", M, 'case "gamepad": return .gameController\n', ''),
     ("F5 the stats key dropped", M, 'case "stats": return .statsForNerds\n', ''),
-    ("E9 Laptop Keyboard named on every device", M, 'add("Laptop Keyboard", h.duo)', 'add("Laptop Keyboard")'),
     ("F3 the page argument ignored", M, "if let page, let p = Page(rawValue: page) { return p }", ""),
     ("F4 the scroll's page ignored", M, "return scroll.flatMap(anchor).flatMap { self.page(of: $0) }", "return nil"),
     # The panel.
