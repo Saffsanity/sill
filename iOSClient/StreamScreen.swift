@@ -978,18 +978,15 @@ struct StreamScreen: View {
                 NotificationCenter.default.post(name: .sillDeviceShaken, object: window)
             }
         }
-        if fullScreen.startHidden, fullScreen.hint == .every { showHint() }
-        // `-SillDrawerOpenAt <s>`: the Apps list opened s seconds in as the Apps button opens it, its motion and all (the
-        // mock too; `-SillDrawer 1` opens it from the start there), so the harness can photograph what it opens with
-        // (Keyboard When Apps Opens).
-        let drawerAt = defaults.double(forKey: "SillDrawerOpenAt")
-        if drawerAt > 0 {
-            after(drawerAt) {
-                print("harness: the Apps button tapped at " + Self.points(CGFloat(drawerAt)) + " s")
-                closeSettings(.bar)
+        // `-SillDrawerOpenAt <s>`: the Apps list opened s seconds in as the Apps button opens it (the mock too; `-SillDrawer
+        // 1` opens it from the start there), so a photo shows whether the keyboard comes with it (Keyboard When Apps Opens).
+        if case let at = defaults.double(forKey: "SillDrawerOpenAt"), at > 0 {
+            after(at) {
+                print("harness: the Apps button tapped at " + Self.points(CGFloat(at)) + " s")
                 withAnimation(.easeOut(duration: 0.18)) { drawerOpen = true }
             }
         }
+        if fullScreen.startHidden, fullScreen.hint == .every { showHint() }
         guard live else { return }
         client.runSoundArguments()
         // `-SillDesktopTapAt <s>[,<s>…]` (live): the Desktop button tapped at those seconds, as a finger does

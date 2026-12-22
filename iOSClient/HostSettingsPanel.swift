@@ -204,8 +204,8 @@ struct HostSettingsPanel: View {
     /// `pip`, to the This iPad group's title, over its first row, the Picture in Picture switch (#291), so a
     /// photo shows the title, the switch and its footnote (with `-SillPiPSupported 1` on a simulator that
     /// says it has no Picture in Picture).
-    /// `keys`, to the Keys group's title, over Keyboard When Apps Opens (AppsKeyboard), Arrow Keys and its footnote
-    /// (#287; an iPhone's alone) and Hold to Lock Modifiers and its footnote (#268; every device's).
+    /// `keys`, to the Keys group's title, over Arrow Keys and its footnote (#287; an iPhone's alone) and Hold to
+    /// Lock Modifiers and its footnote (#268; every device's).
     /// `fullscreen`, to Full Screen's row and its footnote (docs/full-screen-plan.md).
     /// `vdesk`, to the Virtual Desktop's switch and its footnotes (phase 2b of docs/virtual-desktop-plan.md).
     /// `appicon`, to the App Icon group's title, so a photo shows its categories, and on a tall screen its
@@ -1367,8 +1367,7 @@ struct HostSettingsPanel: View {
         keys
     }
 
-    /// Keys: Keyboard When Apps Opens (AppsKeyboard), off unless turned on, with what it does under it, on every device;
-    /// then this device's key row: on an iPhone, Arrow Keys (#287, PhoneKeyRow), off unless turned on, with
+    /// Keys, this device's key row: on an iPhone, Arrow Keys (#287, PhoneKeyRow), off unless turned on, with
     /// what it does under it (PhoneKeyRow.Copy), nothing of it on an iPad, whose key row has the arrows; on every
     /// device, Hold to Lock Modifiers (#268, ModifierLock), off unless turned on, with what a hold does under it
     /// (ModifierLock.Copy); on a Mac running the iPad app, Send ⌘ Shortcuts to ‹Mac› (#129, MacKeyCommands), on
@@ -1384,15 +1383,6 @@ struct HostSettingsPanel: View {
             .padding(.bottom, 6)
             .accessibilityAddTraits(.isHeader)
             .id(Self.keysGroupID)
-        // Keyboard When Apps Opens (AppsKeyboard): first, as it is about the keyboard itself, the rest about its keys.
-        Rows {
-            Toggle(isOn: $appsKeyboard) {
-                Text(AppsKeyboard.Copy.title).foregroundStyle(Palette.text)
-            }
-            .padding(.vertical, 6)          // two lines on the Duo's cover and at larger text
-            .rowFrame()
-        }
-        Footnote(text: AppsKeyboard.Copy.footnote)
         if PhoneKeyRow.offered(phoneArrangement: DuoLayout.phoneArrangement) {
             Rows {
                 Toggle(isOn: $arrowKeys) {
@@ -1402,6 +1392,15 @@ struct HostSettingsPanel: View {
             }
             Footnote(text: PhoneKeyRow.Copy.footnote)
         }
+        // Keyboard When Apps Opens (AppsKeyboard), on every device.
+        Rows {
+            Toggle(isOn: $appsKeyboard) {
+                Text(AppsKeyboard.Copy.title).foregroundStyle(Palette.text)
+            }
+            .padding(.vertical, 6)          // two lines on the Duo's cover and at larger text
+            .rowFrame()
+        }
+        Footnote(text: AppsKeyboard.Copy.footnote)
         Rows {
             Toggle(isOn: $holdToLock) {
                 Text(ModifierLock.Copy.title).foregroundStyle(Palette.text)

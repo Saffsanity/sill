@@ -1,7 +1,7 @@
 # Keyboard When Apps Opens (AppsKeyboard; issue #447, off by default since 2026-12-22) on the agents' Duo (iOS 27.1): the Apps
-# list as the Apps button opens it (-SillDrawerOpenAt), with the switch off, its default, and on; then its row, the first
-# under Settings › Keys. -SillHardwareKeyboard 0, so the software keyboard is drawn; with 1 the box has the keyboard and
-# none is drawn, whatever the switch says.
+# list as the Apps button opens it (-SillDrawerOpenAt), with the switch off, its default, and on; then its row under
+# Settings › Keys. -SillHardwareKeyboard 0, so the software keyboard is drawn (a simulator that has seen a hardware one
+# keeps it away: draft #590's photos.py tells it otherwise); with 1 the box has the keyboard and none is drawn.
 #   Scripts/harness-photos.sh Scripts/harness-photos/apps-keyboard-duo.cases
 apps-off-cover     -SillLayout 466x678 -SillHinge closed -SillHardwareKeyboard 0 -SillDrawerOpenAt 2 --pose=closed-upright --wait=6
 apps-on-cover      -SillLayout 466x678 -SillHinge closed -SillHardwareKeyboard 0 -SillDrawerOpenAt 2 -Sill.appsKeyboard 1 --pose=closed-upright --wait=6

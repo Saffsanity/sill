@@ -1194,6 +1194,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         Self.textinput("insertText \(text.debugDescription)" + (composition.isComposing ? " over the composition" : "")
                        + (composition.retype.isEmpty ? "" : ", after a deletion that left \(composition.retype.debugDescription) before the fence"))
         setOwnPointer(nil, .none)
+        if typedInSwitch(text) { return }
         if !composition.isComposing, !latchedModifiers.isDisjoint(with: .shortcutMakers), text.count == 1,
            let character = text.first, let usage = HIDKey.usage(for: character) {
             sendLatched(usage)
@@ -1210,42 +1211,18 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
             sendLatched(usage)
             return
         }
-        if typedInSwitch(text) { return }
         typed(composition.insert(text))
         consumeLatch()
     }
 
-    /// Text typed while a keyboard switch was waited for, or by a key given to the text system then (KeyboardSwitchWait):
-    /// a letter typed as it is says that the switch went to a Latin keyboard, and while its key is still down it goes to
-    /// the Mac as that key in place of its text, so a held one repeats there from its first repeat on. True when that is all
-    /// there is to send of it. The text system has typed it all the same: it is forgotten here, with the text system told,
-    /// as at every key that goes to the Mac, which also leaves iPadOS no letter before the caret to show accents for.
-    private func typedInSwitch(_ text: String) -> Bool {
-        guard !composition.isComposing, composition.selection == nil, composition.retype.isEmpty, latchedModifiers.isEmpty else { return false }
-        let now = ProcessInfo.processInfo.systemUptime, known = switchWait.latin
-        let what = switchWait.typed(text, at: now)
-        if switchWait.latin, !known, (textInputMode?.primaryLanguage).map(KeyTyping.typesOnMac) != true {
-            // From another script's keyboard: the Mac's input source follows ahead of the first key, before iPadOS says so.
-            followSwitch(to: UITextInputMode.activeInputModes.compactMap(\.primaryLanguage).first(where: KeyTyping.typesOnMac), at: now)
-        }
-        if what == .text { return false }
-        _ = composition.insert(text)
-        forgetTyped()
-        if case .key(let usage) = what, case .send(let event) = forwarded.pressed(usage, modifiers: 0, at: now, typing: .keys) {
-            send(event)
-            Self.hwkey(usage, down: true, via: "insertText", to: "to the Mac, in place of its text", note: typingNote(.keys))
-        }
-        return true
-    }
-
     func deleteBackward() {
         Self.textinput("deleteBackward" + (composition.isComposing ? " in the composition" : ""))
+        switchWait.dealt(composes: false)
         setOwnPointer(nil, .none)
         if !composition.isComposing, !latchedModifiers.isDisjoint(with: .shortcutMakers) {
             sendLatched(HIDKey.deleteBackward)
             return
         }
-        switchWait.dealt(composes: false)
         typed(composition.deleteBackward())
         if !composition.retype.isEmpty {
             Self.textinput("what it selected before the last Return or Tab typed stays: \(composition.retype.debugDescription)")
@@ -1306,6 +1283,29 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         }
         Self.textinput("forgot the \(composition.sent.count) characters typed: the Mac's caret may have moved")
         changeUnasked { $0.forget() }
+    }
+
+    /// Text typed while a keyboard switch was waited for, or by a key given to the text system then (KeyboardSwitchWait):
+    /// a letter typed as it is says that the switch went to a Latin keyboard, and while its key is still down it goes to
+    /// the Mac as that key in place of its text, so a held one repeats there from its first repeat on. True when that is all
+    /// there is to send of it. The text system has typed it all the same: it is forgotten here, with the text system told,
+    /// as at every key that goes to the Mac, which also leaves iPadOS no letter before the caret to show accents for.
+    private func typedInSwitch(_ text: String) -> Bool {
+        guard !composition.isComposing, composition.selection == nil, composition.retype.isEmpty, latchedModifiers.isEmpty else { return false }
+        let now = ProcessInfo.processInfo.systemUptime, known = switchWait.latin
+        let what = switchWait.typed(text, at: now)
+        if switchWait.latin, !known, (textInputMode?.primaryLanguage).map(KeyTyping.typesOnMac) != true {
+            // From another script's keyboard: the Mac's input source follows ahead of the first key, before iPadOS says so.
+            followSwitch(to: UITextInputMode.activeInputModes.compactMap(\.primaryLanguage).first(where: KeyTyping.typesOnMac), at: now)
+        }
+        if what == .text { return false }
+        _ = composition.insert(text)
+        forgetTyped()
+        if case .key(let usage) = what, case .send(let event) = forwarded.pressed(usage, modifiers: 0, at: now, typing: .keys) {
+            send(event)
+            Self.hwkey(usage, down: true, via: "insertText", to: "to the Mac, in place of its text", note: typingNote(.keys))
+        }
+        return true
     }
 
     /// A change to the document the text system did not ask for (a forget, a trim), with it told before
@@ -1923,8 +1923,8 @@ extension InputOverlayView {
 
     func setMarkedText(_ markedText: String?, selectedRange: NSRange) {
         Self.textinput("setMarkedText \(markedText?.debugDescription ?? "nil") (\(selectedRange.location),\(selectedRange.length))")
-        setOwnPointer(nil, .none)
         switchWait.dealt(composes: true)
+        setOwnPointer(nil, .none)
         typed(composition.setMarked(markedText, selected: selectedRange))
     }
 

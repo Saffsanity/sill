@@ -1285,14 +1285,15 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `TextInputRules`, which input
   moves the Mac's caret (no typed text, a Return or a Tab among it), where a
   Return or a Tab typed ends (`endOfReturnOrTab`) and whose ⌃Space it is;
+  `KeyboardSwitchWait`, the moment after a press that may switch the device's keyboards (#513), in which
+  iPadOS's text system types, and what ends it: iPadOS's word, a Caps Lock that made capitals, a Latin
+  letter typed as it is, whose key then goes to the Mac so that a held one repeats
+  (`Tests/checks/keyboard-switch` plays it all into the Mac's key repeat);
   `KeyTyping`, who types a hardware keyboard's characters: the Mac, as keys,
   when it says `keyRepeat`, for a keyboard in the Latin alphabet whose input
   method composes nothing (`composingLatin`: Vietnamese, Hawaiian) with
-  nothing composed or latched, else iPadOS's text system (#162's letters);
-  `KeyboardSwitchWait`, the moment after a press that may switch the device's keyboards (#513), in which
-  iPadOS's text system types, and what ends it: iPadOS's word, a Caps Lock that made capitals, a Latin
-  letter typed as it is, whose key then goes to the Mac so that a held one repeats; pure,
-  `Tests/checks/text-composition` and `keyboard-switch`; pbxproj AC0138/FC0138), `HardwareKeyboardPolicy` (when the stream's input
+  nothing composed or latched, else iPadOS's text system (#162's letters); pure,
+  `Tests/checks/text-composition`; pbxproj AC0138/FC0138), `HardwareKeyboardPolicy` (when the stream's input
   view holds the keyboard for a hardware keyboard, a Mac running the iPad app
   counting as one attached (`isAttached`, #129), and when it is the person's
   own; `PointerScroll`, where a trackpad's or a wheel's scroll goes, the
@@ -1301,7 +1302,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   This iPad › Keys, a Mac running the iPad app alone, on unless turned off,
   `Sill.macKeyCommands`, never sent; `claims`, the input view's key commands on a
   Mac with it on, DEBUG `-SillMacKeyCommands` over both; its words; and `AppsKeyboard`,
-  Keyboard When Apps Opens, off unless turned on, `Sill.appsKeyboard`, first under Settings › Keys: whether the
+  Keyboard When Apps Opens, off unless turned on, `Sill.appsKeyboard`, under Settings › Keys: whether the
   Apps list opens with the keyboard in its search box, #447); pure,
   `Tests/checks/hardware-keyboard`; pbxproj AC01/FC01), `HardwareKeyMap` (what the hardware
   keyboard means to the Mac where iPadOS keeps a key for itself, #549 and #482: `OptionAsCommand`,

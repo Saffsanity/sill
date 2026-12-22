@@ -365,8 +365,7 @@ another; the first guesses, `1000x710` / `710x1000` / `500x710` / `710x500`,
 have none), `-SillHinge
 closed|half|flat` (the hinge and a 40 pt fold across the middle of the longer
 side; without it the harness knows no hinge, even on the Duo's simulator),
-`-SillLive 1` (real client inside the frame), `-SillDrawer 1`, `-SillDrawerOpenAt <s>`
-(the Apps list opened s seconds in as its button opens it, motion and all),
+`-SillLive 1` (real client inside the frame), `-SillDrawer 1`,
 `-SillActive none|desktop|<windowID>` (mock), `-SillHUD 1` (diagnostics overlay),
 `-SillSettings 1` (Settings open: the whole-screen pane), `-SillMacMenu
 code|blender|long|stale|noaccess|none|slow|timeout|refuse` (the mock Mac's
@@ -634,7 +633,9 @@ those seconds as the Keyboard button does, and in a live session (the normal
 app with `-SillConnect`, or `-SillLive 1`) `-SillDrawer 1`, `-SillSettings 1`
 and `-SillScaleOpen 1` open theirs 1.5 s after the stream starts
 (`-SillDrawerSearch <text>`: the open drawer searches with its field's keyboard
-up; the Aa ruler only while a window streams: over a synthetic host's Desktop
+up; `-SillDrawerOpenAt <s>`: the Apps list opened s seconds in as its button opens it, in the mock too,
+with the keyboard by Keyboard When Apps Opens, `-Sill.appsKeyboard 1`;
+the Aa ruler only while a window streams: over a synthetic host's Desktop
 Aa is dimmed and the console says the ruler stays closed;
 `-SillScaleScript '<s> <scale|off>[; …]'` sets Aa's value at those seconds as
 the ruler's release does, whatever streams, so a synthetic host's `[1s]` lines

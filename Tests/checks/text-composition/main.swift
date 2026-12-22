@@ -1011,7 +1011,7 @@ func comes(_ first: String, before second: String) -> Bool {
 }
 check("each key's flags are looked at before who types it is asked", comes("switchWait.key(UInt16(key.keyCode.rawValue)", before: "let typing = keyTyping\n"))
 check("what the text system is given, and types, backspaces and composes", overlay.contains("switchWait.gave(usage, characters: key.characters") && overlay.contains("if typedInSwitch(text) { return }")
-      && overlay.contains("switchWait.dealt(composes: false)\n        typed(composition.deleteBackward())") && overlay.contains("switchWait.dealt(composes: true)\n        typed(composition.setMarked("))
+      && comes("\"deleteBackward\" +", before: "switchWait.dealt(composes: false)\n") && comes("func setMarkedText", before: "switchWait.dealt(composes: true)\n"))
 check("both hear a shared key come up, and nothing stays shared once the stream lets go", overlay.contains("if shared { unhandled.insert(press) }") && overlay.contains("keyMap.letGo()\n        switchWait.letGo()"))
 
 // MARK: - Random edit sequences

@@ -99,12 +99,12 @@ struct ContentView: View {
 ///   on the Duo's simulator too, and every layout is what the size alone gives, as before.
 /// * `-SillDrawer 1` — start with the app drawer open. This, `-SillScaleOpen 1` and `-SillSettings 1`
 ///   also work in a live session (the normal app with `-SillConnect`, and `-SillLive 1`), where each
-///   opens 1.5 s after the stream screen shows, once the Desktop has started (StreamScreen); the Aa
+///   opens 1.5 s after the stream screen shows, once the Desktop has started (StreamScreen);
+///   `-SillDrawerOpenAt <s>` opens it s seconds in as the Apps button does (the mock too), with the
+///   keyboard only by Keyboard When Apps Opens (`-Sill.appsKeyboard 1`) or with a hardware one; the Aa
 ///   ruler only while a window streams, so never over a synthetic host's Desktop.
 ///   `-SillDrawerSearch <text>`: the open drawer searches for that text with the keyboard up for its
 ///   field (in a live session the real keyboard), so a photo shows what the keyboard leaves in view.
-///   `-SillDrawerOpenAt <s>`: the drawer opened s seconds in as the Apps button opens it, its motion and all (the mock
-///   too), with the keyboard or without it by Keyboard When Apps Opens (AppsKeyboard; `-Sill.appsKeyboard 1`).
 /// * `-SillScaleOpen 1` — start with the Aa slider unfolded (as while a finger holds it), where Aa
 ///   can be used: while a window streams (`-SillActive desktop` or `none`: Aa dimmed, no ruler;
 ///   TextScale.selectable); `-SillScale 1.5` sets the scale it opens at (none, or 0.25, Off's place: Off).
