@@ -231,6 +231,14 @@ do {
     check(mac.take() == [.state(none)], "the cursor leaves: the state")
 }
 do {
+    // What the app says lies under the click is its own word: a field that gives no frame, or one drawn elsewhere (a page
+    // scrolled meanwhile), counts all the same, text cursor or not.
+    for frame in [nil, page.offsetBy(dx: 4000, dy: 0), box.offsetBy(dx: 0, dy: 300)] as [CGRect?] {
+        let look = TextFocusLook(focus: element("AXTextArea", frame: frame), under: .field)
+        check(TextFocusPolicy.tap(look, at: inBox, last: false) == .inField(text), "under the click is the field, says the app: in it, its frame \(frame.map { "\($0)" } ?? "not given")")
+    }
+}
+do {
     // A click moves the cursor 0.3 s later.
     var mac = Mac { _, _ in idle }
     mac.run(1); _ = mac.take()

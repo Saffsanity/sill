@@ -71,7 +71,7 @@ struct TextFieldKeyboard: Equatable {
     private(set) var leavesAt: Double?
     /// The person clicked on the Mac since they last did something to the keyboard by hand.
     private var clicked = false
-    /// What was put aside was this rule's.
+    /// The keyboard went aside last, and it was this rule's.
     private var asideOurs = false
     /// It came up for Spotlight and nothing was typed into a tapped field since: the same button takes it away.
     private var forSpotlight = false
@@ -106,7 +106,6 @@ struct TextFieldKeyboard: Equatable {
         leavesAt = nil
         if now {
             ours = cause == .rule || (cause == .aside && asideOurs)
-            asideOurs = false
         } else {
             asideOurs = cause == .aside && ours
             ours = false

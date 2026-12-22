@@ -35,7 +35,6 @@ MUTANTS = [
     ("W2 brought back as the person's", "            ours = cause == .rule || (cause == .aside && asideOurs)\n", "            ours = cause == .rule\n"),
     ("W3 what was put aside is forgotten", "            asideOurs = cause == .aside && ours\n", "            asideOurs = false\n"),
     ("W4 put away by hand counts as put aside", "            asideOurs = cause == .aside && ours\n", "            asideOurs = ours\n"),
-    ("W5 put aside is not cleared once back", "            asideOurs = false\n        } else {", "        } else {"),
     ("W6 the hand forgotten", "            if cause == .person { clicked = false }\n", ""),
     ("W7 the rule's own lowering counts as the hand", "            if cause == .person { clicked = false }\n", "            clicked = false\n"),
     ("W8 a wait left over from the keyboard before", "        up = now\n        leavesAt = nil\n", "        up = now\n"),

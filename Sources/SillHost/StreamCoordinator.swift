@@ -4427,8 +4427,9 @@ package final class StreamCoordinator {
 
     /// A device's input on its way to the Mac: a click of one that wants the text focus is judged where it lands.
     private func textFocusInput(_ event: InputEvent, in rect: CGRect, from device: ObjectIdentifier) {
-        guard textFocusTakers.contains(device), case .pointer(let action, let x, let y) = event, action != .move else { return }
-        textFocus.input(event, at: InputLanding.point(x: x, y: y, in: rect, displayScale: streamDisplayScale), by: device)
+        let wanted = textFocusTakers.contains(device)
+        guard wanted || textFocus.isTest, case .pointer(let action, let x, let y) = event, action != .move else { return }
+        textFocus.input(event, at: InputLanding.point(x: x, y: y, in: rect, displayScale: streamDisplayScale), by: device, wanted: wanted)
     }
 
     private func sendTextFocus(to connection: NWConnection) {

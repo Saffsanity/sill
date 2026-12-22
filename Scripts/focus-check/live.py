@@ -130,7 +130,8 @@ def session(out):
     verdict(w == [tap(TEXT)], f"and its click there is a tap again ({w})")
     states = [j for _, j in heardB]
     verdict(all("tap" not in j for j in states), "a device that did not click never hears a tap")
-    verdict(states[:6] == [NONE, TEXT, NONE, SECURE, NONE, TEXT], f"it hears each state once ({states})")
+    # The last two are the app's own moves; the one before them is a's click while its switch is off: the cursor moves all the same.
+    verdict(states == [NONE, TEXT, NONE, SECURE, NONE, TEXT, NONE, TEXT, NONE, TEXT, NONE], f"it hears each state once ({states})")
     own = [(t, j) for t, j in heardB if t + lag >= 20.5]
     verdict([j for _, j in own] == [TEXT, NONE], f"the app moving the cursor by itself: the state for every device ({own})")
     verdict(not any(j.get("tap") for t, j in heardA if t >= 19), "and a tap for nobody")

@@ -76,10 +76,12 @@ final class TextFocusWatcher {
         if running { look() }
     }
 
-    /// A device's input as it goes to the Mac, `place` where it lands: a click is judged by the looks after it.
-    func input(_ event: InputEvent, at place: CGPoint, by device: ObjectIdentifier) {
+    /// A device's input as it goes to the Mac, `place` where it lands: a click is judged by the looks after it. `wanted`:
+    /// the device wants to hear of it; one that does not still moves the cursor, a test host's made-up one as a real one.
+    func input(_ event: InputEvent, at place: CGPoint, by device: ObjectIdentifier, wanted: Bool) {
         guard running, let click = clicks.took(event, at: place, by: device) else { return }
         test?.click(at: click, at: Self.now - testBegan)
+        guard wanted else { return }
         tracker.clicked(at: click, by: device, at: Self.now)
         schedule()
     }

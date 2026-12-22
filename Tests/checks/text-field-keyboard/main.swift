@@ -58,7 +58,8 @@ do {
 do {
     var s = Screen()
     check(s.mac(true, tap: true) == nil, "a tap the person did not make here (no click since this screen began) brings up none")
-    check(s.mac(false, tap: true) == nil, "a tap with no field changes nothing")
+    s.rule.click()
+    check(s.mac(false, tap: true) == nil && !s.up, "a tap with no field changes nothing")
 }
 for (name, change) in [("the switch off", { $0.switchOn = false }), ("a hardware keyboard", { $0.hardwareKeyboard = true }),
                        ("Settings, the Apps list, Menus, the tour or a pairing open", { $0.open = true }),
@@ -107,6 +108,15 @@ do {
     s.mac(false)
     s.situation.switchOn = false
     check(s.passes(0.4) == nil && s.up, "the switch turned off meanwhile: nothing is put away any more")
+    check(s.rule.leavesAt == nil, "and the clock has stopped")
+}
+do {
+    // From one field to another whose page answers late: the first has been gone too long.
+    var s = Screen()
+    s.tapField()
+    s.rule.click(); s.mac(false)
+    check(s.passes(0.4) == .lower, "a click elsewhere, no field so far: it goes")
+    check(s.mac(true, tap: true, after: 0.6) == .raise && s.up, "the Mac then says that click was in a field: it comes back, with no other")
 }
 do {
     var s = Screen()
@@ -137,6 +147,7 @@ do {
     s.mac(false)
     s.button()
     check(s.rule.leavesAt == nil && s.passes(1) == nil && s.steps == [.raise], "put away by hand while it waited to go: nothing more happens")
+    check(s.rule.comesBack, "and nothing of the rule's was put aside")
 }
 
 // MARK: - Put aside and brought back (Settings, the tour, a pairing, Full Screen)

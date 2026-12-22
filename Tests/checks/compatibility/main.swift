@@ -816,7 +816,8 @@ let beforeFocus = BeforeTextFocusHello(appVersion: "0.7.0", build: "42", protoco
                                       device: "device", audio: ["aac-eld"], offConsoleView: 1, files: 1)
 let withFocus = Hello(appVersion: "0.7.0", build: "42", protocol: 1, device: "device",
                       audio: ["aac-eld"], offConsoleView: 1, files: 1, textFocus: 1)
-check(try! JSONDecoder().decode(Hello.self, from: Wire.encode(withFocus)) == withFocus, "Hello.textFocus round trip")
+check(try! JSONDecoder().decode(Hello.self, from: Wire.encode(withFocus)) == withFocus && Wire.decode(Hello.self, from: Wire.encode(withFocus))?.textFocus == 1
+      && json(withFocus).contains(#""textFocus":1"#), "Hello.textFocus round trip")
 check(try! JSONDecoder().decode(BeforeTextFocusHello.self, from: Wire.encode(withFocus)) == beforeFocus,
       "older Hello skips textFocus, keeps every older field")
 check(try! JSONDecoder().decode(Hello.self, from: Wire.encode(beforeFocus)).textFocus == nil, "older hello has nil textFocus")
@@ -839,7 +840,8 @@ check(try! JSONDecoder().decode(TextFocus.self, from: Data(#"{"editable":false,"
 let tapped = TextFocus(editable: true, secure: true, tap: true)
 check(json(tapped) == #"{"editable":true,"secure":true,"tap":true}"# && json(tapped.state) == #"{"editable":true,"secure":true}"#,
       "a tap: its key beside the state's, left out of the state: \(json(tapped)) \(json(tapped.state))")
-check(TextFocus(editable: true).tapped == TextFocus(editable: true, tap: true) && tapped.state != tapped, "the tap of a state, and the state of a tap")
+check(TextFocus(editable: true).tapped == TextFocus(editable: true, tap: true) && TextFocus(editable: true, secure: true).tapped == tapped
+      && tapped.state != tapped, "the tap of a state, and the state of a tap")
 check(TextFocus(editable: false, tap: true) == TextFocus(editable: false) && json(TextFocus(editable: false, tap: true)) == json(TextFocus(editable: false)),
       "no tap without a field")
 check(Wire.decode(TextFocus.self, from: Wire.encode(tapped)) == tapped, "a tap round-trips")
@@ -852,6 +854,9 @@ check(json(TextFocusAsk()) == "{}" && json(TextFocusAsk(stop: true)) == #"{"stop
 check(TextFocusAsk.wants(Data("{}".utf8)) == true && TextFocusAsk.wants(Wire.encode(TextFocusAsk(stop: true))) == false, "and what each says")
 check(TextFocusAsk.wants(Data(#"{"later":3}"#.utf8)) == true && TextFocusAsk.wants(Data("no".utf8)) == nil && TextFocusAsk.wants(Data()) == nil
       && TextFocusAsk.wants(Data(repeating: 0x20, count: TextFocusAsk.maxPayload + 1)) == nil, "a later key reads as on; what is no ask changes nothing")
+func ask(weighing bytes: Int) -> Data { Data("{}".utf8) + Data(repeating: 0x20, count: bytes - 2) }
+check(TextFocusAsk.wants(ask(weighing: TextFocusAsk.maxPayload)) == true && TextFocusAsk.wants(ask(weighing: TextFocusAsk.maxPayload + 1)) == nil,
+      "an ask of its most is read, a larger one dropped whole")
 // The window list's `textFocus`: a device sends kind 64, and offers its switch, only where a host says it.
 var says = WindowList(macName: "Mac mini", windows: [], active: .none)
 check(!json(says).contains("textFocus") && !TextFocus.hostSays(says.textFocus), "a list without it says nothing")
