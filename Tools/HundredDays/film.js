@@ -27,6 +27,10 @@ function makeFilm(facts, words, options) {
   const lastBig = facts.releases.filter(r => /^\d+\.\d+$/.test(r.name) && r.day <= N - 5).slice(-1)[0];     // the newest x.y
   const bigDay = lastBig ? lastBig.day : 0;
   const bigPeople = bigDay ? day(bigDay).people : [];
+  // Whoever asked to be left out keeps their windows and their notes, and is not named.
+  const hidden = String(options.without || '').toLowerCase().split(',').map(s => s.trim()).filter(Boolean), shown = list => list.filter(h => !hidden.includes(h.toLowerCase()));
+  const credited = shown(options.credits === 'site' ? facts.people.concat(facts.alsoOnSite || []) : facts.people).sort((a, b) => a.toLowerCase() < b.toLowerCase() ? -1 : 1);
+  const bigNames = (n => n.length < bigPeople.length && n.length ? n.concat([say(words.andMore, { count: inWords(bigPeople.length - n.length).toLowerCase() })]) : n)(shown(bigPeople)), firstNamed = names && first && shown([first.login]).length > 0;
   const relDay = Math.min(58, facts.lastDay), relCount = facts.releases.filter(r => r.day <= relDay).length;
   // The day the most people's changes landed together, between the first one and that count of releases.
   const manyDay = days.filter(q => q.day > firstDay + 1 && q.day < relDay - 10).reduce((b, q) => q.people.length > (b ? b.people.length : 2) ? q : b, null);
@@ -183,7 +187,7 @@ function makeFilm(facts, words, options) {
     const a = at[firstDay], b = at[firstDay + 1] + 0.75;
     line(say(words.firstOther, first), FONT.big, 128, 400, a, b);
     words.firstOtherLines.forEach((s, i) => line(s, FONT.mid, 128, 500 + 74 * i, a + 0.40, b));
-    line(say(names ? words.firstOtherCredit : words.firstOtherCreditNoName, first), FONT.small, 128, 660, a + 0.95, b, { color: ACCENT });
+    line(say(firstNamed ? words.firstOtherCredit : words.firstOtherCreditNoName, first), FONT.small, 128, 660, a + 0.95, b, { color: ACCENT });
   }
   if (manyDay) line(say(words.more, { day: manyDay.day, Count: inWords(manyDay.people.length) }), FONT.title, 960, 130, at[manyDay.day] + 0.55, at[manyDay.day] + 3.1, mid);
   line(say(words.releases, { count: relCount, day: relDay }), FONT.title, 960, 130, at[relDay], at[relDay] + 2.9, mid);
@@ -191,15 +195,16 @@ function makeFilm(facts, words, options) {
     const a = at[bigDay], b = at[bigDay + 3] + 0.3;
     line(say(words.bigDay, { day: bigDay }), FONT.big, 128, 330, a, b);
     line(say(words.bigRelease, { release: lastBig.name }), FONT.big, 128, 436, a + 0.25, b, { color: ACCENT });
-    if (bigPeople.length && names) {
+    if (bigNames.length && names) {
       line(words.bigMerged, FONT.small, 128, 530, a + 0.60, b, { color: GREY });
-      bigPeople.forEach((p, i) => line(p, FONT.small, 128, 584 + 50 * i, a + 0.80 + 0.36 * i, b));
+      bigNames.forEach((p, i) => line(p, FONT.small, 128, 584 + 50 * i, a + 0.80 + 0.36 * i, b));
     } else if (bigPeople.length) line(say(words.bigMergedNoNames, { count: bigPeople.length }), FONT.small, 128, 530, a + 0.60, b, { color: GREY });
   }
   line(words.hundred, FONT.title, 960, 130, S.hundred, S.back - 0.2, mid);
   {
     const gap = 34, w = words.free.map(s => D ? options.measure(s, FONT.under) : 0), all = w.reduce((p, q) => p + q, 0) + gap * (w.length - 1);
     let x = 960 - all / 2; words.free.forEach((s, i) => { line(s, FONT.under, x, 948, S.free + 0.45 * i, S.free + 2.35, { in: 0.35, out: 0.25 }); x += w[i] + gap; });
+    line(words.whatItIs, FONT.note, 960, 1004, S.back + 1.35, S.free + 2.35, { align: 0, color: GREY, out: 0.25 });
   }
   stats.forEach((s, i) => {
     const a = tap(i) + 0.14, b = tap(i) + STAT - 0.12, quick = { in: 0.28, out: 0.20 };
@@ -213,9 +218,9 @@ function makeFilm(facts, words, options) {
   const LOCKED = { on: 'lock', align: 0 };
   line(words.thanks, { size: 72, weight: 'bold', tracking: -1.8 }, 960, 762, S.thanks, S.close - 0.25, LOCKED);
   line(say(words.thanksNumbers, { merged: thousands(facts.merged), outside: facts.outside, people: facts.people.length }), { size: 36, weight: 'medium', tracking: -0.2 }, 960, 824, S.thanks + 0.45, S.close - 0.25, Object.assign({ color: GREY }, LOCKED));
-  if (names) {
+  if (names && credited.length) {
     const f = FONT.name, rows = [], gap = 30, wide = s => options.measure(s, f); let row = [], w = 0;
-    const list = options.credits === 'site' ? facts.people.concat(facts.alsoOnSite || []).sort((a, b) => a.toLowerCase() < b.toLowerCase() ? -1 : 1) : facts.people, total = list.reduce((n, s) => n + wide(s) + gap, 0), want = total / Math.ceil(total / 1180);
+    const list = credited, total = list.reduce((n, s) => n + wide(s) + gap, 0), want = total / Math.ceil(total / 1180);
     for (const s of list) { if (row.length && w + wide(s) / 2 > want) { rows.push(row); row = []; w = 0; } row.push(s); w += wide(s) + gap; } if (row.length) rows.push(row);
     rows.forEach((r, i) => {
       let x = 960 - (r.reduce((n, s) => n + wide(s) + gap, 0) - gap) / 2;
@@ -317,8 +322,8 @@ function makeFilm(facts, words, options) {
     if (first) list.push([at[firstDay], at[firstDay + 1] + 0.75, [say(words.firstOther, first), words.firstOtherLines.join(' '), c.second].join(' ')]);
     if (manyDay) list.push([at[manyDay.day] + 0.55, at[manyDay.day] + 3.1, say(words.more, { day: manyDay.day, Count: inWords(manyDay.people.length) })]);
     list.push([at[relDay], at[relDay] + 2.9, say(words.releases, { count: relCount, day: relDay })]);
-    if (bigDay) list.push([at[bigDay], at[bigDay + 3] + 0.3, [say(words.bigDay, { day: bigDay }), say(words.bigRelease, { release: lastBig.name }), !bigPeople.length ? '' : names ? words.bigMerged + ' ' + bigPeople.join(', ') + '.' : say(words.bigMergedNoNames, { count: bigPeople.length })].join(' ')]);
-    list.push([S.hundred, S.back - 0.2, words.hundred], [S.back + 0.3, S.free - 0.05, c.far], [S.free, S.free + 2.35, words.free.join(' ')]);
+    if (bigDay) list.push([at[bigDay], at[bigDay + 3] + 0.3, [say(words.bigDay, { day: bigDay }), say(words.bigRelease, { release: lastBig.name }), !bigPeople.length ? '' : names && bigNames.length ? words.bigMerged + ' ' + bigNames.join(', ') + '.' : say(words.bigMergedNoNames, { count: bigPeople.length })].join(' ')]);
+    list.push([S.hundred, S.back - 0.2, words.hundred], [S.back + 0.3, S.free - 0.05, c.far], [S.free, S.free + 2.35, words.free.join(' ') + ' ' + words.whatItIs]);
     stats.forEach((s, i) => list.push([tap(i) + 0.14, tap(i) + STAT - 0.05, s.caption]));
     list.push([S.thanks, S.close - 0.25, [words.thanks, say(words.thanksNumbers, { merged: thousands(facts.merged), outside: facts.outside, people: facts.people.length }), c.chord].join(' ')], [S.close, S.fade, [words.closeLine, words.appStore, words.download + '.', words.contribute].join(' ')]);
     list.sort((p, q) => p[0] - q[0]).forEach((q, i) => cue(q[0], Math.min(q[1], i + 1 < list.length ? list[i + 1][0] - 0.02 : 1e9), q[2])); return out;
@@ -330,9 +335,16 @@ function makeFilm(facts, words, options) {
   }
   function description() {
     const clock = t => Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'), numbers = stats.map(s => s.caption).join(' ');
-    const v = { commits: thousands(facts.commits), merged: thousands(facts.merged), outside: facts.outside, people: facts.people.length, releases: facts.releases.length, numbers, names: names ? (options.credits === 'site' ? facts.people.concat(facts.alsoOnSite || []).sort((a, b) => a.toLowerCase() < b.toLowerCase() ? -1 : 1) : facts.people).join(', ') : 'Everyone who sent a change, an issue or an idea.', chapters: chapters().map(([t, s]) => clock(t) + ' ' + s).join('\n') };
+    const v = { commits: thousands(facts.commits), merged: thousands(facts.merged), outside: facts.outside, people: facts.people.length, releases: facts.releases.length, numbers, names: names ? credited.join(', ') : 'Everyone who sent a change, an issue or an idea.', chapters: chapters().map(([t, s]) => clock(t) + ' ' + s).join('\n') };
     return words.description.filter(l => l !== '{numbers}' || numbers).map(l => say(l, v)).join('\n') + '\n';
   }
+  // Where the light of window `d` is on the frame at `t`: its middle and its size (for the check that follows it).
+  function whereIs(d, t) {
+    if (t < S.back) { const c = camera(t); return { x: (X(d) - c.x) * c.k + 960, y: (Y(d) - c.y) * c.k + 540, w: 62 * c.k, h: 88 * c.k }; }
+    const v = stage(t), q = CONTENT.w / 1920 * v.z; return { x: (CONTENT.x + X(d) * CONTENT.w / 1920 - v.x) * v.z + 960, y: (CONTENT.y + Y(d) * CONTENT.w / 1920 - v.y) * v.z + 540, w: 62 * q, h: 88 * q };
+  }
+  // Every move of the camera, and a window with dark ones round it to follow: [what, from, to, window].
+  const passages = () => [['back to the whole wall', 3.6, 7.4, 1], bigDay && ['in to day ' + bigDay, at[bigDay - 5], at[bigDay] - 0.05, 69], ['out to the iPad', S.back - 0.3, S.landed + 0.2, 4], ['along the sill', S.track - 0.2, S.track + 0.95, 69]].filter(Boolean);
   // The storyboard's moments, for the stills.
   const beats = () => [3.6, 7.2, at[7] + 0.2, at[16], first && at[firstDay] + 1.7, at[relDay] + 1.4, bigDay && at[bigDay] + 2.9, S.hundred + 1.3, S.back + 0.9, S.free + 2.1, stats.length && tap(0) + 1.5, stats.length > 1 && tap(1) + 1.5, S.thanks + 2.6, S.close + 2.8].filter(Boolean).map(t => Math.round(t * 60) / 60);
   // The two thumbnails, each a frame of its own: the finished wall, and the first blue window among warm ones.
@@ -347,7 +359,7 @@ function makeFilm(facts, words, options) {
   }
 
   return {
-    fps, duration: S.end, frames: Math.round(S.end * fps), focal: 1500, at, T, S, lines, stats, tap, lit, STAT, camera, stage, playing, firstDay, bigDay, relDay, manyDay, starDay, captions, chapters, description, beats, posterFilm, treatment,
+    fps, duration: S.end, frames: Math.round(S.end * fps), focal: 1500, at, T, S, lines, stats, tap, lit, STAT, camera, stage, playing, firstDay, bigDay, relDay, manyDay, starDay, captions, chapters, description, beats, whereIs, passages, posterFilm, treatment,
     state(t) {
       const c = camera(t), st = { exposure: 1, bloom: 0.16, spread: 0.62, grain: 0.012, glow: [960, 540, 900, 0], fade: ease(over(t, 0, 0.9)), vignette: 0.18, views: [], lights: wallLights(t) };
       const wall = { x: c.x, y: c.y, k: c.k, ambient: 1, spill: 1, plaster: 0.30, set: 0 };

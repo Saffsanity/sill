@@ -88,6 +88,9 @@ film.stats.forEach((s, i) => {
   add(end + 0.09, 'glass', k.home + 12, 0.40, 0.2, s.caption);
 });
 if (film.stats.length) { if (film.treatment === 'windows') add(S.statsEnd, 'touch', 86, 0.8, 0.1, 'a tap'); roll(S.statsEnd + 0.02, CHORDS[2].low, 0.42, 0.026, 'the wall again'); }
+// The other treatments' own touches: the Apps button; the key row turning over, a cap at a time.
+if (film.treatment === 'apps' && film.stats.length) add(S.stats - 0.95, 'touch', 86, 0.8, -0.3, 'a tap');
+if (film.treatment === 'keys') film.stats.concat([0]).forEach((_, i) => { for (let k = 0; k < 6; k++) add((i < film.stats.length ? film.tap(i) : S.statsEnd) + 0.22 + 0.07 * k, 'tick', 60, 0.85, -0.3 + 0.12 * k, 'a key turns over'); });
 roll(S.track + 0.45, CHORDS[3].low, 0.36, 0.05, 'along the sill');
 // Thanks: the films' last chord, slowly; then a small note for every name.
 roll(S.thanks, LAST, 0.62, 0.070, 'thank you, on the last chord of every film'); add(S.thanks + 0.56, 'tine', 81, 0.55, 0.1, 'thank you');

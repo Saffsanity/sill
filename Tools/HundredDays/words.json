@@ -14,10 +14,12 @@
   "bigDay": "Day {day}.",
   "bigRelease": "{release}.",
   "bigMerged": "Merged that day, from",
+  "andMore": "and {count} more",
   "bigMergedNoNames": "Merged that day, from {count} other people.",
   "hundred": "100 days.",
   "starsCount": "stars",
   "free": ["No account.", "No servers.", "No subscription."],
+  "whatItIs": "Sill puts your Mac’s windows on your iPhone and iPad.",
   "window": "100 Days",
   "stats": {
     "stars": { "caption": "{stars} stars on GitHub.", "window": "Stars on GitHub" },

@@ -320,14 +320,14 @@ class Writer {
 const asset = file => AV('AVURLAsset').URLAssetWithURLOptions($.NSURL.fileURLWithPath($(file)), $({ AVURLAssetPreferPreciseDurationAndTimingKey: true }));
 const track = (a, kind) => { const t = a.tracksWithMediaType($(kind)); return +t.count ? t.objectAtIndex(0) : null; };
 const seconds = t => +$.CMTimeGetSeconds(t);
-// The samples of a track, one after another; `body(sample, seconds)`.
-function samples(a, t, settings, body) {
+// The samples of a track, one after another: a function that returns the next, [sample, seconds], or null.
+function samples(a, t, settings, range) {
   const reader = AV('AVAssetReader').assetReaderWithAssetError(a, $()), out = AV('AVAssetReaderTrackOutput').assetReaderTrackOutputWithTrackOutputSettings(t, settings ? $(settings) : $());
-  out.alwaysCopiesSampleData = false; reader.addOutput(out); if (!reader.startReading) fail('cannot read', reader);
+  out.alwaysCopiesSampleData = false; if (range) reader.timeRange = range; reader.addOutput(out); if (!reader.startReading) fail('cannot read', reader);
   return () => { while (true) { const b = out.copyNextSampleBuffer, at = seconds($.CMSampleBufferGetPresentationTimeStamp(b)); if (isNaN(at)) { if (+reader.status === 1) continue; if (+reader.status !== 2) fail('reading stopped', reader); return null; } if (+$.CMSampleBufferGetNumSamples(b) > 0) return [b, at]; } };
 }
 // Pieces of film, one after another as they are, with the sound under them; the index first, so it plays while it loads.
-function join(pieces, sound, file, title) {
+function join(pieces, sound, file, title, from) {
   const whole = AV('AVMutableComposition').composition, t = whole.addMutableTrackWithMediaTypePreferredTrackID($('vide'), 0); let at = $.CMTimeMake(0, 60);
   for (const p of pieces) { const a = asset(p), v = track(a, 'vide'); if (!v) throw new Error('no picture in ' + p); if (!t.insertTimeRangeOfTrackAtTimeError($.CMTimeRangeMake($.CMTimeMake(0, 60), a.duration), v, at, $())) throw new Error('cannot join ' + p); at = $.CMTimeAdd(at, a.duration); }
   const url = $.NSURL.fileURLWithPath($(file)); $.NSFileManager.defaultManager.removeItemAtURLError(url, $());
@@ -336,7 +336,7 @@ function join(pieces, sound, file, title) {
   const v = AV('AVAssetWriterInput').assetWriterInputWithMediaTypeOutputSettingsSourceFormatHint($('vide'), $(), t.formatDescriptions.objectAtIndex(0)); v.expectsMediaDataInRealTime = false; w.addInput(v);
   const heard = asset(sound), s = AV('AVAssetWriterInput').assetWriterInputWithMediaTypeOutputSettings($('soun'), $({ AVFormatIDKey: 1633772320, AVSampleRateKey: 48000, AVNumberOfChannelsKey: 2, AVEncoderBitRateKey: 256000 })); s.expectsMediaDataInRealTime = false; w.addInput(s);
   if (!w.startWriting) fail('cannot start ' + file, w); w.startSessionAtSourceTime($.CMTimeMake(0, 60));
-  const nextV = samples(whole, t, null), nextS = samples(heard, track(heard, 'soun'), { AVFormatIDKey: 1819304813, AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true, AVLinearPCMIsNonInterleaved: false, AVLinearPCMIsBigEndianKey: false });
+  const nextV = samples(whole, t, null), nextS = samples(heard, track(heard, 'soun'), { AVFormatIDKey: 1819304813, AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true, AVLinearPCMIsNonInterleaved: false, AVLinearPCMIsBigEndianKey: false }, from ? $.CMTimeRangeMake($.CMTimeMake(Math.round(from * 48000), 48000), at) : null);
   let a = nextV(), b = nextS(), frames = 0;
   while (a || b) {
     let moved = false;
@@ -344,7 +344,12 @@ function join(pieces, sound, file, title) {
     if (b && s.isReadyForMoreMediaData) { if (!s.appendSampleBuffer(b[0])) fail('sound', w); b = nextS(); if (!b) s.markAsFinished; moved = true; }
     if (!moved) { if (+w.status !== 1) fail('the writer stopped', w); pause(); }
   }
-  w.endSessionAtSourceTime(at); if (!w.finishWriting) fail('cannot finish', w); return frames;
+  w.endSessionAtSourceTime(at); if (!w.finishWriting) fail('cannot finish', w); tidy(file); return frames;
+}
+// The writer's own temporary copy, which it can leave beside the file.
+function tidy(file) {
+  const m = $.NSFileManager.defaultManager, dir = $(file).stringByDeletingLastPathComponent, name = ObjC.unwrap($(file).lastPathComponent), list = ObjC.deepUnwrap(m.contentsOfDirectoryAtPathError(dir, $())) || [];
+  list.filter(f => f.startsWith(name + '.sb-')).forEach(f => m.removeItemAtPathError(dir.stringByAppendingPathComponent($(f)), $()));
 }
 const size = f => +$.NSFileManager.defaultManager.attributesOfItemAtPathError($(f), $()).objectForKey('NSFileSize').js;
 function save(image, file, quality) {
@@ -369,7 +374,7 @@ function options(argv) {
 }
 function makeFilm(o) {
   const facts = JSON.parse(read(o.facts)), words = JSON.parse(read(o.words || HERE + '/words.json'));
-  return load('film.js', 'makeFilm')(facts, words, { stats: o.stats, names: o.names, credits: o.credits, measure: (s, f) => shape(s, f.size, f.weight, f.tracking || 0, f.mono).width, devices: load('devices.js', 'makeDevices')(), marks: load('marks.js', 'makeMarks')(read(HERE + '/../../site/app-store-badge.svg')) });
+  return load('film.js', 'makeFilm')(facts, words, { stats: o.stats, names: o.names, credits: o.credits, without: o.without, measure: (s, f) => shape(s, f.size, f.weight, f.tracking || 0, f.mono).width, devices: load('devices.js', 'makeDevices')(), marks: load('marks.js', 'makeMarks')(read(exists(HERE + '/app-store-badge.svg') ? HERE + '/app-store-badge.svg' : HERE + '/../../site/app-store-badge.svg')) });
 }
 
 function run(argv) {
@@ -392,8 +397,8 @@ function run(argv) {
     }
     w.close(); say('render: frames ' + from + ' to ' + to + ' in ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s, ' + Object.keys(targets).length + ' buffers, ' + file); return;
   }
-  if (command === 'join') {                         // join <out.mp4> <sound.wav> <piece.mp4>… [--title "…"]
-    const file = o._.shift(), sound = o._.shift(), t0 = Date.now(), n = join(o._, sound, file, o.title); say('join: ' + n + ' frames, ' + (size(file) / 1e6).toFixed(1) + ' MB in ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s, ' + file); return;
+  if (command === 'join') {                         // join <out.mp4> <sound.wav> <piece.mp4>… [--title "…"] [--sound-from <seconds>]
+    const file = o._.shift(), sound = o._.shift(), t0 = Date.now(), n = join(o._, sound, file, o.title, +(o['sound-from'] || 0)); say('join: ' + n + ' frames, ' + (size(file) / 1e6).toFixed(1) + ' MB in ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s, ' + file); return;
   }
   if (command === 'grab') {                         // grab <film.mp4> <dir> <seconds>… : stills out of the finished file
     const film = o._.shift(), dir = o._.shift(); mkdirs(dir); grab(film, o._.map(Number), (im, t) => { const f = dir + '/' + (o.prefix || 'film') + '-' + t.toFixed(2).padStart(5, '0') + '.' + (o.type || 'png'); save(im, f); say(f); }); return;
@@ -420,6 +425,34 @@ function run(argv) {
       say('  ' + at.toFixed(2) + ' s: ' + db.toFixed(1) + ' dB, off by ' + ((mean[0] + mean[1] + mean[2]) / 3 * 255).toFixed(2) + ' levels on average, ' + (Math.max(top[0], top[1], top[2]) * 255).toFixed(0) + ' at most');
     }
     say('  compare: worst ' + worst.toFixed(1) + ' dB'); return;
+  }
+  if (command === 'motion') {                       // motion <film.mp4> --facts f.json : a window's light followed through every move, against the camera's own path
+    const f = o._.shift(), film = makeFilm(o), v = asset(f), t = track(v, 'vide'), size = t.naturalSize, k = size.width / 1920;
+    const plain = $.CIContext.contextWithOptions($({ working_color_space: $.NSNull.null, output_color_space: $.NSNull.null })), none = $({ CIImageColorSpace: $.NSNull.null }); let bad = 0;
+    const line = (image, box, name, n, flat) => {
+      const q = $.CIFilter.filterWithName($(name)); q.setValueForKey(image, $('inputImage')); q.setValueForKey($.CIVector.vectorWithCGRect(box), $('inputExtent')); const out = q.valueForKey($('outputImage')), m = $.NSMutableData.dataWithLength(n * 16), e = out.extent;
+      plain.renderToBitmapRowBytesBoundsFormatColorSpace(out, m.mutableBytes, flat ? n * 16 : 16, flat ? $.CGRectMake(e.origin.x, e.origin.y, n, 1) : $.CGRectMake(e.origin.x, e.origin.y, 1, n), $.kCIFormatRGBAf, null);
+      const s64 = ObjC.unwrap(m.base64EncodedStringWithOptions(0)), raw = new Uint8Array(n * 16); let w = 0; for (let i = 0; i < s64.length && w < raw.length; i += 4) { const x = (B64.indexOf(s64[i]) << 18) | (B64.indexOf(s64[i + 1]) << 12) | ((B64.indexOf(s64[i + 2]) & 63) << 6) | (B64.indexOf(s64[i + 3]) & 63); raw[w++] = (x >> 16) & 255; if (w < raw.length) raw[w++] = (x >> 8) & 255; if (w < raw.length) raw[w++] = x & 255; }
+      const a = new Float32Array(raw.buffer), r = []; for (let i = 0; i < n; i++) r.push(a[i * 4] * 0.2126 + a[i * 4 + 1] * 0.7152 + a[i * 4 + 2] * 0.0722); return r;
+    };
+    const middle = r => { const low = Math.max(r[0], r[r.length - 1]); let s = 0, m = 0; r.forEach((x, i) => { const q = Math.max(0, x - low); s += q; m += q * (i + 0.5); }); return m / s; };
+    for (const [what, a, b, d] of film.passages()) {
+      const i0 = Math.round(a * 60), i1 = Math.round(b * 60), r = AV('AVAssetReader').assetReaderWithAssetError(v, $()), out = AV('AVAssetReaderTrackOutput').assetReaderTrackOutputWithTrackOutputSettings(t, $({ PixelFormatType: BGRA }));
+      r.timeRange = $.CMTimeRangeMake($.CMTimeMake(i0, 60), $.CMTimeMake(i1 - i0, 60)); r.addOutput(out); if (!r.startReading) fail('cannot read', r);
+      const off = []; let fast = 0, before = null, kept = 0;
+      for (let i = i0; i < i1; i++) {
+        const buffer = out.copyNextSampleBuffer, p = film.whereIs(d, i / 60); if (before) fast = Math.max(fast, Math.hypot(p.x - before.x, p.y - before.y)); before = p;
+        const hw = p.w * 0.66 * k, hh = p.h * 0.62 * k, x0 = Math.round(p.x * k - hw), y0 = Math.round(p.y * k - hh), w = Math.round(2 * hw), h = Math.round(2 * hh);
+        if (x0 < 0 || y0 < 0 || x0 + w > size.width || y0 + h > size.height) { off.push(null); continue; }
+        const im = $.CIImage.imageWithCVPixelBufferOptions($.CMSampleBufferGetImageBuffer(buffer), none), box = $.CGRectMake(x0, size.height - y0 - h, w, h);
+        // The middle of its light, as a part of the window's own size, so that what the depth adds is a slow curve.
+        off.push([(x0 + middle(line(im, box, 'CIColumnAverage', w, true))) / k - p.x, p.w]); kept++;
+      }
+      // What is left after taking out that slow curve (a parabola through each frame's neighbours): the unevenness an eye would see.
+      let worst = 0, when = 0, sum = 0, n = 0; for (let i = 3; i < off.length - 3; i++) { const w = off.slice(i - 3, i + 4); if (w.some(q => q === null)) continue; const c = w[3][0] - (-2 * w[0][0] + 3 * w[1][0] + 6 * w[2][0] + 7 * w[3][0] + 6 * w[4][0] + 3 * w[5][0] - 2 * w[6][0]) / 21; sum += c * c; n++; if (Math.abs(c) > worst) { worst = Math.abs(c); when = (i0 + i) / 60; } }
+      const ok = n > 20 && worst < 0.25; if (!ok) bad++; say('  ' + what + ': ' + kept + ' frames, up to ' + fast.toFixed(1) + ' points a frame; uneven by ' + Math.sqrt(sum / Math.max(1, n)).toFixed(3) + ' points on average, ' + worst.toFixed(3) + ' at most (at ' + when.toFixed(2) + ' s)' + (ok ? '' : '  FAILED'));
+    }
+    if (bad) throw new Error('motion: ' + bad + ' uneven'); say('  motion: passed'); return;
   }
   if (command === 'sheet') {                        // sheet <out.png|jpg> <columns> <tile width> <picture>… : pictures side by side, to look at
     const file = o._.shift(), cols = +o._.shift(), tw = +o._.shift(), th = Math.round(tw * 9 / 16), rows = Math.ceil(o._.length / cols), W = cols * tw + (cols + 1) * 8, H = rows * (th + 22) + (rows + 1) * 8;
