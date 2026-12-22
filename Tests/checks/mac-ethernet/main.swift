@@ -139,12 +139,13 @@ let home: [N] = [("en0", ip("192.168.1.51"), 24), ("en0", ip("fe80::1"), 64), ("
 typealias Said = (address: [UInt8], port: UInt16, link: [UInt8]?)
 let at: Said = (place.address, place.port, nil), at6: Said = (place6.address, place6.port, nil)
 func dial(_ p: Said?, _ i: [I], _ n: [N], direct: Bool = false) -> String? {
-    P.ethernetDial(place: p, direct: direct, interfaces: i, networks: n).map { "\(P.addressText($0.address)):\($0.port) \($0.interface)" }
+    P.ethernetDial(place: p, direct: direct, interfaces: i, networks: n)
+        .map { "\(P.addressText($0.address)):\($0.port)\($0.link.map { " or \(P.addressText($0))" } ?? "") \($0.interface)" }
 }
 eq(dial(at, [en0], home), "192.168.1.148:52114 en0", "dial: on this device's own network, over its Wi-Fi")
 eq(dial(at6, [en0], home), "fd00:1234:5678:9abc:4f4:34e3:a317:a0ad:7455 en0", "dial: … by an IPv6 address on its /64")
-eq(dial((at.address, at.port, linkBytes), [en0], home), "fe80::1c49:3bcc:cf13:aa01:52114 en0", "dial: its link-local address when it says one, on the interface its network one vouches for")
-eq(dial((at6.address, at6.port, linkBytes), [en0], home), "fe80::1c49:3bcc:cf13:aa01:7455 en0", "dial: … on an IPv6 network too")
+eq(dial((at.address, at.port, linkBytes), [en0], home), "192.168.1.148:52114 or fe80::1c49:3bcc:cf13:aa01 en0", "dial: with its link-local address when it says one, on the interface its network one vouches for")
+eq(dial((at6.address, at6.port, linkBytes), [en0], home), "fd00:1234:5678:9abc:4f4:34e3:a317:a0ad:7455 or fe80::1c49:3bcc:cf13:aa01 en0", "dial: … on an IPv6 network too")
 eq(dial((at.address, at.port, linkBytes), [en0], [("en0", ip("10.0.0.5"), 24), ("en0", ip("fe80::1"), 64)]), nil, "dial: … never on another network, where every link-local address looks at home")
 eq(dial(nil, [en0], home), nil, "dial: a Mac that says none")
 eq(dial((at.address, 0, linkBytes), [en0], home), nil, "dial: no port")
@@ -198,6 +199,22 @@ check("misses: one that answers is forgotten", misses.each[e1] == nil && !misses
 for i in 0..<20 { misses.missed(P.EthernetDial(address: [10, 0, 0, UInt8(i)], port: 9, interface: "en0"), at: Double(i)) }
 check("misses: 16 at most, the oldest gone", misses.each.count == 16 && misses.each[P.EthernetDial(address: [10, 0, 0, 3], port: 9, interface: "en0")] == nil
       && misses.each[P.EthernetDial(address: [10, 0, 0, 4], port: 9, interface: "en0")] != nil)
+// Which of its two addresses.
+let e3 = P.EthernetDial(address: place.address, link: linkBytes, port: 3, interface: "en0")
+var tries = P.EthernetMisses(), dialled: [String] = []
+func now(_ d: P.EthernetDial) -> String { tries.address(d) == linkBytes ? "link" : "network" }
+check("address: one that says no link-local one is always dialled at its network's", now(e1) == "network")
+for i in 0..<5 { dialled.append(now(e3)); tries.missed(e3, at: Double(i)) }
+eq(dialled, ["link", "network", "link", "network", "link"], "address: link-local first, the network's at every second try")
+check("address: … the sixth, the network's, answers: from then on that one first", { () -> Bool in tries.answered(e3); return now(e3) == "network" && tries.each[e3] == nil }())
+tries.missed(e3, at: 9)
+check("address: … and link-local again once it does not", now(e3) == "link")
+tries.answered(e3)
+check("address: … which answers: first again", now(e3) == "link")
+tries.missed(e1, at: 9); tries.answered(e1)
+check("address: a place without one is never marked", tries.plain.isEmpty && now(e1) == "network")
+for i in 0..<40 { let d = P.EthernetDial(address: [10, 0, 1, UInt8(i)], link: linkBytes, port: 9, interface: "en0"); tries.missed(d, at: 1); tries.answered(d) }
+check("address: 17 places marked at most", (1...17).contains(tries.plain.count))
 // Since when a row says it.
 typealias ES = P.EthernetSightings
 var es = P.ethernetSightings(ES(), rows: [("Studio", e1), ("Mini", nil)], now: 5)
@@ -331,13 +348,14 @@ check("a Mac that says no Ethernet, \(older) moments: the plan as it was, one fo
 // StreamClient's glue in small, against a Mac whose links come and go: the record follows them after a lag (or a lost word),
 // pongs come every 0.25 s over a path that carries, a dial of a path that carries is a session 0.1 s later, one that does not
 // gives way after its wait, and 6 s of silence end the session.
-struct Links: Equatable { var wifi = true, ethernet = false, usb = false, crosses = true, air = true }
+/// `crosses`: the network's Wi-Fi reaches its cables; `v6`: over IPv6 too.
+struct Links: Equatable { var wifi = true, ethernet = false, usb = false, crosses = true, air = true, v6 = true }
 final class Sim {
     var truth: Links, now = 0.0, rng: Seeded
     /// The browser's view, and when a change of the truth reaches it.
     var saidEthernet = false, usbSince: Double?, wordAt: Double?, lag: ClosedRange<Double> = 0.6...1.6
     var es = P.EthernetSightings(), misses = P.EthernetMisses(), lastE = false
-    let place = P.EthernetDial(address: [192, 168, 1, 148], port: 52114, interface: "en0")
+    let place = P.EthernetDial(address: [192, 168, 1, 148], link: linkBytes, port: 52114, interface: "en0")
     // The session.
     var path: P.Method = .wifi, connected = false, since = 0.0, dialled = false, offered = false
     var lastPong = 0.0, lastUp: Double?, lastDown: Double?, cableFails = (listing: -1.0, count: 0)
@@ -356,6 +374,8 @@ final class Sim {
         case .direct: return false
         }
     }
+    /// A dial of the Mac's Ethernet at the address its turn is.
+    func answers() -> Bool { carries(.ethernet) && (truth.v6 || misses.address(place) != linkBytes) }
     /// The row as listed: whichever of the Mac's addresses answers, either when both do.
     func listed() -> P.Method? {
         let up = [P.Method.ethernet, .wifi].filter(carries)
@@ -394,7 +414,7 @@ final class Sim {
             // Its path came back while it left: called off.
             if m.kind == .down, !P.pathGone(input()) { move = nil; log.append((now, "stayed")); return }
             let target = m.target ?? listed()
-            if let target, carries(target) {
+            if let target, m.target == .ethernet ? answers() : carries(target) {
                 m.carrying += 0.05; move = m
                 if m.carrying >= 0.1 { move = nil; came(target, ethernet: m.kind == .ethernet || m.target == .ethernet) }
             } else {
@@ -422,7 +442,7 @@ final class Sim {
         switch P.firstDial(wired: usbSince != nil, usb: true, ethernet: es.dial["Mac"] != nil && !misses.held(place, now: now)) {
         case .usb where carries(.wired): came(.wired, ethernet: false); return
         case .ethernet:
-            if carries(.ethernet) { came(.ethernet, ethernet: true); return }
+            if answers() { came(.ethernet, ethernet: true); return }
             misses.missed(place, at: now); now += P.ethernetWait
         default: break
         }
@@ -461,6 +481,13 @@ check("model: a network whose Wi-Fi cannot reach the Mac's Ethernet: on its Wi-F
 let firstAt = s.log[0].t
 s.connected = false; s.redialAt = s.now; let again = s.now; s.run(1)
 check(String(format: "model: … its first connect took %.2f s, the next one %.2f", firstAt, s.log.last!.t - again), firstAt < 1.2 && s.log.last!.t - again < 0.2)
+// A network that carries no IPv6 from its Wi-Fi to its cables: the second try goes to the network's address, and stays there.
+// (A life whose first connect, as listed, came in on the Mac's Wi-Fi.)
+s = (10..<60).lazy.map { seed -> Sim in let one = Sim(Links(ethernet: true, v6: false), seed: seed); one.run(30); return one }.first { $0.log[0].what == "on Wi\u{2011}Fi" }!
+check("model: a network without IPv6 to its cables: on the Mac's Ethernet at the second try: \(s.log.map { String(format: "%.1f %@", $0.t, $0.what) })",
+      s.log.map(\.what) == ["on Wi\u{2011}Fi", "on Ethernet"] && s.log.last!.t < 13 && s.tries == 1)
+s.connected = false; s.redialAt = s.now; let straight = s.now; s.run(1)
+check(String(format: "model: … and the next connect goes there at once (%.2f s)", s.log.last!.t - straight), s.path == .ethernet && s.log.last!.t - straight < 0.2)
 // The Mac's Wi-Fi turned off while the session is on its Ethernet.
 s = Sim(Links(ethernet: true), seed: 8); s.run(10); s.change { $0.wifi = false }; s.run(30)
 check("model: the Mac's Wi-Fi off: the session on its Ethernet never notices", s.log.map(\.what) == ["on Ethernet"] && s.lost == 0)
@@ -473,7 +500,7 @@ check("model: a loose Ethernet cable for two minutes: the session never ends, \(
 var strays: [String] = [], ends = 0, worst = 0.0, handovers = 0
 for seed in 0..<160 {
     var r = Seeded(s: UInt64(seed) &* 7919 &+ 13)
-    let sim = Sim(Links(wifi: true, ethernet: .random(using: &r), usb: Int.random(in: 0..<4, using: &r) == 0, crosses: Int.random(in: 0..<5, using: &r) > 0), seed: UInt64(seed))
+    let sim = Sim(Links(wifi: true, ethernet: .random(using: &r), usb: Int.random(in: 0..<4, using: &r) == 0, crosses: Int.random(in: 0..<5, using: &r) > 0, v6: Int.random(in: 0..<4, using: &r) > 0), seed: UInt64(seed))
     while sim.now < 120 {
         sim.run(Double.random(in: 0.5...12, using: &r))
         switch Int.random(in: 0..<8, using: &r) {

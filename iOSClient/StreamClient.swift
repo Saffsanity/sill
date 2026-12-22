@@ -2266,7 +2266,7 @@ final class StreamClient: ObservableObject {
             let byName = mac.savedByName.map { " (saved Mac \($0) by its name alone)" } ?? ""
             let kept = seen == nil || seen?.record != nil ? ""
                 : seen.flatMap({ records[$0.key] }) == nil ? " (no TXT record)" : " (TXT record kept: this result carries none)"
-            let ethernet = mac.ethernet.map { ", its Ethernet at \(DiscoveryPolicy.addressText($0.address)) over \($0.interface)" } ?? ""
+            let ethernet = mac.ethernet.map { ", its Ethernet at \(DiscoveryPolicy.addressText($0.address))\($0.link == nil ? "" : " and link-local") over \($0.interface)" } ?? ""
             print("discovery: \(mac.name): \(mac.method?.word ?? "no word"), seen on \(named.joined(separator: ", "))\(ethernet)\(byName)\(door)\(kept)")
         }
         #endif
@@ -2485,17 +2485,17 @@ final class StreamClient: ObservableObject {
         }
     }
 
-    /// The Mac's own Ethernet for a row that says one (`FoundMac.ethernet`): its address and its home door's port there, on
-    /// this device's interface to that network, so no VPN takes it (a link-local address means nothing without it). Main
-    /// thread.
+    /// The Mac's own Ethernet for a row that says one (`FoundMac.ethernet`): one of its two addresses there
+    /// (`EthernetMisses.address`) and its home door's port, on this device's interface to that network, so no VPN takes it (a
+    /// link-local address means nothing without it). Main thread.
     private func ethernetDial(for mac: FoundMac) -> (endpoint: NWEndpoint, via: String, ethernet: DiscoveryPolicy.EthernetDial?)? {
         guard mac.route == .network, let e = mac.ethernet, let port = NWEndpoint.Port(rawValue: e.port) else { return nil }
-        let via = "\(DiscoveryPolicy.addressText(e.address)) over \(e.interface) (the Mac's Ethernet)"
+        let bytes = Data(ethernetMisses.address(e))
+        let via = "\(DiscoveryPolicy.addressText(Array(bytes))) over \(e.interface) (the Mac's Ethernet)"
         #if DEBUG
         if let test = pathTest, mac.name == test.name { return test.ethernet.map { ($0, "\(via); path test: \($0)", e) } }
         #endif
         guard let interface = mac.ethernetInterface else { return nil }
-        let bytes = Data(e.address)
         let host: NWEndpoint.Host? = bytes.count == 4 ? IPv4Address(bytes, interface).map { .ipv4($0) }
                                                       : IPv6Address(bytes, interface).map { .ipv6($0) }
         return host.map { (.hostPort(host: $0, port: port), via, e) }

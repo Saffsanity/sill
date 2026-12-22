@@ -458,17 +458,18 @@ enum DiscoveryPolicy {
     // dials that address first, for a second, then the row as listed, and a session on the Mac's Wi-Fi moves to it
     // (`pathPlan`). One radio then carries the picture instead of two on the same channel.
 
-    /// Where a network row's Mac is dialled on its own Ethernet: the address (4 or 16 bytes; its link-local IPv6 one when its
-    /// record says one, what nearly every session at home runs on) and port, and this device's interface on that network.
+    /// Where a network row's Mac is dialled on its own Ethernet: its address on the network (4 or 16 bytes), its link-local
+    /// IPv6 one when its record says one (`EthernetMisses.address` picks), the port, and this device's interface on that network.
     struct EthernetDial: Hashable {
         var address: [UInt8]
+        var link: [UInt8]? = nil
         var port: UInt16
         var interface: String
     }
 
     /// The dial of the Mac's Ethernet for a row, from the place its record says (nil for none: an older Mac, one with no
-    /// Ethernet beside its Wi-Fi, one not paired with this device): its address on the network, the port, and the link-local
-    /// address, which is dialled when there is one. Only on this device's own network, over an interface the
+    /// Ethernet beside its Wi-Fi, one not paired with this device): its address on the network, the port, and its link-local
+    /// address. Only on this device's own network, over an interface the
     /// browser saw the Mac on: its own Ethernet adapter before its Wi-Fi (`networks`: this device's addresses with their
     /// prefix lengths). So an address on another network is never dialled, wherever the record came from, nor one of this
     /// device's own. Never for a Direct row, nor over peer-to-peer Wi-Fi.
@@ -480,7 +481,7 @@ enum DiscoveryPolicy {
         let reached = mine.first { i in
             networks.contains { $0.interface == i.name && sameNetwork($0.address, place.address, prefix: $0.prefix) }
         }
-        return reached.map { EthernetDial(address: place.link ?? place.address, port: place.port, interface: $0.name) }
+        return reached.map { EthernetDial(address: place.address, link: place.link, port: place.port, interface: $0.name) }
     }
 
     /// Whether two addresses of one kind share their first `prefix` bits (1 or more). Link-local ones never: every network
@@ -533,18 +534,33 @@ enum DiscoveryPolicy {
 
     /// The Mac's Ethernets that did not answer this device, since Sill opened: how many times in a row, and when the last dial
     /// started. One that answers is forgotten. The oldest goes past 16.
+    ///
+    /// Which of its two addresses is dialled: the link-local one first, what nearly every session at home has run on (300 of
+    /// 307 in one Mac's log): reached and answered on that link alone, and taken by no VPN. A network whose Wi-Fi does not
+    /// carry IPv6 to its cables never answers there, so the next try, and every second one, goes to the network's own address;
+    /// a place that answered there is dialled there first from then on.
     struct EthernetMisses: Equatable {
         struct Miss: Equatable {
             var count: Int
             var at: Double
         }
         private(set) var each: [EthernetDial: Miss] = [:]
+        private(set) var plain: Set<EthernetDial> = []
 
+        func address(_ dial: EthernetDial) -> [UInt8] {
+            let second = (each[dial]?.count ?? 0) % 2 == 1
+            return plain.contains(dial) == second ? dial.link ?? dial.address : dial.address
+        }
         mutating func missed(_ dial: EthernetDial, at: Double) {
             each[dial] = Miss(count: (each[dial]?.count ?? 0) + 1, at: at)
             if each.count > 16, let oldest = each.min(by: { $0.value.at < $1.value.at }) { each[oldest.key] = nil }
         }
-        mutating func answered(_ dial: EthernetDial) { each[dial] = nil }
+        mutating func answered(_ dial: EthernetDial) {
+            let atLink = address(dial) == dial.link
+            if plain.count > 16 { plain = [] }
+            if atLink { plain.remove(dial) } else if dial.link != nil { plain.insert(dial) }
+            each[dial] = nil
+        }
         /// Whether a tap or a reconnect leaves it out now.
         func held(_ dial: EthernetDial, now: Double) -> Bool { each[dial].map { now - $0.at < ethernetHold } ?? false }
     }

@@ -20,9 +20,8 @@ public enum EthernetTXT {
     static let label = "sill-ethernet-v1"
 
     /// Where the Ethernet answers: its address on the network, 4 or 16 bytes, by which a device tells whether it is on that
-    /// network too; the home door's port; and its link-local IPv6 address, which is what is dialled when it has one: the kind
-    /// nearly every session at home has run on (300 of 307 in one Mac's log), reached on that link alone, answered over it, and
-    /// taken by no VPN.
+    /// network too; the home door's port; and its link-local IPv6 address, when it has one, which a device dials first
+    /// (DiscoveryPolicy.EthernetMisses).
     public struct Place: Hashable, Sendable {
         public var address: [UInt8]
         public var port: UInt16
