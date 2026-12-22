@@ -445,8 +445,8 @@ check(S.compact(talking) == S.compact(f) && S.compactSpoken(talking) == S.compac
 let copiedMic = S.copied(talking, at: Date(timeIntervalSince1970: 0))
 check(copiedMic.contains("\nMicrophone\nAAC-ELD · 48 kHz · mono · 64 kbps\n100 packets a second · 3 dropped in the last minute\n"), "the copy has its numbers")
 check(mic.rows.allSatisfy { !$0.named }, "and names nobody")
-var bare = f; bare.microphone = S.Microphone()
-check(S.sections(bare).last!.rows.map(\.text) == ["0 dropped in the last minute"], "nothing known yet: only what is")
+var unheard = f; unheard.microphone = S.Microphone()
+check(S.sections(unheard).last!.rows.map(\.text) == ["0 dropped in the last minute"], "nothing known yet: only what is")
 
 typealias L = MicrophoneLevel
 func tone(_ amplitude: Float, _ n: Int) -> [Float] { (0..<n).map { amplitude * Float(sin(2 * .pi * 440 * Double($0) / 48_000)) } }

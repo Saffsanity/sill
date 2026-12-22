@@ -11,7 +11,6 @@ struct TrackpadSpeedRow: View {
 
     @AppStorage(TrackpadSpeed.defaultsKey) private var stored = TrackpadSpeed.standard.raw
     @State private var taps = 0
-    /// The slider's thumb, as wide as the system draws it, for what stands over or under a place on the track.
     @Environment(\.dynamicTypeSize) private var typeSize
 
     /// How the row shows its number: beside its name (the choice), over the slider's thumb, or beside its name with the ends
@@ -99,7 +98,7 @@ struct TrackpadSpeedRow: View {
 
     // MARK: The other two looks
 
-    /// The middle of the system's thumb runs from half its width inside the track's leading edge to half inside the other.
+    /// The system's thumb, about as wide as iOS draws it. Its middle runs from half its width inside the track's leading edge to half inside the other.
     private static let thumbWidth: CGFloat = 36
     private func at(_ position: Double, in width: CGFloat) -> CGFloat {
         Self.thumbWidth / 2 + CGFloat(position) * (width - Self.thumbWidth)
