@@ -95,6 +95,11 @@ do {
     check("a window with nothing running is not looked at", idle.hid(session(false), now: 100) == .none && idle.due == nil && idle.place == .hidden)
     e = idle.look(session(), now: 200)
     check("a session that comes up there later has a grace of its own", !e.end && e.lookAt == 200 + grace)
+    e = idle.look(session(), now: 200 + grace)
+    check("and ends with it", e.end)
+    _ = idle.look(session(false), now: 200 + 2 * grace)
+    e = idle.look(session(), now: 300)
+    check("so does the next", !e.end && e.lookAt == 300 + grace)
 }
 do {
     // iOS suspended Sill: the look comes late, and the window may be on its way back this very moment.

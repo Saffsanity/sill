@@ -136,7 +136,11 @@ enum WindowSessionPolicy {
         /// up, Picture in Picture ended). Idle, it needs no other; kept, it is looked at again after `hiddenGrace`, since a
         /// transfer's end or the switch says nothing here.
         mutating func look(_ s: Session, now: Double) -> Effects {
-            guard place == .hidden, !s.idle else { due = nil; return .none }
+            guard place == .hidden, !s.idle else {
+                unkeptSince = nil
+                due = nil
+                return .none
+            }
             if let due, now > due + lateBy {
                 return next(now + settle)
             }
