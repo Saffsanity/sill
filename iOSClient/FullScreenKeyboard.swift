@@ -117,12 +117,14 @@ enum FullScreenKeyboard {
             let clear = screen.hole.map { $0.maxY <= top || $0.minY >= bottom } ?? false
             let left = clear ? FullScreenKeyboard.side : max(FullScreenKeyboard.side, screen.left)
             let right = clear ? FullScreenKeyboard.side : max(FullScreenKeyboard.side, screen.right)
-            row = CGRect(x: left, y: top, width: max(0, screen.size.width - left - right), height: FullScreenKeyboard.capHeight)
-            func cap(_ count: CGFloat) -> CGFloat { max(0, (row.width - (count - 1) * gap) / count) }
-            arrows = cap(11) >= FullScreenKeyboard.leastCap
-            let one = cap(arrows ? 11 : 7)
-            key = CGRect(x: row.maxX - one, y: top, width: one, height: row.height)
-            caps = CGRect(x: row.minX, y: top, width: max(0, row.width - one - gap), height: row.height)
+            let whole = CGRect(x: left, y: top, width: max(0, screen.size.width - left - right), height: FullScreenKeyboard.capHeight)
+            func cap(_ count: CGFloat) -> CGFloat { max(0, (whole.width - (count - 1) * gap) / count) }
+            let withArrows = cap(11) >= FullScreenKeyboard.leastCap
+            let one = cap(withArrows ? 11 : 7)
+            row = whole
+            arrows = withArrows
+            key = CGRect(x: whole.maxX - one, y: top, width: one, height: whole.height)
+            caps = CGRect(x: whole.minX, y: top, width: max(0, whole.width - one - gap), height: whole.height)
             let groundTop = top - FullScreenKeyboard.above
             ground = CGRect(x: 0, y: groundTop, width: screen.size.width, height: max(0, screen.size.height - groundTop))
             picture = upright ? Self.lifted(rooms, video: video, shown: shown, foot: top - FullScreenKeyboard.underPicture) : nil
