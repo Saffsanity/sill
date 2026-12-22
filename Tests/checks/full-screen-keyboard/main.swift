@@ -202,6 +202,11 @@ func judge(_ l: K.Layout, _ s: K.Screen, rooms: [CGRect], video: CGSize, shown: 
         return over.height > 0 ? min(fitted(video, over).width, shown.width) : 0
     }.max() ?? 0
     check(near(p.width, most, 0.05), "\(at): as large as fits: \(p.width), \(most)")
+    // One made smaller stands under where it was, as far as its room goes.
+    if rooms.count == 1 {
+        let middle = min(max(shown.midX, rooms[0].minX + p.width / 2), rooms[0].maxX - p.width / 2)
+        check(near(p.midX, middle, 0.51), "\(at): not under itself: \(p), \(shown)")
+    }
     // Moved no further than it had to: across not at all while its size is kept, up to the row or the room's top.
     if near(p.width, shown.width), rooms.count == 1 {
         check(near(p.minX, shown.minX, 0.51), "\(at): moved across: \(p), \(shown)")
@@ -239,7 +244,18 @@ for upright in [true, false] {
 do {
     let c = cover(upright: false)
     let beside = K.Layout(K.Screen(size: c.screen.size, left: 84, hole: c.hole, glass: 100), rooms: [c.under], video: wide, shown: c.under)
-    check(beside.row.minX == 84, "a row beside the camera starts past it: \(beside.row)")
+    check(beside.row.minX == 84 && beside.row.maxX == 664, "a row beside the camera starts past it, and ends as ever: \(beside.row)")
+    let turned = K.Layout(K.Screen(size: c.screen.size, right: 84, hole: CGRect(x: 603.7, y: 21.3, width: 53, height: 53), glass: 100), rooms: [c.under], video: wide, shown: c.under)
+    check(turned.row.minX == 14 && turned.row.maxX == 594, "turned the other way round, the other side: \(turned.row)")
+    // The camera under the keyboard: nothing of it is beside the row.
+    let below = K.Layout(K.Screen(size: c.screen.size, right: 84, hole: CGRect(x: 603.7, y: 391.7, width: 53, height: 53), glass: 273), rooms: [c.under], video: wide, shown: c.under)
+    check(below.row.minX == 14 && below.row.maxX == 664, "with the camera under the keyboard the row goes from side to side: \(below.row)")
+}
+// A picture smaller than its room (a small window) only moves: it never grows for the keyboard.
+do {
+    let room = CGRect(x: 0, y: 62, width: 402, height: 812), small = CGRect(x: 100, y: 500, width: 200, height: 112.5)
+    let l = K.Layout(K.Screen(size: CGSize(width: 402, height: 874), glass: 573), rooms: [room], video: wide, shown: small)
+    check(l.picture.map { near($0.width, 200) && near($0.minX, 100) && near($0.maxY, l.row.minY - 16, 1.01) } == true, "a small picture moved up as it is: \(l.picture as Any)")
 }
 // Random screens, keyboards, folds and shapes.
 for _ in 0..<20_000 {
