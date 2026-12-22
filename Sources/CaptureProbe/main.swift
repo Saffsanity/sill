@@ -108,6 +108,7 @@ func run() async {
             ((win.owningApplication?.applicationName.lowercased().contains(match) ?? false) || (win.title?.lowercased().contains(match) ?? false))
         }) else { print("no window matches \(match)"); exit(1) }
         print("window: \(w.owningApplication?.applicationName ?? "?") — \(w.title ?? "") \(Int(w.frame.width))×\(Int(w.frame.height))")
+        if CommandLine.arguments.contains("--enc") { await runEncodeTest(window: w, seconds: seconds); exit(0) }
         // --encode: also push the frames through a VideoToolbox HEVC session set up exactly like the
         // host's, to tell a capture problem from an encoder problem.
         let encodeToo = CommandLine.arguments.contains("--encode")

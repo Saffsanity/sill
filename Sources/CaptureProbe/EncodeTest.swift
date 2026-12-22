@@ -1,0 +1,176 @@
+import Foundation
+import ScreenCaptureKit
+import CoreMedia
+import CoreVideo
+import VideoToolbox
+import QuartzCore
+
+// CaptureProbe <window> [seconds] --enc [--v=a,b,…]: one real window captured as Sill captures it (420f, 2×, 120 asked)
+// and each frame encoded as Sill encodes it (hardware HEVC, real time, one frame inside the encoder at a time, a
+// newer frame dropped while it is busy), timed from the hand-over to the output (2026-12-22: in real use Sill's
+// encoder gets through about 180 million pixels a second, a third of what the same chip does on generated frames).
+// Variants, with commas: strip (the captured frame's attachments removed before the encoder sees it), tag709 (its
+// colour attachments set to Rec. 709), copy (its planes copied into a buffer of this tool's own), cs709 / nocs (the
+// capture's colour space Rec. 709 / not set, in place of sRGB), matrix709 (the capture's YCbCr matrix said),
+// enc709 (the session told Rec. 709 primaries, transfer and matrix), ready (expected and maximum rate 240),
+// bgra (captured as BGRA), x1 (captured at 1×), q3 (queue depth 3 in place of 5).
+final class EncTester: NSObject, SCStreamOutput, SCStreamDelegate {
+    let session: VTCompressionSession
+    let v: Set<String>
+    let width: Int, height: Int
+    private let lock = NSLock()
+    private var busy = false
+    private(set) var times: [Double] = []
+    private(set) var captured = 0, dropped = 0, encoded = 0, errors = 0
+    private var described = false
+    private var submittedCount = 0
+    private var pool: CVPixelBufferPool?
+
+    init(width: Int, height: Int, fps: Int, mbps: Int, variants: Set<String>) throws {
+        self.width = width; self.height = height; v = variants
+        var s: VTCompressionSession?
+        let st = VTCompressionSessionCreate(allocator: nil, width: Int32(width), height: Int32(height), codecType: kCMVideoCodecType_HEVC,
+                                            encoderSpecification: nil, imageBufferAttributes: nil, compressedDataAllocator: nil,
+                                            outputCallback: nil, refcon: nil, compressionSessionOut: &s)
+        guard st == noErr, let s else { throw NSError(domain: "enc", code: Int(st)) }
+        session = s
+        func set(_ k: CFString, _ val: CFTypeRef) { VTSessionSetProperty(s, key: k, value: val) }
+        set(kVTCompressionPropertyKey_RealTime, kCFBooleanTrue)
+        set(kVTCompressionPropertyKey_ProfileLevel, kVTProfileLevel_HEVC_Main_AutoLevel)
+        set(kVTCompressionPropertyKey_AllowFrameReordering, kCFBooleanFalse)
+        set(kVTCompressionPropertyKey_MaxKeyFrameInterval, (fps * 4) as CFNumber)
+        set(kVTCompressionPropertyKey_ExpectedFrameRate, (variants.contains("ready") ? 240 : fps) as CFNumber)
+        if variants.contains("ready"), #available(macOS 15.0, *) { set(kVTCompressionPropertyKey_MaximumRealTimeFrameRate, 240 as CFNumber) }
+        let bitrate = mbps * 1_000_000
+        set(kVTCompressionPropertyKey_AverageBitRate, bitrate as CFNumber)
+        set(kVTCompressionPropertyKey_DataRateLimits, [bitrate / 8, 1] as CFArray)
+        if variants.contains("enc709") {
+            set(kVTCompressionPropertyKey_ColorPrimaries, kCVImageBufferColorPrimaries_ITU_R_709_2)
+            set(kVTCompressionPropertyKey_TransferFunction, kCVImageBufferTransferFunction_ITU_R_709_2)
+            set(kVTCompressionPropertyKey_YCbCrMatrix, kCVImageBufferYCbCrMatrix_ITU_R_709_2)
+        }
+        VTCompressionSessionPrepareToEncodeFrames(s)
+        var hw: CFTypeRef?
+        VTSessionCopyProperty(s, key: kVTCompressionPropertyKey_UsingHardwareAcceleratedVideoEncoder, allocator: nil, valueOut: &hw)
+        print("   session \(width)×\(height), hardware: \(hw.map { "\($0)" } ?? "?")")
+    }
+
+    private func fourCC(_ t: OSType) -> String {
+        let b = [UInt8((t >> 24) & 255), UInt8((t >> 16) & 255), UInt8((t >> 8) & 255), UInt8(t & 255)]
+        return String(bytes: b, encoding: .ascii) ?? "\(t)"
+    }
+
+    private func describe(_ pb: CVPixelBuffer) {
+        let att = (CVBufferCopyAttachments(pb, .shouldPropagate) as? [String: Any]) ?? [:]
+        let colour = att.filter { $0.key.contains("Color") || $0.key.contains("Transfer") || $0.key.contains("Matrix") || $0.key.contains("Gamma") }
+            .map { "\($0.key.replacingOccurrences(of: "CVImageBuffer", with: "")): \($0.value)" }.sorted().joined(separator: "; ")
+        var surface = "no IOSurface"
+        if let s = CVPixelBufferGetIOSurface(pb)?.takeUnretainedValue() {
+            surface = "IOSurface \(IOSurfaceGetWidth(s))×\(IOSurfaceGetHeight(s)), \(IOSurfaceGetPlaneCount(s)) planes, format \(fourCC(IOSurfaceGetPixelFormat(s))), in use \(IOSurfaceIsInUse(s))"
+        }
+        print("   first frame: \(fourCC(CVPixelBufferGetPixelFormatType(pb))) \(CVPixelBufferGetWidth(pb))×\(CVPixelBufferGetHeight(pb)), rows \(CVPixelBufferGetBytesPerRowOfPlane(pb, 0)) and \(CVPixelBufferGetBytesPerRowOfPlane(pb, 1)) bytes; \(surface)")
+        print("   its colour attachments: \(colour.isEmpty ? "none" : colour); \(att.count) attachments in all")
+    }
+
+    private func copied(_ src: CVPixelBuffer) -> CVPixelBuffer? {
+        if pool == nil {
+            let attrs: [CFString: Any] = [kCVPixelBufferPixelFormatTypeKey: CVPixelBufferGetPixelFormatType(src),
+                                          kCVPixelBufferWidthKey: CVPixelBufferGetWidth(src), kCVPixelBufferHeightKey: CVPixelBufferGetHeight(src),
+                                          kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary]
+            CVPixelBufferPoolCreate(nil, nil, attrs as CFDictionary, &pool)
+        }
+        guard let pool else { return nil }
+        var out: CVPixelBuffer?
+        CVPixelBufferPoolCreatePixelBuffer(nil, pool, &out)
+        guard let out else { return nil }
+        CVPixelBufferLockBaseAddress(src, .readOnly); CVPixelBufferLockBaseAddress(out, [])
+        for p in 0 ..< max(1, CVPixelBufferGetPlaneCount(src)) {
+            guard let a = CVPixelBufferGetBaseAddressOfPlane(src, p), let b = CVPixelBufferGetBaseAddressOfPlane(out, p) else { continue }
+            let rows = CVPixelBufferGetHeightOfPlane(src, p), sa = CVPixelBufferGetBytesPerRowOfPlane(src, p), sb = CVPixelBufferGetBytesPerRowOfPlane(out, p)
+            if sa == sb { memcpy(b, a, sa * rows) } else { for r in 0 ..< rows { memcpy(b + r * sb, a + r * sa, min(sa, sb)) } }
+        }
+        CVPixelBufferUnlockBaseAddress(out, []); CVPixelBufferUnlockBaseAddress(src, .readOnly)
+        return out
+    }
+
+    func stream(_ stream: SCStream, didOutputSampleBuffer sb: CMSampleBuffer, of type: SCStreamOutputType) {
+        guard type == .screen,
+              let a = CMSampleBufferGetSampleAttachmentsArray(sb, createIfNecessary: false) as? [[SCStreamFrameInfo: Any]],
+              let raw = a.first?[.status] as? Int, SCFrameStatus(rawValue: raw) == .complete,
+              let pb = CMSampleBufferGetImageBuffer(sb) else { return }
+        lock.lock()
+        captured += 1
+        let first = !described; described = true
+        if busy { dropped += 1; lock.unlock(); return }
+        busy = true
+        lock.unlock()
+        if first { describe(pb) }
+        var frame = pb
+        if v.contains("strip") { CVBufferRemoveAllAttachments(pb) }
+        if v.contains("tag709") {
+            CVBufferSetAttachment(pb, kCVImageBufferColorPrimariesKey, kCVImageBufferColorPrimaries_ITU_R_709_2, .shouldPropagate)
+            CVBufferSetAttachment(pb, kCVImageBufferTransferFunctionKey, kCVImageBufferTransferFunction_ITU_R_709_2, .shouldPropagate)
+            CVBufferSetAttachment(pb, kCVImageBufferYCbCrMatrixKey, kCVImageBufferYCbCrMatrix_ITU_R_709_2, .shouldPropagate)
+        }
+        if v.contains("copy"), let c = copied(pb) { frame = c }
+        let t0 = CACurrentMediaTime()
+        // pts240 / ptseven: the stamps the encoder sees run evenly at 240 or 120 a second, whenever the frames really came.
+        submittedCount += 1
+        var pts = CMSampleBufferGetPresentationTimeStamp(sb)
+        if v.contains("pts240") { pts = CMTime(value: CMTimeValue(submittedCount), timescale: 240) }
+        if v.contains("ptseven") { pts = CMTime(value: CMTimeValue(submittedCount), timescale: 120) }
+        if v.contains("pts480") { pts = CMTime(value: CMTimeValue(submittedCount), timescale: 480) }
+        let duration: CMTime = v.contains("dur") ? CMTime(value: 1, timescale: 240) : .invalid
+        let status = VTCompressionSessionEncodeFrame(session, imageBuffer: frame, presentationTimeStamp: pts,
+                                                     duration: duration, frameProperties: nil, infoFlagsOut: nil) { [weak self] status, _, out in
+            guard let self else { return }
+            let ms = (CACurrentMediaTime() - t0) * 1000
+            self.lock.lock()
+            if status == noErr, out != nil { self.encoded += 1; self.times.append(ms) } else { self.errors += 1 }
+            self.busy = false
+            self.lock.unlock()
+        }
+        if status != noErr { lock.lock(); errors += 1; busy = false; lock.unlock() }
+    }
+    func stream(_ stream: SCStream, didStopWithError error: Error) { print("   stream stopped: \(error.localizedDescription)") }
+
+    func report(name: String, seconds: Double) {
+        lock.lock(); let t = times.sorted(); let c = captured, e = encoded, d = dropped, x = errors; lock.unlock()
+        // The first half second is the session warming up.
+        func pick(_ q: Double) -> Double { t.isEmpty ? 0 : t[min(t.count - 1, Int(Double(t.count) * q))] }
+        let mp = Double(width * height) / 1e6
+        print(String(format: "RESULT %-22@ captured %5.1f fps  encoded %5.1f fps  dropped %4d  errors %d  encode ms p50 %5.1f p95 %5.1f  => %4.0f Mpx/s out, %4.0f Mpx/s possible",
+                     name as NSString, Double(c) / seconds, Double(e) / seconds, d, x, pick(0.5), pick(0.95), Double(e) / seconds * mp, pick(0.5) > 0 ? 1000 / pick(0.5) * mp : 0))
+    }
+}
+
+@MainActor
+func runEncodeTest(window w: SCWindow, seconds: Double) async {
+    let arg = CommandLine.arguments.first { $0.hasPrefix("--v=") }.map { String($0.dropFirst(4)) } ?? "sill"
+    let mbps = CommandLine.arguments.first { $0.hasPrefix("--mbps=") }.flatMap { Int($0.dropFirst(7)) } ?? 300
+    for name in arg.split(separator: "/").map(String.init) {
+        let v = Set(name.split(separator: ",").map(String.init))
+        do {
+            let cfg = SCStreamConfiguration()
+            let scale = v.contains("x1") ? 1 : 2
+            cfg.width = (Int(w.frame.width) * scale) & ~1; cfg.height = (Int(w.frame.height) * scale) & ~1
+            cfg.pixelFormat = v.contains("bgra") ? kCVPixelFormatType_32BGRA : kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
+            cfg.minimumFrameInterval = CMTime(value: 1, timescale: 120)
+            cfg.queueDepth = v.contains("q3") ? 3 : 5
+            cfg.showsCursor = false
+            if v.contains("cs709") { cfg.colorSpaceName = CGColorSpace.itur_709 } else if !v.contains("nocs") { cfg.colorSpaceName = CGColorSpace.sRGB }
+            if v.contains("matrix709") { cfg.colorMatrix = CGDisplayStream.yCbCrMatrix_ITU_R_709_2 }
+            print("variant \(name): capture \(cfg.width)×\(cfg.height) at 120 asked, \(mbps) Mbit/s")
+            let tester = try EncTester(width: cfg.width, height: cfg.height, fps: 120, mbps: mbps, variants: v)
+            let stream = SCStream(filter: SCContentFilter(desktopIndependentWindow: w), configuration: cfg, delegate: tester)
+            try stream.addStreamOutput(tester, type: .screen, sampleHandlerQueue: DispatchQueue(label: "probe.enc"))
+            try await stream.startCapture()
+            try await Task.sleep(for: .seconds(seconds))
+            try await stream.stopCapture()
+            VTCompressionSessionCompleteFrames(tester.session, untilPresentationTimeStamp: .invalid)
+            tester.report(name: name, seconds: seconds)
+            VTCompressionSessionInvalidate(tester.session)
+            try await Task.sleep(for: .milliseconds(400))
+        } catch { print("variant \(name): error \(error)") }
+    }
+}

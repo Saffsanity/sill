@@ -22,8 +22,7 @@ import Foundation
 /// sent, the keyframe interval and the bitrate, which is a second's worth whatever rate is said.
 ///
 /// Hardware sessions only: the software encoder (the tests') is told what it always was.
-/// `defaults write me.saffer.sill.mac Sill.encoderReadyRate off` (or `-Sill.encoderReadyRate off` on the
-/// command line) goes back to the stream's own rate for a comparison.
+/// OFF unless `defaults write me.saffer.sill.mac Sill.encoderReadyRate on` (see `on`).
 ///
 /// Pure: Foundation only.
 enum EncoderReadyRate {
@@ -32,12 +31,44 @@ enum EncoderReadyRate {
     /// The rate the encoder is told for a stream of `fps` frames a second.
     static func rate(fps: Int) -> Int { max(240, fps * 2) }
 
-    /// Whether the encoder is told that rate: unless the stored value is "off".
-    static func on(stored: String?) -> Bool { stored?.lowercased() != "off" }
+    /// Whether the encoder is told that rate: only when the stored value is "on". It kept the encoder fast on
+    /// generated frames, and changed nothing in Noah's real stream (2026-12-22: 83 of 107 frames a second with
+    /// it and without it, same size, same cable), where `EncoderStamps` is what does.
+    static func on(stored: String?) -> Bool { stored?.lowercased() == "on" }
 
     /// What a session is told: the rate to expect, and the most it could be handed (nil: not said).
     static func told(fps: Int, software: Bool, stored: String?) -> (expected: Int, maximum: Int?) {
         guard !software, on(stored: stored) else { return (fps, nil) }
         return (rate(fps: fps), rate(fps: fps))
     }
+}
+
+/// The presentation timestamps the hardware encoder is given (2026-12-22).
+///
+/// VideoToolbox's hardware HEVC encoder judges how fast it must work from the timestamps of the frames it is
+/// handed. A capture's own timestamps are uneven (ScreenCaptureKit sends a frame only when something repainted,
+/// and stamps it with its display time), and with them the encoder works in a slow mode. Measured on an M2 Pro
+/// (macOS 27.3) on a real window, a browser's 120 fps test animation captured at 2560×2820 as Sill captures it
+/// and encoded as Sill encodes it, sixteen 3-second runs, the two ways alternating:
+///
+///     the capture's own timestamps   18.3 to 19.7 ms a frame, all eight runs   (32 to 39 frames a second out)
+///     evenly spaced timestamps       10.7 to 12.6 ms a frame, all eight runs   (43 to 70 frames a second out)
+///
+/// So every frame handed to a hardware session is stamped one frame after the last at the stream's own rate,
+/// whenever it really came. Nothing reads the encoder's timestamps back: a frame's time on the wire is the
+/// host's own clock when it is sent. What it changes besides speed: the encoder's rate control now budgets
+/// each frame as one of `fps` a second, so a stretch of few frames is sent with fewer bits a second than
+/// before (each frame its usual share, where it used to get more).
+///
+/// `defaults write me.saffer.sill.mac Sill.encoderEvenStamps off` goes back to the capture's timestamps.
+///
+/// Pure: Foundation only.
+enum EncoderStamps {
+    static let key = "Sill.encoderEvenStamps"
+
+    /// Whether a session's frames get even stamps: hardware sessions, unless the stored value is "off".
+    static func even(software: Bool, stored: String?) -> Bool { !software && stored?.lowercased() != "off" }
+
+    /// The stamp of the `n`-th frame handed over (from 0), as a count and its timescale.
+    static func stamp(frame n: Int64, fps: Int) -> (value: Int64, timescale: Int32) { (n, Int32(max(1, fps))) }
 }

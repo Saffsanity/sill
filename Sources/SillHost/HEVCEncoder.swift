@@ -57,6 +57,9 @@ final class HEVCEncoder {
     private let fps: Int
     private let bitrate: Int
     private let prioritizeSpeed: Bool
+    /// Frames handed to VideoToolbox get even timestamps (EncoderStamps); the count is touched on `encodeQueue` alone.
+    private let evenStamps: Bool
+    private var evenCount: Int64 = 0
     /// The session frames go into. It changes only in `submit`, on `encodeQueue`, when a new one
     /// replaces it; read there and in `deinit`.
     private var session: VTCompressionSession?
@@ -136,6 +139,7 @@ final class HEVCEncoder {
         self.fps = fps
         self.bitrate = bitrate
         self.prioritizeSpeed = prioritizeSpeed
+        self.evenStamps = EncoderStamps.even(software: software, stored: UserDefaults.standard.string(forKey: EncoderStamps.key))
         Self.serialLock.lock(); Self.lastSerial += 1; serial = Self.lastSerial; Self.serialLock.unlock()
         session = try Self.makeSession(width: width, height: height, fps: fps, bitrate: bitrate, prioritizeSpeed: prioritizeSpeed,
                                        software: software)
@@ -391,7 +395,16 @@ final class HEVCEncoder {
         // A new session starts with a keyframe anyway; forcing it keeps the retry below for it.
         let forced = handOver.keyframe || retired != nil
         let props: CFDictionary? = forced ? [kVTEncodeFrameOptionKey_ForceKeyFrame: true] as CFDictionary : nil
-        let pts = handOver.pts
+        // Even stamps for a hardware session, not the capture's own (EncoderStamps has the measurements). Only this
+        // queue hands frames over, so the count needs no lock; it runs on across a session that replaces another.
+        let pts: CMTime
+        if evenStamps {
+            let stamp = EncoderStamps.stamp(frame: evenCount, fps: fps)
+            pts = CMTime(value: stamp.value, timescale: stamp.timescale)
+            evenCount += 1
+        } else {
+            pts = handOver.pts
+        }
 
         if testHoldEachFrame > 0 { Thread.sleep(forTimeInterval: testHoldEachFrame) }
         if id == TestHang.frame, !quiet, !software, TestHang.take() {
