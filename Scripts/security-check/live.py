@@ -14,10 +14,10 @@ Needs a Python whose ssl speaks TLS 1.3 (python.org's; not macOS's own).
 unlock    kind 51: megabytes of capitals, from a paired and an unpaired device, cost the Mac nothing; a real request after them is
           answered at once; the log says neither how many keys a password had nor how long they took
 size      kind 46: a camera format whose parameter sets make pictures of another size is refused: nothing is decoded
-listings  kind 49: a full, hostile listing of the Sill Folder over and over: a round a second at most, the newest one's, and
-          another device's session goes on beside it
+listings  kind 49: a full listing of the Sill Folder over and over: a round a second at most, another device's session going on
+          beside it, the newest listing planned after them, and the costliest one there is in a moment
 names     kind 12: another name in every report: a line and a change in ten seconds"""
-import base64, hashlib, json, os, re, shutil, signal, socket, ssl, struct, subprocess, sys, threading, time
+import base64, hashlib, json, os, re, select, signal, socket, ssl, struct, subprocess, sys, threading, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -113,20 +113,26 @@ class Device:
         ctx.load_cert_chain(os.path.join(ident, "cert.pem"), os.path.join(ident, "key.pem"))
         ctx.set_alpn_protocols(["sill/1"])
         self.s = ctx.wrap_socket(socket.create_connection(("127.0.0.1", host.port), timeout=10), server_hostname="sill")
-        self.s.settimeout(20)
+        self.s.setblocking(False)      # one thread writes, one reads; the socket's TLS is touched by one at a time (`lock`)
         self.got, self.over = [], False
         self.lock = threading.Lock()
         self.send(23, json.dumps(hello).encode())
         threading.Thread(target=self._read, daemon=True).start()
 
     def send(self, kind, payload=b"", key=False):
-        with self.lock: self.s.sendall(struct.pack(">BdBI", kind, time.time(), 1 if key else 0, len(payload)) + payload)
+        data = memoryview(struct.pack(">BdBI", kind, time.time(), 1 if key else 0, len(payload)) + payload)
+        while data:
+            try:
+                with self.lock: data = data[self.s.send(data[:65536]):]
+            except ssl.SSLWantWriteError: select.select([], [self.s], [], 0.05)
+            except ssl.SSLWantReadError: time.sleep(0.002)
 
     def _exact(self, n):
         b = bytearray()
         while len(b) < n:
-            try: c = self.s.recv(n - len(b))
-            except (TimeoutError, socket.timeout): continue
+            try:
+                with self.lock: c = self.s.recv(n - len(b))
+            except (ssl.SSLWantReadError, ssl.SSLWantWriteError): select.select([self.s], [], [], 0.05); continue
             except (OSError, ValueError): return None
             if not c: return None
             b += c
@@ -237,7 +243,7 @@ def case_size(out):
 
 
 def case_listings(out):
-    print("== listings: the fullest hostile listing, over and over", flush=True)
+    print("== listings: a full listing, over and over", flush=True)
     folder = os.path.join(out, "listings.mac"); os.makedirs(folder)
     sha = lambda s: base64.urlsafe_b64encode(hashlib.sha256(s.encode()).digest()).decode().rstrip("=")
     for i in range(240):
@@ -257,16 +263,18 @@ def case_listings(out):
         d.send(49, listing("gone")())
         d.wait(lambda: plans(), 15)
         since = time.time()
-        for i in range(60): d.send(49, listing("new")()); time.sleep(0.05)
+        for i in range(60): d.send(49, listing("gone")()); time.sleep(0.05)
         slow = max([x for x in (e.pong(20) for _ in range(5)) if x is not None], default=None)
         time.sleep(5)
         answered = [t for t, m in plans(since) if m.get("steps") is not None]
         gaps = [b - a for a, b in zip(answered, answered[1:])]
         verdict(answered and len(answered) <= 10 and all(g > 0.9 for g in gaps), f"60 listings in 3 s: {len(answered)} planned, {round(min(gaps), 2) if gaps else 'no'} s apart at the least")
         verdict(slow is not None and slow < 1, f"another device's ping comes back in {slow and round(slow, 3)} s meanwhile")
+        # Then every folder gone and as many new ones in their place, each with other files: the costliest to plan.
         t0 = time.time(); d.send(49, listing("new")(({"name": "last.txt", "size": 4, "sha256": sha("last")},)))
-        last = d.wait(lambda: [t for t, m in plans(t0) if any(s.get("name") == "last.txt" for s in m.get("steps") or [])], 30)
-        verdict(last and last[0] - t0 < 6, f"a listing after them is planned in {last and round(last[0] - t0, 2)} s")
+        last = d.wait(lambda: [t for t, m in plans(t0) if any(s.get("name") == "last.txt" for s in m.get("steps") or [])], 40)
+        lines = h.all(r"^Test sync: round with", t0)
+        verdict(last and last[0] - t0 < 5, f"the newest listing, of 240 other folders, is planned and done in {last and round(last[0] - t0, 2)} s ({lines[-1][:150] if lines else 'no round'})")
         d.close(); e.close()
     finally: h.stop()
 
