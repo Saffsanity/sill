@@ -198,6 +198,9 @@ device keeps working with Macs from the first public build on, or each says why
   lists it (`SettingsChoices.frameRates(offered:)`; none said: 60 and 120), because a Mac before
   0.7.1 refuses it ("frame rate limit 30") and answers with its old value. An older device skips
   the key and shows a 30 the Mac holds with no segment selected, as any value it does not offer.
+- Whose size the Virtual Desktop has (2026-12-22, Sill for Mac 0.7.1): kind 16's `virtualDesktopState` says
+  `matchesDevice`, optional: true while it follows the device ("This device"), false with a size the person chose on the
+  Mac or the main display's. A Mac before says nothing, and a device takes that as true; an older device skips the key.
 - Names (docs/names-plan.md), once a public build carries them: the hello's and the stats' `name` are
   optional strings, a device's own name, sent only on a session pinned to a saved Mac's key ("" there
   for none; left out on every other session), which a host shows only for a key on its trust list,

@@ -54,4 +54,62 @@ enum DuoPane {
               pad.width > pad.height * flatPad else { return nil }
         return pad.width * video.height / video.width
     }
+
+    // MARK: The software keyboard's glass
+
+    /// The top of the keyboard UIKit reports (`frame`, its end frame in this screen's space) where it is this screen's: as
+    /// wide as the screen and down to its foot, within a point; nil for none, and for one left from before a turn: the
+    /// keyboard of the other way up (951 pt wide, its top at 428) put the Keyboard toggle on the picture for a few frames
+    /// as Noah's Duo was turned upright with it up (2026-12-22, his console).
+    static func reportedTop(_ frame: CGRect?, size: CGSize) -> CGFloat? {
+        guard let frame, frame.height > 0, abs(frame.width - size.width) <= 1, abs(frame.maxY - size.height) <= 1 else { return nil }
+        return frame.minY
+    }
+
+    /// Whether UIKit reports the laptop pose's page (from the fold's top edge to the foot, whatever keyboard is drawn in
+    /// it; DuoPosture.keyboardGlass) while the layouts take the display as open flat (`fold`; `band`, where the fold lies,
+    /// in the way or not: DuoPosture.foldBand). On Noah's Duo (iOS 27.3) the first keyboard after a bend back to 180° is
+    /// reported so, before it is reported as itself, or for as long as iOS says nothing more; it also is while the hinge
+    /// has just bent and the layouts have not read it yet.
+    static func reportsLaptopPage(_ reportedTop: CGFloat?, fold: FoldInfo, band: CGRect?) -> Bool {
+        guard case .known(nil) = fold, let band, band.width > band.height, let reportedTop else { return false }
+        return abs(reportedTop - band.minY) <= 1
+    }
+
+    /// The height of a keyboard UIKit reports as itself open flat, nil for the page and for none: what `glass` assumes at
+    /// the next page.
+    static func flatHeight(_ frame: CGRect?, size: CGSize, fold: FoldInfo, band: CGRect?) -> CGFloat? {
+        guard case .known(nil) = fold, size.height > size.width, let top = reportedTop(frame, size: size), top < size.height,
+              !reportsLaptopPage(top, fold: fold, band: band) else { return nil }
+        return size.height - top
+    }
+
+    /// What `glass` assumes before UIKit has reported any keyboard open flat: Noah's Duo's English one on iOS 27.3 (its
+    /// glass at 624 of 951).
+    static let flatKeyboard: CGFloat = 327
+
+    /// Where the software keyboard's glass begins on the inner display held upright, in this screen's space; nil while none
+    /// is up here. As DuoPosture.keyboardGlass says, but for the laptop pose's page reported open flat, which is no
+    /// keyboard's place there: the glass is then as Sill has read it since (`read`, KeyboardFrameMonitor), or, with
+    /// nothing read, as tall as the last keyboard UIKit reported open flat (`lastFlat`, `flatHeight`). Always known, so
+    /// open flat the controls never go for a keyboard Sill cannot place. Until 2026-12-22 the page counted as the laptop
+    /// pose itself (#569's keyboardFold): with nothing read the window bar and the key row went and the Keyboard toggle
+    /// came to the picture's corner, over 200 pt of black (Noah: "there is plenty of space?").
+    static func glass(reported: CGRect?, read: CGRect?, lastFlat: CGFloat?, size: CGSize, fold: FoldInfo, band: CGRect?,
+                      controlsTop: CGFloat) -> DuoPosture.KeyboardGlass? {
+        let top = reportedTop(reported, size: size)
+        guard reportsLaptopPage(top, fold: fold, band: band) else {
+            return DuoPosture.keyboardGlass(reported: top, read: read, size: size, controlsTop: controlsTop,
+                                            laptop: fold.horizontalBand != nil)
+        }
+        // A reading of the page itself (its views and its reports are the page for a while) says nothing.
+        if let now = DuoPosture.plausibleGlass(read, size: size, controlsTop: 0), !reportsLaptopPage(now, fold: fold, band: band) {
+            return DuoPosture.KeyboardGlass(top: now)
+        }
+        return DuoPosture.KeyboardGlass(top: size.height - (lastFlat ?? flatKeyboard))
+    }
+
+    /// The foot the Keyboard toggle keeps its 8 pt above (DuoPosture.keyboardToggle): the picture's pane's, or the glass
+    /// where that is higher, so a tall keyboard under a tall pane never covers the one button that puts it away.
+    static func toggleFoot(paneBottom: CGFloat, glass: CGFloat?) -> CGFloat { min(paneBottom, glass ?? paneBottom) }
 }

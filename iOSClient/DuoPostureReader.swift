@@ -69,7 +69,7 @@ extension EnvironmentValues {
     }
 
     /// Where the fold lies across the stream screen, in the way or not (DuoPosture.foldBand): only the keyboard's rule
-    /// reads it (DuoPosture.keyboardFold); the layouts go by `duoFold`.
+    /// reads it (DuoPane.reportsLaptopPage); the layouts go by `duoFold`.
     var duoFoldBand: CGRect? {
         get { self[DuoFoldBandKey.self] }
         set { self[DuoFoldBandKey.self] = newValue }
