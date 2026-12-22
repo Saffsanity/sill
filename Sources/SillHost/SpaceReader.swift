@@ -50,9 +50,9 @@ enum SpaceReader {
     /// A process as the old Process Manager numbers it, which the window server's call below still takes.
     private struct ProcessNumber { var high: UInt32 = 0, low: UInt32 = 0 }
     /// `OSStatus GetProcessForPID(pid_t, ProcessSerialNumber *)`: deprecated, and hidden from Swift.
-    private typealias ProcessForPID = @convention(c) (pid_t, UnsafeMutablePointer<ProcessNumber>) -> Int32
+    private typealias ProcessForPID = @convention(c) (pid_t, UnsafeMutableRawPointer) -> Int32
     /// `CGError _SLPSSetFrontProcessWithOptions(ProcessSerialNumber *, uint32_t window, uint32_t options)`.
-    private typealias SetFront = @convention(c) (UnsafeMutablePointer<ProcessNumber>, UInt32, UInt32) -> Int32
+    private typealias SetFront = @convention(c) (UnsafeMutableRawPointer, UInt32, UInt32) -> Int32
 
     private static let front: (process: ProcessForPID, set: SetFront)? = {
         guard let sky, let set = dlsym(sky, "_SLPSSetFrontProcessWithOptions"),
