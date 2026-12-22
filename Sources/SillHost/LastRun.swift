@@ -56,7 +56,9 @@ package enum LastRun {
 
     /// What `report`, the text of a `.ips` file, says of process `pid` of the program `bundleID`: nil for any other
     /// process, and for a text that is no such report. The first line is a heading of its own, then the report, both JSON.
-    /// `calls`: how many of the innermost calls are named.
+    /// `calls`: how many of the innermost calls are named, `nameCap` characters of each at most (a closure's name can have
+    /// hundreds).
+    static let nameCap = 110
     static func crash(_ report: String, pid: Int32, bundleID: String?, calls count: Int = 14) -> Crash? {
         func json(_ s: Substring) -> [String: Any]? { (try? JSONSerialization.jsonObject(with: Data(s.utf8))) as? [String: Any] }
         guard let cut = report.firstIndex(of: "\n"), let head = json(report[..<cut]), let body = json(report[report.index(after: cut)...]),
@@ -75,7 +77,8 @@ package enum LastRun {
             let frames = body["lastExceptionBacktrace"] as? [[String: Any]] ?? threads[faulting]["frames"] as? [[String: Any]] ?? []
             let named = frames.prefix(count).map { f -> String in
                 let image = (f["imageIndex"] as? Int).flatMap { images.indices.contains($0) ? images[$0] : nil } ?? "?"
-                return "\(image) \(f["symbol"] as? String ?? "+\(f["imageOffset"] as? Int ?? 0)")"
+                let name = f["symbol"] as? String ?? "+\(f["imageOffset"] as? Int ?? 0)"
+                return "\(image) \(name.count > nameCap ? String(name.prefix(nameCap)) + "…" : name)"
             }
             let queue = (threads[faulting]["queue"] as? String).map { " (\($0))" } ?? ""
             words += faulting == 0 ? " on the main thread" : " on thread \(faulting)\(queue)"
