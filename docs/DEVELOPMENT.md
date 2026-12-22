@@ -1601,15 +1601,23 @@ went on repeating as Control-P. The Globe key switches the device's keyboard
 too.
 
 The Mac's input source follows a switch made on a hardware keyboard (issue #482):
-the device names the language of the keyboard now selected, and the Mac selects its
-own source for it, or stays as it is with none (`InputSourceFollow` on the device,
+the device names the language of the keyboard now selected, and the Mac selects the
+source that types what comes next as it is meant (`InputSourceFollow` on the device,
 `InputSourceSwitch` on the Mac, which presses its own Select the previous input
-source where that goes there). Settings › Keys › Caps Lock changes that while a
-keyboard is attached: Language on the Mac sends every key to the Mac, whichever
-keyboard is selected on the device, so the Mac composes; This iPad Only leaves the
-Mac out of it; Hyper Key makes Caps Lock ⌃⌥⇧⌘. A Mac's own Caps Lock switches its
-input source only with "Use the Caps Lock key to switch to and from ABC" on, and
-then a device with one language does the same.
+source where that goes there). For English that is ABC, or whichever Latin source the
+Mac has, as the keys themselves are sent. For Russian it is the Mac's Russian, if it has
+it. For Chinese, Japanese and the like it is ABC again, never the Mac's own Pinyin: the
+device has composed the text already, and an input method on the Mac could compose the
+Latin letters in it a second time.
+
+Settings › Keys › Caps Lock changes that while a keyboard is attached. Language on the
+Mac sends every key to the Mac, whichever keyboard is selected on the device, and Caps
+Lock switches the Mac's input source, so the Mac's own input method composes, as with a
+keyboard plugged into it; its list of characters is a window of its own, so it shows
+while the Desktop streams and not in one window's picture. This iPad Only leaves the
+Mac's input source alone, and Hyper Key makes Caps Lock ⌃⌥⇧⌘. With one language on the
+device, Automatic's Caps Lock switches the Mac's input source if the Mac's own does
+("Use the Caps Lock key to switch to and from ABC").
 
 Whenever the keyboard switches while the input view holds it, with
 a hardware keyboard or the on-screen one, the new keyboard's name shows over the

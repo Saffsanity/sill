@@ -116,7 +116,8 @@ device keeps working with Macs from the first public build on, or each says why
   of the device's hardware keyboard (`InputEvent.inputSource`, `InputSource`, #482, 2026-12-21) goes only to
   a host whose window list says `inputSource` 1 or more, with the language of the keyboard now selected
   (letters, digits and hyphens, 35 at most: a host answers nothing else), or with none, the device's Caps Lock
-  pressed, only while that list says `capsLockSwitches` true; a locked Mac's list says neither. Any other host
+  pressed as the Mac's own (`capsLockSwitches` true says that the Mac's switches its input source); a locked
+  Mac's list says neither. Any other host
   hears of no switch, as before, and a device from before skips both fields.
 - A device is refused, never served wrong. A host that can no longer serve older devices raises
   `DeviceGate.minimumDeviceVersion` ("0" today) by the plan's §4.6, and they get kind 22 "update"

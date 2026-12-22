@@ -1,9 +1,10 @@
 import Foundation
 
 // InputSourceSwitch (Sources/SillHost/InputSourceSwitch.swift), issue #482: which of the Mac's input sources a device's
-// keyboard switch chooses, and how; the shortcut's events; the log line; the TEST ONLY table; and random Macs and iPads,
-// whose keyboards are in step after every switch wherever each began. The sources are macOS's own, by the ids, languages
-// and ASCII-capable flags Text Input Sources gives for them (read on macOS 27.3, none of them turned on for it).
+// keyboard switch chooses, and how; the shortcut's events; the log line; the TEST ONLY table; and random Macs and iPads:
+// after every switch what the iPad sends next is typed as it means it, wherever each began. The sources are macOS's own,
+// by the ids, languages, ASCII-capable flags and types Text Input Sources gives for them (read on macOS 27.3, none of
+// them turned on for it), but `another`, an input method somebody else made.
 // Compiled by ../module.py with KeyStrokes, GestureChords and StreamProtocol's Input, -package-name sill.
 
 var failures = 0, checks = 0
@@ -12,23 +13,27 @@ func check(_ ok: Bool, _ what: @autoclosure () -> String, line: Int = #line) {
     if !ok { failures += 1; print("FAIL (line \(line)): \(what())") }
 }
 typealias S = InputSourceSwitch
-func source(_ id: String, _ name: String, _ languages: [String], latin: Bool = false) -> MacInputSource {
-    MacInputSource(id: id, name: name, languages: languages, latin: latin)
+func source(_ id: String, _ name: String, _ languages: [String], latin: Bool = false, method: Bool = false) -> MacInputSource {
+    MacInputSource(id: id, name: name, languages: languages, latin: latin, method: method)
 }
 let abc = source("com.apple.keylayout.ABC", "ABC", ["en", "af", "asa"], latin: true)
 let german = source("com.apple.keylayout.German", "German", ["de", "en"], latin: true)
 let hex = source("com.apple.keylayout.UnicodeHexInput", "Unicode Hex Input", [""], latin: true)
+let vietnamese = source("com.apple.keylayout.Vietnamese", "Vietnamese", ["vi", "acf", "af"], latin: true)
 let russian = source("com.apple.keylayout.Russian", "Russian", ["ru", "be", "bg"])
-let pinyin = source("com.apple.inputmethod.SCIM.ITABC", "Pinyin – Simplified", ["zh-Hans"])
-let wubi = source("com.apple.inputmethod.SCIM.WBX", "Wubi – Simplified", ["zh-Hans"])
-let zhuyin = source("com.apple.inputmethod.TCIM.Zhuyin", "Zhuyin – Traditional", ["zh-Hant"])
-let cantonese = source("com.apple.inputmethod.TYIM.Phonetic", "Phonetic – Cantonese", ["yue-Hant"])
-let hiragana = source("com.apple.inputmethod.Kotoeri.RomajiTyping.Japanese", "Hiragana", ["ja"])
-let katakana = source("com.apple.inputmethod.Kotoeri.RomajiTyping.Japanese.Katakana", "Katakana", ["ja"])
-let romaji = source("com.apple.inputmethod.Kotoeri.RomajiTyping.Roman", "Romaji", ["en"], latin: true)
-let korean = source("com.apple.inputmethod.Korean.2SetKorean", "2-Set Korean", ["ko"])
-let telex = source("com.apple.inputmethod.VietnameseIM.VietnameseTelex", "Telex", ["vi"], latin: true)
-let all = [abc, german, hex, russian, pinyin, wubi, zhuyin, cantonese, hiragana, katakana, romaji, korean, telex]
+let russianPC = source("com.apple.keylayout.RussianWin", "Russian – PC", ["ru", "be", "bg"])
+let pinyin = source("com.apple.inputmethod.SCIM.ITABC", "Pinyin – Simplified", ["zh-Hans"], method: true)
+let wubi = source("com.apple.inputmethod.SCIM.WBX", "Wubi – Simplified", ["zh-Hans"], method: true)
+let zhuyin = source("com.apple.inputmethod.TCIM.Zhuyin", "Zhuyin – Traditional", ["zh-Hant"], method: true)
+let cantonese = source("com.apple.inputmethod.TYIM.Phonetic", "Phonetic – Cantonese", ["yue-Hant"], method: true)
+let hiragana = source("com.apple.inputmethod.Kotoeri.RomajiTyping.Japanese", "Hiragana", ["ja"], method: true)
+let katakana = source("com.apple.inputmethod.Kotoeri.RomajiTyping.Japanese.Katakana", "Katakana", ["ja"], method: true)
+let romaji = source("com.apple.inputmethod.Kotoeri.RomajiTyping.Roman", "Romaji", ["en"], latin: true, method: true)
+let korean = source("com.apple.inputmethod.Korean.2SetKorean", "2-Set Korean", ["ko"], method: true)
+let telex = source("com.apple.inputmethod.VietnameseIM.VietnameseTelex", "Telex", ["vi"], latin: true, method: true)
+/// An input method that says it can type ASCII, as Telex does: it composes all the same.
+let another = source("org.example.inputmethod.Chinese", "Another Chinese", ["zh-Hans"], latin: true, method: true)
+let all = [abc, german, hex, vietnamese, russian, russianPC, pinyin, wubi, zhuyin, cantonese, hiragana, katakana, romaji, korean, telex, another]
 /// Select the previous input source as macOS ships it: ⌃Space.
 let controlSpace = HotKey(enabled: true, keyCode: 49, modifiers: 0x40000)
 
@@ -43,29 +48,17 @@ func expect(_ language: String?, _ t: MacInputSourceTable, _ want: S.Outcome, _ 
     check(got == want, "\(what): \(got), expected \(want)", line: line)
 }
 
-// MARK: To a language (the iPad switched its keyboard)
+// MARK: What a source is
 
-// The reporter's two: English and Chinese on both. Each switch on the iPad brings the Mac to the same one.
-expect("zh-Hans", table([abc, pinyin], abc), .change(pinyin, by: press), "the iPad to Chinese, the Mac on ABC")
+check(all.filter(\.plainLatin).map(\.name) == ["ABC", "German", "Unicode Hex Input", "Romaji"], "plain Latin: \(all.filter(\.plainLatin).map(\.name))")
+check(all.filter(\.composes) == [pinyin, wubi, zhuyin, cantonese, hiragana, katakana, korean, telex, another], "composing: \(all.filter(\.composes).map(\.name))")
+
+// MARK: To a language typed with the Latin alphabet (the iPad sends its keys)
+
+// The reporter's two: English and Chinese on both. The Mac left on Pinyin would compose the English.
 expect("en-US", table([abc, pinyin], pinyin), .change(abc, by: press), "the iPad to English, the Mac on Pinyin")
-// In step whatever each was on before: a toggle would have left these two apart for good.
-expect("zh-Hans", table([abc, pinyin], pinyin), .already(pinyin), "the iPad to Chinese, the Mac there already")
 expect("en-US", table([abc, pinyin], abc), .already(abc), "the iPad to English, the Mac there already")
-// A language's own script: Simplified is not Traditional; Cantonese types Traditional Chinese, and the other way.
-expect("zh-Hant", table([abc, pinyin, zhuyin], abc), .change(zhuyin, by: .select), "Zhuyin, not Pinyin")
-expect("zh-Hans", table([abc, zhuyin], abc), .nothing("this Mac has no input source for zh-Hans"), "no Simplified Chinese on the Mac")
-expect("yue-Hant", table([abc, zhuyin], abc), .change(zhuyin, by: press), "the iPad's Cantonese on a Mac with Zhuyin")
-expect("zh-Hant", table([abc, cantonese], abc), .change(cantonese, by: press), "the iPad's Traditional Chinese on a Mac with Cantonese")
-expect("zh", table([abc, pinyin], abc), .change(pinyin, by: press), "a tag with no script: the likely one")
-expect("ja-JP", table([abc, hiragana], abc), .change(hiragana, by: press), "Japanese, its region aside")
-expect("ko-KR", table([abc, korean], abc), .change(korean, by: press), "Korean")
-expect("ru", table([german, russian], german), .change(russian, by: press), "Russian, a layout")
-expect("be", table([german, russian], german), .nothing("this Mac has no input source for be"), "Belarusian: Russian lists it after its own, and is not made for it")
-// The one used last for the language, as macOS has it; not one macOS names for another language.
-expect("zh-Hans", table([abc, pinyin, wubi], abc, language: wubi), .change(wubi, by: .select), "Wubi, used last")
-expect("zh-Hans", table([abc, pinyin, wubi], abc, language: abc), .change(pinyin, by: .select), "a word for another language not taken: the first there is")
-expect("ja", table([abc, hiragana, katakana], katakana, language: hiragana), .already(katakana), "Katakana stays: it is Japanese already")
-// A Latin keyboard on the iPad: any Latin layout on the Mac stays (never one layout for another), else the last one.
+// Any Latin layout on the Mac stays (never one layout for another), else the last one.
 expect("en-US", table([abc, german], german), .already(german), "German stays for an English iPad")
 expect("fr-FR", table([abc, pinyin], abc), .already(abc), "ABC stays for a French iPad")
 expect("de-DE", table([abc, german, hiragana], hiragana, latin: german), .change(german, by: .select), "back to the Latin one used last")
@@ -73,12 +66,37 @@ expect("en", table([abc, german, hiragana], hiragana), .change(abc, by: .select)
 expect("en", table([romaji, hiragana], hiragana, latin: romaji), .change(romaji, by: press), "a Mac without ABC: its input method's own Romaji")
 expect("en", table([hex, russian], russian), .change(hex, by: press), "a layout for no language is Latin")
 expect("en", table([russian, hiragana], russian), .nothing("this Mac has no Latin input source"), "a Mac with no Latin source")
-// Vietnamese composes on the iPad: the Mac's own source for it is wanted, and it is no plain Latin one to go back to.
-expect("vi", table([abc, telex], abc), .change(telex, by: press), "Vietnamese is not English")
 expect("en", table([abc, telex], telex, latin: telex), .change(abc, by: press), "back from Telex, though it can type ASCII")
-expect("vi", table([abc, pinyin], abc), .nothing("this Mac has no input source for vi"), "no Vietnamese on the Mac")
+expect("en", table([abc, another], another, latin: another), .change(abc, by: press), "and from any input method that says it can")
+expect("en", table([abc, vietnamese], vietnamese, latin: vietnamese), .change(abc, by: press), "and from the Vietnamese layout, whose digits are letters")
 
-// MARK: With no language (the iPad's Caps Lock as the Mac's)
+// MARK: To any other language (the iPad types it, and sends the text)
+
+// Composed on the iPad: the Mac's own input method could take the Latin letters among it and compose them again.
+expect("zh-Hans", table([abc, pinyin], pinyin), .change(abc, by: press), "the iPad to Chinese, the Mac on Pinyin: one of the two composes")
+expect("zh-Hans", table([abc, pinyin], abc), .already(abc), "the iPad to Chinese, the Mac on ABC")
+for (language, method) in [("zh-Hans", wubi), ("zh-Hans", another), ("zh-Hant", zhuyin), ("yue-Hant", cantonese), ("ja-JP", hiragana), ("ja-JP", katakana), ("ko-KR", korean), ("vi", telex)] {
+    expect(language, table([abc, method], method), .change(abc, by: press), "\(language) composed on the iPad, the Mac on \(method.name)")
+    expect(language, table([abc, method], abc), .already(abc), "\(language) composed on the iPad, the Mac on ABC and not on \(method.name)")
+}
+expect("ja", table([abc, pinyin], pinyin), .change(abc, by: press), "whatever the input method is for")
+expect("ja", table([abc, german, hiragana], hiragana, latin: german), .change(german, by: .select), "to the Latin one used last")
+expect("ja", table([abc, romaji, hiragana], romaji), .already(romaji), "Romaji composes nothing: it stays")
+expect("ko", table([russian, korean], korean), .nothing("this Mac has no Latin input source"), "a Mac with none")
+// No layout composes: the one selected stays, another script's too.
+expect("zh-Hans", table([abc, russian, pinyin], russian), .already(russian), "Chinese composed on the iPad, the Mac on Russian")
+// A script the Mac has a layout for: that one, the one selected, the one used last for it, else the first.
+expect("ru", table([german, russian], german), .change(russian, by: press), "Russian on both")
+expect("ru", table([abc, russian, russianPC], russianPC, language: russian), .already(russianPC), "one Russian layout not swapped for another")
+expect("ru", table([abc, russian, russianPC], abc, language: russianPC), .change(russianPC, by: .select), "the Russian one used last")
+expect("ru", table([abc, russian, russianPC], abc, language: abc), .change(russian, by: .select), "a word for another language not taken: the first there is")
+expect("be", table([german, russian], german), .already(german), "Belarusian: Russian lists it after its own, and is not made for it")
+expect("ru", table([abc, pinyin], pinyin), .change(abc, by: press), "no Russian on the Mac: Pinyin gives way")
+expect("ru", table([abc, pinyin], abc), .already(abc), "no Russian on the Mac: ABC stays")
+expect("vi", table([abc, vietnamese], abc), .change(vietnamese, by: press), "Vietnamese, by its layout")
+expect("vi", table([abc, vietnamese, telex], telex, language: telex), .change(vietnamese, by: .select), "and never by Telex")
+
+// MARK: With no language (the iPad's Caps Lock as the Mac's): from here on the Mac composes
 
 expect(nil, table([abc, pinyin], abc), .change(pinyin, by: press), "Caps Lock from ABC")
 expect(nil, table([abc, pinyin], pinyin), .change(abc, by: press), "Caps Lock to ABC")
@@ -86,9 +104,10 @@ expect(nil, table([abc, pinyin, hiragana], abc, previous: hiragana, other: hirag
 expect(nil, table([abc, pinyin, hiragana], abc), .change(pinyin, by: .select), "none known: the first other one")
 expect(nil, table([abc, german, pinyin], pinyin, previous: german, latin: german), .change(german, by: press), "to the last Latin one")
 expect(nil, table([abc, telex], abc, other: telex), .change(telex, by: press), "ABC and Telex")
+expect(nil, table([abc, another], another, latin: another), .change(abc, by: press), "from an input method that says it types ASCII")
 expect(nil, table([abc, german], abc), .nothing("this Mac has no other input source"), "two Latin layouts: nothing to go to and from")
-expect(nil, table([abc, pinyin], abc, capsLock: false), .nothing("this Mac's Caps Lock does not switch its input source"), "a Mac whose Caps Lock is only Caps Lock")
-expect("zh-Hans", table([abc, pinyin], abc, capsLock: false), .change(pinyin, by: press), "which a named language does not ask about")
+expect(nil, table([russian, pinyin], russian), .nothing("this Mac has no Latin input source"), "no Latin one to go to")
+expect(nil, table([abc, pinyin], abc, capsLock: false), .change(pinyin, by: press), "chosen on the device, whatever the Mac's own Caps Lock does")
 expect(nil, table([abc, pinyin, german], abc, latin: abc, other: german), .change(pinyin, by: .select), "a stale word for the last other one, a Latin one, not taken")
 
 // MARK: How
@@ -130,10 +149,18 @@ check(steps(79, 0x800000).map(\.stroke) == [K(virtualKey: 79, down: true, flags:
 
 // MARK: The log line
 
-check(S.line("zh-Hans", .change(pinyin, by: press)) == "Input source: a device's keyboard is now zh-Hans: Pinyin – Simplified (key 49, control)", S.line("zh-Hans", .change(pinyin, by: press)))
-check(S.line(nil, .change(abc, by: .select)) == "Input source: a device pressed Caps Lock: ABC (selected)", S.line(nil, .change(abc, by: .select)))
-check(S.line("en", .already(abc)) == "Input source: a device's keyboard is now en: already ABC", S.line("en", .already(abc)))
-check(S.line("ja", .nothing("this Mac has no input source for ja")) == "Input source: a device's keyboard is now ja: nothing changes, this Mac has no input source for ja", "nothing")
+func says(_ language: String?, _ outcome: S.Outcome, _ want: String, line: Int = #line) {
+    let got = S.line(language, outcome)
+    check(got == "Input source: " + want, "\(got), expected Input source: \(want)", line: line)
+}
+says("en-US", .change(abc, by: press), "a device's keyboard is now en-US: ABC (key 49, control)")
+says("en", .already(german), "a device's keyboard is now en: already German")
+says("ru", .change(russian, by: .select), "a device's keyboard is now ru: Russian (selected)")
+says("zh-Hans", .change(abc, by: press), "a device's keyboard is now zh-Hans: ABC (key 49, control), as the device sends the text itself")
+says("zh-Hans", .change(abc, by: .select), "a device's keyboard is now zh-Hans: ABC (selected), as the device sends the text itself")
+says("ja", .already(abc), "a device's keyboard is now ja: already ABC, as the device sends the text itself")
+says(nil, .change(pinyin, by: .select), "a device pressed Caps Lock: Pinyin – Simplified (selected)")
+says("ko", .nothing("this Mac has no Latin input source"), "a device's keyboard is now ko: nothing changes, this Mac has no Latin input source")
 
 // MARK: Languages
 
@@ -144,10 +171,10 @@ check(S.same("zh-Hans", "zh-Hans-CN") && S.same("zh", "zh-Hans") && S.same("yue-
 
 // MARK: TEST ONLY
 
-let spec = #"{"sources":[{"id":"abc","name":"ABC","languages":["en"],"latin":true},{"id":"py","languages":["zh-Hans"],"latin":false}],"current":"abc","capsLock":true,"shortcut":"49:0x40000"}"#
+let spec = #"{"sources":[{"id":"abc","name":"ABC","languages":["en"],"latin":true},{"id":"py","languages":["zh-Hans"],"latin":false,"method":true}],"current":"abc","capsLock":true,"shortcut":"49:0x40000"}"#
 if let t = S.testTable(spec) {
-    check(t.sources == [source("abc", "ABC", ["en"], latin: true), source("py", "py", ["zh-Hans"])] && t.current == "abc" && t.capsLockSwitches && t.shortcut == controlSpace, "the table as written: \(t)")
-    expect("zh-Hans", t, .change(source("py", "py", ["zh-Hans"]), by: press), "and it resolves")
+    check(t.sources == [source("abc", "ABC", ["en"], latin: true), source("py", "py", ["zh-Hans"], method: true)] && t.current == "abc" && t.capsLockSwitches && t.shortcut == controlSpace, "the table as written: \(t)")
+    expect(nil, t, .change(source("py", "py", ["zh-Hans"], method: true), by: press), "and it resolves")
 } else { check(false, "the TEST ONLY table parses") }
 check(S.testTable(spec.replacingOccurrences(of: "49:0x40000", with: "off"))?.shortcut?.enabled == false, "a shortcut that is off")
 check(S.testTable(#"{"sources":[{"id":"abc","languages":["en"],"latin":true}],"current":"abc"}"#).map { $0.shortcut == nil && !$0.capsLockSwitches } == true, "no word of either")
@@ -162,8 +189,8 @@ struct Seeded: RandomNumberGenerator {
     mutating func next() -> UInt64 { state &+= 0x9E3779B97F4A7C15; var z = state; z = (z ^ (z >> 30)) &* 0xBF58476D1CE4E5B9; z = (z ^ (z >> 27)) &* 0x94D049BB133111EB; return z ^ (z >> 31) }
 }
 var rng = Seeded(state: 482)
-let deviceLanguages = ["en-US", "de-DE", "zh-Hans", "zh-Hant", "yue-Hant", "ja-JP", "ko-KR", "ru", "vi"]
-/// What a source types, as a person would say it: the same words for the iPad's keyboard and the Mac's source.
+let deviceLanguages = ["en-US", "de-DE", "zh-Hans", "zh-Hant", "yue-Hant", "ja-JP", "ko-KR", "ru", "el", "vi"]
+/// What a source types, as a person would say it.
 func types(_ s: MacInputSource) -> String { s.plainLatin ? "Latin" : s.languages[0] }
 for session in 0..<4000 {
     let sources = Array(all.shuffled(using: &rng).prefix(Int.random(in: 1...6, using: &rng)))
@@ -194,12 +221,19 @@ for session in 0..<4000 {
             if !s.plainLatin { lastOther = s }
         }
         if let language {
-            // In step: the Mac types what the iPad does, or has nothing that does and stayed.
-            let wanted = S.typesLatin(language) ? sources.contains(where: \.plainLatin) : sources.contains { S.same($0.languages[0], language) }
-            if wanted {
-                check(S.typesLatin(language) ? current.plainLatin : S.same(current.languages[0], language), "session \(session).\(turn): the iPad on \(language), the Mac on \(current.name)")
-            } else { check(current == before, "session \(session).\(turn): nothing for \(language), and the Mac stays") }
-            if S.typesLatin(language), before.plainLatin { check(current == before, "session \(session).\(turn): one Latin layout never swapped for another") }
+            let latin = sources.contains(where: \.plainLatin)
+            if S.typesLatin(language) {
+                // Its keys: typed plainly, and no Latin layout swapped for another.
+                check(latin ? current.plainLatin : current == before, "session \(session).\(turn): the iPad on \(language), the Mac on \(current.name)")
+                if before.plainLatin { check(current == before, "session \(session).\(turn): one Latin layout swapped for another") }
+            } else {
+                // Its text: under the Mac's own layout for it, else under what leaves it alone, and changed only for that.
+                let own = sources.contains { !$0.composes && S.isFor(language, $0) }
+                if own { check(!current.composes && S.isFor(language, current), "session \(session).\(turn): \(language), the Mac on \(current.name)") }
+                else if !before.composes { check(current == before, "session \(session).\(turn): \(language): \(before.name) left it alone already") }
+                else { check(latin ? current.plainLatin : current == before, "session \(session).\(turn): \(language), the Mac on \(current.name)") }
+                if latin || own { check(!current.composes, "session \(session).\(turn): \(language) composed again by \(current.name)") }
+            }
         } else if case .change = outcome {
             check(types(before) != types(current) && (before.plainLatin || current.plainLatin), "session \(session).\(turn): Caps Lock goes to and from the Latin one")
         }

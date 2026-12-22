@@ -369,7 +369,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `PointerTravel`, where it is counted from: the last event while a device drives, else the
   Mac's pointer; pure, `Tests/checks/pointer-delta`),
   `InputSourceSwitch` (which of the Mac's input sources a device's keyboard switch chooses,
-  #482, by its language or as the Mac's own Caps Lock, and how: the Mac's shortcut Select the
+  #482: the Latin one for a Latin keyboard, whose keys the device sends; under text the device
+  types itself, the Mac's layout for it or one that leaves it alone, never an input method, which
+  could compose it again; or as the Mac's own Caps Lock; and how: the Mac's shortcut Select the
   previous input source where it goes there, pressed as a keyboard presses it, else a
   selection; its log line and the TEST ONLY `SILL_TEST_INPUT_SOURCES`; pure,
   `Tests/checks/input-source-switch`) and `MacInputSources` (Text Input Sources read at each
@@ -1046,8 +1048,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   docs/steps/2026-12-21-fix-071-keys-2.md) runs four synthetic test hosts on loopback
   (about 40 s) with the dry run's input log: a hover and a drag with their travel (#481),
   ⌃←, right ⌥ as ⌘ and Hyper K as a keyboard's events (#549), and the iPad's keyboard
-  switched to Chinese and back with the first letter behind each switch (#482), by the
-  shortcut and by selection, on input sources of the host's own
+  switched to English and to Chinese with what is typed right behind each switch (#482), by
+  the shortcut and by selection, on input sources of the host's own
   (`SILL_TEST_INPUT_SOURCES`).
   `Scripts/recording-check/` (docs/recording-plan.md, gate G3): the recording rig,
   the device's recorder without a device. `build.sh` makes `recordcheck` (recordcheck.swift with
@@ -1298,7 +1300,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `Tests/checks/hardware-keyboard`; pbxproj AC01/FC01), `HardwareKeyMap` (what the hardware
   keyboard means to the Mac where iPadOS keeps a key for itself, #549 and #482: `OptionAsCommand`,
   Settings › This iPad › Keys, Use Option as ⌘ (`Sill.optionAsCommand`, off), and `CapsLockUse`,
-  its Caps Lock (`Sill.capsLock`: Language on Both unless chosen otherwise, Language on the Mac,
+  its Caps Lock (`Sill.capsLock`: Automatic unless chosen otherwise, Language on the Mac,
   Hyper Key, This iPad Only), neither ever sent; `HardwareKeyMap`, each press and release
   made the key the Mac is to have before ForwardedKeys sends it; `InputSourceFollow`, which changes
   of the iPad's keyboard the Mac's input source follows; the words; pure, `Tests/checks/hardware-keys`;

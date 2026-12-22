@@ -242,20 +242,20 @@ typealias Role = HardwareKeyMap.Role
 func role(_ use: CapsLockUse, takes: Bool = true, switches: Bool = true, macTypes: Bool = true, device: Bool = false) -> Role {
     HardwareKeyMap.role(use, mac: HardwareKeyMap.Mac(takesInputSource: takes, capsLockSwitches: switches), macTypes: macTypes, deviceSwitches: device)
 }
-check(role(.switchBoth) == .mac, "one Latin keyboard on the iPad, a Mac whose Caps Lock switches: the Mac's")
-check(role(.switchBoth, device: true) == .iPadOS, "an iPad with a keyboard to switch to: iPadOS's, and the Mac follows")
-check(role(.switchBoth, switches: false) == .iPadOS, "a Mac whose Caps Lock is only Caps Lock: capitals, as before")
-check(role(.switchBoth, macTypes: false) == .iPadOS, "the iPad composes: its own Caps Lock")
-check(role(.switchBoth, takes: false) == .iPadOS && role(.switchMac, takes: false) == .iPadOS, "an older Mac, or a locked one: as before")
-check(role(.switchMac, device: true) == .mac && role(.switchMac, macTypes: false) == .mac, "the Mac only: its, whatever the iPad has")
-check(role(.switchMac, switches: false) == .state, "the Mac only, and its Caps Lock does not switch: capitals, kept from iPadOS's keyboards")
+check(role(.automatic) == .mac, "one Latin keyboard on the iPad, a Mac whose Caps Lock switches: the Mac's")
+check(role(.automatic, device: true) == .iPadOS, "an iPad with a keyboard to switch to: iPadOS's, and the Mac follows")
+check(role(.automatic, switches: false) == .iPadOS, "a Mac whose Caps Lock is only Caps Lock: capitals, as before")
+check(role(.automatic, macTypes: false) == .iPadOS, "the iPad composes: its own Caps Lock")
+check(role(.automatic, takes: false) == .iPadOS && role(.mac, takes: false) == .iPadOS, "an older Mac, or a locked one: as before")
+check(role(.mac, device: true) == .mac && role(.mac, macTypes: false) == .mac, "the Mac's chosen: its, whatever the iPad has")
+check(role(.mac, switches: false) == .mac, "and whatever the Mac's own Caps Lock does: it was chosen here")
 check([true, false].allSatisfy { role(.hyper, takes: $0, switches: $0, macTypes: $0, device: $0) == .hyper }, "Hyper on every Mac")
-check([true, false].allSatisfy { role(.capitals, takes: $0, switches: $0, macTypes: $0, device: $0) == .iPadOS }, "stays on this device: as before on every Mac")
-check(CapsLockUse.acting(.hyper, isiOSAppOnMac: true) == .capitals && CapsLockUse.acting(.hyper, isiOSAppOnMac: false) == .hyper, "on a Mac running the iPad app Caps Lock is that Mac's")
-check(HardwareKeyMap.macTypesAll(.switchMac, mac: .init(takesInputSource: true)) && !HardwareKeyMap.macTypesAll(.switchMac, mac: .init())
-      && !HardwareKeyMap.macTypesAll(.switchBoth, mac: .init(takesInputSource: true, capsLockSwitches: true)), "the Mac types all of it for that choice alone, and only one that can be switched")
+check([true, false].allSatisfy { role(.device, takes: $0, switches: $0, macTypes: $0, device: $0) == .iPadOS }, "stays on this device: as before on every Mac")
+check(CapsLockUse.acting(.hyper, isiOSAppOnMac: true) == .device && CapsLockUse.acting(.hyper, isiOSAppOnMac: false) == .hyper, "on a Mac running the iPad app Caps Lock is that Mac's")
+check(HardwareKeyMap.macTypesAll(.mac, mac: .init(takesInputSource: true)) && !HardwareKeyMap.macTypesAll(.mac, mac: .init())
+      && !HardwareKeyMap.macTypesAll(.automatic, mac: .init(takesInputSource: true, capsLockSwitches: true)), "the Mac types all of it for that choice alone, and only one that can be switched")
 // Caps Lock that is iPadOS's goes on to its text system, down and up, with its capitals, as in 0.7.0.
-for use in [CapsLockUse.capitals, .switchBoth] {
+for use in [CapsLockUse.device, .automatic] {
     var rig = Rig(); rig.use = use; rig.mac.capsLockSwitches = false
     rig.tap(uCaps); rig.tap(uA)
     check(rig.text == [uCaps] && switches(rig) == 0, "\(use): Caps Lock is the text system's: \(rig.text)")
@@ -263,19 +263,21 @@ for use in [CapsLockUse.capitals, .switchBoth] {
 }
 // The Mac only: the iPad's Chinese keyboard is selected and every key still goes to the Mac.
 do {
-    var rig = Rig(); rig.use = .switchMac; rig.keyboards = ["en-US", "zh-Hans"]; rig.selected = "zh-Hans"
+    var rig = Rig(); rig.use = .mac; rig.keyboards = ["en-US", "zh-Hans"]; rig.selected = "zh-Hans"
     rig.tap(uCaps); rig.tap(uA)
     check(rig.text.isEmpty && switches(rig) == 1, "nothing for the iPad's keyboards: \(rig.text)")
     posts(rig, ["0 down none", "0 up none"], "and A is the Mac's to compose")
     rig.mac = .init(); rig.posted = []; rig.tap(uA)
     check(rig.text == [uA] && rig.posted.isEmpty, "with a Mac that cannot be switched the iPad composes, as before")
 }
-// A Mac whose Caps Lock does not switch, with that choice: capitals, and the iPad's keyboard still does not change.
+// A Mac whose own Caps Lock does not switch, with that choice: it switches all the same, and a hold makes capitals.
 do {
-    var rig = Rig(); rig.use = .switchMac; rig.mac.capsLockSwitches = false
+    var rig = Rig(); rig.use = .mac; rig.mac.capsLockSwitches = false
     rig.tap(uCaps); rig.tap(uA)
-    check(rig.text.isEmpty && switches(rig) == 0, "kept from the text system")
-    posts(rig, ["0 down caps lock + shift", "0 up none"], "its capitals")
+    check(rig.text.isEmpty && switches(rig) == 1, "the Mac's to switch: \(rig.sent)")
+    posts(rig, ["0 down none", "0 up none"], "and no capitals")
+    rig.press(uCaps); rig.release(uCaps, after: 0.6); rig.posted = []; rig.tap(uA)
+    posts(rig, ["0 down caps lock + shift", "0 up none"], "its capitals, by a hold")
 }
 
 // MARK: When the Mac follows the iPad's keyboard (issue #482)
@@ -303,12 +305,13 @@ do {
     var never = Follow()
     check(never.changed(to: "zh-Hans", at: 1, pressed: true, hardware: true) == nil, "before the stream ever had it")
 }
-check(CapsLockUse.allCases.filter(\.macFollows) == [.switchBoth, .hyper], "the Mac follows but where Caps Lock stays on this device, or is the Mac's alone")
+check(CapsLockUse.allCases.filter(\.macFollows) == [.automatic, .hyper], "the Mac follows but where Caps Lock stays on this device, or is the Mac's alone")
 
 // MARK: What is stored, and the words
 
 check(OptionAsCommand.stored(nil) == .off && OptionAsCommand.stored("right") == .right && OptionAsCommand.stored("1") == .off && OptionAsCommand.standard == .off, "Use Option as ⌘: off unless chosen")
-check(CapsLockUse.stored(nil) == .switchBoth && CapsLockUse.stored("hyper") == .hyper && CapsLockUse.stored("x") == .switchBoth, "Caps Lock: both unless chosen")
+check(CapsLockUse.stored(nil) == .automatic && CapsLockUse.stored("hyper") == .hyper && CapsLockUse.stored("x") == .automatic, "Caps Lock: Automatic unless chosen")
+check(CapsLockUse.allCases.map(\.rawValue) == ["automatic", "mac", "hyper", "device"], "the words stored, which a later build reads back")
 check(OptionAsCommand.key == "Sill.optionAsCommand" && CapsLockUse.key == "Sill.capsLock", "their keys")
 check(OptionAsCommand.off.commands.isEmpty && OptionAsCommand.left.commands == [uLOpt: uLCmd] && OptionAsCommand.right.commands == [uROpt: uRCmd]
       && OptionAsCommand.both.commands == [uLOpt: uLCmd, uROpt: uRCmd], "each ⌥ the ⌘ on its side")
@@ -317,10 +320,10 @@ check(Set(optionWords).count == 4 && optionWords.allSatisfy { $0.hasPrefix("This
 check(optionWords[1].contains("left Option key is ⌘") && optionWords[1].contains("right one is still Option") && optionWords[2].contains("right Option key is ⌘")
       && optionWords[2].contains("left one is still Option") && !optionWords[3].contains("still Option"), "which key is which")
 let capsWords = CapsLockUse.allCases.flatMap { use in [true, false].map { CapsLockUse.Copy.footnote(use, mac: "Studio", device: "iPad", macSwitches: $0) } }
-check(capsWords.allSatisfy { $0.contains("Studio") } && capsWords[0] != capsWords[1] && capsWords[2] != capsWords[3] && capsWords[4] == capsWords[5] && capsWords[6] == capsWords[7],
+check(capsWords.allSatisfy { $0.contains("Studio") } && capsWords[0] != capsWords[1] && capsWords[2] == capsWords[3] && capsWords[4] == capsWords[5] && capsWords[6] == capsWords[7],
       "Caps Lock's footnotes say what the Mac's own does only where it matters")
-check(capsWords[3].contains("“Use the Caps Lock key to switch to and from ABC”"), "and name the Mac's setting where it is off")
-check(CapsLockUse.allCases.map { CapsLockUse.Copy.choice($0, device: "iPhone") } == ["Language on Both", "Language on the Mac", "Hyper Key", "This iPhone Only"], "the four choices")
+check(capsWords[2].contains("only while you stream the Desktop"), "and where the Mac's own list of characters shows")
+check(CapsLockUse.allCases.map { CapsLockUse.Copy.choice($0, device: "iPhone") } == ["Automatic", "Language on the Mac", "Hyper Key", "This iPhone Only"], "the four choices")
 check(OptionAsCommand.allCases.map(OptionAsCommand.Copy.choice) == ["Off", "Left Option", "Right Option", "Both"], "and the other four")
 
 // MARK: Random sessions
@@ -358,11 +361,11 @@ for session in 0..<4000 {
                 check(flags & hyper == want || (capitals && flags & hyper & ~shift == want), "session \(session).\(step): usage \(u) went with \(String(flags, radix: 16)), expected \(String(want, radix: 16))")
                 if rig.use == .hyper { check(flags & caps == 0, "session \(session).\(step): no caps lock flag where it is Hyper") }
             }
-            if u == uCaps, rig.use == .hyper || (rig.use == .switchMac && rig.mac.takesInputSource) {
+            if u == uCaps, rig.use == .hyper || (rig.use == .mac && rig.mac.takesInputSource) {
                 check(!rig.text.contains(uCaps), "session \(session).\(step): Caps Lock never given to iPadOS's keyboards there")
             }
         }
-        if !rig.mac.takesInputSource || rig.use == .capitals || rig.use == .hyper { check(switches(rig) == 0, "session \(session).\(step): no switch to a Mac that takes none, or that was not asked for one") }
+        if !rig.mac.takesInputSource || rig.use == .device || rig.use == .hyper { check(switches(rig) == 0, "session \(session).\(step): no switch to a Mac that takes none, or that was not asked for one") }
         // The Mac holds no modifier the keyboard does not.
         let real = down.reduce(UInt64(0)) { $0 | ($1 == uLOpt || $1 == uROpt ? command | option : flagOf[$1] ?? 0) } | (rig.map.hyperHeld ? hyper : 0)
         check(rig.keys.heldFlags & ~real == 0, "session \(session).\(step): the Mac holds \(KeyStrokes.names(rig.keys.heldFlags))")

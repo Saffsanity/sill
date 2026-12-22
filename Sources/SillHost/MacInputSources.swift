@@ -57,7 +57,6 @@ final class MacInputSources {
             table.lastLatin = Self.id(TISCopyCurrentASCIICapableKeyboardInputSource()?.takeRetainedValue())
             table.lastForLanguage = language.flatMap { Self.id(TISCopyInputSourceForLanguage($0 as CFString)?.takeRetainedValue()) }
             table.lastOther = lastOther
-            table.capsLockSwitches = capsLockSwitches
             table.shortcut = SymbolicHotKeys.read([InputSourceSwitch.hotKeyID])?[InputSourceSwitch.hotKeyID]
             return table
         }
@@ -125,7 +124,8 @@ final class MacInputSources {
         let name: String = property(ref, kTISPropertyLocalizedName) ?? id
         let languages: [String] = property(ref, kTISPropertyInputSourceLanguages) ?? []
         let latin: Bool = property(ref, kTISPropertyInputSourceIsASCIICapable) ?? false
-        return MacInputSource(id: id, name: name, languages: languages, latin: latin)
+        let type: String? = property(ref, kTISPropertyInputSourceType)
+        return MacInputSource(id: id, name: name, languages: languages, latin: latin, method: type != kTISTypeKeyboardLayout as String)
     }
 
     private static func id(_ ref: TISInputSource?) -> String? { ref.flatMap { property($0, kTISPropertyInputSourceID) } }

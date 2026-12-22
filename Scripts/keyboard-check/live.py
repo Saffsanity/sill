@@ -4,7 +4,7 @@ keyboard are on a test host, as it would post them. Synthetic CLI hosts on loopb
 screen, this Mac's own lock ignored: never this Mac's screen, encoder, keyboard, pointer or input source) with the dry
 run's input log (SILL_TEST_INPUT_LOG), a scripted pointer so a test client's input lands, and input sources of their own
 (SILL_TEST_INPUT_SOURCES). A test client (sillclient.py) sends what a device sends: a hover and a drag, ⌃←, right ⌥Space
-as ⌘Space, Hyper K, and the iPad's keyboard switched to Chinese and back, with the first letter right behind each. One
+as ⌘Space, Hyper K, and the iPad's keyboard switched to English and to Chinese, with what is typed right behind each. One
 verdict per rule; each host is killed at the end; nothing is posted and nothing of this Mac's is changed.
 
     Scripts/keyboard-check/live.py OUT
@@ -21,8 +21,9 @@ BASE_ENV = {"SILL_TEST_LOOPBACK": "1", "SILL_TEST_SOFTWARE_ENCODER": "1", "SILL_
 SHIFT, CONTROL, OPTION, COMMAND = 1 << 17, 1 << 18, 1 << 19, 1 << 20
 HYPER = SHIFT | CONTROL | OPTION | COMMAND
 ABC = {"id": "abc", "name": "ABC", "languages": ["en"], "latin": True}
-PINYIN = {"id": "pinyin", "name": "Pinyin", "languages": ["zh-Hans"], "latin": False}
-HIRAGANA = {"id": "hiragana", "name": "Hiragana", "languages": ["ja"], "latin": False}
+RUSSIAN = {"id": "russian", "name": "Russian", "languages": ["ru"], "latin": False}
+PINYIN = {"id": "pinyin", "name": "Pinyin", "languages": ["zh-Hans"], "latin": False, "method": True}
+HIRAGANA = {"id": "hiragana", "name": "Hiragana", "languages": ["ja"], "latin": False, "method": True}
 verdicts = []
 
 
@@ -136,32 +137,35 @@ def main(out):
     first = next((l for l in client.splitlines() if l.strip().startswith("windowList:")), "")
     verdict("inputSource=1" in first and "capsLockSwitches" not in first, f"a Mac without a Caps Lock switch says inputSource=1 alone: {first.strip()}")
 
-    # 3. The iPad's keyboard switched to Chinese and back, on a Mac with ABC and Pinyin (#482): ⌃Space each time, A after it.
+    # 3. The iPad's keyboard switched while the Mac was left on Pinyin (#482): ⌃Space to ABC, and what comes right behind
+    # it typed there. Chinese is composed on the iPad, so ABC stays under its text; Caps Lock alone is the Mac's own.
     A = lambda at: [key(0x04, True, 0, at), key(0x04, False, 0, at + 0.02)]
-    two = {"sources": [ABC, PINYIN], "current": "abc", "capsLock": True, "shortcut": "49:0x40000"}
-    lines, client = run(out, "switch", [switch("zh-Hans", 1.0), *A(1.0), switch("zh-Hans", 1.6), switch("en-US", 2.2), *A(2.2), switch(None, 2.9), switch("ja", 3.5),
-                                        event({"inputSource": {"language": "not a tag"}}, 4.0)], 6, two)
+    two = {"sources": [ABC, PINYIN], "current": "pinyin", "capsLock": True, "shortcut": "49:0x40000"}
+    lines, client = run(out, "switch", [switch("en-US", 1.0), *A(1.0), switch("zh-Hans", 1.6), event({"text": {"_0": "你a"}}, 1.6), switch(None, 2.2), *A(2.2),
+                                        switch("zh-Hans", 2.9), event({"text": {"_0": "好"}}, 2.9), event({"inputSource": {"language": "not a tag"}}, 4.0)], 6, two)
     posted = keys_posted(lines)
     print("switch:", posted)
     chord = [rf"key 59 {MOD} \(control\) \[left control\]", r"key 49 down \(control\) \[left control\]", r"key 49 up \(control\) \[left control\]", rf"key 59 {MOD} \(none\)"]
-    finds(posted, [r"Input source: a device's keyboard is now zh-Hans: Pinyin \(key 49, control\)", *chord, r"key 0 down \(none\)", r"key 0 up \(none\)"],
-          "to Chinese: ⌃Space as a keyboard presses it, and the first letter after it")
-    finds(posted, [r"Input source: a device's keyboard is now zh-Hans: already Pinyin", r"Input source: a device's keyboard is now en-US: ABC \(key 49, control\)", *chord,
-                   r"key 0 down \(none\)"], "already Chinese: nothing pressed; then to English and its first letter")
-    finds(posted, [r"Input source: a device pressed Caps Lock: Pinyin \(key 49, control\)", *chord], "Caps Lock alone, as this Mac's own")
-    finds(posted, [r"Input source: a device's keyboard is now ja: nothing changes, this Mac has no input source for ja"], "a language this Mac has nothing for")
-    verdict(len([l for l in posted if l.startswith("Input source")]) == 5, "what is no language tag is not answered")
+    letter = [r"key 0 down \(none\)", r"key 0 up \(none\)"]
+    finds(posted, [r"Input source: a device's keyboard is now en-US: ABC \(key 49, control\)", *chord, *letter],
+          "to English, the Mac on Pinyin: ⌃Space as a keyboard presses it, and the first letter after it")
+    finds(posted, [r"Input source: a device's keyboard is now zh-Hans: already ABC, as the device sends the text itself", *letter, *letter],
+          "to Chinese, which the iPad composes: nothing pressed, and its text typed on ABC")
+    finds(posted, [r"Input source: a device pressed Caps Lock: Pinyin \(key 49, control\)", *chord, *letter], "Caps Lock alone, as this Mac's own, and the first letter after it")
+    finds(posted, [r"Input source: a device's keyboard is now zh-Hans: ABC \(key 49, control\), as the device sends the text itself", *chord, *letter],
+          "to Chinese, the Mac on Pinyin: one of the two composes, so ABC first and then the text")
+    verdict(len([l for l in posted if l.startswith("Input source")]) == 4, "what is no language tag is not answered")
     first = next((l for l in client.splitlines() if l.strip().startswith("windowList:")), "")
     verdict("inputSource=1" in first and "capsLockSwitches=1" in first, f"the window list says both: {first.strip()}")
 
     # 4. Three sources and the shortcut off: selected, and a fifth switch in a second is dropped, and a sixth.
-    three = {"sources": [ABC, PINYIN, HIRAGANA], "current": "abc", "capsLock": False, "shortcut": "off"}
-    lines, client = run(out, "select", [switch("ja-JP", 1.0), switch("en", 1.05), switch("zh-Hans", 1.1), switch("en", 1.15), switch("ja", 1.2), switch("ja", 1.25), switch(None, 3.0)], 5, three)
+    three = {"sources": [ABC, RUSSIAN, HIRAGANA], "current": "hiragana", "capsLock": False, "shortcut": "off"}
+    lines, client = run(out, "select", [switch("ja-JP", 1.0), switch("ru", 1.05), switch("en", 1.1), switch("ru", 1.15), switch("en", 1.2), switch("en", 1.25), switch(None, 3.0)], 5, three)
     said = [l for l in keys_posted(lines) if l.startswith("Input source")]
     print("select:", said)
-    verdict(said[:4] == ["Input source: a device's keyboard is now ja-JP: Hiragana (selected)", "Input source: a device's keyboard is now en: ABC (selected)",
-                         "Input source: a device's keyboard is now zh-Hans: Pinyin (selected)", "Input source: a device's keyboard is now en: ABC (selected)"], "the shortcut off: each source selected")
-    verdict(len(said) == 5 and said[4].endswith("nothing changes, this Mac's Caps Lock does not switch its input source"), f"four a second at most, and Caps Lock only where the Mac's own switches: {said[4:]}")
+    verdict(said[:4] == ["Input source: a device's keyboard is now ja-JP: ABC (selected), as the device sends the text itself", "Input source: a device's keyboard is now ru: Russian (selected)",
+                         "Input source: a device's keyboard is now en: ABC (selected)", "Input source: a device's keyboard is now ru: Russian (selected)"], "the shortcut off: each source selected")
+    verdict(len(said) == 5 and said[4] == "Input source: a device pressed Caps Lock: ABC (selected)", f"four a second at most, and Caps Lock where the Mac's own does not switch: {said[4:]}")
     verdict(not [l for l in keys_posted(lines) if l.startswith("key ")], "and no key pressed for them")
     verdict("capsLockSwitches" not in client, "nor said to")
 

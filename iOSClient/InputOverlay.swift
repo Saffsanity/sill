@@ -1629,7 +1629,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
                                                                          keyboards: UITextInputMode.activeInputModes.compactMap(\.primaryLanguage)))
     }
 
-    /// The Mac types all the hardware keyboard does (CapsLockUse.switchMac): the iPad's own keyboards are left out.
+    /// The Mac types all the hardware keyboard does (CapsLockUse.mac): the iPad's own keyboards are left out.
     private var macTypesAll: Bool { HardwareKeyMap.macTypesAll(Self.capsLockUse, mac: macSwitching()) }
 
     /// A hardware key as the Mac is to have it (HardwareKeyMap), sending first what goes before it: the Mac's input

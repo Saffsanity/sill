@@ -124,7 +124,7 @@ The Mac's pointer (kind 26; docs/pointer-visibility-plan.md):
                      host repeats a key only while its device is heard from). Each window list prints
                      keyRepeat= when the host says it (2: also the ISO keyboards' two extra keys, ISOKeys),
                      inputSource= where its input source follows a device's keyboard and capsLockSwitches=1 while its
-                     own Caps Lock switches it (InputSource; --input='{"inputSource":{"language":"zh-Hans"}}@T')
+                     own Caps Lock switches it (InputSource; --input='{"inputSource":{"language":"en-US"}}@T')
   --input=JSON@T     this literal kind 8 payload T seconds in (split on the last @), as written: an
                      input the flags above do not make, such as a scroll or a scroll gesture's phase
                      ({"scrollGesture":{"_0":"began","x":0.5,"y":0.5}}); one kind 8 message

@@ -52,11 +52,10 @@ public enum InputEvent: Codable, Hashable {
     case rotate(PinchPhase, x: Double, y: Double, degrees: Double)
 
     /// The device's hardware keyboard switched to `language` (a tag: "zh-Hans", "en-US"; Caps Lock or ⌃Space, which
-    /// iPadOS keeps for itself), so the Mac selects its own input source for it; with no language, its Caps Lock was
-    /// pressed and the device has nothing to switch, so the Mac does what its own Caps Lock does. A device sends it
-    /// only to a host whose window list says `inputSource` 1 or more (`InputSource.generation`), without a language
-    /// only while that list says `capsLockSwitches`: an older host cannot decode the case and would drop the message.
-    /// Issue #482 (InputSource).
+    /// iPadOS keeps for itself), so the Mac selects the input source that types what comes next as the device means it;
+    /// with no language, the device's Caps Lock was pressed as the Mac's own, to and from its Latin source. A device
+    /// sends it only to a host whose window list says `inputSource` 1 or more (`InputSource.generation`): an older host
+    /// cannot decode the case and would drop the message. Issue #482 (InputSource).
     case inputSource(language: String?)
 }
 

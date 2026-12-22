@@ -3,15 +3,20 @@ import Foundation
 // Which of this Mac's input sources a device's keyboard switch chooses, and how it is chosen (issue #482;
 // StreamProtocol's InputSource says what a device sends).
 //
-// Which (`target`):
-//   - A language (the keyboard the device just switched to). A language typed with the Latin alphabet: the source
-//     stays if it types that alphabet already, whichever layout it is (a German keyboard on the Mac stays German for
-//     an iPad's English one: the two layouts are not swapped behind anyone's back), else the Latin one used last, as
-//     the Mac's own Caps Lock goes "to ABC". Any other language: the source stays if it is one of that language's,
-//     else the one macOS says was used last for it, else the first one there is. A Mac with none stays as it is: the
-//     iPad's own keyboard composes the text, and the Mac types it.
-//   - No language: the device's Caps Lock as this Mac's own, to and from the Latin source, and only on a Mac whose
-//     Caps Lock does that ("Use the Caps Lock key to switch to and from ABC").
+// Which (`target`): the one with which what the device sends next is typed as it means it.
+//   - A language typed with the Latin alphabet (the keyboard the device just switched to): the device sends its keys,
+//     so the Mac wants a source that types that alphabet plainly. It stays if it has one selected, whichever layout it
+//     is (a German keyboard on the Mac stays German for an iPad's English one: the two layouts are not swapped behind
+//     anyone's back), else the Latin one used last, as the Mac's own Caps Lock goes "to ABC".
+//   - Any other language: the device's own keyboard makes the text, composed where it composes, and the Mac gets it
+//     finished. An input method on the Mac takes the letters it is given, so it could compose the Latin ones among it
+//     (all of Vietnamese's) a second time. So the Mac wants a source that composes nothing: its layout for that language (Russian), the one macOS
+//     says was used last for it or else the first there is; with none (Chinese, Japanese and Korean are input methods
+//     on a Mac), whatever layout is selected already; else the Latin one.
+//   - No language: the device's Caps Lock pressed as the Mac's own ("Use the Caps Lock key to switch to and from
+//     ABC"), to and from the Latin source. From there on the Mac composes, of the device's keys, as it does at its own
+//     keyboard. A device sends it where its person chose that, or with this Mac's own Caps Lock switching already
+//     (the window list's `capsLockSwitches`).
 //
 // How (`method`): the Mac's own shortcut, Select the previous input source (symbolic hotkey 60, ⌃Space unless
 // changed), pressed as a keyboard presses it, whenever the source before this one is the one wanted: the app in front
@@ -41,14 +46,22 @@ package struct MacInputSource: Equatable, Sendable {
     /// kTISPropertyInputSourceIsASCIICapable: it can type the Latin alphabet (ABC, French, Vietnamese; not Pinyin,
     /// Hiragana, 2-Set Korean or Russian).
     package var latin: Bool
+    /// kTISPropertyInputSourceType is not a keyboard layout's: an input method, or one of its modes.
+    package var method: Bool
 
-    package init(id: String, name: String, languages: [String], latin: Bool) {
-        self.id = id; self.name = name; self.languages = languages; self.latin = latin
+    package init(id: String, name: String, languages: [String], latin: Bool, method: Bool = false) {
+        self.id = id; self.name = name; self.languages = languages; self.latin = latin; self.method = method
     }
 
-    /// It types the Latin alphabet as it is typed, as ABC and every European layout do; Vietnamese's Telex can type it
-    /// too, but composes.
-    package var plainLatin: Bool { latin && !InputSourceSwitch.composesLatin(languages.first ?? "") }
+    /// It types the Latin alphabet as it is typed, as ABC and every European layout do, and Japanese's own Romaji.
+    /// Vietnamese's Telex can type it too, but composes, as may any input method for another script that says it can.
+    package var plainLatin: Bool {
+        let language = languages.first ?? ""
+        return latin && !InputSourceSwitch.composesLatin(language) && (!method || InputSourceSwitch.typesLatin(language))
+    }
+
+    /// It makes text of what is typed: an input method (Pinyin, Hiragana, Telex), which a layout never does.
+    package var composes: Bool { method && !plainLatin }
 }
 
 /// The Mac's input sources at one moment, as MacInputSources reads them.
@@ -66,7 +79,8 @@ package struct MacInputSourceTable: Equatable, Sendable {
     package var lastForLanguage: String?
     /// The last one this host saw selected that is not plain Latin.
     package var lastOther: String?
-    /// This Mac's own Caps Lock switches to and from its Latin source.
+    /// This Mac's own Caps Lock switches to and from its Latin source: what its window list says of it, and no part of
+    /// the rule.
     package var capsLockSwitches: Bool
     /// Select the previous input source, as the window server has it (nil: this macOS does not say).
     package var shortcut: HotKey?
@@ -129,7 +143,6 @@ package enum InputSourceSwitch {
         let current = table.source(table.current)
         let latin = table.source(table.lastLatin).flatMap { $0.plainLatin ? $0 : nil } ?? table.sources.first { $0.plainLatin }
         guard let language else {
-            guard table.capsLockSwitches else { return .failure(Why(words: "this Mac's Caps Lock does not switch its input source")) }
             if current?.plainLatin == true {
                 let other = table.source(table.lastOther).flatMap { $0.plainLatin ? nil : $0 } ?? table.sources.first { !$0.plainLatin }
                 return other.map { .success($0) } ?? .failure(Why(words: "this Mac has no other input source"))
@@ -138,13 +151,19 @@ package enum InputSourceSwitch {
         }
         if typesLatin(language) {
             if let current, current.plainLatin { return .success(current) }
-            return latin.map { .success($0) } ?? .failure(Why(words: "this Mac has no Latin input source"))
+        } else {
+            func types(_ source: MacInputSource) -> Bool { !source.composes && isFor(language, source) }
+            if let current, types(current) { return .success(current) }
+            if let last = table.source(table.lastForLanguage), types(last) { return .success(last) }
+            if let first = table.sources.first(where: types) { return .success(first) }
+            if let current, !current.composes { return .success(current) }
         }
-        func types(_ source: MacInputSource) -> Bool { source.languages.first.map { same($0, language) } ?? false }
-        if let current, types(current) { return .success(current) }
-        if let last = table.source(table.lastForLanguage), types(last) { return .success(last) }
-        return table.sources.first(where: types).map { .success($0) }
-            ?? .failure(Why(words: "this Mac has no input source for \(language)"))
+        return latin.map { .success($0) } ?? .failure(Why(words: "this Mac has no Latin input source"))
+    }
+
+    /// Whether a source is made for `language` (its first; a layout lists others it can also type).
+    package static func isFor(_ language: String, _ source: MacInputSource) -> Bool {
+        source.languages.first.map { same($0, language) } ?? false
     }
 
     /// The shortcut when it is on, has a key and goes to the source wanted; else a selection.
@@ -211,17 +230,22 @@ package enum InputSourceSwitch {
 
     // MARK: The log line
 
-    /// "Input source: a device's keyboard is now zh-Hans: Pinyin – Simplified (key 49, control)", or "… : already
-    /// Pinyin – Simplified", or "… : nothing changes, this Mac has no input source for ja". `language` is a tag
-    /// already (InputSource.tag); a source's name is the Mac's own.
+    /// "Input source: a device's keyboard is now en: ABC (key 49, control)", or "… : already ABC", or "… : nothing
+    /// changes, this Mac has no Latin input source"; and for a language the source is not for, why it is that one: "a
+    /// device's keyboard is now zh-Hans: already ABC, as the device sends the text itself". `language` is a tag already
+    /// (InputSource.tag); a source's name is the Mac's own.
     package static func line(_ language: String?, _ outcome: Outcome) -> String {
         let asked = "Input source: " + (language.map { "a device's keyboard is now \($0)" } ?? "a device pressed Caps Lock") + ": "
+        func why(_ source: MacInputSource) -> String {
+            guard let language, !typesLatin(language), !isFor(language, source) else { return "" }
+            return ", as the device sends the text itself"
+        }
         switch outcome {
-        case .already(let source): return asked + "already " + source.name
+        case .already(let source): return asked + "already " + source.name + why(source)
         case .nothing(let why): return asked + "nothing changes, " + why
-        case .change(let source, .select): return asked + source.name + " (selected)"
+        case .change(let source, .select): return asked + source.name + " (selected)" + why(source)
         case .change(let source, .shortcut(let keyCode, let flags)):
-            return asked + source.name + " (" + GestureChords.describe(keyCode: keyCode, flags: flags) + ")"
+            return asked + source.name + " (" + GestureChords.describe(keyCode: keyCode, flags: flags) + ")" + why(source)
         }
     }
 
@@ -229,12 +253,13 @@ package enum InputSourceSwitch {
 
     /// TEST ONLY (SILL_TEST_INPUT_SOURCES, honoured only by a synthetic host, which posts and changes nothing): the
     /// input sources to use instead of this Mac's, as JSON:
-    /// `{"sources":[{"id":"abc","name":"ABC","languages":["en"],"latin":true},…],"current":"abc","capsLock":true,
-    /// "shortcut":"49:0x40000"}` ("off" for a shortcut that is off, left out for a Mac that does not say). Nil for
-    /// anything else.
+    /// `{"sources":[{"id":"abc","name":"ABC","languages":["en"],"latin":true},{"id":"py","name":"Pinyin",
+    /// "languages":["zh-Hans"],"latin":false,"method":true}],"current":"abc","capsLock":true,"shortcut":"49:0x40000"}`
+    /// ("method" for an input method; "shortcut" "off" for one that is off, left out for a Mac that does not say). Nil
+    /// for anything else.
     package static func testTable(_ spec: String) -> MacInputSourceTable? {
         struct Spec: Decodable {
-            struct Source: Decodable { var id: String; var name: String?; var languages: [String]; var latin: Bool }
+            struct Source: Decodable { var id: String; var name: String?; var languages: [String]; var latin: Bool; var method: Bool? }
             var sources: [Source]; var current: String; var capsLock: Bool?; var shortcut: String?
         }
         guard let data = spec.data(using: .utf8), let s = try? JSONDecoder().decode(Spec.self, from: data),
@@ -244,7 +269,7 @@ package enum InputSourceSwitch {
             guard let key = GestureChords.testTable("\(hotKeyID)=\(said)")?[hotKeyID] else { return nil }
             shortcut = key
         }
-        return MacInputSourceTable(sources: s.sources.map { MacInputSource(id: $0.id, name: $0.name ?? $0.id, languages: $0.languages, latin: $0.latin) },
+        return MacInputSourceTable(sources: s.sources.map { MacInputSource(id: $0.id, name: $0.name ?? $0.id, languages: $0.languages, latin: $0.latin, method: $0.method ?? false) },
                                    current: s.current, capsLockSwitches: s.capsLock ?? false, shortcut: shortcut)
     }
 }

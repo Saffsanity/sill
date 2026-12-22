@@ -6,12 +6,13 @@ import Foundation
 // iPadOS keeps two switches between keyboards for itself: Caps Lock ("Use Caps Lock to switch to and from …") and
 // ⌃Space. The Mac never heard of either, so with an English and a Chinese keyboard on both, the iPad could be in
 // English and the Mac still in Pinyin, which then composed the English typed on the iPad. A device now says which
-// keyboard a switch chose (`InputEvent.inputSource` with its language) and the Mac selects its own input source for
-// that language, so the two are in step after every switch, whichever of them was where before. An iPad with one
-// keyboard has nothing to switch: its Caps Lock then goes to the Mac as itself (`inputSource` with no language), if
-// this Mac's own Caps Lock switches its input source (`WindowList.capsLockSwitches`).
+// keyboard a switch chose (`InputEvent.inputSource` with its language), and the Mac selects the input source with which
+// what the device sends next is typed as it means it, whichever source was selected before. With no language it is the
+// device's Caps Lock pressed as the Mac's own, to and from the Mac's Latin source: where the person chose that, so that
+// the Mac composes as at its own keyboard, or where the iPad has one keyboard, so nothing to switch, and this Mac's own
+// Caps Lock switches its input source (`WindowList.capsLockSwitches`).
 //
-// The Mac's half is InputSourceSwitch (which source, and how it is chosen) and the device's CapsLockKey and
+// The Mac's half is InputSourceSwitch (which source, and how it is chosen) and the device's CapsLockUse and
 // InputSourceFollow (iOSClient/HardwareKeyMap.swift).
 //
 // Pure: Foundation only.

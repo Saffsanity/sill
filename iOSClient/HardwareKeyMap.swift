@@ -10,9 +10,10 @@ import StreamProtocol
 // between the iPad's own keyboards, or capitals. So, of this device's own and never sent to the Mac:
 //   - `OptionAsCommand`: an ⌥ key that is ⌘ on the Mac. iPadOS keeps nothing with ⌥ alone, so ⌥Space is ⌘Space
 //     there, ⌥Tab the Mac's app switcher for as long as ⌥ is held, ⌥⇧4 its screenshot.
-//   - `CapsLockUse`: Caps Lock switching the Mac's input source with the iPad's, or the Mac's alone, or held as the
-//     Hyper key (⌃⌥⇧⌘), or staying on this device. A key remapped on the Mac with Karabiner-Elements is remapped
-//     where the Mac reads a keyboard, which no key from a device passes through, so its Hyper key is made here.
+//   - `CapsLockUse`: Caps Lock switching the iPad's keyboards with the Mac's input source set to match, or switching
+//     the Mac's alone, or held as the Hyper key (⌃⌥⇧⌘), or staying on this device. A key remapped on the Mac with
+//     Karabiner-Elements is remapped where the Mac reads a keyboard, which no key from a device passes through, so its
+//     Hyper key is made here.
 //
 // `HardwareKeyMap` turns each press and release into the key the Mac is to have, before ForwardedKeys sends it
 // (InputOverlayView.forward). `InputSourceFollow` says when a change of the iPad's keyboard was made with the hardware
@@ -71,55 +72,55 @@ enum OptionAsCommand: String, CaseIterable, Equatable {
 /// Caps Lock (Settings › This iPad › Keys; issues #482 and #549): what the hardware keyboard's Caps Lock does. The
 /// device's own, never sent; read as each key goes down.
 enum CapsLockUse: String, CaseIterable, Equatable {
-    /// The iPad's keyboard as ever, and the Mac's input source with it (`InputSourceFollow`: ⌃Space's switch too).
-    /// With nothing on the iPad to switch between, the Mac's, if the Mac's own Caps Lock switches it. Else capitals.
-    case switchBoth
-    /// The Mac's input source alone: the iPad's keyboards are left out of it, and the Mac composes what is typed, as
-    /// from a keyboard plugged into it.
-    case switchMac
+    /// iPadOS's, as ever: it switches the iPad's keyboards, which compose what they compose here, and the Mac goes to
+    /// the input source that types what comes next as it is meant (`InputSourceFollow`: after ⌃Space's switch too).
+    /// With nothing on the iPad to switch between, the Mac's input source, if the Mac's own Caps Lock switches it. Else
+    /// capitals.
+    case automatic
+    /// The Mac's input source, whatever the Mac's own Caps Lock does: the iPad's keyboards are left out of it, and the
+    /// Mac composes what is typed, as from a keyboard plugged into it.
+    case mac
     /// Held down, ⌃⌥⇧⌘ (Hyper).
     case hyper
-    /// Nothing of it reaches the Mac but capitals, as before.
-    case capitals
+    /// This device's alone: nothing of it reaches the Mac but capitals, as before.
+    case device
 
     static let key = "Sill.capsLock"
-    static let standard = CapsLockUse.switchBoth
+    static let standard = CapsLockUse.automatic
 
     static func stored(_ raw: String?) -> CapsLockUse { raw.flatMap(CapsLockUse.init(rawValue:)) ?? standard }
 
     /// What a key's press goes by: on a Mac running the iPad app Caps Lock is that Mac's, whose keyboard says only
     /// that it went on or off, so Settings offers no choice there and it types capitals as it did.
-    static func acting(_ stored: CapsLockUse, isiOSAppOnMac: Bool) -> CapsLockUse { isiOSAppOnMac ? .capitals : stored }
+    static func acting(_ stored: CapsLockUse, isiOSAppOnMac: Bool) -> CapsLockUse { isiOSAppOnMac ? .device : stored }
 
     /// The Mac follows a switch of the iPad's keyboard made with the hardware keyboard.
-    var macFollows: Bool { self == .switchBoth || self == .hyper }
+    var macFollows: Bool { self == .automatic || self == .hyper }
 
     /// The words, in Settings.
     enum Copy {
         static let title = "Caps Lock"
         static func choice(_ choice: CapsLockUse, device: String) -> String {
             switch choice {
-            case .switchBoth: return "Language on Both"
-            case .switchMac: return "Language on the Mac"
+            case .automatic: return "Automatic"
+            case .mac: return "Language on the Mac"
             case .hyper: return "Hyper Key"
-            case .capitals: return "This \(device) Only"
+            case .device: return "This \(device) Only"
             }
         }
         /// Under the row, what the choice does. `macSwitches`: the Mac's own Caps Lock switches its input source.
         static func footnote(_ choice: CapsLockUse, mac: String, device: String, macSwitches: Bool) -> String {
             switch choice {
-            case .switchBoth:
-                return "When Caps Lock or ⌃Space changes this \(device)’s keyboard language, \(mac) changes to its input source for the same language. "
-                    + (macSwitches ? "With one language here, Caps Lock switches \(mac)’s, as on its own keyboard; hold it for capitals."
+            case .automatic:
+                return "When Caps Lock or ⌃Space switches this \(device)’s keyboard, \(mac)’s input source changes too, if it has to, so that what you type comes out right. "
+                    + (macSwitches ? "With one language here, Caps Lock switches \(mac)’s input source, as on its own keyboard; hold it for capitals."
                                    : "With one language here, it types capitals.")
-            case .switchMac:
-                return macSwitches
-                    ? "Caps Lock switches \(mac)’s input source, as on its own keyboard, and \(mac) composes what you type. This \(device)’s keyboards aren’t used. Hold it for capitals."
-                    : "\(mac) composes what you type, and this \(device)’s keyboards aren’t used. For Caps Lock to switch, turn on “Use the Caps Lock key to switch to and from ABC” in \(mac)’s Keyboard settings, under Input Sources."
+            case .mac:
+                return "Caps Lock switches \(mac)’s input source, and \(mac) composes what you type, as with its own keyboard. This \(device)’s keyboards aren’t used. The characters to choose from show only while you stream the Desktop. Hold Caps Lock for capitals."
             case .hyper:
                 return "Hold Caps Lock with another key to press it with ⌃⌥⇧⌘ on \(mac), for shortcuts made with a Hyper key. It types no capitals then."
-            case .capitals:
-                return "Caps Lock works on this \(device) alone. \(mac) gets only the capitals you type."
+            case .device:
+                return "Caps Lock works on this \(device) alone, and \(mac)’s input source stays as it is."
             }
         }
     }
@@ -139,9 +140,6 @@ struct HardwareKeyMap {
     enum Role: Equatable {
         /// iPadOS's: its press goes on to the text system, and its state makes capitals, as before.
         case iPadOS
-        /// Nobody's switch: kept from the text system, so the iPad's keyboard does not change under a Mac that composes,
-        /// and its state makes capitals.
-        case state
         /// The Mac's input source: a short press switches it, a hold turns capitals on.
         case mac
         case hyper
@@ -160,20 +158,18 @@ struct HardwareKeyMap {
     /// (KeyboardSwitchWait.maySwitch), asked only where it decides.
     static func role(_ use: CapsLockUse, mac: Mac, macTypes: Bool, deviceSwitches: @autoclosure () -> Bool) -> Role {
         switch use {
-        case .capitals: return .iPadOS
+        case .device: return .iPadOS
         case .hyper: return .hyper
-        case .switchMac:
-            guard mac.takesInputSource else { return .iPadOS }
-            return mac.capsLockSwitches ? .mac : .state
-        case .switchBoth:
+        case .mac: return mac.takesInputSource ? .mac : .iPadOS
+        case .automatic:
             return mac.takesInputSource && mac.capsLockSwitches && macTypes && !deviceSwitches() ? .mac : .iPadOS
         }
     }
 
     /// Whether the Mac types everything the hardware keyboard does, whichever keyboard the iPad has selected
-    /// (CapsLockUse.switchMac), and ⌃Space goes to it too. Only on a Mac that takes the switch: with any other there
+    /// (CapsLockUse.mac), and ⌃Space goes to it too. Only on a Mac that takes the switch: with any other there
     /// would be no way to its input source but its own shortcut, and the iPad's keyboards go on composing.
-    static func macTypesAll(_ use: CapsLockUse, mac: Mac) -> Bool { use == .switchMac && mac.takesInputSource }
+    static func macTypesAll(_ use: CapsLockUse, mac: Mac) -> Bool { use == .mac && mac.takesInputSource }
 
     /// What a press or a release becomes.
     struct Change: Equatable {
@@ -251,7 +247,7 @@ struct HardwareKeyMap {
         if hyperHeld { flags |= Self.hyper.rawValue }
         if capitals || flags & KeyModifiers.capsLock.rawValue != 0 {
             switch role() {
-            case .iPadOS, .state: break
+            case .iPadOS: break
             case .hyper: flags &= ~KeyModifiers.capsLock.rawValue
             case .mac: flags = capitals ? flags | KeyModifiers.capsLock.rawValue : flags & ~KeyModifiers.capsLock.rawValue
             }
@@ -272,9 +268,6 @@ struct HardwareKeyMap {
         switch role {
         case .iPadOS:
             return Change(key: Change.Key(usage: Self.capsLock, modifiers: flags(modifiers, option: option, role: { role })))
-        case .state:
-            capsLockTaken = true
-            return Change()
         case .mac:
             capsLockTaken = true
             // With ⌘, ⌃, ⌥ or ⇧ it is no switch, as on a Mac.
