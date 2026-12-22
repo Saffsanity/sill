@@ -710,6 +710,11 @@ check("typed text does not, a backspace among it",
       !R.movesCaret(.text("a")) && !R.movesCaret(.text("\u{8}")) && !R.movesCaret(.text("send the build")) && !R.movesCaret(.text("你好")))
 check("nor does a switch of the Mac's input source (issue #482): what was typed before it is still revised",
       !R.movesCaret(.inputSource(language: "zh-Hans")) && !R.movesCaret(.inputSource(language: nil)))
+check("a key of the function row as its icon says (issue #297) does where it takes the typing elsewhere: Spotlight, Mission Control, dictation",
+      ["spotlight", "missionControl", "dictation"].allSatisfy { R.movesCaret(.specialKey(name: $0, modifiers: 0)) })
+check("and not where it does not: brightness, Do Not Disturb, the media keys, the volume",
+      ["brightnessDown", "brightnessUp", "doNotDisturb", "rewind", "playPause", "fastForward", "mute", "volumeDown", "volumeUp"]
+          .allSatisfy { !R.movesCaret(.specialKey(name: $0, modifiers: 0)) })
 check("nor does a Return or a Tab typed as text: what was typed is kept, what came before it made final (the fence)",
       !R.movesCaret(.text("\n")) && !R.movesCaret(.text("\t")) && !R.movesCaret(.text("\r"))
       && !R.movesCaret(.text("dear Ann,\nthanks")) && !R.movesCaret(.text("a\r\nb")))

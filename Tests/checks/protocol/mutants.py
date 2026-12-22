@@ -18,6 +18,7 @@ MUTANTS = [
      "case .finger, .pad: return true\n        case .trackpad, .wheel: return false", "case .finger, .pad, .wheel: return true\n        case .trackpad: return false"),
     ("a pinch's phase spelled otherwise on the wire", "Input.swift", "    case began, changed, ended\n}\n\npublic enum Pinch {", "    case began = \"begin\", changed, ended\n}\n\npublic enum Pinch {"),
     ("a switch's language named otherwise on the wire", "Input.swift", "    case inputSource(language: String?)\n", "    case inputSource(language: String?)\n    enum InputSourceCodingKeys: String, CodingKey { case language = \"lang\" }\n"),
+    ("a special key's name named otherwise on the wire", "Input.swift", "    case specialKey(name: String, modifiers: UInt64)\n", "    case specialKey(name: String, modifiers: UInt64)\n    enum SpecialKeyCodingKeys: String, CodingKey { case name = \"key\", modifiers }\n"),
     ("the input source's generation 2", "InputSource.swift", "public static let generation = 1", "public static let generation = 2"),
     ("a later generation's Mac sent no switch", "InputSource.swift", "(generation ?? 0) >= 1", "generation == 1"),
     ("a Mac that says nothing sent a switch", "InputSource.swift", "(generation ?? 0) >= 1", "(generation ?? 1) >= 1"),

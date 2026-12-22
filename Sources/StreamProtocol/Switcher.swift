@@ -77,6 +77,11 @@ public struct WindowList: Codable {
     /// and types no capitals with it, as at the Mac. Left out otherwise, by every host before, and while locked, where
     /// Caps Lock types a password's capitals. Set after the initializer, as `keyRepeat`.
     public var capsLockSwitches: Bool?
+    /// Whether this host takes a press of an Apple keyboard's function row as its icons say (`InputEvent.specialKey`, issue
+    /// #297): 1 (`SpecialKey.generation`) takes the case. Nil from every host before it, which could not decode it: a device
+    /// sends that one the plain F1 to F12. Left out while the Mac is locked or another user is on its screen
+    /// (LockPolicy.list). Set after the initializer, as `keyRepeat`.
+    public var specialKeys: Int?
     /// Whether this host repeats a device's key held down (KeyRepeat, #162): 1 is a key repeated between
     /// its down and its up, after the Mac's own Delay Until Repeat and at its Key Repeat Rate, each repeat
     /// the key's down again with the autorepeat flag. Nil from every host before 2026-10-29: a device then

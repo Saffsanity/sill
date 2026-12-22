@@ -575,6 +575,7 @@ enum LockPolicy {
         l.windows = []
         l.inputSource = nil
         l.capsLockSwitches = nil
+        l.specialKeys = nil
         l.clipboard = nil
         l.microphone = nil
         l.camera = nil

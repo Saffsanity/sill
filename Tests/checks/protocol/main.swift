@@ -653,6 +653,27 @@ check("inputSource: a window list carries both, by these names",
       && String(decoding: Wire.encode(sourceList), as: UTF8.self).contains(#""inputSource":1"#)
       && String(decoding: Wire.encode(sourceList), as: UTF8.self).contains(#""capsLockSwitches":true"#))
 
+// MARK: - The function row as its icons say (issue #297): InputEvent.specialKey, SpecialKey, WindowList.specialKeys
+for key in SpecialKey.allCases {
+    let event = InputEvent.specialKey(name: key.rawValue, modifiers: 1 << 17)
+    check("specialKey \(key.rawValue) round-trips", Wire.decode(InputEvent.self, from: Wire.encode(event)) == event)
+}
+check("specialKey: the JSON's names are the floor's (specialKey, name, modifiers)",
+      Wire.decode(InputEvent.self, from: Data(#"{"specialKey":{"name":"volumeUp","modifiers":0}}"#.utf8)) == .specialKey(name: "volumeUp", modifiers: 0)
+      && String(decoding: Wire.encode(InputEvent.specialKey(name: "mute", modifiers: 0)), as: UTF8.self).contains(#""specialKey":{"#))
+check("specialKey: a name from a later device decodes, for the host to press nothing",
+      Wire.decode(InputEvent.self, from: Data(#"{"specialKey":{"name":"keyboardLight","modifiers":0}}"#.utf8)) == .specialKey(name: "keyboardLight", modifiers: 0))
+check("specialKey: a host before it cannot decode the case, which is why it is sent the plain F keys",
+      Wire.decode(InputEventBefore.self, from: Wire.encode(InputEvent.specialKey(name: "mute", modifiers: 0))) == nil)
+var specialList = WindowList(macName: "Mac", windows: [], active: .desktop)
+check("specialKeys: a window list without it says nil (a host before it), and has no key for it",
+      specialList.specialKeys == nil && Wire.decode(WindowList.self, from: Wire.encode(specialList)).map { $0.specialKeys == nil } == true
+      && !String(decoding: Wire.encode(specialList), as: UTF8.self).contains("specialKeys"))
+specialList.specialKeys = SpecialKey.generation
+check("specialKeys: a window list carries the generation, by this name",
+      Wire.decode(WindowList.self, from: Wire.encode(specialList))?.specialKeys == 1
+      && String(decoding: Wire.encode(specialList), as: UTF8.self).contains(#""specialKeys":1"#))
+
 // MARK: - Aa's detents (issue #179): Off is a detent of its own, and leaving it for a scale or back is a fit
 check("text scale: with Off offered the ruler is Off, 0.5, 0.75, 1, 1.25, 1.5", TextScale.detents(offered: true) == [0.25, 0.5, 0.75, 1.0, 1.25, 1.5])
 check("text scale: without Off (the virtual display) it is the five scales", TextScale.detents(offered: false) == [0.5, 0.75, 1.0, 1.25, 1.5])

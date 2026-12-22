@@ -148,7 +148,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   keyboard's Hangul and Hanja): their usages, the window list's `keyRepeat` from which a
   Mac has them (`generation` 3, `macHasThem`), and why they are the Mac's keys 104 and
   102 (kVK_JIS_Kana and kVK_JIS_Eisu, as macOS makes them); pure, checked by
-  `Tests/checks/key-strokes` and `key-repeat`. `InputSource.swift` — the Mac's input source
+  `Tests/checks/key-strokes` and `key-repeat`. `SpecialKey.swift` — an Apple keyboard's
+  function row as its icons say (#297, `InputEvent.specialKey`): the twelve names of the wire,
+  brightness to volume, and the window list's `specialKeys` from which a Mac takes them
+  (`generation` 1, `macTakes`); pure, checked by `Tests/checks/special-keys` and `protocol`.
+  `InputSource.swift` — the Mac's input source
   following a device's keyboard (#482, `InputEvent.inputSource`): the window list's
   `inputSource` from which a Mac takes it (`generation` 1, `macTakes`) and what a language
   tag may be on the wire (`tag`); pure, checked by `Tests/checks/protocol`. `Audio.swift` — the Mac's sound
@@ -482,6 +486,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   numeric pad on the arrows, which the Mac's own ⌃← and F11 look for, on a key's down and
   repeats and never its up, and which key of a pair is down; pure, `Tests/checks/key-flags`,
   against the events CoreGraphics makes),
+  `SpecialKeys` (a device's press of the function row as its icon says, #297: which key of its
+  own with fn, or which button of `ev_keymap.h`'s in a system event, an Apple keyboard's posts
+  on the Mac, with the modifiers held on its down alone; pure, `Tests/checks/special-keys`,
+  against CoreGraphics' events and the header's numbers),
   `PointerDelta` (the travel a pointer move and a drag carry, as a mouse's do, #481;
   `PointerTravel`, where it is counted from: the last event while a device drives, else the
   Mac's pointer; pure, `Tests/checks/pointer-delta`),
@@ -1359,7 +1367,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   ⌃←, right ⌥ as ⌘ and Hyper K as a keyboard's events (#549), and the iPad's keyboard
   switched to English and to Chinese with what is typed right behind each switch (#482), by
   the shortcut and by selection, on input sources of the host's own
-  (`SILL_TEST_INPUT_SOURCES`).
+  (`SILL_TEST_INPUT_SOURCES`). `Scripts/special-keys-check/live.py OUT` (TEST ONLY;
+  docs/steps/2026-12-21-function-keys.md) runs one such host and one that is locked (about
+  15 s): each of the function row's icons, ⇧⌥ with the volume and a plain F5 as they would be
+  posted, a name nobody knows, and a locked Mac's list and presses (#297).
   `Scripts/recording-check/` (docs/recording-plan.md, gate G3): the recording rig,
   the device's recorder without a device. `build.sh` makes `recordcheck` (recordcheck.swift with
   StreamProtocol, SillAudio's AudioDecoder, KeyframeRecovery, the three rules and StreamRecorder as one

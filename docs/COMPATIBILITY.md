@@ -184,7 +184,12 @@ device keeps working with Macs from the first public build on, or each says why
   (letters, digits and hyphens, 35 at most: a host answers nothing else), or with none, the device's Caps Lock
   pressed as the Mac's own (`capsLockSwitches` true says that the Mac's switches its input source); a locked
   Mac's list says neither. Any other host
-  hears of no switch, as before, and a device from before skips both fields.
+  hears of no switch, as before, and a device from before skips both fields. A press of an Apple keyboard's
+  function row as its icon says (`InputEvent.specialKey`, `SpecialKey`, #297, 2026-12-21) goes only to a host
+  whose window list says `specialKeys` 1 or more, by a name of `SpecialKey`'s: the twelve are never renamed, a
+  later one needs a later generation, and a host presses nothing for a name it does not know. To any other
+  host, and to a locked Mac, whose list leaves the field out, the same key of the device sends the plain F1 to
+  F12, keys every host has had since the first public build.
 - A device is refused, never served wrong. A host that can no longer serve older devices raises
   `DeviceGate.minimumDeviceVersion` ("0" today) by the plan's §4.6, and they get kind 22 "update"
   before anything else. A device from 2026-09-25 on that receives it shows the host's message word
