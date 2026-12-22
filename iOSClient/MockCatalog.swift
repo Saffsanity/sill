@@ -81,6 +81,8 @@ enum MockCatalog {
                 print("-SillVideoSize \(raw): not WxH")
             }
         }
+        // `-SillMockVirtualDesktop 1`: its Desktop is the Virtual Desktop, which follows this device's picture.
+        MockVirtualDesktop.seed(client)
 
         var icons: [String: UIImage] = [:]
         for app in mockWindows.map({ ($0.bundleID, $0.appName) }) + mockApps.map({ ($0.bundleID, $0.name) }) {

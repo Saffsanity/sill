@@ -1088,7 +1088,7 @@ struct StreamScreen: View {
                 if chrome == .shown { hideChrome(by: "the harness") } else { showChrome(by: "the harness") }
             }
         }
-        for time in fullScreen.swipes {
+        func swipeIn(at time: Double) {
             // Its progress in five steps of 0.1, 30 ms apart, then its lift at a flick's speed.
             for step in 1...5 {
                 after(time + Double(step) * 0.03) {
@@ -1100,6 +1100,17 @@ struct StreamScreen: View {
                 let width = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.bounds.width }.first ?? 1000
                 print("harness: a swipe in from the left edge played at " + Self.points(CGFloat(time)) + " s")
                 revealMoved(.ended, travel: width * 0.5, speed: 600, width: width)
+            }
+        }
+        fullScreen.swipes.forEach(swipeIn)
+        // `--then=S:do=…` of Scripts/harness-photos.sh, in step with the folds it makes (HarnessDo).
+        if !live {
+            HarnessDo.listen { what in
+                switch what {
+                case .keyboard: closeSettings(.bar); overlay.toggleKeyboard()
+                case .fullscreen: if chrome == .shown { hideChrome(by: "the harness") } else { showChrome(by: "the harness") }
+                case .swipe: swipeIn(at: 0)
+                }
             }
         }
         for time in fullScreen.takeBacks {
@@ -3792,15 +3803,23 @@ extension PhonePortraitLayout.Streaming {
 /// The harness's `-SillPictureFill 1`: the mock's picture, black otherwise, drawn blue with a white rim where the video's
 /// layer would show it (fitted to its shape, as `.resizeAspect`), so a photo shows its place; in the landscape layouts'
 /// stream panel (StreamScreen) and the upright ones' picture pane (PortraitStreamScreen).
+/// `desktop` draws a Mac's desktop there instead (HarnessDesktop). Nothing before there is a picture.
 struct HarnessPictureFill: View {
-    static let on = UserDefaults.standard.bool(forKey: "SillPictureFill")
+    private static let desktop = UserDefaults.standard.string(forKey: "SillPictureFill") == "desktop"
+    static let on = UserDefaults.standard.bool(forKey: "SillPictureFill") || desktop
     let videoSize: CGSize
 
     var body: some View {
-        Rectangle().fill(Color(red: 0.22, green: 0.42, blue: 0.72))
-            .overlay(Rectangle().strokeBorder(Color.white, lineWidth: 2))
-            .aspectRatio(videoSize, contentMode: .fit)
-            .allowsHitTesting(false)
+        if videoSize.width > 0, videoSize.height > 0 {
+            if Self.desktop {
+                HarnessDesktop(videoSize: videoSize)
+            } else {
+                Rectangle().fill(Color(red: 0.22, green: 0.42, blue: 0.72))
+                    .overlay(Rectangle().strokeBorder(Color.white, lineWidth: 2))
+                    .aspectRatio(videoSize, contentMode: .fit)
+                    .allowsHitTesting(false)
+            }
+        }
     }
 }
 #endif

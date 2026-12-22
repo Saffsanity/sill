@@ -35,6 +35,9 @@ extension StreamClient {
         }
         lastViewport = v
         send(.viewport, payload: Wire.encode(v))
+        #if DEBUG
+        MockVirtualDesktop.follow(v, self)      // the harness's mock Mac alone
+        #endif
     }
 
     /// Say whether this client draws its own pointer: true takes the Mac cursor out of the video,

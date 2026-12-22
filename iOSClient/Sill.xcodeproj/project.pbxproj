@@ -59,6 +59,7 @@
 		A1000001000000000000AA03 /* AudioOutput.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000FA03 /* AudioOutput.swift */; };
 		A1000001000000000000AA04 /* StreamClient+Audio.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000FA04 /* StreamClient+Audio.swift */; };
 		A1000001000000000000A00B /* MockCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F00C /* MockCatalog.swift */; };
+		A10000010000000000AD2201 /* HarnessDevice.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000FD2201 /* HarnessDevice.swift */; };
 		A1000001000000000000A006 /* StreamProtocol in Frameworks */ = {isa = PBXBuildFile; productRef = A1000001000000000000D001 /* StreamProtocol */; };
 		A1000001000000000000AA05 /* SillAudio in Frameworks */ = {isa = PBXBuildFile; productRef = A1000001000000000000DA01 /* SillAudio */; };
 		A1000001000000000000A010 /* DiagnosticsHUD.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F010 /* DiagnosticsHUD.swift */; };
@@ -191,6 +192,7 @@
 		A1000001000000000000FA03 /* AudioOutput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioOutput.swift; sourceTree = "<group>"; };
 		A1000001000000000000FA04 /* StreamClient+Audio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "StreamClient+Audio.swift"; sourceTree = "<group>"; };
 		A1000001000000000000F00C /* MockCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MockCatalog.swift; sourceTree = "<group>"; };
+		A10000010000000000FD2201 /* HarnessDevice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HarnessDevice.swift; sourceTree = "<group>"; };
 		A1000001000000000000F010 /* DiagnosticsHUD.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DiagnosticsHUD.swift"; sourceTree = "<group>"; };
 		A1000001000000000000F5D2 /* StatsOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsOverlay.swift; sourceTree = "<group>"; };
 		A1000001000000000000F5D1 /* StatsForNerds.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsForNerds.swift; sourceTree = "<group>"; };
@@ -376,6 +378,7 @@
 				A1000001000000000000FA03 /* AudioOutput.swift */,
 				A1000001000000000000FA04 /* StreamClient+Audio.swift */,
 				A1000001000000000000F00C /* MockCatalog.swift */,
+				A10000010000000000FD2201 /* HarnessDevice.swift */,
 				A1000001000000000000F01C /* PairingOverlay.swift */,
 				A1000001000000000000F01B /* AddMacCard.swift */,
 				A1000001000000000000F0FE /* AddressCard.swift */,
@@ -610,6 +613,7 @@
 				A1000001000000000000AA03 /* AudioOutput.swift in Sources */,
 				A1000001000000000000AA04 /* StreamClient+Audio.swift in Sources */,
 				A1000001000000000000A00B /* MockCatalog.swift in Sources */,
+				A10000010000000000AD2201 /* HarnessDevice.swift in Sources */,
 				A1000001000000000000A01C /* PairingOverlay.swift in Sources */,
 				A1000001000000000000A01B /* AddMacCard.swift in Sources */,
 				A1000001000000000000A0FE /* AddressCard.swift in Sources */,
