@@ -58,6 +58,7 @@ eq(say([E(.added, "Test", folder: true)]), ["Added the folder “Test” to the 
 eq(say([E(.added, "Test", folder: true), E(.added, "Test/a.txt")]), ["Added the folder “Test” with 1 item to the Sill Folder."], "a folder and its file: one thing")
 eq(say([E(.added, "Test", folder: true), E(.added, "Test/In", folder: true), E(.added, "Test/In/a.txt")]),
    ["Added the folder “Test” with 2 items to the Sill Folder."], "a folder in it too")
+eq(say([E(.deleted, "Test", folder: true), E(.deleted, "Test/In/a.txt")]), ["Deleted the folder “Test” from the Sill Folder."], "a file however deep in it")
 eq(say([E(.added, "Test", folder: true), E(.added, "Tester.txt")]), ["Added 2 items to the Sill Folder."], "a name that only begins like it is not in it")
 eq(say((1...400).map { E(.added, "f\($0)") }), ["Added 400 items to the Sill Folder."], "400 at once: one notice")
 eq(say([E(.added, "Test/a"), E(.added, "test/b")]), ["Added 2 items to Sill Folder › Test."], "the folder both are in, by its key")
@@ -195,6 +196,7 @@ do {   // A small or a fast file: no line of its own.
     eq(r.look(1.5), nil, "as good as over: no line for a blink")
     r.b.move(files(1, ["s"], written: 100), now: 9); eq(r.look(9), nil, "every byte here: none")
     r.b.add([E(.added, "s")], now: 9); r.b.move(nil, now: 9); eq(r.look(9), nil, "gathered as any"); eq(r.look(11), "Added “s” to the Sill Folder.", "said")
+    r = Rig(); r.b.move(files(1, ["empty"], total: 0), now: 0); eq(r.look(3), nil, "nothing to write: no line")
     r = Rig(); r.b.move(files(1, ["s"]), now: 0); r.b.move(files(1, ["s"], written: 40), now: 1.5)
     eq(r.look(1.5), "Adding “s” to the Sill Folder", "as long again to go: its line")
 }
@@ -207,8 +209,9 @@ do {   // Hidden: gone for that transfer, whose end is still said; the next has 
     var r = Rig()
     r.b.move(files(1, ["big"]), now: 0); eq(r.see(2), "Adding “big” to the Sill Folder", "its line")
     r.b.hide(); eq(r.look(2), nil, "hidden"); r.b.move(files(1, ["big"], written: 50), now: 10); eq(r.look(10), nil, "stays so")
-    r.b.add([E(.added, "big")], now: 20); r.b.move(nil, now: 20); eq(r.look(20), nil, "in no hurry"); eq(r.see(22), "Added “big” to the Sill Folder.", "its end is said")
-    r.b.hide(); eq(r.look(22), "Added “big” to the Sill Folder.", "only the files' line hides")
+    r.b.add([a], now: 11); eq(r.look(15), nil, "one of its files here: said with the rest at its end")
+    r.b.add([E(.added, "big")], now: 20); r.b.move(nil, now: 20); eq(r.look(20), nil, "in no hurry"); eq(r.see(22), two, "its end is said")
+    r.b.hide(); eq(r.look(22), two, "only the files' line hides")
     _ = r.look(27); r.b.move(files(2, ["next"]), now: 30); eq(r.look(32), "Adding “next” to the Sill Folder", "the next transfer's line")
 }
 do {   // Its time runs only on the screen; one read is done.
@@ -218,6 +221,7 @@ do {   // Its time runs only on the screen; one read is done.
     r.b.seen(id, true, now: 100); _ = r.look(100); eq(r.again, 104, "the rest of its five"); eq(r.look(103.9), addedA, "there"); eq(r.look(104), nil, "gone")
     r = Rig(); r.b.add([a], now: 0); _ = r.see(2); r.b.seen(r.b.shown!.id, false, now: 4); eq(r.look(4), nil, "two seconds read: not said again")
     r = Rig(); r.b.add([a], now: 0); _ = r.see(2); r.b.seen(r.b.shown!.id, false, now: 3); eq(r.look(302), nil, "a change nobody came back to in five minutes")
+    r = Rig(); r.b.add([a], now: 0); _ = r.see(2); r.b.seen(r.b.shown!.id, true, now: 5); eq(r.look(7), nil, "said twice to be there: its time is one")
     r = Rig(); r.b.add([a], now: 0); _ = r.see(2); r.b.seen(99, false, now: 5); eq(r.look(6), addedA, "another notice's word changes nothing")
 }
 do {   // Never on the screen: said again with what came meanwhile.
@@ -257,7 +261,7 @@ do {   // The switches, and the session's end.
     let own = E(.sent, "s", onMac: true)
     var r = Rig(); r.b.add([own], now: 0); eq(r.look(2), nil, "this device's own changes: not said unless asked for")
     r.b.set(on: true, own: true); r.b.add([own], now: 3); eq(r.look(5), "Copied “s” to the Sill Folder on Mac mini.", "asked for")
-    r = Rig(); r.b.set(on: true, own: true); r.b.add([own, a], now: 0); r.b.set(on: true, own: false); eq(r.look(2), addedA, "turned off meanwhile: only the Mac's")
+    r = Rig(); r.b.set(on: true, own: true); r.b.add([own, a], now: 0); r.b.set(on: true, own: false); eq(r.see(2), addedA, "turned off meanwhile: only the Mac's"); eq(r.look(7), nil, "and nothing after it")
     r = Rig(); r.b.add([E(.failed("noRoom", byMac: true), "f")], now: 0); eq(r.look(2) != nil, true, "a fault with this device's file is said all the same")
     r = Rig(); r.b.add([a], now: 0); _ = r.see(2); r.b.set(on: false, own: false); eq(r.look(3), nil, "turned off: gone at once"); eq(r.again, nil, "and at rest")
     r.b.add([a], now: 4); r.b.move(files(1, ["big"]), now: 4); eq(r.look(9), nil, "off: nothing"); r.b.set(on: true, own: false); eq(r.look(10), nil, "on again: nothing from before")
