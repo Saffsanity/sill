@@ -271,6 +271,7 @@ final class VirtualStage: @unchecked Sendable {
     private var timer: DispatchSourceTimer?
     private var frames = 0
     init(display: VirtualDisplay) { self.display = display }
+    static let skip = CommandLine.arguments.first { $0.hasPrefix("--skip=") }.flatMap { Int($0.dropFirst(7)) } ?? 0
 
     func show(still: Bool) {
         let id = display.displayID
@@ -297,6 +298,8 @@ final class VirtualStage: @unchecked Sendable {
         t.schedule(deadline: .now(), repeating: .microseconds(8_333), leeway: .microseconds(200))
         t.setEventHandler { [weak self] in
             guard let self else { return }
+            // --skip=N: N in a hundred ticks move nothing, so the display repaints irregularly, as under a dragged window.
+            if VirtualStage.skip > 0, Int.random(in: 0 ..< 100) < VirtualStage.skip { return }
             self.frames += 1
             CATransaction.begin(); CATransaction.setDisableActions(true)
             for (i, bar) in bars.enumerated() {

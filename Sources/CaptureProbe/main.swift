@@ -136,6 +136,27 @@ func run() async {
     exit(0)
 }
 setvbuf(stdout, nil, _IOLBF, 0)
+// --vd-hold=SECONDS[,WIDTHxHEIGHT]: only the virtual display with the moving window, held for that long, its ID printed,
+// for a test host that captures it (SILL_TEST_SYNTHETIC_DISPLAY). Removed at the end.
+if let hold = CommandLine.arguments.first(where: { $0.hasPrefix("--vd-hold=") }) {
+    let parts = hold.dropFirst(10).split(separator: ",")
+    let seconds = Double(parts.first ?? "30") ?? 30
+    let size = parts.count > 1 ? parts[1].split(separator: "x").compactMap { Int($0) } : [1402, 850]
+    let app = NSApplication.shared
+    app.setActivationPolicy(.accessory)
+    let mainBefore = CGMainDisplayID()
+    guard let display = try? VirtualDisplay(name: "Sill Encoder Test", widthPt: size[0], heightPt: size[1], scale: 2, refreshHz: 120, serialNum: 0xE2C0) else { print("no display made"); exit(1) }
+    let stage = VirtualStage(display: display)
+    Task {
+        let online = await display.waitUntilOnline(timeout: 4)
+        guard online, CGMainDisplayID() == mainBefore else { print("the display did not come up as asked"); stage.finish(); exit(1) }
+        await MainActor.run { stage.show(still: CommandLine.arguments.contains("--still")) }
+        print("DISPLAY \(display.displayID) \(size[0] * 2)x\(size[1] * 2) at \(CGDisplayCopyDisplayMode(display.displayID)?.refreshRate ?? 0) Hz")
+        try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+        stage.finish(); exit(0)
+    }
+    app.run()
+}
 Task { await run() }
 // The "vd" variant of --enc shows a window of its own on a virtual display, so it runs AppKit's loop; all else as before.
 if CommandLine.arguments.contains(where: { $0.hasPrefix("--v=") && $0.contains("vd") }) {
