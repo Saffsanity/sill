@@ -669,7 +669,7 @@ public enum MicrophonePolicy {
         public static let rowTitle = "Share Microphone"
         public static func rowSpoken(mac: String, device: String) -> String { "Send this \(device)’s microphone to \(mac)" }
         public static func ready(mac: String, device: String) -> String {
-            "Turn this on to use this \(device)’s microphone on \(mac): choose Sill Microphone there, in a call, a recording or dictation. It turns off when Sill closes."
+            "Turn this on to use this \(device)’s microphone on \(mac): choose Sill Microphone there, in a call, a recording or dictation. It turns off when Sill closes or connects to another Mac."
         }
         public static func waiting(mac: String) -> String {
             "Ready: \(mac) hears this microphone once an app there uses Sill Microphone."

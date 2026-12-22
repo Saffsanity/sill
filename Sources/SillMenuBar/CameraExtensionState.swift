@@ -263,6 +263,8 @@ enum CameraExtensionPolicy {
     enum Why: Equatable {
         /// Sill Camera says this copy of Sill isn't signed by Sill's developer.
         case notSill
+        /// Sill was replaced since it was opened, so the Sill that runs isn't the one Sill Camera finds.
+        case changed
         /// Sill Camera looks for Sill only in the Applications folder.
         case elsewhere
         /// Sill Camera couldn't check that this is Sill.
@@ -285,6 +287,7 @@ enum CameraExtensionPolicy {
     static func why(_ reason: String?) -> Why {
         switch reason {
         case "notSill"?: return .notSill
+        case "changed"?: return .changed
         case "elsewhere"?: return .elsewhere
         case "unchecked"?: return .unchecked
         case "busy"?: return .busy
@@ -420,6 +423,7 @@ enum CameraExtensionPolicy {
             let line: String
             switch why {
             case .notSill: line = "Sill Camera didn’t take Sill’s pictures: it doesn’t recognize this copy of Sill. Download Sill again from getsill.app."
+            case .changed: line = "Sill was replaced while it was open, so Sill Camera doesn’t recognize it. Quit Sill and open it again."
             case .elsewhere: line = "Sill Camera takes pictures only from Sill in the Applications folder. Move Sill there, open it from there, and turn this on again."
             case .unchecked: line = "Sill Camera couldn’t check that this is Sill, so it didn’t take its pictures. Turn this off and on to try again."
             case .busy: line = "Another Sill is feeding Sill Camera, perhaps another user’s on this Mac. Quit it, then turn this off and on."

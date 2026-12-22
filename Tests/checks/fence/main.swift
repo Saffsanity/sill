@@ -322,6 +322,8 @@ func connect(tls: Bool = false) -> NWConnection {
     let n = connections.count
     if ready.wait(timeout: .now() + deadline) == .timedOut { print("mode \(mode): connection \(n) never became ready"); print("FAIL"); exit(1) }
     require("the stand-in accepting connection \(n)") { stub.queue.sync { stub.conns.count >= n } }
+    // The camera and the microphone go only to a Mac this device has proven (MacTrust): the stand-in is one here.
+    if mode == "camera" || mode == "microphone" { link.prove(c, true) }
     return c
 }
 
@@ -547,7 +549,9 @@ func cameraMode(_ c0: NWConnection) -> Never {
            "no connection: a frame is refused, and the uplink holds nothing")
     link.connection = c2
     let f8 = frame(8)
-    expect(link.sendCamera(f8), "the same connection back: a frame goes")
+    expect(!link.sendCamera(f8), "the same connection back, its Mac not said proven again: no frame (MacTrust)")
+    link.prove(c2, true)
+    expect(link.sendCamera(f8), "and proven: a frame goes")
     let i4 = input()
     let onC2 = i3.count + f6.count + f8.count + i4.count
     require("the session's connection taking everything it was handed") {

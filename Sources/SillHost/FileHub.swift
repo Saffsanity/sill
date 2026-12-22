@@ -201,7 +201,7 @@ final class FileHub: @unchecked Sendable {
                 for (id, i) in incoming where i.sync != nil { perform(i.receiver.stop(.off, tellPeer: true), i, id: id, now: Self.clock()) }
                 for (id, o) in outgoing where o.sync { perform(o.sender.stop(.off, tellPeer: true), o, id: id) }
             }
-            for id in old.peers.keys where new.peers[id] == nil || new.peers[id]?.paired != true { folderSync.forget(id) }
+            for id in old.peers.keys where new.peers[id] == nil || new.peers[id]?.paired != true { folderSync.forget(id); listings[id] = nil }
             for id in Set(incoming.keys).union(outgoing.keys) {
                 if !new.share { stop(id, .off, tellPeer: true) }
                 else if new.peers[id] == nil { stop(id, .lost, tellPeer: false) }
@@ -351,7 +351,7 @@ final class FileHub: @unchecked Sendable {
             case .pick?:
                 pick(t, from: c, arrived: arrived, now: now)
             case .syncList?:
-                folderSync.listed(t, from: c, peer: context.peers[id], on: context.sync, locked: refusedLocked(arrived, cancels: false), now: now)
+                takeListing(t, from: c, arrived: arrived, now: now)
             case .syncPlan?, .syncAsk?:
                 break   // the Mac's own words to a device
             case nil:
@@ -367,6 +367,27 @@ final class FileHub: @unchecked Sendable {
             if incoming[id] === i, i.receiver.takesParts { publish(i, id: id, .moving) }
         default:
             break
+        }
+    }
+
+    /// Listings of the Sill Folder that wait their turn: the newest of each device's.
+    private var listings: [ObjectIdentifier: (t: FileTransfer, arrived: LockPolicy.Reading)] = [:]
+
+    /// A device's listing: each has this Mac list its own folder and plan a round, so a device's are taken
+    /// SyncPolicy.listSpacing apart. One that comes sooner waits, in the place of any that waits already, and is judged
+    /// (the switch, the pairing, the lock) when its turn comes.
+    private func takeListing(_ t: FileTransfer, from c: NWConnection, arrived: LockPolicy.Reading, now: Double) {
+        let id = ObjectIdentifier(c)
+        let wait = folderSync.listWait(id, now: now)
+        guard wait > 0 else {
+            folderSync.listed(t, from: c, peer: context.peers[id], on: context.sync, locked: refusedLocked(arrived, cancels: false), now: now)
+            return
+        }
+        let first = listings.updateValue((t, arrived), forKey: id) == nil
+        guard first else { return }
+        queue.asyncAfter(deadline: .now() + wait) { [weak self] in
+            guard let self, let next = self.listings.removeValue(forKey: id) else { return }
+            self.takeListing(next.t, from: c, arrived: next.arrived, now: Self.clock())
         }
     }
 
@@ -446,7 +467,7 @@ final class FileHub: @unchecked Sendable {
                     do {
                         guard sha == move.sha256 else { i.store.discard(s); throw FileStore.Failure.damaged }
                         let placed = try i.store.finishSync(s, size: entry.size, sha256: sha, name: move.target, base: move.base,
-                                                            device: i.device, disk: folderSync.disk)
+                                                            device: i.device, disk: folderSync.disk, away: folderSync.removeAway)
                         result = .kept(move.target)
                         if testLog, !placed { print("Test sync: file \(file) left for the next round (the file there changed)") }
                     }

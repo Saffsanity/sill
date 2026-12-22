@@ -363,7 +363,7 @@ check(row({ $0.list = 0; $0.state = S(state: S.notReady) }) == .shown(enabled: f
       "Sill Microphone not set up")
 check(row({ $0.state = S(state: S.unpaired) }) == .shown(enabled: false, footnote: "Pair this iPad with Studio to use its microphone there."), "unpaired")
 check(row({ $0.state = S(state: S.refused) }) == .shown(enabled: true, footnote: "Studio stopped taking this iPad’s microphone for a minute."), "refused")
-check(row({ _ in }) == .shown(enabled: true, footnote: "Turn this on to use this iPad’s microphone on Studio: choose Sill Microphone there, in a call, a recording or dictation. It turns off when Sill closes."),
+check(row({ _ in }) == .shown(enabled: true, footnote: "Turn this on to use this iPad’s microphone on Studio: choose Sill Microphone there, in a call, a recording or dictation. It turns off when Sill closes or connects to another Mac."),
       "off, the Mac ready")
 check(row({ $0.state = S(state: S.another, codecs: ["aac-eld"], device: "iPhone") }) == .shown(enabled: true, footnote: "Studio is using iPhone’s microphone. Turn this on to use this iPad’s instead."),
       "off, another device's in use")

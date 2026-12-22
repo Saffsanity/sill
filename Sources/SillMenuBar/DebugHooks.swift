@@ -899,7 +899,7 @@ enum DebugHooks {
         // Send Files To submenu for two.
         for (base, name) in [("streaming", "files-one"), ("two-devices", "files-two")] {
             guard var files = list.first(where: { $0.name == base })?.snapshot else { continue }
-            files.fileTargets = files.devices.map { HostStatusSnapshot.FileTarget(id: $0.id, name: $0.name ?? $0.endpoint) }
+            files.fileTargets = files.devices.map { HostStatusSnapshot.FileTarget(id: $0.id, key: Data($0.endpoint.utf8), name: $0.name ?? $0.endpoint) }
             list.append(Sample(name: name, snapshot: files))
         }
         // Each transfer in the card (#417's defects): one sending at 42% with Stop Transfer; one received with Show in

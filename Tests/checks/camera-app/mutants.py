@@ -114,7 +114,12 @@ M = [
     ("a stale frame goes in", S, "            return now - since < CameraFeedPolicy.frameLifetime", "            return true"),
     ("a full queue takes the frame waiting", S, "            guard count < max(1, capacity) else { return false }\n", ""),
     # The answer (2026-11-29).
-    ("an older Sill Camera fed", S, "        guard d.v != nil else { return .old }\n", ""),
+    ("an older Sill Camera fed", S, "        guard (d.v ?? 0) >= CameraFeedPolicy.demandVersion else { return .old }\n", ""),
+    ("a Sill Camera of `v` 2 fed", S, "        guard (d.v ?? 0) >= CameraFeedPolicy.demandVersion else { return .old }\n", "        guard d.v != nil else { return .old }\n"),
+    ("words that never came unsaid", S, "        return d.told != true\n", "        return false\n"),
+    ("said while they are only late", S, "        guard now - since >= answerWait, let text = demandText", "        guard let text = demandText"),
+    ("said of another Sill's feed", S, "CameraFeedPolicy.decodeDemand(text), d.feeder == me else { return false }\n        return d.told", "CameraFeedPolicy.decodeDemand(text) else { return false }\n        return d.told"),
+    ("a replaced Sill told nothing of its own", X, '        case "changed"?: return .changed\n', ""),
     ("another Sill's feed taken for this one's", S, "        if d.feeder == me { return .taken }", "        if d.feeder != nil { return .taken }"),
     ("another client's refusal taken for this one's", S, "        if let r = d.refused, r.pid == me { return .refused(r.reason) }", "        if let r = d.refused { return .refused(r.reason) }"),
     # Settings › Permissions (AGENT-RULES rule 16): Sill Camera's row and Camera's.

@@ -142,12 +142,14 @@ final class MicrophoneReceiver: @unchecked Sendable {
     // MARK: From the network queue: kind 48
 
     /// A kind 48 from `connection`, with the lock's reading as it arrived. Never waits: past `maxBacklog` bytes
-    /// not yet dealt with, a packets message is dropped here and counted.
+    /// not yet dealt with, a packets message is dropped here and counted, as is anything else but a small message
+    /// (MediaBacklog).
     func received(_ message: StreamMessage, from connection: NWConnection, arrived: LockPolicy.Reading) {
         let size = message.payload.count
         let isPackets = message.payload.first == MicrophoneMessage.typePackets
         let taken = backlog.withLock { pending -> Bool in
-            guard pending + size <= Self.maxBacklog || !isPackets else { return false }
+            guard MediaBacklog.takes(size: size, pending: pending, most: Self.maxBacklog, sample: isPackets,
+                                     small: MicrophoneMessage.maxFormatPayload) else { return false }
             pending += size
             return true
         }

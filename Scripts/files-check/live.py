@@ -95,12 +95,12 @@ def client(host, label, seconds, *args, identity=None):
     return text, r.returncode
 
 
-def paired(host, out):
+def paired(host, out, name=None):
     """A client paired by the host's link: its identity folder."""
     ident = os.path.join(out, host.label + ".id")
     link = host.link()
     if link is None: verdict(False, f"{host.label}: the host printed no pairing link"); return None
-    text, code = client(host, "pair", 1, f"--pair-url={link}", identity=ident)
+    text, code = client(host, "pair", 1, f"--pair-url={link}", *([f"--device={name}"] if name else []), identity=ident)
     if "PAIR ok" not in text: verdict(False, f"{host.label}: pairing failed: {text[-300:]}"); return None
     return ident
 
@@ -630,7 +630,8 @@ def case_sync_deep(out):
     def run(label, seconds=55, extra=()):
         h = Host(out, label, env={"SILL_TEST_SYNC_DIR": mac, "SILL_TEST_REMOTE_DIR": remote})
         try:
-            ident = os.path.join(out, "deep1.id") if label != "deep1" else paired(h, out)
+            # Paired by the name it then says: a paired device's own record names it (the names work), so also a kept-both copy.
+            ident = os.path.join(out, "deep1.id") if label != "deep1" else paired(h, out, "Test iPhone")
             if ident is None: return None, ""
             text, _ = client(h, label, seconds, "--tls", f"--sync-dir={dev}", "--sync-until-still", "--device=Test iPhone", *extra, identity=ident)
         finally:

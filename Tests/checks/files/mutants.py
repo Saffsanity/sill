@@ -178,6 +178,10 @@ M = [
     ("Save to Photos before the files are kept", DW, "        if case .done(let kept) = phase { return kept.filter(DeviceFilesCopy.isPhotoOrVideo) }\n        return []",
      "        if case .done(let kept) = phase { return kept.filter(DeviceFilesCopy.isPhotoOrVideo) }\n        return names.filter(DeviceFilesCopy.isPhotoOrVideo)"),
     # Sill's menu: Send Files to ‹device›… (FilesMenu).
+    ("chosen files to whoever has the connection now", P, "        return its.contains(chosen) ? chosen : its.last", "        return connections.contains { $0.id == chosen } ? chosen : its.last"),
+    ("chosen files lost when the device came back", P, "        return its.contains(chosen) ? chosen : its.last", "        return its.contains(chosen) ? chosen : nil"),
+    ("to the device's oldest connection", P, "        return its.contains(chosen) ? chosen : its.last", "        return its.contains(chosen) ? chosen : its.first"),
+    ("always the newest, not the one shown", P, "        return its.contains(chosen) ? chosen : its.last", "        return its.last"),
     ("the menu offers files with the switch off", P, "                                 shareFiles: shareFiles, sendingToDevice: false) == nil",
      "                                 shareFiles: true, sendingToDevice: false) == nil"),
     ("the menu offers files while locked", P, "            FilePolicy.macOffers(helloFiles: devices[i].helloFiles, paired: devices[i].paired, locked: locked,",

@@ -128,6 +128,9 @@ check("short: the model description cut, a chosen name whole",
 check("symbol: from the model, never the name",
       D.symbol(model: "iPhone (iPhone16,1)", name: "Kitchen iPad") == "iphone" && D.symbol(model: "iPad (iPad15,7)", name: "My iPhone") == "ipad"
       && D.symbol(model: nil, name: "iPhone (iPhone16,1)") == "iphone")
+check("a change of name counts once in ten seconds, and at once after a clock set back",
+      D.hearEvery == 10 && D.hearsChange(last: nil, now: 100) && !D.hearsChange(last: 100, now: 100) && !D.hearsChange(last: 100, now: 109.9)
+      && D.hearsChange(last: 100, now: 110) && D.hearsChange(last: 100, now: 50))
 check("writeDelay: now for a first write, then the rest of the minute, never below 0",
       D.writeDelay(lastWrite: nil, now: 100) == 0 && D.writeDelay(lastWrite: 100, now: 130) == 30 && D.writeDelay(lastWrite: 100, now: 500) == 0)
 

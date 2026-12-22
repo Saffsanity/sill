@@ -225,3 +225,46 @@ device keeps working with Macs from the first public build on, or each says why
   pairing dial plain TCP and say hello in plaintext: at the TLS door they get a failed handshake
   and EOF, never kind 22 "update", and redial. Only development and TestFlight builds are that
   old, so no plaintext path or sniffer answers them.
+
+## What a device does for a Mac it has not verified (2026-12-21)
+
+A Mac is this device's own only by the **key its connection showed in the TLS handshake**, matched to the key pinned when the two
+paired (`SavedMac`, not one the Mac has since removed; `MacTrust.proven`). What a Mac says of itself counts for nothing: neither
+kind 16's `sessionPaired`, nor its name, nor another Mac's signed kind 18 shown on a connection of its own. One rule,
+`iOSClient/MacTrust.swift`, stands at the two doors everything passes, `SessionLink` on the way out and `StreamClient.handle` on
+the way in, and every message kind has its place in it (a switch with no default, so a new kind does not compile until somebody
+has said which): **a kind that carries something of this device's own, or that a Mac's word would act on here, is `proven`**.
+Pairing during a session opens both doors at once, and Forget or a removal by the Mac shuts them. `Tests/checks/mac-trust` holds
+the table, and a Mac on loopback that lies.
+
+Kept back from, and not heard from, any other Mac: kinds 34 and 49 (files, and the Sill Folder with them: no listing, no step, no
+file either way), 46 (the camera, and a Mac's wish for it), 48 (the microphone), 51 (the unlock's password, and its answer); and
+heard from no other, 32 (a Mac's copies, which would replace this device's clipboard). Its kind 16 is read as an unpaired
+session's: `sessionPaired` false, `camera` and `microphone` `unpaired`. So a person's Settings show the words written for a Mac
+that is not paired.
+
+What a Mac that is not verified can still make a device do, which is what the person tapped its row for, and why each is harmless:
+
+| Kind | What it can do here | Why it is harmless |
+|---|---|---|
+| 0, 1, 43 | show a picture and play a sound | shown and played while connected; kept only by the person's own Start Recording; Mute is the device's |
+| 2, 3, 4, 5 | fill the switcher: names, thumbnails, icons, an apps list | shown, cleaned to one line, never kept; a saved Mac's tile takes a picture only from that Mac |
+| 14, 26, 50 | say where a pointer is and what it looks like | drawn over the picture alone; a shape of no size, or past 2,048 points, is dropped |
+| 24 | list menus | shown when the person opens them; a press goes back to that same Mac |
+| 16 | say its settings and what it offers | read as an unpaired session's; Bring Windows' first value is kept only from a verified Mac. Kept from any: that a Mac of this Bonjour name has Direct Wireless on (sixteen names at most), which says only where to look for Macs |
+| 18 | say who it is | saved only when its signature is by the key of this very connection and that key is a paired Mac's |
+| 22 | end the session, with a reason, and up to 300 characters of its own words as the connect screen's status line | plain text on one line, cleaned, nothing to tap; a reconnect goes to that same key alone; only a paired Mac's `removed` touches a saved Mac |
+| 55, 56, 58 | answer about controllers and dictated line breaks, and send the figures asked for | states and figures, shown; one too large to count with reads "–" |
+| 11, 13 | answer pings, keep the radio awake | nothing is stored |
+
+And what goes to it: what the person picks, presses, types, draws or pastes there with their own hand (also with a game
+controller), and what a session needs: the hello (version, build, model, never the device's name), the size and rate of the
+picture, pings and the second's figures.
+
+Every later kind is placed in MacTrust as it is added. Sill for iPhone and iPad 0.7.0, the first with files, still takes a Mac's
+word for them (it asks before it keeps any, unless that was turned off), and its clipboard's copies from any Mac; the Sill
+Folder, the camera, the microphone and the unlock come with 0.7.1, never without this rule.
+
+**The camera and the microphone are on for one Mac**: the one that Share Camera or Share Microphone was turned on with, by its key
+(`SharedWith`). They go off when a session starts with another Mac; the same Mac again, by a reconnect or a move, keeps them; and
+with two of Sill's windows on two Macs each is on in the window whose Mac it was turned on for.

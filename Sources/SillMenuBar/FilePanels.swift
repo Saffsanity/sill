@@ -18,26 +18,26 @@ import StreamProtocol
 @MainActor
 final class FilePanels {
     private enum Key: Hashable {
-        /// The menu's panel for a device.
-        case send(ObjectIdentifier)
+        /// The menu's panel for a device, by its paired key.
+        case send(Data)
         /// A device's pick, by its transfer.
         case pick(ObjectIdentifier, UInt32)
     }
 
     private var open: [Key: NSOpenPanel] = [:]
 
-    /// Send Files to ‹device›…: the panel, its choice offered to device `id` (`name`, its short name). The same
-    /// device's panel already up comes forward instead.
-    func send(to id: ObjectIdentifier, name: String, coordinator: StreamCoordinator?) {
-        let key = Key.send(id)
+    /// Send Files to ‹device›…: the panel, its choice offered to `target`'s device. The same device's panel already up
+    /// comes forward instead.
+    func send(to target: HostStatusSnapshot.FileTarget, coordinator: StreamCoordinator?) {
+        let key = Key.send(target.key)
         if let up = open[key] { bringForward(up); return }
-        let panel = Self.panel(title: FilesMenu.panelTitle(device: name), message: FilesMenu.panelNote)
+        let panel = Self.panel(title: FilesMenu.panelTitle(device: target.name), message: FilesMenu.panelNote)
         open[key] = panel
         bringForward(nil)
         panel.begin { [weak self, weak coordinator] response in
             self?.open[key] = nil
             guard response == .OK else { return }
-            coordinator?.sendFiles(panel.urls, toDevice: id)
+            coordinator?.sendFiles(panel.urls, to: target)
         }
     }
 

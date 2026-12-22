@@ -28,8 +28,16 @@ MUTANTS = [
     ("a line break taken", ", !app.contains(\"\\n\") else { return nil }", " else { return nil }"),
     ("not set -e", "                \"set -eu\",\n", ""),
     ("copied straight into place", "                \"/usr/bin/ditto \\(quote(source)) \\\"$tmp/\\(driverName)\\\"\",", "                \"/usr/bin/ditto \\(quote(source)) \\(quote(installedPath))\","),
+    ("the quarantine and the other attributes kept", "                \"/usr/bin/xattr -crs \\\"$tmp/\\(driverName)\\\" || true\",\n", ""),
+    ("a link's file cleared of its attributes", "/usr/bin/xattr -crs ", "/usr/bin/xattr -cr "),
+    ("written by anyone who could before", "                \"/bin/chmod -R u=rwX,go=rX \\\"$tmp/\\(driverName)\\\"\",\n", ""),
+    ("its group may write", "u=rwX,go=rX", "ug=rwX,o=rX"),
+    ("a link's file made everyone's to read", "/bin/chmod -R u=rwX,go=rX ", "/bin/chmod -R -L u=rwX,go=rX "),
+    ("the access lists kept", "                \"/bin/chmod -R -N \\\"$tmp/\\(driverName)\\\"\",\n", ""),
     ("the temporary folder kept", "                \"trap '/bin/rm -rf \\\"$tmp\\\"' EXIT\",\n", ""),
-    ("not root's", "                \"/usr/sbin/chown -R root:wheel \\(quote(installedPath))\",\n", ""),
+    ("not root's", "                \"/usr/sbin/chown -R root:wheel \\\"$tmp/\\(driverName)\\\"\",\n", ""),
+    ("root's only once it is in place", ["                \"/usr/sbin/chown -R root:wheel \\\"$tmp/\\(driverName)\\\"\",\n", "                \"/usr/bin/killall coreaudiod || true\",\n            ].joined"],
+     ["", "                \"/usr/sbin/chown -R root:wheel \\(quote(installedPath))\",\n                \"/usr/bin/killall coreaudiod || true\",\n            ].joined"]),
     ("the sound not restarted", "                \"/usr/bin/killall coreaudiod || true\",\n            ].joined", "            ].joined"),
     ("remove takes the folder", "return \"set -eu; /bin/rm -rf \\(quote(installedPath)); /usr/bin/killall coreaudiod || true\"",
      "return \"set -eu; /bin/rm -rf \\(quote((installedPath as NSString).deletingLastPathComponent)); /usr/bin/killall coreaudiod || true\""),
@@ -39,10 +47,13 @@ MUTANTS = [
 caught = 0
 orig = open(SRC).read()
 for name, old, new in MUTANTS:
-    if orig.count(old) != 1:
-        print(f"{name}: NOT APPLIED (pattern found {orig.count(old)} times)"); continue
+    text = orig
+    pairs = list(zip(old, new)) if isinstance(old, list) else [(old, new)]
+    if any(orig.count(o) != 1 for o, _ in pairs):
+        print(f"{name}: NOT APPLIED (pattern found {[orig.count(o) for o, _ in pairs]} times)"); continue
+    for o, n in pairs: text = text.replace(o, n, 1)
     with tempfile.TemporaryDirectory() as t:
-        src = os.path.join(t, "MicrophoneSetup.swift"); open(src, "w").write(orig.replace(old, new, 1))
+        src = os.path.join(t, "MicrophoneSetup.swift"); open(src, "w").write(text)
         exe = os.path.join(t, "check")
         c = subprocess.run(["swiftc", "-O", "-package-name", "sill", src, os.path.join(HERE, "main.swift"), "-o", exe], capture_output=True, text=True)
         if c.returncode != 0:

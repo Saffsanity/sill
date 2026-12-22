@@ -189,12 +189,14 @@ package struct HostStatusSnapshot: Equatable {
         package init(id: ObjectIdentifier, transfer: FilesMenu.Transfer) { self.id = id; self.transfer = transfer }
     }
 
-    /// A device Sill's menu may send files to.
+    /// A device Sill's menu may send files to: its connection as the menu shows it, and its paired key, which says whose
+    /// the files are if the connection is another by the time they are chosen (FilesMenu.route).
     package struct FileTarget: Equatable {
         package let id: ObjectIdentifier
+        package let key: Data
         package var name: String
 
-        package init(id: ObjectIdentifier, name: String) { self.id = id; self.name = name }
+        package init(id: ObjectIdentifier, key: Data, name: String) { self.id = id; self.key = key; self.name = name }
     }
     /// The Mac's sound while it is wanted (Send Audio on, something streams, a device plays it); nil
     /// otherwise.

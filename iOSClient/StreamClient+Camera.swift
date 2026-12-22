@@ -41,7 +41,9 @@ struct CameraSessionState {
 // the encoder; this keeps the session's state and carries them out.
 //
 // - The switch (`shareCameraKey`, the Settings panel's This iPad group, a beta) starts off at every launch: the camera
-//   runs only after the person turned it on since Sill launched; it stays on through reconnects and moves.
+//   runs only after the person turned it on since Sill launched; it stays on through reconnects and moves, and goes off
+//   when a session starts with another Mac (StreamClient+Trust, SharedWith). A Mac this device has not proven to be one
+//   it paired with is read as one that says `unpaired` (MacTrust.heard), whatever it says.
 // - The offer (kind 46 type 1 without a codec): while the switch is on and the Mac's list says `camera` 1 or more,
 //   on each connection, again when the Mac's camera comes back from its switch, Sill Camera's readiness, a lock or
 //   pairing (it must be said again within 10 s: CameraHostPolicy.grace), with its pause when it changes; `claim` once
@@ -119,21 +121,18 @@ extension StreamClient {
 
     /// The Settings row's switch moved.
     func cameraSwitchChanged() {
-        if Self.shareCameraOn {
+        if sharesCamera {
             cameraSession.offer.claimOwed = true
             cameraSession.offer.offered = false
         }
-        updateCamera(why: "the switch \(Self.shareCameraOn ? "on" : "off")")
+        updateCamera(why: "the switch \(sharesCamera ? "on" : "off")")
     }
 
     /// Camera: Front | Back.
     func cameraPositionChanged() { updateCamera(why: "the \(Self.cameraPosition) camera chosen") }
 
     /// The chip's Stop: Share Camera off (CameraPolicy's Q14: Stop turns it off).
-    func stopSharingCamera() {
-        UserDefaults.standard.set(false, forKey: Self.shareCameraKey)
-        cameraSwitchChanged()
-    }
+    func stopSharingCamera() { shareCamera(false) }
 
     /// A move handed the session to its new connection (`finishMove`): the Mac knows the new one afresh, so the offer
     /// goes again on it (no claim) and the camera waits for its kind 16; the capture stays warm meanwhile.
@@ -164,7 +163,7 @@ extension StreamClient {
     func updateCamera(why: String) {
         guard !cameraSession.mocked else { return }
         var s = cameraSession
-        let switchOn = Self.shareCameraOn
+        let switchOn = sharesCamera      // on, and on for this session's Mac (SharedWith)
         let position = Self.cameraPosition
         // What iOS says.
         let status = AVCaptureDevice.authorizationStatus(for: .video)

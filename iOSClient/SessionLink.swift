@@ -52,9 +52,15 @@ import Network
 /// input, pings, stats and the camera never queue behind a file in Sill's own queue. What a file may have
 /// on its way beyond that is its acknowledgement window's (FileFlow, DeviceFiles).
 ///
-/// Foundation and Network only: it is checked on its own with swiftc against a local stand-in for
-/// the Mac whose old connection is slow (docs/direct-wireless-plan.md, the review fixes), and with
-/// DeviceFiles against the Mac's own FileHub (Tests/checks/device-files).
+/// It is also where MacTrust's rule holds for everything at once (2026-12-21): what is this device's own (its password for
+/// the Mac, its camera, its microphone, its files) goes out only on a connection whose Mac this device has proven to be
+/// one it paired with (`prove`), whatever a feature thinks it knows of the Mac. A connection is unproven until then, so
+/// every new one starts so.
+///
+/// Foundation and Network only, with MacTrust: it is checked on its own with swiftc against a local stand-in for
+/// the Mac whose old connection is slow (docs/direct-wireless-plan.md, the review fixes), with
+/// DeviceFiles against the Mac's own FileHub (Tests/checks/device-files), and against a Mac that lies
+/// (Tests/checks/mac-trust).
 final class SessionLink {
     /// What a fence or a hold let go of when it ended: how many messages went out, how many still
     /// wait (for another fence, or the hold), whether nothing stands any more (`clear`: what waited,
@@ -83,6 +89,9 @@ final class SessionLink {
 
     private let lock = NSLock()
     private var current: NWConnection?
+    /// The connections whose Mac is proven (`prove`): the session's, and during a move the one that takes over. Kept, not
+    /// compared by address, so none can be taken for another that came later.
+    private var provenOn: [NWConnection] = []
     /// Hand-overs whose fence is still up, oldest first.
     private var fences: [Fence] = []
     /// The session's connection has lost its path, and a move to another is under way.
@@ -173,13 +182,48 @@ final class SessionLink {
     /// Setting it leaves the fences and the hold alone; `dropHandOver` ends them.
     var connection: NWConnection? {
         get { lock.lock(); defer { lock.unlock() }; return current }
-        set { lock.lock(); current = newValue; inputs = waitingInputs; lock.unlock() }
+        set {
+            lock.lock()
+            current = newValue
+            provenOn.removeAll { $0 !== newValue }
+            inputs = waitingInputs
+            lock.unlock()
+        }
+    }
+
+    // MARK: The Mac this device paired with
+
+    /// The Mac at the other end of `c` is (`yes`), or is no longer, one this device paired with, by the key `c` showed in
+    /// its handshake (MacTrust.proven; StreamClient.macTrustChanged says it). A move says it of its new connection before
+    /// that takes the session over, so nothing of the session's stops in between.
+    func prove(_ c: NWConnection, _ yes: Bool) {
+        lock.lock(); defer { lock.unlock() }
+        provenOn.removeAll { $0 === c || $0 !== current }
+        if yes { provenOn.append(c) }
+    }
+
+    /// Whether the session's connection is with a proven Mac.
+    var proven: Bool {
+        lock.lock(); defer { lock.unlock() }
+        return provenLocked
+    }
+
+    private var provenLocked: Bool { current.map { c in provenOn.contains { $0 === c } } ?? false }
+
+    /// Whether `data`, a serialized message, may go to the session's Mac (MacTrust.sends). Under the lock.
+    private func mayGoLocked(_ data: Data) -> Bool {
+        if MacTrust.sends(data.first, proven: provenLocked) { return true }
+        #if DEBUG
+        print("trust: a message of kind \(data.first ?? 0) not sent: this Mac is not one this device paired with")
+        #endif
+        return false
     }
 
     /// One message to the Mac: on the session's connection, or kept, in order, while a fence or a
     /// hold stands.
     func send(_ data: Data) {
         lock.lock(); defer { lock.unlock() }
+        guard mayGoLocked(data) else { return }
         if Self.isInput(data) { lastInput = ProcessInfo.processInfo.systemUptime }
         if !fences.isEmpty || holding != nil {
             waiting.append(data)
@@ -196,7 +240,7 @@ final class SessionLink {
     /// handed.
     func sendPad(_ data: Data, taken: @escaping () -> Void) -> Bool {
         lock.lock(); defer { lock.unlock() }
-        guard fences.isEmpty, holding == nil, let c = current else { return false }
+        guard fences.isEmpty, holding == nil, let c = current, mayGoLocked(data) else { return false }
         lastInput = ProcessInfo.processInfo.systemUptime
         let bytes = data.count
         let epoch = ledger.handed(bytes, .first, to: ObjectIdentifier(c))
@@ -218,7 +262,7 @@ final class SessionLink {
     func sendMicrophone(_ data: Data, unsentAtMost: Int) -> MicrophoneSend {
         lock.lock(); defer { lock.unlock() }
         guard fences.isEmpty && holding == nil else { return .fenced }
-        guard let c = current else { return .noConnection }
+        guard let c = current, mayGoLocked(data) else { return .noConnection }
         guard micUnsent < unsentAtMost else { return .behind }
         micUnsent += 1
         handLocked(data, .microphone, to: c)
@@ -231,7 +275,7 @@ final class SessionLink {
     /// whose next frame is then a keyframe (CameraPacing.sends), so the camera never waits in front of input.
     func sendCamera(_ data: Data) -> Bool {
         lock.lock(); defer { lock.unlock() }
-        guard fences.isEmpty, holding == nil, let c = current else { return false }
+        guard fences.isEmpty, holding == nil, let c = current, mayGoLocked(data) else { return false }
         handLocked(data, .camera, to: c)
         return true
     }
@@ -242,7 +286,7 @@ final class SessionLink {
     /// kept in `waiting`. `.later`: try again once `onRoom` says so, or on the sender's clock.
     func sendFile(_ data: Data, on c: NWConnection) -> FileSend {
         lock.lock(); defer { lock.unlock() }
-        guard current === c else { return .gone }
+        guard current === c, mayGoLocked(data) else { return .gone }
         guard UplinkLedger.filesMayGo(pending: ledger.pending(for: ObjectIdentifier(c)), fenced: !fences.isEmpty,
                                       held: holding != nil) else {
             ledger.wantRoom()
@@ -360,7 +404,8 @@ final class SessionLink {
         }
         let out = waiting
         waiting = []
-        if let c = current { for data in out { handLocked(data, .first, to: c) } }
+        // Asked again as it goes: what waited goes to this connection's Mac, whatever the one before it was.
+        if let c = current { for data in out where mayGoLocked(data) { handLocked(data, .first, to: c) } }
         let close = fencedOff
         fencedOff = []
         return Released(held: out.count, waiting: 0, clear: true, seconds: seconds, close: close)
