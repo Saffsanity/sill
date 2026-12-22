@@ -13,7 +13,7 @@
 //   Tests/checks/screenless-lock/run.sh --mutants   one-line mutants of those rules and of their wiring; each must fail it
 //
 // How: a Mac modelled (its monitors, macOS's stand-in, its screens' sleep, its lock), with the coordinator's glue copied
-// around the real rules (each part names the function it copies). First Noah's Mac mini by hand, then 4,000 random lives:
+// around the real rules (each part names the function it copies). First a Mac mini with no monitor, by hand, then 4,000 lives:
 // devices paired and not come and go, a person changes a switch, a permission or the paired devices, monitors come and go,
 // macOS sleeps the screens, locks the Mac or takes Sill's display away, Sill restarts. At each lock Sill makes on a Mac
 // with no screen, three futures with nobody there are played on copies (the display taken, Sill restarted, the screens
@@ -180,8 +180,8 @@ struct Mac {
         if host.rule.pending { if host.tickAt == nil { host.tickAt = now + P.tick } } else { host.tickAt = nil }
     }
     mutating func tick() {
-        let waited = host.rule.waitingSince != nil
-        let actions = host.rule.tick(at: now, mac: locked ? .screenLocked : .unlocked, display: P.typesAt(roles, back: back))
+        let waited = host.rule.waitingSince != nil, shows = P.typesAt(roles, back: back)
+        let actions = host.rule.tick(at: now, mac: locked ? .screenLocked : .unlocked, display: shows)
         if waited, host.rule.waitingSince == nil {
             onWaitEnd?(self, actions.compactMap { if case .line(let l) = $0 { return l } else { return nil } })
         }
@@ -288,7 +288,7 @@ struct Mac {
     }
 }
 
-// MARK: - Noah's Mac mini, by hand
+// MARK: - A Mac mini with no monitor, by hand
 
 let ipad = 1, guest = 2
 /// A Mac mini with no monitor, everything as Sill sets it: the iPad paired, used from 10 to 100, and gone for a minute.
