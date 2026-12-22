@@ -151,6 +151,7 @@ check(newOrderHome == cases, "the new order brought \(newOrderHome) of \(cases) 
 let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
     .deletingLastPathComponent()
 func source(_ path: String) -> String { (try? String(contentsOf: root.appendingPathComponent(path), encoding: .utf8)) ?? "" }
+func occurrences(_ text: String, in s: String) -> Int { s.components(separatedBy: text).count - 1 }
 let stageSource = source("Sources/SillHost/VirtualStage.swift")
 let coordinator = source("Sources/SillHost/StreamCoordinator.swift")
 check(!stageSource.isEmpty && !coordinator.isEmpty, "the sources read (\(root.path))")
@@ -158,9 +159,25 @@ check(stageSource.contains("func releaseHome() async"), "VirtualStage has its wa
 check(stageSource.contains("StageRelease.decide(") && stageSource.contains("StageRelease.afterRemoval("),
       "releaseHome and its look after the removal follow StageRelease")
 check(stageSource.contains("homeward = (p, display?.displayID)"), "releaseWindow notes the window on its way home and the display it left")
-// select's Desktop or nothing: the display goes once the window is home.
-check(coordinator.contains("                await stage.leaveFullScreenIfNeeded()\n                await stage.releaseHome()\n            }"),
-      "select's Desktop or nothing waits for the window to leave Sill's display")
+// select's Desktop or nothing: the display goes once the window is home, or waits, empty, for the next pick (StageWait).
+check(coordinator.contains("                let waits = stageMayWait(desktop: source == .desktop)\n                await stage.leaveFullScreenIfNeeded()\n"
+                           + "                await stage.releaseHome(keepingDisplay: waits)\n                if waits { stage.waitForPick() }\n            }"),
+      "select's Desktop or nothing waits for the window to leave Sill's display, which then waits for a pick where it may")
+check(coordinator.contains("        if stage.waits, !stageMayWait(desktop: (selecting?.target ?? active) == .desktop) { stage.destroyDisplay() }"),
+      "a display that waits goes as soon as something speaks against it")
+check(occurrences("lookAtWaitingStage()", in: coordinator) == 4 && coordinator.contains("        lookAtVirtualDesktop()\n        lookAtWaitingStage()                 // a display that waits")
+      && coordinator.contains("            self.lookAtDisplays(changed: true)\n            self.lookAtWaitingStage() "),
+      "…asked at each change of the lock, of the displays, and of their numbers")
+check(coordinator.contains("allowed: lockAllowed.virtualDisplay,\n                                     realScreens: displayWatch.real, sillsDesktop: hasHeadlessDisplay || asksForSills,\n"
+                           + "                                     shares: displays.sharing(.stage) != nil))")
+      && coordinator.contains("let asksForSills = catalog.virtualDesktopStop && catalog.desktopDisplayUUID == DesktopDisplays.virtualDesktopChoice"),
+      "…by what the coordinator sees of each")
+check(stageSource.contains("try? await Task.sleep(for: .seconds(StageWait.seconds))\n            guard !Task.isCancelled, let self, self.waits else { return }\n            self.destroyDisplay("),
+      "its wait over, it goes")
+check(stageSource.contains("        guard waiting == nil, display != nil, placement == nil else { return }"), "a wait under way is not begun anew, nor one for a display with a window")
+check(stageSource.contains("        self.refreshHz = refreshHz\n        endWait() "), "a window staged ends the wait before anything of the staging waits")
+check(stageSource.contains("    func destroyDisplay(note: String? = nil) {\n        endWait()\n"), "…and so does the display's going")
+check(stageSource.contains("        let waited = waiting != nil ") && stageSource.contains("        if !waited { onLost?() }"), "macOS taking an empty display away starts nothing again, and is no loss of a stream's")
 check(coordinator.contains("await stage.leaveFullScreenIfNeeded(); await stage.releaseHome()\n                if case .window = source"),
       "Virtual Display turned off waits for the window too")
 check(coordinator.contains("if virtualDisplay { await stage.releaseHome() }   // nothing streams"), "a stream that did not start waits too")
@@ -176,6 +193,23 @@ check(coordinator.contains("guard !shuttingDown else { stage.release(); active =
 // A pick of another window keeps the display: the old window home, nothing removed.
 check(coordinator.contains("if let staged = stage.placement, staged.windowID != id {\n                    await stage.leaveFullScreenIfNeeded()\n                    await stage.releaseHome(keepingDisplay: true)\n                }"),
       "a pick of another window waits for the home frame and normally keeps the display")
+
+// MARK: The wait for another pick (StageWait, #333)
+
+check(StageWait.seconds == 10, "ten seconds")
+check(StageWait.waits(.init()), "the Desktop streams to a device from the Mac's own screen, unlocked: the empty display waits")
+for (what, change) in [("nothing streams", { $0.desktop = false }), ("no device is there", { $0.devices = 0 }), ("locked, or off the console", { $0.allowed = false }),
+                       ("no screen of the Mac's works", { $0.realScreens = 0 }), ("Sill's Desktop display is there, or asked for", { $0.sillsDesktop = true }),
+                       ("another display has its number", { $0.shares = true })] as [(String, (inout StageWait.Seen) -> Void)] {
+    var seen = StageWait.Seen(desktop: true, devices: 2, allowed: true, realScreens: 3, sillsDesktop: false, shares: false)
+    check(StageWait.waits(seen), "two devices, three screens: it waits")
+    change(&seen)
+    check(!StageWait.waits(seen), "\(what): it goes at once")
+}
+// Noah's log, 2026-11-14 to 12-21: the seconds from a display's removal for the Desktop until the next one was up, where that
+// was under a minute (19 of 44). What waiting spares, a removal and a make each time.
+let gaps: [Double] = [0.7, 0.7, 2.4, 3.1, 3.3, 3.6, 4.1, 4.6, 5.1, 5.5, 5.8, 6.3, 6.9, 8.1, 10.0, 24.4, 36.1, 40.4, 41.9]
+check(gaps.filter { $0 < StageWait.seconds }.count == 14 && gaps.filter { $0 < 30 }.count == 16, "ten seconds spare 14 of the 16 that thirty would")
 
 // Verify restoration after a cross-display move leaves the phone-sized window behind.
 let restoreHome = CGRect(x: 30, y: 76, width: 1120, height: 550)

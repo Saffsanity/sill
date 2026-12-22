@@ -9,7 +9,8 @@ import StreamProtocol
 ///
 /// macOS remembers a display's arrangement and mode by its vendor, product and serial, and DesktopDisplays.role tells
 /// Sill's two displays apart by them, so a role's identity never changes: the stage's since milestone 3 ("Sill", vendor
-/// 0x5111, product 0x0001, serial 1), the Desktop's since #200 ("Sill Desktop", product 0x0002, serial 2). The raw value
+/// 0x5111, product 0x0001, serial 1), the Desktop's since #200 ("Sill Desktop", product 0x0002, serial 2); only one made
+/// beside another of its role has another serial (`serial(beside:)`). The raw value
 /// is the word DisplayMakeGuard's marker gives the role. Pure; checked by Tests/checks/sill-displays.
 enum SillDisplayRole: String, CaseIterable {
     case stage
@@ -38,4 +39,9 @@ enum SillDisplayRole: String, CaseIterable {
         case .desktop: return 2
         }
     }
+
+    /// The serial of a display of this role made beside `beside` others of it, for a number of its own (DisplayNumbers):
+    /// macOS makes no second display of one identity. The first has the role's own; vendor and product, which say the role
+    /// (DesktopDisplays.role), are the same for all.
+    func serial(beside: Int) -> UInt32 { serial + 100 * UInt32(max(0, beside)) }
 }

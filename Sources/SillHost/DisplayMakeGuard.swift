@@ -7,17 +7,22 @@ import Foundation
 /// plan.md §9, as revised 2026-11-18):
 /// - Just before making any display of Sill's (the stage's for a picked window, the Desktop's for a Mac with no
 ///   working screen), Sill.app writes a marker (`Store.markerName` in ~/Library/Application Support/Sill: what it
-///   makes and when, synced), and removes it once the display came up or failed (`waitUntilOnline` returned), and at
-///   a clean quit.
-/// - At launch a marker means the last run ended while making a display, by a crash or a forced quit: one more stop in
-///   a row (`displayMakeStops` in Sill.app's defaults). Two in a row and Sill makes no display by itself (`holds`): the
-///   stage streams windows where they are, and a Mac with no working screen streams what macOS shows, until the person
-///   chooses Try Again (Settings › Virtual Display). A display that comes up resets the count; so does Try Again.
+///   makes and when, synced). It goes once the make failed, once that display has gone (Sill removed it, or macOS), once
+///   Sill has lived `settle` seconds with it, and at a clean quit. It is the newest make's alone: the end of an older
+///   display, the one being replaced among them, never takes it.
+/// - At launch a marker means the last run ended while making a display or right after, by a crash or a forced quit: one
+///   more stop in a row (`displayMakeStops` in Sill.app's defaults). Two in a row and Sill makes no display by itself
+///   (`holds`): the stage streams windows where they are, and a Mac with no working screen streams what macOS shows,
+///   until the person chooses Try Again (Settings › Virtual Display). A display Sill has lived `settle` seconds with
+///   puts the count back to 0; so does Try Again.
+/// - Until 2026-12 (0.7.0) the marker went, and the count went back, as soon as a display was up, and the guard never held
+///   for the person it was made for: in four of #380's five stops the run's first display came up, and Sill stopped as it
+///   made it again for its menu bar, so every launch counted one stop and never two.
 /// - The CLI keeps no marker: it makes displays only with --virtual-display, run by a person watching. TEST ONLY:
 ///   `SILL_TEST_MAKE_GUARD=<folder>` gives a test host one there (the count in a file beside it), so a gate trips it
 ///   with a marker of its own and never touches Sill.app's.
 ///
-/// The rule is pure (`atLaunch`, `holds`, `afterMake`, the marker's words, the lines); `Store` keeps the marker and the
+/// The rule is pure (`atLaunch`, `holds`, `afterLiving`, the marker's words, the lines); `Store` keeps the marker and the
 /// count in the folder and the counter it is given, so the check runs it in a folder of its own. Main actor only, as
 /// the displays are made there. Checked by Tests/checks/virtual-desktop.
 enum DisplayMakeGuard {
@@ -32,8 +37,13 @@ enum DisplayMakeGuard {
     /// Whether Sill makes no display by itself.
     static func holds(stops: Int) -> Bool { stops >= tripAt }
 
-    /// The count after a make: 0 once a display came up, unchanged when it did not (a refusal or a timeout is no stop).
-    static func afterMake(cameUp: Bool, stops: Int) -> Int { cameUp ? 0 : stops }
+    /// How long Sill lives with a display it made before that make counts as gone well, in seconds: #380's stops came at
+    /// most 1.3 s after a display was up.
+    static let settle: Double = 5
+
+    /// The count once Sill has lived `seconds` with a display that came up: 0 from `settle` on. Before that it stays, as it
+    /// does after a make that failed (a refusal or a timeout is no stop): a display that is only just up proves nothing.
+    static func afterLiving(seconds: Double, stops: Int) -> Int { seconds >= settle ? 0 : stops }
 
     /// What a marker says: the display's role ("stage", "desktop") and when, as ISO 8601 in UTC.
     static func marker(role: String, at date: Date) -> String {
@@ -91,6 +101,8 @@ enum DisplayMakeGuard {
         private let writeStops: (Int) -> Void
         /// Stops in a row, as kept.
         private(set) var stops: Int
+        /// The newest make's number in this run, 0 before the first: the marker on disk is that make's alone.
+        private(set) var newest = 0
         /// The launch's line (nil: the last run left no marker).
         let launchLine: String?
 
@@ -130,25 +142,36 @@ enum DisplayMakeGuard {
         /// Whether Sill makes no display by itself now.
         var holds: Bool { DisplayMakeGuard.holds(stops: stops) }
 
-        /// Just before the private calls that make a display: the marker, written and synced.
-        func willMake(_ role: String, at date: Date = Date()) {
+        /// Just before the private calls that make a display: the marker, written and synced. The make's number, which its
+        /// end is said with (`over`, `lived`).
+        @discardableResult
+        func willMake(_ role: String, at date: Date = Date()) -> Int {
+            newest += 1
             let url = folder.appendingPathComponent(Self.markerName)
             let data = Data(DisplayMakeGuard.marker(role: role, at: date).utf8)
             guard FileManager.default.createFile(atPath: url.path, contents: data),
-                  let handle = try? FileHandle(forWritingTo: url) else { return }
+                  let handle = try? FileHandle(forWritingTo: url) else { return newest }
             try? handle.synchronize()
             try? handle.close()
+            return newest
         }
 
-        /// The make returned (`cameUp`: the display is there): the marker gone, the count reset when it came up.
-        func made(cameUp: Bool) {
-            try? FileManager.default.removeItem(at: folder.appendingPathComponent(Self.markerName))
-            let after = DisplayMakeGuard.afterMake(cameUp: cameUp, stops: stops)
+        /// The make came to nothing, or its display has gone (Sill removed it, or macOS did): no stop, and the count as it was.
+        func over(_ make: Int) {
+            if make == newest { takeMarkerBack() }
+        }
+
+        /// Sill has lived `seconds` with that make's display: from `settle` on the count is 0, and its marker goes.
+        func lived(_ make: Int, seconds: Double) {
+            let after = DisplayMakeGuard.afterLiving(seconds: seconds, stops: stops)
             if after != stops { stops = after; writeStops(after) }
+            if make == newest, seconds >= DisplayMakeGuard.settle { takeMarkerBack() }
         }
 
         /// A clean quit: a make in flight is no stop.
-        func quitting() {
+        func quitting() { takeMarkerBack() }
+
+        private func takeMarkerBack() {
             try? FileManager.default.removeItem(at: folder.appendingPathComponent(Self.markerName))
         }
 

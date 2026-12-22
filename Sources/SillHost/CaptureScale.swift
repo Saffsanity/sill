@@ -141,7 +141,7 @@ enum CaptureScale {
 /// played no part: those five were made beside the Mac's own Retina display, and on 2026-10-27,
 /// beside an external 2560×1440 display at 1x, every one came up at 2x ("filter (2560.0, 2264.0)
 /// scale 2.0"). So every side is held to 800 points or more, which macOS kept at 2x whatever the
-/// other side: the smallest display Sill makes is 800×830 (800 and a 30-point menu bar).
+/// other side: the smallest display Sill makes is 800×824 (800 and 24 points for the menu bar: `menuRoom`).
 ///
 /// Pure, with CaptureScale (Tests/checks/capture-scale).
 enum VirtualDisplaySize {
@@ -154,6 +154,15 @@ enum VirtualDisplaySize {
     static func clamp(_ s: CGSize) -> CGSize {
         CGSize(width: min(max(s.width, minSide), maxSide), height: min(max(s.height, minSide), maxSide))
     }
+
+    /// How much taller than the window's room the display is made, for the menu bar macOS draws at its top, on macOS
+    /// `major`: 24 points on 14 and 15, which draw that; 40 from 26 on, which draw 30 or 31 (every Sill.log so far). A few
+    /// points too many show on no device, which gets the window's rectangle alone; too few, and the display a run made
+    /// first was removed and made again as soon as the bar was measured (24 everywhere until 2026-12: three changes of this
+    /// Mac's displays at every run's first pick on macOS 26 and 27, 15 of 87 makes in Noah's log; four of #380's five stops
+    /// came in that second make, and a monitor may not come back from a change, #333). The same at every make, so that all
+    /// have one size and macOS finds its arrangement for it; only a taller bar still has the display made again.
+    static func menuRoom(macOS major: Int) -> CGFloat { major > 15 ? 40 : 24 }
 
     /// The display's size below its menu bar that fits a device's panel of `panel` points at every Aa
     /// scale and in both orientations: a square of the panel's longer edge ÷ 0.5 (the slider's smallest
