@@ -4,7 +4,7 @@
 // install. film.js says what a frame is, wall.metal draws the wall and finishes the pixels, and this file is the hands:
 // a drawing vocabulary over Core Graphics (`Canvas`), the GPU passes (`Stage`), and the stills.
 ObjC.import('Foundation'); ObjC.import('AppKit'); ObjC.import('CoreGraphics'); ObjC.import('CoreText');
-ObjC.import('Metal'); ObjC.import('ImageIO'); ObjC.import('CoreVideo'); ObjC.import('CoreMedia'); ObjC.import('AVFoundation');
+ObjC.import('Metal'); ObjC.import('ImageIO'); ObjC.import('IOSurface'); ObjC.import('CoreImage'); ObjC.import('CoreVideo'); ObjC.import('CoreMedia'); ObjC.import('AVFoundation');
 ObjC.bindFunction('MTLCreateSystemDefaultDevice', ['id', []]);
 // setFragmentBuffer:offset:atIndex: by its own name: the bridge takes the short form for setFragmentBufferOffset:atIndex:.
 ObjC.bindFunction('objc_msgSend', ['void', ['id', 'selector', 'id', 'unsigned long', 'unsigned long']]);
@@ -238,6 +238,11 @@ class Stage {
     d.usage = 5; d.storageMode = 0;
     return { buffer, texture: buffer.newTextureWithDescriptorOffsetBytesPerRow(d, 0, this.w * 4) };
   }
+  // A film frame's own memory as a render target.
+  surface(s) {
+    const d = $.MTLTextureDescriptor.texture2DDescriptorWithPixelFormatWidthHeightMipmapped(80, this.w, this.h, false);
+    d.usage = 5; d.storageMode = 0; return this.dev.newTextureWithDescriptorIosurfacePlane(d, s, 0);
+  }
   data(floats) { const d = bytes(new Float32Array(floats)); return this.dev.newBufferWithBytesLengthOptions(d.bytes, d.length, 0); }
   pass(commands, name, to, textures, buffers) {
     const d = $.MTLRenderPassDescriptor.renderPassDescriptor, a = d.colorAttachments.objectAtIndexedSubscript(0);
@@ -252,8 +257,8 @@ class Stage {
     const t = index / film.fps, s = film.state(t);
     for (const name of ['under', 'over']) { const g = this.g[name]; g.begin(); film.paint(g, name, t); g.end(); }
     const frame = this.data([this.w, this.h, this.k, this.samples, index % 4096, s.exposure, s.bloom, s.grain, s.glow[0], s.glow[1], s.glow[2], s.glow[3], s.fade, s.vignette, s.views.length, t]);
-    const views = []; for (const v of s.views) views.push(...v.rect, v.radius, v.scale, v.opacity === undefined ? 1 : v.opacity, v.set || 0, v.x, v.y, v.k, v.focal || film.focal, v.ambient, v.spill, 0, v.plaster, v.at[0], v.at[1], 0, 0);
-    if (!views.length) for (let i = 0; i < 20; i++) views.push(0);
+    const views = []; for (const v of s.views) views.push(...v.rect, v.radius, v.scale, v.opacity === undefined ? 1 : v.opacity, v.set || 0, v.x, v.y, v.k, v.focal || film.focal, v.ambient, v.spill, 0, v.plaster, v.at[0], v.at[1], 0, 0, ...(v.drift || [0, 0, 0]), 0);
+    if (!views.length) for (let i = 0; i < 24; i++) views.push(0);
     const vb = this.data(views), lb = this.data(s.lights);
     const c = this.queue.commandBuffer;
     this.pass(c, 'wall', this.wallTex, [], [frame, vb, lb]);
@@ -275,6 +280,83 @@ class Stage {
   }
 }
 
+// MARK: - Film files
+
+// AVFoundation's classes, by name (the bridge does not list them).
+const AV = name => { if (!AV.loaded) { $.NSBundle.bundleWithPath('/System/Library/Frameworks/AVFoundation.framework').load; AV.loaded = true; } const c = $.NSClassFromString(name); if (!c) throw new Error('no class ' + name); return c; };
+const pause = () => $.NSThread.sleepForTimeInterval(0.002);
+const fail = (what, w) => { throw new Error(what + ': ' + (w && w.error && !w.error.isNil() ? ObjC.unwrap(w.error.localizedDescription) + ' ' + ObjC.unwrap(w.error.description).slice(0, 300) : 'status ' + (w ? w.status : '?'))); };
+const COLOUR = { ColorPrimaries: 'ITU_R_709_2', TransferFunction: 'ITU_R_709_2', YCbCrMatrix: 'ITU_R_709_2' };
+const BGRA = 1111970369;
+
+// Apple's software H.264, always: Sill streams on the Mac's one hardware encoder. 4K at 60 needs level 5.2.
+class Writer {
+  constructor(file, w, h, megabits) {
+    const url = $.NSURL.fileURLWithPath($(file)); $.NSFileManager.defaultManager.removeItemAtURLError(url, $());
+    this.writer = AV('AVAssetWriter').assetWriterWithURLFileTypeError(url, $('public.mpeg-4'), $());
+    this.input = AV('AVAssetWriterInput').assetWriterInputWithMediaTypeOutputSettings($('vide'), $({
+      AVVideoCodecKey: 'avc1', AVVideoWidthKey: w, AVVideoHeightKey: h, AVVideoColorPropertiesKey: COLOUR,
+      AVVideoCompressionPropertiesKey: { AverageBitRate: Math.round(megabits * 1e6), ProfileLevel: h > 1080 ? 'H264_High_5_2' : 'H264_High_4_2', H264EntropyMode: 'CABAC', MaxKeyFrameInterval: 120, ExpectedFrameRate: 60, AllowFrameReordering: false },
+      AVVideoEncoderSpecificationKey: { EncoderID: 'com.apple.videotoolbox.videoencoder.h264', EnableHardwareAcceleratedVideoEncoder: false },
+    }));
+    this.input.expectsMediaDataInRealTime = false;
+    this.adaptor = AV('AVAssetWriterInputPixelBufferAdaptor').assetWriterInputPixelBufferAdaptorWithAssetWriterInputSourcePixelBufferAttributes(this.input, $({ PixelFormatType: BGRA, Width: w, Height: h, IOSurfaceProperties: {}, MetalCompatibility: true }));
+    this.writer.addInput(this.input);
+    if (!this.writer.startWriting) fail('cannot start writing ' + file, this.writer);
+    this.writer.startSessionAtSourceTime($.CMTimeMake(0, 60)); this.count = 0;
+  }
+  // One frame: `body` is given a buffer to draw into.
+  append(body) {
+    while (!this.input.isReadyForMoreMediaData) { if (+this.writer.status !== 1) fail('the writer stopped', this.writer); pause(); }
+    const ref = Ref(), st = $.CVPixelBufferPoolCreatePixelBuffer(null, this.adaptor.pixelBufferPool, ref);
+    if (st !== 0) throw new Error('no pixel buffer: ' + st);
+    body(ref[0]);
+    if (!this.adaptor.appendPixelBufferWithPresentationTime(ref[0], $.CMTimeMake(this.count, 60))) fail('frame ' + this.count, this.writer);
+    $.CVPixelBufferRelease(ref[0]); this.count++;
+  }
+  close() { this.input.markAsFinished; if (!this.writer.finishWriting) fail('cannot finish', this.writer); }
+}
+
+const asset = file => AV('AVURLAsset').URLAssetWithURLOptions($.NSURL.fileURLWithPath($(file)), $({ AVURLAssetPreferPreciseDurationAndTimingKey: true }));
+const track = (a, kind) => { const t = a.tracksWithMediaType($(kind)); return +t.count ? t.objectAtIndex(0) : null; };
+const seconds = t => +$.CMTimeGetSeconds(t);
+// The samples of a track, one after another; `body(sample, seconds)`.
+function samples(a, t, settings, body) {
+  const reader = AV('AVAssetReader').assetReaderWithAssetError(a, $()), out = AV('AVAssetReaderTrackOutput').assetReaderTrackOutputWithTrackOutputSettings(t, settings ? $(settings) : $());
+  out.alwaysCopiesSampleData = false; reader.addOutput(out); if (!reader.startReading) fail('cannot read', reader);
+  return () => { while (true) { const b = out.copyNextSampleBuffer, at = seconds($.CMSampleBufferGetPresentationTimeStamp(b)); if (isNaN(at)) { if (+reader.status === 1) continue; if (+reader.status !== 2) fail('reading stopped', reader); return null; } if (+$.CMSampleBufferGetNumSamples(b) > 0) return [b, at]; } };
+}
+// Pieces of film, one after another as they are, with the sound under them; the index first, so it plays while it loads.
+function join(pieces, sound, file, title) {
+  const whole = AV('AVMutableComposition').composition, t = whole.addMutableTrackWithMediaTypePreferredTrackID($('vide'), 0); let at = $.CMTimeMake(0, 60);
+  for (const p of pieces) { const a = asset(p), v = track(a, 'vide'); if (!v) throw new Error('no picture in ' + p); if (!t.insertTimeRangeOfTrackAtTimeError($.CMTimeRangeMake($.CMTimeMake(0, 60), a.duration), v, at, $())) throw new Error('cannot join ' + p); at = $.CMTimeAdd(at, a.duration); }
+  const url = $.NSURL.fileURLWithPath($(file)); $.NSFileManager.defaultManager.removeItemAtURLError(url, $());
+  const w = AV('AVAssetWriter').assetWriterWithURLFileTypeError(url, $('public.mpeg-4'), $()); w.shouldOptimizeForNetworkUse = true;
+  if (title) { const m = AV('AVMutableMetadataItem').metadataItem; m.identifier = $('comn/title'); m.value = $(title); w.metadata = $([m]); }
+  const v = AV('AVAssetWriterInput').assetWriterInputWithMediaTypeOutputSettingsSourceFormatHint($('vide'), $(), t.formatDescriptions.objectAtIndex(0)); v.expectsMediaDataInRealTime = false; w.addInput(v);
+  const heard = asset(sound), s = AV('AVAssetWriterInput').assetWriterInputWithMediaTypeOutputSettings($('soun'), $({ AVFormatIDKey: 1633772320, AVSampleRateKey: 48000, AVNumberOfChannelsKey: 2, AVEncoderBitRateKey: 256000 })); s.expectsMediaDataInRealTime = false; w.addInput(s);
+  if (!w.startWriting) fail('cannot start ' + file, w); w.startSessionAtSourceTime($.CMTimeMake(0, 60));
+  const nextV = samples(whole, t, null), nextS = samples(heard, track(heard, 'soun'), { AVFormatIDKey: 1819304813, AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true, AVLinearPCMIsNonInterleaved: false, AVLinearPCMIsBigEndianKey: false });
+  let a = nextV(), b = nextS(), frames = 0;
+  while (a || b) {
+    let moved = false;
+    if (a && v.isReadyForMoreMediaData) { if (!v.appendSampleBuffer(a[0])) fail('picture ' + frames, w); frames++; a = nextV(); if (!a) v.markAsFinished; moved = true; }
+    if (b && s.isReadyForMoreMediaData) { if (!s.appendSampleBuffer(b[0])) fail('sound', w); b = nextS(); if (!b) s.markAsFinished; moved = true; }
+    if (!moved) { if (+w.status !== 1) fail('the writer stopped', w); pause(); }
+  }
+  w.endSessionAtSourceTime(at); if (!w.finishWriting) fail('cannot finish', w); return frames;
+}
+const size = f => +$.NSFileManager.defaultManager.attributesOfItemAtPathError($(f), $()).objectForKey('NSFileSize').js;
+function save(image, file, quality) {
+  const url = $.NSURL.fileURLWithPath($(file)), jpg = /jpe?g$/.test(file), d = $.CGImageDestinationCreateWithURL(url, $(jpg ? 'public.jpeg' : 'public.png'), 1, $());
+  $.CGImageDestinationAddImage(d, image, jpg ? $({ kCGImageDestinationLossyCompressionQuality: quality || 0.92 }) : $()); if (!$.CGImageDestinationFinalize(d)) throw new Error('cannot write ' + file);
+}
+// Frames of a finished film, as it plays.
+function grab(file, times, each) {
+  const g = AV('AVAssetImageGenerator').assetImageGeneratorWithAsset(asset(file)), zero = $.CMTimeMake(0, 600); g.requestedTimeToleranceBefore = zero; g.requestedTimeToleranceAfter = zero;
+  for (const t of times) { const e = Ref(), im = g.copyCGImageAtTimeActualTimeError($.CMTimeMake(Math.round(t * 600), 600), null, e); each(im, t); }
+}
+
 // MARK: - Commands
 
 function options(argv) {
@@ -287,7 +369,7 @@ function options(argv) {
 }
 function makeFilm(o) {
   const facts = JSON.parse(read(o.facts)), words = JSON.parse(read(o.words || HERE + '/words.json'));
-  return load('film.js', 'makeFilm')(facts, words, { stats: o.stats, names: o.names, measure: (s, f) => shape(s, f.size, f.weight, f.tracking || 0, f.mono).width, devices: load('devices.js', 'makeDevices')(), marks: load('marks.js', 'makeMarks')(read(HERE + '/../../site/app-store-badge.svg')) });
+  return load('film.js', 'makeFilm')(facts, words, { stats: o.stats, names: o.names, credits: o.credits, measure: (s, f) => shape(s, f.size, f.weight, f.tracking || 0, f.mono).width, devices: load('devices.js', 'makeDevices')(), marks: load('marks.js', 'makeMarks')(read(HERE + '/../../site/app-store-badge.svg')) });
 }
 
 function run(argv) {
@@ -301,5 +383,62 @@ function run(argv) {
     }
     return;
   }
+  if (command === 'render') {                       // render <file.mp4> --from <frame> --to <frame> --facts f.json [--scale 2] [--samples 16] [--rate 68]
+    const film = makeFilm(o), scale = +(o.scale || 1), stage = new Stage(scale, +(o.samples || 16), 80 /* BGRA8 */), file = o._.shift();
+    const from = +(o.from || 0), to = Math.min(film.frames, +(o.to || film.frames)), w = new Writer(file, stage.w, stage.h, +(o.rate || (scale > 1 ? 68 : 24))), t0 = Date.now(), targets = {};
+    for (let i = from; i < to; i++) {
+      w.append(buffer => { const s = $.CVPixelBufferGetIOSurface(buffer), id = $.IOSurfaceGetID(s); stage.draw(film, i, targets[id] || (targets[id] = stage.surface(s))); });
+      if ((i - from + 1) % 60 === 0) say('  ' + (i + 1) + '/' + to + '  ' + ((i - from + 1) / (Date.now() - t0) * 1000).toFixed(1) + ' fps');
+    }
+    w.close(); say('render: frames ' + from + ' to ' + to + ' in ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s, ' + Object.keys(targets).length + ' buffers, ' + file); return;
+  }
+  if (command === 'join') {                         // join <out.mp4> <sound.wav> <piece.mp4>… [--title "…"]
+    const file = o._.shift(), sound = o._.shift(), t0 = Date.now(), n = join(o._, sound, file, o.title); say('join: ' + n + ' frames, ' + (size(file) / 1e6).toFixed(1) + ' MB in ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s, ' + file); return;
+  }
+  if (command === 'grab') {                         // grab <film.mp4> <dir> <seconds>… : stills out of the finished file
+    const film = o._.shift(), dir = o._.shift(); mkdirs(dir); grab(film, o._.map(Number), (im, t) => { const f = dir + '/' + (o.prefix || 'film') + '-' + t.toFixed(2).padStart(5, '0') + '.' + (o.type || 'png'); save(im, f); say(f); }); return;
+  }
+  if (command === 'verify') {                       // verify <film.mp4> --facts f.json : what the file really holds
+    const f = o._.shift(), a = asset(f), v = track(a, 'vide'), s = track(a, 'soun'), film = makeFilm(o), d = v.naturalSize, bad = [];
+    let n = 0, last = null, step = [9, 0], keys = 0; const next = samples(a, v, null); let q; while ((q = next())) { if (last !== null) { step[0] = Math.min(step[0], q[1] - last); step[1] = Math.max(step[1], q[1] - last); } last = q[1]; n++; }
+    say('  ' + f.split('/').pop() + ': ' + d.width + ' × ' + d.height + ', ' + n + ' frames, ' + seconds(a.duration).toFixed(3) + ' s, ' + (+v.nominalFrameRate).toFixed(2) + ' a second, ' + (v.estimatedDataRate / 1e6).toFixed(1) + ' Mbit/s, ' + (size(f) / 1e6).toFixed(1) + ' MB, step ' + step.map(x => x.toFixed(5)).join(' to ') + ' s' + (s ? ', sound ' + (s.estimatedDataRate / 1000).toFixed(0) + ' kbit/s' : ', NO SOUND'));
+    if (n !== film.frames) bad.push('expected ' + film.frames + ' frames'); if (step[1] - step[0] > 0.0002) bad.push('uneven frames'); if (!s) bad.push('no sound'); if (Math.abs(seconds(a.duration) - film.duration) > 0.05) bad.push('expected ' + film.duration.toFixed(3) + ' s');
+    if (bad.length) throw new Error('verify: ' + bad.join('; ')); say('  verify: passed'); return;
+  }
+  if (command === 'compare') {                      // compare <film.mp4> <seconds>… --facts f.json [--scale 2] [--start <film's first frame>] : decoded against drawn again, code value for code value
+    const f = o._.shift(), film = makeFilm(o), scale = +(o.scale || 1), stage = new Stage(scale, +(o.samples || 16)), v = asset(f), t = track(v, 'vide'), start = +(o.start || 0); let worst = 99;
+    const plain = $.CIContext.contextWithOptions($({ working_color_space: $.NSNull.null, output_color_space: $.NSNull.null })), none = $({ CIImageColorSpace: $.NSNull.null });
+    for (const at of o._.map(Number)) {
+      const i = Math.round(at * 60), r = AV('AVAssetReader').assetReaderWithAssetError(v, $()), out = AV('AVAssetReaderTrackOutput').assetReaderTrackOutputWithTrackOutputSettings(t, $({ PixelFormatType: BGRA }));
+      r.timeRange = $.CMTimeRangeMake($.CMTimeMake(i - start, 60), $.CMTimeMake(1, 60)); r.addOutput(out); if (!r.startReading) fail('cannot read', r);
+      const b = out.copyNextSampleBuffer, seen = $.CIImage.imageWithCVPixelBufferOptions($.CMSampleBufferGetImageBuffer(b), none);
+      stage.draw(film, i); const drawn = $.CIImage.imageWithBitmapDataBytesPerRowSizeFormatColorSpace($.NSData.dataWithBytesLength(stage.out.buffer.contents, stage.w * stage.h * 4), stage.w * 4, $.CGSizeMake(stage.w, stage.h), $.kCIFormatRGBA8, null);
+      const use = (n, a) => { const q = $.CIFilter.filterWithName($(n)); for (const k in a) q.setValueForKey(a[k], $(k)); return q.valueForKey($('outputImage')); };
+      const d = use('CIDifferenceBlendMode', { inputImage: seen, inputBackgroundImage: drawn }), read = im => { const m = $.NSMutableData.dataWithLength(16); plain.renderToBitmapRowBytesBoundsFormatColorSpace(im, m.mutableBytes, 16, $.CGRectMake(0, 0, 1, 1), $.kCIFormatRGBAf, null); const hex = ObjC.unwrap(m.base64EncodedStringWithOptions(0)), raw = []; for (let k = 0; k < hex.length; k += 4) { const c = [0, 1, 2, 3].map(j => B64.indexOf(hex[k + j])), x = (c[0] << 18) | (c[1] << 12) | ((c[2] & 63) << 6) | (c[3] & 63); raw.push((x >> 16) & 255, (x >> 8) & 255, x & 255); } return new Float32Array(new Uint8Array(raw.slice(0, 16)).buffer); };
+      const box = $.CIVector.vectorWithCGRect(seen.extent), mean = read(use('CIAreaAverage', { inputImage: d, inputExtent: box })), sq = read(use('CIAreaAverage', { inputImage: use('CIMultiplyBlendMode', { inputImage: d, inputBackgroundImage: d }), inputExtent: box })), top = read(use('CIAreaMaximum', { inputImage: d, inputExtent: box }));
+      const db = -10 * Math.log10(Math.max(1e-12, (sq[0] + sq[1] + sq[2]) / 3)); worst = Math.min(worst, db);
+      say('  ' + at.toFixed(2) + ' s: ' + db.toFixed(1) + ' dB, off by ' + ((mean[0] + mean[1] + mean[2]) / 3 * 255).toFixed(2) + ' levels on average, ' + (Math.max(top[0], top[1], top[2]) * 255).toFixed(0) + ' at most');
+    }
+    say('  compare: worst ' + worst.toFixed(1) + ' dB'); return;
+  }
+  if (command === 'sheet') {                        // sheet <out.png|jpg> <columns> <tile width> <picture>… : pictures side by side, to look at
+    const file = o._.shift(), cols = +o._.shift(), tw = +o._.shift(), th = Math.round(tw * 9 / 16), rows = Math.ceil(o._.length / cols), W = cols * tw + (cols + 1) * 8, H = rows * (th + 22) + (rows + 1) * 8;
+    const c = $.CGBitmapContextCreate(null, W, H, 8, 0, rgb, 1), g = new Canvas(null, 8, 8, 1); g.ctx = c; $.CGContextSetInterpolationQuality(c, 3); $.CGContextTranslateCTM(c, 0, H); $.CGContextScaleCTM(c, 1, -1);
+    g.rect(0, 0, W, H).fill(0x202024); o._.forEach((f, i) => { const x = 8 + (i % cols) * (tw + 8), y = 8 + Math.floor(i / cols) * (th + 30); g.text(f.replace(/^.*\//, '').replace(/\.[a-z]+$/, ''), { size: 13, weight: 'medium', tracking: 0 }, x + 2, y + 14, 0xF5F5F7, 1); g.picture(f, x, y + 20, tw, th); });
+    save($.CGBitmapContextCreateImage(c), file); say(file + ' ' + W + ' × ' + H); return;
+  }
+  if (command === 'beside') {                       // beside <dir> <name> --facts f.json : the thumbnails, the captions, the description and the title
+    const dir = o._.shift(), name = o._.shift(), film = makeFilm(o), words = JSON.parse(read(o.words || HERE + '/words.json')), stage = new Stage(2, 16); mkdirs(dir);
+    ['wall', 'blue'].forEach((k, i) => {
+      const f = film.posterFilm(k); if (!f) return; stage.draw(f, 0); const png = dir + '/' + name + '-thumbnail-' + 'AB'[i] + '.png'; stage.png(png);
+      const c = $.CGBitmapContextCreate(null, 1280, 720, 8, 0, rgb, 5); $.CGContextSetInterpolationQuality(c, 3); $.CGContextDrawImage(c, $.CGRectMake(0, 0, 1280, 720), picture(png).image); save($.CGBitmapContextCreateImage(c), png.replace('.png', '.jpg'), 0.93);
+    });
+    const stamp = t => { const ms = Math.round(t * 1000), p = (n, w) => String(n).padStart(w, '0'); return p(Math.floor(ms / 3600000), 2) + ':' + p(Math.floor(ms / 60000) % 60, 2) + ':' + p(Math.floor(ms / 1000) % 60, 2) + '.' + p(ms % 1000, 3); };
+    const write = (f, s) => { if (!$(s).writeToFileAtomicallyEncodingError($(f), true, 4, $())) throw new Error('cannot write ' + f); say(f); };
+    write(dir + '/' + name + '.vtt', 'WEBVTT\n\nNOTE ' + words['title-of-the-film'] + ': the words on screen, and the sounds that carry meaning (the film has no voice). Made by host.js from film.js.\n\n' + film.captions().map(([a, b, s], i) => (i + 1) + '\n' + stamp(a) + ' --> ' + stamp(b) + '\n' + s + '\n').join('\n'));
+    write(dir + '/' + name + '-description.txt', film.description()); write(dir + '/' + name + '-title.txt', words['title-of-the-film'] + '\n'); return;
+  }
+  if (command === 'beats') { say(makeFilm(o).beats().map(t => t.toFixed(4)).join(' ')); return; }
+  if (command === 'about') { const film = makeFilm(o); say(JSON.stringify({ frames: film.frames, duration: film.duration, stats: film.stats.map(s => s.key) })); return; }
   throw new Error('unknown command ' + command + ' (README.md)');
 }

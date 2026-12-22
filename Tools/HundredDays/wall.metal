@@ -32,11 +32,18 @@ struct View {
     float4 camera;    // centre x, y; zoom k; focal length in points
     float4 mood;      // ambient; light; nothing; plaster
     float4 middle;    // where the middle of the wall's own 1920 × 1080 picture is on the frame, points
+    float4 drift;     // how far the camera goes while the shutter is open: x, y, the zoom's logarithm
 };
 struct Light { float4 a, b; };   // a: brightness; 0 warm … 1 blue; the sill's light; 0 a window … 1 a dashed outline
                                  // b: who stands in the room (`standing`)
 
-static float hash(float2 p) { p = fract(p * float2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+// A proper integer hash (PCG's three-word mix): a quicker one of fractions left streaks along the rows of the grain.
+static float random(int2 at, uint s) {
+    uint3 v = uint3(uint2(at + 32768), s) * 1664525u + 1013904223u;
+    v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; v ^= v >> 16u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
+    return float(v.x >> 8) / 16777216.0;
+}
+static float hash(float2 p) { return random(int2(floor(p)), 11u); }
 static float noise(float2 p) {
     float2 i = floor(p), f = fract(p); f = f * f * (3 - 2 * f);
     return mix(mix(hash(i), hash(i + float2(1, 0)), f.x), mix(hash(i + float2(0, 1)), hash(i + float2(1, 1)), f.x), f.y);
@@ -66,7 +73,7 @@ static float standing(float2 p, float kind, float side) {
     if (kind < 1.5 || kind > 2.5) {
         d = min(d, box(p, float2(x, 60.6), float2(14.2, 9.7), 2.4));
         d = min(d, box(p, float2(x, 72.4), float2(1.7, 3.2), 0.3));
-        d = min(d, box(p, float2(x, 76.4), float2(6.4, 1.1), 0.9));
+        d = min(d, box(p, float2(x, 76.7), float2(6.4, 1.4), 0.9));
     } else {
         float2 q = p - float2(x, 76.6);
         d = min(d, box(q, float2(0, 0.2), float2(14.5, 0.95), 0.9));
@@ -89,10 +96,11 @@ static float standing(float2 p, float kind, float side) {
 struct Hit { float3 c; };
 
 // The colour a ray meets: `p` in points of a 1920 × 1080 picture of the wall.
-static float3 wallAt(float2 p, constant View &v, constant Light *lights, float2 jitterSeed) {
-    float k = v.camera.z, F = v.camera.w, D = F / k;
+// `shutter`, −½ to ½: when in the frame's exposure this sample is taken, so a moving camera blurs as a real one does.
+static float3 wallAt(float2 p, constant View &v, constant Light *lights, float shutter) {
+    float k = v.camera.z * exp(v.drift.z * shutter), F = v.camera.w, D = F / k;
     float2 dir = (p - float2(960, 540)) / F;          // per unit of depth
-    float2 eye = v.camera.xy;
+    float2 eye = v.camera.xy + v.drift.xy * shutter;
     float2 at0 = eye + dir * D;                       // on the wall
     float2 atS = eye + dir * (D - SILL_OUT);          // on the sills' fronts
     float ambient = v.mood.x, plasterAmount = v.mood.w;
@@ -139,7 +147,7 @@ static float3 wallAt(float2 p, constant View &v, constant Light *lights, float2 
         constant Light &l = lights[cell.y * COLS + cell.x];
         float2 o = ORIGIN + float2(cell) * PITCH, mid = o + WIN / 2;
         float d0 = box(at0, mid, WIN / 2, 4);
-        float seed = hash(float2(cell) + 7.1);
+        float seed = random(cell, 7u);
         if (l.a.w > 0.5) {
             // A day still to come: a dashed outline, nothing behind it.
             float band = abs(d0) - 1.0;
@@ -174,7 +182,7 @@ static float3 wallAt(float2 p, constant View &v, constant Light *lights, float2 
                 return (mix(float3(0.0056, 0.0073, 0.0122), float3(0.0026, 0.0033, 0.0056), u.y) + sheen * float3(0.0012, 0.0016, 0.0026)) * ambient;
             }
             // The room: one lamp, at a depth of its own, so the light slides behind the bars as the camera moves.
-            float2 lamp = o + WIN * float2(0.40 + 0.20 * seed, 0.50 + 0.10 * hash(float2(cell) + 3.3));
+            float2 lamp = o + WIN * float2(0.40 + 0.20 * seed, 0.50 + 0.10 * random(cell, 3u));
             float2 r = (at0 + dir * 58 - lamp) / float2(33, 42);
             float g = exp(-dot(r, r) * 0.5);
             float hem = 0.86 + 0.14 * smoothstep(0.0, 0.30, u.y);        // a little darker under the lintel
@@ -198,20 +206,23 @@ static float3 wallAt(float2 p, constant View &v, constant Light *lights, float2 
     // The plaster, by the light the windows near it spill.
     float3 light = float3(0);
     int2 c0 = int2(floor((at0 - ORIGIN) / PITCH));
-    for (int y = max(0, c0.y - 1); y <= min(ROWS - 1, c0.y + 2); y++)
-        for (int x = max(0, c0.x - 1); x <= min(COLS - 1, c0.x + 2); x++) {
+    // A light's reach ends, smoothly, at 118 units: two windows across, one up and down.
+    for (int y = max(0, c0.y - 1); y <= min(ROWS - 1, c0.y + 1); y++)
+        for (int x = max(0, c0.x - 2); x <= min(COLS - 1, c0.x + 2); x++) {
             constant Light &l = lights[y * COLS + x];
             if (l.a.w > 0.5) continue;
             float2 o = ORIGIN + float2(x, y) * PITCH;
             if (l.a.x > 0.003) {
                 float d = max(0.0, box(at0, o + WIN / 2, WIN / 2, 4));
-                light += tint(l.a.y, l.a.x) * l.a.x * (0.034 * exp(-d / 9.0) + 0.013 * exp(-d / 34.0));
+                float end = max(0.0, 1 - d / 118); end *= end;
+                light += tint(l.a.y, l.a.x) * l.a.x * (0.034 * exp(-d / 9.0) + 0.022 * exp(-d / 40.0)) * end;
             }
             if (l.a.z > 0.003) {
                 float2 q = at0 - (o + float2(WIN.x / 2, WIN.y + SILL_PAD.y + SILL_H));
                 float d = length(max(abs(q) - float2(WIN.x / 2 - 6, 0), 0));
                 float under = q.y > 0 ? 1.0 : 0.45;
-                light += BLUE * l.a.z * under * (0.105 * exp(-d / 6.5) + 0.028 * exp(-d / 24.0));
+                float end = max(0.0, 1 - d / 105); end *= end;
+                light += BLUE * l.a.z * under * (0.105 * exp(-d / 6.5) + 0.036 * exp(-d / 28.0)) * end;
             }
         }
     float grain = 1;
@@ -252,7 +263,7 @@ fragment float4 wall(float4 at [[position]],
             float2 p = (float2(id) + PATTERN[s % 16] + 0.03125) * px;
             if (box(p, c, h, v.shape.x) > 0) continue;
             float2 q = (p - v.middle.xy) / v.shape.y + float2(960, 540);
-            sum += float4(wallAt(q, v, lights + int(v.shape.w) * 100, p), 1) * v.shape.z;
+            sum += float4(wallAt(q, v, lights + int(v.shape.w) * 100, (float((s * 7) % n) + 0.5) / float(n) - 0.5), 1) * v.shape.z;
         }
     }
     return any(isnan(sum)) || any(isinf(sum)) ? float4(0) : sum / float(n);    // one bad sample would blacken the bloom around it
@@ -290,7 +301,7 @@ static float3 curve(float3 x) {
 }
 static float3 encode(float3 c) { c = clamp(c, 0.0, 1.0); return select(1.055 * pow(c, 1 / 2.4) - 0.055, c * 12.92, c <= 0.0031308); }
 
-static float tri(float2 p, float s) { float a = hash(p + s * 0.713), b = hash(p.yx * 1.37 + s * 1.931 + 11.7); return a + b - 1; }
+static float tri(int2 p, uint s) { return random(p, s * 2u) + random(p, s * 2u + 1u) - 1; }
 
 fragment float4 finish(float4 at [[position]], texture2d<float> wall [[texture(0)]], texture2d<float> bloom [[texture(1)]],
                        texture2d<float> under [[texture(2)]], texture2d<float> over [[texture(3)]], constant Frame &f [[buffer(0)]]) {
@@ -317,10 +328,10 @@ fragment float4 finish(float4 at [[position]], texture2d<float> wall [[texture(0
     c *= 1 - f.fade.y * dot(e, e);
     c *= f.fade.x;
     float luma = dot(c, float3(0.2126, 0.7152, 0.0722));
-    float2 cellp = floor(p);
-    float n = tri(cellp, f.seed.x) * f.seed.w * 4 * luma * (1 - luma);
+    uint now = uint(f.seed.x) * 8u + 100u;
+    float n = tri(int2(floor(p)), now) * f.seed.w * 4 * luma * (1 - luma);
     c += n;
-    float near = clamp(luma * 21.0, 0.0, 1.0);
-    c += float3(tri(float2(id), f.seed.x + 5), tri(float2(id), f.seed.x + 17), tri(float2(id), f.seed.x + 29)) * near / 255;
+    float near = smoothstep(0.0, 1.0 / 255, luma);                    // true black stays black, everything else is dithered
+    c += float3(tri(int2(id), now + 1u), tri(int2(id), now + 2u), tri(int2(id), now + 3u)) * near / 255;
     return float4(clamp(c, 0.0, 1.0), 1);
 }

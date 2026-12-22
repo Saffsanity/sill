@@ -1,0 +1,101 @@
+#!/bin/bash
+# finish.sh — the whole film, from the project's history to the finished files. One command:
+#
+#     Tools/HundredDays/finish.sh
+#
+# It reads every number again (facts.py), writes the music from them (score.js), draws and encodes the film in 4K, makes
+# the small copy, the ten stills, the thumbnails, the captions and the description, and checks what it made. Days that
+# have not happened yet are drawn dashed; from day 100 on (December 30, 2026) there are none left.
+#
+#     --stats windows|apps|keys|none   how the project's numbers are shown (windows)
+#     --names on|off                   the contributors' handles on screen (on)
+#     --credits merged|site            who is in the thanks: authors of merged pull requests, or everyone the site lists (merged)
+#     --out DIR      where the finished files go   (~/Downloads/sill-handoff/video-100-days)
+#     --work DIR     where the pieces are kept     (~/Downloads/sill-handoff/next/video-100-days/work)
+#     --repo DIR     a clone of Saffsanity/sill    (~/Downloads/sill)
+#     --as-of DATE   make it as on another day     (today, in New York)
+#     --draft        only the 1080p copy: quick, to look at
+#     --offline      use the facts already read
+#
+# Nothing is built and nothing is installed: macOS's own osascript, jsc, git and gh. The video encoder is Apple's software
+# one, never the Mac's hardware encoder, which Sill streams with; it runs at low priority, a piece at a time, and waits
+# while a device is connected to Sill. Stopped half way, the same command goes on from the last finished piece.
+set -euo pipefail
+HERE=$(cd "$(dirname "$0")" && pwd)
+HAND=$HOME/Downloads/sill-handoff
+OUT=$HAND/video-100-days WORK=$HAND/next/video-100-days/work REPO=$HOME/Downloads/sill
+STATS=windows NAMES=on CREDITS=merged ASOF= DRAFT= OFFLINE=
+while [ $# -gt 0 ]; do
+  case $1 in
+    --stats) STATS=$2; shift ;; --names) NAMES=$2; shift ;; --credits) CREDITS=$2; shift ;;
+    --out) OUT=$2; shift ;; --work) WORK=$2; shift ;; --repo) REPO=$2; shift ;; --as-of) ASOF=$2; shift ;;
+    --draft) DRAFT=1 ;; --offline) OFFLINE=1 ;;
+    -h|--help) sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "finish.sh: unknown option $1 (--help)" >&2; exit 2 ;;
+  esac; shift
+done
+case $STATS in windows|apps|keys|none) ;; *) echo "--stats is windows, apps, keys or none" >&2; exit 2 ;; esac
+JSC=/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc
+NAME=Sill-100-days
+mkdir -p "$OUT" "$WORK"
+say() { echo "[$(date +%H:%M:%S)] $*"; }
+host() { local command=$1; shift; osascript -l JavaScript "$HERE/host.js" "$command" "$@" --facts "$WORK/facts.json" --stats "$STATS" --names "$NAMES" --credits "$CREDITS" 2> >(grep -v 'finishWriting should not be called' >&2); }
+# Nothing is encoded while a device is connected to Sill (the repository's own check; it reads Sill's log).
+quiet() {
+  local check=$HERE/../../Scripts/encoder-check/no-device.sh told=
+  [ -x "$check" ] || return 0
+  until "$check" >/dev/null 2>&1; do [ -n "$told" ] || say "a device is connected to Sill: waiting"; told=1; sleep 20; done
+}
+room() { # megabytes needed over the floor kept on this Mac
+  local floor=10240 file=$HAND/tools/DISK-FLOOR.txt free; [ -r "$file" ] && floor=$(awk 'NR==1{print $1}' "$file")
+  free=$(df -m / | awk 'NR==2{print $4}'); [ "$free" -ge $((floor + $1)) ] || { echo "only $free MB free; this needs $1 MB over the floor of $floor MB" >&2; exit 1; }
+}
+
+# 1. The facts.
+if [ -n "$OFFLINE" ] && [ -f "$WORK/facts.json" ]; then say "facts: as read before"; else
+  /usr/bin/python3 "$HERE/facts.py" --repo "$REPO" --out "$WORK" ${ASOF:+--as-of "$ASOF"}
+fi
+cp "$WORK/FACTS.md" "$OUT/FACTS.md"; cp "$WORK/facts.json" "$OUT/facts.json"
+
+# 2. The sound.
+(cd "$HERE" && "$JSC" score.js -- "$WORK/facts.json" words.json "$WORK/score.wav" "$WORK/score.txt" "$STATS" "$NAMES")
+cp "$WORK/score.txt" "$OUT/SOUND.txt"
+
+# 3. The picture, in pieces of five seconds.
+FRAMES=$(host about | sed -E 's/.*"frames":([0-9]+).*/\1/')
+KEY=$(cat "$HERE"/{film,devices,marks,host}.js "$HERE/wall.metal" "$HERE/words.json" "$WORK/facts.json" | cat - <(echo "$STATS $NAMES $CREDITS") | shasum | cut -c1-12)
+piece() { # scale megabits first last file
+  [ -s "$5" ] && return 0
+  quiet; local t=$5.part.mp4; rm -f "$t"
+  taskpolicy -c utility osascript -l JavaScript "$HERE/host.js" render "$t" --from "$3" --to "$4" --scale "$1" --rate "$2" --facts "$WORK/facts.json" --stats "$STATS" --names "$NAMES" --credits "$CREDITS" > "$5.log" 2>&1 \
+    && mv "$t" "$5" || { echo "piece $3 to $4 failed:" >&2; tail -5 "$5.log" >&2; return 1; }
+}
+film() { # scale megabits file
+  local dir=$WORK/pieces/$KEY-x$1 list=() i n=0 pids=() t0=$SECONDS; mkdir -p "$dir"
+  for ((i = 0; i < FRAMES; i += 300)); do local last=$((i + 300)); [ $last -gt "$FRAMES" ] && last=$FRAMES; list+=("$dir/$(printf %05d $i).mp4"); done
+  say "drawing $FRAMES frames at $((1080 * $1))p in ${#list[@]} pieces"
+  for ((i = 0; i < FRAMES; i += 300)); do
+    local last=$((i + 300)); [ $last -gt "$FRAMES" ] && last=$FRAMES
+    piece "$1" "$2" "$i" "$last" "$dir/$(printf %05d $i).mp4" & pids+=($!); n=$((n + 1))
+    if [ $((n % ${JOBS:-2})) = 0 ]; then for p in "${pids[@]}"; do wait "$p" || exit 1; done; pids=(); say "  $last of $FRAMES frames, $((SECONDS - t0)) s"; fi
+  done
+  for p in ${pids[@]+"${pids[@]}"}; do wait "$p" || exit 1; done
+  host join "$3" "$WORK/score.wav" "${list[@]}" --title "$(sed -n 's/.*"title-of-the-film": "\(.*\)",/\1/p' "$HERE/words.json")"
+  host verify "$3"
+}
+if [ -z "$DRAFT" ]; then
+  room 3000
+  film 2 68 "$OUT/$NAME-4K.mp4"
+  host compare "$OUT/$NAME-4K.mp4" 3 17.5 38.5 57 70 --scale 2
+  FROM=$OUT/$NAME-4K.mp4
+fi
+room 500
+film 1 9 "$OUT/$NAME-1080p-phone.mp4"
+FROM=${FROM:-$OUT/$NAME-1080p-phone.mp4}
+
+# 4. Beside the film: ten stills out of the finished file, the thumbnails, the captions, the description, a contact sheet.
+rm -rf "$OUT/stills"; host grab "$FROM" "$OUT/stills" $(host beats) --type jpg --prefix still
+host beside "$OUT" "$NAME"
+host sheet "$OUT/contact-sheet.jpg" 5 480 "$OUT"/stills/*.jpg
+find "$WORK/pieces" -mindepth 1 -maxdepth 1 -type d ! -name "$KEY-*" -exec rm -rf {} + 2>/dev/null || true
+say "done: $OUT"; ls -la "$OUT" | awk 'NR>1{print $5, $9}' | grep -v ' \.*$'

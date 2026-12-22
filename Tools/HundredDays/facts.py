@@ -72,27 +72,25 @@ class Notes:
 def read_commits(repo, notes, last_day):
     """Commits on origin/main, per day and per writer; merges included, as GitHub's own count has them."""
     out = run("git", "-C", repo, "log", "origin/main", "--date=format-local:%Y-%m-%d", "--format=%H%x09%ad%x09%P%x09%an")
-    shas, ours, theirs, merges, first = set(), {}, {}, 0, None
-    early = 0
+    shas, ours, theirs, merges, total, first = set(), {}, {}, 0, 0, None
     for line in out.splitlines():
         sha, date, parents, name = line.split("\t", 3)
         shas.add(sha)
         d = dt.date(*map(int, date.split("-")))
         first = d if first is None or d < first else first
         n = day_of(d)
+        if n > last_day:
+            continue                       # after the last day of the film
+        total += 1
         if len(parents.split()) > 1:
             merges += 1
-        if n < 1:
-            early += 1
-            continue
         box = ours if name in OWN_NAMES else theirs
         box[n] = box.get(n, 0) + 1
     if first != FIRST:
         raise RuntimeError("the first commit is dated %s, not %s: FIRST in facts.py is wrong" % (first, FIRST))
     head = run("git", "-C", repo, "rev-parse", "--short=8", "origin/main").strip()
-    total = len(shas)
     notes.add("Commits on main", "{:,}".format(total), "git, origin/main at %s" % head,
-              "every commit reachable from main, merges included (%d of them merges); GitHub's own count" % merges)
+              "every commit reachable from main and written by day %d, merges included (%d of them merges)" % (last_day, merges))
     lit = sorted(n for n in set(ours) | set(theirs) if n <= last_day)
     notes.add("Days with work on main", "%d of %d so far" % (len(lit), min(last_day, DAYS)), "the same commits",
               "a day is lit when at least one commit on main was written on it (New York)")
@@ -159,6 +157,23 @@ def read_pulls(repo, shas, notes, last_day):
     notes.add("From other people", "%d changes, %d people" % (len(theirs), len(people)), "the same list",
               "the ones whose author is not %s; one person counts once" % ", ".join(sorted(OWN)))
     return pulls, theirs, people
+
+
+def read_site(repo, notes, people):
+    """The people the site thanks for code, by handle; those among them with no merged pull request of their own."""
+    page = run("git", "-C", repo, "show", "origin/main:site/contribute.html")
+    m = re.search(r'id="contributors".*?<ul>(.*?)</ul>', page, re.S)
+    listed = []
+    for item in re.findall(r"<li>(.*?)</li>", m.group(1), re.S) if m else []:
+        who = re.search(r'href="https://github\.com/([A-Za-z0-9-]+)"', item)
+        if who:
+            listed.append(who.group(1))
+    more = [h for h in listed if h.lower() not in [p.lower() for p in people] and h not in OWN]
+    if listed:
+        notes.add("Thanked for code on the site", "%d people" % len(listed), "site/contribute.html on main",
+                  "for comparison only" + ("; without a merged pull request of their own, so not in the film's thanks unless asked "
+                                           "(finish.sh --credits site): " + ", ".join(more) if more else ""))
+    return sorted(more, key=str.lower)
 
 
 def read_github(notes):
@@ -250,9 +265,10 @@ def main():
     shas, ours, theirs, total, head = read_commits(o.repo, notes, last)
     releases = read_releases(o.repo, notes, last)
     public_day = read_public_day(o.repo, notes)
-    pulls, outside, people, github, profile, line, stars_by_day = [], [], [], {}, {}, None, None
+    pulls, outside, people, github, profile, line, stars_by_day, site = [], [], [], {}, {}, None, None, []
     if not o.no_network:
         pulls, outside, people = read_pulls(o.repo, shas, notes, last)
+        site = read_site(o.repo, notes, people)
         try:
             github = read_github(notes)
         except (RuntimeError, ValueError) as e:
@@ -291,7 +307,7 @@ def main():
     facts = {
         "made": now_text(), "asOf": today.isoformat(), "lastDay": last, "complete": last >= DAYS, "head": head,
         "days": days, "commits": total, "releases": releases, "publicDay": public_day,
-        "merged": len(pulls), "outside": len(outside), "people": sorted(people, key=str.lower), "peopleInOrder": people,
+        "merged": len(pulls), "outside": len(outside), "people": sorted(people, key=str.lower), "peopleInOrder": people, "alsoOnSite": site,
         "firstOutside": first_outside, "longestDark": dark, "github": github, "starsByDay": stars_by_day, "profile": profile, "profileLine": line,
     }
     os.makedirs(o.out, exist_ok=True)
