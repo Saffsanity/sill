@@ -446,16 +446,72 @@ public enum ClipboardPolicy {
         return text
     }
 
-    /// The chip, "Paste on ‹Mac›": while connected to a Mac that takes the clipboard with the switch
-    /// on, when the device's clipboard has text (`hasStrings`, which never asks to paste), or an image
-    /// (`hasImages`, which never asks either) while this device offers images (`deviceOffersImages`), and
-    /// its change count is not the one Sill last handled (`handled`: sent, written from the Mac, or the
-    /// chip dismissed or timed out for it). Asked when Sill becomes active, and at a session's start
-    /// soon after (`looksAtSessionStart`).
-    public static func offersChip(connected: Bool, hostClipboard: Int?, switchOn: Bool, hasStrings: Bool,
-                                  changeCount: Int, handled: Int?, hasImages: Bool = false, imagesOn: Bool = false) -> Bool {
-        let has = hasStrings || (hasImages && deviceOffersImages(imagesOn: imagesOn, hostClipboard: hostClipboard))
-        return connected && hostTakes(hostClipboard) && switchOn && has && changeCount != handled
+    /// The marker an app puts on a copy that holds a secret (a password manager's; nspasteboard.org).
+    public static let concealedType = "org.nspasteboard.ConcealedType"
+
+    /// Why the chip is offered: what the Paste would send.
+    public enum ChipOffer: String, Equatable, Sendable { case text, image }
+
+    /// Why it is not.
+    public enum ChipSkip: String, Equatable, Sendable {
+        case notSharing = "not sharing with this Mac"
+        case dealtWith = "dealt with"
+        case firstLook = "the first look, nothing to compare with"
+        case restarted = "iOS counts from the start again"
+        case remote = "copied on another device (Universal Clipboard)"
+        case concealed = "marked as a secret"
+        case nothingToSend = "nothing Sill can send"
+
+        /// Whether the clipboard as it is now counts as dealt with from this look on. Not when a switch could
+        /// still make it sendable (Share Clipboard, Include Images).
+        public var dealsWithIt: Bool {
+            switch self {
+            case .firstLook, .restarted, .remote, .concealed: return true
+            case .notSharing, .dealtWith, .nothingToSend: return false
+            }
+        }
+    }
+
+    public enum ChipLook: Equatable, Sendable {
+        case offer(ChipOffer)
+        case skip(ChipSkip)
+    }
+
+    /// The chip, "Paste on ‹Mac›": only for something the person copied on this device since Sill last
+    /// dealt with its clipboard. `handled` is the change count Sill last dealt with (sent, written by Sill
+    /// itself, the chip dismissed or seen, or skipped here). Asked when Sill becomes active, and at a
+    /// session's start soon after (`looksAtSessionStart`).
+    /// - No count to compare with, or one below `handled` (iOS counts from the start again after a restart):
+    ///   whether anything is new cannot be told, so nothing is offered and the next copy is.
+    /// - What Universal Clipboard brought (`remoteClipboardType`; most often the Mac's own copy) is never
+    ///   offered, nor what an app marked as a secret.
+    /// - Text, or an image while this device offers images (`deviceOffersImages`); nothing else can be sent.
+    /// The pasteboard's kinds (`types`, then `hasStrings`, `hasImages`: none of them asks to paste) are looked
+    /// at only for a count that is new.
+    public static func chipLook(connected: Bool, hostClipboard: Int?, switchOn: Bool, imagesOn: Bool, changeCount: Int, handled: Int?,
+                                types: () -> [String], hasStrings: () -> Bool, hasImages: () -> Bool) -> ChipLook {
+        guard connected, hostTakes(hostClipboard), switchOn else { return .skip(.notSharing) }
+        guard let handled else { return .skip(.firstLook) }
+        if changeCount == handled { return .skip(.dealtWith) }
+        if changeCount < handled { return .skip(.restarted) }
+        let types = types()
+        if types.contains(remoteClipboardType) { return .skip(.remote) }
+        if types.contains(concealedType) { return .skip(.concealed) }
+        if hasStrings() { return .offer(.text) }
+        if deviceOffersImages(imagesOn: imagesOn, hostClipboard: hostClipboard), hasImages() { return .offer(.image) }
+        return .skip(.nothingToSend)
+    }
+
+    /// How long the chip is on screen before its copy counts as seen: Sill left, or the session over, after
+    /// that, and the copy is not offered again (before, every return to Sill offered it afresh for 20 s).
+    public static let chipSeen = 5.0
+    public static func chipWasSeen(shownFor: Double) -> Bool { shownFor >= chipSeen }
+
+    /// The time on screen a chip offered for `changeCount` starts from: what it has spent already when it was
+    /// offered for the same copy before (`spent`), so one copy's chip has one `chipLifetime` in all.
+    public static func chipStartsAt(changeCount: Int, spent: (changeCount: Int, shownFor: Double)?) -> Double {
+        guard let spent, spent.changeCount == changeCount else { return 0 }
+        return spent.shownFor
     }
 
     /// Whether the chip's `chipLifetime` runs now: only while the chip is on screen (nothing open over

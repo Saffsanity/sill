@@ -450,7 +450,7 @@ struct StatsOverlay: View {
     }
 
     private func copy(_ f: StatsForNerds.Figures) {
-        UIPasteboard.general.string = StatsForNerds.copied(f, at: Date())
+        StreamClient.copyFromSill(StatsForNerds.copied(f, at: Date()))
         UIAccessibility.post(notification: .announcement, argument: StatsForNerds.Copy.copied)
         withAnimation(.easeOut(duration: 0.15)) { copied = true }
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { withAnimation(.easeOut(duration: 0.2)) { copied = false } }

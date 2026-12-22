@@ -1225,8 +1225,8 @@ struct HostSettingsPanel: View {
         let info = Bundle.main.infoDictionary
         let version = info?["CFBundleShortVersionString"] as? String ?? "?"
         let build = info?["CFBundleVersion"] as? String ?? "?"
-        UIPasteboard.general.string = DictationRecord.text(
-            header: "Dictation record: Sill \(version) (\(build)), iOS \(UIDevice.current.systemVersion), \(UIDevice.current.model)")
+        StreamClient.copyFromSill(DictationRecord.text(
+            header: "Dictation record: Sill \(version) (\(build)), iOS \(UIDevice.current.systemVersion), \(UIDevice.current.model)"))
     }
     #endif
 

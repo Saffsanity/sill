@@ -2318,7 +2318,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `~/Library/Caches/SillAgents`, one shared DerivedData), boots one of them inside the heavy lock,
   takes a photo per case (a name and launch arguments a line, `example.cases`; a case's `--appearance=light|dark`
   sets the simulator's appearance for it and the cases after it, and the one it had is put back at the end;
-  `SILL_DISK_FLOOR_GB=N` gives the day's disk floor in place of 25 GB; `clipboard-images-duo.cases` and
+  `SILL_DISK_FLOOR_GB=N` gives the day's disk floor in place of 25 GB; a case's `--log` keeps what the app printed; `clipboard-chip-duo.cases` (the chip's rule played), `clipboard-images-duo.cases` and
   `clipboard-images-ipad.cases`, the Share Clipboard group with Include Images; `recording.cases` the recording's; `settings-menus-duo.cases` Settings' first screen and every menu's page), compares a baseline's
   pixel for pixel (`pixeldiff.swift`: how many pixels, by how much, where; a picture of the
   differences) and shuts it down. It refuses another name than "Sill agents …", any other booted

@@ -32,8 +32,9 @@ struct ClipboardReceipt: Equatable {
 //   and a 10-minute expiration, while the switch is on; its change count becomes the handled one, so
 //   the chip never offers the Mac's own text back.
 // - This device's text: Sill never reads the clipboard by itself (iOS would ask "Allow Paste?"). It
-//   reads only `changeCount` and `hasStrings`, which never ask, to offer the chip; the text is read
-//   by the system's Paste control (UIPasteControl, SwiftUI's PasteButton) when the person taps it,
+//   reads only `changeCount`, and for a count that is new the kinds of what is there (`types`,
+//   `hasStrings`, `hasImages`), which never ask, to offer the chip (ClipboardPolicy.chipLook: only what the
+//   person copied on this device, once); the text is read by the system's Paste control (UIPasteControl, SwiftUI's PasteButton) when the person taps it,
 //   and counts as sent only once the Mac has read it (a ping after it comes back: the receipt).
 // - Paste right away (2026-10-29): with Paste on ‹Mac› Right Away on, the receipt also presses ⌘V on
 //   the Mac a moment later (ClipboardPolicy.pastesOnReceipt, `pasteDelay`), so the text lands where
@@ -102,12 +103,18 @@ extension StreamClient {
         return ClipboardPolicy.pasteDelay
     }
 
-    /// The clipboard's change count Sill last handled (sent, written from the Mac, the chip dismissed
-    /// or timed out), kept across launches so a relaunch does not offer old text again.
+    /// The clipboard's change count Sill last handled (sent, written by Sill, the chip dismissed, seen or
+    /// timed out, or a copy the chip is never for: ClipboardPolicy.chipLook), kept across launches so a relaunch does not offer old text again.
     static let clipboardHandledKey = "Sill.clipboardHandled"
     var clipboardHandled: Int? {
         get { UserDefaults.standard.object(forKey: Self.clipboardHandledKey) as? Int }
         set { UserDefaults.standard.set(newValue, forKey: Self.clipboardHandledKey) }
+    }
+
+    /// Sill's own Copy buttons (the version, the figures): what Sill wrote is not offered to the Mac.
+    static func copyFromSill(_ text: String) {
+        UIPasteboard.general.string = text
+        UserDefaults.standard.set(UIPasteboard.general.changeCount, forKey: clipboardHandledKey)
     }
 
     /// The device's clipboard: the general pasteboard. DEBUG `-SillClipboardScript` puts one of the app's own
@@ -134,6 +141,9 @@ extension StreamClient {
             guard let self else { return }
             self.clipboardAppActive = false
             self.updateClipboardChipClock()
+        }
+        center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.settleClipboardChip()
         }
         center.addObserver(forName: UIAccessibility.voiceOverStatusDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
             self?.updateClipboardChipClock()
@@ -205,8 +215,9 @@ extension StreamClient {
         updateClipboardSubscription()
     }
 
-    /// The session ended: nothing of it is kept but the handled count.
+    /// The session ended: nothing of it is kept but the handled count, and how long the chip was on screen.
     func resetClipboard() {
+        settleClipboardChip()
         hostClipboard = nil
         clipboardSubscribed = false
         clipboardSubscribedImages = false
@@ -275,7 +286,8 @@ extension StreamClient {
         lookAtClipboard(why: "Sill became active")
     }
 
-    /// Offers the chip when ClipboardPolicy says; reads only the change count and whether there is text.
+    /// Offers the chip when ClipboardPolicy.chipLook says, and takes away one whose copy is gone; reads only the
+    /// change count and, for a new one, the kinds of what is there, none of which asks to paste.
     func lookAtClipboard(why: String) {
         #if DEBUG
         // The harness's mock Mac: the chip only by `-SillClipboardChip 1`, whatever the simulator's
@@ -284,21 +296,55 @@ extension StreamClient {
         #endif
         let board = Self.pasteboard
         let count = board.changeCount
-        // Not while a Paste waits for its receipt: the chip comes back if it never comes.
-        let waiting = clipboardReceipt.map { !$0.late } ?? false
-        let images = Self.clipboardImagesOn
-        let offer = !waiting && ClipboardPolicy.offersChip(connected: connected, hostClipboard: hostClipboard, switchOn: Self.clipboardOn,
-                                                           hasStrings: board.hasStrings, changeCount: count, handled: clipboardHandled,
-                                                           hasImages: images && board.hasImages, imagesOn: images)
         #if DEBUG
-        print("clipboard: \(why): change \(count), handled \(clipboardHandled.map(String.init) ?? "none")"
-              + (waiting ? ", a Paste waiting for its receipt" : "") + ": \(offer ? "the chip" : "no chip")")
+        let was = "change \(count), handled \(clipboardHandled.map(String.init) ?? "none")"
         #endif
-        guard offer, !clipboardChip else { return }
-        clipboardChip = true
-        clipboardChipShownFor = 0
-        clipboardChipAnnounced = false
-        updateClipboardChipClock()
+        // Not while a Paste waits for its receipt: the chip comes back if it never comes.
+        if let receipt = clipboardReceipt, !receipt.late {
+            #if DEBUG
+            print("clipboard: \(why): \(was), a Paste waiting for its receipt: no chip")
+            #endif
+            return
+        }
+        let look = ClipboardPolicy.chipLook(connected: connected, hostClipboard: hostClipboard, switchOn: Self.clipboardOn,
+                                            imagesOn: Self.clipboardImagesOn, changeCount: count, handled: clipboardHandled,
+                                            types: { (board.types(forItemSet: nil) ?? []).flatMap { $0 } },
+                                            hasStrings: { board.hasStrings }, hasImages: { board.hasImages })
+        switch look {
+        case .skip(let reason):
+            #if DEBUG
+            print("clipboard: \(why): \(was): no chip: \(reason.rawValue)")
+            #endif
+            if reason.dealsWithIt { clipboardHandled = count }
+            hideClipboardChip()
+        case .offer(let what):
+            #if DEBUG
+            print("clipboard: chip: change \(count) > handled \(clipboardHandled.map(String.init) ?? "none"), local, \(what.rawValue) "
+                  + "(\(why); kinds: \((board.types(forItemSet: nil) ?? []).joined().joined(separator: " ")))")
+            #endif
+            if clipboardChip, clipboardChipChange == count { return }      // up for this copy already
+            clipboardChipShownFor = ClipboardPolicy.chipStartsAt(changeCount: count, spent: clipboardChipSpent)
+            clipboardChipCountingSince = nil
+            clipboardChipAnnounced = clipboardChipShownFor > 0
+            clipboardChipChange = count
+            clipboardChip = true
+            updateClipboardChipClock()
+        }
+    }
+
+    /// Sill went to the background, or the session ended, with the chip offered: on screen for
+    /// ClipboardPolicy.chipSeen, its copy was seen and is dealt with; for less, the chip goes on from there
+    /// when it is offered for that copy again.
+    func settleClipboardChip() {
+        guard clipboardChip, let count = clipboardChipChange else { return }
+        let shown = clipboardChipShownFor + (clipboardChipCountingSince.map { uptime - $0 } ?? 0)
+        clipboardChipSpent = (count, shown)
+        guard ClipboardPolicy.chipWasSeen(shownFor: shown) else { return }
+        #if DEBUG
+        print("clipboard: the chip was seen" + String(format: " for %.1f s", shown) + ": change \(count) dealt with")
+        #endif
+        clipboardHandled = count
+        hideClipboardChip()
     }
 
     /// The stream screen says whether the chip itself is on screen (StreamScreen.clipboardChipOnScreen):
@@ -379,6 +425,8 @@ extension StreamClient {
     func sendClipboardImage(_ image: Data?, away: Bool) {
         guard let image else {
             guard ClipboardPolicy.deviceOffersImages(imagesOn: Self.clipboardImagesOn, hostClipboard: hostClipboard), Self.clipboardOn else { return }
+            clipboardHandled = Self.pasteboard.changeCount
+            hideClipboardChip()
             showClipboardNote(ClipboardPolicy.Copy.imageUnreadable, spoken: ClipboardPolicy.Copy.imageUnreadable, warning: true)
             if UIDevice.current.userInterfaceIdiom == .phone { UINotificationFeedbackGenerator().notificationOccurred(.warning) }
             return
@@ -400,6 +448,7 @@ extension StreamClient {
             let count = Self.pasteboard.changeCount
             if let text { clipboardSent = ClipboardPolicy.Sent(text: text, changeCount: count) }
             clipboardReceipt = ClipboardReceipt(nonce: nonce, changeCount: count)
+            clipboardChipSpent = nil        // offered afresh if it does not reach the Mac
             hideClipboardChip()
             clipboardReceiptExpiry?.cancel()
             // Its bytes count too: an image's 11 MB of JSON is seconds on most uplinks (#300's D5).
@@ -416,6 +465,9 @@ extension StreamClient {
             print("clipboard: sent \(payload.count) bytes of JSON to the Mac (change \(count)), its receipt awaited for \(wait) s")
             #endif
         case .tooLong:
+            // Trying again sends it no better: not offered again.
+            clipboardHandled = Self.pasteboard.changeCount
+            hideClipboardChip()
             showClipboardNote(tooLong(mac), spoken: tooLong(mac), warning: true)
             if UIDevice.current.userInterfaceIdiom == .phone { UINotificationFeedbackGenerator().notificationOccurred(.warning) }
         case .nothing:
@@ -559,7 +611,7 @@ extension StreamClient {
         case "copyfile": board.setItems([[UTType.pdf.identifier: Data("%PDF-1.4".utf8)]])
         case "clear": board.items = []
         case "remote": board.setItems([[text: argument, ClipboardPolicy.remoteClipboardType: Data()]])
-        case "secret": board.setItems([[text: argument, "org.nspasteboard.ConcealedType": Data()]])
+        case "secret": board.setItems([[text: argument, ClipboardPolicy.concealedType: Data()]])
         case "code": board.setItems([[text: argument]], options: [.expirationDate: Date().addingTimeInterval(1)])
         // The Mac's copy arriving, Sill leaving and coming back, a session ending and starting.
         case "mac": receiveClipboard(Clipboard(text: argument))
@@ -567,6 +619,7 @@ extension StreamClient {
         case "leave":
             clipboardAppActive = false
             updateClipboardChipClock()
+            settleClipboardChip()
         case "return":
             clipboardActivatedAt = nil
             clipboardBecameActive()

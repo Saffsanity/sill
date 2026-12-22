@@ -523,24 +523,95 @@ check(P.deviceWrites(fromMac, switchOn: true, hostClipboard: 1, lastSent: sent, 
 
 // MARK: - The device: the chip
 
+// Every case of the rule: the count below, at and above the one dealt with (or none), what is there, whose it is.
+func chipAt(connected: Bool = true, host: Int? = 2, on: Bool = true, images: Bool = false, count: Int = 6, handled: Int? = 5,
+            types: [String] = ["public.utf8-plain-text"], text: Bool = true, image: Bool = false, reads: inout [String]) -> P.ChipLook {
+    var seen: [String] = []
+    let look = P.chipLook(connected: connected, hostClipboard: host, switchOn: on, imagesOn: images, changeCount: count, handled: handled,
+                          types: { seen.append("types"); return types }, hasStrings: { seen.append("text"); return text },
+                          hasImages: { seen.append("image"); return image })
+    reads = seen
+    return look
+}
+let ownText = ["public.utf8-plain-text"], remoteText = ["public.utf8-plain-text", "com.apple.is-remote-clipboard"]
+let secretText = ["public.utf8-plain-text", "org.nspasteboard.ConcealedType"]
 for connected in [false, true] {
-    for host in [nil, 1, 2] as [Int?] {
+    for host in [nil, 0, 1, 2] as [Int?] {
         for on in [false, true] {
-            for has in [false, true] {
-                for handled in [nil, 5, 6] as [Int?] {
-                    for image in [false, true] {
-                        for images in [false, true] {
-                            let got = P.offersChip(connected: connected, hostClipboard: host, switchOn: on, hasStrings: has, changeCount: 6,
-                                                   handled: handled, hasImages: image, imagesOn: images)
-                            // An image lights it only with Include Images on and a Mac that takes images.
-                            let want = connected && host != nil && on && (has || (image && images && host == 2)) && handled != 6
-                            check(got == want, "chip: connected \(connected), host \(host as Any), switch \(on), text \(has), handled \(handled as Any), image \(image), Include Images \(images): \(got)")
+            for images in [false, true] {
+                for handled in [nil, 5, 6, 7, 41] as [Int?] {
+                    for (types, whose) in [(ownText, "own"), (remoteText, "remote"), (secretText, "secret")] {
+                        for has in [false, true] {
+                            for image in [false, true] {
+                                var reads: [String] = []
+                                let got = chipAt(connected: connected, host: host, on: on, images: images, handled: handled, types: types,
+                                                 text: has, image: image, reads: &reads)
+                                let sharing = connected && (host ?? 0) >= 1 && on
+                                let want: P.ChipLook
+                                if !sharing { want = .skip(.notSharing) }
+                                else if handled == nil { want = .skip(.firstLook) }
+                                else if handled == 6 { want = .skip(.dealtWith) }
+                                else if handled != 5 { want = .skip(.restarted) }
+                                else if whose == "remote" { want = .skip(.remote) }
+                                else if whose == "secret" { want = .skip(.concealed) }
+                                else if has { want = .offer(.text) }
+                                else if image && images && host == 2 { want = .offer(.image) }
+                                else { want = .skip(.nothingToSend) }
+                                let what = "chip: connected \(connected), host \(host as Any), switch \(on), Include Images \(images), handled \(handled as Any), \(whose), text \(has), image \(image)"
+                                check(got == want, "\(what): \(got)")
+                                check(reads.isEmpty == !(sharing && handled == 5), "\(what): the kinds looked at only for a new count: \(reads)")
+                            }
                         }
                     }
                 }
             }
         }
     }
+}
+// Noah's log of 2026-12-22: iOS had started its count again (38 after 41): not new, and compared with 38 from then on.
+var logReads: [String] = []
+check(chipAt(count: 38, handled: 41, reads: &logReads) == .skip(.restarted) && logReads.isEmpty, "change 38, handled 41: no chip")
+check(chipAt(count: 39, handled: 38, reads: &logReads) == .offer(.text), "the next copy after it: the chip")
+check(P.concealedType == "org.nspasteboard.ConcealedType", "the type a password manager marks a secret with")
+for reason in [P.ChipSkip.firstLook, .restarted, .remote, .concealed] { check(reason.dealsWithIt, "\(reason): dealt with") }
+for reason in [P.ChipSkip.notSharing, .dealtWith, .nothingToSend] { check(!reason.dealsWithIt, "\(reason): a switch turned on can still offer it") }
+// One copy's chip: seen for 5 s it is not offered again, and its 20 s are one, however often Sill is left.
+check(P.chipSeen == 5 && P.chipWasSeen(shownFor: 5) && P.chipWasSeen(shownFor: 19) && !P.chipWasSeen(shownFor: 4.9), "seen: 5 s on screen")
+check(P.chipStartsAt(changeCount: 6, spent: nil) == 0, "a copy never offered: from 0")
+check(P.chipStartsAt(changeCount: 6, spent: (6, 3.5)) == 3.5, "the same copy again: from where it was")
+check(P.chipStartsAt(changeCount: 7, spent: (6, 3.5)) == 0, "another copy: from 0")
+// A device's clipboard at random, its owner known: the chip shows exactly for what the person copied here since
+// the last look that dealt with it, and never twice.
+do {
+    struct Rng: RandomNumberGenerator { var s: UInt64; mutating func next() -> UInt64 { s = s &* 6364136223846793005 &+ 1442695040888963407; return s ^ (s >> 29) } }
+    var rng = Rng(s: 20261222), offers = 0, wrong = 0
+    for _ in 0..<5000 {
+        var count = Int.random(in: 0...50, using: &rng), handled: Int? = nil, types: [String] = [], text = false
+        var fresh = false       // the person's own, sendable, copied here since Sill last dealt with the clipboard
+        var baseline = false    // Sill has a count it can compare with
+        for _ in 0..<30 {
+            switch Int.random(in: 0..<8, using: &rng) {
+            case 0, 1: count += Int.random(in: 1...2, using: &rng); types = ownText; text = true; fresh = true
+            case 2: count += 1; types = remoteText; text = true; fresh = false
+            case 3: count += 1; types = []; text = false; fresh = false                       // cleared, or a code that expired
+            case 4: count += 1; types = secretText; text = true; fresh = false
+            case 5: count += 1; types = ownText; text = true; fresh = false; handled = count; baseline = true   // Sill wrote the Mac's
+            case 6 where count > 3: count = Int.random(in: 0..<max(1, min(count, handled ?? count)), using: &rng); baseline = false
+            default: break
+            }
+            guard Bool.random(using: &rng) else { continue }
+            var reads: [String] = []
+            let look = chipAt(count: count, handled: handled, types: types, text: text, reads: &reads)
+            var offered = false
+            if case .offer = look { offered = true }
+            // Never for anything else; and never missed but where iOS started its count again, or before the first look.
+            if offered && !fresh || !offered && fresh && baseline { wrong += 1 }
+            if offered { offers += 1; handled = count; fresh = false }      // Paste, dismissed or seen
+            if case .skip(let why) = look, why.dealsWithIt { handled = count; fresh = false }
+            if handled == count { baseline = true }
+        }
+    }
+    check(wrong == 0 && offers > 5000, "a device's clipboard at random: \(wrong) wrong looks, \(offers) offers")
 }
 // The chip's 20 s run only while it is on screen, Sill active and VoiceOver off (the review's finding:
 // it ran out unseen under the tour or the Settings panel, and for VoiceOver in 20 s, and the copy then

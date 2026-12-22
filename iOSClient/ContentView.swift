@@ -2221,7 +2221,7 @@ struct VersionLine: View {
     }
 
     private func copy() {
-        UIPasteboard.general.string = label.text
+        StreamClient.copyFromSill(label.text)
     }
 }
 
