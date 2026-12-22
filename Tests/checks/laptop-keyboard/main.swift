@@ -1,0 +1,242 @@
+import CoreGraphics
+import Foundation
+
+// LaptopKeyboard (iOSClient/LaptopKeyboard.swift, issue #403): when Sill's own keyboard stands over the trackpad in the iPhone
+// Duo's laptop pose, its board against the approved mockup's numbers, which key a finger is for, what stands on every cap, and
+// the words. And KeyLegends (StreamProtocol): what a Mac with another layout than a US one says its keys type. Compiled by
+// ../module.py.
+
+var failures = 0, checks = 0
+func check(_ ok: Bool, _ what: @autoclosure () -> String, line: Int = #line) {
+    checks += 1
+    if !ok { failures += 1; if failures <= 60 { print("FAIL (line \(line)): \(what())") } }
+}
+func near(_ a: CGFloat, _ b: CGFloat, _ e: CGFloat = 0.02) -> Bool { abs(a - b) <= e }
+typealias K = LaptopKeyboard
+
+struct Rng {
+    var s: UInt64
+    mutating func next() -> UInt64 {
+        s &+= 0x9E37_79B9_7F4A_7C15
+        var z = s
+        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9; z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+        return z ^ (z >> 31)
+    }
+    mutating func unit() -> CGFloat { CGFloat(next() >> 11) / CGFloat(1 << 53) }
+}
+
+// MARK: When it shows
+
+check(K.switchKey == "Sill.laptopKeyboard" && !K.defaultOn, "Laptop Keyboard: this device's own, off unless turned on")
+for bits in 0..<256 {
+    let on = bits & 1 != 0, folded = bits & 2 != 0, hidden = bits & 4 != 0, system = bits & 8 != 0
+    let hardware = bits & 16 != 0, controller = bits & 32 != 0, tour = bits & 64 != 0, away = bits & 128 != 0
+    let s = K.Situation(switchOn: on, folded: folded, controlsHidden: hidden, systemKeyboard: system, hardwareKeyboard: hardware,
+                        controller: controller, tour: tour, away: away)
+    let has = on && folded && !hidden && !system && !hardware && !controller && !tour
+    check(s.shows == (has && !away), "\(s): shows \(s.shows)")
+    check(s.bringsBack == (has && away), "\(s): the Keyboard cap brings it back \(s.bringsBack)")
+}
+
+// MARK: The board, by the mockup
+
+let rows: [[(String, CGFloat)]] = [
+    [("esc", 1), ("1", 1), ("2", 1), ("3", 1), ("4", 1), ("5", 1), ("6", 1), ("7", 1), ("8", 1), ("9", 1), ("0", 1), ("-", 1), ("=", 1), ("delete", 1.5)],
+    [("tab", 1.5), ("q", 1), ("w", 1), ("e", 1), ("r", 1), ("t", 1), ("y", 1), ("u", 1), ("i", 1), ("o", 1), ("p", 1), ("[", 1), ("]", 1), ("\\", 1)],
+    [("caps", 1.75), ("a", 1), ("s", 1), ("d", 1), ("f", 1), ("g", 1), ("h", 1), ("j", 1), ("k", 1), ("l", 1), (";", 1), ("'", 1), ("return", 1.75)],
+    [("shift", 1.25), ("`", 1), ("z", 1), ("x", 1), ("c", 1), ("v", 1), ("b", 1), ("n", 1), ("m", 1), (",", 1), (".", 1), ("/", 1), ("right shift", 2.25)],
+    [("fn", 1), ("ctrl", 1), ("opt", 1), ("cmd", 1.25), ("space", 4), ("right cmd", 1.25), ("left", 1), ("down", 1), ("up", 1), ("right", 1), ("keyboard", 1)],
+]
+/// The keys by the usages of the USB HID tables, written out here on their own.
+let codes: [String: K.Code] = {
+    var map: [String: K.Code] = ["esc": .key(0x29), "delete": .key(0x2A), "tab": .key(0x2B), "space": .key(0x2C), "return": .key(0x28), "-": .key(0x2D), "=": .key(0x2E),
+                                 "[": .key(0x2F), "]": .key(0x30), "\\": .key(0x31), ";": .key(0x33), "'": .key(0x34), "`": .key(0x35), ",": .key(0x36), ".": .key(0x37),
+                                 "/": .key(0x38), "right": .key(0x4F), "left": .key(0x50), "down": .key(0x51), "up": .key(0x52), "0": .key(0x27), "caps": .capsLock,
+                                 "shift": .modifier(0xE1), "right shift": .modifier(0xE5), "ctrl": .modifier(0xE0), "opt": .modifier(0xE2), "cmd": .modifier(0xE3),
+                                 "right cmd": .modifier(0xE7), "fn": .fn, "keyboard": .keyboard]
+    for (i, c) in "abcdefghijklmnopqrstuvwxyz".enumerated() { map[String(c)] = .key(0x04 + UInt16(i)) }
+    for i in 1...9 { map[String(i)] = .key(0x1D + UInt16(i)) }
+    return map
+}()
+let flat = rows.enumerated().flatMap { row in row.element.map { (row: row.offset, name: $0.0, units: $0.1) } }
+check(K.keys.count == flat.count && K.keys.count == 64, "\(K.keys.count) keys")
+for (key, want) in zip(K.keys, flat) {
+    check(key.row == want.row && key.units == want.units && key.code == codes[want.name], "\(want.name): \(key)")
+}
+check(K.keys.enumerated().allSatisfy { $0.offset == $0.element.id }, "numbered row by row")
+check(Set(K.keys.map(\.code)).count == K.keys.count, "no key twice")
+for row in 0..<K.rows { check(near(K.keys.filter { $0.row == row }.map(\.units).reduce(0, +), K.units), "row \(row) is 14.5 wide") }
+func key(_ name: String) -> K.Key { K.keys.first { $0.code == codes[name] }! }
+
+check(K.top == 7 && K.keyHeight == 40 && K.gap == 5 && K.rowGap == 6 && K.radius == 9 && K.height == 224, "40 pt keys, 5 and 6 pt apart, 224 pt in all")
+do {
+    // The half folded inner display: 669 wide, 14 pt at each side.
+    let board = K.Board(width: 641), unit = 646 / 14.5
+    check(near(unit, 44.55, 0.01), "\(unit)")
+    check(near(board.frames[key("q").id].width, 39.55) && board.frames[key("q").id].height == 40, "a letter 40 pt square: \(board.frames[key("q").id])")
+    check(near(board.frames[key("space").id].width, 4 * unit - 5) && near(board.frames[key("space").id].minX, 4.25 * unit), "space: \(board.frames[key("space").id])")
+    check(near(board.frames[key("return").id].width, 1.75 * unit - 5), "return: \(board.frames[key("return").id])")
+    check(near(board.frames[key("a").id].minX, 1.75 * unit) && board.frames[key("a").id].minY == 92, "a: \(board.frames[key("a").id])")
+    check(near(board.frames[key("z").id].minX, 2.25 * unit) && board.frames[key("z").id].minY == 138, "z: \(board.frames[key("z").id])")
+}
+for width in stride(from: CGFloat(320), through: 1400, by: 27) {
+    let board = K.Board(width: width)
+    for row in 0..<K.rows {
+        let caps = K.keys.filter { $0.row == row }.map { board.frames[$0.id] }
+        check(near(caps[0].minX, 0) && near(caps[caps.count - 1].maxX, width), "row \(row) from side to side at \(width)")
+        check(zip(caps, caps.dropFirst()).allSatisfy { near($1.minX - $0.maxX, 5) }, "5 pt apart at \(width)")
+        check(caps.allSatisfy { $0.minY == CGFloat(row) * 46 && $0.height == 40 && $0.width > 0 }, "row \(row)'s height at \(width)")
+    }
+}
+check(K.Board(width: 0).frames.allSatisfy { $0.width >= 0 }, "no width, nothing negative")
+
+// MARK: Which key a finger is for
+
+var rng = Rng(s: 403)
+for width in [CGFloat(641), 420, 1000] {
+    let board = K.Board(width: width)
+    for key in K.keys {
+        let f = board.frames[key.id]
+        for (dx, dy) in [(0.5, 0.5), (0.02, 0.02), (0.98, 0.98), (0.02, 0.98), (0.98, 0.02)] as [(CGFloat, CGFloat)] {
+            check(board.key(at: CGPoint(x: f.minX + dx * f.width, y: f.minY + dy * f.height)) == key, "\(key) at \(dx), \(dy) of its cap")
+        }
+    }
+    for _ in 0..<4_000 {
+        let p = CGPoint(x: -30 + rng.unit() * (width + 60), y: -20 + rng.unit() * (K.height + 40))
+        // The row whose caps are nearest, then its nearest cap.
+        let away = { (y: CGFloat, f: CGRect) in max(f.minY - y, y - f.maxY, 0) }
+        let row = (0..<K.rows).min { away(p.y, board.frames[K.keys.first { k in k.row == $0 }!.id]) < away(p.y, board.frames[K.keys.first { k in k.row == $1 }!.id]) }!
+        let want = K.keys.filter { $0.row == row }.min { a, b in
+            func off(_ f: CGRect) -> CGFloat { max(f.minX - p.x, p.x - f.maxX, 0) }
+            return off(board.frames[a.id]) < off(board.frames[b.id])
+        }!
+        let got = board.key(at: p)
+        if got != want {
+            let f = board.frames[got.id], g = board.frames[want.id]
+            // Half way between two, either.
+            check(abs(max(f.minX - p.x, p.x - f.maxX, 0) - max(g.minX - p.x, p.x - g.maxX, 0)) < 0.01 && abs(away(p.y, f) - away(p.y, g)) < 0.01, "at \(p): \(got), want \(want)")
+        } else { check(true, "") }
+    }
+    let g = board.frames[key("g").id]
+    check(board.holds(key("g"), at: CGPoint(x: g.maxX + 13, y: g.minY - 13)) && !board.holds(key("g"), at: CGPoint(x: g.maxX + 15, y: g.midY))
+          && !board.holds(key("g"), at: CGPoint(x: g.midX, y: g.maxY + 15)), "a finger may slide 14 pt off its cap")
+}
+
+// MARK: fn, and the modifiers
+
+for (i, name) in ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "="].enumerated() {
+    guard case .key(let usage)? = codes[name] else { continue }
+    check(K.function(usage) == FunctionKey(rawValue: i + 1), "fn and \(name) is F\(i + 1)")
+}
+let changed: [String: UInt16] = ["left": 0x4A, "right": 0x4D, "up": 0x4B, "down": 0x4E, "delete": 0x4C]   // home, end, page up, page down, forward delete
+for key in K.keys {
+    let name = flat[key.id].name
+    guard case .key(let usage) = key.code else { check(K.fnChanges(key), "\(name) stays lit while fn is on"); continue }
+    check(K.fnUsage(usage) == changed[name], "fn and \(name)")
+    check((K.function(usage) != nil) == ("1234567890-=".contains(name) && name.count == 1), "\(name) an F key or not")
+    check(K.fnChanges(key) == (K.function(usage) != nil || changed[name] != nil), "\(name) dimmed by fn or not")
+}
+check(K.flag(0xE0) == .control && K.flag(0xE1) == .shift && K.flag(0xE5) == .shift && K.flag(0xE2) == .option && K.flag(0xE3) == .command && K.flag(0xE7) == .command, "the modifiers' flags")
+
+// MARK: What stands on the caps
+
+let shifted: [String: String] = ["1": "!", "2": "@", "3": "#", "4": "$", "5": "%", "6": "^", "7": "&", "8": "*", "9": "(", "0": ")", "-": "_", "=": "+",
+                                 "[": "{", "]": "}", "\\": "|", ";": ":", "'": "\"", "`": "~", ",": "<", ".": ">", "/": "?"]
+let plain: [String: K.Face] = ["esc": .name("esc"), "tab": .name("tab"), "caps": .name("caps"), "shift": .name("shift"), "right shift": .name("shift"), "fn": .name("fn"),
+                               "ctrl": .name("ctrl"), "opt": .name("opt"), "cmd": .name("cmd"), "right cmd": .name("cmd"), "space": .blank, "return": .symbol("return"),
+                               "delete": .symbol("delete.left"), "left": .symbol("chevron.left"), "right": .symbol("chevron.right"), "up": .symbol("chevron.up"),
+                               "down": .symbol("chevron.down"), "keyboard": .symbol("keyboard")]
+let withFn: [String: K.Face] = ["left": .name("home"), "right": .name("end"), "up": .name("pg up"), "down": .name("pg dn"), "delete": .symbol("delete.right")]
+for bits in 0..<8 {
+    let look = K.Look(shift: bits & 1 != 0, capitals: bits & 2 != 0, fn: bits & 4 != 0)
+    for key in K.keys {
+        let name = flat[key.id].name, face = K.face(key, look)
+        let want: K.Face
+        if look.fn, let i = Array("1234567890-=").firstIndex(where: { String($0) == name }) { want = .function(FunctionKey(rawValue: i + 1)!) }
+        else if look.fn, let other = withFn[name] { want = other }
+        else if let same = plain[name] { want = same }
+        else if "1234567890-=".contains(name) { want = .two(upper: shifted[name]!, lower: name, shifted: look.shift) }
+        else if let upper = shifted[name] { want = .letter(look.shift ? upper : name) }
+        else { want = .letter(look.shift || look.capitals ? name.uppercased() : name) }
+        check(face == want, "\(name), \(look): \(face), want \(want)")
+        let spoken = K.Copy.label(key, look, tap: .icon)
+        check(!spoken.isEmpty, "\(name), \(look): VoiceOver says nothing")
+    }
+}
+for (name, look, words) in [("a", K.Look(), "a"), ("a", K.Look(shift: true), "A"), ("a", K.Look(capitals: true), "A"), ("1", K.Look(), "1"), ("1", K.Look(shift: true), "!"),
+                            ("space", K.Look(), "Space"), ("caps", K.Look(), "Caps Lock"), ("fn", K.Look(), "Function"), ("keyboard", K.Look(), "Hide the keyboard"),
+                            ("ctrl", K.Look(), "Control"), ("opt", K.Look(), "Option"), ("cmd", K.Look(), "Command"), ("right shift", K.Look(), "Shift"),
+                            ("esc", K.Look(), "Escape"), ("tab", K.Look(), "Tab"), ("return", K.Look(), "Return"), ("delete", K.Look(), "Delete"),
+                            ("delete", K.Look(fn: true), "Forward delete"), ("left", K.Look(), "Left arrow"), ("left", K.Look(fn: true), "Home"), ("right", K.Look(), "Right arrow"),
+                            ("right", K.Look(fn: true), "End"), ("up", K.Look(), "Up arrow"), ("up", K.Look(fn: true), "Page up"), ("down", K.Look(), "Down arrow"),
+                            ("down", K.Look(fn: true), "Page down"), ("3", K.Look(fn: true), "Mission Control, F3")] as [(String, K.Look, String)] {
+    check(K.Copy.label(key(name), look, tap: .icon) == words, "VoiceOver on \(name): \(K.Copy.label(key(name), look, tap: .icon)), want \(words)")
+}
+check(K.Copy.label(key("3"), K.Look(fn: true), tap: .key) == "F3, Mission Control", "and with the plain F key first")
+check(K.Copy.title == "Laptop Keyboard" && K.Copy.systemKeyboard == "Show the iPhone’s keyboard", "the switch, the Keyboard key's action")
+check(K.Copy.footnote == "With your iPhone folded like a laptop, the lower half is a Mac keyboard and a trackpad together. Touch and hold its keyboard key for the iPhone’s own: emoji, dictation and other languages.", "its line")
+
+// MARK: The trackpad under it
+
+check(near(K.padSpan(width: 640, video: CGSize(width: 1920, height: 1080)), 360) && near(K.padSpan(width: 641, video: CGSize(width: 1000, height: 1000)), 641),
+      "as far down as across, by the picture's shape")
+check(near(K.padSpan(width: 640, video: .zero), 400), "16:10 before a picture")
+
+// MARK: The Mac's own layout (KeyLegends)
+
+check(KeyLegends.order.count == 47 && Set(KeyLegends.order).count == 47 && KeyLegends.us.count == 47, "47 keys type a character")
+for usage in KeyLegends.order { check(K.keys.contains { $0.code == .key(usage) }, "0x\(String(usage, radix: 16)) is on the board") }
+for (name, upper) in shifted {
+    guard case .key(let usage)? = codes[name] else { continue }
+    check(KeyLegends.us[usage].map { $0.bare == name && $0.shifted == upper } == true, "a US \(name) and \(upper)")
+}
+for c in "abcdefghijklmnopqrstuvwxyz" {
+    guard case .key(let usage)? = codes[String(c)] else { continue }
+    check(KeyLegends.us[usage].map { $0.bare == String(c) && $0.shifted == String(c).uppercased() } == true, "a US \(c)")
+}
+check(KeyLegends.read { usage, shift in shift ? KeyLegends.us[usage]?.shifted : KeyLegends.us[usage]?.bare } == nil, "a US layout says nothing")
+/// Apple's French layout, as far as the check needs it: A and Q, Z and W change places, the figures want shift.
+let azerty: [UInt16: (String, String)] = [0x14: ("a", "A"), 0x04: ("q", "Q"), 0x1A: ("z", "Z"), 0x1D: ("w", "W"), 0x33: ("m", "M"), 0x10: (",", "?"),
+                                          0x1E: ("&", "1"), 0x1F: ("é", "2"), 0x20: ("\"", "3"), 0x21: ("'", "4"), 0x22: ("(", "5"), 0x23: ("§", "6"), 0x24: ("è", "7"),
+                                          0x25: ("!", "8"), 0x26: ("ç", "9"), 0x27: ("à", "0"), 0x2F: ("^", "¨"), 0x34: ("ù", "%")]
+func french(_ usage: UInt16, _ shift: Bool) -> String? {
+    let pair = azerty[usage] ?? KeyLegends.us[usage].map { ($0.bare, $0.shifted) }
+    return shift ? pair?.1 : pair?.0
+}
+let sent = KeyLegends.read(french)
+check(sent != nil && sent!.bare.count == 47 && sent!.shifted.count == 47, "another layout says all of its keys")
+do {
+    let there = Wire.decode(KeyLegends.self, from: Wire.encode(sent!))
+    check(there == sent, "and they arrive as they left")
+    let look = K.Look(legends: K.Legends(mac: there))
+    check(K.face(key("q"), look) == .letter("a") && K.face(key("a"), look) == .letter("q") && K.face(key("z"), look) == .letter("w"), "the caps say what the keys type")
+    check(K.face(key("1"), look) == .two(upper: "1", lower: "&", shifted: false), "a figure over its sign")
+    var upper = look; upper.capitals = true
+    check(K.face(key("q"), upper) == .letter("A") && K.face(key(";"), upper) == .letter("M"), "capitals of its own letters")
+    check(K.face(key("m"), upper) == .letter(","), "and of nothing else")
+    check(upper.legends.isLetter(0x33) && !upper.legends.isLetter(0x10) && upper.legends.isLetter(0x2D) == false && !upper.legends.isLetter(0x29), "which are letters")
+    check(K.Copy.label(key("q"), look, tap: .icon) == "a", "VoiceOver too")
+}
+// One key different is enough; a few that cannot be read are left blank; most of them and it is no layout.
+check(KeyLegends.read { usage, shift in usage == 0x31 && !shift ? "#" : (shift ? KeyLegends.us[usage]?.shifted : KeyLegends.us[usage]?.bare) } != nil, "one key different")
+check(KeyLegends.read { usage, shift in usage == 0x31 && shift ? "'" : (shift ? KeyLegends.us[usage]?.shifted : KeyLegends.us[usage]?.bare) } != nil, "or one with shift")
+check(KeyLegends.read { usage, shift in usage < 0x04 + 6 ? nil : french(usage, shift) } != nil, "six keys that say nothing")
+check(KeyLegends.read { usage, shift in usage < 0x04 + 7 ? nil : french(usage, shift) } == nil, "seven: it could not be read")
+check(KeyLegends.read { _, _ in nil } == nil, "nothing at all")
+do {
+    let gaps = KeyLegends.read { usage, shift in usage == 0x04 ? nil : usage == 0x05 && shift ? nil : french(usage, shift) }!
+    check(gaps.pair(0x04) == nil && K.Legends(mac: gaps).pair(0x04)?.bare == "a", "a key that says nothing has the US one's cap")
+    check(gaps.pair(0x05).map { $0.bare == "b" && $0.shifted == "b" } == true, "one with no shifted sign shows its own")
+}
+// What may stand on a cap.
+for (text, ok) in [("a", true), ("ß", true), ("ก่", true), ("ij", true), ("abc", false), ("", false), (" ", false), ("\u{1b}", false), ("\u{7f}", false), ("\u{85}", false), ("\u{a0}", false), ("й", true)] as [(String, Bool)] {
+    check((KeyLegends.legend(text) != nil) == ok, "\(text.unicodeScalars.map { String($0.value, radix: 16) }) on a cap: \(ok)")
+}
+check(KeyLegends.legend(nil) == nil, "nothing on a cap")
+// A Mac's word taken with care: too few, too long, for a key it does not have.
+let short = KeyLegends(bare: ["x"], shifted: [])
+check(short.pair(0x04) == nil && short.pair(0x05) == nil && short.pair(0x29) == nil && K.Legends(mac: short).pair(0x04)?.bare == "a", "too short a word changes nothing")
+check(KeyLegends(bare: ["a long one"] + Array(repeating: "q", count: 46), shifted: Array(repeating: "Q", count: 47)).pair(0x04) == nil, "nor one too long for a cap")
+
+print("laptop-keyboard: \(checks) checks, \(failures) failed")
+exit(failures == 0 ? 0 : 1)

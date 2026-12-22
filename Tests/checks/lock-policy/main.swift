@@ -514,6 +514,7 @@ full.recordings = 1
 full.inputSource = 1             // issue #482: this Mac's input source follows a device's keyboard, and its Caps Lock switches it
 full.capsLockSwitches = true
 full.specialKeys = 1             // issue #297: this Mac takes the function row as its icons say
+full.keyLegends = KeyLegends(bare: ["q"], shifted: ["Q"])       // issue #403: what its layout types
 full.desktopDisplays = 2
 full.desktopDisplay = 1
 full.desktopDisplayNames = ["Built-in Retina Display", "DELL U2723QE"]
@@ -531,6 +532,7 @@ for rd in [Reading.screenLocked, .offConsole] {
     let l = P.list(full, reading: rd)
     check(l.inputSource == nil && l.capsLockSwitches == nil && !json(l).contains("inputSource") && !json(l).contains("capsLock"),
           "\(rd): no switch of the input source (the login window has its own), and a device's Caps Lock types a password's capitals")
+    check(l.keyLegends == nil && !json(l).contains("keyLegends"), "\(rd): not what this Mac's keyboard layout types")
     check(l.specialKeys == nil && !json(l).contains("specialKeys"), "\(rd): no brightness, Spotlight or media keys (a device's function row sends the plain F keys)")
     check(l.windows.isEmpty && l.clipboard == nil && !json(l).contains("clipboard"), "\(rd): no windows, no clipboard")
     check(l.camera == nil && !json(l).contains("camera"), "\(rd): no camera (a device sends no kind 46, and its camera stops)")

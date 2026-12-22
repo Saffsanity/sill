@@ -3338,6 +3338,11 @@ final class StrokeObserver: UIGestureRecognizer, UIGestureRecognizerDelegate, Wa
     /// clean and this one decides nothing more.
     override func reset() {
         super.reset()
+        forget()
+    }
+
+    /// The touches it has are over for it, as if each were cancelled (hands at rest under Sill's own keyboard: TypingPalms).
+    func forget() {
         for id in ids.values.sorted() {
             strokes.cancelled(id)
             onTouch(.cancelled(id))

@@ -674,6 +674,15 @@ check("specialKeys: a window list carries the generation, by this name",
       Wire.decode(WindowList.self, from: Wire.encode(specialList))?.specialKeys == 1
       && String(decoding: Wire.encode(specialList), as: UTF8.self).contains(#""specialKeys":1"#))
 
+// MARK: - What the Mac's layout types with each key (issue #403): WindowList.keyLegends, KeyLegends
+check("keyLegends: a list without them says nil (a US layout, or a host before them), and has no key for them",
+      specialList.keyLegends == nil && !String(decoding: Wire.encode(specialList), as: UTF8.self).contains("keyLegends"))
+specialList.keyLegends = KeyLegends(bare: ["q", "é"], shifted: ["Q", "2"])
+check("keyLegends: a list carries them, by these names",
+      Wire.decode(WindowList.self, from: Wire.encode(specialList))?.keyLegends == KeyLegends(bare: ["q", "é"], shifted: ["Q", "2"])
+      && Wire.decode(KeyLegends.self, from: Data(#"{"bare":["a"],"shifted":["A"],"later":1}"#.utf8)) == KeyLegends(bare: ["a"], shifted: ["A"])
+      && String(decoding: Wire.encode(specialList), as: UTF8.self).contains(#""keyLegends":{"#))
+
 // MARK: - Aa's detents (issue #179): Off is a detent of its own, and leaving it for a scale or back is a fit
 check("text scale: with Off offered the ruler is Off, 0.5, 0.75, 1, 1.25, 1.5", TextScale.detents(offered: true) == [0.25, 0.5, 0.75, 1.0, 1.25, 1.5])
 check("text scale: without Off (the virtual display) it is the five scales", TextScale.detents(offered: false) == [0.5, 0.75, 1.0, 1.25, 1.5])

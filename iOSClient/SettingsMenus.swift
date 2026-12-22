@@ -84,7 +84,7 @@ enum SettingsMenus {
         // Touch and Trackpad.
         case touchMode, trackpadSpeed, holdThenDrag, reverseScrolling, followPointer, thumbnailHold, gestures, pinch
         // Keyboard and Dictation.
-        /// The Keys group: Arrow Keys, Hold to Lock Modifiers, Dictated Line Breaks and its record, Send ⌘ Shortcuts.
+        /// The Keys group: Laptop Keyboard, Arrow Keys, Hold to Lock Modifiers, Dictated Line Breaks and its record, Send ⌘ Shortcuts.
         case hideThumbnails, clipboard, keys
         // Game Controllers: Game Controller, then Touch Controller.
         case gameController
@@ -203,7 +203,7 @@ enum SettingsMenus {
         /// Full Screen's rows (the stream screen gives them).
         var fullScreen = true
         var appIcon = false
-        /// An iPhone Duo (Around the Camera).
+        /// An iPhone Duo (Around the Camera, Laptop Keyboard).
         var duo = false
 
         init() {}
@@ -314,6 +314,7 @@ enum SettingsMenus {
             add("pinch")
         case .keyboard:
             add("the clipboard", h.clipboard)
+            add("Laptop Keyboard", h.duo)
             add("arrow keys", h.arrowKeys)
             add("modifier keys")
             add("dictated line breaks")

@@ -128,6 +128,8 @@ struct HostSettingsPanel: View {
     /// This iPhone's Arrow Keys (#287; PhoneKeyRow.arrowKeysKey): off unless turned on, read by the key row
     /// (the four arrows after shift, in a row that scrolls), never sent; offered on an iPhone alone.
     @AppStorage(PhoneKeyRow.arrowKeysKey) private var arrowKeys = PhoneKeyRow.arrowKeysDefault
+    /// Laptop Keyboard (#403; LaptopKeyboard.switchKey): off unless turned on, read by the stream screen, never sent.
+    @AppStorage(LaptopKeyboard.switchKey) private var laptopKeyboard = LaptopKeyboard.defaultOn
     /// Dictated Line Breaks (#437, PR #440; SoftNewlines.switchKey): off unless turned on, read by the input view
     /// at each edit, never sent; line breaks in dictated text go to the Mac as ⇧Return.
     @AppStorage(SoftNewlines.switchKey) private var dictatedLineBreaks = SoftNewlines.defaultOn
@@ -1948,7 +1950,8 @@ struct HostSettingsPanel: View {
         Footnote(text: GamepadPolicy.touchFootnote(mac: mac))
     }
 
-    /// Keys, this device's key row: on an iPhone, Arrow Keys (#287, PhoneKeyRow), off unless turned on, with
+    /// Keys, this device's key row: on an iPhone Duo, Laptop Keyboard first (#403, LaptopKeyboard), off unless turned
+    /// on, with what it does under it; on an iPhone, Arrow Keys (#287, PhoneKeyRow), off unless turned on, with
     /// what it does under it (PhoneKeyRow.Copy), nothing of it on an iPad, whose key row has the arrows; on every
     /// device, Hold to Lock Modifiers (#268, ModifierLock), off unless turned on, with what a hold does under it
     /// (ModifierLock.Copy); on every device, Dictated Line Breaks (#437, PR #440, SoftNewlines), off unless turned
@@ -1964,6 +1967,16 @@ struct HostSettingsPanel: View {
             .padding(.top, 6)
             .padding(.bottom, 6)
             .accessibilityAddTraits(.isHeader)
+        // Laptop Keyboard (issue #403, LaptopKeyboard): an iPhone Duo's alone, the only one that folds.
+        if duoEnvironment.hinge != .unknown {
+            Rows {
+                Toggle(isOn: $laptopKeyboard) {
+                    Text(LaptopKeyboard.Copy.title).foregroundStyle(Palette.text)
+                }
+                .rowFrame()
+            }
+            Footnote(text: LaptopKeyboard.Copy.footnote)
+        }
         if PhoneKeyRow.offered(phoneArrangement: DuoLayout.phoneArrangement) {
             Rows {
                 Toggle(isOn: $arrowKeys) {

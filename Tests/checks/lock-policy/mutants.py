@@ -160,6 +160,7 @@ M = [
     ("list: a locked list keeps the input source", F, "        l.inputSource = nil\n", ""),
     ("list: a locked list keeps Caps Lock's switch", F, "        l.capsLockSwitches = nil\n", ""),
     ("list: a locked list keeps the function row's icons", F, "        l.specialKeys = nil\n", ""),
+    ("list: a locked list keeps the layout's legends", F, "        l.keyLegends = nil\n", ""),
     ("list: clipboard kept while locked", F, "        l.clipboard = nil\n", ""),
     ("list: no `locked` while locked", F, "        l.locked = true\n", ""),
     ("list: no `offConsole` off console", F, "        l.offConsole = r == .offConsole ? true : nil\n", ""),

@@ -70,6 +70,7 @@ MUTANTS = [
     ("F1 a key on the wrong row", M, 'case "mic": return .microphone', 'case "mic": return .sendAudio'),
     ("F2 a key dropped", M, 'case "gamepad": return .gameController\n', ''),
     ("F5 the stats key dropped", M, 'case "stats": return .statsForNerds\n', ''),
+    ("E9 Laptop Keyboard named on every device", M, 'add("Laptop Keyboard", h.duo)', 'add("Laptop Keyboard")'),
     ("F3 the page argument ignored", M, "if let page, let p = Page(rawValue: page) { return p }", ""),
     ("F4 the scroll's page ignored", M, "return scroll.flatMap(anchor).flatMap { self.page(of: $0) }", "return nil"),
     # The panel.
