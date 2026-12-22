@@ -137,8 +137,9 @@ enum FullScreenKeyboard {
             let shape = video.width > 0 && video.height > 0 ? video : CGSize(width: 16, height: 10)
             var best: CGRect?
             for room in rooms {
-                let over = CGRect(x: room.minX, y: room.minY, width: room.width, height: min(room.maxY, foot) - room.minY)
-                guard over.width > 0, over.height > 0 else { continue }
+                let space = min(room.maxY, foot) - room.minY
+                guard room.width > 0, space > 0 else { continue }
+                let over = CGRect(x: room.minX, y: room.minY, width: room.width, height: space)
                 let s = min(over.width / shape.width, over.height / shape.height, shown.width > 0 ? shown.width / shape.width : .infinity)
                 let size = CGSize(width: shape.width * s, height: shape.height * s)
                 guard size.width * size.height > (best.map { $0.width * $0.height } ?? 0) + 0.01 else { continue }
