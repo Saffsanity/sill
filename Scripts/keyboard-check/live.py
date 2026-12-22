@@ -4,7 +4,8 @@ keyboard are on a test host, as it would post them. Synthetic CLI hosts on loopb
 screen, this Mac's own lock ignored: never this Mac's screen, encoder, keyboard, pointer or input source) with the dry
 run's input log (SILL_TEST_INPUT_LOG), a scripted pointer so a test client's input lands, and input sources of their own
 (SILL_TEST_INPUT_SOURCES). A test client (sillclient.py) sends what a device sends: a hover and a drag, ⌃←, right ⌥Space
-as ⌘Space, Hyper K, and the iPad's keyboard switched to English and to Chinese, with what is typed right behind each. One
+as ⌘Space, Hyper K, and the iPad's keyboard switched to English and to Chinese, with what is typed right behind each; and a
+sideways swipe with its coast, as the fingers go and with Reverse Scrolling (issue #334). One
 verdict per rule; each host is killed at the end; nothing is posted and nothing of this Mac's is changed.
 
     Scripts/keyboard-check/live.py OUT
@@ -46,6 +47,15 @@ def switch(language, at):
 
 def pointer(action, x, y, at):
     return event({"pointer": {"_0": action, "x": x, "y": y}}, at)
+
+
+def swipe(at, dx, reversed_=False):
+    """Three deltas of a two-finger swipe across and its coast, each beginning saying that Reverse Scrolling turned it around, if so."""
+    more = {"reversed": True} if reversed_ else {}
+    def gesture(phase, t, **extra): return event({"scrollGesture": {"_0": phase, "x": 0.5, "y": 0.5, **extra}}, t)
+    def delta(t): return event({"scroll": {"x": 0.5, "y": 0.5, "dx": dx, "dy": 0}}, round(t, 2))
+    return [gesture("began", at, **more), delta(at + 0.05), delta(at + 0.1), gesture("ended", round(at + 0.15, 2)),
+            gesture("momentumBegan", round(at + 0.2, 2), **more), delta(at + 0.25), gesture("momentumEnded", round(at + 0.3, 2))]
 
 
 def run(out, name, args, seconds, sources=None):
@@ -168,6 +178,16 @@ def main(out):
     verdict(len(said) == 5 and said[4] == "Input source: a device pressed Caps Lock: ABC (selected)", f"four a second at most, and Caps Lock where the Mac's own does not switch: {said[4:]}")
     verdict(not [l for l in keys_posted(lines) if l.startswith("key ")], "and no key pressed for them")
     verdict("capsLockSwitches" not in client, "nor said to")
+
+    # 5. A sideways swipe (#334): every event of it and of its coast says that it follows the fingers, unless the device
+    # turned it around; a wheel's delta says nothing.
+    lines, _ = run(out, "swipe", swipe(1.0, -0.02) + swipe(2.0, 0.02, reversed_=True) + swipe(3.0, -0.02)
+                   + [event({"scroll": {"x": 0.5, "y": 0.5, "dx": 0, "dy": 0.02}}, 4.0)], 6)
+    scrolls = [m.group(1) for l in lines for m in [re.search(r"Test input: scroll (dy .*?) \(none\)", l)] if m]
+    print("swipes:", scrolls)
+    verdict(len(scrolls) == 16, f"three swipes of five events each, and a wheel's: {len(scrolls)}")
+    ways = ["against the fingers" in s for s in scrolls]
+    verdict(ways == [False] * 5 + [True] * 5 + [False] * 6, "the one Reverse Scrolling turned around says so, in its coast too, and no other")
 
     failed = [w for ok, w in verdicts if not ok]
     print(f"{len(verdicts) - len(failed)} of {len(verdicts)} verdicts ok")

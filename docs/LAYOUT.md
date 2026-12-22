@@ -1358,12 +1358,13 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   device away from home, and (2026-12-08) Wait before locking at 5 s with no wait hook:
   a leave locked 5 s after, a drop's 30 s with a device back inside it, the default.
   `Scripts/keyboard-check/live.py OUT` (TEST ONLY;
-  docs/steps/2026-12-21-fix-071-keys-2.md) runs four synthetic test hosts on loopback
-  (about 40 s) with the dry run's input log: a hover and a drag with their travel (#481),
+  docs/steps/2026-12-21-fix-071-keys-2.md) runs five synthetic test hosts on loopback
+  (about 50 s) with the dry run's input log: a hover and a drag with their travel (#481),
   ⌃←, right ⌥ as ⌘ and Hyper K as a keyboard's events (#549), and the iPad's keyboard
   switched to English and to Chinese with what is typed right behind each switch (#482), by
   the shortcut and by selection, on input sources of the host's own
-  (`SILL_TEST_INPUT_SOURCES`).
+  (`SILL_TEST_INPUT_SOURCES`), and a sideways swipe with its coast, each event saying which way
+  the fingers went (#334).
   `Scripts/recording-check/` (docs/recording-plan.md, gate G3): the recording rig,
   the device's recorder without a device. `build.sh` makes `recordcheck` (recordcheck.swift with
   StreamProtocol, SillAudio's AudioDecoder, KeyframeRecovery, the three rules and StreamRecorder as one
