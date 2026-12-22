@@ -807,22 +807,35 @@ check(SyncCopy.macFootnote.contains("What’s deleted or replaced on one side go
 
 // MARK: - What a listing may cost the side that plans
 
-// Folders gone, each with two files, and as many new ones that hold something else. Each folder is worked out once
-// (2026-12-21: until then each new one against each gone one). 600 a side, more than a listing may name (250), so that the
-// two ways are minutes and a moment apart, whatever the machine.
+// The fullest listing there is (1,000 items a side, 250 of them folders: the planner takes no more): every folder gone, and as
+// many new ones in their place that hold other files. Each folder is worked out once (2026-12-21: until then each new one
+// against each gone one, seconds of the queue every device's files go through). Judged against the same listing with nothing
+// changed, on whatever machine this is.
 do {
     var base: [String: String] = [:], macSide: [SyncEntry] = [], devSide: [SyncEntry] = []
-    for i in 0..<600 {
+    for i in 0..<250 {
         let a = String(format: "gone%03d", i), b = String(format: "new%03d", i)
-        macSide += [f(a), e(a + "/one", "1\(i)"), e(a + "/two", "2\(i)")]
-        base[pk(a)] = M; base[pk(a + "/one")] = h("1\(i)"); base[pk(a + "/two")] = h("2\(i)")
-        devSide += [f(b), e(b + "/one", "1\(i)"), e(b + "/two", i == 599 ? "2\(i)" : "other\(i)")]
+        macSide.append(f(a)); devSide.append(f(b)); base[pk(a)] = M
+        for part in ["one", "two", "three"] {
+            macSide.append(e("\(a)/\(part)", "\(part)\(i)")); base[pk("\(a)/\(part)")] = h("\(part)\(i)")
+            devSide.append(e("\(b)/\(part)", i == 249 || part != "two" ? "\(part)\(i)" : "other\(i)"))
+        }
     }
-    let t0 = ProcessInfo.processInfo.systemUptime
-    let p = dplan(base, macSide, devSide)
-    let took = ProcessInfo.processInfo.systemUptime - t0
-    check(took < 15, "600 folders gone and 600 others new, planned in \(String(format: "%.2f", took)) s")
-    eq(p.mac.filter { $0.op == "rename" && $0.isFolder }.map(\.name), ["gone599"], "…and the one folder that was renamed found")
+    check(macSide.count == SyncPolicy.maxEntries && devSide.count == SyncPolicy.maxEntries && base.count == SyncPolicy.maxEntries, "as many items as a side may list")
+    func best(_ dev: [SyncEntry]) -> (Double, SyncPlan) {
+        var least = Double.infinity, last: SyncPlan?
+        for _ in 0..<3 {
+            let t0 = ProcessInfo.processInfo.systemUptime
+            last = dplan(base, macSide, dev)
+            least = min(least, ProcessInfo.processInfo.systemUptime - t0)
+        }
+        return (least, last!)
+    }
+    let (still, same) = best(macSide), (took, p) = best(devSide)
+    check(same.isEmpty, "nothing changed: nothing to do")
+    check(took < 40 * max(still, 0.001), "every folder another: \(String(format: "%.0f", took * 1000)) ms to plan, with nothing changed \(String(format: "%.1f", still * 1000)) ms")
+    print("     the fullest listing planned in \(String(format: "%.0f", took * 1000)) ms, with nothing changed in \(String(format: "%.1f", still * 1000)) ms")
+    eq(p.mac.filter { $0.op == "rename" && $0.isFolder }.map(\.name), ["gone249"], "…and the one folder that was renamed found")
 }
 // A device's listings, a second apart at least.
 check(SyncPolicy.listWait(last: nil, now: 5) == 0 && SyncPolicy.listWait(last: 5, now: 5) == 1 && SyncPolicy.listWait(last: 5, now: 5.75) == 0.25

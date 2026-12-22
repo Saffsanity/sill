@@ -33,7 +33,22 @@ and xattr do it.
 a folder is worked out once in a plan and a device's listings are taken a second apart, a name counts once in ten seconds.
 **11**: Send Files keeps the paired key (`FilesMenu.route`): the device's newest connection, or the menu's card says that it left.
 
-RESULTS
+Verified (2026-12-21, this Mac, macOS 27.3, Xcode 27.1): `Tests/checks/run-all.sh`, all 138 checks, here and in CI with the Mac side and the iOS
+app's Debug and Release builds; new are `mac-trust` (96,598 cases; its last part a Mac on loopback, over the real TLS, that says everything a paired
+Mac says and shows its signed kind 18, and gets nothing) and `camera-look` (49, on programs it makes and signs itself, in and out of a sandbox with
+a camera extension's process rules). The 160 new and changed mutants, all caught (two only after the check was made to see them: a listing's cost,
+and one that waits alone). `Scripts/security-check/live.py`, a hostile device over TLS against synthetic hosts, with the base's SillHost and with
+this one: SECURITYCHECK. lock-check `unlock` 13 of 13, files-check `sync` 24, `syncdeep` 25, `give` 18 and `hostile` 11 of theirs, camera-check
+`live`, `hostile` and `corrupt` all.
+CoreMediaIO's own sample object, in a program of its own (no camera, no extension), carries the words' small buffer through the message it is sent
+in, byte for byte, and its client object gives the connection's audit token back by name.
+`files-check syncdeep` failed on the base too: its test device was paired by one name and said another; the gate pairs it by the name it says.
+
+Not verified: Sill Camera live (no agent installs an extension), so Noah's first try shows whether its words come through; the device app against a
+lying Mac beyond the rule, the doors and the files' code the check runs (its wiring was built and read).
+
+Known and left: any program on the Mac may read which apps use Sill Camera; two of Sill's windows on two Macs share one Share Camera switch, on
+where it was turned on.
 
 For the merges: `fix-host-stall` changes CameraSink too: here `writeState` queues a buffer and makes no CoreMediaIO call (its `call(.write)` goes);
 the rest of both stands side by side. `fixes-071-ios` changes the microphone's and the camera's files: the switch's own test is
