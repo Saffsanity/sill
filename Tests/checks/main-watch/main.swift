@@ -546,18 +546,19 @@ do {
     let injector = source("Sources/SillHost/InputInjector.swift")
     check(injector.contains("LeftBehind.posted(event.type)") && injector.contains("LeftBehind.key(stroke.virtualKey, down: stroke.down)"), "what devices hold down noted at every post")
     check(source("Sources/SillHost/PrivacyLock.swift").contains("private var state: PrivacyPolicy.State { didSet { LeftBehind.owes(state.owed) } }"), "the lock owed noted at every change")
-    check(count("MainWork.run(\"the keychain\", mayAsk: true)", source("Sources/SillHost/KeychainIdentityStore.swift")) == 4, "every call of the keychain may be a question")
+    check(count("MainWork.run(\"the keychain\", mayAsk: !dataProtection)", source("Sources/SillHost/KeychainIdentityStore.swift")) == 4, "every call of the login keychain may be a question; the data-protection one never asks")
     let permissions = source("Sources/SillMenuBar/Permissions.swift")
     check(permissions.contains("mayAsk: true) { CGRequestScreenCaptureAccess() }") && permissions.contains("mayAsk: true) { AXIsProcessTrustedWithOptions(options) }"), "and macOS's two alerts")
     check(start.contains("Reopener.whileUpdating { UpdateInstaller.readNote(AppUpdater.pendingNote) != nil }"), "an update that proves itself is its watcher's, set before the host starts")
-    // The modal-loop rule holds: nothing of Sill.app runs a modal loop, so none holds the main thread.
+    // The modal-loop rule holds: Sill.app runs no panel or alert as a modal loop. (A menu it pops up turns the main loop, which
+    // answers the watch.)
     let app = root.appendingPathComponent("Sources/SillMenuBar")
     let modal = ((try? FileManager.default.contentsOfDirectory(atPath: app.path)) ?? []).filter { $0.hasSuffix(".swift") }.flatMap { file in
         source("Sources/SillMenuBar/" + file).split(separator: "\n").filter { line in
-            !line.drop(while: { $0 == " " }).hasPrefix("//") && [".runModal(", "popUp(positioning", "beginModalSession"].contains { line.contains($0) }
+            !line.drop(while: { $0 == " " }).hasPrefix("//") && [".runModal(", "beginModalSession"].contains { line.contains($0) }
         }.map { file + ": " + $0 }
     }
-    check(modal.isEmpty, "no modal loop of Sill's own: \(modal)")
+    check(modal.isEmpty, "no modal panel of Sill's own: \(modal)")
 }
 
 print("\(checks) checks, \(failures) failed")

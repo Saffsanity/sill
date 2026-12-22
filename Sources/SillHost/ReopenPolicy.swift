@@ -10,7 +10,7 @@ import Foundation
 ///   hour is only said, and that Sill stays as it is, also once the hour is over. With no file written, nothing ends.
 /// - **Never while a question holds the main thread** (`Hold.question`): the main run loop still turns (a panel, an alert or
 ///   a menu run from within the main queue, against the modal-loop rule), or Sill is in a call that macOS may answer with a
-///   question of its own (MainWork.run's `mayAsk`: the keychain's, the permissions').
+///   question of its own (MainWork.run's `mayAsk`: the permissions', the login keychain's).
 /// - **Never while an update proves itself** (`Hold.update`): its watcher puts the copy before it back when this one goes.
 /// - Only Sill.app itself, by the watchdog's own command (DarkenPolicy.reopenCommand); a test host only with its variable.
 ///

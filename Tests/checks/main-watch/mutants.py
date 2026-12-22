@@ -143,7 +143,7 @@ M = [
     ("R49 keys not noted", INPUT, "            LeftBehind.key(stroke.virtualKey, down: stroke.down)\n", ""),
     ("R50 buttons not noted", INPUT, "        LeftBehind.posted(event.type)\n", ""),
     ("R51 the lock owed not noted", PLOCK, "{ didSet { LeftBehind.owes(state.owed) } }", ""),
-    ("R52 a question of the keychain's ends Sill", KEYS, "let added = MainWork.run(\"the keychain\", mayAsk: true)", "let added = MainWork.run(\"the keychain\")"),
+    ("R52 a question of the keychain's ends Sill", KEYS, "let added = MainWork.run(\"the keychain\", mayAsk: !dataProtection)", "let added = MainWork.run(\"the keychain\")"),
     ("R53 macOS's alert ends Sill", PERMS, "MainWork.run(\"asking macOS for Screen Recording\", mayAsk: true)", "MainWork.run(\"asking macOS for Screen Recording\")"),
     ("R54 the update's watcher never asked", MODEL, "        Reopener.whileUpdating { UpdateInstaller.readNote(AppUpdater.pendingNote) != nil }\n", ""),
     ("R55 any host takes the test's variable", OPEN, "} else if testHost, let path = env[", "} else if let path = env["),

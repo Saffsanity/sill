@@ -64,7 +64,8 @@ both); the rules are `ReopenPolicy`'s. What each case came to:
 - *A question on the Mac's screen*: Sill.app runs no modal loop (the check reads for one); its Open panel is `begin`, its errors
   are inline, its menus turn the main loop, which answers the watch. Should a loop ever run from within the main queue,
   the watch sees it turn (asked through the run loop beside the queue) and holds. Calls that macOS answers only once a
-  person did hold it too, each marked (`mayAsk`): the keychain's four, the two permission alerts. Looked at again every 20 s.
+  person did hold it too, each marked (`mayAsk`): the two permission alerts, and the keychain's four where it is the
+  login keychain (a build of one's own; Sill.app's is the data-protection keychain, which asks nobody). Looked at again every 20 s.
 - *An update proving itself* (its first 30 s): held; its watcher takes a Sill that ends then for a broken one and puts the copy
   before it back.
 - *What a stuck Sill holds when it ends*: the black, the hidden pointer, Sill's displays, the camera's feed and the sound go with
