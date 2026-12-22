@@ -46,11 +46,13 @@ Every figure is measured; one that is not known is left out of its row, never sh
 | Picture | size in pixels, codec | the display view's format (HEVC, the only codec it decodes) |
 | | scale | kind 16's settings, `captureScale` (the Mac's Resolution) |
 | | fps arriving | `StreamClient.linkStats.fps` (as before) |
-| | fps shown | the display layer's renderer (`AVSampleBufferVideoRenderer.loadVideoPerformanceMetrics`, iOS 17.4 on): frames less those dropped, over the second; left out where iOS does not say |
-| | Mac at N | kind 16's running stream, `fps` |
+| | fps shown | the display layer's renderer (`AVSampleBufferVideoRenderer.loadVideoPerformanceMetrics`, iOS 17.4 on): frames less those dropped, over the second; with Picture Smoothing the frames Metal says were on the screen; left out where iOS does not say |
+| | Mac at N, and why | kind 16's running stream, `fps`; where it is less than this screen shows, the reason (`FramePace.reason`): the Mac's Frame Rate setting, this device's Low Power Mode, away from home, the Mac's software encoder, else its display |
+| | Screen N Hz | the screen's refreshes while the picture moved, as its clock ticked them (FrameClock, docs/frame-pace-plan.md); left out while the clock does not run (a stream of 60 or less on a faster screen) |
+| | arriving to shown, worst; decoding | with Picture Smoothing alone, whose renderer knows both: from the frame's last byte to the screen's own word that it shows it (`MTLDrawable.presentedTime`), and to its decoding |
 | | Mbps, target | the picture's bytes in the second (a counter on the network queue); kind 16's running stream `mbps` |
 | | frame age, worst | `linkStats.frameAge` (as before) |
-| | last minute: dropped, waited for a keyframe, keyframes | the renderer's dropped count; frames the display view threw away waiting for a keyframe (a counter); keyframes that came (a counter); summed over the last 60 seconds |
+| | last minute: dropped, overtaken, waited for a keyframe, keyframes | the renderer's dropped count; frames a newer one overtook before the screen's next refresh (FrameClock); frames the display view threw away waiting for a keyframe (a counter); keyframes that came (a counter); summed over the last 60 seconds |
 | | keyframes asked for | kind 44s this device sent this session (a counter) |
 | | the graph | the last 60 seconds' fps arriving |
 | Network | the route | `StreamClient.route`'s word, or "Remote" with `RemoteRoute.phrase` |
@@ -68,7 +70,7 @@ Every figure is measured; one that is not known is left out of its row, never sh
 | This iPhone | model | `UIDevice.model` and the hardware identifier ("iPhone (iPhone18,3)") |
 | | iOS, Sill and build | `UIDevice.systemVersion`, the bundle's version and build |
 | | thermal, Low Power Mode, battery | `ProcessInfo.thermalState`, `isLowPowerModeEnabled`, `UIDevice.batteryLevel` (battery monitoring on only while the switch is, put back after) |
-| | time to decode a frame | left out: the display layer decodes inside itself and says nothing of the time |
+| | time to decode a frame | only with Picture Smoothing (above): the display layer decodes inside itself and says nothing of the time |
 | Sound | codec, rate, channels | the format playing (`AudioOutput.playingFormat`) |
 | | behind the picture, late | `linkStats.soundBehindMs`, `soundLate` (as before) |
 
@@ -106,7 +108,8 @@ Kind 58 (`macStats`, Sources/StreamProtocol/MacStats.swift), both ways as the cl
 
 - Off: no subscription, no timer, no view, no ask; the Mac builds nothing.
 - On: the figures follow the client's own once-a-second `linkStats`, no timer of their own; the new per-message work is
-  counters (bytes, keyframes, waited frames) and nothing else; the renderer's counts are read once a second; the graph
+  counters (bytes, keyframes, waited frames) and nothing else; the renderer's counts are read once a second while frames
+  come (for the Mac's log too, so whether the switch is on or not); the graph
   is one path drawn once a second. The figures live in their own object that only the overlay watches, so a second's
   numbers never lay the stream screen out again.
 - The Mac: the encode time adds a sum and a maximum under the lock that already timed each frame; the message is built
