@@ -207,6 +207,11 @@ do {
     h.tap("shift"); check(h.keys.locked == [] && h.keys.latched == [], "a tap lets it go")
     h.down("cmd", by: 1); h.wait(0.3); h.tap("c"); h.wait(2); h.up(by: 1)
     check(h.keys.locked == [] && h.keys.latched == [] && h.said() == ["⌘c"], "one that is used locks nothing, however long it is held")
+    // Nor when another key's hold comes due long after: the time is looked at then for every finger.
+    h.down("cmd", by: 1); h.tap("c"); h.wait(1.2); h.down("opt", by: 2); h.wait(0.6); h.up(by: 2); h.up(by: 1)
+    check(h.keys.locked == [] && h.keys.latched == [] && h.said() == ["⌘c"], "used, it locks nothing at another's hold either")
+    h.down("fn", by: 1); h.tap("left"); h.wait(1.2); h.down("opt", by: 2); h.wait(0.6); h.up(by: 2); h.up(by: 1)
+    check(h.keys.function == .off && h.said() == ["home"], "nor does a used fn")
     h.down("fn"); h.wait(1.1); h.up(); check(h.keys.function == .locked && h.keys.functionOn && h.keys.functionShown, "fn locks the same")
     h.rules.macTakesSpecialKeys = true
     h.tap("3", "4"); check(h.said() == ["missionControl", "spotlight"] && h.keys.function == .locked, "for every key")
@@ -303,8 +308,8 @@ do {
     h.down("fn", by: 1); h.mac.take(h.keys.padUsed()); h.up(by: 1); check(h.keys.function == .off, "nor was fn's")
     h.tap("shift"); h.mac.take(h.keys.padUsed()); check(h.told() == [] && h.keys.latched == .shift, "what is latched is the trackpad's own to press and to spend")
     h.tap("shift")
-    h.tap("fn"); h.down("shift", by: 1); h.down("opt", by: 2); h.down("k", by: 3); h.down("j", by: 4)
-    _ = h.told()
+    h.down("shift", by: 1); h.down("opt", by: 2); h.down("k", by: 3); h.down("j", by: 4); h.tap("fn")
+    check(h.keys.function == .latched, "fn latched last"); _ = h.told()
     h.mac.take(h.keys.releaseAll()); check(h.told() == ["-⌥⇧j", "-⌥⇧k", "-opt", "-shift"] && h.mac.down.isEmpty, "the keyboard goes away: everything comes up, the last first")
     check(h.keys.pressed.isEmpty && h.keys.function == .off && h.keys.latched == [] && h.keys.next(h.rules) == nil, "and nothing waits")
     h.up(by: 1); h.up(by: 3); check(h.told() == [] && h.keys.latched == [], "the fingers' lifts after it are no taps")

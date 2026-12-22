@@ -357,9 +357,6 @@ struct LaptopKeys {
         order.removeAll { $0 == touch }
     }
 
-    /// A key has used fn: a latched one is spent, a held one is no tap.
-    private mutating func spendFunction() {
-        if function == .latched { function = .off }
-        for touch in order { if case .fn? = presses[touch]?.use { markUsed(touch) } }
-    }
+    /// A key has used fn: a latched one is spent (a held one is marked used by the press, `padUsed`).
+    private mutating func spendFunction() { if function == .latched { function = .off } }
 }

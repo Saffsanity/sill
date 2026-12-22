@@ -7,7 +7,7 @@ F = "iOSClient/LaptopKeys.swift"
 M = [
     ("a shorter hold", F, "static let holdSeconds = FunctionCaps.holdSeconds", "static let holdSeconds = 0.3"),
     # What shows
-    ("a finger whose work is over still presses its cap", F, "if case .over = $0.use { return false } else { return true }", "return true"),
+    ("a finger whose work is over still presses its cap", F, "if case .over = $0.use { return false } else { return true }", "if case .over = $0.use { return true } else { return true }"),
     ("a held modifier unlit", F, "var active: KeyModifiers { latched.union(held) }", "var active: KeyModifiers { latched }"),
     ("fn held is not on", F, "var functionOn: Bool { function != .off || functionHeld }", "var functionOn: Bool { function != .off }"),
     ("the caps change back under the finger", F, "functionOn || presses.values.contains(where: \\.byFunction)", "functionOn"),
@@ -20,9 +20,8 @@ M = [
     ("fn held does what a tap does", F, "(functionHeld ? hold ?? tap : tap) == .icon", "tap == .icon"),
     ("fn changes no arrow", F, "function?.usage ?? LaptopKeyboard.fnUsage(usage)", "function?.usage"),
     ("fn changes no number on an older Mac", F, "function?.usage ?? LaptopKeyboard.fnUsage(usage)", "LaptopKeyboard.fnUsage(usage)"),
-    ("fn for every key after it", F, "        if function == .latched { function = .off }\n", ""),
+    ("fn for every key after it", F, "private mutating func spendFunction() { if function == .latched { function = .off } }", "private mutating func spendFunction() { }"),
     ("a locked fn spent", F, "if function == .latched { function = .off }", "function = .off"),
-    ("fn held for a key, then latched", F, "for touch in order { if case .fn? = presses[touch]?.use { markUsed(touch) } }", ""),
     # A finger lifts
     ("a modifier held for long latches too", F, "if !used, tapped { (latched, locked) =", "if !used { (latched, locked) ="),
     ("a used modifier latches", F, "if !used, tapped { (latched, locked) =", "if tapped { (latched, locked) ="),
@@ -42,6 +41,7 @@ M = [
     ("never asked again to lock", F, "(rules.holdToLock && !used ? [lock] : [])\n            case .fn", "([Double]())\n            case .fn"),
     ("locks with the switch off", F, "lock = rules.holdToLock && time >= press.at + ModifierLock.holdSeconds", "lock = time >= press.at + Self.holdSeconds"),
     ("a used modifier locks", F, "                guard lock, !used else { continue }\n                (latched, locked) =", "                guard lock else { continue }\n                (latched, locked) ="),
+    ("a used fn locks", F, "                guard lock, !used else { continue }\n                function = .locked\n", "                guard lock else { continue }\n                function = .locked\n"),
     ("a locked one latches or lets go at its lift", F, "latched: latched, locked: locked)\n                markUsed(touch)", "latched: latched, locked: locked)"),
     ("fn locks nothing", F, "                function = .locked\n", ""),
     ("a hold does what a tap does", F, "if held ?? tap == .icon {", "if tap == .icon {"),
