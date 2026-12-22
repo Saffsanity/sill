@@ -46,3 +46,15 @@ full screen is in no list) and what was left of #346 (a window that streams is d
 - **Not changed:** a window Sill put on its own display and that goes into full screen there (its green light, a video) stays the
   stage's: a crop of the device's shape, and out of full screen before it goes home, for its display goes. In regular mode a
   window Sill had sized and that went into full screen keeps that size when it leaves it later (`WindowRestore`, "left as it is").
+- **Verified by 2026-12-22** (no real app was put in full screen: it would take over this Mac's screen). CI green on 656ff1f8 (138 pure
+  checks, both apps built). `full-screen-windows` 583,838 checks, its mutants 104 of 104; `catalog-windows` 107 and 46 of 46;
+  `stage-capture-windows` 17 of 17; the mutants this branch added or changed in `compatibility` (5), `protocol` (5) and
+  `stage-release` (W4) all caught. The host on a stand-in Mac with Spaces (a scratch copy of the bug reproductions' false Mac, on
+  loopback, no window server): 137 of 140 expectations in 20 cases, against 16 of 49 in five of them before the change. The three that
+  failed were the stand-in's: it ran the host under `dispatchMain`, where `HostShutdown.begin` traps and the real path has
+  `app.run()`; and it let the host ask this Mac how many copies of Safari and Notes run, so with Noah's own open the display was
+  captured whole (#331's way, which so was seen to work). `SillHost --print-windows` on this Mac, two screens: the four windows a
+  person sees listed, and nothing else. Photos of the lights on the Duo (iOS 27.1), six cases: the words on two lines, the
+  circles in one line.
+- **#583's later commits** (a window's home is a place on its own screen, ebaf8d6f) are not in this branch yet: it has `fix-576` to
+  74f8ef89.
