@@ -352,11 +352,11 @@ Settings › Devices, section header **While a Device Uses This Mac**:
   you couldn’t type its password from a device." Since 2026-12-21 only where Sill can make none of its own; a Mac with no
   screen says what is missing: "This Mac has no screen, and Sill’s own display for it is turned off, so Sill won’t lock it:
   you couldn’t type its password from a device. Turn on Make a display when this Mac has no screen in Settings ›
-  Displays." / "…, and Sill stopped twice while making its display, … Choose Try Again in Settings › Displays." / "…, and Sill needs Screen Recording to show
-  its lock screen on a device, so Sill won’t lock it. Allow it in Settings › Permissions." / "…, and Sill needs
-  Accessibility to type its password from a device, …". After a wait that ended without them: "Sill couldn’t lock this Mac
-  the last time: it has no screen, and no paired device used it, so none could type its password again." / "…, and Sill’s
-  display for it wasn’t there, so no device could type its password."
+  Displays." / "…, and Sill stopped twice while making its display, … Choose Try Again in Settings › Displays." / "…, and
+  Sill needs Screen Recording to show its lock screen on a device, so Sill won’t lock it. Allow it in Settings ›
+  Permissions." / "…, and Sill needs Accessibility to type its password from a device, …". After a wait that ended without
+  them: "Sill couldn’t lock this Mac the last time: it has no screen, and no paired device used it, so none could type its
+  password again." / "…, and Sill’s display for it wasn’t there, so no device could type its password."
 - Warning, the last lock failed: "Sill couldn’t lock this Mac the last time: ‹why›."
 - Note, only if G0 shows covered apps stop drawing: "While the screen is dark, some apps stop drawing what it covers:
   the Desktop, and windows streamed with Virtual Display off, can stop updating on your device. Windows on Sill’s own
