@@ -452,7 +452,9 @@ and closes after it), and on an iPad `-SillMenuBarLayout perMenu|replace|one`,
 `-SillMenuBuildTwice 1` and `-SillMenuNoView 1` (the insertion's guards),
 `-SillSecondWindow 1` (a second window 2 s after launch: the bar then gets
 none of the Mac's menus; the console's "menus: …" and "menubar: …" lines say
-what happened), `-SillSettingsCase
+what happened) with `-SillWindowFrontAt <s>[,<s>…]` (in the normal app: the window out of
+sight comes to the front at those seconds; the console's "window: …" lines say what each window's
+session does, #359), `-SillSettingsCase
 default|cli|software|custom|vdproblem|vdstream|legacy|pending|timeout|direct|
 directlink|nodirect|wired|noroute` (the mock Mac's settings; it answers a pick
 after 0.35 s; the readout's route is Wi-Fi except `directlink` Direct, `wired`
@@ -518,8 +520,9 @@ Mac's refusal with "Update Sill in the App Store" when `-SillAppStoreURL
 https://apps.apple.com/app/id000000000` gives it an address, `notice` a goodbye
 reason the device does not know; the mock never browses) and remote access's `remote|addmac|addcode|addcodeerror|
 pairing|remotedial|remotefail|camera|externalpair` (`-SillRemoteFailure
-vpnoff|timeout|timeoutip|refused|dns|wrongmac|revoked|notsill|gaveup|quit|removed|
-remoteoff` picks remotefail's words), the settings cases `remote|remoteinternet|
+vpnoff|timeout|timeoutip|nocellular|refused|dns|wrongmac|revoked|notsill|noaddress|gaveup|quit|removed|
+remoteoff` picks remotefail's words; under vpnoff, timeout, timeoutip, nocellular, refused and notsill the line that
+says which way the dial went, with Copy, #525), the settings cases `remote|remoteinternet|
 remoteslow|remotepair|remoteoff|noremote`, `-SillSettingsPage picture|sound|touch|keyboard|controllers|pencil|files|recording|connection|look|about`
 (Settings opens on that menu's page instead of its first screen; since 2026-12-21 every `-SillSettingsScroll <key>`
 opens the page of its row and scrolls it there, the keys in SettingsMenus.anchor, `cameracorner`, `getfiles`, `sync`,
@@ -586,7 +589,8 @@ in effect while a window streams, as the mock does but with `-SillActive desktop
 the console's `larger picture: …` line says what the rule made of it;
 `-SillVideoSize WxH` the mock's frame, `-SillLargerPictureToggle <s>[,<s>…]` the
 switch at those seconds), `-Sill.keepInBackground 1` (its Stay Connected in the Background on for one
-run, in the normal app too; the console's `background: …` lines as Sill leaves and comes back),
+run, in the normal app too; the console's `background: …` lines as Sill leaves and comes back, and `window: …`
+as one of several Sill windows goes out of sight and comes back),
 `-Sill.pictureInPicture 1` (its Picture in Picture on for one run, #291;
 `-SillPiPSupported 1|0` the switch shown or not whatever the simulator says, `-SillSettingsScroll pip`
 the panel at it; live, `-SillPiPStartAt <s>` starts it as iOS does as Sill leaves, `-SillPiPPauseAt

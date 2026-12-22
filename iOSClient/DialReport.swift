@@ -7,7 +7,7 @@ import StreamProtocol
 /// person reads and can copy:
 ///
 /// - `line`, under the status line after a dial that failed without the Mac's own word: where the connection that the
-///   status line speaks of went. "Sill tried 100.101.102.103 over cellular, outside the VPN."
+///   status line speaks of went. "Sill tried 100.101.102.103 over cellular, not through your VPN."
 /// - `copied`, what Copy beside it puts on the pasteboard, and Copy on the Settings panel's "Connected through Tailscale."
 ///   for a connection that worked: every address in order, with this app's version and this device's model and system. For
 ///   a bug report, so nothing in it says whose it is: no Mac's name, and no address, only what kind each one is.
@@ -79,14 +79,13 @@ struct DialReport: Equatable {
         return "Sill tried \(told.candidate.display) \(how)."
     }
 
-    /// "through the VPN", "over cellular, outside the VPN", "over Wi‑Fi": outside is said of a VPN's address alone. Nil when
-    /// the path names nothing a person would know.
+    /// "through your VPN", "over cellular, not through your VPN", "over Wi‑Fi": what it did not go through is said of a VPN's
+    /// address alone. Nil when the path names nothing a person would know.
     static func words(_ way: Way, to candidate: RemoteDialPolicy.Candidate) -> String? {
-        let vpn = isVPN(candidate)
-        if way.tunnel { return vpn ? "through the VPN" : "through a VPN" }
+        if way.tunnel { return "through your VPN" }
         let over: String
         if way.cellular { over = "over cellular" } else if way.wifi { over = "over Wi\u{2011}Fi" } else if way.wired { over = "over a wired network" } else { return nil }
-        return vpn ? "\(over), outside the VPN" : over
+        return isVPN(candidate) ? "\(over), not through your VPN" : over
     }
 
     static func words(_ closed: Closed, device: String) -> String {

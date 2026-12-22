@@ -1423,6 +1423,20 @@ final class StreamClient: ObservableObject {
     /// DEBUG: nicknames seeded for this run by `-Sill.macNicknames '<JSON>'`; nothing is written back.
     private(set) var macNicknamesSeeded = false
 
+    /// This window's client let go: SwiftUI drops it with its window. The window's end has ended everything already
+    /// (`windowGone`); this is for one that went without a word, so no connection and no search outlives it (#359).
+    deinit {
+        connection?.cancel()
+        remoteDial?.cancel()
+        pairingDial?.cancel()
+        networkBrowser?.cancel()
+        nearbyBrowser?.cancel()
+        pathMonitor?.cancel()
+        #if DEBUG
+        print("window: its client is let go")
+        #endif
+    }
+
     init() {
         // The hello is built here, on the main thread: it reads UIDevice (the device's name), which
         // the network queue, where connections become ready and send it, must not be first to touch.
@@ -1490,6 +1504,8 @@ final class StreamClient: ObservableObject {
             self?.runningChanged()
             self?.beginBackgroundGrace()
         }
+        // This window going out of sight, coming back and closing (StreamClient+Window).
+        observeWindow()
         // The clipboard's chip looks when Sill becomes active (StreamClient+Clipboard).
         observeClipboardActivation()
         // Files and photos (StreamClient+Files): the sender exists before any connection reads a kind 49.
@@ -1502,22 +1518,6 @@ final class StreamClient: ObservableObject {
         observePictureActivation()
         // A call pausing the microphone (StreamClient+Microphone).
         observeMicrophoneInterruptions()
-        // This window going out of sight, coming back and closing (StreamClient+Window).
-        observeWindow()
-    }
-
-    /// This window's client let go: SwiftUI drops it with its window. The window's end has ended everything already
-    /// (`windowGone`); this is for one that went without a word, so no connection and no search outlives it (#359).
-    deinit {
-        connection?.cancel()
-        remoteDial?.cancel()
-        pairingDial?.cancel()
-        networkBrowser?.cancel()
-        nearbyBrowser?.cancel()
-        pathMonitor?.cancel()
-        #if DEBUG
-        print("window: its client is let go")
-        #endif
     }
 
     // MARK: - The picture's recovery

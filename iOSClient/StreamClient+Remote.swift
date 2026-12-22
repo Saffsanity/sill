@@ -564,7 +564,7 @@ extension StreamClient {
         print("remote: \(w.candidate.key) is ready (\(route.phrase)); waiting for the window list")
         #endif
         let c = w.connection
-        adopt(c, session: Session(route: .remote(route), macID: macID, bonjourName: nil, candidate: w.candidate, why: why, dial: w.report))
+        adopt(c, session: Session(route: .remote(route), macID: macID, bonjourName: nil, candidate: w.candidate, why: why))
         let deadline = DispatchWorkItem { [weak self] in
             guard let self, self.connection === c, !self.connected else { return }
             self.connectionLost(c, end: .noWindowList)
@@ -572,6 +572,7 @@ extension StreamClient {
         }
         firstListDeadline = deadline
         DispatchQueue.main.asyncAfter(deadline: .now() + RemoteDialPolicy.firstListDeadline, execute: deadline)
+        session?.dial = w.report      // which way it went: for Settings, and for the words should it still fail (#525)
     }
 
     /// A remote session's first window list: now it is connected (the Mac admitted this device).

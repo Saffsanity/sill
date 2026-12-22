@@ -46,19 +46,19 @@ for f in R.Failure.allCases {
 
 // The reporter's case (#525): the VPN on, the Mac's Tailscale address, on cellular: iOS sent it outside the tunnel, so the
 // words above it are "Tailscale looks off on this iPhone or on ‹Mac›", and this line says what really happened.
-same(dial(ts, cellular).line(failure: .vpnOff, candidate: ts, device: "iPhone"), "Sill tried 100.101.102.103 over cellular, outside the VPN.", "#525")
+same(dial(ts, cellular).line(failure: .vpnOff, candidate: ts, device: "iPhone"), "Sill tried 100.101.102.103 over cellular, not through your VPN.", "#525")
 check("#525: that failure is the one a dial outside the tunnel gives", R.classify(.timeout, candidate: ts, usedTunnel: false) == .vpnOff)
-same(dial(ts, tunnel).line(failure: .noAnswer, candidate: ts, device: "iPhone"), "Sill tried 100.101.102.103 through the VPN.", "through the tunnel: the iPhone's half was right")
-same(dial(ts, wifi).line(failure: .vpnOff, candidate: ts, device: "iPad"), "Sill tried 100.101.102.103 over Wi\u{2011}Fi, outside the VPN.", "over Wi‑Fi")
-same(dial(ts, wired).line(failure: .vpnOff, candidate: ts, device: "iPad"), "Sill tried 100.101.102.103 over a wired network, outside the VPN.", "over Ethernet")
-same(dial(tsName, tunnel).line(failure: .noAnswer, candidate: tsName, device: "iPhone"), "Sill tried noahs-mac.tail1234.ts.net through the VPN.", "a VPN's name")
-same(dial(wg, cellular).line(failure: .vpnOff, candidate: wg, device: "iPhone"), "Sill tried 10.8.0.2 over cellular, outside the VPN.", "another VPN's address")
+same(dial(ts, tunnel).line(failure: .noAnswer, candidate: ts, device: "iPhone"), "Sill tried 100.101.102.103 through your VPN.", "through the tunnel: the iPhone's half was right")
+same(dial(ts, wifi).line(failure: .vpnOff, candidate: ts, device: "iPad"), "Sill tried 100.101.102.103 over Wi\u{2011}Fi, not through your VPN.", "over Wi‑Fi")
+same(dial(ts, wired).line(failure: .vpnOff, candidate: ts, device: "iPad"), "Sill tried 100.101.102.103 over a wired network, not through your VPN.", "over Ethernet")
+same(dial(tsName, tunnel).line(failure: .noAnswer, candidate: tsName, device: "iPhone"), "Sill tried noahs-mac.tail1234.ts.net through your VPN.", "a VPN's name")
+same(dial(wg, cellular).line(failure: .vpnOff, candidate: wg, device: "iPhone"), "Sill tried 10.8.0.2 over cellular, not through your VPN.", "another VPN's address")
 same(dial(router, cellular).line(failure: .noAnswer, candidate: router, device: "iPhone"), "Sill tried 203.0.113.9 over cellular.", "an internet address needs no VPN, so none is spoken of")
-same(dial(router, tunnel).line(failure: .noAnswer, candidate: router, device: "iPhone"), "Sill tried 203.0.113.9 through a VPN.", "unless a VPN takes everything")
+same(dial(router, tunnel).line(failure: .noAnswer, candidate: router, device: "iPhone"), "Sill tried 203.0.113.9 through your VPN.", "unless a VPN takes everything")
 same(dial(router6, wifi).line(failure: .noAnswer, candidate: router6, device: "iPhone"), "Sill tried [2a0a:e5c0::9]:7460 over Wi\u{2011}Fi.", "an IPv6 address with a port of its own")
 same(dial(lan, cellular).line(failure: .noAnswer, candidate: lan, device: "iPhone"), "Sill tried 192.168.1.20 over cellular.", "a home's address, which cellular never reaches")
 var both = cellular; both.tunnel = true; both.names = ["utun4", "pdp_ip0"]
-same(D.words(both, to: ts), "through the VPN", "a tunnel over cellular is the tunnel")
+same(D.words(both, to: ts), "through your VPN", "a tunnel over cellular is the tunnel")
 var several = cellular; several.wifi = true
 same(D.words(several, to: router), "over cellular", "over both, the one that costs is named")
 same(D.words(none, to: ts), nil, "a path that names nothing a person knows")
@@ -76,7 +76,7 @@ do {
     // Several addresses: the line is of the one the words above it speak of.
     let d = D(attempts: [D.Attempt(candidate: tsName, way: cellular, seconds: 0.1, end: .dns(R.dnsNoSuchName)),
                          D.Attempt(candidate: ts, way: cellular, seconds: 10, end: .timeout), D.Attempt(candidate: router, way: cellular, seconds: 9, end: .timeout)])
-    same(d.line(failure: .vpnOff, candidate: ts, device: "iPhone"), "Sill tried 100.101.102.103 over cellular, outside the VPN.", "the address the failure came from")
+    same(d.line(failure: .vpnOff, candidate: ts, device: "iPhone"), "Sill tried 100.101.102.103 over cellular, not through your VPN.", "the address the failure came from")
     same(d.line(failure: .noAnswer, candidate: lan, device: "iPhone"), "Sill tried 203.0.113.9 over cellular.", "one it never tried: the last it did")
     same(d.line(failure: .noAnswer, candidate: nil, device: "iPhone"), "Sill tried 203.0.113.9 over cellular.", "none named: the last")
 }
@@ -96,10 +96,10 @@ do {
     \(StatsForNerds.timestamp(when, timeZone: utc))
     Sill for iPhone 0.7.1 (2721) · iPhone (iPhone18,3) · iOS 27.1
     Remote connection: Not connected (vpnOff)
-    1. Tailscale name: over cellular, outside the VPN (pdp_ip0); its name not found (DNS -65538); 0.1 s
-    2. Tailscale address, IPv4: over cellular, outside the VPN (pdp_ip0); no answer; 10.0 s
+    1. Tailscale name: over cellular, not through your VPN (pdp_ip0); its name not found (DNS -65538); 0.1 s
+    2. Tailscale address, IPv4: over cellular, not through your VPN (pdp_ip0); no answer; 10.0 s
     3. Tailscale address, IPv6: no way (noNetwork); no route (51); 0.0 s
-    4. Internet name, its own port, typed here: through a VPN (utun4, pdp_ip0); refused (61); 0.3 s
+    4. Internet name, its own port, typed here: through your VPN (utun4, pdp_ip0); refused (61); 0.3 s
     5. Internet address, IPv6, its own port: way unknown; let go; 1.0 s
     VPN on this iPhone: up (utun4)
 
@@ -113,15 +113,15 @@ do {
     \(StatsForNerds.timestamp(when, timeZone: utc))
     Sill for iPhone 0.7.1 (2721) · iPhone (iPhone18,3) · iOS 27.1
     Remote connection: Connected through Tailscale
-    1. Tailscale address, IPv4: through the VPN (utun4); connected; 0.4 s
+    1. Tailscale address, IPv4: through your VPN (utun4); connected; 0.4 s
     VPN on this iPhone: none seen
 
     """, "a connection that worked")
     // It came up and brought no window list: it failed after all, the same way.
     let lost = won.endingConnected(.noWindowList)
     check("a winner that ends before its window list is no longer connected", lost.attempts[0].end == .noWindowList && !lost.attempts[0].connected)
-    check("its report says so", lost.copied(result: D.result(.noAnswer), about: about, at: when, timeZone: utc).contains("1. Tailscale address, IPv4: through the VPN (utun4); answered, then sent nothing; 0.4 s"))
-    same(lost.line(failure: .noAnswer, candidate: ts, device: "iPhone"), "Sill tried 100.101.102.103 through the VPN.", "and its line which way it went")
+    check("its report says so", lost.copied(result: D.result(.noAnswer), about: about, at: when, timeZone: utc).contains("1. Tailscale address, IPv4: through your VPN (utun4); answered, then sent nothing; 0.4 s"))
+    same(lost.line(failure: .noAnswer, candidate: ts, device: "iPhone"), "Sill tried 100.101.102.103 through your VPN.", "and its line which way it went")
     let two = D(attempts: [D.Attempt(candidate: router, way: cellular, seconds: 1, end: .timeout), won.attempts[0]]).endingConnected(.notSill)
     check("only the one that had connected ends so", two.attempts[0].end == .timeout && two.attempts[1].end == .notSill)
 }

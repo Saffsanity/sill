@@ -2234,7 +2234,7 @@ struct VersionLine: View {
     }
 }
 
-/// Which way a remote dial that failed went ("Sill tried 100.101.102.103 over cellular, outside the VPN."), under the
+/// Which way a remote dial that failed went ("Sill tried 100.101.102.103 over cellular, not through your VPN."), under the
 /// status line it failed with, and Copy, which puts the dial's whole report on the clipboard for a bug report (DialNote,
 /// DialReport, issue #525): a button, not a long press, so that someone asked for it can find it.
 struct DialNoteLine: View {

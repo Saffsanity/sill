@@ -583,6 +583,26 @@ pans side by side, then Sill's own build against a loopback synthetic host with 
   on twice as far, or a second stretch after the first ends); a mouse's wheel, one notch and a spin; the
   console's `scroll:` lines (the pan's own location running on by about the scroll, or not).
 
+## #471 (2026-12-21)
+
+On an iPad Air with a Bluetooth keyboard Space opened the Apps drawer, and no key's `hwkey:` line ever came: iPadOS keeps
+one item of a window focused for a hardware keyboard (UIFocusSystem) and hands each key to that item before the first
+responder. A button of the bar had the focus, since the stream's input view could not (`canBecomeFocused` is false unless
+a view says otherwise). Its reporter tried what cures it on that iPad: the input view can have the focus, asks for it as it
+becomes first responder, and draws no ring. That is in (`PictureFocus`, HardwareKeyboardPolicy.swift; InputOverlayView's
+`takeFocus`), with two things of our own, neither seen on an iPad here:
+- It can have the focus only while it is first responder, so with the Apps drawer's search or Settings open no key reaches
+  the Mac through it, and Tab goes through those as before.
+- While it is, the focus does not leave it (`shouldUpdateFocus`): Tab goes to the Mac and moves nothing on the iPad, and a
+  click on the bar with the iPad's trackpad does not put Space on that button again.
+An iPhone has no such focus (`UIFocusSystem.focusSystem(for:)` is nil), and the iPhone Duo's simulator shows only that
+nothing changed there. Open question 11 stands: Full Keyboard Access goes through a screen's accessibility elements and
+not through this focus, as far as Apple's own words go, and wants its step 13 on an iPad. A Debug build says on its
+console when the picture gets the focus and what it leaves it for ("keyboard: iPadOS's focus …").
+
+The report's second half, characters sent as keys that typed nothing on the Mac, is not this: likely answered by #483
+(inside #538), and its reporter is asked.
+
 ## Progress
 
 - 2026-10-14: the plan (c641950); the rule, Esc's key command, the scroll pans and their checks, with the

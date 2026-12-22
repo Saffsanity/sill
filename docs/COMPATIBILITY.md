@@ -184,7 +184,11 @@ device keeps working with Macs from the first public build on, or each says why
   (letters, digits and hyphens, 35 at most: a host answers nothing else), or with none, the device's Caps Lock
   pressed as the Mac's own (`capsLockSwitches` true says that the Mac's switches its input source); a locked
   Mac's list says neither. Any other host
-  hears of no switch, as before, and a device from before skips both fields.
+  hears of no switch, as before, and a device from before skips both fields. A scroll gesture's and its
+  coast's beginning (`InputEvent.scrollGesture`, #334, 2026-12-21) may carry `reversed`, true when the device's
+  Reverse Scrolling turned its deltas against the fingers; it goes to every host, since one from before skips a
+  field it does not know (`Tests/checks/scroll-mark` decodes it as such a host does), and without it, as from
+  every device before, the deltas follow the fingers.
 - A device is refused, never served wrong. A host that can no longer serve older devices raises
   `DeviceGate.minimumDeviceVersion` ("0" today) by the plan's §4.6, and they get kind 22 "update"
   before anything else. A device from 2026-09-25 on that receives it shows the host's message word

@@ -177,8 +177,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Reverse Scrolling (issue #143, `Sill.reverseScroll`, never sent) turns a
   finger's drag over the picture and two fingers on the on-screen trackpad
   around, their coast too, never a connected trackpad's or mouse's scroll
-  events (iPadOS's own Natural Scrolling set those); pure,
-  `Tests/checks/protocol`. Kind 44, `keyframeRequest` (device → host, no
+  events (iPadOS's own Natural Scrolling set those); `reversedMark`, what a gesture it turned
+  around says of itself (#334); pure,
+  `Tests/checks/protocol` and `scroll-mark`. Kind 44, `keyframeRequest` (device → host, no
   payload: this device's picture was interrupted and waits for a keyframe;
   issue #101), has no type of its own.
   `DictatedBreaks.swift` — `DictatedBreak` (kind 56, both ways: a device's ask
@@ -485,6 +486,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `PointerDelta` (the travel a pointer move and a drag carry, as a mouse's do, #481;
   `PointerTravel`, where it is counted from: the last event while a device drives, else the
   Mac's pointer; pure, `Tests/checks/pointer-delta`),
+  `ScrollMark` (which way the fingers went, on every event of a device's scroll gesture and its coast,
+  #334: CGEvent's unnamed field 137, `NSEvent.isDirectionInvertedFromDevice`, which a swipe in Mail or
+  Safari goes by; `Tests/checks/scroll-mark` builds events and reads them back, and posts none),
   `InputSourceSwitch` (which of the Mac's input sources a device's keyboard switch chooses,
   #482: the Latin one for a Latin keyboard, whose keys the device sends; under text the device
   types itself, the Mac's layout for it or one that leaves it alone, never an input method, which
@@ -1683,7 +1687,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Send ⌘ Shortcuts to ‹Mac› (#129's key commands behind a switch: Settings ›
   This iPad › Keys, a Mac running the iPad app alone, on unless turned off,
   `Sill.macKeyCommands`, never sent; `claims`, the input view's key commands on a
-  Mac with it on, DEBUG `-SillMacKeyCommands` over both; its words); pure,
+  Mac with it on, DEBUG `-SillMacKeyCommands` over both; its words; and `PictureFocus`, when the
+  picture has iPadOS's own focus, which gets a key before the first responder does, and keeps it,
+  #471); pure,
   `Tests/checks/hardware-keyboard`; pbxproj AC01/FC01), `HardwareKeyMap` (what the hardware
   keyboard means to the Mac where iPadOS keeps a key for itself, #549 and #482: `OptionAsCommand`,
   Settings › This iPad › Keys, Use Option as ⌘ (`Sill.optionAsCommand`, off), and `CapsLockUse`,
@@ -1699,7 +1705,12 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   #291: when a window's picture is offered and which window, what counts as watched, heard and
   running while it shows, the pause, what ends it, the session's end when it ends with Sill in the
   background (#379), the Lifecycle; pure,
-  `Tests/checks/picture-in-picture`; pbxproj A291/F291) and `PictureInPicture` (AVKit's
+  `Tests/checks/picture-in-picture`; pbxproj A291/F291), `WindowSessionPolicy` (one window, one session,
+  #359: what a session does when its window goes out of sight, ten seconds and then an end until it is
+  seen again, unless Picture in Picture, Stay Connected in the Background or a transfer keeps it, and
+  when the window is gone, for good; what a window nobody sees dials and searches: nothing; `Life`, one
+  window over time; pure, `Tests/checks/window-session`; pbxproj A359/F359; carried out by
+  `StreamClient+Window`, from the window's own scene, which `WindowSessionObserver` names; A35A/F35A) and `PictureInPicture` (AVKit's
   controller on the display layer, its delegates, `PictureInPictureHub`; A29A/F29A),
   `PinchRouting` (who a two-finger pinch belongs to, PR #261 and its review: the picture's
   zoom, the Mac's own pinch or nobody's, from fingers on the picture, a trackpad of Sill's
@@ -1928,7 +1939,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Macs, when a key is made, when a key made is used; `Tests/checks/remote-rules`'
   `launch.swift`, #140),
   `RemoteDialPolicy` (pure: the dial order, a remembered address's second group,
-  what a failure means, `failed`, and `RemoteCopy`'s words), `RemoteConnector`, `StreamClient+Remote`
+  what a failure means, `failed`, and `RemoteCopy`'s words), `RemoteConnector`,
+  `DialReport` (which way each address of a remote dial went, a VPN's tunnel or this device's own networks,
+  how it ended and how long it took, #525: the line under a dial that failed, and Copy's whole report, which
+  names no Mac and no address; pure, `Tests/checks/dial-report`; pbxproj A525/F525), `StreamClient+Remote`
   (pairing, remote dials, the reconnect order, links), `StreamClient+Home`
   (pairing at home: `DeviceTLS`, the one TLS builder for every connection to
   a Mac, the session gate at the first window list, the ask, the cable's
