@@ -66,6 +66,25 @@ enum StageRelease {
         return same(listed, settled ?? home) ? .stay : .putBack
     }
 
+    static func same(_ a: CGRect, _ b: CGRect) -> Bool {
+        abs(a.minX - b.minX) <= tolerance && abs(a.minY - b.minY) <= tolerance
+            && abs(a.width - b.width) <= tolerance && abs(a.height - b.height) <= tolerance
+    }
+    /// Where a window sent off Sill's display for a picked window goes (#426): the main display when it is not the
+    /// stage's, else another display that is not; nil when the stage's display is the Mac's only one. On a Mac with no
+    /// monitor macOS takes its stand-in away once Sill's display comes (a Mac mini, measured by the reporter), so Sill's
+    /// display was the main and only one, and each window "moved off" it was centred on it again, still over the picked
+    /// one, and moved again at the next tap (893 moves in three days). With nowhere to go nothing is moved: the picked
+    /// window is raised over the others as on a real screen, and each window keeps its place for macOS's stand-in, which
+    /// comes back at the same origin when Sill's display goes.
+    static func homeDisplay(stage: CGDirectDisplayID, main: CGDirectDisplayID, online: [CGDirectDisplayID]) -> CGDirectDisplayID? {
+        if main != stage { return main }
+        return online.first { $0 != stage }
+    }
+
+    /// The line the stage says once a display when there is nowhere to send the other windows (`homeDisplay` nil).
+    static let nowhereToEvictLine = "Sill's display is this Mac's only display, so the windows on it stay where they are; the picked one is raised over them."
+
     // MARK: The window's home while macOS moves the displays
 
     /// A display, as it was when a window's frame was read, or now. `stage`: Sill's, for a picked window.
@@ -129,23 +148,4 @@ enum StageRelease {
         let rest = now.filter { $0.id != gone }
         return rest == last.filter { $0.id != gone } && rest.contains { $0.frame.origin == .zero }
     }
-
-    static func same(_ a: CGRect, _ b: CGRect) -> Bool {
-        abs(a.minX - b.minX) <= tolerance && abs(a.minY - b.minY) <= tolerance
-            && abs(a.width - b.width) <= tolerance && abs(a.height - b.height) <= tolerance
-    }
-    /// Where a window sent off Sill's display for a picked window goes (#426): the main display when it is not the
-    /// stage's, else another display that is not; nil when the stage's display is the Mac's only one. On a Mac with no
-    /// monitor macOS takes its stand-in away once Sill's display comes (a Mac mini, measured by the reporter), so Sill's
-    /// display was the main and only one, and each window "moved off" it was centred on it again, still over the picked
-    /// one, and moved again at the next tap (893 moves in three days). With nowhere to go nothing is moved: the picked
-    /// window is raised over the others as on a real screen, and each window keeps its place for macOS's stand-in, which
-    /// comes back at the same origin when Sill's display goes.
-    static func homeDisplay(stage: CGDirectDisplayID, main: CGDirectDisplayID, online: [CGDirectDisplayID]) -> CGDirectDisplayID? {
-        if main != stage { return main }
-        return online.first { $0 != stage }
-    }
-
-    /// The line the stage says once a display when there is nowhere to send the other windows (`homeDisplay` nil).
-    static let nowhereToEvictLine = "Sill's display is this Mac's only display, so the windows on it stay where they are; the picked one is raised over them."
 }
