@@ -1697,6 +1697,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   is in scope. `.github/ISSUE_TEMPLATE/` — issue forms: a bug report, an idea,
   a question, no blank issue. `.gitignore` also leaves out signing keys,
   profiles, keychains and design/reel/.
+- `Tools/HundredDays/` — the film "100 days of building a Mac app in the open", drawn and scored from the
+  repository's own history by scripts macOS runs itself (`osascript`, `jsc`, Metal's shaders compiled as it
+  starts): `finish.sh` makes the whole of it, and its README says what each file is. Not part of the app; no
+  build, check or workflow reads it.
 - `.github/workflows/` — GitHub Actions on the `xcode-27` runner (macOS 27
   with Xcode 27, a public preview; the only image with Xcode 27). `ci.yml`:
   pull requests and pushes to main that touch more than documents or the site
