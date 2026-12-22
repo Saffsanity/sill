@@ -18,3 +18,16 @@ on its sole display. Start the Desktop at 60 fps with a ProMotion device on the 
 Raise the Frame Rate limit to 120, check the matching display ID in the creation and mode-change lines, then check
 that capture starts at 120 fps at the same dimensions. A continuously repainting source can verify the actual
 capture cadence from `cap.complete` in the log.
+
+## What Sill's own change after it does differently (2026-12-21, on test-build-071)
+
+- Any lower rate goes up, not 60 to 120 alone: a display made while the Frame Rate was 30 stayed at 30.
+- The change is the Virtual Desktop's (`VirtualDesktopSize.RateInPlace`, #568), one loop for both (`driveRate`); half a
+  second in and still at the old rate, macOS is asked for the mode by name too, as above.
+- One that will not take the rate is given its own back, and is asked again once a device connects after the last one
+  left: above, one slow answer (1.5 s) kept it at 60 for as long as it lived.
+- A real screen that returns while the rate changes makes it the Virtual Desktop, which then knows the rate it was asked
+  for (`askedHz`). A display that says no rate is taken at the rate asked for, as before, not at 60.
+- `Scripts/headless-check/live.py` runs it on a loopback host with the said display: `raise` (30 to 60 Hz in place, 344 ms,
+  one restart) and `raiseno` (refused: once a session, the display kept). `software120` alone passed before this change too.
+- Not tried on a real display.

@@ -615,7 +615,7 @@ MUTANTS = [
      "            return now >= deadline ? end(.late, at: now) : .wait"),
     ("R14 a second answer starts again", "size", "        guard !landing, !ended else { return .wait }", "        guard !ended else { return .wait }"),
     ("R15 a reading before the answer taken", "size", "            guard landing, !ended else { return .wait }", "            guard !ended else { return .wait }"),
-    ("R16 the line's old rate the new", "size", "Hz now (was \\(machine.from) Hz), in place", "Hz now (was \\(machine.to) Hz), in place"),
+    ("R16 the line's old rate the new", "size", "\"Virtual Desktop: \\(machine.to) Hz now (was \\(machine.from) Hz), in place", "\"Virtual Desktop: \\(machine.to) Hz now (was \\(machine.to) Hz), in place"),
     ("R17 the remake's rate the old", "size", "removed it: the next one is made at \\(machine.to) Hz.", "removed it: the next one is made at \\(machine.from) Hz."),
     ("R18 TEST ONLY: rate-refused not read", "size", "            case \"rate-refused\": k.rateRefused = true\n", ""),
     ("R19 TEST ONLY: the said display never refuses a rate", "size", "            if knobs.rateRefused { return false }\n", ""),
@@ -633,6 +633,14 @@ MUTANTS = [
     ("R28 TEST ONLY: a size's rate never lands", "size", "            if let rate { pendingHz = (rate, t + Self.lands) }\n", ""),
     ("R24 the rate's time in seconds", "size", "        func ms(_ now: Double) -> Int { Int((1000 * (now - started)).rounded()) }",
      "        func ms(_ now: Double) -> Int { Int((now - started).rounded()) }"),
+    # The headless display's rate (#561, on #568's machine).
+    ("H1 raised from an unknown rate", "size", "        guard let refreshHz, refreshHz > 0 else { return false }\n        return wantedFPS > Int", "        guard let refreshHz else { return true }\n        return wantedFPS > Int"),
+    ("H2 lowered too", "size", "return wantedFPS > Int(refreshHz.rounded()) && wantedFPS != refused", "return wantedFPS != Int(refreshHz.rounded()) && wantedFPS != refused"),
+    ("H3 a refused rate asked at every viewport", "size", "return wantedFPS > Int(refreshHz.rounded()) && wantedFPS != refused", "return wantedFPS > Int(refreshHz.rounded())"),
+    ("H4 no other rate after a refused one", "size", "return wantedFPS > Int(refreshHz.rounded()) && wantedFPS != refused", "return wantedFPS > Int(refreshHz.rounded()) && refused == nil"),
+    ("H5 59.94 Hz raised to 60", "size", "return wantedFPS > Int(refreshHz.rounded()) && wantedFPS != refused", "return wantedFPS > Int(refreshHz) && wantedFPS != refused"),
+    ("H7 the line's old rate the new", "size", "\"Headless display: \\(machine.to) Hz now (was \\(machine.from) Hz), in place", "\"Headless display: \\(machine.to) Hz now (was \\(machine.to) Hz), in place"),
+    ("H6 the line says the rate asked, not the one it is at", "size", "+ \"it stays at \\(now) Hz until a device connects again.\"", "+ \"it stays at \\(machine.to) Hz until a device connects again.\""),
 ]
 caught = 0
 for name, which, old, new in MUTANTS:

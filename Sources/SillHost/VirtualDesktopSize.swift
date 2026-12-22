@@ -227,9 +227,30 @@ package enum VirtualDesktopSize {
         min(max(24, limit), max(24, viewportFPS ?? 60))
     }
 
-    /// A 60 Hz headless display can have been made before the first ProMotion viewport or while the limit was 60.
-    static func raisesHeadlessRate(_ refreshHz: Double?, wantedFPS: Int) -> Bool {
-        refreshHz == 60 && wantedFPS == 120
+    /// Whether a Mac with no screen's display (Sill's, `refreshHz` now) goes up to the rate the stream wants (#561, by
+    /// mrkinglollipop). It is made once, at the rate of the device that asked first (a 60 Hz iPhone, a ProMotion iPad away
+    /// from home or in Low Power Mode, a Mac whose Frame Rate was 30), and kept between connections. Up alone: a display
+    /// faster than the stream costs it nothing, and a change stops the picture for a moment. Never while its rate is not
+    /// known, nor to the rate it would not take (`refused`).
+    static func raisesHeadlessRate(_ refreshHz: Double?, wantedFPS: Int, refused: Int? = nil) -> Bool {
+        guard let refreshHz, refreshHz > 0 else { return false }
+        return wantedFPS > Int(refreshHz.rounded()) && wantedFPS != refused
+    }
+
+    /// Its line once done, `now` the rate it is at: "Headless display: 120 Hz now (was 60 Hz), in place in 318 ms:
+    /// 1218×800 pt @2×.", or "Headless display: did not take 120 Hz in place (applySettings: answered NO, after 2 ms); it
+    /// stays at 60 Hz until a device connects again.". Nil for anything else.
+    static func headlessRateLine(_ machine: RateInPlace, outcome: RateInPlace.Action, now: Int) -> String? {
+        switch outcome {
+        case .done(let ms):
+            return "Headless display: \(machine.to) Hz now (was \(machine.from) Hz), in place in \(ms) ms: "
+                + "\(machine.size.widthPt)×\(machine.size.heightPt) pt @\(machine.size.scale)×."
+        case .remake(let f, let ms):
+            return "Headless display: did not take \(machine.to) Hz in place (\(InPlace.failureWords(f)), after \(ms) ms); "
+                + "it stays at \(now) Hz until a device connects again."
+        case .apply, .wait:
+            return nil
+        }
     }
 
     /// Whose viewport sizes the display: the device that asked for the Desktop (`asker`) when it has sent one, else the
@@ -985,7 +1006,7 @@ package enum VirtualDesktopSize {
     static func testSteps(environment: [String: String], on: Bool) -> (knobs: TestKnobs, line: String?) {
         guard let raw = environment[testStepsVariable], !raw.isEmpty else { return (TestKnobs(), nil) }
         // The hook's variable written out: this file compiles without VirtualDesktopLife.swift too (Tests/checks/away-quality).
-        guard on else { return (TestKnobs(), "\(testStepsVariable) ignored: it needs a test host's Virtual Desktop (SILL_TEST_VIRTUAL_DESKTOP=1).") }
+        guard on else { return (TestKnobs(), "\(testStepsVariable) ignored: it needs a test host's Virtual Desktop (SILL_TEST_VIRTUAL_DESKTOP=1) or headless display (SILL_TEST_HEADLESS).") }
         var k = TestKnobs()
         var unknown: [String] = []
         for word in raw.split(separator: ",").map({ $0.trimmingCharacters(in: .whitespaces).lowercased() }) {

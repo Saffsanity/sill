@@ -36,6 +36,10 @@ Phase 2a (virtual-desktop-2a, 2026-11-18; Noah: "should default to resolution an
   show held) asks for the Desktop: made at 1218×800 at 30 Hz for it; an iPhone at 60 joins: the Desktop stays at 30.
 - nosize: a client that sends no viewport: #200's 1920×1080 at 60, and the line says no device's screen is known.
 - software120: a late 120 fps viewport leaves the software stream and its 60 Hz headless display alone.
+- raise (#561, on #568's machine): the display made at an iPad's 30 Hz goes up to 60 in place when an iPhone at 60 joins,
+  the Desktop started again once at 60; the iPhone gone, the stream is the iPad's 30 again and the display stays at 60.
+- raiseno: a said display that will not change its rate (SILL_TEST_VD_STEPS=rate-refused): it stays at 30, asked once
+  however many viewports come, and once more when a device connects after the last one left.
 - guard: the guard for #380 (SILL_TEST_MAKE_GUARD, a folder of the test's own): the last run left a marker with one
   stop kept: two in a row, it holds; the Desktop with no real screen makes nothing, one line; the marker taken.
 - guardok: one stop kept and no marker: made as before, the marker gone, the count back to 0.
@@ -56,7 +60,7 @@ Phase 2a (virtual-desktop-2a, 2026-11-18; Noah: "should default to resolution an
 Each host lives under 40 s and is killed at the end.
 
     Scripts/headless-check/live.py OUT [switch|view|screenless|flicker|waiting|sleep|goneasleep|dropoff|after|nodevice|
-                                        lidclose|tapwake|ownlid|ownlidawake|size|nosize|software120|guard|guardok|offconsole|kept|
+                                        lidclose|tapwake|ownlid|ownlidawake|size|nosize|software120|raise|raiseno|guard|guardok|offconsole|kept|
                                         switchoff|lidlock|lidmonitor|lidfreeze|lidalone|all]
 
 Needs .build/release/SillHost (swift build -c release), or another build's in HEADLESS_CHECK_HOST. Exits 1 when a verdict
@@ -501,6 +505,43 @@ def run_software120(out):
     verdict(rates == [60], f"the late 120 fps request did not restart the 60 fps software stream: {rates}")
 
 
+RAISED = r"^Headless display: (\d+) Hz now \(was (\d+) Hz\), in place in (\d+) ms: "
+REFUSED = r"^Headless display: did not take (\d+) Hz in place \(applySettings: answered NO, after \d+ ms\); it stays at (\d+) Hz until a device connects again\."
+
+
+def run_raise(out):
+    print("== raise: made at an iPad's 30 Hz, an iPhone at 60 joins", flush=True)
+    d, l = files(out, "raise", STANDIN, "0")
+    h = Host(out, "raise", {"SILL_TEST_HEADLESS": d, "SILL_TEST_LOCKED_FILE": l})
+    a = client(h, out, "raise-ipad", 18, ["desktop", "--fps=30", "--panel=1133x744", "--device=iPad mini"], start=1.0)
+    b = client(h, out, "raise-iphone", 6, ["none", "--no-select", "--fps=60", "--device=iPhone"], start=7.0)
+    a.join(); b.join(); h.stop()
+    made_at, created = h.first(CREATED)
+    verdict(created is not None and " at 30 Hz " in created and len(h.all(CREATED)) == 1, f"one display, made at 30 Hz: {created!r}")
+    at, line = h.first(RAISED)
+    m = re.match(RAISED, line or "")
+    verdict(m is not None and m.group(1) == "60" and m.group(2) == "30" and 250 <= int(m.group(3)) <= 900 and len(h.all(RAISED)) == 1,
+            f"60 Hz in place, once: {line!r}")
+    rates = streaming_fps(h, made_at or 99)
+    verdict(rates == [30, 60, 30], f"the Desktop at 30, once more at 60, and at the iPad's 30 once the iPhone left: {rates}")
+    verdict(len(h.all(r"^Headless display: ")) == len(h.all(CREATED)) + len(h.all(RAISED)) + len(h.all(LOOKING)), "the display stays at 60 Hz: no other line of it")
+
+
+def run_raiseno(out):
+    print("== raiseno: a display that will not change its rate", flush=True)
+    d, l = files(out, "raiseno", STANDIN, "0")
+    h = Host(out, "raiseno", {"SILL_TEST_HEADLESS": d, "SILL_TEST_LOCKED_FILE": l, "SILL_TEST_VD_STEPS": "rate-refused"})
+    a = client(h, out, "raiseno-a", 10, ["desktop", "--fps=30", "--fps-after=60@4", "--fps-after=60@6", "--room-after=1100x700@7"], start=1.0)
+    a.join()
+    b = client(h, out, "raiseno-b", 7, ["desktop", "--fps=60"], start=13.0)
+    b.join(); h.stop()
+    refused = h.all(REFUSED)
+    verdict(len(refused) == 2 and refused[0] < 12.5 < refused[1], f"asked once in each session: {refused}")
+    verdict(len(h.all(CREATED)) == 1 and not h.all(REMOVED), "the display stays: it is the Mac's only screen")
+    rates = streaming_fps(h, 0)
+    verdict(bool(rates) and set(rates) == {30}, f"the Desktop at the display's own 30 throughout: {rates}")
+
+
 def run_guard(out):
     print("== guard: the last two runs ended while making a display (#380): none made by itself", flush=True)
     d, l = files(out, "guard", STANDIN, "1")
@@ -605,6 +646,7 @@ def main():
                       ("after", run_after), ("nodevice", run_nodevice), ("lidclose", run_lidclose), ("tapwake", run_tapwake),
                       ("ownlid", run_ownlid), ("ownlidawake", run_ownlidawake),
                       ("size", run_size), ("nosize", run_nosize), ("software120", run_software120),
+                      ("raise", run_raise), ("raiseno", run_raiseno),
                       ("guard", run_guard), ("guardok", run_guardok),
                       ("offconsole", run_offconsole), ("kept", run_kept), ("switchoff", run_switchoff),
                       ("lidlock", run_lidlock), ("lidmonitor", run_lidmonitor), ("lidfreeze", run_lidfreeze),

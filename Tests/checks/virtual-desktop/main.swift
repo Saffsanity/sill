@@ -322,9 +322,27 @@ check(VDS.raisesHeadlessRate(Double(VDS.rate(viewportFPS: nil, limit: 120)), wan
       "a ProMotion viewport arriving after a headless display was made at 60 qualifies for 120 Hz")
 check(VDS.raisesHeadlessRate(Double(VDS.rate(viewportFPS: 120, limit: 60)), wantedFPS: lateProMotion),
       "a headless display made with a 60 fps limit qualifies when the limit rises to 120")
-check(!VDS.raisesHeadlessRate(60, wantedFPS: 60) && !VDS.raisesHeadlessRate(120, wantedFPS: 120)
-      && !VDS.raisesHeadlessRate(30, wantedFPS: 60) && !VDS.raisesHeadlessRate(nil, wantedFPS: 120),
-      "no change when demand is capped, the display already runs at 120, or its 60 Hz mode is unconfirmed")
+check(!VDS.raisesHeadlessRate(60, wantedFPS: 60) && !VDS.raisesHeadlessRate(120, wantedFPS: 120) && !VDS.raisesHeadlessRate(120, wantedFPS: 60)
+      && !VDS.raisesHeadlessRate(nil, wantedFPS: 120) && !VDS.raisesHeadlessRate(0, wantedFPS: 120),
+      "no change at the rate it has, down, or while its rate is not known")
+check(VDS.raisesHeadlessRate(30, wantedFPS: 60) && VDS.raisesHeadlessRate(30, wantedFPS: 120) && !VDS.raisesHeadlessRate(59.94, wantedFPS: 60),
+      "a headless display made at 30 goes up to 60 and to 120 too; one that reads 59.94 is at 60")
+check(!VDS.raisesHeadlessRate(60, wantedFPS: 120, refused: 120) && VDS.raisesHeadlessRate(30, wantedFPS: 60, refused: 120)
+      && VDS.raisesHeadlessRate(60, wantedFPS: 120, refused: nil), "a rate it would not take is not asked for again, another is, and that one once a new session asks")
+do {
+    let s = VDS.Size(widthPt: 1218, heightPt: 800, scale: 2)
+    var m = VDS.RateInPlace(size: s, from: 60, to: 120, at: 0)
+    check(m.first == .apply(s, hz: 120) && m.applied(true, reading: s, hz: 60, at: 0) == .wait && m.saw(s, hz: 60, at: 0.3) == .wait, "the headless display's change: its own size alone at 120")
+    let done = m.saw(s, hz: 120, at: 0.318)
+    check(done == .done(ms: 318) && VDS.headlessRateLine(m, outcome: done, now: 120)
+          == "Headless display: 120 Hz now (was 60 Hz), in place in 318 ms: 1218×800 pt @2×.", "its line once done: \(VDS.headlessRateLine(m, outcome: done, now: 120) ?? "none")")
+    var no = VDS.RateInPlace(size: s, from: 60, to: 120, at: 0)
+    let refused = no.applied(false, reading: s, hz: 60, at: 0.002)
+    check(VDS.headlessRateLine(no, outcome: refused, now: 60)
+          == "Headless display: did not take 120 Hz in place (applySettings: answered NO, after 2 ms); it stays at 60 Hz until a device connects again.",
+          "its line when macOS will not: the display stays, at the rate it is at: \(VDS.headlessRateLine(no, outcome: refused, now: 60) ?? "none")")
+    check(VDS.headlessRateLine(m, outcome: .wait, now: 60) == nil && VDS.headlessRateLine(m, outcome: .apply(s, hz: 120), now: 60) == nil, "no line before the end")
+}
 
 // MARK: Whose viewport sizes it: the asking device's, else the newest, else none
 

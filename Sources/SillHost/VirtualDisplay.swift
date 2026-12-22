@@ -231,30 +231,26 @@ final class VirtualDisplay {
         return Int(b.width) == widthPt && Int(b.height) == heightPt && px.width == widthPt * scale
     }
 
-    /// Waits until the display is online at the requested point size and scale, and at `refreshHz` when given.
-    /// Selects that mode with public CoreGraphics calls if macOS brought it up in another one.
+    /// Waits until the display is online at the requested point size and scale, selecting
+    /// that mode with public CoreGraphics calls if macOS brought it up in another one.
     /// Returns false on timeout (the display may still be usable at whatever mode it has;
     /// check `bounds` and `pixelSize`). Needs the NSApplication event loop running (see the
     /// type docs), so call it from an async context on the main actor, not by blocking main.
+    /// Ends at once when the display is destroyed or its task cancelled (a cancelled sleep returns at once: #561).
     @MainActor
     @discardableResult
-    func waitUntilOnline(timeout: TimeInterval = 3, refreshHz: Double? = nil) async -> Bool {
-        func atRequestedMode() -> Bool {
-            guard let refreshHz else { return hasRequestedMode }
-            guard displayID != 0, let mode = CGDisplayCopyDisplayMode(displayID) else { return false }
-            return matchesRequestedMode(mode, refreshHz: refreshHz)
-        }
+    func waitUntilOnline(timeout: TimeInterval = 3) async -> Bool {
         let deadline = Date().addingTimeInterval(timeout)
         var nextSelect = Date()
         while displayID != 0, Date() < deadline, !Task.isCancelled {
-            if atRequestedMode() { return true }
+            if hasRequestedMode { return true }
             if bounds.width > 0, Date() >= nextSelect {
-                selectRequestedMode(refreshHz: refreshHz)
+                selectRequestedMode()
                 nextSelect = Date().addingTimeInterval(0.5)
             }
             try? await Task.sleep(nanoseconds: 50_000_000)
         }
-        return atRequestedMode()
+        return hasRequestedMode
     }
 
     private func matchesRequestedMode(_ mode: CGDisplayMode, refreshHz: Double?) -> Bool {
@@ -323,24 +319,6 @@ final class VirtualDisplay {
         heightPt = list[0].height
         refreshHz = rate
         return true
-    }
-
-    /// Changes only the refresh rate of a single-mode Retina display. A successful private call can leave the old mode
-    /// active until the window server catches up. Restore the old mode list on a failed readback and keep the display.
-    @MainActor
-    func changeRefreshRateInPlace(from expectedHz: Double, to hz: Double) async -> Bool {
-        let id = displayID
-        guard id != 0, scale == 2, modesListed.count == 1, let current = CGDisplayCopyDisplayMode(id),
-              current.refreshRate > 0, matchesRequestedMode(current, refreshHz: current.refreshRate) else { return false }
-        let size = ModeSize(width: current.width, height: current.height)
-        let oldHz = current.refreshRate
-        if oldHz.rounded() == hz.rounded() { return true }
-        guard oldHz.rounded() == expectedHz.rounded(), (try? applyModes([size], refreshHz: hz)) == true else { return false }
-        if await waitUntilOnline(timeout: 1.5, refreshHz: hz), displayID == id { return true }
-        if displayID == id, (try? applyModes([size], refreshHz: oldHz)) == true {
-            _ = await waitUntilOnline(timeout: 1.5, refreshHz: oldHz)
-        }
-        return false
     }
 
     /// What the display reads now, as CoreGraphics has it: its points, its pixels a point (whole), its rate; nil while it

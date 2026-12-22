@@ -514,11 +514,13 @@ in its points at Retina, grown evenly to 800 points on its shorter side and held
 to 4096 (an iPad mini's 1133×744 is 1218×800), at that device's rate held to
 Frame Rate's limit; 1920×1080 at 60 when no device has sent its size
 (`VirtualDesktopSize`); it is never resized. The Desktop's rate is held to its
-refresh rate as to a stop's. When a device later asks for 120 fps and the
-Mac allows it, Sill tries once to raise its existing 60 Hz headless Retina
-display to 120 Hz in place while unlocked. It checks the refresh rate and
-both the point size and pixel size before using the new mode. The display
-can stay at 120 Hz when a later session asks for less.
+refresh rate as to a stop's. When the stream wants a higher rate than the
+display has (a 120 Hz device after a 60 Hz one, a higher Frame Rate), the display
+goes up to it in place while the Mac is unlocked, as the Virtual Desktop does
+(`raiseHeadlessRate`, `VirtualDesktopSize.RateInPlace`); it never goes down. One
+that will not take the rate stays as it is and is asked again once a device
+connects after the last one left. Sill.log: "Headless display: 120 Hz now (was 60
+Hz), in place in 318 ms: 1218×800 pt @2×."
 Sill's displays are told apart by role
 (`DesktopDisplays.role`): the stage's display is never the Desktop's. Sill.log:
 "Headless display: no real screen; looking again in 1.0 s before making one.",
@@ -550,7 +552,7 @@ Headless, on test hosts only (`--synthetic`, never Sill.app's own executable):
 `real asleep`, `standin`, `standin asleep`, `lid closed`, `screens asleep`), read
 at each change, with Sill's display only said to be made and removed; and
 `SILL_TEST_MAKE_GUARD=<folder>` gives it the guard in a folder of its own.
-`Scripts/headless-check/live.py OUT all` runs 20 scenarios on loopback test hosts
+`Scripts/headless-check/live.py OUT all` runs 28 scenarios on loopback test hosts
 (about 8 minutes; `swift build -c release` first), and
 `Tests/checks/virtual-display-api` and `virtual-desktop` check the rules. No agent
 or test makes a real display on a Mac someone uses: the steps that need one are
