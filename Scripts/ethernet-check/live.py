@@ -15,7 +15,10 @@ by its link:
   none is told nothing;
 - Sill.app's log lines for both, on the test host.
 
-Host B says nothing: no `e`, no line, no `cameInOn`: a Mac as it was.
+Host B says it from its start, before it has a port or a registration, as a docked Mac's Sill does: the record carries it once
+Bonjour has the service, with the port, under the name it asked for, registered once.
+
+Host C says nothing: no `e`, no line, no `cameInOn`: a Mac as it was.
 
 Then the dial itself, as StreamClient makes one: the address's bytes with an interface, for 127.0.0.1 and for a link-local
 address (lo0's own fe80::1), against a socket here.
@@ -125,6 +128,27 @@ def saying(out, run):
         record.stop(out, "said"); h.stop()
 
 
+def early(out, run):
+    remote = os.path.join(out, "remote-early"); os.makedirs(remote, exist_ok=True); os.chmod(remote, 0o700)
+    h = Host(out, "early", {"SILL_TEST_REMOTE_DIR": remote, "SILL_TEST_SERVICE_TYPE": TYPE, "SILL_TEST_ETHERNET": "127.0.0.1"}, args=("--pairing",))
+    record = Record(h)
+    try:
+        rx = re.compile(r"(sill://pair\S+)")
+        h.wait_for(rx.pattern, timeout=5)
+        url = next((m.group(1) for _, l in h.lines for m in [rx.search(l)] if m), None)
+        ident = os.path.join(out, "identity-early"); os.makedirs(ident, exist_ok=True)
+        client(h, out, "pair-early", h.now() + 0.2, 1, args=("none", f"--identity={ident}", f"--pair-url={url}"), port=h.port).join()
+        key = json.load(open(os.path.join(ident, "mac.json")))["recognitionKey"]
+        h.at(max(h.now(), 6))
+        now = record.at(h.now()) or {}
+        opened = run("open", key, now.get("r", ""), now.get("e", ""))
+        registered = [l for _, l in h.lines if l.startswith("Test service registered as")]
+        verdict(opened.startswith(f"7f000001 {h.port} "), f"said from the start: in the record with the port the listener got ({opened}), {len(record.seen)} records seen")
+        verdict(len(registered) == 1 and f'"Sill test {h.p.pid}"' in registered[0], f"registered once, under its own name: {registered}")
+    finally:
+        record.stop(out, "early"); h.stop()
+
+
 def silent(out):
     remote = os.path.join(out, "remote-b"); os.makedirs(remote, exist_ok=True); os.chmod(remote, 0o700)
     h = Host(out, "silent", {"SILL_TEST_REMOTE_DIR": remote, "SILL_TEST_SERVICE_TYPE": TYPE}, args=("--pairing",))
@@ -162,6 +186,7 @@ def main(out):
     os.makedirs(out, exist_ok=True)
     run = tool(out)
     saying(out, run)
+    early(out, run)
     silent(out)
     dials(run)
     bad = [w for ok, w in privacy.verdicts if not ok]

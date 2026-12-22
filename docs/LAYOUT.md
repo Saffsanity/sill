@@ -1402,10 +1402,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   pick, a capture that keeps stopping and the six tries' spacing, starts that never
   answer and the quit-and-reopen words, a failed try then one that streams, a display
   read asleep, a lock between tries; a verdict per rule.
-  `Scripts/ethernet-check/live.py OUT` (TEST ONLY; docs/steps/2026-12-22-prefer-ethernet.md) runs two synthetic test
+  `Scripts/ethernet-check/live.py OUT` (TEST ONLY; docs/steps/2026-12-22-prefer-ethernet.md) runs three synthetic test
   hosts on loopback, one after the other, each under a minute: a scripted Ethernet coming and going in the Bonjour
   record as a device's browser hears it, opened with a paired device's key and with none other, a session told where it
-  came in, a Mac that says nothing, and the dial as the app makes it.
+  came in, one said from the start, a Mac that says nothing, and the dial as the app makes it.
   `Scripts/encoder-check/` holds the encoder's checks ("The 33 fps plateau"):
   `run.sh` builds and runs those that never touch an encoder (the probe and
   encoder checks, which run in real time with tight bounds and so stay out of
