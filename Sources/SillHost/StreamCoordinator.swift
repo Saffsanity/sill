@@ -229,6 +229,7 @@ package final class StreamCoordinator {
             server.setStreaming(active != .none)   // link keepalive ticks while a source is live
             // The Mac's cursor shape, never while it is locked (LockPolicy: another user's, or the lock screen's).
             cursorShapes.running = active != .none && lockAllowed.pointer
+            textFocusFollow()
             pointer.setGeometry(pointerGeometry(), fps: fps)   // also on a restart of the same source
             menuTargetChanged()                     // the menus' app follows the source (only for devices that asked)
             audioFollow()                           // and the sound (the same app keeps its stream)
@@ -516,6 +517,8 @@ package final class StreamCoordinator {
     private var deselectWhenSettled = false
     /// The Mac's cursor shape, streamed to the clients that draw the pointer themselves.
     let cursorShapes = CursorShapeWatcher()
+    /// Whether the cursor stands in a text field on the Mac (kind 64, TextFocusWatcher; #500).
+    private let textFocus = TextFocusWatcher()
     /// The Mac's own name everywhere it goes (docs/names-plan.md): its name for Sill (Settings › General's Name,
     /// `setMacName`) else the computer name, cleaned and at most 63 bytes (NameRules.macName): the Bonjour name,
     /// kinds 2, 18 and 20, the pairing link and the goodbyes.
@@ -1170,6 +1173,12 @@ package final class StreamCoordinator {
                 if count == 0 { self.lookAtVirtualDesktopEncoder() }
             }
         }
+        textFocus.frontmostPID = { [weak self] in
+            guard let self else { return nil }
+            return Self.activePID(trustAppKit: self.appKitLoop)
+        }
+        textFocus.mayRead = { [weak self] in self?.lockAllowed.pointer == true }
+        textFocus.onChange = { [weak self] focus in self?.server.sendTextFocus(focus) }
         cursorShapes.onChange = { [weak self] blob, standard in
             // Whether it is a standard cursor goes first (kind 50), so a device applies both together.
             let now = Date().timeIntervalSince1970
@@ -1310,6 +1319,11 @@ package final class StreamCoordinator {
         // they always did; a remote device keeps its paired name meanwhile.
         server.onClientHello = { [weak self] connection, hello in
             let id = ObjectIdentifier(connection)
+            // The plain door can read hello after the initial catalog. Deliver the current state
+            // here too; the server deduplicates the catalog path and enforces the first hello's opt-in.
+            if TextFocusPolicy.takesTextFocus(hello) {
+                Task { @MainActor in self?.sendTextFocus(to: connection) }
+            }
             // A device that shows the off-console view (docs/off-console-plan.md): its hello is read after its first
             // window list went out (the plain one: the server knew no better yet), so while the view applies it is
             // sent the view's list now (StreamServer picks it by the hello, as every list from here on).
@@ -2667,6 +2681,7 @@ package final class StreamCoordinator {
         status.update { $0.offConsoleView = view }      // the card's subtitle
         clipboard.setLocked(!allowed.clipboard)
         cursorShapes.running = active != .none && allowed.pointer
+        textFocusFollow()
         pointer.setGeometry(pointerGeometry(), fps: fps)     // nothing of the pointer read while locked
         if now.locked {
             pendingLaunch = nil              // a launch asked for before the lock picks nothing now
@@ -4369,6 +4384,32 @@ package final class StreamCoordinator {
             }
         }
         captureRestartStarted()          // the test pattern's start cannot fail past here
+    }
+
+    // MARK: Text focus (kind 64)
+
+    private func textFocusFollow() {
+        // Synthetic checks must never inspect the person's focused field, and the lock's placeholder
+        // stands for no app: whatever is frontmost behind it is not what the device sees.
+        let running = active != .none && !placeholderStreams && lockAllowed.pointer && !synthetic
+        if !running { textFocus.running = false }
+        let pid: pid_t?
+        if case .window(let id) = active {
+            if virtualDisplay, let placement = stage.placement, placement.windowID == id {
+                pid = placement.pid
+            } else {
+                pid = catalog.window(id: id)?.owningApplication?.processID
+                    ?? (streamedPID?.window == id ? streamedPID?.pid : nil)
+            }
+        } else { pid = nil }
+        textFocus.setSource(active, pid: pid)
+        textFocus.running = running
+    }
+
+    private func sendTextFocus(to connection: NWConnection) {
+        guard lockAllowed.pointer else { return }
+        // Always send the current state on joining, even false. StreamServer enforces opt-in.
+        server.sendTextFocus(textFocus.current, to: connection)
     }
 
     // MARK: The Mac's menus (MenuMirror; docs/menu-bar-plan.md §4.5)
@@ -7272,6 +7313,7 @@ package final class StreamCoordinator {
             server.send(StreamMessage(kind: .appList, timestamp: now, isKeyframe: false,
                                       payload: Wire.encode(catalog.installedApps)), to: connection)
         }
+        sendTextFocus(to: connection)
         // The cursor's shape says what is under it: none while locked (the gate withholds it too), and
         // whether it is a standard one (kind 50) just before it.
         if lockAllowed.pointer, let shape = cursorShapes.current {

@@ -148,7 +148,7 @@ public enum StreamMessageKind: UInt8 {
     //   58        Stats for Nerds (`macStats`, a case above since branch stats-nerds)
     //   59        free
     //   60, 61    pull request #195's relay (`relayInvite`, `relayJoin`)
-    //   62–249    free
+    //   62, 63, 65–249 free
     //   250–254   never a kind: kept for the checks' mutants to renumber kinds onto (docs/audio-plan.md §3.1)
     // The device's microphone as a microphone on the Mac (Microphone.swift, docs/microphone-plan.md; #191's
     // feature, redone, on the number the 2026-11-18 overview holds for it). Older hosts map it to `.unknown`
@@ -185,6 +185,10 @@ public enum StreamMessageKind: UInt8 {
                              // and a correction across such a break, typed only in that field. Only to a host
                              // whose window list says `dictatedBreaks` 1 or more; a host sends it only in answer
                              // to one
+    // Text focus (Compatibility.swift's TextFocus; issues #310 and #470), the number pull request #500 took on 2026-12-09.
+    // Older devices map it to `.unknown` and skip it.
+    case textFocus = 64      // host → device: JSON TextFocus, only when Hello.textFocus >= 1
+                             // says the device takes changes of editable focus and secure text entry
     case unknown = 255       // never sent: what parseHeader yields for a kind this build does not know
 }
 

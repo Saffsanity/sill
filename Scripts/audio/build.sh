@@ -19,7 +19,7 @@ root="$(cd "$here/../.." && pwd)"
 out="$root/.build/audio"
 cd "$root"
 host_files=(StreamServer Backlog CableLink ClientLink DeviceGate Door DoorPolicy HomePacing HostIdentity HostLog InterfaceSnapshot KeyStrokes
-            LinkJudge LockPolicy OriginPolicy PairingWindow PointerControl PointerWatch RefusalSummary Stats
+            LinkJudge LockPolicy OriginPolicy PairingWindow PointerControl PointerWatch RefusalSummary Stats TextFocusPolicy
             AudioPipeline AudioSourceRule SyntheticAudio TestTone)
 
 put() {   # put DEST: stdin to DEST, only if it differs
