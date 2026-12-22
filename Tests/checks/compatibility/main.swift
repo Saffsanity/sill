@@ -626,8 +626,8 @@ check(json(iconHello).contains(#""appIcon":"retroSunshine""#) && Wire.decode(Hel
       "the hello carries appIcon and round-trips: \(json(iconHello))")
 check(Wire.decode(Hello.self, from: Data(#"{"appVersion":"0.7.0","files":1}"#.utf8)).map { $0.appIcon == nil } == true,
       "an older device's hello decodes, appIcon nil")
-struct HelloBefore: Codable, Equatable { var appVersion: String?; var device: String?; var files: Int? }
-check(Wire.decode(HelloBefore.self, from: Wire.encode(iconHello)) == HelloBefore(appVersion: "0.7.1", device: "iPad (iPad14,1)", files: 1),
+struct HelloBeforeIcon: Codable, Equatable { var appVersion: String?; var device: String?; var files: Int? }
+check(Wire.decode(HelloBeforeIcon.self, from: Wire.encode(iconHello)) == HelloBeforeIcon(appVersion: "0.7.1", device: "iPad (iPad14,1)", files: 1),
       "a host from before it reads the hello and skips appIcon")
 var iconStats = ClientStats(fps: 60, frameAgeMs: 9, rttMs: 7, device: "iPad")
 check(!json(iconStats).contains("appIcon"), "stats without an icon carry no key")
