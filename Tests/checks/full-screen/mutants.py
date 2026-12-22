@@ -141,6 +141,8 @@ MUTANTS = {
     "Y2 a line over the tour": ("            case .tour?, .pairing?: return nil\n", "            case .tour?, .pairing?: return notOffered\n"),
     "Y3 the locked Mac not named": ("return \"Full Screen works once \\(mac) is unlocked.\"", "return \"Full Screen works once your Mac is unlocked.\""),
     "Y4 the link's line taken for the window": ("            case .linkLine?: return \"Full Screen works again once the connection keeps up.\"\n", "            case .linkLine?: return notOffered\n"),
+    "Y6 a gray row without its reason": ("{ reason.flatMap { refusedLine($0, mac: mac) } ?? footnote }", "{ reason == .window ? notOffered : footnote }"),
+    "Y7 a row that works with a reason": ("{ reason.flatMap { refusedLine($0, mac: mac) } ?? footnote }", "{ refusedLine(reason, mac: mac) ?? footnote }"),
     "Y5 the note without its reason": ("(\\(reason?.rawValue ?? \"something is open over the picture\"))", "(something is open over the picture)"),
 }
 caught = 0

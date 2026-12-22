@@ -448,6 +448,14 @@ check(FullScreenPolicy.Copy.refusedLine(nil, mac: "Mac mini") == "Close what’s
 check(FullScreenPolicy.Copy.refusedNote(nil) == "Full Screen: the controls stayed (something is open over the picture).", "…and its note")
 check(FullScreenPolicy.Copy.cameBackNote(FullScreenPolicy.ShowReason.window.rawValue)
       == "Full Screen: the controls came back by themselves (the window no longer fills the screen).", "the note as they come back with nobody asking")
+// The words under Settings' row: what it does, or why it is gray, whatever makes it so.
+check(FullScreenPolicy.Copy.rowNote(nil, mac: "Mac mini") == FullScreenPolicy.Copy.footnote, "a row that works: what it does")
+for reason in FullScreenPolicy.ShowReason.allCases {
+    check(FullScreenPolicy.Copy.rowNote(reason, mac: "Mac mini") == FullScreenPolicy.Copy.refusedLine(reason, mac: "Mac mini") ?? FullScreenPolicy.Copy.footnote,
+          "\(reason.rawValue): the row says so")
+}
+check(FullScreenPolicy.Copy.rowNote(.locked, mac: "Mac mini") == "Full Screen works once Mac mini is unlocked."
+      && FullScreenPolicy.Copy.rowNote(.window, mac: "x") == FullScreenPolicy.Copy.notOffered, "a locked Mac's names it; a small window's as it was")
 // The stream screen's wiring, as text: the window's coverage goes through the rule, and only a person's own tap is told why.
 let streamScreen = (try? String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../iOSClient/StreamScreen.swift"),
                                 encoding: .utf8)) ?? ""
@@ -458,6 +466,8 @@ check(streamScreen.contains("            try? await Task.sleep(for: .seconds(Ful
 check(streamScreen.contains("            if !hideChrome(by: \"Settings › Full Screen\", keyboardWasUp: keyboard) { refuseHide() }")
       && streamScreen.components(separatedBy: "refuseHide()").count == 3, "Settings › Full Screen says why it hid nothing; Start in Full Screen, which waits its turn, never does")
 check(streamScreen.contains("        if !person { client.noteForMac(FullScreenPolicy.Copy.cameBackNote(why)) }"), "the Mac's log hears of controls that came back by themselves alone")
+check(streamScreen.contains("HostSettingsPanel.FullScreenRow(offered: FullScreenPolicy.hideAllowed(s),\n")
+      && streamScreen.contains("note: FullScreenPolicy.Copy.rowNote(FullScreenPolicy.mustShow(s), mac: macWords), hide: hideFromSettings)"), "the row's words go by what makes it gray")
 
 typealias S = FullScreenPolicy.Situation
 check(FullScreenPolicy.mustShow(S()) == nil, "nothing calls the interface back while a window streams")

@@ -49,9 +49,11 @@ patches it had never compiled. This branch judged each part against the code and
   The mark names the Mac's start by macOS's own name for it, not by a clock.
 - **The Locked line** says so when it only means that macOS did not answer within half a second.
 - **`WindowsByID`**: a window listed twice ends neither Sill for Mac nor the app on the device. Nobody has seen one.
-- **Full Screen** (#472): with the controls hidden, a window smaller for under two and a half seconds brings nothing back; a Settings
-  › Full Screen that hid nothing says why on the hint's card, never for Start in Full Screen, which waits its turn; both are in the
-  Mac's log (`ClientStats.note`, `DeviceNote`), from a paired device alone.
+- **Full Screen** (#472): with the controls hidden, a window smaller for under two and a half seconds brings nothing back. Settings'
+  row, gray whenever a hide could not start, says why under it: until now it did for the window's size alone, and was gray with
+  no word of it while the Mac was locked, the link behind or nothing streamed. The patch had a card for these, which the gray row
+  never lets a person reach; the card stays for what comes in between, a tap taken and then nothing hidden, never for Start in
+  Full Screen, which waits its turn. Both are in the Mac's log (`ClientStats.note`, `DeviceNote`), from a paired device alone.
 - **The pairing window** (#502, #515): a notice behind it while screen sharing leaves it out, which whoever looks from afar sees in
   its place, and a line each time it shows: on which screen, and who can see it. Said so that it holds for a code, an outcome and
   a pairing that has run out.

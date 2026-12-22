@@ -584,6 +584,9 @@ enum FullScreenPolicy {
             case nil: return "Close what’s open over the picture first."
             }
         }
+        /// The words under Settings' Full Screen: what it does; while it is gray, why (until 2026-12 a gray row said so for the
+        /// window's size alone, issue #472).
+        static func rowNote(_ reason: ShowReason?, mac: String) -> String { reason.flatMap { refusedLine($0, mac: mac) } ?? footnote }
         /// The device's lines for the Mac's log (ClientStats.note): why a tap hid nothing, and what brought the controls back
         /// with nobody asking.
         static func refusedNote(_ reason: ShowReason?) -> String {

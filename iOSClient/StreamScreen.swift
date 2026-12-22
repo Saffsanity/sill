@@ -1560,14 +1560,17 @@ struct StreamScreen: View {
     }
 
     /// Settings › Full Screen's row: dimmed while a hide could not start (nothing streams, the window does
-    /// not fill the screen, something that would bring the controls straight back); the panel itself is
-    /// not counted, as the row closes it first.
+    /// not fill the screen, something that would bring the controls straight back), and why under it; the panel
+    /// itself is not counted, as the row closes it first.
     private var fullScreenRow: HostSettingsPanel.FullScreenRow {
         var s = fullScreenSituation
         s.somethingOpen = false
-        return HostSettingsPanel.FullScreenRow(offered: FullScreenPolicy.hideAllowed(s), coversScreen: coversScreen,
-                                               hide: hideFromSettings)
+        return HostSettingsPanel.FullScreenRow(offered: FullScreenPolicy.hideAllowed(s),
+                                               note: FullScreenPolicy.Copy.rowNote(FullScreenPolicy.mustShow(s), mac: macWords), hide: hideFromSettings)
     }
+
+    /// The Mac by its name, for a sentence.
+    private var macWords: String { client.macName.isEmpty ? "your Mac" : client.macName }
 
     /// The iPhone Duo's cover held upright (DuoPosture.coverColumn): the camera's column at the screen's trailing
     /// edge, the window's safe area there, and how far down iOS keeps it, read from what it reports in this
@@ -1815,7 +1818,7 @@ struct StreamScreen: View {
     private func refuseHide() {
         let reason = FullScreenPolicy.mustShow(fullScreenSituation)
         client.noteForMac(FullScreenPolicy.Copy.refusedNote(reason))
-        guard let line = FullScreenPolicy.Copy.refusedLine(reason, mac: client.macName.isEmpty ? "your Mac" : client.macName) else { return }
+        guard let line = FullScreenPolicy.Copy.refusedLine(reason, mac: macWords) else { return }
         hintFade?.cancel()
         withAnimation(.easeOut(duration: 0.2)) { refusedLine = line }
         UIAccessibility.post(notification: .announcement, argument: "\(FullScreenPolicy.Copy.refusedTitle). \(line)")

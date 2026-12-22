@@ -80,7 +80,8 @@ struct HostSettingsPanel: View {
     /// row is dimmed when it does not), and the hide.
     struct FullScreenRow {
         let offered: Bool
-        let coversScreen: Bool
+        /// The words under it (FullScreenPolicy.Copy.rowNote).
+        let note: String
         let hide: () -> Void
     }
 
@@ -1267,7 +1268,7 @@ struct HostSettingsPanel: View {
                 .accessibilityHint(FullScreenPolicy.Copy.rowHint)
                 .rowFrame()
             }
-            Footnote(text: fullScreen.coversScreen ? FullScreenPolicy.Copy.footnote : FullScreenPolicy.Copy.notOffered)
+            Footnote(text: fullScreen.note)
         }
     }
 
