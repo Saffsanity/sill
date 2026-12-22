@@ -1199,7 +1199,7 @@ struct StreamScreen: View {
                 NotificationCenter.default.post(name: .sillDeviceShaken, object: window)
             }
         }
-        if fullScreen.startHidden, fullScreen.hint == .every { showHint() }
+        if fullScreen.startHidden, fullScreen.hint == .every { showHint(controls: true, keyboard: keyboardSwipe) }
         // `-SillDrawerOpenAt <s>`: the Apps list opened s seconds in as the Apps button opens it, its motion and all (the
         // mock too; `-SillDrawer 1` opens it from the start there), so the harness can photograph its frames with
         // `-SillSlowMotion`.
