@@ -90,7 +90,8 @@ func model(row: CGFloat, gap: CGFloat, groups: [R.Group]) -> (whole: Int, cap: C
     let count = sizes.reduce(0, +)
     func width(_ n: Int) -> CGFloat { (row - CGFloat(n - 1) * gap) / CGFloat(n) }
     var whole = min(6, count)
-    while whole < count, width(whole + 1) >= 44 - 0.002 { whole += 1 }
+    // A hundredth of a point's grace over the whole row.
+    while whole < count, (44 - width(whole + 1)) * CGFloat(whole + 1) <= 0.01 { whole += 1 }
     var stops: Set<Int> = [0]
     let last = max(0, count - whole)
     if groups.contains(.arrows) { stops.insert(max(0, 10 - whole)) }
