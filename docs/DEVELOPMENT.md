@@ -678,16 +678,20 @@ it, and nothing under it moves. Under it come Apps, Aa, Keyboard, Desktop and
 Settings, as wide as the row; the window thumbnails; esc, tab, ctrl, opt, cmd
 and shift; and the trackpad in the rest. The Keyboard button stays above the
 software keyboard, so it always takes it down. There is no Spotlight key there:
-Spotlight is cmd, then space on the keyboard. Nor, unless Arrow Keys is on
-(Settings › This iPhone › Keys, off unless turned on; issue #287, PR #315,
-`PhoneKeyRow`), are there arrow keys: with it on, ← ↓ ↑ → follow shift and the
-row scrolls sideways, as the thumbnails do, every cap at least 44 pt wide (six
-whole and over half of ← at rest, five and over half of shift at Display Zoom's
-320 pt, where the six alone are 42 pt), the cut cap fading at the edge; a swipe
-brings the arrows in beside shift, and held they repeat on the Mac as an iPad's
-do. VoiceOver's action on every cap, Show the arrow keys (Show the modifier keys
-at the end), scrolls the row there and back. The row's height is the same, so
-nothing else moves. The trackpad counts a stroke down it as far as the same stroke across a 16:10
+Spotlight is cmd, then space on the keyboard. Nor, unless Arrow Keys or Function
+Keys is on (Settings › Keyboard and Dictation › Keys, both off unless turned on;
+issues #287 and #297, `PhoneKeyRow`), are there arrow keys or F1 to F12: with
+them on, ← ↓ ↑ →, then F1 to F12, follow shift and the row slides sideways, as
+the thumbnails do. It always comes to rest with whole caps: as many as fit at
+44 pt or wider, never fewer than six (six at 375 pt, seven at 402, eight at 440
+and on the iPhone Duo's cover); one slide brings the arrows in beside shift, the
+next puts F1 at the left edge, the next the group after, and dots under the row
+say which. Held, an arrow repeats on the Mac as an iPad's does. A function cap
+has a Mac keyboard's icon over its F number: a tap does what the icon shows, a
+touch held for half a second is the F key itself (`FunctionKey`; Standard Function
+Keys turns the two around, and a Mac before 0.7.1 gets the F keys alone).
+VoiceOver's actions on every cap, such as Show the arrow keys, take the row to
+each other group. The row's height is the same, so nothing else moves. The trackpad counts a stroke down it as far as the same stroke across a 16:10
 picture, however tall it is. On its side, and on an iPad (a narrow window
 included), everything is as it was.
 
@@ -2904,11 +2908,14 @@ simulator:
   Chinese (Pinyin) keyboard beside English. A switch behaves differently
   before and after the keyboard is first put away (iOS reports it only
   before): test both.
-- Arrow Keys: `-Sill.arrowKeys 1` turns an iPhone's switch on for one run (in
-  the normal app too), so the key row upright scrolls with the arrows after
-  shift; `-SillKeyScroll end` starts it scrolled to them, and `-SillSettings 1
-  -SillSettingsScroll keys` shows the switch in its Keys group. The pure rule,
-  `PhoneKeyRow`, is checked by `Tests/checks/phone-key-row`.
+- Arrow Keys and Function Keys: `-Sill.arrowKeys 1` turns an iPhone's switch on
+  for one run (in the normal app too), `-Sill.functionKeys 1` any device's, so the
+  key row upright slides, with the arrows and F1 to F12 after shift;
+  `-SillKeyScroll arrows|functions|end` starts it at rest there,
+  `-SillSpecialKeys 0` is a Mac from before the icons, and `-SillSettings 1
+  -SillSettingsScroll keys` shows the switches in their Keys group. The pure
+  rules, `PhoneKeyRow` and `FunctionKey`, are checked by
+  `Tests/checks/phone-key-row` and `Tests/checks/function-keys`.
 - Send ⌘ Shortcuts: `-SillSettingsMac 1` shows its row in the Keys group, and no
   Touch Mode, on a simulator as on a Mac running the iPad app (nothing else acts as on a Mac),
   `-SillSettingsScroll commands` opens Settings at it, and `-Sill.macKeyCommands 0`

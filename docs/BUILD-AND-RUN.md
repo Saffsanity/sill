@@ -839,11 +839,14 @@ ja-JP, ru-RU…), not from its `AppleKeyboards` preference. A test host's Deskto
 `-SillIdiom pad` draws a screen taller than wide and narrower than 600 pt as
 an iPad does (the compact halves) rather than as a phone, so an iPhone
 simulator photographs it (`phone` the other way round; the normal app too).
-`-Sill.arrowKeys 1` turns an iPhone's Arrow Keys on for one run (in the normal app
-too; #287, PhoneKeyRow): the phone's key row upright adds ← ↓ ↑ → after shift and
-scrolls sideways, `-SillKeyScroll end` starting it scrolled to the arrows, and
+`-Sill.arrowKeys 1` turns an iPhone's Arrow Keys on for one run and `-Sill.functionKeys 1`
+any device's Function Keys (in the normal app too; #287, #297, PhoneKeyRow): the phone's key
+row upright adds ← ↓ ↑ →, then F1 to F12, after shift and slides sideways, resting with whole
+caps alone; the halves' row gets F1 to F12 as a second page. `-SillKeyScroll arrows|functions|end`
+starts it at rest there, `-Sill.standardFunctionKeys 1` makes the F keys the tap,
+`-SillSpecialKeys 0` is a Mac from before the icons (F keys alone), and
 `-SillSettings 1 -SillSettingsScroll keys` shows the Settings panel at its Keys
-group (an iPhone's; `-SillIdiom pad` has none).
+group (`-SillIdiom pad` has no Arrow Keys there).
 `-SillInputTest 1`, with `-SillConnect` on this Mac's loopback: once, the
 portrait key row taps cmd, esc, shift and ctrl through its caps' action, then
 the trackpad checks that a touch at its centre lands on it, strokes, taps with

@@ -1654,22 +1654,19 @@ private struct SlidingKeys<Content: View>: View {
     }
     @State private var place = Place()
 
-    /// The scroll view's own space, which the caps' place is read in (computed: a generic type stores none).
-    private static var space: String { "keyRow" }
-
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) {
                 content(proxy, place.stop)
                     .onGeometryChange(for: Place.self, of: { [rests] caps in
-                        let scrolled = -caps.frame(in: .named(Self.space)).minX
+                        let scrolled = -caps.frame(in: .named("keyRow")).minX
                         return Place(stop: PhoneKeyRow.stop(scrolled: scrolled, rests: rests),
                                      fade: (PhoneKeyRow.moving(scrolled: scrolled, rests: rests) * 20).rounded() / 20)
                     }, action: { place = $0 })
             }
-            .coordinateSpace(name: Self.space)
+            .coordinateSpace(name: "keyRow")          // the scroll view's own, which the caps' place is read in
             .scrollTargetBehavior(KeyRowSnap(rests: rests))
-            .mask(edges)
+            .mask { edges }
             #if DEBUG
             .onAppear {
                 guard let start else { return }
