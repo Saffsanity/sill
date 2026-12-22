@@ -493,8 +493,9 @@ struct PortraitStreamScreen: View {
         .padding(.horizontal, metrics.padSide)
         .padding(.bottom, metrics.padBottom)
         .animation(.easeOut(duration: 0.2), value: laptop)
-        // Every fold into the pose starts with the keyboard; a thumbnail's lights hang from the bar, which goes.
-        .onChange(of: laptopKeyboard.folded) { _, folded in if folded { laptopKeyboardAway = false } }
+        // Every fold into the pose starts with the keyboard, and so does its switch; a thumbnail's lights hang from the bar,
+        // which goes.
+        .onChange(of: [laptopKeyboard.folded, laptopKeyboardOn]) { _, now in if now == [true, true] { laptopKeyboardAway = false } }
         .onChange(of: laptop) { _, shows in if shows, windowMenu != nil { windowMenu = nil } }
     }
 
