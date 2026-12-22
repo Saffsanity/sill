@@ -420,6 +420,14 @@ final class StreamClient: ObservableObject {
         PictureInPictureHub.shared.used(self)     // with several windows, the one used last offers it (#291)
         MicrophoneHub.shared.used(self)           // …and sends the microphone
     }
+    /// This device's lines waiting for the Mac's log, the newest few, each in one report (ClientStats.note).
+    private var notesForMac: [String] = []
+    func noteForMac(_ text: String) { notesForMac = Array((notesForMac + [text]).suffix(5)) }
+    /// The next one to send; none to a Mac this device is not paired with.
+    func takeNoteForMac() -> String? {
+        guard sessionPinnedMacID != nil, !notesForMac.isEmpty else { return nil }
+        return notesForMac.removeFirst()
+    }
     /// The tour is on screen (StreamScreen): nothing this device does reaches the Mac as input
     /// meanwhile. The one input it makes on its own, the pointer's move to the middle of a new frame
     /// size (`pointerFrameChanged`), waits for the pause to end, and goes then only if this device
@@ -4627,7 +4635,7 @@ final class StreamClient: ObservableObject {
 
     /// `windows` in the device's arrangement: arranged ones first, the rest in the host's order.
     var orderedWindows: [WindowInfo] {
-        let byID = Dictionary(uniqueKeysWithValues: windows.map { ($0.id, $0) })
+        let byID = WindowsByID.first(windows, id: \.id)
         let arranged = windowOrder.compactMap { byID[$0] }
         let rest = windows.filter { !windowOrder.contains($0.id) }
         return arranged + rest

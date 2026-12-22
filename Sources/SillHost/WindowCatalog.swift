@@ -522,7 +522,7 @@ final class WindowCatalog {
         // The system's order is not front-to-back and shuffles between polls. The brief wants a
         // fixed order in the bar, so keep first-seen order (a native tab taking its previous tab's
         // slot, #366) and append newcomers.
-        let byID = Dictionary(uniqueKeysWithValues: visible.map { ($0.windowID, $0) })
+        let byID = WindowsByID.first(visible, id: \.windowID)
         seenOrder = CatalogWindows.orderedIDs(seenOrder: seenOrder, currentIDs: visible.map(\.windowID), swaps: swaps)
         let ordered = seenOrder.compactMap { byID[$0] }
         let newInfos = ordered.map { w in
@@ -649,7 +649,7 @@ final class WindowCatalog {
         // 2× the 104×66 pt tile in the client's bar. Fit each window's aspect inside that box.
         let box = CGSize(width: 208, height: 132)
         let now = ContinuousClock.now
-        let infoByID = Dictionary(uniqueKeysWithValues: infos.map { ($0.id, $0) })
+        let infoByID = WindowsByID.first(infos, id: \.id)
         thumbStamps = thumbStamps.filter { infoByID[$0.key] != nil }      // forget closed windows
         for w in windows {
             if Task.isCancelled || withholding { return }   // locked meanwhile: no more captures

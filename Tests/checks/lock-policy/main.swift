@@ -660,6 +660,24 @@ check(P.line(P.Change(from: .screenLocked, to: .offConsole)) == "Locked: another
       "off console's line")
 check(P.line(P.Change(from: .offConsole, to: .unlocked)) == P.unlockedLine
       && P.unlockedLine == "Unlocked: this Mac's screen is unlocked; devices see its windows again.", "the unlock's line")
+// A lock that only means macOS did not answer (#380: twice, 1.1 and 1.3 s after Sill removed a display): said so, and still a
+// lock; any witness that says locked, or off console, has the line it always had.
+var busy = P.Witnesses()
+busy.console = .thisUser; busy.screen = .unlocked; busy.session = .unanswered
+check(P.reading(busy) == .screenLocked && P.onlyUnanswered(busy), "the session's dictionary did not answer, everything else says unlocked: locked, and only for that")
+for (what, change) in [("the dictionary said locked", { $0.session = .screenLocked }), ("it answered unlocked", { $0.session = .unlocked }), ("it was never asked", { $0.session = .notRead }),
+                       ("the screen's state says locked", { $0.screen = .locked }), ("the screen's state could not be read", { $0.screen = .unreadable }),
+                       ("a lock was notified", { $0.screenNote = .screenLocked }), ("a switch away was notified", { $0.consoleNote = .offConsole }),
+                       ("another user is on the console", { $0.console = .otherUser }), ("a test host's file says locked", { $0.test = .screenLocked })] as [(String, (inout P.Witnesses) -> Void)] {
+    var w = busy
+    change(&w)
+    check(!P.onlyUnanswered(w), "not only for that: \(what)")
+}
+let unansweredLine = P.line(P.Change(from: .unlocked, to: .screenLocked), unanswered: true)
+check(unansweredLine?.hasPrefix("Locked: macOS did not say within 0.5 s whether this Mac's screen is locked, and Sill counts it as locked until it does; nothing else says it is.") == true
+      && unansweredLine?.contains("only a paired device types at it") == true, "its line (\(unansweredLine ?? "nil"))")
+check(P.line(P.Change(from: .screenLocked, to: .offConsole), unanswered: true) == P.line(P.Change(from: .screenLocked, to: .offConsole))
+      && P.line(P.Change(from: .screenLocked, to: .unlocked), unanswered: true) == P.unlockedLine, "the other lines as they were")
 check(P.menuNote == "The Mac is locked.", "the menus' note")
 // The displays as a lock or an unlock finds them (#298: a Mac with no active display turns its password away).
 check(P.displaysLine(online: 2, active: 0, asleep: 2, sills: 0, standIn: 0) == "Displays: 2 online, 0 active, 2 asleep, 0 Sill's, 0 macOS's stand-in.",

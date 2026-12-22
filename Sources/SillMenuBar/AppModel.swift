@@ -159,6 +159,8 @@ final class AppModel {
         // Sill.app's code in a folder that is not a .app (a renamed copy, a link to its executable):
         // one line on why it takes no test hook. Nothing for Sill.app where it belongs, or the bare binary.
         if let note = AppIdentity.note(Self.launchIdentity) { print(note) }
+        // How the last run ended, when it did not quit (LastRun, issue #380).
+        if Self.bundled { LastRun.Store.begin() }
         observePresentation()
         // The lock notifications: the ask rule's second witness that this Mac is locked
         // (SessionLock), beside the session dictionary the CLI has alone.

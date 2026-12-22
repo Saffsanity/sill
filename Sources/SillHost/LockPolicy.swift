@@ -733,13 +733,20 @@ enum LockPolicy {
 
     // MARK: The lines
 
+    /// Whether a screen lock's reading comes from no witness that says so: the session dictionary, a round trip to macOS's
+    /// window server, did not answer within `sessionBound`, and every other witness says unlocked. A window server busy
+    /// with a change of the displays does that (issue #380: twice, 1.1 and 1.3 s after Sill removed a display).
+    static func onlyUnanswered(_ w: Witnesses) -> Bool { w.session == .unanswered && wantsSessionRead(w) }
+
     /// The line for a change of the effective reading; none for the first reading when it is unlocked
-    /// (a host that starts on an unlocked Mac says nothing new).
-    static func line(_ c: Change, offConsoleView view: Bool = false) -> String? {
+    /// (a host that starts on an unlocked Mac says nothing new). `unanswered`: `onlyUnanswered` at that change.
+    static func line(_ c: Change, offConsoleView view: Bool = false, unanswered: Bool = false) -> String? {
         if view, c.to == .offConsole { return offConsoleViewLine }
         switch c.to {
         case .unlocked:
             return c.from == nil ? nil : unlockedLine
+        case .screenLocked where unanswered:
+            return "Locked: macOS did not say within \(sessionBound) s whether this Mac's screen is locked, and Sill counts it as locked until it does; nothing else says it is. Devices see none of it until then, and only a paired device types at it."
         case .screenLocked:
             return "Locked: this Mac's screen is locked; devices see none of it until it is unlocked, and only a paired device types at it."
         case .offConsole:

@@ -1,8 +1,8 @@
 // CatalogWindows (Sources/SillHost/CatalogWindows.swift): which on-screen windows the catalog lists,
 // the tiles in a device's window strip (issue #114), and native tab switches (issue #366).
 //
-//   swiftc -O Sources/SillHost/CatalogWindows.swift Tests/checks/catalog-windows/main.swift \
-//       -o .build/checks/catalog-windows/check && .build/checks/catalog-windows/check
+//   swiftc -O Sources/SillHost/CatalogWindows.swift Sources/StreamProtocol/WindowsByID.swift \
+//       Tests/checks/catalog-windows/main.swift -o .build/checks/catalog-windows/check && .build/checks/catalog-windows/check
 import Foundation
 
 var failures = 0
@@ -24,6 +24,19 @@ func lists(_ w: W) -> Bool { CatalogWindows.lists(w, ownPID: own) }
 func listedBefore(_ w: W) -> Bool {
     CatalogWindows.isAppWindow(w, ownPID: own) && !(w.title ?? "").lowercased().contains("layerprobe")
 }
+
+// MARK: A window listed twice (#380's search for what could end Sill): the first of the two, and no trap
+
+let twice = WindowsByID.first([(7, "a"), (9, "b"), (7, "c")] as [(UInt32, String)], id: { $0.0 })
+check(twice.count == 2 && twice[7]?.1 == "a" && twice[9]?.1 == "b", "two windows of one ID: the first")
+check(WindowsByID.first([(UInt32, String)](), id: { $0.0 }).isEmpty, "none: none")
+let repository = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../..")
+func source(_ path: String) -> String { (try? String(contentsOf: repository.appendingPathComponent(path), encoding: .utf8)) ?? "" }
+let hostCatalog = source("Sources/SillHost/WindowCatalog.swift"), deviceClient = source("iOSClient/StreamClient.swift")
+check(!hostCatalog.isEmpty && !hostCatalog.contains("uniqueKeysWithValues") && hostCatalog.components(separatedBy: "WindowsByID.first(").count == 3,
+      "the Mac's catalog keys no list of windows by an ID it takes for unique")
+check(deviceClient.contains("let byID = WindowsByID.first(windows, id: \\.id)") && !deviceClient.contains("Dictionary(uniqueKeysWithValues: windows"),
+      "nor does the device what a Mac sent it")
 
 // MARK: An app's window: owner, layer, size, process (the filter before #114, unchanged)
 

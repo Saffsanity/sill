@@ -3,6 +3,7 @@ and must make it fail. usage: mutants.py WORKTREE"""
 import os, subprocess, sys, tempfile
 WT = sys.argv[1]; HERE = os.path.dirname(os.path.abspath(__file__))
 F = os.path.join(WT, "Sources/SillHost/CatalogWindows.swift")
+BY_ID = os.path.join(WT, "Sources/StreamProtocol/WindowsByID.swift")      # a mutant of it names it as its fourth part
 MUTANTS = [
     ("the window server's own windows listed (the owner's name not asked)",
      "guard let name = w.appName, !name.isEmpty else { return false }", "guard w.appName != nil else { return false }"),
@@ -65,16 +66,22 @@ MUTANTS = [
     ("a window on the screen again keeps its switch (the review's second defect)",
      "($0.key == streaming || !onScreen.contains($0.key))", "true"),
     ("the window that streams loses the switch owed to it", "$0.key == streaming || ", ""),
+    # A window listed twice (#380).
+    ("a window listed twice ends Sill", "Dictionary(windows.map { (id($0), $0) }, uniquingKeysWith: { first, _ in first })",
+     "Dictionary(uniqueKeysWithValues: windows.map { (id($0), $0) })", BY_ID),
+    ("the second of two", "{ first, _ in first }", "{ _, last in last }", BY_ID),
 ]
 caught = 0
-for name, old, new in MUTANTS:
-    src = open(F).read()
+for name, old, new, *rest in MUTANTS:
+    path = rest[0] if rest else F
+    other = F if rest else BY_ID
+    src = open(path).read()
     if src.count(old) != 1:
         print(f"{name}: NOT APPLIED (pattern found {src.count(old)} times)"); continue
     with tempfile.TemporaryDirectory() as t:
-        mf = os.path.join(t, "CatalogWindows.swift"); open(mf, "w").write(src.replace(old, new, 1))
+        mf = os.path.join(t, os.path.basename(path)); open(mf, "w").write(src.replace(old, new, 1))
         exe = os.path.join(t, "c")
-        subprocess.run(["swiftc", "-O", mf, os.path.join(HERE, "main.swift"), "-o", exe], capture_output=True, text=True)
+        subprocess.run(["swiftc", "-O", mf, other, os.path.join(HERE, "main.swift"), "-o", exe], capture_output=True, text=True)
         if not os.path.exists(exe):
             print(f"{name}: did not compile (caught)"); caught += 1; continue
         try:

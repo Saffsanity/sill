@@ -1,0 +1,3 @@
+# LastRun, with the SafeText it cleans a reason with.
+Sources/SillHost/LastRun.swift
+Sources/StreamProtocol/SafeText.swift
