@@ -838,9 +838,9 @@ final class StreamServer {
             }
             if case .add(let endpoint) = change, case .service(let name, _, _, _) = endpoint {
                 if ListenerRetry.recovered(ready: false, registered: true, advertises: true) { listenerFailures = 0 }
+                defer { catchRecordUp() }
                 registered(name)
                 if !serviceIsTest { onServiceRegistered?(name) }
-                catchRecordUp()
             } else if case .remove(let endpoint) = change {
                 // A rename's old registration going is no loss of the new one.
                 if case .service(let name, _, _, _) = endpoint, retiredServiceNames.contains(name) { return }

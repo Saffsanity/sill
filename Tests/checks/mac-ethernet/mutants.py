@@ -18,7 +18,7 @@ M = [
     ("O1 the Wi-Fi's own address said", O, "let cables = services.filter { $0.hardware == ethernet && $0.linked }", "let cables = services.filter { $0.linked }"),
     ("O2 a cable just pulled still said", O, "$0.hardware == ethernet && $0.linked", "$0.hardware == ethernet"),
     ("O3 said without a Wi-Fi beside it", O, "        return nil\n    }\n\n    /// The Ethernet's address on the network it shares",
-     "        return radios.isEmpty ? cables.first.flatMap { c in c.ipv4.first.flatMap { IPBytes.parse($0.text) }.map { (c.interface, $0) } } : nil\n    }\n\n    /// The Ethernet's address on the network it shares"),
+     "        if radios.isEmpty, let c = cables.first, let a = c.ipv4.first.flatMap({ IPBytes.parse($0.text) }) { return Offer(interface: c.interface, address: a, link: nil) }\n        return nil\n    }\n\n    /// The Ethernet's address on the network it shares"),
     ("O4 another router's network said", O, SHARED, "        if cable.router != nil, sameHardware(cable.routerHardware, radio.routerHardware),\n"),
     ("O5 the same numbers at another router said", O, "router == radio.router, sameHardware(cable.routerHardware, radio.routerHardware),", "router == radio.router,"),
     ("O6 a router's hardware not known is another", O, "        guard let a, let b, !a.isEmpty, !b.isEmpty else { return true }\n", "        guard let a, let b, !a.isEmpty, !b.isEmpty else { return false }\n"),

@@ -1,7 +1,7 @@
 import Foundation
 import Network
 
-// TEST ONLY: what live.py needs of the app's own code. Built with Sources/StreamProtocol/{EthernetTXT,Pairing}.swift.
+// TEST ONLY: what live.py needs of the app's own code. Built by live.py with the five files of Sources/StreamProtocol it names.
 //   open KEY R E             the place `e` says beside the tag `r` for a device paired with that recognition key, or "none"
 //   dial ADDRESS PORT        a connection to ADDRESS (4 or 16 bytes in hex) made as StreamClient.ethernetDial makes one: the
 //                            address's bytes with this Mac's loopback interface, prints what came of it (127.0.0.1, fe80::1)

@@ -483,7 +483,7 @@ s.connected = false; s.redialAt = s.now; let again = s.now; s.run(1)
 check(String(format: "model: … its first connect took %.2f s, the next one %.2f", firstAt, s.log.last!.t - again), firstAt < 1.2 && s.log.last!.t - again < 0.2)
 // A network that carries no IPv6 from its Wi-Fi to its cables: the second try goes to the network's address, and stays there.
 // (A life whose first connect, as listed, came in on the Mac's Wi-Fi.)
-s = (10..<60).lazy.map { seed -> Sim in let one = Sim(Links(ethernet: true, v6: false), seed: seed); one.run(30); return one }.first { $0.log[0].what == "on Wi\u{2011}Fi" }!
+s = (10..<60).lazy.map { seed -> Sim in let one = Sim(Links(ethernet: true, v6: false), seed: UInt64(seed)); one.run(30); return one }.first { $0.log[0].what == "on Wi\u{2011}Fi" }!
 check("model: a network without IPv6 to its cables: on the Mac's Ethernet at the second try: \(s.log.map { String(format: "%.1f %@", $0.t, $0.what) })",
       s.log.map(\.what) == ["on Wi\u{2011}Fi", "on Ethernet"] && s.log.last!.t < 13 && s.tries == 1)
 s.connected = false; s.redialAt = s.now; let straight = s.now; s.run(1)

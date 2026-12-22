@@ -7,8 +7,8 @@ Host A (`--pairing`, registered under the test type _silltest._tcp, which no dev
 none again, and 127.0.0.1 again; `dns-sd -L` watches its Bonjour record as a device's browser does, and a test client pairs
 by its link:
 
-- before: the record as every device knows it, `r`, `p` and `v`, with no `e`; while it is said, `e` too, within a second;
-  then none again; each time under a fresh tag;
+- before: the record as every device knows it, `r`, `p` and `v`, with no `e`; while it is said, `e` too, within half a
+  second of the host's own line (the script's timer may run some seconds late); then none again; each time under a fresh tag;
 - `e` opens to 127.0.0.1 and the home door's own port with the paired device's key, and to nothing with another key, or
   under another record's tag;
 - a session at the place it says is told that it came in on this Mac's Ethernet (kind 16's `cameInOn`), one while it says
@@ -41,7 +41,8 @@ def load(name, path):
 privacy = load("privacy_live", os.path.join(ROOT, "Scripts/privacy-check/live.py"))
 Host, client, verdict = privacy.Host, privacy.client, privacy.verdict
 TYPE = "_silltest._tcp"
-SAID, GONE, AGAIN = 10.0, 20.0, 30.0
+SAID, GONE, AGAIN = 8.0, 18.0, 28.0
+COMES, GOES = "^Ethernet: devices come in on ", "^Ethernet: this Mac no longer has it "
 
 
 class Record:
@@ -61,6 +62,16 @@ class Record:
         """The record as it was `t` seconds in."""
         return next((pairs for when, pairs in reversed(self.seen) if when <= t), None)
 
+    def after(self, line, said):
+        """The record once the host's line came `line` seconds in: up to 2 s until it says an Ethernet (`said`) or none, and
+        how long that took."""
+        end = line + 2
+        while self.host.now() < end:
+            for when, pairs in list(self.seen):
+                if when > line - 0.5 and ("e" in pairs) == said and pairs is self.seen[-1][1]: return pairs, max(0.0, when - line)
+            time.sleep(0.02)
+        return self.at(self.host.now()) or {}, None
+
     def stop(self, out, label):
         self.p.terminate(); self.p.wait(5)
         open(os.path.join(out, label + ".record.log"), "w").write("\n".join(self.lines) + "\n")
@@ -68,7 +79,8 @@ class Record:
 
 def tool(out):
     exe = os.path.join(out, "ethernet")
-    files = ["Sources/StreamProtocol/EthernetTXT.swift", "Sources/StreamProtocol/Pairing.swift", "Scripts/ethernet-check/main.swift"]
+    files = [f"Sources/StreamProtocol/{name}.swift" for name in ("EthernetTXT", "Pairing", "RemoteIdentity", "AddressParser", "SafeText")]
+    files.append("Scripts/ethernet-check/main.swift")
     subprocess.run(["swiftc", "-O", *[os.path.join(ROOT, f) for f in files], "-o", exe], check=True)
     return lambda *args: subprocess.run([exe, *args], capture_output=True, text=True, timeout=10).stdout.strip()
 
@@ -95,11 +107,11 @@ def saying(out, run):
         key = json.load(open(os.path.join(ident, "mac.json")))["recognitionKey"]
         h.at(SAID - 1)
         before = record.at(h.now())
+        came = h.wait_for(COMES, timeout=8)
+        if came is None: verdict(False, "the host never said it"); return
         verdict(before is not None and set(before) >= {"r", "p"} and "e" not in before, f"before: the record every device knows, {sorted(before or {})}, and no e")
-        h.at(SAID + 2)
-        during = record.at(h.now()) or {}
-        when = next((t for t, p in record.seen if "e" in p), None)
-        verdict("e" in during and when is not None and when - SAID < 1.5, f"said {when - SAID:.2f} s after it came" if when else "never said")
+        during, took = record.after(came, True)
+        verdict("e" in during and took is not None and took < 0.5, f"in the record {took:.3f} s after it came" if took is not None else "never in the record")
         verdict({k: v for k, v in during.items() if k not in ("e", "r")} == {k: v for k, v in (before or {}).items() if k != "r"} and during.get("r") != (before or {}).get("r"),
                 "the rest of the record as it was, under a fresh tag")
         e, r = during.get("e", ""), during.get("r", "")
@@ -111,14 +123,13 @@ def saying(out, run):
         verdict("127" not in e and len(e) == 30, f"30 characters that show no address: {e}")
         log, said = session(h, out, "ethernet", h.now() + 0.2, ident, h.port)
         verdict("LIST" in log.upper() and set(said) == {"ethernet"}, f"a session at the place it says is told it came in on this Mac's Ethernet: in={sorted(set(said))}")
-        h.at(GONE + 2)
-        after = record.at(h.now()) or {}
-        gone = next((t for t, p in record.seen if t > GONE and "e" not in p), None)
-        verdict("e" not in after and gone is not None and gone - GONE < 1.5, f"gone from the record {gone - GONE:.2f} s after it went" if gone else "still said after it went")
+        went = h.wait_for(GOES, timeout=15)
+        after, took = record.after(went or h.now(), False)
+        verdict(went is not None and "e" not in after and took is not None and took < 0.5, f"gone from the record {took:.3f} s after it went" if took is not None else "still in the record after it went")
         log, said = session(h, out, "gone", h.now() + 0.2, ident, h.port)
         verdict("LIST" in log.upper() and said == [], f"a session while it says none is told nothing: in={said}")
-        h.at(AGAIN + 2)
-        again = record.at(h.now()) or {}
+        back = h.wait_for(COMES, after=went or 0, timeout=15)
+        again, _ = record.after(back or h.now(), True)
         verdict("e" in again and again["e"] != e and run("open", key, again.get("r", ""), again["e"]) == opened, "back: said again, under another tag, the same place")
         lines = [l for _, l in h.lines if l.startswith("Ethernet: ")]
         verdict(lines == ["Ethernet: devices come in on test (127.0.0.1) first, not on this Mac’s Wi\u2011Fi.",
@@ -168,13 +179,19 @@ def silent(out):
         record.stop(out, "silent"); h.stop()
 
 
+def accept(s):
+    """One connection taken, which the tool may already have closed."""
+    try: s.accept()
+    except OSError: pass
+
+
 def dials(run):
     lo = socket.if_nametoindex("lo0")
     for family, address, raw in [(socket.AF_INET, ("127.0.0.1", 0), "7f000001"),
                                  (socket.AF_INET6, ("fe80::1", 0, 0, lo), "fe80" + "00" * 13 + "01")]:
         s = socket.socket(family, socket.SOCK_STREAM); s.bind(address); s.listen(4)
         port = s.getsockname()[1]
-        threading.Thread(target=lambda: [s.accept() for _ in range(1)], daemon=True).start()
+        threading.Thread(target=accept, args=(s,), daemon=True).start()
         said = run("dial", raw, str(port))
         verdict(said.startswith("ready to "), f"dialled as the app dials it, {address[0]}: {said}")
         s.close()
