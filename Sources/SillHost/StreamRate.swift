@@ -29,13 +29,14 @@ enum StreamRate {
     }
 
     /// The rate for devices that ask `asked` (the highest; nil before any has said), held to this Mac's Frame Rate
-    /// (`limit`), to the refresh rate of the display the stream shows (`displayHz`; nil for none known) and to the software
-    /// encoder's most while it carries the stream (`software`); never under `least`. Of two that hold it at the same rate
-    /// the one a person can change is named first: the limit (Sill makes its own displays at it), then the display.
-    static func ruling(asked: Int?, limit: Int, software: Bool, displayHz: Double?) -> Ruling {
+    /// (`limit`), to the refresh rate of the display the stream shows (`displayHz`; nil for none known) and, while the
+    /// software encoder carries the stream, to the most it is asked for (`software`; nil on the hardware); never under
+    /// `least`. Of two that hold it at the same rate the one a person can change is named first: the limit (Sill makes its
+    /// own displays at it), then the display.
+    static func ruling(asked: Int?, limit: Int, software: Int?, displayHz: Double?) -> Ruling {
         let asked = max(least, asked ?? unsaid), limit = max(least, limit)
         let display = usable(displayHz).map { max(least, Int($0.rounded())) }
-        let rate = min(asked, limit, display ?? asked, software ? softwareMost : asked)
+        let rate = min(asked, limit, display ?? asked, software ?? asked)
         guard rate < asked else { return Ruling(rate: rate, asked: asked, heldBy: nil) }
         return Ruling(rate: rate, asked: asked, heldBy: rate == limit ? .limit : rate == display ? .display : .software)
     }

@@ -17,7 +17,7 @@ func all(_ what: String, _ cases: () -> String?) {
 }
 typealias R = StreamRate
 func rule(_ asked: Int?, _ limit: Int = 120, software: Bool = false, _ hz: Double? = nil) -> R.Ruling {
-    R.ruling(asked: asked, limit: limit, software: software, displayHz: hz)
+    R.ruling(asked: asked, limit: limit, software: software ? R.softwareMost : nil, displayHz: hz)
 }
 func says(_ r: R.Ruling, _ rate: Int, _ heldBy: R.Hold?) -> Bool { r.rate == rate && r.heldBy == heldBy }
 
@@ -36,6 +36,7 @@ check(says(rule(120, software: true), 60, .software), "the software encoder: 60,
 check(says(rule(120, 120, software: true, 30), 30, .display), "the software encoder on a 30 Hz display: held by the display")
 check(says(rule(120, 60, software: true, 60), 60, .limit), "all three at 60: the setting is named, which a person can change")
 check(says(rule(120, 120, software: true, 60), 60, .display), "the display and the software encoder at 60: the display")
+check(says(R.ruling(asked: 120, limit: 120, software: 120, displayHz: nil), 120, nil), "a test host's software encoder let run at 120: 120")
 check(says(rule(60, 120, 120), 60, nil), "a 60 Hz device: 60, which is what it asks")
 check(says(rule(60, 60, software: true, 60), 60, nil), "a 60 Hz device with everything at 60: held by nothing")
 check(says(rule(nil), 60, nil), "no device has said: 60")

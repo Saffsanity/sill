@@ -27,12 +27,12 @@ package final class StreamCoordinator {
     /// highest, so a ProMotion device is not held to a 60 Hz one beside it; a re-sent viewport
     /// from either is then a no-op instead of a restart. Cleared when the client leaves.
     private var clientFPS: [ObjectIdentifier: Int] = [:]
-    private var wantedFPS: Int { ruling(software: false).rate }
+    private var wantedFPS: Int { ruling(software: nil).rate }
     /// What the next pipeline will run at: the software encoder is not asked for more than 60.
-    private var effectiveFPS: Int { ruling(software: useSoftwareEncoder).rate }
+    private var effectiveFPS: Int { ruling(software: useSoftwareEncoder ? softwareMost : nil).rate }
     /// The rate the devices ask, held to the Frame Rate limit, to the software encoder's most while it carries the stream
     /// and, when given, to a display's refresh rate, and which of them holds it (StreamRate.ruling).
-    private func ruling(software: Bool, displayHz: Double? = nil) -> StreamRate.Ruling {
+    private func ruling(software: Int?, displayHz: Double? = nil) -> StreamRate.Ruling {
         StreamRate.ruling(asked: clientFPS.values.max(), limit: maxFPS, software: software, displayHz: displayHz)
     }
     /// The refresh rate of the display the running stream shows (`shownHz`), read as its capture started; nil for none
@@ -112,6 +112,8 @@ package final class StreamCoordinator {
     /// encoder, the launch probe never runs and the re-check never starts, so no test touches the
     /// Mac's one hardware encoder while Noah streams (PointerTestHooks).
     private let softwareOnly: Bool
+    /// The most the software encoder is asked for: 60, or what that hook says.
+    private let softwareMost: Int
     /// The TEST ONLY hooks' lines (PointerTestHooks, InputInjector.testInputLog, `keyframeIgnoreHook`,
     /// FirewallCheck.TestHook), printed as `start` begins; empty without them.
     private let testHookLines: [String]
@@ -780,6 +782,7 @@ package final class StreamCoordinator {
         if micHook.hook != nil { config.deviceMicrophone = true; self.config = config }
         pointer = PointerWatch(synthetic: synthetic, path: path.path)
         softwareOnly = software.on
+        softwareMost = software.most ?? StreamRate.softwareMost
         let userActive = DisplayWake.userActive(environment: env, testHost: synthetic)
         displayActivity = DisplayActivity(remote: userActive.remote)
         keyframeRequestsToIgnore = keyframeIgnore.count
@@ -1413,7 +1416,7 @@ package final class StreamCoordinator {
         guard server.statsWanted else { return }
         // What holds the running stream under the rate its devices ask, if it runs at the rate the rule gives now (one
         // about to restart at another says nothing).
-        let r = ruling(software: useSoftwareEncoder, displayHz: streamDisplayHz)
+        let r = ruling(software: useSoftwareEncoder ? softwareMost : nil, displayHz: streamDisplayHz)
         let held = encoder != nil && r.rate == fps
         let stats = MacStats(macOS: Self.macOSVersion, model: Self.macModel,
                              encoder: encoder.map { $0.software ? MacStats.software : MacStats.hardware },
@@ -1755,7 +1758,7 @@ package final class StreamCoordinator {
     private func restartNeeded(for new: HostConfig, away: Bool) -> Bool {
         guard active != .none else { return false }
         let wanted = min(new.maxFPS, max(24, clientFPS.values.max() ?? 60))
-        let effective = useSoftwareEncoder ? min(wanted, 60) : wanted
+        let effective = useSoftwareEncoder ? min(wanted, softwareMost) : wanted
         if active == .desktop, new.headlessDisplay, headlessRaise(wanted: effective) != nil { return true }
         let newFPS = streamRate(for: active, wanted: effective)
         let pair = new.effective(away: away)

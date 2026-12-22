@@ -9,7 +9,7 @@ OUT = os.path.join(ROOT, ".build", "checks", "stream-rate")
 os.makedirs(OUT, exist_ok=True)
 SRC = os.path.join(ROOT, "Sources/SillHost/StreamRate.swift")
 src = open(SRC).read()
-RATE = "        let rate = min(asked, limit, display ?? asked, software ? softwareMost : asked)\n"
+RATE = "        let rate = min(asked, limit, display ?? asked, software ?? asked)\n"
 HELD = "heldBy: rate == limit ? .limit : rate == display ? .display : .software)"
 HALF = "        if let hz = usable(displayHz), hz < Double(rate) + 0.5 { return 0.5 / hz }\n"
 MUTANTS = [
@@ -17,14 +17,14 @@ MUTANTS = [
     ("no floor of 24", "static let least = 24, unsaid = 60", "static let least = 1, unsaid = 60"),
     ("120 before a device has said", "static let least = 24, unsaid = 60", "static let least = 24, unsaid = 120"),
     ("the limit under 24 kept", "let asked = max(least, asked ?? unsaid), limit = max(least, limit)", "let asked = max(least, asked ?? unsaid), limit = limit"),
-    ("the limit ignored", RATE, "        let rate = min(asked, display ?? asked, software ? softwareMost : asked)\n"),
-    ("the display ignored", RATE, "        let rate = min(asked, limit, software ? softwareMost : asked)\n"),
+    ("the limit ignored", RATE, "        let rate = min(asked, display ?? asked, software ?? asked)\n"),
+    ("the display ignored", RATE, "        let rate = min(asked, limit, software ?? asked)\n"),
     ("the software encoder ignored", RATE, "        let rate = min(asked, limit, display ?? asked)\n"),
     ("a 59.94 Hz display at 59", "max(least, Int($0.rounded()))", "max(least, Int($0))"),
     ("a display under 24 Hz not floored", "max(least, Int($0.rounded()))", "Int($0.rounded())"),
     ("a hold named at the rate asked", "        guard rate < asked else { return Ruling(rate: rate, asked: asked, heldBy: nil) }\n", ""),
     ("the display named before the limit", HELD, "heldBy: rate == display ? .display : rate == limit ? .limit : .software)"),
-    ("the software encoder named before the display", HELD, "heldBy: rate == limit ? .limit : software && rate == softwareMost ? .software : .display)"),
+    ("the software encoder named before the display", HELD, "heldBy: rate == limit ? .limit : rate == software ? .software : .display)"),
     ("the capture asked as before: one frame's time", "static let late = 0.001", "static let late = 0.0"),
     ("twice what the capture adds taken off", "static let late = 0.001", "static let late = 0.002"),
     ("a whole refresh asked for", HALF, "        if let hz = usable(displayHz), hz < Double(rate) + 0.5 { return 1 / hz }\n"),
