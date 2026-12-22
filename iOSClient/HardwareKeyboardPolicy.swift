@@ -59,6 +59,13 @@ struct HardwareKeyboardPolicy: Equatable {
     private(set) var hold: Hold = .none
     /// A hardware keyboard is attached (GameController's coalesced keyboard).
     private(set) var attached: Bool
+    /// The view holds the keyboard for the whole session, with or without a hardware keyboard, so the
+    /// Keyboard button only ever swaps the held view's input views (`makeOwn`, `makeAutomatic`) and
+    /// never asks UIKit for a new first responder while the picture shows (keys-flash, 2026-12-22: on
+    /// an iPhone Duo the keyboard's letters showed over the picture for a few frames on 8 of 20 shows
+    /// the first-responder way, on 0 of 41 the swap way, minutes apart, by hand). The app sets it;
+    /// `-SillKeyboardStanding 0` turns it off for a run.
+    private(set) var standing: Bool
     /// What is open that takes the keyboard.
     private(set) var takers: Set<Taker> = []
     /// The current input view is in a window: a session's stream screen shows.
@@ -67,8 +74,9 @@ struct HardwareKeyboardPolicy: Equatable {
     /// (after a presentation): the same again.
     private(set) var lastHeld: Hold = .none
 
-    init(attached: Bool = false) {
+    init(attached: Bool = false, standing: Bool = false) {
         self.attached = attached
+        self.standing = standing
     }
 
     /// Whether a hardware keyboard counts as attached (`HardwareKeyboardMonitor`): GameController's
@@ -79,9 +87,9 @@ struct HardwareKeyboardPolicy: Equatable {
         override ?? (coalesced || isiOSAppOnMac)
     }
 
-    /// The hardware keyboard's hold is wanted: a session's input view in a window, a keyboard attached,
-    /// nothing open that takes the keyboard.
-    var wantsAutomatic: Bool { onScreen && attached && takers.isEmpty }
+    /// The hardware keyboard's hold is wanted: a session's input view in a window, a keyboard attached
+    /// or the hold standing, nothing open that takes the keyboard.
+    var wantsAutomatic: Bool { onScreen && (attached || standing) && takers.isEmpty }
 
     /// The person's own keyboard is up: the Keyboard button lights, the tour counts it.
     var isOwn: Bool { hold == .own }
@@ -109,12 +117,12 @@ struct HardwareKeyboardPolicy: Equatable {
 
     /// A hardware keyboard attached or the last one went. Only a change acts: an attach takes the
     /// keyboard if wanted; a detach lets the hardware keyboard's hold go (the person's own stays: they
-    /// asked for the keyboard, and iPadOS now shows its software one).
+    /// asked for the keyboard, and iPadOS now shows its software one), unless the hold is standing.
     mutating func keyboard(attached now: Bool) -> [Action] {
         guard now != attached else { return [] }
         attached = now
         if now { return takeIfWanted }
-        return hold == .automatic ? [.letGo] : []
+        return hold == .automatic && !wantsAutomatic ? [.letGo] : []
     }
 
     /// What is open changed. Something open: the hardware keyboard's hold lets go (the person's own

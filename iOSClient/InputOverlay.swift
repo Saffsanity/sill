@@ -2199,7 +2199,8 @@ final class InputOverlayProxy {
     /// old view resigning on its way out) change nothing here.
     weak var view: InputOverlayView?
     /// The rule, and what it was told.
-    private(set) var policy = HardwareKeyboardPolicy(attached: HardwareKeyboardMonitor.shared.attached)
+    private(set) var policy = HardwareKeyboardPolicy(attached: HardwareKeyboardMonitor.shared.attached,
+                                                     standing: KeyboardShowPath.standing)
     /// The person's own keyboard came up or went: the Keyboard button lights, the tour counts it.
     /// The hardware keyboard's holding never calls it.
     var onOwnChange: ((Bool) -> Void)?
@@ -2884,6 +2885,10 @@ enum KeyboardShowPath {
     #endif
     /// How long the stream screen waits to hear the keyboard is shown when iOS reports no keyboard.
     static let longestWait: Double = 0.25
+    /// The input view holds the keyboard for the whole session and the Keyboard button swaps its input views
+    /// (HardwareKeyboardPolicy's `standing`): the cure counted on his Duo on 2026-12-22 (8 of 20 shows flashed the
+    /// first-responder way, 0 of 41 the swap way). `-SillKeyboardStanding 0` goes back for a run, in any build.
+    static let standing: Bool = UserDefaults.standard.object(forKey: "SillKeyboardStanding").map { "\($0)" != "0" } ?? true
 
     #if DEBUG
     private static var askedAt: Double?

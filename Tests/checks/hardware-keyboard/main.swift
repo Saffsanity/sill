@@ -541,6 +541,42 @@ do {
     check("10,000 random scrolls (\(events) later events): at the pointer, UIKit's own total, each reading sent as it came", bad == 0)
 }
 
+// MARK: - The standing hold (keys-flash): no hardware keyboard, the view holds the keyboard all session
+
+do {
+    // The session's start takes it with nothing drawn; the button swaps input views both ways and never asks
+    // UIKit for a new first responder.
+    var p = P(attached: false, standing: true)
+    let start = p.joined()
+    _ = p.became(automatic: true)
+    let up = p.toggled()
+    let upHold = p.hold
+    let down = p.toggled()
+    check("standing: the start takes the keyboard with nothing drawn", start == [.take(automatic: true)])
+    check("standing: the button brings the person's keyboard by a swap", up == [.makeOwn] && upHold == .own && p.wantsAutomatic)
+    check("standing: the button takes it down by a swap, still held", down == [.makeAutomatic] && p.hold == .automatic)
+    // A hardware keyboard coming and going changes nothing while the hold stands.
+    let attach = p.keyboard(attached: true)
+    let detach = p.keyboard(attached: false)
+    check("standing: a hardware keyboard attached, then gone: still held, nothing done", attach.isEmpty && detach.isEmpty && p.hold == .automatic)
+    // Settings opens: let go. It closes: taken again with nothing drawn.
+    let open = p.takers([.settings])
+    p.resigned()
+    let closed = p.takers([])
+    check("standing: something open lets go, the last one closed takes it again", open == [.letGo] && closed == [.take(automatic: true)])
+    // The person's keyboard, put down by iOS itself (the keyboard's own hide key): the next press takes it again.
+    _ = p.became(automatic: true)
+    _ = p.toggled()
+    p.resigned()
+    check("standing: after iOS takes the person's keyboard down, the button asks for it again", p.toggled() == [.take(automatic: false)])
+    // Without the standing hold and without a keyboard: as before, nothing taken at the start, a detach lets go.
+    var q = P(attached: false)
+    check("not standing, no keyboard: nothing taken at the start", q.joined().isEmpty && !q.wantsAutomatic)
+    var r = P(attached: true)
+    _ = r.joined(); _ = r.became(automatic: true)
+    check("not standing: the last keyboard gone lets its hold go", r.keyboard(attached: false) == [.letGo])
+}
+
 // MARK: - Running the iPad app on a Mac (ProcessInfo.processInfo.isiOSAppOnMac, #129)
 
 check("isAttached: on a Mac (isiOSAppOnMac), attached even before GameController reports a keyboard",
