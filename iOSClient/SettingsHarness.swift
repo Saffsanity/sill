@@ -7,13 +7,17 @@ import Foundation
 /// * `open <page>` — that menu's row tapped (a `SettingsMenus.Page`: `touch`, `sound`…);
 /// * `back` — a page's "‹ Settings";
 /// * `scroll <page>|<row>` — the rows scrolled so that menu's row, or that group of rows (a `SettingsMenus.Row`:
-///   `fullScreen`, `version`…), stands in the middle, as a finger would leave them.
+///   `fullScreen`, `version`…), stands in the middle, as a finger would leave them;
+/// * `swipe <0…1>` — a finger's swipe in from the leading edge, holding the page drawn back that share of the width;
+/// * `lift` — that finger lifted: the page goes back.
 enum SettingsHarness {
     enum Step: Equatable {
         case open(SettingsMenus.Page)
         case back
         case scrollToMenu(SettingsMenus.Page)
         case scrollToRow(SettingsMenus.Row)
+        case swipe(CGFloat)
+        case lift
     }
 
     struct Timed: Equatable {
@@ -41,6 +45,8 @@ enum SettingsHarness {
         case "scroll":
             if let page = what.flatMap(SettingsMenus.Page.init(rawValue:)) { return .scrollToMenu(page) }
             return what.flatMap(SettingsMenus.Row.init(rawValue:)).map(Step.scrollToRow)
+        case "swipe": return what.flatMap { Double($0) }.map { Step.swipe(CGFloat($0)) }
+        case "lift": return .lift
         default: return nil
         }
     }
