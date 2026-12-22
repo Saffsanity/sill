@@ -25,7 +25,7 @@ MUTANTS = [
     ("its own change count not its own", P, "if let own = ownChangeCount, own == changeCount { return .skip(.own) }\n", ""),
     ("an empty pasteboard decided at once", P, "types.isEmpty && now - firstLook < settleWindow", "false && now - firstLook < settleWindow"),
     ("the settle window's end inside it", P, "types.isEmpty && now - firstLook < settleWindow", "types.isEmpty && now - firstLook <= settleWindow"),
-    ("Universal Clipboard's copies sent", P, "        if types.contains(remoteClipboardType) { return .skip(.remote) }\n", ""),
+    ("Universal Clipboard's copies sent", P, "        if types.contains(remoteClipboardType) { return .skip(.remote) }\n        if types.contains(ownType)", "        if types.contains(ownType)"),
     ("the text read before the markers", P,
      "        if types.contains(remoteClipboardType) { return .skip(.remote) }\n        if types.contains(ownType), ownMarker() == launchID { return .skip(.own) }\n        guard let text = text() else {\n",
      "        let read = text()\n        if types.contains(remoteClipboardType) { return .skip(.remote) }\n        if types.contains(ownType), ownMarker() == launchID { return .skip(.own) }\n        guard let text = read else {\n"),
