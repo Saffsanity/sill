@@ -16,6 +16,8 @@ public struct KeyLegends: Codable, Hashable, Sendable {
     public var bare: [String]
     public var shifted: [String]
 
+    public init(bare: [String], shifted: [String]) { self.bare = bare; self.shifted = shifted }
+
     /// A US keyboard's, by usage.
     public static let us: [UInt16: (bare: String, shifted: String)] = {
         let bare = Array("abcdefghijklmnopqrstuvwxyz1234567890-=[]\\;'`,./")
