@@ -22,7 +22,7 @@ import Foundation
 ///   `SILL_TEST_MAKE_GUARD=<folder>` gives a test host one there (the count in a file beside it), so a gate trips it
 ///   with a marker of its own and never touches Sill.app's.
 ///
-/// The rule is pure (`atLaunch`, `holds`, `afterLiving`, the marker's words, the lines); `Store` keeps the marker and the
+/// The rule is pure (`atLaunch`, `holds`, `afterMake`, the marker's words, the lines); `Store` keeps the marker and the
 /// count in the folder and the counter it is given, so the check runs it in a folder of its own. Main actor only, as
 /// the displays are made there. Checked by Tests/checks/virtual-desktop.
 enum DisplayMakeGuard {
@@ -41,9 +41,9 @@ enum DisplayMakeGuard {
     /// most 1.3 s after a display was up.
     static let settle: Double = 5
 
-    /// The count once Sill has lived `seconds` with a display that came up: 0 from `settle` on. Before that it stays, as it
-    /// does after a make that failed (a refusal or a timeout is no stop): a display that is only just up proves nothing.
-    static func afterLiving(seconds: Double, stops: Int) -> Int { seconds >= settle ? 0 : stops }
+    /// The count after a make: 0 once Sill has `lived` for `settle` with a display that came up. Before that it stays, as it
+    /// does when none did (a refusal or a timeout is no stop): a display that is only just up proves nothing.
+    static func afterMake(cameUp: Bool, lived seconds: Double = settle, stops: Int) -> Int { cameUp && seconds >= settle ? 0 : stops }
 
     /// What a marker says: the display's role ("stage", "desktop") and when, as ISO 8601 in UTC.
     static func marker(role: String, at date: Date) -> String {
@@ -163,7 +163,7 @@ enum DisplayMakeGuard {
 
         /// Sill has lived `seconds` with that make's display: from `settle` on the count is 0, and its marker goes.
         func lived(_ make: Int, seconds: Double) {
-            let after = DisplayMakeGuard.afterLiving(seconds: seconds, stops: stops)
+            let after = DisplayMakeGuard.afterMake(cameUp: true, lived: seconds, stops: stops)
             if after != stops { stops = after; writeStops(after) }
             if make == newest, seconds >= DisplayMakeGuard.settle { takeMarkerBack() }
         }
