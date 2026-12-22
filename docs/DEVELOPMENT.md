@@ -3184,10 +3184,20 @@ AirDrop, Sidecar and Universal Control can hold AWDL on too.
 
 ### What to try if it's slow
 
+- Look at the rate first. The capture line says what is asked and of which
+  display ("Capture started: 2804×1700 @120 fps … asked every 4.2 ms of a 120
+  Hz display"); a stream that runs at 60 for a 120 Hz device is held there by
+  the Frame Rate setting ("Settings from …: frame rate limit 120 → 60 fps"),
+  by a display that refreshes at 60, or by the software encoder (StreamRate;
+  a device's Stats for Nerds says which). `cap.complete` is how many pictures
+  changed in the second: a still screen gives one or two.
 - Read the host's stats line. `enc.mailboxDrop` counts captured frames the
   encoder had no room for, so `enc.out` well under `cap.complete` with the
   difference in `enc.mailboxDrop` means the encoder takes longer than a frame
-  interval. At the Retina Desktop's size that is either its slow state (about
+  interval. `enc.ms 8.3/11.0` is the time a frame spent in it, the second's
+  average and longest, and `enc.age` the same from the capture's stamp until
+  the frame left the encoder, its wait included: the Mac's part of the
+  latency. At the Retina Desktop's size that is either its slow state (about
   30 ms a frame, so 33 fps with ~24 drops a second; it can set in after a few
   seconds of few frames, at any bitrate) or another app encoding at the same
   time (a screen recording, the Simulator's recorder, or the Claude app's iOS
