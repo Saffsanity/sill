@@ -14,26 +14,30 @@ import UIKit
 /// A case is SIZE@FPS and words after slashes: `ios` (iOS's layer, the default) or `own` (Picture Smoothing's renderer,
 /// None); `ask` (the screen asked for its full rate, the default) or `none` (as before 2026-12-22); `3` (three drawables
 /// for the renderer instead of two); `stamped` (each frame carries when it arrived, for iOS's own count of its delay).
-/// Cases are separated by commas; `duo` and `pad` are the sets for the two (`sets`). `-SillFrameTestSeconds N` a case
-/// (6). DEBUG builds only.
+/// `touch` and `touch/none` wait for a finger dragged over the screen, and count how often UIKit hands its moves over.
+/// Cases are separated by commas; `duo` and `pad` are the sets for the two (`sets`), `touches` the finger's alone.
+/// `-SillFrameTestSeconds N` a case (4). DEBUG builds only.
 enum FrameTest {
     struct Case: Equatable {
         var width: Int, height: Int, fps: Int
         var own = false, asks = true, stamped = false
         var drawables = 2
+        var touch: Bool { width == 0 }
 
         var name: String {
-            "\(width)×\(height) at \(fps), " + (own ? "Sill's renderer" + (drawables == 2 ? "" : ", \(drawables) drawables") : "iOS's layer")
+            if touch { return "A finger's moves" + (asks ? ", screen asked" : ", not asked") }
+            return "\(width)×\(height) at \(fps), " + (own ? "Sill's renderer" + (drawables == 2 ? "" : ", \(drawables) drawables") : "iOS's layer")
                 + (stamped ? ", stamped" : "") + (asks ? ", screen asked" : ", not asked")
         }
     }
 
     static let sets: [String: String] = [
         // The Duo: the inner screen's picture with the bar, both ways of drawing it, each with the screen asked and not;
-        // the same at 60; its cover's; an iPad's size.
+        // the same at 60; its cover's; then a finger's moves.
         "duo": "2804x1700@120/none,2804x1700@120,2804x1700@120/own/none,2804x1700@120/own,2804x1700@120/own/3,"
-            + "2804x1700@60/own/none,2804x1700@60/own,1734x1080@120,1734x1080@120/own",
-        "pad": "2732x2048@120/none,2732x2048@120,2732x2048@120/own/none,2732x2048@120/own,2732x2048@120/own/3,2732x2048@60/own",
+            + "2804x1700@60/own/none,2804x1700@60/own,1734x1080@120,1734x1080@120/own,touch/none,touch",
+        "pad": "2732x2048@120/none,2732x2048@120,2732x2048@120/own/none,2732x2048@120/own,2732x2048@120/own/3,2732x2048@60/own,touch/none,touch",
+        "touches": "touch/none,touch",
     ]
 
     /// The cases asked for on the command line; nil without the argument.
@@ -45,8 +49,8 @@ enum FrameTest {
     static func cases(_ raw: String) -> [Case] {
         raw.split(separator: ",").compactMap { part in
             let words = part.split(separator: "/").map(String.init)
-            let numbers = words[0].split(whereSeparator: { $0 == "x" || $0 == "@" }).compactMap { Int($0) }
-            guard numbers.count == 3, numbers.allSatisfy({ $0 > 0 }) else { print("frametest: no case \(part)"); return nil }
+            let numbers = words[0] == "touch" ? [0, 0, 1] : words[0].split(whereSeparator: { $0 == "x" || $0 == "@" }).compactMap { Int($0) }
+            guard numbers.count == 3, words[0] == "touch" || numbers.allSatisfy({ $0 > 0 }) else { print("frametest: no case \(part)"); return nil }
             var c = Case(width: numbers[0] & ~1, height: numbers[1] & ~1, fps: numbers[2])
             for w in words.dropFirst() {
                 switch w {
@@ -63,7 +67,7 @@ enum FrameTest {
         }
     }
 
-    static var seconds: Int { max(2, UserDefaults.standard.object(forKey: "SillFrameTestSeconds") == nil ? 6 : UserDefaults.standard.integer(forKey: "SillFrameTestSeconds")) }
+    static var seconds: Int { max(2, UserDefaults.standard.object(forKey: "SillFrameTestSeconds") == nil ? 4 : UserDefaults.standard.integer(forKey: "SillFrameTestSeconds")) }
 }
 
 /// The test on screen: the picture under its results.
@@ -86,7 +90,7 @@ struct FrameTestView: View {
     }
 }
 
-private struct FrameTestStage: UIViewRepresentable {
+struct FrameTestStage: UIViewRepresentable {
     let run: FrameTestRun
     let cases: [FrameTest.Case]
     func makeUIView(context: Context) -> Stage {
@@ -97,7 +101,13 @@ private struct FrameTestStage: UIViewRepresentable {
     func updateUIView(_ uiView: Stage, context: Context) {}
 
     final class Stage: UIView {
-        var start: (@MainActor (UIView) -> Void)?
+        var start: (@MainActor (Stage) -> Void)?
+        /// A finger moved: the samples iOS took of it since the last time, and when.
+        var moved: ((Int, Double) -> Void)?
+        override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
+            guard let touch = touches.first else { return }
+            moved?(event?.coalescedTouches(for: touch)?.count ?? 1, CACurrentMediaTime())
+        }
         override func didMoveToWindow() {
             super.didMoveToWindow()
             guard window != nil, let start else { return }
@@ -121,7 +131,7 @@ final class FrameTestRun: ObservableObject {
         if onScreen { lines.append(text) }
     }
 
-    func begin(on stage: UIView, cases: [FrameTest.Case]) {
+    func begin(on stage: FrameTestStage.Stage, cases: [FrameTest.Case]) {
         UIApplication.shared.isIdleTimerDisabled = true
         Task {
             // The scene active and the screen at rest before the first case.
@@ -132,6 +142,11 @@ final class FrameTestRun: ObservableObject {
             var made: [String: Loop] = [:]
             for (i, c) in cases.enumerated() {
                 let letter = String(UnicodeScalar(UInt8(65 + i % 26)))
+                if c.touch {
+                    let result = await feel(asks: c.asks, on: stage)
+                    say("\(letter)  \(c.name): \(result)")
+                    continue
+                }
                 let size = "\(c.width)x\(c.height)"
                 if made[size] == nil {
                     lines.append("Making \(c.width)×\(c.height)…")
@@ -149,6 +164,30 @@ final class FrameTestRun: ObservableObject {
             say("Done. \(Self.thermal).")
             UIApplication.shared.isIdleTimerDisabled = false
         }
+    }
+
+    /// A finger dragged over the screen for the case's time (it waits 15 s for one): how often UIKit hands its moves
+    /// over, which is how often a scroll or a drag can reach the Mac.
+    private func feel(asks: Bool, on stage: FrameTestStage.Stage) async -> String {
+        let clock = FrameClock()
+        clock.follow(stage.window?.windowScene, stream: 120, counting: false, asks: asks)
+        var moves = 0, samples = 0, first: Double?, last = 0.0
+        stage.moved = { n, at in
+            clock.used()
+            if first == nil { first = at } else { moves += 1; samples += n }
+            last = at
+        }
+        lines.append("Drag a finger around the screen, without stopping…")
+        let began = CACurrentMediaTime()
+        while CACurrentMediaTime() - began < 15, first == nil || last - (first ?? 0) < Double(FrameTest.seconds) {
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        lines.removeLast()
+        stage.moved = nil
+        clock.follow(nil, stream: nil, counting: false)
+        guard let first, last - first > 1 else { return "no finger came" }
+        let time = last - first
+        return "\(Int((Double(moves) / time).rounded())) a second HANDED OVER (\(Int((Double(samples) / time).rounded())) samples a second taken)"
     }
 
     static var thermal: String {
