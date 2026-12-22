@@ -674,6 +674,14 @@ do {
     usleep(1_300_000)
     let answers = r.box.all.filter { $0.0.knownOp == .syncPlan && $0.1 == ObjectIdentifier(c) }.map(\.0)
     check(answers.count == 2 && answers.last?.steps?.map(\.name) == ["newest.txt"], "then one more, a second later, of the newest (\(answers.count): \(String(describing: answers.last?.steps)))")
+    // One alone that came too soon: planned too, when its turn comes.
+    let planned = plans(other)
+    r.offer(.syncList(folder: "fedcba9876543210", entries: [SyncEntry(name: "a.txt", size: 12, sha256: sha)], skipped: 0), from: other)
+    r.offer(.syncList(folder: "fedcba9876543210", entries: [SyncEntry(name: "a.txt", size: 12, sha256: sha)], skipped: 0), from: other)
+    let soon = Date().addingTimeInterval(5)
+    while Date() < soon, plans(other) < planned + 2 { usleep(20_000) }
+    check(plans(other) == planned + 2, "a second listing right after the first, alone: planned a second later (\(plans(other) - planned) of 2)")
+    usleep(1_100_000)
     // Unpaired while one waits: never planned.
     r.offer(.syncList(folder: "0123456789abcdef", entries: [], skipped: 0), from: other)
     r.offer(.syncList(folder: "0123456789abcdef", entries: [], skipped: 0), from: other)
