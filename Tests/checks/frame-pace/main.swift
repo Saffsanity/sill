@@ -28,9 +28,9 @@ for screen in 61...240 {
 
 // MARK: For how long
 
-check(!FramePace.moves(lastFrame: nil, now: 10), "no frame yet: nothing moves")
-check(FramePace.moves(lastFrame: 10, now: 10) && FramePace.moves(lastFrame: 10, now: 10.49), "a frame half a second ago still counts")
-check(!FramePace.moves(lastFrame: 10, now: 10.5) && !FramePace.moves(lastFrame: 10, now: 60), "a still picture lets the screen rest")
+check(!FramePace.moves(last: nil, now: 10), "no frame yet: nothing moves")
+check(FramePace.moves(last: 10, now: 10) && FramePace.moves(last: 10, now: 10.49), "a frame half a second ago still counts")
+check(!FramePace.moves(last: 10, now: 10.5) && !FramePace.moves(last: 10, now: 60), "a still picture lets the screen rest")
 check(FramePace.linger >= 0.25 && FramePace.linger <= 1, "between a pause in a scroll and a wasted screen: \(FramePace.linger) s")
 
 // MARK: Spread
@@ -57,20 +57,20 @@ check(FramePace.rate([1.0 / 80, 1.0 / 80]) == 80, "80")
 // MARK: A second of iOS's layer
 
 /// Frames at `times`, ticks at `ticks` (each `interval` after the last), one second closed.
-func second(_ times: [Double], ticks: [Double], interval: Double, own: Bool = false, asks: Bool = true) -> FramePace.Second {
+func second(_ times: [Double], ticks: [Double], interval: Double, own: Bool = false, asked: Bool = true) -> FramePace.Second {
     var c = FramePace.Counts()
     var all = times.map { ($0, true) } + ticks.map { ($0, false) }
     all.sort { $0.0 == $1.0 ? $0.1 && !$1.1 : $0.0 < $1.0 }
     for (t, frame) in all {
-        if frame { c.came(at: t, own: own, clocked: true) } else { c.refreshed(at: t, next: t + interval) }
+        if frame { c.came(at: t, own: own, clocked: true) } else { c.refreshed(at: t, next: t + interval, asked: asked) }
     }
-    return c.close(elapsed: 1, asks: asks)
+    return c.close(elapsed: 1)
 }
 func every(_ interval: Double, from: Double = 0, count: Int) -> [Double] { (0..<count).map { from + Double($0) * interval } }
 
 let at120 = second(every(hz120, from: 0.004, count: 120), ticks: every(hz120, from: hz120, count: 120), interval: hz120)
 check(at120 == { var s = FramePace.Second(); s.handed = 120; s.overtaken = 0; s.screen = 120; s.asked = true; return s }(), "120 on 120: \(at120)")
-let at60 = second(every(hz120, from: 0.004, count: 120), ticks: every(1.0 / 60, from: 1.0 / 60, count: 60), interval: 1.0 / 60, asks: false)
+let at60 = second(every(hz120, from: 0.004, count: 120), ticks: every(1.0 / 60, from: 1.0 / 60, count: 60), interval: 1.0 / 60, asked: false)
 check(at60.handed == 120 && at60.overtaken == 60 && at60.screen == 60 && !at60.asked, "120 on a screen held to 60: every other one overtaken: \(at60)")
 let slow = second(every(1.0 / 60, from: 0.004, count: 60), ticks: every(hz120, from: hz120, count: 120), interval: hz120)
 check(slow.handed == 60 && slow.overtaken == 0, "60 on 120: none")
@@ -87,50 +87,50 @@ check(lateTwo.overtaken == 1, "and still finds two in one: \(lateTwo)")
 // Without a clock nothing is said of the screen.
 var bare = FramePace.Counts()
 for t in every(hz120, count: 60) { bare.came(at: t, own: false, clocked: false) }
-let unclocked = bare.close(elapsed: 0.5, asks: true)
+let unclocked = bare.close(elapsed: 0.5)
 check(unclocked.handed == 120 && unclocked.overtaken == nil && unclocked.screen == nil && !unclocked.asked,
       "no ticks: the screen is not counted, and nothing was asked of it: \(unclocked)")
 check(unclocked.shown == nil && unclocked.dropped == nil && unclocked.decoded == nil && unclocked.toShown == nil && unclocked.decode == nil,
       "what iOS's layer did not say is nil, never 0")
 check(FramePace.Counts().closedAlone == FramePace.Second(), "an empty second: \(FramePace.Counts().closedAlone)")
 
-extension FramePace.Counts { var closedAlone: FramePace.Second { var c = self; return c.close(elapsed: 1, asks: true) } }
+extension FramePace.Counts { var closedAlone: FramePace.Second { var c = self; return c.close(elapsed: 1) } }
 
 // A tick with no length is no tick.
 var broken = FramePace.Counts()
 broken.came(at: 0.1, own: false, clocked: true)
-broken.refreshed(at: 0.2, next: 0.2)
+broken.refreshed(at: 0.2, next: 0.2, asked: true)
 check(broken.closedAlone.screen == nil && broken.closedAlone.overtaken == nil, "a tick of no length counts nothing")
 
 // Frames that came after the tick, before the clock's thread told of it, wait for the next one.
 var after = FramePace.Counts()
 for t in [0.5, 0.5005, 0.5006] { after.came(at: t, own: false, clocked: true) }
-after.refreshed(at: 0.5002, next: 0.5002 + hz120)
-after.refreshed(at: 0.5002 + hz120, next: 0.5002 + 2 * hz120)
+after.refreshed(at: 0.5002, next: 0.5002 + hz120, asked: true)
+after.refreshed(at: 0.5002 + hz120, next: 0.5002 + 2 * hz120, asked: true)
 check(after.closedAlone.overtaken == 1, "two after the tick are one picture at the next, once: \(after.closedAlone)")
 
 // Across a second's end: a frame that waits for its refresh is the next second's.
 var across = FramePace.Counts()
 across.came(at: 0.990, own: false, clocked: true)
-across.refreshed(at: 0.992, next: 1.0)
+across.refreshed(at: 0.992, next: 1.0, asked: true)
 across.came(at: 0.994, own: false, clocked: true)
-let before = across.close(elapsed: 1, asks: true)
+let before = across.close(elapsed: 1)
 across.came(at: 0.996, own: false, clocked: true)
-across.refreshed(at: 1.0, next: 1.008)
-let next = across.close(elapsed: 1, asks: true)
+across.refreshed(at: 1.0, next: 1.008, asked: true)
+let next = across.close(elapsed: 1)
 check(before.handed == 2 && before.overtaken == 0 && next.handed == 1 && next.overtaken == 1, "a frame waiting at the second's end is overtaken in the next: \(before) \(next)")
 // The clock stands still (Sill in the background) while frames go on: none of them wait for it.
 var still = FramePace.Counts()
 for t in every(hz120 / 2, count: 240) { still.came(at: t, own: false, clocked: true) }
-_ = still.close(elapsed: 1, asks: true)
+_ = still.close(elapsed: 1)
 still.came(at: 5.001, own: false, clocked: true)
-still.refreshed(at: 5.002, next: 5.002 + hz120)
+still.refreshed(at: 5.002, next: 5.002 + hz120, asked: true)
 check(still.closedAlone.overtaken == 0, "frames of a second without one refresh are forgotten: \(still.closedAlone)")
 // A frame that came unclocked drops what waited.
 var off = FramePace.Counts()
 off.came(at: 1.999, own: false, clocked: true)
 off.came(at: 1.9995, own: false, clocked: false)
-off.refreshed(at: 2, next: 2 + hz120)
+off.refreshed(at: 2, next: 2 + hz120, asked: true)
 check(off.closedAlone.overtaken == 0, "a clock that stopped forgets the frames that waited for it")
 
 // Against an oracle: random frames and rates, ticks on time or missing.
@@ -156,7 +156,7 @@ var ios = FramePace.Counts()
 ios.layer(frames: 1000, dropped: 10, at: 50)
 check(ios.closedAlone.shown == nil, "one reading says nothing of a second")
 ios.layer(frames: 1121, dropped: 14, at: 51)
-let said = ios.close(elapsed: 1, asks: false)
+let said = ios.close(elapsed: 1)
 check(said.shown == 117 && said.dropped == 4, "a second's growth: \(said)")
 check(ios.closedAlone.shown == nil, "told once, not again the second after without a reading")
 ios.layer(frames: 1247, dropped: 14, at: 52.05)
@@ -184,16 +184,16 @@ for i in 0..<4 { own.came(at: Double(i) / 100, own: true, clocked: false) }
 for i in 0..<4 { own.decoded(arrived: Double(i) / 100, at: Double(i) / 100 + (i == 3 ? 0.005 : 0.002)) }
 own.presented(arrived: 0, at: 0.008); own.presented(arrived: 0.01, at: 0.022); own.replaced(); own.presented(arrived: 0.03, at: 0)
 own.layer(frames: 100, dropped: 0, at: 1); own.layer(frames: 200, dropped: 0, at: 2)
-let drawn = own.close(elapsed: 1, asks: false)
+let drawn = own.close(elapsed: 1)
 check(drawn.own && drawn.handed == 4 && drawn.decoded == 4 && drawn.decode == Spread(typical: 2, worst: 5), "decoded, and in what: \(drawn)")
 check(drawn.shown == 2 && drawn.dropped == 2 && drawn.toShown == Spread(typical: 10, worst: 12), "shown by the screen's word; replaced and never shown are dropped: \(drawn)")
 var ownHalf = FramePace.Counts()
 for i in 0..<30 { let t = Double(i) / 60; ownHalf.came(at: t, own: true, clocked: false); ownHalf.decoded(arrived: t, at: t); ownHalf.presented(arrived: t, at: t + 0.01) }
-let half = ownHalf.close(elapsed: 0.5, asks: false)
+let half = ownHalf.close(elapsed: 0.5)
 check(half.handed == 60 && half.decoded == 60 && half.shown == 60, "a second, however long it was: \(half)")
 var noTime = FramePace.Counts()
 noTime.came(at: 0, own: true, clocked: false)
-check(noTime.close(elapsed: 0, asks: false).handed == 1, "no time: the count itself")
+check(noTime.close(elapsed: 0).handed == 1, "no time: the count itself")
 
 // MARK: The console's line
 

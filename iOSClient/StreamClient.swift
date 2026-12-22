@@ -4733,6 +4733,7 @@ final class StreamClient: ObservableObject {
             DeviceIdleTimer.shared.used()      // the person is at the device: auto-lock held off again (PR #230)
             PictureInPictureHub.shared.used(self)   // with several windows, the one used last offers it (#291)
             MicrophoneHub.shared.used(self)         // …and sends the microphone
+            displayView.clock.used()                // the screen's full rate, and with it the touches' (FrameClock)
         }
         // A click or a key from any view: what the input view remembers of what was typed goes (#138).
         if TextInputRules.movesCaret(event) { onCaretMayMove?() }

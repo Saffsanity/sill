@@ -1,8 +1,8 @@
 import Foundation
 
 /// How the picture's frames meet the screen (docs/frame-pace-plan.md; Noah, 2026-12-22: "I feel like this should be locked at
-/// 120fps no?"): what Sill asks the screen for while the picture moves, what a second's frames did between arriving and
-/// the screen (`Counts`, `Second`), and why the Mac streams at fewer frames than the screen shows (`Reason`).
+/// 120fps no?"): what Sill asks the screen for while anything moves, what a second's frames did between arriving and the
+/// screen (`Counts`, `Second`), and why the Mac streams at fewer frames than the screen shows (`Reason`).
 ///
 /// Pure: Foundation only, so Tests/checks/frame-pace compiles it on its own. FrameClock has the display link and feeds
 /// the counts, StatsForNerds has the words.
@@ -12,11 +12,13 @@ enum FramePace {
     /// What an iPhone's screen gives an app that asks for nothing: iOS goes past 60 Hz only for an app that says it may
     /// (Info.plist's CADisableMinimumFrameDurationOnPhone) and asks (a display link's or an animation's frame rate
     /// range); a video layer asks for nothing. (Apple, "Optimizing iPhone and iPad apps to support ProMotion displays".)
+    /// The touches come at that rate too: on Noah's iPhone Duo 60 scrolls or moves a second at most, over an hour of
+    /// streaming at 120 (his Mac's log, 2026-12-21 and 22).
     static let unasked = 60
     /// The least of the range Sill asks for, Apple's own for full-motion pictures (80 to 120, 120 preferred): where the
     /// screen cannot have 120 (heat), 80 is still better than a picture half as fast.
     static let least = 80
-    /// How long after the last frame Sill goes on asking: a still picture lets the screen rest.
+    /// How long after the last frame, or the person's last touch, Sill goes on asking: at rest the screen rests.
     static let linger = 0.5
 
     /// A frame rate range, as a display link takes it.
@@ -26,7 +28,7 @@ enum FramePace {
         var preferred: Int
     }
 
-    /// What to ask the screen for while the picture moves: its own fastest rate, once the Mac streams at more than an
+    /// What to ask the screen for while anything moves: its own fastest rate, once the Mac streams at more than an
     /// unasked screen shows (`stream`: the rate the Mac says it runs, else the one this device asked for). Nil, nothing
     /// asked and iOS decides as it always did: a stream of 60 or less (away from home, Low Power Mode, the Mac's Frame
     /// Rate at 60), a screen of 60, nothing streaming. The screen's rate, not the stream's: a frame waits for the next
@@ -36,10 +38,10 @@ enum FramePace {
         return Ask(minimum: min(least, screen), maximum: screen, preferred: screen)
     }
 
-    /// The picture moves: its last frame came within `linger`.
-    static func moves(lastFrame: Double?, now: Double) -> Bool {
-        guard let lastFrame else { return false }
-        return now - lastFrame < linger
+    /// Something moves: the last frame came, or the person last did something, within `linger`.
+    static func moves(last: Double?, now: Double) -> Bool {
+        guard let last else { return false }
+        return now - last < linger
     }
 
     // MARK: One second's frames
@@ -114,6 +116,7 @@ enum FramePace {
         private var waiting: [Double] = []
         private var overtaken = 0
         private var intervals: [Double] = []
+        private var asked = false
         /// iOS's own running totals (frames, dropped) when last read, and what they grew by between the last two
         /// readings: how many a second it showed, and those it dropped.
         private var layerTotal: (frames: Int, dropped: Int, at: Double)?
@@ -145,14 +148,15 @@ enum FramePace {
         /// Decoded, and a newer frame took its place before it was drawn.
         mutating func replaced() { lost += 1 }
 
-        /// The screen's clock ticked: a refresh began at `tick`, the next one `next`. Of the frames that came before it,
-        /// those within one refresh of each other are one picture, the newest; the others were overtaken. A tick that came
-        /// late (the clock's thread had no time) covers several refreshes, so the frames are laid out over them by when
-        /// they came. A frame since `tick` waits for the next one.
-        mutating func refreshed(at tick: Double, next: Double) {
+        /// The screen's clock ticked: a refresh began at `tick`, the next one `next`, the screen asked for its full rate or
+        /// not (`asked`). Of the frames that came before it, those within one refresh of each other are one picture, the
+        /// newest; the others were overtaken. A tick that came late (the clock's thread had no time) covers several
+        /// refreshes, so the frames are laid out over them by when they came. A frame since `tick` waits for the next one.
+        mutating func refreshed(at tick: Double, next: Double, asked: Bool) {
             let interval = next - tick
             guard interval > 0 else { return }
             intervals.append(interval)
+            if asked { self.asked = true }
             let due = waiting.filter { $0 <= tick }
             guard !due.isEmpty else { return }
             waiting.removeAll { $0 <= tick }
@@ -174,9 +178,8 @@ enum FramePace {
         /// iOS said nothing (before iOS 17.4, or no frame yet): the next reading starts afresh.
         mutating func layerSilent() { layerTotal = nil; layerGrew = nil }
 
-        /// The second's end, `elapsed` seconds after the last: what it held, and the counts start again. `asks`: while the
-        /// clock ticks, the screen is asked for its full rate.
-        mutating func close(elapsed: Double, asks: Bool) -> Second {
+        /// The second's end, `elapsed` seconds after the last: what it held, and the counts start again.
+        mutating func close(elapsed: Double) -> Second {
             func perSecond(_ n: Int) -> Int { elapsed > 0 ? Int((Double(n) / elapsed).rounded()) : n }
             var s = Second()
             s.handed = perSecond(handed)
@@ -194,7 +197,7 @@ enum FramePace {
             if !intervals.isEmpty {
                 s.overtaken = overtaken
                 s.screen = FramePace.rate(intervals)
-                s.asked = asks
+                s.asked = asked
             }
             // iOS's totals run on, and a frame that waits for its refresh is the next second's; with no refresh in the
             // whole second the clock stands still (Sill in the background), and nothing is kept for it.
