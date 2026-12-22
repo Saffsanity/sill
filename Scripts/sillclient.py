@@ -1142,6 +1142,7 @@ def describe(d):
         extra += f" mic={mic.get('state')}" + (f",device={mic.get('device')}" if mic.get("device") else "") + (f",codecs={','.join(mic.get('codecs') or [])}" if mic.get("codecs") else "")
     else:
         extra += " mic=-"
+    if d.get("cameInOn") is not None: extra += f" in={d['cameInOn']}"       # which of the Mac's links this connection came in on (2026-12-22)
     return (f"maxFPS={st.get('maxFPS')} bitrate={st.get('bitrate')} scale={st.get('captureScale')} speed={b(st.get('prioritizeSpeed'))} "
             f"vd={b(st.get('virtualDisplay'))} dw={dw} paired={sp} audio={au} persistent={b(d.get('persistent'))} vdAvail={b(d.get('virtualDisplayAvailable'))} "
             f"sw={b(d.get('softwareEncoder'))} stream={running}" + (f" note={note!r}" if note else "")

@@ -98,8 +98,9 @@ M = [
     ("P20 the cable pulled: to Wi-Fi first", D, DOWN, "        let ethernet: String? = nil\n"),
     ("P21 … to an Ethernet that did not answer", D, DOWN, DOWN.replace("i.ethernetFailures == 0 && ", "")),
     ("P22 … to one that reached another Mac", D, DOWN, DOWN.replace(" && i.ethernetSince != i.refusedEthernet", "")),
-    ("P23 no look again while on it", D, ": .stay(.ethernet, recheckAt: i.lastPong + ethernetSilence)", ": .stay(.ethernet, recheckAt: nil)"),
-    ("P24 no look again once it is no longer said", D, ".stay(.ethernetUnlisted, recheckAt: i.lastPong + pongSilence)", ".stay(.ethernetUnlisted, recheckAt: nil)"),
+    ("P23 no look again while on it", D, ".stay(i.ethernet == nil ? .ethernetUnlisted : .ethernet, recheckAt: look)", ".stay(i.ethernet == nil ? .ethernetUnlisted : .ethernet, recheckAt: nil)"),
+    ("P24 the look too late once it is no longer said", D, "let look = i.lastPong + (i.ethernet == nil ? pongSilence : ethernetSilence)", "let look = i.lastPong + ethernetSilence"),
+    ("P27 its silence not watched beside a cable", D, ".stay(first, recheckAt: min(due ?? look, look))", ".stay(first, recheckAt: due)"),
     ("P25 the later of two looks", D, "[due, at].compactMap { $0 }.min()", "[due, at].compactMap { $0 }.max()"),
     ("P26 the Ethernet ranked over the cable", D, "            case .wired: return 3\n            case .ethernet: return 2\n", "            case .wired: return 2\n            case .ethernet: return 3\n"),
 ]

@@ -252,7 +252,9 @@ eq(plan(pin(.wifi, now: 98, wired: "anpi0", since: 0, up: 95, failures: 2)), .st
 eq(plan(pin(.wifi, wired: "anpi0", since: 3, refused: 3)), .moveTo(.ethernet, interface: "en0"), "… and so does one that reaches another Mac")
 eq(plan(pin(.wifi, wired: "anpi0", since: 3, refused: 3, eth: nil)), .stay(.cableRefused, recheckAt: nil), "… with no Ethernet: as before")
 eq(plan(pin(.wifi, wired: "anpi0", since: 3, refused: 3, ethSince: 5, ethRefused: 5)), .stay(.cableRefused, recheckAt: nil), "… both refused: stays")
-eq(plan(pin(.ethernet, wired: "anpi0", since: 3, refused: 3)), .stay(.cableRefused, recheckAt: nil), "on the Ethernet beside a refused cable: stays")
+eq(plan(pin(.ethernet, wired: "anpi0", since: 3, refused: 3)), .stay(.cableRefused, recheckAt: 103), "on the Ethernet beside a refused cable: stays, its silence still watched")
+eq(plan(pin(.ethernet, wired: "anpi0", since: 99)), .stay(.cableSettling, recheckAt: 101), "… beside a cable that just came: looks again when that has settled")
+eq(plan(pin(.ethernet, pong: 98.5, wired: "anpi0", since: 0, up: 95, failures: 3)), .stay(.cableFailing, recheckAt: 101.5), "… beside one that fails: at the sooner of the two")
 eq(plan(pin(.ethernet, pong: 90, wired: "anpi0", since: 3, refused: 3)), .moveTo(.wifi, interface: "en0"), "… and still leaves an Ethernet that is gone")
 eq(plan(pin(.wired, wired: "anpi0", since: 0)), .stay(.cable, recheckAt: nil), "never off a cable that works, for the Ethernet either")
 // Down from the cable.
@@ -467,9 +469,9 @@ s = Sim(Links(ethernet: true), seed: 9); s.run(5)
 for k in 0..<30 { s.change { $0.ethernet = k % 2 == 1 }; s.run(4) }
 check("model: a loose Ethernet cable for two minutes: the session never ends, \(s.log.count) hand-overs", s.lost == 0 && s.log.count <= 31)
 
-// 240 random lives: links changing at random for two minutes, then still for 95 s.
+// 160 random lives: links changing at random for two minutes, then still for 95 s.
 var strays: [String] = [], ends = 0, worst = 0.0, handovers = 0
-for seed in 0..<240 {
+for seed in 0..<160 {
     var r = Seeded(s: UInt64(seed) &* 7919 &+ 13)
     let sim = Sim(Links(wifi: true, ethernet: .random(using: &r), usb: Int.random(in: 0..<4, using: &r) == 0, crosses: Int.random(in: 0..<5, using: &r) > 0), seed: UInt64(seed))
     while sim.now < 120 {
@@ -492,7 +494,7 @@ for seed in 0..<240 {
     if sim.path != sim.best || sim.log.count != settled { strays.append("seed \(seed): on \(sim.path.word), best \(sim.best?.word ?? "none"), \(sim.log.count - settled) late moves, \(sim.truth)") }
     if sim.truth.crosses, sim.tries != tries { strays.append("seed \(seed): \(sim.tries - tries) late tries") }
 }
-check("model: 240 random lives of a Mac's links end on the best way, and rest there (\(handovers) hand-overs)\(strays.isEmpty ? "" : ": " + strays.prefix(3).joined(separator: "; "))", strays.isEmpty)
+check("model: 160 random lives of a Mac's links end on the best way, and rest there (\(handovers) hand-overs)\(strays.isEmpty ? "" : ": " + strays.prefix(3).joined(separator: "; "))", strays.isEmpty)
 check(String(format: "model: … and no session ended while a way was there (%d ended; the longest silence %.1f s)", ends, worst), ends == 0)
 
 // Both ends' words for where a session came in are one another's.

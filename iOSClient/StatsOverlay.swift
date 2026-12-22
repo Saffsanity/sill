@@ -232,7 +232,7 @@ final class StatsSampler: ObservableObject {
     }
 
     #if DEBUG
-    /// The harness's figures (`-SillStats compact|full`, `-SillStatsMac old|battery`): made up, still, every row shown.
+    /// The harness's figures (`-SillStats compact|full`, `-SillStatsMac old|battery|ethernet`): made up, still, every row shown.
     func mock(deviceKind: String, mac: String?) {
         mocked = true
         var f = StatsForNerds.Figures()
@@ -246,6 +246,7 @@ final class StatsSampler: ObservableObject {
         f.streaming = .virtualDesktop(width: 979, height: 594, scale: 2, hz: 120)
         f.encoder = MacStats.hardware; f.encodeMs = 4.1; f.encodeMaxMs = 9.3; f.captured = 118; f.encoded = 117; f.skipped = 1
         if mac == "battery" { f.macBattery = 82; f.macCharging = true }
+        if mac == "ethernet" { f.macSide = .ethernet }
         if mac == "old" {
             f.olderMac = true
             f.macModel = nil; f.macOS = nil; f.encoder = nil; f.encodeMs = nil; f.encodeMaxMs = nil

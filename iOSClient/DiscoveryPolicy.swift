@@ -840,11 +840,13 @@ enum DiscoveryPolicy {
             guard case .stay(let first, let due)? = cable else { return .stay(why, recheckAt: at) }
             return .stay(first, recheckAt: [due, at].compactMap { $0 }.min())
         }
-        if let cable { return cable }
         if route == .ethernet {
-            return i.ethernet == nil ? .stay(.ethernetUnlisted, recheckAt: i.lastPong + pongSilence)
-                                     : .stay(.ethernet, recheckAt: i.lastPong + ethernetSilence)
+            // Its silence is watched, beside a cable on its way, that fails or was refused too: whichever look comes first.
+            let look = i.lastPong + (i.ethernet == nil ? pongSilence : ethernetSilence)
+            guard case .stay(let first, let due)? = cable else { return .stay(i.ethernet == nil ? .ethernetUnlisted : .ethernet, recheckAt: look) }
+            return .stay(first, recheckAt: min(due ?? look, look))
         }
+        if let cable { return cable }
         let gone = pathGone(i)
         if route == .wifi { return .stay(gone ? .lost : .wifi, recheckAt: nil) }
         guard gone else {
