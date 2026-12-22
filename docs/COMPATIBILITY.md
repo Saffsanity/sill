@@ -247,13 +247,13 @@ What a Mac that is not verified can still make a device do, which is what the pe
 
 | Kind | What it can do here | Why it is harmless |
 |---|---|---|
-| 0, 1, 43 | show a picture and play a sound | shown and played while connected; kept only by the person's own Start Recording or snapshot; Mute is the device's |
+| 0, 1, 43 | show a picture and play a sound | shown and played while connected; kept only by the person's own Start Recording; Mute is the device's |
 | 2, 3, 4, 5 | fill the switcher: names, thumbnails, icons, an apps list | shown, cleaned to one line, never kept; a saved Mac's tile takes a picture only from that Mac |
 | 14, 26, 50 | say where a pointer is and what it looks like | drawn over the picture alone; a shape of no size, or past 2,048 points, is dropped |
 | 24 | list menus | shown when the person opens them; a press goes back to that same Mac |
-| 16 | say its settings and what it offers | read as an unpaired session's; first values (Desktop pick) are kept only from a verified Mac |
+| 16 | say its settings and what it offers | read as an unpaired session's; Bring Windows' first value is kept only from a verified Mac. Kept from any: that a Mac of this Bonjour name has Direct Wireless on (sixteen names at most), which says only where to look for Macs |
 | 18 | say who it is | saved only when its signature is by the key of this very connection and that key is a paired Mac's |
-| 22 | end the session, with a reason | the words are the device's own; only a paired Mac's `removed` touches a saved Mac |
+| 22 | end the session, with a reason, and up to 300 characters of its own words as the connect screen's status line | plain text on one line, cleaned, nothing to tap; a reconnect goes to that same key alone; only a paired Mac's `removed` touches a saved Mac |
 | 55, 56, 58 | answer about controllers and dictated line breaks, and send the figures asked for | states and figures, shown; one too large to count with reads "–" |
 | 11, 13 | answer pings, keep the radio awake | nothing is stored |
 
