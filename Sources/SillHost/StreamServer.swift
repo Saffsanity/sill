@@ -198,7 +198,7 @@ final class StreamServer {
         var fileSlot: Data?
         /// Remote clients: the app icons and thumbnails that wait for its picture (CatalogHold, `lookAtCatalogs`);
         /// always empty at home, where they go at once. Begun anew as it is registered.
-        var catalog = CatalogHold(now: 0)
+        var catalog = CatalogHold(relayed: false, now: 0)
         /// Its icons have all gone once: the log's line about them is printed.
         var catalogSaid = false
         /// Everything its connection was handed, in bytes as TLS puts them on the wire (`wireBytes`): how far into
@@ -1323,7 +1323,7 @@ final class StreamServer {
         }
         client.connectedAt = Date().timeIntervalSince1970
         client.lastHeardAt = client.connectedAt
-        client.catalog = CatalogHold(now: ProcessInfo.processInfo.systemUptime)
+        client.catalog = CatalogHold(relayed: client.route.origin == .relay, now: ProcessInfo.processInfo.systemUptime)
         heard(ObjectIdentifier(client.connection))
         clients[ObjectIdentifier(client.connection)] = client
         onClientCountChanged?(clients.count)

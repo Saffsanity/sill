@@ -31,7 +31,7 @@ enum PacingQueue {
         return v
     }
     /// The bytes the relay took from this host and the device has not acknowledged (bottleneck.py --tell); 0 without.
-    private static let told: Int32 = ProcessInfo.processInfo.environment["PACING_HIDDEN"].map { open($0, O_RDONLY) } ?? -1
+    static let told: Int32 = ProcessInfo.processInfo.environment["PACING_HIDDEN"].map { open($0, O_RDONLY) } ?? -1
     static func hidden() -> Int {
         var n: Int64 = 0
         return told >= 0 && pread(told, &n, 8, 0) == 8 ? max(0, Int(n)) : 0
@@ -49,6 +49,8 @@ s = s.replace("client.pendingBytes += data.count\n",
               "client.pendingBytes += data.count; PacingQueue.note(client, client.pendingBytes)\n")
 told = s.count("- Int(tcp.availableSendBuffer)\n")
 s = s.replace("- Int(tcp.availableSendBuffer)\n", "- Int(tcp.availableSendBuffer) - PacingQueue.hidden()\n")
+# …and the connection, though it comes from this Mac's loopback, is then no relay's.
+s = s.replace("CatalogHold(relayed: client.route.origin == .relay,", "CatalogHold(relayed: client.route.origin == .relay && PacingQueue.told < 0,")
 audio = "audioUnsent" in s
 line = ('        for c in clients.values { print("HXQ \\(c.connection.endpoint) peak \\(PacingQueue.take(c, c.pendingBytes)) '
         'now \\(c.pendingBytes) msgs \\(c.inflight) frames \\(c.inflightFrames) audio \\('

@@ -29,13 +29,13 @@ check("item: every other kind goes at once (the list, the settings, the apps, th
         .allSatisfy { H.item($0, ImageBlob.encodeIcon(bundleID: "a", png: bytes("b"))) == nil })
 check("item: a payload that does not read goes at once", H.item(.appIcon, Data()) == nil && H.item(.thumbnail, Data([0, 0, 1])) == nil)
 
-var h = H(now: 0)
+var h = H(relayed: false, now: 0)
 check("empty: nothing waits, nothing is next", h.isEmpty && h.count == 0 && h.next() == nil)
 h.hold(.icon("a"), bytes("a1"), now: 0); h.hold(.icon("b"), bytes("b1"), now: 0); h.hold(.icon("a"), bytes("a2"), now: 0)
 check("a newer one takes the older one's place: two wait, the newer icon first, once", h.count == 2 && text(h.next()) == "a2" && text(h.next()) == "b1" && h.next() == nil && h.isEmpty)
 
-func filled(icons: Int, windows: Int, now: Double = 0) -> H {
-    var h = H(now: now)
+func filled(icons: Int, windows: Int, now: Double = 0, relayed: Bool = false) -> H {
+    var h = H(relayed: relayed, now: now)
     h.listed((0..<windows).map { (id: UInt32($0), app: "app\($0)") })
     // The windows' apps last, as a dictionary may give them.
     for i in (0..<icons).reversed() { h.hold(.icon("app\(i)"), bytes("i\(i)"), now: now) }
@@ -65,7 +65,7 @@ check("after a drop the unlock's icons wait as any", h.count == 1 && text(h.next
 // Everything held comes out once, the newest of each, whatever the mix (2,000 of them).
 var seed: UInt64 = 20_261_221
 func rnd(_ n: Int) -> Int { seed = seed &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407; return Int((seed >> 33) % UInt64(n)) }
-var mix = H(now: 0), newest: [String: String] = [:], outOnce = true
+var mix = H(relayed: false, now: 0), newest: [String: String] = [:], outOnce = true
 for step in 0..<2000 {
     let icon = rnd(2) == 0, k = rnd(40), body = "\(icon ? "i" : "t")\(k)#\(step)"
     mix.hold(icon ? .icon("\(k)") : .thumbnail(UInt32(k)), bytes(body), now: Double(step))
@@ -95,7 +95,7 @@ h.pictureDue(now: 100)
 check("the stream changed: the picture first again, for as long", h.ready(link(picture: true), now: 102.9) == 0 && h.ready(link(picture: true), now: 103) == 1)
 h = filled(icons: 10, windows: 2, now: 50)
 check("a device's wait counts from its own connection", h.ready(link(picture: true), now: 52.9) == 0 && h.ready(link(picture: true), now: 53) == 1)
-h = H(now: 0)
+h = H(relayed: false, now: 0)
 check("nothing waits: nothing to go", h.ready(idle, now: 100) == 0)
 h = filled(icons: 10, windows: 0)
 check("something of the connection's own waits (over \(H.idleBytes) bytes): nothing goes; at that, it does",
@@ -179,17 +179,22 @@ check("TCP's word after the device's own round trip is taken (380 ms: after 0.4 
 check("…and after half of it, but no sooner: a relay's nearer by, which queues in front of the slow link",
       after(trips: [380, 390], took: 0.2) == 2 && after(trips: [380, 390], took: 0.18) == 1 && after(trips: [380, 390], took: 0.05) == 1)
 check("a short round trip: the next look's word is the device's (40 ms: 0.05 s)", after(trips: [40], took: 0.05) == 2)
-d = Drive(h: filled(icons: 50, windows: 0))
-sizes = (0..<6).map { d.all(0.3 + Double($0) * 0.05) }
-check("before the device's first report only \(H.firstFew) go, whoever answers: \(sizes)", sizes.reduce(0, +) == H.firstFew)
+/// What goes in the first looks after 0.3 s, whoever answers at once.
+func early(relayed: Bool) -> (Drive, [Int]) {
+    var c = Drive(h: filled(icons: 50, windows: 0, relayed: relayed))
+    let sizes = (0..<8).map { c.all(0.3 + Double($0) * 0.05) }
+    return (c, sizes)
+}
+(d, sizes) = early(relayed: false)
+check("before the device's first report only \(H.firstFew) go, the strip's icons: \(sizes)", sizes.reduce(0, +) == H.firstFew)
+(d, sizes) = early(relayed: true)
+check("through a relay on this Mac only \(H.firstFewRelayed): \(sizes)", sizes.reduce(0, +) == H.firstFewRelayed && H.firstFewRelayed == 4)
 d.h.reported(rttMs: 45, now: 1)
 check("…and more once it has come, as many as those four made room for", d.all(1.05) == 5)
-d = Drive(h: filled(icons: 50, windows: 0))
-_ = (0..<6).map { d.all(0.3 + Double($0) * 0.05) }
+d = early(relayed: true).0
 d.h.reported(rttMs: 380, now: 1.2)
 check("a first report that shows those answers were a relay's: begun anew, with one", d.h.window == 1 && d.all(1.25) == 1 && d.all(1.3) == 0)
-d = Drive(h: filled(icons: 50, windows: 0))
-_ = (0..<6).map { d.all(0.3 + Double($0) * 0.05) }
+d = early(relayed: true).0
 check("a device that never reports is waited for \(Int(H.reportsWithin)) s, with one after \(Int(H.mostWait)) s as on any link that gives no word",
       d.all(3.5) == 1 && d.all(3.55) == 0 && d.all(H.reportsWithin - 0.1) == 0 && d.all(H.reportsWithin) > 1)
 
@@ -246,7 +251,7 @@ check("a link that never rests: one goes after \(Int(H.mostWait)) s, whatever wa
 _ = h.next(); h.went(end: 6000, now: H.mostWait)
 check("…then none for as long again", h.ready(link(busy: true, waiting: 1 << 20, reached: 6000), now: H.mostWait * 2 - 0.1) == 0
       && h.ready(link(busy: true, waiting: 1 << 20, reached: 6000), now: H.mostWait * 2) == 1)
-h = H(now: 0)
+h = H(relayed: false, now: 0)
 h.hold(.icon("a"), bytes("a"), now: 100)
 check("…counted from when something began to wait, not from the connection", h.ready(link(busy: true), now: 102.9) == 0 && h.ready(link(busy: true), now: 103) == 1)
 h = filled(icons: 50, windows: 0)
@@ -285,7 +290,7 @@ func median(_ v: [Double]) -> Double { v.isEmpty ? 0 : v.sorted()[v.count / 2] }
 
 func run(_ path: Path, _ video: Video?, icons: Int = 119, windows: Int = 11, seconds: Double = 60, before: Bool = false) -> Outcome {
     var out = Outcome()
-    var h = H(now: 0)
+    var h = H(relayed: path.hidden > 0, now: 0)
     h.listed((0..<windows).map { (id: UInt32($0), app: "app\($0)") })
     // The link: bytes put in so far, bytes served so far, and what crosses, in order.
     struct Item { var end: Double; var what: String; var at: Double }
@@ -395,8 +400,8 @@ for (name, hidden) in [("a direct path", 0), ("a relay that hides 64 KB", 65_536
 }
 let good = Path(rate: mbit(40), rtt: 0.04)
 let g = run(good, low), ga = run(good, low, icons: 0, windows: 0)
-check("40 Mbit/s at 40 ms: the picture after \(f(g.picture)) s, every icon \(f(g.icons - g.picture)) s after it, no frame later than \(f(g.meanwhile.max() ?? 0)) s",
-      g.picture <= ga.picture + 0.02 && g.icons - g.picture <= 1.2 && (g.meanwhile.max() ?? 0) <= 0.12)
+check("40 Mbit/s at 40 ms: the picture after \(f(g.picture)) s, the windows' icons \(f(g.windowIcons - g.picture)) s after it, every one \(f(g.icons - g.picture)), no frame later than \(f(g.meanwhile.max() ?? 0)) s",
+      g.picture <= ga.picture + 0.02 && g.windowIcons - g.picture <= 0.3 && g.icons - g.picture <= 1.2 && (g.meanwhile.max() ?? 0) <= 0.12)
 let four = Path(rate: mbit(6), rtt: 0.08), fo = run(four, low)
 check("6 Mbit/s under a 4 Mbit/s stream: the picture after \(f(fo.picture)) s, every icon after \(f(fo.icons)), the picture \(f(median(fo.meanwhile))) s late meanwhile",
       fo.icons <= 30 && median(fo.meanwhile) <= 0.2)
@@ -443,7 +448,7 @@ check("wiring: the picture's keyframe, awaited and on its way", ordered(look, "a
 check("wiring: as many go as the hold says, sent as any message, each noted", ordered(look, "let n = client.catalog.ready(link, now: now)", "for _ in 0..<n {", "client.catalog.next()", "send(data, to: client)",
               "client.catalog.went(end: client.handed, now: now)"))
 check("wiring: the look stops with nothing left", ordered(look, "if !waits { catalogTimer?.cancel(); catalogTimer = nil }"))
-check("wiring: a device admitted begins its hold", ordered(body("    private func register(_ client: Client) -> Bool {"), "client.catalog = CatalogHold(now: ProcessInfo.processInfo.systemUptime)", "clients[ObjectIdentifier(client.connection)] = client"))
+check("wiring: a device admitted begins its hold, a relay on this Mac known", ordered(body("    private func register(_ client: Client) -> Bool {"), "client.catalog = CatalogHold(relayed: client.route.origin == .relay, now: ProcessInfo.processInfo.systemUptime)", "clients[ObjectIdentifier(client.connection)] = client"))
 check("wiring: a new stream's picture comes first again", ordered(body("    func resetForNewStream() {"), "client.awaitingFirstKeyframe = true", "client.catalog.pictureDue(now:"))
 check("wiring: the device's report reaches its hold", ordered(server, "if client.route.isRemote {\n                            client.catalog.reported(rttMs: stats.rttMs", "self.onClientStats?(c, stats)"))
 check("wiring: what TCP has not had acknowledged, and what the connection has not taken, is not there yet",

@@ -21,7 +21,7 @@ import StreamProtocol
 /// - What has arrived is TCP's word (`Link.reached`), but only when it took as long as the device's own round trip: an answer
 ///   much sooner is some relay's on the way (a tunnel program on this Mac), which takes whatever it is given and queues it in
 ///   front of the slow link. Then the device's next report (`reported`, once a second) judges what it took; before its first
-///   one, which tells the two apart, only `firstFew` go.
+///   one, which tells the two apart, only the `firstFew` go, and fewer when the connection comes from a relay on this Mac.
 /// - A device that reports a round trip `lateBy` over its lowest, or none at all, has something queued in front of it:
 ///   nothing goes until it reports one that is not.
 /// - A link that never rests: after `mostWait` one goes anyway, so the strip under a playing video still fills.
@@ -55,9 +55,10 @@ struct CatalogHold {
     /// A report judges what a relay took only this long after the last of it, beside the round trip: it speaks of the second
     /// before.
     static let reportAfter: Double = 0.5
-    /// How many go before the device's first report, which comes a second after it connected; and how long a device that
-    /// never reports (a test client) is waited for.
-    static let firstFew = 4
+    /// How many go before the device's first report, which comes a second after it connected: the strip's icons, right
+    /// behind the picture; through a relay on this Mac, whose word is never the device's, a few.
+    static let firstFew = 16, firstFewRelayed = 4
+    /// How long a device that never reports (a test client) is waited for.
     static let reportsWithin: Double = 5
 
     // MARK: What waits, and in which order it goes
@@ -180,14 +181,16 @@ struct CatalogHold {
     private var restUntil = -Double.infinity
     /// The window is halved once a round trip at most.
     private var cutUntil = -Double.infinity
+    /// It came through a relay on this Mac (`OriginPolicy.Origin.relay`).
+    private let relayed: Bool
     private let began: Double
     /// Since when it has waited for its picture.
     private var pictureSince: Double
     /// Since when something has waited with nothing going.
     private var waitingSince: Double
 
-    /// A device admitted at `now`.
-    init(now: Double) { began = now; pictureSince = now; waitingSince = now }
+    /// A device admitted at `now`; `relayed`: through a relay on this Mac.
+    init(relayed: Bool, now: Double) { self.relayed = relayed; began = now; pictureSince = now; waitingSince = now }
 
     /// The stream changed: the device waits for a first picture again.
     mutating func pictureDue(now: Double) { pictureSince = now }
@@ -202,7 +205,8 @@ struct CatalogHold {
         let room = Int(window) - onTheWay.count - unjudged
         // A window's worth over the round trip rather than all of it at once, which would queue by itself.
         let share = quickest.map { max(1, (window * Self.look / max($0, Self.look)).rounded(.up)) } ?? 1
-        let few = trips.isEmpty && now - began < Self.reportsWithin ? Self.firstFew - iconsGone - thumbnailsGone : .max
+        let few = trips.isEmpty && now - began < Self.reportsWithin
+            ? (relayed ? Self.firstFewRelayed : Self.firstFew) - iconsGone - thumbnailsGone : .max
         return max(0, min(room, Int(share), few, count))
     }
 
