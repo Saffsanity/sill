@@ -93,6 +93,9 @@ check("nothing in it: nothing", CatalogWindows.filling([], [book]).windows.isEmp
 check("a full-screen Space whose windows are none of those on the screen: by their places",
       look([win(1, book)], one(9, [desk(1), full(9, [77])]), [book]) == .init(fullScreen: [1: book])
       && look([notched], one(9, [desk(1), full(9, [77])]), [book]) == .init())
+check("one that does not show and says none of its windows: by their places too",
+      look([win(9, rect(100, 90, 1200, 800))], [win(9, rect(100, 90, 1200, 800)), win(1, book), win(2, rect(0, 0, 1512, 149), title: "")], one(1, [desk(1, [9]), full(9, [])]), [book])
+      == .init(fullScreen: [1: book], strips: [2], away: [1]))
 for (dx, dy, dw, dh, ok) in [(2, 0, 0, 0, true), (3, 0, 0, 0, false), (0, 2, 0, 0, true), (0, 3, 0, 0, false), (0, 0, -2, 0, true),
                              (0, 0, -3, 0, false), (0, 0, 0, -2, true), (0, 0, 0, -3, false)] as [(CGFloat, CGFloat, CGFloat, CGFloat, Bool)] {
     let f = rect(book.minX + dx, book.minY + dy, book.width - dx + dw, book.height - dy + dh)

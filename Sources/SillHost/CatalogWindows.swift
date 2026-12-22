@@ -244,7 +244,7 @@ enum CatalogWindows {
             out.add(covering(onScreen, displays))
         }
         guard let spaces else {
-            let hidden = covering(away.filter { $0.listable || $0.untitled }, displays)
+            let hidden = covering(away.filter { w in w.listable || w.untitled }, displays)
             out.add(hidden)
             out.away = Set(hidden.windows.keys).filter { id in away.contains { $0.id == id && $0.listable && !$0.untitled } }
             out.fullScreen = out.fullScreen.filter { shown.contains($0.key) || out.away.contains($0.key) }
@@ -252,7 +252,9 @@ enum CatalogWindows {
         }
         var hidden: Set<UInt32> = []
         for open in spaces.fullScreenAway {
-            let f = filling(away.filter { open.contains($0.id) }, displays)
+            // A Space that says none of its windows: by their places, as above.
+            let its = away.filter { open.contains($0.id) }
+            let f = its.isEmpty ? covering(away.filter { $0.listable || $0.untitled }, displays) : filling(its, displays)
             out.add(f)
             hidden.formUnion(f.windows.keys)
         }

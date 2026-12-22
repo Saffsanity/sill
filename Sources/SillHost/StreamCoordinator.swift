@@ -3260,7 +3260,7 @@ package final class StreamCoordinator {
         var watched: SCWindow?
         if cmd.action != .fullScreen, case .window(let id) = active, id != cmd.id, !(virtualDisplay && stage.isStaged),
            WindowCatalog.isOnScreen(id) { watched = catalog.window(id: id) }
-        guard await bringSpaceForward(w) else { return .refused }
+        _ = await bringSpaceForward(w)      // if it does not come, Accessibility may still have the window
         let outcome = sizer.perform(cmd.action, on: w)
         if let watched, active == .window(watched.windowID), !WindowCatalog.isOnScreen(watched.windowID) { _ = await bringSpaceForward(watched) }
         return outcome
