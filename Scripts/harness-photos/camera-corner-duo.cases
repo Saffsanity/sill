@@ -8,7 +8,7 @@ side-dots         -SillLayout 678x466 -SillHinge closed --pose=closed-side
 side-sunrays      -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillCameraCorner sunRays
 side-battery      -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillCameraCorner macBattery
 side-charging     -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillCameraCorner macBattery -SillMockBattery 57,charging
-side-amber        -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillCameraCorner macBattery -SillMockBattery 15
+side-low15        -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillCameraCorner macBattery -SillMockBattery 15
 side-red          -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillCameraCorner macBattery -SillMockBattery 9,charging
 side-nobattery    -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillCameraCorner macBattery -SillMockBattery none
 side-nothingread  -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillCameraCorner ripples -SillCoverBox none
@@ -18,7 +18,7 @@ up-dots           -SillLayout 466x678 -SillHinge closed --pose=closed-upright
 up-sunrays        -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillCameraCorner sunRays
 up-battery        -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillCameraCorner macBattery
 up-charging       -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillCameraCorner macBattery -SillMockBattery 100,charging
-up-amber          -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillCameraCorner macBattery -SillMockBattery 20
+up-low20          -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillCameraCorner macBattery -SillMockBattery 20
 up-red            -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillCameraCorner macBattery -SillMockBattery 4
 up-olderMac       -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillCameraCorner macBattery -SillMockBattery unknown
 up-settings       -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsScroll camera --wait=5

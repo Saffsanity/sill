@@ -104,7 +104,9 @@ device keeps working with Macs from the first public build on, or each says why
   and a device that gets none takes the cursor as standard; the window list's `macBattery` (MacBattery.swift,
   2026-12-20; once a public build carries it): `percent` 0 to 100 and `charging` true or left out, `{}` for a Mac
   without a battery, the field left out by a host that says nothing, in every list (a locked Mac's too) and the list
-  sent again to every device when it changes, which a device from before it takes as the same list.
+  sent again to every device when it changes, which a device from before it takes as the same list; and its `lowPower`
+  (2026-12-22), true while the Mac is in Low Power Mode or left out, which an older device skips and an older Mac never
+  says (the device then shows the level's colour alone).
 - The Bonjour TXT key `v` (VersionTXT, #496, Sill for Mac 0.7.1): the Mac's version of Sill, "0.7.1", or
   with a nightly's build "0.7.1 (1712)"; a device before 0.7.1 reads only `r` and `p` and skips it, a
   Mac before says none and its rows show nothing extra. A device shows only a value in that form and

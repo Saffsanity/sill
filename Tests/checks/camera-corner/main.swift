@@ -438,14 +438,24 @@ for i in 0..<C.rayCount {
 }
 
 // MARK: The Mac Battery
-check(C.tint(100) == .green && C.tint(21) == .green, "green above 20%")
-check(C.tint(20) == .amber && C.tint(11) == .amber, "amber at 20% and under")
-check(C.tint(10) == .red && C.tint(1) == .red && C.tint(0) == .red, "red at 10% and under")
+// The colours are iOS's at every level (Noah, 2026-12-22): red at 20% and under, green above it and on power, yellow in
+// the Mac's Low Power Mode.
+for p in 0...100 {
+    let onBattery = C.tint(MacBattery(percent: p)), onPower = C.tint(MacBattery(percent: p, charging: true))
+    check(onBattery == (p <= 20 ? .red : .green), "\(p)% on its battery: \(onBattery)")
+    check(onPower == .green, "\(p)% on power: green, whatever the level")
+    check(C.tint(MacBattery(percent: p, lowPower: true)) == .yellow
+          && C.tint(MacBattery(percent: p, charging: true, lowPower: true)) == .yellow, "\(p)% in Low Power Mode: yellow, on power too")
+}
+check(C.lowPercent == 20 && C.tint(.noBattery) == .green, "20% is low; no battery is no warning")
 check(C.fill(57) == 0.57 && C.fill(0) == 0 && C.fill(100) == 1 && C.fill(130) == 1 && C.fill(-5) == 0, "the ring is the level")
 check(C.Copy.percent(57) == "57%", "the percent")
 check(C.Copy.value(.macBattery, battery: charging) == "Mac Battery, 57 percent, charging"
       && C.Copy.value(.macBattery, battery: some) == "Mac Battery, 57 percent" && C.Copy.value(.dots, battery: charging) == "Dots",
       "VoiceOver's value")
+check(C.Copy.value(.macBattery, battery: MacBattery(percent: 57, lowPower: true)) == "Mac Battery, 57 percent, Low Power Mode"
+      && C.Copy.value(.macBattery, battery: MacBattery(percent: 9, charging: true, lowPower: true)) == "Mac Battery, 9 percent, charging, Low Power Mode",
+      "VoiceOver hears what the yellow says")
 check(C.Copy.footnote(mac: "Studio", batteryOffered: true).contains("Studio’s charge")
       && !C.Copy.footnote(mac: "Studio", batteryOffered: false).contains("Studio"), "the footnote")
 
@@ -456,8 +466,16 @@ check(json(MacBattery(percent: 57, charging: true)) == #"{"charging":true,"perce
 check(json(MacBattery(percent: 57, charging: false)) == #"{"percent":57}"# && json(MacBattery(percent: 57)) == #"{"percent":57}"#,
       "not charging: left out")
 check(json(MacBattery.noBattery) == "{}" && json(MacBattery(percent: nil, charging: true)) == "{}", "no battery: {}")
+check(json(MacBattery(percent: 57, charging: true, lowPower: true)) == #"{"charging":true,"lowPower":true,"percent":57}"#
+      && json(MacBattery(percent: 57, lowPower: false)) == #"{"percent":57}"# && json(MacBattery(percent: nil, lowPower: true)) == "{}",
+      "Low Power Mode said only while it is on, and never without a battery")
+// A device from before Low Power Mode was said reads the rest and skips it; a Mac from before it reads as off.
+struct Before: Codable, Equatable { var percent: Int?; var charging: Bool? }
+check(try! JSONDecoder().decode(Before.self, from: enc.encode(MacBattery(percent: 57, charging: true, lowPower: true))) == Before(percent: 57, charging: true),
+      "an older device skips lowPower")
+check(try! JSONDecoder().decode(MacBattery.self, from: Data(#"{"percent":57}"#.utf8)).lowPower == nil, "an older Mac: not in Low Power Mode as far as known")
 check(MacBattery(percent: 140).percent == 100 && MacBattery(percent: -3).percent == 0, "kept within 0 to 100")
-for b in [MacBattery(percent: 57, charging: true), MacBattery(percent: 3), .noBattery] {
+for b in [MacBattery(percent: 57, charging: true), MacBattery(percent: 3), MacBattery(percent: 3, lowPower: true), .noBattery] {
     check(try! JSONDecoder().decode(MacBattery.self, from: enc.encode(b)) == b, "round trip: \(b)")
 }
 var list = WindowList(macName: "Mac", windows: [], active: .desktop)
@@ -472,6 +490,8 @@ struct OlderList: Decodable { var macName: String; var windows: [WindowInfo] }
 check((try? JSONDecoder().decode(OlderList.self, from: enc.encode(list)))?.macName == "Mac", "an older device's list skips it")
 check((try? JSONDecoder().decode(MacBattery.self, from: Data(#"{"percent":50,"later":1}"#.utf8)))?.percent == 50, "a later field skipped")
 check(MacBattery.reading(present: true, current: 57, maximum: 100, charging: true) == MacBattery(percent: 57, charging: true), "a reading")
+check(MacBattery.reading(present: true, current: 57, maximum: 100, charging: false, lowPower: true) == MacBattery(percent: 57, lowPower: true)
+      && MacBattery.reading(present: false, current: 57, maximum: 100, charging: false, lowPower: true) == .noBattery, "a reading in Low Power Mode")
 check(MacBattery.reading(present: true, current: 4, maximum: 7, charging: nil) == MacBattery(percent: 57)
       && MacBattery.reading(present: true, current: 2, maximum: 3, charging: false) == MacBattery(percent: 67), "a reading's percent, rounded")
 check(MacBattery.reading(present: false, current: 57, maximum: 100, charging: true) == .noBattery
@@ -479,6 +499,9 @@ check(MacBattery.reading(present: false, current: 57, maximum: 100, charging: tr
       && MacBattery.reading(present: true, current: nil, maximum: 100, charging: false) == .noBattery, "no battery, or no sense: none")
 check(MacBattery.test("57") == .some(MacBattery(percent: 57)) && MacBattery.test("57,charging") == .some(MacBattery(percent: 57, charging: true))
       && MacBattery.test(" 8 , Charging") == .some(MacBattery(percent: 8, charging: true)), "the test hook's words")
+check(MacBattery.test("57,lowpower") == .some(MacBattery(percent: 57, lowPower: true))
+      && MacBattery.test("57,charging,lowpower") == .some(MacBattery(percent: 57, charging: true, lowPower: true))
+      && MacBattery.test("57,lowpower,charging") == nil, "the test hook's Low Power Mode")
 check(MacBattery.test("none") == .some(MacBattery.noBattery) && MacBattery.test("unknown") == .some(nil), "none and unknown")
 check(MacBattery.test("101") == nil && MacBattery.test("-1") == nil && MacBattery.test("57,full") == nil && MacBattery.test("") == nil
       && MacBattery.test("57,charging,x") == nil && MacBattery.test("x") == nil, "anything else does not parse")

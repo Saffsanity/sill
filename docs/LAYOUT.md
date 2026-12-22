@@ -33,7 +33,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `LockedMac` (the device's words for a locked Mac: why, the drawer's and the
   panel's line, the cover over the stream and its "Unlocking…", checked with the
   host's LockPolicy) and image blob framing; its `macBattery`, `MacBattery.swift` (2026-12-20: the Mac's battery,
-  its percent and whether it charges, `{}` without one, in every list from a host that reads it and the list sent
+  its percent, whether it charges and whether the Mac is in Low Power Mode, `{}` without one, in every list from a host that reads it and the list sent
   again on a change; `reading`, the test hook's words; checked in `Tests/checks/camera-corner`). `Viewport.swift` —
   `Viewport` (kind 9: the device's panel, the space its picture has, which the stage fits a window to and sizes
   the Virtual Desktop, Aa's scale and its rate, and from phase 2b its
@@ -656,7 +656,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   for it, when a device asks, the frontmost app's bundle identifier and the
   focused element's role and subrole by Accessibility, each call held to 0.1 s,
   never its text), `MacBatteryWatch` (2026-12-20: the Mac's battery for its devices'
-  window lists, from IOKit's power sources, no permission, read again on macOS's power-source notices and handed on
+  window lists, from IOKit's power sources, no permission, read again on macOS's power-source and Low Power Mode notices and handed on
   only when it changed; a test host's SILL_TEST_BATTERY steps instead; `Tests/checks/camera-corner`),
   `RecordingNotice` (#284,
   docs/recording-plan.md: a device recording the stream, as the Mac says it;
