@@ -290,6 +290,10 @@ do {
     let call = part(sink, from: "    private func call(_ what: CameraSinkPolicy.Call", to: "\n    }\n")
     check(call.contains("guard calls.withLock({ $0.takes(what) }) else { return false }") && call.contains("$0.began(what, at: Self.now)")
           && call.contains("$0.ended(at: Self.now)") && call.contains("self?.lookAtCalls()"), "a call is refused behind a stuck one, noted as it begins and ends, and looked at")
+    check(call.contains("        if what != .read || connection == nil { q.asyncAfter(deadline: .now() + CameraSinkPolicy.callWait + 0.05)"),
+          "every call is looked at on its own but the reads the feed's timer watches")
+    let read = part(sink, from: "    private func readDemand() {", to: "\n    }\n")
+    check(read.contains("if calls.withLock({ $0.dueIn(at: Self.now) }) == 0 { lookAtCalls() }"), "which looks once the read before is late")
     let away = part(sink, from: "    func accountOnScreen(_ here: Bool) {", to: "    // MARK: The calls, each with its bound")
     check(away.contains("guard screen.saw(here: here, at: Self.now), enabled else { return }") && away.contains("            round += 1\n            asking = nil\n            stopFeeding()\n"),
           "off the screen: what is on its way set aside, the feed stopped")

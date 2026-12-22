@@ -62,6 +62,8 @@ M = [
     ("W1 a call of the sink's without its bound", SINK, "        call(.devices) { [self] in\n", "        cmio.async { [self] in\n"),
     ("W2 a call queued behind a stuck one", SINK, "        guard calls.withLock({ $0.takes(what) }) else { return false }\n", ""),
     ("W3 nobody looks whether a call came back", SINK, "[weak self] in self?.lookAtCalls() } }\n", "[weak self] in _ = self } }\n"),
+    ("W3b a read with no feed running never looked at", SINK, "        if what != .read || connection == nil { q.asyncAfter", "        if what != .read { q.asyncAfter"),
+    ("W3c the feed's timer never looks at a late read", SINK, "            if calls.withLock({ $0.dueIn(at: Self.now) }) == 0 { lookAtCalls() }     // the read before it is late\n", ""),
     ("W4 the feed runs on while the account is away", SINK, "            round += 1\n            asking = nil\n            stopFeeding()\n            guard let device = lastDevice", "            round += 1\n            asking = nil\n            guard let device = lastDevice"),
     ("W5 looked for while away", SINK, "        case .whenBack:\n            lookWhenBack = true\n            return\n", "        case .whenBack:\n            break\n"),
     ("W6 started while CoreMediaIO is suspended", SINK, "                q.async { self.suspended(n) }\n                return\n", "                q.async { self.suspended(n) }\n"),

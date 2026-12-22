@@ -185,8 +185,8 @@ final class CameraSink: CameraOutput, @unchecked Sendable {
                 q.async { self.cameBack(was.call, seconds: was.seconds) }
             }
         }
-        // The demand's reads come once a second for as long as Sill feeds: their timer looks instead (`readDemand`).
-        if what != .read { q.asyncAfter(deadline: .now() + CameraSinkPolicy.callWait + 0.05) { [weak self] in self?.lookAtCalls() } }
+        // While Sill feeds, the demand is read once a second, and that timer looks instead (`readDemand`).
+        if what != .read || connection == nil { q.asyncAfter(deadline: .now() + CameraSinkPolicy.callWait + 0.05) { [weak self] in self?.lookAtCalls() } }
         return true
     }
 
