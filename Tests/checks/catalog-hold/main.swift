@@ -1,6 +1,6 @@
 // CatalogHold (Sources/SillHost/CatalogHold.swift): the picture before the icons, for a device away from home (issues
-// #427 and #484). What waits and in which order it goes, when the next may go, the rounds, whose word is taken for a
-// round's arrival, the device's reports; then a model of the path (a slow link, a relay that hides its queue, a good
+// #427 and #484). What waits and in which order it goes, when the next may go, how many at once, whose word is taken for
+// their arrival, the device's reports; then a model of the path (a slow link, a relay that hides its queue, a good
 // link) with a stream over it, the hold against everything at once as it was; and StreamServer.swift's wiring read as
 // text (the file SILL_CHECK_SERVER names, for the mutants; the repository's otherwise). Compiled with StreamProtocol as
 // one module (../module.py).
@@ -29,13 +29,13 @@ check("item: every other kind goes at once (the list, the settings, the apps, th
         .allSatisfy { H.item($0, ImageBlob.encodeIcon(bundleID: "a", png: bytes("b"))) == nil })
 check("item: a payload that does not read goes at once", H.item(.appIcon, Data()) == nil && H.item(.thumbnail, Data([0, 0, 1])) == nil)
 
-var h = H(relayed: false, now: 0)
+var h = H(now: 0)
 check("empty: nothing waits, nothing is next", h.isEmpty && h.count == 0 && h.next() == nil)
 h.hold(.icon("a"), bytes("a1"), now: 0); h.hold(.icon("b"), bytes("b1"), now: 0); h.hold(.icon("a"), bytes("a2"), now: 0)
 check("a newer one takes the older one's place: two wait, the newer icon first, once", h.count == 2 && text(h.next()) == "a2" && text(h.next()) == "b1" && h.next() == nil && h.isEmpty)
 
-func filled(icons: Int, windows: Int, now: Double = 0, relayed: Bool = false) -> H {
-    var h = H(relayed: relayed, now: now)
+func filled(icons: Int, windows: Int, now: Double = 0) -> H {
+    var h = H(now: now)
     h.listed((0..<windows).map { (id: UInt32($0), app: "app\($0)") })
     // The windows' apps last, as a dictionary may give them.
     for i in (0..<icons).reversed() { h.hold(.icon("app\(i)"), bytes("i\(i)"), now: now) }
@@ -65,7 +65,7 @@ check("after a drop the unlock's icons wait as any", h.count == 1 && text(h.next
 // Everything held comes out once, the newest of each, whatever the mix (2,000 of them).
 var seed: UInt64 = 20_261_221
 func rnd(_ n: Int) -> Int { seed = seed &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407; return Int((seed >> 33) % UInt64(n)) }
-var mix = H(relayed: false, now: 0), newest: [String: String] = [:], outOnce = true
+var mix = H(now: 0), newest: [String: String] = [:], outOnce = true
 for step in 0..<2000 {
     let icon = rnd(2) == 0, k = rnd(40), body = "\(icon ? "i" : "t")\(k)#\(step)"
     mix.hold(icon ? .icon("\(k)") : .thumbnail(UInt32(k)), bytes(body), now: Double(step))
@@ -85,7 +85,7 @@ check("a random mix: each comes out once, the newest of it, and none is left", o
 h = filled(icons: 10, windows: 2)
 check("before the picture nothing goes", h.ready(link(picture: true), now: 0) == 0 && h.ready(link(picture: true), now: 2.9) == 0)
 check("the picture's keyframe on its way: nothing either", h.ready(link(busy: true), now: 0.5) == 0)
-check("the picture is there: the first round, one message", h.ready(idle, now: 0.6) == 1)
+check("the picture is there: the first one", h.ready(idle, now: 0.6) == 1)
 h = filled(icons: 10, windows: 2)
 check("no picture after \(Int(H.pictureWait)) s (nothing streams): they go meanwhile", h.ready(link(picture: true), now: H.pictureWait) == 1)
 h = filled(icons: 10, windows: 2)
@@ -93,129 +93,143 @@ h.pictureDue(now: 100)
 check("the stream changed: the picture first again, for as long", h.ready(link(picture: true), now: 102.9) == 0 && h.ready(link(picture: true), now: 103) == 1)
 h = filled(icons: 10, windows: 2, now: 50)
 check("a device's wait counts from its own connection", h.ready(link(picture: true), now: 52.9) == 0 && h.ready(link(picture: true), now: 53) == 1)
-h = H(relayed: false, now: 0)
+h = H(now: 0)
 check("nothing waits: nothing to go", h.ready(idle, now: 100) == 0)
 h = filled(icons: 10, windows: 0)
 check("something of the connection's own waits (over \(H.idleBytes) bytes): nothing goes; at that, it does",
       h.ready(link(waiting: H.idleBytes + 1), now: 1) == 0 && h.ready(link(waiting: H.idleBytes), now: 1) == 1)
 check("the limit is the server's own idle mark, 16 KB", H.idleBytes == 16 * 1024)
 
-// MARK: The rounds
+// MARK: How many at once
 
-/// Lets one round go at `at` and has TCP say it is there `took` seconds later; the next round's size.
-@discardableResult
-func round(_ h: inout H, at: Double, took: Double, position: inout Int) -> Int {
-    let n = h.ready(link(reached: position), now: at)
-    guard n > 0 else { return 0 }
-    for _ in 0..<n { _ = h.next() }
-    position += n * 6000
-    h.went(end: position, now: at)
-    precondition(h.ready(link(reached: position - 1), now: at + took / 2) == 0)
-    _ = h.ready(link(reached: position), now: at + took)
-    return n
+/// One device's hold and its connection: what goes at `at` with TCP's word `reached`, noted as the server does.
+struct Drive {
+    var h: H
+    var position = 0
+    mutating func look(_ at: Double, reached: Int?, busy: Bool = false) -> Int {
+        let n = h.ready(link(busy: busy, reached: reached), now: at)
+        for _ in 0..<n { _ = h.next(); position += 6000; h.went(end: position, now: at) }
+        return n
+    }
+    /// What goes at `at` with all that went before arrived.
+    mutating func all(_ at: Double) -> Int { look(at, reached: position) }
 }
-h = filled(icons: 400, windows: 0)
-var position = 0, sizes: [Int] = []
-for k in 0..<8 { sizes.append(round(&h, at: Double(k), took: 0.05, position: &position)) }
-check("rounds that arrive as quickly as the quickest double, up to \(H.mostAtOnce): \(sizes)", sizes == [1, 2, 4, 8, 16, 32, 32, 32])
+/// A device that has reported its round trip (seconds), with plenty waiting.
+func device(trip: Double? = 0.05, icons: Int = 2000) -> Drive {
+    var d = Drive(h: filled(icons: icons, windows: 0))
+    if let trip { d.h.reported(rttMs: Int(trip * 1000), now: 0) }
+    return d
+}
+var d = device()
+var sizes = (0..<8).map { d.all(1 + Double($0) * 0.05) }
+check("each that comes back as quickly as the quickest makes room for one more, so twice as many with each round trip, up to \(H.mostAtOnce): \(sizes)", sizes == [1, 2, 4, 8, 16, 32, 32, 32])
+d = device()
+_ = d.all(1)
+check("nothing more while they are on their way", (1...13).allSatisfy { d.look(1 + Double($0), reached: 5999) == 0 } && d.look(14.9, reached: 5999) == 0)
+d = device()
+for k in 0..<4 { _ = d.all(1 + Double(k) * 0.05) }                 // eight on their way at 1.15
+check("those that arrived make room, the rest still count", { var c = d; let n = c.look(1.2, reached: 7 * 6000 + 3 * 6000); return n == 3 * 2 && c.h.window == 11 }())
+d = device(trip: 0.4)
 sizes = []
-for k in 8..<14 { sizes.append(round(&h, at: Double(k), took: 0.4, position: &position)) }
-check("rounds that wait behind something halve, down to one: \(sizes)", sizes == [32, 16, 8, 4, 2, 1])
-h = filled(icons: 400, windows: 0); position = 0
-_ = round(&h, at: 0, took: 0.05, position: &position)
-check("a round within 0.1 s of the quickest is quick, past it is not",
-      { var c = h, p = position; round(&c, at: 1, took: 0.149, position: &p); return c.size == 4 }()
-      && { var c = h, p = position; round(&c, at: 1, took: 0.16, position: &p); return c.size == 1 }())
-h = filled(icons: 400, windows: 0); position = 0
-let first = h.ready(link(reached: 0), now: 0)
-for _ in 0..<first { _ = h.next() }
-h.went(end: 6000, now: 0)
-check("nothing more while a round is on its way, however long", (1...14).allSatisfy { h.ready(link(reached: 5999), now: Double($0)) == 0 })
-check("…and the next once it is there", h.ready(link(reached: 6000), now: 14.5) > 0)
-h = filled(icons: 3, windows: 0); position = 0
-_ = round(&h, at: 0, took: 0.05, position: &position)
-check("a round is never more than what waits", h.ready(link(reached: position), now: 1) == 2)
+for k in 0..<4 { sizes.append(d.look(1 + Double(k) * 0.4, reached: d.position)); for i in 1..<8 { sizes[k] += d.look(1 + Double(k) * 0.4 + Double(i) * 0.05, reached: d.position - 6000 * 100) } }
+check("on a longer path they go a look at a time over the round trip, not all at once: \(sizes) in the first four", sizes == [1, 2, 4, 8] && device(trip: 0.4).h.window == 1)
+d = device(trip: 0.4)
+_ = d.all(1)
+let one = d.position
+check("…two that may go over 0.4 s are one in each look", d.look(1.4, reached: one) == 1 && d.h.window == 2 && d.look(1.45, reached: one) == 1 && d.look(1.5, reached: one) == 0)
 
-// A path whose quickest rounds were quicker than it is now (a VPN gone from direct to relayed) is judged afresh within
-// \(H.remembered) rounds.
-h = filled(icons: 400, windows: 0); position = 0
-for k in 0..<3 { round(&h, at: Double(k), took: 0.05, position: &position) }
-for k in 3..<(3 + H.remembered) { round(&h, at: Double(k), took: 0.4, position: &position) }
-check("a path that became slower: small rounds at first (\(h.size)), then judged by its own quickest", { var c = h, p = position
-    let before = c.size; for k in 20..<24 { round(&c, at: Double(k), took: 0.4, position: &p) }; return before <= 2 && c.size >= 16 }())
+// One that met a queue.
+func eight() -> Drive { var d = device(); for k in 0..<4 { _ = d.all(1 + Double(k) * 0.05) }; return d }     // a window of 8, on their way since 1.15
+check("the window was 8", eight().h.window == 8)
+check("back within \(H.slack) s of the quickest: the window grows", { var c = eight(); _ = c.all(1.15 + 0.05 + 0.19); return c.h.window == 16 }())
+check("later than that: half as many, once for all that arrive together", { var c = eight(); _ = c.all(1.15 + 0.05 + 0.21); return c.h.window == 4 }())
+check("…and none for as long again as it waited: 0.3 s behind something, 0.3 s of nothing", { var c = eight()
+    let at = 1.15 + 0.05 + 0.3; let now = c.all(at), soon = c.look(at + 0.29, reached: c.position), then = c.look(at + 0.31, reached: c.position)
+    return now == 0 && soon == 0 && then == 4 }())
+check("after that each makes room for half a one", { var c = eight()
+    let at = 1.15 + 0.05 + 0.3; _ = c.all(at); _ = c.look(at + 0.31, reached: c.position); _ = c.look(at + 0.36, reached: c.position); return c.h.window == 6 }())
+check("the window halves once a round trip, not with each", { var c = eight()
+    _ = c.look(1.5, reached: c.position - 6000); let once = c.h.window; _ = c.look(1.55, reached: c.position); return once == 4 && c.h.window == 4 }())
+check("never less than one", { var c = device(); for k in 0..<12 { _ = c.all(1 + Double(k) * 2) }; return c.h.window == 1 && c.all(40) == 1 }())
+check("one that waited while the look was kept back is timed from TCP's word, not from when the next may go", { var c = device()
+    _ = c.all(1); _ = c.look(1.05, reached: c.position, busy: true); _ = c.look(3, reached: c.position); return c.h.window == 2 }())
+check("never more than what waits", { var c = device(icons: 3); return (0..<4).map { c.all(1 + Double($0) * 0.05) } == [1, 2, 0, 0] }())
+
+// A path that became slower (a VPN gone from direct to relayed) is judged by its own quickest once the old ones are forgotten.
+d = device()
+for k in 0..<3 { _ = d.all(1 + Double(k) * 0.05) }
+var at = 1.15
+for _ in 0..<H.reportsRemembered { d.h.reported(rttMs: 600, now: at); at += 1 }
+for _ in 0..<60 { _ = d.all(at); at += 0.65 }
+check("a path that became slower is judged by its own quickest within \(H.reportsRemembered) reports and \(H.remembered) of them: the window grows again, to \(d.h.window)", d.h.window >= 8)
 
 // MARK: Whose word
 
-/// One round at `at`, acknowledged at `at + took` and looked at from then on: whether the next may go right then.
-func believed(relayed: Bool = false, trips: [Int], took: Double, at: Double = 2) -> Bool {
-    var h = filled(icons: 50, windows: 0, relayed: relayed)
-    for (k, t) in trips.enumerated() { h.reported(rttMs: t, now: Double(k)) }
-    let n = h.ready(link(reached: 0), now: at)
-    guard n == 1 else { return false }
-    _ = h.next(); h.went(end: 6000, now: at)
-    return h.ready(link(reached: 6000), now: at + took) > 0
+/// The window after the first one was acknowledged `took` seconds after it went, on a path whose reports said `trips`.
+func after(trips: [Int], took: Double, at: Double = 2) -> Double {
+    var c = Drive(h: filled(icons: 50, windows: 0))
+    for (k, t) in trips.enumerated() { c.h.reported(rttMs: t, now: Double(k)) }
+    guard c.all(at) == 1 else { return -1 }
+    _ = c.all(at + took)
+    return c.h.window
 }
-check("TCP's word after the device's own round trip is taken (380 ms: after 0.4 s)", believed(trips: [380, 390], took: 0.4))
+check("TCP's word after the device's own round trip is taken (380 ms: after 0.4 s)", after(trips: [380, 390], took: 0.4) == 2)
 check("…and after half of it, but no sooner: a relay's nearer by, which queues in front of the slow link",
-      believed(trips: [380, 390], took: 0.19) && !believed(trips: [380, 390], took: 0.18) && !believed(trips: [380, 390], took: 0.05))
-check("a short round trip: the next look's word is the device's (40 ms: 0.05 s)", believed(trips: [40], took: 0.05))
-check("before the device's first report TCP is believed, but not behind a relay on this Mac",
-      believed(trips: [], took: 0.05) && !believed(relayed: true, trips: [], took: 0.05))
-check("behind a relay on this Mac, one that never reports is believed after \(Int(H.reportsWithin)) s", believed(relayed: true, trips: [], took: 0.05, at: H.reportsWithin)
-      && !believed(relayed: true, trips: [], took: 0.05, at: H.reportsWithin - 0.1))
-h = filled(icons: 50, windows: 0)
-h.reported(rttMs: 380, now: 0)
-_ = h.ready(link(reached: 0), now: 1); _ = h.next(); h.went(end: 6000, now: 1)
-_ = h.ready(link(reached: 6000), now: 1.05)
-check("a relay's word stays a relay's, however late it is looked at again", (1...8).allSatisfy { h.ready(link(reached: 6000), now: 1.05 + Double($0)) == 0 })
+      after(trips: [380, 390], took: 0.2) == 2 && after(trips: [380, 390], took: 0.18) == 1 && after(trips: [380, 390], took: 0.05) == 1)
+check("a short round trip: the next look's word is the device's (40 ms: 0.05 s)", after(trips: [40], took: 0.05) == 2)
+d = Drive(h: filled(icons: 50, windows: 0))
+sizes = (0..<6).map { d.all(0.3 + Double($0) * 0.05) }
+check("before the device's first report only \(H.firstFew) go, whoever answers: \(sizes)", sizes.reduce(0, +) == H.firstFew)
+d.h.reported(rttMs: 45, now: 1)
+check("…and more once it has come", d.all(1.05) > 0)
+d = Drive(h: filled(icons: 50, windows: 0))
+_ = (0..<6).map { d.all(0.3 + Double($0) * 0.05) }
+check("a device that never reports is waited for \(Int(H.reportsWithin)) s", d.all(H.reportsWithin - 0.1) == 0 && d.all(H.reportsWithin) > 0)
 
 // MARK: The reports
 
-/// A hold whose first round a relay acknowledged at once, on a path of 380 ms: only the reports let the next go.
-func relayRound(at: Double = 1) -> H {
-    var h = filled(icons: 200, windows: 0)
-    h.reported(rttMs: 380, now: 0)
-    _ = h.ready(link(reached: 0), now: at); _ = h.next(); h.went(end: 6000, now: at)
-    _ = h.ready(link(reached: 6000), now: at + 0.05)
-    return h
+/// A hold whose first one a relay acknowledged at once, on a path of 380 ms: only the reports let the next go.
+func relayed(at: Double = 1) -> Drive {
+    var c = Drive(h: filled(icons: 200, windows: 0))
+    c.h.reported(rttMs: 380, now: 0)
+    _ = c.all(at); _ = c.all(at + 0.05)
+    return c
 }
-h = relayRound()
-h.reported(rttMs: 390, now: 1.5)
-check("a report that came too soon to speak of the round judges nothing", h.ready(link(reached: 6000), now: 1.6) == 0)
-h.reported(rttMs: 390, now: 2.5)
-check("the next one does: fine, and the round doubles", h.ready(link(reached: 6000), now: 2.6) == 2)
-h = relayRound()
-h.reported(rttMs: 380 + H.lateBy, now: 2.5)
-check("a round trip \(H.lateBy) ms over the lowest is still fine", h.ready(link(reached: 6000), now: 2.6) == 2)
-h = relayRound()
-h.reported(rttMs: 380 + H.lateBy + 1, now: 2.5)
-check("over that, something waits in front of the device: nothing goes", h.late && h.ready(link(reached: 6000), now: 2.6) == 0 && h.ready(link(reached: 6000), now: 9) == 0)
-h.reported(rttMs: 400, now: 9.5)
-check("…until it reports a round trip that is not late: the next round, no larger", !h.late && h.ready(link(reached: 6000), now: 9.6) == 1)
-h = relayRound()
-h.reported(rttMs: -1, now: 2.5)
-check("a second without an answer: every one waits behind something: nothing goes", h.late && h.ready(link(reached: 6000), now: 2.6) == 0)
-var big = filled(icons: 400, windows: 0); position = 0
-for k in 0..<4 { round(&big, at: Double(k), took: 0.05, position: &position) }
-check("a late report halves the round once, however long it stays late", { var c = big; let was = c.size
-    c.reported(rttMs: 40, now: 4); c.reported(rttMs: 900, now: 5); let once = c.size; c.reported(rttMs: 900, now: 6); c.reported(rttMs: -1, now: 7)
-    return was == 16 && once == 8 && c.size == 8 }())
-check("late: TCP's word alone lets nothing go", { var c = big; c.reported(rttMs: 40, now: 4); c.reported(rttMs: 900, now: 5)
-    return c.ready(link(reached: position), now: 5.1) == 0 }())
-h = filled(icons: 50, windows: 0)
-for k in 0..<H.reportsRemembered { h.reported(rttMs: k == 0 ? 20 : 400, now: Double(k)) }
-check("a path that became slower is late at first", h.late)
-h.reported(rttMs: 400, now: 21)
-check("…and judged by its own lowest once the old one is forgotten (\(H.reportsRemembered) reports)", !h.late)
-h = filled(icons: 50, windows: 0)
-h.reported(rttMs: 380, now: 0)
-_ = h.ready(link(reached: nil), now: 1); _ = h.next(); h.went(end: 6000, now: 1)
-check("TCP that says nothing: the reports judge", h.ready(link(reached: nil), now: 1.5) == 0 && { h.reported(rttMs: 380, now: 2.5); return h.ready(link(reached: nil), now: 2.6) == 2 }())
-h = filled(icons: 50, windows: 0)
-h.reported(rttMs: 380, now: 0)
-_ = h.ready(link(reached: 0), now: 1); _ = h.next(); h.went(end: 6000, now: 1)
-h.reported(rttMs: 380, now: 2.5)
-check("a fine report is no word for a round TCP says is still on its way", h.ready(link(reached: 100), now: 2.6) == 0)
+d = relayed()
+check("what a relay took waits for the device's report, however long", d.position == 6000 && (1...12).allSatisfy { d.all(1.05 + Double($0)) == 0 })
+d = relayed()
+d.h.reported(rttMs: 390, now: 1.5)
+check("a report that came too soon to speak of it judges nothing", d.h.window == 1 && d.all(1.6) == 0)
+d.h.reported(rttMs: 390, now: 2.5)
+check("the next one does: fine, and twice as many", d.h.window == 2 && d.all(2.6) == 1)
+d = relayed()
+d.h.reported(rttMs: 380 + Int(H.lateBy * 1000), now: 2.5)
+check("a round trip \(H.lateBy) s over the lowest is still fine", d.h.window == 2 && !d.h.late)
+d = relayed()
+d.h.reported(rttMs: 380 + Int(H.lateBy * 1000) + 1, now: 2.5)
+check("over that, something waits in front of the device: nothing goes", d.h.late && d.all(2.6) == 0 && d.all(9) == 0)
+d.h.reported(rttMs: 400, now: 9.5)
+check("…until it reports one that is not late: the next, no more than before", !d.h.late && d.h.window == 1 && d.all(9.6) == 1)
+d = relayed()
+d.h.reported(rttMs: -1, now: 2.5)
+check("a second without an answer: every one waits behind something: nothing goes", d.h.late && d.all(2.6) == 0)
+check("a late report halves the window once, however long it stays late", { var c = eight()
+    c.h.reported(rttMs: 900, now: 1.3); let once = c.h.window; for k in 2..<6 { c.h.reported(rttMs: k == 4 ? -1 : 900, now: Double(k)) }
+    return once == 4 && c.h.window == 4 }())
+check("late: TCP's word alone lets nothing go", { var c = eight(); c.h.reported(rttMs: 900, now: 1.18); return c.all(1.2) == 0 && c.all(1.9) == 0 }())
+d = device(trip: nil)
+for k in 0..<H.reportsRemembered { d.h.reported(rttMs: k == 0 ? 20 : 400, now: Double(k)) }
+check("a path that became slower is late at first", d.h.late)
+d.h.reported(rttMs: 400, now: 21)
+check("…and judged by its own lowest once the old one is forgotten (\(H.reportsRemembered) reports)", !d.h.late)
+d = Drive(h: filled(icons: 50, windows: 0))
+d.h.reported(rttMs: 380, now: 0)
+check("TCP that says nothing: the reports judge", d.look(1, reached: nil) == 1 && d.look(1.5, reached: nil) == 0 && { d.h.reported(rttMs: 380, now: 2.5); return d.look(2.6, reached: nil) == 1 && d.h.window == 2 }())
+d = Drive(h: filled(icons: 50, windows: 0))
+d.h.reported(rttMs: 380, now: 0)
+_ = d.look(1, reached: 0)
+d.h.reported(rttMs: 380, now: 2.5)
+check("a fine report is no word for one TCP says is still on its way", d.look(2.6, reached: 100) == 0 && d.h.window == 1)
 
 // MARK: A link that never rests
 
@@ -225,7 +239,7 @@ check("a link that never rests: one goes after \(Int(H.mostWait)) s, whatever wa
 _ = h.next(); h.went(end: 6000, now: H.mostWait)
 check("…then none for as long again", h.ready(link(busy: true, waiting: 1 << 20, reached: 6000), now: H.mostWait + 14.9) == 0
       && h.ready(link(busy: true, waiting: 1 << 20, reached: 6000), now: H.mostWait * 2) == 1)
-h = H(relayed: false, now: 0)
+h = H(now: 0)
 h.hold(.icon("a"), bytes("a"), now: 100)
 check("…counted from when something began to wait, not from the connection", h.ready(link(busy: true), now: 101) == 0 && h.ready(link(busy: true), now: 115) == 1)
 h = filled(icons: 50, windows: 0)
@@ -264,7 +278,7 @@ func median(_ v: [Double]) -> Double { v.isEmpty ? 0 : v.sorted()[v.count / 2] }
 
 func run(_ path: Path, _ video: Video?, icons: Int = 119, windows: Int = 11, seconds: Double = 60, before: Bool = false) -> Outcome {
     var out = Outcome()
-    var h = H(relayed: false, now: 0)
+    var h = H(now: 0)
     h.listed((0..<windows).map { (id: UInt32($0), app: "app\($0)") })
     // The link: bytes put in so far, bytes served so far, and what crosses, in order.
     struct Item { var end: Double; var what: String; var at: Double }
@@ -338,8 +352,12 @@ func run(_ path: Path, _ video: Video?, icons: Int = 119, windows: Int = 11, sec
             let l = L(awaitsPicture: firstKeyEnd == nil, keyframeBusy: firstKeyEnd != nil && !taken, waiting: Int(waiting), reached: Int(reached))
             let n = h.ready(l, now: t)
             if n > 0 {
-                for _ in 0..<n { if let d = h.next() { let what = text(d); send(what.hasPrefix("t") ? 8000 : 6000, what.hasPrefix("t") ? "thumb" : "icon \(what)", t) } }
-                h.went(end: Int(put), now: t)
+                for _ in 0..<n {
+                    guard let d = h.next() else { break }
+                    let what = text(d)
+                    send(what.hasPrefix("t") ? 8000 : 6000, what.hasPrefix("t") ? "thumb" : "icon \(what)", t)
+                    h.went(end: Int(put), now: t)
+                }
             }
         }
         t += dt
@@ -351,13 +369,13 @@ func f(_ x: Double) -> String { x == .infinity ? "never" : String(format: "%.2f"
 
 // A stream that fits, with room to spare for the icons: what the issue's seventh row is about.
 let fits03 = Video(key: 30_000, delta: 1500, fps: 15), fits1 = Video(key: 40_000, delta: 2000, fps: 30), low = Video(key: 150_000, delta: 8000, fps: 60)
-for (name, hidden) in [("a direct path", 0), ("a relay that hides 64 KB", 65_536)] {
+for (name, hidden) in [("a direct path", 0), ("a relay that hides 64 KB", 65_536), ("one that hides 400 KB, as this Mac's loopback does", 400_000)] {
     let slow = Path(rate: mbit(0.3), rtt: 0.38, hidden: hidden)
     let alone = run(slow, fits03, icons: 0, windows: 0), now = run(slow, fits03), was = run(slow, fits03, before: true)
     check("0.3 Mbit/s, a stream that fits, \(name): the first picture after \(f(now.picture)) s, as without icons (\(f(alone.picture))); \(f(was.picture)) before",
           now.picture <= alone.picture + 0.05 && was.picture > 15)
     check("…the picture \(f(median(now.meanwhile))) s late while the icons come (at most \(f(now.meanwhile.max() ?? 0))), \(f(median(was.after.isEmpty ? was.meanwhile : was.after))) before",
-          median(now.meanwhile) <= 0.45 && (now.meanwhile.max() ?? 0) <= 2)
+          median(now.meanwhile) <= (hidden == 0 ? 0.35 : 0.65) && (now.meanwhile.max() ?? 0) <= 2)
     check("…and the windows' own icons are there after \(f(now.windowIcons)) s", now.windowIcons <= 30)
     let one = Path(rate: mbit(1), rtt: 0.38, hidden: hidden)
     let a1 = run(one, fits1, icons: 0, windows: 0), n1 = run(one, fits1), w1 = run(one, fits1, before: true)
@@ -415,10 +433,10 @@ check("wiring: the lock is asked before anything goes, drops what waits, and has
       ordered(look, "if lockGate.withholds(.appIcon) || lockGate.withholds(.thumbnail) {", "withheld(client.catalog.drop() ? .appIcon : .thumbnail, for: id)", "continue", "client.catalog.ready("))
 check("wiring: the picture's keyframe, awaited and on its way", ordered(look, "awaitsPicture: client.awaitingFirstKeyframe", "keyframeBusy: !client.keyframesInFlight.isEmpty || client.imageBusy",
               "(client.needsKeyframe && !client.awaitingFirstKeyframe && framesGo)", "waiting: client.pendingBytes, reached: reached(client)"))
-check("wiring: a round is what its hold says, sent as any message, and noted", ordered(look, "let n = client.catalog.ready(link, now: now)", "for _ in 0..<n { if let data = client.catalog.next() { send(data, to: client) } }",
+check("wiring: as many go as the hold says, sent as any message, each noted", ordered(look, "let n = client.catalog.ready(link, now: now)", "for _ in 0..<n {", "client.catalog.next()", "send(data, to: client)",
               "client.catalog.went(end: client.handed, now: now)"))
 check("wiring: the look stops with nothing left", ordered(look, "if !waits { catalogTimer?.cancel(); catalogTimer = nil }"))
-check("wiring: a device admitted begins its hold, a relay on this Mac known", server.contains("client.catalog = CatalogHold(relayed: client.route.origin == .relay, now: ProcessInfo.processInfo.systemUptime)"))
+check("wiring: a device admitted begins its hold", ordered(body("    private func register(_ client: Client) -> Bool {"), "client.catalog = CatalogHold(now: ProcessInfo.processInfo.systemUptime)", "clients[ObjectIdentifier(client.connection)] = client"))
 check("wiring: a new stream's picture comes first again", ordered(body("    func resetForNewStream() {"), "client.awaitingFirstKeyframe = true", "client.catalog.pictureDue(now:"))
 check("wiring: the device's report reaches its hold", ordered(server, "if client.route.isRemote {\n                            client.catalog.reported(rttMs: stats.rttMs", "self.onClientStats?(c, stats)"))
 check("wiring: what TCP has not had acknowledged, and what the connection has not taken, is not there yet",

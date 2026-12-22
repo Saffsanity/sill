@@ -48,7 +48,7 @@ struct CatalogHold {
     static let lateBy: Double = 0.25
     /// How many of their times are remembered, and how many reports' round trips: a path that changed (a VPN that went
     /// from direct to relayed) is judged afresh within them.
-    static let remembered = 16, reportsRemembered = 20
+    static let remembered = 8, reportsRemembered = 20
     /// On a link that never rests, one goes after this long.
     static let mostWait: Double = 15
     /// A report judges what a relay took only this long after the last of it, beside the round trip: it speaks of the second
