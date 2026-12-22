@@ -230,7 +230,7 @@ def read_profile(notes):
         ("reviews", r"\(" + number + r" reviews\)", "App Store reviews"),
         ("views", number + r" channel views", "YouTube channel views"),
         ("likes", r"\(" + number + r" likes\)", "YouTube likes"),
-        ("users", number + r" iOS users", "People on iPhone and iPad"),
+        ("users", number + r" iOS users", "Users on iPhone and iPad"),
         ("downloads", number + r" Mac downloads", "Mac downloads"),
     ):
         m = re.search(pattern, line)

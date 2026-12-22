@@ -17,20 +17,22 @@
 #     --as-of DATE   make it as on another day     (today, in New York)
 #     --draft        only the 1080p copy: quick, to look at
 #     --offline      use the facts already read
+#     --fresh        start over, even if a run was stopped half way
 #
 # Nothing is built and nothing is installed: macOS's own osascript, jsc, git and gh. The video encoder is Apple's software
 # one, never the Mac's hardware encoder, which Sill streams with; it runs at low priority, a piece at a time, and waits
-# while a device is connected to Sill. Stopped half way, the same command goes on from the last finished piece.
+# while a device is connected to Sill. Stopped half way, the same command goes on from the last finished piece, with the
+# numbers it had read (for twelve hours; --fresh reads them again).
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 HAND=$HOME/Downloads/sill-handoff
 OUT=$HAND/video-100-days WORK=$HAND/next/video-100-days/work REPO=$HOME/Downloads/sill
-STATS=windows NAMES=on CREDITS=merged WITHOUT= ASOF= DRAFT= OFFLINE=
+STATS=windows NAMES=on CREDITS=merged WITHOUT= ASOF= DRAFT= OFFLINE= FRESH=
 while [ $# -gt 0 ]; do
   case $1 in
     --stats) STATS=$2; shift ;; --names) NAMES=$2; shift ;; --credits) CREDITS=$2; shift ;; --without) WITHOUT=$2; shift ;;
     --out) OUT=$2; shift ;; --work) WORK=$2; shift ;; --repo) REPO=$2; shift ;; --as-of) ASOF=$2; shift ;;
-    --draft) DRAFT=1 ;; --offline) OFFLINE=1 ;;
+    --draft) DRAFT=1 ;; --offline) OFFLINE=1 ;; --fresh) FRESH=1 ;;
     -h|--help) awk 'NR>1&&!/^#/{exit} NR>1' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "finish.sh: unknown option $1 (--help)" >&2; exit 2 ;;
   esac; shift
@@ -55,10 +57,15 @@ room() { # megabytes needed over the floor kept on this Mac
   free=$(df -m / | awk 'NR==2{print $4}'); [ "$free" -ge $((floor + $1)) ] || { echo "only $free MB free; this needs $1 MB over the floor of $floor MB" >&2; exit 1; }
 }
 
-# 1. The facts.
+# 1. The facts. A run that was stopped goes on with its own.
+CHOICES="$STATS $NAMES $CREDITS $WITHOUT $ASOF"
+if [ -z "$FRESH$OFFLINE" ] && [ -f "$WORK/facts.json" ] && [ "$(find "$WORK/unfinished" -mmin -720 -exec cat {} \; 2>/dev/null)" = "$CHOICES" ]; then
+  OFFLINE=1; say "going on with the run that was stopped (--fresh starts over)"
+fi
 if [ -n "$OFFLINE" ] && [ -f "$WORK/facts.json" ]; then say "facts: as read before"; else
   /usr/bin/python3 "$HERE/facts.py" --repo "$REPO" --out "$WORK" ${ASOF:+--as-of "$ASOF"}
 fi
+echo "$CHOICES" > "$WORK/unfinished"
 cp "$WORK/FACTS.md" "$OUT/FACTS.md"; cp "$WORK/facts.json" "$OUT/facts.json"
 
 # 2. The sound.
@@ -102,4 +109,4 @@ rm -rf "$OUT/stills"; host grab "$FROM" "$OUT/stills" $(host beats) --type jpg -
 host beside "$OUT" "$NAME"
 host sheet "$OUT/contact-sheet.jpg" 5 480 "$OUT"/stills/*.jpg
 find "$WORK/pieces" -mindepth 1 -maxdepth 1 -type d ! -name "$KEY-*" -exec rm -rf {} + 2>/dev/null || true
-say "done: $OUT"; ls -la "$OUT" | awk 'NR>1{print $5, $9}' | grep -v ' \.*$'
+rm -f "$WORK/unfinished"; say "done: $OUT"; ls -la "$OUT" | awk 'NR>1{print $5, $9}' | grep -v ' \.*$'

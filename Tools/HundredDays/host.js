@@ -472,6 +472,6 @@ function run(argv) {
     write(dir + '/' + name + '-description.txt', film.description()); write(dir + '/' + name + '-title.txt', words['title-of-the-film'] + '\n'); return;
   }
   if (command === 'beats') { say(makeFilm(o).beats().map(t => t.toFixed(4)).join(' ')); return; }
-  if (command === 'about') { const film = makeFilm(o); say(JSON.stringify({ frames: film.frames, duration: film.duration, stats: film.stats.map(s => s.key) })); return; }
+  if (command === 'about') { const film = makeFilm(o); say(JSON.stringify({ frames: film.frames, duration: film.duration, stats: film.stats.map(s => s.key), sections: film.S })); return; }
   throw new Error('unknown command ' + command + ' (README.md)');
 }
