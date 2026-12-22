@@ -1,6 +1,6 @@
 """Mutants of the watch on Sill's main queue (MainWatchPolicy.swift, and MainWatch.swift's reading of the main thread) and
-of the wiring this check reads as text (the 2026-12-21 fix). Each changes one file in one place and must make the check
-fail. The first two files' mutants are compiled from a copy; the wiring's are read from a copy of the files the check
+of the wiring this check reads as text (the 2026-12-21 fix), and of when Sill opens itself again (ReopenPolicy.swift). Each changes one file in one place and must make the check
+fail. The first three files' mutants are compiled from a copy; the wiring's are read from a copy of the files the check
 reads, so no source is ever changed. A mutant that does not compile is NOT counted.
 usage: mutants.py ROOT"""
 import os, shutil, subprocess, sys, tempfile
@@ -13,7 +13,13 @@ MODEL = "Sources/SillMenuBar/AppModel.swift"
 COORD = "Sources/SillHost/StreamCoordinator.swift"
 HOOKS = "Sources/SillHost/TestHooks.swift"
 DOG = "Sources/SillHost/PrivacyWatchdog.swift"
-READ = [P, R, SINK, LOCK, MODEL, COORD, HOOKS, DOG]
+A = "Sources/SillHost/ReopenPolicy.swift"
+OPEN = "Sources/SillHost/Reopener.swift"
+INPUT = "Sources/SillHost/InputInjector.swift"
+PLOCK = "Sources/SillHost/PrivacyLock.swift"
+KEYS = "Sources/SillHost/KeychainIdentityStore.swift"
+PERMS = "Sources/SillMenuBar/Permissions.swift"
+READ = [P, R, A, SINK, LOCK, MODEL, COORD, HOOKS, DOG, OPEN, INPUT, PLOCK, KEYS, PERMS]
 M = [
     # The asks.
     ("said at 30 s", P, "    static let limit: Double = 60\n", "    static let limit: Double = 30\n"),
@@ -34,7 +40,6 @@ M = [
     ("a call left still named", P, "    mutating func leave() { if !inside.isEmpty { inside.removeLast() } }", "    mutating func leave() { }"),
     ("a call entered not the last thing", P, "            inside.append(c)\n            last = c\n", "            inside.append(c)\n"),
     ("a handler's start not kept", P, "{ last = Crumb(what: what, at: now) }", "{ if last == nil { last = Crumb(what: what, at: now) } }"),
-    ("no word of what to do", P, " If it stays so, quit Sill and open it again.", ""),
     # The calls.
     ("where it is left out", P, "        var out = [pc]\n", "        var out: [UInt] = []\n"),
     ("the register's address left out", P, "        if lr != 0, lr != pc { out.append(lr) }\n", ""),
@@ -57,7 +62,7 @@ M = [
     ("the calls never printed", R, "            if readsStack { Self.printCalls() }\n", ""),
     ("its answer never said", R, "                if let after { print(MainWatchPolicy.backLine(after)) }\n", "                _ = after\n"),
     ("started twice", R, "            guard timer == nil else { return }\n", ""),
-    ("what Sill is in never noted", R, "        crumbs.withLock { $0.enter(what, at: now) }\n        defer { crumbs.withLock { $0.leave() } }\n", ""),
+    ("what Sill is in never noted", R, "        crumbs.withLock { $0.enter(what, at: now, mayAsk: mayAsk) }\n        defer { crumbs.withLock { $0.leave() } }\n", ""),
     # The wiring.
     ("W1 a call of the sink's without its bound", SINK, "        call(.devices) { [self] in\n", "        cmio.async { [self] in\n"),
     ("W2 a call queued behind a stuck one", SINK, "        guard calls.withLock({ $0.takes(what) }) else { return false }\n", ""),
@@ -74,13 +79,75 @@ M = [
      "            let after = gate.setConsoleTaken(taken).now\n            let screenNow = gate.consoleTaken == taken ? nil : !taken\n"),
     ("W10 the unlock's own name not heard", LOCK, "        _ = notify_register_dispatch(names[1], &unlockToken, queue) { [weak self] _ in self?.look(cause: \"the screen's unlock\") }\n", ""),
     ("W11 Sill.app's sink never told", MODEL, "        SessionLock.shared.onScreen = { [cameraSink] here in cameraSink.accountOnScreen(here) }\n", ""),
-    ("W12 the watch never started", COORD, "        MainWatch.shared.start(appKitLoop: appKitLoop, testHost: server.isTestHost)\n", ""),
+    ("W12 the watch never started", COORD, "        MainWatch.shared.start(appKitLoop: appKitLoop, testHost: server.isTestHost,\n                               reopening: Reopener.start(real: PrivacyPolicy.locksForReal(synthetic: synthetic, bundled: !testHooks), testHost: server.isTestHost))\n", ""),
     ("W13 a lock's change not noted", COORD, "        MainWork.began(\"a change of this Mac's lock\")\n", ""),
     ("W14 the displays' change not noted", COORD, "            MainWork.began(\"a change of this Mac's displays\")\n", ""),
     ("W14b a wake not noted", COORD, "                MainWork.began(\"a wake, or the screens' sleep\")\n", ""),
     ("W14c a switch of what streams not noted", COORD, "        MainWork.began(\"a switch of what streams\")\n", ""),
-    ("W15 the variables not said ignored", HOOKS, "        \"SILL_TEST_MAIN_WATCH\", \"SILL_TEST_MAIN_STALL\",\n", ""),
+    ("W15 the variables not said ignored", HOOKS, "        \"SILL_TEST_MAIN_WATCH\", \"SILL_TEST_MAIN_STALL\", \"SILL_TEST_REOPEN\",\n", ""),
     ("W16 the calls read before the end is bounded", DOG, "        MainWatch.printCalls()          // what it hangs in, for the log (MainWatch)\n        HostLog.shared.flush()\n", "        HostLog.shared.flush()\n        MainWatch.printCalls()\n"),
+    # Opening itself again: the time.
+    ("R1 a sleep counts as stuck", A, "            guard asleep - self.asleep < ReopenPolicy.sleepSign else { self.from = now; lost = 0; return }\n", ""),
+    ("R2 a wake keeps what was lost before it", A, "else { self.from = now; lost = 0; return }", "else { self.from = now; return }"),
+    ("R3 a process that did not run counts as stuck", A, "            lost += max(0, now - max(lastTick, from) - every)\n", ""),
+    ("R4 the gap before an answer counted for the next hang", A, "now - max(lastTick, from) - every", "now - lastTick - every"),
+    ("R5 an answer keeps what was lost", A, "    mutating func answered(at now: Double) { from = now; lost = 0 }", "    mutating func answered(at now: Double) { from = now }"),
+    ("R6 an answer starts nothing afresh", A, "    mutating func answered(at now: Double) { from = now; lost = 0 }", "    mutating func answered(at now: Double) { lost = 0 }"),
+    ("R7 the loop asked twice at once", A, "            let ask = !asked || answered\n", "            let ask = true\n"),
+    ("R8 the loop asked once and never again", A, "            let ask = !asked || answered\n", "            let ask = !asked\n"),
+    ("R9 an old ask's answer counts", A, "    mutating func turned() { if asked { answered = true } }", "    mutating func turned() { asked = true; answered = true }"),
+    # The decision.
+    ("R10 never a bound", A, "        guard before < most else { return .stay(.bound) }\n", ""),
+    ("R11 one more than the bound", A, "guard before < most else", "guard before <= most else"),
+    ("R12 five in an hour", A, "    static let most = 3\n", "    static let most = 5\n"),
+    ("R13 the bound over ten minutes", A, "    static let within: Double = 3600\n", "    static let within: Double = 600\n"),
+    ("R14 a panel's loop ignored", A, "if f.loopRuns || f.asks {", "if f.asks {"),
+    ("R15 macOS's question ignored", A, "if f.loopRuns || f.asks {", "if f.loopRuns {"),
+    ("R16 an update's watcher ignored", A, "        if f.updating { return .hold(.update) }\n", ""),
+    ("R17 the time not looked at", A, "        guard f.stuck >= f.limit else { return .wait }\n", ""),
+    ("R18 turned off, and opened all the same", A, "        guard f.on else { return .stay(.off) }\n", ""),
+    ("R19 no Sill.app, and opened all the same", A, "        guard f.opens else { return .stay(.notApp) }\n", ""),
+    ("R20 a clock set back holds it for years", A, "{ $0 <= now && now - $0 < within }.count", "{ now - $0 < within }.count"),
+    ("R21 a hold before the bound", A, "        guard before < most else { return .stay(.bound) }\n        if f.loopRuns || f.asks { return .hold(.question) }\n",
+     "        if f.loopRuns || f.asks { return .hold(.question) }\n        guard before < most else { return .stay(.bound) }\n"),
+    # The record.
+    ("R22 the file keeps only the last", A, "        (past.filter { $0.at <= r.at && r.at - $0.at < within } + [r])", "        ([r])"),
+    ("R23 the file keeps all", A, "past.filter { $0.at <= r.at && r.at - $0.at < within } + [r]", "past + [r]"),
+    ("R24 a launch an hour later is Sill's own", A, "now >= $0.at && now - $0.at <= launchedWithin ? $0 : nil", "now >= $0.at ? $0 : nil"),
+    ("R25 away read as at home", A, 'words[2] == "none" ? nil : words[2] == "away"', 'words[2] == "none" ? nil : false'),
+    ("R26 a call that may ask forgotten inside another", P, "inside.contains { $0.mayAsk }", "inside.last?.mayAsk == true"),
+    # The watch asking, live.
+    ("R27 never opened again", R, "            let why = reopening.go { [self] in state.withLock { $0.watch.said } }\n", "            let why = ReopenPolicy.Stay.notStarted(\"the check\")\n"),
+    ("R28 opened again at every tick", R, "            settled = true\n            print(ReopenPolicy.goLine(n))\n", "            print(ReopenPolicy.goLine(n))\n"),
+    ("R29 the loop never asked", R, "        if ask {\n            CFRunLoopPerformBlock", "        if ask, limit < 0 {\n            CFRunLoopPerformBlock"),
+    ("R30 a hang's hold never said for the next", R, "        if fresh { held = nil; settled = false }\n", "        if fresh { settled = false }\n"),
+    ("R31 settled for good after one hang", R, "        if fresh { held = nil; settled = false }\n", "        if fresh { held = nil }\n"),
+    ("R32 a hold said at every tick", R, "            if held != h { print(ReopenPolicy.holdLine(h)) }\n", "            print(ReopenPolicy.holdLine(h))\n"),
+    ("R33 looked at before it is said", R, "        guard said, !settled, let reopening else { return }", "        guard !settled, let reopening else { return }"),
+    ("R34 the answer not told to the time", R, "                    s.seen.answered(at: now)\n", ""),
+    ("R35 what macOS may ask lost", R, "$0.enter(what, at: now, mayAsk: mayAsk)", "$0.enter(what, at: now)"),
+    # Its wiring.
+    ("R36 any host opened again", COORD, "Reopener.start(real: PrivacyPolicy.locksForReal(synthetic: synthetic, bundled: !testHooks), testHost", "Reopener.start(real: true, testHost"),
+    ("R37 the lock owed never taken over", COORD, "        if let away = reopened.owed { privacy.takeOver(away: away) }\n", ""),
+    ("R38 the sized windows not noted", COORD, "        didSet { LeftBehind.windows(fits.entries.values.map { ($0.handle.element, $0.record) }) }\n", ""),
+    ("R39 the variable not said ignored", HOOKS, ", \"SILL_TEST_REOPEN\"", ""),
+    ("R40 the black's end not counted", DOG, "            Reopener.remember(.dark)", "            // Reopener.remember"),
+    ("R41 ended before the log is on the disk", OPEN, "        within(2) { fflush(stdout); HostLog.shared.flush() }\n        guard still()", "        guard still()"),
+    ("R42 ended although it answers again", OPEN, "        guard still() else { return .recovered }\n", ""),
+    ("R43 ended uncounted", OPEN, "        guard remember(.stuck) else { return .unremembered }\n", "        remember(.stuck)\n"),
+    ("R44 the count not read back", OPEN, "        return records().last?.text == r.text\n", "        return true\n"),
+    ("R45 ended although macOS started nothing", OPEN, "                if !p.isRunning, p.terminationStatus != 0 { return .notStarted(\"open ended with \\(p.terminationStatus)\") }\n", ""),
+    ("R46 the wait to put things right without an end", OPEN, "        within(3) { LeftBehind.putRight(dry: dry) }\n", "        LeftBehind.putRight(dry: dry)\n"),
+    ("R47 a dry run posts", OPEN, "        if !dry {\n            // The modifiers last", "        if true {\n            // The modifiers last"),
+    ("R48 the window on Sill's display left there", OPEN, "            VirtualStage.emergencyRestore()\n", ""),
+    ("R49 keys not noted", INPUT, "            LeftBehind.key(stroke.virtualKey, down: stroke.down)\n", ""),
+    ("R50 buttons not noted", INPUT, "        LeftBehind.posted(event.type)\n", ""),
+    ("R51 the lock owed not noted", PLOCK, "{ didSet { LeftBehind.owes(state.owed) } }", ""),
+    ("R52 a question of the keychain's ends Sill", KEYS, "let added = MainWork.run(\"the keychain\", mayAsk: true)", "let added = MainWork.run(\"the keychain\")"),
+    ("R53 macOS's alert ends Sill", PERMS, "MainWork.run(\"asking macOS for Screen Recording\", mayAsk: true)", "MainWork.run(\"asking macOS for Screen Recording\")"),
+    ("R54 the update's watcher never asked", MODEL, "        Reopener.whileUpdating { UpdateInstaller.readNote(AppUpdater.pendingNote) != nil }\n", ""),
+    ("R55 any host takes the test's variable", OPEN, "} else if testHost, let path = env[", "} else if let path = env["),
+    ("R56 a modal loop in Sill.app", PERMS, "        relaunchSuggested = true\n", "        relaunchSuggested = true\n        NSAlert().runModal()\n"),
 ]
 caught = 0
 with tempfile.TemporaryDirectory() as t:
@@ -94,22 +161,24 @@ with tempfile.TemporaryDirectory() as t:
             print(f"{name}: NOT APPLIED (pattern found {text.count(old)} times)", flush=True); continue
         changed = text.replace(old, new, 1)
         exe, where = good, WT
-        if path in (P, R):
+        extra = []
+        if path in (P, R, A):
             exe = os.path.join(t, "m")
             if os.path.exists(exe): os.remove(exe)
             files = {}
-            for f in (P, R):
+            for f in (P, R, A):
                 files[f] = os.path.join(t, os.path.basename(f)); open(files[f], "w").write(changed if f == path else open(os.path.join(WT, f)).read())
-            r = subprocess.run([os.path.join(HERE, "build.sh"), WT, exe, files[P], files[R]], capture_output=True, text=True)
+            r = subprocess.run([os.path.join(HERE, "build.sh"), WT, exe, files[P], files[R], files[A]], capture_output=True, text=True)
             if not os.path.exists(exe):
                 print(f"{name}: DOES NOT COMPILE {r.stdout[:300]}", flush=True); continue
         else:
+            extra = ["wiring"]
             where = os.path.join(t, "root"); shutil.rmtree(where, ignore_errors=True)
             for f in READ:
                 to = os.path.join(where, f); os.makedirs(os.path.dirname(to), exist_ok=True)
                 open(to, "w").write(changed if f == path else open(os.path.join(WT, f)).read())
         try:
-            r = subprocess.run([exe, where], capture_output=True, text=True, timeout=60)
+            r = subprocess.run([exe, where, *extra], capture_output=True, text=True, timeout=60)
             code, out = r.returncode, r.stdout
         except subprocess.TimeoutExpired as e:
             code, out = -9, "FAIL: stopped after 60 s"

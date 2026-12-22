@@ -226,7 +226,7 @@ final class WindowSizer {
     }
 
     /// Whether the window is in a full-screen Space (the AXFullScreen attribute AppKit windows expose).
-    static func isFullScreen(_ element: AXUIElement) -> Bool {
+    nonisolated static func isFullScreen(_ element: AXUIElement) -> Bool {
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, "AXFullScreen" as CFString, &value) == .success else { return false }
         return (value as? Bool) ?? false
@@ -420,14 +420,14 @@ final class WindowSizer {
         return value as? String
     }
 
-    private static func position(of element: AXUIElement) -> CGPoint? {
+    nonisolated private static func position(of element: AXUIElement) -> CGPoint? {
         var point = CGPoint.zero
         guard let value = axValue(of: element, kAXPositionAttribute),
               AXValueGetValue(value, .cgPoint, &point) else { return nil }
         return point
     }
 
-    private static func size(of element: AXUIElement) -> CGSize? {
+    nonisolated private static func size(of element: AXUIElement) -> CGSize? {
         var size = CGSize.zero
         guard let value = axValue(of: element, kAXSizeAttribute),
               AXValueGetValue(value, .cgSize, &size) else { return nil }
@@ -436,25 +436,32 @@ final class WindowSizer {
 
     /// The window's AX frame (CG global points). It reads a move as soon as the app accepted it,
     /// before the window list shows it (VirtualStage's settle loop and eviction scan rely on that).
-    static func frame(of element: AXUIElement) -> CGRect? {
+    nonisolated static func frame(of element: AXUIElement) -> CGRect? {
         guard let origin = position(of: element), let size = size(of: element) else { return nil }
         return CGRect(origin: origin, size: size)
     }
 
-    private static func axValue(of element: AXUIElement, _ attribute: String) -> AXValue? {
+    nonisolated private static func axValue(of element: AXUIElement, _ attribute: String) -> AXValue? {
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success,
               let value, CFGetTypeID(value) == AXValueGetTypeID() else { return nil }
         return (value as! AXValue)
     }
 
-    private static func set(_ element: AXUIElement, position: CGPoint) -> AXError {
+    /// To `frame` from any thread, for an end that cannot ask the main one (LeftBehind).
+    nonisolated static func put(_ element: AXUIElement, at frame: CGRect) -> Bool {
+        _ = set(element, position: frame.origin)
+        let sized = set(element, size: frame.size)
+        return set(element, position: frame.origin) == .success && sized == .success
+    }
+
+    nonisolated private static func set(_ element: AXUIElement, position: CGPoint) -> AXError {
         var point = position
         guard let value = AXValueCreate(.cgPoint, &point) else { return .failure }
         return AXUIElementSetAttributeValue(element, kAXPositionAttribute as CFString, value)
     }
 
-    private static func set(_ element: AXUIElement, size: CGSize) -> AXError {
+    nonisolated private static func set(_ element: AXUIElement, size: CGSize) -> AXError {
         var s = size
         guard let value = AXValueCreate(.cgSize, &s) else { return .failure }
         return AXUIElementSetAttributeValue(element, kAXSizeAttribute as CFString, value)

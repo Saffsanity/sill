@@ -182,6 +182,23 @@ M = [
      "            waitingSince = nil\n            awaySeen = false\n            unlockedHere = false\n            return [.line(Words.unlockedHereInWait)]\n        }\n\n        /// Not if",
      "            waitingSince = nil\n            unlockedHere = false\n            return [.line(Words.unlockedHereInWait)]\n        }\n\n        /// Not if"),
     ("the spared departure says nothing", F, "                return [.line(Words.notAfterUnlockHere)]", "                return []"),
+    # Sill opened itself again (2026-12-22): the lock the one before owed.
+    ("owed with the switch off", F, "            guard on, !quitting, sessions > 0 || waitingSince != nil, !onlyAway || awaySeen,\n                  !(sparesUnlockHere && unlockedHere) else { return nil }\n",
+     "            guard !quitting, sessions > 0 || waitingSince != nil, !onlyAway || awaySeen,\n                  !(sparesUnlockHere && unlockedHere) else { return nil }\n"),
+    ("owed after a quit", F, "            guard on, !quitting, sessions > 0 || waitingSince != nil, !onlyAway || awaySeen,\n                  !(sparesUnlockHere && unlockedHere) else { return nil }\n",
+     "            guard on, sessions > 0 || waitingSince != nil, !onlyAway || awaySeen,\n                  !(sparesUnlockHere && unlockedHere) else { return nil }\n"),
+    ("owed with no device", F, "            guard on, !quitting, sessions > 0 || waitingSince != nil, !onlyAway || awaySeen,\n                  !(sparesUnlockHere && unlockedHere) else { return nil }\n",
+     "            guard on, !quitting, !onlyAway || awaySeen,\n                  !(sparesUnlockHere && unlockedHere) else { return nil }\n"),
+    ("not owed during the wait", F, "            guard on, !quitting, sessions > 0 || waitingSince != nil, !onlyAway || awaySeen,\n                  !(sparesUnlockHere && unlockedHere) else { return nil }\n",
+     "            guard on, !quitting, sessions > 0, !onlyAway || awaySeen,\n                  !(sparesUnlockHere && unlockedHere) else { return nil }\n"),
+    ("owed for a visit at home with Only away", F, "            guard on, !quitting, sessions > 0 || waitingSince != nil, !onlyAway || awaySeen,\n                  !(sparesUnlockHere && unlockedHere) else { return nil }\n",
+     "            guard on, !quitting, sessions > 0 || waitingSince != nil, true,\n                  !(sparesUnlockHere && unlockedHere) else { return nil }\n"),
+    ("owed for a visit unlocked here", F, "            guard on, !quitting, sessions > 0 || waitingSince != nil, !onlyAway || awaySeen,\n                  !(sparesUnlockHere && unlockedHere) else { return nil }\n",
+     "            guard on, !quitting, sessions > 0 || waitingSince != nil, !onlyAway || awaySeen,\n                  true else { return nil }\n"),
+    ("taken over with a device back or twice", F, "            guard on, sessions == 0, !pending else { return [] }\n", "            guard on else { return [] }\n"),
+    ("taken over with the switch off", F, "            guard on, sessions == 0, !pending else { return [] }\n", "            guard sessions == 0, !pending else { return [] }\n"),
+    ("away left behind", F, "            joined(away: away)\n            departed(dropped: true)\n            return sessions(0, at: now)\n", "            departed(dropped: true)\n            return sessions(0, at: now)\n"),
+    ("taken over as a device that left", F, "            joined(away: away)\n            departed(dropped: true)\n            return sessions(0, at: now)\n", "            joined(away: away)\n            departed(dropped: false)\n            return sessions(0, at: now)\n"),
     ("the switch never given", F, "            self.sparesUnlockHere = sparesUnlockHere\n", "            self.sparesUnlockHere = false\n"),
 ]
 sys.exit(0 if module.mutate("privacy", M, sys.argv[1]) else 1)

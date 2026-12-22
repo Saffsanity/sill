@@ -103,7 +103,7 @@ package final class KeychainIdentityStore: IdentityStore {
         ]
         query.merge(scope()) { _, new in new }
         var item: CFTypeRef?
-        let status = MainWork.run("the keychain") { SecItemCopyMatching(query as CFDictionary, &item) }
+        let status = MainWork.run("the keychain", mayAsk: true) { SecItemCopyMatching(query as CFDictionary, &item) }
         if status == errSecSuccess, let item, CFGetTypeID(item) == SecKeyGetTypeID() {
             return item as! SecKey      // the type was just checked
         }
@@ -192,7 +192,7 @@ package final class KeychainIdentityStore: IdentityStore {
         ]
         query.merge(scope()) { _, new in new }
         var item: CFTypeRef?
-        let status = MainWork.run("the keychain") { SecItemCopyMatching(query as CFDictionary, &item) }
+        let status = MainWork.run("the keychain", mayAsk: true) { SecItemCopyMatching(query as CFDictionary, &item) }
         if status == errSecItemNotFound { return nil }
         guard status == errSecSuccess, let data = item as? Data else { throw Self.error("\(account) couldn’t be read", status) }
         return data
@@ -207,14 +207,14 @@ package final class KeychainIdentityStore: IdentityStore {
             kSecAttrAccount as String: account,
         ]
         query.merge(scope()) { _, new in new }
-        let updated = MainWork.run("the keychain") { SecItemUpdate(query as CFDictionary, [kSecValueData as String: data] as CFDictionary) }
+        let updated = MainWork.run("the keychain", mayAsk: true) { SecItemUpdate(query as CFDictionary, [kSecValueData as String: data] as CFDictionary) }
         if updated == errSecSuccess { return }
         guard updated == errSecItemNotFound else { throw Self.error("\(account) couldn’t be saved", updated) }
         var add = query
         add[kSecValueData as String] = data
         add[kSecAttrLabel as String] = label
         if let accessible { add[kSecAttrAccessible as String] = accessible }
-        let added = MainWork.run("the keychain") { SecItemAdd(add as CFDictionary, nil) }
+        let added = MainWork.run("the keychain", mayAsk: true) { SecItemAdd(add as CFDictionary, nil) }
         guard added == errSecSuccess else { throw Self.error("\(account) couldn’t be saved", added) }
     }
 

@@ -11,8 +11,13 @@ ignored), under a minute, killed at the end:
           leaves the screen, asked for again as it is back, whatever the main thread is doing
   unlock  the CLI with no device: a lock and an unlock posted as loginwindow posts them (each under its own name, the
           test's own names) are both said at once, while the main queue is held
+  reopen  (2026-12-22) the CLI stuck for good in every one of its lives, a device connected in the first, with
+          SILL_TEST_REOPEN: it ends and starts itself again, the new one answers a device's hello and takes the lock the
+          first one owed over (a dry run), and the fourth stays as it is
+  again   the same once in the bare SillMenuBar binary, its log file's last lines read; then with -SillReopenWhenStuck NO,
+          which stays as it is
 
-    Scripts/stall-check/live.py OUT [cli|app|camera|unlock|all]
+    Scripts/stall-check/live.py OUT [cli|app|camera|unlock|reopen|again|all]
 
 Needs .build/release/SillHost and .build/release/SillMenuBar. Nothing is captured, posted, locked or switched. Exits 1
 when a verdict fails."""
@@ -43,14 +48,30 @@ class Host:
         self.p = subprocess.Popen(["nice", "-n", "10", binary, "--synthetic", *args], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                   env={**os.environ, **BASE_ENV, **env}, start_new_session=True, text=True, bufsize=1)
         self.reader = threading.Thread(target=self._read, daemon=True); self.reader.start()
+        self.listening(self.p.pid)
+
+    def listening(self, pid):
+        """The port process `pid` (this host, or a later life of it) listens at, on loopback alone."""
         self.port = None
         for _ in range(100):
             time.sleep(0.1)
-            r = subprocess.run(["lsof", "-nP", "-a", "-p", str(self.p.pid), "-iTCP", "-sTCP:LISTEN"], capture_output=True, text=True)
-            if re.findall(r"(\*|\[::\]|0\.0\.0\.0):(\d+) \(LISTEN\)", r.stdout): self.stop(); raise SystemExit(f"{label}: a listener not on loopback")
+            r = subprocess.run(["lsof", "-nP", "-a", "-p", str(pid), "-iTCP", "-sTCP:LISTEN"], capture_output=True, text=True)
+            if re.findall(r"(\*|\[::\]|0\.0\.0\.0):(\d+) \(LISTEN\)", r.stdout): self.stop(); raise SystemExit(f"{self.label}: a listener not on loopback")
             ports = re.findall(r"127\.0\.0\.1:(\d+) \(LISTEN\)", r.stdout)
-            if ports: self.port = ports[0]; break
-        if self.port is None: self.stop(); raise SystemExit(f"{label}: no listening port")
+            if ports: self.port = ports[0]; return
+        self.stop(); raise SystemExit(f"{self.label}: no listening port")
+
+    def lives(self):
+        """(when, pid) of each process of a host that starts itself again, the first included."""
+        return [(t, int(re.search(r"process (\d+)", l).group(1))) for t, l in self.all(r"^Test watch: process \d+ starts itself again")]
+
+    def life(self, n, seconds):
+        """The n-th life's pid, waited for."""
+        end = time.time() + seconds
+        while time.time() < end:
+            if len(self.lives()) >= n: return self.lives()[n - 1][1]
+            time.sleep(0.05)
+        self.stop(); raise SystemExit(f"{self.label}: no life {n} within {seconds} s")
 
     def _read(self):
         for line in self.p.stdout: self.lines.append((time.time() - self.start, line.rstrip("\n")))
@@ -64,6 +85,9 @@ class Host:
             os.killpg(self.p.pid, signal.SIGTERM)
             try: self.p.wait(4)
             except subprocess.TimeoutExpired: os.killpg(self.p.pid, signal.SIGKILL); self.p.wait()
+        for _, pid in self.lives():          # each later life is its own process group's; only one that is this binary
+            r = subprocess.run(["ps", "-ww", "-p", str(pid), "-o", "comm="], capture_output=True, text=True)
+            if r.stdout.strip() == self.binary: os.kill(pid, signal.SIGKILL)
         self.reader.join(2)
         with open(os.path.join(self.out, self.label + ".host.log"), "w") as f:
             for t, l in self.lines: f.write(f"{t:8.3f} {l}\n")
@@ -111,7 +135,8 @@ def held(h, begin, label):
     n = int(re.search(r"for (\d+) s", line).group(1))
     verdict(4 <= n <= 6, f"4 s after its last answer, within a tick or two: {n} s, at {t:.1f} s")
     verdict(line.endswith("s.") and "Sill is in the test's own hold there, for " in line, f"it names what Sill is in: …{line[-60:]}")
-    verdict("quit Sill and open it again" in line and re.search(r"it last did at \d\d:\d\d:\d\d", line), "when it last answered, and what to do")
+    verdict(re.search(r"it last did at \d\d:\d\d:\d\d", line), "when it last answered")
+    verdict(len(h.all(r"^Watch: only Sill\.app opens itself again; ")) == 1, "it isn't Sill.app: it stays as it is, said once")
     back = h.all(r"^Watch: Sill's main thread answers again, after (\d+) s\.$")
     verdict(len(back) == 1 and back[0][0] > t, f"and that it answers again, once: {[(round(a, 1), l) for a, l in back]}")
     hello = h.times(r"^Client hello: ")
@@ -207,11 +232,85 @@ def case_unlock(out):
     verdict(bool(hold) and bool(unlocked) and unlocked[0] < hold[0], f"before the main queue runs again ({hold})")
 
 
+def up(pid):
+    return subprocess.run(["ps", "-p", str(pid)], capture_output=True).returncode == 0
+
+
+def case_reopen(out):
+    print("== reopen: stuck for good in every life, a device connected in the first (the CLI)", flush=True)
+    folder = os.path.join(out, "reopen-count")
+    if os.path.exists(os.path.join(folder, "reopenings")): os.remove(os.path.join(folder, "reopenings"))
+    h = Host(out, "reopen", {"SILL_TEST_MAIN_WATCH": "0.5 3", "SILL_TEST_MAIN_STALL": "5 120", "SILL_TEST_REOPEN": folder}, args=("--lock-after-session",))
+    try:
+        c1 = client(h, "reopen-device1", time.time() - h.start, 20, "none")
+        second = h.life(2, 20)
+        h.listening(second)
+        c2 = client(h, "reopen-device2", time.time() - h.start, 3, "none"); c2.join()
+        answered = time.time() - h.start
+        fourth = h.life(4, 30)
+        time.sleep(11)
+        lives = h.lives()
+        alive = [up(pid) for _, pid in lives]
+        code = h.p.poll()
+        c1.join()
+    finally: h.stop()
+    first = lives[0][1]
+    go = h.all(r"^Watch: Sill quits and opens itself again now, ")
+    verdict([re.search(r"\((\d) of at most 3 in an hour\)", l).group(1) for _, l in go] == ["1", "2", "3"], f"opened again three times, counted: {[round(t, 1) for t, _ in go]}")
+    hung = h.times(r"^Watch: Sill's main thread has not answered for [34] s")
+    verdict(len(hung) == 4 and all(a <= b[0] < a + 0.5 for a, b in zip(hung, go)), f"each right after the line that says it is stuck: {[round(t, 1) for t in hung]}")
+    verdict(code == 70 and first == h.p.pid, f"the stuck one ended by itself: {code}")
+    verdict(len(lives) == 4 and alive == [False, False, False, True], f"four lives, only the last still there: {alive}")
+    bound = h.all(r"^Watch: Sill has opened itself again 3 times in the last hour, ")
+    verdict(len(bound) == 1 and bound[0][0] > lives[3][0], f"stuck a fourth time: it stays as it is, said once: {[l[:80] for _, l in bound]}")
+    got = lists(h, "reopen-device2")
+    verdict(bool(got) and lives[1][0] < got[0] < answered, f"the new one answers a device's hello with its window list: {got[:1]}, started at {lives[1][0]:.1f} s")
+    opened = h.all(r"^Watch: Sill opened itself again because its main thread had stopped answering \((\d) of ")
+    verdict(len(opened) == 3 and all(0 <= t - s[0] < 0.5 for (t, _), s in zip(opened, lives[1:])), "each new one says why it started")
+    verdict(0 <= lives[1][0] - go[0][0] < 3, f"the device waits for {lives[1][0] - go[0][0]:.2f} s from the line to the next life")
+    owed = [l for t, l in h.lines if lives[1][0] <= t < lives[2][0] and "dropped" in l and "lock" in l.lower()]
+    verdict(len(owed) == 1, f"the lock the first one owed is taken over as a dropped device's: {owed}")
+    count = open(os.path.join(folder, "reopenings")).read().splitlines()
+    verdict(len(count) == 3 and count[0].endswith("stuck home") and all(" stuck " in l for l in count), f"the count on the disk: {count}")
+
+
+def case_again(out):
+    print("== again: the same once in Sill.app's code (the bare binary), its log file; then turned off for the run", flush=True)
+    folder, log = os.path.join(out, "again-count"), os.path.join(out, "again.app.log")
+    for f in (os.path.join(folder, "reopenings"), log):
+        if os.path.exists(f): os.remove(f)
+    env = {"SILL_TEST_MAIN_WATCH": "0.5 3", "SILL_TEST_MAIN_STALL": "5 120", "SILL_TEST_REOPEN": folder}
+    h = Host(out, "again", env, binary=APP, args=("-SillLogFile", log, "-requirePairing", "NO"))
+    try:
+        second = h.life(2, 20)
+        h.listening(second)
+        client(h, "again-device", time.time() - h.start, 3, "none").join()
+        answered = time.time() - h.start
+    finally: h.stop()
+    lives = h.lives()
+    got = lists(h, "again-device")
+    verdict(bool(got) and lives[1][0] < got[0] < answered, f"the new one answers a device's hello with its window list: {got[:1]}, started at {lives[1][0]:.1f} s")
+    text = open(log).read().splitlines()
+    at = [i for i, l in enumerate(text) if "Watch: Sill quits and opens itself again now" in l][:1]
+    before = text[:at[0]] if at else []
+    verdict(bool(at) and any("has not answered for" in l for l in before) and sum("Watch:   " in l for l in before) >= 5,
+            f"in the log's file before it ended: the hang, its calls, and that it opens itself again (line {at} of {len(text)})")
+    verdict(bool(at) and any("Watch: Sill opened itself again because" in l for l in text[at[0]:]), "then the new one's own, in the same file")
+
+    h = Host(out, "off", env, binary=APP, args=("-SillLogFile", os.path.join(out, "off.app.log"), "-requirePairing", "NO", "-SillReopenWhenStuck", "NO"))
+    try:
+        h.at(13)
+        alive = h.p.poll() is None
+    finally: h.stop()
+    verdict(alive and len(h.lives()) == 1 and len(h.all(r"^Watch: Sill doesn't open itself again in this run \(SillReopenWhenStuck is off\)")) == 1,
+            "turned off for the run: said once, and it stays as it is")
+
+
 if __name__ == "__main__":
     if len(sys.argv) < 2: raise SystemExit(__doc__)
     out, which = os.path.abspath(sys.argv[1]), (sys.argv[2] if len(sys.argv) > 2 else "all")
     os.makedirs(out, exist_ok=True)
-    cases = {"cli": case_cli, "app": case_app, "camera": case_camera, "unlock": case_unlock}
+    cases = {"cli": case_cli, "app": case_app, "camera": case_camera, "unlock": case_unlock, "reopen": case_reopen, "again": case_again}
     if which not in ("all", *cases): raise SystemExit(__doc__)
     for name, run in cases.items():
         if which in ("all", name): run(out)

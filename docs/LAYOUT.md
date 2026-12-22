@@ -439,9 +439,15 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   own asks it to answer every 20 s, and when its last answer is 60 s old the log
   says so once, with what Sill noted it was doing there, `MainWork`, and in
   Sill.app the main thread's calls, read by `MainStack` from this process's own
-  thread, no debugger; and again when it answers; it ends nothing. The rules, the
+  thread, no debugger; and again when it answers. The rules, the
   walk up the frames and the lines are `MainWatchPolicy`'s; pure,
-  `Tests/checks/main-watch`, which also runs both for real),
+  `Tests/checks/main-watch`, which also runs both for real). Since 2026-12-22 a Sill.app
+  stuck for 60 s then opens itself again: when, how often (3 in an hour), when not (a question
+  on the screen, an update still watched) and its lines are `ReopenPolicy`'s (pure, the same
+  check); `Reopener` does it for this watch and for `PrivacyWatchdog`'s, on their queues, with
+  the count in ~/Library/Application Support/Sill/reopenings; `LeftBehind` (Reopener.swift) keeps
+  what only the main actor knows and an end must put right (a device's held keys and buttons, the
+  windows Sill sized, the lock owed when the last device leaves),
   `VirtualDisplaySelfTest`
   (`--virtual-display-selftest`), `Stats` (1 s lines while active, 30 s
   heartbeat when idle). Remote access: `OriginPolicy` + `InterfaceSnapshot`

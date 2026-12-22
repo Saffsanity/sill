@@ -976,7 +976,8 @@ one running all day.
   Sill's stream runs whenever the switch is on, a device connected or not, so Sill now allows it
   (`kCMIOHardwarePropertySleepingIsAllowed`, at its first look). Not measured: on Noah's Mac other things held the sleep too.
 - CoreMediaIO's work on the main thread is its own and has no bound Sill can give it. `MainWatch` (docs/LAYOUT.md) says in the
-  log when the main queue has not answered for 60 s, with the main thread's calls.
+  log when the main queue has not answered for 60 s, with the main thread's calls, and since 2026-12-22 Sill.app then opens itself
+  again (`ReopenPolicy`).
 
 **Not done, and why.** Sill Camera itself is unchanged: its notice is queued behind the reply as CoreMediaIO's own is, so a
 later one would not close the race. A process of its own for the feed would keep everything of CoreMediaIO's off Sill's main

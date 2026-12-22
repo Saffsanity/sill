@@ -69,7 +69,7 @@ final class PermissionsModel {
             openPrivacyPane("Privacy_ScreenCapture")
         } else {
             settings.askedScreenRecording = true
-            _ = CGRequestScreenCaptureAccess()
+            _ = MainWork.run("asking macOS for Screen Recording", mayAsk: true) { CGRequestScreenCaptureAccess() }
         }
         relaunchSuggested = true
         refresh()
@@ -83,7 +83,7 @@ final class PermissionsModel {
         } else {
             settings.askedAccessibility = true
             let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue(): true] as CFDictionary
-            _ = AXIsProcessTrustedWithOptions(options)
+            _ = MainWork.run("asking macOS for Accessibility", mayAsk: true) { AXIsProcessTrustedWithOptions(options) }
         }
         refresh()
     }

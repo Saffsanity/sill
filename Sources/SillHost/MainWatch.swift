@@ -3,7 +3,8 @@ import Foundation
 import os
 
 /// The watch on Sill's main queue, carried out (MainWatchPolicy decides): a timer on a queue of its own, `sill.watch`,
-/// asks the main queue to answer, and says in the log when it has not. Started once, by the coordinator, for the process's
+/// asks the main queue to answer, says in the log when it has not, and then has Sill opened again when ReopenPolicy says so
+/// (Reopener does it, on this queue: the main thread is what is stuck). Started once, by the coordinator, for the process's
 /// life: every 20 s, at the lowest of priorities, with leeway, so an idle Mac wakes for it as little as for the status line.
 ///
 /// Threading: the timer and the lines on `queue`; the answer comes from the main queue; the state is under a lock.
@@ -14,6 +15,21 @@ final class MainWatch: @unchecked Sendable {
         var watch = MainWatchPolicy.Watch()
         /// When the main queue last answered, by the clock on the wall, for the line.
         var answeredAt = Date()
+        /// For the reopening: the time as this process saw it, and whether the main run loop turns.
+        var seen = ReopenPolicy.Seen()
+        var loop = ReopenPolicy.LoopAsk()
+        /// It answered since `consider` last looked: the next hang's lines are new ones.
+        var fresh = true
+    }
+
+    /// What a reopening needs (Reopener.start; the check's own in Tests/checks/main-watch). `go` ends this process, and
+    /// comes back only when it did not, with why; its argument says whether the main thread is still stuck.
+    struct Reopening: Sendable {
+        var on: Bool
+        var opens: Bool
+        var past: @Sendable () -> [Double]
+        var updating: @Sendable () -> Bool
+        var go: @Sendable (_ still: @Sendable () -> Bool) -> ReopenPolicy.Stay
     }
     private let state = OSAllocatedUnfairLock(initialState: Inner())
     private let queue = DispatchQueue(label: "sill.watch", qos: .utility)
@@ -21,14 +37,19 @@ final class MainWatch: @unchecked Sendable {
     private var timer: DispatchSourceTimer?
     private var times = MainWatchPolicy.Times()
     private var readsStack = false
+    private var reopening: Reopening?
+    /// What was said of this hang's reopening: why not now, and that it is settled.
+    private var held: ReopenPolicy.Hold?
+    private var settled = false
 
     /// Starts it, once. `appKitLoop`: the main queue is the main thread's (Sill.app), whose calls the log then shows; the
     /// CLI's is drained by whichever thread dispatchMain has. `testHost`: whether the TEST ONLY variables count.
-    func start(appKitLoop: Bool, testHost: Bool, environment env: [String: String] = ProcessInfo.processInfo.environment) {
+    func start(appKitLoop: Bool, testHost: Bool, reopening: Reopening, environment env: [String: String] = ProcessInfo.processInfo.environment) {
         MainStack.note()
         queue.async { [self] in
             guard timer == nil else { return }
             readsStack = appKitLoop
+            self.reopening = reopening
             if testHost, let (tick, limit) = MainWatchPolicy.pair(env["SILL_TEST_MAIN_WATCH"], max: 60) {
                 times = MainWatchPolicy.Times(tick: tick, limit: limit)
             }
@@ -49,16 +70,23 @@ final class MainWatch: @unchecked Sendable {
 
     /// On `queue`.
     private func look() {
-        let limit = times.limit
-        let now = MainWork.uptime()
-        switch state.withLock({ $0.watch.tick(at: now, limit: limit) }) {
+        let limit = times.limit, every = times.tick + times.leeway + ReopenPolicy.slack
+        let now = MainWork.uptime(), asleep = MainWork.asleep()
+        let act = state.withLock { s in
+            s.seen.tick(at: now, asleep: asleep, every: every)
+            return s.watch.tick(at: now, limit: limit)
+        }
+        switch act {
         case .wait:
-            return
+            consider(at: now)
         case .ask:
             DispatchQueue.main.async { [self] in
                 let now = MainWork.uptime()
                 let after = state.withLock { s -> Double? in
                     s.answeredAt = Date()
+                    s.seen.answered(at: now)
+                    s.loop = ReopenPolicy.LoopAsk()
+                    s.fresh = true
                     return s.watch.answered(at: now)
                 }
                 if let after { print(MainWatchPolicy.backLine(after)) }
@@ -66,6 +94,42 @@ final class MainWatch: @unchecked Sendable {
         case .hung(let seconds):
             print(MainWatchPolicy.hungLine(seconds, since: Self.time(state.withLock { $0.answeredAt }), crumbs: MainWork.words(at: now)))
             if readsStack { Self.printCalls() }
+            consider(at: now)
+        }
+    }
+
+    /// On `queue`, at each tick over an ask left unanswered: whether the main run loop turns, and, once the hang is said,
+    /// whether Sill opens itself again (ReopenPolicy.judge).
+    private func consider(at now: Double) {
+        let limit = times.limit
+        let (runs, ask, said, stuck, fresh) = state.withLock { s in
+            defer { s.fresh = false }
+            let l = readsStack ? s.loop.tick() : (runs: false, ask: false)
+            return (l.runs, l.ask, s.watch.said, s.seen.stuck(at: now), s.fresh)
+        }
+        if ask {
+            CFRunLoopPerformBlock(CFRunLoopGetMain(), CFRunLoopMode.commonModes.rawValue) { [self] in state.withLock { $0.loop.turned() } }
+            CFRunLoopWakeUp(CFRunLoopGetMain())
+        }
+        if fresh { held = nil; settled = false }
+        guard said, !settled, let reopening else { return }
+        let facts = ReopenPolicy.Facts(stuck: stuck, limit: limit, on: reopening.on, opens: reopening.opens, loopRuns: runs,
+                                       asks: MainWork.mayAsk, updating: reopening.updating(), past: reopening.past(),
+                                       wall: Date().timeIntervalSince1970)
+        switch ReopenPolicy.judge(facts) {
+        case .wait:
+            return
+        case .hold(let h):
+            if held != h { print(ReopenPolicy.holdLine(h)) }
+            held = h
+        case .stay(let s):
+            settled = true
+            if let line = ReopenPolicy.stayLine(s) { print(line) }
+        case .reopen(let n):
+            settled = true
+            print(ReopenPolicy.goLine(n))
+            let why = reopening.go { [self] in state.withLock { $0.watch.said } }
+            if let line = ReopenPolicy.stayLine(why) { print(line) }
         }
     }
 
@@ -104,18 +168,22 @@ package enum MainWork {
         crumbs.withLock { $0.began(what, at: now) }
     }
 
-    package static func run<T>(_ what: StaticString, _ body: () throws -> T) rethrows -> T {
+    /// `mayAsk`: macOS may put a question on this Mac's screen and answer the call only once a person answers it.
+    package static func run<T>(_ what: StaticString, mayAsk: Bool = false, _ body: () throws -> T) rethrows -> T {
         guard onMain else { return try body() }
         let now = uptime()
-        crumbs.withLock { $0.enter(what, at: now) }
+        crumbs.withLock { $0.enter(what, at: now, mayAsk: mayAsk) }
         defer { crumbs.withLock { $0.leave() } }
         return try body()
     }
 
     static func words(at now: Double) -> String { crumbs.withLock { $0.words(at: now) } }
+    static var mayAsk: Bool { crumbs.withLock { $0.mayAsk } }
 
     /// Seconds on a clock that stops while the Mac sleeps.
     static func uptime() -> Double { Double(clock_gettime_nsec_np(CLOCK_UPTIME_RAW)) / 1e9 }
+    /// Seconds the Mac has slept since it started.
+    static func asleep() -> Double { Double(clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)) / 1e9 - uptime() }
 }
 
 /// The main thread's calls, read by another thread of this same process: its registers (`thread_get_state`, its own

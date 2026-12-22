@@ -5,8 +5,11 @@ import Foundation
 // the asks and when a hang is said, step by step and through 20,000 random lives; what the line says Sill was doing; the
 // calls' lines and the walk up a stopped thread's frames, over a made-up stack; then this process's own main thread held
 // in a function of this file while another thread reads its calls, and the whole watch run over a held main queue. Last,
-// the wiring of the 2026-12-21 fix, read as text in the repository given as the first argument.
+// the wiring of the 2026-12-21 fix, read as text in the repository given as the first argument. Since 2026-12-22 also when
+// Sill opens itself again (ReopenPolicy.swift): the time, the bound, the holds, the record and the words, a random life of
+// it, and the watch asking for it over main queues held for real. `wiring` as the second argument runs the text alone.
 
+let wiringOnly = CommandLine.arguments.dropFirst(2).first == "wiring"
 var checks = 0
 var failures = 0
 func check(_ ok: Bool, _ what: @autoclosure () -> String, line: Int = #line) {
@@ -142,7 +145,7 @@ do {
 
 do {
     let line = W.hungLine(62.4, since: "17:14:51", crumbs: "The last thing Sill noted there: a wake, 60 s ago.")
-    check(line == "Watch: Sill's main thread has not answered for 62 s (it last did at 17:14:51): until it does, no device gets an answer and this log no status line. If it stays so, quit Sill and open it again. The last thing Sill noted there: a wake, 60 s ago.", line)
+    check(line == "Watch: Sill's main thread has not answered for 62 s (it last did at 17:14:51): until it does, no device gets an answer and this log no status line. The last thing Sill noted there: a wake, 60 s ago.", line)
     check(W.backLine(75.2) == "Watch: Sill's main thread answers again, after 75 s.", W.backLine(75.2))
     check(W.frameLine(3, .init(image: "CoreMediaIO", symbol: "-[CMIODALExtensionPlugIn unsuspendCurrentDevicesIfRequired]", offset: 412))
           == "Watch:   3 CoreMediaIO -[CMIODALExtensionPlugIn unsuspendCurrentDevicesIfRequired] + 412", "a call with its name")
@@ -211,7 +214,175 @@ do {
     check(W.Times(tick: 0.3, limit: 2) == { var x = W.Times(); x.tick = 0.3; x.leeway = 0; x.limit = 2; return x }(), "a test's times, on the dot")
 }
 
+// MARK: - Opening itself again: the time
+
+typealias O = ReopenPolicy
+do {
+    check(O.most == 3 && O.within == 3600 && O.sleepSign == 1 && O.slack == 1 && O.launchedWithin == 60, "3 in an hour")
+    check(O.key == "SillReopenWhenStuck", "the hidden default's name")
+    let every = 26.0
+    // Awake and running all along: the time since the last answer, to the bit.
+    var s = O.Seen()
+    check(s.stuck(at: 5) == 0, "nothing seen yet")
+    s.tick(at: 0, asleep: 100, every: every); s.answered(at: 0.25)
+    for t in [20.0, 40, 60] { s.tick(at: t, asleep: 100, every: every) }
+    check(s.stuck(at: 60) == 59.75 && s.stuck(at: 80) == 79.75, "since the answer: \(s.stuck(at: 60))")
+    s.answered(at: 70)
+    check(s.stuck(at: 70) == 0 && s.stuck(at: 75) == 5, "an answer starts it afresh")
+    // Never answered at all: from the first tick.
+    s = O.Seen()
+    s.tick(at: 100, asleep: 0, every: every); s.tick(at: 120, asleep: 0, every: every)
+    check(s.stuck(at: 120) == 20, "from the first ask")
+    // The Mac slept eight hours, 50 s into a hang: all of it again from the wake.
+    s = O.Seen()
+    s.tick(at: 0, asleep: 0, every: every); s.answered(at: 0)
+    for t in [20.0, 40] { s.tick(at: t, asleep: 0, every: every) }
+    s.tick(at: 60, asleep: 28_800, every: every)
+    check(s.stuck(at: 60) == 0, "the first tick after a wake: afresh")
+    s.tick(at: 80, asleep: 28_800, every: every); s.tick(at: 100, asleep: 28_800.2, every: every)
+    check(s.stuck(at: 100) == 40, "counted from there, the clocks a little apart or not")
+    // A Mac that wakes for a moment every few minutes (Power Nap) never gets there.
+    s = O.Seen()
+    var worst = 0.0
+    for i in 0..<200 { s.tick(at: Double(i) * 20, asleep: Double(i / 2) * 900, every: every); worst = max(worst, s.stuck(at: Double(i) * 20)) }
+    check(worst <= 20, "short wakes never add up: \(worst)")
+    // This process did not run for 500 s: one tick's worth.
+    s = O.Seen()
+    s.tick(at: 0, asleep: 0, every: every); s.answered(at: 0)
+    s.tick(at: 20, asleep: 0, every: every); s.tick(at: 520, asleep: 0, every: every)
+    check(s.stuck(at: 520) == 46, "20 s, then a gap counted as 26: \(s.stuck(at: 520))")
+    // The gap before an answer is none of the next hang's.
+    s.answered(at: 1000); s.tick(at: 1010, asleep: 0, every: every)
+    check(s.stuck(at: 1010) == 10, "from the answer, not the tick before it: \(s.stuck(at: 1010))")
+    s.tick(at: 1100, asleep: 0, every: every)
+    s.answered(at: 1200); s.tick(at: 1210, asleep: 0, every: every)
+    check(s.stuck(at: 1210) == 10, "nor what was lost before it: \(s.stuck(at: 1210))")
+    s.tick(at: 1300, asleep: 0, every: every); s.tick(at: 1310, asleep: 50, every: every); s.tick(at: 1330, asleep: 50, every: every)
+    check(s.stuck(at: 1330) == 20, "nor before a wake: \(s.stuck(at: 1330))")
+
+    // The main run loop, asked beside the main queue.
+    var l = O.LoopAsk()
+    l.turned()                      // an old ask's, answered late
+    check(l.tick() == (false, true), "asked at the first tick")
+    check(l.tick() == (false, false) && l.tick() == (false, false), "a thread that is stuck: never asked twice, never runs")
+    l.turned()
+    check(l.tick() == (true, true), "answered: it runs, and is asked again")
+    check(l.tick() == (false, false), "and is stuck from here")
+}
+
+// MARK: - Opening itself again: the decision
+
+do {
+    let f = O.Facts(stuck: 60, limit: 60, wall: 100_000)
+    func j(_ change: (inout O.Facts) -> Void) -> O.Act { var x = f; change(&x); return O.judge(x) }
+    check(O.judge(f) == .reopen(1), "60 s: reopened, the first")
+    check(j { $0.stuck = 59.9 } == .wait, "not before")
+    check(j { $0.stuck = 3; $0.limit = 2 } == .reopen(1) && j { $0.stuck = 1; $0.limit = 2 } == .wait, "a test's limit")
+    check(j { $0.on = false } == .stay(.off), "turned off for the run")
+    check(j { $0.opens = false } == .stay(.notApp), "no Sill.app to open")
+    check(j { $0.loopRuns = true } == .hold(.question), "a panel's loop turns: a question")
+    check(j { $0.asks = true } == .hold(.question), "a call macOS may ask about")
+    check(j { $0.updating = true } == .hold(.update), "an update's watcher")
+    // Held or stayed whatever the time says; the bound before the holds, which end.
+    check(j { $0.past = [99_000, 99_100, 99_200]; $0.asks = true } == .stay(.bound), "the bound first")
+    check(j { $0.past = [99_000, 99_100] } == .reopen(3), "the third in an hour")
+    check(j { $0.past = [99_000, 99_100, 99_200] } == .stay(.bound), "never a fourth")
+    check(j { $0.past = [96_400, 99_100, 99_200] } == .reopen(3), "an hour old no longer counts")
+    check(j { $0.past = [96_401, 99_100, 99_200] } == .stay(.bound), "a second less does")
+    check(j { $0.past = [100_000, 100_000, 100_000] } == .stay(.bound), "this very moment counts")
+    check(j { $0.past = [200_000, 200_001, 200_002] } == .reopen(1), "a clock set back since: not held for a day")
+
+    // A Sill that is stuck again right after every start, for a week: 3 reopenings, then none (nothing starts a next one).
+    var records: [O.Record] = [], wall = 1_000_000.0, lives = 1
+    while lives < 1000 {
+        var x = f; x.wall = wall; x.past = records.map(\.at)
+        guard case .reopen(let n) = O.judge(x) else { break }
+        check(n == lives, "counted: \(n)")
+        records = O.records(O.text(records, adding: .init(at: wall, why: .stuck, owed: nil)))
+        lives += 1
+        wall += 75
+    }
+    check(lives == 4, "three reopenings, then the fourth Sill stays: \(lives) lives")
+    // Whatever the gaps, never more than 3 in any hour.
+    var rng = Rand(state: 0x2EB00)
+    for _ in 0..<2_000 {
+        var kept: [O.Record] = [], all: [Double] = [], t = 0.0
+        for _ in 0..<30 {
+            t += Double(rng.int(60...3000))
+            var x = f; x.wall = t; x.past = kept.map(\.at)
+            if case .reopen = O.judge(x) { kept = O.records(O.text(kept, adding: .init(at: t, why: .stuck, owed: nil))); all.append(t) }
+        }
+        let most = all.map { a in all.filter { $0 >= a && $0 - a < 3600 }.count }.max() ?? 0
+        if most > 3 || kept.count > 3 { check(false, "\(most) in an hour, \(kept.count) kept"); break }
+    }
+}
+
+// MARK: - Opening itself again: the record, and the words
+
+do {
+    let r = O.Record(at: 1_766_400_000.5, why: .stuck, owed: true)
+    check(r.text == "1766400000.500 stuck away", r.text)
+    for owed in [nil, true, false] as [Bool?] { for why in [O.Record.Why.stuck, .dark] {
+        let x = O.Record(at: 12.25, why: why, owed: owed)
+        check(O.Record(Substring(x.text)) == x, "there and back: \(x.text)")
+    } }
+    for bad in ["", "12", "12 stuck", "x stuck none", "inf stuck none", "12 else none", "12 stuck far", "12 stuck none more"] {
+        check(O.Record(Substring(bad)) == nil, "refused: \(bad)")
+    }
+    check(O.records("12.000 stuck none\nnonsense\n13.000 dark home\n").map(\.at) == [12, 13], "a broken line is left out")
+    let text = O.text([.init(at: 100, why: .dark, owed: nil), .init(at: 5000, why: .stuck, owed: nil), .init(at: 9000, why: .stuck, owed: nil)],
+                      adding: .init(at: 6000, why: .stuck, owed: false))
+    check(text == "5000.000 stuck none\n6000.000 stuck home\n", "those that count, then the new one last: \(text)")
+    let past = [O.Record(at: 100, why: .stuck, owed: nil), O.Record(at: 200, why: .dark, owed: true)]
+    check(O.launched(past, now: 205) == past[1] && O.launched(past, now: 260) == past[1], "a launch within a minute is Sill's own")
+    check(O.launched(past, now: 260.1) == nil && O.launched(past, now: 199) == nil && O.launched([], now: 5) == nil, "a later one, or none, is not")
+
+    check(O.goLine(2) == "Watch: Sill quits and opens itself again now, so devices can connect again (2 of at most 3 in an hour).", O.goLine(2))
+    check(O.openedLine(1) == "Watch: Sill opened itself again because its main thread had stopped answering (1 of at most 3 in an hour); the lines before say what it was in.", O.openedLine(1))
+    check(O.stayLine(.bound)?.contains("3 times in the last hour") == true, "the bound says the number")
+    for s in [O.Stay.off, .bound, .unremembered, .notStarted("x")] { check(O.stayLine(s)?.hasPrefix("Watch: ") == true && O.stayLine(s)?.hasSuffix(" Quit Sill and open it again.") == true, "what to do: \(s)") }
+    check(O.stayLine(.notApp)?.contains("only Sill.app") == true && O.stayLine(.recovered) == nil, "nothing to say of one that answers again")
+    check(O.stayLine(.off)?.contains("SillReopenWhenStuck") == true && O.stayLine(.notStarted("open ended with 1"))?.contains("(open ended with 1)") == true, "why")
+    check(O.holdLine(.question).contains("a question on this Mac's screen") && O.holdLine(.update).contains("an update"), "the holds")
+    check(O.putBackLine(keys: 0, buttons: 0, windows: 0, dry: false) == nil, "nothing left behind: no line")
+    check(O.putBackLine(keys: 1, buttons: 0, windows: 2, dry: false)
+          == "Watch: before it went, Sill let go of what a device held down (1 key, 0 buttons) and put 2 windows back that Sill had sized for a device.", "both")
+    check(O.putBackLine(keys: 0, buttons: 1, windows: 0, dry: true) == "Watch: before it went, Sill would have let go of what a device held down (0 keys, 1 button).", "a dry run says so")
+    var c = W.Crumbs()
+    c.enter("the keychain", at: 1, mayAsk: true); c.enter("inside it", at: 2)
+    check(c.mayAsk, "a call that may ask, around another"); c.leave(); check(c.mayAsk, "still"); c.leave(); check(!c.mayAsk, "left")
+}
+
 // MARK: - For real: the whole watch, then the main thread's calls
+
+// Each of these holds a real main queue: not worth it once a rule is wrong, nor for the text alone.
+if failures > 0 { print("\(checks) checks, \(failures) failed"); exit(1) }
+if !wiringOnly {
+
+/// What the watch asks for, and what it is told.
+final class Asked: @unchecked Sendable {
+    let lock = NSLock()
+    var past: [Double] = [], updating = false, went = 0, still = false
+    func with<T>(_ f: (Asked) -> T) -> T { lock.lock(); defer { lock.unlock() }; return f(self) }
+}
+let asked = Asked()
+let reopening = MainWatch.Reopening(on: true, opens: true, past: { asked.with { $0.past } }, updating: { asked.with { $0.updating } },
+                                    go: { still in let s = still(); asked.with { $0.went += 1; $0.still = s }; return .notStarted("the check") })
+
+/// What the watch prints while `body` runs.
+func printed(_ body: () -> Void) -> [String] {
+    let file = FileManager.default.temporaryDirectory.appendingPathComponent("main-watch-\(getpid()).txt")
+    FileManager.default.createFile(atPath: file.path, contents: nil)
+    fflush(stdout)
+    let saved = dup(1), to = open(file.path, O_WRONLY | O_TRUNC)
+    dup2(to, 1); close(to)
+    body()
+    fflush(stdout)
+    dup2(saved, 1); close(saved)
+    defer { try? FileManager.default.removeItem(at: file) }
+    return ((try? String(contentsOf: file, encoding: .utf8)) ?? "").split(separator: "\n").map(String.init)
+}
+func turn(_ s: Double) { RunLoop.main.run(until: Date().addingTimeInterval(s)) }
 
 do {
     let read = DispatchSemaphore(value: 0)
@@ -223,18 +394,11 @@ do {
 
 // The whole watch over a main queue held for two seconds: what it prints, read back.
 do {
-    let file = FileManager.default.temporaryDirectory.appendingPathComponent("main-watch-\(getpid()).txt")
-    FileManager.default.createFile(atPath: file.path, contents: nil)
-    fflush(stdout)
-    let saved = dup(1), to = open(file.path, O_WRONLY | O_TRUNC)
-    dup2(to, 1); close(to)
-    MainWatch.shared.start(appKitLoop: true, testHost: true, environment: ["SILL_TEST_MAIN_WATCH": "0.2 1", "SILL_TEST_MAIN_STALL": "0.5 2.2"])
-    MainWatch.shared.start(appKitLoop: true, testHost: true, environment: ["SILL_TEST_MAIN_STALL": "0.1 9"])      // once only
-    RunLoop.main.run(until: Date().addingTimeInterval(3.6))
-    fflush(stdout)
-    dup2(saved, 1); close(saved)
-    let lines = ((try? String(contentsOf: file, encoding: .utf8)) ?? "").split(separator: "\n").map(String.init)
-    try? FileManager.default.removeItem(at: file)
+    let lines = printed {
+        MainWatch.shared.start(appKitLoop: true, testHost: true, reopening: reopening, environment: ["SILL_TEST_MAIN_WATCH": "0.2 1", "SILL_TEST_MAIN_STALL": "0.5 2.2"])
+        MainWatch.shared.start(appKitLoop: true, testHost: true, reopening: reopening, environment: ["SILL_TEST_MAIN_STALL": "0.1 9"])      // once only
+        turn(3.6)
+    }
     check(lines.first == "Test watch: the main queue is held for 2 s in 0 s (SILL_TEST_MAIN_STALL).", "the test's own line: \(lines.first ?? "none")")
     let hung = lines.filter { $0.contains("has not answered for") }
     check(hung.count == 1 && hung[0].hasPrefix("Watch: Sill's main thread has not answered for 1 s (it last did at ") && hung[0].hasSuffix(" Sill is in the test's own hold there, for 0 s.")
@@ -243,7 +407,32 @@ do {
     let calls = lines.filter { $0.hasPrefix("Watch:   ") }
     check(calls.count >= 5 && calls.count <= W.frames && calls[0].hasPrefix("Watch:   0 libsystem_kernel.dylib "), "a line each, the innermost first: \(calls.first ?? "none") (\(calls.count))")
     check(lines.filter { $0.hasPrefix("Watch: Sill's main thread answers again, after ") }.count == 1, "and that it answers again, once: \(lines.last ?? "none")")
+    let go = lines.firstIndex(of: O.goLine(1)) ?? -1
+    check(asked.with { $0.went } == 1 && asked.with { $0.still }, "opened again once, the main thread stuck still: \(asked.with { $0.went })")
+    check(go > (lines.lastIndex { $0.hasPrefix("Watch:   ") } ?? 99), "said after the calls: \(go)")
+    check(lines.filter { $0 == O.stayLine(.notStarted("the check")) }.count == 1, "and that it did not, once")
     print("the watch over a held main queue: \(lines.count) lines, \(calls.count) calls")
+
+    /// The main queue held once more by `body`, the watch's lines meanwhile, and whether it was asked to open Sill again.
+    func held(_ body: @escaping () -> Void) -> (lines: [String], went: Bool) {
+        asked.with { $0.went = 0 }
+        let l = printed { DispatchQueue.main.async(execute: body); turn(0.6) }
+        check(l.filter { $0.contains("has not answered for") }.count == 1, "a hang of its own each time: \(l)")
+        return (l, asked.with { $0.went } > 0)
+    }
+    // A panel run from within the main queue: its loop turns, the queue does not. (The loop's modes are the common ones.)
+    var r = held { turn(1.8) }
+    check(!r.went && r.lines.filter { $0 == O.holdLine(.question) }.count == 1, "a loop that turns is a question: \(r.lines.suffix(3))")
+    // A call macOS may ask about, and the same without that word.
+    r = held { MainWork.run("the keychain", mayAsk: true) { Thread.sleep(forTimeInterval: 1.8) } }
+    check(!r.went && r.lines.filter { $0 == O.holdLine(.question) }.count == 1, "said again for the next hang: \(r.lines.suffix(3))")
+    asked.with { $0.updating = true }
+    r = held { MainWork.run("the keychain") { Thread.sleep(forTimeInterval: 1.8) } }
+    check(!r.went && r.lines.filter { $0 == O.holdLine(.update) }.count == 1, "an update: \(r.lines.suffix(3))")
+    let now = Date().timeIntervalSince1970
+    asked.with { $0.updating = false; $0.past = [now - 300, now - 200, now - 100] }
+    r = held { Thread.sleep(forTimeInterval: 1.8) }
+    check(!r.went && r.lines.filter { $0 == O.stayLine(.bound) }.count == 1, "the bound, once: \(r.lines.suffix(3))")
 }
 
 // This process's own main thread, held for real: every call of it placed.
@@ -272,6 +461,8 @@ do {
     check(frames.last?.image == "dyld" || frames.contains { $0.image == me && ($0.symbol ?? "") .contains("main") }, "out to where the program starts: \(frames.suffix(2))")
     check(!frames.contains { $0.image == "?" }, "every call placed: \(frames.map { W.frameLine(0, $0) })")
 }
+
+}       // not wiringOnly
 
 // MARK: - The wiring, read as text
 
@@ -316,8 +507,11 @@ do {
     check(start.contains("SessionLock.shared.onScreen = { [cameraSink] here in cameraSink.accountOnScreen(here) }"), "Sill.app's sink hears it, set before the host starts")
 
     let coordinator = source("Sources/SillHost/StreamCoordinator.swift")
-    check(part(coordinator, from: "    package func start(preselect:", to: "for line in testHookLines").contains("MainWatch.shared.start(appKitLoop: appKitLoop, testHost: server.isTestHost)"),
-          "the watch starts with the host")
+    check(part(coordinator, from: "    package func start(preselect:", to: "for line in testHookLines").contains("MainWatch.shared.start(appKitLoop: appKitLoop, testHost: server.isTestHost,\n                               reopening: Reopener.start(real: PrivacyPolicy.locksForReal(synthetic: synthetic, bundled: !testHooks), testHost: server.isTestHost))"),
+          "the watch starts with the host, and only Sill.app itself is opened again")
+    check(coordinator.contains("if let away = reopened.owed { privacy.takeOver(away: away) }") && coordinator.contains("if let line = reopened.line { print(line) }"),
+          "a Sill that opened itself again says so, and takes the lock it owes over")
+    check(coordinator.contains("didSet { LeftBehind.windows(fits.entries.values.map { ($0.handle.element, $0.record) }) }"), "the windows Sill sized noted for an end")
     for (what, place) in [("a change of this Mac's lock", "private func lockChanged() async {"), ("a change of this Mac's displays", "displays.watchReconfiguration {"),
                           ("a device's arrival", "server.onClientConnected = {"), ("a device's message", "private func handle(_ message: StreamMessage"),
                           ("a switch of what streams", "    func select(_ source: StreamSource"),
@@ -326,12 +520,43 @@ do {
         check(at.contains("MainWork.began(\"\(what)\")"), "noted as it begins: \(what)")
     }
     let hooks = source("Sources/SillHost/TestHooks.swift")
-    check(hooks.contains("\"SILL_TEST_MAIN_WATCH\", \"SILL_TEST_MAIN_STALL\""), "the test's variables are said ignored elsewhere")
+    check(hooks.contains("\"SILL_TEST_MAIN_WATCH\", \"SILL_TEST_MAIN_STALL\", \"SILL_TEST_REOPEN\""), "the test's variables are said ignored elsewhere")
     let watchdog = source("Sources/SillHost/PrivacyWatchdog.swift")
     let end = part(watchdog, from: "    private func end(bundlePath: String) -> Never {", to: "\n    }\n")
     if let said = end.range(of: "MainWatch.printCalls()"), let flushed = end.range(of: "HostLog.shared.flush()"), let bound = end.range(of: "_exit(70) }") {
         check(bound.lowerBound < said.lowerBound && said.lowerBound < flushed.lowerBound, "a hung Sill ended behind the black says its calls first, its end already bounded")
     } else { check(false, "a hung Sill ended behind the black says its calls") }
+    check(end.contains("Reopener.remember(.dark)") && end.contains("Reopener.launch(command)"), "it is counted with the others, and opened again the same way")
+
+    // The reopening itself: nothing ends before its successor started, and every wait has an end.
+    let reopener = source("Sources/SillHost/Reopener.swift")
+    let go = part(reopener, from: "    private static func go(_ command: [String]", to: "\n    }\n")
+    let steps = ["within(2) { fflush(stdout); HostLog.shared.flush() }", "guard still() else { return .recovered }", "guard remember(.stuck) else { return .unremembered }",
+                 "within(3) { LeftBehind.putRight(dry: dry) }", "try launch(command)", "return .notStarted(\"open ended", "return .notStarted(error", "        _exit(70)"]
+    let places = steps.map { go.range(of: $0)?.lowerBound }
+    check(!places.contains(nil) && zip(places, places.dropFirst()).allSatisfy { $0! < $1! }, "the log on the disk, still stuck, counted, put right, started, then ended: \(places.map { $0 != nil })")
+    check(count("_exit(", reopener) == 1, "one end")
+    check(part(reopener, from: "        if real {\n", to: "        return MainWatch.Reopening").contains("command = DarkenPolicy.reopenCommand(bundlePath: Bundle.main.bundleURL.path)")
+          && reopener.contains("} else if testHost, let path = env[\"SILL_TEST_REOPEN\"]"), "Sill.app by the watchdog's command, a test host only with its variable")
+    check(reopener.contains("return records().last?.text == r.text"), "the count read back before anything ends")
+    let right = part(reopener, from: "    static func putRight(dry: Bool) {", to: "\n    }\n}")
+    check(right.contains("        if !dry {\n") && right.contains("VirtualStage.emergencyRestore()") && right.contains("s.keys.subtracting(modifiers).sorted() + modifiers.sorted()"),
+          "a dry run posts and moves nothing; the modifiers up last; the window on Sill's display home")
+    let injector = source("Sources/SillHost/InputInjector.swift")
+    check(injector.contains("LeftBehind.posted(event.type)") && injector.contains("LeftBehind.key(stroke.virtualKey, down: stroke.down)"), "what devices hold down noted at every post")
+    check(source("Sources/SillHost/PrivacyLock.swift").contains("private var state: PrivacyPolicy.State { didSet { LeftBehind.owes(state.owed) } }"), "the lock owed noted at every change")
+    check(count("MainWork.run(\"the keychain\", mayAsk: true)", source("Sources/SillHost/KeychainIdentityStore.swift")) == 4, "every call of the keychain may be a question")
+    let permissions = source("Sources/SillMenuBar/Permissions.swift")
+    check(permissions.contains("mayAsk: true) { CGRequestScreenCaptureAccess() }") && permissions.contains("mayAsk: true) { AXIsProcessTrustedWithOptions(options) }"), "and macOS's two alerts")
+    check(start.contains("Reopener.whileUpdating { UpdateInstaller.readNote(AppUpdater.pendingNote) != nil }"), "an update that proves itself is its watcher's, set before the host starts")
+    // The modal-loop rule holds: nothing of Sill.app runs a modal loop, so none holds the main thread.
+    let app = root.appendingPathComponent("Sources/SillMenuBar")
+    let modal = ((try? FileManager.default.contentsOfDirectory(atPath: app.path)) ?? []).filter { $0.hasSuffix(".swift") }.flatMap { file in
+        source("Sources/SillMenuBar/" + file).split(separator: "\n").filter { line in
+            !line.drop(while: { $0 == " " }).hasPrefix("//") && [".runModal(", "popUp(positioning", "beginModalSession"].contains { line.contains($0) }
+        }.map { file + ": " + $0 }
+    }
+    check(modal.isEmpty, "no modal loop of Sill's own: \(modal)")
 }
 
 print("\(checks) checks, \(failures) failed")

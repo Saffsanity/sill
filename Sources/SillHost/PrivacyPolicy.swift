@@ -202,6 +202,24 @@ package enum PrivacyPolicy {
         /// off so the ticks keep their time.
         var pending: Bool { waitingSince != nil || confirmingSince != nil }
 
+        /// Whether this Mac's lock is owed should Sill end now without a quit (stuck: ReopenPolicy), for the Sill that opens
+        /// next: a visit or its wait that would end in one, and whether it had a session away from home. Nil: none is.
+        var owed: Bool? {
+            guard on, !quitting, sessions > 0 || waitingSince != nil, !onlyAway || awaySeen,
+                  !(sparesUnlockHere && unlockedHere) else { return nil }
+            return awaySeen
+        }
+
+        /// The first thing in the life of a Sill that opened itself again: the visit the one before owed ends here, as a
+        /// dropped connection's does, so the Mac locks unless a device is back in time.
+        mutating func takeOver(away: Bool, at now: Double) -> [Action] {
+            guard on, sessions == 0, !pending else { return [] }
+            _ = sessions(1, at: now)
+            joined(away: away)
+            departed(dropped: true)
+            return sessions(0, at: now)
+        }
+
         /// The server's count of registered sessions changed. The last one leaving with the switch on starts the wait,
         /// unless Only after a device away from home is on and no session of the visit was away (its line says so);
         /// one registering ends it.
