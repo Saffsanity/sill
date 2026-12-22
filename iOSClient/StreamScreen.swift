@@ -695,7 +695,7 @@ struct StreamScreen: View {
         // Full Keyboard Access (none of which makes a touch): something happening, for its rule.
         .onChange(of: drawerOpen) { _, open in
             client.noteAction()
-            drawerSearchPending = open && AppDrawer.searchesOnOpen(personsKeyboardUp: keyboardShown, client: client)
+            drawerSearchPending = open && AppDrawer.searchesOnOpen(personsKeyboardUp: keyboardShown, hardwareKeyboard: overlay.policy.attached, client: client)
         }
         .onChange(of: settingsOpen) { _, _ in client.noteAction() }
         .onChange(of: keyboardShown) { _, _ in client.noteAction() }
@@ -979,6 +979,17 @@ struct StreamScreen: View {
             }
         }
         if fullScreen.startHidden, fullScreen.hint == .every { showHint() }
+        // `-SillDrawerOpenAt <s>`: the Apps list opened s seconds in as the Apps button opens it, its motion and all (the
+        // mock too; `-SillDrawer 1` opens it from the start there), so the harness can photograph what it opens with
+        // (Keyboard When Apps Opens).
+        let drawerAt = defaults.double(forKey: "SillDrawerOpenAt")
+        if drawerAt > 0 {
+            after(drawerAt) {
+                print("harness: the Apps button tapped at " + Self.points(CGFloat(drawerAt)) + " s")
+                closeSettings(.bar)
+                withAnimation(.easeOut(duration: 0.18)) { drawerOpen = true }
+            }
+        }
         guard live else { return }
         client.runSoundArguments()
         // `-SillDesktopTapAt <s>[,<s>…]` (live): the Desktop button tapped at those seconds, as a finger does
@@ -3050,18 +3061,19 @@ struct AppDrawer: View {
     /// or DEBUG `-SillDrawerSearch` (ContentView's contract).
     @FocusState private var searchFocused: Bool
 
-    /// Whether a drawer opening now takes the keyboard for its search field. Not while the person's own
-    /// keyboard is up, which they raised to type to the Mac and the drawer leaves up (a tap on the box
-    /// still takes it); a hardware keyboard's hold is no one's, so its keys type to search and go back to the
-    /// Mac as the drawer closes (HardwareKeyboardPolicy's takers). Not for a locked Mac's drawer, which has
-    /// no search field (it would take the keyboard later, as the Mac unlocks). Never for the DEBUG harness's
-    /// `-SillDrawer`, whose photos show the drawer as it was (`-SillDrawerSearch` shows it with a keyboard).
-    static func searchesOnOpen(personsKeyboardUp: Bool, client: StreamClient) -> Bool {
+    /// Whether a drawer opening now takes the keyboard for its search field (AppsKeyboard, Keyboard When Apps Opens): with
+    /// the switch on, or a hardware keyboard, which draws none. Not while the person's own keyboard is up, which they
+    /// raised to type to the Mac and the drawer leaves up (a tap on the box still takes it); a hardware keyboard's hold is
+    /// no one's, so its keys type to search and go back to the Mac as the drawer closes (HardwareKeyboardPolicy's takers).
+    /// Not for a locked Mac's drawer, which has no search field (it would take the keyboard later, as the Mac unlocks).
+    /// Never for the DEBUG harness's `-SillDrawer`, whose photos show the drawer as it was (`-SillDrawerSearch` shows it
+    /// with a keyboard, `-SillDrawerOpenAt` as the Apps button opens it).
+    static func searchesOnOpen(personsKeyboardUp: Bool, hardwareKeyboard: Bool, client: StreamClient) -> Bool {
         #if DEBUG
         if UserDefaults.standard.bool(forKey: "SillDrawer") { return false }
         #endif
-        let locked = client.lockWhy != nil && !client.lockView
-        return !personsKeyboardUp && !locked
+        return AppsKeyboard.opensReady(switchOn: AppsKeyboard.on(stored: UserDefaults.standard.object(forKey: AppsKeyboard.key)),
+                                       up: personsKeyboardUp, attached: hardwareKeyboard, searches: client.lockWhy == nil || client.lockView)
     }
 
     var body: some View {
