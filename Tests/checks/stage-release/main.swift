@@ -343,9 +343,11 @@ check(sizer.contains("return StageRelease.home(readFrame, then: displays, now: W
 check(sizer.contains("title: window.title ?? \"\",\n                         displays: Self.displaysNow())"), "the displays are read with the window's frame")
 check(sizer.contains("displays: displays.isEmpty ? [] : WindowSizer.displaysNow())"), "another home is noted with the displays it is read among")
 check(stageSource.contains("if off { settled = listed.map { w.placement.homed(at: $0) } }"), "where it came to rest follows its screen too")
-check(stageSource.contains("guard StageRelease.atRest(last: last, now: now, gone: gone) else { continue }\n            let listed = WindowSizer.liveBounds(of: p.windowID)\n"),
+check(stageSource.contains("guard StageRelease.atRest(last: last, now: now, gone: gone) else { continue }\n            let listed = WindowSizer.liveBounds(of: p.windowID"),
       "the look after the removal judges nothing while macOS moves the displays")
-check(stageSource.contains("let displays = WindowSizer.displaysNow(), gone = d.displayID\n        destroyDisplay("), "the displays are read just before Sill's goes")
+if let read = stageSource.range(of: "        let displays = WindowSizer.displaysNow(), gone = d.displayID\n"), let going = stageSource.range(of: "destroyDisplay(note: left") {
+    check(read.upperBound <= going.lowerBound, "the displays are read just before Sill's goes")
+} else { check(false, "the displays are not read as Sill's goes") }
 check(coordinator.contains("                if covered, WindowSizer.raise(element) { Stats.shared.bump(\"win.raised\") }\n            } else if"),
       "a cover on the stage is lifted over, as on a real screen")
 

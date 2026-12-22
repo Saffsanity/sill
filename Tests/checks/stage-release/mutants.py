@@ -1,4 +1,4 @@
-"""Mutants of StageRelease.swift (Sources/SillHost) and of the way out's wiring (VirtualStage.swift, StreamCoordinator.swift, WindowSizer.swift):
+"""Mutants of StageRelease.swift (Sources/SillHost) and of the way out's wiring (VirtualStage.swift, StreamCoordinator.swift):
 each changes one file in one place, is compiled with the check (main.swift) and must make it fail. A mutant that does not
 compile is not counted as caught. The wiring's mutants change the source the check reads as text, and are put back after.
 usage: mutants.py"""
@@ -10,7 +10,7 @@ os.makedirs(OUT, exist_ok=True)
 RULE = "Sources/SillHost/StageRelease.swift"
 STAGE = "Sources/SillHost/VirtualStage.swift"
 COORD = "Sources/SillHost/StreamCoordinator.swift"
-SIZER = "Sources/SillHost/WindowSizer.swift"
+SIZER = "Sources/SillHost/WindowSizer.swift"      # its wiring too
 HELD = "        if let held, !held.stage, let screen = again(held, then: then, now: now) {\n"
 MOVED = "            return .at(read.offsetBy(dx: screen.frame.minX - held.frame.minX, dy: screen.frame.minY - held.frame.minY))\n"
 LOST = "              held?.stage == true || stage.frame.origin == .zero || read.intersects(stage.frame),\n"
@@ -21,6 +21,24 @@ OVERLAP = "        return overlap.isNull || overlap.width <= 0 || overlap.height
 DECIDE = "        if leftStage(listed: listed, home: home, stage: stage) { return .remove(left: true) }\n        return elapsed >= commitDeadline ? .remove(left: false) : .wait\n"
 AFTER = "        guard let listed else { return .gone }\n        return same(listed, settled ?? home) ? .stay : .putBack\n"
 MUTANTS = [
+    # The home follows its screen (Sill's display the main one)
+    (RULE, "H1 the home kept as bare points", MOVED, "            return .at(read)\n"),
+    (RULE, "H2 the screen that holds least of it", "        let held = then.filter { share($0) > 0 }.max { share($0) < share($1) }\n",
+     "        let held = then.filter { share($0) > 0 }.min { share($0) < share($1) }\n"),
+    (RULE, "H3 Sill's display a screen like another", HELD, "        if let held, let screen = again(held, then: then, now: now) {\n"),
+    (RULE, "H4 moved sideways only", MOVED, "            return .at(read.offsetBy(dx: screen.frame.minX - held.frame.minX, dy: 0))\n"),
+    (RULE, "H5 a screen known by its ID alone", "        if let same = now.first(where: { $0.id == d.id && $0.uuid == d.uuid }) { return same }\n",
+     "        if let same = now.first(where: { $0.id == d.id }) { return same }\n"),
+    (RULE, "H6 a screen plugged in again not known", TWINS, "        return nil\n"),
+    (RULE, "H7 a twin guessed", TWINS, "        return twins.first\n"),
+    (RULE, "H8 found on a display of Sill's since made again, left there", LOST,
+     "              stage.frame.origin == .zero || read.intersects(stage.frame),\n"),
+    (RULE, "H9 the place on Sill's display kept once its monitor went", LOST, "              held?.stage == true || stage.frame.origin == .zero,\n"),
+    (RULE, "H14 its monitor gone, shifted points kept", LOST, "              held?.stage == true || read.intersects(stage.frame),\n"),
+    (RULE, "H10 the displays believed at once", REST, "        return true\n"),
+    (RULE, "H11 believed with no main display among them", REST, "        return rest == last.filter { $0.id != gone }\n"),
+    (RULE, "H12 believed as they change", REST, "        return rest.contains { $0.frame.origin == .zero }\n"),
+    (RULE, "H13 Sill's display's going taken for a change", REST, "        return rest == last && rest.contains { $0.frame.origin == .zero }\n"),
     # The rule
     (RULE, "S1 the display removed at once (the order before 2026-11-12)", "    static let commitDeadline: Double = 1.0\n", "    static let commitDeadline: Double = 0\n"),
     (RULE, "S2 a 5 s deadline", "    static let commitDeadline: Double = 1.0\n", "    static let commitDeadline: Double = 5\n"),
@@ -51,24 +69,6 @@ MUTANTS = [
     (RULE, "S22 never another display", "        return online.first { $0 != stage }\n", "        return nil\n"),
     (RULE, "S23 another display before the main one", "        if main != stage { return main }\n", "        if main != stage { return online.first { $0 != stage } }\n"),
     (RULE, "S24 the stage itself a home", "        return online.first { $0 != stage }\n", "        return online.first\n"),
-    # The home follows its screen (Sill's display the main one)
-    (RULE, "H1 the home kept as bare points", MOVED, "            return .at(read)\n"),
-    (RULE, "H2 the screen that holds least of it", "        let held = then.filter { share($0) > 0 }.max { share($0) < share($1) }\n",
-     "        let held = then.filter { share($0) > 0 }.min { share($0) < share($1) }\n"),
-    (RULE, "H3 Sill's display a screen like another", HELD, "        if let held, let screen = again(held, then: then, now: now) {\n"),
-    (RULE, "H4 moved sideways only", MOVED, "            return .at(read.offsetBy(dx: screen.frame.minX - held.frame.minX, dy: 0))\n"),
-    (RULE, "H5 a screen known by its ID alone", "        if let same = now.first(where: { $0.id == d.id && $0.uuid == d.uuid }) { return same }\n",
-     "        if let same = now.first(where: { $0.id == d.id }) { return same }\n"),
-    (RULE, "H6 a screen plugged in again not known", TWINS, "        return nil\n"),
-    (RULE, "H7 a twin guessed", TWINS, "        return twins.first\n"),
-    (RULE, "H8 found on a display of Sill's since made again, left there", LOST,
-     "              stage.frame.origin == .zero || read.intersects(stage.frame),\n"),
-    (RULE, "H9 the place on Sill's display kept once its monitor went", LOST, "              held?.stage == true || stage.frame.origin == .zero,\n"),
-    (RULE, "H14 its monitor gone, shifted points kept", LOST, "              held?.stage == true || read.intersects(stage.frame),\n"),
-    (RULE, "H10 the displays believed at once", REST, "        return true\n"),
-    (RULE, "H11 believed with no main display among them", REST, "        return rest == last.filter { $0.id != gone }\n"),
-    (RULE, "H12 believed as they change", REST, "        return rest.contains { $0.frame.origin == .zero }\n"),
-    (RULE, "H13 Sill's display's going taken for a change", REST, "        return rest == last && rest.contains { $0.frame.origin == .zero }\n"),
     # The wiring
     (COORD, "W1 select's Desktop back to removing at once", "                await stage.leaveFullScreenIfNeeded()\n                await stage.releaseHome()\n            }",
      "                await stage.leaveFullScreenIfNeeded()\n                stage.release()\n            }"),
@@ -91,8 +91,7 @@ MUTANTS = [
     (STAGE, "W13 a picked window found on Sill's display goes back to it", "            p = p.homed(at: home)\n", ""),
     (STAGE, "W14 where it came to rest kept as bare points", "settled = listed.map { w.placement.homed(at: $0) }", "settled = w.placement"),
     (STAGE, "W15 the look after judges as the displays move", "            guard StageRelease.atRest(last: last, now: now, gone: gone) else { continue }\n", ""),
-    (STAGE, "W16 the displays read once Sill's has gone", "        let displays = WindowSizer.displaysNow(), gone = d.displayID\n        destroyDisplay(note: left ? \"\\(name) home after \\(Self.ms(since: t0)) ms\"\n",
-     "        let gone = d.displayID\n        destroyDisplay(note: left ? \"\\(name) home after \\(Self.ms(since: t0)) ms\"\n"),
+    (STAGE, "W16 the displays read once Sill's has gone", "        let displays = WindowSizer.displaysNow(), gone = d.displayID\n", "        let gone = d.displayID\n"),
 ]
 caught = 0
 originals = {}
