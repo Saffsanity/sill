@@ -455,6 +455,9 @@ struct ContentView: View {
 ///   insertion) and `-SillSecondWindow 1` (a second window opens 2 s after launch: with two, the bar
 ///   gets none of the Mac's menus). The console's "menus: …" and "menubar: …" lines say what
 ///   happened.
+/// * `-SillWindowFrontAt <s>[,<s>…]` — with `-SillSecondWindow 1`, in the normal app: at each of these seconds the
+///   Sill window that is out of sight comes to the front, as a person switching windows brings it. The console's
+///   "window: …" lines say what each window's session does (WindowSessionPolicy, issue #359).
 /// * `-SillPointer <state>` — the pointer sprite in one of docs/pointer-visibility-plan.md's states,
 ///   over the mock's 2800×1800 frame, drawn as a dim rectangle so a photo shows where the frame is
 ///   (the mock never streams): `mac@0.40,0.30` (the Mac has the pointer, over the stream: its arrow
@@ -533,8 +536,9 @@ struct ContentView: View {
 ///   when `-SillAppStoreURL https://apps.apple.com/app/id000000000` gives the link an address) or
 ///   `notice` (a goodbye reason this build does not know: the Mac's two-line message, no link);
 ///   or remote access's: `remote` (Remote rows), `addmac`, `addcode`, `addcodeerror`, `pairing`,
-///   `remotedial`, `remotefail` (with `-SillRemoteFailure vpnoff|timeout|timeoutip|refused|dns|
-///   wrongmac|revoked|notsill|gaveup|quit|removed|remoteoff`), `camera` (refused), `externalpair`
+///   `remotedial`, `remotefail` (with `-SillRemoteFailure vpnoff|timeout|timeoutip|nocellular|refused|dns|
+///   wrongmac|revoked|notsill|noaddress|gaveup|quit|removed|remoteoff`; under vpnoff, timeout, timeoutip,
+///   nocellular, refused and notsill the line that says which way the dial went, with Copy, #525), `camera` (refused), `externalpair`
 ///   (an outside link's confirmation) or `addaddress` (a saved Mac's Add an Address card over its
 ///   Remote rows; `-SillAddressProblem address|zone|notkeepable|alreadydialed|full|missing` gives
 ///   it a problem line, `-SillAddressAdded 1` the added one); or pairing at home's
@@ -1698,6 +1702,11 @@ struct ConnectScreen: View {
             .padding(.horizontal, 10)
             .padding(.bottom, 4)
 
+        // Which way a remote dial that failed went, under the words it failed with, while they are the status line (#525).
+        if let note = client.dialNote, note.status == client.status {
+            DialNoteLine(note: note)
+        }
+
         // A file shared into Sill (StreamClient+Files) waits for a session that takes files: once there is one,
         // the stream's chip asks to send it; until then this line says so, with Cancel.
         if let shared = client.filesShared, !client.connected {
@@ -2222,6 +2231,48 @@ struct VersionLine: View {
 
     private func copy() {
         UIPasteboard.general.string = label.text
+    }
+}
+
+/// Which way a remote dial that failed went ("Sill tried 100.101.102.103 over cellular, outside the VPN."), under the
+/// status line it failed with, and Copy, which puts the dial's whole report on the clipboard for a bug report (DialNote,
+/// DialReport, issue #525): a button, not a long press, so that someone asked for it can find it.
+struct DialNoteLine: View {
+    let note: DialNote
+    @State private var copied = false
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(note.line)
+                .font(.system(size: 13))
+                .foregroundStyle(Palette.muted)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 8)
+            Button(action: copy) {
+                Text(copied ? DialReport.Copy.copied : DialReport.Copy.button)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Palette.accent)
+                    // About 44 pt to tap, which the layout never sees (as the footer's links).
+                    .padding(.vertical, 14)
+                    .padding(.horizontal, 10)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(.vertical, -14)
+            .padding(.horizontal, -10)
+            .accessibilityLabel(copied ? DialReport.Copy.copied : DialReport.Copy.spoken)
+            .accessibilityHint(DialReport.Copy.hint)
+        }
+        .padding(.horizontal, 10)
+        .padding(.bottom, 6)
+        .onChange(of: note) { _, _ in copied = false }
+    }
+
+    private func copy() {
+        UIPasteboard.general.string = note.copied
+        AccessibilityNotification.Announcement(DialReport.Copy.copied).post()
+        withAnimation(.easeOut(duration: 0.15)) { copied = true }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { withAnimation(.easeOut(duration: 0.2)) { copied = false } }
     }
 }
 

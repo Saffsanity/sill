@@ -91,6 +91,15 @@ MUTANTS = [
     ("K9 the footnote without ⌘Q's exception", " ⌘Q still quits Sill.", ""),
     ("K10 the switch's key renamed (a stored choice lost)", "    static let key = \"Sill.macKeyCommands\"\n",
      "    static let key = \"Sill.macShortcuts\"\n"),
+    # iPadOS's focus and the picture (PictureFocus, #471)
+    ("F1 the picture never has the focus (0.7.0's)", "static func takes(holdsKeyboard: Bool) -> Bool { holdsKeyboard }",
+     "static func takes(holdsKeyboard: Bool) -> Bool { false }"),
+    ("F2 the picture has the focus while something else has the keyboard", "static func takes(holdsKeyboard: Bool) -> Bool { holdsKeyboard }",
+     "static func takes(holdsKeyboard: Bool) -> Bool { true }"),
+    ("F3 a Tab takes the focus away", "-> Bool { !(holdsKeyboard && onIt && !toIt) }", "-> Bool { true }"),
+    ("F4 the focus never leaves the picture", "-> Bool { !(holdsKeyboard && onIt && !toIt) }", "-> Bool { !(onIt && !toIt) }"),
+    ("F5 the focus never comes to the picture", "-> Bool { !(holdsKeyboard && onIt && !toIt) }", "-> Bool { !holdsKeyboard }"),
+    ("F6 the bar's own moves held", "-> Bool { !(holdsKeyboard && onIt && !toIt) }", "-> Bool { !(holdsKeyboard && !toIt) }"),
 ]
 caught = 0
 for name, old, new in MUTANTS:

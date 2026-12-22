@@ -189,6 +189,28 @@ struct HardwareKeyboardPolicy: Equatable {
     }
 }
 
+/// Where iPadOS's focus is while the picture has the keyboard (issue #471, whose reporter found the cause and tried the
+/// fix on an iPad Air). With a hardware keyboard, iPadOS keeps one item of a window focused (UIFocusSystem: Tab and the
+/// arrows move it) and hands every key to that item first, before the first responder. The stream's input view could not
+/// have it, so a button of the bar did: Space pressed that button, which opened the Apps drawer, and the Mac got no space.
+///
+/// So the input view can have the focus while it holds the keyboard (`takes`), asks for it as it takes the keyboard and as
+/// one is attached (InputOverlayView.takeFocus), with no ring drawn round the picture, and keeps it (`leaves`): Tab, an
+/// arrow and a click on the bar move nothing, since every key is the Mac's then. Letting go of the keyboard (the Settings
+/// panel, the Apps drawer's search, the tour) lets the focus go with it, so those are gone through with Tab as ever.
+///
+/// An iPhone has no focus to move (UIFocusSystem.focusSystem(for:) is nil there), nor has an iPad without a keyboard.
+/// Pure: checked in Tests/checks/hardware-keyboard.
+enum PictureFocus {
+    /// Whether the input view can have the focus: only while it is first responder, so no key ever goes to the Mac through it
+    /// while something else has the keyboard.
+    static func takes(holdsKeyboard: Bool) -> Bool { holdsKeyboard }
+
+    /// Whether the focus may move, asked of the view it is on and of the one it goes to: not away from the picture (`onIt`, not
+    /// `toIt`) while the picture holds the keyboard.
+    static func leaves(holdsKeyboard: Bool, onIt: Bool, toIt: Bool) -> Bool { !(holdsKeyboard && onIt && !toIt) }
+}
+
 /// Send ⌘ Shortcuts to ‹Mac› (issue #129, PR #263 by addhumal, #404): on a Mac running the iPad app, whether the
 /// stream's input view claims ⌘W, ⌘C, ⌘V and the other ⌘ shortcuts with key commands while it holds the keyboard
 /// (InputOverlayView's `shortcutCommands`, `ForwardedKeys.shortcutCommandKeys`), so they go to the streamed Mac and

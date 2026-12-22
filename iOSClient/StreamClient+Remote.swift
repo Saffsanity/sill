@@ -465,6 +465,7 @@ extension StreamClient {
             return
         }
         cancelRemoteDial()
+        dialNote = nil
         if let old = connection, !connected {      // a home connection still coming up
             connection = nil
             old.cancel()
@@ -515,7 +516,7 @@ extension StreamClient {
                     self.status = why == .automatic ? "Reconnecting to \(self.hostName) remotely…" : "Connecting to \(self.hostName) remotely…"
                 } else if winner.fingerprint != pin {
                     winner.connection.cancel()           // cannot happen: the verify block took no other key
-                    self.remoteDialFailed(macID: macID, why: why, failure: .wrongMac, candidate: winner.candidate)
+                    self.remoteDialFailed(macID: macID, why: why, failure: .wrongMac, candidate: winner.candidate, report: winner.report)
                     return
                 }
                 self.remoteWinner(winner, macID: macID, why: why)
@@ -525,7 +526,7 @@ extension StreamClient {
             DispatchQueue.main.async {
                 guard let self, let connector, self.remoteDial === connector else { return }
                 self.remoteDial = nil
-                self.remoteDialFailed(macID: macID, why: why, failure: failed.failure, candidate: failed.candidate)
+                self.remoteDialFailed(macID: macID, why: why, failure: failed.failure, candidate: failed.candidate, report: failed.report)
             }
         }
         connector.start()
@@ -563,7 +564,7 @@ extension StreamClient {
         print("remote: \(w.candidate.key) is ready (\(route.phrase)); waiting for the window list")
         #endif
         let c = w.connection
-        adopt(c, session: Session(route: .remote(route), macID: macID, bonjourName: nil, candidate: w.candidate, why: why))
+        adopt(c, session: Session(route: .remote(route), macID: macID, bonjourName: nil, candidate: w.candidate, why: why, dial: w.report))
         let deadline = DispatchWorkItem { [weak self] in
             guard let self, self.connection === c, !self.connected else { return }
             self.connectionLost(c, end: .noWindowList)
@@ -605,7 +606,9 @@ extension StreamClient {
 
     /// Every attempt failed, or the winner failed before its window list. An automatic dial tries
     /// again (2, 4, 8, then every 10 s) unless the Mac answered for good; anything else says why.
-    func remoteDialFailed(macID: String, why: DialReason, failure: RemoteDialPolicy.Failure, candidate: RemoteDialPolicy.Candidate?) {
+    /// `report`: every address the dial tried and the way each went, for the line under those words (`noteDial`, #525).
+    func remoteDialFailed(macID: String, why: DialReason, failure: RemoteDialPolicy.Failure, candidate: RemoteDialPolicy.Candidate?,
+                          report: DialReport) {
         let name = displayName(macID)
         // Every address the dial had, the remembered ones too: a VPN off on the Mac while this device
         // connected at home is still named ("…or Tailscale may be off on the Mac").
@@ -621,9 +624,12 @@ extension StreamClient {
             case .revoked, .wrongMac, .remoteOff:
                 r.remoteAllowed = false          // the Mac answered for good; its rows still count
                 status = words
+            case .noAddress:
+                r.remoteAllowed = false          // nothing to dial; the line says it waits for the Mac's row
             default:
                 r.remoteFailures += 1
                 r.nextRemoteAt = ProcessInfo.processInfo.systemUptime + DiscoveryPolicy.remoteRetryDelay(afterFailures: r.remoteFailures)
+                r.lastDial = Reconnect.Dial(failure: failure, candidate: candidate, report: report)
                 status = "Reconnecting to \(name) remotely…"
             }
             reconnect = r
@@ -635,8 +641,33 @@ extension StreamClient {
             status = failure == .remoteOff ? words : "\(name) is saved. Tap it to connect."
         case .tap, .connectRemotely, .launchArgument:
             status = words
+            noteDial(failure: failure, candidate: candidate, report: report)
         }
         discoveryChanged()
+    }
+
+    /// The line under the status line that is there now: which way the dial behind it went, with its whole report for
+    /// Copy (DialReport, issue #525). None where the way says nothing. Main thread.
+    private func noteDial(failure: RemoteDialPolicy.Failure, candidate: RemoteDialPolicy.Candidate?, report: DialReport) {
+        guard let line = report.line(failure: failure, candidate: candidate, device: Self.deviceWord) else { return }
+        dialNote = DialNote(status: status, line: line,
+                            copied: report.copied(result: DialReport.result(failure), about: Self.aboutThisApp, at: Date()))
+        #if DEBUG
+        print("remote: “\(line)”")
+        #endif
+    }
+
+    /// This session's own report, for the Settings panel's "Connected through ‹VPN›."; nil at home. Main thread.
+    func copiedDial(_ route: RemoteRoute) -> String? {
+        session?.dial.map { $0.copied(result: DialReport.result(connected: route.phrase), about: Self.aboutThisApp, at: Date()) }
+    }
+
+    /// This app and device as DialReport names them: never the device's name.
+    static var aboutThisApp: DialReport.About {
+        let info = Bundle.main.infoDictionary
+        let version = info?["CFBundleShortVersionString"] as? String ?? "?", build = info?["CFBundleVersion"] as? String ?? "?"
+        return DialReport.About(device: deviceWord, version: "\(version) (\(build))", model: ClientStatsReporter.deviceName,
+                                system: UIDevice.current.systemVersion)
     }
 
     /// The connection ended (StreamClient.connectionLost). The Mac's own words first: a notice
@@ -664,7 +695,8 @@ extension StreamClient {
             } ?? .posix(ECONNRESET)
             let failure = s.candidate.flatMap { RemoteDialPolicy.classify(how, candidate: $0, usedTunnel: nil) } ?? .noAnswer
             tearDown(status: status, restartSearch: false)
-            remoteDialFailed(macID: id, why: s.why ?? .tap, failure: failure, candidate: s.candidate)
+            remoteDialFailed(macID: id, why: s.why ?? .tap, failure: failure, candidate: s.candidate,
+                             report: (s.dial ?? DialReport()).endingConnected(how))
             return
         }
         // At home over TLS: removed, pairing now required, or another key as the saved Mac
@@ -706,11 +738,12 @@ extension StreamClient {
         }
     }
 
-    /// Picture in Picture ended with Sill in the background (PictureInPicturePolicy.endsSession, #379), or the
-    /// time iOS gave the session in the background ran out (StreamClient's `backgroundGrace`): the
+    /// Picture in Picture ended with Sill in the background (PictureInPicturePolicy.endsSession, #379), the
+    /// time iOS gave the session in the background ran out (StreamClient's `backgroundGrace`), or this window
+    /// has been out of sight for WindowSessionPolicy.hiddenGrace while Sill ran on (StreamClient+Window, #359): the
     /// session ends now, its connection closed from this side, so the Mac stops capturing for this device at
     /// once and reads nothing as a slow link. The connect screen says what a loss says, and the automatic
-    /// reconnect is held until Sill is back (`reconnectAtReturn`), then starts as for a loss seen then: as
+    /// reconnect is held until this window is back (`reconnectAtReturn`), then starts as for a loss seen then: as
     /// after a stay in the background that iOS suspended, whose loss is only seen on the return. Started now,
     /// a remote dial could connect in the background (its dials do not wait for the foreground, as a row's
     /// do), and its 120 s could run out while the device is locked. From StreamClient's
@@ -723,7 +756,7 @@ extension StreamClient {
         let outcome = GoodbyePolicy.outcome(nil, mac: name, device: Self.deviceWord, saved: saved != nil)
         let watched = active
         #if DEBUG
-        print("background: the session ends with Sill in the background; its reconnect waits for Sill's return")
+        print("background: the session ends out of sight; its reconnect waits until this window is seen again")
         #endif
         connection = nil        // its close, which its state handler reports, is a stale callback from here
         c.cancel()
@@ -804,6 +837,9 @@ extension StreamClient {
         reconnectCheck?.cancel()
         reconnectCheck = nil
         guard !connected, !moveUnderWay, var r = reconnect else { return false }
+        // A window nobody can see dials nothing by itself (WindowSessionPolicy.dials, #359), unless its picture is in
+        // Picture in Picture; seen again, it looks at once (StreamClient+Window's `windowSeen`).
+        guard WindowSessionPolicy.dials(windowPlace, pictureInPicture: pictureInPictureState.active) else { return false }
         let now = ProcessInfo.processInfo.systemUptime
         let dialingAutomatically = remoteDial != nil || session?.why == .automatic
         guard connection == nil || dialingAutomatically else { return false }
@@ -911,11 +947,14 @@ extension StreamClient {
             }
         }
         var wake = choice.recheckAt
-        if let id = r.macID, r.remoteAllowed, savedMac(id) != nil, !dialingAutomatically {
+        // Only a Mac this device has an address of: one paired at home with its Remote Access off waits for its row.
+        if let id = r.macID, r.remoteAllowed, let mac = savedMac(id), !dialingAutomatically,
+           SavedMacs.hasAddress(mac, now: Date().timeIntervalSince1970) {
             if now >= r.lostAt + DiscoveryPolicy.redialWindow {
                 r.remoteAllowed = false
                 reconnect = r
                 status = "Stopped trying to reach \(r.name). Tap it to try again."
+                if let last = r.lastDial { noteDial(failure: last.failure, candidate: last.candidate, report: last.report) }
             } else {
                 let due = DiscoveryPolicy.remoteDialDue(listed: network != nil || direct != nil, lostAt: r.lostAt,
                                                         networkLeftAt: savedSightings.leftAt[id], rememberedDirect: r.rememberedDirect,

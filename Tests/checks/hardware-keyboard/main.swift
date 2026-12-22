@@ -614,5 +614,66 @@ do {
             && note.contains("⌘Q still quits Sill.") && note.contains("US keyboard layout") && note.hasSuffix("so turn this off."))
 }
 
+// MARK: iPadOS's focus and the picture (#471)
+
+do {
+    typealias F = PictureFocus
+    check("PictureFocus.takes: while the picture holds the keyboard, and never otherwise", F.takes(holdsKeyboard: true) && !F.takes(holdsKeyboard: false))
+    // Every case of leaves: held, on the picture, going to the picture.
+    var wrong: [String] = []
+    for holds in [false, true] {
+        for on in [false, true] {
+            for to in [false, true] where F.leaves(holdsKeyboard: holds, onIt: on, toIt: to) != !(holds && on && !to) {
+                wrong.append("holds \(holds), on it \(on), to it \(to)")
+            }
+        }
+    }
+    check("PictureFocus.leaves: only from the picture while it holds the keyboard is the focus kept" + (wrong.isEmpty ? "" : ": " + wrong.joined(separator: "; ")), wrong.isEmpty)
+
+    /// iPadOS as the report describes it: one item of the window has the focus, Tab moves it on, a click gives it to what is
+    /// clicked, and a key goes to the item that has it, or with none to the first responder. `rule` nil: 0.7.0, whose
+    /// picture could not have the focus.
+    struct Pad {
+        enum Item: Equatable { case picture, apps, keyboard, search }
+        let rule: Bool
+        var holds = true                       // the picture is first responder
+        var focus: Item? = .apps               // the bar's first button, as the report found it
+        var macGot = 0, appsOpened = 0, typedInSearch = 0
+        mutating func move(to next: Item?) {
+            if next == .picture, !(rule && PictureFocus.takes(holdsKeyboard: holds)) { return }
+            if rule, !PictureFocus.leaves(holdsKeyboard: holds, onIt: focus == .picture, toIt: next == .picture) { return }
+            focus = next
+        }
+        mutating func takeKeyboard() { holds = true; if rule { move(to: .picture) } }
+        /// The drawer's search takes the keyboard: the picture lets go first (UIKit resigns it), its focus with it.
+        mutating func openSearch() { holds = false; if focus == .picture { focus = nil }; move(to: .search) }
+        mutating func tab() { move(to: focus == .apps ? .keyboard : .apps) }
+        mutating func space() {
+            switch focus ?? (holds ? .picture : .search) {
+            case .picture: macGot += 1
+            case .apps: appsOpened += 1
+            case .keyboard: break
+            case .search: typedInSearch += 1
+            }
+        }
+    }
+    var old = Pad(rule: false)
+    old.takeKeyboard()
+    for _ in 0..<5 { old.space() }
+    check("0.7.0: Space opens the Apps drawer and the Mac gets none (the report)", old.appsOpened == 5 && old.macGot == 0)
+    var now = Pad(rule: true)
+    now.takeKeyboard()
+    for _ in 0..<5 { now.space() }
+    check("now: five spaces on the Mac, and the drawer stays shut", now.macGot == 5 && now.appsOpened == 0)
+    now.tab(); now.space(); now.move(to: .keyboard); now.space()
+    check("after a Tab, or a click on the bar, Space is still the Mac's", now.macGot == 7 && now.appsOpened == 0)
+    now.openSearch(); now.space(); now.tab(); now.space()
+    check("in the Apps drawer Space types in the search and Tab moves on, as ever", now.typedInSearch == 1 && now.macGot == 7 && now.focus == .apps && now.appsOpened == 1)
+    now.move(to: .picture); now.space()
+    check("nothing goes to the Mac while the picture has let go", now.macGot == 7)
+    now.takeKeyboard(); now.space()
+    check("and the picture has both back when the drawer closes", now.macGot == 8 && now.focus == .picture)
+}
+
 print(fails == 0 ? "ok: \(passes) checks" : "FAILED: \(fails) of \(passes + fails) checks")
 exit(fails == 0 ? 0 : 1)

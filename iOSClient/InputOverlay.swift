@@ -306,6 +306,9 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         strokes.onTouch = { [weak self] touch in self?.zoomTouch(touch) }
         addGestureRecognizer(strokes)
 
+        // iPadOS's focus stays on the picture while it holds the keyboard (PictureFocus), with no ring round it.
+        focusEffect = nil
+
         // iPadOS shows no input source switch while the hardware keyboard's hold draws nothing: the
         // composition label says it instead, for a moment.
         NotificationCenter.default.addObserver(self, selector: #selector(inputModeChanged),
@@ -629,7 +632,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
             scrollFactor = ScrollDirection.factor(source.direction, reversed: StreamClient.reverseScrollOn)
             guard let p = normalized(location, clamped: true) else { return }
             if source.phased {
-                send(.scrollGesture(.began, x: p.x, y: p.y))
+                send(.scrollGesture(.began, x: p.x, y: p.y, reversed: ScrollDirection.reversedMark(factor: scrollFactor)))
                 scrollGestureOpen = true
             }
             // A trackpad's or a wheel's first scroll event begins the pan with its delta already in the
@@ -784,9 +787,10 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         // Begin and end capture the send closure rather than self, so the end still goes out if
         // this view is torn down mid-coast.
         let send = self.send
+        let reversed = ScrollDirection.reversedMark(factor: scrollFactor)
         momentum.start(
             velocity: CGPoint(x: velocity.x * scrollFactor, y: velocity.y * scrollFactor),
-            onBegin: { send(.scrollGesture(.momentumBegan, x: p.x, y: p.y)) },
+            onBegin: { send(.scrollGesture(.momentumBegan, x: p.x, y: p.y, reversed: reversed)) },
             onStep: { [weak self] step in
                 guard let self else { return }
                 let rect = self.videoRect
@@ -1183,6 +1187,31 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
 
     override var canBecomeFirstResponder: Bool { true }
 
+    // iPadOS's focus, which gets a hardware keyboard's keys before the first responder (PictureFocus, #471).
+    override var canBecomeFocused: Bool { PictureFocus.takes(holdsKeyboard: isFirstResponder) }
+
+    override func shouldUpdateFocus(in context: UIFocusUpdateContext) -> Bool {
+        PictureFocus.leaves(holdsKeyboard: isFirstResponder, onIt: context.previouslyFocusedItem === self,
+                            toIt: context.nextFocusedItem === self) && super.shouldUpdateFocus(in: context)
+    }
+
+    /// Asks iPadOS for the focus while this view holds the keyboard: as it takes it, and as a hardware one is attached.
+    /// Nothing on an iPhone, which has none.
+    func takeFocus() {
+        guard isFirstResponder, !isFocused else { return }
+        UIFocusSystem.focusSystem(for: self)?.requestFocusUpdate(to: self)
+    }
+
+    #if DEBUG
+    override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {
+        super.didUpdateFocus(in: context, with: coordinator)
+        if context.nextFocusedItem === self { print("keyboard: iPadOS's focus is on the picture") }
+        if context.previouslyFocusedItem === self {
+            print("keyboard: iPadOS's focus left the picture for " + (context.nextFocusedItem.map { "\(type(of: $0))" } ?? "nothing"))
+        }
+    }
+    #endif
+
     /// None of iPadOS's three-finger editing gestures (undo and redo, copy, cut and paste, the edit
     /// bar): three fingers here are the Mac's (docs/trackpad-gestures-plan.md §6.5). This view is the
     /// one responder Sill makes first, in every layout, and holds no text of its own; the Mac's undo
@@ -1561,6 +1590,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
             #else
             KeyboardFrameMonitor.shared.modeChanged(to: textInputMode?.primaryLanguage)
             #endif
+            takeFocus()
             #if DEBUG
             if !holdsForHardwareKeyboard { KeyboardGhostProbe.shared.watch(window, why: "first responder") }
             #endif
@@ -1578,6 +1608,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
             commitComposition("resigned")
             keyboardProxy?.resigned(self)
             KeyboardFrameMonitor.shared.holds(self, false)
+            if isFocused { setNeedsFocusUpdate() }      // the focus goes with the keyboard (PictureFocus)
         }
         return resigned
     }
@@ -2282,7 +2313,10 @@ final class InputOverlayProxy {
     /// after (a hardware keyboard's hold comes back by itself, `takers`).
     func setKeyboard(shown: Bool) { change(shown ? "the person's keyboard back" : "taken down") { $0.shown(shown) } }
     /// A hardware keyboard attached or the last one went (HardwareKeyboardMonitor).
-    func update(attached: Bool) { change(attached ? "a keyboard attached" : "the keyboard went") { $0.keyboard(attached: attached) } }
+    func update(attached: Bool) {
+        change(attached ? "a keyboard attached" : "the keyboard went") { $0.keyboard(attached: attached) }
+        if attached { view?.takeFocus() }       // the person's own keyboard was up already: iPadOS has a focus to give now
+    }
     /// What is open over the stream that takes the keyboard (StreamScreen).
     func update(takers: Set<HardwareKeyboardPolicy.Taker>) {
         change(takers.isEmpty ? "nothing open" : takers.map(\.rawValue).sorted().joined(separator: ", ") + " open") { $0.takers(takers) }

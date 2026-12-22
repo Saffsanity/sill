@@ -1,0 +1,52 @@
+"""WindowSessionPolicy.swift's mutants (issue #359): each must compile and make window-session/main.swift fail. usage: mutants.py ROOT"""
+import os, sys
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import module
+F = "iOSClient/WindowSessionPolicy.swift"
+KEEPS = "{ s.pictureInPicture || s.staysConnected || s.transferring }"
+M = [
+    ("a hidden window's session ends at once", F, "static let hiddenGrace: Double = 10", "static let hiddenGrace: Double = 0.5"),
+    ("a hidden window's session goes on for a minute", F, "static let hiddenGrace: Double = 10", "static let hiddenGrace: Double = 60"),
+    ("Picture in Picture keeps nothing", F, KEEPS, "{ s.staysConnected || s.transferring }"),
+    ("the switch keeps nothing", F, KEEPS, "{ s.pictureInPicture || s.transferring }"),
+    ("a transfer keeps nothing", F, KEEPS, "{ s.pictureInPicture || s.staysConnected }"),
+    ("a session keeps itself (0.7.0's)", F, KEEPS, "{ s.connected || s.pictureInPicture || s.staysConnected || s.transferring }"),
+    ("a hidden window dials", F, "case .hidden: return pictureInPicture", "case .hidden: return true"),
+    ("Picture in Picture's window dials nothing", F, "case .hidden: return pictureInPicture", "case .hidden: return false"),
+    ("a window that is gone dials", F, "case .gone: return false", "case .gone: return true"),
+    ("a window that is gone dials with Picture in Picture", F, "case .gone: return false", "case .gone: return pictureInPicture"),
+    ("a hidden window searches nearby", F, "-> Bool { place == .shown }", "-> Bool { place != .gone }"),
+    ("the time out of sight counts against the reconnect", F, "return now - max(0, hiddenSince - lostAt)", "return lostAt"),
+    ("a return gives the reconnect all its time again", F, "return now - max(0, hiddenSince - lostAt)", "return now"),
+    ("a loss out of sight is a loss to come", F, "return now - max(0, hiddenSince - lostAt)", "return now - (hiddenSince - lostAt)"),
+    ("a clock gone back moves the loss", F, "guard let hiddenSince, now > hiddenSince else { return lostAt }", "guard let hiddenSince else { return lostAt }"),
+    ("a dial under way is nothing running", F, "var idle: Bool { !connected && !busy }", "var idle: Bool { !connected }"),
+    ("a second word that it went starts the grace again", F, "guard place == .shown else { return .none }\n            place = .hidden", "guard place != .gone else { return .none }\n            place = .hidden"),
+    ("a window that is gone is hidden", F, "guard place == .shown else { return .none }\n            place = .hidden", "guard place != .hidden else { return .none }\n            place = .hidden"),
+    ("the time it went is not kept", F, "            hiddenSince = now\n", ""),
+    ("not looked at as it goes", F, "            return look(s, now: now)\n        }\n\n        /// The window is on screen", "            return .none\n        }\n\n        /// The window is on screen"),
+    ("seen again resumes nothing", F, "return Effects(resume: true, hiddenSince: since)", "return Effects(hiddenSince: since)"),
+    ("seen again forgets when it went", F, "return Effects(resume: true, hiddenSince: since)", "return Effects(resume: true)"),
+    ("a window on screen resumes at every word", F, "guard place != .shown else { return .none }", "guard place != .shown || true else { return .none }"),
+    ("seen again keeps its past", F, "            let since = hiddenSince\n            self = Life()\n", "            let since = hiddenSince\n            place = .shown\n"),
+    ("a window that is gone stays gone", F, "guard place != .shown else { return .none }", "guard place == .hidden else { return .none }"),
+    ("gone ends nothing (0.7.0's)", F, "return Effects(retire: true)", "return .none"),
+    ("gone is only hidden", F, "            place = .gone\n            return Effects(retire: true)", "            place = .hidden\n            return Effects(retire: true)"),
+    ("gone at every word", F, "guard place != .gone else { return .none }\n            self = Life()", "self = Life()"),
+    ("a window on screen loses its session", F, "guard place == .hidden, !s.idle else { due = nil; return .none }", "guard place != .gone, !s.idle else { due = nil; return .none }"),
+    ("an idle window looked at for ever", F, "guard place == .hidden, !s.idle else { due = nil; return .none }", "guard place == .hidden else { due = nil; return .none }"),
+    ("a late look ends the session (iOS had Sill suspended)", F, "if let due, now > due + lateBy {", "if let due, now > due + lateBy, false {"),
+    ("every look is late", F, "if let due, now > due + lateBy {", "if let due, now >= due {"),
+    ("a look a moment late is late", F, "static let lateBy: Double = 2", "static let lateBy: Double = 0"),
+    ("a late look is followed by a whole grace", F, "return next(now + settle)", "return next(now + hiddenGrace)"),
+    ("a kept session is not looked at again", F, "                unkeptSince = nil\n                return next(now + hiddenGrace)", "                unkeptSince = nil\n                due = nil\n                return .none"),
+    ("what kept it leaves no grace", F, "            guard !keeps(s) else {\n                unkeptSince = nil\n", "            guard !keeps(s) else {\n                unkeptSince = hiddenSince\n"),
+    ("the grace starts again at each look", F, "let since = unkeptSince ?? now", "let since = now"),
+    ("the grace never begins", F, "            unkeptSince = since\n", ""),
+    ("never ended", F, "            effects.end = true\n", ""),
+    ("ended before its time", F, "guard now >= since + hiddenGrace else { return next(since + hiddenGrace) }", "guard now >= since + hiddenGrace / 2 else { return next(since + hiddenGrace) }"),
+    ("the end missed on time", F, "guard now >= since + hiddenGrace else { return next(since + hiddenGrace) }", "guard now > since + hiddenGrace else { return next(since + hiddenGrace) }"),
+    ("the next look not kept", F, "            due = at\n", ""),
+    ("the words name another device's windows", F, "With several Sill windows, one you can’t see", "One you can’t see"),
+]
+sys.exit(0 if module.mutate("window-session", M, sys.argv[1]) else 1)

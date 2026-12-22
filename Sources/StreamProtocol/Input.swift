@@ -27,7 +27,12 @@ public enum InputEvent: Codable, Hashable {
     /// momentum after the fingers lift) rather than a bare wheel. Sent around `.scroll` deltas:
     /// began → deltas… → ended, then optionally momentumBegan → deltas… → momentumEnded, with the
     /// client generating the decaying momentum deltas itself.
-    case scrollGesture(ScrollPhase, x: Double, y: Double)
+    ///
+    /// `reversed`, on a gesture's and a coast's beginning: true while the device's Reverse Scrolling turns the deltas
+    /// against the fingers (`ScrollDirection.reversedMark`), so the Mac can still tell a swipe's way (ScrollMark, issue
+    /// #334). Left out otherwise, and by every device before 2026-12-21: the deltas follow the fingers. A host before it
+    /// skips the field.
+    case scrollGesture(ScrollPhase, x: Double, y: Double, reversed: Bool? = nil)
 
     /// A key by USB HID usage (UIKeyboardHIDUsage.rawValue on iOS) with UIKeyModifierFlags bits,
     /// which are the same bit positions as CGEventFlags for shift/control/option/command.

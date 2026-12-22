@@ -1,0 +1,7 @@
+# Compiled as one module by ../module.py, with main.swift.
+iOSClient/DialReport.swift
+iOSClient/RemoteDialPolicy.swift
+iOSClient/SavedMacs.swift
+iOSClient/StatsForNerds.swift
+Sources/StreamProtocol/*.swift
+flags: -O

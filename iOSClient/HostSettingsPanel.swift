@@ -1405,7 +1405,14 @@ struct HostSettingsPanel: View {
                 }
                 switch reach {
                 case .connected:
-                    if let r = remoteRoute { Footnote(text: "Connected \(r.phrase).") }
+                    if let r = remoteRoute {
+                        // The way this connection went, address by address, for a bug report (DialReport, #525): a long
+                        // press, as the version line's Copy.
+                        Footnote(text: "Connected \(r.phrase).")
+                            .contentShape(Rectangle())
+                            .contextMenu { Button(DialReport.Copy.button, systemImage: "doc.on.doc") { copyDial(r) } }
+                            .accessibilityAction(named: DialReport.Copy.spoken) { copyDial(r) }
+                    }
                 case .reaches:
                     Footnote(text: "Away from home, Sill reaches \(mac) \(Self.reach(info)).")
                 case .turnOnRemoteAccess:
@@ -1428,6 +1435,11 @@ struct HostSettingsPanel: View {
                 Footnote(text: Self.turnOnRemoteAccess(mac))
             }
         }
+    }
+
+    private func copyDial(_ route: RemoteRoute) {
+        client.noteAction()
+        UIPasteboard.general.string = client.copiedDial(route) ?? DialReport.result(connected: route.phrase)
     }
 
     /// With Remote Access off on the Mac: how to reach it away from home.
@@ -1678,7 +1690,7 @@ struct HostSettingsPanel: View {
                 #endif
             }
         }
-        Footnote(text: Self.keepInBackgroundFooter(mac: mac))
+        Footnote(text: Self.keepInBackgroundFooter(mac: mac, severalWindows: UIApplication.shared.supportsMultipleScenes))
     }
 
     @ViewBuilder private var smoothingRow: some View {
@@ -2217,11 +2229,13 @@ struct HostSettingsPanel: View {
     private var macTakesGestures: Bool { (client.hostGestures ?? 0) >= TrackpadGesture.generation }
 
     /// Stay Connected in the Background's title and footnote: what it keeps, and that the Mac keeps
-    /// streaming meanwhile, which is why it starts off.
+    /// streaming meanwhile, which is why it starts off. Where Sill opens several windows (an iPad, the iPhone Duo), that
+    /// it keeps one behind the others too (WindowSessionPolicy.keeps, #359).
     static let keepInBackgroundTitle = "Stay Connected in the Background"
-    static func keepInBackgroundFooter(mac: String) -> String {
+    static func keepInBackgroundFooter(mac: String, severalWindows: Bool) -> String {
         "Go to the Home Screen or another app for a moment and the session stays up, so you come back to the same window. "
             + "\(mac) keeps streaming while you’re away, until iOS ends Sill’s time in the background, after about 30 seconds."
+            + (severalWindows ? WindowSessionPolicy.Copy.staysConnected : "")
     }
     /// Under Larger Picture's switch: that it is a window's picture (the Desktop, which Aa never
     /// resizes, keeps the thumbnails: `PhonePortraitLayout.largerPicture(switchOn:streaming:)`), what
