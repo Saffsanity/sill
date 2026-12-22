@@ -61,8 +61,8 @@ M = [
     ("a latched modifier stays for the next key", F, "guard case .key(let usage, let alone, let capital)? = presses[touch]?.use, !alone.isEmpty else { continue }", "guard case .key(let usage, let alone, let capital)? = presses[touch]?.use, alone.contains(.command), !alone.isEmpty else { continue }"),
     ("held modifiers never pressed", F, "        for touch in order { events += ownKeyDown(touch) }\n", ""),
     ("the same key repeated by a second finger", F, "if case .key(usage, _, _)? = presses[touch]?.use { events += letGo(touch) }", ""),
-    ("the latch rides no key", F, "        let alone = latched.subtracting(onMac)\n        for key in alone.keys { events += modifierDown(key.usage) }\n        // Capitals", "        let alone: KeyModifiers = []\n        // Capitals"),
-    ("capitals in shortcuts", F, "capitals && onMac.isDisjoint(with: .shortcutMakers) && rules", "capitals && rules"),
+    ("the latch rides no key", F, "        let alone = latched.subtracting(onMac)\n        for key in alone.keys { events += modifierDown(key.usage) }\n        let capital", "        let alone: KeyModifiers = []\n        let capital"),
+    ("capitals in shortcuts", F, "capital && onMac.isDisjoint(with: .shortcutMakers) ? .shift", "capital ? .shift"),
     ("capitals of figures", F, " && rules.legends.isLetter(usage)\n", "\n"),
     ("a US keyboard's letters on every Mac", F, "rules.legends.isLetter(usage)", "LaptopKeyboard.Legends().isLetter(usage)"),
     ("the latch never spent by a key", F, "        latched = ModifierLock.spent(locked: locked)\n        return (events, .key(", "        return (events, .key("),
@@ -71,7 +71,7 @@ M = [
     ("an icon without what is latched", F, "modifiers: onMac.rawValue))\n        for key in alone.keys.reversed()", "modifiers: 0))\n        for key in alone.keys.reversed()"),
     ("an icon leaves its modifiers down", F, "        for key in alone.keys.reversed() { events += modifierUp(key.usage) }\n        latched", "        latched"),
     ("a key's own modifiers left down", F, "            for key in alone.keys.reversed() { events += modifierUp(key.usage) }\n            return events", "            return events"),
-    ("a capital let go as a small letter", F, "var events: [InputEvent] = [.key(hidUsage: usage, down: false, modifiers: onMac.union(capital ? .shift : []).rawValue)]", "var events: [InputEvent] = [.key(hidUsage: usage, down: false, modifiers: onMac.rawValue)]"),
+    ("a capital let go as a small letter", F, "[.key(hidUsage: usage, down: false, modifiers: says(capital: capital))]", "[.key(hidUsage: usage, down: false, modifiers: onMac.rawValue)]"),
     ("a held modifier left down", F, "case .modifier(let usage, _, true): return modifierUp(usage)", "case .modifier: return []"),
 ]
 sys.exit(0 if module.mutate("laptop-keys", M, sys.argv[1]) else 1)

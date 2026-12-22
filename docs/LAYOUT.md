@@ -1835,7 +1835,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Mac's folder, pbxproj B155/C155; no tip link; pbxproj B154/C154),
   `LaptopKeyboard` (Sill's own keyboard over the trackpad in the iPhone
   Duo's laptop pose, issue #403: its switch, `Sill.laptopKeyboard`, off unless turned on; when it shows, `Situation`;
-  the board's 64 keys and where they are, `Board`, which one a finger is for; what stands on the caps, `Face`, by the
+  the board's 65 keys, a Mac's 64 and its own, and where they are, `Board`, which one a finger is for; what stands on the caps, `Face`, by the
   Mac's layout, `Legends`; the words; pure, `Tests/checks/laptop-keyboard`; pbxproj A403A/F403F), `LaptopKeys` (its fingers, and
   what goes to the Mac: each key down and up with its finger, the modifiers held or latched, fn, caps, the holds;
   pure, `Tests/checks/laptop-keys`; A403B/F403E), `LaptopKeyboardView` (`LaptopTyping`, which runs them and sends, the

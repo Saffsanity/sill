@@ -59,7 +59,7 @@ let codes: [String: K.Code] = {
     return map
 }()
 let flat = rows.enumerated().flatMap { row in row.element.map { (row: row.offset, name: $0.0, units: $0.1) } }
-check(K.keys.count == flat.count && K.keys.count == 64, "\(K.keys.count) keys")
+check(K.keys.count == flat.count && K.keys.count == 65, "\(K.keys.count) keys")
 for (key, want) in zip(K.keys, flat) {
     check(key.row == want.row && key.units == want.units && key.code == codes[want.name], "\(want.name): \(key)")
 }

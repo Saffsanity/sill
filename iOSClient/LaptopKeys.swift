@@ -66,7 +66,7 @@ struct LaptopKeys {
 
     private enum Use {
         /// A key down on the Mac, as the usage it went down as; `alone`: the latched modifiers whose own keys went down for it;
-        /// `capital`: shift went with it for Caps Lock.
+        /// `capital`: a letter under Caps Lock.
         case key(UInt16, alone: KeyModifiers, capital: Bool)
         /// A function cap whose tap and hold press different things: neither yet.
         case function(FunctionKey)
@@ -265,6 +265,10 @@ struct LaptopKeys {
     private var holders: [UInt16: Int] = [:]
     /// What every event says is held: exactly those.
     private var onMac: KeyModifiers { holders.keys.reduce(into: []) { $0.formUnion(LaptopKeyboard.flag($1)) } }
+    /// What a key's event says: those, and for a letter under Caps Lock shift, as a hardware keyboard's goes, but in a shortcut.
+    private func says(capital: Bool) -> UInt64 {
+        onMac.union(capital && onMac.isDisjoint(with: .shortcutMakers) ? .shift : []).rawValue
+    }
 
     private mutating func modifierDown(_ usage: UInt16) -> [InputEvent] {
         holders[usage, default: 0] += 1
@@ -308,9 +312,8 @@ struct LaptopKeys {
         events += padUsed()
         let alone = latched.subtracting(onMac)
         for key in alone.keys { events += modifierDown(key.usage) }
-        // Capitals as a hardware keyboard with Caps Lock on has them: shift for a letter, never in a shortcut.
-        let capital = capitals && onMac.isDisjoint(with: .shortcutMakers) && rules.legends.isLetter(usage)
-        events.append(.key(hidUsage: usage, down: true, modifiers: onMac.union(capital ? .shift : []).rawValue))
+        let capital = capitals && rules.legends.isLetter(usage)
+        events.append(.key(hidUsage: usage, down: true, modifiers: says(capital: capital)))
         latched = ModifierLock.spent(locked: locked)
         return (events, .key(usage, alone: alone, capital: capital))
     }
@@ -341,7 +344,7 @@ struct LaptopKeys {
         presses[touch]?.use = .over
         switch use {
         case .key(let usage, let alone, let capital):
-            var events: [InputEvent] = [.key(hidUsage: usage, down: false, modifiers: onMac.union(capital ? .shift : []).rawValue)]
+            var events: [InputEvent] = [.key(hidUsage: usage, down: false, modifiers: says(capital: capital))]
             for key in alone.keys.reversed() { events += modifierUp(key.usage) }
             return events
         case .modifier(let usage, _, true): return modifierUp(usage)

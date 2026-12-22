@@ -264,6 +264,8 @@ do {
     h.tap("cmd", "a"); check(h.said() == ["⌘a"], "never a shortcut")
     h.tap("shift", "a"); check(h.told() == ["+shift", "+⇧a", "-⇧a", "-shift"], "with shift a capital still")
     h.down("q"); check(h.told() == ["+⇧q"], ""); h.up(); check(h.told() == ["-⇧q"], "up as it went down")
+    h.down("q", by: 1); h.down("cmd", by: 2); h.wait(0.6); h.up(by: 1); h.up(by: 2)
+    check(h.told() == ["+⇧q", "+cmd", "-⌘q", "-cmd"], "with ⌘ down by then, as a shortcut's key")
     h.tap("caps"); check(!h.keys.capitals, "tapped again it stops"); h.tap("a"); check(h.said() == ["a"], "")
     // Where the Mac's own Caps Lock switches its input source.
     h.rules.capsLockSwitches = true
