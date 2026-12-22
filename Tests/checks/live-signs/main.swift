@@ -28,12 +28,12 @@ for camera in bools { for microphone in bools { for chip in bools { for settings
 // MARK: The symbol alone
 
 for full in bools { for list in bools {
-    check(L.compact(.camera, fullScreen: full, listOpen: list) == (full || list), "the camera's symbol alone in Full Screen and over the Apps list")
-    check(L.compact(.microphone, fullScreen: full, listOpen: list) == list, "the microphone's over the Apps list alone: its word stays in Full Screen")
-    check(!L.compact(.chip, fullScreen: full, listOpen: list), "a chip is what it is")
-    check(L.wide([.camera], fullScreen: full, listOpen: list) == !(full || list) && L.wide([.chip], fullScreen: full, listOpen: list)
-          && !L.wide([.microphone], fullScreen: full, listOpen: list) && !L.wide([], fullScreen: full, listOpen: list)
-          && L.wide([.microphone, .chip], fullScreen: full, listOpen: list), "wide: a chip, or the camera's sign with its words")
+    check(L.compact(.camera, fullScreen: full, panelOpen: list) == (full || list), "the camera's symbol alone in Full Screen and over an open panel (the Apps list, the tour, the pairing overlay)")
+    check(L.compact(.microphone, fullScreen: full, panelOpen: list) == list, "the microphone's over a panel alone: its word stays in Full Screen")
+    check(!L.compact(.chip, fullScreen: full, panelOpen: list), "a chip is what it is")
+    check(L.wide([.camera], fullScreen: full, panelOpen: list) == !(full || list) && L.wide([.chip], fullScreen: full, panelOpen: list)
+          && !L.wide([.microphone], fullScreen: full, panelOpen: list) && !L.wide([], fullScreen: full, panelOpen: list)
+          && L.wide([.microphone, .chip], fullScreen: full, panelOpen: list), "wide: a chip, or the camera's sign with its words")
 }}
 
 // MARK: Laid out over the picture
@@ -79,7 +79,7 @@ for (name, p, landscape) in pictures { for line in bools { for recording in bool
         if full && line { continue }                                     // the line brings the controls back
         let corner = ClipboardPolicy.chipCorner(landscape: landscape, linkLineShown: line)
         let stack = L.stack(camera: camera, microphone: microphone, chip: chip != nil, settingsOpen: false, corner: corner)
-        let edge = L.edge(width: p.width, wide: L.wide(stack, fullScreen: full, listOpen: list), recording: recording, landscape: landscape, linkLineShown: line)
+        let edge = L.edge(width: p.width, wide: L.wide(stack, fullScreen: full, panelOpen: list), recording: recording, landscape: landscape, linkLineShown: line)
         let drawn = column(stack, in: p, corner: corner, edge: edge, chip: chip ?? .zero, compact: list, fullScreen: full)
         let what = "\(name), line \(line), recording \(recording), Full Screen \(full), list \(list): \(drawn.map { "\($0.item) \($0.rect)" })"
         laid += 1

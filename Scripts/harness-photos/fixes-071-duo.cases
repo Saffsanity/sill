@@ -21,6 +21,8 @@ signs-cover-list    -SillLayout 678x466 -SillHinge closed --pose=closed-side -Si
 signs-cover-up      -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillCameraChip on -SillMicCase inuse
 signs-flat-side     -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillCameraChip on -SillMicCase inuse -SillStats compact
 signs-tour          -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillCameraChip on -SillMicCase inuse -SillTourState fresh --wait=6
+signs-tour-up       -SillLayout 393x852 -SillSafeArea 59,0,34,0 -SillCameraChip on -SillMicCase inuse -SillTourState fresh --wait=6
+signs-tour-cover    -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillCameraChip on -SillMicCase inuse -SillTourState fresh --wait=6
 stats-list          -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillStats full -SillDrawer 1
 stats-no-list       -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillStats full
 start-whatsnew      -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -Sill.startInFullScreen 1 -SillTourState upgrade --wait=6

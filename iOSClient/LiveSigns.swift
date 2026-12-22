@@ -10,11 +10,11 @@ import StreamProtocol
 ///   comes and goes. (Until 2026-12-21 the microphone's sign was drawn on the picture by itself, in the corner the chips
 ///   use on a device's side: Share Camera's chip, a file's or the clipboard's hid it, and the link's line upright.)
 /// - **Always there.** They show whatever is open over the stream but Settings, which covers the whole screen and says both
-///   in its rows. Under the tour's dim and the pairing overlay's they stay where they are. The drawing order keeps them
-///   above the picture, the link's line and the Apps list, and Stats for Nerds keeps off them (`statsKeepOff`).
-/// - **Small over the list.** While the Apps list is open each is its symbol alone, as Share Camera's is in Full Screen, so
-///   that they do not cover the list in their turn where it reaches their corner (the iPhone Duo's cover on its side;
-///   Larger Picture upright).
+///   in its rows. The drawing order keeps them above the picture, the link's line, the Apps list, the tour with its cards
+///   and the pairing overlay, and Stats for Nerds keeps off them (`statsKeepOff`).
+/// - **Small over a panel.** While the Apps list, the tour or the pairing overlay is open each is its symbol alone, as Share
+///   Camera's is in Full Screen, so that they do not cover the panel in their turn where it reaches their corner (the list
+///   on the iPhone Duo's cover on its side, and upright with Larger Picture).
 enum LiveSigns {
     /// What the corner holds: the camera's sign, the microphone's, the chip.
     enum Item: Hashable, CaseIterable { case camera, microphone, chip }
@@ -28,12 +28,13 @@ enum LiveSigns {
         return corner == .topTrailing ? out : out.reversed()
     }
 
-    /// Each sign as its symbol alone: the camera's in Full Screen and while the Apps list is open, the microphone's while
-    /// the list is open (in Full Screen iOS's own dot is gone, so its word stays).
-    static func compact(_ item: Item, fullScreen: Bool, listOpen: Bool) -> Bool {
+    /// Each sign as its symbol alone: the camera's in Full Screen and while a panel is open over the picture (`panelOpen`: the
+    /// Apps list, the tour, the pairing overlay), the microphone's while one is (in Full Screen iOS's own dot is gone, so its
+    /// word stays).
+    static func compact(_ item: Item, fullScreen: Bool, panelOpen: Bool) -> Bool {
         switch item {
-        case .camera: return fullScreen || listOpen
-        case .microphone: return listOpen
+        case .camera: return fullScreen || panelOpen
+        case .microphone: return panelOpen
         case .chip: return false
         }
     }
@@ -58,7 +59,7 @@ enum LiveSigns {
     }
 
     /// Whether the column holds a wide thing: a chip, or the camera's sign with its words and Stop.
-    static func wide(_ column: [Item], fullScreen: Bool, listOpen: Bool) -> Bool {
-        column.contains { $0 == .chip || $0 == .camera && !compact(.camera, fullScreen: fullScreen, listOpen: listOpen) }
+    static func wide(_ column: [Item], fullScreen: Bool, panelOpen: Bool) -> Bool {
+        column.contains { $0 == .chip || $0 == .camera && !compact(.camera, fullScreen: fullScreen, panelOpen: panelOpen) }
     }
 }

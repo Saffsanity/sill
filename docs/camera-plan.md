@@ -230,8 +230,8 @@ layouts and caps, `CameraFormat`'s and `CameraDemand`'s fields and the reasons a
 9. **The indicator** (`chip`): "Camera" with the app's name while frames go; "Camera Paused" while wanted but paused;
    nothing otherwise. Shown in every layout, and as a camera dot alone while Full Screen hides Sill's controls (2.5.14).
    Since 2026-12-21 (`LiveSigns`) in one column with the microphone's sign and the chips, nearest the corner, so none of
-   them can cover it; whatever is open but Settings, whose rows say it, the tour and the pairing overlay included; a dot
-   over the open Apps list too; and Stats for Nerds keeps off it.
+   them can cover it; whatever is open but Settings, whose rows say it, over the tour and the pairing overlay included; a
+   dot over an open panel too; and Stats for Nerds keeps off it.
 10. **Auto-lock** (`countsAsUse`): each second the camera captures counts as the person's use for DeviceIdlePolicy, as
     a call keeps a phone awake (§18 Q13).
 11. **The words** (`Copy`): every device sentence of §11.

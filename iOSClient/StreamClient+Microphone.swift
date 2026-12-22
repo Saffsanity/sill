@@ -493,7 +493,7 @@ extension StreamClient {
 /// microphone is live on the Mac (iOS's own dot is gone in Full Screen).
 struct MicrophoneLight: View {
     @ObservedObject var client: StreamClient
-    /// The symbol alone (the Apps list open: LiveSigns.compact).
+    /// The symbol alone (a panel open over the picture: LiveSigns.compact).
     var compact = false
 
     /// The harness's photos (`-SillMicCase inuse`): the mock records nothing, so the sign is shown as if it did.

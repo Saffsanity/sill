@@ -540,7 +540,7 @@ struct StreamScreen: View {
                 // else a recording's note (#284; the clipboard's chip waits while it shows), else the clipboard's chip
                 // or its note. The signs that this device's camera and microphone are live on the Mac (App Review 2.5.14)
                 // stand in the same column, nearest the corner, whatever is open but Settings (LiveSigns): nothing there
-                // can cover them.
+                // can cover them, and over the tour and the pairing overlay they are drawn last.
                 let corner = ClipboardPolicy.chipCorner(landscape: layout == .landscape, linkLineShown: streamLine != nil)
                 let column = LiveSigns.stack(camera: CameraChip.chip(client) != .none, microphone: MicrophoneLight.shows(client),
                                              chip: fileChipShows || recordingNoteShows || clipboardChipShows,
@@ -548,6 +548,7 @@ struct StreamScreen: View {
                 if !column.isEmpty, let panel = tourTargets[.stream] {
                     cornerColumn(column, corner: corner, panel: panel, hidden: hidden, landscape: layout == .landscape)
                         .transition(.opacity)
+                        .zIndex(overlayShown || tour != nil ? 2 : 0)
                 }
                 // The Unlock button at a locked Mac (docs/unlock-biometric-plan.md): by itself while it offers (a password
                 // kept for this Mac, a paired session over TLS to the saved Mac, its own locked screen, a Mac that types
@@ -862,11 +863,12 @@ struct StreamScreen: View {
         // Never over the Keyboard toggle in the pane's other bottom corner (#215).
         let widest = corner == .bottomTrailing ? DuoPosture.clipboardChipMaxWidth(panel: panel, toggle: keyboardToggleFrame)
                                                : max(0, panel.width - 2 * LiveSigns.inset)
-        let edge = LiveSigns.edge(width: panel.width, wide: LiveSigns.wide(column, fullScreen: hidden, listOpen: drawerOpen),
+        let panelOpen = drawerOpen || overlayShown || tour != nil
+        let edge = LiveSigns.edge(width: panel.width, wide: LiveSigns.wide(column, fullScreen: hidden, panelOpen: panelOpen),
                                   recording: client.recording.lit, landscape: landscape, linkLineShown: streamLine != nil)
         return VStack(alignment: .trailing, spacing: LiveSigns.gap) {
             ForEach(column, id: \.self) { item in
-                let compact = LiveSigns.compact(item, fullScreen: hidden, listOpen: drawerOpen)
+                let compact = LiveSigns.compact(item, fullScreen: hidden, panelOpen: panelOpen)
                 switch item {
                 case .camera: CameraChip(client: client, compact: compact)
                 case .microphone: MicrophoneLight(client: client, compact: compact)
@@ -879,7 +881,7 @@ struct StreamScreen: View {
         .padding(corner == .topTrailing ? .top : .bottom, edge)
         .frame(width: panel.width, height: panel.height, alignment: corner == .topTrailing ? .topTrailing : .bottomTrailing)
         .position(x: panel.midX, y: panel.midY)
-        // Under the tour's dim and the pairing overlay's the signs stay in sight, their Stop out of reach.
+        // Over the tour's cards and the pairing overlay the signs take no touch meant for a button under them.
         .allowsHitTesting(!overlayShown && tour == nil)
     }
 

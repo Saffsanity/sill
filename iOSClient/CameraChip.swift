@@ -4,7 +4,7 @@ import StreamProtocol
 /// Share Camera's indicator over the stream (docs/camera-plan.md §6.1 point 9, §11; App Review 2.5.14: a clear sign
 /// whenever the camera runs): "Camera" over "‹FaceTime› on ‹Mac›" with Stop while the camera runs for the Mac,
 /// "Camera Paused" while the Mac wants it and it pauses, nothing otherwise (CameraPolicy.chip). In Full Screen, and while
-/// the Apps list is open, the camera symbol alone, read "Camera on" (LiveSigns.compact). Placed by StreamScreen in the
+/// the Apps list or another panel is open, the camera symbol alone, read "Camera on" (LiveSigns.compact). Placed by StreamScreen in the
 /// chips' corner with the microphone's sign, in one stack with the chips, so nothing there covers it (LiveSigns), and
 /// shown whatever else is over the stream but Settings, whose rows say it. Takes no touch outside itself; Stop turns Share
 /// Camera off.
