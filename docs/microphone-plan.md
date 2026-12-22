@@ -213,7 +213,7 @@ Both ends' rules and every word, as ClipboardPolicy holds the clipboard's; check
    name and model) takes over silently, keeping the epoch.
 3. **Limits.** A format at most 4 KB and a packets message at most 16 KB (AudioMessage.parse's caps); at
    most 1.5 s of audio accepted per second per connection, measured over 2 s; at most 1 s of sound
-   queued for the feed (past it, one jump forward); a format that does not decode, more than 6 formats a
+   queued for the feed (past it, one jump forward); a format that does not decode, more than 30 formats a
    minute or a codec the Mac does not take: that connection's microphone refused for a minute, one line.
 4. **The end**: a type 3, the connection leaving, a revocation (at once, `clientRevoked`), a lock, the
    Mac's switch off, or 2 s without a packet: the feed plays out what it holds, fades over 5 ms, and plays

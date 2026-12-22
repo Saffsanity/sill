@@ -637,9 +637,14 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   epoch, never an encoder; `CameraOutput`, the seam Sill Camera's sink takes,
   `package` since step 8, with `CameraShow` and `CameraAppUse`, what crosses it, and
   the output's own queue adopted as `sill.camera`; the TEST ONLY `CameraTestOutput`),
+  `CameraWatch` (2026-12-22, docs/camera-plan.md §24: fed once a second with the path from the device to the
+  app, the log's one line on whether the app sees the picture, and if not where it stops; with `CameraSight`,
+  what an output says of the app; pure, `Tests/checks/camera-host`),
   `CameraTestHook` (SILL_TEST_CAMERA,
   SILL_TEST_CAMERA_DEMAND, SILL_TEST_CAMERA_LOG, a test host's only; pure,
-  `Tests/checks/camera-host`), Lock this Mac when the last device leaves
+  `Tests/checks/camera-host`), `CameraTestApp` (TEST ONLY, SILL_TEST_CAMERA=app: the frames through Sill's
+  code and Sill Camera's own, CameraFeedEngine, to a stand-in app that counts pictures and words; the only
+  file here that uses `Sources/CameraFeed`), Lock this Mac when the last device leaves
   (docs/privacy-mode-plan.md, part 1): `PrivacyPolicy` (which departures count, the
   wait, Wait before locking's 5 or 30 s (HostConfig.lockWait, 30 by default; 2026-12-08)
   and a dropped connection's 30 s whatever it says, its end, the lock's confirmation,
@@ -766,12 +771,16 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   takes the sound: its readiness, the apps that read it, a timeline, `schedule`; with `MicrophoneClock`, the
   host clock both read) and the TEST ONLY `MicrophoneTestOutput` (a test host's Sill Microphone: its setup and
   apps from the hook's files, a stand-in timeline counting `mic.dry` and, with `file:PATH`, a WAV of exactly
-  what Sill Microphone would hear; no audio device) and `MicrophoneTestHook` (`SILL_TEST_MIC_SINK`, `_APP`,
-  `_SETUP`, `_LOG`, honoured only by a test host; pure, `Tests/checks/mic-host`). Sill Microphone itself (the
+  what Sill Microphone would hear; no audio device), `MicrophoneTestHook` (`SILL_TEST_MIC_SINK`, `_APP`,
+  `_SETUP`, `_ENGINE`, `_LOG`, honoured only by a test host; pure, `Tests/checks/mic-host`) and
+  `MicrophoneWatch` (docs/microphone-plan.md §16: the log's one line on whether the app that records gets the
+  device's sound, and if not where it stops; pure, `Tests/checks/mic-feed`). Sill Microphone itself (the
   second part, 2026-12-15): `SillMicrophoneFeed` (Sill.app's MicrophoneOutput: an AVAudioEngine whose output
   unit's current device is the plug-in's hidden feed, found by UID, never the default output; a player node at
-  the playout's sample times; its state, readiness and apps from `SillMicrophoneDevice`; a configuration change
-  stops it and reads again), `SillMicrophoneDevice` (read-only: the plug-in's bundle in
+  the playout's sample times; its state, readiness and apps from `SillMicrophoneDevice`),
+  `MicrophoneFeedPolicy` (§16: what the feed does when its engine says that its configuration changed, which every
+  new one says once about its own move to the feed: left alone, started again in place, a rest, or read afresh;
+  pure, `Tests/checks/mic-feed`), `SillMicrophoneDevice` (read-only: the plug-in's bundle in
   /Library/Audio/Plug-Ins/HAL and its version against the copy inside Sill.app, the two devices by UID, whether
   an app records from the microphone, and `Watcher`, CoreAudio's listeners on the device list and the
   microphone's running state) and `MicrophoneSetup` (pure, Foundation only, `Tests/checks/mic-setup`: the state
@@ -909,12 +918,19 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   code that runs: `Seen`, `look`, `sinkVerdict`; its program's file only tells the refusals apart, and
   CoreMediaIO's identifier is never proof; `line`, the log's words), what goes out at each tick (a frame as it comes, again at the app's rate while under a
   second old, else the placeholder) and the placeholder's words (only a device state names a
-  device). Its own library target, no product (the iOS project never sees it), because Sill.app's
-  sink shares its encodings; pure, `Tests/checks/camera-feed`. Beside it `CameraFeedLook` (the look
+  device), and since 2026-12-22 (§24) what the apps see and why the device's pictures are not shown (`shows`,
+  `trouble`). Its own library target, no product (the iOS project never sees it), because Sill.app's
+  sink and a test host share it; pure, `Tests/checks/camera-feed`. Beside it `CameraFeedEngine` (Sill Camera
+  without CoreMediaIO: from a buffer that came through the sink to the sample that goes out; the extension and
+  `CameraTestApp` run it), `CameraSamples` (a picture as a sample, described as itself; `CameraWords`, Sill's words as
+  a small picture), `CameraFit` and `CameraFitPolicy` (a device's picture into the app's frame: an upright one cropped
+  to fill it, or whole with black at its sides; the switch's words) and `Placeholder` (Sill Camera's still, grey,
+  drawn with CoreGraphics into the luma plane of an IOSurface-backed NV12 buffer, once per words and size, never
+  mirrored), all of them in `Tests/checks/camera-picture`; `CameraFeedLook` (the look
   itself, docs/camera-plan.md §23: the client's running code by its audit token, held to Sill's requirement with
   Sill's read pass taken first; Security, no CoreMediaIO; `Tests/checks/camera-look`, on programs of its own),
-  `CameraFeedPass` (that pass) and `CameraSinkPolicy`
-  (step 8): what Sill.app's CameraSink says to Sill Camera for what the receiver says,
+  `CameraFeedPass` (that pass; written again while an app has the camera's settings to itself, `passAgain`) and
+  `CameraSinkPolicy` (step 8): what Sill.app's CameraSink says to Sill Camera for what the receiver says,
   the app Sill Camera's demand names (by pid, else its identifier's last part; one, two or "and N
   more", 40 characters at most), the sink's two frames, the newest winning, and the answer (`answer`:
   taken, refused with its reason, an older Sill Camera never fed, or nothing yet; `answerWait` and
@@ -926,11 +942,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   loop), `SillCameraProvider.swift` (the provider; the device "Sill Camera" with fixed IDs, its
   source stream for apps and its sink stream for Sill for Mac; the custom properties
   `4cc_SilD_glob_0000`, the demand, read-only, and `4cc_SilP_glob_0000`, Sill's read pass, written; `seen`,
-  what it can see of a sink client (CameraFeedLook, by its connection's audit token); `said`, what to show, from the
-  feed's words buffer; every answer logged with what was seen; one serial queue, `sill.camera.feed`, the
-  provider's client queue, the timer's and the sink's) and
-  `Placeholder.swift` (the still, grey, drawn with CoreGraphics into the luma plane of an
-  IOSurface-backed NV12 buffer, once per words and size). macOS only; CameraFeedPolicy decides.
+  what it can see of a sink client (CameraFeedLook, by its connection's audit token); every answer logged with
+  what was seen; one serial queue, `sill.camera.feed`, the provider's client queue, the timer's and the sink's).
+  macOS only; CameraFeedPolicy decides, and CameraFeedEngine (`Sources/CameraFeed/`) does what lies between the
+  two streams.
   Embedded by make-app.sh with `SILL_CAMERA_EXTENSION=1`; never run by a test.
 - `Sources/SillMenuBar/` — the app: `main.swift` (AppKit lifecycle, accessory
   policy), `AppDelegate` (launch order, Quit, the modal-loop rule), `AppModel`
@@ -1005,8 +1020,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `CameraSink` (the host receiver's CameraOutput: Sill Camera's device by its UID through CoreMediaIO's C
   API, its sink stream, the state written before any frame, the demand read back, the feed taken only once
   Sill Camera's demand names Sill, a refusal, no answer within 5 s or no device within 10 s said, an older
-  Sill Camera never fed; each frame fitted into the app's size with VTPixelTransferSession and queued, two at
-  most; every CoreMediaIO call on `sill.camera.cmio`, never on the receiver's `sill.camera`, through `call`,
+  Sill Camera never fed; each frame fitted into the app's size (CameraFit) and queued, two at
+  most; `sight`, what the app sees by Sill Camera's own word, which Settings says too when it is not the picture
+  that comes; every CoreMediaIO call on `sill.camera.cmio`, never on the receiver's `sill.camera`, through `call`,
   which names and bounds it; the feed stopped the moment this account leaves the Mac's screen,
   `accountOnScreen`, because CoreMediaIO can hang Sill's main thread over a stream that runs through a user
   switch, docs/camera-plan.md §22; nothing of
@@ -1225,10 +1241,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   number in blocks along its top, on VideoToolbox's software HEVC encoder,
   refusing a hardware session) and `check-fixture.swift` decodes it on the
   software decoder, each frame reading its own number; `Scripts/camera-check/live.py
-  OUT [live|two|lock|unpaired|hostile|nohook|corrupt|move|stdout|removed|app|dryrun|pacing|all]`
+  OUT [live|seen|two|lock|unpaired|hostile|nohook|corrupt|move|stdout|removed|app|dryrun|pacing|all]`
   runs the camera's loopback gates against synthetic `--pairing` test hosts with SILL_TEST_CAMERA and
   paired sillclient.py clients sending the fixture (`--camera`), each host
-  under a minute: `removed` (H6), `app` (H12) and `dryrun` against the bare SillMenuBar binary
+  under a minute: `seen` (H13) counts the pictures and words an app would show, `CAMERA_HOST` naming another
+  build to count with; `removed` (H6), `app` (H12) and `dryrun` against the bare SillMenuBar binary
   (Sill.app's receiver, its Sill Camera dry runs), `pacing` (H11) through `sillrelay.py
   --up-rate-mbps 2` with sillclient.py's stand-in for the device's pacing (`--camera-pace`,
   `--camera-pad`, `--wall`); `Scripts/camera-check/encoder.sh [OUT.bin]` compiles the app's
@@ -1378,9 +1395,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `tone` (`tone.swift`: the host's test tone, its left channel, through SillAudio's packetizer and encoder as a
   device's microphone, into the packets file `sillclient.py --mic` sends, 120 s of it as `OUT/tone.packets`)
   and `analyze` (`analyze.swift`: each click of that tone found in a test host's file sink against the second it
-  was stamped at: the delay, its spread, gaps); `live.py OUT [nohook|live|two|lock|unpaired|hostile|setup|all]`
+  was stamped at: the delay, its spread, gaps); `live.py OUT [nohook|live|two|lock|unpaired|hostile|setup|engine|all]`
   runs paired test clients against synthetic test hosts on loopback with the file sink (each under 60 s) and
-  prints a verdict per rule. `Scripts/sillrelay.py` is a
+  prints a verdict per rule; `engine` (M11) counts the recordings a device starts while the feed's sound engine
+  changes its configuration, `MIC_HOST` naming another build to count with. `Scripts/sillrelay.py` is a
   shaping passthrough relay (`--listen 0 --to HOST:PORT [--delay-ms N]
   [--rate-mbps R] [--blackhole-after S] [--record PREFIX]`; TLS passes
   through). `Scripts/pacing/` is the pacing harness, away and at home
@@ -2134,7 +2152,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   DeviceLink on every change and starts or stops the recording; an interruption's pause; and `MicrophoneLight`,
   the sign while the Mac hears this window's microphone, placed by `LiveSigns`) and `DeviceMicrophone` (the device's own
   rules beside MicrophonePolicy's: `Hold`, a call or an engine that would not start, and when it is tried again, since iOS
-  need not say a call's end; `Restarts`, the voice engine made again at most five times in ten seconds; the auto-lock
+  need not say a call's end; `Restarts`, the voice engine made again at most five times in ten seconds; `Starts`, the
+  recording started at the Mac's word as often at most, then a minute's rest (2026-12-22); the auto-lock
   while it records and the row's sentence about it; pure, `Tests/checks/mic-device`; A912/F912). AudioOutput's
   engine runs in its voice mode while the window's microphone records (`setMicrophone`: voice
   processing, the tap on its input, other audio ducked as little as iOS allows), and `SharedSession`
