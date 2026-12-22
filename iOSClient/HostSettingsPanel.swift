@@ -252,7 +252,8 @@ struct HostSettingsPanel: View {
     /// a short screen shows it (SettingsMenus.anchor: `gestures`, `sound`, `mute`, `reverse`, `follow`, `touch`,
     /// `speed`, `commands`, `hold`, `typing`, `clipboard`, `clipboardgroup`, `pinch`, `pip`, `holddrag`, `fullscreen`,
     /// `vdesk`, `bring`, `keys`, `camera`, `cameracorner`, `appicon`, `recording`, `pencil`, `files`, `getfiles`, `sync`,
-    /// `thanks`, `name`, `gamepad`, `mic`, `unlock`, `background`, `direct`, `away`, `smoothing`, `tour`, `stats`;
+    /// `thanks`, `name`, `gamepad`, `mic`, `unlock`, `background`, `direct`, `away`, `smoothing`, `tour`, `stats`,
+    /// `keyboardswipe`;
     /// `-SillMicCase` sets the microphone's state). DEBUG `-SillSettingsPage <page>` (`picture`, `sound`, `touch`, `keyboard`,
     /// `controllers`, `pencil`, `files`, `recording`, `connection`, `look`, `about`): Settings opens on that page.
     /// DEBUG `-SillThanks 1`: the thank-you page open as the pane appears (a harness photo of it); never in Release.

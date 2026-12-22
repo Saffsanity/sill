@@ -158,7 +158,7 @@ final class RevealEdgePan: UIPanGestureRecognizer {
         }
         let down = (event.allTouches ?? touches).filter { $0.phase != .ended && $0.phase != .cancelled }
         guard let touch = touches.first else { return }
-        let p = touch.location(in: view), band = band(landing: p)
+        let p = touch.location(in: view), band = self.band(landing: p)
         let verdict = rule.began(x: inward(p), y: Double(p.y), t: touch.timestamp, band: band,
                                  alone: touches.count == 1 && down.count == 1)
         if verdict.decided {

@@ -1750,8 +1750,13 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   session and its connection began, a move keeping the first), the room (and `hiddenRoom`, the same room measured while the controls show: the
   viewport's `room`, by which the Mac's Virtual Desktop tells a turn from a tap, phase 2b), the words; pure,
   `Tests/checks/full-screen`;
-  pbxproj A279/F279),
-  `RevealEdgePan` (the swipe in's recognizer, a UIPanGestureRecognizer of Sill's on its window, only while
+  pbxproj A279/F279), `FullScreenKeyboard` (the device's keyboard in Full Screen by a swipe in from the right edge, issue
+  #528: its switch, `Sill.fullScreenKeyboard`, on unless turned off; the swipe's 16-pt band and the corners left to iOS,
+  when it does its work, and `Layout`, where the one row of keys, the black under it and the picture go with the keyboard
+  up; the words; pure, `Tests/checks/full-screen-keyboard`; pbxproj A528/F528; the row is `FullScreenKeyRow` in
+  PortraitStreamScreen.swift),
+  `RevealEdgePan` (the swipe in's recognizer, and at the right edge, `side`, the keyboard's: a UIPanGestureRecognizer of
+  Sill's on its window, only while
   hidden, which other recognizers wait for it, `EdgeRecognizers.waits` (never one that only watches,
   `WatchesTouchesOnly`), where a held stroke landed, `heldLanding`, for the picture's scroll, and a stroke
   it held until its lift, `releasedAtLift`; UIKit only, so Tests/touchrig compiles it; A27B/F27B) and `FullScreen`
