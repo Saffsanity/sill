@@ -1,0 +1,21 @@
+{
+  "september": "{firstDate}.",
+  "oneWindow": "One window.",
+  "title": "100 days. One window each.",
+  "legend": "The brighter the window, the more got built that day.",
+  "openSource": "Day {publicDay}. Open source.",
+  "nothing": "Some days, nothing.",
+  "firstOther": "Day {day}.",
+  "firstOtherLines": ["The first one", "from someone else."],
+  "firstOtherCredit": "#{number} · {login}",
+  "firstOtherCreditNoName": "#{number}",
+  "releases": "{count} releases by day {day}.",
+  "bigDay": "Day {day}.",
+  "bigRelease": "{release}.",
+  "bigMerged": "Merged that day, from",
+  "bigMergedNoNames": "Merged that day, from {count} other people.",
+  "hundred": "100 days.",
+  "noAccount": "No account.",
+  "noServers": "No servers.",
+  "noSubscription": "No subscription."
+}
