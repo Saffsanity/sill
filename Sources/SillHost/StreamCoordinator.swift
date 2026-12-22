@@ -4040,7 +4040,8 @@ package final class StreamCoordinator {
     /// capture never loses the display under it, then Sill's display goes and macOS brings the windows it moved there
     /// back. Removing it is a display change, which macOS may lock a closed-lid Mac on (the reason the rule before
     /// this kept it while a device worked with the lid shut); a real screen works then, so the password typed on a
-    /// device works there as in 0.6.1.
+    /// device works there as in 0.6.1. A display that a device shows as its Virtual Desktop never goes this way: it stays
+    /// as that (`headlessStaysAsVirtualDesktop`, #576).
     private func releaseHeadlessDisplayIfDone() {
         // The Virtual Desktop's own rules govern it while it is that (VirtualDesktopLife: a real screen works then).
         guard hasHeadlessDisplay, !releasingHeadless, !shuttingDown, desktopLife.role != .virtualDesktop else { return }
