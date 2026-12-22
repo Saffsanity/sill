@@ -2016,6 +2016,8 @@ struct HostSettingsPanel: View {
             }
             Footnote(text: MacKeyCommands.Copy.footnote(mac: mac))
         }
+        // Use Option as ⌘ and Caps Lock (HardwareKeyMap, issues #549 and #482): while a hardware keyboard is attached.
+        HardwareKeyRows(mac: mac, device: device, onAMac: Self.onAMac, macSwitches: client.hostCapsLockSwitches)
     }
 
     /// The Mac's window list said it takes a two-finger pinch and turn (`WindowList.pinch`).
@@ -2763,6 +2765,54 @@ private struct ClipboardPasteRow: View {
         }
         .id(typeSize)
         .rowFrame()
+    }
+}
+
+/// A hardware keyboard's own rows, the last of the Keys group (issues #549 and #482; HardwareKeyMap): Use Option as ⌘,
+/// off unless chosen, and Caps Lock, Automatic unless chosen otherwise, each with what the choice does under it. This
+/// device's own, never sent; read by the stream's input view as each key goes down. Shown while a hardware keyboard is
+/// attached, or where one of the two was changed, so it can always be changed back. On a Mac running the iPad app Caps
+/// Lock is that Mac's (CapsLockUse.acting), so its row is not there.
+private struct HardwareKeyRows: View {
+    let mac: String
+    let device: String
+    let onAMac: Bool
+    /// The Mac's own Caps Lock switches its input source.
+    let macSwitches: Bool
+    @AppStorage(OptionAsCommand.key) private var storedOption = OptionAsCommand.standard.rawValue
+    @AppStorage(CapsLockUse.key) private var storedCapsLock = CapsLockUse.standard.rawValue
+    @ObservedObject private var keyboards = HardwareKeyboardMonitor.shared
+
+    private var option: OptionAsCommand { .stored(storedOption) }
+    private var capsLock: CapsLockUse { .stored(storedCapsLock) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if keyboards.attached || option != .standard || capsLock != .standard {
+                Rows {
+                    AdaptiveRow(title: OptionAsCommand.Copy.title, since: nil) {
+                        Picker(OptionAsCommand.Copy.title, selection: Binding(get: { option }, set: { storedOption = $0.rawValue })) {
+                            ForEach(OptionAsCommand.allCases, id: \.self) { Text(OptionAsCommand.Copy.choice($0)).tag($0) }
+                        }
+                        .pickerStyle(.menu)
+                        .fixedSize()
+                    }
+                }
+                Footnote(text: OptionAsCommand.Copy.footnote(option, mac: mac, keeper: onAMac ? "This Mac" : "This \(device)"))
+                if !onAMac {
+                    Rows {
+                        AdaptiveRow(title: CapsLockUse.Copy.title, since: nil) {
+                            Picker(CapsLockUse.Copy.title, selection: Binding(get: { capsLock }, set: { storedCapsLock = $0.rawValue })) {
+                                ForEach(CapsLockUse.allCases, id: \.self) { Text(CapsLockUse.Copy.choice($0, device: device)).tag($0) }
+                            }
+                            .pickerStyle(.menu)
+                            .fixedSize()
+                        }
+                    }
+                    Footnote(text: CapsLockUse.Copy.footnote(capsLock, mac: mac, device: device, macSwitches: macSwitches))
+                }
+            }
+        }
     }
 }
 

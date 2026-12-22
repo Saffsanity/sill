@@ -573,6 +573,8 @@ enum LockPolicy {
         guard r.locked else { return list }
         var l = list
         l.windows = []
+        l.inputSource = nil
+        l.capsLockSwitches = nil
         l.clipboard = nil
         l.microphone = nil
         l.camera = nil

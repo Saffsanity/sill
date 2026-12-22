@@ -511,6 +511,8 @@ var full = WindowList(macName: "Noah’s MacBook Pro", windows: windows, active:
                       protocol: 1, gestures: 1, clipboard: 1)
 full.keyRepeat = 1
 full.recordings = 1
+full.inputSource = 1             // issue #482: this Mac's input source follows a device's keyboard, and its Caps Lock switches it
+full.capsLockSwitches = true
 full.desktopDisplays = 2
 full.desktopDisplay = 1
 full.desktopDisplayNames = ["Built-in Retina Display", "DELL U2723QE"]
@@ -526,6 +528,8 @@ check(sortedJSON(unlockedList) == sortedJSON(full) && Wire.encode(unlockedList).
 check(!json(unlockedList).contains("locked") && !json(unlockedList).contains("offConsole"), "unlocked: no `locked`, no `offConsole`")
 for rd in [Reading.screenLocked, .offConsole] {
     let l = P.list(full, reading: rd)
+    check(l.inputSource == nil && l.capsLockSwitches == nil && !json(l).contains("inputSource") && !json(l).contains("capsLock"),
+          "\(rd): no switch of the input source (the login window has its own), and a device's Caps Lock types a password's capitals")
     check(l.windows.isEmpty && l.clipboard == nil && !json(l).contains("clipboard"), "\(rd): no windows, no clipboard")
     check(l.camera == nil && !json(l).contains("camera"), "\(rd): no camera (a device sends no kind 46, and its camera stops)")
     check(l.files == nil && !json(l).contains(#""files""#), "\(rd): no files (a device offers none)")

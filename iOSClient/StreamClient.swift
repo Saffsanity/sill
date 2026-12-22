@@ -1061,6 +1061,15 @@ final class StreamClient: ObservableObject {
     /// (`WindowList.pinch`: `InputEvent.magnify` and `.rotate`, PinchRouting); nil from a Mac before it,
     /// which is sent neither. Cleared with the session.
     @Published var hostPinch: Int?
+    /// Whether this session's Mac takes a switch of its input source (`WindowList.inputSource`: 1, InputSource), and
+    /// whether its own Caps Lock switches it (`capsLockSwitches`), which Settings' Caps Lock row says (issue #482). Nil
+    /// and false from a Mac before them and while it is locked. Cleared with the session.
+    var hostInputSource: Int?
+    @Published var hostCapsLockSwitches = false
+    /// Both as the hardware keyboard's rules take them.
+    var macSwitching: HardwareKeyMap.Mac {
+        HardwareKeyMap.Mac(takesInputSource: InputSource.macTakes(hostInputSource), capsLockSwitches: hostCapsLockSwitches)
+    }
     /// Whether this session's Mac repeats a key held down (`WindowList.keyRepeat`, KeyRepeat on the host):
     /// 1 from a Mac with key repeat, 2 from one that also has the ISO keyboards' two extra keys (ISOKeys),
     /// nil from one before key repeat. The stream's input view sends a hardware keyboard's characters as
@@ -4346,6 +4355,8 @@ final class StreamClient: ObservableObject {
         macStats = nil
         keyframeAsks = 0
         hostPinch = nil
+        hostInputSource = nil
+        hostCapsLockSwitches = false
         hostPencil = nil
         hostGamepads = nil
         padStatus = nil
@@ -4718,6 +4729,8 @@ final class StreamClient: ObservableObject {
         // (`pinch`, PinchRouting): an older Mac could not decode it. The surfaces ask first; this is the last word.
         switch event {
         case .magnify, .rotate: guard PinchRouting.macTakes(hostPinch) else { return }
+        // Nor a switch of its input source, but to one that says it takes it (`inputSource`, InputSource).
+        case .inputSource: guard InputSource.macTakes(hostInputSource) else { return }
         default: break
         }
         // Every input passes here, a hover and a flick's coast included: the tour's rule counts it
@@ -5048,6 +5061,7 @@ final class StreamClient: ObservableObject {
         case .scrollGesture(let phase, let x, let y): pointerNote(.scroll(CGPoint(x: x, y: y)), "a scroll's \(phase)")
         case .text: pointerNote(.other, "text")
         case .key(let usage, let down, _): pointerNote(.other, "key \(usage) \(down ? "down" : "up")")
+        case .inputSource: pointerNote(.other, "a keyboard switch")
         case .magnify(let phase, let x, let y, _): pointerNote(.scroll(CGPoint(x: x, y: y)), "a pinch's \(phase)")
         case .rotate(let phase, let x, let y, _): pointerNote(.scroll(CGPoint(x: x, y: y)), "a turn's \(phase)")
         }
@@ -5275,6 +5289,8 @@ final class StreamClient: ObservableObject {
                 if self.hostProtocol != list.protocol { self.hostProtocol = list.protocol }
                 if self.hostGestures != list.gestures { self.hostGestures = list.gestures }
                 if self.hostPinch != list.pinch { self.hostPinch = list.pinch }
+                self.hostInputSource = list.inputSource
+                if self.hostCapsLockSwitches != (list.capsLockSwitches == true) { self.hostCapsLockSwitches = list.capsLockSwitches == true }
                 self.hostKeyRepeat = list.keyRepeat
                 self.hostDictatedBreaks = list.dictatedBreaks
                 if self.hostRecordings != list.recordings { self.hostRecordings = list.recordings }
