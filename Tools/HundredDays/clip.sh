@@ -3,7 +3,7 @@
 # one moment or one other way of showing it (after finish.sh, whose facts it uses). <from> and <to> are seconds, or names of
 # the film's sections (host.js about prints them): stats, statsEnd, thanks, pop, tease, end …, with an offset if wanted: pop-1.5
 #
-#     Tools/HundredDays/clip.sh ~/Downloads/sill-handoff/next/video-100-days/work ~/Desktop/keys.mp4 stats-1.5 statsEnd+1.6 --stats keys
+#     Tools/HundredDays/clip.sh ~/Downloads/sill-handoff/next/video-100-days-2/work ~/Desktop/keys.mp4 stats-1.5 statsEnd+1.6 --stats keys
 #
 # The software encoder at low priority, as finish.sh.
 set -euo pipefail

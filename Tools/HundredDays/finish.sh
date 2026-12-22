@@ -18,7 +18,7 @@
 #     --credits merged|site            who is in the thanks: authors of merged pull requests, or everyone the site lists (merged)
 #     --without a,b                    names to leave out, for anybody who asked
 #     --out DIR      where the finished files go   (~/Downloads/sill-handoff/video-100-days)
-#     --work DIR     where the pieces are kept     (~/Downloads/sill-handoff/next/video-100-days/work)
+#     --work DIR     where the pieces are kept     (~/Downloads/sill-handoff/next/video-100-days-2/work)
 #     --repo DIR     a clone of Saffsanity/sill    (~/Downloads/sill)
 #     --as-of DATE   make it as on another day     (today, in New York)
 #     --draft        only the 1080p copy: quick, to look at
@@ -32,7 +32,7 @@
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 HAND=$HOME/Downloads/sill-handoff
-OUT=$HAND/video-100-days WORK=$HAND/next/video-100-days/work REPO=$HOME/Downloads/sill
+OUT=$HAND/video-100-days WORK=$HAND/next/video-100-days-2/work REPO=$HOME/Downloads/sill
 STATS=windows DAYS=glow NAMES=on CREDITS=merged WITHOUT= SUPPORTERS= SPONSORS= ASOF= DRAFT= OFFLINE= FRESH=
 while [ $# -gt 0 ]; do
   case $1 in

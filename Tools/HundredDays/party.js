@@ -93,7 +93,7 @@ function makeParty(o) {
       // The first, fast moments are smeared as a shutter open for half a frame would: many faint ones along the way.
       const b = piece(p, t - 1 / 120), far = b ? Math.hypot(q.x - b.x, q.y - b.y) : 0, n = far > 4.5 ? Math.min(24, Math.ceil(far / 1.6)) : 1;
       if (n < 2) setDown(g, q); else for (let i = 0; i < n; i++) { const m = i / (n - 1); setDown(g, Object.assign({}, q, { x: mix(b.x, q.x, m), y: mix(b.y, q.y, m), a: q.a / n }), { add: true }); }
-      if (q.glow > 1.02) setDown(g, Object.assign({}, q, { a: Math.min(1, q.glow - 1) }), { add: true });
+      if (q.glow > 1.02) setDown(g, Object.assign({}, q, { look: 'white', a: Math.min(1, (q.glow - 1) * 0.62) }), { add: true });
     }
   }
   function streamers(g, t) {

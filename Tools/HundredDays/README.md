@@ -1,13 +1,13 @@
 # 100 days
 
-The film "100 days of building a Mac app in the open": 75 seconds, one camera that never cuts, a dark wall of 100 windows, one for each day since the first commit. A day's window is as bright as what was built that day. Blue windows are changes somebody else sent in, a release lights the sill under its window, GitHub's star count climbs along the bottom, and the tune is a music box played by the same numbers. Then the wall turns out to be a window on a Mac, on an iPad, on a sill.
+The film "100 days of building a Mac app in the open": about 100 seconds, one camera that never cuts, a dark wall of 100 windows, one for each day since the first commit. As a day goes by its window glows white, then it is as bright as what was built that day. Blue windows are changes somebody else sent in, and their names come up at the top as they light. A release lights the sill under its window, GitHub's star count climbs along the bottom, and the tune is a music box played by the same numbers. Then the wall turns out to be a window on a Mac, on an iPad, on a sill; further along that sill are the thanks, and New Year's Eve.
 
 Everything in it is made here from the repository's own history. Run it on another day and it is another film.
 
 ```
 Tools/HundredDays/finish.sh          # the whole film, 4K and small copy, stills, thumbnails, captions, description
 Tools/HundredDays/finish.sh --draft  # the 1080p copy only, to look at
-Tools/HundredDays/finish.sh --help   # how the numbers are shown, names on or off, another day, other folders
+Tools/HundredDays/finish.sh --help   # how the numbers and the days are shown, names on or off, another day, other folders
 ```
 
 ## Nothing to build
@@ -17,10 +17,12 @@ The films before this one were made by a Swift package. This one is drawn by scr
 | File | What it is |
 |---|---|
 | `finish.sh` | the one command: facts, sound, picture, files, checks |
+| `clip.sh` | a few seconds of the film with their sound, to look at one moment or one other way of showing it |
 | `facts.py` | reads every number from git and `gh api`, and writes `facts.json` and `FACTS.md` (where each came from and how it was counted) |
 | `words.json` | every word on screen, in the captions and in the description |
 | `film.js` | the film: the tempo, the camera, the lights, the words, and what is on screen when |
 | `devices.js` | the iPad, the iPhone and Sill's interface on them, in the app's own points (released 0.7.0) |
+| `party.js` | New Year's Eve: the bottle, the popper, the confetti of small lit windows, and the year they come together as |
 | `marks.js` | Sill's icon, and the marks of the films' usual close |
 | `wall.metal` | the wall as a small ray-traced scene, the bloom, the finish |
 | `score.js` | the music, synthesized |
@@ -28,20 +30,25 @@ The films before this one were made by a Swift package. This one is drawn by scr
 
 ## The numbers
 
-`facts.py` counts everything on one clock, New York's. A number it cannot read is left out of the film; nothing is guessed, carried over or typed in. It reads `gh api` for the pull requests, the stars (only their dates) and the forks, and one line of the owner's public GitHub profile for the App Store rating, the channel's views, the users and the downloads. It opens no key and no secret file.
+`facts.py` counts everything on one clock, New York's. A number it cannot read is left out of the film; nothing is guessed, carried over or typed in. It reads `gh api` for the pull requests, the bug reports, the stars (only their dates), the forks and the sponsors, and one line of the owner's public GitHub profile for the App Store rating, the channel's views, the users and the downloads. It opens no key and no secret file.
 
 A day's light and note come from its commits, by a curve that keeps a one-commit day visible beside a 260-commit day.
+
+A sponsor is named only if their sponsorship is public on GitHub; of the private ones only the number is asked for. Ko-fi and Buy Me a Coffee cannot be read without signing in, so their number, and the names of those who may be named, are the owner's to write into `sponsors-to-add.txt` beside the film. `finish.sh` makes that file the first time and reads it every time.
 
 ## The sound
 
 The mapping is written out at the top of `score.js`, in plain words. `score.txt` (delivered as `SOUND.txt`) lists every note with its reason, the loudness, and how often two loud notes are a semitone apart.
 
-## Stills, checks, pieces
+## Stills, clips, checks, pieces
 
 ```
-F=~/Downloads/sill-handoff/next/video-100-days/work/facts.json
+W=~/Downloads/sill-handoff/next/video-100-days-2/work; F=$W/facts.json
 osascript -l JavaScript host.js stills <dir> 3.6 17.7 --facts $F            # frames as drawn (--scale 2 for 4K)
-osascript -l JavaScript host.js stills <dir> 57 --facts $F --stats keys     # the numbers shown another way
+osascript -l JavaScript host.js stills <dir> 67 --facts $F --stats keys     # the numbers shown another way
+./clip.sh $W <out.mp4> stats-1.5 statsEnd+1.6 --stats keys                  # the same, moving, with its sound
+./clip.sh $W <out.mp4> 10.4 15.4 --days frame                               # the days passing another way
+osascript -l JavaScript host.js words --facts $F                            # can every line be read, and does no type overlap?
 osascript -l JavaScript host.js grab <film.mp4> <dir> 3.6 17.7              # frames as the file plays them
 osascript -l JavaScript host.js verify <film.mp4> --facts $F                # frames, timing, length, sound
 osascript -l JavaScript host.js compare <film.mp4> 17.5 57 --facts $F --scale 2   # decoded against drawn
@@ -50,6 +57,10 @@ osascript -l JavaScript host.js motion <film.mp4> --facts $F                # a 
 osascript -l JavaScript host.js pops <film.mp4> --facts $F                  # anything that comes or goes in one frame, unexplained
 ```
 
+`words` has one rule for reading: somebody who reads everything in the order it comes, at 19 characters a second, finishes every line before it starts to leave. (Subtitles for adults allow 20.) A name counts the first time only; the two lists of the thanks are looked through, not read, and stay at least two seconds with everybody in them; the close's small print is the films' usual card.
+
+`pops` lets confetti burst: from the cork on it asks `party.js` where every flying piece is, and lets off only the cells those pieces cover. Everything else in the frame still counts.
+
 `finish.sh` draws the film in pieces of five seconds and keeps the finished ones, so a stop costs a minute. A piece is reused only while the facts, the words, the code and the options are the same.
 
 ## The rules it keeps
@@ -57,6 +68,6 @@ osascript -l JavaScript host.js pops <film.mp4> --facts $F                  # an
 - The video encoder is Apple's software one, always: Sill streams on the Mac's one hardware encoder. Pieces run at low priority, and none starts while a device is connected to Sill (`Scripts/encoder-check/no-device.sh`).
 - Plain bezels on every device: no camera, no sensor.
 - Only what released Sill has on screen.
-- Handles come from merged pull requests alone, spelled as GitHub spells them, and `--names off` makes the film without any.
-- A mark (the App Store badge, GitHub's, Homebrew's) is drawn as its owner draws it and only ever fades.
+- Contributors' handles come from merged pull requests alone, spelled as GitHub spells them. `--names off` makes the film without any name, sponsors' included, and `--without a,b` leaves out whoever asked, everywhere.
+- A mark (the App Store badge, GitHub's, Homebrew's) is drawn as its owner draws it and only ever fades. No emoji's artwork is used: the popper and the bottle are drawn here.
 - Nothing moves on whole pixels: every edge of the wall is found by rays, every letter is an outline drawn where the motion puts it, and a moving camera blurs as a real one does.

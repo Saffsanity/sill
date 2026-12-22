@@ -41,12 +41,12 @@ function makeFilm(facts, words, options) {
   const manyDay = days.filter(q => q.day > firstDay + 1 && q.day < (shipDay || 48)).reduce((b, q) => q.people.length > (b ? b.people.length : 2) ? q : b, null);
 
   // The names at the top: from the first one on, everybody whose change landed is named as the window lights. Days close
-  // together (two apart at most) share a row, laid out whole before anybody is in it, so no name ever moves: it comes up with
-  // its window, and brightens again with each later one. (The first day, the day of many and the big one have places of their own.)
+  // together (two apart, or before the row has been read) share a row, laid out whole before anybody is in it, so no name ever
+  // moves: it comes up with its window, and brightens again with each later one. (The first day, the day of many and the big one have places of their own.)
   const own = [firstDay, manyDay ? manyDay.day : 0, bigDay], runs = [];
   if (names) for (const q of days) {
     const who = q.day > firstDay && !own.includes(q.day) ? shown(q.people) : []; if (!who.length) continue;
-    const last = runs[runs.length - 1], run = last && q.day - last.to <= 2 && !own.some(d => d > last.to && d < q.day) ? last : (runs.push({ from: q.day, to: q.day, who: [] }), runs[runs.length - 1]); run.to = q.day;
+    const last = runs[runs.length - 1], unread = last ? 0.9 + last.who.reduce((n, p) => n + p.name.length, 0) / 19 : 0, run = last && (q.day - last.to <= 2 || (q.day - last.from) * 0.38 < unread) && !own.some(d => d > last.to && d < q.day) ? last : (runs.push({ from: q.day, to: q.day, who: [] }), runs[runs.length - 1]); run.to = q.day;
     for (const name of who) { const seen = run.who.find(p => p.name === name); if (seen) seen.days.push(q.day); else run.who.push({ name, days: [q.day] }); }
   }
   const arriving = d => runs.reduce((n, r) => n + r.who.filter(p => p.days[0] === d).length, 0);
@@ -98,7 +98,10 @@ function makeFilm(facts, words, options) {
 
   // MARK: The sections after day 100
   const S = { hundred: at[N] };
-  S.back = S.hundred + 1.7; S.landed = S.back + 3.0; S.free = S.back + 2.1;     // the words wait for the sill to pass their place
+  // "100 days." waits until the new names of the last stretch have been read.
+  const met = {}; let readBy = 0; own.filter(Boolean).forEach(d => day(d).people.forEach(p => met[p] = true));
+  runs.forEach(r => r.who.forEach(p => { if (r.from > bigDay && !met[p.name]) readBy = Math.max(readBy, at[p.days[0]] + 0.1) + p.name.length / 19; met[p.name] = true; }));
+  S.back = Math.max(S.hundred + 1.7, readBy + 1.0); S.landed = S.back + 3.0; S.free = S.back + 2.1;     // the words wait for the sill to pass their place
   S.stats = S.free + (treatment === 'apps' || treatment === 'keys' ? 5.6 : 5.0);
   const taps = []; S.statsEnd = stats.reduce((t, s) => { taps.push(t); return t + Math.max(1.75, 0.40 + s.caption.length / 19); }, S.stats);
   const tap = i => taps[i], leaves = i => i + 1 < stats.length ? taps[i + 1] : S.statsEnd;
@@ -258,7 +261,7 @@ function makeFilm(facts, words, options) {
     if (list.reduce((n, q) => n + q.w + font.size, -font.size) > 1700) list = rows(r.who.map(p => p.name), font, font.size, 1650);
     const next = runs[i + 1] ? at[runs[i + 1].from] - 0.4 : 1e9, chars = r.who.reduce((n, p) => n + p.name.length, 0);
     const stays = bigDay > r.to ? at[bigDay] - 1.6 : S.back - 0.5, b = Math.min(Math.max(at[r.to] + 1.7, at[r.from] + 1.2 + chars / 17), next, stays);
-    r.who.forEach((p, j) => line(p.name, font, list[j].x, ROW + (list[j].row - (list.rows - 1) / 2) * 44, at[p.days[0]] + 0.05 * r.who.filter(q => q.days[0] === p.days[0]).indexOf(p), b, { color: ACCENT, kind: 'name', top: true, lit: p.days.map(d => at[d]), in: 0.22 }));
+    r.who.forEach((p, j) => line(p.name, font, list[j].x, list.rows > 1 ? 50 + 42 * list[j].row : ROW, at[p.days[0]] + 0.05 * r.who.filter(q => q.days[0] === p.days[0]).indexOf(p), b, { color: ACCENT, kind: 'name', top: true, lit: p.days.map(d => at[d]), in: 0.22 }));
   });
   if (shipDay) sentence(at[shipDay], at[shipDay] + 4.3, say(words.shipped, { release: shipped.version, count: shipped.outside.length }));
   if (bugDay) sentence(at[bugDay], at[bugDay] + 4.3, say(words.bugs[0], { day: bugDay, nth: place(bugs.nth) }), say(words.bugs[1], { over: thousands(bugs.over) }));
@@ -330,7 +333,7 @@ function makeFilm(facts, words, options) {
       const a = ease(over(t, l.a, l.a + l.in)) * (1 - ease(over(t, l.b, l.b + l.out))) * (l.top ? whole(t) : 1), x = l.x + dx, y = l.y + dy + l.rise * (1 - settle(over(t, l.a, l.a + l.in + 0.1)));
       if (l.look && party) {                                           // a small window beside the name, lit as it comes
         const z = l.font.size, look = LOOK[l.look][(n * 7 + l.text.length) % 5], spot = { look, x: x - z * 0.55, y: y - z * 0.36, w: z * 0.60, squeeze: 1, turn: 0, a }, dt = t - l.a;
-        party.setDown(g, spot); if (dt < 0.8) party.setDown(g, Object.assign({}, spot, { a: a * 0.8 * Math.exp(-dt / 0.18) }), { add: true });
+        party.setDown(g, spot); if (dt < 0.8) party.setDown(g, Object.assign({}, spot, { look: 'white', a: a * 0.6 * Math.exp(-dt / 0.18) }), { add: true });
       }
       if (l.lit) {                                                     // bright as the window lights, then the windows' blue
         const flare = l.lit.reduce((m, at) => t >= at ? Math.max(m, Math.exp(-(t - at) / 0.42)) : m, 0);
@@ -410,7 +413,7 @@ function makeFilm(facts, words, options) {
   function captions() {
     const c = words.captions, list = [], cue = (a, b, ...text) => list.push([a, b, text.filter(Boolean).join(' ')]), v = { merged: thousands(facts.merged), outside: facts.outside, people: facts.people.length, supporters: supporters ? thousands(supporters.total) : 0 };
     // Everything a line says, from the line itself, so the two can never differ: the lines that come up together, as one.
-    const said = test => lines.filter(test).map(l => l.text).join(' '), up = (a, b, test, ...more) => cue(a, b, said(test), ...more);
+    const said = test => { const all = lines.filter(test), who = all.filter(l => l.kind === 'name').map(l => l.text).join(', '); return all.filter(l => l.kind !== 'name').map(l => l.text).concat(who ? [who + '.'] : []).join(' '); }, up = (a, b, test, ...more) => cue(a, b, said(test), ...more);
     const near = (l, a, d) => l.on === 'frame' && !l.top && l.a >= a - 0.01 && l.a < a + d;
     cue(0, T.title - 0.6, said(l => near(l, 0, 0.1)), c.note); up(T.title, at[publicDay || 5] - 0.33, l => near(l, T.title, 1), c.tune);
     if (publicDay) up(at[publicDay], quietAt ? quietAt - 0.05 : at[publicDay] + 3.1, l => near(l, at[publicDay], 0.5));
@@ -418,7 +421,7 @@ function makeFilm(facts, words, options) {
     if (videoDay) up(at[videoDay], at[videoDay] + 3.85, l => near(l, at[videoDay], 0.5));
     if (first) up(at[firstDay], at[firstDay + 1] + 0.75, l => near(l, at[firstDay], 0.8), c.second);
     if (manyDay) up(at[manyDay.day] + 0.35, at[manyDay.day + 7] - 0.20, l => near(l, at[manyDay.day] + 0.35, 1.2));
-    runs.forEach(r => { const mine = lines.filter(l => l.top && r.who.some(p => l.lit[0] === at[p.days[0]] && l.text === p.name)); if (mine.length) cue(Math.min(...mine.map(l => l.a)), mine[0].b, mine.map(l => l.text).join(', ')); });
+    runs.forEach(r => { const mine = lines.filter(l => l.top && r.who.some(p => l.lit[0] === at[p.days[0]] && l.text === p.name)); if (mine.length) { cue(Math.min(...mine.map(l => l.a)), mine[0].b, mine.map(l => l.text).join(', ') + '.'); list[list.length - 1].names = true; } });
     if (shipDay) up(at[shipDay], at[shipDay] + 4.3, l => near(l, at[shipDay], 0.5));
     if (bugDay) up(at[bugDay], at[bugDay] + 4.3, l => near(l, at[bugDay], 0.5));
     if (bigDay) cue(at[bigDay], at[bigDay + 3] + 0.3, say(words.bigDay, { day: bigDay }), say(words.bigRelease, { release: lastBig.name }), !bigPeople.length ? '' : names && bigNames.length ? words.bigMerged + ' ' + bigNames.join(', ') + '.' : say(words.bigMergedNoNames, { count: bigPeople.length }));
@@ -428,12 +431,14 @@ function makeFilm(facts, words, options) {
     cue(S.thanks, S.list + 1.4, words.thanks, say(half, v), c.chord); if (listed[0]) cue(S.list + 1.4, S.sponsors - 0.05, credited.join(', ') + '.');
     if (other) cue(S.sponsors + 0.1, S.sponsors + (listed[1] ? 2.4 : 3.6), say(other, v)); if (listed[1]) cue(S.sponsors + 2.4, S.leave, sponsors.join(', ') + (supporters.total > sponsors.length ? ', ' + say(words.andMore, { count: thousands(supporters.total - sponsors.length) }) : '') + '.');
     cue(S.close, S.go, words.closeLine, words.appStore, words.download + '.', words.contribute); cue(S.pop, S.pop + 0.5, c.pop); cue(S.pop + 0.55, S.tease - 0.1, words.newYear.join(' ')); cue(S.tease + 0.7, S.fade + 0.3, say(words.tease, { year }), c.last);
-    // One at a time, each cut short by the next, none too short to see.
-    list.sort((p, q) => p[0] - q[0]); return list.map((q, i) => [q[0], Math.min(q[1], i + 1 < list.length ? list[i + 1][0] - 0.02 : 1e9), q[2]]).filter(q => q[1] - q[0] > 0.3);
+    // One at a time, each cut short by the next, none too short to see. Names that come up under a sentence go with it.
+    list.sort((p, q) => p[0] - q[0]);
+    for (const n of list.filter(q => q.names)) { const host = list.find(q => !q.names && q[0] <= n[0] && q[1] > n[0] + 0.4); if (host) { host.who = (host.who || []).concat(n[2].replace(/\.$/, '').split(', ')).filter((w, i, all) => all.indexOf(w) === i); host[1] = Math.max(host[1], n[1]); list.splice(list.indexOf(n), 1); } }
+    return list.map((q, i) => [q[0], Math.min(q[1], i + 1 < list.length ? list[i + 1][0] - 0.02 : 1e9), q[2] + (q.who ? '\n' + q.who.join(', ') + '.' : '')]).filter(q => q[1] - q[0] > 0.3);
   }
   // YouTube wants the first at 0:00 and ten seconds or more in each.
   function chapters() {
-    const w = words.chapters, all = [[0, w.start], first && [at[firstDay], say(w.first, first)], bigDay && [at[bigDay], say(w.big, { day: bigDay, release: lastBig.name })], [S.back, w.ipad], [S.track, w.thanks], [S.go, w.party]].filter(Boolean).map(([t, s]) => [Math.floor(t), s]);
+    const w = words.chapters, all = [[0, w.start], first && [at[firstDay], say(w.first, first)], shipDay && [at[shipDay], say(w.shipped, { day: shipDay, release: shipped.name })], bigDay && [at[bigDay], say(w.big, { day: bigDay, release: lastBig.name })], [S.back + 1, w.ipad], [S.track, w.thanks], [S.go, w.party]].filter(Boolean).map(([t, s]) => [Math.floor(t), s]);
     return all.filter((c, i) => (i + 1 < all.length ? all[i + 1][0] : S.end) - c[0] >= 10 || i === 0);
   }
   function description() {
