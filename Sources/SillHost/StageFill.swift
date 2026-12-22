@@ -65,7 +65,7 @@ struct StageFill: Equatable {
         self.init(picture: picture)
         switch left {
         case .last, .again:
-            if !Self.same(at, picture), Self.answered(picture: picture, had: at, took: found),
+            if Self.answered(picture: picture, had: at, took: found),
                let size = Self.size(picture: picture, holding: found, most: room) { _ = go(.filled, size) }
         case .filled, .retry:
             if Self.fills(found, picture: picture) { _ = go(.filled, found) }
@@ -116,15 +116,11 @@ struct StageFill: Equatable {
     }
 
     /// What a window that kept `kept` is asked for to find out whether it takes sizes: the filled size round it, or as much
-    /// of that as `room` holds; a little more than it has where that is nothing. Nil when there is nothing to fill, or no
-    /// room for any other size.
+    /// of that as `room` holds. Nil when there is nothing to fill, or no room for a size other than the one it has.
     static func probe(picture: CGSize, kept: CGSize, room: CGSize) -> CGSize? {
         guard let filled = size(picture: picture, holding: kept, most: CGSize(width: CGFloat.infinity, height: CGFloat.infinity)) else { return nil }
-        for size in [filled, CGSize(width: kept.width + slack, height: kept.height + slack)] {
-            let held = CGSize(width: min(size.width, max(room.width, kept.width)), height: min(size.height, max(room.height, kept.height)))
-            if !same(held, kept) { return held }
-        }
-        return nil
+        let held = CGSize(width: min(filled.width, max(room.width, kept.width)), height: min(filled.height, max(room.height, kept.height)))
+        return same(held, kept) ? nil : held
     }
 
     /// The filled size for a window that will be no smaller than `window`: the smallest of `picture`'s shape that holds it

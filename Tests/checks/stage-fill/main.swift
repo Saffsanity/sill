@@ -325,7 +325,8 @@ do {
 }
 do {
     // What counts as an answer to the picture's size.
-    let had = s(1200, 800)
+    let had = s(1200, 800), fresh2 = StageFill(picture: phone)
+    func after2(_ ask: StageFill.Ask, _ at: CGSize, _ found: CGSize) -> StageFill { StageFill(picture: phone, after: ask, at: at, found: found, room: s(1440, 1440)) }
     check("smaller: an answer", StageFill.answered(picture: phone, had: had, took: s(709, 340)) && StageFill.answered(picture: phone, had: s(500, 900), took: s(709, 340)) == false)
     check("larger on a side than it was and than the picture: another ask's", !StageFill.answered(picture: phone, had: had, took: s(1200, 1083)))
     check("grown to the picture on a side it was smaller on: an answer", StageFill.answered(picture: phone, had: s(300, 900), took: s(377, 500)))
@@ -343,6 +344,15 @@ do {
     check("the probe kept too: the picture's size, the last word", g.next(had: had, took: had, most: roomy, probe: s(1240, 840)) == phone && g.ask == .last)
     var h = g
     check("the last word answered with the least: the filled size", h.next(had: had, took: s(709, 340), most: roomy, probe: s(1240, 840)).map { same($0, s(709, 640)) } == true)
+    var there = after2(.retry, s(709, 340), s(709, 640))
+    check("a filled size come late: nothing more to ask", there.next(had: s(709, 640), took: s(709, 640), most: roomy, probe: roomy) == nil)
+    check("a kept size gets a longer look at the first ask alone", fresh2.looksAgain(had: had, took: had, probe: s(1240, 840))
+          && !fresh2.looksAgain(had: had, took: s(709, 340), probe: s(1240, 840)) && !g.looksAgain(had: had, took: had, probe: s(1240, 840))
+          && !fresh2.looksAgain(had: s(300, 200), took: s(300, 200), probe: s(1240, 840)))
+    func probe(_ kept: CGSize, _ room: CGSize) -> String { StageFill.probe(picture: phone, kept: kept, room: room).map(w) ?? "none" }
+    check("a probe: the filled size where it fits, as much of it as does, none where nothing more does or nothing is to fill",
+          probe(s(709, 340), roomy) == "709×640" && probe(s(709, 340), s(1240, 500)) == "709×500" && probe(s(709, 340), s(709, 340)) == "none"
+          && probe(phone, roomy) == "none")
     h = g
     check("the last word not answered: nothing more", h.next(had: had, took: had, most: roomy, probe: s(1240, 840)) == nil)
 }
@@ -398,7 +408,8 @@ func room(_ p: CGSize, _ own: CGSize, _ base: CGSize = s(800, 800)) -> String { 
 check("an iPhone upright and a large window: the window and a little (\(room(phone, s(1200, 800))))", room(phone, s(1200, 800)) == "1240×840")
 check("a flat picture and a small window: the filled size round its own (\(room(s(404, 252), s(480, 600))))", room(s(404, 252), s(480, 600)) == "962×800")
 check("a flat picture and a tall window: the filled size round 800×600 (\(room(s(404, 252), s(820, 900))))", room(s(404, 252), s(820, 900)) == "962×940")
-check("a window no larger than the picture: the room as it is", room(pad, s(740, 400)) == "800×800" && room(phone, phone) == "800×800")
+check("a window no larger than the picture: the room as it is", room(pad, s(740, 400)) == "800×800" && room(phone, phone) == "800×800"
+      && room(pad, s(1100, 600), s(1117, 610)) == "1117×610")
 check("never less than the room", room(phone, s(500, 375), s(2234, 2234)) == "2234×2234")
 do {
     // With that room, no least size up to 800×600 needs the display made again.

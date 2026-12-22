@@ -368,6 +368,8 @@ do {
     check(u.receive(refused) == [.fillPicture, .maxFPS] && u.displayed?.fillPicture == false, "refused: back, and reported")
     check(HostSettingsChange(virtualDisplay: true).fields == [.virtualDisplay] && HostSettingsChange.fillPicture(true).fields == [.fillPicture]
           && SettingsField.allCases.count == 10, "ten settings, each its own field")
+    check(HostSettingsChange.fillPicture(true).adding(.fillPicture(false)).fillPicture == false
+          && HostSettingsChange.fillPicture(false).adding(HostSettingsChange(maxFPS: 60)).fillPicture == false, "adding: the newer pick's, and kept beside another's")
 }
 // Send Audio, the seventh field (optional: a host without sound does not report it; `base` is one).
 do {   // rule 9: a host without sound is never sent it

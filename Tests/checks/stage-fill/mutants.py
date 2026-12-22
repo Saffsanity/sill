@@ -25,15 +25,15 @@ M = [
     ("Q14 the picture's size no last word where the probe is on its way", F, " ?? go(.last, picture) }", " }"),
     # Placed again.
     ("P1 a late answer asked again", F, "let size = Self.size(picture: picture, holding: found, most: room) { _ = go(.filled, size) }", "let size = Self.size(picture: picture, holding: found, most: room) { _ = size }"),
-    ("P2 a late probe taken for a least", F, "            if !Self.same(at, picture), Self.answered(picture: picture, had: at, took: found),\n", "            if !Self.same(at, picture),\n"),
-    ("P3 a person's change taken for an answer", F, "            if !Self.same(at, picture), Self.answered(", "            if Self.answered("),
+    ("P2 a late probe taken for a least", F, "            if Self.answered(picture: picture, had: at, took: found),\n", "            if at.width > 0,\n"),
     ("P4 a filled size come late asked again from the picture's", F, "            if Self.fills(found, picture: picture) { _ = go(.filled, found) }\n", "            break\n"),
     ("P5 any size after the filled one taken as it", F, "            if Self.fills(found, picture: picture) { _ = go(.filled, found) }\n", "            _ = go(.filled, found)\n"),
-    ("P6 only the last word can be answered late", F, "        case .last, .again:\n            if !Self.same(at", "        case .last:\n            if !Self.same(at"),
+    ("P6 only the last word can be answered late", F, ["        case .last, .again:\n            if Self.answered(picture: picture, had: at", "        case .picture, .probe, nil:\n"],
+     ["        case .last:\n            if Self.answered(picture: picture, had: at", "        case .picture, .probe, .again, nil:\n"]),
     # The probe.
-    ("O1 a probe may ask for a new display", F, "            let held = CGSize(width: min(size.width, max(room.width, kept.width)), height: min(size.height, max(room.height, kept.height)))\n", "            let held = size\n"),
-    ("O2 no probe where only a little fits", F, "for size in [filled, CGSize(width: kept.width + slack, height: kept.height + slack)] {", "for size in [filled] {"),
-    ("O3 a probe of the size it has", F, "            if !same(held, kept) { return held }\n", "            return held\n"),
+    ("O1 a probe may ask for a new display", F, "        let held = CGSize(width: min(filled.width, max(room.width, kept.width)), height: min(filled.height, max(room.height, kept.height)))\n", "        let held = filled\n"),
+    ("O2 no probe where only a part fits", F, "        return same(held, kept) ? nil : held\n", "        return same(held, filled) ? held : nil\n"),
+    ("O3 a probe of the size it has", F, "        return same(held, kept) ? nil : held\n", "        return held\n"),
     # The filled size.
     ("Z1 a size smaller on a side counts as a least", F, "guard window.width > picture.width + tolerance || window.height > picture.height + tolerance, !fills(", "guard !same(window, picture), !fills("),
     ("Z2 only a least width", F, "guard window.width > picture.width + tolerance || window.height > picture.height + tolerance, !fills(", "guard window.width > picture.width + tolerance, !fills("),
