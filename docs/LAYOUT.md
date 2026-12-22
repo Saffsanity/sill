@@ -720,10 +720,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   warning, Hide the pointer too and Stay dark after the last device leaves, Lock
   this Mac when the last device leaves with its two switches, the
   paired devices, Remove and rename), `RemoteAccessPane`
-  (Settings › Remote Access), `AddressNameEdit` (its Address name field: what is
-  typed, when it is saved, what is wrong with it, issue #511; pure,
-  `Tests/checks/address-name`), `PairDeviceWindow` (the QR code and the typed
+  (Settings › Remote Access), `PairDeviceWindow` (the QR code and the typed
   code; the window a device's ask opens, and the cable notice),
+  `AddressNameEdit` (Remote Access's Address name field: what is typed, when it
+  is saved, what is wrong with it, issue #511; pure, `Tests/checks/address-name`),
   `PairingWindowSharing` (whether screen sharing shows that window: hidden
   unless Settings › Devices' switch is on, whoever opened it, and the
   window's `NSWindow.SharingType` for each, `.none` or `.readOnly`; issue #108;

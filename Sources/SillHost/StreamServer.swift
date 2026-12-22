@@ -193,9 +193,6 @@ final class StreamServer {
         /// Its hello said it takes files from the Mac (`Hello.files`; docs/files-plan.md §5.1): FileHub may offer
         /// it files and answer its pick. Read by the coordinator through the hello itself.
         var takesFiles = false
-        /// One part of a file of the Mac's on its way to it (kind 34, from FileHub): it waits here, never more
-        /// than one, until the connection holds little and the picture needs nothing (`pumpFileSlot`).
-        var fileSlot: Data?
         /// Remote clients: the app icons and thumbnails that wait for its picture (CatalogHold, `lookAtCatalogs`);
         /// always empty at home, where they go at once. Begun anew as it is registered.
         var catalog = CatalogHold(relayed: false, now: 0)
@@ -204,6 +201,9 @@ final class StreamServer {
         /// Everything its connection was handed, in bytes as TLS puts them on the wire (`wireBytes`): how far into
         /// it the device has acknowledged is TCP's to say (`reached`).
         var handed = 0
+        /// One part of a file of the Mac's on its way to it (kind 34, from FileHub): it waits here, never more
+        /// than one, until the connection holds little and the picture needs nothing (`pumpFileSlot`).
+        var fileSlot: Data?
         init(_ c: NWConnection) { connection = c }
     }
 
@@ -1941,6 +1941,13 @@ final class StreamServer {
         }
     }
 
+    /// A message the gate withheld (LockPolicy): counted, and an icon's or the apps' reported
+    /// (`onCatalogWithheld`). On the network queue.
+    private func withheld(_ kind: StreamMessageKind, for id: ObjectIdentifier?) {
+        Stats.shared.bump("lock.withheld")
+        if kind == .appIcon || kind == .appList { onCatalogWithheld?(id) }
+    }
+
     // MARK: The picture before the icons, away from home (CatalogHold; issues #427 and #484)
     //
     // An app's icon and a window's thumbnail for a device at the remote door never go straight to its connection:
@@ -2019,13 +2026,6 @@ final class StreamServer {
     /// `n` bytes of one message as TLS 1.3 puts them on the wire: 22 more for each record of at most 16 KB (its header, the
     /// content type and the tag). A tick of 14 bytes is 36.
     private static func wireBytes(_ n: Int) -> Int { n + 22 * (n / 16_384 + 1) }
-
-    /// A message the gate withheld (LockPolicy): counted, and an icon's or the apps' reported
-    /// (`onCatalogWithheld`). On the network queue.
-    private func withheld(_ kind: StreamMessageKind, for id: ObjectIdentifier?) {
-        Stats.shared.bump("lock.withheld")
-        if kind == .appIcon || kind == .appList { onCatalogWithheld?(id) }
-    }
 
     /// Client → host messages share the same framing. Small and rare, so read them one at a time.
     private func receiveLoop(_ client: Client) {
