@@ -1821,11 +1821,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   while it moves, `moving`; `Pages`: the halves' row and F1 to F12 beside it; VoiceOver's actions, `Copy`; pure,
   `Tests/checks/phone-key-row` with PhonePortraitLayout's row; pbxproj A315/F315; KeyRow, `PhoneKeyStrip`, `KeyPages`,
   `SlidingKeys`, `KeyRowSnap` and the dots under the row, `KeyRowDots`, in PortraitStreamScreen.swift draw it, the Settings
-  panel's `keys` group has the switches), `FunctionKey` (F1 to F12 on Sill's own keys, FunctionKeys.swift, issue #297:
-  each one's icon, words, F key and `SpecialKey`; what a tap and a hold press, `presses`, by Standard Function Keys,
-  `Sill.standardFunctionKeys`, and by whether the Mac takes the icons; `FunctionCaps`, the caps under fingers: a tap
-  at its lift, a hold after half a second, down until the finger leaves; pure, `Tests/checks/function-keys`; pbxproj
-  A297/F297) and `FunctionCapFace` (a function key's cap: the icon over its F number; pbxproj A297A/F297F), `VersionLabel` (this app's version and build as its bundle says
+  panel's `keys` group has the switches), `VersionLabel` (this app's version and build as its bundle says
   them, CFBundleShortVersionString and CFBundleVersion cleaned: "Sill 0.6.2 (1400)", spoken "Sill version 0.6.2,
   build 1400"; pure, `Tests/checks/version-label`; pbxproj AE01/FE01; `VersionLine` in ContentView.swift shows it,
   with Copy on a long press, at the bottom of the connect screen's footer and as the Settings panel's last line),
