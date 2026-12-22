@@ -994,6 +994,7 @@ package final class StreamCoordinator {
         server.onClientConnected = { [weak self] connection, route, link in
             Task { @MainActor in
                 guard let self else { return }
+                MainWork.began("a device's arrival")
                 let id = ObjectIdentifier(connection)
                 self.routes[id] = route
                 // Lock this Mac when the last device leaves, Only after a device away from home: this visit had one
@@ -1496,6 +1497,8 @@ package final class StreamCoordinator {
     /// call raises the system's Screen Recording alert. That should follow a click in Settings or
     /// a device connecting, not a login.
     package func start(preselect: String?, promptForPermissions: Bool = true) async {
+        // The main queue's watch (MainWatch): a hang there is said in the log, with what it hangs in.
+        MainWatch.shared.start(appKitLoop: appKitLoop, testHost: server.isTestHost)
         for line in testHookLines { print(line) }
         if let line = clipboard.testHookLine { print(line) }   // TEST ONLY, and only with one of its variables set
         // TEST ONLY, on a test host with one of SessionLock's variables set.
@@ -2191,6 +2194,7 @@ package final class StreamCoordinator {
 
     /// `arrived`: the lock's reading as the network queue read the message (StreamServer.onMessage).
     private func handle(_ message: StreamMessage, from connection: NWConnection, arrived: LockPolicy.Reading) async {
+        MainWork.began("a device's message")
         // Input decoded once, for the display's rule and for its case below.
         let input = message.kind == .input ? Wire.decode(InputEvent.self, from: message.payload) : nil
         // An Apple Pencil's message (kind 45), decoded once too: the lock and a revoked device judge it
@@ -2627,6 +2631,7 @@ package final class StreamCoordinator {
     /// streamed (`enforceLock`), whose window is remembered; unlocked (after the settle), the catalog
     /// looked at again and what streamed back (`afterUnlock`).
     private func lockChanged() async {
+        MainWork.began("a change of this Mac's lock")
         // A lock Sill asked for (Lock this Mac when the last device leaves) is confirmed by the reading's change.
         privacy.readingChanged()
         // Darken this Mac's screen: a lock, the device's unlock or the Mac's own (taken back, rule 8).
@@ -3117,6 +3122,7 @@ package final class StreamCoordinator {
         case .desktop: source = .desktop; why = .locked
         case .stay: return
         }
+        MainWork.began("a switch of what streams")
         switching = true
         if source != active || bringForward { stageHold = nil }
         selecting = (source, why)
@@ -4577,6 +4583,7 @@ package final class StreamCoordinator {
         displays.watchReconfiguration { [weak self] in
             guard let self else { return }
             self.darken.displaysReconfigured()
+            MainWork.began("a change of this Mac's displays")
             self.lookAtDisplays(changed: true)
             self.arrangeMain()                      // put back before the never-main rule reads the main display
             self.lookAtVirtualDesktop()             // its role, the never-main rule (VirtualDesktopLife)
@@ -4797,6 +4804,7 @@ package final class StreamCoordinator {
         let center = NSWorkspace.shared.notificationCenter
         for name in [NSWorkspace.didWakeNotification, NSWorkspace.screensDidWakeNotification, NSWorkspace.screensDidSleepNotification] {
             _ = center.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
+                MainWork.began("a wake, or the screens' sleep")
                 let sleep = note.name == NSWorkspace.screensDidSleepNotification
                 let screens = sleep || note.name == NSWorkspace.screensDidWakeNotification
                 let woke = note.name == NSWorkspace.didWakeNotification

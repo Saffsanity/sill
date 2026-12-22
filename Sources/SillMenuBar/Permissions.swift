@@ -47,6 +47,7 @@ final class PermissionsModel {
     }
 
     func refresh() {
+        MainWork.began("a look at Sill's permissions")
         let sr = CGPreflightScreenCaptureAccess(), ax = AXIsProcessTrusted()
         if sr != screenRecording { screenRecording = sr }
         if ax != accessibility { accessibility = ax }

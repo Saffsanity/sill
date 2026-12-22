@@ -13,7 +13,8 @@ import os
 /// - the console's user, State:/Users/ConsoleUser in the dynamic store (SCDynamicStoreCopyConsoleUser):
 ///   watched, so a change calls back on the queue, and read at each look;
 /// - the screen's lock state, notify(3)'s com.apple.sessionagent.screenIsLocked: registered with
-///   notify_register_dispatch, so a change calls back on the queue, and read at each look;
+///   notify_register_dispatch, so a lock calls back on the queue, and read at each look; an unlock calls back by its own
+///   name (LockPolicy.screenNames);
 /// - the session dictionary (CGSessionCopyCurrentDictionary), a WindowServer round trip read on a queue of
 ///   its own with a bound (LockPolicy.sessionBound), once at start whatever the others say (the first
 ///   reading needs every witness), then only to confirm an unlock the others say
@@ -47,6 +48,11 @@ package final class SessionLock: @unchecked Sendable {
     /// The coordinator's, for the darkening alone (run 9 of PR #400): the gate's `unlocking` changed (every witness said
     /// unlocked before the settle, or no longer). Called as `onChange` is. Set before `start`.
     package var onUnlocking: (@Sendable () -> Void)?
+    /// Sill.app's camera feed's (CameraSink.accountOnScreen): this account left the Mac's screen (false) or is back on it
+    /// (true), by the console's own witness (LockPolicy.consoleTaken), never a notification. Called on `queue`, holding no
+    /// lock, before anything else of that look: macOS suspends the cameras about 0.9 s after this witness changes
+    /// (docs/camera-plan.md §22). Nothing until the account first leaves. Set before `start`.
+    package var onScreen: (@Sendable (Bool) -> Void)?
 
     private struct Inner {
         var reader = LockPolicy.Reader()
@@ -63,6 +69,7 @@ package final class SessionLock: @unchecked Sendable {
     private var store: SCDynamicStore?
     private var notifyStatus: UInt32 = 1          // not NOTIFY_STATUS_OK until registered
     private var notifyToken: Int32 = 0
+    private var unlockToken: Int32 = 0
     private var pollTimer: DispatchSourceTimer?
     private var settleTimer: DispatchSourceTimer?
     private var settleAt: Double?
@@ -158,10 +165,12 @@ package final class SessionLock: @unchecked Sendable {
     // MARK: The witnesses (on `queue`)
 
     private func registerScreen() {
-        let name = hooks.notifyName ?? LockPolicy.screenStateName
+        let names = LockPolicy.screenNames(state: hooks.notifyName ?? LockPolicy.screenStateName)
         var token: Int32 = 0
-        notifyStatus = notify_register_dispatch(name, &token, queue) { [weak self] _ in self?.look(cause: "the screen's lock state") }
+        notifyStatus = notify_register_dispatch(names[0], &token, queue) { [weak self] _ in self?.look(cause: "the screen's lock state") }
         if notifyStatus == NOTIFY_STATUS_OK { notifyToken = token }
+        // The unlock's own name: without it only the main thread's notifications and the poll said one.
+        _ = notify_register_dispatch(names[1], &unlockToken, queue) { [weak self] _ in self?.look(cause: "the screen's unlock") }
     }
 
     private func readScreen() -> LockPolicy.Screen {
@@ -206,7 +215,7 @@ package final class SessionLock: @unchecked Sendable {
         let screen = hooks.ignoreMac && hooks.notifyName == nil ? LockPolicy.Screen.unlocked : readScreen()
         let test = testReading()
         let now = Self.clock()
-        let (change, view, startRead, line, unlockingFlipped) = state.withLockUnchecked { s -> (LockPolicy.Change?, (was: Bool, now: Bool), Bool, String?, Bool) in
+        let (change, view, startRead, line, unlockingFlipped, screenNow) = state.withLockUnchecked { s -> (LockPolicy.Change?, (was: Bool, now: Bool), Bool, String?, Bool, Bool?) in
             update?(&s.reader)
             s.reader.console(console)
             s.reader.screen(screen)
@@ -218,12 +227,15 @@ package final class SessionLock: @unchecked Sendable {
             // out in between, and one that stays on never flickers off.
             let before = gate.offConsoleView
             let change = settle(&s, now: now)
-            let after = gate.setConsoleTaken(LockPolicy.consoleTaken(s.reader.witnesses)).now
+            let taken = LockPolicy.consoleTaken(s.reader.witnesses)
+            let screenNow = gate.consoleTaken == taken ? nil : !taken
+            let after = gate.setConsoleTaken(taken).now
             let startRead = !hooks.ignoreMac && s.sessionReadStarted == nil && LockPolicy.readsSession(s.reader.witnesses)
             if startRead { s.sessionReadStarted = now }
             let flipped = gate.setUnlocking(s.reader.unlocking)
-            return (change, (before, after), startRead, hooks.log ? logLine(s.reader, cause: cause) : nil, flipped)
+            return (change, (before, after), startRead, hooks.log ? logLine(s.reader, cause: cause) : nil, flipped, screenNow)
         }
+        if let screenNow { onScreen?(screenNow) }          // first: the cameras' suspension is a second away at most
         if let line { print(line) }
         if unlockingFlipped { onUnlocking?() }
         if let change {

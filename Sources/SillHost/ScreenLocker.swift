@@ -64,7 +64,11 @@ final class ScreenLocker: @unchecked Sendable {
             p.arguments = ["displaysleepnow"]
             do {
                 try p.run()
+                // A pmset that never ends must not hold this queue, where the next lock waits its turn.
+                let end = DispatchWorkItem { if p.isRunning { kill(p.processIdentifier, SIGKILL) } }
+                DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 10, execute: end)
                 p.waitUntilExit()
+                end.cancel()
                 if p.terminationStatus != 0 { print("Privacy: pmset displaysleepnow exited with status \(p.terminationStatus).") }
                 Stats.shared.bump("priv.sleep")
             } catch {
