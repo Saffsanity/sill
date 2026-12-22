@@ -2369,6 +2369,7 @@ struct StreamScreen: View {
                              macTakesPinch: { PinchRouting.macTakes(client.hostPinch) },
                              macHasISOKeys: { ISOKeys.macHasThem(keyRepeat: client.hostKeyRepeat) },
                              macHasLanguageKeys: { LanguageKeys.macHasThem(keyRepeat: client.hostKeyRepeat) },
+                             macSwitching: { client.macSwitching },
                              readZoom: { [zoom] in zoom.zoom },
                              writeZoom: { [zoom] in zoom.set($0) })
                 // Trackpad mode (TouchMode, #178): the whole picture is the Mac's trackpad, over the input view,

@@ -621,6 +621,38 @@ check("pinch: a window list carries the generation as \"pinch\"", Wire.decode(Wi
       && String(decoding: Wire.encode(pinchList), as: UTF8.self).contains(#""pinch":1"#))
 check("pinch: generation 1 is both gestures", Pinch.generation == 1)
 
+// MARK: - The Mac's input source following a device's keyboard (#482): InputEvent.inputSource, InputSource, WindowList.inputSource and .capsLockSwitches
+for language in ["zh-Hans", "en-US", nil] as [String?] {
+    let event = InputEvent.inputSource(language: language)
+    check("inputSource \(language ?? "with no language") round-trips", Wire.decode(InputEvent.self, from: Wire.encode(event)) == event)
+}
+check("inputSource: the JSON's names are the floor's (inputSource, language), the language left out when there is none",
+      String(decoding: Wire.encode(InputEvent.inputSource(language: "zh-Hans")), as: UTF8.self) == #"{"inputSource":{"language":"zh-Hans"}}"#
+      && String(decoding: Wire.encode(InputEvent.inputSource(language: nil)), as: UTF8.self) == #"{"inputSource":{}}"#)
+check("inputSource: kind 8 carries it as JSON a host decodes",
+      Wire.decode(InputEvent.self, from: Data(#"{"inputSource":{"language":"ja-JP"}}"#.utf8)) == .inputSource(language: "ja-JP")
+      && Wire.decode(InputEvent.self, from: Data(#"{"inputSource":{}}"#.utf8)) == .inputSource(language: nil))
+enum InputEventBefore: Codable { case text(String), key(hidUsage: UInt16, down: Bool, modifiers: UInt64) }
+check("inputSource: a host before it cannot decode the case, which is why it is sent none",
+      Wire.decode(InputEventBefore.self, from: Wire.encode(InputEvent.inputSource(language: "ko"))) == nil)
+check("inputSource: a Mac takes it at 1 or more, never at nothing or 0",
+      InputSource.generation == 1 && InputSource.macTakes(1) && InputSource.macTakes(2) && !InputSource.macTakes(nil) && !InputSource.macTakes(0))
+check("inputSource: a tag is letters, digits and hyphens, 1 to 35 of them",
+      ["en", "zh-Hans", "sr-Latn-RS", "yue-Hant-HK", "es-419", String(repeating: "a", count: 35)].allSatisfy { InputSource.tag($0) == $0 }
+      && ["", "zh_Hans", "en US", "ja\n", "é", "zh-Hans\u{0}", String(repeating: "a", count: 36), "<b>"].allSatisfy { InputSource.tag($0) == nil })
+var sourceList = WindowList(macName: "Mac", windows: [], active: .desktop)
+check("inputSource: a window list without them says nil (a host before them), and has no key for them",
+      sourceList.inputSource == nil && sourceList.capsLockSwitches == nil
+      && Wire.decode(WindowList.self, from: Wire.encode(sourceList)).map { $0.inputSource == nil && $0.capsLockSwitches == nil } == true
+      && !String(decoding: Wire.encode(sourceList), as: UTF8.self).contains("inputSource")
+      && !String(decoding: Wire.encode(sourceList), as: UTF8.self).contains("capsLock"))
+sourceList.inputSource = InputSource.generation
+sourceList.capsLockSwitches = true
+check("inputSource: a window list carries both, by these names",
+      Wire.decode(WindowList.self, from: Wire.encode(sourceList)).map { $0.inputSource == 1 && $0.capsLockSwitches == true } == true
+      && String(decoding: Wire.encode(sourceList), as: UTF8.self).contains(#""inputSource":1"#)
+      && String(decoding: Wire.encode(sourceList), as: UTF8.self).contains(#""capsLockSwitches":true"#))
+
 // MARK: - Aa's detents (issue #179): Off is a detent of its own, and leaving it for a scale or back is a fit
 check("text scale: with Off offered the ruler is Off, 0.5, 0.75, 1, 1.25, 1.5", TextScale.detents(offered: true) == [0.25, 0.5, 0.75, 1.0, 1.25, 1.5])
 check("text scale: without Off (the virtual display) it is the five scales", TextScale.detents(offered: false) == [0.5, 0.75, 1.0, 1.25, 1.5])
