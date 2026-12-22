@@ -44,6 +44,30 @@ enum PairingWindowSharing: Equatable {
         switchOn ? nil : "Hidden from screen sharing."
     }
 
+    // MARK: The notice in the pairing window's place (#502, #515)
+
+    /// A plain window of Sill's right behind the pairing window while screen sharing leaves that one out
+    /// (PairDeviceWindowController's `stand`): whoever is at the Mac sees the code over it, and whoever looks from afar sees
+    /// this where the code would be. It carries no code. Said so that it holds whatever the pairing window shows: a code, an
+    /// outcome, a pairing that has run out.
+    static let noticeTitle = "Sill’s pairing window is here"
+    static let noticeLine = "It shows on this Mac’s own screen. Screen sharing leaves it out, so its code stays with whoever is at the Mac. To see it from where you are, turn on “Show the pairing window to screen sharing” in Sill’s Settings › Devices."
+
+    /// Whether it is there: while the pairing window is up and hidden from screen sharing.
+    static func noticeShows(windowUp: Bool, sharing: PairingWindowSharing) -> Bool { windowUp && sharing == .hidden }
+
+    /// Its place behind the pairing window's `frame`: far enough inside it that nothing of its square corners shows past the
+    /// other's round ones.
+    static func noticeFrame(behind frame: CGRect) -> CGRect { frame.insetBy(dx: noticeInset, dy: noticeInset) }
+    static let noticeInset: CGFloat = 16
+
+    /// The Log's line each time the pairing window shows: on which screen, and whether screen sharing shows it (#502's log
+    /// could say neither). `screen` nil: on none.
+    static func shownLine(switchOn: Bool, screen: String?) -> String {
+        "Pairing window: up on \(screen.map { "“\($0)”" } ?? "no screen"), "
+            + (switchOn ? "and in screen sharing (Settings › Devices)." : "and left out of screen sharing (Settings › Devices).")
+    }
+
     /// The Log's line when the switch changes, and at launch while it is on.
     static func line(on: Bool) -> String {
         on ? "Pairing window: shown to screen sharing (Settings › Devices); anyone who can see this Mac’s screen remotely can read its code."
