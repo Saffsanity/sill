@@ -90,7 +90,9 @@ func second(_ times: [Double], ticks: [Double], interval: Double, own: Bool = fa
 func every(_ interval: Double, from: Double = 0, count: Int) -> [Double] { (0..<count).map { from + Double($0) * interval } }
 
 let at120 = second(every(hz120, from: 0.004, count: 120), ticks: every(hz120, from: hz120, count: 120), interval: hz120)
-check(at120 == { var s = FramePace.Second(); s.handed = 120; s.overtaken = 0; s.screen = 120; s.asked = true; return s }(), "120 on 120: \(at120)")
+var ideal = FramePace.Second()
+ideal.handed = 120; ideal.overtaken = 0; ideal.screen = 120; ideal.asked = true
+check(at120 == ideal, "120 on 120: \(at120)")
 let at60 = second(every(hz120, from: 0.004, count: 120), ticks: every(1.0 / 60, from: 1.0 / 60, count: 60), interval: 1.0 / 60, asked: false)
 check(at60.handed == 120 && at60.overtaken == 60 && at60.screen == 60 && !at60.asked, "120 on a screen held to 60: every other one overtaken: \(at60)")
 let slow = second(every(1.0 / 60, from: 0.004, count: 60), ticks: every(hz120, from: hz120, count: 120), interval: hz120)
@@ -115,7 +117,13 @@ check(unclocked.shown == nil && unclocked.dropped == nil && unclocked.decoded ==
       "what iOS's layer did not say is nil, never 0")
 check(FramePace.Counts().closedAlone == FramePace.Second(), "an empty second: \(FramePace.Counts().closedAlone)")
 
-extension FramePace.Counts { var closedAlone: FramePace.Second { var c = self; return c.close(elapsed: 1) } }
+extension FramePace.Counts {
+    /// The second these counts would close as, themselves untouched.
+    var closedAlone: FramePace.Second {
+        var c = self
+        return c.close(elapsed: 1)
+    }
+}
 
 // A tick with no length is no tick.
 var broken = FramePace.Counts()

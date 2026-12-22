@@ -90,8 +90,9 @@ final class FrameClock {
         link?.isPaused = !tick
         link?.add(to: .main, forMode: .common)
         #if DEBUG
-        print("screen clock: " + (link == nil ? "off" : ask.map { "asks for \($0.preferred) Hz (\($0.minimum) to \($0.maximum)) while anything moves" } ?? "counts only")
-              + " (the stream \(stream.map { "\($0) fps" } ?? "unknown"), the screen \(fastest) Hz at most)" + (stopped ? "; made again, it had stopped" : ""))
+        let asked = ask.map { "asks for \($0.preferred) Hz (\($0.minimum) to \($0.maximum)) while anything moves" } ?? "counts only"
+        let of = stream.map { "\($0) fps" } ?? "unknown"
+        print("screen clock: \(link == nil ? "off" : asked) (the stream \(of), the screen \(fastest) Hz at most)\(stopped ? "; made again, it had stopped" : "")")
         #endif
     }
 
