@@ -228,7 +228,8 @@ struct ContentView: View {
 ///   unsatisfied, as iOS reports a pulled cable), `cut` (it loses it, and a session on the cable is
 ///   closed at once), `close` (the session's connection closed at once, the row as it is: the Mac
 ///   evicting the device), `-row` (it loses it, nothing more), `mute` (pongs stop counting),
-///   `-wifi`, `+wifi`. A `cable=` that never answers (`192.0.2.1:9`), refuses (`127.0.0.1:1`) or
+///   `-wifi`, `+wifi`. With `ethernet=HOST:PORT` too (the Mac's own Ethernet, where a dial of it goes),
+///   `+ethernet` and `-ethernet` make the row say one or none. A `cable=` that never answers (`192.0.2.1:9`), refuses (`127.0.0.1:1`) or
 ///   is another synthetic host fails each move to the cable (tried less often each time, and
 ///   another host's listing not again). `direct` counts the session as one over AWDL, so the row
 ///   is where the move from AWDL takes it. With the iPad on this Mac's cable, this Mac's own

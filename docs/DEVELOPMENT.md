@@ -84,8 +84,9 @@ it for a moment) and `--encoder-selftest` the video encoder.
 
 Sill lives in the menu bar: no Dock icon, no window at launch. The menu shows
 whether it is visible on the network, each connected device with its frame
-rate, frame age, round trip and how it is connected ("Wired", "Wi-Fi" or
-"Direct"; from away, "through Tailscale" or "over the internet"), and what is
+rate, frame age, round trip and how it is connected ("Wired" over the USB cable,
+"Ethernet" or "Wi-Fi" for the Mac's own link it came in on, or "Direct"; from
+away, "through Tailscale" or "over the internet"), and what is
 streaming; it holds the
 virtual display, frame rate, quality and resolution controls, Direct Wireless
 Connection, Remote Access… and Pair iPhone or iPad… (see Pairing at home and
@@ -349,7 +350,11 @@ with the rate (the knob is per 60 fps, 1–200 Mbps).
    follows the cable: plugged in, it moves there about 2 s later; pulled, it
    moves to Wi-Fi at once, without the connect screen; dropped by the Mac while
    the cable stays in (Sill away in the background, say), it reconnects over
-   the cable. A session from away (Remote access, below) keeps its way in until
+   the cable. A Mac on Ethernet and Wi-Fi at once is reached on its Ethernet
+   (one second, then the row as listed): its Bonjour record says where to the
+   devices paired with it, and a session on its Wi-Fi moves there about 2 s
+   after a dock or a cable is plugged in, and back when it goes; Stats for
+   Nerds names both ends ("Wi‑Fi, to the Mac’s Ethernet"). A session from away (Remote access, below) keeps its way in until
    it ends.
 
 The connect screen shows the Macs as tiles, two columns from 340 pt wide, one
