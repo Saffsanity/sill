@@ -157,7 +157,7 @@ def held_part(out):
     was, timing = held(out, "held-before", scenes, before=True)
     now, timing = held(out, "held-after", scenes + [(c, "toChinese") for c in CHOICES if c != "mac"])
     if not timing: raise SystemExit("no key repeated at all: this Mac's Key Repeat Rate may be off")
-    due = int((1.49 - timing[0]) / timing[1]) + 1
+    due = round((1.49 - timing[0]) / timing[1])
     print(f"a P held 1.49 s, repeated after {timing[0]} s, every {timing[1]} s: {due} repeats are due")
     print("%-10s %-10s %22s %22s" % ("Caps Lock", "before P", "before: P, repeats, text", "after: P, repeats, text"))
     for s in scenes: print("%-10s %-10s %22s %22s" % (s[0], s[1], (was[s]["P"], was[s]["again"], was[s]["text"]), (now[s]["P"], now[s]["again"], now[s]["text"])))

@@ -29,7 +29,7 @@ struct IPad {
     /// Its Caps Lock: capitals.
     var capitals = false
     /// How long the text system takes with a key, in seconds; and iPadOS to say that the keyboard changed. (Two lines: in one
-    /// `var` swiftc 6.3 gave both the first one's closure.)
+    /// `var`, Swift 6.4 with -O gave both the first one's closure.)
     var lag: () -> Double = { 0.02 }
     var word: () -> Double = { 1.0 }
     /// Whether UIKit still has the keyboard before the switch for a key's characters.
