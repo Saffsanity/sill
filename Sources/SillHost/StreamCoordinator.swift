@@ -7376,7 +7376,8 @@ package final class StreamCoordinator {
         // Locked, with no window streaming: the devices' list has no windows whatever changed, and no
         // launched app's window is picked (LockPolicy).
         if !lockAllowed.windows, !Self.isWindow(active) { return }
-        if let pending = pendingLaunch, let w = infos.first(where: { $0.bundleID == pending }) {
+        if let pending = pendingLaunch, let w = infos.first(where: { $0.bundleID == pending && !catalog.away.contains($0.id) })
+            ?? reach(window: nil, app: pending).flatMap({ id in infos.first { $0.id == id } }) {      // on no screen: in full screen, say
             pendingLaunch = nil
             await select(.window(w.id), bringForward: true, why: .launched)   // launched from the device to use it: a pick
             return

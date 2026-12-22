@@ -1019,6 +1019,24 @@ at once and leaves the sheet on the Mac, while one that asks in an alert of its
 own, or an app that hangs, gives "no answer in time".
 `Scripts/menu-check/run.sh close` presses Close on the menus' test app's Slow
 Close window (below).
+
+A window in the Mac's own full screen, on a screen of the Mac's, streams as it
+is, where it is (`FullScreenPick.way`; Noah, 2026-12-21, on trial): never taken
+out of full screen, never moved, never sized. An app in full screen has a Space
+of its own, so the window stays in the list while another Space shows, marked
+(`WindowInfo.fullScreen`), and while it shows, so do the windows of the desktop
+it covers; a pick, a touch or a light brings the window's Space to its display
+first, which the log says: "Spaces: Keynote's window was in a Space no screen
+showed; it shows after 707 ms (the window server brought it).", or that it did
+not come in 2.5 s, when touches land nowhere, for another window is there. A
+device then sees the window's part of its display, with its app's windows alone
+(in full screen the toolbar is one of its own) and the menu bar while macOS
+shows it: "Full screen: Keynote is in the Mac's full screen; it streams as it
+is, from (0,0,1512×982)."; with another Space over it, the window alone, as it
+last drew itself. The toolbar's window is no thumbnail: "Catalog: leaving out
+Google Chrome's window 8173, untitled, 1512×158 at 1512,0: the toolbar of its
+window in full screen, not a window." `SillHost --print-windows` prints what the
+list makes of this Mac's windows and Spaces, read only and without titles.
 ## A sleeping display
 
 While the Mac's display is asleep (the Mac idle, or locked) macOS draws nothing
