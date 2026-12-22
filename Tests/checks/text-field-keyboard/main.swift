@@ -275,6 +275,26 @@ for _ in 0..<40_000 {
 check(broken.isEmpty, "40,000 random sessions keep every promise: \(broken)")
 check(raises > 10_000 && lowers > 3_000, "and exercise both steps (\(raises) up, \(lowers) away)")
 
+// MARK: - The field in view, on a screen on its side
+
+typealias L = TextFieldLift
+// The Duo's inner display on its side: a pane from 82 to 661, a keyboard from 330.
+func up(_ tapped: Double?, _ glass: Double? = 330) -> Double { L.lift(tapped: tapped, top: 82, bottom: 661, glass: glass) }
+check(up(nil) == 0 && up(500, nil) == 0, "no tap in a field, or no keyboard: the picture stays")
+check(up(100) == 0 && up(330 - 82 - L.clearance) == 0, "a field that shows over the keyboard: it stays")
+check(up(330 - 82 - L.clearance + 1) == 1, "one that would be a point too low: a point up")
+check(up(400) == 82 + 400 + L.clearance - 330, "a field under the keyboard: up until it shows, with the room under it")
+check(up(570) == 661 - 330, "one at the foot of the picture: the picture's foot on the keyboard, no further")
+check(up(300.3) == (82 + 300.3 + L.clearance - 330).rounded(.up), "in whole points")
+check(L.lift(tapped: 400, top: 82, bottom: 661, glass: 700) == 0 && L.lift(tapped: 400, top: 82, bottom: 661, glass: 661) == 0,
+      "a keyboard under the pane covers nothing of it")
+check(L.lift(tapped: 100, top: 400, bottom: 661, glass: 330) == 0, "one over all of it leaves nothing to show it in")
+check(L.clearance >= 20 && L.clearance <= 60, "room for the rest of the field and a line under it")
+for tapped in stride(from: 0.0, through: 579, by: 7) { for glass in stride(from: 90.0, through: 660, by: 19) {
+    let y = L.lift(tapped: tapped, top: 82, bottom: 661, glass: glass)
+    if y < 0 || y > 661 - glass + 1 || (y > 0 && 82 + tapped - y > glass) { check(false, "a tap at \(tapped) with the keyboard at \(glass): \(y)") }
+} }
+
 // MARK: - What the Mac is told
 
 check(T.ask(hostSays: true, switchOn: true, stopped: false) == (nil, false), "the switch on: a connection starts on, nothing to say")
@@ -328,8 +348,9 @@ check(screen.contains("client.onTextField = { [weak proxy] in proxy?.textFields.
 check(screen.contains("overlay.putKeyboardAside()\n        overlay.textFields.fullScreen = true") && screen.contains("overlay.textFields.fullScreen = false\n        if keyboardBeforeHide"),
       "Full Screen puts it aside, says so, and says when it is over")
 check(client.contains("hello.textFocus = TextFocus.generation") && client.contains("receiveTextFocus(data)") && client.contains("textFieldInput(event)")
-      && client.contains("if input.phase == PenInput.up { onTextField?(.click) }"), "the hello, the Mac's word, and a click of every kind")
+      && client.contains("if input.phase == PenInput.up { onTextField?(.click(place)) }"), "the hello, the Mac's word, and a click of every kind")
 check(client.contains("textFocusStopped = false\n        updateTextFocusAsk()"), "a new connection is told of a switch that is off")
+check(screen.contains(".modifier(TextFieldInView(overlay.textFields))") && link.contains(".offset(y: -lift)"), "the picture and the input view move together, on its side alone")
 check(panel.contains(".onChange(of: textFieldKeyboard) { _, _ in client.updateTextFocusAsk() }"), "the switch tells the Mac at once")
 
 print("\(passes) checks passed, \(fails) failed")

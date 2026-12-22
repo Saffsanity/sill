@@ -147,6 +147,26 @@ struct TextFieldKeyboard: Equatable {
     }
 }
 
+/// The picture moved up on a screen on its side, so that the text field just tapped shows over the keyboard, as an app of the
+/// device's own scrolls its field into view: there the keyboard lies over the lower half of the picture, a chat's text box
+/// among it. Only for a tap in a field while the person's keyboard is up, only as far as it takes, and back as the
+/// keyboard goes. Upright the picture is above the keyboard anyway. The Mac hears nothing of it: neither the picture's
+/// size nor where a tap lands changes, as the input view moves with it.
+///
+/// Pure, checked in Tests/checks/text-field-keyboard; `TextFieldInView` draws it.
+enum TextFieldLift {
+    /// What stays free between the tapped place and the keyboard, in points: the rest of the field, and a line under it.
+    static let clearance: Double = 36
+
+    /// How far up, in whole points. `tapped`, the tap's place down the pane, with the picture where it is without this;
+    /// the pane's `top` and `bottom` and the keyboard's top (`glass`, nil for none) on the screen. Never further than the
+    /// keyboard covers of the pane: more would show nothing but what is under the picture.
+    static func lift(tapped: Double?, top: Double, bottom: Double, glass: Double?) -> Double {
+        guard let tapped, let glass, glass > top, glass < bottom else { return 0 }
+        return max(0, min(top + tapped + clearance - glass, bottom - glass)).rounded(.up)
+    }
+}
+
 /// Keyboard When Apps Opens (Noah, 2026-12-21: "can we make the keyboard envoke on app button press a toggle?"): on, the Apps
 /// button opens its list ready to search, with the keyboard up (issue #447, PR #454); off, the list opens without it and
 /// the search box brings it up when tapped. This device's own, read as the list opens, never sent.

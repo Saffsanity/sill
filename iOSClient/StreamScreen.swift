@@ -1010,6 +1010,7 @@ struct StreamScreen: View {
                 overlay.setKeyboard(shown: true)
             }
         }
+        overlay.textFields.runLaunchArgument()
         let times = (defaults.string(forKey: "SillKeyboardToggle") ?? "")
             .split(whereSeparator: { $0 == "," || $0 == " " }).compactMap { Double($0) }.filter { $0 >= 0 }
         for time in times {
@@ -2408,6 +2409,8 @@ struct StreamScreen: View {
                 }
                 TouchPadLayer(shown: client.touchPadShown, onState: { [client] in client.gamepads.touch($0) })
             }
+            // Keyboard for Text Fields: on its side, a field tapped low on the picture comes into view over the keyboard.
+            .modifier(TextFieldInView(overlay.textFields))
             // Full screen's letterbox is black, as a film's (and edge to edge on the cover); the panel's own grey otherwise.
             .background(square ? Color.black : Palette.panel)
             // A locked Mac: its cover over the picture (LockedMac), under the link's line.

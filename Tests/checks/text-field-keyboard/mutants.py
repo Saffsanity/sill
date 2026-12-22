@@ -47,6 +47,13 @@ MUTANTS = [
     ("S3 closing it takes the person's keyboard", "        if up { return ours && forSpotlight ? .lower : nil }", "        if up { return .lower }"),
     ("S4 closing it takes a tapped field's keyboard", "        guard now, tap else { return nil }\n        forSpotlight = false\n", "        guard now, tap else { return nil }\n"),
     ("S5 closing it leaves it up", "        if up { return ours && forSpotlight ? .lower : nil }", "        if up { return nil }"),
+    # The field in view.
+    ("V1 the picture moves for every field", "        return max(0, min(top + tapped + clearance - glass, bottom - glass)).rounded(.up)", "        return max(0, bottom - glass).rounded(.up)"),
+    ("V2 it moves down for a high one", "        return max(0, min(top + tapped + clearance - glass, bottom - glass)).rounded(.up)", "        return min(top + tapped + clearance - glass, bottom - glass).rounded(.up)"),
+    ("V3 past the picture's foot", "min(top + tapped + clearance - glass, bottom - glass)", "(top + tapped + clearance - glass)"),
+    ("V4 the pane's own place forgotten", "min(top + tapped + clearance - glass,", "min(tapped + clearance - glass,"),
+    ("V5 the field under the keyboard's edge", "    static let clearance: Double = 36", "    static let clearance: Double = 0"),
+    ("V6 a keyboard that covers all of it", "        guard let tapped, let glass, glass > top, glass < bottom else { return 0 }", "        guard let tapped, let glass, glass < bottom else { return 0 }"),
     # What the Mac is told.
     ("M1 an older Mac told", "        guard hostSays else { return (nil, false) }\n", ""),
     ("M2 told again and again", "        guard switchOn == stopped else { return (nil, stopped) }\n", ""),

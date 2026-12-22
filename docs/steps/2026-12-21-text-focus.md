@@ -1,0 +1,54 @@
+**Keyboard for Text Fields, and a switch for the keyboard that comes up with Apps (2026-12-21, branch `text-focus` from `test-build-071` at 2eb9748, pull request #500 merged in).**
+
+Noah, 2026-12-21: "Also can we have an agent work on the request to automatically invoke the iOS keyboard when a text field
+is engaged on the Mac? And can we make the keyboard envoke on app button press a toggle?" The request is issues #310
+(kevin850209) and #470 (alexfoxtm). The Mac's half began as #500 (jeremiahAI), whose commits are in this branch and whose
+own notes are in 2026-12-09-text-focus.md: kind 64, the hello's `textFocus`, the watcher and its first rules.
+
+**What it does.** Tap a text field on the Mac and the device's keyboard comes up by itself; it goes away when the cursor
+leaves the field. On a screen on its side the picture moves up so the field shows over the keyboard. Settings › Keyboard
+and Dictation has Keyboard for Text Fields and Keyboard When Apps Opens, both on unless turned off.
+
+**The wire** (docs/COMPATIBILITY.md): #500's message says when the state changes, so a tap in a field that has the cursor
+already (a note, a chat's text box, Terminal: most taps) says nothing. The Mac now also says `tap`, to the device that
+clicked alone, at every click in the field with the cursor. The device's switch off sends `{"stop":true}`: the Mac then looks
+at no field while no device wants it. The window list's `textFocus` 1 says a host does both.
+
+**The Mac.**
+- `TextFocusPolicy` (pure): which elements take text, whether a click was in one, `TextFocusTracker` (what is said to whom).
+  A click is looked at 0.08 s to 1.7 s after it, and at each focus notification between; the last look decides.
+- The looks left the main actor (`TextFocusReader`, a queue of its own): #500 asked there, up to 1.25 s for an app that
+  hangs, while every device's input waits for the same actor.
+- What Accessibility says of real fields was read on macOS 27.3 with a fixture (an app of the prohibited policy, its window at
+  -20000, never key; AppKit's fields and a WKWebView), roles and flags only; the table is in Tests/checks/text-focus. A field
+  that takes text has a settable value. `AXEditable`, which #500 also asked for, does not exist in AppKit, WebKit or
+  Chromium. An editable page (Mail's message, design mode) is an AXWebArea with a settable value.
+- Terminal's text says its value cannot be set (`-[TTView ttaxIsValueAttributeMutable]` returns 0, read in its code), as a
+  read-only text's does: terminals are known by their bundle identifiers.
+- Spotlight has the keyboard while another app is in front, so the Desktop's focus is the system-wide element's: it asks the
+  process with the key focus (`_copyFocusedApplication`, CPSGetKeyFocusProcess, read in HIServices).
+- Apps built on a browser: current Chromium and Electron turn a page's accessibility on when asked the role of the page's
+  view (`-[RenderWidgetHostViewCocoa accessibilityRole]`, mode 0x203: read in the frameworks of Chrome 159, Edge 159, Brave
+  143, and the Electrons 43 to 45 of Visual Studio Code, 1Password, Discord and Claude). The look at a click asks what lies
+  under it, which is that view, and its role: no page is woken that was not tapped. `AXManualAccessibility`, the attribute
+  issue #310 and #500 name, is not set: it puts such an app in its screen reader mode, and Visual Studio Code then says
+  "Screen reader usage detected"; only Electrons without the ordinary way (18 has none) would need it.
+- An app that names no element at all goes by the Mac's own text cursor under the click, at the last look: old Electrons,
+  editors that draw their own text. A code editor's hidden text area goes by it too.
+- `Text focus: a tap on text that says it takes none (AXTextArea)` in the log is an app whose field the rules do not know.
+
+**No switch on the Mac.** Nothing of the Mac's changes for it: no app is put in another mode, a page is asked what any
+assistive app asks, no text is read, no new permission is needed (Accessibility, which Sill has for input), and the
+device's switch stops the looking too.
+
+**The device.** `TextFieldKeyboard` (pure) is the rule: up only for the Mac's `tap`, or as Spotlight is opened from here;
+never with a hardware keyboard, anything open over the stream, or Full Screen; away 0.4 s after the cursor left, only a
+keyboard the rule brought up; put away by hand it stays away until the next tap in a field. `TextFieldKeyboardLink` is its
+glue on the InputOverlayProxy, which says of every change who made it (the rule, the person, or Settings, the tour and Full
+Screen putting it aside). `TextFieldLift` and `TextFieldInView` move the picture on its side. `ownKeyboard` in the
+rule's situation is for #403's keyboard, and `fullScreen` for #528's swipe: each is one word to change there.
+
+**Defaults taken, for Noah to confirm.** Keyboard for Text Fields on (his rule of 2026-11-18 is off for new behaviour; the
+census suggested on); Keyboard When Apps Opens on (as today); Spotlight's button brings the keyboard up; none in Full
+Screen; a button that opens a field (New Note) brings up none, only a tap in the field does; the picture moves up on its side.
+

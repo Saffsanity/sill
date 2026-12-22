@@ -1,12 +1,12 @@
-import Foundation
 import StreamProtocol
+import SwiftUI
 
 /// What the session tells Keyboard for Text Fields (`StreamClient.onTextField`).
 enum TextFieldEvent {
     /// The Mac's kind 64.
     case focus(TextFocus)
-    /// The person clicked on the Mac.
-    case click
+    /// The person clicked on the Mac, at a fraction of the picture (nil where it is not known).
+    case click(CGPoint?)
     /// The person pressed Spotlight here, which opens or closes it on the Mac (KeyChord.spotlight).
     case spotlight
 }
@@ -14,7 +14,11 @@ enum TextFieldEvent {
 /// Keyboard for Text Fields on the stream screen (TextFieldKeyboard has the rule): the InputOverlayProxy's, so one per
 /// stream screen, outliving a rotation. It hears the session through `took`, the keyboard's own changes from the proxy, and
 /// brings the keyboard up and puts it away through it, the way the Keyboard button does. Main thread.
-final class TextFieldKeyboardLink {
+final class TextFieldKeyboardLink: ObservableObject {
+    /// How far down the picture's pane the field last tapped is, in points, while the cursor is in it or the keyboard up
+    /// (TextFieldLift).
+    @Published private(set) var tapped: Double?
+    private var clicked: Double?
     private unowned let proxy: InputOverlayProxy
     private(set) var rule = TextFieldKeyboard()
     /// Full Screen has the controls hidden, and the keyboard with them (StreamScreen).
@@ -32,16 +36,37 @@ final class TextFieldKeyboardLink {
 
     func took(_ event: TextFieldEvent) {
         switch event {
-        case .focus(let focus): act(rule.heard(inField: focus.editable, tap: focus.tap == true, at: Self.now, situation))
-        case .click: rule.click()
+        case .focus(let focus):
+            if focus.tap == true { tapped = clicked } else if !focus.editable, !rule.up { tapped = nil }
+            act(rule.heard(inField: focus.editable, tap: focus.tap == true, at: Self.now, situation))
+        case .click(let place):
+            clicked = place.flatMap(down)
+            rule.click()
         case .spotlight: act(rule.spotlight(situation))
         }
         wait()
     }
 
+    /// How far down the pane a fraction of the picture is drawn now (the input view fills the pane, and the picture may be
+    /// zoomed in it).
+    private func down(_ place: CGPoint) -> Double? {
+        guard let view = proxy.view else { return nil }
+        let picture = HEVCDisplayView.videoRect(in: view.bounds, videoSize: view.videoSize, screenScale: view.window?.screen.scale)
+        guard !picture.isEmpty else { return nil }
+        let at = CGPoint(x: picture.minX + place.x * picture.width, y: picture.minY + place.y * picture.height)
+        return Double(view.zoom.zoomedPoint(at, in: view.bounds.size).y)
+    }
+
     /// The person's keyboard as it is now (the proxy, after each change of it).
     func keyboard(up: Bool, by cause: TextFieldKeyboard.Cause) {
         rule.keyboard(up: up, by: cause)
+        if !up, cause != .aside, tapped != nil {
+            // A turn later: the keyboard can go as SwiftUI takes the layout down.
+            DispatchQueue.main.async { [weak self] in
+                guard let self, !self.rule.up, !self.rule.inField else { return }
+                self.tapped = nil
+            }
+        }
         wait()
     }
 
@@ -52,6 +77,32 @@ final class TextFieldKeyboardLink {
         #endif
         proxy.byItself(up: step == .raise)
     }
+
+    #if DEBUG
+    /// `-SillTextField '<event>@<s>[;…]'` (ContentView's contract): what a Mac and a hand would do, s seconds in, with
+    /// neither: `tap` and `tap-low` (a tap in a text field in the middle or at the foot of the picture), `field` and
+    /// `leave` (the cursor comes to one, or leaves it, by itself), `spotlight` (its button) and `button` (the Keyboard
+    /// button). In the harness's mock and in a session.
+    func runLaunchArgument() {
+        for part in (UserDefaults.standard.string(forKey: "SillTextField") ?? "").split(separator: ";") {
+            let words = part.split(separator: "@")
+            guard words.count == 2, let at = Double(words[1]), at >= 0 else { continue }
+            DispatchQueue.main.asyncAfter(deadline: .now() + at) { [weak self] in
+                guard let self else { return }
+                print("text field: -SillTextField \(words[0]) at \(words[1]) s")
+                switch words[0] {
+                case "tap": self.took(.click(CGPoint(x: 0.5, y: 0.5))); self.took(.focus(TextFocus(editable: true, tap: true)))
+                case "tap-low": self.took(.click(CGPoint(x: 0.5, y: 0.94))); self.took(.focus(TextFocus(editable: true, tap: true)))
+                case "field": self.took(.focus(TextFocus(editable: true)))
+                case "leave": self.took(.focus(TextFocus(editable: false)))
+                case "spotlight": self.took(.spotlight)
+                case "button": self.proxy.toggleKeyboard()
+                default: break
+                }
+            }
+        }
+    }
+    #endif
 
     /// Looks again when the rule's wait is over.
     private func wait() {
@@ -65,6 +116,31 @@ final class TextFieldKeyboardLink {
         }
         due = work
         DispatchQueue.main.asyncAfter(deadline: .now() + max(0, at - Self.now), execute: work)
+    }
+}
+
+// MARK: - The field in view
+
+/// On a screen on its side, the picture (and the input view over it) moved up so the field just tapped shows over the
+/// keyboard (TextFieldLift), with the keyboard's own motion. It alone watches the keyboard's frame, so nothing else of the
+/// stream screen is drawn again.
+struct TextFieldInView: ViewModifier {
+    @ObservedObject var link: TextFieldKeyboardLink
+    @ObservedObject private var keyboard = KeyboardFrameMonitor.shared
+    /// The pane on the screen: the moved picture's place without the move.
+    @State private var pane = CGRect.zero
+
+    init(_ link: TextFieldKeyboardLink) { self.link = link }
+
+    private var lift: Double {
+        TextFieldLift.lift(tapped: link.tapped, top: pane.minY, bottom: pane.maxY, glass: keyboard.frame.map { Double($0.minY) })
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .offset(y: -lift)
+            .animation(.easeOut(duration: 0.25), value: link.tapped)
+            .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { pane = $0 }
     }
 }
 
@@ -107,8 +183,8 @@ extension StreamClient {
     /// Input on its way to the Mac: a click of the person's, or Spotlight's ⌘Space, for a Mac that says kind 64.
     func textFieldInput(_ event: InputEvent) {
         guard TextFocus.hostSays(hostTextFocus) else { return }
-        if case .pointer(.leftUp, _, _) = event {
-            onTextField?(.click)
+        if case .pointer(.leftUp, let x, let y) = event {
+            onTextField?(.click(CGPoint(x: x, y: y)))
         } else if event == KeyChord.spotlight[1] {
             // A turn later, once the chord's keys are up again: bringing the keyboard up takes iOS a moment, and a Space
             // still down on the Mac meanwhile would repeat there.

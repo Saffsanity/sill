@@ -42,3 +42,13 @@ enum StreamClient {
     /// Surfaces from before the switch never ask.
     static var holdThenDragOn: Bool { ProcessInfo.processInfo.environment["RIG_HOLD"] != "off" }
 }
+
+#if FIELDS
+/// The app's TextFieldKeyboardLink (Keyboard for Text Fields, issue #310), as InputOverlayProxy tells it of the keyboard: the
+/// rig has no Mac to say where a tap landed, so nothing comes up or goes by itself.
+final class TextFieldKeyboardLink {
+    let rule = TextFieldKeyboard()
+    init(_ proxy: InputOverlayProxy) {}
+    func keyboard(up: Bool, by cause: TextFieldKeyboard.Cause) {}
+}
+#endif

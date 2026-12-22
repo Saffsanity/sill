@@ -4887,7 +4887,7 @@ final class StreamClient: ObservableObject {
         #endif
         let payload = Wire.encode(input)
         let place = input.samples?.last.map { CGPoint(x: $0.x, y: $0.y) }
-        if input.phase == PenInput.up { onTextField?(.click) }       // Keyboard for Text Fields
+        if input.phase == PenInput.up { onTextField?(.click(place)) }       // Keyboard for Text Fields
         let latestOnly = input.phase == PenInput.hover
         queue.async { [weak self] in
             guard let self else { return }
