@@ -722,14 +722,15 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   paired devices, Remove and rename), `RemoteAccessPane`
   (Settings › Remote Access), `PairDeviceWindow` (the QR code and the typed
   code; the window a device's ask opens, and the cable notice),
-  `AddressNameEdit` (Remote Access's Address name field: what is typed, when it
-  is saved, what is wrong with it, issue #511; pure, `Tests/checks/address-name`),
   `PairingWindowSharing` (whether screen sharing shows that window: hidden
   unless Settings › Devices' switch is on, whoever opened it, and the
   window's `NSWindow.SharingType` for each, `.none` or `.readOnly`; issue #108;
   pure, `Tests/checks/pairing-sharing`), `PairingWindowAddress` (the address that window gives to type:
   Tailscale's name and IPv4 first, another VPN's IP only under this network's
-  address; pure, checked with swiftc), `UpdatePolicy` (the update check's rules
+  address; pure, checked with swiftc),
+  `AddressNameEdit` (Remote Access's Address name field: what is typed, when it
+  is saved, what is wrong with it, issue #511; pure, `Tests/checks/address-name`),
+  `UpdatePolicy` (the update check's rules
   and words, and whether a release is signed for Update Now; pure, checked with
   swiftc) and `UpdateChecker` (main actor; asks GitHub's releases feed and times
   the checks; compiles on its own with swiftc), and `ProcessLife` (whether a process is still
