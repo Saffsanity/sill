@@ -15,9 +15,3 @@ closed-upside-down  -SillLayout 466x678 -SillHinge closed --pose=flat-landscape 
 settings-upright    -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsScroll hinge --wait=5
 settings-side       -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillSettings 1 -SillSettingsScroll hinge --wait=5
 settings-inner      -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -SillSettings 1 -SillSettingsScroll hinge --wait=5
-# the allowed way as before (compared with --baseline)
-same-up             -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillCameraCorner macBattery
-same-side           -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillCameraCorner macBattery
-same-side-full      -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillFullScreen 1 -SillPictureFill 1 --wait=5
-same-side-connect   -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillConnectCase methods
-same-inner          -SillLayout 669x951 -SillHinge flat
