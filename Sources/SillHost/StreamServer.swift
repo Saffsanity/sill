@@ -194,11 +194,6 @@ final class StreamServer {
         /// Its hello said it takes files from the Mac (`Hello.files`; docs/files-plan.md §5.1): FileHub may offer
         /// it files and answer its pick. Read by the coordinator through the hello itself.
         var takesFiles = false
-        /// Only the first hello can opt this connection into kind 64; `textFocusOn` until its own switch goes off
-        /// (TextFocusAsk), and again once it is on. Network queue only.
-        var takesTextFocus = false
-        var textFocusOn = false
-        var lastTextFocus: TextFocus?
         /// One part of a file of the Mac's on its way to it (kind 34, from FileHub): it waits here, never more
         /// than one, until the connection holds little and the picture needs nothing (`pumpFileSlot`).
         var fileSlot: Data?
@@ -206,6 +201,11 @@ final class StreamServer {
         /// (`Hello.stats`), and it subscribed with a kind 58 and has not stopped since. Only both send it any.
         var takesStats = false
         var statsOn = false
+        /// Text focus (kind 64, TextFocus.swift): only the first hello can opt this connection in (`Hello.textFocus`); it is
+        /// `textFocusOn` until its own switch goes off (TextFocusAsk), and again once it is on. What it was last told.
+        var takesTextFocus = false
+        var textFocusOn = false
+        var lastTextFocus: TextFocus?
         init(_ c: NWConnection) { connection = c }
     }
 
@@ -1841,7 +1841,6 @@ final class StreamServer {
             for (id, kind, data) in items {
                 guard let client = clients[id], client.connection.state == .ready else { continue }
                 if lockGate.withholds(kind) { withheld(kind, for: id); continue }   // a locked Mac (LockPolicy)
-                if kind == .textFocus && !client.textFocusOn { continue }
                 send(data, to: client)
             }
         }
@@ -1885,7 +1884,6 @@ final class StreamServer {
                 return
             }
             if lockGate.withholds(kind) { withheld(kind, for: ObjectIdentifier(connection)); return }   // a locked Mac (LockPolicy)
-            if kind == .textFocus && !client.textFocusOn { return }
             send(data, to: client)
         }
     }
@@ -1903,7 +1901,8 @@ final class StreamServer {
     }
 
     /// A stable focus change, the current state for a connection that wants it from now on, or a tap for the one that
-    /// made it (TextFocus.tapped: said however often). Thread-safe.
+    /// made it (TextFocus.tapped: said however often). The one way kind 64 leaves this host, so a connection that did not
+    /// opt in gets none. Thread-safe.
     /// Recheck the live lock gate here, after the main-actor hop; never send even a reset while withheld.
     func sendTextFocus(_ focus: TextFocus, to connection: NWConnection? = nil) {
         let target = connection.map(ObjectIdentifier.init)
@@ -2316,7 +2315,6 @@ final class StreamServer {
                 if wantKeyframe { onKeyframeNeeded?() }
             }
             for client in clients.values where client.connection.state == .ready && !client.evicted {
-                if message.kind == .textFocus && !client.textFocusOn { continue }
                 if message.kind == .parameterSets, !client.route.isRemote {
                     // Every admitted home keyframe sends `lastParameterSets` right ahead of itself,
                     // so parameter sets never raise `inflight` before `decide` or go out alone.

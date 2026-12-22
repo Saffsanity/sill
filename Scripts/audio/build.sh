@@ -19,8 +19,11 @@ root="$(cd "$here/../.." && pwd)"
 out="$root/.build/audio"
 cd "$root"
 host_files=(StreamServer Backlog CableLink ClientLink DeviceGate Door DoorPolicy HomePacing HostIdentity HostLog InterfaceSnapshot KeyStrokes
-            LinkJudge LockPolicy OriginPolicy PairingWindow PointerControl PointerWatch RefusalSummary Stats TextFocusPolicy
+            LinkJudge LockPolicy OriginPolicy PairingWindow PointerControl PointerWatch RefusalSummary Stats
             AudioPipeline AudioSourceRule SyntheticAudio TestTone)
+
+# Whether a hello takes the Mac's text focus (kind 64, #500) is TextFocusPolicy's.
+host_files+=(TextFocusPolicy)
 
 put() {   # put DEST: stdin to DEST, only if it differs
     local dest="$1" tmp

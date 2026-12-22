@@ -1083,7 +1083,6 @@ package final class StreamCoordinator {
                 self.settingsIgnoredLineAt[ObjectIdentifier(connection)] = nil
                 let id = ObjectIdentifier(connection)
                 self.gestureArrivals[id] = nil
-                self.textFocusWanted(by: connection, false)
                 self.keyframeRequestAt[id] = nil
                 self.viewportRefusedLineAt[id] = nil
                 self.viewports[id] = nil
@@ -1104,6 +1103,7 @@ package final class StreamCoordinator {
                 if self.flipWait == id { self.flipWait = nil }
                 self.menus.clientLeft(connection)
                 self.clipboard.clientLeft(connection)
+                self.textFocusWanted(by: connection, false)
                 self.camera?.left(connection)
                 self.cameraStates[id] = nil
                 self.files.stop(connection: id, .lost, tellPeer: false)     // its partial files deleted
