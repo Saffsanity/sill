@@ -25,7 +25,7 @@ import StreamProtocol
 ///                                              binary only ever says what it would darken),
 ///                                              headlessDisplay, virtualDesktop,
 ///                                              virtualDesktopSize=device|main|WxH@S, virtualDesktopHz=0|30|60|120,
-///                                              virtualDesktopApps, virtualDesktopWait=5|30, deviceCamera,
+///                                              virtualDesktopApps, virtualDesktopWait=5|30, fillPicture, deviceCamera,
 ///                                              remoteAddressName=host[:port],
 ///                                              updateCheck, showPairingWindowToScreenSharing=0|1,
 ///                                              terminalPairing=0|1,
@@ -429,6 +429,7 @@ enum DebugHooks {
         case "darkenWait":
             if let wait = Int(value).flatMap(HostConfig.DarkenWait.init(rawValue:)) { config.darkenWait = wait } else { print("SillSetAfter: darkenWait=5 or 30") }
         case "virtualDesktopApps": config.virtualDesktopApps = flag
+        case "fillPicture": config.fillPicture = flag
         case "shareFiles": config.shareFiles = flag
         case "syncFolder": config.syncFolder = flag
         case "deviceControllers": config.deviceControllers = flag

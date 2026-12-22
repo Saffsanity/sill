@@ -99,6 +99,11 @@ public struct StreamSettings: Codable, Hashable, Sendable {
     /// Desktop's own switch (`HostSettingsChange.virtualDesktopApps`). Optional because it came ninth: nil is a host
     /// without it (the device shows no row, never sends it, and its Apps list picks as before).
     public var virtualDesktopApps: Bool?
+    /// Fill the Picture (issue #518, the host's StageFill): a window whose app won't make it as small as the device's
+    /// picture is made wider or taller to fill it, its text the same size, instead of coming with black bars. On by
+    /// default. Any device sets it for every device, home or away (`HostSettingsChange.fillPicture`). Optional because it
+    /// came tenth: nil is a host without it (the device shows no row and never sends it). Set after the initializer.
+    public var fillPicture: Bool?
 
     /// `directWireless`, `sendAudio`, `virtualDesktop` and `virtualDesktopApps` have no default: every host must say, so
     /// the compiler finds one that forgets.
@@ -423,6 +428,10 @@ public struct HostSettingsChange: Codable, Hashable, Sendable {
     /// keeping the Mac's value. A device sends it only to a host that reported it (`StreamSettings.virtualDesktopApps`
     /// non-nil); a host before it would drop it.
     public var virtualDesktopApps: Bool?
+    /// Fill the Picture from a device's Settings (issue #518): applied for every device, on or off, from either door, and
+    /// saved by Sill.app as a menu click. A device sends it only to a host that reported it (`StreamSettings.fillPicture`
+    /// non-nil); a host before it would drop it. Set after the initializer.
+    public var fillPicture: Bool?
 
     public init(token: Int? = nil, maxFPS: Int? = nil, bitrate: Int? = nil, captureScale: Double? = nil,
                 prioritizeSpeed: Bool? = nil, virtualDisplay: Bool? = nil, directWireless: Bool? = nil,
@@ -439,6 +448,7 @@ public struct HostSettingsChange: Codable, Hashable, Sendable {
     public var isEmpty: Bool {
         maxFPS == nil && bitrate == nil && captureScale == nil && prioritizeSpeed == nil && virtualDisplay == nil
             && directWireless == nil && sendAudio == nil && virtualDesktop == nil && virtualDesktopApps == nil
+            && fillPicture == nil
     }
 
     /// `s` with this change laid over it: the device's merge (its ledger, and the DEBUG mock's
@@ -456,6 +466,7 @@ public struct HostSettingsChange: Codable, Hashable, Sendable {
         if let v = sendAudio { r.sendAudio = v }
         if let v = virtualDesktop { r.virtualDesktop = v }
         if let v = virtualDesktopApps { r.virtualDesktopApps = v }
+        if let v = fillPicture { r.fillPicture = v }
         return r
     }
 }

@@ -527,6 +527,7 @@ enum MockCatalog {
         case vdeskappsoff    // the Virtual Desktop on and shown, Open Apps on the Virtual Desktop off
         case bringold        // a Mac on Sill 0.7.x: the Virtual Desktop on and shown, Open Apps on it on, no kind 54 (its
                              // Bring Windows to the Desktop dimmed, with its line, and the old row shown)
+        case filloff         // Virtual Display on and Fill the Picture off (issue #518; on in every other case)
         case nosound         // a Mac without sound (Sill for Mac 0.5.1): the row off and disabled, "Update Sill…", no Mute
     }
 
@@ -638,6 +639,8 @@ enum MockCatalog {
             sessionPaired: true)
         // A Mac from 0.7.1 on takes 30 fps (#489); `nodirect` and `nosound` are older Macs, which say nothing.
         state.frameRates = c == .nodirect || c == .nosound ? nil : SettingsChoices.maxFPS
+        // Fill the Picture (issue #518), on as a Mac has it; none from an older Mac (`nodirect`, `nosound`).
+        state.settings.fillPicture = true
         switch c {
         case .cli:
             state.persistent = false
@@ -665,6 +668,7 @@ enum MockCatalog {
         case .nodirect:
             state.settings.directWireless = nil
             state.settings.sendAudio = nil
+            state.settings.fillPicture = nil
             state.sessionPaired = nil
         case .remote, .remoteslow:
             client.remoteRoute = .vpn("Tailscale")
@@ -703,6 +707,10 @@ enum MockCatalog {
             state.audioNote = "Couldn’t capture the sound of Safari: the stream did not start within 2 s."
         case .nosound:
             state.settings.sendAudio = nil
+            state.settings.fillPicture = nil
+        case .filloff:
+            state.settings.virtualDisplay = true
+            state.settings.fillPicture = false
         case .vdesk:
             state.settings.virtualDesktop = false
             state.settings.virtualDesktopApps = true

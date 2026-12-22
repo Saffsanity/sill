@@ -64,6 +64,7 @@ SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 SILL_TES
 SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 SILL_TEST_NO_SCREEN=1 SILL_TEST_SYNC_DIR=$T/mac SILL_TEST_SYNC_FLAT=1 .build/release/SillHost --synthetic --pairing   # TEST ONLY (docs/files-sync-plan.md §11): with SILL_TEST_SYNC_DIR, the list says sync 1 and every round is the top level alone, as a Mac before folders inside the Sill Folder. Without it a test host says sync 2, and with a client whose hello says 2 (Scripts/sillclient.py --sync-dir=DIR; --sync-flat plays a device before folders: sync 1, the top level) the folders inside DIR sync too. python3 Scripts/files-check/live.py OUT syncdeep runs the folders' gate: four runs (folders made, renamed, moved and deleted on both sides between them; the fourth against SILL_TEST_SYNC_FLAT), then a hostile device's paths, 300 folders and offers
 swift run -c release SillHost --off-console-view   # show this account while another user is on the screen (off by default, as in Sill.app's Settings › Devices): docs/off-console-plan.md
 swift run -c release SillHost --virtual-display --no-headless-display   # no display of Sill's own when this Mac has no working screen (on by default, as in Sill.app's Settings › Virtual Display; PR #200)
+swift run -c release SillHost --virtual-display --no-fill-picture   # a window whose app won't make it as small as the device's picture comes with black bars, as before Fill the Picture (#518; on by default, as in Sill.app's Settings › Displays); a device can turn it on and off for the run (`sillclient.py --set=fillPicture=1@3`)
 swift run -c release SillHost --virtual-desktop[=device|main|WxH@S[:HZ]]   # the Virtual Desktop for this run (off by default, as in Sill.app's Settings › Displays): the Desktop's last stop, by default the device's size and rate, else the main display's mode, a size of Sill for Mac's list (1920x1080@2…) or one of your own in points at 1x or 2x (2752x2064@2: 5504 × 4128 pixels, Retina), and :24 to :120; a size over the largest current iPad's budget (5504 × 4128 at 120 Hz, or as many pixels a second) exits 2 with its sentence; the AppKit loop as --virtual-display; it makes a display: never while Noah streams, never by an agent on this Mac
 swift run -c release SillHost --virtual-desktop --virtual-desktop-wait=30   # the Virtual Desktop stays 30 s once no device shows it, for this run (5 s by default, as in Sill.app's Settings › Displays, Keep it after no device shows it; 2026-11-29): "Virtual Desktop: no device has shown it for 30 s; removed it."; a value it doesn't know is ignored with one line; a test host's SILL_TEST_VD_GRACE still wins
 swift run -c release SillHost --virtual-desktop --no-virtual-desktop-apps   # an app picked from a device's Apps list while it shows the Virtual Desktop is picked as before for this run (Open Apps on the Virtual Desktop is on by default, as in Sill.app's Settings › Displays: such an app opens there and the devices stay on it; a paired device's Settings turns it off and on; 2026-11-29)
@@ -155,7 +156,7 @@ virtualDisplay, directWireless, sendAudio, shareClipboard, shareClipboardImages,
 darkenHidesPointer, darkenCoversDrops, darkenVoiceOverLocks, lockNotAfterUnlockHere, darkenSilencesSpeakers (off unless set), deviceCamera (Use iPhone and iPad cameras, off unless set), updateCheck,
 showPairingWindowToScreenSharing, virtualDesktop, virtualDesktopSize (device, main or WxH@S),
 virtualDesktopHz (0, 30, 60, 120), virtualDesktopApps (Open Apps on the Virtual Desktop, on unless set), virtualDesktopWait
-(5 or 30: Keep it after no device shows it, 5 unless set), deviceControllers (Use iPhone and iPad controllers, off
+(5 or 30: Keep it after no device shows it, 5 unless set), fillPicture (Fill the picture, on unless set), deviceControllers (Use iPhone and iPad controllers, off
 unless set); cameraExtensionBuild, the Sill Camera build this Mac's Sill last activated; the update check keeps
 updateLastCheck, updateETag, updateLatestTag and updateLatestURL), and a launch
 argument such as `-maxFPS 60` or `-updateCheck 0` overrides one for one run. A device's change from its Settings panel is saved there too, like a
@@ -466,7 +467,8 @@ off; on and shown, 1218 × 800 at 60 Hz; on a session the Mac does not say is pa
 disabled; off where the Mac cannot make it, disabled with its note; `default` is a Mac
 before it, no row; Open Apps on the Virtual Desktop's row under it only for a Mac on Sill 0.7.x
 since 2026-12-15, so in these cases no longer, and `vdeskappsoff` the Virtual Desktop on and shown with
-that setting off) with `-SillSettingsScroll vdesk` (the panel at its row); Bring Windows to the Desktop
+that setting off) with `-SillSettingsScroll vdesk` (the panel at its row); Fill the Picture's row under Virtual Display's (on in every case but `filloff`,
+no row from an older Mac: `nodirect`, `nosound`) with `-SillSettingsScroll fill`; Bring Windows to the Desktop
 and Fill the Desktop (DesktopPick, after "Applies to every device…") in every case but `legacy`,
 `-SillSettingsCase bringold` a Mac on Sill 0.7.x (no `desktopPick`: both dimmed with "Needs a newer
 Sill for Mac…", and the old Open Apps on the Virtual Desktop row shown), `-bringWindowsToDesktop 0`

@@ -229,6 +229,11 @@ let appKitLoop = virtualDisplay || virtualDesktopFlag != nil
 let noVirtualDesktopApps = CommandLine.arguments.contains("--no-virtual-desktop-apps")
 if noVirtualDesktopApps { config.virtualDesktopApps = false }
 
+// `SillHost --no-fill-picture`: a window whose app won't make it as small as the device's picture comes with black bars for
+// this run, as before (HostConfig.fillPicture, StageFill). On by default, as in Sill.app (Settings › Displays): such a window
+// is made wider or taller until it fills the picture. A device can turn it off and on for the run.
+if CommandLine.arguments.contains("--no-fill-picture") { config.fillPicture = false }
+
 // `SillHost --virtual-desktop-wait=5|30`: how long the Virtual Desktop stays once no device shows it, for this run
 // (HostConfig.virtualDesktopWait, VirtualDesktopLife's grace): 5 s by default, as in Sill.app (Settings › Displays, Keep it
 // after no device shows it; Noah, 2026-11-29), or 30 s. A test host's SILL_TEST_VD_GRACE still wins over it. A value it

@@ -66,6 +66,7 @@ final class HostSettings {
         static let virtualDesktopSize = "virtualDesktopSize", virtualDesktopHz = "virtualDesktopHz"
         static let darkenWait = "darkenWait", darkenHidesPointer = "darkenHidesPointer"
         static let virtualDesktopApps = "virtualDesktopApps"
+        static let fillPicture = "fillPicture"
         static let virtualDesktopWait = "virtualDesktopWait"
         static let darkenCoversDrops = "darkenCoversDrops", darkenVoiceOverLocks = "darkenVoiceOverLocks"
         static let lockNotAfterUnlockHere = "lockNotAfterUnlockHere"
@@ -283,6 +284,8 @@ final class HostSettings {
             // On, like the CLI (Noah, 2026-11-29: "a settings toggle (on by default)"): apps picked from a device's Apps list
             // open on the Virtual Desktop while it shows it; a saved key wins.
             Key.virtualDesktopApps: base.virtualDesktopApps,
+            // On, like the CLI (issue #518): an app that can't go as small as the picture fills it; a saved key wins.
+            Key.fillPicture: base.fillPicture,
             // On, like the CLI with an identity: a paired device's files, kept in Downloads › Sill.
             Key.shareFiles: base.shareFiles,
             Key.unlockByDevices: base.unlockByDevices,
@@ -311,7 +314,7 @@ final class HostSettings {
             // On: it asks for this Mac's password, and a Mac nobody can see could not turn it on (TerminalPairing).
             Key.terminalPairing: true,
         ])
-        config = HostConfig(maxFPS: defaults.integer(forKey: Key.maxFPS),
+        var saved = HostConfig(maxFPS: defaults.integer(forKey: Key.maxFPS),
                             captureScale: CGFloat(defaults.double(forKey: Key.captureScale)),
                             bitrate: defaults.integer(forKey: Key.bitrate),
                             awayBitrate: defaults.integer(forKey: Key.awayBitrate),
@@ -359,6 +362,8 @@ final class HostSettings {
                             // Use iPhone and iPad cameras (Settings › Streaming; docs/camera-plan.md §10): the Mac's
                             // alone, never set by a device.
                             deviceCamera: defaults.bool(forKey: Key.deviceCamera)).validated()
+        saved.fillPicture = defaults.bool(forKey: Key.fillPicture)
+        config = saved
         darkenOnlyAway = defaults.bool(forKey: Key.darkenOnlyAway)
         remoteAddressName = defaults.string(forKey: Key.remoteAddressName) ?? ""
         macName = defaults.string(forKey: Key.macName) ?? ""
@@ -410,6 +415,7 @@ final class HostSettings {
         if config.darkenWait != old.darkenWait { defaults.set(config.darkenWait.rawValue, forKey: Key.darkenWait) }
         if config.darkenHidesPointer != old.darkenHidesPointer { defaults.set(config.darkenHidesPointer, forKey: Key.darkenHidesPointer) }
         if config.virtualDesktopApps != old.virtualDesktopApps { defaults.set(config.virtualDesktopApps, forKey: Key.virtualDesktopApps) }
+        if config.fillPicture != old.fillPicture { defaults.set(config.fillPicture, forKey: Key.fillPicture) }
         if config.shareFiles != old.shareFiles { defaults.set(config.shareFiles, forKey: Key.shareFiles) }
         if config.syncFolder != old.syncFolder { defaults.set(config.syncFolder, forKey: Key.syncFolder) }
         if config.unlockByDevices != old.unlockByDevices { defaults.set(config.unlockByDevices, forKey: Key.unlockByDevices) }

@@ -732,6 +732,25 @@ check(Wire.decode(Viewport.self, from: Data(#"{"width":1133,"height":744,"fps":6
 check(Wire.decode(Viewport.self, from: Data(#"{"width":393,"height":793,"screen":{"pixelWidth":1179,"pixelHeight":2556,"scale":3}}"#.utf8))
         .map { $0.screen?.phone == nil && $0.screen?.pixelWidth == 1179 } == true, "a screen without `phone` decodes, phone nil (an iPad's)")
 
+// Fill the Picture (issue #518): kind 16's tenth field and kind 17's, optional both ways and set after the initializers: a
+// host without it leaves it out (the device shows no row and never sends it), an older device skips it, and an older host
+// reads the change as an empty one.
+var filling = withApps
+check(filling.fillPicture == nil && !json(filling).contains("fillPicture"), "settings from a host before it carry no fillPicture")
+filling.fillPicture = true
+check(json(filling).contains(#""fillPicture":true"#) && Wire.decode(StreamSettings.self, from: Wire.encode(filling)) == filling,
+      "kind 16's settings carry fillPicture and round-trip")
+struct SettingsBeforeFill: Codable, Equatable { var maxFPS: Int; var virtualDisplay: Bool; var virtualDesktopApps: Bool? }
+check(Wire.decode(SettingsBeforeFill.self, from: Wire.encode(filling)) == SettingsBeforeFill(maxFPS: 120, virtualDisplay: true, virtualDesktopApps: true),
+      "a device from before it reads the settings and skips fillPicture")
+var fillOff = HostSettingsChange(token: 7)
+check(fillOff.isEmpty, "a change that names nothing is empty")
+fillOff.fillPicture = false
+check(!fillOff.isEmpty && json(fillOff) == #"{"fillPicture":false,"token":7}"#, "kind 17 with it alone is not empty: \(json(fillOff))")
+check(fillOff.applied(to: filling).fillPicture == false && HostSettingsChange(maxFPS: 60).applied(to: filling).fillPicture == true
+      && fillOff.applied(to: filling).virtualDisplay == true, "applied(to:) lays fillPicture over the settings, and keeps it when the change has none")
+check(Wire.decode(OldChange.self, from: Wire.encode(fillOff)) == OldChange(token: 7), "an older host reads it as an empty change")
+
 // Recording the stream (#284, docs/recording-plan.md): a device's stats say `recording` true while it records,
 // and a host that shows it says `recordings` 1 in its window list. Display only, and additive both ways: a
 // device that is not recording leaves the key out (never false), a host before it skips the key, a device

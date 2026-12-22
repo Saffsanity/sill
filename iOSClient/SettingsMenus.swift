@@ -382,6 +382,7 @@ enum SettingsMenus {
         case "holddrag": return .holdThenDrag
         case "fullscreen": return .fullScreen
         case "vdesk": return .virtualDesktop
+        case "fill": return .virtualDisplay         // Fill the Picture, under Virtual Display (issue #518)
         case "bring": return .bringWindows
         case "keys": return .keys
         case "camera": return .camera
@@ -409,7 +410,7 @@ enum SettingsMenus {
 
     /// Every key `anchor` takes, for the check and docs/BUILD-AND-RUN.md.
     static let anchorKeys = ["gestures", "sound", "mute", "reverse", "follow", "touch", "speed", "commands", "hold", "typing",
-                             "clipboard", "clipboardgroup", "pinch", "pip", "holddrag", "fullscreen", "vdesk", "bring", "keys",
+                             "clipboard", "clipboardgroup", "pinch", "pip", "holddrag", "fullscreen", "vdesk", "fill", "bring", "keys",
                              "camera", "cameracorner", "appicon", "recording", "pencil", "files", "getfiles", "sync", "thanks",
                              "name", "gamepad", "mic", "unlock", "background", "direct", "away", "smoothing", "tour",
                              "stats"]

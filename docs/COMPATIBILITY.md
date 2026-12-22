@@ -188,6 +188,9 @@ device keeps working with Macs from the first public build on, or each says why
   `sill/1` handshake and reads its hello through the gate before refusing it: a host that stopped
   offering `sill/1` would leave it a failed handshake (-9838), "disconnected" and a redial every
   few seconds, for ever.
+- Fill the Picture (issue #518), once a public build carries it: `fillPicture` in kind 16's settings and in kind 17, a
+  Bool, optional both ways: a host without it leaves it out, and a device then shows no row and never sends it; a host
+  with it takes it from any device, home or away, for every device.
 - Every device says hello first (kind 23: its version, build, protocol and name), and every host's
   window list gives its version and protocol (`hostVersion`, nil from SillHost and from Macs
   before 2026-09-25). A later device facing an older Mac tells what it lacks from these and from

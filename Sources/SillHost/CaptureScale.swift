@@ -150,6 +150,20 @@ enum VirtualDisplaySize {
     /// 4096 keeps the 2x backing store at or under 8192 pixels, VirtualDisplay's ceiling.
     static let maxSide: CGFloat = 4096
 
+    /// The smallest size of `wanted`'s shape that holds the size the app took (`accepted`) on both sides, never
+    /// smaller than `wanted`, in whole points rounded up (conradwhitmore's, pull request #385). Nil for a size that is
+    /// none (a side that is zero, negative or not finite). Whether there is room for it is the caller's to say
+    /// (StageFill.size); the picture is never cropped or stretched to pretend a fit.
+    static func aspectSize(wanted: CGSize, accepted: CGSize) -> CGSize? {
+        guard wanted.width.isFinite, wanted.height.isFinite,
+              accepted.width.isFinite, accepted.height.isFinite,
+              wanted.width > 0, wanted.height > 0,
+              accepted.width > 0, accepted.height > 0 else { return nil }
+        let scale = max(1, accepted.width / wanted.width, accepted.height / wanted.height)
+        // Within a thousandth of a point of a whole number is that number: 377 × (709 ÷ 377) is 709, not 710.
+        return CGSize(width: ceil(wanted.width * scale - 0.001), height: ceil(wanted.height * scale - 0.001))
+    }
+
     /// Each side held to `minSide`…`maxSide`.
     static func clamp(_ s: CGSize) -> CGSize {
         CGSize(width: min(max(s.width, minSide), maxSide), height: min(max(s.height, minSide), maxSide))
