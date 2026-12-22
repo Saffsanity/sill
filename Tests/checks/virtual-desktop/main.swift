@@ -7,9 +7,10 @@ import CoreGraphics
 // Again). Phase 2b: following the device (VirtualDesktopSize.Follow, followStep, the backing, and InPlace, the probes'
 // way of 2026-11-23, driven against TestDisplay, the display as P2b, P2c, P3 and P4 measured it), when the Virtual Desktop exists
 // (VirtualDesktopLife, 5,000 random sessions against the plan's invariants) and its windows out and back
-// (DesktopWindowLedger, over a stand-in Mac). Compiled with Sources/SillHost/VirtualDesktopSize.swift,
-// DisplayMakeGuard.swift, VirtualDesktopLife.swift, DesktopWindowLedger.swift and WindowRestore.swift; the guard's Store
-// runs in a folder of its own under .build, never Sill.app's.
+// (DesktopWindowLedger, over a stand-in Mac). The main display beside it (MainDisplay; #576 and #535, replayed against
+// macOS's side as WindowServer's log shows it). Compiled with Sources/SillHost/VirtualDesktopSize.swift,
+// DisplayMakeGuard.swift, VirtualDesktopLife.swift, MainDisplay.swift, DesktopWindowLedger.swift and WindowRestore.swift;
+// the guard's Store runs in a folder of its own under .build, never Sill.app's.
 
 var checks = 0
 var failures = 0
@@ -883,7 +884,7 @@ check(VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "switch-refused, Stuck,l
 check(VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "switch-refused"], on: true).line
       == "Test Virtual Desktop: its said display's steps: switch-refused (SILL_TEST_VD_STEPS), not as the probes measured them.", "its line")
 check(VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "switch-refused,sideways"], on: true).knobs == VDS.TestKnobs()
-      && VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "sideways"], on: true).line?.contains("ignored: it takes switch-refused, stuck, late, short-1x and rate-refused") == true,
+      && VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "sideways"], on: true).line?.contains("ignored: it takes switch-refused, stuck, late, short-1x, rate-refused, main, main-kept and main-follow, separated") == true,
       "an unknown word: ignored whole, said")
 check(VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "late"], on: false).knobs == VDS.TestKnobs()
       && VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "late"], on: false).line?.contains("ignored: it needs a test host's Virtual Desktop") == true,
@@ -1038,6 +1039,10 @@ check(VDS.rateLine(RIP(size: mini, from: 120, to: 30, at: 0), outcome: .remake(.
       "the rate's line, remade")
 check(VDS.rateLine(RIP(size: mini, from: 30, to: 60, at: 0), outcome: .wait) == nil, "no line on the way")
 check(VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "rate-refused"], on: true).knobs == VDS.TestKnobs(rateRefused: true), "rate-refused read")
+check(VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "main"], on: true).knobs == VDS.TestKnobs(main: true)
+      && VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "main-kept"], on: true).knobs == VDS.TestKnobs(main: true, mainKept: true)
+      && VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "main-follow"], on: true).knobs == VDS.TestKnobs(main: true, mainFollow: true),
+      "main, main-kept and main-follow read (macOS makes it the main display; it takes no hand-back; only at a follow in place)")
 
 // 2,000 random lives of a Virtual Desktop whose rate changes (the limit from the Mac or a device, a chosen rate, its device
 // coming and going, the Mac locked and unlocked, a change under way), each change in place against the said display, some
@@ -1511,18 +1516,79 @@ cs.exists = true
 cs.offConsole = true
 cs.shown = false
 check(console.look(cs, at: 0.5) == .remove(.offConsole), "off console half a second after its make: removed at once")
-// Never the main display beside a real screen.
+// The main display beside a real screen, and no device shows it: it goes, as the headless release does.
 var main = Life(grace: 30)
 var ms = asked
 _ = main.look(ms, at: 0)
 main.made(.virtualDesktop, at: 0)
 ms.exists = true
 ms.isMain = true
-check(main.look(ms, at: 1) == .keep(until: 2), "main, a real screen working since 0: 2 s of it first")
+ms.shown = false
+check(main.look(ms, at: 1) == .keep(until: 2), "main and shown by none, a real screen working since 0: 2 s of it first")
 check(main.look(ms, at: 2) == .spaced(.remove(.main), until: 3), "…then removed, after the spacing")
 ms.locked = true
-ms.shown = false
 check(main.look(ms, at: 3) == .remove(.main), "…locked or not")
+// …and a device shows it (#576, #535): never removed for that. Sill gives the main place back: at once at its make, else
+// once it has been the main display 2 s beside a screen that has worked 2 s; three times in one display's life at most,
+// and never again after one macOS did not take. Then it stays as it is.
+var given = Life(grace: 30)
+var gs = asked
+check(given.look(gs, at: 100) == .make && !given.handsBackAtMake(gs), "made; before macOS has it up there is nothing to give back")
+given.made(.virtualDesktop, at: 100)
+gs.exists = true
+check(!given.handsBackAtMake(gs), "it came up beside the screen: nothing to give back")
+gs.isMain = true
+check(given.handsBackAtMake(gs), "it came up as the main display: the main place given back at once")
+gs.realScreens = 0
+check(!given.handsBackAtMake(gs), "…but not with no real screen to give it to")
+gs.realScreens = 1
+given.handedBack(took: true)
+gs.isMain = false
+check(given.look(gs, at: 101) == .keep(until: nil) && given.handBacks == 1 && !given.handBackRefused, "taken: it stays, shown, an extra display")
+check(given.look(gs, at: 500) == .keep(until: nil) && given.role == .virtualDesktop, "…for as long as the device shows it")
+gs.isMain = true
+check(given.look(gs, at: 600) == .keep(until: 602) && given.mainSince == 600, "the main display later (a monitor came, the person): 2 s of it first")
+check(given.look(gs, at: 601.9) == .keep(until: 602), "…from the first look that found it")
+check(given.look(gs, at: 602) == .handBack, "…then the main place given back")
+check(given.look(gs, at: 602.5) == .handBack, "…asked until it is done")
+given.handedBack(took: true)
+check(given.look(gs, at: 603) == .keep(until: 605) && given.handBacks == 2, "main again at once: 2 s of it again, from this look")
+gs.isMain = false
+check(given.look(gs, at: 604) == .keep(until: nil) && given.mainSince == nil, "no longer: nothing to give back")
+gs.isMain = true
+check(given.look(gs, at: 610) == .keep(until: 612) && given.look(gs, at: 612) == .handBack, "a third time")
+given.handedBack(took: true)
+check(given.look(gs, at: 700) == .keep(until: nil) && !given.handsBackAtMake(gs) && Life.handBacksMax == 3,
+      "a fourth: something else wants it the main display; left as it is, and kept while shown")
+gs.shown = false
+check(given.look(gs, at: 701) == .remove(.main), "…until no device shows it: gone at once, not its grace after")
+given.removed(at: 701)
+gs.exists = false
+gs.isMain = false
+gs.shown = true
+check(given.look(gs, at: 710) == .make, "shown again: made")
+given.made(.virtualDesktop, at: 710)
+gs.exists = true
+gs.isMain = true
+check(given.handsBackAtMake(gs) && given.handBacks == 0, "another display: its own three")
+given.handedBack(took: false)
+check(given.handBackRefused && !given.handsBackAtMake(gs) && given.look(gs, at: 720) == .keep(until: nil),
+      "macOS did not take it: never asked again in this display's life, and kept while shown")
+gs.switchOn = false
+check(given.look(gs, at: 730) == .remove(.switchedOff), "…switched off: gone, the main display or not")
+var soon = Life(grace: 30)
+var ss = asked
+ss.realScreens = 0
+_ = soon.look(ss, at: 0)
+soon.made(.virtualDesktop, at: 0)
+ss.exists = true
+ss.isMain = true
+ss.realScreens = 1
+var offMain = soon
+_ = offMain.look(ss, at: 10)
+var sw = ss
+sw.switchOn = false
+check(offMain.look(sw, at: 14) != .handBack, "switched off while it is the main display: never the main place first")
 // The headless release's 2 s (HeadlessDesktopPolicy.Watch.hysteresis, VirtualDisplay.swift, which this check does not
 // compile), read as text from the repository this file is in.
 let watchSource = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../Sources/SillHost/VirtualDisplay.swift")
@@ -1545,8 +1611,25 @@ check(roles.look(rs, at: 11) == .headless, "…kept by Watch, whatever the Virtu
 rs.switchOn = true
 rs.shown = true
 rs.realScreens = 1
-check(roles.look(rs, at: 20) == .headless, "a real screen back while it is the main display: the headless release")
+check(roles.look(rs, at: 20) == .headless, "a real screen back while it is the main display: the headless release's, once due")
+// …which asks first: a device shows it, so it stays, the main place given back (a closed lid's monitor that went and came).
+check(roles.staysInstead(rs), "shown, the switch on, unlocked, on the console, the main display: it stays instead")
+for (name, change) in [("shown by none", { $0.shown = false }), ("switched off", { $0.switchOn = false }), ("locked", { $0.locked = true }),
+                       ("off console", { $0.offConsole = true }), ("an extra display already", { $0.isMain = false }),
+                       ("no real screen", { $0.realScreens = 0 }), ("gone", { $0.exists = false })] as [(String, (inout Life.Seen) -> Void)] {
+    var other = rs
+    change(&other)
+    check(!roles.staysInstead(other), "\(name): the headless release")
+}
+var notTaken = roles
+notTaken.handedBack(took: false)
+check(!notTaken.staysInstead(rs) && notTaken.look(rs, at: 22) == .keep(until: nil) && notTaken.role == .virtualDesktop,
+      "macOS did not take the main place back: the Virtual Desktop all the same, kept while shown")
+var gaveBack = roles
+gaveBack.handedBack(took: true)
 rs.isMain = false
+check(gaveBack.look(rs, at: 22) == .keep(until: nil) && gaveBack.role == .virtualDesktop && !gaveBack.staysInstead(rs),
+      "…taken: the Virtual Desktop, an extra display")
 check(roles.look(rs, at: 20.5) == .keep(until: nil) && roles.role == .virtualDesktop,
       "an extra display again, shown, the switch on: the Virtual Desktop again")
 var release = Life(grace: 30)
@@ -1593,7 +1676,7 @@ check(Life.removedLine(.grace, moved: 3, of: 3, to: "Built-in Retina Display", g
 check(Life.removedLine(.grace, moved: 0, of: 0, to: "Built-in Retina Display", grace: 5)
       == "Virtual Desktop: no device has shown it for 5 s; removed it.", "…with Settings' 5 s, the default (the line Noah's first test reads)")
 check(Life.removedLine(.main, moved: 0, of: 0, to: "DELL U2723QE", grace: 5)
-      == "Virtual Desktop: it was the main display and a real screen works again; removed it.", "the main display's")
+      == "Virtual Desktop: no device shows it, and it was the main display beside a real screen; removed it.", "the main display's")
 check(Life.removedLine(.switchedOff, moved: 1, of: 1, to: "DELL U2723QE", grace: 5) == "Virtual Desktop: turned off; moved 1 window to DELL U2723QE and removed it.",
       "switched off, one window")
 check(Life.removedLine(.offConsole, moved: 1, of: 2, to: "Built-in Retina Display", grace: 30)
@@ -1701,7 +1784,7 @@ do {
         case .make: l.made(.virtualDesktop, at: t); s.exists = true; changes.append(t)
         case .remove: l.removed(at: t); s.exists = false; changes.append(t)
         case .spaced: spacedLooks += 1
-        case .keep, .idle, .headless: break
+        case .keep, .idle, .headless, .handBack: break
         }
         if let last = changes.last, changes.count > 1, last - changes[changes.count - 2] < 3 - 1e-9, bad.isEmpty { bad = "two changes \(last - changes[changes.count - 2]) s apart at \(t)" }
         if changes.count > 10, changes[changes.count - 1] - changes[changes.count - 11] < 60 - 1e-9, bad.isEmpty { bad = "eleven changes in a minute at \(t)" }
@@ -1796,11 +1879,15 @@ check(Words.waitChoice(seconds: 5) == "5 seconds" && Words.waitChoice(seconds: 3
 // sentences, kept by the check's own records (never Life's): never two; made only when shown, on, unlocked, on the
 // console, available, the guard clear and a real screen working, and always then once the spacing allows; at most one
 // change every 3 s and ten a minute, but off console's; the headless role Watch's alone; gone at once off console; never
-// the main display beside a real screen past its 2 s and the spacing; none for nobody past the grace (from the unlock, after
-// a lock) and none switched off, but while locked; nothing removed while locked but the main display.
+// the main display beside a real screen, shown by none, past its 2 s and the spacing; none for nobody past the grace (from
+// the unlock, after a lock) and none switched off, but while locked; nothing removed while locked but the main display.
+// And #576 and #535's: nothing takes it from under a device that shows it with the switch on (neither role's removal);
+// macOS brings a third of the makes up as the main display, and the main place is given back at once there, else after 2
+// s, three times in one display's life at most and never after one macOS did not take (a fifth).
 var tally: [String: Int] = [:]
 let invariants = ["never two", "made only when asked", "made when asked", "spacing", "headless is Watch's", "off console at once",
-                  "never main", "none for nobody", "switched off goes", "locked keeps", "removal reasons", "answers"]
+                  "never main", "none for nobody", "switched off goes", "locked keeps", "removal reasons", "answers",
+                  "never from under a device", "given back when due", "given back only when due", "given back at the make"]
 for session in 0..<5_000 {
     // Settings' two waits, half the sessions each (2026-11-29: 5 s by default), and in a seventh of them the person
     // changing it now and then while the session runs (the coordinator sets it at once).
@@ -1821,6 +1908,7 @@ for session in 0..<5_000 {
     var changes: [Double] = []
     var lastShown: Double?, wasShown = false, lastUnlock: Double?, wasLocked = false, madeAt = 0.0
     var realSince: Double?, realGone: Double?            // set by the first look, as Life's are
+    var mainSeen: Double?, given = 0, refused = false     // this display's: since when the main one, the main places given back
     var offSince: Double? = s.switchOn ? nil : 0
     var prevReal = s.realScreens
     var t = 0.0
@@ -1860,10 +1948,21 @@ for session in 0..<5_000 {
         wasLocked = s.locked
         if s.realScreens > 0 { if realSince == nil { realSince = t }; realGone = nil } else { realSince = nil; if realGone == nil { realGone = t } }
         if s.switchOn { offSince = nil } else if offSince == nil { offSince = t }
+        if exists, s.isMain, s.realScreens > 0 { if mainSeen == nil { mainSeen = t } } else { mainSeen = nil }
+        let mayGive = given < 3 && !refused
+        let onIt = s.shown && s.switchOn && !s.locked && !s.offConsole        // a device shows it, or asks to
         if exists, s.realScreens == 0 { role = .headless }
-        if exists, role == .headless, s.realScreens > 0, s.switchOn, s.shown, !s.isMain, !s.locked, !s.offConsole {
+        if exists, role == .headless, s.realScreens > 0, onIt, !s.isMain || !mayGive {
             role = .virtualDesktop
             tally["taken over", default: 0] += 1
+        }
+        /// The main place given back, as the coordinator does: macOS takes four of five.
+        func give() {
+            given += 1
+            let took = Double.random(in: 0..<1, using: &rng) < 0.8
+            l.handedBack(took: took)
+            if took { s.isMain = false } else { refused = true }
+            mainSeen = nil
         }
         let canMake = s.shown && s.switchOn && s.available && !s.guardHolds && !s.locked && !s.offConsole && s.realScreens > 0
         let free = allowed()
@@ -1879,15 +1978,27 @@ for session in 0..<5_000 {
             if !canMake { v("made only when asked", "\(s)") }
             if t < free - 1e-9 { v("spacing", "a make at \(t), the next allowed at \(free)") }
             exists = true; role = .virtualDesktop; madeAt = t
-            s.isMain = Double.random(in: 0..<1, using: &rng) < 0.02
+            s.isMain = Double.random(in: 0..<1, using: &rng) < 0.33      // as macOS had saved these screens, or not
+            given = 0; refused = false; mainSeen = nil
             l.made(.virtualDesktop, at: t)
             changes.append(t)
+            s.exists = true
+            if l.handsBackAtMake(s) != s.isMain { v("given back at the make", "\(s)") }
+            if s.isMain { tally["given back at the make", default: 0] += 1; give() }
+        case .handBack:
+            tally["given back later", default: 0] += 1
+            if !exists || role != .virtualDesktop || !onIt { v("answers", "given back by \(String(describing: role)): \(s)") }
+            if !mayGive || !s.isMain || (realSince.map { t - $0 < 2 - 1e-9 } ?? true) || (mainSeen.map { t - $0 < 2 - 1e-9 } ?? true) {
+                v("given back only when due", "\(s), given \(given), refused \(refused), main since \(String(describing: mainSeen))")
+            }
+            give()
         case .remove(let why):
             tally["removed \(why)", default: 0] += 1
             if why == .grace { tally["removed grace at \(Int(grace)) s", default: 0] += 1 }
             if !exists || role != .virtualDesktop { v("answers", "a removal of \(String(describing: role))") }
             if why != .offConsole, t < free - 1e-9 { v("spacing", "a removal (\(why)) at \(t), the next allowed at \(free)") }
             if s.locked, why != .main { v("locked keeps", "removed (\(why)) while locked") }
+            if onIt { v("never from under a device", "removed (\(why)): \(s)") }
             switch why {
             case .grace:
                 if s.shown || (lastShown.map { t - $0 < grace - 1e-9 } ?? false) || (lastUnlock.map { t - $0 < grace - 1e-9 } ?? false) || t - madeAt < grace - 1e-9 {
@@ -1898,7 +2009,7 @@ for session in 0..<5_000 {
             case .main:
                 if !s.isMain || s.realScreens == 0 || (realSince.map { t - $0 < 2 - 1e-9 } ?? true) { v("removal reasons", "removed as main: \(s), real since \(String(describing: realSince))") }
             }
-            exists = false; role = nil; s.isMain = false
+            exists = false; role = nil; s.isMain = false; mainSeen = nil; given = 0; refused = false
             l.removed(at: t)
             changes.append(t)
         case .spaced(let c, let until):
@@ -1911,10 +2022,20 @@ for session in 0..<5_000 {
             if let until, until <= t { v("answers", "a keep until \(until)") }
         case .headless:
             if !exists || role != .headless { v("answers", "headless for \(String(describing: role)), exists \(exists)") }
-            // The model of Watch: released 2 s after a real screen works, at once off console.
+            // The model of Watch: released 2 s after a real screen works, at once off console; it asks first whether a
+            // device shows it as its Virtual Desktop, which then keeps it (the coordinator's headlessStaysAsVirtualDesktop).
+            if l.staysInstead(s) != (exists && role == .headless && s.realScreens > 0 && onIt && s.isMain && mayGive) {
+                v("answers", "stays instead: \(l.staysInstead(s)) for \(s)")
+            }
             if s.offConsole || (realSince.map { t - $0 >= 2 } ?? false) {
+                if l.staysInstead(s) {
+                    tally["stayed instead", default: 0] += 1
+                    give()
+                    continue
+                }
+                if onIt { v("never from under a device", "released: \(s)") }
                 tally["headless released", default: 0] += 1
-                exists = false; role = nil; s.isMain = false
+                exists = false; role = nil; s.isMain = false; mainSeen = nil; given = 0; refused = false
                 l.removed(at: t)
                 changes.append(t)
             }
@@ -1923,7 +2044,7 @@ for session in 0..<5_000 {
             // The model of Watch: made 2 s after the last real screen went, for a device on the Desktop, locked or not.
             if s.realScreens == 0, wants, !s.offConsole, s.available, !s.guardHolds, let gone = realGone, t - gone >= 2 {
                 tally["headless made", default: 0] += 1
-                exists = true; role = .headless; s.isMain = true; madeAt = t
+                exists = true; role = .headless; s.isMain = true; madeAt = t; given = 0; refused = false; mainSeen = nil
                 l.made(.headless, at: t)
                 changes.append(t)
             }
@@ -1931,7 +2052,13 @@ for session in 0..<5_000 {
         // After the look (and what it changed): the spacing as it stands now.
         let freeAfter = allowed()
         if exists, s.offConsole { v("off console at once", "still there off console") }
-        if exists, s.isMain, s.realScreens > 0, let r = realSince, t - r >= 2, t >= freeAfter { v("never main", "the main display beside a real screen since \(r)") }
+        if exists, s.isMain, s.realScreens > 0, let r = realSince, t - r >= 2, t >= freeAfter, !s.shown || !s.switchOn {
+            v("never main", "the main display beside a real screen since \(r), shown by none: \(s)")
+        }
+        if exists, role == .virtualDesktop, s.isMain, onIt, s.realScreens > 0, given < 3, !refused, let r = realSince, let m = mainSeen,
+           t - max(r, m) >= 2 {
+            v("given back when due", "the main display since \(m), a real screen since \(r), given \(given)")
+        }
         if exists, role == .virtualDesktop, !s.locked, !s.offConsole, !s.isMain, t >= freeAfter {
             let from = max(lastShown ?? madeAt, lastUnlock ?? -Double.infinity, madeAt)
             if !s.shown, t - from >= grace { v("none for nobody", "not shown since \(from) (grace \(grace) s)") }
@@ -1947,10 +2074,352 @@ for session in 0..<5_000 {
 for (what, least) in [("made", 2_000), ("removed grace", 80), ("removed switchedOff", 1_200), ("removed offConsole", 200), ("removed main", 250),
                       ("spaced", 7_000), ("spaced by the minute", 800), ("kept locked", 30_000), ("headless made", 800),
                       ("headless released", 700), ("taken over", 90),
+                      // The main place (2026-12-21, three runs: 2,100–2,200 given back at the make, 140–150 later, 110–150
+                      // kept in place of a release, 750–860 removed as the main display shown by none).
+                      ("given back at the make", 700), ("given back later", 45), ("stayed instead", 35),
                       // Both of Settings' waits, and the wait changed while sessions ran (2026-11-29).
                       ("removed grace at 5 s", 60), ("removed grace at 30 s", 30), ("grace changed", 100)] {
     check((tally[what] ?? 0) >= least, "the random sessions did \(what) \(tally[what] ?? 0) times, under \(least)")
 }
+
+// MARK: MainDisplay: the Mac's own screen the main display beside the Virtual Desktop (#576, #535)
+
+typealias MD = MainDisplay
+func screenAt(_ id: UInt32, _ x: Double, _ y: Double, _ w: Double, _ h: Double, uuid: String? = nil, screen: Bool = true, builtIn: Bool = false,
+              mirrors: Bool = false) -> MD.Place {
+    MD.Place(id: id, uuid: uuid ?? "uuid \(id)", frame: CGRect(x: x, y: y, width: w, height: h), screen: screen, builtIn: builtIn, mirrors: mirrors)
+}
+func at(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: x, y: y) }
+let sillsNow = screenAt(99, 0, 0, 867, 540, screen: false)
+// #576's Mac: its lid closed, an LG at 1920×1080 its one screen, which macOS put right of Sill's display, the main one.
+let lgAlone = [screenAt(1, 0, 0, 1920, 1080)]
+check(MD.plan(now: [sillsNow, screenAt(1, 867, 0, 1920, 1080)], sills: 99, before: lgAlone)
+      == MD.Plan(origins: [1: .zero, 99: at(1920, 0)], main: 1, remember: true),
+      "one monitor: the main display again, Sill's to its right, and macOS may keep it")
+check(MD.plan(now: [sillsNow, screenAt(1, 867, 0, 1920, 1080)], sills: 99, before: [])?.remember == true
+      && MD.plan(now: [sillsNow, screenAt(1, -2560, 300, 2560, 1440)], sills: 99, before: lgAlone)
+      == MD.Plan(origins: [1: .zero, 99: at(2560, 0)], main: 1, remember: true),
+      "…with nothing known from before (it came back beside Sill's display), or at another size than before: nothing to guess")
+// Three screens as saved on Noah's Mac on 2026-11-12, Sill's display the main one among them, and as he has them without it.
+let noahs = [screenAt(1, 0, 0, 1512, 982, builtIn: true), screenAt(2, 1512, 0, 2560, 1440), screenAt(3, 4072, 0, 1920, 1080)]
+let savedMain = [screenAt(1, -1512, 0, 1512, 982, builtIn: true), screenAt(99, 0, 0, 1920, 1080, screen: false),
+                 screenAt(3, 4480, 0, 1920, 1080), screenAt(2, 1920, 0, 2560, 1440)]
+check(MD.plan(now: savedMain, sills: 99, before: noahs)
+      == MD.Plan(origins: [1: .zero, 2: at(1512, 0), 3: at(4072, 0), 99: at(5992, 0)], main: 1, remember: true),
+      "the same three screens as before: each where it was, Sill's right of them all")
+let lidShut = [screenAt(2, 0, 0, 2560, 1440), screenAt(3, -1920, 156, 1920, 1080)]
+check(MD.plan(now: [sillsNow, screenAt(3, 867, 0, 1920, 1080), screenAt(2, 2787, 0, 2560, 1440)], sills: 99, before: lidShut)
+      == MD.Plan(origins: [2: .zero, 3: at(-1920, 156), 99: at(2560, 0)], main: 2, remember: true),
+      "a screen left of the main one, lower: there again, Sill's level with the rightmost's top")
+check(MD.plan(now: [sillsNow, screenAt(7, 867, 0, 1920, 1080, uuid: "uuid 3"), screenAt(8, 2787, 0, 2560, 1440, uuid: "uuid 2")], sills: 99, before: lidShut)
+      == MD.Plan(origins: [8: .zero, 7: at(-1920, 156), 99: at(2560, 0)], main: 8, remember: true),
+      "the same screens after a sleep, their IDs new: known by their UUIDs")
+let stacked = [screenAt(4, 0, 0, 1920, 1080), screenAt(5, 0, -1080, 1920, 1080)]
+check(MD.plan(now: [sillsNow, screenAt(4, 867, 0, 1920, 1080), screenAt(5, 867, -1080, 1920, 1080)], sills: 99, before: stacked)?.origins[99] == at(1920, -1080),
+      "two screens one over the other: level with the upper one's top")
+// Another set of screens than before the make: moved alike, nothing for macOS to keep.
+let came4 = [sillsNow, screenAt(2, 867, 0, 2560, 1440), screenAt(6, 3427, 100, 1920, 1080), screenAt(98, -1457, 0, 1457, 1487, screen: false)]
+check(MD.plan(now: came4, sills: 99, before: [screenAt(2, 0, 0, 2560, 1440)])
+      == MD.Plan(origins: [2: .zero, 99: at(-867, 0), 6: at(2560, 100), 98: at(-2324, 0)], main: 2, remember: false),
+      "a monitor that came since: the screen that was the main one is, everything moved alike, the stage's display too")
+check(MD.plan(now: savedMain, sills: 99, before: [screenAt(9, 0, 0, 3440, 1440)])?.main == 1
+      && MD.plan(now: [sillsNow, screenAt(2, -2560, 0, 2560, 1440), screenAt(1, 867, 0, 1512, 982, builtIn: true)], sills: 99, before: [])?.main == 1,
+      "the main one gone since, or nothing known: the Mac's own screen, the leftmost or not")
+check(MD.plan(now: [sillsNow, screenAt(6, 867, 0, 1920, 1080), screenAt(5, -1920, 0, 1920, 1080)], sills: 99, before: [])
+      == MD.Plan(origins: [5: .zero, 99: at(1920, 0), 6: at(2787, 0)], main: 5, remember: false), "nothing known, no screen of its own: the leftmost")
+check(MD.plan(now: [sillsNow, screenAt(6, 867, 0, 1920, 1080), screenAt(5, 867, -1080, 1920, 1080)], sills: 99, before: [])?.main == 5, "…the uppermost of two")
+check(MD.plan(now: savedMain, sills: 99, before: [noahs[0], noahs[1], screenAt(3, 4072, 0, 2560, 1440)])?.remember == false,
+      "one of them at another size than before: moved alike")
+check(MD.plan(now: savedMain, sills: 99, before: Array(noahs.prefix(2)))?.remember == false
+      && MD.plan(now: Array(savedMain.prefix(3)), sills: 99, before: noahs)?.remember == false, "one more, or one fewer: moved alike")
+// Twins (two monitors of one model that read alike): by their IDs, never one taken for the other.
+let twins = [screenAt(4, 0, 0, 1920, 1080, uuid: "twin"), screenAt(5, 1920, 0, 1920, 1080, uuid: "twin")]
+check(MD.plan(now: [sillsNow, screenAt(5, 867, 0, 1920, 1080, uuid: "twin"), screenAt(4, 2787, 0, 1920, 1080, uuid: "twin")], sills: 99, before: twins)
+      == MD.Plan(origins: [4: .zero, 5: at(1920, 0), 99: at(3840, 0)], main: 4, remember: true), "twins at their IDs: each where it was")
+let twinsBack = MD.plan(now: [sillsNow, screenAt(15, 867, 0, 1920, 1080, uuid: "twin"), screenAt(14, 2787, 0, 1920, 1080, uuid: "twin")], sills: 99, before: twins)
+check(twinsBack == MD.Plan(origins: [15: .zero, 99: at(-867, 0), 14: at(1920, 0)], main: 15, remember: false), "…their IDs new: which is which is not known")
+// A mirror stays in its set; a closed lid's own screen and macOS's stand-in are no screens to go back to.
+check(MD.plan(now: [sillsNow, screenAt(1, 867, 0, 1920, 1080), screenAt(6, 867, 0, 1920, 1080, mirrors: true)], sills: 99, before: lgAlone)
+      == MD.Plan(origins: [1: .zero, 99: at(1920, 0)], main: 1, remember: true), "a display that mirrors the monitor is given no origin")
+check(MD.plan(now: came4 + [screenAt(7, 3427, 100, 1920, 1080, mirrors: true)], sills: 99, before: [])?.origins.keys.sorted() == [2, 6, 98, 99], "…nor in a move alike")
+check(MD.plan(now: [sillsNow, screenAt(1, 867, 0, 1920, 1080), screenAt(10, -1512, 0, 1512, 982, screen: false, builtIn: true)], sills: 99, before: lgAlone)
+      == MD.Plan(origins: [1: .zero, 99: at(1920, 0)], main: 1, remember: true), "a closed lid's own screen, still online: not the main one")
+check(MD.plan(now: [sillsNow, screenAt(10, -1512, 0, 1512, 982, screen: false, builtIn: true)], sills: 99, before: []) == nil, "no screen that works: nothing to do")
+check(MD.plan(now: lgAlone, sills: 99, before: lgAlone) == nil, "Sill's display gone: nothing to do")
+// Where they were: read before a make, while one of the Mac's screens is the main display.
+check(MD.before(now: noahs, kept: lgAlone) == noahs, "a screen of the Mac's is the main one: as they are now")
+check(MD.before(now: savedMain, kept: noahs) == noahs, "Sill's last display read as the main one still (a size macOS did not keep, made again at once): what was known")
+check(MD.before(now: [screenAt(10, 0, 0, 1512, 982, screen: false, builtIn: true), screenAt(1, 1512, 0, 1920, 1080)], kept: lgAlone) == lgAlone
+      && MD.before(now: [screenAt(1, 0, 0, 0, 0)], kept: lgAlone) == lgAlone && MD.before(now: [], kept: []) == [],
+      "…a closed lid's screen, a display with no size yet, or none: the same")
+// 3,000 random arrangements: rows of one to four screens, some lower or higher, the main one anywhere, then as macOS has
+// them with Sill's display the main one: the Mac's screen the main one again, nothing over anything, Sill's display
+// touching a screen, each screen where it was when they are the same ones, else the shape kept.
+var mdWrong = 0, mdFirst: [String] = [], mdRemembered = 0
+for _ in 0..<3_000 {
+    func overlap(_ a: CGRect, _ b: CGRect) -> Bool { let i = a.intersection(b); return !i.isNull && i.width > 0.5 && i.height > 0.5 }
+    let sizes = [(1512.0, 982.0), (1920.0, 1080.0), (2560.0, 1440.0), (3440.0, 1440.0)]
+    var x = 0.0
+    var row: [MD.Place] = []
+    for id in 1...UInt32.random(in: 1...4, using: &rng) {
+        let (w, h) = sizes.randomElement(using: &rng)!
+        row.append(screenAt(id, x, Double(Int.random(in: -400...400, using: &rng)), w, h, builtIn: id == 1 && w == 1512))
+        x += w
+    }
+    let chosen = row.randomElement(using: &rng)!
+    let before = row.map { p -> MD.Place in var q = p; q.frame = p.frame.offsetBy(dx: -chosen.frame.minX, dy: -chosen.frame.minY); return q }.shuffled(using: &rng)
+    // macOS's: Sill's display somewhere in the row, at the origin; now and then a screen went or came, or their IDs are new.
+    let same = Int.random(in: 0..<4, using: &rng) > 0
+    let newIDs: UInt32 = Bool.random(using: &rng) ? 0 : 20
+    var now = before.shuffled(using: &rng)
+    if !same { if now.count > 1, Bool.random(using: &rng) { now.removeLast() } else { now.append(screenAt(8, 0, 0, 1920, 1080)) } }
+    now.insert(screenAt(99, 0, 0, 867, 540, screen: false), at: Int.random(in: 0...now.count, using: &rng))
+    x = 0
+    now = now.map { p -> MD.Place in
+        var q = p
+        q.frame.origin = at(x, 0); x += p.frame.width
+        if p.id != 99 { q.id += newIDs }
+        return q
+    }
+    let o = now.first { $0.id == 99 }!.frame.minX
+    now = now.map { p -> MD.Place in var q = p; q.frame.origin.x -= o; return q }
+    guard let plan = MD.plan(now: now, sills: 99, before: before) else { mdWrong += 1; continue }
+    let placed = now.map { p -> (MD.Place, CGRect) in (p, CGRect(origin: plan.origins[p.id] ?? at(.nan, .nan), size: p.frame.size)) }
+    let own = placed.first { $0.0.id == 99 }!.1
+    let screens = placed.filter { $0.0.screen }
+    var why: String?
+    if plan.origins.count != now.count { why = "\(plan.origins.count) origins for \(now.count) displays" }
+    if plan.origins[plan.main] != .zero || !screens.contains(where: { $0.0.id == plan.main }) { why = "the main one is no screen at the origin" }
+    for (i, a) in placed.enumerated() { for b in placed.dropFirst(i + 1) where overlap(a.1, b.1) { why = "\(a.0.id) over \(b.0.id)" } }
+    if !screens.contains(where: { $0.1.insetBy(dx: -1, dy: -1).intersects(own) }) { why = "Sill's display apart from every screen" }
+    let theSame = Set(now.filter(\.screen).map(\.uuid)) == Set(before.map(\.uuid))
+    if theSame || screens.count == 1 {
+        mdRemembered += 1
+        if !plan.remember { why = "the same screens, not to be kept" }
+        if screens.count > 1, screens.contains(where: { s in before.first { $0.uuid == s.0.uuid }!.frame.origin != s.1.origin }) { why = "a screen moved" }
+        if screens.contains(where: { $0.1.maxX > own.minX + 0.5 }) { why = "Sill's display not right of them" }
+    } else {
+        if plan.remember { why = "a guess to be kept" }
+        let d = now[0].frame.minX - placed[0].1.minX
+        if placed.contains(where: { abs($0.0.frame.minX - $0.1.minX - d) > 0.5 }) { why = "the shape lost" }
+        if let was = before.first(where: { $0.frame.origin == .zero }), let still = now.first(where: { $0.uuid == was.uuid }), still.id != plan.main { why = "another main one" }
+    }
+    if let why { mdWrong += 1; if mdFirst.count < 3 { mdFirst.append("\(why): \(now) before \(before) → \(plan)") } }
+}
+check(mdWrong == 0, "3,000 random arrangements, \(mdWrong) wrong: \(mdFirst)")
+check(mdRemembered > 1_500, "…of them \(mdRemembered) the same screens as before")
+// The lines.
+check(MD.line(screen: "LG FULL HD", remember: true, took: true, code: 0)
+      == "Virtual Desktop: macOS made it the main display; LG FULL HD is the main display again, where it was.", "the line, the screens where they were")
+check(MD.line(screen: "LG FULL HD", remember: false, took: true, code: 0)
+      == "Virtual Desktop: macOS made it the main display; LG FULL HD is the main display again, until Sill quits or the Virtual Desktop goes.", "…for this run")
+check(MD.line(screen: "LG FULL HD", remember: true, took: false, code: 1001)
+      == "Virtual Desktop: macOS made it the main display, and did not take LG FULL HD as the main one again (CoreGraphics error 1001); it stays as it is while a device shows it.",
+      "…not taken")
+check(MD.line(screen: "LG FULL HD", remember: true, took: false, code: 0).contains("(it answered yes and changed nothing)"), "…not taken, with no error")
+// TEST ONLY: macOS's side on a test host.
+var tm = MD.TestMac(kept: false)
+check(!tm.look(exists: false, screens: 1), "no display yet: not the main one")
+tm.made(screens: 1)
+check(tm.look(exists: true, screens: 1), "made: the main display, as macOS had saved it")
+check(tm.handBack(remember: false) && !tm.look(exists: true, screens: 1), "given back for this run: taken")
+_ = tm.look(exists: false, screens: 1)
+tm.made(screens: 1)
+check(tm.look(exists: true, screens: 1), "…the next make the main one again: macOS kept nothing")
+check(tm.handBack(remember: true) && !tm.look(exists: true, screens: 1), "given back to be kept: taken")
+_ = tm.look(exists: false, screens: 1)
+tm.made(screens: 1)
+check(!tm.look(exists: true, screens: 1), "…the next make beside the screen")
+check(tm.look(exists: true, screens: 0) && tm.look(exists: true, screens: 1), "no screen: the main one, and still as one comes back beside it")
+var tn = MD.TestMac()
+tn.made(screens: 1)
+_ = tn.handBack(remember: false)
+tn.followed()
+check(!tn.look(exists: true, screens: 1), "a follow in place makes it the main one for main-follow alone")
+var tf = MD.TestMac(atFollow: true)
+tf.made(screens: 1)
+check(!tf.look(exists: true, screens: 1), "main-follow: made beside the screen")
+tf.followed()
+check(tf.look(exists: true, screens: 1) && tf.handBack(remember: true) && !tf.look(exists: true, screens: 1), "…the main display at its follow in place, and given back")
+tf.followed()
+check(!tf.look(exists: true, screens: 1), "…the next follow beside it: macOS kept that")
+var tk = MD.TestMac(kept: true)
+tk.made(screens: 1)
+check(tk.look(exists: true, screens: 1) && !tk.handBack(remember: true) && tk.look(exists: true, screens: 1), "main-kept: macOS takes none")
+
+// #576 and #535, replayed: the two issues' Macs, with macOS's side as WindowServer's own log shows it on Noah's Mac
+// (MainDisplay.swift's header): one arrangement saved for each set of displays, with each one's size and rate; a set
+// never seen arranged by default (the main one stays, the new one to the right) and saved; a set saved whose sizes and
+// rates are all on offer arranged as saved; else by default, what was saved kept.
+struct Arranger {
+    struct Shown: Equatable { var name: String; var size: CGSize; var hz: Int; var origin: CGPoint }
+    private(set) var online: [Shown] = []
+    private(set) var saved: [Set<String>: [String: Shown]] = [:]
+    private(set) var asSaved = 0
+    var main: String? { online.first { $0.origin == .zero }?.name }
+    /// Takes no new arrangement from an app (the hand-back answered yes, and nothing changed).
+    var stubborn = false
+
+    mutating func comes(_ name: String, _ size: CGSize, hz: Int) {
+        online.append(Shown(name: name, size: size, hz: hz, origin: CGPoint(x: online.map { $0.origin.x + $0.size.width }.max() ?? 0, y: 0)))
+        arrange()
+    }
+    mutating func goes(_ name: String) {
+        online.removeAll { $0.name == name }
+        arrange()
+    }
+    /// An app's configuration (`.permanently` when `remember`): the origins asked for.
+    mutating func configured(_ origins: [String: CGPoint], remember: Bool) {
+        guard !stubborn else { return }
+        for i in online.indices { online[i].origin = origins[online[i].name] ?? online[i].origin }
+        if remember { save() }
+    }
+    private mutating func save() { saved[Set(online.map(\.name))] = Dictionary(uniqueKeysWithValues: online.map { ($0.name, $0) }) }
+    private mutating func arrange() {
+        guard !online.isEmpty else { return }
+        let entry = saved[Set(online.map(\.name))]
+        if let entry, online.allSatisfy({ entry[$0.name]!.size == $0.size && entry[$0.name]!.hz == $0.hz }) {
+            for i in online.indices { online[i].origin = entry[online[i].name]!.origin }
+            asSaved += 1
+            return
+        }
+        if main == nil { let o = online[0].origin; for i in online.indices { online[i].origin.x -= o.x; online[i].origin.y -= o.y } }
+        if entry == nil { save() }
+    }
+}
+/// What happens on the Mac and the device, at its second: the monitor goes or comes; the device steps onto the Virtual
+/// Desktop at a size (Match the device's, or a fixed one), or away.
+enum Act { case monitor(Bool), onto(CGSize), away }
+struct Played {
+    /// `shown`: a device showed it as it went (neither rule ever takes it from under one).
+    var makes: [Double] = [], removals: [(at: Double, why: String, shown: Bool)] = [], given: [Double] = []
+    var main: String?, role: Life.Role?, exists = false
+    func made(_ a: Double, _ b: Double) -> Int { makes.filter { a <= $0 && $0 < b }.count }
+    func removed(_ a: Double, _ b: Double) -> [String] { removals.filter { a <= $0.at && $0.at < b }.map(\.why) }
+}
+/// One Mac with its lid closed and one monitor, one device connected all along (`device`: its size, a headless display's),
+/// every 0.1 s: the rules asked as the coordinator asks them, the headless role by a model of Watch.
+func played(_ mac: inout Arranger, monitor: (name: String, size: CGSize, hz: Int), device: CGSize, acts: [(Double, Act)], until end: Double) -> Played {
+    var p = Played(), l = Life(grace: 5), s = Life.Seen(), wanted: CGSize?, before: [MD.Place] = []
+    var realSince: Double? = 0, gone: Double?, left = acts
+    s.switchOn = true
+    let ids: [String: UInt32] = [monitor.name: 1, "Sill": 99]
+    func places() -> [MD.Place] {
+        mac.online.map { MD.Place(id: ids[$0.name]!, uuid: $0.name, frame: CGRect(origin: $0.origin, size: $0.size), screen: $0.name != "Sill") }
+    }
+    func give(_ t: Double) {
+        p.given.append(t)
+        guard let plan = MD.plan(now: places(), sills: 99, before: before) else { l.handedBack(took: false); return }
+        mac.configured(Dictionary(uniqueKeysWithValues: ids.compactMap { name, id in plan.origins[id].map { (name, $0) } }), remember: plan.remember)
+        l.handedBack(took: mac.main != "Sill")
+    }
+    func went(_ t: Double, _ why: String) {
+        mac.goes("Sill"); p.exists = false; l.removed(at: t); p.removals.append((t, why, wanted != nil))
+    }
+    func look() {
+        s.exists = p.exists; s.shown = wanted != nil; s.isMain = p.exists && mac.main == "Sill"
+        s.realScreens = mac.online.contains { $0.name == monitor.name } ? 1 : 0
+    }
+    if !mac.online.contains(where: { $0.name == monitor.name }) { mac.comes(monitor.name, monitor.size, hz: monitor.hz) }
+    for tick in 0..<Int(end * 10) {
+        let t = Double(tick) / 10
+        while let (when, act) = left.first, when <= t {
+            left.removeFirst()
+            switch act {
+            case .monitor(true): mac.comes(monitor.name, monitor.size, hz: monitor.hz); realSince = t; gone = nil
+            case .monitor(false): mac.goes(monitor.name); realSince = nil; gone = t
+            case .onto(let size): wanted = size
+            case .away: wanted = nil
+            }
+        }
+        look()
+        switch l.look(s, at: t) {
+        case .make:
+            before = MD.before(now: places(), kept: before)
+            mac.comes("Sill", wanted!, hz: 60); p.exists = true; l.made(.virtualDesktop, at: t); p.makes.append(t)
+            look()
+            if l.handsBackAtMake(s) { give(t) }
+        case .handBack: give(t)
+        case .remove(let why): went(t, "\(why)")
+        case .headless:
+            guard let r = realSince, t - r >= 2 else { break }
+            if l.staysInstead(s) { give(t) } else { went(t, "headless") }
+        case .idle:
+            if let g = gone, t - g >= 2, !p.exists { mac.comes("Sill", device, hz: 60); p.exists = true; l.made(.headless, at: t); p.makes.append(t) }
+        case .keep, .spaced: break
+        }
+    }
+    p.main = mac.main; p.role = l.role
+    return p
+}
+let iPhone11 = CGSize(width: 867, height: 540), iPadPro = CGSize(width: 1346, height: 800), fixedSize = CGSize(width: 1920, height: 1080)
+let lgMonitor = (name: "LG FULL HD", size: CGSize(width: 1920, height: 1080), hz: 60)
+let benq = (name: "BenQ PD3420Q", size: CGSize(width: 3440, height: 1440), hz: 60)
+// #576: the monitor slept off for twenty seconds while the iPhone was connected (Sill's display, the Mac's only one, at
+// the iPhone's size), and came back beside it: macOS saved the pair with Sill's as the main one. A minute later the
+// iPhone steps onto the Virtual Desktop, for a minute; then away, and back on it.
+var mac576 = Arranger()
+let p576 = played(&mac576, monitor: lgMonitor, device: iPhone11, acts: [(10, .monitor(false)), (30, .monitor(true)), (60, .onto(iPhone11)), (120, .away), (130, .onto(iPhone11))],
+                  until: 160)
+check(p576.removed(30, 60) == ["headless"], "#576: the monitor back, no device on the Virtual Desktop: the headless display released (\(p576.removals))")
+check(p576.made(60, 120) == 1 && p576.removed(60, 120).isEmpty,
+      "#576: made once for the iPhone and never removed while it shows it (made \(p576.made(60, 120)) times, removed for \(p576.removed(60, 120)))")
+check(p576.given.filter { $0 < 121 } == [60], "#576: macOS made it the main display (as saved), and the LG is again, at the make (\(p576.given))")
+check(p576.removed(120, 130) == ["grace"], "#576: stepped away: gone its 5 s after (\(p576.removals))")
+check(p576.made(130, 160) == 1 && p576.given.count == 1 && p576.main == lgMonitor.name && mac576.asSaved > 0,
+      "#576: back on it: beside the LG at once, as macOS saved it since; no second hand-back (\(p576.given))")
+// #535: the same with an iPad and a BenQ. Its iPhone's size and a fixed one were never the main display: what was saved
+// has another size, so macOS arranged them by default (the reporter's comparison tests).
+for (name, size, back) in [("the iPad, Match the device", iPadPro, 1), ("the iPhone", iPhone11, 0), ("a fixed size", fixedSize, 0)] {
+    var mac535 = Arranger()
+    _ = played(&mac535, monitor: benq, device: iPadPro, acts: [(10, .monitor(false)), (30, .monitor(true))], until: 40)
+    check(mac535.saved[[benq.name, "Sill"]]?["Sill"]?.origin == .zero, "#535: the pair saved with Sill's display the main one, at the iPad's size")
+    let p = played(&mac535, monitor: benq, device: iPadPro, acts: [(5, .onto(size))], until: 65)
+    check(p.makes == [5] && p.removals.isEmpty && p.given.count == back && p.main == benq.name,
+          "#535: \(name): made once, never removed, the BenQ the main display (made \(p.makes), removed \(p.removals), given back \(p.given))")
+}
+// macOS takes no hand-back: it stays the main display, and it stays, for as long as the device shows it; then it goes at once.
+var macKept = Arranger()
+_ = played(&macKept, monitor: lgMonitor, device: iPhone11, acts: [(10, .monitor(false)), (30, .monitor(true))], until: 40)
+macKept.stubborn = true
+let pKept = played(&macKept, monitor: lgMonitor, device: iPhone11, acts: [(5, .onto(iPhone11)), (65, .away)], until: 80)
+check(pKept.makes == [5] && pKept.given == [5] && pKept.removals.map(\.why) == ["main"] && pKept.removals[0].at < 66,
+      "a Mac that takes no hand-back: asked once, no loop, gone as the device steps away (\(pKept.makes), \(pKept.given), \(pKept.removals))")
+// The monitor sleeps off and comes back while the iPhone shows the Virtual Desktop: the same display all along, whether
+// macOS had the pair saved with the monitor as the main one (made beside it) or not (made with the monitor away).
+for (name, acts, makes, back) in [("made beside it", [(5, .onto(iPhone11)), (20, .monitor(false)), (40, .monitor(true))], [5.0], [Double]()),
+                                  ("made while it was away", [(10, .monitor(false)), (15, .onto(iPhone11)), (40, .monitor(true))], [12], [42])]
+    as [(String, [(Double, Act)], [Double], [Double])] {
+    var macBack = Arranger()
+    let p = played(&macBack, monitor: lgMonitor, device: iPhone11, acts: acts, until: 80)
+    check(p.makes == makes && p.removals.isEmpty && p.given == back && p.role == .virtualDesktop && p.main == lgMonitor.name,
+          "the monitor went and came back while it was shown, \(name): never removed, the monitor the main display (\(p.makes), \(p.removals), \(p.given), \(String(describing: p.main)))")
+}
+// 400 random runs of the same: steps on and off at three sizes, the monitor going and coming. It is never removed while a
+// device shows it, and once all keeps still nothing more is made or removed, with the monitor the main display.
+var loops = 0, loopFirst: [String] = [], loopGiven = 0
+for _ in 0..<400 {
+    var mac = Arranger(), acts: [(Double, Act)] = [], t = 5.0, monitorOn = true
+    while t < 280 {
+        let r = Int.random(in: 0..<10, using: &rng)
+        if r < 3 { monitorOn.toggle(); acts.append((t, .monitor(monitorOn))) }
+        else if r < 5 { acts.append((t, .away)) }
+        else { acts.append((t, .onto([iPhone11, iPadPro, fixedSize].randomElement(using: &rng)!))) }
+        t += Double(Int.random(in: 1...400, using: &rng)) / 10
+    }
+    if !monitorOn { acts.append((285, .monitor(true))) }
+    acts.append((290, .onto(iPhone11)))
+    let p = played(&mac, monitor: lgMonitor, device: iPhone11, acts: acts, until: 390)
+    loopGiven += p.given.count
+    // From a minute after the last act (the spacing's minute over) to the end.
+    let quiet = p.made(355, 390) + p.removed(355, 390).count
+    if quiet > 0 || p.main != lgMonitor.name || p.role != .virtualDesktop || p.removals.contains(where: \.shown) {
+        loops += 1
+        if loopFirst.count < 2 { loopFirst.append("\(acts) → \(p)") }
+    }
+}
+check(loops == 0, "400 random runs with a monitor that comes and goes: \(loops) where it loops or goes while shown: \(loopFirst)")
+check(loopGiven > 100, "…the main place given back in them \(loopGiven) times")
 
 // MARK: DesktopWindowLedger: windows off the Virtual Desktop and back (plan §7)
 
