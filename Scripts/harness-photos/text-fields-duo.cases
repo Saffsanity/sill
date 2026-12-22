@@ -16,7 +16,7 @@ tap-cover-left         -SillLayout 466x678 -SillHinge closed -SillHardwareKeyboa
 tap-cover-by-itself    -SillLayout 466x678 -SillHinge closed -SillHardwareKeyboard 0 -SillTextField field@2 --pose=closed-upright --wait=6
 tap-cover-off          -SillLayout 466x678 -SillHinge closed -SillHardwareKeyboard 0 -SillTextField tap@2 -Sill.textFieldKeyboard 0 --pose=closed-upright --wait=6
 tap-cover-hand         -SillLayout 466x678 -SillHinge closed -SillHardwareKeyboard 0 -SillTextField 'tap@2;button@3.5;leave@4;field@4.5' --pose=closed-upright --wait=7
-tap-cover-full         -SillLayout 466x678 -SillHinge closed -SillHardwareKeyboard 0 -SillTextField tap@2 -SillFullScreen 1 --pose=closed-upright --wait=6
+tap-cover-full         -SillLayout 466x678 -SillHinge closed -SillHardwareKeyboard 0 -SillTextField tap@2 -SillFullScreen 1 -SillPictureFill 1 --pose=closed-upright --wait=6
 tap-cover-attached     -SillLayout 466x678 -SillHinge closed -SillHardwareKeyboard 1 -SillTextField tap@2 --pose=closed-upright --wait=6
 spotlight-cover        -SillLayout 466x678 -SillHinge closed -SillActive desktop -SillHardwareKeyboard 0 -SillTextField spotlight@2 --pose=closed-upright --wait=6
 tap-flat               -SillLayout 669x951 -SillHinge flat -SillHardwareKeyboard 0 -SillTextField tap@2 --wait=6

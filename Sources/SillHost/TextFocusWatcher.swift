@@ -138,7 +138,7 @@ final class TextFocusWatcher {
                                       textCursor: click != nil && CursorShapeWatcher.showsTextCursor(), click: click)
         looking = true
         let epoch = epoch
-        reader.queue.async { [reader] in
+        reader.queue.async { [weak self, reader] in
             reader.observe(app)
             let look = reader.look(ask)
             Task { @MainActor [weak self] in
