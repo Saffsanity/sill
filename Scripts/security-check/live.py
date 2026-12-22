@@ -132,7 +132,9 @@ class Device:
         while len(b) < n:
             try:
                 with self.lock: c = self.s.recv(n - len(b))
-            except (ssl.SSLWantReadError, ssl.SSLWantWriteError): select.select([self.s], [], [], 0.05); continue
+            except (ssl.SSLWantReadError, ssl.SSLWantWriteError):
+                try: select.select([self.s], [], [], 0.05); continue
+                except (OSError, ValueError): return None        # closed meanwhile (`close`)
             except (OSError, ValueError): return None
             if not c: return None
             b += c
