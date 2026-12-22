@@ -68,9 +68,11 @@ struct SettingsPager: View {
         .frame(width: width, alignment: .topLeading)
         // A swipe in from the leading edge goes back a page (SettingsBackSwipe), before anything else a stroke there might do.
         .background(SettingsBackSwipe(active: open, moved: { pull = CGFloat($0) }, settle: { withAnimation(motion) { pull = 0 } },
-                                      back: goBack))
+                                      back: back))
+        // Gone, by the finger or any other way while it held the page: the next page opens in its place.
+        .onChange(of: open) { _, open in if !open { pull = 0 } }
         #if DEBUG
-        .onChange(of: held) { _, held in if let held { pull = held } else { goBack() } }
+        .onChange(of: held) { _, held in if let held { pull = held } else { back() } }
         #endif
     }
 
@@ -82,12 +84,6 @@ struct SettingsPager: View {
         return .asymmetric(insertion: .move(edge: .trailing),
                            removal: .modifier(active: Standing(x: width - SettingsMotion.page(width: width, pull: drawn)),
                                               identity: Standing(x: 0)))
-    }
-
-    /// The finger's lift past the way back: the page goes on from where the finger left it.
-    private func goBack() {
-        withAnimation(motion) { pull = 0 }
-        back()
     }
 }
 

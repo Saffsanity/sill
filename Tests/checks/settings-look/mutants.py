@@ -70,6 +70,8 @@ MUTANTS = [
     ("E7 a slide under Reduce Motion", G, "        if fades { return .opacity }\n", ""),
     ("E8 the rows scrolling under the finger that draws the page", G, "                    .scrollDisabled(pull > 0)\n", ""),
     ("E9 the page not drawn by the finger", G, "moved: { pull = CGFloat($0) }", "moved: { _ in }"),
+    ("E16 the next page drawn back as the last was left", G, "        .onChange(of: open) { _, open in if !open { pull = 0 } }\n", ""),
+    ("E17 a page let go sent past the screen's edge", G, "Standing(x: width - SettingsMotion.page(width: width, pull: drawn))", "Standing(x: width)"),
     ("E10 a place not restored in another size", G, "            .onChange(of: screen.layout) { _, layout in screen.place.restore(reader, in: layout) }\n", ""),
     ("E11 a place not restored in a view made anew", G, "onAppear { screen.place.restore(reader, in: screen.layout) }", "onAppear { }"),
     ("E12 the place kept into another connection", G, "if let kept = sessions[id], kept.connected == client.connectedAt { return kept.keeper }", "if let kept = sessions[id] { return kept.keeper }"),

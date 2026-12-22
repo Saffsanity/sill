@@ -337,6 +337,8 @@ check("a scroll view's width and its rows' are said", scroller.contains(".frame(
 check("the page's background is whole, so nothing of the first screen shows through", pagerBody.contains(".background { Palette.bar.ignoresSafeArea(edges: .vertical) }"))
 check("the first screen under a page takes no touch and is not read", pagerBody.contains(".allowsHitTesting(!open)") && pagerBody.contains(".accessibilityHidden(open)"))
 check("the page comes with the finger, its rows still", pagerBody.contains("moved: { pull = CGFloat($0) }") && pagerBody.contains(".scrollDisabled(pull > 0)"))
+check("let go, it goes the rest of the way and no further", pagerBody.contains("removal: .modifier(active: Standing(x: width - SettingsMotion.page(width: width, pull: drawn)),"))
+check("a page gone while a finger held it leaves the next one in its place", pagerBody.contains(".onChange(of: open) { _, open in if !open { pull = 0 } }"))
 check("a finger's stroke, once a swipe, is nothing else", panel.contains("takeStroke(from: pan, in: view)") && panel.contains("other.isEnabled = false\n                    other.isEnabled = true"))
 check("Reduce Motion: nothing slides", pagerBody.contains("if fades { return .opacity }") && pagerBody.contains("let drawn = fades ? 0 : pull")
       && pagerBody.contains(".standing(at: fades ? 0 : SettingsMotion.first("))

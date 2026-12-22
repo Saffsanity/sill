@@ -1856,7 +1856,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   foot), and around the iPhone Duo's fold each in a scroll view of its own
   with Disconnect under the Mac's; each scroll view across its page, the
   whole screen in one column, out to the screen's edges through the safe area
-  beside it (`ignoresSafeArea`), the header, the rows and Disconnect in their
+  beside it (which the pager takes once, `ignoresSafeArea`; every width inside
+  is said), the header, the rows and Disconnect in their
   column inside it (`inColumn`; the rows that scroll by their scroll view's
   content margins), so a drag anywhere scrolls; DEBUG
   `-SillSettingsScrollArea 1` outlines them; their edges the pane's own
@@ -1866,7 +1867,16 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Screen, then More Settings, a card of eleven menus, each opening its page in the pane with "‹ Settings" back,
   the version and Disconnect: what each screen holds is `SettingsMenus`', each group of rows its own getter behind
   its own `AnyView` (`rowView`), `SettingsBackSwipe` the swipe in from the leading edge back to the first screen,
-  `MenuRow` a menu's row), `SettingsMenus` (Settings' first screen and its menus: every group of rows, `Row`, on
+  `MenuRow` a menu's row), `SettingsPager` (since 2026-12-22 what draws Settings' first screen with a menu's page over
+  it: the first screen stays, the page slides over it whole, nothing in either animated or measured by where it is, and
+  comes back with a finger; `SettingsPlaceKeeper`, `SettingsScreen` and `SettingsMark`, where the rows are left through a
+  turn, a fold and a closing; `SettingsPageHeader`, a page's header; `SettingsMenuButtons`, the menus as buttons;
+  `SettingsRuler`, DEBUG `-SillSettingsRulers`; pbxproj A6B3/F6B3), `SettingsPlace` (its rules, pure: `SettingsMotion`,
+  how far each screen stands aside and how dark, `SettingsPlace` and `SettingsPlaceMemory`, a place told by a row and not
+  by a distance; `Tests/checks/settings-look`; pbxproj A6B1/F6B1), `SettingsLook` (the four looks of the first screen and
+  of a page's header, `standard` the one Sill has, three offered to Noah on 2026-12-22; a menu's short name and symbol;
+  pure, `Tests/checks/settings-look`; pbxproj A6B2/F6B2), `SettingsHarness` (DEBUG `-SillSettingsGo`: Settings' moves at
+  set times for photos; pbxproj A6B0/F6B0), `SettingsMenus` (Settings' first screen and its menus: every group of rows, `Row`, on
   exactly one page or the first screen, each page's order, which menus show here, `Here`, their summaries, the two
   parts of a screen and how they go around the fold, where each `-SillSettingsScroll` key and `-SillSettingsPage`
   open; pure, `Tests/checks/settings-menus`; pbxproj A5ED/F5ED), `SettingsPane` (where the pane's two parts
@@ -2319,7 +2329,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   takes a photo per case (a name and launch arguments a line, `example.cases`; a case's `--appearance=light|dark`
   sets the simulator's appearance for it and the cases after it, and the one it had is put back at the end;
   `SILL_DISK_FLOOR_GB=N` gives the day's disk floor in place of 25 GB; `clipboard-images-duo.cases` and
-  `clipboard-images-ipad.cases`, the Share Clipboard group with Include Images; `recording.cases` the recording's; `settings-menus-duo.cases` Settings' first screen and every menu's page), compares a baseline's
+  `clipboard-images-ipad.cases`, the Share Clipboard group with Include Images; `recording.cases` the recording's; `settings-menus-duo.cases` Settings' first screen and every menu's page; `settings-look-duo.cases` its looks, moves and places), compares a baseline's
   pixel for pixel (`pixeldiff.swift`: how many pixels, by how much, where; a picture of the
   differences) and shuts it down. It refuses another name than "Sill agents …", any other booted
   simulator, a case without `-SillLayout` or with `-SillLive` or anything that dials or sends input,
