@@ -35,7 +35,8 @@ at no field while no device wants it. The window list's `textFocus` 1 says a hos
   "Screen reader usage detected"; only Electrons without the ordinary way (18 has none) would need it.
 - An app that names no element at all goes by the Mac's own text cursor under the click, at the last look: old Electrons,
   editors that draw their own text. A code editor's hidden text area goes by it too.
-- `Text focus: a tap on text that says it takes none (AXTextArea)` in the log is an app whose field the rules do not know.
+- `Text focus: a tap on text that says it takes none (AXTextArea)` in the log is a page or a text one only reads, or an app
+  whose field the rules do not know: then its role says what to add.
 
 **No switch on the Mac.** Nothing of the Mac's changes for it: no app is put in another mode, a page is asked what any
 assistive app asks, no text is read, no new permission is needed (Accessibility, which Sill has for input), and the
@@ -53,7 +54,7 @@ census suggested on); Keyboard When Apps Opens on (as today); Spotlight's button
 Screen; a button that opens a field (New Note) brings up none, only a tap in the field does; the picture moves up on its
 side; with a hardware keyboard the Apps list is ready to type in whatever its switch says, since no keyboard comes up for it.
 
-**Verified (2026-12-21).** The checks: text-focus 260 with 47 mutants, text-field-keyboard 131 with 53, compatibility with
+**Verified (2026-12-21).** The checks: text-focus 261 with 48 mutants, text-field-keyboard 131 with 53, compatibility with
 17 for kind 64, settings-menus 371 (36 of its mutants run again), lock-policy (22 run again). The loopback gate
 (`Scripts/focus-check/live.py`), 23 of 23: one made-up app, four clients; the tap reaches its client 0.06 to 0.3 s after the
 click, a tap in the field that has the cursor too; one that never said it takes the kind gets nothing; one whose switch is

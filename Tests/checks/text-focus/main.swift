@@ -163,9 +163,11 @@ for last in [false, true] {
 check(TextFocusPolicy.looks == TextFocusPolicy.looks.sorted() && TextFocusPolicy.looks[0] >= 0.05 && TextFocusPolicy.looks.count >= 5
       && (1.2...2.5).contains(TextFocusPolicy.looks.last!), "the looks after a click: never at once, several, over within a couple of seconds")
 check(TextFocusPolicy.missed(TextFocusLook(focus: element("AXTextArea", settable: false), textCursor: true)) == "AXTextArea", "for the log: a text that says it takes none, by its role")
-for look in [TextFocusLook(focus: element("AXTextArea", settable: false)), TextFocusLook(focus: element("AXTextArea"), textCursor: true),
-             TextFocusLook(focus: element("AXStaticText", settable: false), textCursor: true), TextFocusLook(textCursor: true)] {
-    check(TextFocusPolicy.missed(look) == nil, "and of nothing else")
+check(TextFocusPolicy.missed(TextFocusLook(focus: element("AXLayoutArea"), textCursor: true)) == "AXLayoutArea"
+      && TextFocusPolicy.missed(TextFocusLook(focus: element(nil, settable: false), textCursor: true)) == "no role", "and a text that is none Sill knows, by its own")
+for look in [TextFocusLook(focus: element("AXTextArea", settable: false)), TextFocusLook(focus: element("AXTextArea"), textCursor: true), TextFocusLook(textCursor: true),
+             TextFocusLook(focus: element("AXTextArea", settable: false), terminal: true, textCursor: true)] {
+    check(TextFocusPolicy.missed(look) == nil, "and nothing of a click on no text, in a field, in an app that says nothing, in Terminal")
 }
 
 // MARK: - Clicks

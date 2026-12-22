@@ -125,11 +125,12 @@ enum TextFocusPolicy {
         }
     }
 
-    /// For the log, a click on text that brought up no keyboard: the element has a field's role and says it takes no text,
-    /// so an app whose fields are not known to Sill can be told from its line. Its role alone; nil for any other click.
+    /// For the log, a click on text that brought up no keyboard: what has the cursor says it takes none (a page being read,
+    /// a read-only text; or a field that Sill does not know as one, whose app can then be told from its line). Its role
+    /// alone; nil for any other click.
     static func missed(_ look: TextFocusLook) -> String? {
-        guard look.textCursor, case .element(let e) = look.focus, let role = e.role, textRoles.contains(role), !e.valueSettable else { return nil }
-        return role
+        guard look.textCursor, case .element(let e) = look.focus, state(look, assumed: false)?.editable != true else { return nil }
+        return e.role ?? "no role"
     }
 
     /// Whether `click` was in `e`, the field with the cursor: by what Accessibility says is under it, else by the field's

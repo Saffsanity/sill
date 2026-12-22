@@ -37,7 +37,8 @@ mutants = [
     ("a hidden text area without the text cursor", p, "frame.height >= least.height else { return look.textCursor }", "frame.height >= least.height else { return true }"),
     ("a hidden text area by its frame", p, "static let least = CGSize(width: 24, height: 10)", "static let least = CGSize(width: 0, height: 0)"),
     ("the first look at once", p, "static let looks: [Double] = [0.08, 0.16,", "static let looks: [Double] = [0, 0.16,"),
-    ("any text for the log", p, "textRoles.contains(role), !e.valueSettable else", "!e.valueSettable else"),
+    ("a field for the log", p, "case .element(let e) = look.focus, state(look, assumed: false)?.editable != true else", "case .element(let e) = look.focus else"),
+    ("any click for the log", p, "guard look.textCursor, case .element(let e) = look.focus, state", "guard case .element(let e) = look.focus, state"),
     # The clicks.
     ("a drag is a click", p, "hypot(place.x - from.x, place.y - from.y) <= Self.slop else", "true else"),
     ("a click where it was let go", p, "            return from\n", "            return place\n"),
