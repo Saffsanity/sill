@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """TEST ONLY: the devices' microphones on the Mac against synthetic test hosts on loopback (docs/microphone-plan.md
-§10.2, the gates M1 to M6, M9, M10, and M11 of §13). Each case starts .build/release/SillHost --synthetic --pairing (a throwaway
+§10.2, the gates M1 to M6, M9, M10, and M11 of §16). Each case starts .build/release/SillHost --synthetic --pairing (a throwaway
 identity in a folder of the test's own) with SILL_TEST_LOOPBACK, SILL_TEST_SOFTWARE_ENCODER, SILL_TEST_NO_ROUTER and
 SILL_TEST_NO_SCREEN, so nothing touches the hardware encoder, the router or ScreenCaptureKit, and SILL_TEST_MIC_SINK
 (a WAV under OUT of exactly what Sill Microphone would hear; nothing played, no audio device opened). It pairs test

@@ -1,7 +1,7 @@
 import Foundation
 
 /// What Sill Microphone's feed does when its sound engine says that its configuration changed (docs/microphone-plan.md
-/// §13): SillMicrophoneFeed in Sill.app and a test host's stand-in (MicrophoneTestOutput) carry it out. Foundation only,
+/// §16): SillMicrophoneFeed in Sill.app and a test host's stand-in (MicrophoneTestOutput) carry it out. Foundation only,
 /// checked with swiftc (Tests/checks/mic-feed).
 ///
 /// An engine starts on the Mac's own output and is then moved to Sill Microphone's hidden feed, and AVAudioEngine counts

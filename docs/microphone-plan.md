@@ -467,7 +467,10 @@ No Swift on a real-time thread on either side. Never `MainActor.assumeIsolated` 
   - not set up: "Set up Sill Microphone in Sill’s settings on ‹Mac› to use this."
   - locked: LockedMac's line for the reading (the drawer's and the panel's words).
   - an older Mac: "Update Sill on ‹Mac› to use this."
-  - refused for a minute: "‹Mac› stopped taking this ‹device›’s microphone for a minute."
+  - refused for a minute: "‹Mac› stopped taking this ‹device›’s microphone because it kept starting over. It tries again
+    within a minute. To try now, disconnect and connect again."
+  - the Mac started and stopped it over and over (§16.3): "‹Mac› kept stopping this microphone, so it rests for a minute. Turn
+    this off and on to try again now."
   - permission refused: "Sill isn’t allowed to use the microphone. You can allow it in Settings." and a
     button **Open Settings**.
   - a call on the device: "Paused during the call on this ‹device›."
@@ -487,6 +490,9 @@ No Swift on a real-time thread on either side. Never `MainActor.assumeIsolated` 
   Mac."; old: "Sill Microphone needs updating for this version of Sill." and the command; in use: "‹iPad›
   is sending its microphone." or "An app is using Sill Microphone; no device is sending."
 - The card: " · microphone" after the device's source detail.
+- The menu while one is refused (§16.2): "‹iPad›’s microphone kept starting over. Sill takes it again within a minute."
+  Settings while its sound keeps stopping (§16.1): "This Mac’s sound keeps stopping Sill Microphone. Sill tries again by
+  itself; if it stays silent, restart the Mac."
 - Log lines (exact, one each; the refusals a line a minute at most):
   `Microphone: iPad (iPad14,1) is Sill Microphone's input now (AAC-ELD 48 kHz mono, 64 kbps).` ·
   `Microphone: iPad (iPad14,1) took over from iPhone (iPhone15,2).` ·
@@ -731,6 +737,53 @@ the plug-in sample's exact licence text (in its download, not read here).
     or build on his commit. **Recommendation: redo**, and tell him why on #191 with thanks.
 15. **The kind number.** **Recommendation: 48** unless OVERVIEW assigns another.
 
+
+## 16. The first live try: six recordings in 1.3 seconds, and silence (2026-12-22)
+
+Noah, the same evening as docs/camera-plan.md §24, QuickTime Player recording from Sill Microphone: "Neither does Microphone it
+seems". The log: "iPhone Duo is Sill Microphone’s input now" six times within 1.3 s, "started more than 6 recordings in a minute:
+refused for a minute", and that refusal again each minute until the iPhone reconnected.
+
+**16.1 What started it over: the Mac.** `SillMicrophoneFeed` makes an `AVAudioEngine` on the Mac's own output (44.1 kHz that
+night), moves its output unit to Sill Microphone's hidden feed (48 kHz) and starts it. AVAudioEngine counts that move as a change
+of configuration and says so 100 ms after the last change, whether the engine runs or has stopped itself meanwhile. Sill took
+every such word for "Sill Microphone is gone": it tore the engine down, said not ready, read the devices, found the feed where
+it was, and said ready again. The iPhone, asked again, began a new recording, which made a new engine, which said it again. In
+macOS's log, within 1.3 s: six engine starts, six moves to the feed, six words of a changed configuration 84 to 97 ms after
+each, and six recordings; in four of the six the engine was still running. Now `MicrophoneFeedPolicy` answers: an engine that
+runs is left alone; one that stopped itself is started again where it is, which changes no configuration, and the device
+hears nothing of it; one that stops more than four times in ten seconds rests, 5, 15, then 60 s, and only then is Sill Microphone
+said not to be ready, once; only a feed that is really gone is read afresh.
+
+The iPhone did as it was told, and its camera did not suffer from it: the camera had run at 30 fps from 01:46:27 to 01:50:26,
+and the loop ran from 01:50:41 to 01:50:42. Two causes on one evening, not one.
+
+**16.2 What kept it silent: the refusal.** The Mac's guard, six recordings a minute, was judged at every message by the
+recordings of the last minute *as they stood at the last recording*. When the refusal's minute was over, the iPhone's first plain
+offer was held against the seven that had led to it, and refused for another minute, for as long as the session lasted. They are
+now forgotten as time passes, at every message, so the first offer after the minute is taken. And six a minute was too few for a
+person: each pull of Control Center or glance at another app ends a recording and begins one. It is 30 now, one every two
+seconds, and the words on both sides say what happened and what follows (§8).
+
+**16.3 The device's own guard.** #586 gave the iPhone a limit on its own engine's restarts as the sound's route changes; this
+loop came from the Mac's word, which it did not count. `DeviceMicrophone.Starts` does: more than five starts in ten seconds, and
+the microphone rests for a minute, the Mac hears a pause, and Share Microphone's row says why. Whatever the person does (the
+switch, Sill in front again, a headset, a new connection) starts it afresh. A Mac before 0.7.2 is never driven to its refusal
+that way.
+
+**16.4 The log's one line.** `MicrophoneWatch` (pure, `mic-feed`), once for each use: "Microphone: iPhone Duo’s sound goes into
+Sill Microphone: 100 packets a second, 140 ms behind."; or, after three seconds, "… was asked for its microphone, and hasn’t
+started it in 3 s.", "… records, but none of its sound has come in 3 s.", or "…’s sound comes, but Sill Microphone’s feed on this Mac
+stands still; Sill starts it again.", which it does.
+
+**16.5 Checked.** `mic-feed`, new (the policy on three kinds of engine for a minute each beside the rule before, 20,000 random
+lives, the line), `microphone` (the offer after the refusal, the limit), `mic-device` (the iPhone's guard on that night's loop),
+`mic-host`, `mic-setup`. `SILL_TEST_MIC_ENGINE` and the gate `engine` (M11): a test host's stand-in engine that says after each start
+what the real one says, and the recordings a device starts. @@ENGINE@@
+
+**Not tried here** (no audio device is opened, no driver loaded): AVAudioEngine itself started again in place on the feed. Noah's
+try, two minutes: QuickTime Player, New Audio Recording, Sill Microphone, Share Microphone on: the level moves as you speak, and
+the log has one "is Sill Microphone’s input now" and one "sound goes into Sill Microphone" line.
 
 ## Progress
 

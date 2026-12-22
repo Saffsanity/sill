@@ -1,7 +1,7 @@
 import Foundation
 
 /// The log's one line on whether an app that records from Sill Microphone gets the device's sound, and when it does not,
-/// where it stops (docs/microphone-plan.md §13), as CameraWatch says it of the camera. On 2026-12-22 the log of a
+/// where it stops (docs/microphone-plan.md §16), as CameraWatch says it of the camera. On 2026-12-22 the log of a
 /// recording that heard nothing held only "is Sill Microphone's input now", six times. Fed once a second by
 /// MicrophoneReceiver while an app records and a device is asked for its microphone; Foundation only, checked with swiftc
 /// (Tests/checks/mic-feed).

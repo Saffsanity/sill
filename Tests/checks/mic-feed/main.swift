@@ -1,6 +1,6 @@
 import Foundation
 
-// Sill Microphone's feed on the Mac (docs/microphone-plan.md §13): what it does when its sound engine says that its
+// Sill Microphone's feed on the Mac (docs/microphone-plan.md §16): what it does when its sound engine says that its
 // configuration changed, which every new engine says once about its own move from the Mac's output to the feed
 // (MicrophoneFeedPolicy), and the log's one line on whether the app that records hears the device (MicrophoneWatch).
 // Until 2026-12-22 that word made Sill say "not ready, ready", and the device record anew, five times a second.
