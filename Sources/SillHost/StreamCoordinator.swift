@@ -848,7 +848,9 @@ package final class StreamCoordinator {
         clipboard = HostClipboard(server: server, enabled: config.shareClipboard, images: config.shareClipboardImages,
                                   launchID: launch, synthetic: synthetic)
         if let hook = cameraHook.hook {
-            camera = CameraReceiver(output: CameraTestOutput(hook: hook), server: server, gate: lockGate, software: true, testLog: hook.log)
+            let output: CameraOutput
+            if case .app(let folder) = hook.output { output = CameraTestApp(hook: hook, folder: folder) } else { output = CameraTestOutput(hook: hook) }
+            camera = CameraReceiver(output: output, server: server, gate: lockGate, software: true, testLog: hook.log)
         } else if let cameraOutput {
             // Sill.app's Sill Camera (the bare binary's is a dry run that never finds it): VideoToolbox's decoder,
             // hardware preferred, and its software decoder on a test host, as the hook's.
@@ -1201,6 +1203,7 @@ package final class StreamCoordinator {
                 status.update { $0.microphoneSetup = initial }
                 microphone.queue.async {
                     micFeed.onState = { [weak self] s in Task { @MainActor in self?.status.update { $0.microphoneSetup = s } } }
+                    micFeed.onTrouble = { [weak self] t in Task { @MainActor in self?.status.update { $0.microphoneTrouble = t } } }
                 }
             }
             microphone.start(switchOn: config.deviceMicrophone)
@@ -7361,6 +7364,10 @@ package final class StreamCoordinator {
     /// The receiver's kind 16 microphone for the connections whose microphone changed.
     private func micStatesChanged(_ states: [ObjectIdentifier: MicrophoneState?]) {
         for (id, s) in states { micStates[id] = s }
+        let refused = Set(micStates.filter { $0.value.state == MicrophoneState.refused }.keys)
+        status.update { s in
+            for i in s.devices.indices { s.devices[i].microphoneRefused = refused.contains(s.devices[i].id) }
+        }
         publishSettings()
     }
 

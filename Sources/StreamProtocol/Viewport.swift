@@ -204,8 +204,9 @@ public struct ClientStats: Codable, Hashable {
     public var name: String?
     /// The device's camera (kind 46), for the Mac's client line: frames sent that second, the kilobits a
     /// second they took, the frames dropped before sending (its pacing, a hand-over), and its pause
-    /// (`CameraFormat.pauses`) while it pauses. Nil from a device whose camera has not run this session,
-    /// and from an older client. Display only: the Mac never acts on them. Set after the initializer.
+    /// (`CameraFormat.pauses`) while it pauses. Nil from a device whose camera does not run now (before
+    /// 2026-12-22 a device went on saying its camera's last second after it stopped), and from an older
+    /// client. Display only: the Mac never acts on them. Set after the initializer.
     public var cameraFps: Int?
     public var cameraKbps: Int?
     public var cameraDropped: Int?

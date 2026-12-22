@@ -6,16 +6,15 @@ import CoreMediaIO
 import CoreVideo
 import os
 import SillHostCore
-import VideoToolbox
 
 /// Sill.app's feed into Sill Camera (docs/camera-plan.md §6.4, §7, §9, §20): the CameraOutput the host's CameraReceiver
 /// hands each decoded frame of the device that shares its camera. Through CoreMediaIO's C API it finds Sill Camera's
 /// device by its fixed UID, starts the device's sink stream, says what Sill Camera shows through that stream before any
-/// frame (`writeState`: a buffer of its own, CameraFeedPolicy.wordsLuma, since any program may write a camera's properties)
-/// and reads back its `demand` (whether Sill Camera took Sill's feed, which app uses it, at what size and rate), fits each
-/// frame into that size, pillarboxed or letterboxed in black
-/// (VTPixelTransferSession, never an encoder), and queues it, IOSurface-backed and stamped with this Mac's host clock as
-/// it goes in: two frames held in Sill Camera's queue, the newest winning (CameraSinkPolicy.Slots).
+/// frame (`writeState`: a buffer of its own, CameraWords, since any program may write a camera's properties) and reads back
+/// its `demand` (whether Sill Camera took Sill's feed, which app uses it, at what size and rate, and whether that app sees
+/// the pictures or words, and why), fits each frame into that size (CameraFit: an upright picture cropped to fill it, or
+/// whole with black at its sides), and queues it, stamped with this Mac's host clock as it goes in (CameraSamples): two
+/// frames held in Sill Camera's queue, the newest winning (CameraSinkPolicy.Slots).
 ///
 /// It never waits in silence (Noah's first try, 2026-11-29, stayed on "Starting Sill Camera…" with nothing in the log):
 /// the feed counts as taken only once Sill Camera's demand names Sill's pid as its feeder, a refusal it names is said
@@ -103,8 +102,18 @@ final class CameraSink: CameraOutput, @unchecked Sendable {
     /// What to show, waiting for room in Sill Camera's queue (`sendWords`), and since when Sill Camera takes Sill's feed.
     private var words: String?
     private var takenAt: Double = 0
-    private var transfer: VTPixelTransferSession?
-    private var pool: (CVPixelBufferPool, width: Int, height: Int)?
+    private let fitter = CameraFit()
+    private var samples = CameraSamples()
+    private var fillsUpright = true
+    /// What the app sees, as Sill Camera last said it, the pictures handed to it since the receiver last asked (`sight`),
+    /// how the last was fitted, and for how many seconds words have stood in front of pictures that came.
+    private var shows: CameraFeedPolicy.Shows?
+    private var whyNot: String?
+    private var handed = 0
+    private var fitted: String?
+    private var unseenSeconds = 0
+    private var reported: CameraExtensionPolicy.Sink = .stopped
+    private var uncheckedTries = 0
     private var saidDryRun = false
     private var saidProblem: String?
     /// On `cmio` only: the devices listener.
@@ -129,6 +138,7 @@ final class CameraSink: CameraOutput, @unchecked Sendable {
             asking = nil
             if on {
                 lookingSince = Self.now
+                uncheckedTries = 0
                 // The first read of the cameras waits for `activated`: macOS replaces Sill Camera at Sill's start after
                 // an update, and a list read before that never shows the new one.
                 if dryRun || listRead { look() } else { setStatus(.looking) }
@@ -142,6 +152,9 @@ final class CameraSink: CameraOutput, @unchecked Sendable {
             }
         }
     }
+
+    /// Crop an upright picture to fill the frame, as it is at launch and as the person turns it (main actor).
+    func setFillsUpright(_ on: Bool) { q.async { [self] in fillsUpright = on } }
 
     /// This account came onto the Mac's screen, or left it (SessionLock.onScreen, at once from its queue): the feed stops
     /// before CoreMediaIO suspends the cameras, and runs again once the account is back (the type's note).
@@ -324,6 +337,15 @@ final class CameraSink: CameraOutput, @unchecked Sendable {
         case .hold, .replace:
             pending = image
         }
+    }
+
+    /// Once a second, from the receiver.
+    func sight() -> CameraSight {
+        defer { handed = 0 }
+        // Pictures go in and the app sees words: Settings says so too, and no longer once it sees one.
+        unseenSeconds = shows == .words && handed > 0 ? unseenSeconds + 1 : 0
+        report()
+        return CameraSight(shows: shows.map { $0 == .picture ? .picture : .words }, why: CameraSinkPolicy.whyWords(whyNot), handed: handed, fitted: fitted)
     }
 
     // MARK: Looking for Sill Camera
@@ -534,8 +556,15 @@ final class CameraSink: CameraOutput, @unchecked Sendable {
             return made.errno == 0 ? "Camera: this macOS makes no read pass for Sill Camera to check Sill with."
                                    : "Camera: macOS made no read pass for Sill Camera to check Sill with (errno \(made.errno))."
         }
-        let status = SinkCMIO.setString(pass, on: device, selector: SinkCMIO.passSelector)
-        return status == noErr ? nil : "Camera: Sill Camera did not take the read pass it checks Sill with (\(status))."
+        var status = SinkCMIO.setString(pass, on: device, selector: SinkCMIO.passSelector)
+        var tries = 1
+        while let wait = CameraSinkPolicy.passAgain(after: status, tries: tries) {
+            usleep(UInt32(wait * 1_000_000))
+            status = SinkCMIO.setString(pass, on: device, selector: SinkCMIO.passSelector)
+            tries += 1
+        }
+        if status == noErr { return tries > 1 ? "Camera: Sill Camera took the read pass it checks Sill with at try \(tries): an app had the camera's settings to itself until then." : nil }
+        return "Camera: Sill Camera did not take the read pass it checks Sill with (\(status)\(tries > 1 ? ", \(tries) tries: an app has the camera's settings to itself" : ""))."
     }
 
     private func startReturned(_ n: Int, _ found: Found, copied: OSStatus, started: OSStatus?, queue: CMSimpleQueue?) {
@@ -568,6 +597,9 @@ final class CameraSink: CameraOutput, @unchecked Sendable {
                           case .refused(let reason) = answer else { return }
                     self.say("Camera: Sill Camera refused Sill's feed: \(CameraSinkPolicy.refusalWords(reason)).")
                     self.setStatus(.refused(reason))
+                    guard let wait = CameraSinkPolicy.asksAgain(refusedFor: reason, tries: self.uncheckedTries) else { return }
+                    self.uncheckedTries += 1
+                    self.scheduleRelook(after: wait)
                 }
             }
             return
@@ -613,6 +645,7 @@ final class CameraSink: CameraOutput, @unchecked Sendable {
     private func taken(_ c: Connection) {
         guard connection === c, status != .feeding else { return }
         saidProblem = nil
+        uncheckedTries = 0
         takenAt = Self.now
         print("Camera: Sill Camera took Sill's feed (its queue holds \(CMSimpleQueueGetCapacity(c.queue)) frames).")
         ready = true
@@ -630,6 +663,9 @@ final class CameraSink: CameraOutput, @unchecked Sendable {
         if devicesDirty {
             devicesDirty = false
             look()
+        } else if let wait = CameraSinkPolicy.asksAgain(refusedFor: reason, tries: uncheckedTries) {
+            uncheckedTries += 1
+            scheduleRelook(after: wait)
         }
     }
 
@@ -650,6 +686,9 @@ final class CameraSink: CameraOutput, @unchecked Sendable {
         slots.clear(); pending = nil
         words = nil
         lastDemand = nil
+        shows = nil
+        whyNot = nil
+        fitted = nil
         if use != nil { use = nil; onApp?(nil) }
         if ready { ready = false; onReady?(false) }
         print("Camera: Sill no longer feeds Sill Camera.")
@@ -675,26 +714,8 @@ final class CameraSink: CameraOutput, @unchecked Sendable {
     private func sendWords() {
         guard let c = connection, let text = words, CMSimpleQueueGetCount(c.queue) < CMSimpleQueueGetCapacity(c.queue) else { return }
         words = nil
-        guard let image = Self.wordsImage(text) else { say("Camera: what Sill Camera should show did not fit its feed."); return }
-        put(image, fps: CameraFeedPolicy.defaultFps, into: c)
-    }
-
-    /// `text` as the buffer Sill Camera reads it from: NV12 like a picture, of a size no picture has.
-    private static func wordsImage(_ text: String) -> CVPixelBuffer? {
-        guard let luma = CameraFeedPolicy.wordsLuma(text) else { return nil }
-        let size = CameraFeedPolicy.wordsSize
-        var made: CVPixelBuffer?
-        let attributes = [kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary] as CFDictionary
-        guard CVPixelBufferCreate(kCFAllocatorDefault, size.width, size.height, CameraFeedPolicy.pixelFormat, attributes, &made) == kCVReturnSuccess,
-              let image = made, CVPixelBufferLockBaseAddress(image, []) == kCVReturnSuccess else { return nil }
-        defer { CVPixelBufferUnlockBaseAddress(image, []) }
-        guard let base = CVPixelBufferGetBaseAddressOfPlane(image, 0), let chroma = CVPixelBufferGetBaseAddressOfPlane(image, 1) else { return nil }
-        let stride = CVPixelBufferGetBytesPerRowOfPlane(image, 0)
-        for row in 0..<size.height {
-            luma[(row * size.width)..<((row + 1) * size.width)].withUnsafeBytes { (base + row * stride).copyMemory(from: $0.baseAddress!, byteCount: size.width) }
-        }
-        memset(chroma, 0x80, CVPixelBufferGetBytesPerRowOfPlane(image, 1) * CVPixelBufferGetHeightOfPlane(image, 1))
-        return image
+        guard let image = CameraWords.image(text) else { say("Camera: what Sill Camera should show did not fit its feed."); return }
+        _ = put(image, fps: CameraFeedPolicy.defaultFps, into: c)
     }
 
     /// The demand: on every change Sill Camera announces, and read once a second besides (a change notice is
@@ -751,6 +772,10 @@ final class CameraSink: CameraOutput, @unchecked Sendable {
             case .nothing: return
             }
         }
+        let said = text.flatMap(CameraFeedPolicy.decodeDemand)
+        shows = said?.shows.flatMap(CameraFeedPolicy.Shows.init(rawValue:))
+        whyNot = said?.why
+        if shows == .picture { unseenSeconds = 0; report() }
         let next = CameraSinkPolicy.use(text) { pid in NSRunningApplication(processIdentifier: pid)?.localizedName }
         guard next != use else { return }
         if next?.width != use?.width || next?.height != use?.height { slots.clear(); pending = nil }
@@ -773,50 +798,35 @@ final class CameraSink: CameraOutput, @unchecked Sendable {
         }
     }
 
-    /// Fits `image` into the size the app chose, black around it, into a buffer of Sill's own pool (IOSurface-backed,
-    /// so Sill Camera reads it in its own process without a copy), and queues it.
+    /// Fits `image` into the size the app chose (CameraFit) and queues it.
     private func enqueue(_ image: CVPixelBuffer, into c: Connection) {
-        guard let use, let fitted = fit(image, width: use.width, height: use.height) else { return }
-        put(fitted, fps: use.fps, into: c)
-    }
-
-    /// Stamps `image` with this Mac's host clock and queues it for Sill Camera.
-    private func put(_ image: CVPixelBuffer, fps: Int, into c: Connection) {
-        var description: CMVideoFormatDescription?
-        guard CMVideoFormatDescriptionCreateForImageBuffer(allocator: kCFAllocatorDefault, imageBuffer: image,
-                                                            formatDescriptionOut: &description) == noErr, let description else { return }
-        var timing = CMSampleTimingInfo(duration: CMTime(value: 1, timescale: CMTimeScale(max(1, fps))),
-                                        presentationTimeStamp: CMClockGetTime(CMClockGetHostTimeClock()), decodeTimeStamp: .invalid)
-        var sample: CMSampleBuffer?
-        guard CMSampleBufferCreateForImageBuffer(allocator: kCFAllocatorDefault, imageBuffer: image, dataReady: true,
-                                                 makeDataReadyCallback: nil, refcon: nil, formatDescription: description,
-                                                 sampleTiming: &timing, sampleBufferOut: &sample) == noErr, let sample else { return }
-        // The queue takes a reference of its own, which Sill Camera's side gives back.
-        let element = Unmanaged.passRetained(sample).toOpaque()
-        if CMSimpleQueueEnqueue(c.queue, element: element) != noErr {
-            Unmanaged<CMSampleBuffer>.fromOpaque(element).release()
+        guard let use else { return }
+        switch fitter.fit(image, width: use.width, height: use.height, fillsUpright: fillsUpright) {
+        case .success(let picture):
+            guard put(picture, fps: use.fps, into: c) else { return }
+            handed += 1
+            fitted = CameraFitPolicy.words(width: CVPixelBufferGetWidth(image), height: CVPixelBufferGetHeight(image),
+                                           into: (use.width, use.height), fillsUpright: fillsUpright)
+        case .failure(let why):
+            say("Camera: the device's picture could not be fitted into \(use.width)×\(use.height) for Sill Camera (\(why)).")
         }
     }
 
-    private func fit(_ image: CVPixelBuffer, width: Int, height: Int) -> CVPixelBuffer? {
-        if transfer == nil {
-            var made: VTPixelTransferSession?
-            guard VTPixelTransferSessionCreate(allocator: kCFAllocatorDefault, pixelTransferSessionOut: &made) == noErr, let made else { return nil }
-            VTSessionSetProperty(made, key: kVTPixelTransferPropertyKey_ScalingMode, value: kVTScalingMode_Letterbox)
-            transfer = made
+    /// Stamps `image` with this Mac's host clock and queues it for Sill Camera; whether it went.
+    private func put(_ image: CVPixelBuffer, fps: Int, into c: Connection) -> Bool {
+        switch samples.make(image, fps: fps, at: CMClockGetTime(CMClockGetHostTimeClock())) {
+        case .success(let sample):
+            // The queue takes a reference of its own, which Sill Camera's side gives back.
+            let element = Unmanaged.passRetained(sample).toOpaque()
+            guard CMSimpleQueueEnqueue(c.queue, element: element) == noErr else {
+                Unmanaged<CMSampleBuffer>.fromOpaque(element).release()
+                return false
+            }
+            return true
+        case .failure(let why):
+            say("Camera: Sill could not hand Sill Camera a picture (\(why)).")
+            return false
         }
-        if pool.map({ $0.width != width || $0.height != height }) ?? true {
-            let attributes: [CFString: Any] = [kCVPixelBufferPixelFormatTypeKey: pixelFormat, kCVPixelBufferWidthKey: width,
-                                               kCVPixelBufferHeightKey: height, kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary]
-            var made: CVPixelBufferPool?
-            guard CVPixelBufferPoolCreate(kCFAllocatorDefault, nil, attributes as CFDictionary, &made) == kCVReturnSuccess, let made else { return nil }
-            pool = (made, width, height)
-        }
-        guard let transfer, let pool else { return nil }
-        var out: CVPixelBuffer?
-        guard CVPixelBufferPoolCreatePixelBuffer(kCFAllocatorDefault, pool.0, &out) == kCVReturnSuccess, let out,
-              VTPixelTransferSessionTransferImage(transfer, from: image, to: out) == noErr else { return nil }
-        return out
     }
 
     // MARK: Small things
@@ -824,7 +834,15 @@ final class CameraSink: CameraOutput, @unchecked Sendable {
     private func setStatus(_ s: CameraExtensionPolicy.Sink) {
         guard s != status else { return }
         status = s
-        onStatus?(s)
+        report()
+    }
+
+    /// The status as Settings hears it: with the feed taken, whether the app that uses Sill Camera sees the pictures.
+    private func report() {
+        let now: CameraExtensionPolicy.Sink = status == .feeding && unseenSeconds >= CameraSinkPolicy.unseenAfter ? .unseen : status
+        guard now != reported else { return }
+        reported = now
+        onStatus?(now)
     }
 
     /// A problem's line, once until the feed starts again.

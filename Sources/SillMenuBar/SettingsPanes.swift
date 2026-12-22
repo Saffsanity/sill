@@ -1,4 +1,5 @@
 import AppKit
+import CameraFeed
 import Combine
 import SwiftUI
 import SillHostCore
@@ -655,13 +656,14 @@ private struct StreamingPane: View {
             // switch, and while it is on, what Sill Microphone needs and the button that does it.
             MicrophoneSection(on: $settings.config.deviceMicrophone,
                               state: model.coordinator?.status.snapshot.microphoneSetup ?? .unavailable,
-                              busy: model.microphoneInstaller.busy, failure: model.microphoneInstaller.failure) { action in
+                              busy: model.microphoneInstaller.busy,
+                              failure: model.microphoneInstaller.failure ?? model.coordinator?.status.snapshot.microphoneTrouble) { action in
                 model.microphoneInstaller.run(action)
             }
             // Sill Camera (docs/camera-plan.md §10, step 8), after Send audio as the 2026-11-18 overview's Q15 places it:
             // off by default, and off asks nothing of macOS; on, Sill asks macOS to activate Sill Camera and says here
             // what it needs. At once, no restart.
-            CameraSection(on: $settings.config.deviceCamera, state: model.cameraState, macOS: CameraExtensionManager.macOS,
+            CameraSection(on: $settings.config.deviceCamera, fills: $settings.config.cameraFillsUpright, state: model.cameraState, macOS: CameraExtensionManager.macOS,
                           actions: CameraSection.Actions(open: { CameraExtensionManager.open($0) },
                                                          tryAgain: { model.camera.tryAgain() },
                                                          remove: { model.removeSillCamera() }))
@@ -685,6 +687,8 @@ private struct StreamingPane: View {
 /// Camera…. Plain values in, so the previews draw every state (DebugHooks); the buttons only call back.
 struct CameraSection: View {
     @Binding var on: Bool
+    /// Crop an upright picture to fill the frame, shown while the switch above it is on.
+    @Binding var fills: Bool
     let state: CameraExtensionState
     let macOS: Int
     var actions = Actions()
@@ -723,10 +727,14 @@ struct CameraSection: View {
                     }
                 }
             }
+            if on { Toggle(CameraFitPolicy.Copy.toggle, isOn: $fills) }
         } header: {
             Text(CameraExtensionPolicy.Copy.header)
         } footer: {
-            Footnote(CameraExtensionPolicy.Copy.footnote)
+            VStack(alignment: .leading, spacing: 8) {
+                Footnote(CameraExtensionPolicy.Copy.footnote)
+                if on { Footnote(CameraFitPolicy.Copy.footnote) }
+            }
         }
     }
 }

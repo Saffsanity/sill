@@ -25,7 +25,7 @@ import StreamProtocol
 ///                                              binary only ever says what it would darken),
 ///                                              headlessDisplay, virtualDesktop,
 ///                                              virtualDesktopSize=device|main|WxH@S, virtualDesktopHz=0|30|60|120,
-///                                              virtualDesktopApps, virtualDesktopWait=5|30, deviceCamera,
+///                                              virtualDesktopApps, virtualDesktopWait=5|30, deviceCamera, cameraFillsUpright,
 ///                                              remoteAddressName=host[:port],
 ///                                              updateCheck, showPairingWindowToScreenSharing=0|1,
 ///                                              terminalPairing=0|1,
@@ -436,6 +436,7 @@ enum DebugHooks {
         case "virtualDesktopWait":
             if let wait = Int(value).flatMap(HostConfig.VirtualDesktopWait.init(rawValue:)) { config.virtualDesktopWait = wait } else { print("SillSetAfter: virtualDesktopWait=5 or 30") }
         case "deviceCamera": config.deviceCamera = flag
+        case "cameraFillsUpright": config.cameraFillsUpright = flag
         case "remoteAddressName": addressName = value
         case "requirePairing": requirePairing = flag
         case "updateCheck": updateCheck = flag
@@ -661,7 +662,7 @@ enum DebugHooks {
         // Settings › Streaming's camera section in each of its states (docs/camera-plan.md §13.3, G3), with macOS 14's
         // and 15's approval words: plain values, so nothing is asked of macOS and no Sill Camera is looked for.
         for sample in cameraSectionSamples() {
-            let section = Form { CameraSection(on: .constant(sample.on), state: sample.state, macOS: sample.macOS) }
+            let section = Form { CameraSection(on: .constant(sample.on), fills: .constant(true), state: sample.state, macOS: sample.macOS) }
                 .formStyle(.grouped)
                 .frame(width: 520)
                 .background(Color(nsColor: .windowBackgroundColor))
@@ -1021,6 +1022,7 @@ enum DebugHooks {
         list.append(on("ready", .ready))
         list.append(on("in-use", .inUse(app: "FaceTime", device: "iPad")))
         list.append(on("in-use-unnamed", .inUse(app: nil, device: "iPhone")))
+        list.append(on("no-picture", .noPicture(app: "Photo Booth", device: "iPhone Duo")))
         list.append(on("failed", .failed(failure)))
         list.append(off("removing", .removing))
         list.append(off("removed", .removed(afterRestart: false)))

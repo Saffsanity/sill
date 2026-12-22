@@ -28,7 +28,11 @@ import Foundation
 /// - Each tick of the source stream, while an app runs it: a frame from the feeder goes out as it arrives, and is sent
 ///   again at the app's rate while it is under a second old, so apps see a steady stream; then the placeholder, whose
 ///   words come from what Sill.app said ("Open Sill on this Mac and turn on…" while nothing feeds). Only a device state names a
-///   device; every other placeholder names nobody (another user on the Mac's screen sees "isn’t available").
+///   device; every other placeholder names nobody (another user on the Mac's screen sees "isn’t available"). They say what
+///   to do: a pause by its reason, a device that sends nothing for `quietAfter`, and pictures that come and cannot be shown
+///   (`trouble`), which until 2026-12-22 read "Waiting for ‹name›’s camera…" for ever (docs/camera-plan.md §24).
+/// - What the apps see now, the device's picture or words, and why its pictures are not shown, go into the demand (`shows`,
+///   `why`), so Sill's log can say in one line why no picture shows.
 /// - The demand Sill.app reads: whether an app runs Sill Camera, the size and rate it chose, and the apps that run
 ///   it (by CoreMediaIO's identifier and pid; Sill.app names them); since `v` 2 also the feeding Sill's pid and the last
 ///   refusal (a pid and its reason); `v` 3 says it takes the words through the feed.
@@ -97,14 +101,15 @@ package struct CameraFeedPolicy {
         case unavailable
         /// Nobody holds the camera: "Turn on Share Camera…".
         case waiting
-        /// The holder's name, and whether it paused its camera.
-        case device(name: String, paused: Bool)
+        /// The holder's name, whether it paused its camera, and why (one of CameraFormat's pauses, as the device said it).
+        case device(name: String, paused: Bool, why: String? = nil)
     }
 
     private struct ShowJSON: Codable {
         var show: String
         var name: String?
         var paused: Bool?
+        var why: String?
     }
 
     /// The state as Sill.app writes it: a small JSON object, `{"show":"device","name":"iPad","paused":true}`.
@@ -114,7 +119,7 @@ package struct CameraFeedPolicy {
         case .off: j = ShowJSON(show: "off")
         case .unavailable: j = ShowJSON(show: "unavailable")
         case .waiting: j = ShowJSON(show: "waiting")
-        case .device(let name, let paused): j = ShowJSON(show: "device", name: cleanName(name), paused: paused)
+        case .device(let name, let paused, let why): j = ShowJSON(show: "device", name: cleanName(name), paused: paused, why: paused ? why : nil)
         }
         let e = JSONEncoder()
         e.outputFormatting = .sortedKeys
@@ -132,9 +137,15 @@ package struct CameraFeedPolicy {
         case "device":
             guard let raw = j.name else { return nil }
             let name = cleanName(raw)
-            return name.isEmpty ? nil : .device(name: name, paused: j.paused ?? false)
+            return name.isEmpty ? nil : .device(name: name, paused: j.paused ?? false, why: j.paused == true ? j.why.map(word) : nil)
         default: return nil
         }
+    }
+
+    /// A word one side says and the other compares or logs, never draws: printable ASCII, at most `wordCap` characters.
+    package static let wordCap = 32
+    package static func word(_ raw: String) -> String {
+        String(String.UnicodeScalarView(raw.unicodeScalars.filter { $0.value >= 0x20 && $0.value < 0x7F }.prefix(wordCap)))
     }
 
     /// A device's name as the placeholder draws it: control characters and line breaks as spaces, runs of spaces as
@@ -219,6 +230,32 @@ package struct CameraFeedPolicy {
         package var v: Int?
         /// True once the feeding Sill's words have come through its feed (`said`), so Sill knows they arrive; else nil.
         package var told: Bool?
+        /// What the apps that run it see now (`Shows`); nil while none runs, or nothing has gone out yet.
+        package var shows: String?
+        /// Why the device's pictures, which come, are not shown (`Trouble.word`); nil while they are, or none come.
+        package var why: String?
+    }
+
+    /// What an app that runs Sill Camera sees.
+    package enum Shows: String, Equatable { case picture, words }
+
+    /// Why pictures that come are not shown.
+    package enum Trouble: Equatable {
+        /// Not of the size the apps take, or not in NV12.
+        case size, format
+        /// Sill's word that the device's camera is live has not come.
+        case notLive
+        /// CoreMedia or CoreVideo made no sample of them: its status.
+        case status(Int32)
+
+        package var word: String {
+            switch self {
+            case .size: return "size"
+            case .format: return "format"
+            case .notLive: return "notLive"
+            case .status(let s): return "status \(s)"
+            }
+        }
     }
 
     /// A refusal as the demand says it: the client's pid and the reason, a `Refusal`'s raw value (a string, so a later
@@ -245,6 +282,8 @@ package struct CameraFeedPolicy {
         var clean = d
         clean.apps = d.apps.map { App(id: $0.id, pid: $0.pid) }
         clean.refused = d.refused.map { Refused(pid: $0.pid, reason: String($0.reason.prefix(32))) }
+        clean.shows = d.shows.flatMap(Shows.init(rawValue:))?.rawValue
+        clean.why = d.why.map(word)
         return clean
     }
 
@@ -467,8 +506,24 @@ package struct CameraFeedPolicy {
         package static let off = "Turn on Use iPhone and iPad cameras in Sill’s Settings on this Mac."
         package static let unavailable = "Sill Camera isn’t available right now."
         package static let waiting = "Turn on Share Camera in Sill on your iPhone or iPad."
-        package static func paused(_ name: String) -> String { "\(name)’s camera is paused." }
+        /// Two sentences stand on two lines (Placeholder.draw): the second is what to do.
         package static func starting(_ name: String) -> String { "Waiting for \(name)’s camera…" }
+        package static func quiet(_ name: String) -> String { "No picture is coming from \(name).\nTurn Share Camera off and on there." }
+        package static func cannotShow(_ name: String) -> String { "Sill Camera can’t show \(name)’s picture.\nQuit Sill on this Mac and open it again." }
+        /// A pause by its reason (CameraFormat's words: StreamProtocol, which Sill Camera does not link).
+        package static func paused(_ name: String, _ why: String? = nil) -> String {
+            switch why {
+            // No app used it until this moment: the device is only being asked.
+            case "waiting": return starting(name)
+            case "background": return "\(name)’s camera is paused.\nOpen Sill there and keep it in front."
+            case "multitasking": return "\(name)’s camera is paused.\nGive Sill the whole screen there."
+            case "busy": return "\(name)’s camera is paused.\nAnother app there is using it."
+            case "thermal": return "\(name)’s camera is paused while it cools down."
+            case "denied": return "Sill isn’t allowed to use the camera on \(name).\nAllow it in Settings there."
+            case "unavailable": return "\(name) has no camera Sill can use."
+            default: return "\(name)’s camera is paused."
+            }
+        }
     }
 
     // MARK: The state
@@ -491,6 +546,17 @@ package struct CameraFeedPolicy {
     /// When anything last went out, and the placeholder that last went out.
     package private(set) var lastSentAt: Double?
     package private(set) var placeholderSent: Placeholder?
+    /// What went out last, for the demand; nil while no app runs the stream.
+    package private(set) var shows: Shows?
+    /// Why the device's pictures are not shown though they come: said after `troubleAfter` of them in a row (one that
+    /// crossed a change of size or state on its way is no trouble), at once when no sample could be made of one.
+    package private(set) var trouble: Trouble?
+    package static let troubleAfter = 15
+    private var unshown = 0
+    /// Since when an app has seen words in place of a camera that is said to be live, and whether that is `quietAfter` or more.
+    private var waitingSince: Double?
+    package private(set) var quiet = false
+    package static let quietAfter: Double = 5
 
     package init() {}
 
@@ -501,8 +567,18 @@ package struct CameraFeedPolicy {
 
     package var demand: Demand {
         Demand(running: running, width: format.width, height: format.height, fps: fps, apps: running ? apps : [],
-               feeder: feederPid, refused: refused, v: Self.demandVersion, told: show == nil ? nil : true)
+               feeder: feederPid, refused: refused, v: Self.demandVersion, told: show == nil ? nil : true,
+               shows: running ? shows?.rawValue : nil, why: running ? trouble?.word : nil)
     }
+
+    /// How long Sill Camera waits before it asks the feeder again when it had nothing. While an app runs the stream, 5 ms:
+    /// a frame waits no longer than that. While none does there are only Sill's words to hear, so four times a second; an
+    /// app that starts the stream is asked for at once (SillCameraProvider). Until 2026-12-22 it asked 200 times a second
+    /// all day: 3% of a processor on Noah's Mac, and Sill's answers besides.
+    package var pollWait: Double { running ? 0.005 : 0.25 }
+    /// An ask the feeder has not answered in this long is asked again: each ask follows the last one's answer, so one lost
+    /// answer would leave the words up for good.
+    package static let askWait: Double = 2
 
     /// What the placeholder says now.
     package var placeholder: Placeholder {
@@ -514,7 +590,8 @@ package struct CameraFeedPolicy {
             case .none, .unavailable: line = Copy.unavailable
             case .off: line = Copy.off
             case .waiting: line = Copy.waiting
-            case .device(let name, let paused): line = paused ? Copy.paused(name) : Copy.starting(name)
+            case .device(let name, true, let why): line = Copy.paused(name, why)
+            case .device(let name, false, _): line = trouble != nil ? Copy.cannotShow(name) : quiet ? Copy.quiet(name) : Copy.starting(name)
             }
         }
         return Placeholder(title: Copy.title, line: line, format: format)
@@ -546,6 +623,15 @@ package struct CameraFeedPolicy {
         show = nil
         frameAt = nil
         frameSent = true
+        afresh()
+    }
+
+    /// Another state, another feeder, or no app any more: what went wrong before is over, and so is the wait.
+    private mutating func afresh() {
+        unshown = 0
+        trouble = nil
+        waitingSince = nil
+        quiet = false
     }
 
     /// A client left (its connection to Sill Camera closed): it no longer feeds or runs it.
@@ -561,11 +647,12 @@ package struct CameraFeedPolicy {
     package mutating func said(_ text: String, by client: UUID) -> Bool {
         guard client == feeder, let s = Self.decode(text) else { return false }
         var keep = false
-        if case .device(let name, false) = s, case .device(let before, false)? = show { keep = name == before }
+        if case .device(let name, false, _) = s, case .device(let before, false, _)? = show { keep = name == before }
         show = s
         if !keep {
             frameAt = nil
             frameSent = true
+            afresh()
         }
         return true
     }
@@ -598,7 +685,7 @@ package struct CameraFeedPolicy {
     /// changes nothing.
     package mutating func sourceStopped() {
         starts = max(0, starts - 1)
-        if starts == 0 { apps = []; lastSentAt = nil; placeholderSent = nil }
+        if starts == 0 { apps = []; lastSentAt = nil; placeholderSent = nil; shows = nil; afresh() }
     }
 
     /// The apps that run the source stream now (CoreMediaIO's streaming clients). Returns whether they changed.
@@ -630,9 +717,12 @@ package struct CameraFeedPolicy {
     package mutating func frame(from client: UUID, width: Int, height: Int, pixelFormat: UInt32, more: Bool,
                                 at now: Double) -> FrameVerdict {
         guard client == feeder else { return .notFeeder }
-        guard case .device(_, false)? = show else { return .notLive }
-        guard pixelFormat == Self.pixelFormat else { return .wrongFormat }
-        guard width == format.width, height == format.height else { return .wrongSize }
+        guard case .device(_, false, _)? = show else { return refuse(.notLive, for: .notLive) }
+        guard pixelFormat == Self.pixelFormat else { return refuse(.wrongFormat, for: .format) }
+        guard width == format.width, height == format.height else { return refuse(.wrongSize, for: .size) }
+        unshown = 0
+        waitingSince = nil
+        quiet = false
         frameAt = now
         guard running, !more else {
             frameSent = false
@@ -642,6 +732,34 @@ package struct CameraFeedPolicy {
         lastSentAt = now
         placeholderSent = nil
         return .send
+    }
+
+    private mutating func refuse(_ verdict: FrameVerdict, for why: Trouble) -> FrameVerdict {
+        unshown += 1
+        if unshown >= Self.troubleAfter { trouble = why }
+        return verdict
+    }
+
+    /// The picture that was to go out went. Returns whether the demand changed with it.
+    package mutating func pictureSent() -> Bool {
+        defer { shows = .picture; trouble = nil }
+        return shows != .picture || trouble != nil
+    }
+
+    /// The words that were to go out went. Returns whether the demand changed with it.
+    package mutating func wordsSent() -> Bool {
+        defer { shows = .words }
+        return shows != .words
+    }
+
+    /// No sample could be made of the picture that was to go out: it is retired, so the words come back, and they and the
+    /// demand say so. Returns whether that is new.
+    package mutating func unsendable(_ status: Int32) -> Bool {
+        frameAt = nil
+        frameSent = true
+        lastSentAt = nil
+        defer { trouble = .status(status) }
+        return trouble != .status(status)
     }
 
     package enum Send: Equatable {
@@ -662,6 +780,10 @@ package struct CameraFeedPolicy {
             lastSentAt = now
             placeholderSent = nil
             return .frame
+        }
+        if case .device(_, false, _)? = show, trouble == nil {
+            if waitingSince == nil { waitingSince = now }
+            quiet = now - (waitingSince ?? now) >= Self.quietAfter
         }
         let p = placeholder
         guard due || p != placeholderSent else { return nil }

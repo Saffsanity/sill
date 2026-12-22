@@ -125,6 +125,11 @@ package enum MicrophoneSetup {
             return head + " " + String(detail.prefix(200))
         }
 
+        /// The Mac's own sound keeps stopping under Sill Microphone (MicrophoneFeedPolicy.rest).
+        package static let restless = "This Mac’s sound keeps stopping Sill Microphone. Sill tries again by itself. If it stays silent, restart the Mac."
+
+        /// The menu's line while the Mac refuses a device's microphone for a minute (MicrophonePolicy.Host.refusedFor).
+        package static func refused(device: String?) -> String { "\(device ?? "A device")’s microphone kept starting over. Sill takes it again within a minute." }
         /// The menu's line while a device's microphone is Sill Microphone's input, and its row's word.
         package static func inUse(device: String?) -> String { "Sill Microphone hears \(device ?? "a device")." }
         package static let rowWord = "Microphone"

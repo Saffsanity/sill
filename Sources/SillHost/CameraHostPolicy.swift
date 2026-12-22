@@ -208,6 +208,13 @@ struct CameraHostPolicy {
         return CameraState(state: CameraState.idle)
     }
 
+    /// The device whose pictures an app on this Mac waits for or shows now, and the rate asked of it; nil while no app uses
+    /// Sill Camera, nobody holds it, or its device paused (CameraWatch says nothing then: the lines here do).
+    var live: (app: String?, device: String, fps: Int)? {
+        guard let h = holder, let o = offers[h], o.pause == nil, let id = o.session, wanted(id) else { return nil }
+        return (app?.name, o.name, sessions[id]?.demand?.fps ?? CameraCodec.rates.upperBound)
+    }
+
     /// The holder's name, as its offer last gave it.
     var holderName: String? { holder.map { name(ofKey: $0) } }
 

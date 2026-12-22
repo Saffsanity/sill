@@ -324,9 +324,11 @@ enum StatusText {
     }
 
     /// Under the header while a device's microphone is Sill Microphone's input (`Device.microphone`): "Sill
-    /// Microphone hears iPad."; nil while none is.
+    /// Microphone hears iPad."; while the Mac refuses one for a minute, that, and that it is taken again; else nil.
     static func microphoneSubtitle(_ s: HostStatusSnapshot) -> String? {
-        guard let d = s.devices.first(where: \.microphone) else { return nil }
+        guard let d = s.devices.first(where: \.microphone) else {
+            return s.devices.first(where: \.microphoneRefused).map { MicrophoneSetup.Copy.refused(device: $0.name.map(shortName)) }
+        }
         return MicrophoneSetup.Copy.inUse(device: d.name.map(shortName))
     }
 

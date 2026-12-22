@@ -246,6 +246,43 @@ package enum CameraSinkPolicy {
         }
     }
 
+    // MARK: The pass, asked again (2026-12-22, docs/camera-plan.md §24)
+
+    /// macOS lets one process at a time control a camera's properties: an app takes that for the moment in which it chooses
+    /// a camera's size or stops it (Photo Booth, 0.4 to 173 ms at a time), and every other program's write is refused
+    /// meanwhile with paramErr (-50; "Invalid deviceControlPID" in macOS's log). Sill's one write, the read pass Sill Camera
+    /// checks it with, is made again after this many seconds; nil: not (it went, another failure, or tried long enough).
+    package static let passTries = 12
+    package static func passAgain(after status: Int32, tries: Int) -> Double? {
+        status == -50 && tries < passTries ? 0.05 : nil
+    }
+
+    /// Sill Camera could not check that this is Sill, which a pass that never reached it also gives: Sill asks again this
+    /// many seconds later, a few times. Any other refusal stands until something changes.
+    package static let uncheckedTries = 5
+    package static func asksAgain(refusedFor reason: String?, tries: Int) -> Double? {
+        reason == CameraFeedPolicy.Refusal.unchecked.rawValue && tries < uncheckedTries ? 5 : nil
+    }
+
+    // MARK: What the app sees
+
+    /// Why the device's pictures are not shown though they come (the demand's `why`), in the log's words, for any word
+    /// Sill Camera may say; nil when it says none.
+    package static func whyWords(_ why: String?) -> String? {
+        guard let why else { return nil }
+        switch why {
+        case CameraFeedPolicy.Trouble.size.word: return "they aren't of the size the app takes"
+        case CameraFeedPolicy.Trouble.format.word: return "they aren't in the format apps take"
+        case CameraFeedPolicy.Trouble.notLive.word: return "Sill's word that this camera is live hasn't reached it"
+        default:
+            if why.hasPrefix("status "), let status = Int32(why.dropFirst(7)) { return "macOS made no picture of them for apps (\(status))" }
+            return "it says \"\(why)\""
+        }
+    }
+
+    /// An app has seen Sill Camera's words for this many seconds while the device's pictures went in: Settings says so.
+    package static let unseenAfter = 3
+
     // MARK: The state
 
     /// What the receiver says Sill Camera shows while no frame is live, as it reaches the sink: nothing of anyone
@@ -262,7 +299,7 @@ package enum CameraSinkPolicy {
         switch feed {
         case .unavailable: return .unavailable
         case .waiting: return .waiting
-        case .device(let name, let pause): return .device(name: name, paused: pause != nil)
+        case .device(let name, let pause): return .device(name: name, paused: pause != nil, why: pause)
         }
     }
 

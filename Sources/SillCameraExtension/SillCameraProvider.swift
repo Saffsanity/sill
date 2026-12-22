@@ -11,7 +11,8 @@ import Security
 /// Sill Camera, the Core Media I/O camera extension (docs/camera-plan.md §6.4, §7, §9): one device, "Sill Camera",
 /// with a source stream that apps such as FaceTime, Zoom or a browser choose as a camera, and a sink stream that only
 /// Sill for Mac feeds with the decoded frames of the device that shares its camera. CameraFeedPolicy decides
-/// everything; this file carries it out with CoreMediaIO's extension API.
+/// everything and CameraFeedEngine does everything between the two streams (both run in checks too); this file joins them
+/// to CoreMediaIO's extension API.
 ///
 /// Threading: one serial queue, `sill.camera.feed`, is the provider's client queue (CoreMediaIO calls every source
 /// method on it), and runs the feed's timer and the sink's consumption; the policy and every member below are
@@ -77,16 +78,16 @@ final class SillCameraDevice: NSObject, CMIOExtensionDeviceSource {
     private var source: SillCameraStream!
     private var sink: SillCameraStream!
     private let queue: DispatchQueue
-    private var policy = CameraFeedPolicy()
+    private let engine = CameraFeedEngine()
+    private var policy: CameraFeedPolicy { engine.policy }
     private var timer: DispatchSourceTimer?
-    /// The newest frame taken from the sink, and the placeholder for the words and size it says now.
-    private var newest: CVPixelBuffer?
-    private var placeholder: (CameraFeedPolicy.Placeholder, CVPixelBuffer)?
-    private var descriptions: [String: CMFormatDescription] = [:]
     /// The feeder's client (Sill for Mac), whose frames the sink takes while `consuming`.
     private var feederClient: CMIOExtensionClient?
     private var consuming = false
-    private var lastDemand = ""
+    /// The ask of the feeder that is out (its number and since when), and the wait before the next when it had nothing.
+    private var asked: (number: Int, at: Double)?
+    private var askNumber = 0
+    private var askWait: DispatchWorkItem?
     /// The newest read pass written to Sill Camera that works (CameraFeedPass); on the provider's queue like the rest.
     private var pass: String?
     /// Which life of its pid each client's process was in as it connected (CameraFeedLook.version), for a macOS whose
@@ -115,7 +116,12 @@ final class SillCameraDevice: NSObject, CMIOExtensionDeviceSource {
         } catch {
             Log.feed.fault("Sill Camera: could not add its streams: \(error.localizedDescription, privacy: .public)")
         }
-        lastDemand = CameraFeedPolicy.encode(policy.demand)
+        // One picture out to every app that runs the source stream, stamped with this Mac's host clock.
+        engine.send = { [unowned self] sample, now in self.source.stream.send(sample, discontinuity: [], hostTimeInNanoseconds: UInt64(now * 1e9)) }
+        engine.demandChanged = { [unowned self] text in
+            self.device.notifyPropertiesChanged([.sillDemand: CMIOExtensionPropertyState<AnyObject>(value: text as NSString)])
+        }
+        engine.log = { line in Log.feed.error("\(line, privacy: .public)") }
     }
 
     // MARK: The device's properties
@@ -158,17 +164,12 @@ final class SillCameraDevice: NSObject, CMIOExtensionDeviceSource {
 
     func formatChosen(_ index: Int, by stream: SillCameraStream) {
         guard stream === source else { return }
-        if !policy.formatChosen(index) {
-            Log.feed.error("Sill Camera: no format \(index, privacy: .public)")
-        }
-        newest = nil
-        publishDemand()
+        if !engine.formatChosen(index) { Log.feed.error("Sill Camera: no format \(index, privacy: .public)") }
     }
 
     func frameDurationChosen(_ seconds: Double, by stream: SillCameraStream) {
         guard stream === source else { return }
-        policy.frameDurationChosen(seconds: seconds)
-        publishDemand()
+        engine.frameDurationChosen(seconds: seconds)
     }
 
     /// Whether a client may start a stream: any app the source (macOS asks the person for camera access as for any
@@ -178,10 +179,9 @@ final class SillCameraDevice: NSObject, CMIOExtensionDeviceSource {
         guard stream === sink else { return true }
         let seen = self.seen(client)
         let before = policy.feederPid
-        let verdict = policy.sinkStart(client: client.clientID, seen: seen)
+        let verdict = engine.sinkStart(client: client.clientID, seen: seen)
         // The line names no program outside /Applications (CameraFeedPolicy.line), so it is public: it is what tells why.
         let line = CameraFeedPolicy.line(seen, verdict: verdict, feederPid: before)
-        publishDemand()
         switch verdict {
         case .accept:
             feederClient = client
@@ -195,29 +195,30 @@ final class SillCameraDevice: NSObject, CMIOExtensionDeviceSource {
 
     func started(_ stream: SillCameraStream) {
         if stream === source {
-            policy.sourceStarted()
-            refreshApps(force: true)
+            appsCheckedAt = CameraSamples.hostSeconds()
+            engine.sourceStarted(apps: apps())
             if timer == nil { startTimer() }
+            askNow()
         } else if let client = feederClient, policy.feeder == client.clientID {
             consuming = true
+            asked = nil
+            askWait?.cancel()
+            askWait = nil
             consume(from: client)
         }
     }
 
     func stopped(_ stream: SillCameraStream) {
         if stream === source {
-            policy.sourceStopped()
+            engine.sourceStopped()
             if !policy.running {
                 timer?.cancel()
                 timer = nil
             }
-            publishDemand()
         } else if let client = feederClient {
             consuming = false
-            policy.sinkStop(client: client.clientID)
             feederClient = nil
-            newest = nil
-            publishDemand()
+            engine.sinkStop(client: client.clientID)
             Log.feed.notice("Sill Camera: Sill stopped feeding it")
         }
     }
@@ -231,73 +232,64 @@ final class SillCameraDevice: NSObject, CMIOExtensionDeviceSource {
         if feederClient?.clientID == client.clientID {
             consuming = false
             feederClient = nil
-            newest = nil
             Log.feed.notice("Sill Camera: Sill left")
         }
-        policy.clientLeft(client.clientID, pid: client.pid)
-        publishDemand()
+        engine.clientLeft(client.clientID, pid: client.pid)
     }
 
     // MARK: The sink
 
-    /// Takes the feeder's frames as they come. CoreMediaIO's completion brings the next frame, or nothing; on
-    /// nothing, the next try waits 5 ms, so an empty queue costs no busy loop.
+    /// Takes the feeder's buffers as they come: CoreMediaIO brings the next one, or nothing, and then the next ask waits
+    /// `CameraFeedPolicy.pollWait` (5 ms while an app runs Sill Camera, a quarter of a second while none does).
     private func consume(from client: CMIOExtensionClient) {
-        guard consuming, feederClient?.clientID == client.clientID else { return }
+        guard consuming, asked == nil, feederClient?.clientID == client.clientID else { return }
+        askNumber += 1
+        let number = askNumber
+        asked = (number, CameraSamples.hostSeconds())
         sink.stream.consumeSampleBuffer(from: client) { [weak self] buffer, sequence, _, more, _ in
             guard let self else { return }
             self.queue.async {
+                // An answer to an ask given up on, or to one of a feed that ended: another ask is out, or none should be.
+                guard self.asked?.number == number else { return }
+                self.asked = nil
                 guard self.consuming, self.feederClient?.clientID == client.clientID else { return }
                 guard let buffer else {
-                    self.queue.asyncAfter(deadline: .now() + .milliseconds(5)) { self.consume(from: client) }
+                    self.askLater(client)
                     return
                 }
-                let now = Self.hostSeconds()
+                let now = CameraSamples.hostSeconds()
                 self.sink.stream.notifyScheduledOutputChanged(
                     CMIOExtensionScheduledOutput(sequenceNumber: sequence, hostTimeInNanoseconds: UInt64(now * 1e9)))
-                self.take(buffer, from: client, more: more, at: now)
+                if let image = CMSampleBufferGetImageBuffer(buffer) { self.engine.take(image, from: client.clientID, more: more, at: now) }
                 self.consume(from: client)
             }
         }
     }
 
-    private func take(_ buffer: CMSampleBuffer, from client: CMIOExtensionClient, more: Bool, at now: Double) {
-        guard let image = CMSampleBufferGetImageBuffer(buffer) else { return }
-        if CameraFeedPolicy.isWords(width: CVPixelBufferGetWidth(image), height: CVPixelBufferGetHeight(image),
-                                    pixelFormat: CVPixelBufferGetPixelFormatType(image)) {
-            said(image, by: client)
-            return
+    private func askLater(_ client: CMIOExtensionClient) {
+        let work = DispatchWorkItem { [weak self] in
+            self?.askWait = nil
+            self?.consume(from: client)
         }
-        let verdict = policy.frame(from: client.clientID, width: CVPixelBufferGetWidth(image),
-                                   height: CVPixelBufferGetHeight(image),
-                                   pixelFormat: CVPixelBufferGetPixelFormatType(image), more: more, at: now)
-        switch verdict {
-        case .send:
-            newest = image
-            send(image, at: now)
-        case .kept:
-            newest = image
-        case .notFeeder, .notLive, .wrongSize, .wrongFormat:
-            break
-        }
+        askWait = work
+        queue.asyncAfter(deadline: .now() + policy.pollWait, execute: work)
     }
 
-    /// What to show, from the feeder (CameraFeedPolicy.wordsLuma): the text in the buffer's luma.
-    private func said(_ image: CVPixelBuffer, by client: CMIOExtensionClient) {
-        CVPixelBufferLockBaseAddress(image, .readOnly)
-        var luma: [UInt8] = []
-        if let base = CVPixelBufferGetBaseAddressOfPlane(image, 0) {
-            let stride = CVPixelBufferGetBytesPerRowOfPlane(image, 0), size = CameraFeedPolicy.wordsSize
-            for row in 0..<size.height { luma += UnsafeRawBufferPointer(start: base + row * stride, count: size.width) }
-        }
-        CVPixelBufferUnlockBaseAddress(image, .readOnly)
-        guard let text = CameraFeedPolicy.text(luma: luma), policy.said(text, by: client.clientID) else {
-            Log.feed.error("Sill Camera: Sill said something that does not read")
-            return
-        }
-        if policy.frameAt == nil { newest = nil }
-        publishDemand()
-        tickNow()
+    /// An app started Sill Camera: the feeder is asked at once, not a quarter of a second from now.
+    private func askNow() {
+        guard let work = askWait, let client = feederClient else { return }
+        work.cancel()
+        askWait = nil
+        consume(from: client)
+    }
+
+    /// An ask not answered in `CameraFeedPolicy.askWait` is given up and made again: each follows the last one's answer, so a
+    /// lost one would end the feed without a word.
+    private func askAgainIfLost(at now: Double) {
+        guard let out = asked, now - out.at >= CameraFeedPolicy.askWait, let client = feederClient else { return }
+        Log.feed.error("Sill Camera: Sill did not answer in \(Int(CameraFeedPolicy.askWait), privacy: .public) s; asked again")
+        asked = nil
+        consume(from: client)
     }
 
     // MARK: The source
@@ -312,63 +304,21 @@ final class SillCameraDevice: NSObject, CMIOExtensionDeviceSource {
     }
 
     private func tickNow() {
-        let now = Self.hostSeconds()
-        if now - appsCheckedAt >= 1 { refreshApps(force: false) }
-        switch policy.tick(at: now) {
-        case .frame?:
-            if let image = newest { send(image, at: now) }
-        case .placeholder(let p)?:
-            if placeholder?.0 != p, let image = Placeholder.draw(p) { placeholder = (p, image) }
-            if let image = placeholder?.1 { send(image, at: now) }
-        case nil:
-            break
+        let now = CameraSamples.hostSeconds()
+        // The apps that run the source stream, at most once a second.
+        if now - appsCheckedAt >= 1 {
+            appsCheckedAt = now
+            engine.appsNow(apps())
         }
+        askAgainIfLost(at: now)
+        engine.tick(at: now)
     }
 
-    /// The apps that run the source stream, from CoreMediaIO's streaming clients, at most once a second.
-    private func refreshApps(force: Bool) {
-        appsCheckedAt = Self.hostSeconds()
-        let apps = source.stream.streamingClients.map { CameraFeedPolicy.App(id: $0.signingID, pid: $0.pid) }
-        if policy.appsNow(apps) || force { publishDemand() }
+    private func apps() -> [CameraFeedPolicy.App] {
+        source.stream.streamingClients.map { CameraFeedPolicy.App(id: $0.signingID, pid: $0.pid) }
     }
 
-    private func publishDemand() {
-        let text = CameraFeedPolicy.encode(policy.demand)
-        guard text != lastDemand else { return }
-        lastDemand = text
-        device.notifyPropertiesChanged([.sillDemand: CMIOExtensionPropertyState<AnyObject>(value: text as NSString)])
-    }
-
-    /// One picture out to every app that runs the source stream, stamped with this Mac's host clock now.
-    private func send(_ image: CVPixelBuffer, at now: Double) {
-        let key = "\(CVPixelBufferGetWidth(image))x\(CVPixelBufferGetHeight(image))-\(CVPixelBufferGetPixelFormatType(image))"
-        var description = descriptions[key]
-        if description == nil {
-            var made: CMFormatDescription?
-            CMVideoFormatDescriptionCreateForImageBuffer(allocator: kCFAllocatorDefault, imageBuffer: image,
-                                                         formatDescriptionOut: &made)
-            description = made
-            if let made { descriptions[key] = made }
-        }
-        guard let description else { return }
-        var timing = CMSampleTimingInfo(duration: CMTime(value: 1, timescale: CMTimeScale(policy.fps)),
-                                        presentationTimeStamp: CMTime(seconds: now, preferredTimescale: 1_000_000_000),
-                                        decodeTimeStamp: .invalid)
-        var buffer: CMSampleBuffer?
-        let status = CMSampleBufferCreateForImageBuffer(allocator: kCFAllocatorDefault, imageBuffer: image, dataReady: true,
-                                                        makeDataReadyCallback: nil, refcon: nil,
-                                                        formatDescription: description, sampleTiming: &timing,
-                                                        sampleBufferOut: &buffer)
-        guard status == noErr, let buffer else { return }
-        source.stream.send(buffer, discontinuity: [], hostTimeInNanoseconds: UInt64(now * 1e9))
-    }
-
-    // MARK: Time and signatures
-
-    /// This Mac's host clock, the one CoreMediaIO's streams run on, in seconds.
-    static func hostSeconds() -> Double {
-        CMTimeGetSeconds(CMClockGetTime(CMClockGetHostTimeClock()))
-    }
+    // MARK: Signatures
 
     /// What Sill Camera can see of `client` (CameraFeedLook; CameraFeedPolicy.look decides): the code its process runs, by
     /// its connection's audit token, and its program. Read only; on the provider's queue. The connection is the feed's own,

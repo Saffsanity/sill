@@ -71,6 +71,7 @@ final class MicrophoneReceiver: @unchecked Sendable {
         queue.async { [self] in
             output.onReady = { [weak self] ready in self?.handle(.readyChanged(ready)) }
             output.onApp = { [weak self] uses in self?.handle(.appChanged(uses)) }
+            output.onRestart = { [weak self] in self?.timelineRestarted() }
             handle(.switchChanged(switchOn))
             handle(.readyChanged(output.ready))
             handle(.appChanged(output.appUses))
@@ -286,6 +287,15 @@ final class MicrophoneReceiver: @unchecked Sendable {
             }
             apply(model.reset(.playback))
         }
+        model.latency(output: output.outputLatency, io: output.ioBuffer, refresh: 1.0 / 60, streamFPS: 60)
+    }
+
+    /// The output's timeline began afresh by itself: what was placed on the old one is gone, and the next packet is placed on
+    /// the new one. The device's recording and its epoch go on.
+    private func timelineRestarted() {
+        apply(model.reset(.playback))
+        kept = [:]
+        guard output.running else { return }
         model.latency(output: output.outputLatency, io: output.ioBuffer, refresh: 1.0 / 60, streamFPS: 60)
     }
 

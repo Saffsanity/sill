@@ -32,7 +32,7 @@ struct CameraSessionState {
     var askedAccess = false
     /// The last second the camera ran for the Mac (DeviceIdlePolicy.Uses.camera; systemUptime).
     var lastUseAt: Double?
-    /// The stream's last second, for ClientStats: nil before the camera ran this session.
+    /// The stream's last second, for ClientStats: nil while the camera does not run.
     var second: CameraStream.Second?
     /// DEBUG: the harness set what the camera looks like (MockCatalog.seedCamera); nothing decides it then.
     var mocked = false
@@ -335,20 +335,22 @@ extension StreamClient {
     /// A second of the stream: its numbers for ClientStats, and the person's use while it ran (DeviceIdlePolicy).
     private func cameraSecond(_ second: CameraStream.Second) {
         guard connected else { return }
-        cameraSession.second = second
+        // A run's last second closes after the camera was told to stop: it counts as use, and its figures are over.
+        cameraSession.second = cameraLook.capturing ? second : nil
         if second.frames > 0 {
             cameraSession.lastUseAt = ProcessInfo.processInfo.systemUptime
             DeviceIdleTimer.shared.used()
         }
     }
 
-    /// ClientStats' camera fields for the second just closed: nil before the camera ran this session.
+    /// ClientStats' camera fields for the second just closed (CameraPolicy.reports): nil while the camera does not run.
     func cameraStatsFields(_ stats: inout ClientStats) {
-        guard let s = cameraSession.second else { return }
+        let says = CameraPolicy.reports(offering: cameraLook.offering, state: cameraState, capturing: cameraLook.capturing, pause: cameraLook.pause)
+        stats.cameraPause = says.pause
+        guard says.second, let s = cameraSession.second else { return }
         stats.cameraFps = s.frames
         stats.cameraKbps = s.kbps
         stats.cameraDropped = s.skipped + s.dropped
-        stats.cameraPause = cameraLook.offering && cameraState?.wanted == true ? cameraLook.pause : nil
     }
 
     /// When the camera last ran for the Mac (DeviceIdlePolicy.Uses.camera).
