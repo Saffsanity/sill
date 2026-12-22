@@ -20,6 +20,7 @@ M = [
     ("Cancel reads Stop", R, "        case .counting: return .cancel", "        case .counting: return .stop"),
     ("Start without a session", R, "            guard connected else { return .startDimmed(.notConnected) }\n", ""),
     ("Start before the picture", R, "            guard streaming, pictureCame else", "            guard streaming else"),
+    ("Send Audio still above", R, "Turn on Send Audio, under Sound and Microphone, to record", "Turn on Send Audio above to record"),
     ("Record Sound on without Send Audio's word", R, "return sendAudio == true ? .shown : .dimmed", "return sendAudio != false ? .shown : .dimmed"),
     ("sound with either", R, "        switchOn && sendAudio == true", "        switchOn || sendAudio == true"),
     # Rule 2: the count and the asks.

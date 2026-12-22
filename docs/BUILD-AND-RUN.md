@@ -49,6 +49,9 @@ python3 Scripts/sillclient.py PORT 5 desktop --pen=hover,0.3,0.5@1.5 --pen=down,
 python3 Scripts/sillclient.py PORT 5 desktop --pen=down,0.3,0.5,0.2@2 --pen=move,0.31,0.5,0.4,1.0,0,4.2@2.3 --pen=move,0.32,0.5,0.5,1.0,0,8.3@2.3 --pen=up,0.32,0.5,0,1.0,0,12.5@2.3   # the stroke clock: three points sent 0.3 s late in a burst, each logged "timed … ms back" by its own MS (SILL_TEST_PEN_CLOCK=arrival on the host: none)
 python3 Scripts/sillclient.py PORT 6 desktop --key=80,1.2@2   # ← held 1.2 s (pinging four a second, as a device): with the input log, "Test input: key 123 down (none)", repeats from 0.5 s on ("… repeat (none)", 30 a second on this Mac), then its up
 python3 Scripts/sillclient.py PORT 3 desktop --input='{"key":{"hidUsage":100,"down":true,"modifiers":524288}}@1' --input='{"key":{"hidUsage":100,"down":false,"modifiers":524288}}@1.05'   # ⌥ with the ISO keyboards' Non-US \ (a Spanish keyboard's ⌥º, the backslash): "Test input: key 10 down (option)" (ISOKeys; a host before dropped it); its window lists print keyRepeat=2
+Scripts/keyboard-check/live.py OUT     # TEST ONLY: four synthetic hosts on loopback with the input log: a hover's and a drag's travel (#481), ⌃←, right ⌥Space as ⌘Space and Hyper K as a keyboard's events (#549), and the iPad's keyboard switched to English and to Chinese on input sources of the host's own (#482), each as it would be posted (needs .build/release/SillHost; ~40 s)
+SILL_TEST_INPUT_LOG=1 SILL_TEST_INPUT_SOURCES='{"sources":[{"id":"abc","name":"ABC","languages":["en"],"latin":true},{"id":"py","name":"Pinyin","languages":["zh-Hans"],"latin":false,"method":true}],"current":"py","capsLock":true,"shortcut":"49:0x40000"}' … .build/release/SillHost --synthetic   # TEST ONLY, a synthetic host alone: the input sources a device's keyboard switches there, never this Mac's (InputSourceSwitch.testTable; "method" for an input method, else a layout; "shortcut":"off", or left out for a Mac that does not say); without it a synthetic host has none
+python3 Scripts/sillclient.py PORT 4 desktop --input='{"inputSource":{"language":"en-US"}}@1' --input='{"inputSource":{}}@2'   # a device's keyboard switched to English, then its Caps Lock alone: "Input source: a device's keyboard is now en-US: ABC (key 49, control)" and the shortcut's events
 Scripts/iso-keys-check/live.py OUT     # TEST ONLY: one synthetic host on loopback with the input log; ⌥º from a device of 0.6.2, ⌘ with it, ⌥ with Non-US #, and a backslash typed as text with ⌥ held, each as it would be posted (needs .build/release/SillHost; ~10 s)
 Scripts/typed-keys-check/live.py OUT   # TEST ONLY: one synthetic host on loopback with the input log; typed text ("Hello, World! é 你好 😀 @#€", "WORD", "A⏎b", "x" with ⌘ held) as it would be posted on this Mac's layout: each key down's string on a line before it ("Test input: typing "H""), Shift's own key around capitals, a verdict per rule, OUT/posted.txt (needs .build/release/SillHost; ~10 s)
 python3 Scripts/sillclient.py PORT 8 none --gesture=swipeUp@3 --gesture=swipeDown@4   # a synthetic host logs "Gesture from …: swipe up → Mission Control (shortcut 108: key 160, fn) (not posted: a test host)"
@@ -268,7 +271,10 @@ in the HID state table, a button's with where it goes ("Test input: left mouse
 down (none) at 756,474"), a scroll's with its point deltas, phase and place
 ("Test input: scroll dy -12 dx 0, gesture changed (none) at 833,442": positive
 dy moves the content down, so the sign shows which way a device's scroll went,
-and every event of one scroll lands at one place), and each
+and every event of one scroll lands at one place), a move's and a drag's with
+the travel it carries ("Test input: pointer move (none) delta 15,0"), a line of its
+own before a key that carries more than its modifiers ("Test input: the next key as
+a keyboard's: fn, keypad, left control", KeyEventFlags), and each
 check a key's up arms ("Test input: key 55
 up: the table read again in 0.25 s for command"): what a device's keys and
 buttons leave for its next click (KeyStrokes), without posting anything; and
@@ -485,6 +491,7 @@ rendering where each click of a synthetic host's test tone was heard),
 figures in the mock, still; `off` hides it whatever the switch says), `-SillStatsMac old|battery` (the mock's Mac: an
 older Sill for Mac, whose rows say a newer one shows more; one with a battery), `-SillStatsTick 1` (the mock's figures
 change once a second, as a session's do: the CPU cases), `-SillSettingsScroll stats` (the panel at the switch: Picture and Display's page, its last row),
+`-SillSettingsScroll keyboardswipe` (Swipe to Show Keyboard; with `-SillFullScreen 1`, `-SillFullScreenKeys <s>[,<s>…]` does that swipe at those seconds, docs/DEVELOPMENT.md, "Full screen"),
 `-statsForNerds 1` (the switch itself, stored on for the run),
 `-SillRecording count|starting|on|low` (the mock's recording of the stream, #284: the count, "Starting…",
 the light, the light low on space, over the picture and as the row pinned at the top of Settings; no
@@ -816,7 +823,11 @@ view sees; `-SillKeyProbe 1` adds GameController's own view of each key,
 over Send ⌘ Shortcuts and on an iPad too (on by default only on a Mac running the iPad
 app with that switch on, #129; `keyboard: the ⌘ shortcuts' key commands …` says which
 at the first ask and at each change), and `-SillTurnAt <s>[,<s>…]` turns an iPhone's scene
-mid-session (iPadOS's windowing refuses). `Tests/keyrig` presses real keys (and holds them, `wait:S`) and turns a
+mid-session (iPadOS's windowing refuses). `-Sill.optionAsCommand off|left|right|both` and
+`-Sill.capsLock automatic|mac|hyper|device` set its Use Option as ⌘ and Caps Lock for
+a run, in the normal app too (#549 and #482, HardwareKeyMap): the `hwkey:` lines say what each
+key became, `textinput: the Mac's input source follows: zh-Hans` when the Mac is told of a
+switch, and the two rows end Settings' Keys group while a hardware keyboard is attached. `Tests/keyrig` presses real keys (and holds them, `wait:S`) and turns a
 wheel inside the simulator; after its keys UIKit there counts a hardware keyboard,
 so a fresh simulator is the one that shows the software keyboard. Each hardware
 key's down line ends in who types its characters (`; the Mac types: en-US`, `;

@@ -307,6 +307,8 @@ MUTANTS = [
     ("a key row on its side", CHORDS, "upright && !controlsHidden && !rowDisplaced", "!controlsHidden && !rowDisplaced"),
     ("a key row in full screen", CHORDS, "upright && !controlsHidden && !rowDisplaced", "upright && !rowDisplaced"),
     ("a key row under the laptop pose's keyboard toggle", CHORDS, "upright && !controlsHidden && !rowDisplaced", "upright && !controlsHidden"),
+    ("Full Screen's own row no key row", CHORDS, "fullScreenRow || (upright", "(upright"),
+    ("Full Screen's own row only upright", CHORDS, "fullScreenRow || (upright", "(upright && fullScreenRow) || (upright"),
     ("everything latched carried with no key row on screen (the hidden lock)", CHORDS, "keyRowOnScreen ? modifiers : []", "modifiers"),
     ("nothing latched ever carried", CHORDS, "keyRowOnScreen ? modifiers : []", "[]"),
     # The words

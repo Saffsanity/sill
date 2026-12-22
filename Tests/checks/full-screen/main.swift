@@ -101,7 +101,7 @@ _ = near.began(x: 4, y: 300, t: 0, band: 24)
 check(near.moved(x: 11.9, y: 300, t: 0.02) == .undecided, "7.9 pt in, undecided")
 check(near.moved(x: 12, y: 300, t: 0.03) == .swipe, "8 pt in, a swipe in")
 check(near.moved(x: 0, y: 300, t: 0.04) == .swipe && near.ended(x: 0, y: 300, t: 0.05) == .swipe, "a verdict never changes after it is given")
-check(near.numbers.contains("landed 4.0 pt from the left edge"), "the console's numbers say where it landed")
+check(near.numbers().contains("landed 4.0 pt from the left edge"), "the console's numbers say where it landed")
 
 // MARK: - Touches that are not swipes in
 
@@ -418,17 +418,97 @@ check(FullScreenPolicy.hideAllowed(S()), "a hide is allowed while a window strea
 check(!FullScreenPolicy.hideAllowed(S(somethingOpen: true)), "no hide while something is open over the stream")
 for (s, reason) in reasons { check(!FullScreenPolicy.hideAllowed(s), "no hide while \(reason.rawValue) would bring it back") }
 
-// Start in Full Screen (#416): once per connection, as soon as a hide may start, only with the switch on.
+// Start in Full Screen (#416): once, at a session's start, as soon as a hide may start, only with the switch on; the
+// reviews of the 0.7.1 test build (review-071-ios-ui, 3 and 10): never again in the session, and after the tour.
 let t0 = Date(timeIntervalSince1970: 1_000), t1 = Date(timeIntervalSince1970: 2_000)
 check(FullScreenPolicy.startKey == "Sill.startInFullScreen", "the switch's key")
-check(FullScreenPolicy.startHides(switchOn: true, connectedAt: t0, startedFor: nil, S()), "on, a new connection streaming: the controls hide")
-check(!FullScreenPolicy.startHides(switchOn: false, connectedAt: t0, startedFor: nil, S()), "off (the default): they never hide by themselves")
-check(!FullScreenPolicy.startHides(switchOn: true, connectedAt: t0, startedFor: t0, S()), "once per connection: controls brought back stay")
-check(FullScreenPolicy.startHides(switchOn: true, connectedAt: t1, startedFor: t0, S()), "a reconnect is a new connection: they hide again")
-check(!FullScreenPolicy.startHides(switchOn: true, connectedAt: nil, startedFor: nil, S()), "not while disconnected")
-check(!FullScreenPolicy.startHides(switchOn: true, connectedAt: t0, startedFor: nil, S(somethingOpen: true)), "not while something is open over the stream")
-for (s, reason) in reasons {
-    check(!FullScreenPolicy.startHides(switchOn: true, connectedAt: t0, startedFor: nil, s), "not while \(reason.rawValue) would bring them back")
+typealias Start = FullScreenPolicy.Start
+func at(_ s: S = S(), on: Bool = true, session: Date? = t0, decided: Bool = true, used: Bool = false) -> Start.Look {
+    Start.Look(switchOn: on, session: session, tourDecided: decided, used: used, situation: s)
+}
+/// Whether each look of a fresh screen hides the controls, in turn.
+func hides(_ looks: [Start.Look]) -> [Bool] {
+    var start = Start()
+    return looks.map { look in
+        let hides = start.look(look)
+        if hides { start.hid() }
+        return hides
+    }
+}
+check(hides([at()]) == [true], "on, a new session streaming: the controls hide")
+check(hides([at(on: false), at(on: false)]) == [false, false], "off (the default): they never hide by themselves")
+check(hides([at(), at(), at()]) == [true, false, false], "once in a session: controls brought back stay")
+check(hides([at(), at(session: nil), at(session: t1)]) == [true, false, true], "a reconnect is a new session: they hide again")
+check(hides([at(), at(session: t1)]) == [true, true], "one that begins over another whose end nobody looked at too")
+check(hides([at(session: nil), at(session: nil)]) == [false, false], "not while disconnected")
+check(hides([at(S(somethingOpen: true)), at()]) == [false, true], "not while something is open over the stream, then")
+// The tour first: it points at the controls, and passed at every start while they had just hidden.
+check(hides([at(decided: false), at(S(tour: true)), at()]) == [false, false, true], "not before the tour has decided, nor under it or What's New: after")
+// What belongs to a start is waited out, whatever the person does meanwhile (unlocking the Mac, picking an app).
+for s in [S(tour: true), S(pairing: true), S(lockCover: true), S(offConsoleView: true), S(streaming: false), S(somethingOpen: true)] {
+    check(hides([at(s), at(s, used: true), at(used: true)]) == [false, false, true], "a start waits for it, then hides: \(s)")
+}
+// What does not (the link's line, a window that does not fill the screen) holds it up only until the person uses the session.
+for (s, name) in [(S(linkLine: true), "the link's line"), (S(coversScreen: false), "a window that does not fill the screen")] {
+    check(hides([at(s), at(s), at()]) == [false, false, true], "\(name) clears before the person did anything: they hide")
+    check(hides([at(s), at(s, used: true), at(used: true)]) == [false, false, false], "\(name) clears after the person used the session: they stay")
+    check(hides([at(s), at(used: true), at(used: true)]) == [false, false, false], "and when both are seen at one look")
+}
+check(hides([at(S(linkLine: true)), at(session: t1, used: true)]) == [false, true], "a start held up in one session says nothing of the next")
+check(hides([at(used: true)]) == [true], "a touch in the second before the tour decides ends no start")
+do {
+    // The tour comes up in the same moment as it decides: the look still says "nothing is up", and the screen, which knows
+    // better, refuses the hide. The start was over there and then, and the controls stayed after What's New (seen in the photos).
+    var start = Start()
+    check(start.look(at()), "the look, a moment behind: hide")
+    check(!start.look(at(S(tour: true))), "What's New is on screen: wait")
+    check(start.look(at()), "and once it is gone they hide after all, since they had not hidden")
+    start.hid()
+    check(!start.look(at()), "hidden: over")
+}
+// Turned on in the middle of a session, in Settings here or by another window: "each time you connect" is from the next one.
+check(hides([at(on: false), at(S(somethingOpen: true)), at(), at(session: t1)]) == [false, false, false, true], "turned on in Settings: from the next session")
+check(hides([at(on: false), at(), at()]) == [false, false, false], "turned on by another window: this one's controls stay")
+check(hides([at(decided: false), at(on: false), at()]) == [false, false, false], "off and on again: the same")
+
+// A session through its life, as StreamClient's clock and the stream screen keep it: what hid the controls, and when.
+struct Screen {
+    var clock = SessionClock(), start = Start(), on = true, s = S(), hides: [String] = []
+    /// The rule before: marked by the connection's own time.
+    var startedFor: Date?, hidesBefore: [String] = []
+    mutating func look(_ when: String) {
+        if start.look(at(s, on: on, session: clock.beganAt)) { start.hid(); hides.append(when) }
+        if on, let c = clock.connectedAt, startedFor != c, FullScreenPolicy.hideAllowed(s) { hidesBefore.append(when); startedFor = c }
+    }
+}
+func time(_ t: Double) -> Date { Date(timeIntervalSince1970: t) }
+do {
+    var screen = Screen()
+    screen.clock.began(at: time(100)); screen.look("the start")
+    screen.look("the person brought the controls back")
+    screen.clock.moved(at: time(500)); screen.look("the cable plugged in")
+    screen.clock.moved(at: time(900)); screen.look("the cable pulled")
+    check(screen.hides == ["the start"], "once in a session, whatever connection carries it: \(screen.hides)")
+    check(screen.hidesBefore == ["the start", "the cable plugged in", "the cable pulled"], "the rule before hid them at every move: \(screen.hidesBefore)")
+    check(screen.clock.connectedAt == time(900) && screen.clock.beganAt == time(100), "a move: the connection's time is its own, the session's is kept")
+    screen.clock.ended(); screen.look("between sessions")
+    check(screen.clock == SessionClock() && screen.hides.count == 1, "ended: neither, and nothing hides")
+    screen.clock.began(at: time(1_000)); screen.look("the next session")
+    check(screen.hides == ["the start", "the next session"], "the next session hides them again")
+    screen.clock.began(at: time(2_000))
+    check(screen.clock.beganAt == time(2_000), "a session that begins over one whose end nobody said is its own")
+}
+do {
+    // Turned on in Settings during a session, then Done, then the cable: nothing until the next session.
+    var screen = Screen(); screen.on = false
+    screen.clock.began(at: time(100)); screen.look("the start, the switch off")
+    screen.s.somethingOpen = true; screen.on = true; screen.look("turned on in Settings")
+    screen.s.somethingOpen = false; screen.look("Done")
+    check(screen.hides.isEmpty, "turned on in the middle of a session: the controls stay")
+    check(screen.hidesBefore == ["Done"], "the rule before hid them as Settings closed")
+    screen.clock.moved(at: time(500)); screen.look("a move")
+    screen.clock.ended(); screen.look("between"); screen.clock.began(at: time(3_000)); screen.look("the next session")
+    check(screen.hides == ["the next session"], "and hide from the next session on: \(screen.hides)")
 }
 check(FullScreenPolicy.Copy.startTitle == "Start in Full Screen", "the switch's title")
 check(FullScreenPolicy.Copy.startFootnote == "Hides Sill’s controls each time you connect, once the picture comes.", "the switch's words")

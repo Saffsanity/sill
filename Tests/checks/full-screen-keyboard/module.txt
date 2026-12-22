@@ -1,0 +1,8 @@
+# Compiled as one module by ../module.py with main.swift: the rule, EdgeSwipe's (FullScreenPolicy.swift, which needs the two
+# layouts), and the Duo's camera (CameraCorner.swift).
+iOSClient/FullScreenKeyboard.swift
+iOSClient/FullScreenPolicy.swift
+iOSClient/DuoPosture.swift
+iOSClient/PhonePortraitLayout.swift
+iOSClient/CameraCorner.swift
+Sources/StreamProtocol/MacBattery.swift

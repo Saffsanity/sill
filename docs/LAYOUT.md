@@ -148,7 +148,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   keyboard's Hangul and Hanja): their usages, the window list's `keyRepeat` from which a
   Mac has them (`generation` 3, `macHasThem`), and why they are the Mac's keys 104 and
   102 (kVK_JIS_Kana and kVK_JIS_Eisu, as macOS makes them); pure, checked by
-  `Tests/checks/key-strokes` and `key-repeat`. `Audio.swift` — the Mac's sound
+  `Tests/checks/key-strokes` and `key-repeat`. `InputSource.swift` — the Mac's input source
+  following a device's keyboard (#482, `InputEvent.inputSource`): the window list's
+  `inputSource` from which a Mac takes it (`generation` 1, `macTakes`) and what a language
+  tag may be on the wire (`tag`); pure, checked by `Tests/checks/protocol`. `Audio.swift` — the Mac's sound
   (kind 43, host → device; 29 to 31 and 33 to 42 are PR #66's):
   `AudioMessage`, type 1 a JSON `AudioFormat` (codec, rate, channels, packet
   size, priming, bitrate, epoch, cookie, what it is of), type 2 binary
@@ -221,7 +224,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   (TLS to the saved Mac itself), `mayType`, the answer's phases, `biometryChanged`, the Keychain's service and the
   old one's, and every word; pure, `Tests/checks/unlock-policy`. `iOSClient/UnlockChip.swift`: the Keychain item
   (`UnlockPasswordStore`: `.biometryCurrentSet`, `WhenPasscodeSetThisDeviceOnly`, not synchronizable, the biometry's
-  state beside it), `UnlockModel`, the Unlock button over the stream, the one-time dialog and the switch in
+  state beside it; whether Face ID is there asked of the system once and kept, `UnlockPolicy.Kept`), `UnlockModel`, the Unlock button over the stream, the one-time dialog and the switch in
   Settings › This iPhone.
 - `Sources/SillHost/` — the `SillHostCore` library. `StreamCoordinator` (main
   actor; owns the pipeline, switches sources on client request, raises the
@@ -474,6 +477,23 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   one that left while its input was held: the up of what it holds down, and
   the buttons a cut-off device holds as it leaves (`buttonsLetGo`); pure,
   `Tests/checks/key-strokes`),
+  `KeyEventFlags` (what a keyboard's own key event carries beside its modifiers, which
+  InputInjector puts on a device's: fn on the function and navigation keys, fn and the
+  numeric pad on the arrows, which the Mac's own ⌃← and F11 look for, on a key's down and
+  repeats and never its up, and which key of a pair is down; pure, `Tests/checks/key-flags`,
+  against the events CoreGraphics makes),
+  `PointerDelta` (the travel a pointer move and a drag carry, as a mouse's do, #481;
+  `PointerTravel`, where it is counted from: the last event while a device drives, else the
+  Mac's pointer; pure, `Tests/checks/pointer-delta`),
+  `InputSourceSwitch` (which of the Mac's input sources a device's keyboard switch chooses,
+  #482: the Latin one for a Latin keyboard, whose keys the device sends; under text the device
+  types itself, the Mac's layout for it or one that leaves it alone, never an input method, which
+  could compose it again; or as the Mac's own Caps Lock; and how: the Mac's shortcut Select the
+  previous input source where it goes there, pressed as a keyboard presses it, else a
+  selection; its log line and the TEST ONLY `SILL_TEST_INPUT_SOURCES`; pure,
+  `Tests/checks/input-source-switch`) and `MacInputSources` (Text Input Sources read at each
+  switch, on the main actor, and what was selected before; whether the Mac's own Caps Lock
+  switches, by HIToolbox's two private getters; a selection; a test host's own table),
   `WindowSizer` (Accessibility resize for the Aa scale, returning what it did,
   `Fit`; `placement/move/restore` for the virtual display; `AXWindows`,
   WindowRestore's reads and writes through Accessibility; `perform`, a window's
@@ -1332,7 +1352,15 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   a return, a move, locked already, another user, no display, no lock call, a quit,
   a crash, a pairing connection, a refused device, its display left on, only after a
   device away from home, and (2026-12-08) Wait before locking at 5 s with no wait hook:
-  a leave locked 5 s after, a drop's 30 s with a device back inside it, the default. `Scripts/recording-check/` (docs/recording-plan.md, gate G3): the recording rig,
+  a leave locked 5 s after, a drop's 30 s with a device back inside it, the default.
+  `Scripts/keyboard-check/live.py OUT` (TEST ONLY;
+  docs/steps/2026-12-21-fix-071-keys-2.md) runs four synthetic test hosts on loopback
+  (about 40 s) with the dry run's input log: a hover and a drag with their travel (#481),
+  ⌃←, right ⌥ as ⌘ and Hyper K as a keyboard's events (#549), and the iPad's keyboard
+  switched to English and to Chinese with what is typed right behind each switch (#482), by
+  the shortcut and by selection, on input sources of the host's own
+  (`SILL_TEST_INPUT_SOURCES`).
+  `Scripts/recording-check/` (docs/recording-plan.md, gate G3): the recording rig,
   the device's recorder without a device. `build.sh` makes `recordcheck` (recordcheck.swift with
   StreamProtocol, SillAudio's AudioDecoder, KeyframeRecovery, the three rules and StreamRecorder as one
   module; refused if it links a VTCompressionSession symbol) and `moviecheck` (AVFoundation reading
@@ -1656,10 +1684,18 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   This iPad › Keys, a Mac running the iPad app alone, on unless turned off,
   `Sill.macKeyCommands`, never sent; `claims`, the input view's key commands on a
   Mac with it on, DEBUG `-SillMacKeyCommands` over both; its words); pure,
-  `Tests/checks/hardware-keyboard`; pbxproj AC01/FC01), `DeviceIdlePolicy` (when Sill
+  `Tests/checks/hardware-keyboard`; pbxproj AC01/FC01), `HardwareKeyMap` (what the hardware
+  keyboard means to the Mac where iPadOS keeps a key for itself, #549 and #482: `OptionAsCommand`,
+  Settings › This iPad › Keys, Use Option as ⌘ (`Sill.optionAsCommand`, off), and `CapsLockUse`,
+  its Caps Lock (`Sill.capsLock`: Automatic unless chosen otherwise, Language on the Mac,
+  Hyper Key, This iPad Only), neither ever sent; `HardwareKeyMap`, each press and release
+  made the key the Mac is to have before ForwardedKeys sends it; `InputSourceFollow`, which changes
+  of the iPad's keyboard the Mac's input source follows; the words; pure, `Tests/checks/hardware-keys`;
+  pbxproj A549/F549), `DeviceIdlePolicy` (when Sill
   holds the device's own auto-lock off: while a window the person can see streams,
   until 10 minutes after the person last used it, and what counts as the person's
-  use, a transfer of files' progress among it; pure, `Tests/checks/device-idle`; pbxproj AE30/FE30; StreamScreen's
+  use, a transfer of files' progress, the camera and the microphone used by the Mac among it; pure,
+  `Tests/checks/device-idle`; pbxproj AE30/FE30; StreamScreen's
   `DeviceIdleTimer` carries it out, PR #230), `PictureInPicturePolicy` (Picture in Picture,
   #291: when a window's picture is offered and which window, what counts as watched, heard and
   running while it shows, the pause, what ends it, the session's end when it ends with Sill in the
@@ -1698,7 +1734,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   delay; `DeviceCamera`, the stream on `sill.camera.media` from the source through CameraStream and the
   encoder to SessionLink; ClientStats' camera fields and DeviceIdlePolicy's camera; A466/F466) and
   `CameraChip` (the indicator in the chip corner: "Camera" over "‹app› on ‹Mac›" with Stop, "Camera Paused",
-  the symbol alone in Full Screen; A467/F467); StreamScreen places the chip, the Settings panel's This iPad
+  the symbol alone in Full Screen and over an open panel; A467/F467) and `LiveSigns` (where that sign and the
+  microphone's stand among the chips: one column in the chips' corner, the signs nearest it, so nothing there covers them,
+  whatever is open but Settings; the symbol alone; a row at the top over the tour and the pairing overlay; past the recording's light where the two do not fit side by side; pure,
+  `Tests/checks/live-signs`; pbxproj A911/F911); StreamScreen places the column, the Settings panel's This iPad
   group has Share Camera (a beta) and Camera: Front | Back,
   `FullScreenPolicy` (full screen, docs/full-screen-plan.md: Sill's controls hidden from Settings › Full
   Screen, the picture in the screen's room; the swipe in from the left edge, `EdgeSwipe` (a finger landing
@@ -1707,11 +1746,17 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   after 12, back at 200), the preview's cut, `RevealCut` (each layout's picture's place, from its own
   geometry with DuoPosture's split and PhonePortraitLayout), the pointer's dwell at the edge, when it is
   offered, when the controls come back by themselves, the shake (`Sill.shakeToShowControls`), the Settings
-  rows' place, the hint, the room (and `hiddenRoom`, the same room measured while the controls show: the
+  rows' place, the hint, Start in Full Screen (`Start`: once, at a session's start, after the tour; `SessionClock`, when a
+  session and its connection began, a move keeping the first), the room (and `hiddenRoom`, the same room measured while the controls show: the
   viewport's `room`, by which the Mac's Virtual Desktop tells a turn from a tap, phase 2b), the words; pure,
   `Tests/checks/full-screen`;
-  pbxproj A279/F279),
-  `RevealEdgePan` (the swipe in's recognizer, a UIPanGestureRecognizer of Sill's on its window, only while
+  pbxproj A279/F279), `FullScreenKeyboard` (the device's keyboard in Full Screen by a swipe in from the right edge, issue
+  #528: its switch, `Sill.fullScreenKeyboard`, on unless turned off; the swipe's 16-pt band and the corners left to iOS,
+  when it does its work, and `Layout`, where the one row of keys, the black under it and the picture go with the keyboard
+  up; the words; pure, `Tests/checks/full-screen-keyboard`; pbxproj A528/F528; the row is `FullScreenKeyRow` in
+  PortraitStreamScreen.swift),
+  `RevealEdgePan` (the swipe in's recognizer, and at the right edge, `side`, the keyboard's: a UIPanGestureRecognizer of
+  Sill's on its window, only while
   hidden, which other recognizers wait for it, `EdgeRecognizers.waits` (never one that only watches,
   `WatchesTouchesOnly`), where a held stroke landed, `heldLanding`, for the picture's scroll, and a stroke
   it held until its lift, `releasedAtLift`; UIKit only, so Tests/touchrig compiles it; A27B/F27B) and `FullScreen`
@@ -1793,7 +1838,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `Tests/checks/picture-fit`; pbxproj A7F1/F7F1),
   `PictureSmoothing` (Picture Smoothing, issue #106 on addhumal's #107: This iPad's five levels, Automatic the
   system's layer and the default; which layer is fed the frames, `route`, with Picture in Picture; where the renderer
-  draws, `plan`, with pinch zoom; the filters' kernels and the reference resampler; pure, `Tests/checks/picture-smoothing`;
+  draws, `plan`, with pinch zoom; what becomes of a frame once iOS took the renderer's decoder, `feed`, a new one starting
+  at a keyframe alone; the filters' kernels and the reference resampler; pure, `Tests/checks/picture-smoothing`;
   pbxproj AB21/FB21), `StreamShader` (the renderer's two-pass Metal shader as text, held to the reference on the GPU by
   the same check; AB22/FB22) and `MetalStreamRenderer` (every level but Automatic: VideoToolbox's decode off the network
   queue, the newest frame drawn on its own queue, two drawables, a `CAMetalLayer` over the system's; AB23/FB23),
@@ -1815,10 +1861,12 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   the figures, the strip's and the panel's rows with VoiceOver's words, the Copy button's text without the Mac's name,
   and `place`, the first free corner of the picture's area clear of every rectangle kept off, else the best free band
   (`better`: the tallest, then the highest, then the leftmost; `band` in each column of `bandColumns`: the left edge and
-  just right of each rectangle), and `placePanel`, the panel at 120 points or else 88; pure,
+  just right of each rectangle), and `placePanel`, the panel at 120 points or else 88; `draws`, never over the open Apps
+  list; `Holders`, one battery watch for every window's overlay; pure,
   `Tests/checks/stats-for-nerds`; pbxproj A5D1/F5D1), `StatsOverlay` (the overlay on the stream screen, the strip or the
   panel with Copy and the minute's graph; `StatsSampler`, the figures once a second from `linkStats` only while the
-  switch is on, the display layer's renderer's shown and dropped frames, battery monitoring while on; the client's ask,
+  switch is on, the display layer's renderer's shown and dropped frames while its picture is the one on screen, battery
+  monitoring while on (`BatteryWatch`); the client's ask,
   `updateStatsAsk`; `.statsKeepOff()`, what the overlay keeps off; pbxproj A5D2/F5D2),
   `StreamClient+Viewport`, `ContentView` (connect screen with rows ending in
   Wired, Wi-Fi, Direct or Remote, the hint and Search Nearby, Add a Mac…, and
@@ -1993,11 +2041,13 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Photos; both Info.plists declare one document type (`public.item`,
   Alternate), open documents in place, share Documents in the Files app
   (UIFileSharingEnabled) and ask for add-only Photos access. Game controllers (docs/game-controller-plan.md §6):
-  `GamepadPolicy` (pure: when states go, the coalescer with its taps, 1 ms spacing and 250 ms heartbeat, the
+  `GamepadPolicy` (pure: when states go, the coalescer with its taps, 1 ms spacing and 250 ms heartbeat, nothing pressed
+  while nothing went, a refused message owed again; the list the Mac is owed, `ListLedger`; the
   paddles from a grip's extra buttons, the live readout, the rows' words; `Tests/checks/gamepad`),
-  `StreamClient+Gamepad` (`GamepadLink`: every controller, Bluetooth or wired, read report by report from
-  GameController's buffered input on `sill.pad`, and the touch controller's states, sent through
-  `SessionLink.sendPad`, never kept behind a fence; `PadReadings`, the live lines for Settings; the switch
+  `StreamClient+Gamepad` (`PadReader`: every controller, Bluetooth or wired, read once for every window, report by report
+  from GameController's buffered input on `sill.pad`; `GamepadLink`, a window's: those reports
+  and the touch controller's states, sent through
+  `SessionLink.sendPad`, never kept behind a fence, and the list, tried again until a move's fence is down; `PadReadings`, the live lines for Settings; the switch
   `Sill.gameController`, off), `TouchPadLayout` (pure: the touch controller's arrangement A at the largest scale that
   fits an area, `Placement` (where it goes upright and that the picture and the trackpad take no touches while it is
   on), which control a touch takes, the sticks, the D-pad and the fingers' tracker; `Tests/checks/gamepad`) and
@@ -2096,7 +2146,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Microphone, the app's one switch, off at every launch, and the permission, asked only as it is turned
   on; `MicrophoneHub`, the window the microphone goes from; the glue that steps MicrophonePolicy's
   DeviceLink on every change and starts or stops the recording; an interruption's pause; and `MicrophoneLight`,
-  the sign over both stream screens while the Mac hears this window's microphone). AudioOutput's
+  the sign while the Mac hears this window's microphone, placed by `LiveSigns`) and `DeviceMicrophone` (the device's own
+  rules beside MicrophonePolicy's: `Hold`, a call or an engine that would not start, and when it is tried again, since iOS
+  need not say a call's end; `Restarts`, the voice engine made again at most five times in ten seconds; the auto-lock
+  while it records and the row's sentence about it; pure, `Tests/checks/mic-device`; A912/F912). AudioOutput's
   engine runs in its voice mode while the window's microphone records (`setMicrophone`: voice
   processing, the tap on its input, other audio ducked as little as iOS allows), and `SharedSession`
   holds two needs, playing (`.playback`, mixing) and recording (`.playAndRecord`, `.voiceChat`, mixing,

@@ -195,6 +195,7 @@ struct Mac {
             for s in keys.text(from: d) { post(s) }
             for _ in string { log.append(.text); table = 0; real = 0 }   // a character (TypedKeys): no flag left after it
             judge("after text")
+        case .inputSource: break                                     // not a key (Tests/checks/hardware-keys)
         case .pointer, .scroll, .scrollGesture, .magnify, .rotate:
             log.append(.pointer(table))
             let stray = table & (modifierBits | fn) & ~accounted
@@ -797,7 +798,7 @@ struct Glue {
                 log.append("key \(s.virtualKey) \(s.down ? "down" : "up") (\(names(s.flags)))")
             }
         case .text: log.append("text")
-        case .scroll, .scrollGesture, .magnify, .rotate: log.append("scroll")
+        case .scroll, .scrollGesture, .magnify, .rotate, .inputSource: log.append("scroll")
         }
     }
     mutating func send(_ events: [InputEvent], placed: Bool, from c: Conn) { for e in events { input(e, placed: placed, from: c) } }
@@ -939,7 +940,7 @@ struct Board {
         case .text:
             for s in keys.text(from: d) { post(s, for: d) }
             posted.append(Posted(what: "text", device: d, up: false, thing: "text"))
-        case .scroll, .scrollGesture, .magnify, .rotate: posted.append(Posted(what: "scroll", device: d, up: false, thing: "scroll"))
+        case .scroll, .scrollGesture, .magnify, .rotate, .inputSource: posted.append(Posted(what: "scroll", device: d, up: false, thing: "scroll"))
         }
     }
     /// A gesture's shortcut (InputInjector.chord): none of a device's keys, down and up at once.
@@ -1733,7 +1734,7 @@ struct OldMac {
             log.append(.key(k, isDown, f)); table = f
             if isDown { down[k] = f } else { down[k] = nil }
         case .text: log.append(.text); table = 0
-        case .pointer, .scroll, .scrollGesture, .magnify, .rotate: log.append(.pointer(table))
+        case .pointer, .scroll, .scrollGesture, .magnify, .rotate, .inputSource: log.append(.pointer(table))
         }
     }
     mutating func send(_ events: [InputEvent]) { for e in events { input(e) } }
@@ -3232,6 +3233,9 @@ do {
                 let shown = ModifierLock.keyRowOnScreen(upright: upright, controlsHidden: hidden, rowDisplaced: displaced)
                 check(shown == (upright && !hidden && !displaced),
                       "upright \(upright), the controls hidden \(hidden), the row displaced \(displaced): a key row on screen \(shown)")
+                // Full Screen's own row over the device's keyboard (issue #528) shows them whichever way the device is held.
+                check(ModifierLock.keyRowOnScreen(upright: upright, controlsHidden: hidden, rowDisplaced: displaced, fullScreenRow: true),
+                      "upright \(upright), the controls hidden \(hidden): Full Screen's row is one")
             }
         }
     }

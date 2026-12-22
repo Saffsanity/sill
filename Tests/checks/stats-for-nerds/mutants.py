@@ -86,6 +86,12 @@ MUTANTS = [
     ("W15 jitter over the samples, not the changes", "        let j = sum / Double(samples.count - 1)\n", "        let j = sum / Double(samples.count)\n"),
     ("W16 the time zone ignored", "        f.timeZone = timeZone\n", "        f.timeZone = TimeZone(identifier: \"UTC\")\n"),
     ("W17 a remote route without its how", "            let text = f.remoteHow.map { \"\\(route), \\($0)\" } ?? route\n", "            let text = route\n"),
+    # Under the Apps list; the battery monitoring (the 0.7.1 reviews).
+    ("over the open Apps list", "{ switchOn && !appsListOpen }", "{ switchOn }"),
+    ("under the Apps list alone", "{ switchOn && !appsListOpen }", "{ switchOn && appsListOpen }"),
+    ("turned on by every window", "mutating func hold() -> Bool { count += 1; return count == 1 }", "mutating func hold() -> Bool { count += 1; return true }"),
+    ("put back by the first to go", "            count -= 1\n            return count == 0\n", "            count -= 1\n            return true\n"),
+    ("a release too many", "            guard count > 0 else { return false }\n", ""),
 ]
 caught = 0
 for name, old, new in MUTANTS:

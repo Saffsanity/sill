@@ -708,6 +708,8 @@ check("a key going down does (an arrow, a shortcut, a modifier)",
 check("a key going up does not", !R.movesCaret(.key(hidUsage: 0x50, down: false, modifiers: 0)))
 check("typed text does not, a backspace among it",
       !R.movesCaret(.text("a")) && !R.movesCaret(.text("\u{8}")) && !R.movesCaret(.text("send the build")) && !R.movesCaret(.text("你好")))
+check("nor does a switch of the Mac's input source (issue #482): what was typed before it is still revised",
+      !R.movesCaret(.inputSource(language: "zh-Hans")) && !R.movesCaret(.inputSource(language: nil)))
 check("nor does a Return or a Tab typed as text: what was typed is kept, what came before it made final (the fence)",
       !R.movesCaret(.text("\n")) && !R.movesCaret(.text("\t")) && !R.movesCaret(.text("\r"))
       && !R.movesCaret(.text("dear Ann,\nthanks")) && !R.movesCaret(.text("a\r\nb")))

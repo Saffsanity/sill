@@ -157,13 +157,15 @@ final class DeviceIdleTimer {
         var windows: [DeviceIdlePolicy.Window] = []
         for i in entries.indices {
             guard let client = entries[i].client, let window = entries[i].window else { continue }
-            let streaming = client.connected && client.active != .none
+            let streaming = DeviceIdlePolicy.inUse(connected: client.connected, streams: client.active != .none,
+                                                   camera: client.cameraLook.capturing, microphone: client.micRuns)
             let front = window.windowScene?.activationState == .foregroundActive
             if !front { entries[i].frontSince = nil } else if entries[i].frontSince == nil { entries[i].frontSince = now }
             let used = DeviceIdlePolicy.lastUse(.init(input: client.lastPersonInputAt, control: client.lastActionAt,
                                                       session: client.personSessionAt, front: entries[i].frontSince,
                                                       recording: client.recordingHoldsAwake(now: now),
-                                                      transfer: client.lastFileProgressAt, camera: client.lastCameraUseAt))
+                                                      transfer: client.lastFileProgressAt, camera: client.lastCameraUseAt,
+                                                      microphone: client.microphoneHoldsAwake(now: now)))
             windows.append(DeviceIdlePolicy.Window(foregroundActive: front, streaming: streaming, lastUsedAt: used))
         }
         let ends = DeviceIdlePolicy.holdEnds(windows, now: now, limit: Self.limit)
@@ -351,11 +353,19 @@ struct StreamScreen: View {
     @State private var hintFade: Task<Void, Never>? = nil
     /// How many times the hint has shown on this device (FullScreenPolicy.showsHint).
     @AppStorage(StreamScreen.fullScreenHintsKey) private var hintsShown = 0
+    /// Full Screen's keyboard (issue #528, FullScreenKeyboard): Swipe to Show Keyboard's switch, its own card by the right
+    /// edge the first few times, where the keyboard is, and, while it moves the picture, the space the picture has without
+    /// it, which is what the Mac is told.
+    @AppStorage(FullScreenKeyboard.switchKey) private var keyboardSwipe = FullScreenKeyboard.defaultOn
+    @AppStorage(FullScreenKeyboard.hintsKey) private var keyboardHintsShown = 0
+    @State private var keyboardHintShown = false
+    @ObservedObject private var keyboardFrame = KeyboardFrameMonitor.shared
+    @State private var spaceUnderKeyboard: CGSize = .zero
     /// Shake to Show Controls (Settings › This iPad): on unless turned off (FullScreenPolicy.shakeShows).
     @AppStorage(FullScreenPolicy.shakeKey) private var shakeShowsControls = true
-    /// Start in Full Screen (#416): the connection the controls last hid for by themselves (`connectedAt`).
+    /// Start in Full Screen (#416): its switch, and this session's start (FullScreenPolicy.Start).
     @AppStorage(FullScreenPolicy.startKey) private var startInFullScreen = false
-    @State private var startedFor: Date?
+    @State private var start = FullScreenPolicy.Start()
     /// Pinch (Settings › This iPad, PinchRouting, PR #261): Zoom Picture unless Zoom on ‹Mac› is chosen. Watched to
     /// undo the picture's zoom as fingers' pinch changes hands (`fingersPinch`), and for the tour's pinch row.
     @AppStorage(PinchRouting.zoomOnMacKey) private var pinchZoomsMac = PinchRouting.zoomOnMacDefault
@@ -400,6 +410,9 @@ struct StreamScreen: View {
         _chrome = State(initialValue: debug.startHidden ? .hidden : .shown)
         _reveal = State(initialValue: debug.startHidden ? debug.reveal : nil)
         _hintShown = State(initialValue: debug.startHidden && debug.hint != .off)
+        _keyboardHintShown = State(initialValue: debug.startHidden && debug.hint != .off
+                                   && (UserDefaults.standard.object(forKey: FullScreenKeyboard.switchKey) == nil
+                                       || UserDefaults.standard.bool(forKey: FullScreenKeyboard.switchKey)))
         // `-SillLocked cmd` and `-SillLatched shift`: the key row's modifiers as a hold and a tap leave them,
         // so a photo shows a lock and a latch (the harness never touches a cap).
         let keys = Self.debugModifiers
@@ -470,8 +483,12 @@ struct StreamScreen: View {
             let coverRooms = posture.hinge == .closed
                 ? CameraCorner.fullScreenRooms(DuoPosture.occlusions(geo, duoEnvironment), screen: DuoPosture.screen(geo, duoEnvironment))
                 : nil
-            let room = hidden ? coverRooms.map { CameraCorner.fullScreenPicture($0, video: client.videoSize) }
+            let wholeRoom = hidden ? coverRooms.map { CameraCorner.fullScreenPicture($0, video: client.videoSize) }
                 ?? side?.room(shownRoom, size: geo.size, pictureTop: sideTop) ?? shownRoom : shownRoom
+            // Full Screen with the person's keyboard up (issue #528): one row of keys over it, and upright the picture moved
+            // up over them, whole (FullScreenKeyboard.Layout).
+            let keyboardLayout = hidden ? fullScreenKeyboard(geo, posture: read, insets: insets, cover: coverRooms, room: wholeRoom) : nil
+            let room = keyboardLayout?.picture ?? wholeRoom
             // The same room measured whether the controls show or not, for the Mac's Virtual Desktop (`Viewport.room`).
             let readerTop = geo.safeAreaInsets.top
             // With the controls hidden the hinge does not count (`forLayout`), so neither does it here, shown or not: on the
@@ -491,6 +508,8 @@ struct StreamScreen: View {
                     layouts(duo, size: geo.size, posture: posture, largerKeyboard: largerKeyboard, hidden: hidden, room: room,
                             cover: cover.map { ($0, hidden ? geo.size.width : geo.size.width + $0.width) }, side: side)
                 }
+                // The picture goes up and comes back with the keyboard, as a phone's rows do (PortraitStreamScreen's lift).
+                .animation(.easeOut(duration: 0.25), value: keyboardLayout?.picture)
                 // Under the pairing overlay, the tour and Settings nothing takes a touch: not the bar, and
                 // not the stream's UIKit input view (nor, so, the Pencil, a hover or a key).
                 .allowsHitTesting(!overlayShown && tour == nil && !settingsOpen)
@@ -521,14 +540,37 @@ struct StreamScreen: View {
                 if hidden, let progress = reveal {
                     revealPreview(progress, size: geo.size, posture: read, insets: insets, cover: cover)
                 }
-                // The hint, the first few times the interface hides: how to bring it back, by the left edge.
-                if hidden, hintShown {
-                    FullScreenHint()
-                        .padding(.leading, room.minX + 18)
-                        .padding(.trailing, 18)
-                        .frame(width: geo.size.width, alignment: .leading)
-                        .position(x: geo.size.width / 2, y: room.midY)
-                        .transition(.opacity)
+                // Full Screen's key row, over the keyboard (issue #528): a sibling after the layouts, so its caps and the
+                // black round them take their touches over the stream's UIKit input view.
+                Group {
+                    if let keyboardLayout {
+                        FullScreenKeyRow(client: client, layout: keyboardLayout, size: geo.size, latched: $latched, locked: $locked,
+                                         hide: { toggleFullScreenKeyboard(by: "the row's Keyboard key") })
+                            .transition(.opacity)
+                    }
+                }
+                .animation(.easeOut(duration: 0.25), value: keyboardLayout)
+                // The hint, the first few times the interface hides: how to bring it back, by the left edge; and by the right
+                // edge, how to bring up the keyboard.
+                if hidden, hintShown || keyboardHintShown {
+                    VStack(spacing: 12) {
+                        if hintShown {
+                            FullScreenHint()
+                                .padding(.leading, room.minX + 18)
+                                .padding(.trailing, 18)
+                                .frame(width: geo.size.width, alignment: .leading)
+                                .transition(.opacity)
+                        }
+                        if keyboardHintShown {
+                            FullScreenKeyboardHint()
+                                .padding(.leading, 18)
+                                .padding(.trailing, max(0, geo.size.width - room.maxX) + 18)
+                                .frame(width: geo.size.width, alignment: .trailing)
+                                .transition(.opacity)
+                        }
+                    }
+                    .position(x: geo.size.width / 2, y: room.midY)
+                    .transition(.opacity)
                 }
                 // The chips' corner (docs/clipboard-plan.md; FileChip, docs/files-plan.md §10; #284; CameraChip,
                 // docs/camera-plan.md §6.1 point 9): siblings after the layouts, so their buttons take their touches
@@ -536,31 +578,17 @@ struct StreamScreen: View {
                 // the bar, off the link's line, inside the stream panel's corner; never while something is open over
                 // the stream. One of three at a time, as before: the files' chip (files first: the overview's §2.3),
                 // else a recording's note (#284; the clipboard's chip waits while it shows), else the clipboard's chip
-                // or its note. Share Camera's indicator (App Review 2.5.14) shares the corner, nearest its edge,
-                // whenever it says anything: over the drawer too, never under Settings (whose rows say it), the
-                // pairing overlay or the tour; in Full Screen the camera symbol alone.
-                if fileChipShows || recordingNoteShows || clipboardChipShows || cameraChipShows, let panel = tourTargets[.stream] {
-                    let corner = ClipboardPolicy.chipCorner(landscape: layout == .landscape, linkLineShown: streamLine != nil)
-                    // Never over the Keyboard toggle in the pane's other bottom corner (#215).
-                    let widest = corner == .bottomTrailing ? DuoPosture.clipboardChipMaxWidth(panel: panel, toggle: keyboardToggleFrame)
-                                                           : max(0, panel.width - 16)
-                    VStack(alignment: .trailing, spacing: 8) {
-                        if corner == .topTrailing, cameraChipShows { CameraChip(client: client, compact: hidden) }
-                        if fileChipShows {
-                            FileChip(client: client)
-                        } else if recordingNoteShows, let note = client.recordingNote {
-                            RecordingNoteView(note: note)
-                        } else if clipboardChipShows {
-                            ClipboardChip(client: client)
-                        }
-                        if corner == .bottomTrailing, cameraChipShows { CameraChip(client: client, compact: hidden) }
-                    }
-                    .frame(maxWidth: widest, alignment: .trailing)
-                    .padding(8)
-                    .frame(width: panel.width, height: panel.height,
-                           alignment: corner == .topTrailing ? .topTrailing : .bottomTrailing)
-                    .position(x: panel.midX, y: panel.midY)
-                    .transition(.opacity)
+                // or its note. The signs that this device's camera and microphone are live on the Mac (App Review 2.5.14)
+                // stand in the same column, nearest the corner, whatever is open but Settings (LiveSigns): nothing there
+                // can cover them, and over the tour and the pairing overlay they are drawn last.
+                let corner = LiveSigns.corner(landscape: layout == .landscape, linkLineShown: streamLine != nil, panel: signsPanel)
+                let column = LiveSigns.stack(camera: CameraChip.chip(client) != .none, microphone: MicrophoneLight.shows(client),
+                                             chip: fileChipShows || recordingNoteShows || clipboardChipShows,
+                                             settingsOpen: settingsOpen, corner: corner)
+                if !column.isEmpty, let panel = tourTargets[.stream] {
+                    cornerColumn(column, corner: corner, panel: panel, hidden: hidden, landscape: layout == .landscape)
+                        .transition(.opacity)
+                        .zIndex(signsPanel == .overlay ? 2 : 0)
                 }
                 // The Unlock button at a locked Mac (docs/unlock-biometric-plan.md): by itself while it offers (a password
                 // kept for this Mac, a paired session over TLS to the saved Mac, its own locked screen, a Mac that types
@@ -583,9 +611,10 @@ struct StreamScreen: View {
                 }
                 // Stats for Nerds (docs/stats-plan.md): a sibling after the layouts and the chips, so its own taps reach it over
                 // the stream's UIKit input view and nothing beside it is taken; under Settings, the tour and the pairing
-                // overlay. In the picture's area inside the safe area, at the first corner clear of what it keeps off,
-                // never across the Duo's fold (the book pose's band down the middle).
-                if Self.statsShown(statsSwitch), let panel = tourTargets[.stream] {
+                // overlay, and away while the Apps list is open, which lies over the picture too (StatsForNerds.draws). In
+                // the picture's area inside the safe area, at the first corner clear of what it keeps off, never across the
+                // Duo's fold (the book pose's band down the middle).
+                if StatsForNerds.draws(switchOn: Self.statsShown(statsSwitch), appsListOpen: drawerOpen), let panel = tourTargets[.stream] {
                     StatsOverlay(sampler: statsSampler,
                                  area: panel.intersection(Self.safeRect(size: geo.size, insets: insets, hidden: hidden)),
                                  keepOff: statsKeepOff + [keyboardToggleFrame, posture.info(in: geo.size).band].compactMap { $0 })
@@ -653,6 +682,8 @@ struct StreamScreen: View {
             .onChange(of: hiddenRoom.size, initial: true) { _, size in hiddenRoomSize = size }
             // Full Screen on the Duo's cover: the space the Mac is told in place of the picture's own frame.
             .onChange(of: hidden ? coverRoom?.size ?? .zero : .zero, initial: true) { _, size in coverSpace = size }
+            // The keyboard moves the picture in Full Screen, never what the Mac fits to it: the space it has without.
+            .onChange(of: keyboardLayout?.picture == nil ? .zero : wholeRoom.size, initial: true) { _, size in spaceUnderKeyboard = size }
             // The Duo's cover column, for a thumbnail's lights (drawn outside this reader).
             .onChange(of: cover, initial: true) { _, now in coverNow = now }
             // A thumbnail's lights hang from the strip, which Larger Picture's arrangement has none
@@ -668,7 +699,7 @@ struct StreamScreen: View {
             // Full screen's edges on the window: the swipe in from the left edge and the pointer at the edge
             // while the interface is hidden (nothing while it shows), the shake, and whether the window covers
             // the screen.
-            .background(fullScreenEdges)
+            .background(fullScreenEdges(free: geo.size.width - room.maxX, rowTop: keyboardLayout?.ground.minY))
             // The layouts and the overlays share this screen's space, and so its fold; the inner
             // display gives the picture the status bar's strip in every pose.
             .duoFold(posture, size: geo.size, screen: "stream screen")
@@ -678,7 +709,7 @@ struct StreamScreen: View {
                                                                                hidden: hidden, sideTop: sideTop),
                          screen: "stream screen", known: posture.hinge != .unknown)
             .duoStatusBar(posture, size: geo.size)
-            .modifier(FullScreenSystem(hidden: hidden))
+            .modifier(FullScreenSystem(hidden: hidden, trailing: keyboardSwipe))
             .environment(\.largerPictureOffered, offersLarger)
             // Whether the Mac takes a pinch, for every trackpad on this screen (TrackpadView: Pinch's Zoom on ‹Mac›).
             .environment(\.macTakesPinch, PinchRouting.macTakes(client.hostPinch))
@@ -782,12 +813,10 @@ struct StreamScreen: View {
         .onChange(of: FullScreenPolicy.mustShow(fullScreenSituation)) { _, reason in
             if let reason, chrome != .shown { showChrome(by: reason.rawValue, person: false) }
         }
-        // Start in Full Screen (#416): once per connection, as soon as a hide may start.
-        .onChange(of: FullScreenPolicy.startHides(switchOn: startInFullScreen, connectedAt: client.connectedAt,
-                                                  startedFor: startedFor, fullScreenSituation), initial: true) { _, hides in
-            guard hides else { return }
-            startedFor = client.connectedAt
-            hideChrome(by: "Start in Full Screen")
+        // Start in Full Screen (#416): once, at the session's start, after what the tour owes; turned on during a
+        // session, from the next one (FullScreenPolicy.Start).
+        .onChange(of: startLook, initial: true) { _, look in
+            if start.look(look), hideChrome(by: "Start in Full Screen") { start.hid() }
         }
         // The stream rate follows the panel (`StreamClient.wantedFPS`): re-send when Low Power Mode
         // toggles or the screen's mode changes. Both notifications can arrive off the main thread.
@@ -870,10 +899,53 @@ struct StreamScreen: View {
         clipboardChipAllowed && !recordingNoteShows && (client.clipboardChip || client.clipboardNote != nil)
     }
 
-    /// Share Camera's indicator shows now (CameraChip): whatever is open over the stream but Settings, whose rows say
-    /// it, the pairing overlay (its scanner pauses the camera) and the tour.
-    private var cameraChipShows: Bool {
-        !settingsOpen && !overlayShown && !tourOnScreen && CameraChip.chip(client) != .none
+    /// What is open over the picture, for the signs' place and size (LiveSigns).
+    private var signsPanel: LiveSigns.Panel { overlayShown || tour != nil ? .overlay : drawerOpen ? .appsList : .none }
+
+    /// The chips' corner of the stream panel: `column`, LiveSigns' from the top down, in `corner`; a row there over the tour
+    /// and the pairing overlay.
+    private func cornerColumn(_ column: [LiveSigns.Item], corner: ClipboardPolicy.Corner, panel: CGRect, hidden: Bool,
+                              landscape: Bool) -> some View {
+        // Never over the Keyboard toggle in the pane's other bottom corner (#215).
+        let widest = corner == .bottomTrailing ? DuoPosture.clipboardChipMaxWidth(panel: panel, toggle: keyboardToggleFrame)
+                                               : max(0, panel.width - 2 * LiveSigns.inset)
+        let edge = LiveSigns.edge(width: panel.width, wide: LiveSigns.wide(column, fullScreen: hidden, panel: signsPanel),
+                                  recording: client.recording.lit, landscape: landscape, linkLineShown: streamLine != nil)
+        return Group {
+            if let row = LiveSigns.row(column, panel: signsPanel) {
+                HStack(spacing: LiveSigns.gap) { ForEach(row, id: \.self) { cornerItem($0, hidden: hidden) } }
+            } else {
+                VStack(alignment: .trailing, spacing: LiveSigns.gap) { ForEach(column, id: \.self) { cornerItem($0, hidden: hidden) } }
+            }
+        }
+        .frame(maxWidth: widest, alignment: .trailing)
+        .padding(.horizontal, LiveSigns.inset)
+        .padding(corner == .topTrailing ? .top : .bottom, edge)
+        .frame(width: panel.width, height: panel.height, alignment: corner == .topTrailing ? .topTrailing : .bottomTrailing)
+        .position(x: panel.midX, y: panel.midY)
+        // Over the tour's cards and the pairing overlay the signs take no touch meant for a button under them.
+        .allowsHitTesting(signsPanel != .overlay)
+    }
+
+    /// One of the corner's: a sign, whole or its symbol alone, or the chip.
+    @ViewBuilder private func cornerItem(_ item: LiveSigns.Item, hidden: Bool) -> some View {
+        let compact = LiveSigns.compact(item, fullScreen: hidden, panel: signsPanel)
+        switch item {
+        case .camera: CameraChip(client: client, compact: compact)
+        case .microphone: MicrophoneLight(client: client, compact: compact)
+        case .chip: cornerChip
+        }
+    }
+
+    /// The one chip in the corner now: a file's, else a recording's note, else the clipboard's or its note.
+    @ViewBuilder private var cornerChip: some View {
+        if fileChipShows {
+            FileChip(client: client)
+        } else if recordingNoteShows, let note = client.recordingNote {
+            RecordingNoteView(note: note)
+        } else if clipboardChipShows {
+            ClipboardChip(client: client)
+        }
     }
 
     /// The chip itself on screen, not its note in its place: its time runs only then.
@@ -927,7 +999,8 @@ struct StreamScreen: View {
                 try? await Task.sleep(for: .seconds(delay))
                 if Task.isCancelled { return }
             }
-            let panel = coverSpace.width > 0 && coverSpace.height > 0 ? coverSpace : panelSize
+            let panel = coverSpace.width > 0 && coverSpace.height > 0 ? coverSpace
+                : spaceUnderKeyboard.width > 0 && spaceUnderKeyboard.height > 0 ? spaceUnderKeyboard : panelSize
             guard client.connected, panel.width > 0, panel.height > 0 else { return }
             let fps = StreamClient.wantedFPS(remote: client.awayCapsFrameRate)
             // The room with the controls hidden (phase 2b): none before the screen has measured one.
@@ -1088,6 +1161,9 @@ struct StreamScreen: View {
                 if chrome == .shown { hideChrome(by: "the harness") } else { showChrome(by: "the harness") }
             }
         }
+        for time in fullScreen.keys {
+            after(time) { toggleFullScreenKeyboard(by: "the harness, as the swipe in from the right edge") }
+        }
         for time in fullScreen.swipes {
             // Its progress in five steps of 0.1, 30 ms apart, then its lift at a flick's speed.
             for step in 1...5 {
@@ -1123,7 +1199,7 @@ struct StreamScreen: View {
                 NotificationCenter.default.post(name: .sillDeviceShaken, object: window)
             }
         }
-        if fullScreen.startHidden, fullScreen.hint == .every { showHint() }
+        if fullScreen.startHidden, fullScreen.hint == .every { showHint(controls: true, keyboard: keyboardSwipe) }
         // `-SillDrawerOpenAt <s>`: the Apps list opened s seconds in as the Apps button opens it, its motion and all (the
         // mock too; `-SillDrawer 1` opens it from the start there), so the harness can photograph its frames with
         // `-SillSlowMotion`.
@@ -1412,7 +1488,7 @@ struct StreamScreen: View {
     /// `waitsForClose`: the tour, full screen), and only if the session is still the one it closed in.
     private func afterSettings(_ why: SettingsPane.Close, _ then: @escaping @MainActor () -> Void) {
         guard why.waitsForClose else { then(); return }
-        let mark = client.connectedAt
+        let mark = client.sessionBeganAt
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(SettingsPane.closeSeconds))
             guard sameSession(mark) else { return }         // the session ended meanwhile
@@ -1452,9 +1528,13 @@ struct StreamScreen: View {
     /// Full screen's edges on the window: the swipe in from the left edge and the pointer at the edge while the
     /// interface is hidden (while it shows nothing of full screen's listens), the shake, whether the window
     /// covers the screen, and its safe area.
-    private var fullScreenEdges: FullScreenEdges {
+    /// `free`: how much of this screen's right edge has no picture; `rowTop`: where the key row over the keyboard begins (nil
+    /// without one): the keyboard's swipe in from the right edge (issue #528).
+    private func fullScreenEdges(free: CGFloat, rowTop: CGFloat?) -> FullScreenEdges {
         FullScreenEdges(
             hidden: chrome != .shown,
+            keyboardSwipe: keyboardSwipe, keyboardFree: free, keyboardRowTop: rowTop,
+            onKeyboardSwipe: { toggleFullScreenKeyboard(by: "the swipe in from the right edge") },
             onReveal: { state, travel, speed, width in revealMoved(state, travel: travel, speed: speed, width: width) },
             onDwell: { showChrome(by: "the pointer at the left edge") },
             onShake: {
@@ -1486,6 +1566,15 @@ struct StreamScreen: View {
                                    linkLine: linkReportLine != nil,
                                    lockCover: client.lockShade != nil,
                                    offConsoleView: client.lockView)
+    }
+
+    /// What Start in Full Screen goes by now (FullScreenPolicy.Start). The tour has decided once `considerTour` said so for
+    /// this session, or where it never runs by itself (a Debug build without `-SillTourState`).
+    private var startLook: FullScreenPolicy.Start.Look {
+        let used = [client.lastInputAt, client.lastActionAt].compactMap { $0 }.max()
+        return .init(switchOn: startInFullScreen, session: client.sessionBeganAt,
+                     tourDecided: client.tourSession.decided || !tourStore.automatic,
+                     used: used.flatMap { u in pictureAt.map { u > $0 } } ?? false, situation: fullScreenSituation)
     }
 
     /// Settings › Full Screen's row: dimmed while a hide could not start (nothing streams, the window does
@@ -1668,13 +1757,14 @@ struct StreamScreen: View {
     /// may start (FullScreenPolicy.hideAllowed). The person's own software keyboard goes with it (a hardware
     /// keyboard's hold stays, and keeps typing to the Mac: HardwareKeyboardPolicy.toggled), and comes back with
     /// the interface. The hint the first few times; VoiceOver hears where the controls went every time.
-    private func hideChrome(by how: String, keyboardWasUp: Bool? = nil) {
-        guard chrome == .shown else { return }
+    @discardableResult
+    private func hideChrome(by how: String, keyboardWasUp: Bool? = nil) -> Bool {
+        guard chrome == .shown else { return true }
         guard FullScreenPolicy.hideAllowed(fullScreenSituation) else {
             #if DEBUG
             print("full screen: \(how): not now (" + (FullScreenPolicy.mustShow(fullScreenSituation)?.rawValue ?? "something is open") + ")")
             #endif
-            return
+            return false
         }
         keyboardBeforeHide = keyboardWasUp ?? keyboardShown
         if keyboardShown { overlay.toggleKeyboard() }
@@ -1683,15 +1773,17 @@ struct StreamScreen: View {
         withAnimation(chromeMotion) { chrome = chrome.afterHide }
         applyShakeToUndo()
         client.noteAction()
-        if FullScreenPolicy.showsHint(shownBefore: hintsShown, forced: hintForced) {
-            hintsShown += 1
-            showHint()
-        }
+        let hint = FullScreenPolicy.showsHint(shownBefore: hintsShown, forced: hintForced)
+        let keyboardHint = keyboardSwipe && FullScreenPolicy.showsHint(shownBefore: keyboardHintsShown, forced: hintForced)
+        if hint { hintsShown += 1 }
+        if keyboardHint { keyboardHintsShown += 1 }
+        if hint || keyboardHint { showHint(controls: hint, keyboard: keyboardHint) }
         // The screen is new to VoiceOver (the picture alone): it reads it afresh, and says where the controls went.
         UIAccessibility.post(notification: .screenChanged, argument: FullScreenPolicy.Copy.announcement)
         #if DEBUG
         print("full screen: hidden by \(how)" + (keyboardBeforeHide ? "; the keyboard comes back with the controls" : ""))
         #endif
+        return true
     }
 
     /// Brings the interface back: the swipe in, a shake, an assistive technology, the pointer at the edge, the
@@ -1704,6 +1796,7 @@ struct StreamScreen: View {
             chrome = chrome.afterReveal
             reveal = nil
             hintShown = false
+            keyboardHintShown = false
         }
         applyShakeToUndo()
         if keyboardBeforeHide { overlay.setKeyboard(shown: true) }
@@ -1732,17 +1825,65 @@ struct StreamScreen: View {
         afterSettings(.fullScreen) { hideChrome(by: "Settings › Full Screen", keyboardWasUp: keyboard) }
     }
 
-    /// The hint: on, then faded after `hintSeconds` (DEBUG `-SillFullScreenHint hold` keeps it).
-    private func showHint() {
+    /// The hint, how to bring the controls back, and the keyboard's, each where it is due: on, then faded after `hintSeconds`,
+    /// two of them after a little longer (DEBUG `-SillFullScreenHint hold` keeps them).
+    private func showHint(controls: Bool, keyboard: Bool) {
         hintFade?.cancel()
-        withAnimation(.easeOut(duration: 0.2)) { hintShown = true }
+        withAnimation(.easeOut(duration: 0.2)) { hintShown = controls; keyboardHintShown = keyboard }
         #if DEBUG
         if FullScreenDebug.current.hint == .hold { return }
         #endif
         hintFade = Task { @MainActor in
-            try? await Task.sleep(for: .seconds(FullScreenPolicy.hintSeconds))
-            if !Task.isCancelled { withAnimation(.easeOut(duration: 0.35)) { hintShown = false } }
+            try? await Task.sleep(for: .seconds(controls && keyboard ? FullScreenKeyboard.bothHintsSeconds : FullScreenPolicy.hintSeconds))
+            if !Task.isCancelled { withAnimation(.easeOut(duration: 0.35)) { hintShown = false; keyboardHintShown = false } }
         }
+    }
+
+    // MARK: Full screen's keyboard (issue #528)
+
+    /// Whether Full Screen's key row shows: the person's keyboard up while the interface is hidden. What it latched and
+    /// locked then rides the keys, as any key row's (ModifierLock.keyRowOnScreen).
+    private var fullScreenRowShown: Bool { chromeHidden && keyboardShown && keyboardFrame.frame != nil }
+
+    /// Where Full Screen's key row and picture go with the person's keyboard up; nil without one, and on the half folded Duo
+    /// until Sill has read where iOS's keyboard begins (KeyboardFrameMonitor). `room`: the picture's own without a keyboard.
+    private func fullScreenKeyboard(_ geo: GeometryProxy, posture: DuoPosture, insets: FullScreenPolicy.Insets,
+                                    cover: CameraCorner.FullScreenRooms?, room: CGRect) -> FullScreenKeyboard.Layout? {
+        guard keyboardShown, let frame = keyboardFrame.frame else { return nil }
+        let size = geo.size, origin = geo.frame(in: .global).origin
+        let keyboard = frame.offsetBy(dx: -origin.x, dy: -origin.y)
+        guard keyboard.minY < size.height else { return nil }
+        // Half folded, iOS reports every keyboard as the whole page under the fold (DuoPosture.keyboardGlass).
+        let fold = DuoPosture.keyboardFold(posture.forLayout(controlsHidden: true).info(in: size), band: posture.foldBand(in: size),
+                                           reportedTop: keyboard.minY).horizontalBand
+        var screen = FullScreenKeyboard.Screen(size: size, left: insets.left, right: insets.right, hole: cover?.hole,
+                                               bottom: insets.bottom, fold: fold)
+        if let fold {
+            let read = keyboardFrame.read.map { $0.offsetBy(dx: -origin.x, dy: -origin.y) }
+            guard let top = DuoPosture.keyboardGlass(reported: keyboard.minY, read: read, size: size, controlsTop: fold.maxY,
+                                                     laptop: true)?.top else { return nil }
+            screen.glass = top
+        } else if keyboard.width >= size.width - 1, keyboard.maxY >= size.height - 1 {
+            screen.glass = keyboard.minY
+        }
+        let fitted = CameraCorner.fit(client.videoSize, in: room)
+        let shown = fitted == .zero ? room : CGRect(x: room.midX - fitted.width / 2, y: room.midY - fitted.height / 2,
+                                                    width: fitted.width, height: fitted.height)
+        return FullScreenKeyboard.Layout(screen, rooms: cover.map { [$0.under, $0.beside] } ?? [room], video: client.videoSize, shown: shown)
+    }
+
+    /// The device's keyboard up or away in Full Screen, the controls staying where they are: the swipe in from the right edge,
+    /// the lit key of the row over it, an assistive technology's action, the harness. Once the person has said so here, it no
+    /// longer comes back with the controls because it was up before them.
+    private func toggleFullScreenKeyboard(by how: String) {
+        guard chrome != .shown else { return }
+        #if DEBUG
+        print("full screen: the keyboard \(keyboardShown ? "away" : "up") by \(how)")
+        #endif
+        keyboardBeforeHide = false
+        if keyboardHintShown { withAnimation(.easeOut(duration: 0.2)) { keyboardHintShown = false } }
+        overlay.toggleKeyboard()
+        client.noteAction()
     }
 
     /// DEBUG `-SillFullScreenHint 1`: the hint every time.
@@ -1879,11 +2020,12 @@ struct StreamScreen: View {
     /// The tour is on screen (not put aside under the pairing overlay).
     private var tourOnScreen: Bool { tour != nil && !overlayShown }
 
-    /// Whether the session a piece of the tour's delayed work began in (`client.connectedAt` then) is
+    /// Whether the session a piece of the tour's delayed work began in (`client.sessionBeganAt` then) is
     /// still the one on screen. A stream screen that has gone keeps its last state, and work it left
     /// waiting would act on it (a DEBUG stand-in pressed a card's Next after its session ended), and
-    /// now write the next session's `client.tourSession`.
-    private func sameSession(_ mark: Date?) -> Bool { client.connected && client.connectedAt == mark }
+    /// now write the next session's `client.tourSession`. A move to another connection is the same session
+    /// (one often moves within its first second, when the tour's decision waits out its beat).
+    private func sameSession(_ mark: Date?) -> Bool { client.connected && client.sessionBeganAt == mark }
     /// The card on screen, if any.
     private var tourCard: TourTopic? { tourOnScreen ? tour?.at : nil }
 
@@ -1988,7 +2130,7 @@ struct StreamScreen: View {
         pictureAt = ProcessInfo.processInfo.systemUptime
         #if DEBUG
         let debug = TourDebug.current
-        let mark = client.connectedAt
+        let mark = client.sessionBeganAt
         if let step = debug.start {
             // A turn later, once the screen has said which layout it is.
             Task { @MainActor in
@@ -2076,7 +2218,7 @@ struct StreamScreen: View {
                 tourLog("waiting until 1.0 s after the \(session.decided && layoutAt > (pictureAt ?? 0) ? "turn" : "picture")")
             }
             #endif
-            let mark = client.connectedAt
+            let mark = client.sessionBeganAt
             tourWait = Task { @MainActor in
                 try? await Task.sleep(for: .seconds(max(0.01, until - ProcessInfo.processInfo.systemUptime)))
                 if !Task.isCancelled, sameSession(mark) { considerTour() }
@@ -2218,7 +2360,7 @@ struct StreamScreen: View {
         case .skip(let s): seconds = s; skip = !tourSkipPressed
         }
         if skip { tourSkipPressed = true }
-        let mark = client.connectedAt
+        let mark = client.sessionBeganAt
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(seconds))
             guard sameSession(mark), tour?.at == run.at, tourOnScreen else { return }
@@ -2311,7 +2453,9 @@ struct StreamScreen: View {
                              zoom: zoom,
                              hidden: hidden, room: room, preview: preview,
                              chromeTransition: chromeTransition,
-                             showChrome: { showChrome(by: "an assistive technology") })
+                             showChrome: { showChrome(by: "an assistive technology") },
+                             fullScreenRow: hidden && fullScreenRowShown,
+                             fullScreenKeyboard: { toggleFullScreenKeyboard(by: "an assistive technology") })
     }
 
     /// The stream panel's shape: rounded inside its margin, square while full screen.
@@ -2342,7 +2486,9 @@ struct StreamScreen: View {
         let square = hidden || edgeToEdge
         // A layout on its side has no key row, so nothing typed or clicked in it carries what the portrait
         // row latched or locked (ModifierLock.carried, #268).
-        let keys = ModifierLock.keyRowOnScreen(upright: false, controlsHidden: hidden, rowDisplaced: false)
+        // Full Screen's row over the keyboard shows them (issue #528).
+        let keys = ModifierLock.keyRowOnScreen(upright: false, controlsHidden: hidden, rowDisplaced: false,
+                                               fullScreenRow: hidden && fullScreenRowShown)
         return ZStack(alignment: .topLeading) {
             HoleFill(color: .black, hole: hole)
 
@@ -2369,6 +2515,7 @@ struct StreamScreen: View {
                              macTakesPinch: { PinchRouting.macTakes(client.hostPinch) },
                              macHasISOKeys: { ISOKeys.macHasThem(keyRepeat: client.hostKeyRepeat) },
                              macHasLanguageKeys: { LanguageKeys.macHasThem(keyRepeat: client.hostKeyRepeat) },
+                             macSwitching: { client.macSwitching },
                              readZoom: { [zoom] in zoom.zoom },
                              writeZoom: { [zoom] in zoom.set($0) })
                 // Trackpad mode (TouchMode, #178): the whole picture is the Mac's trackpad, over the input view,
@@ -2403,11 +2550,11 @@ struct StreamScreen: View {
             .overlay { LockedMacShade(client: client) }
             // A recording's count and light (#284), over the cover too: it records what the Mac sends.
             .overlay { RecordingLight(client: client, linkLineShown: streamLine != nil) }
-            .overlay { MicrophoneLight(client: client) }
             .overlay(alignment: .top) { LinkLineView(text: streamLine, lines: streamLineLines) }
             // Full screen: the picture as one element for VoiceOver, Switch Control and Voice Control.
             .overlay { HiddenPictureElement(hidden: hidden, mac: client.macName.isEmpty ? "The Mac" : client.macName,
-                                            show: { showChrome(by: "an assistive technology") }) }
+                                            show: { showChrome(by: "an assistive technology") }, keyboardShown: keyboardShown,
+                                            keyboard: { toggleFullScreenKeyboard(by: "an assistive technology") }) }
             .clipShape(streamShape(square))
             .overlay(streamShape(square).strokeBorder(Color.white.opacity(square ? 0 : 0.09), lineWidth: 1))
             // The panel itself, inside the padding: the size the host fits the Mac window to.

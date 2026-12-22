@@ -178,6 +178,28 @@ never recognize, so they never wait: made to wait for the first build's flick, U
 the first stroke it held. The recognizer calls super in every touch override (UIKit's subclassing contract), and
 takes no Pencil and no pointer (`allowedTouchTypes`).
 
+## The keyboard's swipe, from the right edge (issue #528, 2026-12-21)
+
+Noah, of the mockups: a swipe in from the right edge brings up the device's keyboard with the controls still hidden, and the
+same swipe, the lit key at the end of the row over it, or the keyboard's own dismissal puts it away
+(`FullScreenKeyboard`; Settings › Picture and Display › Swipe to Show Keyboard, on unless turned off).
+
+| | value | why |
+|---|---|---|
+| band | 16 pt from the right edge; all of the housing's side where the picture leaves it clear | narrower than the left edge's 24 since the Mac's scroll bars are here. Noah's landings: 0 to 9 pt upright, up to 21 at speed on an iPad's side: those few want a second try. |
+| corners | the top and bottom 44 pt are iOS's | Control Center comes from the top right corner, the Home bar and an iPad's Quick Note from the bottom one. With the keyboard up, nothing on the key row either: it slides under a finger itself. |
+| judged | the left edge's own rule (`EdgeSwipe`), the distance counted from the right edge | 8 pt of travel, leftward and no steeper than 45°, let go by 0.3 s. A scroll bar is dragged up or down, and clicked with a tap: both stay the Mac's. |
+| does its work | 40 pt in, or a flick of 300 pt/s after 12 pt, at its lift | nothing follows the finger here, so it comes as soon as the finger means it. |
+
+The cost: while hidden, a leftward drag that starts within 16 pt of the right edge (a window's edge pulled in, a text selected
+from its end) never reaches the Mac. iOS: an iPhone has no gesture of its own at that edge in any orientation; an iPad brings a
+Slide Over window put aside there back in, which waits for a second swipe while hidden (`defersSystemGestures`, as at the left).
+
+With the keyboard up (`FullScreenKeyboard.Layout`): one row of keys, 44 pt tall, stands over its glass (esc, tab, the modifiers, the
+arrows where all eleven caps are 44 pt wide, and the Keyboard key, lit); upright the picture moves up over it, whole, only
+as far as it must, and one too tall is made to fit; on its side it stays and the keyboard covers its lower part. The Mac is told
+nothing: no window and no Virtual Desktop is resized for a keyboard.
+
 ## The preview: the controls, and nothing of the picture's place
 
 Until the controls land, the swipe in's preview draws them with the background they sit on (the black between
@@ -224,7 +246,7 @@ indicator too); DEBUG `-SillFullScreenRoom screen|housing|safe`.
 ## The software keyboard, the hardware keyboard, the rest (open questions 7, 8, 9)
 
 - Hiding takes the person's own software keyboard down (it would cover half the picture); it comes back
-  with the controls. A hardware keyboard's hold stays (HardwareKeyboardPolicy: the Keyboard button's toggle
+  with the controls, unless the keyboard's own swipe was used meanwhile (above). A hardware keyboard's hold stays (HardwareKeyboardPolicy: the Keyboard button's toggle
   from the person's to the hardware keyboard's), so typing on one keeps reaching the Mac while hidden. No key
   of Sill's own shows the controls: keys belong to the Mac.
 - Picture in Picture: unchanged (it takes the picture's layer whatever the layout). The Mac's pointer
@@ -269,8 +291,8 @@ indicator too); DEBUG `-SillFullScreenRoom screen|housing|safe`.
 5. Where the hidden picture goes: clear of the housing, under the home indicator (photos of the three).
 6. The hint: the first 3 times, 2.5 s; VoiceOver every time.
 7. A hardware keyboard shortcut to show the controls: none (keys belong to the Mac).
-8. The software keyboard: down while hidden, back with the controls; to type while hidden, a hardware
-   keyboard, or show the controls.
+8. The software keyboard: down as the controls hide, back with them. To type while hidden: the swipe in from the right
+   edge since 2026-12-21 (issue #528), or a hardware keyboard.
 9. The pointer at the left edge: half a second within 1 pt of it. With the Mac's Dock on the left, its
    own edge, this can bring the controls back as the Dock shows.
 10. The iPad's status bar comes back as the swipe in lands, so the shown layout settles 24 pt lower then.

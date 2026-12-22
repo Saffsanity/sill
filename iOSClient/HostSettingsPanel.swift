@@ -133,6 +133,8 @@ struct HostSettingsPanel: View {
     @AppStorage(SoftNewlines.switchKey) private var dictatedLineBreaks = SoftNewlines.defaultOn
     /// Shake to Show Controls (full screen, docs/full-screen-plan.md): on unless turned off, never sent.
     @AppStorage(FullScreenPolicy.shakeKey) private var shakeShowsControls = true
+    /// Swipe to Show Keyboard (issue #528, FullScreenKeyboard): on unless turned off, read by the stream screen, never sent.
+    @AppStorage(FullScreenKeyboard.switchKey) private var keyboardSwipe = FullScreenKeyboard.defaultOn
     @AppStorage(FullScreenPolicy.startKey) private var startInFullScreen = false
     /// Record Sound (#284, #303's key): the Mac's sound in the next recording, while it sends it; on unless turned
     /// off, never sent.
@@ -250,7 +252,8 @@ struct HostSettingsPanel: View {
     /// a short screen shows it (SettingsMenus.anchor: `gestures`, `sound`, `mute`, `reverse`, `follow`, `touch`,
     /// `speed`, `commands`, `hold`, `typing`, `clipboard`, `clipboardgroup`, `pinch`, `pip`, `holddrag`, `fullscreen`,
     /// `vdesk`, `bring`, `keys`, `camera`, `cameracorner`, `appicon`, `recording`, `pencil`, `files`, `getfiles`, `sync`,
-    /// `thanks`, `name`, `gamepad`, `mic`, `unlock`, `background`, `direct`, `away`, `smoothing`, `tour`, `stats`;
+    /// `thanks`, `name`, `gamepad`, `mic`, `unlock`, `background`, `direct`, `away`, `smoothing`, `tour`, `stats`,
+    /// `keyboardswipe`;
     /// `-SillMicCase` sets the microphone's state). DEBUG `-SillSettingsPage <page>` (`picture`, `sound`, `touch`, `keyboard`,
     /// `controllers`, `pencil`, `files`, `recording`, `connection`, `look`, `about`): Settings opens on that page.
     /// DEBUG `-SillThanks 1`: the thank-you page open as the pane appears (a harness photo of it); never in Release.
@@ -1063,6 +1066,7 @@ struct HostSettingsPanel: View {
         case .largerPicture: return AnyView(largerPictureRow)
         case .startInFullScreen: return AnyView(startInFullScreenRow)
         case .shake: return AnyView(shakeRow)
+        case .keyboardSwipe: return AnyView(keyboardSwipeRow)
         case .pictureInPicture: return AnyView(pictureInPictureRow)
         case .statsForNerds: return AnyView(statsForNerdsRow)
         case .sendAudio: return AnyView(sendAudio)
@@ -1306,6 +1310,20 @@ struct HostSettingsPanel: View {
                 }
             }
             Footnote(text: FullScreenPolicy.Copy.shakeFootnote(device: device))
+        }
+    }
+
+    /// Swipe to Show Keyboard (issue #528): Full Screen's keyboard by a swipe in from the right edge, on unless turned off.
+    @ViewBuilder private var keyboardSwipeRow: some View {
+        if fullScreen != nil {
+            Rows {
+                Toggle(isOn: $keyboardSwipe) {
+                    Text(FullScreenKeyboard.Copy.title).foregroundStyle(Palette.text)
+                }
+                .rowFrame()
+                .onChange(of: keyboardSwipe) { _, _ in client.noteAction() }
+            }
+            Footnote(text: FullScreenKeyboard.Copy.footnote)
         }
     }
 
@@ -2016,6 +2034,8 @@ struct HostSettingsPanel: View {
             }
             Footnote(text: MacKeyCommands.Copy.footnote(mac: mac))
         }
+        // Use Option as ⌘ and Caps Lock (HardwareKeyMap, issues #549 and #482): while a hardware keyboard is attached.
+        HardwareKeyRows(mac: mac, device: device, onAMac: Self.onAMac, macSwitches: client.hostCapsLockSwitches)
     }
 
     /// The Mac's window list said it takes a two-finger pinch and turn (`WindowList.pinch`).
@@ -2763,6 +2783,54 @@ private struct ClipboardPasteRow: View {
         }
         .id(typeSize)
         .rowFrame()
+    }
+}
+
+/// A hardware keyboard's own rows, the last of the Keys group (issues #549 and #482; HardwareKeyMap): Use Option as ⌘,
+/// off unless chosen, and Caps Lock, Automatic unless chosen otherwise, each with what the choice does under it. This
+/// device's own, never sent; read by the stream's input view as each key goes down. Shown while a hardware keyboard is
+/// attached, or where one of the two was changed, so it can always be changed back. On a Mac running the iPad app Caps
+/// Lock is that Mac's (CapsLockUse.acting), so its row is not there.
+private struct HardwareKeyRows: View {
+    let mac: String
+    let device: String
+    let onAMac: Bool
+    /// The Mac's own Caps Lock switches its input source.
+    let macSwitches: Bool
+    @AppStorage(OptionAsCommand.key) private var storedOption = OptionAsCommand.standard.rawValue
+    @AppStorage(CapsLockUse.key) private var storedCapsLock = CapsLockUse.standard.rawValue
+    @ObservedObject private var keyboards = HardwareKeyboardMonitor.shared
+
+    private var option: OptionAsCommand { .stored(storedOption) }
+    private var capsLock: CapsLockUse { .stored(storedCapsLock) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if keyboards.attached || option != .standard || capsLock != .standard {
+                Rows {
+                    AdaptiveRow(title: OptionAsCommand.Copy.title, since: nil) {
+                        Picker(OptionAsCommand.Copy.title, selection: Binding(get: { option }, set: { storedOption = $0.rawValue })) {
+                            ForEach(OptionAsCommand.allCases, id: \.self) { Text(OptionAsCommand.Copy.choice($0)).tag($0) }
+                        }
+                        .pickerStyle(.menu)
+                        .fixedSize()
+                    }
+                }
+                Footnote(text: OptionAsCommand.Copy.footnote(option, mac: mac, keeper: onAMac ? "This Mac" : "This \(device)"))
+                if !onAMac {
+                    Rows {
+                        AdaptiveRow(title: CapsLockUse.Copy.title, since: nil) {
+                            Picker(CapsLockUse.Copy.title, selection: Binding(get: { capsLock }, set: { storedCapsLock = $0.rawValue })) {
+                                ForEach(CapsLockUse.allCases, id: \.self) { Text(CapsLockUse.Copy.choice($0, device: device)).tag($0) }
+                            }
+                            .pickerStyle(.menu)
+                            .fixedSize()
+                        }
+                    }
+                    Footnote(text: CapsLockUse.Copy.footnote(capsLock, mac: mac, device: device, macSwitches: macSwitches))
+                }
+            }
+        }
     }
 }
 

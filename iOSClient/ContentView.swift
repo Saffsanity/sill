@@ -488,7 +488,9 @@ struct ContentView: View {
 ///   shows, as Settings › Full Screen and the swipe in do (only while a hide may start: something open, or
 ///   nothing streaming, keeps them); `-SillFullScreenSwipe <s>[,<s>…]` plays a swipe in at those seconds (its
 ///   progress in steps, then its lift), `-SillFullScreenTakeBack <s>[,<s>…]` one taken back (in 60 % of the
-///   width, then lifted moving back, so it springs back), and `-SillRevealSlow F` makes the swipe in's own
+///   width, then lifted moving back, so it springs back), `-SillFullScreenKeys <s>[,<s>…]` brings the device's
+///   keyboard, or puts it away, as the swipe in from the right edge does (FullScreenKeyboard, #528;
+///   `-Sill.fullScreenKeyboard 0` turns that swipe off), and `-SillRevealSlow F` makes the swipe in's own
 ///   animations F times slower (1 to 50), for photos of them mid-way; `-SillShakeAt <s>[,<s>…]` a shake (the
 ///   window's notification, which Shake to Show Controls, `-Sill.shakeToShowControls 0`, turns off). The
 ///   console says "full screen: hidden by …" and "full screen: shown by …", and in a Debug build every touch the

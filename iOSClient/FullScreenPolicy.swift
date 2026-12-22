@@ -155,11 +155,11 @@ struct EdgeSwipe: Equatable {
     }
 
     /// The console's numbers: where it landed, where it was last seen, how long after (Debug builds, `reveal:`
-    /// lines).
-    var numbers: String {
+    /// lines). `edge`: the one its x counts from, the left or, for the keyboard's swipe (FullScreenKeyboard), the right.
+    func numbers(edge: String = "left") -> String {
         guard let landing, let last else { return "no samples" }
-        return String(format: "landed %.1f pt from the left edge (y %.0f), last seen %.1f pt right and %.1f pt %@ of it, %.0f ms",
-                      landing.x, landing.y, last.x - landing.x, abs(last.y - landing.y), last.y >= landing.y ? "below" : "above",
+        return String(format: "landed %.1f pt from the %@ edge (y %.0f), last seen %.1f pt further in and %.1f pt %@ it, %.0f ms",
+                      landing.x, edge, landing.y, last.x - landing.x, abs(last.y - landing.y), last.y >= landing.y ? "below" : "above",
                       (last.t - landing.t) * 1000)
     }
 }
@@ -301,6 +301,26 @@ struct EdgeDwell: Equatable {
     }
 }
 
+// MARK: - A session's start
+
+/// When the session's connection became ready (`connectedAt`), and when the session did (`beganAt`): a move to another
+/// connection (the cable, Wi-Fi, from Direct to the network, home from away) is the same session. What a session does
+/// once goes by `beganAt` (Start in Full Screen, the tour's delayed work); what a connection starts afresh by
+/// `connectedAt` (Settings' two seconds for the Mac's first settings).
+struct SessionClock: Equatable {
+    private(set) var connectedAt: Date?
+    private(set) var beganAt: Date?
+
+    init() {}
+
+    /// A session began, its first connection ready.
+    mutating func began(at now: Date) { connectedAt = now; beganAt = now }
+    /// Another connection carries it.
+    mutating func moved(at now: Date) { connectedAt = now }
+    /// It ended.
+    mutating func ended() { self = SessionClock() }
+}
+
 // MARK: - When, where, and the words
 
 enum FullScreenPolicy {
@@ -392,13 +412,54 @@ enum FullScreenPolicy {
     /// Start in Full Screen (#416; Settings, under Full Screen), a Bool on this device, off unless turned on.
     static let startKey = "Sill.startInFullScreen"
 
-    /// Whether the controls hide by themselves now, as Start in Full Screen does: with the switch on, once per
-    /// connection (`connectedAt`, the one this screen last hid for being `startedFor`), as soon as a hide may start
-    /// (`hideAllowed`: the picture streams, nothing open or bringing the controls back). Once per connection, so
-    /// controls the person brought back stay until the next connection, a reconnect included.
-    static func startHides(switchOn: Bool, connectedAt: Date?, startedFor: Date?, _ s: Situation) -> Bool {
-        guard switchOn, let connectedAt, startedFor != connectedAt else { return false }
-        return hideAllowed(s)
+    /// Start in Full Screen as one stream screen keeps it: with the switch on, the controls hide by themselves once, at a
+    /// session's start, and never again in it, so controls the person brought back stay until the next session (the
+    /// automatic reconnect's is one: its screen starts with everything shown).
+    ///
+    /// - A session, not its connection (`SessionClock`): a move to another (the cable plugged in or pulled, Wi-Fi, home)
+    ///   goes on with the same one. Until 2026-12-21 every move hid the controls again, with the keyboard, mid-sentence.
+    /// - Once the picture is there and the tour has decided (`tourDecided`), so a tour or a What's New this session owes
+    ///   comes first: the tour points at the controls, and never came by itself with them hidden at every start. Then as
+    ///   soon as a hide may start (`hideAllowed`: nothing open, nothing that would bring the controls straight back).
+    /// - Turned on during a session, it is for the next: the row says "each time you connect". Another of Sill's windows
+    ///   hears of the switch in the middle of its own session too.
+    /// - A start held up by what is no part of one, the link's line or a window that does not fill the screen, lasts only
+    ///   until the person uses the session (`used`): the controls never go from under a hand because a line cleared.
+    struct Start: Equatable {
+        /// What one look goes by.
+        struct Look: Equatable {
+            var switchOn: Bool
+            /// The session on screen (`SessionClock.beganAt`), nil between sessions.
+            var session: Date?
+            var tourDecided: Bool
+            /// The person has typed, clicked or picked something since the picture came.
+            var used: Bool
+            var situation: Situation
+        }
+        /// The session looked at last, whether its start is over, and whether something no start waits for held it up.
+        private(set) var session: Date?
+        private(set) var over = true
+        private(set) var heldUp = false
+
+        init() {}
+
+        /// One look, at every change of what it goes by: true when the controls are to hide now. The start is over once they
+        /// did (`hid`), and not before: the screen may refuse, since what it knows can be newer than the look (the tour
+        /// comes up in the same moment as it decides, and only the next look sees it).
+        mutating func look(_ l: Look) -> Bool {
+            if l.session != session { session = l.session; over = false; heldUp = false }
+            guard l.session != nil, l.switchOn else { over = true; return false }
+            guard !over, l.tourDecided else { return false }
+            switch FullScreenPolicy.mustShow(l.situation) {
+            case .linkLine?, .window?: heldUp = true
+            default: break
+            }
+            if heldUp, l.used { over = true; return false }
+            return FullScreenPolicy.hideAllowed(l.situation)
+        }
+
+        /// The controls hid.
+        mutating func hid() { over = true }
     }
 
     // MARK: The Settings rows

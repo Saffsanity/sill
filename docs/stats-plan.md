@@ -46,7 +46,7 @@ Every figure is measured; one that is not known is left out of its row, never sh
 | Picture | size in pixels, codec | the display view's format (HEVC, the only codec it decodes) |
 | | scale | kind 16's settings, `captureScale` (the Mac's Resolution) |
 | | fps arriving | `StreamClient.linkStats.fps` (as before) |
-| | fps shown | the display layer's renderer (`AVSampleBufferVideoRenderer.loadVideoPerformanceMetrics`, iOS 17.4 on): frames less those dropped, over the second; left out where iOS does not say |
+| | fps shown | the display layer's renderer (`AVSampleBufferVideoRenderer.loadVideoPerformanceMetrics`, iOS 17.4 on): frames less those dropped, over the second; left out where iOS does not say, and while Picture Smoothing draws the picture with Sill's own renderer (2026-12-21: the layer under it counted 0) |
 | | Mac at N | kind 16's running stream, `fps` |
 | | Mbps, target | the picture's bytes in the second (a counter on the network queue); kind 16's running stream `mbps` |
 | | frame age, worst | `linkStats.frameAge` (as before) |

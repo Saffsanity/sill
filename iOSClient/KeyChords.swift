@@ -112,9 +112,10 @@ enum ModifierLock {
     /// halves, a phone's; none on its side has a key row), its controls shown (full screen hides them),
     /// and its caps in view (`rowDisplaced`: the laptop pose's software keyboard has taken their place
     /// with no row of its own, only the Keyboard toggle, or nothing while a reading of the keyboard is on
-    /// its way: DuoPosture.KeyboardStandIn without a `row`).
-    static func keyRowOnScreen(upright: Bool, controlsHidden: Bool, rowDisplaced: Bool) -> Bool {
-        upright && !controlsHidden && !rowDisplaced
+    /// its way: DuoPosture.KeyboardStandIn without a `row`). `fullScreenRow`: Full Screen's own row over the
+    /// device's keyboard (issue #528, FullScreenKeyboard) is there, whichever way the device is held.
+    static func keyRowOnScreen(upright: Bool, controlsHidden: Bool, rowDisplaced: Bool, fullScreenRow: Bool = false) -> Bool {
+        fullScreenRow || (upright && !controlsHidden && !rowDisplaced)
     }
 
     /// What a key, a character or a click carries of `modifiers` (what is latched, or what of it is
@@ -335,6 +336,8 @@ struct ForwardedKeys {
     /// The keys whose press a key command had sent already (`pressed` swallowed it): their up is
     /// swallowed too, never handed to the text system.
     private(set) var swallowed: Set<UInt16> = []
+    /// The modifiers' own keys the Hyper key holds down (`hyper`).
+    private var hyperKeys: [UInt16] = []
 
     /// The keys the text system never delivers, which go to the Mac as keys whatever is held: the
     /// arrows, escape, forward delete, home, end, page up and down, F1 to F12, and ⌘, ⌃ and ⌥
@@ -479,7 +482,24 @@ struct ForwardedKeys {
         var ups: [InputEvent] = []
         while let usage = down.last, let up = ended(usage) { ups.append(up) }
         swallowed.removeAll()
+        hyperKeys.removeAll()
         return ups
+    }
+
+    /// The Hyper key going down or up (Caps Lock where it is one, HardwareKeyMap; issue #549): the own keys of
+    /// `modifiers`, down together as a keyboard presses all four, and up in reverse. One the keyboard holds down itself
+    /// stays its own, down and up.
+    mutating func hyper(_ modifiers: KeyModifiers, down isDown: Bool) -> [InputEvent] {
+        guard isDown else {
+            defer { hyperKeys.removeAll() }
+            return hyperKeys.reversed().compactMap { ended($0) }
+        }
+        return modifiers.keys.compactMap { key in
+            guard !down.contains(key.usage) else { return nil }
+            down.append(key.usage)
+            hyperKeys.append(key.usage)
+            return .key(hidUsage: key.usage, down: true, modifiers: held)
+        }
     }
 
     /// iPadOS took a key's press for its own switch between keyboards (⌃Space with keyboards in two

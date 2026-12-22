@@ -19,24 +19,31 @@ import StreamProtocol
 /// While states go, the controllers' Home and Share buttons are the Mac's (`preferredSystemGestureState` disabled, where
 /// the person's Game Controller settings let an app have them); otherwise iOS's.
 ///
-/// Threading: every reading, decision and send on `sill.pad`. The main thread pushes whether the states go
-/// (`update`), the touch controller's states (`touch`) and whether Settings shows readings (`readingsWanted`), and hears
-/// the controllers' names (`onNames`), the person's use (`onUse`, at most once a second) and each controller's live
-/// reading (`onReadings`, ten times a second while wanted).
+/// One link a window (each StreamClient has its own); the controllers are read once for all of them (PadReader).
+///
+/// Threading: every reading, decision and send on `sill.pad`, one queue for every window's link. The main thread pushes
+/// whether the states go (`update`), the touch controller's states (`touch`) and whether Settings shows readings
+/// (`readingsWanted`), and hears the controllers' names (`onNames`), the person's use (`onUse`, at most once a second) and
+/// each controller's live reading (`onReadings`, ten times a second while wanted).
 final class GamepadLink {
-    let queue = DispatchQueue(label: "sill.pad", qos: .userInteractive)
+    private let queue = PadReader.shared.queue
     private var coalescer = GamepadPolicy.Coalescer()
     /// Each controller's slot, 0–3, by the controller.
     private var slots: [ObjectIdentifier: UInt8] = [:]
     private var controllers: [UInt8: GCController] = [:]
-    /// The touch controller's slot while it shows.
+    /// The touch controller's slot, from its first showing until its switch goes off: it stays plugged in on the Mac while
+    /// something covers it, as a real controller does.
     private var touchSlot: UInt8?
     private var sends = false
-    private var lists = false
+    /// The session's Mac takes controllers (GamepadPolicy.sendsList), and a switch is on.
+    private var macTakes = false
+    private var switchOn = false
     /// Game Controller's switch: the connected controllers' states go only with it on (the touch controller's go with
-    /// its own switch alone).
+    /// its own switch alone, `touchOn`).
     private var padsOn = false
-    private var listSent: PadList?
+    private var touchOn = false
+    private var list = GamepadPolicy.ListLedger()
+    private var listRetryScheduled = false
     private var pumpScheduled = false
     private var heartbeat: DispatchSourceTimer?
     private var lastUse = -Double.infinity
@@ -56,56 +63,55 @@ final class GamepadLink {
 
     init(send: @escaping (Data, @escaping () -> Void) -> Bool) {
         self.send = send
-        let center = NotificationCenter.default
-        center.addObserver(forName: .GCControllerDidConnect, object: nil, queue: nil) { [weak self] note in
-            guard let c = note.object as? GCController else { return }
-            self?.queue.async { self?.attach(c) }
-        }
-        center.addObserver(forName: .GCControllerDidDisconnect, object: nil, queue: nil) { [weak self] note in
-            guard let c = note.object as? GCController else { return }
-            self?.queue.async { self?.detach(c) }
-        }
-        let existing = GCController.controllers()
-        queue.async { [self] in for c in existing { attach(c) } }
+        PadReader.shared.add(self)
     }
 
-    /// Whether states go now and whether the list goes (GamepadPolicy.sends, sendsList), and whether the connected
-    /// controllers are among them (`pads`: Game Controller's switch). Stopping sends every controller's neutral state
-    /// once; the controllers leaving lets theirs go. Any thread.
-    func update(sends newSends: Bool, lists newLists: Bool, pads: Bool) {
+    /// A window's link going: the controllers' Home and Share may be iOS's again.
+    deinit { PadReader.shared.linkGone() }
+
+    /// What the main thread knows, at each change: whether states go now (GamepadPolicy.sends), whether the session's Mac
+    /// takes controllers (`takes`: sendsList, whatever the switches), and the two switches: Game Controller (`pads`) and
+    /// Touch Controller (`touch`). Stopping sends every controller's neutral state once; a switch going off unplugs its
+    /// controllers on the Mac, by the list. Any thread.
+    func update(sends newSends: Bool, takes: Bool, pads: Bool, touch: Bool) {
         queue.async { [self] in
             let was = sends
             let padsWere = padsOn
             sends = newSends
-            lists = newLists
+            macTakes = takes
+            switchOn = pads || touch
             padsOn = pads
+            touchOn = touch
             if padsWere, !pads { for slot in controllers.keys { coalescer.detach(slot) } }
-            if !newLists { listSent = nil }
-            sendList()
+            if !touch, let slot = touchSlot {
+                touchSlot = nil
+                coalescer.detach(slot)
+                namesChanged()
+            }
+            if !takes { list.macStopped() }
             if was, !newSends, let m = coalescer.leave(now: now), let data = Self.message(m.encoded()) {
                 coalescer.reset()
                 _ = send(data) {}
             }
-            if was != newSends || padsWere != pads { for c in controllers.values { systemButtons(c) } }
+            if !was, newSends { coalescer.begin() }
+            sendList()
+            if was != newSends || padsWere != pads { PadReader.shared.systemButtonsChanged() }
             updateHeartbeat()
             pump()
         }
     }
 
-    /// The touch controller's state, or nil once it is gone (its slot given back, its neutral state sent). Any thread.
+    /// The touch controller's state, or nil as its view goes (Settings, the Apps list or Control Center over it, a turn of
+    /// the device): everything on it let go, and still plugged in on the Mac, as a real controller is then. It is unplugged
+    /// when its switch goes off (`update`). Any thread.
     func touch(_ state: PadState?) {
         queue.async { [self] in
             guard var s = state else {
-                guard let slot = touchSlot else { return }
-                touchSlot = nil
-                coalescer.detach(slot)
-                namesChanged()
-                sendList()
-                pump()
+                if let slot = touchSlot { took(.neutral(slot: slot)) }
                 return
             }
             if touchSlot == nil {
-                guard let free = freeSlot() else { return }
+                guard touchOn, let free = freeSlot() else { return }
                 touchSlot = free
                 namesChanged()
                 sendList()
@@ -129,11 +135,12 @@ final class GamepadLink {
         }
     }
 
-    /// The session's connection changed or ended: nothing is in flight on the new one, and the list goes again.
+    /// Another connection carries the session (a move too: StreamClient.finishMove), or it ended: nothing is in flight on
+    /// the new one, and the list goes again there, or the Mac would let the players go 10 s after the old one closes.
     func connectionChanged() {
         queue.async { [self] in
             coalescer.reset()
-            listSent = nil
+            list.newConnection()
             sendList()
             pump()
         }
@@ -143,8 +150,8 @@ final class GamepadLink {
     func players(_ status: PadStatus) {
         queue.async { [self] in
             for (slot, c) in controllers {
-                let n = status.players?.first { $0.slot == Int(slot) }?.player
-                c.playerIndex = n.flatMap { GCControllerPlayerIndex(rawValue: $0 - 1) } ?? .indexUnset
+                let n = GamepadPolicy.playerIndex(status.players?.first { $0.slot == Int(slot) }?.player)
+                c.playerIndex = n.flatMap { GCControllerPlayerIndex(rawValue: $0) } ?? .indexUnset
             }
         }
     }
@@ -161,52 +168,35 @@ final class GamepadLink {
         (0..<UInt8(Gamepad.maxPads)).first { controllers[$0] == nil && $0 != touchSlot }
     }
 
-    private func attach(_ c: GCController) {
+    /// A controller connected (PadReader).
+    fileprivate func attach(_ c: GCController) {
         let id = ObjectIdentifier(c)
         guard slots[id] == nil, c.extendedGamepad != nil, let slot = freeSlot() else { return }
         slots[id] = slot
         controllers[slot] = c
-        c.handlerQueue = queue
-        // Every report, whole and in order: the buffered input keeps up to 16 between two reads (one is a few ms of a
-        // controller's reports; a read takes microseconds), so none is dropped and no tap is lost.
-        let input = c.input
-        input.queue = queue
-        input.inputStateQueueDepth = 16
-        // GameController's objects refuse weak references (objc_initWeak aborted on the iOS 27.1 simulator, 2026-12-20),
-        // so the handler holds neither the controller nor its input: it finds the controller by its slot, on this queue.
-        input.inputStateAvailableHandler = { [weak self] _ in
-            guard let self, let c = self.controllers[slot] else { return }
-            let input = c.input
-            var read = false
-            while let state = input.nextInputState() {
-                if self.padsOn { self.read(state, slot: slot) }
-                read = true
-            }
-            if read { self.afterReads() }
-        }
-        systemButtons(c)
         namesChanged()
         sendList()
     }
 
-    private func detach(_ c: GCController) {
+    /// It disconnected (PadReader): off the list, so the Mac unplugs its player.
+    fileprivate func detach(_ c: GCController) {
         guard let slot = slots.removeValue(forKey: ObjectIdentifier(c)) else { return }
-        c.input.inputStateAvailableHandler = nil
         controllers[slot] = nil
         latency[slot] = nil
         coalescer.detach(slot)
         namesChanged()
         sendList()
-        pump()
+        updateHeartbeat()
     }
 
-    /// Home and Share are the Mac's while states go (the game reads them), iOS's otherwise.
-    private func systemButtons(_ c: GCController) {
-        let state: GCControllerElement.SystemGestureState = sends && padsOn ? .disabled : .enabled
-        for name in [GCInputButtonHome, GCInputButtonShare] {
-            c.physicalInputProfile.buttons[name]?.preferredSystemGestureState = state
-        }
+    /// One report of a controller (PadReader), read only while Game Controller is on.
+    fileprivate func report(_ state: GCControllerInputState, from id: ObjectIdentifier) {
+        guard padsOn, let slot = slots[id] else { return }
+        read(state, slot: slot)
     }
+
+    /// Home and Share are the Mac's while this window's states go (the game reads them), iOS's otherwise.
+    fileprivate var takesSystemButtons: Bool { sends && padsOn }
 
     private func namesChanged() {
         var names = controllers.mapValues { $0.vendorName ?? $0.productCategory }
@@ -214,8 +204,9 @@ final class GamepadLink {
         onNames?(names)
     }
 
+    /// The list, when the Mac is owed one (GamepadPolicy.ListLedger).
     private func sendList() {
-        guard lists else { return }
+        guard macTakes else { return }
         var pads = controllers.keys.sorted().filter { _ in padsOn }.map { slot in
             let c = controllers[slot]!
             var has: [String] = []
@@ -229,9 +220,20 @@ final class GamepadLink {
                                name: c.vendorName ?? c.productCategory, has: has)
         }
         if let t = touchSlot { pads.append(PadList.Pad(slot: Int(t), kind: "touch", name: GamepadPolicy.touchName, has: [])) }
-        let list = PadList(pads: pads.sorted { ($0.slot ?? 0) < ($1.slot ?? 0) })
-        guard list != listSent, let data = Self.message(list.encoded()) else { return }
-        if send(data, {}) { listSent = list }
+        let now = PadList(pads: pads.sorted { ($0.slot ?? 0) < ($1.slot ?? 0) })
+        guard let owed = list.owed(now, on: switchOn, takes: macTakes), let data = Self.message(owed.encoded()) else { return }
+        if send(data, {}) { list.sent(owed) } else { retryList() }
+    }
+
+    /// The connection refused the list (a move's fence stands for a round trip of the old connection): tried again shortly,
+    /// states going or not, until it goes or the Mac takes none.
+    private func retryList() {
+        guard !listRetryScheduled else { return }
+        listRetryScheduled = true
+        queue.asyncAfter(deadline: .now() + GamepadPolicy.listRetry) { [weak self] in
+            self?.listRetryScheduled = false
+            self?.sendList()
+        }
     }
 
     /// One report of a controller, whole, by position.
@@ -276,8 +278,8 @@ final class GamepadLink {
         afterReads()
     }
 
-    private func afterReads() {
-        if sends, now - lastUse >= 1 { lastUse = now; onUse?() }
+    fileprivate func afterReads() {
+        if sends, coalescer.inUse, now - lastUse >= 1 { lastUse = now; onUse?() }
         updateHeartbeat()
         pump()
     }
@@ -300,8 +302,8 @@ final class GamepadLink {
             let handed = send(data) { [weak self] in
                 self?.queue.async { self?.coalescer.taken(); self?.pump() }
             }
-            // A move's fence or no connection: nothing went; the newest waits aside and is tried again shortly.
-            if !handed { coalescer.reset(); schedule(after: 0.02) }
+            // A move's fence or no connection: nothing went; it is all owed again, and tried again shortly.
+            if !handed { coalescer.refused(m); schedule(after: 0.02) }
         } else if !coalescer.inFlight, !coalescer.dirty.isEmpty {
             schedule(after: max(0.0005, coalescer.lastSent + coalescer.spacing - t))
         }
@@ -329,6 +331,96 @@ final class GamepadLink {
     }
 }
 
+/// This device's game controllers, read once for every window of Sill's. GameController keeps one handler for a
+/// controller's reports, so with each window's GamepadLink setting its own, the last window to open, only on its connect
+/// screen too, took the controllers from the others, whose games went dead until a controller reconnected. Here each report
+/// is read once and handed to every window's link, and each sends what its own Mac takes. On `sill.pad`.
+private final class PadReader {
+    static let shared = PadReader()
+    let queue = DispatchQueue(label: "sill.pad", qos: .userInteractive)
+
+    private struct Listener { weak var link: GamepadLink? }
+    // On `queue`.
+    private var listeners: [Listener] = []
+    /// The connected controllers, in the order they came. Held here: GameController's objects refuse weak references
+    /// (objc_initWeak aborted on the iOS 27.1 simulator, 2026-12-20), so a handler finds its controller by its identity.
+    private var controllers: [GCController] = []
+
+    private init() {
+        let center = NotificationCenter.default
+        center.addObserver(forName: .GCControllerDidConnect, object: nil, queue: nil) { [weak self] note in
+            guard let c = note.object as? GCController else { return }
+            self?.queue.async { self?.connected(c) }
+        }
+        center.addObserver(forName: .GCControllerDidDisconnect, object: nil, queue: nil) { [weak self] note in
+            guard let c = note.object as? GCController else { return }
+            self?.queue.async { self?.disconnected(c) }
+        }
+        let existing = GCController.controllers()
+        queue.async { [self] in for c in existing { connected(c) } }
+    }
+
+    /// A window's link, from its making: it hears of the controllers there are, then of each that comes and goes, and
+    /// every report. Any thread.
+    func add(_ link: GamepadLink) {
+        queue.async { [self, weak link] in
+            guard let link else { return }
+            listeners.removeAll { $0.link == nil }
+            listeners.append(Listener(link: link))
+            for c in controllers { link.attach(c) }
+        }
+    }
+
+    /// A window's link went. Any thread.
+    func linkGone() { queue.async { [self] in systemButtonsChanged() } }
+
+    private var links: [GamepadLink] { listeners.compactMap(\.link) }
+
+    private func connected(_ c: GCController) {
+        guard c.extendedGamepad != nil, !controllers.contains(where: { $0 === c }) else { return }
+        controllers.append(c)
+        c.handlerQueue = queue
+        // Every report, whole and in order: the buffered input keeps up to 16 between two reads (one is a few ms of a
+        // controller's reports; a read takes microseconds), so none is dropped and no tap is lost.
+        let input = c.input
+        input.queue = queue
+        input.inputStateQueueDepth = 16
+        let id = ObjectIdentifier(c)
+        input.inputStateAvailableHandler = { [weak self] _ in self?.read(id) }
+        for link in links { link.attach(c) }
+        systemButtonsChanged()
+    }
+
+    private func disconnected(_ c: GCController) {
+        c.input.inputStateAvailableHandler = nil
+        controllers.removeAll { $0 === c }
+        for link in links { link.detach(c) }
+    }
+
+    /// A controller's reports since the last read, each to every window's link, which then sends if it may.
+    private func read(_ id: ObjectIdentifier) {
+        guard let c = controllers.first(where: { ObjectIdentifier($0) == id }) else { return }
+        let input = c.input
+        let hearing = links
+        var any = false
+        while let state = input.nextInputState() {
+            for link in hearing { link.report(state, from: id) }
+            any = true
+        }
+        if any { for link in hearing { link.afterReads() } }
+    }
+
+    /// Home and Share are the Mac's while any window's states go (the game reads them), iOS's otherwise. On `queue`.
+    func systemButtonsChanged() {
+        let state: GCControllerElement.SystemGestureState = links.contains(where: \.takesSystemButtons) ? .disabled : .enabled
+        for c in controllers {
+            for name in [GCInputButtonHome, GCInputButtonShare] {
+                c.physicalInputProfile.buttons[name]?.preferredSystemGestureState = state
+            }
+        }
+    }
+}
+
 extension StreamClient {
     /// Game Controller, this device's switch (GamepadPolicy.switchKey): off unless turned on.
     static var gameControllerOn: Bool { UserDefaults.standard.bool(forKey: GamepadPolicy.switchKey) }
@@ -337,17 +429,37 @@ extension StreamClient {
 
     /// Whether the controllers' states go now, pushed to GamepadLink at each change of what it reads: the switches,
     /// the session, Sill in front, what covers the stream, the Mac's list; and whether the touch controller shows, and
-    /// whether Settings reads the controllers live. Main thread.
+    /// whether Settings reads the controllers live. The switches are the device's, so a change made in this window's
+    /// Settings has every other window look too. Main thread.
     func gamepadsChanged() {
         let touch = Self.touchControllerOn
-        let on = Self.gameControllerOn || touch
+        let pads = Self.gameControllerOn
+        let on = pads || touch
         gamepads.update(sends: GamepadPolicy.sends(switchOn: on, connected: connected, active: gamepadActive,
                                                    covered: gamepadCovered, hostGamepads: hostGamepads),
-                        lists: GamepadPolicy.sendsList(switchOn: on, connected: connected, hostGamepads: hostGamepads),
-                        pads: Self.gameControllerOn)
+                        takes: GamepadPolicy.sendsList(switchOn: true, connected: connected, hostGamepads: hostGamepads),
+                        pads: pads, touch: touch)
         let shown = GamepadPolicy.touchShown(touchOn: touch, connected: connected, active: gamepadActive, covered: gamepadCovered)
         if touchPadShown != shown { touchPadShown = shown }
-        gamepads.readingsWanted(Self.gameControllerOn && gamepadCovered)
+        gamepads.readingsWanted(pads && gamepadCovered)
+        let switches = [pads, touch]
+        if Self.gamepadSwitches != switches {
+            let first = Self.gamepadSwitches == nil
+            Self.gamepadSwitches = switches
+            if !first { NotificationCenter.default.post(name: Self.gamepadSwitchesChanged, object: self) }
+        }
+    }
+
+    /// The two switches as some window last read them (`gamepadsChanged`), and the word to the others when they changed.
+    private static var gamepadSwitches: [Bool]?
+    static let gamepadSwitchesChanged = Notification.Name("SillGamepadSwitchesChanged")
+
+    /// Another window's Settings turned Game Controller or Touch Controller on or off. From init.
+    func observeGamepadSwitches() {
+        NotificationCenter.default.addObserver(forName: Self.gamepadSwitchesChanged, object: nil, queue: .main) { [weak self] note in
+            guard let self, note.object as AnyObject? !== self else { return }
+            self.gamepadsChanged()
+        }
     }
 
     /// Kind 55 from the Mac: what it makes of this device's controllers (type 4). From the network queue.
