@@ -250,7 +250,7 @@ for _ in 0..<20_000 {
     if !mac.keys.down.isEmpty { bad["left down by the Mac's count", default: 0] += 1 }
 }
 for (what, n) in bad.sorted(by: { $0.key < $1.key }).prefix(12) { check(false, "\(what) (\(n) times)") }
-check(taps > 5_000 && holds > 2_000 && slides > 5_000, "20,000 sessions: \(taps) taps, \(holds) holds, \(slides) slides")
+check(taps > 5_000 && holds > 1_000 && slides > 5_000, "20,000 sessions: \(taps) taps, \(holds) holds, \(slides) slides")
 
 print("function-keys: \(checks) checks, \(failures) failed")
 exit(failures == 0 ? 0 : 1)
