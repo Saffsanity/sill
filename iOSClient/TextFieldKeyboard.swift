@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 /// Keyboard for Text Fields (issues #310 and #470; docs/steps/2026-12-21-text-focus.md): the software keyboard comes up by
@@ -15,7 +16,7 @@ import Foundation
 /// - **It never fights the person.** Put away by hand, the keyboard stays away until their next click in a field; the Mac's
 ///   answer to a click from before that changes nothing.
 ///
-/// Pure: Foundation only, times the caller's, checked in Tests/checks/text-field-keyboard. TextFieldKeyboardLink is the glue.
+/// Pure: times the caller's, checked in Tests/checks/text-field-keyboard. TextFieldKeyboardLink is the glue.
 struct TextFieldKeyboard: Equatable {
     /// UserDefaults' key of the switch, this device's own (`-Sill.textFieldKeyboard 0` turns it off for one run). Off, the
     /// Mac is told to stop looking (`ask`).

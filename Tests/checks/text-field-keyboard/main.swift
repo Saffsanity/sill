@@ -1,5 +1,6 @@
 // iOSClient/TextFieldKeyboard.swift on its own: Keyboard for Text Fields (issues #310 and #470) and Keyboard When Apps Opens.
 //   swiftc -O iOSClient/TextFieldKeyboard.swift Tests/checks/text-field-keyboard/main.swift -o .build/checks/text-field-keyboard/check
+import CoreGraphics
 import Foundation
 
 typealias T = TextFieldKeyboard
