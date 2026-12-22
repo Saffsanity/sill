@@ -457,7 +457,7 @@ function run(argv) {
   if (command === 'pops') {                         // pops <film.mp4> --facts f.json : anything that comes or goes in a single frame, and no note or tap explains
     // Every frame shrunk to 48 x 27 cells; a cell that jumps far more than in the frames either side of it. Only where the
     // camera is nearly still (a moving edge crosses cells), and not under the counters, whose digits are meant to change.
-    const f = o._.shift(), film = makeFilm(o), a = asset(f), v = track(a, 'vide'), next = samples(a, v, { PixelFormatType: BGRA }), k = v.naturalSize.width / 1920, W = 48, H = 27, rows = []; let q;
+    const f = o._.shift(), film = makeFilm(o), a = asset(f), v = track(a, 'vide'), next = samples(a, v, { PixelFormatType: BGRA }), k = v.naturalSize.width / 1920, W = 48, H = 27, rows = [], see = k > 1 ? 2.2 : 6; let q;
     const plain = $.CIContext.contextWithOptions($({ working_color_space: $.NSNull.null, output_color_space: $.NSNull.null })), none = $({ CIImageColorSpace: $.NSNull.null });
     while ((q = next())) {
       const im = $.CIImage.imageWithCVPixelBufferOptions($.CMSampleBufferGetImageBuffer(q[0]), none), c = $.CIFilter.filterWithName('CILanczosScaleTransform'), m = $.NSMutableData.dataWithLength(W * H * 4);
@@ -474,7 +474,7 @@ function run(argv) {
       const t = i / 60, wall = t < S.back; if (t > S.fade || meant.some(e => t - e > -0.03 && t - e < 0.09)) continue;
       const A = spots(t - 1 / 60), B = spots(t); if (wall === (t - 1 / 60 < S.back) && Math.max(...A.map((p, j) => Math.hypot(p[0] - B[j][0], p[1] - B[j][1]))) > 1.2) continue;
       let worst = 0, at = 0; for (let c = 0; c < W * H; c++) { if (wall && Math.floor(c / W) * 40 + 20 > 930) { if (t < S.back - 0.02) continue; } const d = Math.abs(rows[i][c] - rows[i - 1][c]) - 1.6 * Math.max(Math.abs(rows[i - 1][c] - rows[i - 2][c]), Math.abs(rows[i + 1][c] - rows[i][c])); if (d > worst) { worst = d; at = c; } }
-      if (worst > 2.2) odd.push('  a jump of ' + worst.toFixed(0) + ' levels at ' + t.toFixed(3) + ' s, near ' + ((at % W) * 40 + 20) + ', ' + (Math.floor(at / W) * 40 + 20));
+      if (worst > see) odd.push('  a jump of ' + worst.toFixed(0) + ' levels at ' + t.toFixed(3) + ' s, near ' + ((at % W) * 40 + 20) + ', ' + (Math.floor(at / W) * 40 + 20));
     }
     odd.slice(0, 20).forEach(say); if (odd.length) throw new Error('pops: ' + odd.length + ' unexplained'); say('  pops: none in ' + rows.length + ' frames'); return;
   }

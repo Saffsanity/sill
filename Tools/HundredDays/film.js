@@ -433,7 +433,7 @@ function makeFilm(facts, words, options) {
         g.group(1 - s.show, () => D.titleBar(g, DESK.x, DESK.y, DESK.w, DESK.bar, words.window, 8));
         const p = D.IPAD.picture;
         if (s.title && s.show > 0) g.group(s.show, () => D.titleBar(g, p[0], p[1], p[2], 22, s.title.title, D.IPAD.radius));
-        D.ipadFront(g, u);
+        D.ipadFront(g, u, ease(over(t, S.back, S.back + 1.0)));
         if (treatment === 'apps') D.appsList(g, u);
         for (const q of treatment === 'keys' ? [] : touches(t)) { const dt = t - q.when; if (dt > -0.14 && dt < 0.45) D.touch(g, q.x, q.y, 58, ease(over(dt, -0.14, -0.02)) * (1 - ease(over(dt, 0.12, 0.42))), 1.25 - 0.25 * settle(over(dt, -0.14, 0))); }
         g.restore();

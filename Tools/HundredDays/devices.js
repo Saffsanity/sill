@@ -76,11 +76,12 @@ function makeDevices() {
       g.save(); g.smooth(p[0], p[1], p[2], p[3], IPAD.radius).clip(); picture(g, p); g.restore();
     });
   }
-  function ipadFront(g, ui) {
+  // `gloss`, 0 to 1: the glass's sheen, which the film brings in as it leaves the wall.
+  function ipadFront(g, ui, gloss) {
     const p = IPAD.picture;
     ui.thumbs.forEach((t, i) => { const r = IPAD.thumb(i); thumbnailFront(g, t, r[0], r[1], r[2], r[3], 10, 24, ui.press === i ? ui.pressed : 0); });
     g.smooth(p[0] + 0.5, p[1] + 0.5, p[2] - 1, p[3] - 1, IPAD.radius - 0.5).stroke(0xFFFFFF, 0.10, 1);
-    g.save(); g.smooth(0, 0, IPAD.w, IPAD.h, IPAD.inner).clip(); g.rect(0, 0, IPAD.w, IPAD.h).wash(0, 0, IPAD.w / 3, IPAD.h / 3, [[0, 0xFFFFFF, 0.05], [1, 0xFFFFFF, 0]]); g.restore();
+    g.save(); g.smooth(0, 0, IPAD.w, IPAD.h, IPAD.inner).clip(); g.rect(0, 0, IPAD.w, IPAD.h).wash(0, 0, IPAD.w / 3, IPAD.h / 3, [[0, 0xFFFFFF, 0.05 * gloss], [1, 0xFFFFFF, 0]]); g.restore();
     edge(g, IPAD.w, IPAD.h, IPAD.bezel, IPAD.inner);
   }
 

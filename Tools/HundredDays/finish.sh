@@ -104,7 +104,7 @@ room 500
 film 1 3 "$OUT/$NAME-1080p-phone.mp4"
 FROM=${FROM:-$OUT/$NAME-1080p-phone.mp4}
 host motion "$FROM"
-host pops "$OUT/$NAME-1080p-phone.mp4"
+host pops "$FROM"
 
 # 4. Beside the film: the storyboard's moments out of the finished file, the thumbnails, the captions, the description, a contact sheet.
 rm -rf "${OUT:?}/stills"; host grab "$FROM" "$OUT/stills" $(host beats) --type jpg --prefix still
