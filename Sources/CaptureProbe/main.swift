@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import ScreenCaptureKit
 import CoreMedia
@@ -134,5 +135,13 @@ func run() async {
     } catch { print("error: \(error)") }
     exit(0)
 }
+setvbuf(stdout, nil, _IOLBF, 0)
 Task { await run() }
-dispatchMain()
+// The "vd" variant of --enc shows a window of its own on a virtual display, so it runs AppKit's loop; all else as before.
+if CommandLine.arguments.contains(where: { $0.hasPrefix("--v=") && $0.contains("vd") }) {
+    let app = NSApplication.shared
+    app.setActivationPolicy(.accessory)
+    app.run()
+} else {
+    dispatchMain()
+}

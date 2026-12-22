@@ -4,6 +4,7 @@ import CoreMedia
 import CoreVideo
 import VideoToolbox
 import QuartzCore
+import AppKit
 
 // CaptureProbe <window> [seconds] --enc [--v=a,b,…]: one real window captured as Sill captures it (420f, 2×, 120 asked)
 // and each frame encoded as Sill encodes it (hardware HEVC, real time, one frame inside the encoder at a time, a
@@ -189,6 +190,37 @@ func runEncodeTest(window w: SCWindow, seconds: Double) async {
                 }
                 print("   display \(d.displayID): \(d.width)×\(d.height) points, mode \(CGDisplayCopyDisplayMode(d.displayID).map { "\($0.pixelWidth)×\($0.pixelHeight) at \($0.refreshRate) Hz" } ?? "?")")
             }
+            // vd: a virtual display like Sill's Virtual Desktop for an iPhone Duo (1402×850 points at 2×, 120 Hz), made
+            // by Sill's own VirtualDisplay code, with a window of this tool's own on it that moves every frame, captured
+            // as Sill captures a Desktop. Never the main display; removed at the end of the run. (Noah, 2026-12-22:
+            // "Run your tests on a virtual desktop so you can achieve the 120fps and have a like for like scenario".)
+            var stage: VirtualStage?
+            if v.contains("vd") {
+                let mainBefore = CGMainDisplayID()
+                // AppKit and the display are made on the main thread, with the app's connection to the window server up
+                // first (as VirtualDisplayProbe does); main.swift runs NSApplication for this variant.
+                let made = try await MainActor.run { () throws -> VirtualStage in
+                    _ = NSApplication.shared
+                    return VirtualStage(display: try VirtualDisplay(name: "Sill Encoder Test", widthPt: 1402, heightPt: 850, scale: 2, refreshHz: 120, serialNum: 0xE2C0))
+                }
+                stage = made
+                let online = await made.display.waitUntilOnline(timeout: 4)
+                guard online, CGMainDisplayID() == mainBefore else {
+                    print("   the virtual display did not come up as asked (online \(online), main display changed \(CGMainDisplayID() != mainBefore); modes: \(made.display.availableModes().prefix(4).joined(separator: " | "))): removed, nothing run")
+                    made.finish(); stage = nil; continue
+                }
+                await MainActor.run { made.show(still: v.contains("still")) }
+                try? await Task.sleep(nanoseconds: 500_000_000)
+                let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+                guard let d = content.displays.first(where: { $0.displayID == made.display.displayID }) else {
+                    print("   ScreenCaptureKit does not list the virtual display: removed"); made.finish(); stage = nil; continue
+                }
+                filter = SCContentFilter(display: d, excludingWindows: [])
+                cfg.width = 2804; cfg.height = 1700
+                let b = made.display.bounds
+                print("   virtual display \(made.display.displayID): \(Int(b.width))×\(Int(b.height)) points at x \(Int(b.minX)), mode \(CGDisplayCopyDisplayMode(made.display.displayID).map { "\($0.pixelWidth)×\($0.pixelHeight) at \($0.refreshRate) Hz" } ?? "?"); main display unchanged")
+            }
+            defer { if let stage { stage.finish() } }
             print("variant \(name): capture \(cfg.width)×\(cfg.height) at 120 asked, \(mbps) Mbit/s")
             let tester = try EncTester(width: cfg.width, height: cfg.height, fps: 120, mbps: mbps, variants: v)
             // idle2: a second full-size hardware session kept open and unused, as Sill keeps a spare. busy2: a second
@@ -228,4 +260,61 @@ func runEncodeTest(window w: SCWindow, seconds: Double) async {
             try await Task.sleep(for: .milliseconds(400))
         } catch { print("variant \(name): error \(error)") }
     }
+}
+
+
+/// A virtual display like Sill's Virtual Desktop for an iPhone Duo, with a window of this tool's own that moves on every
+/// frame, for the "vd" variant. Everything here runs on the main thread.
+final class VirtualStage: @unchecked Sendable {
+    let display: VirtualDisplay
+    private var window: NSWindow?
+    private var timer: DispatchSourceTimer?
+    private var frames = 0
+    init(display: VirtualDisplay) { self.display = display }
+
+    func show(still: Bool) {
+        let id = display.displayID
+        let b = display.bounds
+        let screen = NSScreen.screens.first { ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID) == id }
+        guard let rect = screen?.frame else { print("   no NSScreen for the virtual display (bounds \(b)); no window shown"); return }
+        let win = NSWindow(contentRect: rect, styleMask: [.borderless], backing: .buffered, defer: false)
+        win.isReleasedWhenClosed = false
+        win.level = .normal
+        let view = NSView(frame: NSRect(origin: .zero, size: rect.size)); view.wantsLayer = true
+        let back = CAGradientLayer(); back.frame = view.bounds
+        back.colors = [NSColor.systemIndigo.cgColor, NSColor.systemTeal.cgColor, NSColor.systemOrange.cgColor, NSColor.black.cgColor]
+        view.layer?.addSublayer(back)
+        var bars: [CALayer] = []
+        for i in 0 ..< 24 {
+            let bar = CALayer(); bar.backgroundColor = NSColor(hue: CGFloat(i) / 24, saturation: 0.8, brightness: 0.9, alpha: 1).cgColor
+            bar.frame = CGRect(x: 0, y: CGFloat(i) * rect.height / 24, width: 90, height: rect.height / 24 - 4)
+            view.layer?.addSublayer(bar); bars.append(bar)
+        }
+        win.contentView = view; win.setFrame(rect, display: true); win.orderFrontRegardless()
+        window = win
+        guard !still else { return }
+        let t = DispatchSource.makeTimerSource(queue: .main)
+        t.schedule(deadline: .now(), repeating: .microseconds(8_333), leeway: .microseconds(200))
+        t.setEventHandler { [weak self] in
+            guard let self else { return }
+            self.frames += 1
+            CATransaction.begin(); CATransaction.setDisableActions(true)
+            for (i, bar) in bars.enumerated() {
+                let speed = CGFloat(4 + (i % 5) * 3)
+                bar.position.x = (CGFloat(self.frames) * speed).truncatingRemainder(dividingBy: rect.width)
+            }
+            CATransaction.commit()
+        }
+        t.resume(); timer = t
+    }
+
+    /// From any thread: the display is removed at once (its window goes with it), the window and timer on the main thread
+    /// when it next turns. Not waited for: waiting on the main thread from here hung the tool on 2026-12-22.
+    func finish() {
+        display.destroy()
+        DispatchQueue.main.async { self.timer?.cancel(); self.timer = nil; self.window?.close(); self.window = nil }
+        print("   virtual display removed; online displays now \(Self.onlineCount())")
+    }
+
+    static func onlineCount() -> Int { var n: UInt32 = 0; CGGetOnlineDisplayList(0, nil, &n); return Int(n) }
 }
