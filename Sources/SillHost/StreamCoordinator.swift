@@ -4600,9 +4600,12 @@ package final class StreamCoordinator {
         }
         pendingStageCaptureRefresh = nil
         guard !switching, !shuttingDown, case .window(let id) = active, !(virtualDisplay && stage.isStaged),
-              let w = catalog.window(id: id),
-              capturePixelScale(of: w) != streamPixelScale
-                || DesktopDisplays.rate(effectiveFPS, refreshHz: Self.displayHz(under: id)) != fps else { return }
+              let w = catalog.window(id: id) else { return }
+        // Moved to a display of another scale, or of a refresh rate its stream is held to (one off every display, minimized
+        // say, keeps the rate it runs at).
+        let hz = Self.displayHz(under: id)
+        guard capturePixelScale(of: w) != streamPixelScale
+                || (hz != nil && DesktopDisplays.rate(effectiveFPS, refreshHz: hz) != fps) else { return }
         Task { @MainActor in
             guard !self.switching, self.active == .window(id) else { return }
             await self.select(.window(id))
