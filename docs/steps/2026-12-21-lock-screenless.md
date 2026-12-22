@@ -41,7 +41,7 @@ takes to come up (about a second) leaves such a Mac unlocked, as it was before t
 - `privacy` 383 of 383 and `screenless-lock` 57 of 57: in 4,000 random lives Sill locked a Mac with no screen 932 times, and
   in all 2,796 ways back in that followed (1,889 with the display made again) a paired device could type at the lock screen,
   3.1 s after its connection at worst. `lid-lock` 96 of 96 and `darken` 850 of 850, which read or drive these files.
-- Mutants: `privacy` 144 of 144 (38 new or changed), `screenless-lock` 29 of 29 (20 of the five rules, 9 of the wiring),
+- Mutants: `privacy` 144 of 144 (32 of them new), `screenless-lock` 29 of 29 (20 of the five rules, 9 of the wiring),
   `darken`'s 8 of PrivacyPolicy.swift. Every other check's patterns on the changed files still match (a text check).
 - `swift build -c release`, no new warning. CI on edd008ad (run 50931817825): the build, all 137 checks, both iOS builds.
 - `Scripts/privacy-check/live.py all` (23 cases) and `Scripts/headless-check/live.py`'s `screenless`, `kept`, `switchoff`,
