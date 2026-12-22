@@ -1,4 +1,5 @@
 import Foundation
+import CoreGraphics
 
 /// The closed iPhone Duo sideways: only with the hinge down (Noah, 2026-12-22: "Is there a way to make it so landscape on
 /// the outer screen can only be used in the orientation where the hinge is facing down? Like how the outer screen of the
@@ -32,11 +33,32 @@ enum CoverTurning {
     /// The ways up Sill takes now, of those its Info.plist gives (`standard`): on the cover, closed, with the switch on, all
     /// but the hinge up; the hinge open (the inner screen, folded or flat), a device without a hinge, one whose hinge has not
     /// been read, or the switch off, `standard` as it is. `innerLit`: the window shows the fold, so it is on the inner
-    /// screen whatever the hinge last said (opening moves the window before the hinge is reported). Never none at all.
-    static func allowed(_ standard: Ways, hinge: DuoPosture.Hinge, innerLit: Bool, hingeDownOnly: Bool) -> Ways {
-        guard hingeDownOnly, hinge == .closed, !innerLit else { return standard }
+    /// screen whatever the hinge last said, and only `closing` (the hinge just closed, the window not yet on the cover) takes
+    /// the cover's ways already there: iOS moves the window to the cover the way it last heard, and one that comes up with
+    /// the hinge at the top stays so however UIKit asks afterwards (the simulator, 2026-12-22). Never none at all.
+    static func allowed(_ standard: Ways, hinge: DuoPosture.Hinge, innerLit: Bool, closing: Bool, hingeDownOnly: Bool) -> Ways {
+        guard hingeDownOnly, hinge == .closed, !innerLit || closing else { return standard }
         let kept = standard.subtracting(.hingeUp)
         return kept.isEmpty ? standard : kept
+    }
+
+    /// Whether a change of the hinge is the Duo closing: from open, not the first reading of a Duo closed all along.
+    static func closes(from before: DuoPosture.Hinge, to now: DuoPosture.Hinge) -> Bool {
+        now == .closed && (before == .partiallyOpen || before == .fullyOpen)
+    }
+
+    /// Where the interface goes when it is on the cover with the hinge at the top all the same (the Duo closed while held
+    /// so): upright, as when Sill is opened there. Nil: it stays.
+    static func landing(_ now: Ways, allowed: Ways, innerLit: Bool) -> Ways? {
+        now == .hingeUp && !innerLit && !allowed.contains(.hingeUp) && allowed.contains(.upright) ? .upright : nil
+    }
+
+    /// The hinge to go by: the one read, or, before its first reading (up to half a second after launch), closed on a
+    /// screen of the cover's size (466×678 points, no other iPhone's), so that Sill opened with the hinge at the top starts
+    /// upright rather than turning in front of you.
+    static func hinge(read: DuoPosture.Hinge, screen: CGSize) -> DuoPosture.Hinge {
+        guard read == .unknown, min(screen.width, screen.height) == 466, max(screen.width, screen.height) == 678 else { return read }
+        return .closed
     }
 
     enum Copy {

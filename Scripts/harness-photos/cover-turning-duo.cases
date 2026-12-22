@@ -5,12 +5,16 @@ cover-hinge-down    -SillLayout 678x466 -SillHinge closed --pose=closed-side -Si
 cover-hinge-up-on   -SillLayout 678x466 -SillHinge closed --pose=closed-side --then=orient:landscape-right -SillTurningNote 1 --log=1
 cover-hinge-up-off  -SillLayout 678x466 -SillHinge closed --pose=closed-side --then=orient:landscape-right -SillSafeArea 0,0,34,84 -Sill.coverHingeDownOnly NO -SillTurningNote 1 --log=1
 upright-to-hinge-up -SillLayout 466x678 -SillHinge closed --pose=closed-upright --then=orient:landscape-right -SillTurningNote 1 --log=1
-launched-hinge-up-1 -SillLayout 678x466 -SillHinge closed --pose=closed-side-hinge-up -SillTurningNote 1 --log=1
-launched-hinge-up-2 -SillLayout 678x466 -SillHinge closed --pose=closed-side-hinge-up -SillTurningNote 1 --log=1
+launched-hinge-up-1 -SillLayout 466x678 -SillHinge closed --pose=closed-side-hinge-up -SillTurningNote 1 --log=1
+launched-hinge-up-2 -SillLayout 466x678 -SillHinge closed --pose=closed-side-hinge-up -SillTurningNote 1 --log=1
 opened-hinge-up     -SillLayout 669x951 -SillHinge flat --pose=closed-side-hinge-up --then=hinge:180 -SillTurningNote 1 --log=1
 inner-every-way     -SillLayout 669x951 -SillHinge flat --pose=flat-portrait --then=orient:landscape-right,orient:portrait,orient:pud,orient:landscape-left -SillTurningNote 1 --log=1
 closed-hinge-up     -SillLayout 466x678 -SillHinge closed --pose=flat-portrait --then=orient:landscape-right,hinge:0 -SillTurningNote 1 --log=1
-closed-hinge-up-off -SillLayout 678x466 -SillHinge closed --pose=flat-portrait --then=orient:landscape-right,hinge:0 -Sill.coverHingeDownOnly NO -SillTurningNote 1 --log=1
+closed-hinge-up-off -SillLayout 678x466 -SillHinge closed --pose=flat-portrait --then=orient:landscape-right,hinge:0 -SillSafeArea 0,0,34,84 -Sill.coverHingeDownOnly NO -SillTurningNote 1 --log=1
+# Closed with the hinge at the top, then turned to the bottom: Sill follows. -late: only the landing's own turn (settle).
+closed-then-down    -SillLayout 678x466 -SillHinge closed --pose=flat-portrait --then=orient:landscape-right,hinge:0,orient:landscape-left -SillTurningNote 1 --log=1
+closed-late         -SillLayout 466x678 -SillHinge closed --pose=flat-portrait --then=orient:landscape-right,hinge:0 -SillTurningLate 1 -SillTurningNote 1 --log=1
+closed-late-down    -SillLayout 678x466 -SillHinge closed --pose=flat-portrait --then=orient:landscape-right,hinge:0,orient:landscape-left -SillTurningLate 1 -SillTurningNote 1 --log=1
 closed-upside-down  -SillLayout 466x678 -SillHinge closed --pose=flat-landscape --then=orient:pud,hinge:0 -SillTurningNote 1 --log=1
 settings-upright    -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsScroll hinge --wait=5
 settings-side       -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillSettings 1 -SillSettingsScroll hinge --wait=5

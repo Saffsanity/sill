@@ -33,16 +33,32 @@ check("turned right: the camera at the bottom right (its box (594, 384, 84×82))
 let phone: T.Ways = [.upright, .hingeDown, .hingeUp]              // the Info.plist's for an iPhone
 let pad: T.Ways = [.upright, .upsideDown, .hingeDown, .hingeUp]
 let hinges: [Hinge] = [.unknown, .closed, .partiallyOpen, .fullyOpen]
-check("closed, the switch on: upright and the hinge down", T.allowed(phone, hinge: .closed, innerLit: false, hingeDownOnly: true) == [.upright, .hingeDown])
-for h in hinges { for inner in [false, true] { for on in [false, true] { for standard in [phone, pad, [.upright], [.hingeUp], [.hingeDown, .hingeUp]] as [T.Ways] {
-    let ways = T.allowed(standard, hinge: h, innerLit: inner, hingeDownOnly: on)
-    let limited = h == .closed && !inner && on
-    check("\(h.rawValue), inner \(inner), switch \(on), \(standard.rawValue): only the closed cover with the switch on is limited",
+check("closed, the switch on: upright and the hinge down", T.allowed(phone, hinge: .closed, innerLit: false, closing: false, hingeDownOnly: true) == [.upright, .hingeDown])
+for h in hinges { for inner in [false, true] { for closing in [false, true] { for on in [false, true] { for standard in [phone, pad, [.upright], [.hingeUp], [.hingeDown, .hingeUp]] as [T.Ways] {
+    let ways = T.allowed(standard, hinge: h, innerLit: inner, closing: closing, hingeDownOnly: on)
+    let limited = h == .closed && (!inner || closing) && on
+    check("\(h.rawValue), inner \(inner), closing \(closing), switch \(on), \(standard.rawValue): only the closed cover, or the way to it, with the switch on is limited",
           limited ? !ways.contains(.hingeUp) || standard == .hingeUp : ways == standard)
     check("\(h.rawValue), \(standard.rawValue): never none, never one the Info.plist does not give", !ways.isEmpty && ways.isSubset(of: standard))
     check("\(h.rawValue), \(standard.rawValue): every other way as it was", ways.union(.hingeUp) == standard.union(.hingeUp))
-} } } }
-check("only the hinge up left: kept, UIKit throws at none", T.allowed(.hingeUp, hinge: .closed, innerLit: false, hingeDownOnly: true) == .hingeUp)
+} } } } }
+check("only the hinge up left: kept, UIKit throws at none", T.allowed(.hingeUp, hinge: .closed, innerLit: false, closing: false, hingeDownOnly: true) == .hingeUp)
+check("closing: from open to closed alone, not a Duo first read closed", hinges.allSatisfy { a in hinges.allSatisfy { b in
+    T.closes(from: a, to: b) == (b == .closed && (a == .partiallyOpen || a == .fullyOpen)) } })
+// Closed while held with the hinge at the top: upright, on the cover alone, and only where the way it has is not allowed.
+let limited: T.Ways = [.upright, .hingeDown]
+check("on the cover with the hinge up: upright", T.landing(.hingeUp, allowed: limited, innerLit: false) == .upright)
+check("still on the inner screen: nothing asked", T.landing(.hingeUp, allowed: limited, innerLit: true) == nil)
+check("the switch off, or the inner's ways: it stays", T.landing(.hingeUp, allowed: phone, innerLit: false) == nil)
+for way in [.upright, .upsideDown, .hingeDown, T.Ways(rawValue: 1)] as [T.Ways] {
+    check("way \(way.rawValue): it stays", T.landing(way, allowed: limited, innerLit: false) == nil) }
+check("never upright where the Info.plist has none", T.landing(.hingeUp, allowed: .hingeDown, innerLit: false) == nil)
+// Before the hinge's first reading: the cover by its size, the inner screen and every other iPhone and iPad as unknown.
+check("not read yet on the cover, either way: closed", T.hinge(read: .unknown, screen: cover) == .closed
+      && T.hinge(read: .unknown, screen: CGSize(width: 678, height: 466)) == .closed)
+for size in [(669, 951), (951, 669), (393, 852), (402, 874), (440, 956), (466, 852), (420, 678), (744, 1133), (1032, 1376), (0, 0)] {
+    check("not read yet on \(size): unknown", T.hinge(read: .unknown, screen: CGSize(width: size.0, height: size.1)) == .unknown) }
+for h in hinges where h != .unknown { check("read \(h.rawValue): as read", T.hinge(read: h, screen: cover) == h) }
 check("on unless turned off", T.defaultOn)
 check("the switch's place", T.key == "Sill.coverHingeDownOnly")
 check("the row's words", T.Copy.rowTitle == "Hinge Down When Sideways"
@@ -59,6 +75,11 @@ check("the app delegate answers by the keeper", delegate.contains("supportedInte
 check("the keeper starts from the Info.plist's own", keeper.contains("UIApplication.shared.supportedInterfaceOrientations(for: window)"))
 check("a change of the hinge asks again", keeper.contains(".onChange(of: duo.hinge, initial: true) { _, now in CoverTurningKeeper.changed(hinge: now) }"))
 check("a change of the switch asks again", keeper.contains(".onChange(of: hingeDownOnly) { CoverTurningKeeper.changed(hinge: duo.hinge) }"))
+check("the window's move to the cover settles it", keeper.contains(".onChange(of: duo.window?.size) { CoverTurningKeeper.settle() }"))
+check("a change of the hinge says whether the Duo is closing", keeper.contains("if now != hinge { closing = CoverTurning.closes(from: hinge, to: now) }"))
+check("settling asks for where the rule lands", keeper.contains("guard let to = CoverTurning.landing(way, allowed: allowed(window), innerLit: inner) else { continue }")
+      && keeper.contains("scene.requestGeometryUpdate(.iOS(interfaceOrientations: UIInterfaceOrientationMask(rawValue: to.rawValue)))"))
+check("the hinge before its first reading, by the screen", keeper.contains("CoverTurning.hinge(read: hinge, screen: window?.screen.bounds.size ?? .zero)"))
 check("asking again reaches UIKit", keeper.contains("setNeedsUpdateOfSupportedInterfaceOrientations()"))
 if let inside = app.range(of: ".keepsHingeDown()"), let reader = app.range(of: ".readsDuoPosture()") {
     check("the root's keeper inside the hinge's reader", inside.lowerBound < reader.lowerBound)

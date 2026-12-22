@@ -13,3 +13,16 @@ down in portrait?"
   everywhere else the Info.plist's. `CoverTurningKeeper` answers UIKit through the app delegate, so for every screen alike
   (the stream, the connect screen, Settings, the tour, sheets), and has it ask again when the hinge or the switch changes.
 - Settings › Look on the Duo, under Around the Camera: Hinge Down When Sideways, on unless turned off.
+- The first photos (15 on the agents' Duo, iOS 27.1, at 3595229a3) confirmed the way: at `landscapeRight` iOS reports the
+  camera at the top left, at `landscapeLeft` at the bottom right. Turned with the hinge up, the running app stayed as it was
+  from upright and from sideways; with the switch off it turned; the inner screen took all four ways. The allowed ways and
+  the inner screen were pixel for pixel the base's (5 of 5).
+- They also found a fault: the Duo closed while held with the hinge at the top came up with the hinge at the top and stayed.
+  The hinge reads closed 0.13 s before the window leaves the inner screen, so the answer then was still the inner's; asked
+  again on the cover UIKit got the cover's ways and turned nothing. Now the cover's ways are given from the moment the hinge
+  closes (`closing`), and 0.3 s after the window has moved a scene that is still hinge up is asked upright
+  (`requestGeometryUpdate`, `landing`). Upright, as when Sill is opened there: UIKit's own choice at launch.
+- And a turn in front of you at launch: the hinge is first read 0.3 to 0.5 s after the start, until when Sill opened hinge up
+  lay sideways. Until then a screen of 466×678 points counts as the closed cover.
+- Opened again from there Sill, upright on the cover, comes up on the inner screen the way it was and turns to the hand
+  0.25 s later (the simulator): the price of having been held upright, as any app iOS keeps from turning.

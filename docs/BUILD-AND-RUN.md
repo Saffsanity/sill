@@ -784,7 +784,8 @@ typing` scrolls the Settings panel to it (`camera`: to Around the Camera, on the
 The closed Duo's way up (CoverTurning, 2026-12-22): `-Sill.coverHingeDownOnly NO` turns Hinge Down When Sideways off for
 one run (the normal app too), `-SillTurningNote 1` writes which way up iOS has the app over everything, with a ring where
 iOS says the real camera is (a screenshot follows the interface, so both ways sideways look alike), and the console says
-`turning: asked|now: …` each time UIKit asks which ways up Sill takes. A cases file's `--pose=closed-side-hinge-up` is the
+`turning: asked|now|landing: …` each time UIKit asks which ways up Sill takes, the way changes, or Sill asks for upright
+after the Duo closed with the hinge at the top; `-SillTurningLate 1` leaves that closing to the last alone. A cases file's `--pose=closed-side-hinge-up` is the
 cover with the hinge at the top, `--then=orient:landscape-right,hinge:0` turns and folds the running app before the photo and
 `--log=1` keeps its console: `Scripts/harness-photos/cover-turning-duo.cases`.
 The style around the Duo's cover camera (CameraCorner, 2026-12-20): on the cover in either closed pose

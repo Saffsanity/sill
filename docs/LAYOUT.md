@@ -1600,8 +1600,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `CoverTurning` (2026-12-22, docs/steps/2026-12-22-cover-landscape.md: which ways up Sill takes on the closed iPhone
   Duo, sideways only with the hinge at the bottom unless Settings' Hinge Down When Sideways is off; its words; pure,
   `Tests/checks/cover-turning`; pbxproj AC1D01/FC1D01) and `CoverTurningKeeper` (the app delegate's supported
-  orientations by it for every screen, asked again when the hinge or the switch changes, `keepsHingeDown` at the app's
-  root; DEBUG's `-SillTurningNote`; AC1D02/FC1D02),
+  orientations by it for every screen, asked again when the hinge or the switch changes, upright asked for when the Duo closed with the hinge at the top,
+  `keepsHingeDown` at the app's root; DEBUG's `-SillTurningNote`; AC1D02/FC1D02),
   `InputOverlay` (direct touch, Pencil, keyboard, scroll momentum; each input
   says what drew this device's pointer; hardware keys through `ForwardedKeys`,
   the characters too while `KeyTyping` says the Mac types them, let go when the
