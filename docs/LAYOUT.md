@@ -33,7 +33,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `LockedMac` (the device's words for a locked Mac: why, the drawer's and the
   panel's line, the cover over the stream and its "Unlocking…", checked with the
   host's LockPolicy) and image blob framing (`WindowsByID.swift`: windows as another program listed them, by ID, one listed
-  twice taken once; `Tests/checks/catalog-windows`); its `macBattery`, `MacBattery.swift` (2026-12-20: the Mac's battery,
+  twice taken once; `Tests/checks/windows-by-id`); its `macBattery`, `MacBattery.swift` (2026-12-20: the Mac's battery,
   its percent and whether it charges, `{}` without one, in every list from a host that reads it and the list sent
   again on a change; `reading`, the test hook's words; checked in `Tests/checks/camera-corner`). `Viewport.swift` —
   `Viewport` (kind 9: the device's panel, the space its picture has, which the stage fits a window to and sizes
@@ -43,8 +43,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   is on, its pixels held upright, its pixels a point and whether it is an iPhone's, from which a Mac makes an
   iPhone's Virtual Desktop pixel for pixel),
   `ClientStats` (with `lateSince`, a host's count of a device's late sound
-  packets, which never traps, `recording`, true while the device records the
-  stream, display only, #284, and `note`, a line of the device's for the Mac's log, #472), `CursorShapeBlob`, and `ViewportBounds` (what a
+  packets, which never traps, and `recording`, true while the device records the
+  stream, display only, #284), `CursorShapeBlob`, and `ViewportBounds` (what a
   host takes of a viewport: each side 1 to 16384 points, a scale 0.25 to 4 or
   none, a room's sides as the panel's, any other refused; a screen within 1 to 32768 pixels a side and 1 to 4
   pixels a point, else none, never a refusal (`screen`); what a device sends, `held`; and `whole`, a number
@@ -505,11 +505,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   hidden), `StagePlacementWait` (PR #497: a move onto the stage seen in the window list before
   any size is written, one more try, `cross`; the wait for the window server to show a placement
   or a refit after a turn, `wait`; `StageSelectionHold`, a window whose move was refused streams
-  in place until it is picked again; pure, `Tests/checks/stage-placement`, with mutants), `StageWait` (#333,
-  2026-12-21: the stage's display waits ten seconds, empty, for the next pick, and what speaks against it; pure,
-  `Tests/checks/stage-release`), `SillDisplays` (phase 2b: every display Sill makes, in
-  one place: made with its role's identity, the guard's marker around it, online with a number of its own
-  (`waitUntilUp`), listed by
+  in place until it is picked again; pure, `Tests/checks/stage-placement`, with mutants), `SillDisplays` (phase 2b: every display Sill makes, in
+  one place: made with its role's identity, the guard's marker around it, online, listed by
   ScreenCaptureKit, its lost callback, removed, the stage's IDs given to the catalog, macOS's one
   reconfiguration callback, the teardown at Quit, a test host's display only said to be made; what each change did
   to the Mac's own screens, for the log; the
@@ -518,7 +515,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `SillDisplayRole` (the stage's and the Desktop's identities; pure, `Tests/checks/sill-displays`, which
   also reads the wiring as text), `DisplayNumbers` (#357, 2026-12-21: the number macOS gives each display, how it gives
   them out, and what Sill does when a display of its own has another one's: one more beside it, three at most, made again
-  when a monitor comes with it later; the lines; pure, `Tests/checks/display-numbers`, over a model of macOS's side),
+  when a monitor comes with it later, `SillDisplays.waitUntilUp`; the lines; pure, `Tests/checks/display-numbers`, over a
+  model of macOS's side), `StageWait` (#333, 2026-12-21: the stage's display waits ten seconds, empty, for the next pick,
+  and what speaks against it; pure, `Tests/checks/stage-release`),
   `DisplayFacts` (#333 and #380, 2026-12-21: a line for each of the Mac's screens that went, came, fell asleep or has
   another mode after a change of Sill's display; pure, `Tests/checks/display-facts`), `HeadlessDesktopPolicy` (VirtualDisplay.swift,
   PR #200 finished: Sill's own display for a Mac with no working screen, `Watch`; TEST ONLY
