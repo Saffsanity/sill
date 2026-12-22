@@ -26,6 +26,11 @@ for screen in 61...240 {
     check(a.minimum <= a.preferred && a.preferred == screen && a.maximum == screen && a.minimum > 0, "a range iOS takes at \(screen): \(a)")
 }
 
+// A flicked scroll's coast: a step for each picture the stream can show.
+check(FramePace.steps(full) == 120 && FramePace.steps(FramePace.ask(stream: 75, screen: 120)) == 120, "a coast at the screen's rate while it is asked for")
+check(FramePace.steps(nil) == 60 && FramePace.steps(FramePace.ask(stream: 60, screen: 120)) == 60, "60 steps otherwise, as before")
+check(FramePace.steps(.init(minimum: 75, maximum: 75, preferred: 75)) == 75, "never more than the screen has")
+
 // MARK: For how long
 
 check(!FramePace.moves(last: nil, now: 10), "no frame yet: nothing moves")

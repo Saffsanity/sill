@@ -160,7 +160,10 @@ final class HEVCDisplayView: UIView {
 
     /// The screen's clock on the screen this view is on now, for the stream that runs (FrameClock.follow). At each change
     /// and once a second (`StreamClient.secondClosed`: a window can go to another display with no other word). Main thread.
-    func followScreen() { clock.follow(window?.windowScene, stream: streamRate, counting: countsRefreshes) }
+    func followScreen() {
+        clock.register(in: window)
+        clock.follow(window?.windowScene, stream: streamRate, counting: countsRefreshes)
+    }
 
     override func layoutSubviews() {
         super.layoutSubviews()

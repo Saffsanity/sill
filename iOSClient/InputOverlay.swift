@@ -782,7 +782,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         // this view is torn down mid-coast.
         let send = self.send
         momentum.start(
-            velocity: CGPoint(x: velocity.x * scrollFactor, y: velocity.y * scrollFactor),
+            velocity: CGPoint(x: velocity.x * scrollFactor, y: velocity.y * scrollFactor), rate: FrameClock.steps(in: window),
             onBegin: { send(.scrollGesture(.momentumBegan, x: p.x, y: p.y)) },
             onStep: { [weak self] step in
                 guard let self else { return }
@@ -3290,8 +3290,9 @@ final class ScrollMomentum: NSObject {
     /// Lift-off speed, in points per second, below which a pan just stops. Anything slower is a
     /// placement, not a flick — roughly where UIScrollView's own coast stops being noticeable.
     private static let minimumSpeed: CGFloat = 150
-    /// The rate the decay is defined at, and the rate the link is pinned to: a 120 Hz display
-    /// would otherwise double the message rate for no visible gain on a 60 fps stream.
+    /// The rate the decay is defined at. The steps come at this rate too on a stream of 60 or less, where more of them
+    /// would only be more messages; on a faster one at the screen's (`start`'s `rate`), or a coast shows 60 pictures a
+    /// second on a stream of 120 (docs/frame-pace-plan.md).
     private static let tickRate: Double = 60
     /// Velocity kept per 1/60 s tick. At 0.96 a coast travels ≈ 0.42 s × lift-off speed, and a
     /// typical 1000–3000 pt/s flick coasts for ~1.6–2.1 s before `stopBelow` (a gentle 300 pt/s
@@ -3311,8 +3312,9 @@ final class ScrollMomentum: NSObject {
 
     /// Starts a coast if `velocity` (points per second, from the pan recognizer) is a flick, and
     /// does nothing otherwise. `onBegin` and the first step fire straight away, so the momentum
-    /// follows the gesture's end without waiting a frame, as a real trackpad's does.
-    func start(velocity: CGPoint, onBegin: () -> Void,
+    /// follows the gesture's end without waiting a frame, as a real trackpad's does. `rate`: steps a second
+    /// (FrameClock.steps); the coast goes as far and as long at any.
+    func start(velocity: CGPoint, rate: Int, onBegin: () -> Void,
                onStep: @escaping (CGPoint) -> Void, onEnd: @escaping () -> Void) {
         stop()
         guard hypot(velocity.x, velocity.y) > Self.minimumSpeed else { return }
@@ -3320,14 +3322,13 @@ final class ScrollMomentum: NSObject {
         self.onStep = onStep
         self.onEnd = onEnd
         onBegin()
-        let tick = 1 / Self.tickRate
+        let tick = 1 / Double(rate)
         onStep(CGPoint(x: velocity.x * tick, y: velocity.y * tick))
 
         // The link retains this object until it is invalidated, which `stop` always does, and a
         // run always ends on its own within a few seconds.
         let link = CADisplayLink(target: self, selector: #selector(advance))
-        let rate = Float(Self.tickRate)
-        link.preferredFrameRateRange = CAFrameRateRange(minimum: rate, maximum: rate, preferred: rate)
+        link.preferredFrameRateRange = CAFrameRateRange(minimum: Float(min(rate, FramePace.least)), maximum: Float(rate), preferred: Float(rate))
         link.add(to: .main, forMode: .common)
         self.link = link
         lastTimestamp = CACurrentMediaTime()

@@ -86,6 +86,7 @@ struct FrameTestView: View {
             .padding(10)
             .background(Color.black.opacity(0.7))
             .padding(12)
+            .allowsHitTesting(false)        // a finger's moves are the stage's wherever it lands
         }
     }
 }

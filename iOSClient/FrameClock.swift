@@ -32,6 +32,15 @@ final class FrameClock {
 
     deinit { link?.invalidate() }
 
+    /// Each window's clock (HEVCDisplayView.followScreen), for the views over its picture.
+    private static let clocks = NSMapTable<UIWindow, FrameClock>.weakToWeakObjects()
+
+    /// How many steps a second a scroll coasts in over the picture in `window` (FramePace.steps). Main thread.
+    static func steps(in window: UIWindow?) -> Int { FramePace.steps(window.flatMap { clocks.object(forKey: $0) }?.ask) }
+
+    /// This is the clock of the picture in `window`. Main thread.
+    func register(in window: UIWindow?) { if let window { Self.clocks.setObject(self, forKey: window) } }
+
     #if DEBUG
     /// `-SillScreenAsk 0`: the screen is asked for nothing, as before 2026-12-22 (the frame test's "not asked").
     static let asks = UserDefaults.standard.object(forKey: "SillScreenAsk") == nil || UserDefaults.standard.bool(forKey: "SillScreenAsk")

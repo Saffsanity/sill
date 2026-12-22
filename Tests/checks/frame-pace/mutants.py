@@ -22,6 +22,8 @@ MUTANTS = [
     ("A8 five seconds after the last frame", "    static let linger = 0.5\n", "    static let linger = 5.0\n"),
     ("A9 let go at once", "    static let linger = 0.5\n", "    static let linger = 0.05\n"),
     ("A10 it moves before any frame", "        guard let last else { return false }\n", "        guard let last else { return true }\n"),
+    ("A11 a coast always in 60 steps", "ask?.preferred ?? unasked }", "unasked }"),
+    ("A12 a coast in 120 steps on a stream of 60", "ask?.preferred ?? unasked }", "ask?.preferred ?? 120 }"),
     # Spread
     ("S1 no samples read as 0", "            guard !samples.isEmpty else { return nil }\n", "            guard !samples.isEmpty else { typical = 0; worst = 0; return }\n"),
     ("S2 the mean, not the middle", "typical = Self.tenth(sorted.count % 2 == 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2)",

@@ -38,6 +38,10 @@ enum FramePace {
         return Ask(minimum: min(least, screen), maximum: screen, preferred: screen)
     }
 
+    /// How many steps a second a flicked scroll coasts in (ScrollMomentum), under `ask`: the screen's rate while Sill asks
+    /// for it, as each step is a picture of its own on the Mac, else 60 as before.
+    static func steps(_ ask: Ask?) -> Int { ask?.preferred ?? unasked }
+
     /// Something moves: the last frame came, or the person last did something, within `linger`.
     static func moves(last: Double?, now: Double) -> Bool {
         guard let last else { return false }
