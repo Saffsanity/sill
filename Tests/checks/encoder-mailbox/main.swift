@@ -1056,6 +1056,13 @@ do {
         expect(false, "the waiting frame did not go in once the place was free")
     }
 
+    scenarioName = "direct: a frame on the queue keeps its clock"
+    var q = B(limit: 2); q.secondOpen = true
+    _ = q.admit(1, now: 0); _ = q.admit(2, now: 0.004)
+    _ = q.handOver(1, pts: at(1), now: 0.001)
+    _ = q.returned(1, now: 0.010)
+    expect(q.inside(2) == B.Inside(id: 2, since: 0.004, handed: false), "a frame not handed over yet had its clock started again when another came back: \(String(describing: q.inside(2)))")
+
     scenarioName = "direct: the watchdog with two inside"
     var w = B(limit: 2); w.secondOpen = true
     _ = w.admit(1, now: 0); _ = w.handOver(1, pts: at(1), now: 0)
@@ -1110,9 +1117,27 @@ do {
     for n in 0 ..< 7 { _ = a.returned(turn: 0.05, now: Double(n) * iv, fps: 120) }
     expect(a.open, "seven slow frames closed it: eight are needed to judge")
     expect(!a.returned(turn: 0.05, now: 7 * iv, fps: 120), "eight frames of the slow state did not close it")
-    var t = feed(&a, 1.27, from: 8 * iv, seconds: 7 * iv)
-    expect(!a.open, "it opened again on seven frames")
-    expect(a.returned(turn: 1.27 * iv, now: t, fps: 120), "closed for the slow state, it did not open at once when frames were fast again (no rest: nothing was tried)")
+    var t = feed(&a, 6, from: 8 * iv, seconds: 1)
+    expect(!a.open, "closed for the slow state, it opened again while frames still took 50 ms")
+    t = feed(&a, 1.27, from: t, seconds: 12 * iv)
+    expect(!a.open, "it opened again with half of the last 24 frames still slow")
+    expect(a.returned(turn: 1.27 * iv, now: t, fps: 120), "closed for the slow state, it did not open once most of the last 24 frames were fast again (no rest: nothing was tried)")
+
+    var mixed = P.Judge()
+    for n in 0 ..< 24 { _ = mixed.returned(turn: n % 6 == 0 ? 0.004 : 0.05, now: Double(n) * iv, fps: 120) }
+    expect(!mixed.open, "a few fast frames among slow ones kept it open: the median is judged, not the fastest frame")
+    var between = P.Judge()
+    _ = feed(&between, 1.7, from: 0, seconds: 8 * iv)
+    expect(!between.open, "1.7 intervals a frame did not close it at once: over 1.5 a second frame only waits")
+    var short = P.Judge()
+    t = feed(&short, 1.3, from: 0, seconds: 2.2)
+    t = feed(&short, 1.27, from: t, seconds: 20.3)
+    expect(short.open, "it did not open after its first rest")
+    t = feed(&short, 0.98, from: t, seconds: 5)
+    t = feed(&short, 1.3, from: t, seconds: 2.2)
+    expect(!short.open, "not paying after five seconds of paying did not close it")
+    t = feed(&short, 1.27, from: t, seconds: 21)   // a rest of 20 s would have it open here (and closed again 2 s on)
+    expect(!short.open, "five seconds of paying put the rest back to 20 s: ten are needed, and this rest is 40 s")
 
     var fast = P.Judge()
     _ = feed(&fast, 0.98, from: 0, seconds: 30)

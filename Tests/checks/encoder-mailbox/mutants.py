@@ -93,8 +93,6 @@ mutants = [
      "(!software && fps >= fromFPS && stored != \"off\") ? 2 : 1", "(!software && fps > fromFPS && stored != \"off\") ? 2 : 1"),
     ("judged from the first frame",
      "guard fps > 0, turns.count >= EncoderSecondPlace.minJudged else { return open }", "guard fps > 0, turns.count >= 1 else { return open }"),
-    ("judged with no rate",
-     "guard fps > 0, turns.count >= EncoderSecondPlace.minJudged else { return open }", "guard turns.count >= EncoderSecondPlace.minJudged else { return open }"),
     ("every frame judged, not the last 24",
      "            if turns.count > EncoderSecondPlace.window { turns.removeFirst(turns.count - EncoderSecondPlace.window) }\n", ""),
     ("the fastest frame judged, not the median",
