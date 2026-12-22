@@ -1982,7 +1982,12 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `Tests/checks/pointer-presence`; pbxproj A301/F301),
   `TrackpadGestures` (which stroke on the glass goes silent and which arms,
   the gesture decided as one of its three fingers lifts, and whether it goes
-  to the Mac; pure, `Tests/checks/gestures`; pbxproj A701/F701), `TouchHold` (the
+  to the Mac; pure, `Tests/checks/gestures`; pbxproj A701/F701), `FunctionKey` (F1 to F12
+  on Sill's own keys, FunctionKeys.swift, issue #297: each one's icon, words, F key and `SpecialKey`; what a tap and a
+  hold press, `presses`, by Standard Function Keys, `Sill.standardFunctionKeys`, and by whether the Mac takes the icons;
+  `FunctionCaps`, the caps under fingers: a tap at its lift, a hold after half a second, down until the finger leaves;
+  pure, `Tests/checks/function-keys`; pbxproj A297/F297) and `FunctionCapFace` (its cap, the icon over the F number;
+  pbxproj A297A/F297F), `TouchHold` (the
   picture's touch and hold in Direct Touch, issue #178, PR #292: with this
   device's Hold, Then Drag on, `Sill.holdThenDrag`, on unless turned off (Noah,
   2026-11-20), never sent, a right click at the lift, or a drag with the left
