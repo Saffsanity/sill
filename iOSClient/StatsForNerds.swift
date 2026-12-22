@@ -156,13 +156,6 @@ enum StatsForNerds {
 
     enum Copy {
         static let title = "Stats for Nerds"
-        static func footnote(device: String) -> String {
-            "Shows the stream’s figures over the picture: frames a second, round trip, megabits a second and the route. Tap them for everything this \(device) and the Mac know; Copy puts them on the clipboard, without names or addresses."
-        }
-        static let copy = "Copy"
-        static let copied = "Copied"
-        static let olderMac = "A newer Sill for Mac shows more here."
-        static let graphLabel = "Frames a second, the last minute"
         /// After "Mac at 60": why it is no more.
         static func reason(_ r: FramePace.Reason, device: String) -> String {
             switch r {
@@ -173,6 +166,13 @@ enum StatsForNerds {
             case .display: return "its display"
             }
         }
+        static func footnote(device: String) -> String {
+            "Shows the stream’s figures over the picture: frames a second, round trip, megabits a second and the route. Tap them for everything this \(device) and the Mac know; Copy puts them on the clipboard, without names or addresses."
+        }
+        static let copy = "Copy"
+        static let copied = "Copied"
+        static let olderMac = "A newer Sill for Mac shows more here."
+        static let graphLabel = "Frames a second, the last minute"
     }
 
     /// A row: what it says, what VoiceOver says, and whether it names a person or a place (left out of the copy).
