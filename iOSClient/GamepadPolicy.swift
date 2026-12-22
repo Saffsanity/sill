@@ -256,13 +256,41 @@ enum GamepadPolicy {
 
     static let title = "Game Controller"
 
-    /// The footnote under the switch: what it does, and what the Mac said (`waiting`), or the controllers it takes.
-    static func footnote(on: Bool, device: String, mac: String, hostGamepads: Int?, status: PadStatus.State?, controllers: [String]) -> String {
-        let what = "Play games on \(mac) with a controller connected to this \(device) by Bluetooth or a cable."
-        guard on else { return what }
-        if let why = waiting(device: device, mac: mac, hostGamepads: hostGamepads, status: status) { return what + " " + why }
-        if controllers.isEmpty { return "No controller is connected. Pair one in Settings › Bluetooth, or plug one in." }
-        return controllers.joined(separator: "\n")
+    /// The footnote under the switch. Off: what it does. On: what this device sees, whatever the Mac says of it: each
+    /// controller with what it reads (`controllers`, `controllerLine` and `readout`), or that there is none and where to
+    /// pair one; then why no game has them, while none has (`waiting`). Until 2026-12-22 the Mac's word stood in place of
+    /// the controllers: with a Mac that can't make one yet, which is every Mac so far, a controller iOS had handed over
+    /// had no line here and looked as if it had never been found (Noah, his Xbox controller: "Didn't work … at all, it
+    /// worked in other iOS applications").
+    static func footnote(on: Bool, device: String, mac: String, waiting: String?, controllers: [String]) -> String {
+        guard on else { return "Play games on \(mac) with a controller connected to this \(device) by Bluetooth or a cable." }
+        let seen = controllers.isEmpty ? ["No controller found. Pair one in Settings › Bluetooth, or plug one in."] : controllers
+        return (seen + [waiting].compactMap { $0 }).joined(separator: "\n")
+    }
+
+    /// Whether Sill reads a controller iOS handed over: one with the extended gamepad's elements (every console's), or with
+    /// an A button and a stick or a D-pad at least, whatever iOS calls its profile.
+    static func reads(extended: Bool, a: Bool, stick: Bool, dpad: Bool) -> Bool { extended || (a && (stick || dpad)) }
+
+    /// The line of a controller Sill does not read (`reads`), so that it is never silently missing.
+    static func unreadLine(name: String) -> String { "\(name): Sill can’t read this controller." }
+
+    /// What this device has: each controller's name by its slot, the touch controller's slot while it is plugged in on the
+    /// Mac, and the names of the controllers Sill does not read (`reads`).
+    struct Seen: Equatable {
+        var names: [UInt8: String] = [:]
+        var touch: UInt8?
+        var unread: [String] = []
+    }
+
+    /// The lines under the switch: each controller with its player on the Mac (`players`, by slot) and under it what it reads
+    /// now (`readings`, `readout`), by slot, then those Sill does not read. Real controllers while Game Controller is on
+    /// (`pads`); the touch controller whenever it is plugged in.
+    static func lines(_ seen: Seen, pads: Bool, players: [Int: Int], readings: [UInt8: String]) -> [String] {
+        seen.names.keys.sorted().filter { pads || $0 == seen.touch }.map { slot in
+            let line = controllerLine(name: seen.names[slot] ?? "Controller", player: players[Int(slot)])
+            return readings[slot].map { line + "\n" + $0 } ?? line
+        } + (pads ? seen.unread.map(unreadLine) : [])
     }
 
     /// Why no game on the Mac has this device's controllers now, in words, or nil while they reach games. A Mac whose list

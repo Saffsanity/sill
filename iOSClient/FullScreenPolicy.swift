@@ -67,8 +67,10 @@ struct EdgeSwipe: Equatable {
     static let judgeAfter: Double = 8
     static let decideWithin: Double = 0.3
 
-    /// The band for a window whose left safe-area inset is `leftInset`.
-    static func reach(leftInset: Double) -> Double { max(band, leftInset) }
+    /// The band for a window whose left safe-area inset is `leftInset`; none for a finger that landed on a control which
+    /// stands at the edge (`onControl`: the touch controller's, EdgeBandControl): that finger is the control's, so the
+    /// controls keep one place in and out of Full Screen, and a press on the D-pad never brings the interface in.
+    static func reach(leftInset: Double, onControl: Bool = false) -> Double { onControl ? 0 : max(band, leftInset) }
 
     /// Why a touch is not a swipe in, for the console and the check.
     enum Reason: String, Equatable {

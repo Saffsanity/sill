@@ -478,7 +478,10 @@ struct ContentView: View {
 ///   without their touches as with it on (TouchPadLayer; docs/game-controller-plan.md §10), and `-SillTouchPadDemo 1` with the left stick pushed up and
 ///   right and A and RT held, so a photo shows the controls lit. `-SillTouchPadNote STATE` stands in for the Mac's word on
 ///   why no game has the controller (PadStatus.State: `off`, `notReady`, `unpaired`, `full`, `locked`, `offConsole`; or
-///   `update`), on the controller and under its switch.
+///   `update`), on the controller and under its switch. `-SillTouchPadSide row|stacked|lowest`: how low it goes on its
+///   side (TouchPadLayout.Side), `row` without it.
+/// * `-SillPadDemo 1` — with `-Sill.gameController 1`: a controller of GameController's own making (hidden), handed to
+///   Sill as a real one is, with A, RB, the right trigger and the left stick held (PadStandIn).
 /// * `-SillFullScreen 1` — full screen (docs/full-screen-plan.md): Sill's controls hidden from the start, the
 ///   picture in the screen's room, in the mock and live, and in the normal app. With it,
 ///   `-SillFullScreenReveal P` catches the swipe in from the left edge P of the way (0…1), so the preview of the

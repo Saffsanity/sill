@@ -1925,7 +1925,7 @@ struct HostSettingsPanel: View {
                  + (PinchRouting.rotateRowShown(zoomOnMac: pinchZoomsMac, macTakesPinch: macTakesPinch) ? " " + PinchRouting.rotateFootnote : ""))
     }
 
-    /// Game Controller (GamepadPolicy): the switch, then what the Mac said or each controller with its player.
+    /// Game Controller (GamepadPolicy): the switch, then each controller with its player and what the Mac said.
     @ViewBuilder private var gameController: some View {
         Rows {
             Toggle(isOn: $gameControllerOn) {
@@ -2797,8 +2797,8 @@ private struct PendingSpinner: View {
 
 /// A group's footer: small, muted, from the leading edge; orange with a warning sign for a problem.
 /// `top` 0 continues the footer above it.
-/// Game Controller's footnote: what the Mac said, or each controller with its player and, live, what it reads
-/// (PadReadings, ten times a second while Settings shows).
+/// Game Controller's footnote: each controller with its player and, live, what it reads (PadReadings, ten times a second
+/// while Settings shows), then why no game has them (GamepadPolicy.footnote).
 private struct GameControllerNote: View {
     @ObservedObject var client: StreamClient
     @ObservedObject var readings: PadReadings
@@ -2808,8 +2808,8 @@ private struct GameControllerNote: View {
     let mac: String
     var body: some View {
         Footnote(text: GamepadPolicy.footnote(on: GamepadPolicy.noteOn(pads: pads, touch: touch, waiting: client.controllersWaiting),
-                                              device: device, mac: mac, hostGamepads: client.hostGamepads,
-                                              status: client.padStatus?.why, controllers: client.gamepadLines(readings: readings.lines)))
+                                              device: device, mac: mac, waiting: client.controllersWaiting,
+                                              controllers: client.gamepadLines(pads: pads, readings: readings.lines)))
     }
 }
 

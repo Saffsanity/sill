@@ -1272,21 +1272,19 @@ final class StreamClient: ObservableObject {
     @Published var hostGamepads: Int? { didSet { if hostGamepads != oldValue { gamepadsChanged() } } }
     /// What the Mac makes of this device's controllers (kind 55 type 4): its reason, and each controller's player.
     @Published var padStatus: PadStatus?
-    /// This device's controllers' names by slot (GamepadLink), for Settings' lines.
-    @Published var padNames: [UInt8: String] = [:]
+    /// This device's controllers as Settings lists them (GamepadLink).
+    @Published var padsSeen = GamepadPolicy.Seen()
     /// Sill's window is in front and active, for the controllers (GamepadPolicy.sends). Main thread.
     var gamepadActive = true { didSet { if gamepadActive != oldValue { gamepadsChanged() } } }
     /// Something covers the stream (Settings, the tour, pairing, the drawer, the menus: StreamScreen's takers), for
     /// the controllers. Main thread.
     var gamepadCovered = false { didSet { if gamepadCovered != oldValue { gamepadsChanged() } } }
     /// This device's game controllers (kind 55, StreamClient+Gamepad): read and sent on their own queue.
-    private(set) lazy var gamepads: GamepadLink = {
-        let g = GamepadLink(send: { [weak self] data, taken in self?.link.sendPad(data, taken: taken) ?? false })
-        g.onNames = { [weak self] names in DispatchQueue.main.async { self?.padNames = names } }
-        g.onUse = { [weak self] in DispatchQueue.main.async { self?.gamepadUsed() } }
-        g.onReadings = { [weak self] lines in DispatchQueue.main.async { self?.padReadings.lines = lines } }
-        return g
-    }()
+    private(set) lazy var gamepads: GamepadLink = GamepadLink(
+        send: { [weak self] data, taken in self?.link.sendPad(data, taken: taken) ?? false },
+        onSeen: { [weak self] seen in DispatchQueue.main.async { self?.padsSeen = seen } },
+        onUse: { [weak self] in DispatchQueue.main.async { self?.gamepadUsed() } },
+        onReadings: { [weak self] lines in DispatchQueue.main.async { self?.padReadings.lines = lines } })
     /// The touch controller shows (GamepadPolicy.touchShown; TouchPadLayer). Main thread.
     @Published var touchPadShown = false
     /// The controllers' live readings, for Settings (GamepadLink.onReadings).

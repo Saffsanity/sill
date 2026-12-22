@@ -6,6 +6,18 @@
 	     on those panels, so ask. iPads ignore this key. -->
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
+	<!-- Sill reads game controllers (StreamClient+Gamepad): what Xcode's Game Controllers capability writes, "to indicate to
+	     the system that your game supports game controllers" (Apple, Configuring game controllers); with it iOS's own
+	     Game Controller settings list Sill, for a person's own mapping of the buttons. -->
+	<key>GCSupportedGameControllers</key>
+	<array>
+		<dict>
+			<key>ProfileName</key>
+			<string>ExtendedGamepad</string>
+		</dict>
+	</array>
+	<key>GCSupportsControllerUserInteraction</key>
+	<true/>
 	<!-- Export compliance: Sill uses no encryption but Apple's own, so uploads, TestFlight builds
 	     included, skip the encryption questions. Look again before adding cipher code or a crypto
 	     library of Sill's own (docs/app-store-metadata.md section 6). -->

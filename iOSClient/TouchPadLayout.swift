@@ -4,15 +4,22 @@ import StreamProtocol
 
 /// The touch controller (docs/game-controller-plan.md §10): sticks, a D-pad, the face buttons, the shoulders and
 /// triggers, View and Menu, for playing on the Mac without a controller. Pure: where each control goes in an area
-/// (`controls`), where the controller goes and which touches the picture and the trackpad take while it is on
-/// (`Placement`), which control a touch lands on and what each touch makes of the controller's state (`Tracker`).
+/// (`controls`), which touches the picture and the trackpad take while it is on (`Placement`), which control a touch
+/// lands on and what each touch makes of the controller's state (`Tracker`); where the area is, TouchPadRoom says.
 /// TouchPadView draws it and hands each change to GamepadLink, the path a real controller's reports take. Checked with
 /// Tests/checks/gamepad.
 ///
 /// One arrangement, A (Noah, 2026-12-20: "arrangement A"): the D-pad at the outer left edge and the face buttons at the
-/// outer right edge at mid height, the two sticks below them and inward (nearer the middle than the D-pad and the face
-/// buttons, left and right mirrored), the triggers and shoulders in the top corners, View and Menu at the top either
-/// side of the middle (or of the Duo's fold). The controls are as large as the area lets them be: the largest scale at
+/// outer right edge, the two sticks below them and inward (nearer the middle than the D-pad and the face buttons, left and
+/// right mirrored), the triggers and shoulders over the D-pad and the face buttons, View and Menu. In one of two `Style`s:
+///
+/// Upright, in the trackpad's place, over all of its height (Noah, 2026-12-22: "portrait on inner screen looks good!"): the
+/// D-pad and the face buttons at mid height, the triggers and shoulders in the top corners, View and Menu at the top either
+/// side of the middle. On its side, over the picture, close together at the foot of it ("Ideally, the landscape mode could
+/// get more compact towards the bottom of the screen"): the triggers and shoulders right over the D-pad and the face
+/// buttons wherever those are, so the thumbs rest by the bottom corners and the picture keeps its top and its middle.
+///
+/// The controls are as large as the area lets them be: the largest scale at
 /// which nothing overlaps (`fits`), from the sizes a sideways phone's pane gives down to the least that keeps every
 /// control 44 points to the touch; the shoulders and triggers side by side where the area is too short to stack them,
 /// and where it is too narrow for View and Menu beside them at the top, View and Menu between the D-pad and the face
@@ -82,40 +89,74 @@ enum TouchPadLayout {
         }
     }
 
+    /// The controller upright, or on its side (see the type's comment).
+    enum Style: Equatable {
+        case upright
+        case side(Side)
+        /// The rows tried at each scale, in this order.
+        var rows: [Rows] {
+            switch self {
+            case .upright: return Rows.tried
+            case .side(.stacked): return [Rows(stacked: true, viewBetween: false), Rows(stacked: false, viewBetween: false)]
+            case .side: return [Rows(stacked: false, viewBetween: false)]
+            }
+        }
+    }
+
+    /// How low it goes on its side: `row` is Sill's; the other two were drawn beside it for Noah to choose from and stay
+    /// behind the DEBUG argument `-SillTouchPadSide` until he has. In all three the sticks are inward of the D-pad and the
+    /// face buttons and lower.
+    enum Side: String, CaseIterable {
+        /// The parts as near one another as they are upright: trigger and shoulder side by side over the D-pad and the face
+        /// buttons, View and Menu at that row's inner ends.
+        case row
+        /// The trigger above the shoulder, as it was on its side, moved down; View and Menu between the sticks. Where that
+        /// does not fit (a phone's pane, the Duo's cover, a narrow window), as `row`.
+        case stacked
+        /// The lowest there is: the D-pad and the face buttons down beside the sticks, the row over them as in `row`.
+        case lowest
+    }
+
+    /// On its side, how far over a stick's centre the D-pad's and the face buttons' is where there is room, in stick radii:
+    /// as upright on the Duo's inner screen (72 points for sticks of 54).
+    static let sideDrop: CGFloat = 4 / 3
+
     /// How the top row goes: the trigger above the shoulder in each top corner (`stacked`) or beside it (the trigger at
     /// the edge); View and Menu at the top either side of the middle, or (`viewBetween`, an area too narrow for them
     /// beside the tabs) level with the D-pad between it and the face buttons.
     struct Rows: Equatable {
         var stacked: Bool
         var viewBetween: Bool
-        /// In the order tried at each scale: the arrangement as drawn first.
+        /// Upright, in the order tried at each scale: the arrangement as drawn first.
         static let tried = [Rows(stacked: true, viewBetween: false), Rows(stacked: false, viewBetween: false),
                             Rows(stacked: true, viewBetween: true), Rows(stacked: false, viewBetween: true)]
     }
 
-    /// Every control in an area of `size`, clear of `insets` and of `fold` (the Duo's fold down the middle in the book
-    /// pose, in the area's space): the largest arrangement that fits (`arrange`): the largest scale first, at each the
-    /// rows as `Rows.tried`, `margins` in their order (TouchPadRoom.room says which). Everything fits from 375 by 220 points
+    /// Every control in an area of `size` in `style`, clear of `insets` and of `fold` (the Duo's fold down the middle in the
+    /// book pose, in the area's space): the largest arrangement that fits (`arrange`): the largest scale first, at each the
+    /// rows as `Style.rows`, `margins` in their order (TouchPadRoom says which). Everything fits from 375 by 220 points
     /// (350 by 260, 290 by 280): every real area is larger (the smallest, the Duo's cover upright, is 434 by 182, wide enough to
     /// fit short); in a smaller one, the least, tight, as it falls.
-    static func controls(size: CGSize, insets: Insets = Insets(), fold: CGRect? = nil, margins: [Margin] = usualMargins) -> [Control] {
+    static func controls(size: CGSize, insets: Insets = Insets(), fold: CGRect? = nil, margins: [Margin] = usualMargins,
+                         style: Style = .upright) -> [Control] {
         // First with the sticks no more than a third of the way in (two thumbs' room between them, as the sketch's), then
         // wherever they fit.
-        controls(size: size, insets: insets, fold: fold, margins: margins, roomyOnly: true)
-            ?? controls(size: size, insets: insets, fold: fold, margins: margins, roomyOnly: false)
-            ?? arrange(.least, rows: Rows(stacked: false, viewBetween: false), margin: tightMargin, gap: tightGap, size: size,
-                       insets: insets, fold: fold, force: true) ?? []
+        controls(size: size, insets: insets, fold: fold, margins: margins, style: style, roomyOnly: true)
+            ?? controls(size: size, insets: insets, fold: fold, margins: margins, style: style, roomyOnly: false)
+            ?? arrange(.least, rows: Rows(stacked: false, viewBetween: false), style: style, margin: tightMargin, gap: tightGap,
+                       size: size, insets: insets, fold: fold, force: true) ?? []
     }
 
     /// The largest arrangement that fits with the sticks no more than a third of the way in (`roomyOnly`), or anywhere they
     /// fit; nil where none does.
-    static func controls(size: CGSize, insets: Insets = Insets(), fold: CGRect? = nil, margins: [Margin] = usualMargins, roomyOnly: Bool) -> [Control]? {
+    static func controls(size: CGSize, insets: Insets = Insets(), fold: CGRect? = nil, margins: [Margin] = usualMargins,
+                         style: Style = .upright, roomyOnly: Bool) -> [Control]? {
         for margin in margins {
             for step in 0...25 {
                 let sizes = Sizes.at(1 - CGFloat(step) * 0.025)
-                for rows in Rows.tried {
-                    if let cs = arrange(sizes, rows: rows, margin: margin.edge, gap: margin.gap, size: size, insets: insets, fold: fold,
-                                        roomy: roomyOnly) { return cs }
+                for rows in style.rows {
+                    if let cs = arrange(sizes, rows: rows, style: style, margin: margin.edge, gap: margin.gap, size: size,
+                                        insets: insets, fold: fold, roomy: roomyOnly) { return cs }
                 }
                 if sizes == .least { break }
             }
@@ -123,11 +164,11 @@ enum TouchPadLayout {
         return nil
     }
 
-    /// Arrangement A at `z` and `rows` (see the type's comment), or nil where it does not fit: any two controls closer
-    /// than `g`, a control outside the area, a stick not inward of the D-pad and the face buttons or past the middle or
-    /// onto the fold.
-    static func arrange(_ z: Sizes, rows: Rows, margin m: CGFloat, gap g: CGFloat, size: CGSize, insets: Insets, fold: CGRect?,
-                        roomy: Bool = false, force: Bool = false) -> [Control]? {
+    /// Arrangement A at `z` and `rows` in `style` (see the type's comment), or nil where it does not fit: any two controls
+    /// closer than `g`, a control outside the area, a stick not inward of the D-pad and the face buttons or past the middle
+    /// or onto the fold.
+    static func arrange(_ z: Sizes, rows: Rows, style: Style = .upright, margin m: CGFloat, gap g: CGFloat, size: CGSize,
+                        insets: Insets, fold: CGRect?, roomy: Bool = false, force: Bool = false) -> [Control]? {
         // View and Menu leave the top only where nothing else fits, never for the sticks' room.
         if roomy && rows.viewBetween { return nil }
         let left = insets.left + m, right = size.width - insets.right - m
@@ -142,14 +183,15 @@ enum TouchPadLayout {
             let frame = CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r)
             return Control(kind: kind, frame: frame, hit: grown(frame, to: minHit, by: 4), label: label)
         }
-        // Shoulders and triggers: the top corners, the trigger above the shoulder or at the edge beside it.
+        // Shoulders and triggers: over the D-pad and the face buttons, the trigger above the shoulder or at the edge
+        // beside it.
         let tab = z.tab
-        let tabsBottom = top + (rows.stacked ? 2 * tab.height + g : tab.height)
-        // The D-pad and the face buttons: the outer edges, at mid height or below the tabs; the sticks at the bottom.
+        let tabsHeight = rows.stacked ? 2 * tab.height + g : tab.height
+        // The D-pad and the face buttons: the outer edges, below the tabs; the sticks at the bottom.
         let stickY = bottom - z.stick - 4
         let dpadX = left + z.pad + 4
         let faceX = right - z.faceReach - 4
-        let highest = tabsBottom + g + z.faceReach
+        let highest = top + tabsHeight + g + z.faceReach
         // The sticks inward of them, mirrored: far enough in to keep `g` from the D-pad and the face buttons (the face
         // buttons taken as one circle) and past their centres by more than half a stick.
         func least(_ outerY: CGFloat) -> CGFloat {
@@ -162,12 +204,23 @@ enum TouchPadLayout {
         // than a third of the way in.
         let most = min(clearLeft - g / 2 - z.stick - left, right - (clearRight + g / 2 + z.stick))
         let limit = roomy ? min(most, (right - left) / 3) : most
-        // At mid height where the sticks fit under it, else as high as it takes (never above the tabs).
-        var outerY = max(highest, top + h * 0.48)
+        // Upright at mid height, on its side near the sticks or down beside them, where the sticks fit so; else as high as
+        // it takes (never above the room the tabs need).
+        let level: CGFloat
+        switch style {
+        case .upright: level = top + h * 0.48
+        case .side(.lowest): level = bottom - z.faceReach - 4
+        case .side: level = stickY - z.stick * sideDrop
+        }
+        var outerY = max(highest, level)
         while least(outerY) > limit && outerY - 4 >= highest { outerY -= 4 }
         guard force || (stickY >= outerY && least(outerY) <= limit) else { return nil }
-        // About a quarter of the area in where there is room, as a controller's are.
-        let inset = max(0, min(max(least(outerY), (right - left) * 0.27), most))
+        // About a quarter of the area in where there is room, as a controller's are; on its side never more than two gaps
+        // past the least, so a large iPad's stay by its corners.
+        let quarter = (right - left) * 0.27
+        let inset = max(0, min(max(least(outerY), style == .upright ? quarter : min(quarter, least(outerY) + 2 * g)), most))
+        // Upright the tabs keep the top corners; on its side they come down with the D-pad and the face buttons.
+        let tabsTop = style == .upright ? top : outerY - z.faceReach - g - tabsHeight
         out.append(circle(.stick(right: false), CGPoint(x: left + inset, y: stickY), z.stick, "L"))
         out.append(circle(.dpad, CGPoint(x: dpadX, y: outerY), z.pad, "D-pad"))
         out.append(circle(.stick(right: true), CGPoint(x: right - inset, y: stickY), z.stick, "R"))
@@ -179,17 +232,25 @@ enum TouchPadLayout {
             for (i, kind) in [Kind.trigger(right: rightSide), .button(rightSide ? .rightShoulder : .leftShoulder)].enumerated() {
                 let along = rows.stacked ? 0 : CGFloat(i) * (tab.width + g)
                 let x = rightSide ? right - tab.width - along : left + along
-                let y = top + (rows.stacked ? CGFloat(i) * (tab.height + g) : 0)
+                let y = tabsTop + (rows.stacked ? CGFloat(i) * (tab.height + g) : 0)
                 let frame = CGRect(x: x, y: y, width: tab.width, height: tab.height)
                 let label = i == 0 ? (rightSide ? "RT" : "LT") : (rightSide ? "RB" : "LB")
                 out.append(Control(kind: kind, frame: frame, hit: grown(frame, to: minHit, by: 4), label: label, round: false))
             }
         }
-        // View and Menu: small, either side of the middle or of the fold; at the top, or level with the D-pad.
+        // View and Menu: small. Upright either side of the middle or of the fold, at the top or level with the D-pad; on its
+        // side at the inner ends of the row of tabs, or with the tabs stacked either side of the middle between the sticks.
         let apartFromMiddle = rows.viewBetween ? z.small + g / 2 : z.small + 24
-        let viewX = fold.map { $0.minX - z.small - g } ?? mid - apartFromMiddle
-        let menuX = fold.map { $0.maxX + z.small + g } ?? mid + apartFromMiddle
-        let smallY = rows.viewBetween ? outerY : top + z.small + 4
+        var viewX = fold.map { $0.minX - z.small - g } ?? mid - apartFromMiddle
+        var menuX = fold.map { $0.maxX + z.small + g } ?? mid + apartFromMiddle
+        var smallY = rows.viewBetween ? outerY : top + z.small + 4
+        switch style {
+        case .upright: break
+        case .side where rows.stacked: smallY = stickY
+        case .side:
+            let along = 2 * (tab.width + g) + z.small
+            (viewX, menuX, smallY) = (left + along, right - along, tabsTop + tab.height / 2)
+        }
         out.append(circle(.button(.view), CGPoint(x: viewX, y: smallY), z.small, "View"))
         out.append(circle(.button(.menu), CGPoint(x: menuX, y: smallY), z.small, "Menu"))
         if force { return out }
@@ -198,7 +259,7 @@ enum TouchPadLayout {
 
     /// Whether `cs` fit: each inside `area`, every two at least `gap` apart (two round ones by their circles, others by
     /// their frames). Off the fold by construction: the sticks kept clear of it (`arrange`'s `most`), View and Menu
-    /// either side of it, everything else at the edges.
+    /// either side of it or at the tabs, everything else at the edges.
     static func fits(_ cs: [Control], area: CGRect, gap: CGFloat) -> Bool {
         for c in cs {
             guard area.insetBy(dx: -0.5, dy: -0.5).contains(c.frame) else { return false }
@@ -217,7 +278,7 @@ enum TouchPadLayout {
         return hypot(dx, dy)
     }
 
-    /// Where the touch controller goes and what else takes touches while it is on (Noah, 2026-12-20: "this should
+    /// What gives way to the touch controller and what else takes touches while it is on (Noah, 2026-12-20: "this should
     /// completely replace it", the typical touch controls off "until they went to settings and toggled the regular
     /// touchscreen back").
     enum Placement {
@@ -236,12 +297,6 @@ enum TouchPadLayout {
         /// The controller's area upright on a phone: the trackpad's, and the key row's above it while that is not shown.
         static func phoneArea(trackpad: CGRect, keys: CGRect, keyRowShown: Bool) -> CGRect {
             keyRowShown ? trackpad : CGRect(x: trackpad.minX, y: keys.minY, width: trackpad.width, height: trackpad.maxY - keys.minY)
-        }
-        /// Full screen held upright (no trackpad on screen): the screen below the fold's band in the laptop pose, else
-        /// its lower half (over the picture, which takes no touches while the controller is on).
-        static func fullScreenArea(screen: CGSize, foldBand: CGRect?) -> CGRect {
-            let top = foldBand?.maxY ?? screen.height / 2
-            return CGRect(x: 0, y: top, width: screen.width, height: max(0, screen.height - top))
         }
     }
 

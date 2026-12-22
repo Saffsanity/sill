@@ -68,9 +68,9 @@ enum EdgeRecognizers {
     }
 }
 
-/// A view whose controls may stand in the window's left margin outside EdgeSwipe's own band: the touch controller on the
-/// Duo's cover held sideways, where the margin is the camera's column (TouchPadRoom). It takes touches on its controls
-/// alone, so the rest of the margin still brings the interface in.
+/// A view whose controls may stand in the swipe in's band at the window's left edge: the touch controller, which keeps one
+/// place in and out of Full Screen (TouchPadRoom). It takes touches on its controls alone, so the edge beside them, and all
+/// of it above and below them, still brings the interface in.
 protocol EdgeBandControl: UIView {}
 
 /// The swipe in from the left edge while the interface is hidden: a pan of one finger whose start EdgeSwipe
@@ -110,9 +110,9 @@ final class RevealEdgePan: UIPanGestureRecognizer {
     override func shouldRequireFailure(of other: UIGestureRecognizer) -> Bool { false }
 
     /// The band in this window for a finger that landed on `on`: EdgeSwipe's, or the window's own left margin where that
-    /// is wider; EdgeSwipe's alone on a control that stands in that margin (EdgeBandControl).
+    /// is wider; none on a control that stands there (EdgeBandControl).
     private func band(_ on: UIView?) -> Double {
-        EdgeSwipe.reach(leftInset: on is EdgeBandControl ? 0 : Double(view?.safeAreaInsets.left ?? 0))
+        EdgeSwipe.reach(leftInset: Double(view?.safeAreaInsets.left ?? 0), onControl: on is EdgeBandControl)
     }
 
     private func say(_ what: String) {

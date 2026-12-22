@@ -95,6 +95,14 @@ check(EdgeSwipe.reach(leftInset: 0) == 24 && EdgeSwipe.reach(leftInset: 10) == 2
 check(swipes(line(from: 50, 200, to: 250, 200, speed: 600, band: 59)), "on an iPhone's side, a swipe in from 50 pt (inside its 59 pt margin)")
 check(swipes(line(from: 59, 200, to: 259, 200, speed: 600, band: 59)), "from exactly the wider band's edge")
 check(why(line(from: 59.5, 200, to: 259, 200, speed: 600, band: 59)) == .outsideBand, "half a point past the wider band is the Mac's")
+// A finger that landed on a control which stands at the edge (the touch controller's D-pad, 2026-12-22) is the control's from
+// its landing, wherever in the band; beside the control the edge is the swipe's as ever.
+check(EdgeSwipe.reach(leftInset: 0, onControl: true) == 0 && EdgeSwipe.reach(leftInset: 84, onControl: true) == 0, "no band on a control")
+for x in [14.0, 23, 60] {
+    let thumb = line(from: x, 300, to: x + 60, 300, speed: 500, band: EdgeSwipe.reach(leftInset: 84, onControl: true))
+    check(why(thumb) == .outsideBand && thumb.run().decidedAt == 0, "a thumb on the D-pad \(x) pt in, pushed right, is the D-pad's at its landing")
+    check(swipes(line(from: x, 300, to: x + 200, 300, speed: 500, band: EdgeSwipe.reach(leftInset: 84))), "beside it, a swipe in from \(x) pt")
+}
 // Judged at 8 pt on either axis, never before.
 var near = EdgeSwipe()
 _ = near.began(x: 4, y: 300, t: 0, band: 24)
