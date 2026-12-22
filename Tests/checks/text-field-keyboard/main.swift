@@ -325,17 +325,25 @@ check(A.Copy.footnote == "Apps opens its list ready to search, with the keyboard
 
 // MARK: - The Apps list
 
-for searches in [true, false] {
-    check(A.opening(switchOn: true, up: false, byItself: false, searches: searches) == (searches ? .search : .leave),
-          "on, no keyboard: \(searches ? "the search box takes it" : "a locked Mac's list has no search box, none comes")")
-    check(A.opening(switchOn: false, up: false, byItself: false, searches: searches) == .leave, "off, no keyboard: none comes (search box: \(searches))")
-    for on in [true, false] {
-        check(A.opening(switchOn: on, up: true, byItself: false, searches: searches) == .leave, "the person's own keyboard stays theirs (switch \(on), search box \(searches))")
-    }
-    check(A.opening(switchOn: false, up: true, byItself: true, searches: searches) == .putAway, "off, one that came up by itself goes (search box \(searches))")
+func apps(_ on: Bool, up: Bool = false, byItself: Bool = false, attached: Bool = false, searches: Bool = true) -> A.Opening {
+    A.opening(switchOn: on, up: up, byItself: byItself, attached: attached, searches: searches)
 }
-check(A.opening(switchOn: true, up: true, byItself: true, searches: true) == .search, "on, one that came up by itself goes to the search box")
-check(A.opening(switchOn: true, up: true, byItself: true, searches: false) == .putAway, "and away where there is none")
+for searches in [true, false] {
+    check(apps(true, searches: searches) == (searches ? .search : .leave),
+          "on, no keyboard: \(searches ? "the search box takes it" : "a locked Mac's list has no search box, none comes")")
+    check(apps(false, searches: searches) == .leave, "off, no keyboard: none comes (search box: \(searches))")
+    for on in [true, false] {
+        for attached in [true, false] {
+            check(apps(on, up: true, attached: attached, searches: searches) == .leave,
+                  "the person's own keyboard stays theirs (switch \(on), a hardware keyboard \(attached), search box \(searches))")
+        }
+        check(apps(on, attached: true, searches: searches) == (searches ? .search : .leave),
+              "a hardware keyboard's keys search at once, the switch \(on): no keyboard comes up for them (search box \(searches))")
+    }
+    check(apps(false, up: true, byItself: true, searches: searches) == .putAway, "off, one that came up by itself goes (search box \(searches))")
+}
+check(apps(true, up: true, byItself: true) == .search, "on, one that came up by itself goes to the search box")
+check(apps(true, up: true, byItself: true, searches: false) == .putAway, "and away where there is none")
 
 // MARK: - The wiring, as text
 
@@ -345,6 +353,8 @@ let link = text("TextFieldKeyboardLink.swift"), proxy = text("InputOverlay.swift
 let client = text("StreamClient.swift"), panel = text("HostSettingsPanel.swift")
 check(link.contains("hardwareKeyboard: proxy.policy.attached") && link.contains("open: !proxy.policy.takers.isEmpty") && link.contains("fullScreen: fullScreen"),
       "the situation is the proxy's own, and Full Screen's")
+check(screen.contains("AppDrawer.keyboardOnOpen(up: keyboardShown, byItself: overlay.textFields.rule.ours, attached: overlay.policy.attached, client: client)"),
+      "the Apps list asks with what is so")
 check(proxy.contains("textFields.keyboard(up: policy.isOwn, by: mover)"), "the proxy tells every change of the person's keyboard")
 check(proxy.contains("if shown, !textFields.rule.comesBack { return }"), "a text field's keyboard whose field is gone is not brought back")
 check(proxy.contains("\"taken down\", by: .aside)") && proxy.contains("\"put aside with the controls\", by: .aside)") && proxy.contains("by: .rule)"),

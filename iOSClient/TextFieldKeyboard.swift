@@ -170,7 +170,8 @@ enum TextFieldLift {
 
 /// Keyboard When Apps Opens (Noah, 2026-12-21: "can we make the keyboard envoke on app button press a toggle?"): on, the Apps
 /// button opens its list ready to search, with the keyboard up (issue #447, PR #454); off, the list opens without it and
-/// the search box brings it up when tapped. This device's own, read as the list opens, never sent.
+/// the search box brings it up when tapped. With a hardware keyboard no keyboard comes up either way, so its keys search at
+/// once as before. This device's own, read as the list opens, never sent.
 ///
 /// Pure, checked in Tests/checks/text-field-keyboard.
 enum AppsKeyboard {
@@ -188,10 +189,11 @@ enum AppsKeyboard {
     }
 
     /// `up`: a keyboard is up now, and `byItself` it came up for a text field (TextFieldKeyboard.ours), which is no one's
-    /// to keep: the list has it, or it goes. `searches`: the list has a search box (a locked Mac's has none).
-    static func opening(switchOn: Bool, up: Bool, byItself: Bool, searches: Bool) -> Opening {
+    /// to keep: the list has it, or it goes. `attached`: a hardware keyboard is. `searches`: the list has a search box (a
+    /// locked Mac's has none).
+    static func opening(switchOn: Bool, up: Bool, byItself: Bool, attached: Bool, searches: Bool) -> Opening {
         if up, !byItself { return .leave }
-        if switchOn, searches { return .search }
+        if switchOn || attached, searches { return .search }
         return up ? .putAway : .leave
     }
 

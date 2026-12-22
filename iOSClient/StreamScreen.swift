@@ -819,7 +819,7 @@ struct StreamScreen: View {
             client.noteAction()
             // Keyboard When Apps Opens (AppsKeyboard): the list's search box takes the keyboard, or one that came up by
             // itself for a text field goes.
-            switch open ? AppDrawer.keyboardOnOpen(up: keyboardShown, byItself: overlay.textFields.rule.ours, client: client) : .leave {
+            switch open ? AppDrawer.keyboardOnOpen(up: keyboardShown, byItself: overlay.textFields.rule.ours, attached: overlay.policy.attached, client: client) : .leave {
             case .search: drawerSearchPending = true
             case .putAway: drawerSearchPending = false; overlay.byItself(up: false)
             case .leave: drawerSearchPending = false
@@ -3504,13 +3504,13 @@ struct AppDrawer: View {
     /// and go back to the Mac as the drawer closes (HardwareKeyboardPolicy's takers). Not for a locked Mac's drawer,
     /// which has no search field (it would take the keyboard later, as the Mac unlocks). Never for the DEBUG harness's
     /// `-SillDrawer`, whose photos show the drawer as it was (`-SillDrawerSearch` shows it with a keyboard).
-    static func keyboardOnOpen(up: Bool, byItself: Bool, client: StreamClient) -> AppsKeyboard.Opening {
+    static func keyboardOnOpen(up: Bool, byItself: Bool, attached: Bool, client: StreamClient) -> AppsKeyboard.Opening {
         #if DEBUG
         if UserDefaults.standard.bool(forKey: "SillDrawer") { return .leave }
         #endif
         return AppsKeyboard.opening(switchOn: UserDefaults.standard.object(forKey: AppsKeyboard.key) == nil
                                         ? AppsKeyboard.defaultOn : UserDefaults.standard.bool(forKey: AppsKeyboard.key),
-                                    up: up, byItself: byItself, searches: client.lockWhy == nil || client.lockView)
+                                    up: up, byItself: byItself, attached: attached, searches: client.lockWhy == nil || client.lockView)
     }
 
     var body: some View {

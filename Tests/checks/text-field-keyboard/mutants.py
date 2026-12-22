@@ -67,8 +67,9 @@ MUTANTS = [
     ("K3 a launch argument's \"0\" is on", "        case let text as String: return NSString(string: text).boolValue\n", ""),
     # The Apps list.
     ("L1 the search box takes the person's keyboard", "        if up, !byItself { return .leave }\n", ""),
-    ("L2 the switch ignored", "        if switchOn, searches { return .search }", "        if searches { return .search }"),
-    ("L3 a list with no search box", "        if switchOn, searches { return .search }", "        if switchOn { return .search }"),
+    ("L2 the switch ignored", "        if switchOn || attached, searches { return .search }", "        if searches { return .search }"),
+    ("L3 a list with no search box", "        if switchOn || attached, searches { return .search }", "        if switchOn || attached { return .search }"),
+    ("L5 a hardware keyboard's keys go nowhere", "        if switchOn || attached, searches { return .search }", "        if switchOn, searches { return .search }"),
     ("L4 one that came up by itself stays over the list", "        return up ? .putAway : .leave", "        return .leave"),
 ]
 exe = os.path.join(OUT, "mutant")
