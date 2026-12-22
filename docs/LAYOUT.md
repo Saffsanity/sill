@@ -1332,12 +1332,12 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `Scripts/privacy-check/live.py OUT [case…|all]` (TEST ONLY;
   docs/privacy-mode-plan.md, part 1) runs Lock this Mac when the last device leaves on
   synthetic test hosts on loopback (each under 60 s, the lock a dry run): the wait,
-  a return, a move, locked already, another user, no display, no lock call, a quit,
+  a return, a move, locked already, another user, no display, a Mac with no screen
+  (2026-12-21, SILL_TEST_HEADLESS: locked on Sill's display and a paired client back in,
+  after a restart of Sill too, and each reason it stays unlocked), no lock call, a quit,
   a crash, a pairing connection, a refused device, its display left on, only after a
   device away from home, and (2026-12-08) Wait before locking at 5 s with no wait hook:
-  a leave locked 5 s after, a drop's 30 s with a device back inside it, the default; and
-  (2026-12-21) a Mac with no screen (SILL_TEST_HEADLESS): locked on Sill's display and a
-  paired client back in, also after a restart of Sill, and each reason it stays unlocked. `Scripts/recording-check/` (docs/recording-plan.md, gate G3): the recording rig,
+  a leave locked 5 s after, a drop's 30 s with a device back inside it, the default. `Scripts/recording-check/` (docs/recording-plan.md, gate G3): the recording rig,
   the device's recorder without a device. `build.sh` makes `recordcheck` (recordcheck.swift with
   StreamProtocol, SillAudio's AudioDecoder, KeyframeRecovery, the three rules and StreamRecorder as one
   module; refused if it links a VTCompressionSession symbol) and `moviecheck` (AVFoundation reading
