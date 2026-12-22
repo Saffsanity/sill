@@ -31,11 +31,27 @@ check(FramePace.steps(full) == 120 && FramePace.steps(FramePace.ask(stream: 75, 
 check(FramePace.steps(nil) == 60 && FramePace.steps(FramePace.ask(stream: 60, screen: 120)) == 60, "60 steps otherwise, as before")
 check(FramePace.steps(.init(minimum: 75, maximum: 75, preferred: 75)) == 75, "never more than the screen has")
 
-// MARK: For how long
+// MARK: When, and for how long
 
-check(!FramePace.moves(last: nil, now: 10), "no frame yet: nothing moves")
-check(FramePace.moves(last: 10, now: 10) && FramePace.moves(last: 10, now: 10.49), "a frame half a second ago still counts")
-check(!FramePace.moves(last: 10, now: 10.5) && !FramePace.moves(last: 10, now: 60), "a still picture lets the screen rest")
+/// A picture whose frames came at `times`, the person's hand at `inputs`: whether anything moves at `now`.
+func moves(_ times: [Double], inputs: [Double] = [], at now: Double) -> Bool {
+    var m = FramePace.Motion()
+    for (t, frame) in (times.map { ($0, true) } + inputs.map { ($0, false) }).sorted(by: { $0.0 < $1.0 }) {
+        if frame { m.frame(at: t) } else { m.input(at: t) }
+    }
+    return m.moves(at: now)
+}
+check(!moves([], at: 10), "nothing yet: nothing moves")
+check(moves([1, 1.008, 1.017, 1.025], at: 1.025), "four frames of 120 a second: at the fourth")
+check(!moves([1, 1.008, 1.017], at: 1.017), "not at the third")
+check(moves([1, 1.033, 1.067, 1.1], at: 1.1) && moves([1, 1.05, 1.1, 1.15], at: 1.15), "a film of 30, and 20 a second")
+check(!moves([1, 1.1, 1.2, 1.3, 1.4, 1.5], at: 1.5), "10 a second is no motion")
+check(!moves((0..<40).map { Double($0) * 0.5 }, at: 19.5), "nor a caret that blinks twice a second, however long")
+check(!moves([1, 1.008, 2, 2.008, 3, 3.008], at: 3.008), "nor two frames now and then")
+check(moves([1, 5, 5.01, 5.02, 5.03], at: 5.03), "a still picture that starts to move: the old frame does not hold it back")
+check(moves([1, 1.01, 1.02, 1.03], at: 1.52) && !moves([1, 1.01, 1.02, 1.03], at: 1.54), "half a second after the last of them")
+check(moves([1, 1.01, 1.02, 1.03, 1.6], at: 1.5) && !moves([1, 1.01, 1.02, 1.03, 1.6], at: 1.61), "a lone frame afterwards does not carry it on")
+check(moves([], inputs: [2], at: 2) && moves([], inputs: [2], at: 2.49) && !moves([], inputs: [2], at: 2.51), "a touch counts at once, and as long")
 check(FramePace.linger >= 0.25 && FramePace.linger <= 1, "between a pause in a scroll and a wasted screen: \(FramePace.linger) s")
 
 // MARK: Spread

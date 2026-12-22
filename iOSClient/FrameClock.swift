@@ -1,17 +1,17 @@
 import QuartzCore
 import UIKit
 
-/// The screen's clock beside the picture (docs/frame-pace-plan.md): while the picture or the person's hand moves it asks
-/// the screen for its full rate (FramePace.ask), and it keeps the running second's count of what became of the frames
-/// (FramePace.Counts), ticking at each of the screen's refreshes to know which frames a newer one overtook. One per
-/// HEVCDisplayView.
+/// The screen's clock beside the picture (docs/frame-pace-plan.md): while the picture or the person's hand moves
+/// (FramePace.Motion) it asks the screen for its full rate (FramePace.ask), and it keeps the running second's count of
+/// what became of the frames (FramePace.Counts), ticking at each of the screen's refreshes to know which frames a newer
+/// one overtook. One per HEVCDisplayView.
 ///
 /// Two things follow from the ask on an iPhone, which iOS holds to 60 Hz for whatever does not ask: the picture is shown
 /// at up to 120, each frame at the next of twice as many refreshes; and UIKit hands touches over once a refresh, so a
 /// scroll or a drag reaches the Mac 120 times a second instead of 60, and each of its steps sooner.
 ///
 /// It never holds a frame: each goes to its layer the moment it comes, as before, and the clock only hears of it. With
-/// nothing to ask and nothing to count there is no display link at all, and at rest it is paused (`FramePace.linger`).
+/// nothing to ask and nothing to count there is no display link at all, and at rest it is paused.
 ///
 /// Threads: the display link and `follow` on main (UIKit's own update cycle, which hands the touches over, runs there);
 /// `came`, the renderer's reports and `close` on whatever queue they happen, the counts under `lock`. A tick that a busy
@@ -20,8 +20,7 @@ final class FrameClock {
     private let lock = NSLock()
     // Under `lock`:
     private var counts = FramePace.Counts()
-    /// When a frame last came, or the person last did something (`used`).
-    private var lastMove: Double?
+    private var motion = FramePace.Motion()
     /// There is a display link for this screen and stream (`follow`), and whether it ticks now.
     private var hasLink = false
     private var ticking = false
@@ -77,7 +76,7 @@ final class FrameClock {
         }
         lock.lock()
         hasLink = link != nil
-        ticking = hasLink && FramePace.moves(last: lastMove, now: CACurrentMediaTime())
+        ticking = hasLink && motion.moves(at: CACurrentMediaTime())
         let tick = ticking
         lock.unlock()
         link?.isPaused = !tick
@@ -93,7 +92,7 @@ final class FrameClock {
     func used() {
         guard link != nil else { return }
         lock.lock()
-        lastMove = CACurrentMediaTime()
+        motion.input(at: CACurrentMediaTime())
         let starts = !ticking
         ticking = true
         lock.unlock()
@@ -105,8 +104,8 @@ final class FrameClock {
     /// A frame handed on, at `t` (CACurrentMediaTime): to Sill's own renderer (`own`), else to iOS's layer.
     func came(at t: Double, own: Bool) {
         lock.lock()
-        lastMove = t
-        let starts = hasLink && !ticking
+        motion.frame(at: t)
+        let starts = hasLink && !ticking && motion.moves(at: t)
         if starts { ticking = true }
         counts.came(at: t, own: own, clocked: ticking)
         lock.unlock()
@@ -138,7 +137,7 @@ final class FrameClock {
     private func ticked(_ link: CADisplayLink) {
         lock.lock()
         counts.refreshed(at: link.timestamp, next: link.targetTimestamp, asked: ask != nil)
-        let moves = FramePace.moves(last: lastMove, now: CACurrentMediaTime())
+        let moves = motion.moves(at: CACurrentMediaTime())
         if !moves { ticking = false }
         lock.unlock()
         // A frame that comes from here on finds the clock stopped and starts it again (`came`), after this returns.

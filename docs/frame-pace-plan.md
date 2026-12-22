@@ -51,8 +51,8 @@ decoded from shown, nor why one was lost.
 
 - **The screen is asked for its full rate** (FrameClock, `FramePace.ask`): a display link on the main run loop, its range 80 to
   120 with 120 preferred (Apple's own for full-motion pictures), only while the Mac streams at more than 60, only on a screen
-  that has more, and only while something moves: a frame or a touch in the last half second. At rest it is paused and the screen
-  rests. It follows the screen the window is on. No switch of its own: the Mac's Frame Rate at 60, and Low Power Mode, turn it off.
+  that has more, and only while something moves: four frames within 0.15 s, or the person's touch, and half a second after.
+  A caret that blinks or a page being read asks for nothing, and the screen rests. It follows the screen the window is on. No switch of its own: the Mac's Frame Rate at 60, and Low Power Mode, turn it off.
 - **A flick coasts at the screen's rate** on such a stream (`FramePace.steps`); as far and as long as before.
 - **What became of each second's frames** (`FramePace.Counts`): came, decoded, shown, dropped, overtaken (a newer one came before
   the screen's next refresh), the screen's own rate, and with Picture Smoothing the time from arriving to the screen, by the

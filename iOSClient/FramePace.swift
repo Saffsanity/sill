@@ -18,8 +18,13 @@ enum FramePace {
     /// The least of the range Sill asks for, Apple's own for full-motion pictures (80 to 120, 120 preferred): where the
     /// screen cannot have 120 (heat), 80 is still better than a picture half as fast.
     static let least = 80
-    /// How long after the last frame, or the person's last touch, Sill goes on asking: at rest the screen rests.
+    /// How long after the picture last moved, or the person last did something, Sill goes on asking: at rest the screen
+    /// rests.
     static let linger = 0.5
+    /// The picture moves once this many frames come within `burstTime`: 20 a second and more. A caret that blinks, a clock
+    /// or a line of text now and then does not, or a page someone only reads would hold the screen at 120 for good.
+    static let burst = 4
+    static let burstTime = 0.15
 
     /// A frame rate range, as a display link takes it.
     struct Ask: Equatable {
@@ -42,10 +47,28 @@ enum FramePace {
     /// for it, as each step is a picture of its own on the Mac, else 60 as before.
     static func steps(_ ask: Ask?) -> Int { ask?.preferred ?? unasked }
 
-    /// Something moves: the last frame came, or the person last did something, within `linger`.
-    static func moves(last: Double?, now: Double) -> Bool {
-        guard let last else { return false }
-        return now - last < linger
+    /// Whether anything moves: the picture (`burst`), or the person's hand, whose touches come at the screen's rate and
+    /// whose next frame is on its way. Times as `Counts`'.
+    struct Motion {
+        private var frames: [Double] = []
+        private var last: Double?
+
+        init() {}
+
+        /// A frame came at `t`.
+        mutating func frame(at t: Double) {
+            frames.append(t)
+            if frames.count > FramePace.burst { frames.removeFirst() }
+            if frames.count == FramePace.burst, t - frames[0] <= FramePace.burstTime { last = t }
+        }
+
+        /// The person touched, moved, scrolled or typed at `t`.
+        mutating func input(at t: Double) { last = t }
+
+        func moves(at now: Double) -> Bool {
+            guard let last else { return false }
+            return now - last < FramePace.linger
+        }
     }
 
     // MARK: One second's frames
