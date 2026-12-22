@@ -1209,11 +1209,13 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
 
     // The latched-modifier rule, which decides which of the two keyboard paths a character takes:
     //
-    //   • Shift alone changes what character the software keyboard produces, and it already did:
-    //     `insertText` receives the shifted text. So a shift latch sends plain `.text`, exactly
-    //     like ordinary typing, but for return and tab, whose "\n" and "\t" carry no shift: those
-    //     go out as ⇧Return and ⇧Tab keys, as a hardware keyboard's do. (It earns its keep on the
-    //     arrows and on clicks too, where it rides along in the modifier bits instead.)
+    //   • Shift is Shift held down. The software keyboard knows nothing of the row's shift, so what it
+    //     types arrives unshifted, and the row's is added here (RowTyping, 2026-12-22: until then only
+    //     return and tab had it, and "abc" typed with the row's shift locked stayed "abc"): a letter
+    //     goes as its capital, as text, right on every layout of the Mac's; a digit, a mark, a space,
+    //     return and tab go as their keys with Shift, so the Mac's layout says what they type (1 is
+    //     "!"); a word that comes whole (dictation, a swiped word, an input method's pick) has its
+    //     letters capitalized. (On the arrows and on clicks it rides along in the modifier bits.)
     //
     //   • Control, option and command never produce characters on a Mac — they make shortcuts —
     //     and the software keyboard has no way to express them. While one of them is latched a
@@ -1270,10 +1272,18 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
             sendLatched(usage)
             return
         }
+        // Whatever else the row's modifiers make a key of (RowTyping): with its shift a digit, a mark or a
+        // space, and with its ⌘, ⌃ or ⌥ a mark that is typed with Shift itself (⌘+, ⌘?). Nothing dictated: that is
+        // words, and so is the space iOS types before them (what dictation took back is still waiting).
+        if !composition.isComposing, !dictated, softNewlinesGate.takenBackAt == nil, let chord = RowTyping.chord(for: text, row: latchedModifiers) {
+            sendLatched(chord.usage, with: chord.modifiers)
+            return
+        }
         refreshGate()
         let now = ProcessInfo.processInfo.systemUptime
         typedActions(dictated ? softNewlinesGate.insertDictated(text, into: &composition, at: now)
-                              : softNewlinesGate.insert(text, into: &composition, at: now))
+                              : softNewlinesGate.insert(text, into: &composition, at: now),
+                     capitals: RowTyping.capitals(latched: latchedModifiers, locked: lockedModifiers))
         syncSoftNewlinesTimer()
         consumeLatch()
     }
@@ -1309,21 +1319,35 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         #endif
     }
 
+    /// DEBUG, as `note`: what went to the Mac, so the record says when a line goes a second time.
+    private func tally(_ text: String, erased: Int = 0) {
+        #if DEBUG
+        guard SoftNewlines.isEnabled(),
+              let letters = DictationRecord.sent(text, erased: erased, at: ProcessInfo.processInfo.systemUptime) else { return }
+        note("A LINE SENT AGAIN, letters and digits", range: letters)
+        #endif
+    }
+
     private func syncSoftNewlinesTimer() {
-        guard let armedAt = softNewlinesGate.pendingReturnAt else {
+        guard let due = softNewlinesGate.due else {
             pendingReturnTimer?.cancel()
             pendingReturnTimer = nil
             scheduledReturnAt = nil
             return
         }
-        guard scheduledReturnAt != armedAt else { return }
+        guard scheduledReturnAt != due else { return }
         pendingReturnTimer?.cancel()
-        scheduledReturnAt = armedAt
-        let remaining = max(SoftNewlines.coalesceWindow - (ProcessInfo.processInfo.systemUptime - armedAt), 0.001)
+        scheduledReturnAt = due
+        let remaining = max(due - ProcessInfo.processInfo.systemUptime, 0.001)
         let work = DispatchWorkItem { [weak self] in
-            guard let self, self.softNewlinesGate.pendingReturnAt == armedAt else { return }
+            guard let self, self.softNewlinesGate.due == due else { return }
             self.pendingReturnTimer = nil
             self.scheduledReturnAt = nil
+            guard self.softNewlinesGate.hasPendingReturn else {
+                // What dictation took back goes from the Mac: the document has been without it since.
+                self.typedActions(self.softNewlinesGate.flushPendingAsHard(in: &self.composition))
+                return
+            }
             self.inputDelegate?.selectionWillChange(self)
             self.inputDelegate?.textWillChange(self)
             self.typedActions(self.softNewlinesGate.flushPendingAsHard(in: &self.composition))
@@ -1351,10 +1375,11 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         consumeLatch()
     }
 
-    /// One key, down and up, carrying the latched modifier bits, then the latch is spent.
-    private func sendLatched(_ usage: UInt16) {
+    /// One key, down and up, carrying the latched modifier bits (or `modifiers`, which have them), then the
+    /// latch is spent.
+    private func sendLatched(_ usage: UInt16, with modifiers: KeyModifiers? = nil) {
         forgetTyped()
-        KeyChord.press(usage, with: latchedModifiers).forEach(send)
+        KeyChord.press(usage, with: modifiers ?? latchedModifiers).forEach(send)
         consumeLatch()
     }
 
@@ -1368,24 +1393,31 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     }
 
     /// As `typed`, with a dictated line break (`.softNewline`) sent as ⇧Return: what came before it is final
-    /// (`TextComposition.fence`), as before a Return, and what was typed is kept.
-    private func typedActions(_ actions: [SoftNewlines.Action]) {
+    /// (`TextComposition.fence`), as before a Return, and what was typed is kept. `capitals`: what the key row's
+    /// shift makes of the letters on their way out (RowTyping; nil: a shift locked there, as in every edit but the
+    /// one a latch is spent on); the text system's document keeps its own.
+    private func typedActions(_ actions: [SoftNewlines.Action], capitals: RowTyping.Capitals? = nil) {
+        var capitals = capitals ?? RowTyping.capitals(latched: [], locked: lockedModifiers)
         for action in actions {
             switch action {
-            case .text(let text):
+            case .text(let typed):
+                let text = capitals.taken(by: typed, language: textInputMode?.primaryLanguage)
                 if TextInputRules.carriesReturnOrTab(text) { note("sent text with Return or Tab", text: text) }
                 Self.textinput("sent \(text.debugDescription)" + (TextInputRules.carriesReturnOrTab(text)
                     ? "; what was typed up to its last Return or Tab is final: \(composition.fence) of \(composition.sent.utf16.count) units" : ""))
                 send(.text(text))
+                tally(text)
             case .backspaces(let count):
                 Self.textinput("sent \(count) backspace" + (count == 1 ? "" : "s"))
                 for _ in 0..<count { send(.text("\u{8}")) }
+                tally("", erased: count)
             case .softNewline:
                 Self.textinput("sent a dictated line break (⇧Return); what was typed up to it is final: \(composition.fence) of \(composition.sent.utf16.count) units")
                 note("sent ⇧Return")
                 sendingTyped = true
                 KeyChord.press(0x28, with: .shift).forEach(send)
                 sendingTyped = false
+                tally("\n")
             case .ask(let ask):
                 Self.textinput("asked the Mac whether ⇧Return is a new line there (ask \(ask))")
                 note("asked the Mac whether ⇧Return is a new line there")
@@ -1393,7 +1425,9 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
             case .guarded(let field, let backspaces, let text):
                 Self.textinput("sent a correction across a dictated line break, for field \(field) alone: \(backspaces) backspaces, \(text.debugDescription)")
                 note("sent a correction across a line break", text: text, range: backspaces)
-                dictatedBreaks.send(DictatedBreak(field: field, backspaces: backspaces, text: text))
+                dictatedBreaks.send(DictatedBreak(field: field, backspaces: backspaces,
+                                                  text: capitals.taken(by: text, language: textInputMode?.primaryLanguage)))
+                tally(text, erased: backspaces)
             }
         }
         showComposition()
@@ -1422,7 +1456,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     func forgetTyped() {
         guard !sendingTyped else { return }
         refreshGate()
-        if softNewlinesGate.hasPendingReturn {
+        if softNewlinesGate.due != nil {
             typedActions(softNewlinesGate.flushPendingAsHard(in: &composition))
             syncSoftNewlinesTimer()
         }
@@ -1459,7 +1493,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// With Dictated Line Breaks on, line breaks within the composition go to the Mac as ⇧Return.
     private func commitComposition(_ why: String) {
         refreshGate()
-        if softNewlinesGate.hasPendingReturn {
+        if softNewlinesGate.due != nil {
             typedActions(softNewlinesGate.flushPendingAsHard(in: &composition))
             syncSoftNewlinesTimer()
         }
@@ -1738,13 +1772,14 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// A key command's key to the Mac, down and up at once; `via`, the channel the `hwkey:` line names.
     private func sendKeyCommand(usage: UInt16, modifiers: UInt64, via channel: String = "keyCommand") {
         guard takesEscape else { return }
-        let events = forwarded.commanded(usage, modifiers: modifiers, at: ProcessInfo.processInfo.systemUptime)
+        let events = forwarded.commanded(usage, modifiers: modifiers | latchedModifiers.rawValue, at: ProcessInfo.processInfo.systemUptime)
         Self.hwkey(usage, down: true, via: channel, modifiers: modifiers,
                    to: events.isEmpty ? "already down through pressesBegan" : "to the Mac")
         guard !events.isEmpty else { return }
         setOwnPointer(nil, .none)
         forgetTyped()
         events.forEach(send)
+        consumeLatch()
     }
 
     /// DEBUG: every hardware key this view sees, and which way it went ("hwkey: usage 41 down via
@@ -1870,9 +1905,9 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
             let outcome = down ? forwarded.pressed(usage, modifiers: modifiers, at: press.timestamp, typing: typing, macHasISOKeys: isoKeys,
                                                    macHasLanguageKeys: macHasLanguageKeys())
                                : forwarded.released(usage)
-            switch outcome {
+            switch RowTyping.carrying(latchedModifiers, outcome) {
             case .send(let event):
-                if down { forgetTyped() }
+                if down { forgetTyped(); if KeyModifiers.flag(forKey: usage) == nil { consumeLatch() } }
                 send(event)
                 Self.hwkey(usage, down: down, via: channel, modifiers: modifiers, to: "to the Mac",
                            note: down ? typingNote(typing) : nil)
@@ -2013,7 +2048,8 @@ extension InputOverlayView {
         note("replace", text: text, range: range.length)
         refreshGate()
         Self.textinput("replace (\(range.location),\(range.length)) with \(text.debugDescription)"
-                       + (composition.refusal(range, with: text, taken: taken).map { ", \($0.rawValue): nothing sent" } ?? ""))
+                       + (composition.refusal(range, with: text, taken: taken).map {
+                            ", \($0.rawValue): " + (softNewlinesGate.enabled && $0 == .final ? "those lines stay" : "nothing sent") } ?? ""))
         setOwnPointer(nil, .none)
         let now = ProcessInfo.processInfo.systemUptime
         typedActions(softNewlinesGate.replace(range, with: text, taken: taken, in: &composition, at: now))

@@ -1348,7 +1348,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   (about 10 s) with the dry run's input log: ⌥ with the ISO keyboards' Non-US \
   as a device of 0.6.2 sends it, ⌘ with it, ⌥ with Non-US #, and a backslash
   typed as text with ⌥ held, a verdict for each as it would be posted, and the
-  window lists' `keyRepeat` 2. `Scripts/typed-keys-check/live.py OUT` (TEST ONLY; docs/steps/2026-12-15-typed-keys.md)
+  window lists' `keyRepeat` 2. `Scripts/typed-keys-check/live.py OUT` (TEST ONLY; docs/steps/2026-12-15-typed-keys.md), and `row.py OUT` beside it (what the key row's modifiers make of typing; docs/steps/2026-12-22-typing-bugs.md)
   runs one synthetic test host on loopback (about 10 s) with the dry run's input log and sends typed text ("Hello,
   World! é 你好 😀 @#€", "WORD", a Return between capitals, "x" with ⌘ held): what each would post on this Mac's
   layout, every string whole and in order, every key up, Shift in pairs, no flag left (`posted.txt` in OUT).
@@ -1644,10 +1644,19 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   each edit that sends ⇧Return asks, and where the Mac says chat box the fence goes
   back (`answered`) and a correction across those breaks goes as one guarded edit
   (`Action.guarded`); pure, `Tests/checks/soft-newlines`; pbxproj A428/F428),
+  `DictatedLines` (with that switch on, each dictated line goes to the Mac once: iOS
+  takes a finished phrase back whole and hands it over again, and of a text written on
+  lines the Mac has for good only what follows them is typed, `rest`; what was taken
+  back waits up to `wait` for the finished text, `TextComposition.behind`; pure,
+  `Tests/checks/dictated-lines`, a model of iOS's dictation; pbxproj AC1223/FC1223),
+  `RowTyping` (the key row's latched or locked modifiers on what is typed: `chord`, a
+  character that goes as a key, `Capitals`, what its shift makes of text, `carrying`,
+  on a hardware key; and `HIDKey`, a US keyboard's keys by character; pure,
+  `Tests/checks/row-typing`; pbxproj AC1222/FC1222),
   `DictationRecord` (DEBUG builds only, the whole file: while Dictated Line Breaks
   is on, the shape of each text system call, never a character of it, copied from
   Settings › Keys › Copy Dictation Record; `Tests/checks/dictation-record`, whose
-  `release.py` holds that a Release build has none of it; pbxproj A554/F554), `HardwareKeyboardPolicy` (when the stream's input
+  `release.py` holds that a Release build has none of it; a line that goes to the Mac twice is said, by its length; pbxproj A554/F554), `HardwareKeyboardPolicy` (when the stream's input
   view holds the keyboard for a hardware keyboard, a Mac running the iPad app
   counting as one attached (`isAttached`, #129), and when it is the person's
   own; `PointerScroll`, where a trackpad's or a wheel's scroll goes, the
