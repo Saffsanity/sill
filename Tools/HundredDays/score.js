@@ -61,7 +61,7 @@ for (const q of facts.days) {
   const d = q.day, t = at[d], c = chordOf(d), g = Math.floor((d - 1) / 5), pan = panOf(d);
   if (g !== group) { group = g; hand = 0; }
   if (!q.happened) { add(t, 'tick', 60, 0.5, pan, 'day ' + d + ', still to come'); continue; }
-  if (!q.commits) { add(t, 'tick', 60, 0.24, pan, 'day ' + d + ', nothing on it'); add(t - 0.13, 'breath', 60, 0.8, pan, 'its window glows and goes dark'); }
+  if (!q.commits) { add(t, 'tick', 60, 0.36, pan, 'day ' + d + ', nothing on it'); add(t - 0.13, 'breath', 60, 0.8, pan, 'its window glows and goes dark'); }
   if (q.commits > 0) {
     const p = stepOf(q.commits), v = 0.34 + 0.62 * p / 9;
     add(t, 'tine', on(p, c), v, pan, 'day ' + d + ', ' + q.commits + ' commits'); tune.push([d, on(p, c), v]);
