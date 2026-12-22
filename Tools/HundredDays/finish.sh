@@ -42,7 +42,7 @@ JSC=/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers
 NAME=Sill-100-days
 mkdir -p "$OUT" "$WORK"
 # This run draws from its own copy of the code, so editing it meanwhile cannot mix two versions in one film.
-REPOSITORY=$(cd "$HERE/../.." && pwd); CODE=$(mktemp -d "$WORK/code.XXXXXX"); trap 'rm -rf "$CODE"' EXIT
+REPOSITORY=$(cd "$HERE/../.." && pwd); CODE=$(mktemp -d "$WORK/code.XXXXXX"); trap 'rm -rf "${CODE:?}"' EXIT
 cp "$HERE"/*.{js,json,metal,py} "$REPOSITORY/site/app-store-badge.svg" "$CODE/"; HERE=$CODE
 say() { echo "[$(date +%H:%M:%S)] $*"; }
 host() { local command=$1; shift; osascript -l JavaScript "$HERE/host.js" "$command" "$@" --facts "$WORK/facts.json" --stats "$STATS" --names "$NAMES" --credits "$CREDITS" --without="$WITHOUT" 2> >(grep -v 'finishWriting should not be called' >&2); }
@@ -103,10 +103,12 @@ fi
 room 500
 film 1 3 "$OUT/$NAME-1080p-phone.mp4"
 FROM=${FROM:-$OUT/$NAME-1080p-phone.mp4}
+host motion "$FROM"
+host pops "$OUT/$NAME-1080p-phone.mp4"
 
 # 4. Beside the film: the storyboard's moments out of the finished file, the thumbnails, the captions, the description, a contact sheet.
-rm -rf "$OUT/stills"; host grab "$FROM" "$OUT/stills" $(host beats) --type jpg --prefix still
+rm -rf "${OUT:?}/stills"; host grab "$FROM" "$OUT/stills" $(host beats) --type jpg --prefix still
 host beside "$OUT" "$NAME"
 host sheet "$OUT/contact-sheet.jpg" 5 480 "$OUT"/stills/*.jpg
-find "$WORK/pieces" -mindepth 1 -maxdepth 1 -type d ! -name "$KEY-*" -exec rm -rf {} + 2>/dev/null || true
+find "${WORK:?}/pieces" -mindepth 1 -maxdepth 1 -type d ! -name "$KEY-*" -exec rm -rf {} + 2>/dev/null || true
 rm -f "$WORK/unfinished"; say "done: $OUT"; ls -la "$OUT" | awk 'NR>1{print $5, $9}' | grep -v ' \.*$'

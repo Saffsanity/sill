@@ -454,6 +454,30 @@ function run(argv) {
     }
     if (bad) throw new Error('motion: ' + bad + ' uneven'); say('  motion: passed'); return;
   }
+  if (command === 'pops') {                         // pops <film.mp4> --facts f.json : anything that comes or goes in a single frame, and no note or tap explains
+    // Every frame shrunk to 48 x 27 cells; a cell that jumps far more than in the frames either side of it. Only where the
+    // camera is nearly still (a moving edge crosses cells), and not under the counters, whose digits are meant to change.
+    const f = o._.shift(), film = makeFilm(o), a = asset(f), v = track(a, 'vide'), next = samples(a, v, { PixelFormatType: BGRA }), k = v.naturalSize.width / 1920, W = 48, H = 27, rows = []; let q;
+    const plain = $.CIContext.contextWithOptions($({ working_color_space: $.NSNull.null, output_color_space: $.NSNull.null })), none = $({ CIImageColorSpace: $.NSNull.null });
+    while ((q = next())) {
+      const im = $.CIImage.imageWithCVPixelBufferOptions($.CMSampleBufferGetImageBuffer(q[0]), none), c = $.CIFilter.filterWithName('CILanczosScaleTransform'), m = $.NSMutableData.dataWithLength(W * H * 4);
+      c.setValueForKey(im.imageByClampingToExtent, $('inputImage')); c.setValueForKey($(1 / (40 * k)), $('inputScale')); c.setValueForKey($(1), $('inputAspectRatio'));
+      plain.renderToBitmapRowBytesBoundsFormatColorSpace(c.valueForKey($('outputImage')), m.mutableBytes, W * 4, $.CGRectMake(0, 0, W, H), $.kCIFormatRGBA8, null);
+      const b = ObjC.unwrap(m.base64EncodedStringWithOptions(0)), raw = new Uint8Array(W * H * 4); let w = 0;
+      for (let i = 0; i < b.length && w < raw.length; i += 4) { const x = (B64.indexOf(b[i]) << 18) | (B64.indexOf(b[i + 1]) << 12) | ((B64.indexOf(b[i + 2]) & 63) << 6) | (B64.indexOf(b[i + 3]) & 63); raw[w++] = (x >> 16) & 255; if (w < raw.length) raw[w++] = (x >> 8) & 255; if (w < raw.length) raw[w++] = x & 255; }
+      const light = []; for (let i = 0; i < W * H; i++) light.push(raw[i * 4] * 0.2126 + raw[i * 4 + 1] * 0.7152 + raw[i * 4 + 2] * 0.0722); rows.push(light);
+    }
+    const S = film.S, meant = [film.T.first, ...film.at.slice(1), S.statsEnd, ...film.stats.map((_, i) => film.tap(i))]; film.stats.forEach((s, i) => s.cells.forEach(c => meant.push(film.lit(i, c))));
+    const spots = t => t < S.back ? (c => [[40, 260], [1880, 260], [960, 780]].map(p => [(p[0] - c.x) * c.k + 960, (p[1] - c.y) * c.k + 540]))(film.camera(t)) : (c => [[400, 100], [1500, 100], [960, 840]].map(p => [(p[0] - c.x) * c.z + 960, (p[1] - c.y) * c.z + 540]))(film.stage(t));
+    const odd = [];
+    for (let i = 2; i < rows.length - 2; i++) {
+      const t = i / 60, wall = t < S.back; if (t > S.fade || meant.some(e => t - e > -0.03 && t - e < 0.09)) continue;
+      const A = spots(t - 1 / 60), B = spots(t); if (wall === (t - 1 / 60 < S.back) && Math.max(...A.map((p, j) => Math.hypot(p[0] - B[j][0], p[1] - B[j][1]))) > 1.2) continue;
+      let worst = 0, at = 0; for (let c = 0; c < W * H; c++) { if (wall && Math.floor(c / W) * 40 + 20 > 930) { if (t < S.back - 0.02) continue; } const d = Math.abs(rows[i][c] - rows[i - 1][c]) - 1.6 * Math.max(Math.abs(rows[i - 1][c] - rows[i - 2][c]), Math.abs(rows[i + 1][c] - rows[i][c])); if (d > worst) { worst = d; at = c; } }
+      if (worst > 2.2) odd.push('  a jump of ' + worst.toFixed(0) + ' levels at ' + t.toFixed(3) + ' s, near ' + ((at % W) * 40 + 20) + ', ' + (Math.floor(at / W) * 40 + 20));
+    }
+    odd.slice(0, 20).forEach(say); if (odd.length) throw new Error('pops: ' + odd.length + ' unexplained'); say('  pops: none in ' + rows.length + ' frames'); return;
+  }
   if (command === 'sheet') {                        // sheet <out.png|jpg> <columns> <tile width> <picture>… : pictures side by side, to look at
     const file = o._.shift(), cols = +o._.shift(), tw = +o._.shift(), th = Math.round(tw * 9 / 16), rows = Math.ceil(o._.length / cols), W = cols * tw + (cols + 1) * 8, H = rows * (th + 22) + (rows + 1) * 8;
     const c = $.CGBitmapContextCreate(null, W, H, 8, 0, rgb, 1), g = new Canvas(null, 8, 8, 1); g.ctx = c; $.CGContextSetInterpolationQuality(c, 3); $.CGContextTranslateCTM(c, 0, H); $.CGContextScaleCTM(c, 1, -1);

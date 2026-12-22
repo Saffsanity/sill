@@ -47,6 +47,7 @@ osascript -l JavaScript host.js verify <film.mp4> --facts $F                # fr
 osascript -l JavaScript host.js compare <film.mp4> 17.5 57 --facts $F --scale 2   # decoded against drawn
 osascript -l JavaScript host.js sheet <out.jpg> 5 480 <picture>…            # pictures side by side
 osascript -l JavaScript host.js motion <film.mp4> --facts $F                # a window's light followed through every camera move
+osascript -l JavaScript host.js pops <film.mp4> --facts $F                  # anything that comes or goes in one frame, unexplained
 ```
 
 `finish.sh` draws the film in pieces of five seconds and keeps the finished ones, so a stop costs a minute. A piece is reused only while the facts, the words, the code and the options are the same.
