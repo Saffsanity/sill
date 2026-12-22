@@ -108,13 +108,14 @@ struct DialReport: Equatable {
         var version: String
         /// "iPhone (iPhone18,3)", never the device's name.
         var model: String
+        /// "iOS 27.1", "iPadOS 27.1".
         var system: String
     }
 
     /// The whole dial, a line for each address. `result`: "Connected through Tailscale", or "Not connected (vpnOff)".
     func copied(result: String, about: About, at date: Date, timeZone: TimeZone = .current) -> String {
         var lines = ["Sill connection report", StatsForNerds.timestamp(date, timeZone: timeZone),
-                     "Sill for \(about.device) \(about.version) · \(about.model) · iOS \(about.system)", "Remote connection: \(result)"]
+                     "Sill for \(about.device) \(about.version) · \(about.model) · \(about.system)", "Remote connection: \(result)"]
         for (i, a) in attempts.enumerated() {
             lines.append("\(i + 1). \(Self.kind(a.candidate)): \(Self.way(a)); \(Self.end(a)); \(String(format: "%.1f", max(0, a.seconds))) s")
         }

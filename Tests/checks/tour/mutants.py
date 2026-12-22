@@ -199,7 +199,7 @@ MUTANTS = [
     ("App Icon where it is not offered", "        if f.appIcon {\n", "        if true {\n"),
     ("App Icon not by its group's name", "strong(AppIconChoice.Copy.title)", 'strong("Icon")'),
     ("darkening never named", "        let darken = newMac\n", "        let darken = false\n"),
-    ("darkening's room given to set B", "var room = 6 - rows.count - (darken == nil ? 0 : 1)", "var room = 6 - rows.count"),
+    ("darkening's room given to set B", "var room = 5 - rows.count - (darken == nil ? 0 : 1)", "var room = 5 - rows.count"),
     ("Start Recording never", '        if room > 0 {\n            rows.append(row("record.circle"', '        if false {\n            rows.append(row("record.circle"'),
     ("Start Recording past five", '        if room > 0 {\n            rows.append(row("record.circle"', '        if true {\n            rows.append(row("record.circle"'),
     ("Send Files where the session cannot send", "if room > 0, f.files {", "if room > 0 {"),

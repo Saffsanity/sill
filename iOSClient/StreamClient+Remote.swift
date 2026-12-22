@@ -668,7 +668,7 @@ extension StreamClient {
         let info = Bundle.main.infoDictionary
         let version = info?["CFBundleShortVersionString"] as? String ?? "?", build = info?["CFBundleVersion"] as? String ?? "?"
         return DialReport.About(device: deviceWord, version: "\(version) (\(build))", model: ClientStatsReporter.deviceName,
-                                system: UIDevice.current.systemVersion)
+                                system: "\(UIDevice.current.systemName) \(UIDevice.current.systemVersion)")
     }
 
     /// The connection ended (StreamClient.connectionLost). The Mac's own words first: a notice

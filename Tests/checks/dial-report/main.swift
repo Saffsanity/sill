@@ -89,7 +89,7 @@ do {
 
 // MARK: What Copy takes
 
-let about = D.About(device: "iPhone", version: "0.7.1 (2721)", model: "iPhone (iPhone18,3)", system: "27.1")
+let about = D.About(device: "iPhone", version: "0.7.1 (2721)", model: "iPhone (iPhone18,3)", system: "iOS 27.1")
 let when = Date(timeIntervalSince1970: 1_797_000_000), utc = TimeZone(identifier: "UTC")!
 do {
     let d = D(attempts: [D.Attempt(candidate: tsName, way: cellular, seconds: 0.14, end: .dns(R.dnsNoSuchName)),
