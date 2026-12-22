@@ -290,13 +290,18 @@ extension PortraitMetrics {
 }
 
 extension StreamClient {
-    /// The Duo open flat, upright: the picture pane's shape (DuoPosture.paneAspect). The Mac fits a
-    /// window to the pane once Aa is set, or on the virtual display; never the Desktop.
+    /// The Duo open flat, upright: the picture pane's shape (DuoPosture.paneAspect): the picture's own, but where the Mac
+    /// gives the picture the pane's (DuoPane.macFitsPicture: a window with Aa set or on Sill's display, the Virtual
+    /// Desktop).
     func duoPaneAspect(textScale: Double?) -> CGFloat {
-        var window = false
-        if case .window = active { window = true }
-        let fitted = window && (textScale != nil || settings.host?.stream?.onVirtualDisplay == true)
-        return DuoPosture.paneAspect(video: videoSize, fitsWindowToPane: fitted)
+        let streaming: DuoPane.Streaming
+        switch active {
+        case .none: streaming = .nothing
+        case .window: streaming = .window(scaled: textScale != nil, onVirtualDisplay: settings.host?.stream?.onVirtualDisplay == true)
+        case .desktop: streaming = .desktop(virtual: hostDesktopVirtual != nil && hostDesktopVirtual == hostDesktopDisplay,
+                                            matchesDevice: settings.host?.virtualDesktopState?.matchesDevice)
+        }
+        return DuoPosture.paneAspect(video: videoSize, fitsWindowToPane: DuoPane.macFitsPicture(streaming))
     }
 }
 

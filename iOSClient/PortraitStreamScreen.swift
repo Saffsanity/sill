@@ -82,8 +82,17 @@ struct PortraitMetrics {
     let splitKeys: Bool
     /// The phone's arrangement (`PhonePortraitLayout`) rather than the halves.
     let phone: Bool
+    #if DEBUG
+    /// The Small Trackpad's mockups (SmallTrackpadMock): the caps in rows of this many; nil: one row, or `splitKeys`' two.
+    var keyColumns: Int? = nil
+    #endif
 
-    var keyBlockHeight: CGFloat { splitKeys ? capHeight * 2 + keyRowGap : capHeight }
+    var keyBlockHeight: CGFloat {
+        #if DEBUG
+        if let keyColumns { return CGFloat(12 / keyColumns) * (capHeight + keyRowGap) - keyRowGap }
+        #endif
+        return splitKeys ? capHeight * 2 + keyRowGap : capHeight
+    }
 
     /// The Laptop board at the inner display's 710×1000.
     static let regular = PortraitMetrics(
@@ -252,8 +261,13 @@ struct PortraitStreamScreen: View {
     private func halves(_ size: CGSize, origin: CGPoint) -> some View {
         // At the middle, as before; on the Duo (iOS 27.1) at the fold's real band half-folded, and
         // open flat at the picture's own shape (docs/iphone-duo-plan.md, (b1) and (b2)).
-        let split = DuoPosture.portraitSplit(size, duoFold, aspect: client.duoPaneAspect(textScale: textScale),
-                                             controls: metrics.controlsHeight)
+        let natural = DuoPosture.portraitSplit(size, duoFold, aspect: client.duoPaneAspect(textScale: textScale),
+                                               controls: metrics.controlsHeight)
+        #if DEBUG
+        let split = SmallTrackpadMock.upright(natural, size: size, metrics: metrics, fold: duoFold)
+        #else
+        let split = natural
+        #endif
         let half = split.picture
         // The inner display upright with the person's software keyboard over the key row: the key row alone
         // above the keyboard's glass, or for a keyboard that leaves it no room (or whose glass Sill cannot
@@ -284,7 +298,13 @@ struct PortraitStreamScreen: View {
                 // touch and VoiceOver, and come back as they were with the keyboard. Hidden from VoiceOver
                 // only then: on an iPad, an iPhone and with the keyboard down the controls are exactly main's.
                 if !hidden {
-                    controls(width: size.width, hidden: standIn != nil)
+                    controls(width: size.width, height: size.height - split.controls, hidden: standIn != nil)
+                        #if DEBUG
+                        .modifier(SmallTrackpadUpright(controls: SmallTrackpadControls(client: client, latched: $latched, locked: $locked,
+                                                                                       windowMenu: $windowMenu, keyboardShown: keyboardShown,
+                                                                                       toggleKeyboard: { overlay.toggleKeyboard() }),
+                                                       metrics: metrics, fold: duoFold))
+                        #endif
                         .opacity(standIn == nil ? 1 : 0)
                         .allowsHitTesting(standIn == nil)
                         .accessibilityHidden(while: standIn != nil)
@@ -450,18 +470,21 @@ struct PortraitStreamScreen: View {
     }
     #endif
 
-    /// `hidden`: the key row alone or the toggle above the software keyboard stands in for them (#215).
-    private func controls(width: CGFloat, hidden: Bool = false) -> some View {
-        VStack(spacing: metrics.rowGap) {
+    /// `height`: theirs, the trackpad's what the rows leave of it. `hidden`: the key row alone or the toggle above the
+    /// software keyboard stands in for them (#215).
+    private func controls(width: CGFloat, height: CGFloat, hidden: Bool = false) -> some View {
+        let pad = CGSize(width: width - 2 * metrics.padSide, height: height - metrics.controlsHeight)
+        return VStack(spacing: metrics.rowGap) {
             windowBar(width: width - 2 * metrics.padSide)
             // The key row stays: it holds the halves' Keyboard key.
             keyRow(.full, hidden: hidden)
             // The touch controller, while it is on, in the trackpad's place: no trackpad drawn or reachable
             // (TouchPadLayout.Placement.trackpadShown).
             if TouchPadLayout.Placement.trackpadShown(controllerOn: touchPadOn) {
-                // The pad's own height, or a tall picture's shape (PhonePortraitLayout.tallPictureSpan).
-                trackpad(verticalSpan: PhonePortraitLayout.tallPictureSpan(padWidth: width - 2 * metrics.padSide,
-                                                                           video: client.videoSize))
+                // The pad's own height, or a tall picture's shape (PhonePortraitLayout.tallPictureSpan), or on the Duo's
+                // flat pad any picture's (DuoPane.padSpan).
+                trackpad(verticalSpan: PhonePortraitLayout.tallPictureSpan(padWidth: pad.width, video: client.videoSize)
+                            ?? DuoPane.padSpan(pad: pad, video: client.videoSize, fold: duoFold))
             } else {
                 touchPad
             }
@@ -1132,7 +1155,7 @@ private enum Key {
 /// a typed space into ⌘Space). Escape, tab and the arrows are down on the
 /// Mac while a finger holds them, so the Mac repeats them (HeldCap, #162), but for the phone's at the
 /// accessibility text sizes, whose long press shows the cap large (`capsHold`).
-private struct KeyRow: View {
+struct KeyRow: View {
     enum Keys { case full, phone }
 
     let metrics: PortraitMetrics
@@ -1198,6 +1221,9 @@ private struct KeyRow: View {
     /// keyboard and Spotlight. The break falls where the row changes job, not merely where it runs
     /// out of width.
     private var rows: [[Key]] {
+        #if DEBUG
+        if let n = metrics.keyColumns { return stride(from: 0, to: shown.count, by: n).map { Array(shown[$0..<min($0 + n, shown.count)]) } }
+        #endif
         guard metrics.splitKeys else { return [shown] }
         return [Array(shown.prefix(6)), Array(shown.dropFirst(6))]
     }

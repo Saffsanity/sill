@@ -373,6 +373,12 @@ public struct VirtualDesktopState: Codable, Hashable, Sendable {
     public var size: String?
     /// Its refresh rate in Hz, the same way.
     public var hz: Int?
+    /// Its size is a device's (Sill for Mac's Settings › Displays, "This device", the default): it follows the space the
+    /// picture has there. False with a size the person chose on the Mac, or the main display's. A device whose picture's
+    /// pane takes the picture's own shape (the iPhone Duo open flat and upright: DuoPane) must not take one it gave the
+    /// Mac itself. Said while the switch is on, by Macs from 0.7.1 on; nil from one before (a device takes it as true),
+    /// and an older device skips it. Set after the initializer, whose parameters stay as they were.
+    public var matchesDevice: Bool?
 
     public init(available: Bool, note: String? = nil, shown: Bool, size: String? = nil, hz: Int? = nil) {
         self.available = available; self.note = note; self.shown = shown; self.size = size; self.hz = hz

@@ -2285,6 +2285,14 @@ struct StreamScreen: View {
             }
             contentArea(screen: screen, hidden: hidden, room: room, preview: preview, hole: hole, edgeToEdge: edgeToEdge)
                 .padding(side?.edge == .trailing ? .trailing : .leading, -reach)
+                #if DEBUG
+                // `-SillSmallTrackpad`, the mockups of the Duo open flat on its side alone.
+                .modifier(SmallTrackpadSide(mock: !hidden && !preview && plain.height == BarMetrics.regular.height && fold == .known(nil)
+                                                ? SmallTrackpadMock.current : nil,
+                                            controls: SmallTrackpadControls(client: client, latched: $latched, locked: $locked,
+                                                                            windowMenu: $windowMenu, keyboardShown: keyboardShown,
+                                                                            toggleKeyboard: { overlay.toggleKeyboard() })))
+                #endif
         }
     }
 

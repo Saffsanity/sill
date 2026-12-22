@@ -7370,6 +7370,7 @@ package final class StreamCoordinator {
     private func virtualDesktopState(target t: HostConfig, snapshot s: HostStatusSnapshot, viewport vp: Viewport?) -> VirtualDesktopState {
         var state = VirtualDesktopState(available: s.virtualDesktop.available, note: s.virtualDesktop.note, shown: s.virtualDesktop.shown)
         guard t.virtualDesktop else { return state }
+        state.matchesDevice = (VirtualDesktopSize.choice(t.virtualDesktopSize) ?? .device) == .device
         if let d = s.sillDisplay, d.virtualDesktop {
             state.size = VirtualDesktopState.size(widthPt: d.widthPt, heightPt: d.heightPt, scale: d.scale)
             state.hz = d.hz
