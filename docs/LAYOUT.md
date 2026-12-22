@@ -1656,6 +1656,13 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   each edit that sends ⇧Return asks, and where the Mac says chat box the fence goes
   back (`answered`) and a correction across those breaks goes as one guarded edit
   (`Action.guarded`); pure, `Tests/checks/soft-newlines`; pbxproj A428/F428),
+  `TextFieldKeyboard` (Keyboard for Text Fields, #310 and #470, Settings › Keyboard and Dictation, on unless turned off,
+  `Sill.textFieldKeyboard`: when the software keyboard comes up by itself for a tap in a text field on the Mac or for
+  Spotlight, when it goes, and what the person's own hand settles; `TextFieldLift`, how far the picture moves up on a
+  screen on its side so that the field shows over it; and `AppsKeyboard`, Keyboard When Apps Opens, on unless turned off,
+  `Sill.appsKeyboard`; pure, `Tests/checks/text-field-keyboard`; pbxproj A64A/F64A) with its glue `TextFieldKeyboardLink`
+  (the InputOverlayProxy's: the session's kind 64 and clicks in, the keyboard up and away through the proxy;
+  `TextFieldInView`, the picture's move; the client's side of kind 64; DEBUG `-SillTextField`; pbxproj A64B/F64B),
   `DictationRecord` (DEBUG builds only, the whole file: while Dictated Line Breaks
   is on, the shape of each text system call, never a character of it, copied from
   Settings › Keys › Copy Dictation Record; `Tests/checks/dictation-record`, whose
@@ -1672,15 +1679,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   holds the device's own auto-lock off: while a window the person can see streams,
   until 10 minutes after the person last used it, and what counts as the person's
   use, a transfer of files' progress among it; pure, `Tests/checks/device-idle`; pbxproj AE30/FE30; StreamScreen's
-  `DeviceIdleTimer` carries it out, PR #230),
-  `TextFieldKeyboard` (Keyboard for Text Fields, #310 and #470, Settings › Keyboard and Dictation, on unless turned off,
-  `Sill.textFieldKeyboard`: when the software keyboard comes up by itself for a tap in a text field on the Mac or for
-  Spotlight, when it goes, and what the person's own hand settles; `TextFieldLift`, how far the picture moves up on a
-  screen on its side so that the field shows over it; and `AppsKeyboard`, Keyboard When Apps Opens, on unless turned off,
-  `Sill.appsKeyboard`; pure, `Tests/checks/text-field-keyboard`; pbxproj A64A/F64A) with its glue `TextFieldKeyboardLink`
-  (the InputOverlayProxy's: the session's kind 64 and clicks in, the keyboard up and away through the proxy;
-  `TextFieldInView`, the picture's move; the client's side of kind 64; DEBUG `-SillTextField`; pbxproj A64B/F64B),
-  `PictureInPicturePolicy` (Picture in Picture,
+  `DeviceIdleTimer` carries it out, PR #230), `PictureInPicturePolicy` (Picture in Picture,
   #291: when a window's picture is offered and which window, what counts as watched, heard and
   running while it shows, the pause, what ends it, the session's end when it ends with Sill in the
   background (#379), the Lifecycle; pure,
