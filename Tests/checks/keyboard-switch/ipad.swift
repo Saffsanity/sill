@@ -28,8 +28,10 @@ struct IPad {
     var selected: String, real: String
     /// Its Caps Lock: capitals.
     var capitals = false
-    /// How long the text system takes with a key, and iPadOS to say that the keyboard changed (seconds).
-    var lag: () -> Double = { 0.02 }, word: () -> Double = { 1.0 }
+    /// How long the text system takes with a key, in seconds; and iPadOS to say that the keyboard changed. (Two lines: in one
+    /// `var` swiftc 6.3 gave both the first one's closure.)
+    var lag: () -> Double = { 0.02 }
+    var word: () -> Double = { 1.0 }
     /// Whether UIKit still has the keyboard before the switch for a key's characters.
     var charactersLate: () -> Bool = { false }
 
@@ -49,16 +51,16 @@ struct IPad {
         /// The text system deals with a key: it types `text`, or composes it first (`marks`).
         case types(UInt16, String, marks: Bool)
         case deletes(UInt16)
-        /// iPadOS repeats the key by itself, if it is still held.
-        case repeats(UInt16, String)
+        /// iPadOS repeats the key by itself, if it is still held: the press with this number.
+        case repeats(UInt16, String, press: Int)
         /// It has dealt with a Caps Lock that switches.
         case capsLockDealtWith
         case says(String)
     }
     private var queue: [(at: Double, order: Int, what: Happening)] = [], order = 0
-    private var held: [UInt16] = [], repeating: [UInt16] = [], busyUntil = 0.0
-    /// The last key pressed but a modifier's: the one iPadOS repeats.
-    private var last: UInt16 = 0
+    private var held: [UInt16] = [], busyUntil = 0.0
+    /// The last key pressed but a modifier's, the one iPadOS repeats: which, and the how manieth press it was.
+    private var last: UInt16 = 0, presses = 0, repeating = 0
     /// UIKit has capitals on for a Caps Lock that switches until the text system has dealt with it.
     private var passing = false
 
@@ -75,16 +77,16 @@ struct IPad {
             case .types(let usage, let text, let marks):
                 if marks { compose("ㄨ") }
                 insertText(text, now)
-                if held.contains(usage), !repeating.contains(usage) { repeating.append(usage); put(now + 0.4, .repeats(usage, text)) }
+                startRepeating(usage, text, now)
             case .deletes(let usage):
                 if evidence { wait.dealt(composes: false) }
                 out(composition.deleteBackward(), now)
-                if held.contains(usage), !repeating.contains(usage) { repeating.append(usage); put(now + 0.4, .repeats(usage, "")) }
-            case .repeats(let usage, let text):
-                guard held.contains(usage), textDown.contains(usage), last == usage else { repeating.removeAll { $0 == usage }; break }
+                startRepeating(usage, "", now)
+            case .repeats(let usage, let text, let press):
+                guard held.contains(usage), textDown.contains(usage), press == presses else { break }
                 // It comes a moment later, as a key does: after the key's own release, at times.
                 if usage == uDelete { put(now + lag(), .deletes(usage)) } else if types(again: usage, text) { put(now + lag(), .types(usage, text, marks: false)) }
-                put(now + 0.1, .repeats(usage, text))
+                put(now + 0.1, .repeats(usage, text, press: press))
             case .capsLockDealtWith: passing = false
             case .says(let language):
                 selected = language
@@ -94,6 +96,11 @@ struct IPad {
         }
     }
     private mutating func put(_ at: Double, _ what: Happening) { order += 1; queue.append((at, order, what)) }
+    private mutating func startRepeating(_ usage: UInt16, _ text: String, _ now: Double) {
+        guard held.contains(usage), last == usage, repeating != presses else { return }
+        repeating = presses
+        put(now + 0.4, .repeats(usage, text, press: presses))
+    }
 
     /// iPadOS repeats Space itself; a letter with accents it types again while it is held and no letter stands before the
     /// caret, or shows them (-[_UIKeyboardStateManager handleKeyEvent:executionContext:], iOS 27.1); any other it types once.
@@ -157,7 +164,7 @@ struct IPad {
             meant += usage == uDelete ? "⌫" : Self.types(usage, on: macTypesAll ? "en" : real, shift: flags & TextInputRules.shift != 0,
                                                          capitals: capitals && !macTypesAll && use != .hyper).text
         }
-        if flagOf[usage] == nil { last = usage }
+        if flagOf[usage] == nil { last = usage; presses += 1 }
         pressesBegan(usage, flags: flags, now)
     }
     private mutating func release(_ usage: UInt16, _ now: Double) {
