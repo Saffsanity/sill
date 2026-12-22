@@ -16,13 +16,15 @@ ignored), under a minute, killed at the end:
 
 Needs .build/release/SillHost and .build/release/SillMenuBar. Nothing is captured, posted, locked or switched. Exits 1
 when a verdict fails."""
-import ctypes, os, re, signal, subprocess, sys, threading, time
+import ctypes, os, re, signal, ssl, subprocess, sys, threading, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 CLI = os.path.join(ROOT, ".build/release/SillHost")
 APP = os.path.join(ROOT, ".build/release/SillMenuBar")
 CLIENT = os.path.join(ROOT, "Scripts/sillclient.py")
+# The bare binary's home door speaks TLS 1.3, which the system's own python3 has not (LibreSSL): python.org's then.
+PYTHON = sys.executable if ssl.HAS_TLSv1_3 else "/usr/local/bin/python3"
 BASE_ENV = {"SILL_TEST_LOOPBACK": "1", "SILL_TEST_SOFTWARE_ENCODER": "1", "SILL_TEST_NO_ROUTER": "1", "SILL_TEST_NO_SCREEN": "1",
             "SILL_TEST_LOCK_IGNORE_MAC": "1"}
 verdicts = []
@@ -36,7 +38,7 @@ def verdict(ok, what):
 class Host:
     """One synthetic host: its stdout's lines with the time each was read, counted from its start, and its port."""
     def __init__(self, out, label, env, binary=CLI, args=()):
-        self.lines, self.out, self.label = [], out, label
+        self.lines, self.out, self.label, self.binary = [], out, label, binary
         self.start = time.time()
         self.p = subprocess.Popen(["nice", "-n", "10", binary, "--synthetic", *args], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                   env={**os.environ, **BASE_ENV, **env}, start_new_session=True, text=True, bufsize=1)
@@ -79,10 +81,11 @@ class Host:
 
 
 def client(h, label, start, seconds, *args):
-    """A device's session from `start` on, in a thread; what it received in OUT/label."""
+    """A device's session from `start` on, in a thread: it says hello, over TLS to the bare binary; what it received in OUT/label."""
+    if h.binary == APP: args = (*args, "--tls", f"--identity={h.out}/{label}.id", "--pin=none")
     def run():
         h.at(start)
-        r = subprocess.run([sys.executable, "-I", CLIENT, h.port, str(seconds), *args, f"--dump={h.out}/{label}"], capture_output=True,
+        r = subprocess.run([PYTHON, "-I", CLIENT, h.port, str(seconds), *args, "--hello=0.7.1", f"--dump={h.out}/{label}"], capture_output=True,
                            text=True, timeout=seconds + 20, env={**os.environ, **BASE_ENV})
         open(os.path.join(h.out, label + ".client.log"), "w").write(r.stdout + r.stderr + f"\nEXIT {r.returncode}\n")
     th = threading.Thread(target=run); th.start()

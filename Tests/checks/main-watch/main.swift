@@ -211,34 +211,14 @@ do {
     check(W.Times(tick: 0.3, limit: 2) == { var x = W.Times(); x.tick = 0.3; x.leeway = 0; x.limit = 2; return x }(), "a test's times, on the dot")
 }
 
-// MARK: - This process's own main thread, held for real
-
-/// Holds the main thread in a wait that another thread ends.
-@inline(never)
-func heldInThisCheck(_ s: DispatchSemaphore) -> Int { s.wait(); return checks }
+// MARK: - For real: the whole watch, then the main thread's calls
 
 do {
-    let held = DispatchSemaphore(value: 0)
-    var frames: [MainWatchPolicy.Frame] = [], before = -1
-    Thread.detachNewThread { before = MainStack.addresses().count; held.signal() }
-    held.wait()
+    let read = DispatchSemaphore(value: 0)
+    var before = -1
+    Thread.detachNewThread { before = MainStack.addresses().count; read.signal() }
+    read.wait()
     check(before == 0, "nothing read before the main thread was noted: \(before)")
-    MainStack.note()
-    check(MainStack.addresses().isEmpty, "never read from the main thread itself")
-    Thread.detachNewThread {
-        MainStack.note()             // from another thread: nothing changes
-        usleep(300_000)              // the main thread is in its wait by now
-        frames = MainStack.addresses().enumerated().map { MainStack.frame($0.element, innermost: $0.offset == 0) }
-        held.signal()
-    }
-    check(heldInThisCheck(held) >= 0, "")
-    let me = URL(fileURLWithPath: CommandLine.arguments[0]).lastPathComponent
-    check(frames.count >= 4, "its calls read: \(frames.count)")
-    check(frames.first?.image == "libsystem_kernel.dylib", "innermost, the kernel's wait: \(frames.first?.image ?? "none")")
-    check(frames.dropFirst().prefix(4).contains { $0.image == "libdispatch.dylib" }, "then the semaphore's: \(frames.map(\.image))")
-    check(frames.contains { $0.image == me }, "then this check's own function: \(frames.map(\.image))")
-    check(frames.last?.image == "dyld" || frames.contains { $0.image == me && ($0.symbol ?? "") .contains("main") }, "out to where the program starts: \(frames.suffix(2))")
-    check(!frames.contains { $0.image == "?" }, "every call placed: \(frames.map { W.frameLine(0, $0) })")
 }
 
 // The whole watch over a main queue held for two seconds: what it prints, read back.
@@ -263,8 +243,34 @@ do {
     let calls = lines.filter { $0.hasPrefix("Watch:   ") }
     check(calls.count >= 5 && calls.count <= W.frames && calls[0].hasPrefix("Watch:   0 libsystem_kernel.dylib "), "a line each, the innermost first: \(calls.first ?? "none") (\(calls.count))")
     check(lines.filter { $0.hasPrefix("Watch: Sill's main thread answers again, after ") }.count == 1, "and that it answers again, once: \(lines.last ?? "none")")
-    // Not on a host that takes no test's word: nothing held, the watch's own times.
     print("the watch over a held main queue: \(lines.count) lines, \(calls.count) calls")
+}
+
+// This process's own main thread, held for real: every call of it placed.
+
+/// Holds the main thread in a wait that another thread ends.
+@inline(never)
+func heldInThisCheck(_ s: DispatchSemaphore) -> Int { s.wait(); return checks }
+
+do {
+    let held = DispatchSemaphore(value: 0)
+    var frames: [MainWatchPolicy.Frame] = []
+    MainStack.note()
+    check(MainStack.addresses().isEmpty, "never read from the main thread itself")
+    Thread.detachNewThread {
+        MainStack.note()             // from another thread: nothing changes
+        usleep(300_000)              // the main thread is in its wait by now
+        frames = MainStack.addresses().enumerated().map { MainStack.frame($0.element, innermost: $0.offset == 0) }
+        held.signal()
+    }
+    check(heldInThisCheck(held) >= 0, "")
+    let me = URL(fileURLWithPath: CommandLine.arguments[0]).lastPathComponent
+    check(frames.count >= 4, "its calls read: \(frames.count)")
+    check(frames.first?.image == "libsystem_kernel.dylib", "innermost, the kernel's wait: \(frames.first?.image ?? "none")")
+    check(frames.dropFirst().prefix(4).contains { $0.image == "libdispatch.dylib" }, "then the semaphore's: \(frames.map(\.image))")
+    check(frames.contains { $0.image == me }, "then this check's own function: \(frames.map(\.image))")
+    check(frames.last?.image == "dyld" || frames.contains { $0.image == me && ($0.symbol ?? "") .contains("main") }, "out to where the program starts: \(frames.suffix(2))")
+    check(!frames.contains { $0.image == "?" }, "every call placed: \(frames.map { W.frameLine(0, $0) })")
 }
 
 // MARK: - The wiring, read as text

@@ -4117,8 +4117,8 @@ package final class StreamCoordinator {
     private func watchDisplayChanges() {
         displays.watchReconfiguration { [weak self] in
             guard let self else { return }
-            MainWork.began("a change of this Mac's displays")
             self.darken.displaysReconfigured()
+            MainWork.began("a change of this Mac's displays")
             self.lookAtDisplays(changed: true)
             self.lookAtVirtualDesktop()             // its role, the never-main rule (VirtualDesktopLife)
             self.releaseHeadlessDisplayIfDone()
