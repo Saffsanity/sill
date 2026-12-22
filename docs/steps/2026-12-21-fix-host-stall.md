@@ -39,3 +39,15 @@ debugger, nothing attached). docs/camera-plan.md §22 has the lines and the mech
 - The watch only says. Ending and reopening a hung Sill, as PrivacyWatchdog does while the screen is black, is Noah's to decide.
 - A process of its own for the feed would keep CoreMediaIO off Sill's main thread altogether: Noah's to decide, later.
 
+**Verified** (the latest numbers of the loopback gates and of main-watch's mutants are in the pull request, #580)
+- CI on da04e28f: the release build, every pure check, the iOS app for the simulator, the CLI's exits.
+- `main-watch` (new; its mutants found one gap in the check itself, closed), `camera-app` (4,622 cases, all 118 mutants caught),
+  `lock-policy` (1,714 cases; the 12 mutants of LockGate and the two names caught, every other pattern still found),
+  `sill-displays` (65), `repo-rules` (13).
+- `Scripts/stall-check/live.py`: the symptom of 2026-12-21 on a synthetic host on loopback (the main queue held for 8 s: the
+  hello logged, no list, no status line; the watch says it, and in the bare SillMenuBar binary shows the 24 calls the main
+  thread is in), the feed's words through a user switch (its dry run), and loginwindow's unlock heard while the main queue is held.
+- Merged into the 0.7.1 test tree (`test-build-071` at 2eb97483) without a conflict: it builds, and the changed checks pass there.
+
+**Not verified, for Noah** (docs/camera-plan.md §13.5, 26; it needs the signed Sill, Sill Camera and two accounts): a real user
+switch with the feed running; the Mac's idle sleep with the feed running.
