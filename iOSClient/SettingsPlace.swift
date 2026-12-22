@@ -88,8 +88,9 @@ struct SettingsPlaceMemory {
     typealias Mark = SettingsPlace.Mark
     typealias Seen = SettingsPlace.Seen
 
-    /// Every mark as it stands now, and as the person last left it, in which layout.
+    /// Every mark as it stands in this layout, as the ones before had it, and as the person last left it, in which layout.
     private var now: [Mark: Seen] = [:]
+    private var before: [Mark: Seen] = [:]
     private var left: [Mark: Seen] = [:]
     private var leftIn: AnyHashable?
     /// The menu opened last, where its row stood, until the rows are scrolled again.
@@ -106,7 +107,7 @@ struct SettingsPlaceMemory {
     mutating func stands(_ mark: Mark, _ seen: Seen, layout: AnyHashable, at time: Double) {
         laidOut(layout, at: time)
         guard seen.room > 0 else { return }          // the rows fit: nothing scrolls, so nothing was left anywhere
-        let moved = abs(seen.scrolled - (now[mark]?.scrolled ?? 0)) > 0.5
+        let moved = abs(seen.scrolled - (standing(mark)?.scrolled ?? 0)) > 0.5
         now[mark] = seen
         guard moved, time - laidOutAt >= Self.settle else { return }
         // A finger moved the rows: the place is where it leaves them. Every mark's as it stands in this layout, for a
@@ -124,10 +125,17 @@ struct SettingsPlaceMemory {
         guard layout != self.layout else { return }
         self.layout = layout
         laidOutAt = time
+        before.merge(now) { $1 }
+        now = [:]
     }
 
+    /// `mark` as it stands: told again only when it changes, so one a new layout left as it was stands as before.
+    private func standing(_ mark: Mark) -> Seen? { now[mark] ?? before[mark] }
+
     /// `page`'s menu was tapped.
-    mutating func opens(_ page: SettingsMenus.Page) { opened = SettingsPlace.opening(page, now) }
+    mutating func opens(_ page: SettingsMenus.Page) {
+        opened = SettingsPlace.opening(page, standing(.menu(page)).map { [.menu(page): $0] } ?? [:])
+    }
 
     /// Another screen's rows from here on (a page opening): nothing is left anywhere.
     mutating func forget() { self = SettingsPlaceMemory() }

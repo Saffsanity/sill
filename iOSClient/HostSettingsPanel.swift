@@ -245,6 +245,8 @@ struct HostSettingsPanel: View {
     /// how far a finger holds the page drawn back.
     @State private var harnessScroll: AnyHashable?
     @State private var harnessPull: CGFloat?
+    /// Its `turn`: the stream screen the pane is laid out for instead of the one it is on.
+    @State private var harnessScreen: (size: CGSize, fold: FoldInfo)?
     #endif
     /// A finger's hold on a page for a harness photo (DEBUG `-SillSettingsGo`'s `swipe`; nil in Release).
     private var heldPull: CGFloat? {
@@ -337,9 +339,14 @@ struct HostSettingsPanel: View {
             // The safe area beside the stream screen, by the sensor housing of an iPhone on its side or the Duo's
             // cover's camera: this reader's own, which follows a turn in the same layout as the pager that covers it;
             // leading and trailing, as the layout counts from the leading edge.
-            let layout = SettingsPane.Layout(size: geo.size, bottomInset: bottomInset,
+            #if DEBUG
+            let size = harnessScreen?.size ?? geo.size, fold = harnessScreen?.fold ?? duoFold
+            #else
+            let size = geo.size, fold = duoFold
+            #endif
+            let layout = SettingsPane.Layout(size: size, bottomInset: bottomInset,
                                              leadingInset: geo.safeAreaInsets.leading, trailingInset: geo.safeAreaInsets.trailing,
-                                             fold: duoFold, rightToLeft: layoutDirection == .rightToLeft)
+                                             fold: fold, rightToLeft: layoutDirection == .rightToLeft)
             // The first screen, and a menu's page over it (SettingsPager), across the whole width, the insets beside the
             // stream screen too: taken here, where nothing moves, so no width inside follows where a page is.
             SettingsPager(page: page, first: AnyView(spanned(layout, nil)), over: page.map { AnyView(spanned(layout, $0)) },
@@ -731,6 +738,7 @@ struct HostSettingsPanel: View {
         case .scrollToRow(let r): harnessScroll = AnyHashable(r)
         case .swipe(let share): harnessPull = share
         case .lift: harnessPull = nil
+        case .turn(let size, let fold): harnessScreen = (size, fold)
         }
     }
     #endif

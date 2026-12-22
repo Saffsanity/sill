@@ -1135,6 +1135,15 @@ struct StreamScreen: View {
                 withAnimation(.easeOut(duration: 0.18)) { drawerOpen = true }
             }
         }
+        // `-SillSettingsToggleAt <s>[,<s>…]`: Settings opened or closed at those seconds as its button does, its motion and all
+        // (the mock too, where `-SillSettings 1` has it open from the start), so a photo can catch it opening, and show where
+        // it stands opened again.
+        for time in (defaults.string(forKey: "SillSettingsToggleAt") ?? "").split(separator: ",").compactMap({ Double($0) }) {
+            after(time) {
+                print("harness: the Settings button tapped at " + Self.points(CGFloat(time)) + " s")
+                setSettings(!settingsOpen)
+            }
+        }
         guard live else { return }
         client.runSoundArguments()
         // `-SillDesktopTapAt <s>[,<s>…]` (live): the Desktop button tapped at those seconds, as a finger does

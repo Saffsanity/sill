@@ -1,0 +1,357 @@
+// How Settings' menus move, what going back finds, and how the first screen looks (docs/settings-pane-plan.md, "Menus"; Noah,
+// 2026-12-22, on his iPhone Duo's cover: "Look is cluttered and looks worse than the old UI. When entering menus, text size
+// shifts and it looks unnatural. Another issue is in sub menus the titles are close to the return to main settings button …
+// Also going backwards to main settings page doesnt remember your location from before when it should").
+// SettingsMotion and SettingsPlace(Memory) from iOSClient/SettingsPlace.swift, played on a model of the pane's rows at the
+// Duo's sizes; SettingsLook from iOSClient/SettingsLook.swift; then SettingsPager.swift and HostSettingsPanel.swift (the two
+// arguments) as text.
+//   swiftc -O iOSClient/SettingsMenus.swift iOSClient/SettingsPlace.swift iOSClient/SettingsLook.swift Tests/checks/settings-look/main.swift -o .build/checks/settings-look/check
+import Foundation
+import CoreGraphics
+
+typealias Place = SettingsPlace
+typealias Mark = SettingsPlace.Mark
+typealias Seen = SettingsPlace.Seen
+typealias Page = SettingsMenus.Page
+typealias Look = SettingsLook
+var fails = 0, passes = 0
+func check(_ name: String, _ ok: Bool) { if !ok { fails += 1; print("FAIL", name) } else { passes += 1; print("ok  ", name) } }
+func near(_ a: CGFloat, _ b: CGFloat, _ by: CGFloat = 0.01) -> Bool { abs(a - b) <= by }
+
+// MARK: - A page over the first screen
+
+for width: CGFloat in [320, 382, 466, 594, 678, 669, 951, 1024, 1366] {
+    check("\(Int(width)): with no page the first screen is in its place, clear", SettingsMotion.first(width: width, open: false, pull: 0) == 0
+          && SettingsMotion.shade(open: false, pull: 0) == 0)
+    check("\(Int(width)): under a page it stands three tenths of the width toward the leading edge, darker",
+          near(SettingsMotion.first(width: width, open: true, pull: 0), -0.3 * width) && SettingsMotion.shade(open: true, pull: 0) == 0.35)
+    check("\(Int(width)): a page nobody draws back is in its place", SettingsMotion.page(width: width, pull: 0) == 0)
+    var last = (first: -CGFloat.infinity, page: -CGFloat.infinity, shade: Double.infinity)
+    for step in 0...20 {
+        let pull = CGFloat(step) / 20
+        let first = SettingsMotion.first(width: width, open: true, pull: pull), page = SettingsMotion.page(width: width, pull: pull)
+        let shade = SettingsMotion.shade(open: true, pull: pull)
+        check("\(Int(width)) drawn back \(pull): the page with the finger, the first screen coming, clearing",
+              near(page, width * pull) && first > last.first && page > last.page && shade < last.shade)
+        // Never a gap between them: the first screen reaches under the page.
+        check("\(Int(width)) drawn back \(pull): no gap between them", first + width >= page - 0.01)
+        last = (first, page, shade)
+    }
+    check("\(Int(width)) drawn all the way: the first screen in its place, clear", near(SettingsMotion.first(width: width, open: true, pull: 1), 0)
+          && SettingsMotion.shade(open: true, pull: 1) == 0 && SettingsMotion.page(width: width, pull: 1) == width)
+    check("\(Int(width)): past either end is that end", SettingsMotion.page(width: width, pull: 1.4) == width && SettingsMotion.page(width: width, pull: -0.2) == 0
+          && near(SettingsMotion.first(width: width, open: true, pull: 1.4), 0)
+          && near(SettingsMotion.first(width: width, open: true, pull: -0.2), -0.3 * width))
+}
+check("the page's edge casts a shadow", SettingsMotion.edge == 12)
+
+// MARK: - A place
+
+func seen(_ top: CGFloat, _ from: CGFloat, _ height: CGFloat = 44, _ room: CGFloat = 500) -> Seen { Seen(top: top, from: from, height: height, room: room) }
+check("how far the rows are scrolled", seen(100, 340).scrolled == 240 && seen(12, 12).scrolled == 0)
+check("whole in view", seen(0, 300).whole && seen(456, 700).whole && !seen(457, 700).whole && !seen(-1, 300).whole)
+check("how far down the room", seen(0, 9).share == 0 && seen(456, 900).share == 1 && near(seen(228, 900).share, 0.5)
+      && seen(-20, 300).share == 0 && seen(480, 900).share == 1)
+check("a group as tall as the room or taller: its top", seen(30, 300, 500, 500).share == 0 && seen(30, 300, 700, 500).share == 0)
+
+let menu = Mark.menu(.look), full = Mark.row(.fullScreen), stream = Mark.row(.stream), version = Mark.row(.version)
+check("rows at their top are left nowhere", Place.left([stream: seen(12, 12, 200), full: seen(212, 212)]) == nil && Place.left([:]) == nil)
+check("scrolled: the first row whole in view", Place.left([stream: seen(-188, 12, 200), full: seen(12, 212), menu: seen(300, 500)])
+      == Place(mark: full, share: seen(12, 212).share))
+check("one cut at the top is not it", Place.left([full: seen(-10, 212), menu: seen(300, 522)]) == Place(mark: menu, share: seen(300, 522).share))
+check("none whole (a group taller than the room): the one that reaches in, at the top",
+      Place.left([stream: seen(-300, 12, 200), full: seen(-100, 212, 900)]) == Place(mark: full, share: 0))
+check("scrolled past everything known: nowhere", Place.left([stream: seen(-300, 12, 200)]) == nil)
+check("half a point is a rounding, not a scroll", Place.left([full: seen(11.6, 12)]) == nil && Place.left([full: seen(10, 12)]) != nil)
+check("rows that fit (no scroll view) say nothing", Place.left([full: seen(-10, 212, 44, 0), menu: seen(30, 212, 44, 0)]) == nil)
+check("a menu tapped among scrolled rows: where it stood", Place.opening(.look, [menu: seen(300, 722)]) == Place(mark: menu, share: seen(300, 722).share))
+check("tapped with the rows at their top: only brought into view", Place.opening(.look, [menu: seen(300, 300)]) == Place(mark: menu, share: nil))
+check("a menu never seen (opened by a key): brought into view", Place.opening(.look, [:]) == Place(mark: menu, share: nil)
+      && Place.opening(.look, [menu: seen(300, 722, 44, 0)]) == Place(mark: menu, share: nil))
+
+// MARK: - The pane's rows, as a model
+
+/// One screen's rows in one layout: each mark's top from the first row's and its height, the scroll view's height; what a
+/// finger, a layout and `ScrollViewReader.scrollTo` do to how far they are scrolled.
+struct Pane {
+    let key: String
+    let room: CGFloat
+    var rows: [(mark: Mark, from: CGFloat, height: CGFloat)] = []
+    var length: CGFloat = 0
+    var scrolled: CGFloat = 0
+    var most: CGFloat { max(0, length - room) }
+
+    init(_ key: String, room: CGFloat, card: CGFloat, notes: CGFloat, menu height: CGFloat) {
+        self.key = key
+        self.room = room
+        var y: CGFloat = 12
+        func add(_ mark: Mark, _ h: CGFloat) { rows.append((mark, y, h)); y += h }
+        add(.row(.notices), 0)
+        add(.row(.stream), card + notes)
+        add(.row(.fullScreen), 98)
+        y += 28
+        for page in Page.allCases where page != .pencil { add(.menu(page), height); y += 0.5 }
+        y += 12
+        add(.row(.version), 30)
+        length = y
+    }
+
+    func seen(_ mark: Mark) -> Seen {
+        let r = rows.first { $0.mark == mark }!
+        return Seen(top: r.from - scrolled, from: r.from, height: r.height, room: most > 0 ? room : 0)
+    }
+    func tell(_ memory: inout SettingsPlaceMemory, at time: Double) { for r in rows { memory.stands(r.mark, seen(r.mark), layout: key, at: time) } }
+    mutating func drag(to y: CGFloat) { scrolled = min(max(y, 0), most) }
+    /// `ScrollViewReader.scrollTo`: the mark's point at `share` of its height on the room's point at the same share; nil, the
+    /// least scroll that shows it whole.
+    mutating func go(_ place: Place?) {
+        guard let place, let r = rows.first(where: { $0.mark == place.mark }) else { return }
+        if let share = place.share { drag(to: r.from + share * r.height - share * room) } else {
+            if r.from < scrolled { drag(to: r.from) } else if r.from + r.height > scrolled + room { drag(to: r.from + r.height - room) }
+        }
+    }
+}
+// The current look at the Duo's sizes, about as the photos measure it: the cover upright and sideways, the inner screen
+// upright (every row but the last few in view) and the book pose, whose trailing page has the menus.
+func cover() -> Pane { Pane("cover", room: 515, card: 133, notes: 128, menu: 64) }
+func side() -> Pane { Pane("side", room: 303, card: 133, notes: 88, menu: 56) }
+func inner() -> Pane { Pane("inner", room: 788, card: 133, notes: 88, menu: 56) }
+func tall() -> Pane { Pane("tall", room: 2000, card: 133, notes: 88, menu: 56) }
+
+/// A finger scrolls the rows to `y` in thirty steps from `time`.
+func scroll(_ pane: inout Pane, to y: CGFloat, _ memory: inout SettingsPlaceMemory, from time: Double) {
+    let start = pane.scrolled
+    for step in 1...30 {
+        pane.drag(to: start + (y - start) * CGFloat(step) / 30)
+        pane.tell(&memory, at: time + Double(step) / 60)
+    }
+}
+/// The pane laid out as `next` at `time`, its scroll view made anew at its top (a fold) or at the same distance down (a turn
+/// in one column), then back where the memory says, as SettingsPlaceKeeper does it.
+func layOut(_ next: Pane, keeping: CGFloat? = nil, _ memory: inout SettingsPlaceMemory, at time: Double) -> Pane {
+    var pane = next
+    if let keeping { pane.drag(to: keeping) }
+    pane.tell(&memory, at: time)
+    memory.laidOut(pane.key, at: time)
+    pane.go(memory.place)
+    pane.tell(&memory, at: time + 0.02)
+    return pane
+}
+func whole(_ pane: Pane, _ mark: Mark) -> Bool { pane.most == 0 || pane.seen(mark).whole }
+
+for page in Page.allCases where page != .pencil {
+    let mark = Mark.menu(page)
+    // Scrolled so the menu is in view, tapped; closed and folded any way; back.
+    for down: CGFloat in [40, 200, 330, 470] {
+        var memory = SettingsPlaceMemory()
+        var pane = cover()
+        pane.tell(&memory, at: 0)
+        let row = pane.rows.first { $0.mark == mark }!
+        scroll(&pane, to: row.from - down, &memory, from: 2)
+        let left = pane.scrolled
+        guard pane.seen(mark).whole else { continue }
+        memory.opens(page)
+        for (n, next) in [side(), inner(), tall(), side()].enumerated() {
+            pane = layOut(next, keeping: n % 2 == 0 ? pane.scrolled : nil, &memory, at: 10 + Double(n))
+            check("\(page), left \(Int(down)) down the cover, laid out as \(next.key): its row whole in view", whole(pane, mark))
+        }
+        pane = layOut(cover(), &memory, at: 20)
+        check("\(page), left \(Int(down)) down the cover, four layouts later the cover again: exactly where it was", near(pane.scrolled, left, 0.5))
+    }
+}
+
+// The rows scrolled, no menu opened.
+var memory = SettingsPlaceMemory()
+var pane = cover()
+pane.tell(&memory, at: 0)
+check("a pane just opened: its top", memory.place == nil)
+scroll(&pane, to: 420, &memory, from: 2)
+check("scrolled: the first row whole in view", memory.place?.mark == .menu(.picture) || memory.place?.mark == .menu(.sound))
+let at420 = pane.scrolled
+pane = layOut(tall(), &memory, at: 5)
+check("unfolded where everything fits: nothing scrolls", pane.scrolled == 0)
+let where420 = memory.place
+memory.stands(stream, Seen(top: 12, from: 12, height: 300, room: 0), layout: "tall", at: 5.9)
+check("a row there grown a little later: nothing scrolled, so nothing left", memory.place == where420 && where420 != nil)
+pane = layOut(cover(), &memory, at: 6)
+check("folded again without a touch: where it was, not the top", near(pane.scrolled, at420, 0.5))
+pane = layOut(side(), keeping: pane.scrolled, &memory, at: 7)
+let sideways = pane.scrolled
+pane = layOut(cover(), keeping: pane.scrolled, &memory, at: 7.2)
+check("turned and back at once: where it was", near(pane.scrolled, at420, 0.5) && sideways > 0)
+
+// What a new layout says of itself is not the person's.
+memory = SettingsPlaceMemory()
+pane = cover()
+pane.tell(&memory, at: 0)
+scroll(&pane, to: 420, &memory, from: 2)
+let kept = memory.place
+var fresh = inner()
+fresh.tell(&memory, at: 9)
+check("a new layout at its top changes nothing", memory.place == kept && kept != nil)
+fresh.drag(to: 60)
+fresh.tell(&memory, at: 9 + SettingsPlaceMemory.settle - 0.05)
+check("nor what it scrolls while it settles", memory.place == kept)
+fresh.drag(to: 20)
+fresh.tell(&memory, at: 9 + SettingsPlaceMemory.settle + 0.05)
+check("a scroll after that does", memory.place != kept)
+check("the settling covers the pane's motions", SettingsPlaceMemory.settle > 0.35 && SettingsPlaceMemory.settle < 1)
+
+// A menu's place holds until the rows are scrolled again.
+memory = SettingsPlaceMemory()
+pane = cover()
+pane.tell(&memory, at: 0)
+scroll(&pane, to: 500, &memory, from: 2)
+memory.opens(.files)
+let files = memory.place
+check("a menu opened: its row", files?.mark == .menu(.files))
+pane.tell(&memory, at: 5)
+check("back, untouched: still it", memory.place == files)
+scroll(&pane, to: 0, &memory, from: 6)
+check("then scrolled to the top: the top", memory.place == nil)
+pane = layOut(side(), keeping: 0, &memory, at: 9)
+check("and a turn stays there", pane.scrolled == 0)
+
+// Settings closed and opened: another opening is another layout, the same place.
+memory = SettingsPlaceMemory()
+pane = cover()
+pane.tell(&memory, at: 0)
+scroll(&pane, to: 500, &memory, from: 2)
+memory.opens(.recording)
+let closedAt = pane.scrolled
+struct Opening: Hashable { let n: Int; let key: String }
+var reopened = cover()
+for r in reopened.rows { memory.stands(r.mark, reopened.seen(r.mark), layout: Opening(n: 2, key: "cover"), at: 60) }
+memory.laidOut(Opening(n: 2, key: "cover"), at: 60)
+reopened.go(memory.place)
+check("Settings opened again: where it was left", near(reopened.scrolled, closedAt, 0.5) && reopened.scrolled > 0)
+
+// Opened with the rows at their top, and the menu in view there: the top, on a screen that shows it there too.
+memory = SettingsPlaceMemory()
+pane = inner()
+pane.tell(&memory, at: 0)
+memory.opens(.picture)
+pane = layOut(cover(), &memory, at: 5)
+check("a menu tapped at the top, still in view at the top of another screen: the top", pane.scrolled == 0)
+memory = SettingsPlaceMemory()
+pane = inner()
+pane.tell(&memory, at: 0)
+memory.opens(.connection)
+pane = layOut(cover(), &memory, at: 5)
+check("one that is not in view there: as far as shows it, no further", pane.seen(.menu(.connection)).whole
+      && near(pane.seen(.menu(.connection)).top + pane.seen(.menu(.connection)).height, pane.room, 0.5))
+
+// A fold's halves scroll apart; the half that did not move leaves nothing of an older layout.
+memory = SettingsPlaceMemory()
+pane = cover()
+pane.tell(&memory, at: 0)
+scroll(&pane, to: 300, &memory, from: 2)
+check("in one column: Full Screen's group or a menu", memory.place != nil)
+for at in [5.0, 5.7] { memory.stands(full, seen(220, 220, 98, 400), layout: "book", at: at) }
+memory.stands(.menu(.touch), seen(168, 168, 72, 400), layout: "book", at: 5)
+memory.stands(.menu(.touch), seen(100, 168, 72, 400), layout: "book", at: 7)
+check("the menus' half scrolled: a menu, not what the other half was in one column", memory.place?.mark == .menu(.touch))
+memory.stands(.menu(.touch), seen(168, 168, 72, 400), layout: "book", at: 8)
+check("and back to its top: the top", memory.place == nil)
+
+// A layout that leaves a row where it was does not tell it again: it stands as before.
+memory = SettingsPlaceMemory()
+memory.stands(.menu(.files), seen(200, 500), layout: "narrow", at: 0)
+memory.laidOut("wide", at: 5)
+memory.opens(.files)
+check("a menu tapped that this layout never told: as the one before had it", memory.place == Place(mark: .menu(.files), share: seen(200, 500).share))
+
+memory = SettingsPlaceMemory()
+pane = cover()
+pane.tell(&memory, at: 0)
+scroll(&pane, to: 300, &memory, from: 2)
+memory.forget()
+check("another page's rows: nothing kept", memory.place == nil)
+
+// MARK: - The looks
+
+// The look Sill has until Noah picks one: his pick changes `standard` and this line.
+check("the look Sill has: the test build's", Look.standard == .current && Look.shown == .current)
+check("four looks", Look.allCases == [.current, .a, .b, .c])
+let everyMenu = Page.allCases, phoneMenus = everyMenu.filter { $0 != .pencil }
+for look in Look.allCases {
+    for menus in [everyMenu, phoneMenus, phoneMenus.filter { $0 != .look && $0 != .files }, [.about], []] {
+        check("\(look): every menu that shows, once, in the menus' order (\(menus.count))", look.cards(menus).flatMap { $0 } == menus)
+        check("\(look): no empty card (\(menus.count))", look.cards(menus).allSatisfy { !$0.isEmpty })
+    }
+    check("\(look): one card of menus, or four by subject", look.cards(everyMenu).count == (look == .b ? 4 : 1))
+    check("\(look): the heading and the summaries together, in the test build's alone", look.heading == (look == .current) && look.summaries == (look == .current))
+    check("\(look): Full Screen in the everyday card where its words are gone from under it", look.fullScreenInCard == (look == .b || look == .c))
+    check("\(look): buttons only in c, and only while their names fit", look.buttons(largeType: false) == (look == .c) && !look.buttons(largeType: true))
+    check("\(look): the name beside the way back in b and c", look.titleBesideBack == (look == .b || look == .c))
+    check("\(look): something under the card, at most two notes", (1...2).contains(look.notes.count))
+}
+check("the notes", Look.current.notes == [.quality, .applies] && Look.a.notes == [.quality] && Look.b.notes == [.now] && Look.c.notes == [.now])
+check("b's four cards", Look.b.cards(everyMenu) == [[.picture, .sound], [.touch, .keyboard, .controllers, .pencil], [.files, .recording], [.connection, .look, .about]])
+check("b on an iPhone: the same without the Pencil", Look.b.cards(phoneMenus)[1] == [.touch, .keyboard, .controllers])
+check("every menu in one subject", Look.subjects.flatMap { $0 } == everyMenu)
+
+let applies = "Applies to every device streaming from Mac mini. The stream restarts for a moment."
+let fast = "Ultra and Extreme need the USB cable or very fast Wi-Fi; if the picture lags, step down."
+func now(_ fps: Int, _ fastLink: Bool, _ shows: String?) -> String {
+    Look.qualityNow(fps: fps, fastLink: fastLink, fastLinkNote: fast, showsNote: shows, applies: applies)
+}
+check("nothing to say of what is chosen: only that every device gets it", now(60, false, nil) == applies && now(30, false, nil) == applies)
+check("120 fps, shown: the rate it takes", now(120, false, nil) == "At 120 fps the stream gets twice Quality’s rate. " + applies)
+check("120 fps, not shown here: what this device shows instead", now(120, false, "This iPhone shows up to 60 fps.") == "This iPhone shows up to 60 fps. " + applies)
+check("a quality that needs the cable: that", now(60, true, nil) == fast + " " + applies)
+check("all of it, in order", now(120, true, "This iPhone shows up to 60 fps.") == fast + " This iPhone shows up to 60 fps. " + applies)
+
+check("a button's name: one word, none twice", Page.allCases.allSatisfy { !$0.shortTitle.contains(" ") && !$0.shortTitle.isEmpty }
+      && Set(Page.allCases.map(\.shortTitle)).count == Page.allCases.count)
+check("a word of the page's own name", Page.allCases.allSatisfy { page in
+    page.title.replacingOccurrences(of: ",", with: "").split(separator: " ").contains { $0 == page.shortTitle } })
+check("a symbol each, none twice", Set(Page.allCases.map(\.symbol)).count == Page.allCases.count && Page.allCases.allSatisfy { !$0.symbol.isEmpty })
+
+// MARK: - The two files that draw it, as text
+
+func source(_ n: Int, _ path: String) -> String {
+    let args = CommandLine.arguments
+    return (try? String(contentsOfFile: args.count > n ? args[n] : path, encoding: .utf8)) ?? ""
+}
+let pager = source(1, "iOSClient/SettingsPager.swift"), panel = source(2, "iOSClient/HostSettingsPanel.swift")
+check("the sources read", pager.count > 5_000 && panel.count > 10_000)
+/// The code of a declaration, from its first line to the next blank line at its own depth.
+func part(_ text: String, _ from: String, to: String) -> String {
+    guard let a = text.range(of: from), let b = text.range(of: to, range: a.upperBound..<text.endIndex) else { return "" }
+    return String(text[a.lowerBound..<b.lowerBound])
+}
+let pagerBody = part(pager, "struct SettingsPager: View {", to: "/// The shadow a page's leading edge casts")
+check("the first screen is always there, the page over it", pagerBody.contains("ZStack(alignment: .topLeading) {\n            first\n")
+      && pagerBody.contains("if let page, let over {\n                over\n") && !pagerBody.contains("first\n                .id(") && !panel.contains(".id(page)"))
+check("nothing inside either is animated by the slide", pagerBody.components(separatedBy: ".still()").count == 3
+      && pager.contains("func still() -> some View { transaction { $0.animation = nil } }"))
+check("and the slide itself is outside that", pagerBody.range(of: ".still()\n                .overlay {") != nil
+      && pagerBody.contains(".still()\n                    .background { Palette.bar.ignoresSafeArea(edges: .vertical) }"))
+check("nothing that moves reaches for the safe area beside it", !pager.contains("edges: .horizontal") && !pager.contains(".ignoresSafeArea()")
+      && panel.components(separatedBy: ".ignoresSafeArea(edges: .horizontal)").count == 2
+      && panel.contains("back: goBack, held: heldPull)\n                .ignoresSafeArea(edges: .horizontal)"))
+let scroller = part(panel, "    private func part<Content: View>(", to: "    // MARK: Header and foot (pinned)")
+check("a scroll view's width and its rows' are said", scroller.contains(".frame(width: column.width, alignment: .leading)")
+      && scroller.contains(".frame(width: scroll.width)\n            .padding(.leading, scroll.minX - page.minX)\n            .padding(.trailing, page.maxX - scroll.maxX)"))
+check("the page's background is whole, so nothing of the first screen shows through", pagerBody.contains(".background { Palette.bar.ignoresSafeArea(edges: .vertical) }"))
+check("the first screen under a page takes no touch and is not read", pagerBody.contains(".allowsHitTesting(!open)") && pagerBody.contains(".accessibilityHidden(open)"))
+check("the page comes with the finger, its rows still", pagerBody.contains("moved: { pull = CGFloat($0) }") && pagerBody.contains(".scrollDisabled(pull > 0)"))
+check("a finger's stroke, once a swipe, is nothing else", panel.contains("takeStroke(from: pan, in: view)") && panel.contains("other.isEnabled = false\n                    other.isEnabled = true"))
+check("Reduce Motion: nothing slides", pagerBody.contains("if fades { return .opacity }") && pagerBody.contains("let drawn = fades ? 0 : pull")
+      && pagerBody.contains(".standing(at: fades ? 0 : SettingsMotion.first("))
+check("each row known by its place, but the menus' group by its menus", panel.contains(".modifier(SettingsMark(row == .menus ? nil : .row(row)))")
+      && panel.contains(".modifier(SettingsMark(.menu(p)))") && pager.contains(".modifier(SettingsMark(.menu(page)))"))
+check("the rows go back to their place whenever they are laid out again", scroller.contains(".settingsPlace(screen, reader)")
+      && pager.contains("onAppear { screen.place.restore(reader, in: screen.layout) }") && pager.contains(".onChange(of: screen.layout) { _, layout in screen.place.restore(reader, in: layout) }"))
+check("a menu's place noted as it opens, the page's own begun afresh", panel.contains("firstPlace.opens(p)\n        pagePlace.forget()\n        withAnimation(pageMotion) { page = p }"))
+check("the first screen's place kept for as long as this device stays connected", pager.contains("kept.connected == client.connectedAt { return kept.keeper }"))
+check("the looks asked in one place each", panel.contains("let look = SettingsLook.shown") && panel.contains("let notes = SettingsLook.shown.notes")
+      && panel.contains("beside: SettingsLook.shown.titleBesideBack"))
+let header = part(pager, "struct SettingsPageHeader<Done: View>: View {", to: "// MARK: - The menus as buttons")
+check("a page's name on a line of its own, its gap SettingsPane's, growing with the text", header.contains("@ScaledMetric(relativeTo: .title3) private var gap = SettingsPane.titleGap")
+      && header.contains("VStack(alignment: .leading, spacing: gap) {") && header.contains(".lineLimit(2)\n            .fixedSize(horizontal: false, vertical: true)"))
+check("Done on the way back's line, where the first screen has it", header.contains("Text(verbatim: \"\\u{200B}\").font(.title3.weight(.semibold))"))
+
+print("\(passes) passed, \(fails) failed")
+exit(fails == 0 ? 0 : 1)

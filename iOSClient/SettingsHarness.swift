@@ -1,4 +1,5 @@
 #if DEBUG
+import CoreGraphics
 import Foundation
 
 /// `-SillSettingsGo '<s> <step>[; …]'` (DEBUG, ContentView's harness): Settings' own moves, s seconds after the pane
@@ -9,7 +10,10 @@ import Foundation
 /// * `scroll <page>|<row>` — the rows scrolled so that menu's row, or that group of rows (a `SettingsMenus.Row`:
 ///   `fullScreen`, `version`…), stands in the middle, as a finger would leave them;
 /// * `swipe <0…1>` — a finger's swipe in from the leading edge, holding the page drawn back that share of the width;
-/// * `lift` — that finger lifted: the page goes back.
+/// * `lift` — that finger lifted: the page goes back;
+/// * `turn <W>x<H> [laptop|book]` — the pane laid out as on a stream screen that size, folded across the middle of its longer
+///   side as those poses are, at the top leading corner of this one: a turn or a fold while a page is open, on a still
+///   simulator.
 enum SettingsHarness {
     enum Step: Equatable {
         case open(SettingsMenus.Page)
@@ -18,6 +22,7 @@ enum SettingsHarness {
         case scrollToRow(SettingsMenus.Row)
         case swipe(CGFloat)
         case lift
+        case turn(CGSize, FoldInfo)
     }
 
     struct Timed: Equatable {
@@ -29,7 +34,7 @@ enum SettingsHarness {
     static func parse(_ raw: String) -> [Timed] {
         raw.split(separator: ";").compactMap { part -> Timed? in
             let words = part.split(separator: " ").map(String.init)
-            guard words.count >= 2, let at = Double(words[0]), let step = reading(words[1], words.count > 2 ? words[2] : nil) else {
+            guard words.count >= 2, let at = Double(words[0]), let step = reading(words[1], words.count > 2 ? words[2] : nil, folded: words.count > 3) else {
                 print("harness: -SillSettingsGo: not a step: \(part)")
                 return nil
             }
@@ -38,7 +43,7 @@ enum SettingsHarness {
         .sorted { $0.at < $1.at }
     }
 
-    private static func reading(_ verb: String, _ what: String?) -> Step? {
+    private static func reading(_ verb: String, _ what: String?, folded: Bool) -> Step? {
         switch verb {
         case "open": return what.flatMap(SettingsMenus.Page.init(rawValue:)).map(Step.open)
         case "back": return .back
@@ -47,12 +52,20 @@ enum SettingsHarness {
             return what.flatMap(SettingsMenus.Row.init(rawValue:)).map(Step.scrollToRow)
         case "swipe": return what.flatMap { Double($0) }.map { Step.swipe(CGFloat($0)) }
         case "lift": return .lift
+        case "turn":
+            let sides = (what ?? "").split(separator: "x").compactMap { Double($0) }
+            guard sides.count == 2 else { return nil }
+            let size = CGSize(width: sides[0], height: sides[1])
+            return .turn(size, folded ? .known(DuoPosture.standInFold(size)) : .known(nil))
         default: return nil
         }
     }
 
-    /// Plays this launch's steps through `play`.
+    /// Plays this launch's steps through `play`, once: Settings opened again (`-SillSettingsToggleAt`) plays none.
+    @MainActor private static var played = false
     @MainActor static func run(_ play: @MainActor (Step) -> Void) async {
+        guard !played else { return }
+        played = true
         var now = 0.0
         for timed in parse(UserDefaults.standard.string(forKey: "SillSettingsGo") ?? "") {
             if timed.at > now {

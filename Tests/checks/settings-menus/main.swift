@@ -5,7 +5,8 @@
 // then Stats for Nerds last on Picture and Display); which menus show on an iPhone, an iPad, the Duo, a Mac running the iPad app, an older
 // Mac; the summaries' words, naming only what shows; each harness key's page. Then HostSettingsPanel.swift (its path the
 // first argument) as text: every row drawn behind its own AnyView by one getter each, the one-builder parts gone, the
-// screen's rows from SettingsMenus, Disconnect on the first screen alone, the harness keys through SettingsMenus; and the
+// screen's rows from SettingsMenus, Disconnect on the first screen alone, the harness keys through SettingsMenus; the way
+// back in it and in SettingsPager.swift (the third argument); and the
 // Xcode project (the second argument) keeping the 16 MB main-thread stack in Debug and Release (the iOS 27.3 crash).
 //   swiftc -O iOSClient/SettingsMenus.swift Tests/checks/settings-menus/main.swift -o .build/checks/settings-menus/check
 import Foundation
@@ -237,7 +238,8 @@ check("nothing named: the first screen", M.startPage(page: nil, scroll: nil) == 
 let args = CommandLine.arguments
 let panel = (try? String(contentsOfFile: args.count > 1 ? args[1] : "iOSClient/HostSettingsPanel.swift", encoding: .utf8)) ?? ""
 let project = (try? String(contentsOfFile: args.count > 2 ? args[2] : "iOSClient/Sill.xcodeproj/project.pbxproj", encoding: .utf8)) ?? ""
-check("the panel's source read", panel.count > 10_000)
+let pager = (try? String(contentsOfFile: args.count > 3 ? args[3] : "iOSClient/SettingsPager.swift", encoding: .utf8)) ?? ""
+check("the panel's source read, and the pager's", panel.count > 10_000 && pager.count > 5_000)
 // rowView: one case per row, each its own getter behind its own AnyView.
 var getters: [String: String] = [:]
 let pattern = try! NSRegularExpression(pattern: #"case \.([A-Za-z]+): return AnyView\(([A-Za-z]+)\)"#)
@@ -257,12 +259,15 @@ check("Disconnect on the first screen alone", panel.contains("let foot = page ==
 check("around a fold, the two parts as SettingsMenus splits them", panel.components(separatedBy: "let sides = content.aroundFold").count == 3)
 check("the harness's keys through SettingsMenus", panel.contains("UserDefaults.standard.string(forKey: \"SillSettingsScroll\").flatMap(SettingsMenus.anchor)")
       && panel.contains("SettingsMenus.startPage(page: UserDefaults.standard.string(forKey: \"SillSettingsPage\")"))
-check("the menus card from SettingsMenus, with each summary", panel.contains("let shown = SettingsMenus.menus(h)")
-      && panel.contains("MenuRow(title: p.title, summary: SettingsMenus.summary(p, h, device: device)) { open(p) }"))
-check("each row known by its Row, for the harness's scroll", panel.contains("rowView(row).id(row)"))
+check("the menus card from SettingsMenus, with each summary where the look has them (SettingsLook)", panel.contains("let shown = SettingsMenus.menus(h)")
+      && panel.contains("ForEach(look.cards(shown), id: \\.self) { card in")
+      && panel.contains("MenuRow(title: p.title, summary: look.summaries ? SettingsMenus.summary(p, h, device: device) : \"\") { open(p) }"))
+check("each group of rows one view, known by its Row, for the harness's scroll and its place", panel.contains("VStack(alignment: .leading, spacing: 0) { rowView(row) }")
+      && panel.contains("                .id(row)\n"))
 check("a page's way back: the button, ⌘[, the swipe in, VoiceOver's escape",
-      panel.contains("Button(action: goBack)") && panel.contains(".keyboardShortcut(\"[\", modifiers: .command)")
-      && panel.contains(".background(SettingsBackSwipe(active: page != nil, back: goBack))")
+      panel.contains("back: goBack) { doneButton }") && pager.components(separatedBy: "Button(action: back)").count == 3
+      && pager.contains(".keyboardShortcut(\"[\", modifiers: .command)") && pager.components(separatedBy: ".modifier(WayBack())").count == 3
+      && pager.contains(".background(SettingsBackSwipe(active: open, moved:") && panel.contains("motion: pageMotion, back: goBack,")
       && panel.contains(".accessibilityAction(.escape) { if page != nil { goBack() } else { close() } }"))
 check("the swipe in judged by full screen's rule, finished by its reveal's", panel.contains("var rule = EdgeSwipe()")
       && panel.contains("return rule.moved(x: edge.x(now.x), y: Double(now.y), t: 0) == .swipe")

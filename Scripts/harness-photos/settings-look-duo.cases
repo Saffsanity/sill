@@ -1,0 +1,110 @@
+# Settings' menus after Noah's verdict of 2026-12-22 (docs/settings-pane-plan.md, "Menus") on the agents' Duo (iOS 27.1): the
+# first screen and a menu in the look Sill has and in the three offered (SettingsLook), the moves between them slowed
+# twenty times, the place going back finds through turns, a fold and a closing, long names at the largest header type.
+#   Scripts/harness-photos.sh Scripts/harness-photos/settings-look-duo.cases
+# (Grouped by pose: each change of pose folds the simulator.)
+# The look Sill has: the first screen and the menus with the longest names, on every screen.
+# The header at its largest type (it stops at xxLarge; the rows go on to the third accessibility size), and on 320 pt.
+# Each group's place and size, measured (-SillSettingsRulers).
+# A menu opening, a frame a launch: nothing in the page changes size or place in it.
+# Back, by the button (slowed), and by a finger: held a third of the way, and let go there (slowed).
+# The place: the first screen scrolled to Look, then Look opened and left again; closed and opened; the pane itself opening.
+# Turns and a fold with a menu open, at the corner of the inner screen: the cover upright, scrolled to Look, Look opened;
+# laid out sideways, folded as a laptop, upright on the cover again; then back.
+# The three looks offered: the first screen on every screen, a menu, and a move.
+# The cover, upright.
+cover-first             -SillLayout 466x678 -SillHinge closed -SillSettings 1 --pose=closed-upright
+cover-touch             -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsPage touch --pose=closed-upright
+cover-sound             -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsPage sound --pose=closed-upright
+cover-connection        -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsPage connection --pose=closed-upright
+cover-files             -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsPage files --pose=closed-upright
+cover-connection-xxl    -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsPage connection -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXXL --pose=closed-upright
+cover-sound-ax3         -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsPage sound -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL --pose=closed-upright
+ruler-cover-first       -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsRulers 1 --pose=closed-upright
+ruler-cover-touch       -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsPage touch -SillSettingsRulers 1 --pose=closed-upright
+ruler-cover-touch-end   -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsPage touch -SillSettingsEnd 1 -SillSettingsRulers 1 --pose=closed-upright
+cover-push-touch-1      -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSlowMotion 20 -SillSettingsGo '1 open touch' --pose=closed-upright --wait=2.4
+cover-push-touch-2      -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSlowMotion 20 -SillSettingsGo '1 open touch' --pose=closed-upright --wait=3.2
+cover-push-touch-3      -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSlowMotion 20 -SillSettingsGo '1 open touch' --pose=closed-upright --wait=4.2
+cover-push-touch-4      -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSlowMotion 20 -SillSettingsGo '1 open touch' --pose=closed-upright --wait=5.4
+cover-push-touch-5      -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSlowMotion 20 -SillSettingsGo '1 open touch' --pose=closed-upright --wait=7
+cover-push-keys-1       -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSlowMotion 20 -SillSettingsGo '1 open keyboard' --pose=closed-upright --wait=2.4
+cover-push-keys-2       -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSlowMotion 20 -SillSettingsGo '1 open keyboard' --pose=closed-upright --wait=3.2
+cover-push-keys-3       -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSlowMotion 20 -SillSettingsGo '1 open keyboard' --pose=closed-upright --wait=4.2
+cover-push-keys-4       -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSlowMotion 20 -SillSettingsGo '1 open keyboard' --pose=closed-upright --wait=5.4
+cover-push-keys-5       -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSlowMotion 20 -SillSettingsGo '1 open keyboard' --pose=closed-upright --wait=7
+cover-push-keys-end     -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsGo '1 open keyboard' --pose=closed-upright --wait=5
+cover-push-touch-end    -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsGo '1 open touch' --pose=closed-upright --wait=5
+cover-back-keys-1       -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsPage keyboard -SillSlowMotion 20 -SillSettingsGo '1 back' --pose=closed-upright --wait=2.8
+cover-back-keys-2       -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsPage keyboard -SillSlowMotion 20 -SillSettingsGo '1 back' --pose=closed-upright --wait=4
+cover-back-keys-3       -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsPage keyboard -SillSlowMotion 20 -SillSettingsGo '1 back' --pose=closed-upright --wait=6
+cover-swipe             -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsGo '1 open keyboard; 2 swipe 0.35' --pose=closed-upright --wait=5
+cover-swipe-lift-1      -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsPage keyboard -SillSlowMotion 20 -SillSettingsGo '1 swipe 0.35; 2 lift' --pose=closed-upright --wait=3.4
+cover-swipe-lift-2      -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsPage keyboard -SillSlowMotion 20 -SillSettingsGo '1 swipe 0.35; 2 lift' --pose=closed-upright --wait=4.6
+cover-swipe-lift-3      -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsPage keyboard -SillSlowMotion 20 -SillSettingsGo '1 swipe 0.35; 2 lift' --pose=closed-upright --wait=6.5
+cover-push-rtl          -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSlowMotion 20 -SillSettingsGo '1 open keyboard' -AppleTextDirection YES -NSForceRightToLeftWritingDirection YES --pose=closed-upright --wait=3.2
+cover-place-scrolled    -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsGo '1 scroll look' --pose=closed-upright --wait=4
+cover-place-back        -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsGo '1 scroll look; 1.5 open look; 2.5 back' --pose=closed-upright --wait=6
+cover-place-swiped      -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsGo '1 scroll look; 1.5 open look; 2.5 swipe 0.4; 3 lift' --pose=closed-upright --wait=6
+cover-place-reopened    -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsGo '1 scroll look; 2 open look' -SillSettingsToggleAt 4,5 --pose=closed-upright --wait=8
+cover-opening-1         -SillLayout 466x678 -SillHinge closed -SillSlowMotion 20 -SillSettingsToggleAt 0.2,8 --pose=closed-upright --wait=3.2
+cover-opening-2         -SillLayout 466x678 -SillHinge closed -SillSlowMotion 20 -SillSettingsToggleAt 0.2,8 --pose=closed-upright --wait=4.4
+a-cover-first           -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsLook a --pose=closed-upright
+a-cover-end             -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsLook a -SillSettingsEnd 1 --pose=closed-upright
+a-cover-touch           -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsLook a -SillSettingsPage touch --pose=closed-upright
+a-cover-connection      -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsLook a -SillSettingsPage connection --pose=closed-upright
+a-cover-push            -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsLook a -SillSlowMotion 20 -SillSettingsGo '1 open touch' --pose=closed-upright --wait=3.6
+b-cover-first           -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsLook b --pose=closed-upright
+b-cover-end             -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsLook b -SillSettingsEnd 1 --pose=closed-upright
+b-cover-touch           -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsLook b -SillSettingsPage touch --pose=closed-upright
+b-cover-connection      -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsLook b -SillSettingsPage connection --pose=closed-upright
+b-cover-push            -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsLook b -SillSlowMotion 20 -SillSettingsGo '1 open touch' --pose=closed-upright --wait=3.6
+c-cover-first           -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsLook c --pose=closed-upright
+c-cover-end             -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsLook c -SillSettingsEnd 1 --pose=closed-upright
+c-cover-touch           -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsLook c -SillSettingsPage touch --pose=closed-upright
+c-cover-connection      -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsLook c -SillSettingsPage connection --pose=closed-upright
+c-cover-push            -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsLook c -SillSlowMotion 20 -SillSettingsGo '1 open touch' --pose=closed-upright --wait=3.6
+c-cover-first-xxl       -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsLook c -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXXL --pose=closed-upright
+# The cover, sideways.
+side-first              -SillLayout 678x466 -SillHinge closed -SillSettings 1 --pose=closed-side
+side-connection         -SillLayout 678x466 -SillHinge closed -SillSettings 1 -SillSettingsPage connection --pose=closed-side
+side-push-touch-2       -SillLayout 678x466 -SillHinge closed -SillSettings 1 -SillSlowMotion 20 -SillSettingsGo '1 open touch' --pose=closed-side --wait=3.2
+side-push-touch-3       -SillLayout 678x466 -SillHinge closed -SillSettings 1 -SillSlowMotion 20 -SillSettingsGo '1 open touch' --pose=closed-side --wait=4.2
+a-side-first            -SillLayout 678x466 -SillHinge closed -SillSettings 1 -SillSettingsLook a --pose=closed-side
+a-side-touch            -SillLayout 678x466 -SillHinge closed -SillSettings 1 -SillSettingsLook a -SillSettingsPage touch --pose=closed-side
+a-side-push             -SillLayout 678x466 -SillHinge closed -SillSettings 1 -SillSettingsLook a -SillSlowMotion 20 -SillSettingsGo '1 open touch' --pose=closed-side --wait=3.6
+b-side-first            -SillLayout 678x466 -SillHinge closed -SillSettings 1 -SillSettingsLook b --pose=closed-side
+b-side-touch            -SillLayout 678x466 -SillHinge closed -SillSettings 1 -SillSettingsLook b -SillSettingsPage touch --pose=closed-side
+b-side-push             -SillLayout 678x466 -SillHinge closed -SillSettings 1 -SillSettingsLook b -SillSlowMotion 20 -SillSettingsGo '1 open touch' --pose=closed-side --wait=3.6
+c-side-first            -SillLayout 678x466 -SillHinge closed -SillSettings 1 -SillSettingsLook c --pose=closed-side
+c-side-touch            -SillLayout 678x466 -SillHinge closed -SillSettings 1 -SillSettingsLook c -SillSettingsPage touch --pose=closed-side
+c-side-push             -SillLayout 678x466 -SillHinge closed -SillSettings 1 -SillSettingsLook c -SillSlowMotion 20 -SillSettingsGo '1 open touch' --pose=closed-side --wait=3.6
+# The inner screen, flat and upright.
+flat-first              -SillLayout 669x951 -SillHinge flat -SillSettings 1
+flat-touch              -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsPage touch
+narrow-files-xxl        -SillLayout 320x548 -SillSettings 1 -SillSettingsPage files -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXXL
+flat-push-touch-2       -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSlowMotion 20 -SillSettingsGo '1 open touch' --wait=3.2
+flat-push-touch-3       -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSlowMotion 20 -SillSettingsGo '1 open touch' --wait=4.2
+turn-0-scrolled         -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsGo '1 turn 382x678; 2 scroll look' --wait=5
+turn-1-side             -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsGo '1 turn 382x678; 2 scroll look; 3 open look; 4 turn 594x466; 5 back' --wait=8
+turn-2-laptop           -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsGo '1 turn 382x678; 2 scroll look; 3 open look; 4 turn 669x951 laptop; 5 back' --wait=8
+turn-3-cover-again      -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsGo '1 turn 382x678; 2 scroll look; 3 open look; 4 turn 594x466; 4.6 turn 669x951 laptop; 5.2 turn 382x678; 6 back' --wait=9
+turn-4-unopened         -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsGo '1 turn 382x678; 2 scroll look; 3 turn 594x466' --wait=6
+a-flat-first            -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsLook a
+a-flat-touch            -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsLook a -SillSettingsPage touch
+a-flat-push             -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsLook a -SillSlowMotion 20 -SillSettingsGo '1 open touch' --wait=3.6
+b-flat-first            -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsLook b
+b-flat-touch            -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsLook b -SillSettingsPage touch
+b-flat-push             -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsLook b -SillSlowMotion 20 -SillSettingsGo '1 open touch' --wait=3.6
+c-flat-first            -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsLook c
+c-flat-touch            -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsLook c -SillSettingsPage touch
+c-flat-push             -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsLook c -SillSlowMotion 20 -SillSettingsGo '1 open touch' --wait=3.6
+# The laptop pose.
+laptop-first            -SillLayout 669x951 -SillHinge half -SillSettings 1 --pose=laptop
+laptop-touch            -SillLayout 669x951 -SillHinge half -SillSettings 1 -SillSettingsPage touch --pose=laptop
+# The book pose.
+book-first              -SillLayout 951x669 -SillHinge half -SillSettings 1 --pose=book
+book-connection         -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsPage connection --pose=book
+a-book-first            -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsLook a --pose=book
+b-book-first            -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsLook b --pose=book
+c-book-first            -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsLook c --pose=book

@@ -33,6 +33,9 @@ check("16 pt margins, a book page's column of 300 at least, 600 at most, pages o
       SettingsPane.margin == 16 && SettingsPane.minColumn == 300 && SettingsPane.maxColumn == 600 && SettingsPane.minPage == 200)
 check("under Disconnect: 16 pt at a screen's foot with no home indicator, 12 over the laptop pose's fold",
       SettingsPane.footGap == 16 && SettingsPane.foldGap == 12)
+// A menu's page's name under its way back (Noah, 2026-12-22: "in sub menus the titles are close to the return to main
+// settings button"): past the 11 pt the way back's tap area reaches below its words.
+check("a page's name 12 pt under its way back, clear of its tap area", SettingsPane.titleGap == 12 && SettingsPane.titleGap > 11)
 // iOS's own scroll edge effect off every edge of the pane's scroll views (2026-11-24: left on, it blurred all but
 // the last rows of the 13-inch iPad's sideways harness photos); the pane's own 12 pt fade is their only edge.
 typealias Edges = SettingsPane.Edges
@@ -132,6 +135,9 @@ for c in cases {
         let l = Layout(size: c.size, bottomInset: c.bottom, leadingInset: c.lead, trailingInset: c.trail, fold: c.fold, rightToLeft: rtl)
         let dir = rtl ? ", right to left" : ""
         check("\(c.name)\(dir): \(c.arrangement.rawValue) (\(l.description))", l.arrangement == c.arrangement)
+        // The first screen and a menu's page: the whole screen's width each, so a page slides in from the screen's edge.
+        check("\(c.name)\(dir): the pane's whole width, the insets beside the stream screen in it",
+              near(l.span.x, -c.lead) && near(l.span.width, c.size.width + c.lead + c.trail))
         // Left to right the leading space is the screen's; right to left, its mirror. The Duo's folds are centred,
         // so the same columns either way round on the screen, the Mac's on the leading side.
         let mac = l.onScreen(l.mac), device = l.onScreen(l.device)
