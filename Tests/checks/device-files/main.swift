@@ -692,7 +692,7 @@ do {
     let dev = Device(mac, sync: devSync, depth: SyncPaths.maxDepth)
     let copy = "notes (Test iPad).txt"
     check(waitFor(60) { there(devSync, "Test/b.txt") && there(devSync, "top.txt") && there(devSync, "notes.txt") && there(macSync, "mine.txt")
-                        && there(macSync, copy) && dev.settled > 0 }, "the first sync done: \(listing(devSync)), \(listing(macSync))")
+                        && there(macSync, copy) && dev.settled > 0 && dev.events.count >= 7 && dev.movings.last == .some(nil) }, "the first sync done: \(listing(devSync)), \(listing(macSync))")
     let first = dev.events
     check(Set(first) == Set([E(.added, "Test", folder: true), E(.added, "Test/a.txt"), E(.added, "Test/b.txt"), E(.added, "top.txt"),
                              E(.keptBoth(copy: copy), "notes.txt"), E(.sent, "mine.txt", onMac: true), E(.sent, "gone.txt", onMac: true)]) && first.count == 7,
@@ -710,13 +710,20 @@ do {
     try! fm.removeItem(at: devSync.appendingPathComponent("gone.txt")); put(devSync, "Here/new.txt", "new")
     check(waitFor(60) { there(devSync, "Trial/a.txt") && !there(devSync, "mine.txt") && !there(macSync, "gone.txt") && there(macSync, "Here/new.txt")
                         && (try? String(contentsOf: devSync.appendingPathComponent("top.txt"), encoding: .utf8)) == "top, newer"
-                        && dev.settled > rested }, "the changes synced: \(listing(devSync)), \(listing(macSync))")
+                        && dev.settled > rested && dev.events.count >= 6 }, "the changes synced: \(listing(devSync)), \(listing(macSync))")
     let then = dev.events
     check(Set(then) == Set([E(.renamed(to: "Trial"), "Test", folder: true), E(.updated, "top.txt"), E(.deleted, "mine.txt"),
                             E(.deleted, "gone.txt", onMac: true), E(.added, "Here", folder: true, onMac: true), E(.sent, "Here/new.txt", onMac: true)])
           && then.count == 6, "what the Mac changed here, and what this device's changes did there, each once: \(then)")
     check(SyncNotices.notices(then.filter(\.onMac), mac: "Mac mini", device: "iPad").map(\.text)
           == ["Sill Folder on Mac mini: 2 copied, 1 deleted."], "this device's changes on the Mac, in one line")
+    // The file kept twice goes from the Mac and comes anew: new like any other, the conflict long over.
+    dev.forgetEvents()
+    try! fm.removeItem(at: macSync.appendingPathComponent("notes.txt"))
+    check(waitFor(60) { dev.events == [E(.deleted, "notes.txt")] }, "deleted on the Mac: \(dev.events)")
+    dev.forgetEvents()
+    put(macSync, "notes.txt", "anew")
+    check(waitFor(60) { there(devSync, "notes.txt") && !dev.events.isEmpty } && dev.events == [E(.added, "notes.txt")], "and added anew, said so: \(dev.events)")
     dev.stop(); mac.stop()
 }
 

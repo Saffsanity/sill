@@ -1,4 +1,13 @@
-# Compiled as one module by ../module.py, with main.swift: StreamProtocol (SyncNotices.swift, and SyncPlanner.swift and
-# FilePolicy.swift whose names, steps and limits it reads). Pure: no file and no connection.
+# Compiled as one module by ../module.py, with main.swift: the notices, and what they read: the folder's names, steps and
+# limits (SyncPlanner.swift), the reasons and the biggest transfer (Files.swift, FilePolicy.swift). Pure: no file and no
+# connection. The rest is what those need to compile.
 flags: -package-name sill
-Sources/StreamProtocol/*.swift
+Sources/StreamProtocol/SyncNotices.swift
+Sources/StreamProtocol/SyncPlanner.swift
+Sources/StreamProtocol/FilePolicy.swift
+Sources/StreamProtocol/Files.swift
+Sources/StreamProtocol/SafeText.swift
+Sources/StreamProtocol/RemoteIdentity.swift
+Sources/StreamProtocol/StreamMessage.swift
+Sources/StreamProtocol/Switcher.swift
+Sources/StreamProtocol/MacBattery.swift

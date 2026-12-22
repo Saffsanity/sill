@@ -190,7 +190,9 @@ final class DeviceFiles: @unchecked Sendable {
     private var syncLast: [String: SyncEntry] = [:]
     /// How deep the last listing went: a step's or an offer's path deeper than it is refused.
     private var syncListedDepth = 1
-    /// The last plan's files kept twice, for its notices: the keys of their old names, and the paths this device's took.
+    /// The files kept twice whose halves are still on their way, for the notices: the keys of their old names (the Mac's
+    /// version comes under one), and the paths this device's took (each goes to the Mac). Each goes as its half is over: another
+    /// plan may come first.
     private var syncKeptTwice = (keys: Set<String>(), copies: Set<String>())
     private var syncListed = (skipped: 0, unread: 0)
     private var syncTimer: DispatchSourceTimer?
@@ -587,7 +589,11 @@ final class DeviceFiles: @unchecked Sendable {
             case .completed(let t):
                 o.snapshot.acked = o.sender.ackedTotal
                 phase(o, .done(t), now: Self.clock())
-                if o.sync { say(SyncNotices.sent(o.files.map(\.name), copies: syncKeptTwice.copies)) }
+                if o.sync {
+                    let names = o.files.map(\.name)
+                    say(SyncNotices.sent(names, copies: syncKeptTwice.copies))
+                    syncKeptTwice.copies.subtract(names)
+                }
                 finish(o)
             case .stopped(let reason, let byPeer):
                 phase(o, .stopped(reason: reason, message: message, byPeer: byPeer, name: name), now: Self.clock())
@@ -711,7 +717,10 @@ final class DeviceFiles: @unchecked Sendable {
                         let placed = try inbox.finishSync(part, size: entry.size, sha256: sha, name: move.target, base: move.base, disk: syncDisk,
                                                           away: syncAway)
                         result = .kept(move.target)
-                        if placed, let came = SyncNotices.came(move, conflicts: syncKeptTwice.keys) { say([came]) }
+                        if placed {
+                            if let came = SyncNotices.came(move, conflicts: syncKeptTwice.keys) { say([came]) }
+                            syncKeptTwice.keys.remove(SyncPaths.key(move.target))
+                        }
                     }
                     catch DeviceInbox.Failure.damaged { result = .damaged }
                     catch DeviceInbox.Failure.noRoom { result = .failed(.noRoom) }
@@ -883,7 +892,6 @@ final class DeviceFiles: @unchecked Sendable {
         }
         // What it did here, and what this device's own changes did on the Mac, for the notices.
         let events = SyncNotices.steps(done, sends: Set(sends.map(\.name))) + SyncNotices.macSteps(t.did ?? [], depth: syncListedDepth)
-        syncKeptTwice = ([], [])
         for e in events {
             guard case .keptBoth(let copy) = e.what else { continue }
             syncKeptTwice.keys.insert(SyncPaths.key(e.path)); syncKeptTwice.copies.insert(copy)

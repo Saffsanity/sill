@@ -78,7 +78,9 @@ M = [
     ("where the Mac's panel is never heard", D, "                if let p = pick, p.connection === connection, p.transfer == t.transfer {\n                    onIncoming?",
      "                if let p = pick, p.connection === connection, p.transfer == t.transfer, false {\n                    onIncoming?"),
     # What the Sill Folder's sync says it did (SyncNotices).
-    ("a file placed, nothing said", D, "                        if placed, let came = SyncNotices.came(move, conflicts: syncKeptTwice.keys) { say([came]) }\n", ""),
+    ("a file placed, nothing said", D, "                            if let came = SyncNotices.came(move, conflicts: syncKeptTwice.keys) { say([came]) }\n", ""),
+    ("a conflict forgotten at the next plan", D, "        for e in events {\n            guard case .keptBoth(let copy) = e.what else { continue }", "        syncKeptTwice = ([], [])\n        for e in events {\n            guard case .keptBoth(let copy) = e.what else { continue }"),
+    ("a file kept twice never said by its old name again", D, "                            syncKeptTwice.keys.remove(SyncPaths.key(move.target))\n", ""),
     ("the Mac's half of a conflict said as a new file", D, "            syncKeptTwice.keys.insert(SyncPaths.key(e.path)); syncKeptTwice.copies.insert(copy)", "            syncKeptTwice.copies.insert(copy)"),
     ("this device's half of a conflict said as a file sent", D, "            syncKeptTwice.keys.insert(SyncPaths.key(e.path)); syncKeptTwice.copies.insert(copy)",
      "            syncKeptTwice.keys.insert(SyncPaths.key(e.path)); _ = copy"),
