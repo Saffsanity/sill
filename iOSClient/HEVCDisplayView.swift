@@ -562,12 +562,20 @@ final class HEVCDisplayView: UIView {
         }
 
         // Picture Smoothing (`useRoute`): Sill's renderer decodes its own copy; the system's layer is fed only
-        // when the route says so (always but with Picture Smoothing).
-        ownRenderer?.decode(sample)
+        // when the route says so (always but with Picture Smoothing). Its decoder gone, it waits for a keyframe by itself
+        // (PictureSmoothing.feed), so the system's layer beside it goes on; the keyframe it starts again at is told as any
+        // that ends a wait, or the client would go on asking the Mac for one.
+        var back = resuming
+        switch ownRenderer?.decode(sample, isKeyframe: isKeyframe) {
+        case .wait?: if !feedsSystem { waitedCount += 1 }
+        case .restart?: back = true
+        case .decode?, nil: break
+        }
         guard feedsSystem else {
-            if resuming { onPictureBack?() }
+            if back { onPictureBack?() }
             return
         }
+        if back, !resuming { onPictureBack?() }
         var lost: Error?
         #if DEBUG
         if resuming, interruptedAt != nil, keyframesToLose > 0 {     // -SillKeyframeLost

@@ -157,13 +157,15 @@ final class DeviceIdleTimer {
         var windows: [DeviceIdlePolicy.Window] = []
         for i in entries.indices {
             guard let client = entries[i].client, let window = entries[i].window else { continue }
-            let streaming = client.connected && client.active != .none
+            let streaming = DeviceIdlePolicy.inUse(connected: client.connected, streams: client.active != .none,
+                                                   camera: client.cameraLook.capturing, microphone: client.micRuns)
             let front = window.windowScene?.activationState == .foregroundActive
             if !front { entries[i].frontSince = nil } else if entries[i].frontSince == nil { entries[i].frontSince = now }
             let used = DeviceIdlePolicy.lastUse(.init(input: client.lastPersonInputAt, control: client.lastActionAt,
                                                       session: client.personSessionAt, front: entries[i].frontSince,
                                                       recording: client.recordingHoldsAwake(now: now),
-                                                      transfer: client.lastFileProgressAt, camera: client.lastCameraUseAt))
+                                                      transfer: client.lastFileProgressAt, camera: client.lastCameraUseAt,
+                                                      microphone: client.microphoneHoldsAwake(now: now)))
             windows.append(DeviceIdlePolicy.Window(foregroundActive: front, streaming: streaming, lastUsedAt: used))
         }
         let ends = DeviceIdlePolicy.holdEnds(windows, now: now, limit: Self.limit)
@@ -353,9 +355,9 @@ struct StreamScreen: View {
     @AppStorage(StreamScreen.fullScreenHintsKey) private var hintsShown = 0
     /// Shake to Show Controls (Settings › This iPad): on unless turned off (FullScreenPolicy.shakeShows).
     @AppStorage(FullScreenPolicy.shakeKey) private var shakeShowsControls = true
-    /// Start in Full Screen (#416): the connection the controls last hid for by themselves (`connectedAt`).
+    /// Start in Full Screen (#416): its switch, and this session's start (FullScreenPolicy.Start).
     @AppStorage(FullScreenPolicy.startKey) private var startInFullScreen = false
-    @State private var startedFor: Date?
+    @State private var start = FullScreenPolicy.Start()
     /// Pinch (Settings › This iPad, PinchRouting, PR #261): Zoom Picture unless Zoom on ‹Mac› is chosen. Watched to
     /// undo the picture's zoom as fingers' pinch changes hands (`fingersPinch`), and for the tour's pinch row.
     @AppStorage(PinchRouting.zoomOnMacKey) private var pinchZoomsMac = PinchRouting.zoomOnMacDefault
@@ -536,31 +538,17 @@ struct StreamScreen: View {
                 // the bar, off the link's line, inside the stream panel's corner; never while something is open over
                 // the stream. One of three at a time, as before: the files' chip (files first: the overview's §2.3),
                 // else a recording's note (#284; the clipboard's chip waits while it shows), else the clipboard's chip
-                // or its note. Share Camera's indicator (App Review 2.5.14) shares the corner, nearest its edge,
-                // whenever it says anything: over the drawer too, never under Settings (whose rows say it), the
-                // pairing overlay or the tour; in Full Screen the camera symbol alone.
-                if fileChipShows || recordingNoteShows || clipboardChipShows || cameraChipShows, let panel = tourTargets[.stream] {
-                    let corner = ClipboardPolicy.chipCorner(landscape: layout == .landscape, linkLineShown: streamLine != nil)
-                    // Never over the Keyboard toggle in the pane's other bottom corner (#215).
-                    let widest = corner == .bottomTrailing ? DuoPosture.clipboardChipMaxWidth(panel: panel, toggle: keyboardToggleFrame)
-                                                           : max(0, panel.width - 16)
-                    VStack(alignment: .trailing, spacing: 8) {
-                        if corner == .topTrailing, cameraChipShows { CameraChip(client: client, compact: hidden) }
-                        if fileChipShows {
-                            FileChip(client: client)
-                        } else if recordingNoteShows, let note = client.recordingNote {
-                            RecordingNoteView(note: note)
-                        } else if clipboardChipShows {
-                            ClipboardChip(client: client)
-                        }
-                        if corner == .bottomTrailing, cameraChipShows { CameraChip(client: client, compact: hidden) }
-                    }
-                    .frame(maxWidth: widest, alignment: .trailing)
-                    .padding(8)
-                    .frame(width: panel.width, height: panel.height,
-                           alignment: corner == .topTrailing ? .topTrailing : .bottomTrailing)
-                    .position(x: panel.midX, y: panel.midY)
-                    .transition(.opacity)
+                // or its note. The signs that this device's camera and microphone are live on the Mac (App Review 2.5.14)
+                // stand in the same column, nearest the corner, whatever is open but Settings (LiveSigns): nothing there
+                // can cover them, and over the tour and the pairing overlay they are drawn last.
+                let corner = LiveSigns.corner(landscape: layout == .landscape, linkLineShown: streamLine != nil, panel: signsPanel)
+                let column = LiveSigns.stack(camera: CameraChip.chip(client) != .none, microphone: MicrophoneLight.shows(client),
+                                             chip: fileChipShows || recordingNoteShows || clipboardChipShows,
+                                             settingsOpen: settingsOpen, corner: corner)
+                if !column.isEmpty, let panel = tourTargets[.stream] {
+                    cornerColumn(column, corner: corner, panel: panel, hidden: hidden, landscape: layout == .landscape)
+                        .transition(.opacity)
+                        .zIndex(signsPanel == .overlay ? 2 : 0)
                 }
                 // The Unlock button at a locked Mac (docs/unlock-biometric-plan.md): by itself while it offers (a password
                 // kept for this Mac, a paired session over TLS to the saved Mac, its own locked screen, a Mac that types
@@ -583,9 +571,10 @@ struct StreamScreen: View {
                 }
                 // Stats for Nerds (docs/stats-plan.md): a sibling after the layouts and the chips, so its own taps reach it over
                 // the stream's UIKit input view and nothing beside it is taken; under Settings, the tour and the pairing
-                // overlay. In the picture's area inside the safe area, at the first corner clear of what it keeps off,
-                // never across the Duo's fold (the book pose's band down the middle).
-                if Self.statsShown(statsSwitch), let panel = tourTargets[.stream] {
+                // overlay, and away while the Apps list is open, which lies over the picture too (StatsForNerds.draws). In
+                // the picture's area inside the safe area, at the first corner clear of what it keeps off, never across the
+                // Duo's fold (the book pose's band down the middle).
+                if StatsForNerds.draws(switchOn: Self.statsShown(statsSwitch), appsListOpen: drawerOpen), let panel = tourTargets[.stream] {
                     StatsOverlay(sampler: statsSampler,
                                  area: panel.intersection(Self.safeRect(size: geo.size, insets: insets, hidden: hidden)),
                                  keepOff: statsKeepOff + [keyboardToggleFrame, posture.info(in: geo.size).band].compactMap { $0 })
@@ -782,12 +771,10 @@ struct StreamScreen: View {
         .onChange(of: FullScreenPolicy.mustShow(fullScreenSituation)) { _, reason in
             if let reason, chrome != .shown { showChrome(by: reason.rawValue, person: false) }
         }
-        // Start in Full Screen (#416): once per connection, as soon as a hide may start.
-        .onChange(of: FullScreenPolicy.startHides(switchOn: startInFullScreen, connectedAt: client.connectedAt,
-                                                  startedFor: startedFor, fullScreenSituation), initial: true) { _, hides in
-            guard hides else { return }
-            startedFor = client.connectedAt
-            hideChrome(by: "Start in Full Screen")
+        // Start in Full Screen (#416): once, at the session's start, after what the tour owes; turned on during a
+        // session, from the next one (FullScreenPolicy.Start).
+        .onChange(of: startLook, initial: true) { _, look in
+            if start.look(look), hideChrome(by: "Start in Full Screen") { start.hid() }
         }
         // The stream rate follows the panel (`StreamClient.wantedFPS`): re-send when Low Power Mode
         // toggles or the screen's mode changes. Both notifications can arrive off the main thread.
@@ -870,10 +857,53 @@ struct StreamScreen: View {
         clipboardChipAllowed && !recordingNoteShows && (client.clipboardChip || client.clipboardNote != nil)
     }
 
-    /// Share Camera's indicator shows now (CameraChip): whatever is open over the stream but Settings, whose rows say
-    /// it, the pairing overlay (its scanner pauses the camera) and the tour.
-    private var cameraChipShows: Bool {
-        !settingsOpen && !overlayShown && !tourOnScreen && CameraChip.chip(client) != .none
+    /// What is open over the picture, for the signs' place and size (LiveSigns).
+    private var signsPanel: LiveSigns.Panel { overlayShown || tour != nil ? .overlay : drawerOpen ? .appsList : .none }
+
+    /// The chips' corner of the stream panel: `column`, LiveSigns' from the top down, in `corner`; a row there over the tour
+    /// and the pairing overlay.
+    private func cornerColumn(_ column: [LiveSigns.Item], corner: ClipboardPolicy.Corner, panel: CGRect, hidden: Bool,
+                              landscape: Bool) -> some View {
+        // Never over the Keyboard toggle in the pane's other bottom corner (#215).
+        let widest = corner == .bottomTrailing ? DuoPosture.clipboardChipMaxWidth(panel: panel, toggle: keyboardToggleFrame)
+                                               : max(0, panel.width - 2 * LiveSigns.inset)
+        let edge = LiveSigns.edge(width: panel.width, wide: LiveSigns.wide(column, fullScreen: hidden, panel: signsPanel),
+                                  recording: client.recording.lit, landscape: landscape, linkLineShown: streamLine != nil)
+        return Group {
+            if let row = LiveSigns.row(column, panel: signsPanel) {
+                HStack(spacing: LiveSigns.gap) { ForEach(row, id: \.self) { cornerItem($0, hidden: hidden) } }
+            } else {
+                VStack(alignment: .trailing, spacing: LiveSigns.gap) { ForEach(column, id: \.self) { cornerItem($0, hidden: hidden) } }
+            }
+        }
+        .frame(maxWidth: widest, alignment: .trailing)
+        .padding(.horizontal, LiveSigns.inset)
+        .padding(corner == .topTrailing ? .top : .bottom, edge)
+        .frame(width: panel.width, height: panel.height, alignment: corner == .topTrailing ? .topTrailing : .bottomTrailing)
+        .position(x: panel.midX, y: panel.midY)
+        // Over the tour's cards and the pairing overlay the signs take no touch meant for a button under them.
+        .allowsHitTesting(signsPanel != .overlay)
+    }
+
+    /// One of the corner's: a sign, whole or its symbol alone, or the chip.
+    @ViewBuilder private func cornerItem(_ item: LiveSigns.Item, hidden: Bool) -> some View {
+        let compact = LiveSigns.compact(item, fullScreen: hidden, panel: signsPanel)
+        switch item {
+        case .camera: CameraChip(client: client, compact: compact)
+        case .microphone: MicrophoneLight(client: client, compact: compact)
+        case .chip: cornerChip
+        }
+    }
+
+    /// The one chip in the corner now: a file's, else a recording's note, else the clipboard's or its note.
+    @ViewBuilder private var cornerChip: some View {
+        if fileChipShows {
+            FileChip(client: client)
+        } else if recordingNoteShows, let note = client.recordingNote {
+            RecordingNoteView(note: note)
+        } else if clipboardChipShows {
+            ClipboardChip(client: client)
+        }
     }
 
     /// The chip itself on screen, not its note in its place: its time runs only then.
@@ -1421,7 +1451,7 @@ struct StreamScreen: View {
     /// `waitsForClose`: the tour, full screen), and only if the session is still the one it closed in.
     private func afterSettings(_ why: SettingsPane.Close, _ then: @escaping @MainActor () -> Void) {
         guard why.waitsForClose else { then(); return }
-        let mark = client.connectedAt
+        let mark = client.sessionBeganAt
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(SettingsPane.closeSeconds))
             guard sameSession(mark) else { return }         // the session ended meanwhile
@@ -1495,6 +1525,15 @@ struct StreamScreen: View {
                                    linkLine: linkReportLine != nil,
                                    lockCover: client.lockShade != nil,
                                    offConsoleView: client.lockView)
+    }
+
+    /// What Start in Full Screen goes by now (FullScreenPolicy.Start). The tour has decided once `considerTour` said so for
+    /// this session, or where it never runs by itself (a Debug build without `-SillTourState`).
+    private var startLook: FullScreenPolicy.Start.Look {
+        let used = [client.lastInputAt, client.lastActionAt].compactMap { $0 }.max()
+        return .init(switchOn: startInFullScreen, session: client.sessionBeganAt,
+                     tourDecided: client.tourSession.decided || !tourStore.automatic,
+                     used: used.flatMap { u in pictureAt.map { u > $0 } } ?? false, situation: fullScreenSituation)
     }
 
     /// Settings › Full Screen's row: dimmed while a hide could not start (nothing streams, the window does
@@ -1677,13 +1716,14 @@ struct StreamScreen: View {
     /// may start (FullScreenPolicy.hideAllowed). The person's own software keyboard goes with it (a hardware
     /// keyboard's hold stays, and keeps typing to the Mac: HardwareKeyboardPolicy.toggled), and comes back with
     /// the interface. The hint the first few times; VoiceOver hears where the controls went every time.
-    private func hideChrome(by how: String, keyboardWasUp: Bool? = nil) {
-        guard chrome == .shown else { return }
+    @discardableResult
+    private func hideChrome(by how: String, keyboardWasUp: Bool? = nil) -> Bool {
+        guard chrome == .shown else { return true }
         guard FullScreenPolicy.hideAllowed(fullScreenSituation) else {
             #if DEBUG
             print("full screen: \(how): not now (" + (FullScreenPolicy.mustShow(fullScreenSituation)?.rawValue ?? "something is open") + ")")
             #endif
-            return
+            return false
         }
         keyboardBeforeHide = keyboardWasUp ?? keyboardShown
         if keyboardShown { overlay.toggleKeyboard() }
@@ -1701,6 +1741,7 @@ struct StreamScreen: View {
         #if DEBUG
         print("full screen: hidden by \(how)" + (keyboardBeforeHide ? "; the keyboard comes back with the controls" : ""))
         #endif
+        return true
     }
 
     /// Brings the interface back: the swipe in, a shake, an assistive technology, the pointer at the edge, the
@@ -1888,11 +1929,12 @@ struct StreamScreen: View {
     /// The tour is on screen (not put aside under the pairing overlay).
     private var tourOnScreen: Bool { tour != nil && !overlayShown }
 
-    /// Whether the session a piece of the tour's delayed work began in (`client.connectedAt` then) is
+    /// Whether the session a piece of the tour's delayed work began in (`client.sessionBeganAt` then) is
     /// still the one on screen. A stream screen that has gone keeps its last state, and work it left
     /// waiting would act on it (a DEBUG stand-in pressed a card's Next after its session ended), and
-    /// now write the next session's `client.tourSession`.
-    private func sameSession(_ mark: Date?) -> Bool { client.connected && client.connectedAt == mark }
+    /// now write the next session's `client.tourSession`. A move to another connection is the same session
+    /// (one often moves within its first second, when the tour's decision waits out its beat).
+    private func sameSession(_ mark: Date?) -> Bool { client.connected && client.sessionBeganAt == mark }
     /// The card on screen, if any.
     private var tourCard: TourTopic? { tourOnScreen ? tour?.at : nil }
 
@@ -1997,7 +2039,7 @@ struct StreamScreen: View {
         pictureAt = ProcessInfo.processInfo.systemUptime
         #if DEBUG
         let debug = TourDebug.current
-        let mark = client.connectedAt
+        let mark = client.sessionBeganAt
         if let step = debug.start {
             // A turn later, once the screen has said which layout it is.
             Task { @MainActor in
@@ -2085,7 +2127,7 @@ struct StreamScreen: View {
                 tourLog("waiting until 1.0 s after the \(session.decided && layoutAt > (pictureAt ?? 0) ? "turn" : "picture")")
             }
             #endif
-            let mark = client.connectedAt
+            let mark = client.sessionBeganAt
             tourWait = Task { @MainActor in
                 try? await Task.sleep(for: .seconds(max(0.01, until - ProcessInfo.processInfo.systemUptime)))
                 if !Task.isCancelled, sameSession(mark) { considerTour() }
@@ -2227,7 +2269,7 @@ struct StreamScreen: View {
         case .skip(let s): seconds = s; skip = !tourSkipPressed
         }
         if skip { tourSkipPressed = true }
-        let mark = client.connectedAt
+        let mark = client.sessionBeganAt
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(seconds))
             guard sameSession(mark), tour?.at == run.at, tourOnScreen else { return }
@@ -2412,7 +2454,6 @@ struct StreamScreen: View {
             .overlay { LockedMacShade(client: client) }
             // A recording's count and light (#284), over the cover too: it records what the Mac sends.
             .overlay { RecordingLight(client: client, linkLineShown: streamLine != nil) }
-            .overlay { MicrophoneLight(client: client) }
             .overlay(alignment: .top) { LinkLineView(text: streamLine, lines: streamLineLines) }
             // Full screen: the picture as one element for VoiceOver, Switch Control and Voice Control.
             .overlay { HiddenPictureElement(hidden: hidden, mac: client.macName.isEmpty ? "The Mac" : client.macName,

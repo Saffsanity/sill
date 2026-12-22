@@ -10,7 +10,7 @@ import StreamProtocol
 /// View and Menu either side of it and everything else off it.
 struct TouchPadLayer: View {
     let shown: Bool
-    /// Each change of the controller's state, nil once it is gone (GamepadLink.touch). Main thread.
+    /// Each change of the controller's state, nil as its view goes (GamepadLink.touch). Main thread.
     let onState: (PadState?) -> Void
     @Environment(\.duoFold) private var duoFold
     /// Where the controls take touches, in the controller's own space (TouchPadView.onControls).
@@ -128,7 +128,7 @@ final class TouchPadView: UIView {
 
     required init?(coder: NSCoder) { fatalError("not used") }
 
-    /// Gone from the screen: the controller goes neutral and its slot is given back.
+    /// Gone from the screen: everything on the controller is let go. It stays plugged in on the Mac (GamepadLink.touch).
     func gone() {
         tracker.cancelAll()
         last = nil

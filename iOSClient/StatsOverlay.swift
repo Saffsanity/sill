@@ -42,6 +42,25 @@ extension StreamClient {
     }
 }
 
+// MARK: - The device's battery
+
+/// The device's battery monitoring, on while any window's overlay runs (StatsForNerds.Holders) and as it was before once
+/// the last has stopped. Main thread.
+enum BatteryWatch {
+    private static var holders = StatsForNerds.Holders()
+    private static var before = false
+
+    static func hold() {
+        guard holders.hold() else { return }
+        before = UIDevice.current.isBatteryMonitoringEnabled
+        UIDevice.current.isBatteryMonitoringEnabled = true
+    }
+
+    static func release() {
+        if holders.release() { UIDevice.current.isBatteryMonitoringEnabled = before }
+    }
+}
+
 // MARK: - The sampler
 
 /// The overlay's figures, built once a second from the client's closed second (`linkStats`) while the switch is on, and
@@ -61,8 +80,8 @@ final class StatsSampler: ObservableObject {
     private var lastRenderer: (frames: Int, dropped: Int, at: TimeInterval)?
     private var shown: Int?
     private var dropped: Int?
-    /// Battery monitoring as it was before the sampler turned it on, put back when it stops.
-    private var batteryMonitoringBefore: Bool?
+    /// This sampler has the device's battery monitoring on (BatteryWatch).
+    private var watchesBattery = false
     #if DEBUG
     private var mocked = false
     #endif
@@ -76,10 +95,7 @@ final class StatsSampler: ObservableObject {
         if on {
             guard subscription == nil || self.client !== client else { return }
             self.client = client
-            if batteryMonitoringBefore == nil {
-                batteryMonitoringBefore = UIDevice.current.isBatteryMonitoringEnabled
-                UIDevice.current.isBatteryMonitoringEnabled = true
-            }
+            if !watchesBattery { watchesBattery = true; BatteryWatch.hold() }
             subscription = client.$linkStats.sink { [weak self] stats in self?.tick(stats) }
         } else {
             subscription = nil
@@ -88,9 +104,13 @@ final class StatsSampler: ObservableObject {
             lastRenderer = nil
             shown = nil
             dropped = nil
-            if let before = batteryMonitoringBefore { UIDevice.current.isBatteryMonitoringEnabled = before }
-            batteryMonitoringBefore = nil
+            if watchesBattery { watchesBattery = false; BatteryWatch.release() }
         }
+    }
+
+    /// The session ended with the switch on: its stream screen and this sampler go, and what it had on goes with them.
+    deinit {
+        if watchesBattery { DispatchQueue.main.async { BatteryWatch.release() } }
     }
 
     /// One second: the client's (nil between sessions, when the figures say only what the device knows).
@@ -111,11 +131,16 @@ final class StatsSampler: ObservableObject {
                                deviceKind: deviceKind)
     }
 
-    /// The display layer's own count of the frames it showed and dropped, read for the next second (iOS 17.4 on).
+    /// The display layer's own count of the frames it showed and dropped, read for the next second (iOS 17.4 on); left
+    /// out while Picture Smoothing draws the picture with Sill's own renderer: the layer under it showed none, and the row
+    /// read "0 shown" over a picture that moved.
     private func readRenderer(_ client: StreamClient) {
+        guard client.smoothingRoute.systemDraws else { lastRenderer = nil; shown = nil; dropped = nil; return }
         client.displayView.loadShownFrames { [weak self] counts in
             DispatchQueue.main.async {
                 guard let self else { return }
+                // Picture Smoothing took the picture over since the ask.
+                guard self.client?.smoothingRoute.systemDraws == true else { return }
                 let now = ProcessInfo.processInfo.systemUptime
                 defer { self.lastRenderer = counts.map { ($0.frames, $0.dropped, now) } }
                 guard let counts, let last = self.lastRenderer, now > last.at else { self.shown = nil; self.dropped = nil; return }

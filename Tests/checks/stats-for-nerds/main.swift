@@ -412,5 +412,19 @@ check(S.history(Array(repeating: 1, count: 60), adding: 9).count == 60 && S.hist
 check(S.jitter([]) == nil && S.jitter([5]) == nil && S.jitter([5, 9, 7]) == 3 && S.jitter([10, 10, 10]) == 0, "jitter: the average change")
 check(S.timestamp(Date(timeIntervalSince1970: 0), timeZone: TimeZone(identifier: "UTC")!) == "1970-01-01 00:00:00 +0000", "the time")
 
+// Drawn, and the Apps list over the picture (review-071-ios-ui, 2).
+check(S.draws(switchOn: true, appsListOpen: false), "on: drawn")
+check(!S.draws(switchOn: true, appsListOpen: true), "the Apps list open: away, or it lay over the search box and took its taps")
+check(!S.draws(switchOn: false, appsListOpen: false) && !S.draws(switchOn: false, appsListOpen: true), "off: never")
+
+// The device's battery monitoring, one for the app, an overlay a window (review-071-ios-ui, 13).
+do {
+    var h = S.Holders()
+    check(h.hold() && !h.hold(), "on with the first window's overlay, not again with the second")
+    check(!h.release() && h.release(), "off with the last, not the first, to go")
+    check(!h.release() && h.count == 0, "one release too many: nothing")
+    check(h.hold(), "and on again with the next")
+}
+
 print("\(checks) checks, \(failures) failed")
 exit(failures == 0 ? 0 : 1)

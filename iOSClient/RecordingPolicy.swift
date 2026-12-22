@@ -491,7 +491,7 @@ enum RecordingPolicy {
                 + "recorded, its lock screen and what you type included."
             s += macShowsIt ? " While it records, Sill’s menu on \(Copy.mac(mac)) says so."
                             : " \(macFirst(mac)) runs an older Sill, so its menu won’t say that this \(device) is recording."
-            if soundRow == .dimmed { s += " Turn on Send Audio above to record \(macs(mac)) sound." }
+            if soundRow == .dimmed { s += " Turn on Send Audio, under Sound and Microphone, to record \(macs(mac)) sound." }
             return s
         }
 

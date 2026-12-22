@@ -21,8 +21,8 @@ import VideoToolbox
 /// network queue. State shared between them is under `lock`.
 final class MetalStreamRenderer {
     let layer = CAMetalLayer()
-    /// The decoder was made again (iOS invalidates a hardware decoder in the background) and the picture needs a
-    /// keyframe, which a still window on the Mac never sends by itself. On the stream's queue.
+    /// The decoder is gone (iOS invalidates a hardware decoder in the background) and a new one needs a keyframe to start
+    /// at, which a still window on the Mac never sends by itself. Any thread.
     var onNeedsKeyframe: (() -> Void)?
     /// Its first frame drawn since `awaitFirstDraw` (the GPU done with it), on main: HEVCDisplayView shows its layer
     /// then, so the picture under it stays until there is one here (PictureSmoothing.handover).
@@ -41,7 +41,8 @@ final class MetalStreamRenderer {
     private var format: CMVideoFormatDescription?
     /// Rises with every new decoder: a frame a replaced decoder still hands over is dropped.
     private var generation = 0
-    /// A decoded frame said the decoder is gone (`PictureSmoothing.sessionBroken`): the next `decode` makes it again.
+    /// A decoded frame said the decoder is gone (`PictureSmoothing.sessionBroken`): the next keyframe makes a new one
+    /// (`PictureSmoothing.feed`).
     private var broken = false
     private var filter: PictureSmoothing.Filter
     private var plan: PictureSmoothing.Plan?
@@ -181,39 +182,44 @@ final class MetalStreamRenderer {
     }
 
     /// One frame of the stream, handed to the decoder; drawn when it is decoded (`decoded`). Never waits for
-    /// the decode or the draw. A decoder iOS invalidated in the background (`markBroken`) is made again here,
-    /// at the next frame, which it then decodes: the keyframe the Mac sends for the ask starts the new one.
-    func decode(_ sample: CMSampleBuffer) {
+    /// the decode or the draw. A decoder iOS invalidated in the background (`markBroken`), or that could not be made, is
+    /// made again here, at the next keyframe and no other frame: the one the Mac sends for the ask. What became of the
+    /// frame, for the display view (PictureSmoothing.feed).
+    func decode(_ sample: CMSampleBuffer, isKeyframe: Bool) -> PictureSmoothing.Feed {
         lock.lock()
         var current = session
         let fmt = format
-        let rebuild = broken || current == nil
+        let gone = broken || current == nil
         lock.unlock()
-        if rebuild, let fmt {
+        let feed = PictureSmoothing.feed(decoderGone: gone, isKeyframe: isKeyframe)
+        guard feed != .wait else { return .wait }
+        if feed == .restart, let fmt {
             if let current { VTDecompressionSessionInvalidate(current) }
             current = Self.makeSession(fmt)
             lock.lock(); session = current; generation += 1; broken = false; last = nil; lock.unlock()
         }
-        guard let current else { return }
         lock.lock(); let gen = generation; lock.unlock()
+        guard let current else { markBroken(nil, generation: gen); return .wait }
         let status = VTDecompressionSessionDecodeFrame(current, sampleBuffer: sample,
                                                        flags: [._EnableAsynchronousDecompression, ._1xRealTimePlayback],
                                                        infoFlagsOut: nil) { [weak self] status, _, image, _, _ in
             self?.decoded(status: status, image: image, generation: gen)
         }
-        if PictureSmoothing.sessionBroken(status) { markBroken(status, generation: gen) }
-        else if status != noErr { sayDecodeFailure(status) }
+        // A new decoder gone at once: the picture is not back.
+        if PictureSmoothing.sessionBroken(status) { markBroken(status, generation: gen); return .wait }
+        if status != noErr { sayDecodeFailure(status) }
+        return feed
     }
 
-    /// The decoder is gone (iOS invalidates a hardware decoder in the background): made again at the next frame,
-    /// and a keyframe asked for once. Any thread.
-    private func markBroken(_ status: OSStatus, generation gen: Int) {
+    /// The decoder is gone (iOS invalidates a hardware decoder in the background; nil: none could be made): made again at
+    /// the next keyframe, which is asked for once. Any thread.
+    private func markBroken(_ status: OSStatus?, generation gen: Int) {
         lock.lock()
         let first = gen == generation && !broken
         if first { broken = true }
         lock.unlock()
         guard first else { return }
-        print("smoothing: the decoder was invalidated (\(status)); made again at the next frame, asking for a keyframe")
+        print("smoothing: " + (status.map { "the decoder was invalidated (\($0))" } ?? "no decoder") + "; made again at the next keyframe, asking for one")
         onNeedsKeyframe?()
     }
 

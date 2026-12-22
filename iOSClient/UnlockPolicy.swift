@@ -61,6 +61,20 @@ enum UnlockPolicy {
         case lockedOut
     }
 
+    /// An answer that is dear to ask for, asked once and kept until it may have changed (`lookAgain`): the views read
+    /// `availability` at every redraw, and each reading made a new LAContext and asked the system, on the main thread.
+    struct Kept<Value> {
+        private var value: Value?
+        init() {}
+        mutating func get(_ ask: () -> Value) -> Value {
+            if let value { return value }
+            let now = ask()
+            value = now
+            return now
+        }
+        mutating func lookAgain() { value = nil }
+    }
+
     /// Whether this device can keep a password at all (LocalAuthentication's answer, `UnlockPasswordStore`).
     enum Availability: Equatable {
         case ready(Method)
