@@ -1,11 +1,19 @@
-"""CameraHostPolicy mutants (Sources/SillHost/CameraHostPolicy.swift): each must compile and make
+"""CameraHostPolicy and MediaBacklog mutants (Sources/SillHost/CameraHostPolicy.swift, …): each must compile and make
 camera-host/main.swift fail. usage: mutants.py ROOT"""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import module
 F = "Sources/SillHost/CameraHostPolicy.swift"
 T = "Sources/SillHost/CameraTestHook.swift"
+B = "Sources/SillHost/MediaBacklog.swift"
 M = [
+    # What waits for the receivers.
+    ("any message but a frame waits, however long", B, "        return !sample && size <= small && pending + size <= most + reserve", "        return !sample"),
+    ("small messages without end", B, "size <= small && pending + size <= most + reserve", "size <= small"),
+    ("long messages in the small ones' room", B, "!sample && size <= small && pending", "!sample && pending"),
+    ("frames in the small messages' room", B, "        return !sample && size", "        return size"),
+    ("a format dropped while frames fill it", B, "        return !sample && size <= small && pending + size <= most + reserve", "        return false"),
+    ("a byte past the bound", B, "        if pending + size <= most { return true }", "        if pending <= most { return true }"),
     # Who may.
     ("refusal: a locked Mac takes the camera", F, "        if !unlocked { return .locked }\n", ""),
     ("refusal: an unpaired key takes it", F, "        if !s.paired || s.key == nil { return .unpaired }", "        if s.key == nil { return .unpaired }"),

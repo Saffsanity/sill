@@ -100,6 +100,27 @@ for allowed in [false, true] { for fresh in [false, true] { for locked in [false
     }}}}}
 }}}}}
 check(combos == 2 * 2 * 2 * 2 * 2 * 2 * 3 * lasts.count * 2 * 2, "every combination")
+// What is answered before the keyboard and the lock screen are asked: `decide`'s own first answers, and nothing else.
+for allowed in [false, true] { for paired in [false, true] { for pw in ["hunter2", "", "a\nb", String(repeating: "x", count: 256), String(repeating: "x", count: 257), String(repeating: "x", count: 1_000_000)] {
+    let first = T.refusedFirst(allowed: allowed, paired: paired, password: pw)
+    let want: T.Result? = !allowed ? .off : !paired ? .notPaired : !T.isValid(pw) ? .invalid : nil
+    check(first == want, "first: allowed \(allowed) paired \(paired) a password of \(pw.count): \(String(describing: first)), not \(String(describing: want))")
+    for fresh in [false, true] { for off in [false, true] { for typable in [false, true] {
+        let whole = T.decide(allowed: allowed, screenLockedNow: fresh, locked: true, offConsole: off, unlocking: false, paired: paired, password: pw,
+                             lastTypedAt: nil, now: 0, typable: typable, capsLock: false)
+        if let first { check(whole == first, "\(first) is the answer whatever the rest says (\(whole))") }
+        else { check(![.off, .notPaired, .invalid].contains(whole), "not refused first: none of the first answers (\(whole))") }
+    }}}
+}}}
+// The log: one line a reason in 10 s for a connection, and a clock set back says it again.
+check(T.saysRefusal(lastSaidAt: nil, now: 5) && !T.saysRefusal(lastSaidAt: 5, now: 5) && !T.saysRefusal(lastSaidAt: 5, now: 14.99)
+      && T.saysRefusal(lastSaidAt: 5, now: 15) && T.saysRefusal(lastSaidAt: 50, now: 5), "a refusal's line: at once, then once in 10 s")
+// The payload's cap: the longest password that may be typed fits, however its characters are written.
+for c in ["a", "é", "\"", "\\", "语", "🔑"] {
+    let longest = Wire.encode(UnlockRequest(password: String(repeating: c, count: T.maxLength), token: Int.max))
+    check(longest.count <= T.maxPayload, "256 times \(c): \(longest.count) bytes fit")
+}
+check(T.maxPayload == 8192, "a request of 8,192 bytes at most")
 func d(_ last: Double?, _ now: Double) -> T.Result {
     T.decide(allowed: true, screenLockedNow: true, locked: true, offConsole: false, unlocking: false, paired: true, password: "pw",
              lastTypedAt: last, now: now, typable: true, capsLock: false)

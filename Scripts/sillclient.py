@@ -51,7 +51,7 @@ usage: sillclient.py PORT [seconds] [desktop|none|window:ID] [flags...]
   --unlock=PASSWORD@T  send kind 51 (Unlock with Face ID: UnlockRequest, tokens 1, 2, 3…) T seconds in; the host
                      types PASSWORD at its lock screen only if its switch is on (--let-devices-unlock) and it is
                      locked at that moment, and its answer (kind 51, UnlockAnswer) is printed. Only to a --synthetic
-                     host on this Mac, which posts nothing (its log says how many key events it would have posted,
+                     host on this Mac, which posts nothing (its test log says how many key events it would have posted,
                      never which). A test password only, never a real one; this client prints its length alone
   --keyframe@T       send kind 44 (a keyframe request, empty: a device's picture was interrupted) T
                      seconds in: the host's encoder makes a keyframe, which every client gets (the

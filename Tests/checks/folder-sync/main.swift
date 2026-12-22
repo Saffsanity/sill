@@ -802,7 +802,31 @@ eq(SyncCopy.deviceState(on: true, hostSync: 2, hostVersion: "0.7.1", syncs: true
 eq(SyncCopy.deviceLine(.inSync(skipped: 1, folders: true), mac: "Mac mini"),
    "In sync with Mac mini. 1 item is left out: links, aliases, packages, hidden files, files over 2 GB and folders more than 8 deep aren’t synced.",
    "in sync with folders, one left out")
-check(SyncCopy.macFootnote.contains("A file or folder deleted on one side"), "the Mac's footnote: a folder deleted goes where a file does")
+check(SyncCopy.macFootnote.contains("What’s deleted or replaced on one side goes to the Trash on the Mac, or to Removed from Sill Folder on the device."),
+      "the Mac's footnote: where what is deleted goes, and the version a change replaces")
+
+// MARK: - What a listing may cost the side that plans
+
+// 250 folders gone, each with two files, and 250 new ones that hold something else: the most a listing may name. Each
+// folder is worked out once (2026-12-21: until then each new one against each gone one, minutes for one message).
+do {
+    var base: [String: String] = [:], macSide: [SyncEntry] = [], devSide: [SyncEntry] = []
+    for i in 0..<250 {
+        let a = String(format: "gone%03d", i), b = String(format: "new%03d", i)
+        macSide += [f(a), e(a + "/one", "1\(i)"), e(a + "/two", "2\(i)")]
+        base[pk(a)] = M; base[pk(a + "/one")] = h("1\(i)"); base[pk(a + "/two")] = h("2\(i)")
+        devSide += [f(b), e(b + "/one", "1\(i)"), e(b + "/two", i == 249 ? "2\(i)" : "other\(i)")]
+    }
+    let t0 = ProcessInfo.processInfo.systemUptime
+    let p = dplan(base, macSide, devSide)
+    let took = ProcessInfo.processInfo.systemUptime - t0
+    check(took < 5, "the fullest hostile listing planned in \(String(format: "%.2f", took)) s")
+    eq(p.mac.filter { $0.op == "rename" && $0.isFolder }.map(\.name), ["gone249"], "…and the one folder that was renamed found")
+}
+// A device's listings, a second apart at least.
+check(SyncPolicy.listWait(last: nil, now: 5) == 0 && SyncPolicy.listWait(last: 5, now: 5) == 1 && SyncPolicy.listWait(last: 5, now: 5.75) == 0.25
+      && SyncPolicy.listWait(last: 5, now: 6) == 0 && SyncPolicy.listWait(last: 5, now: 60) == 0 && SyncPolicy.listWait(last: 9, now: 5) == 0,
+      "the first at once, the next a second after, and a clock set back holds nothing up")
 
 // MARK: - The disk: SyncDisk and FileStore.finishSync on a scratch folder
 
@@ -872,6 +896,36 @@ func diskChecks(useStat: Bool) {
           "never onto a link, nor through it")
     check(!disk.place(s1, as: "../outside/new", base: nil) && !fm.fileExists(atPath: outside.appendingPathComponent("new").path), "never out of the folder")
     check(disk.place(s1, as: "new.txt", base: nil) && read("new.txt") == "L", "a new file placed")
+    // The version a file replaces goes where a removed one does (2026-12-21), under its own name, but for a step of one
+    // edit on the other side: what came from there under ten minutes before.
+    func bin() -> [String: String] {
+        Dictionary(uniqueKeysWithValues: ((try? fm.contentsOfDirectory(atPath: removed.path)) ?? []).filter { $0.hasPrefix("doc") }.map { ($0, read($0, in: removed) ?? "?") })
+    }
+    func replace(_ was: String, _ now: String, at t: Double, _ to: @escaping (URL) throws -> Void) -> Bool {
+        disk.place(staged(now), as: "doc.txt", base: h(was), sha256: h(now), away: to, at: t)
+    }
+    put("doc.txt", "V1")
+    check(replace("V1", "V2", at: 1000, away) && read("doc.txt") == "V2" && bin() == ["doc.txt": "V1"], "a changed file: the version it replaced kept, by its own name (\(bin()))")
+    check(replace("V2", "V3", at: 1030, away) && read("doc.txt") == "V3" && bin().count == 1, "the other side saves again 30 s later: that step not kept")
+    check(replace("V3", "V4", at: 1629, away) && read("doc.txt") == "V4" && bin().count == 1, "nor one that stood 599 s")
+    check(replace("V4", "V5", at: 2229, away) && read("doc.txt") == "V5" && bin()["doc 2.txt"] == "V4", "one that stood ten minutes: kept, under a free name (\(bin()))")
+    put("doc.txt", "MINE")
+    check(replace("MINE", "V6", at: 2230, away) && read("doc.txt") == "V6" && bin()["doc 3.txt"] == "MINE", "what was changed here is kept whenever it is replaced (\(bin()))")
+    put("doc.txt", "V5")
+    check(replace("V5", "V7", at: 2231, away) && bin()["doc 4.txt"] == "V5", "…also when it is an older version that came from there (\(bin()))")
+    struct Full: Error {}
+    let kept = bin().count
+    let refused = staged("V8")
+    check(!disk.place(refused, as: "doc.txt", base: h("V7"), sha256: h("V8"), away: { _ in throw Full() }, at: 9000) && read("doc.txt") == "V7"
+          && (try? Data(contentsOf: refused)) == Data("V8".utf8) && bin().count == kept, "nowhere to keep it: not replaced, both files where they were")
+    disk.beforeSwap = { put("doc.txt", "JUST SAVED") }
+    let late = staged("V8")
+    check(!disk.place(late, as: "doc.txt", base: h("V7"), sha256: h("V8"), away: away, at: 9001) && read("doc.txt") == "JUST SAVED" && bin().count == kept
+          && (try? Data(contentsOf: late)) == Data("V8".utf8), "a version saved here in that very moment: it stays, nothing replaced (\(read("doc.txt") ?? "gone"))")
+    disk.beforeSwap = nil
+    check(((try? fm.contentsOfDirectory(atPath: staging.path)) ?? []).allSatisfy { !$0.hasPrefix("old-") }, "no folder left beside the staged files")
+    for u in [refused, late] { try? fm.removeItem(at: u) }
+    try! fm.removeItem(at: folder.appendingPathComponent("doc.txt"))
     listing = disk.list()
     check(!listing.entries.contains { $0.name.hasPrefix(".") }, "the token and the staging folder never listed")
     check(SyncDisk.sha256(fd: Darwin.open(folder.appendingPathComponent("new.txt").path, O_RDONLY)) == h("L"), "the hash of a file")
@@ -912,13 +966,16 @@ func diskChecks(useStat: Bool) {
     func receive(_ content: String, file: UInt32) -> FileStore.Staging {
         let s = try! store.open(transfer: 7, file: file); try! store.write(Data(content.utf8), to: s); return s
     }
-    var got = try? store.finishSync(receive("Q", file: 1), size: 1, sha256: h("Q"), name: "q.txt", base: nil, device: "iPad", disk: disk)
+    var got = try? store.finishSync(receive("Q", file: 1), size: 1, sha256: h("Q"), name: "q.txt", base: nil, device: "iPad", disk: disk, away: away)
     check(got == true && read("q.txt") == "Q", "finishSync: kept where nothing was")
-    got = try? store.finishSync(receive("Q2", file: 2), size: 2, sha256: h("Q2"), name: "q.txt", base: nil, device: "iPad", disk: disk)
+    got = try? store.finishSync(receive("Q2", file: 2), size: 2, sha256: h("Q2"), name: "q.txt", base: nil, device: "iPad", disk: disk, away: away)
     check(got == false && read("q.txt") == "Q", "finishSync: a file there the plan did not see: left, not an error")
-    got = try? store.finishSync(receive("Q3", file: 3), size: 2, sha256: h("Q3"), name: "q.txt", base: h("Q"), device: "iPad", disk: disk)
+    got = try? store.finishSync(receive("Q3", file: 3), size: 2, sha256: h("Q3"), name: "q.txt", base: h("Q"), device: "iPad", disk: disk, away: away)
     check(got == true && read("q.txt") == "Q3", "finishSync: replaces what the plan saw")
-    do { _ = try store.finishSync(receive("XX", file: 4), size: 2, sha256: h("YY"), name: "x.txt", base: nil, device: "iPad", disk: disk); check(false, "damaged kept") }
+    put("q.txt", "Q4")
+    got = try? store.finishSync(receive("Q5", file: 5), size: 2, sha256: h("Q5"), name: "q.txt", base: h("Q4"), device: "iPad", disk: disk, away: away)
+    check(got == true && read("q.txt") == "Q5" && read("q.txt", in: removed) == "Q4", "finishSync: what was made here is kept")
+    do { _ = try store.finishSync(receive("XX", file: 4), size: 2, sha256: h("YY"), name: "x.txt", base: nil, device: "iPad", disk: disk, away: away); check(false, "damaged kept") }
     catch { check((error as? FileStore.Failure) == .damaged && read("x.txt") == nil, "finishSync: other bytes than the sender's: damaged") }
     check(((try? fm.contentsOfDirectory(atPath: staging.path)) ?? ["?"]).isEmpty, "no staging file left")
 }
@@ -1074,10 +1131,10 @@ func deepDiskChecks(useStat: Bool) {
     // FileStore.finishSync into a folder.
     let store = FileStore(destination: folder)
     let st1 = try! store.open(transfer: 8, file: 1); try! store.write(Data("Q".utf8), to: st1)
-    check((try? store.finishSync(st1, size: 1, sha256: h("Q"), name: "S/q.txt", base: nil, device: "iPad", disk: disk)) == true && read("S/q.txt") == "Q",
+    check((try? store.finishSync(st1, size: 1, sha256: h("Q"), name: "S/q.txt", base: nil, device: "iPad", disk: disk, away: { _ in })) == true && read("S/q.txt") == "Q",
           "finishSync: kept in a folder")
     let st2 = try! store.open(transfer: 8, file: 2); try! store.write(Data("Q".utf8), to: st2)
-    check((try? store.finishSync(st2, size: 1, sha256: h("Q"), name: "../q.txt", base: nil, device: "iPad", disk: disk)) == false && !there("q.txt", in: root),
+    check((try? store.finishSync(st2, size: 1, sha256: h("Q"), name: "../q.txt", base: nil, device: "iPad", disk: disk, away: { _ in })) == false && !there("q.txt", in: root),
           "finishSync: never out of the folder")
 }
 deepDiskChecks(useStat: true)

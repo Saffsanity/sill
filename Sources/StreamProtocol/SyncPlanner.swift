@@ -381,12 +381,15 @@ public enum SyncPlanner {
         // that lands inside another one's new place is never matched before that one (which would leave the outer's
         // place taken by a folder made for it).
         func folderRenames(renamer: [String: SyncEntry], other: [String: SyncEntry], into steps: inout [SyncStep], moved: inout Set<String>) {
-            let gone = keys.filter { k in base[k] == mark && renamer[k]?.isFolder == true && other[k] == nil && whole(k, renamer) }
-            let new = keys.filter { k in base[k] == nil && renamer[k] == nil && other[k]?.isFolder == true }
+            // Each gone folder by what it holds, worked out once: a listing may name 250 folders on each side, and each
+            // look at one reads the whole list.
+            var gone: [[String: String]: [String]] = [:]
+            for k in keys where base[k] == mark && renamer[k]?.isFolder == true && other[k] == nil && whole(k, renamer) {
+                gone[shape(k, renamer), default: []].append(k)
+            }
+            let new = gone.isEmpty ? [] : keys.filter { k in base[k] == nil && renamer[k] == nil && other[k]?.isFolder == true }
             for b in new where !handled.contains(b) {
-                let now = shape(b, other)
-                guard let a = gone.first(where: { a in !handled.contains(a) && !SyncPaths.inside(b, a) && !SyncPaths.inside(a, b)
-                                                       && shape(a, renamer) == now }) else { continue }
+                guard let a = gone[shape(b, other)]?.first(where: { !handled.contains($0) && !SyncPaths.inside(b, $0) && !SyncPaths.inside($0, b) }) else { continue }
                 steps.append(SyncStep(.rename, renamer[a]!.name, to: translate(other[b]!.name, into: renamer), sha256: digest(a, renamer), folder: true))
                 moved.insert(a); for j in under(a) { moved.insert(j) }
                 cover(a); cover(b)
@@ -552,6 +555,16 @@ public enum SyncPolicy {
     public static let lookEvery = 5.0
     /// How often the device lists anyway (a change its look missed: on the device the look sees no file dates).
     public static let listEvery = 300.0
+    /// The least time between two listings the Mac takes from one device, in seconds: each has it list its own folder and
+    /// plan a round. One that comes sooner waits its turn, the newest alone.
+    public static let listSpacing = 1.0
+    /// How long until the Mac takes a device's listing, its last taken at `last`: 0, now.
+    public static func listWait(last: Double?, now: Double) -> Double {
+        guard let last, now >= last else { return 0 }
+        return max(0, listSpacing - (now - last))
+    }
+    /// How often the log says the same refusal of one device's listings, in seconds.
+    public static let refusalLineSpacing = 60.0
     /// How long the Mac waits for the device's files after a plan that asked for them.
     public static let pullWait = 30.0
     /// The same plan this many rounds in a row asks for no next round (a file that cannot be read never loops).
@@ -645,7 +658,7 @@ public enum SyncCopy {
     /// Sill for Mac's switch (Settings › General, the Files section).
     public static let macSwitch = "Sync the Sill Folder with Devices"
     /// Its footnote.
-    public static let macFootnote = "Keeps the Sill Folder in your home folder the same on this Mac and on each iPhone or iPad that turns on Sync the Sill Folder, while it’s connected. A file or folder deleted on one side goes to the Trash on the Mac, or to Removed from Sill Folder on the device. When both sides changed a file, both copies are kept."
+    public static let macFootnote = "Keeps the Sill Folder in your home folder the same on this Mac and on each iPhone or iPad that turns on Sync the Sill Folder, while it’s connected. What’s deleted or replaced on one side goes to the Trash on the Mac, or to Removed from Sill Folder on the device. When both sides changed a file, both copies are kept."
     /// The device's switch.
     public static let deviceSwitch = "Sync the Sill Folder"
 

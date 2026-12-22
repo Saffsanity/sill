@@ -644,5 +644,45 @@ do {
     check(!after.contains { $0.knownOp == .cancel && $0.transfer == personOffer?.transfer }, "…never refused busy")
 }
 
+// MARK: - A device that lists its Sill Folder without end: a listing a second, the newest
+
+do {
+    let r = Rig("listings")
+    let c = NWConnection(host: "127.0.0.1", port: 9, using: .tcp), other = NWConnection(host: "127.0.0.1", port: 9, using: .tcp)
+    let syncDir = scratch.appendingPathComponent("listings-sync", isDirectory: true)
+    try! fm.createDirectory(at: syncDir, withIntermediateDirectories: true)
+    try! Data("the folder's".utf8).write(to: syncDir.appendingPathComponent("a.txt"))
+    var ctx = FileHub.Context()
+    ctx.share = true; ctx.folder = r.folder; ctx.sync = true; ctx.syncPlaces = FolderSync.Places.test(syncDir)
+    ctx.peers[ObjectIdentifier(c)] = FileHub.Peer(name: "Test iPad", paired: true, takesSync: true, key: "listings-key")
+    ctx.peers[ObjectIdentifier(other)] = FileHub.Peer(name: "Test iPhone", paired: true, takesSync: true, key: "listings-other")
+    r.hub.update(ctx); r.flush()
+    let sha = Base64URL.encode(Data(SHA256.hash(data: Data("the folder's".utf8))))
+    func plans(_ from: NWConnection) -> Int { r.flush(); return r.box.all.filter { $0.0.knownOp == .syncPlan && $0.1 == ObjectIdentifier(from) }.count }
+    // Both sides the same but for the last listing's one file, which this Mac lacks: it asks for that one.
+    let t0 = ProcessInfo.processInfo.systemUptime
+    for n in 0..<200 {
+        let extra = n == 199 ? [SyncEntry(name: "newest.txt", size: 3, sha256: sha)] : []
+        r.offer(.syncList(folder: "0123456789abcdef", entries: [SyncEntry(name: "a.txt", size: 12, sha256: sha)] + extra, skipped: 0), from: c)
+    }
+    r.offer(.syncList(folder: "fedcba9876543210", entries: [SyncEntry(name: "a.txt", size: 12, sha256: sha)], skipped: 0), from: other)
+    if ProcessInfo.processInfo.systemUptime - t0 < 0.9 {
+        check(plans(c) == 1 && plans(other) == 1, "200 listings at once: one answered, the others wait; another device's is its own (\(plans(c)), \(plans(other)))")
+    }
+    let end = Date().addingTimeInterval(5)
+    while Date() < end, plans(c) < 2 { usleep(20_000) }
+    usleep(1_300_000)
+    let answers = r.box.all.filter { $0.0.knownOp == .syncPlan && $0.1 == ObjectIdentifier(c) }.map(\.0)
+    check(answers.count == 2 && answers.last?.steps?.map(\.name) == ["newest.txt"], "then one more, a second later, of the newest (\(answers.count): \(String(describing: answers.last?.steps)))")
+    // Unpaired while one waits: never planned.
+    r.offer(.syncList(folder: "0123456789abcdef", entries: [], skipped: 0), from: other)
+    r.offer(.syncList(folder: "0123456789abcdef", entries: [], skipped: 0), from: other)
+    let before = r.box.all.count
+    ctx.peers[ObjectIdentifier(other)]?.paired = false
+    r.hub.update(ctx); r.flush()
+    usleep(1_300_000); r.flush()
+    check(!r.box.all.dropFirst(before).contains { $0.1 == ObjectIdentifier(other) && $0.0.steps != nil }, "a device unpaired while its listing waits: no plan")
+}
+
 print("file-hub: \(checks - failures)/\(checks) checks passed")
 exit(failures == 0 ? 0 : 1)

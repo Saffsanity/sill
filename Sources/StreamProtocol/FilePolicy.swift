@@ -839,6 +839,15 @@ public enum FilesMenu {
         }
     }
 
+    /// The connection that takes files chosen for the device of `key` (its paired key), once they are chosen: `chosen`, the
+    /// one the menu showed, while it is still that device's; else that device's newest (it left and came back while the
+    /// panel was open); nil when it has none. By the key, never by the connection alone: one that is gone can lend its
+    /// identity to another device's. `connections` in the order they were made.
+    public static func route<ID: Equatable>(to chosen: ID, key: Data, connections: [(id: ID, key: Data?)]) -> ID? {
+        let its = connections.filter { $0.key == key }.map(\.id)
+        return its.contains(chosen) ? chosen : its.last
+    }
+
     /// The item for the targets' names, in their order (`targets`' devices). Two with one name are told apart by
     /// their order: "iPad…", "iPad (2)…".
     public static func item(names: [String]) -> Item {
