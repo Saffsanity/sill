@@ -519,7 +519,7 @@ vpnoff|timeout|timeoutip|refused|dns|wrongmac|revoked|notsill|gaveup|quit|remove
 remoteoff` picks remotefail's words), the settings cases `remote|remoteinternet|
 remoteslow|remotepair|remoteoff|noremote`, `-SillSettingsPage picture|sound|touch|keyboard|controllers|pencil|files|recording|connection|look|about`
 (Settings opens on that menu's page instead of its first screen; since 2026-12-21 every `-SillSettingsScroll <key>`
-opens the page of its row and scrolls it there, the keys in SettingsMenus.anchor, `textfields` and `appskeyboard` among
+opens the page of its row and scrolls it there, the keys in SettingsMenus.anchor, `textfields` among
 them, `cameracorner`, `getfiles`, `sync`,
 `unlock`, `background`, `direct`, `away`, `smoothing` and `tour` new with the menus; `fullscreen` stays on the first
 screen; Settings itself always opens on its first screen), `-SillSettingsEnd 1` (Settings'
@@ -747,7 +747,7 @@ its bottom edge: photograph it on a larger simulator, or in the normal app.
 `-SillKeyboard 1` raises the software keyboard for real in a live session (the
 mock only lights the button), `-SillKeyboardToggle <s>[,<s>…]` toggles it at
 those seconds as the Keyboard button does, `-SillTextField '<event>@<s>[;…]'` makes a tap in a text field on the Mac at
-s seconds with no Mac to say so (`tap`, or `tap-low` at the picture's foot: Keyboard for Text Fields brings the keyboard up, in the mock too; `field` and
+s seconds with no Mac to say so (`tap`, or `tap-low` at the picture's foot: Keyboard for Text Fields, off by default, brings the keyboard up with `-Sill.textFieldKeyboard 1`, in the mock too; `field` and
 `leave`: the cursor comes to a field, or leaves it, by itself; `spotlight` and `button`: those buttons), and in a live session (the normal
 app with `-SillConnect`, or `-SillLive 1`) `-SillDrawer 1`, `-SillSettings 1`
 and `-SillScaleOpen 1` open theirs 1.5 s after the stream starts

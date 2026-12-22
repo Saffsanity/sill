@@ -126,9 +126,9 @@ struct ContentView: View {
 /// * `-SillWindowMenu 1` — open the first thumbnail's traffic lights and keep them open (`N`: the Nth's).
 /// * `-SillTextField '<event>@<s>[;…]'` — Keyboard for Text Fields with no Mac to say where a tap landed: at s seconds
 ///   `tap` or `tap-low` (a tap in a text field in the middle, or at the foot, of the picture: the software keyboard
-///   comes up, in the mock too, and on its side the picture moves up for the low one), `field` or `leave` (the Mac's cursor
+///   comes up with `-Sill.textFieldKeyboard 1`, in the mock too, and on its side the picture moves up for the low one), `field` or `leave` (the Mac's cursor
 ///   comes to a field, or leaves it, by itself), `spotlight` (its button) or `button` (the Keyboard button), so the
-///   harness can photograph the keyboard that came up, or did not (`-Sill.textFieldKeyboard 0`, `-SillFullScreen 1`).
+///   harness can photograph the keyboard that came up, or did not (the switch off, as by default, or `-SillFullScreen 1`).
 /// * `-SillKeyboard 1` — start with the software keyboard shown: in the mock only the Keyboard
 ///   button lights (a real keyboard upsets the fake screen); under `-SillLive 1` and in the normal
 ///   app (with `-SillConnect`) the input view takes first responder half a second after the stream

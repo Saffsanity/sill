@@ -1656,11 +1656,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   each edit that sends ⇧Return asks, and where the Mac says chat box the fence goes
   back (`answered`) and a correction across those breaks goes as one guarded edit
   (`Action.guarded`); pure, `Tests/checks/soft-newlines`; pbxproj A428/F428),
-  `TextFieldKeyboard` (Keyboard for Text Fields, #310 and #470, Settings › Keyboard and Dictation, on unless turned off,
+  `TextFieldKeyboard` (Keyboard for Text Fields, #310 and #470, Settings › Keyboard and Dictation, off unless turned on,
   `Sill.textFieldKeyboard`: when the software keyboard comes up by itself for a tap in a text field on the Mac or for
   Spotlight, when it goes, and what the person's own hand settles; `TextFieldLift`, how far the picture moves up on a
-  screen on its side so that the field shows over it; and `AppsKeyboard`, Keyboard When Apps Opens, on unless turned off,
-  `Sill.appsKeyboard`; pure, `Tests/checks/text-field-keyboard`; pbxproj A64A/F64A) with its glue `TextFieldKeyboardLink`
+  screen on its side so that the field shows over it; pure, `Tests/checks/text-field-keyboard`; pbxproj A64A/F64A) with its glue `TextFieldKeyboardLink`
   (the InputOverlayProxy's: the session's kind 64 and clicks in, the keyboard up and away through the proxy;
   `TextFieldInView`, the picture's move; the client's side of kind 64; DEBUG `-SillTextField`; pbxproj A64B/F64B),
   `DictationRecord` (DEBUG builds only, the whole file: while Dictated Line Breaks
@@ -1674,7 +1673,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Send ⌘ Shortcuts to ‹Mac› (#129's key commands behind a switch: Settings ›
   This iPad › Keys, a Mac running the iPad app alone, on unless turned off,
   `Sill.macKeyCommands`, never sent; `claims`, the input view's key commands on a
-  Mac with it on, DEBUG `-SillMacKeyCommands` over both; its words); pure,
+  Mac with it on, DEBUG `-SillMacKeyCommands` over both; its words; and `AppsKeyboard`,
+  Keyboard When Apps Opens, off unless turned on, `Sill.appsKeyboard`, under Settings › Keys: whether the
+  Apps list opens with the keyboard in its search box, #447); pure,
   `Tests/checks/hardware-keyboard`; pbxproj AC01/FC01), `DeviceIdlePolicy` (when Sill
   holds the device's own auto-lock off: while a window the person can see streams,
   until 10 minutes after the person last used it, and what counts as the person's

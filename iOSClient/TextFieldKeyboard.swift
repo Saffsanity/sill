@@ -18,10 +18,10 @@ import Foundation
 ///
 /// Pure: times the caller's, checked in Tests/checks/text-field-keyboard. TextFieldKeyboardLink is the glue.
 struct TextFieldKeyboard: Equatable {
-    /// UserDefaults' key of the switch, this device's own (`-Sill.textFieldKeyboard 0` turns it off for one run). Off, the
-    /// Mac is told to stop looking (`ask`).
+    /// UserDefaults' key of the switch, this device's own (`-Sill.textFieldKeyboard 1` turns it on for one run), off unless
+    /// turned on (Noah, 2026-12-22: "Both off by default"). Off, the Mac is told to stop looking (`ask`).
     static let key = "Sill.textFieldKeyboard"
-    static let defaultOn = true
+    static let defaultOn = false
 
     /// The switch as UserDefaults holds it: the pane's Bool, or a launch argument's string.
     static func on(stored: Any?) -> Bool {
@@ -129,7 +129,8 @@ struct TextFieldKeyboard: Equatable {
     enum Ask: Equatable { case on, stop }
 
     /// What to tell the Mac: to stop looking at its text fields while the switch is off, and to go on once it is on again.
-    /// A connection starts on, so nothing goes for a switch that is on. `stopped`: what this connection's Mac was last
+    /// A connection starts on (a device of #500's says nothing), so nothing goes for a switch that is on, and `stop` as soon as
+    /// the Mac says it reads it for one that is off. `stopped`: what this connection's Mac was last
     /// told; nothing goes to a Mac whose window list does not say it reads it.
     static func ask(hostSays: Bool, switchOn: Bool, stopped: Bool) -> (send: Ask?, stopped: Bool) {
         guard hostSays else { return (nil, false) }
@@ -165,40 +166,5 @@ enum TextFieldLift {
         guard let tapped, let keyboard, keyboard.width * 2 > pane.width, keyboard.maxY >= pane.maxY,
               keyboard.minY > pane.minY, keyboard.minY < pane.maxY else { return 0 }
         return max(0, min(pane.minY + tapped + clearance - keyboard.minY, pane.maxY - keyboard.minY)).rounded(.up)
-    }
-}
-
-/// Keyboard When Apps Opens (Noah, 2026-12-21: "can we make the keyboard envoke on app button press a toggle?"): on, the Apps
-/// button opens its list ready to search, with the keyboard up (issue #447, PR #454); off, the list opens without it and
-/// the search box brings it up when tapped. With a hardware keyboard no keyboard comes up either way, so its keys search at
-/// once as before. This device's own, read as the list opens, never sent.
-///
-/// Pure, checked in Tests/checks/text-field-keyboard.
-enum AppsKeyboard {
-    static let key = "Sill.appsKeyboard"
-    static let defaultOn = true
-
-    /// What a list that opens now does with the keyboard.
-    enum Opening: Equatable {
-        /// The search box takes it.
-        case search
-        /// Nothing: the person's own stays up as it is, typing to the Mac; else none comes.
-        case leave
-        /// The one that came up by itself for a text field goes, as the list opens without one.
-        case putAway
-    }
-
-    /// `up`: a keyboard is up now, and `byItself` it came up for a text field (TextFieldKeyboard.ours), which is no one's
-    /// to keep: the list has it, or it goes. `attached`: a hardware keyboard is. `searches`: the list has a search box (a
-    /// locked Mac's has none).
-    static func opening(switchOn: Bool, up: Bool, byItself: Bool, attached: Bool, searches: Bool) -> Opening {
-        if up, !byItself { return .leave }
-        if switchOn || attached, searches { return .search }
-        return up ? .putAway : .leave
-    }
-
-    enum Copy {
-        static let title = "Keyboard When Apps Opens"
-        static let footnote = "Apps opens its list ready to search, with the keyboard up. Off, the keyboard waits until you tap the search box."
     }
 }

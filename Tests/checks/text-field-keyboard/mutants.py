@@ -61,15 +61,10 @@ MUTANTS = [
     ("M2 told again and again", "        guard switchOn == stopped else { return (nil, stopped) }\n", ""),
     ("M3 the wrong way round", "        return (switchOn ? .on : .stop, !switchOn)", "        return (switchOn ? .stop : .on, !switchOn)"),
     # The switches and the words.
-    ("K1 off by default", "    static let key = \"Sill.textFieldKeyboard\"\n    static let defaultOn = true", "    static let key = \"Sill.textFieldKeyboard\"\n    static let defaultOn = false"),
-    ("K2 Apps off by default", "    static let key = \"Sill.appsKeyboard\"\n    static let defaultOn = true", "    static let key = \"Sill.appsKeyboard\"\n    static let defaultOn = false"),
+    ("K1 on by default", "    static let defaultOn = false", "    static let defaultOn = true"),
+    ("K4 nothing stored read as on", "        default: return defaultOn", "        default: return true"),
+    ("K5 the key renamed (a stored choice lost)", "\"Sill.textFieldKeyboard\"", "\"Sill.fieldKeyboard\""),
     ("K3 a launch argument's \"0\" is on", "        case let text as String: return NSString(string: text).boolValue\n", ""),
-    # The Apps list.
-    ("L1 the search box takes the person's keyboard", "        if up, !byItself { return .leave }\n", ""),
-    ("L2 the switch ignored", "        if switchOn || attached, searches { return .search }", "        if searches { return .search }"),
-    ("L3 a list with no search box", "        if switchOn || attached, searches { return .search }", "        if switchOn || attached { return .search }"),
-    ("L5 a hardware keyboard's keys go nowhere", "        if switchOn || attached, searches { return .search }", "        if switchOn, searches { return .search }"),
-    ("L4 one that came up by itself stays over the list", "        return up ? .putAway : .leave", "        return .leave"),
 ]
 exe = os.path.join(OUT, "mutant")
 caught = 0

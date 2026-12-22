@@ -7,7 +7,7 @@ own notes are in 2026-12-09-text-focus.md: kind 64, the hello's `textFocus`, the
 
 **What it does.** Tap a text field on the Mac and the device's keyboard comes up by itself; it goes away when the cursor
 leaves the field. On a screen on its side the picture moves up so the field shows over the keyboard. Settings › Keyboard
-and Dictation has Keyboard for Text Fields and Keyboard When Apps Opens, both on unless turned off.
+and Dictation has Keyboard for Text Fields and, under Keys, Keyboard When Apps Opens, both off unless turned on.
 
 **The wire** (docs/COMPATIBILITY.md): #500's message says when the state changes, so a tap in a field that has the cursor
 already (a note, a chat's text box, Terminal: most taps) says nothing. The Mac now also says `tap`, to the device that
@@ -49,8 +49,17 @@ glue on the InputOverlayProxy, which says of every change who made it (the rule,
 Screen putting it aside). `TextFieldLift` and `TextFieldInView` move the picture on its side. `ownKeyboard` in the
 rule's situation is for #403's keyboard, and `fullScreen` for #528's swipe: each is one word to change there.
 
-**Defaults taken, for Noah to confirm.** Keyboard for Text Fields on (his rule of 2026-11-18 is off for new behaviour; the
-census suggested on); Keyboard When Apps Opens on (as today); Spotlight's button brings the keyboard up; none in Full
+**The switches' defaults (Noah, 2026-12-22: "Both off by default").** Both were on until then. Keyboard for Text Fields off:
+the Mac is told to stop as soon as its window list says it reads that, so it looks at no field unless a device wants it.
+Keyboard When Apps Opens off changes what 0.7.0 and the test build do: Apps opens its list without the keyboard. Only a value
+that was never stored reads as the default, so a choice made in a test build stays.
+
+**One `AppsKeyboard` with branch fix-071-keys-2 (#582), which has the same switch.** The type, its check and mutants, the row
+(first in Keys, after Arrow Keys), `AppDrawer.searchesOnOpen` and the documents' lines are that branch's, letter for letter
+and in the same places, so either branch may land first. This branch adds one thing where the list opens: a keyboard that
+came up by itself for a text field goes to the search box, or goes.
+
+**Defaults taken, for Noah to confirm.** Spotlight's button brings the keyboard up; none in Full
 Screen; a button that opens a field (New Note) brings up none, only a tap in the field does; the picture moves up on its
 side; with a hardware keyboard the Apps list is ready to type in whatever its switch says, since no keyboard comes up for it.
 
@@ -63,7 +72,12 @@ simulator. 27 photos on the agents' Duo (`Scripts/harness-photos/text-fields-duo
 flat, on its side, in large type, off, and dimmed for an older Mac; the keyboard for a tap, for Spotlight and with Apps,
 and none for a field the app moves to, with the switch off, after the hand, in Full Screen and with a hardware keyboard.
 
-**Found on the way.** The agents' simulator had seen a hardware keyboard, so iOS there kept every software keyboard off the
+**Verified (2026-12-22, both off).** text-field-keyboard 108 with 49 mutants, hardware-keyboard 82 with the Apps switch's 8,
+settings-menus 366 with the row's 4; the app's sources typechecked. The photos of 2026-12-21 show both on, the Apps row second on
+the page; the cases now turn a switch on where they show it at work.
+
+**Found on the way.** The touch rig (Tests/touchrig) no longer compiled in the test build: it lacked PenStrokes.swift and the
+video rectangle's `screenScale`. It compiles again. The agents' simulator had seen a hardware keyboard, so iOS there kept every software keyboard off the
 screen and photos showed the button lit over none: harness-photos.sh now tells it otherwise when a case has
 `-SillHardwareKeyboard 0`.
 

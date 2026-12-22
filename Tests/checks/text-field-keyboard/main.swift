@@ -1,4 +1,4 @@
-// iOSClient/TextFieldKeyboard.swift on its own: Keyboard for Text Fields (issues #310 and #470) and Keyboard When Apps Opens.
+// iOSClient/TextFieldKeyboard.swift on its own: Keyboard for Text Fields (issues #310 and #470).
 //   swiftc -O iOSClient/TextFieldKeyboard.swift Tests/checks/text-field-keyboard/main.swift -o .build/checks/text-field-keyboard/check
 import CoreGraphics
 import Foundation
@@ -324,38 +324,12 @@ for on in [true, false] { for stopped in [true, false] {
 
 // MARK: - The switches and the words
 
-check(T.key == "Sill.textFieldKeyboard" && T.defaultOn, "Keyboard for Text Fields: its key, on unless turned off")
-check(T.on(stored: nil) && T.on(stored: true) && !T.on(stored: false), "never set: on; set: as set")
-check(!T.on(stored: "0") && T.on(stored: "1") && T.on(stored: 7.5), "a launch argument's string; anything else is the default")
+check(T.key == "Sill.textFieldKeyboard" && !T.defaultOn, "Keyboard for Text Fields: its key, off unless turned on")
+check(!T.on(stored: nil) && T.on(stored: true) && !T.on(stored: false), "never set: off; set, either way: as set")
+check(!T.on(stored: "0") && T.on(stored: "1") && !T.on(stored: Date(timeIntervalSince1970: 0)), "a launch argument's string; anything else is the default")
 check(T.Copy.title == "Keyboard for Text Fields", "its title")
 check(T.Copy.footnote(mac: "Mac mini") == "Tap a text field on Mac mini and the keyboard comes up by itself. It goes away when you leave the field. Not in Full Screen or with a keyboard connected.", "its footnote")
 check(T.Copy.olderMac(mac: "Mac mini") == "Update Sill on Mac mini to use this.", "an older Mac's line")
-typealias A = AppsKeyboard
-check(A.key == "Sill.appsKeyboard" && A.defaultOn, "Keyboard When Apps Opens: its key, on unless turned off (as the Apps button did before)")
-check(A.Copy.title == "Keyboard When Apps Opens", "its title")
-check(A.Copy.footnote == "Apps opens its list ready to search, with the keyboard up. Off, the keyboard waits until you tap the search box.", "its footnote")
-
-// MARK: - The Apps list
-
-func apps(_ on: Bool, up: Bool = false, byItself: Bool = false, attached: Bool = false, searches: Bool = true) -> A.Opening {
-    A.opening(switchOn: on, up: up, byItself: byItself, attached: attached, searches: searches)
-}
-for searches in [true, false] {
-    check(apps(true, searches: searches) == (searches ? .search : .leave),
-          "on, no keyboard: \(searches ? "the search box takes it" : "a locked Mac's list has no search box, none comes")")
-    check(apps(false, searches: searches) == .leave, "off, no keyboard: none comes (search box: \(searches))")
-    for on in [true, false] {
-        for attached in [true, false] {
-            check(apps(on, up: true, attached: attached, searches: searches) == .leave,
-                  "the person's own keyboard stays theirs (switch \(on), a hardware keyboard \(attached), search box \(searches))")
-        }
-        check(apps(on, attached: true, searches: searches) == (searches ? .search : .leave),
-              "a hardware keyboard's keys search at once, the switch \(on): no keyboard comes up for them (search box \(searches))")
-    }
-    check(apps(false, up: true, byItself: true, searches: searches) == .putAway, "off, one that came up by itself goes (search box \(searches))")
-}
-check(apps(true, up: true, byItself: true) == .search, "on, one that came up by itself goes to the search box")
-check(apps(true, up: true, byItself: true, searches: false) == .putAway, "and away where there is none")
 
 // MARK: - The wiring, as text
 
@@ -365,8 +339,12 @@ let link = text("TextFieldKeyboardLink.swift"), proxy = text("InputOverlay.swift
 let client = text("StreamClient.swift"), panel = text("HostSettingsPanel.swift")
 check(link.contains("hardwareKeyboard: proxy.policy.attached") && link.contains("open: !proxy.policy.takers.isEmpty") && link.contains("fullScreen: fullScreen"),
       "the situation is the proxy's own, and Full Screen's")
-check(screen.contains("AppDrawer.keyboardOnOpen(up: keyboardShown, byItself: overlay.textFields.rule.ours, attached: overlay.policy.attached, client: client)"),
-      "the Apps list asks with what is so")
+check(screen.contains("""
+                if open, overlay.textFields.rule.ours {
+                    let searches = AppDrawer.searchesOnOpen(personsKeyboardUp: false, hardwareKeyboard: overlay.policy.attached, client: client)
+                    drawerSearchPending = searches
+                    if !searches { overlay.byItself(up: false) }
+"""), "a keyboard that came up by itself goes to the Apps list's search box, or goes")
 check(proxy.contains("textFields.keyboard(up: policy.isOwn, by: mover)"), "the proxy tells every change of the person's keyboard")
 check(proxy.contains("if shown, !textFields.rule.comesBack { return }"), "a text field's keyboard whose field is gone is not brought back")
 check(proxy.contains("\"taken down\", by: .aside)") && proxy.contains("\"put aside with the controls\", by: .aside)") && proxy.contains("by: .rule)"),

@@ -84,9 +84,9 @@ enum SettingsMenus {
         // Touch and Trackpad.
         case touchMode, trackpadSpeed, holdThenDrag, reverseScrolling, followPointer, thumbnailHold, gestures, pinch
         // Keyboard and Dictation.
-        /// Keyboard for Text Fields (TextFieldKeyboard), then Keyboard When Apps Opens (AppsKeyboard).
-        case textFields, appsKeyboard
-        /// The Keys group: Arrow Keys, Hold to Lock Modifiers, Dictated Line Breaks and its record, Send ⌘ Shortcuts.
+        /// Keyboard for Text Fields (TextFieldKeyboard).
+        case textFields
+        /// The Keys group: Arrow Keys, Keyboard When Apps Opens (AppsKeyboard), Hold to Lock Modifiers, Dictated Line Breaks and its record, Send ⌘ Shortcuts.
         case hideThumbnails, clipboard, keys
         // Game Controllers: Game Controller, then Touch Controller.
         case gameController
@@ -147,7 +147,7 @@ enum SettingsMenus {
                     .smoothing, .largerPicture, .startInFullScreen, .shake, .pictureInPicture, .statsForNerds]
         case .sound: return [.sendAudio, .microphone]
         case .touch: return [.touchMode, .trackpadSpeed, .holdThenDrag, .reverseScrolling, .followPointer, .thumbnailHold, .gestures, .pinch]
-        case .keyboard: return [.textFields, .appsKeyboard, .hideThumbnails, .clipboard, .keys]
+        case .keyboard: return [.textFields, .hideThumbnails, .clipboard, .keys]
         case .controllers: return [.gameController]
         case .pencil: return [.pencil]
         case .files: return [.sendFiles, .getFiles, .syncFolder, .camera]
@@ -223,7 +223,7 @@ enum SettingsMenus {
         case .fullScreen, .startInFullScreen, .shake: return h.fullScreen
         case .menus, .version, .deviceHeading: return true
         case .smoothing, .trackpadSpeed, .holdThenDrag, .reverseScrolling, .followPointer, .thumbnailHold, .gestures,
-             .pinch, .textFields, .appsKeyboard, .keys, .gameController, .recording,
+             .pinch, .textFields, .keys, .gameController, .recording,
              .name, .keepInBackground, .tour, .thanks, .statsForNerds:
             return true
         case .largerPicture: return h.largerPicture
@@ -317,9 +317,9 @@ enum SettingsMenus {
             add("pinch")
         case .keyboard:
             add("text fields")
-            add("the Apps list")
             add("the clipboard", h.clipboard)
             add("arrow keys", h.arrowKeys)
+            add("the Apps list")
             add("modifier keys")
             add("dictated line breaks")
             add("⌘ shortcuts", h.macKeyCommands)
@@ -381,7 +381,6 @@ enum SettingsMenus {
         case "commands": return .keys
         case "hold": return .thumbnailHold
         case "textfields": return .textFields
-        case "appskeyboard": return .appsKeyboard
         case "typing": return .hideThumbnails
         case "clipboard", "clipboardgroup": return .clipboard
         case "pinch": return .pinch
@@ -415,8 +414,7 @@ enum SettingsMenus {
     }
 
     /// Every key `anchor` takes, for the check and docs/BUILD-AND-RUN.md.
-    static let anchorKeys = ["gestures", "sound", "mute", "reverse", "follow", "touch", "speed", "commands", "hold", "textfields",
-                             "appskeyboard", "typing",
+    static let anchorKeys = ["gestures", "sound", "mute", "reverse", "follow", "touch", "speed", "commands", "hold", "textfields", "typing",
                              "clipboard", "clipboardgroup", "pinch", "pip", "holddrag", "fullscreen", "vdesk", "bring", "keys",
                              "camera", "cameracorner", "appicon", "recording", "pencil", "files", "getfiles", "sync", "thanks",
                              "name", "gamepad", "mic", "unlock", "background", "direct", "away", "smoothing", "tour",

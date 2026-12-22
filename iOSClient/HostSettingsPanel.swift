@@ -176,14 +176,14 @@ struct HostSettingsPanel: View {
         _ = storedThumbnailHold
         return ThumbnailHold.seconds(stored: UserDefaults.standard.object(forKey: ThumbnailHold.key))
     }
-    /// This device's Keyboard for Text Fields (TextFieldKeyboard): on unless turned off, read by the stream screen at each
-    /// tap; a change tells the Mac to stop looking or to go on. And Keyboard When Apps Opens (AppsKeyboard): on unless
-    /// turned off, read as the Apps list opens, never sent.
+    /// This device's Keyboard for Text Fields (TextFieldKeyboard): off unless turned on, read by the stream screen at each
+    /// tap; a change tells the Mac to go on looking or to stop.
     @AppStorage(TextFieldKeyboard.key) private var textFieldKeyboard = TextFieldKeyboard.defaultOn
-    @AppStorage(AppsKeyboard.key) private var appsKeyboard = AppsKeyboard.defaultOn
     /// This iPhone's Hide Thumbnails While Typing (PhoneKeyboardLift.switchKey): off unless turned on, read by
     /// the stream screen held upright while the keyboard is up, never sent; offered on an iPhone alone.
     @AppStorage(PhoneKeyboardLift.switchKey) private var hideThumbnailsWhileTyping = PhoneKeyboardLift.defaultOn
+    /// This device's Keyboard When Apps Opens (AppsKeyboard): off unless turned on, read as the Apps list opens, never sent.
+    @AppStorage(AppsKeyboard.key) private var appsKeyboard = AppsKeyboard.defaultOn
     /// This device's switch for Follow the Pointer (PR #327, issue #311; StreamZoom.FollowPointer): off
     /// unless turned on, read by the on-screen trackpad at each move of its pointer, never sent.
     @AppStorage(StreamZoom.FollowPointer.key) private var followPointer = StreamZoom.FollowPointer.defaultOn
@@ -253,7 +253,7 @@ struct HostSettingsPanel: View {
     }
     /// DEBUG `-SillSettingsScroll <key>`: Settings opens on the page of the key's row and scrolls to it, so a photo of
     /// a short screen shows it (SettingsMenus.anchor: `gestures`, `sound`, `mute`, `reverse`, `follow`, `touch`,
-    /// `speed`, `commands`, `hold`, `textfields`, `appskeyboard`, `typing`, `clipboard`, `clipboardgroup`, `pinch`, `pip`, `holddrag`, `fullscreen`,
+    /// `speed`, `commands`, `hold`, `textfields`, `typing`, `clipboard`, `clipboardgroup`, `pinch`, `pip`, `holddrag`, `fullscreen`,
     /// `vdesk`, `bring`, `keys`, `camera`, `cameracorner`, `appicon`, `recording`, `pencil`, `files`, `getfiles`, `sync`,
     /// `thanks`, `name`, `gamepad`, `mic`, `unlock`, `background`, `direct`, `away`, `smoothing`, `tour`, `stats`;
     /// `-SillMicCase` sets the microphone's state). DEBUG `-SillSettingsPage <page>` (`picture`, `sound`, `touch`, `keyboard`,
@@ -1081,7 +1081,6 @@ struct HostSettingsPanel: View {
         case .gestures: return AnyView(gesturesRows)
         case .pinch: return AnyView(pinchRows)
         case .textFields: return AnyView(textFieldsRow)
-        case .appsKeyboard: return AnyView(appsKeyboardRow)
         case .hideThumbnails: return AnyView(hideThumbnailsRow)
         case .clipboard: return AnyView(clipboardRows)
         case .keys: return AnyView(keys)
@@ -1736,18 +1735,6 @@ struct HostSettingsPanel: View {
         Footnote(text: TextFieldKeyboard.Copy.footnote(mac: mac), top: offered ? 6 : 0)
     }
 
-    /// Keyboard When Apps Opens (Noah, 2026-12-21; AppsKeyboard): for every Mac.
-    @ViewBuilder private var appsKeyboardRow: some View {
-        Rows {
-            Toggle(isOn: $appsKeyboard) {
-                Text(AppsKeyboard.Copy.title).foregroundStyle(Palette.text)
-            }
-            .padding(.vertical, 6)          // as above
-            .rowFrame()
-        }
-        Footnote(text: AppsKeyboard.Copy.footnote)
-    }
-
     /// Hide Thumbnails While Typing (PhoneKeyboardLift): the thumbnails' row of an iPhone held upright while the keyboard
     /// is up. On every iPhone, the iPhone Duo too (its cover), never on an iPad.
     @ViewBuilder private var hideThumbnailsRow: some View {
@@ -2010,6 +1997,15 @@ struct HostSettingsPanel: View {
             }
             Footnote(text: PhoneKeyRow.Copy.footnote)
         }
+        // Keyboard When Apps Opens (AppsKeyboard), on every device.
+        Rows {
+            Toggle(isOn: $appsKeyboard) {
+                Text(AppsKeyboard.Copy.title).foregroundStyle(Palette.text)
+            }
+            .padding(.vertical, 6)          // two lines on the Duo's cover and at larger text
+            .rowFrame()
+        }
+        Footnote(text: AppsKeyboard.Copy.footnote)
         Rows {
             Toggle(isOn: $holdToLock) {
                 Text(ModifierLock.Copy.title).foregroundStyle(Palette.text)

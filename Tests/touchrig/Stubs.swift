@@ -13,8 +13,9 @@ enum Palette {
 }
 
 enum HEVCDisplayView {
-    /// Aspect-fit, as the real one draws the video.
-    static func videoRect(in bounds: CGRect, videoSize: CGSize) -> CGRect {
+    /// Aspect-fit, as the real one draws the video but for the hairline PictureFit gives up (`screenScale`, not asked by
+    /// surfaces from before it).
+    static func videoRect(in bounds: CGRect, videoSize: CGSize, screenScale: CGFloat? = nil) -> CGRect {
         guard videoSize.width > 0, videoSize.height > 0, bounds.width > 0, bounds.height > 0 else { return .zero }
         let scale = min(bounds.width / videoSize.width, bounds.height / videoSize.height)
         let w = videoSize.width * scale, h = videoSize.height * scale
