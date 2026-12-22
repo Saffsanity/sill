@@ -1878,12 +1878,12 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `MenuRow` a menu's row), `SettingsPager` (since 2026-12-22 what draws Settings' first screen with a menu's page over
   it: the first screen stays, the page slides over it whole, nothing in either animated or measured by where it is, and
   comes back with a finger; `SettingsPlaceKeeper`, `SettingsScreen` and `SettingsMark`, where the rows are left through a
-  turn, a fold and a closing; `SettingsPageHeader`, a page's header; `SettingsMenuButtons`, the menus as buttons;
+  turn, a fold and a closing; `SettingsPageHeader`, a page's header;
   `SettingsRuler`, DEBUG `-SillSettingsRulers`; pbxproj A6B3/F6B3), `SettingsPlace` (its rules, pure: `SettingsMotion`,
   how far each screen stands aside and how dark, `SettingsPlace` and `SettingsPlaceMemory`, a place told by a row and not
-  by a distance; `Tests/checks/settings-look`; pbxproj A6B1/F6B1), `SettingsLook` (the four looks of the first screen and
-  of a page's header, `standard` the one Sill has, three offered to Noah on 2026-12-22; a menu's short name and symbol;
-  pure, `Tests/checks/settings-look`; pbxproj A6B2/F6B2), `SettingsHarness` (DEBUG `-SillSettingsGo`: Settings' moves at
+  by a distance; `Tests/checks/settings-look`; pbxproj A6B1/F6B1), `SettingsLook` (the four looks of the first screen,
+  `standard` the one Sill has, three offered to Noah on 2026-12-22: its footnotes, its menus' cards and the words under
+  their names; pure, `Tests/checks/settings-look`; pbxproj A6B2/F6B2), `SettingsHarness` (DEBUG `-SillSettingsGo`: Settings' moves at
   set times for photos; pbxproj A6B0/F6B0), `SettingsMenus` (Settings' first screen and its menus: every group of rows, `Row`, on
   exactly one page or the first screen, each page's order, which menus show here, `Here`, their summaries, the two
   parts of a screen and how they go around the fold, where each `-SillSettingsScroll` key and `-SillSettingsPage`
