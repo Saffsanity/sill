@@ -1,0 +1,5 @@
+# `mic-device`
+
+**Checks:** the device's own rules for its microphone (`DeviceMicrophone`, docs/microphone-plan.md §3.3, §3.5): what a call does to the recording (`Hold`: paused as it begins, over at its end; iOS never saying the end, the microphone tried again as Sill comes back, the switch goes on, a session begins, a headset comes or 15 seconds pass, and paused as a call again should the engine not start; the row and the Mac told of the call until the engine runs, and of none once nothing starts; an engine that would not start for another reason said as no microphone; 20,000 random lives in which, after a look, only a call that is on holds a microphone the Mac wants); how often the voice engine is made again as the sound's route changes (`Restarts`: a headset that settles after three changes goes on, one whose change comes back at every start stops after five, against the rule before it, a change now and then never stopped); the device awake while it records and counted from its stop after; the row's words with and without the sentence that says so.
+
+**Compiles:** `iOSClient/DeviceMicrophone.swift` (`swiftc`)
