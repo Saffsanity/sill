@@ -112,8 +112,10 @@ MUTANTS = {
                                          "        return room(size: whole, insets: insets, choice: .safeArea, topIsStatusBar: topIsStatusBar,\n"),
     # Start in Full Screen (#416).
     "T1 the switch ignored": ("guard l.session != nil, l.switchOn else { over = true; return false }", "guard l.session != nil else { over = true; return false }"),
-    "T2 every look hides again": ("            over = true\n            return true\n", "            return true\n"),
-    "T3 whatever brings them back": ("            guard FullScreenPolicy.hideAllowed(l.situation) else { return false }\n            over = true\n", "            over = true\n"),
+    "T2 every look hides again": ("        mutating func hid() { over = true }", "        mutating func hid() {}"),
+    "T3 whatever brings them back": ("            return FullScreenPolicy.hideAllowed(l.situation)\n        }\n\n        /// The controls hid.", "            return true\n        }\n\n        /// The controls hid."),
+    "T18 a refused hide ends the start": ("            return FullScreenPolicy.hideAllowed(l.situation)\n        }\n\n        /// The controls hid.",
+                                          "            over = FullScreenPolicy.hideAllowed(l.situation)\n            return over\n        }\n\n        /// The controls hid."),
     "T4 another key": ('static let startKey = "Sill.startInFullScreen"', 'static let startKey = "Sill.fullScreen"'),
     "T5 before the tour has decided": ("guard !over, l.tourDecided else { return false }", "guard !over else { return false }"),
     "T6 a line that clears an hour later hides them": ("            if heldUp, l.used { over = true; return false }\n", ""),

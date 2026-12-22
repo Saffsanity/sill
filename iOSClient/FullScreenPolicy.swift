@@ -443,7 +443,9 @@ enum FullScreenPolicy {
 
         init() {}
 
-        /// One look, at every change of what it goes by: true when the controls hide now, which ends the start.
+        /// One look, at every change of what it goes by: true when the controls are to hide now. The start is over once they
+        /// did (`hid`), and not before: the screen may refuse, since what it knows can be newer than the look (the tour
+        /// comes up in the same moment as it decides, and only the next look sees it).
         mutating func look(_ l: Look) -> Bool {
             if l.session != session { session = l.session; over = false; heldUp = false }
             guard l.session != nil, l.switchOn else { over = true; return false }
@@ -453,10 +455,11 @@ enum FullScreenPolicy {
             default: break
             }
             if heldUp, l.used { over = true; return false }
-            guard FullScreenPolicy.hideAllowed(l.situation) else { return false }
-            over = true
-            return true
+            return FullScreenPolicy.hideAllowed(l.situation)
         }
+
+        /// The controls hid.
+        mutating func hid() { over = true }
     }
 
     // MARK: The Settings rows

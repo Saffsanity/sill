@@ -27,14 +27,27 @@ for camera in bools { for microphone in bools { for chip in bools { for settings
 
 // MARK: The symbol alone
 
-for full in bools { for list in bools {
-    check(L.compact(.camera, fullScreen: full, panelOpen: list) == (full || list), "the camera's symbol alone in Full Screen and over an open panel (the Apps list, the tour, the pairing overlay)")
-    check(L.compact(.microphone, fullScreen: full, panelOpen: list) == list, "the microphone's over a panel alone: its word stays in Full Screen")
-    check(!L.compact(.chip, fullScreen: full, panelOpen: list), "a chip is what it is")
-    check(L.wide([.camera], fullScreen: full, panelOpen: list) == !(full || list) && L.wide([.chip], fullScreen: full, panelOpen: list)
-          && !L.wide([.microphone], fullScreen: full, panelOpen: list) && !L.wide([], fullScreen: full, panelOpen: list)
-          && L.wide([.microphone, .chip], fullScreen: full, panelOpen: list), "wide: a chip, or the camera's sign with its words")
+for full in bools { for panel in L.Panel.allCases {
+    let open = panel != .none
+    check(L.compact(.camera, fullScreen: full, panel: panel) == (full || open), "the camera's symbol alone in Full Screen and over an open panel (the Apps list, the tour, the pairing overlay)")
+    check(L.compact(.microphone, fullScreen: full, panel: panel) == open, "the microphone's over a panel alone: its word stays in Full Screen")
+    check(!L.compact(.chip, fullScreen: full, panel: panel), "a chip is what it is")
+    check(L.wide([.camera], fullScreen: full, panel: panel) == !(full || open) && L.wide([.chip], fullScreen: full, panel: panel)
+          && !L.wide([.microphone], fullScreen: full, panel: panel) && !L.wide([], fullScreen: full, panel: panel)
+          && L.wide([.microphone, .chip], fullScreen: full, panel: panel), "wide: a chip, or the camera's sign with its words")
 }}
+
+// MARK: Where: the chips' corner, and over the tour and the pairing overlay a row at the top
+
+for landscape in bools { for line in bools {
+    for panel in [L.Panel.none, .appsList] {
+        check(L.corner(landscape: landscape, linkLineShown: line, panel: panel) == ClipboardPolicy.chipCorner(landscape: landscape, linkLineShown: line)
+              && L.row([.camera, .microphone], panel: panel) == nil, "the chips' corner, a column")
+    }
+    check(L.corner(landscape: landscape, linkLineShown: line, panel: .overlay) == .topTrailing, "the top over the tour and the pairing overlay")
+}}
+check(L.row(L.stack(camera: true, microphone: true, chip: false, settingsOpen: false, corner: .topTrailing), panel: .overlay) == [.microphone, .camera],
+      "a row there, the camera's sign in the corner itself")
 
 // MARK: Laid out over the picture
 
@@ -79,7 +92,7 @@ for (name, p, landscape) in pictures { for line in bools { for recording in bool
         if full && line { continue }                                     // the line brings the controls back
         let corner = ClipboardPolicy.chipCorner(landscape: landscape, linkLineShown: line)
         let stack = L.stack(camera: camera, microphone: microphone, chip: chip != nil, settingsOpen: false, corner: corner)
-        let edge = L.edge(width: p.width, wide: L.wide(stack, fullScreen: full, panelOpen: list), recording: recording, landscape: landscape, linkLineShown: line)
+        let edge = L.edge(width: p.width, wide: L.wide(stack, fullScreen: full, panel: list ? .appsList : .none), recording: recording, landscape: landscape, linkLineShown: line)
         let drawn = column(stack, in: p, corner: corner, edge: edge, chip: chip ?? .zero, compact: list, fullScreen: full)
         let what = "\(name), line \(line), recording \(recording), Full Screen \(full), list \(list): \(drawn.map { "\($0.item) \($0.rect)" })"
         laid += 1
@@ -103,6 +116,29 @@ for (name, p, landscape) in pictures { for line in bools { for recording in bool
         }
     }}}
 }}}}}
+// Upright the tour's card fills the picture: its Skip and Next along its foot, its title at its top. The signs, each its
+// symbol alone, are clear of the buttons and of the title's words, wherever the picture is a phone's, upright.
+/// The card TourOverlay draws in the picture: 8 pt in, its title's line 14 pt down (17 pt of type, "What’s New in Sill 0.7.1",
+/// the longest title, 220 pt), its buttons 48 pt high, 12 pt from its foot.
+for (name, p, landscape) in pictures where !landscape {
+    let row = L.row(L.stack(camera: true, microphone: true, chip: false, settingsOpen: false, corner: .topTrailing), panel: .overlay)!
+    let edge = L.edge(width: p.width, wide: L.wide(row, fullScreen: false, panel: .overlay), recording: true, landscape: false, linkLineShown: false)
+    var x = p.width - L.inset
+    var rects: [CGRect] = []
+    for item in row.reversed() {
+        let s = item == .camera ? CGSize(width: 28, height: 28) : CGSize(width: 34, height: 26)
+        x -= s.width
+        rects.append(CGRect(origin: CGPoint(x: x, y: edge), size: s))
+        x -= L.gap
+    }
+    let title = CGRect(x: 22, y: 22, width: 220, height: 21), buttons = CGRect(x: 8, y: p.height - 8 - 12 - 48, width: p.width - 16, height: 48)
+    check(rects.allSatisfy { !$0.intersects(buttons) }, "\(name): the signs off the tour's Skip and Next: \(rects)")
+    if p.width >= 340 { check(rects.allSatisfy { !$0.intersects(title) }, "\(name): and off its title: \(rects)") }
+    // Before the row: the column in the chips' corner lay on Next (the photo of 2026-12-21).
+    let column = CGRect(x: p.width - 8 - 34, y: p.height - 8 - 62, width: 34, height: 62)
+    check(column.intersects(buttons), "\(name): the column in the chips' corner lay on Next")
+}
+
 check(laid > 700 && wideBesideLight > 100, "every shape laid out (\(laid)), wide things past the light in \(wideBesideLight)")
 check(L.edge(width: 393, wide: true, recording: true, landscape: false, linkLineShown: false) == L.inset, "upright without the line the light is at the top, the column at the bottom")
 check(L.edge(width: 1360, wide: true, recording: true, landscape: true, linkLineShown: false) == L.inset, "a wide picture holds both side by side")

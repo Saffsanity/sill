@@ -427,7 +427,14 @@ func at(_ s: S = S(), on: Bool = true, session: Date? = t0, decided: Bool = true
     Start.Look(switchOn: on, session: session, tourDecided: decided, used: used, situation: s)
 }
 /// Whether each look of a fresh screen hides the controls, in turn.
-func hides(_ looks: [Start.Look]) -> [Bool] { var start = Start(); return looks.map { start.look($0) } }
+func hides(_ looks: [Start.Look]) -> [Bool] {
+    var start = Start()
+    return looks.map { look in
+        let hides = start.look(look)
+        if hides { start.hid() }
+        return hides
+    }
+}
 check(hides([at()]) == [true], "on, a new session streaming: the controls hide")
 check(hides([at(on: false), at(on: false)]) == [false, false], "off (the default): they never hide by themselves")
 check(hides([at(), at(), at()]) == [true, false, false], "once in a session: controls brought back stay")
@@ -449,6 +456,16 @@ for (s, name) in [(S(linkLine: true), "the link's line"), (S(coversScreen: false
 }
 check(hides([at(S(linkLine: true)), at(session: t1, used: true)]) == [false, true], "a start held up in one session says nothing of the next")
 check(hides([at(used: true)]) == [true], "a touch in the second before the tour decides ends no start")
+do {
+    // The tour comes up in the same moment as it decides: the look still says "nothing is up", and the screen, which knows
+    // better, refuses the hide. The start was over there and then, and the controls stayed after What's New (seen in the photos).
+    var start = Start()
+    check(start.look(at()), "the look, a moment behind: hide")
+    check(!start.look(at(S(tour: true))), "What's New is on screen: wait")
+    check(start.look(at()), "and once it is gone they hide after all, since they had not hidden")
+    start.hid()
+    check(!start.look(at()), "hidden: over")
+}
 // Turned on in the middle of a session, in Settings here or by another window: "each time you connect" is from the next one.
 check(hides([at(on: false), at(S(somethingOpen: true)), at(), at(session: t1)]) == [false, false, false, true], "turned on in Settings: from the next session")
 check(hides([at(on: false), at(), at()]) == [false, false, false], "turned on by another window: this one's controls stay")
@@ -460,7 +477,7 @@ struct Screen {
     /// The rule before: marked by the connection's own time.
     var startedFor: Date?, hidesBefore: [String] = []
     mutating func look(_ when: String) {
-        if start.look(at(s, on: on, session: clock.beganAt)) { hides.append(when) }
+        if start.look(at(s, on: on, session: clock.beganAt)) { start.hid(); hides.append(when) }
         if on, let c = clock.connectedAt, startedFor != c, FullScreenPolicy.hideAllowed(s) { hidesBefore.append(when); startedFor = c }
     }
 }

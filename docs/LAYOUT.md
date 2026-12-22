@@ -1701,7 +1701,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `CameraChip` (the indicator in the chip corner: "Camera" over "‹app› on ‹Mac›" with Stop, "Camera Paused",
   the symbol alone in Full Screen and over an open panel; A467/F467) and `LiveSigns` (where that sign and the
   microphone's stand among the chips: one column in the chips' corner, the signs nearest it, so nothing there covers them,
-  whatever is open but Settings; the symbol alone; past the recording's light where the two do not fit side by side; pure,
+  whatever is open but Settings; the symbol alone; a row at the top over the tour and the pairing overlay; past the recording's light where the two do not fit side by side; pure,
   `Tests/checks/live-signs`; pbxproj A911/F911); StreamScreen places the column, the Settings panel's This iPad
   group has Share Camera (a beta) and Camera: Front | Back,
   `FullScreenPolicy` (full screen, docs/full-screen-plan.md: Sill's controls hidden from Settings › Full

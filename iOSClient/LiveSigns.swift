@@ -14,10 +14,20 @@ import StreamProtocol
 ///   and the pairing overlay, and Stats for Nerds keeps off them (`statsKeepOff`).
 /// - **Small over a panel.** While the Apps list, the tour or the pairing overlay is open each is its symbol alone, as Share
 ///   Camera's is in Full Screen, so that they do not cover the panel in their turn where it reaches their corner (the list
-///   on the iPhone Duo's cover on its side, and upright with Larger Picture).
+///   on the iPhone Duo's cover on its side, and upright with Larger Picture). Over the tour and the pairing overlay they are
+///   a row at the picture's top: upright the tour's card fills the picture, its Next at the chips' corner, and only the end
+///   of its title's line is at the top.
 enum LiveSigns {
     /// What the corner holds: the camera's sign, the microphone's, the chip.
     enum Item: Hashable, CaseIterable { case camera, microphone, chip }
+
+    /// What is open over the picture: nothing, the Apps list, or the tour or the pairing overlay.
+    enum Panel: Equatable, CaseIterable { case none, appsList, overlay }
+
+    /// The corner of the picture they stand in: the chips', and the top trailing one over the tour and the pairing overlay.
+    static func corner(landscape: Bool, linkLineShown: Bool, panel: Panel) -> ClipboardPolicy.Corner {
+        panel == .overlay ? .topTrailing : ClipboardPolicy.chipCorner(landscape: landscape, linkLineShown: linkLineShown)
+    }
 
     /// The column in `corner`, from the top down: the signs nearest the corner's edge, the camera's first, then the chip.
     static func stack(camera: Bool, microphone: Bool, chip: Bool, settingsOpen: Bool, corner: ClipboardPolicy.Corner) -> [Item] {
@@ -28,13 +38,16 @@ enum LiveSigns {
         return corner == .topTrailing ? out : out.reversed()
     }
 
-    /// Each sign as its symbol alone: the camera's in Full Screen and while a panel is open over the picture (`panelOpen`: the
-    /// Apps list, the tour, the pairing overlay), the microphone's while one is (in Full Screen iOS's own dot is gone, so its
-    /// word stays).
-    static func compact(_ item: Item, fullScreen: Bool, panelOpen: Bool) -> Bool {
+    /// Over the tour and the pairing overlay, `stack` as a row instead, from the leading side: the camera's sign in the
+    /// corner itself, the microphone's beside it. Nil elsewhere: a column.
+    static func row(_ stack: [Item], panel: Panel) -> [Item]? { panel == .overlay ? stack.reversed() : nil }
+
+    /// Each sign as its symbol alone: the camera's in Full Screen and while a panel is open over the picture, the
+    /// microphone's while one is (in Full Screen iOS's own dot is gone, so its word stays).
+    static func compact(_ item: Item, fullScreen: Bool, panel: Panel) -> Bool {
         switch item {
-        case .camera: return fullScreen || panelOpen
-        case .microphone: return panelOpen
+        case .camera: return fullScreen || panel != .none
+        case .microphone: return panel != .none
         case .chip: return false
         }
     }
@@ -59,7 +72,7 @@ enum LiveSigns {
     }
 
     /// Whether the column holds a wide thing: a chip, or the camera's sign with its words and Stop.
-    static func wide(_ column: [Item], fullScreen: Bool, panelOpen: Bool) -> Bool {
-        column.contains { $0 == .chip || $0 == .camera && !compact(.camera, fullScreen: fullScreen, panelOpen: panelOpen) }
+    static func wide(_ column: [Item], fullScreen: Bool, panel: Panel) -> Bool {
+        column.contains { $0 == .chip || $0 == .camera && !compact(.camera, fullScreen: fullScreen, panel: panel) }
     }
 }
